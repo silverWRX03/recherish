@@ -19,6 +19,8 @@ export function play(keepsake: Keepsake): Played {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
     stopChapters: keepsake.stopChapters,
+    // In soft light the light goes down over the ending, whichever ending the story has.
+    lightAtEveryEnding: keepsake.theme.world.light === 'soft',
   });
   return { keepsake, timeline };
 }
@@ -30,5 +32,6 @@ export function worldOf(theme: Theme): WorldSpec {
     maxTiltDeg: theme.world.lean,
     confetti: theme.world.confetti,
     grain: theme.world.grain,
+    light: theme.world.light,
   };
 }

@@ -113,7 +113,7 @@ function saveFolder(dir: string, look: string): string {
   return page;
 }
 
-for (const look of ['celebration', 'family-table']) {
+for (const look of ['celebration', 'family-table', 'remembrance']) {
   test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -132,6 +132,8 @@ for (const look of ['celebration', 'family-table']) {
     await page.goto(pathToFileURL(saved).href);
     await expect(page).toHaveTitle('For Emma');
     await expect(page.locator('.keepsake')).toHaveAttribute('data-look', look);
+    // The look's light travels with it.
+    await expect(page.locator('.table--light-soft')).toHaveCount(look === 'remembrance' ? 1 : 0);
     // It waits on the opening for someone to press Play.
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
     await expect(page.getByRole('button', { name: /table/i })).toHaveCount(0);

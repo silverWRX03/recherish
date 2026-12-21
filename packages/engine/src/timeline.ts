@@ -25,7 +25,7 @@ export interface Frame {
   nodes: Readonly<Record<string, NodeState>>;
   /** Index into the project's chapters (by order) the story is in, or -1 before the first. */
   chapter: number;
-  /** Warm light of the open horizon, 0..1. */
+  /** The light of the ending, 0..1: the warm open horizon, or the evening of a theme in soft light. */
   light: number;
   ended: boolean;
 }
@@ -98,6 +98,11 @@ export interface CompileOptions {
   bounds?: Bounds;
   /** The chapter of each stop whose target can't say, such as a view framed as a pose. */
   stopChapters?: ReadonlyMap<string, string>;
+  /**
+   * The light changes over every ending, not only as the camera drifts into the open horizon (a
+   * theme in soft light lets it go down, as in the evening). The default keeps it to the horizon.
+   */
+  lightAtEveryEnding?: boolean;
 }
 
 /**
@@ -224,7 +229,7 @@ export function compile(
     ending = {
       path: flyPath(last.pose, to, stage),
       ease,
-      light: project.camera.ending === 'open_horizon',
+      light: project.camera.ending === 'open_horizon' || options.lightAtEveryEnding === true,
     };
   }
 

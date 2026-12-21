@@ -40,6 +40,30 @@ One big sheet of hand-made paper in bright, even light, seen from a little above
 Both looks, in plan order. Celebration: black corners, titles lettered onto the paper, a few handfuls
 of confetti on the page and a fresh throw at each chapter, picked-out photos about twice the size.
 
+## Remembrance (milestone 1b.6)
+
+Built after the other two, from the same box of 240 stand-ins switched to Remembrance in the gear menu.
+
+| | Remembrance |
+|---|---|
+| The opening | [remembrance-opening.jpg](remembrance-opening.jpg) |
+| One chapter | [remembrance-chapter.jpg](remembrance-chapter.jpg) |
+| A photo up close | [remembrance-closeup.jpg](remembrance-closeup.jpg), [remembrance-back.jpg](remembrance-back.jpg) |
+| The ending | [remembrance-ending.jpg](remembrance-ending.jpg) |
+
+The same hand-made paper as Celebration, made into a quiet album (Decided #21):
+
+- Soft, low light from a window on the left; the edges of the picture fall into warm shade, and each
+  print casts a longer, softer shadow away from the window.
+- The name and the years lettered above everything, in a lighter hand; chapter titles lettered onto the
+  paper in quieter ink.
+- Pale photo corners, prints laid down neatly, no confetti.
+- Every hold 1.6 times as long as the Family Table's, every flight 1.4 times.
+- The ending settles back over the whole page while the light slowly goes down, whatever the occasion.
+
+The stand-in box is Emma's graduation, so these stills show a memorial look over a child's photos and
+dates. A real memorial box starts in Remembrance by itself.
+
 ## Asked of the owner at the time
 
 - Which look comes first in full, or both as planned.
@@ -54,5 +78,5 @@ of confetti on the page and a fresh throw at each chapter, picked-out photos abo
 ## Seeing it live (development only)
 
 Run `npm run dev`, open `http://localhost:5173/?standins=240` and press Watch. The stand-in box is
-for a graduation, so it starts in Celebration; Settings → Look switches to the Family Table, and
-Settings → Spell Emma turns on the name made of photos.
+for a graduation, so it starts in Celebration; Settings → Look switches to the Family Table or
+Remembrance, and Settings → Spell Emma turns on the name made of photos.

@@ -289,6 +289,17 @@ describe('prints in the story', () => {
     expect(seekTo(tl, (tl.stopTimes[3] as number) + 1).light).toBe(0);
   });
 
+  it('keeps the light to the open horizon, unless asked for it at every ending', () => {
+    const settle = { ...project, camera: { ...project.camera, ending: 'gentle_settle' as const } };
+    const plain = compile(settle);
+    expect(seekTo(plain, plain.duration).light).toBe(0);
+    const evening = compile(settle, undefined, { lightAtEveryEnding: true });
+    expect(seekTo(evening, evening.duration).light).toBe(1);
+    expect(seekTo(evening, (evening.stopTimes[3] as number) + 1).light).toBe(0);
+    // Only the light differs: the camera ends in the same place.
+    expect(seekTo(evening, evening.duration).camera).toEqual(seekTo(plain, plain.duration).camera);
+  });
+
   it('knows which chapter it is in', () => {
     expect(seekTo(tl, 0.5).chapter).toBe(-1);
     expect(seekTo(tl, (tl.stopTimes[2] as number) + 1).chapter).toBe(0);

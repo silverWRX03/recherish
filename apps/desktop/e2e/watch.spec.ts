@@ -7,7 +7,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { rng } from '@recherish/engine';
 import { openStandInBox, seek, settle, watchDuration } from './helpers.ts';
 
-for (const look of ['Celebration', 'Family Table']) {
+for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
   test(`the same moment looks the same, to the pixel: ${look}`, async ({ page }) => {
     await openStandInBox(page, 80);
     if (look !== 'Celebration') {
@@ -121,6 +121,46 @@ test('Watch plays to the open horizon, then offers to watch again', async ({ pag
   await page.keyboard.press('Escape');
   await expect(page.locator('.watch')).toHaveCount(0);
 });
+
+test('Remembrance ends quietly, the light going down', async ({ page }) => {
+  await openStandInBox(page, 40);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitemradio', { name: 'Remembrance' }).click();
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.watch .table--light-soft')).toHaveCount(1);
+  // No confetti thrown at a chapter turn.
+  const chapters = await page.evaluate(() => window.__recherishWatch?.chapterTimes ?? []);
+  expect(chapters.length).toBeGreaterThan(1);
+  await seek(page, (chapters[1] as number) - 0.3);
+  await expect(page.locator('.burst')).toHaveCount(0);
+
+  const duration = await watchDuration(page);
+  const lastHold = await page.evaluate(() => window.__recherishWatch?.holds.at(-1)?.t ?? 0);
+  await seek(page, lastHold);
+  await settle(page);
+  const before = await brightness(page, await page.screenshot());
+  await seek(page, duration);
+  await settle(page);
+  const after = await brightness(page, await page.screenshot());
+  expect(after).toBeLessThan(before * 0.8);
+});
+
+/** How bright a screenshot is on average, 0..255. */
+function brightness(page: Page, shot: Buffer) {
+  return page.evaluate(async (b64) => {
+    const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+    const bmp = await createImageBitmap(blob);
+    const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    ctx.drawImage(bmp, 0, 0);
+    const data = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      sum += ((data[i] as number) + (data[i + 1] as number) + (data[i + 2] as number)) / 3;
+    }
+    return sum / (data.length / 4);
+  }, shot.toString('base64'));
+}
 
 test('the photos with no date wait outside the story', async ({ page }) => {
   await openStandInBox(page, 40);

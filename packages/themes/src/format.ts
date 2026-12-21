@@ -24,6 +24,13 @@ export const ThemeWorld = z.strictObject({
   grain: z.number().min(0).max(1.5),
   /** Paper confetti lying on the surface, under the photos. */
   confetti: z.boolean(),
+  /**
+   * The light over it. `clear` is the surface's own: window light on the wood, a bright high window
+   * over the paper. `soft` is low, gentle light from one side: the edges fall into warm shade, the
+   * inks look quieter, and at the end the light goes down, as it does in the evening. Added after
+   * the first themes, so it can be left out.
+   */
+  light: z.enum(['clear', 'soft']).default('clear'),
 });
 
 /** Chapters as piles on a table, each with its card on the left. */
@@ -88,6 +95,13 @@ export const ThemeFile = z.strictObject({
     flight: z.number().min(0.6).max(2),
     /** What happens as each chapter begins. */
     chapterTurn: z.enum(['none', 'confetti']),
+    /**
+     * How it ends. `story` is the ending the box's occasion gives: the camera drifting on into the
+     * open horizon after a graduation, or settling back over everything after a memorial. `settle`
+     * always settles back over the whole keepsake, for a look that ends calmly whatever the
+     * occasion. Added after the first themes, so it can be left out.
+     */
+    ending: z.enum(['story', 'settle']).default('story'),
   }),
 });
 

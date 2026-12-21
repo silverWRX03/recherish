@@ -1,5 +1,8 @@
 # Next session: 1b.6, the Remembrance look
 
+**Used on 2026-12-21:** 1b.6 is built (PR #4). Kept for the record; the prompt for the next step (see
+`docs/STATUS.md`, "The plan, in order") is still to be written.
+
 Open a new Claude Code session in `E:\recharish` and paste everything below the line.
 
 ---
