@@ -1,0 +1,20 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #1c120a;
+}
+body {
+  -webkit-font-smoothing: antialiased;
+}
+.player-problem {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 28px;
+  color: #f4efe6;
+}

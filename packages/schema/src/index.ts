@@ -31,6 +31,8 @@ export interface NewBoxInput {
   subjects: string[];
   occasion: Occasion;
   birthday?: string;
+  /** The keepsake's look; the Family Table when not given. */
+  theme?: { themeId: string; themeVersion: string };
   /** ISO time; passed in so creating a box stays deterministic in tests. */
   now: string;
 }
@@ -50,7 +52,7 @@ export function createProject(input: NewBoxInput): Project {
       createdAt: input.now,
       updatedAt: input.now,
     },
-    theme: { ...DEFAULT_THEME },
+    theme: { ...(input.theme ?? DEFAULT_THEME) },
     reveal: { kind: 'none', at: 'opening' },
     partyMode: { idleReturnSeconds: 60, loop: true },
     assets: [],

@@ -1,0 +1,81 @@
+.keepsake {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- Confetti thrown at a chapter turn ----------------------------------------------------------- */
+
+.burst {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* A strip of tissue paper, turning over as it falls: its far side is a little darker. */
+.burst-piece {
+  position: absolute;
+  border-radius: 1px;
+  background:
+    linear-gradient(rgba(40, 24, 12, var(--shade, 0)), rgba(40, 24, 12, var(--shade, 0))),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.24),
+      rgba(255, 255, 255, 0) 50%,
+      rgba(0, 0, 0, 0.1)
+    ),
+    var(--c);
+  background-blend-mode: multiply, normal, normal;
+  box-shadow: 0 0.15vh 0.35vh rgba(60, 36, 16, 0.18);
+}
+
+.burst-piece--round {
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+}
+
+/* The player around the keepsake: the whole screen, and a few plain buttons on top. */
+.player {
+  position: fixed;
+  inset: 0;
+  background: #1c120a;
+}
+.player-chrome {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.player-chrome--on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.player-button {
+  border: none;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-family: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fbf6ee;
+  background: rgba(30, 20, 12, 0.55);
+  cursor: pointer;
+}
+.player-button:hover {
+  background: rgba(30, 20, 12, 0.72);
+}
+.player-button:focus-visible {
+  outline: 2px solid #b85d3b;
+  outline-offset: 2px;
+}

@@ -1,12 +1,12 @@
 /**
  * Surfaces as pictures the browser can show: the table's wood (`wood.ts`) or a sheet of paper
  * (`paper.ts`), each at several sizes, each half the one before. A rough small version is ready at
- * once; the full one arrives from a worker a moment later. Light is not part of a surface: see the
+ * once; the full one arrives a moment later, painted in a worker when one can be started. Light is not part of a surface: see the
  * light layers in `table.css`.
  */
 import { useSyncExternalStore } from 'react';
 import { PAPER_PX, PAPER_TILE, paintPaper } from './paper.ts';
-import type { SurfaceKind } from './surface.worker.ts';
+import { type Painted, paintSurface, SURFACE_LEVELS, type SurfaceKind } from './surfacePaint.ts';
 import { paintWood, WOOD_PX, WOOD_TILE } from './wood.ts';
 
 export type { SurfaceKind };
@@ -34,7 +34,7 @@ export interface Surface {
 /** The table's surface. */
 export type Wood = Surface;
 
-const LEVELS = 6;
+const LEVELS = SURFACE_LEVELS;
 const SPEC: Record<
   SurfaceKind,
   {
@@ -95,11 +95,9 @@ function start(kind: SurfaceKind) {
   store.started = true;
   const q = quick(kind);
   store.surface = { ...store.surface, levels: Array.from({ length: LEVELS }, () => q) };
-  const worker = new Worker(new URL('./surface.worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = async (e: MessageEvent<{ levels: Blob[]; detail: Blob | null }>) => {
-    worker.terminate();
-    const levels = e.data.levels.map((b) => URL.createObjectURL(b));
-    const detail = e.data.detail ? URL.createObjectURL(e.data.detail) : '';
+  const show = async (painted: Painted) => {
+    const levels = painted.levels.map((b) => URL.createObjectURL(b));
+    const detail = painted.detail ? URL.createObjectURL(painted.detail) : '';
     // Unpack every size before the first is shown, and keep them unpacked, so moving between
     // sizes as the camera travels never waits on a picture.
     await Promise.all(
@@ -113,7 +111,27 @@ function start(kind: SurfaceKind) {
     store.surface = { ...store.surface, levels, detail, ready: true };
     for (const l of store.listeners) l();
   };
-  worker.postMessage(kind);
+  // On the page, a moment after the quick version is up: a keepsake opened from a folder can't
+  // start a worker.
+  const onPage = () => setTimeout(() => void paintSurface(kind).then(show), 60);
+  if (location.protocol === 'file:') {
+    onPage();
+    return;
+  }
+  try {
+    const worker = new Worker(new URL('./surface.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Painted>) => {
+      worker.terminate();
+      void show(e.data);
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      onPage();
+    };
+    worker.postMessage(kind);
+  } catch {
+    onPage();
+  }
 }
 
 const subscribers: Record<SurfaceKind, (fn: () => void) => () => void> = {

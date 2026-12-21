@@ -1,10 +1,24 @@
-# packages/keepsake — HTML keepsake player
+# packages/keepsake — the keepsake player
 
-**Phase 4.** Standalone viewer bundled into the "Save Keepsake (Laptop)" export.
+**Phase 1b.** The one player for the keepsake: Watch in the app, and the page a keepsake folder opens
+(saved from Save & Share in Phase 4), so what you watch is what you save.
 
-- `index.html` with `project.json` inlined in `<script id="project-data" type="application/json">`
-- Relative `./media/` paths only — must open by double-click via `file://` with zero errors
-- Explore + flip-over notes/voices preserved
+- `Player.tsx`: the keepsake on the whole screen, with Play, Pause and Watch again. Watch adds
+  "Back to the table"; a keepsake folder has nowhere to go back to.
+- `KeepsakeView.tsx`: one moment of the keepsake, drawn from `seekTo(t)` alone, with the theme's
+  world, corners, lettering and confetti.
+- `keepsake.ts`: `prepare` lays a box out in its look and compiles the timeline; `play` compiles a
+  keepsake already laid out.
+- `file.ts`: the keepsake as data for the folder. `toFile` keeps only what the story shows: no photo
+  left out, no note kept private, no file names, nothing that names the app (Decided #18).
+  `openFile` checks it on the way back in; `fillPlayer` writes it into the player page.
+- `player/`: the page itself. `npm run build -w @recherish/keepsake` builds `dist/keepsake.html`, one
+  file with its code, styles and fonts inside, which plays from `file://` with the photos beside it
+  under `media/` (invariant 5). Opened from a folder it paints the paper or wood on the page, since a
+  page there can't start a worker.
 
-License note: this player is copied into every exported keepsake, so families sharing a keepsake must
-not inherit GPL obligations. See decision L1 in `docs/decisions/README.md`.
+Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and opens it from the PC.
+
+License note: this player is copied into every saved keepsake, so families sharing a keepsake must
+not inherit GPL obligations. See decision L1 in `docs/decisions/README.md` (the owner's call, needed
+by Phase 4).

@@ -1,0 +1,169 @@
+/**
+ * The keepsake folder: one page and the photos beside it, opened straight from the PC (`file://`),
+ * with no app and no server (invariant 5). It must play what Watch plays, and say nothing about us.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
+import { expect, test } from '@playwright/test';
+import { buildStory } from '@recherish/autobuilder';
+import { rng } from '@recherish/engine';
+import { fillPlayer, toFile } from '@recherish/keepsake/file';
+import { type Asset, createProject, type Project } from '@recherish/schema';
+import { layoutKeepsake, themeFor } from '@recherish/themes';
+import { build } from 'vite';
+
+const PLAYER = fileURLToPath(
+  new URL('../../../packages/keepsake/dist/keepsake.html', import.meta.url),
+);
+const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
+const SAID = 'The week we found out about you.';
+const KEPT = 'Only for us, not for the party.';
+
+test.beforeAll(async () => {
+  await build({ configFile: CONFIG, logLevel: 'silent' });
+});
+
+/** A small picture as a PNG: a soft wash of one color, darker towards the foot. */
+function png(width: number, height: number, hue: number): Buffer {
+  const row = width * 3 + 1;
+  const raw = Buffer.alloc(row * height);
+  for (let y = 0; y < height; y++) {
+    const shade = 1 - (0.45 * y) / height;
+    for (let x = 0; x < width; x++) {
+      const i = y * row + 1 + x * 3;
+      raw[i] = Math.round((150 + 90 * Math.cos(hue)) * shade);
+      raw[i + 1] = Math.round((150 + 90 * Math.cos(hue - 2.1)) * shade);
+      raw[i + 2] = Math.round((150 + 90 * Math.cos(hue + 2.1)) * shade);
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const check = Buffer.alloc(4);
+    check.writeUInt32BE(crc32(body));
+    return Buffer.concat([head, body, check]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** A box of 36 photos for Emma, laid out in the given look, saved as a keepsake folder. */
+function saveFolder(dir: string, look: string): string {
+  const r = rng(11, 'folder');
+  const start = Date.UTC(2008, 6, 1);
+  const span = Date.UTC(2026, 5, 1) - start;
+  const assets: Asset[] = Array.from({ length: 36 }, (_, i) => {
+    const wide = r.next() > 0.3;
+    return {
+      id: `a${i.toString(16).padStart(4, '0')}`,
+      type: 'image',
+      path: `media/originals/IMG_${1000 + i}.jpg`,
+      originalName: `IMG_${1000 + i}.jpg`,
+      width: wide ? 4032 : 3024,
+      height: wide ? 3024 : 4032,
+      capturedAt: new Date(start + r.next() * span).toISOString(),
+      dateSource: 'exif',
+    };
+  });
+  const base: Project = {
+    ...createProject({
+      projectId: '0b8f4c2e-1d3a-4e5f-9a6b-7c8d9e0f1a2b',
+      seed: 7,
+      subjects: ['Emma'],
+      occasion: 'graduation',
+      birthday: '2008-05-12',
+      now: '2026-12-21T09:00:00.000Z',
+    }),
+    assets,
+  };
+  const built = buildStory(base);
+  const photos = built.nodes.filter((n) => n.kind === 'photo' && n.chapterId);
+  const [said, kept] = [photos[2]?.id, photos[9]?.id];
+  const project = buildStory({
+    ...built,
+    nodes: built.nodes.map((n) =>
+      n.id === said
+        ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
+        : n.id === kept
+          ? { ...n, back: { note: KEPT, inStory: false } }
+          : n,
+    ),
+  });
+
+  mkdirSync(join(dir, 'media'), { recursive: true });
+  for (const [i, a] of assets.entries()) {
+    const wide = (a.width ?? 0) > (a.height ?? 0);
+    writeFileSync(join(dir, 'media', `${a.id}.png`), png(wide ? 320 : 240, wide ? 240 : 320, i));
+  }
+  const file = toFile(layoutKeepsake(project, themeFor(look)), (a) => `media/${a.id}.png`);
+  const page = join(dir, 'index.html');
+  writeFileSync(page, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
+  return page;
+}
+
+for (const look of ['celebration', 'family-table']) {
+  test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const saved = saveFolder(info.outputPath('folder'), look);
+
+    // Nothing in it names us, no note kept private, no file names from the PC.
+    const source = readFileSync(saved, 'utf8');
+    expect(source.toLowerCase()).not.toContain('recherish');
+    expect(source).not.toContain(KEPT);
+    expect(source).not.toContain('IMG_');
+    expect(source).toContain(SAID.replaceAll('<', '\\u003c'));
+
+    await page.goto(pathToFileURL(saved).href);
+    await expect(page).toHaveTitle('For Emma');
+    await expect(page.locator('.keepsake')).toHaveAttribute('data-look', look);
+    // It waits on the opening for someone to press Play.
+    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /table/i })).toHaveCount(0);
+    // The paper or the wood is painted on the page itself, with no worker to help.
+    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(1, { timeout: 30_000 });
+    // Every photo comes from beside the page.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
+          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+        }),
+      )
+      .toBe(true);
+
+    await page.keyboard.press(' ');
+    await expect
+      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+      .toBeGreaterThan(1);
+    await page.keyboard.press(' ');
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(3000);
+    // Paused, the picture holds still to the pixel.
+    const a = await page.screenshot();
+    await page.waitForTimeout(400);
+    const b = await page.screenshot();
+    expect(a.equals(b)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a keepsake page with nothing inside it says so gently', async ({ page }) => {
+  await page.goto(pathToFileURL(PLAYER).href);
+  await expect(page.getByText("This keepsake can't be opened.")).toBeVisible();
+});

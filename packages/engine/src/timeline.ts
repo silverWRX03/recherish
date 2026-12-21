@@ -2,7 +2,14 @@ import type { Pose, Project, Stop } from '@recherish/schema';
 import { type FlyPath, fitPose, flyPath, MAX_TILT_DEG, printPose, STAGE } from './camera.ts';
 import { type Easing, easingFor } from './easing.ts';
 import { clamp, smoothstep } from './math.ts';
-import { type Placement, placementBounds, placements, type Size, unionBounds } from './world.ts';
+import {
+  type Bounds,
+  type Placement,
+  placementBounds,
+  placements,
+  type Size,
+  unionBounds,
+} from './world.ts';
 
 /** How one print looks at a moment: lifted off the table, turned over to its back. Both 0..1. */
 export interface NodeState {
@@ -61,6 +68,11 @@ export interface Timeline {
   segments: readonly Segment[];
   /** Arrival time of each stop, in order. Handy for chapter pills and tests. */
   stopTimes: readonly number[];
+  /**
+   * When the camera arrives at each chapter's first view, by chapter (in order). NaN for a chapter
+   * the story never visits. Themes mark chapter turns from these (confetti, a change of light).
+   */
+  chapterTimes: readonly number[];
 }
 
 /** Sideways speed cap (T7): perceived motion per second. Faster moves judder on TVs at 30 fps. */
@@ -76,9 +88,16 @@ const MAX_DRIFT_SHARE = 0.22;
 /** Opening hold on the whole table before the first move. */
 const OPENING_SEC = 2.5;
 
-/** How the world is seen: how far the camera leans back when far away (see `lensFor`). */
 export interface CompileOptions {
+  /** How the world is seen: how far the camera leans back when far away (see `lensFor`). */
   maxTiltDeg?: number;
+  /**
+   * Everything else in the world that the whole view must take in, such as words lettered on a
+   * page. The prints are always taken in.
+   */
+  bounds?: Bounds;
+  /** The chapter of each stop whose target can't say, such as a view framed as a pose. */
+  stopChapters?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -103,7 +122,10 @@ export function compile(
       .map((n) => n.id),
   );
 
-  const all = unionBounds([...place.values()].map(placementBounds)) ?? {
+  const all = unionBounds([
+    ...[...place.values()].map(placementBounds),
+    ...(options.bounds ? [options.bounds] : []),
+  ]) ?? {
     minX: -960,
     minY: -540,
     maxX: 960,
@@ -136,11 +158,12 @@ export function compile(
   const chapterOf = (s: Stop, fallback: number): number => {
     const t = s.target;
     const cid =
-      t.kind === 'node'
+      options.stopChapters?.get(s.id) ??
+      (t.kind === 'node'
         ? nodeChapter.get(t.nodeId)
         : t.kind === 'group'
           ? groupChapter.get(t.groupId)
-          : undefined;
+          : undefined);
     return cid !== undefined ? (chapterOrder.get(cid) ?? fallback) : fallback;
   };
 
@@ -157,7 +180,7 @@ export function compile(
       flip: false,
       chapter: -1,
     });
-    return { duration: OPENING_SEC, stage, segments, stopTimes };
+    return { duration: OPENING_SEC, stage, segments, stopTimes, chapterTimes: [] };
   }
 
   // Every view, then every flight between them (the last one into the ending).
@@ -284,7 +307,11 @@ export function compile(
     t += dur;
   }
 
-  return { duration: t, stage, segments, stopTimes };
+  const chapterTimes = Array.from({ length: chapterOrder.size }, () => Number.NaN);
+  chapters.forEach((c, i) => {
+    if (c >= 0 && Number.isNaN(chapterTimes[c] as number)) chapterTimes[c] = stopTimes[i] as number;
+  });
+  return { duration: t, stage, segments, stopTimes, chapterTimes };
 }
 
 type View = { stop: Stop; pose: Pose; nodeId: string | undefined; hold: number };

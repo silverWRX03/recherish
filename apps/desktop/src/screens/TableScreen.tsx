@@ -12,6 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Back, Pose, Project } from '@recherish/schema';
 import { type Arrival, screenToWorld, Table } from '@recherish/table';
+import { THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -160,16 +161,30 @@ export function TableScreen({ project }: { project: Project }) {
       if (!d) return;
       const p = projectNow.current;
       const node = p.nodes.find((n) => n.id === d.id);
-      const g = node ? groupTransforms(p.groups).get(node.groupId) : undefined;
-      const r = ((g?.rotationDeg ?? 0) * Math.PI) / 180;
-      const s = g?.scale ?? 1;
-      const lx = (Math.cos(r) * d.dx + Math.sin(r) * d.dy) / s;
-      const ly = (-Math.sin(r) * d.dx + Math.cos(r) * d.dy) / s;
-      commit('Move a photo', (draft) => {
+      const placed = placeAll(p).get(d.id);
+      if (!node || !placed) return;
+      const groups = groupTransforms(p.groups);
+      // Dropped on another pile, the print joins that pile and its chapter.
+      const at = { x: placed.x + d.dx, y: placed.y + d.dy };
+      const into = node.kind === 'note' ? undefined : pileUnder(p, d.id, at);
+      const home = into ?? node.groupId;
+      const g = groups.get(home) ?? { x: 0, y: 0, scale: 1, rotationDeg: 0 };
+      const r = (g.rotationDeg * Math.PI) / 180;
+      const wx = (at.x - g.x) / g.scale;
+      const wy = (at.y - g.y) / g.scale;
+      const chapterId = p.chapters.find((c) => c.groupId === home)?.id;
+      commit(into ? 'Move to another pile' : 'Move a photo', (draft) => {
         const n = draft.nodes.find((x) => x.id === d.id);
         if (!n) return;
-        n.transform.x += lx;
-        n.transform.y += ly;
+        n.transform.x = Math.cos(r) * wx + Math.sin(r) * wy;
+        n.transform.y = -Math.sin(r) * wx + Math.cos(r) * wy;
+        if (into) {
+          n.transform.scale = placed.scale / g.scale;
+          n.transform.rotationDeg = placed.rotationDeg - g.rotationDeg;
+          n.groupId = into;
+          if (chapterId) n.chapterId = chapterId;
+          else delete n.chapterId;
+        }
         n.pinned = true;
       });
     },
@@ -253,31 +268,25 @@ export function TableScreen({ project }: { project: Project }) {
 
   useStandIns(project, addFiles, busy);
 
-  // ---- A name made of photos -------------------------------------------------------------------
-  const [gliding, setGliding] = useState(false);
+  // ---- The keepsake's choices: the name made of photos, and the look ------------------------------
+  // Both change only what Watch shows; the table stays as it is (Decided #19).
   const spelling = project.reveal.kind === 'name';
   const toggleSpell = useCallback(() => {
-    const p = projectNow.current;
-    const on = p.reveal.kind !== 'name';
-    const next = arrangeStory(
-      { ...p, reveal: on ? { kind: 'name', at: 'opening' } : { kind: 'none', at: 'opening' } },
-      { rearrange: true },
-    );
-    setTurned(new Set());
-    setGliding(true);
-    commit(on ? 'Spell the name' : 'Back to piles', () => next);
-    const placed = placeAll(next);
-    const b = unionBounds(
-      next.nodes
-        .filter((n) => n.groupId !== 'g-unsure')
-        .map((n) => placed.get(n.id))
-        .filter((x): x is Placement => !!x)
-        .map(placementBounds),
-    );
-    const vp = viewportNow.current;
-    if (b && vp) flyTo(fitPose(b, vp, 0.86), 1500);
-    setTimeout(() => setGliding(false), 1700);
-  }, [commit, flyTo]);
+    const on = projectNow.current.reveal.kind !== 'name';
+    commit(on ? 'Spell the name' : 'No name', (draft) => {
+      draft.reveal = on ? { kind: 'name', at: 'opening' } : { kind: 'none', at: 'opening' };
+    });
+  }, [commit]);
+  const look = themeFor(project.theme.themeId);
+  const chooseLook = useCallback(
+    (id: string) => {
+      const next = themeFor(id);
+      commit('Choose a look', (draft) => {
+        draft.theme = { themeId: next.id, themeVersion: next.version };
+      });
+    },
+    [commit],
+  );
 
   // ---- Keys -------------------------------------------------------------------------------------
   useEffect(() => {
@@ -351,7 +360,6 @@ export function TableScreen({ project }: { project: Project }) {
           turned={turned}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
-          glide={gliding}
           onCameraChange={onCameraChange}
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
@@ -376,6 +384,11 @@ export function TableScreen({ project }: { project: Project }) {
             ? { word: revealWord(project), on: spelling, toggle: toggleSpell }
             : undefined
         }
+        look={{
+          current: look.id,
+          options: THEMES.map((t) => ({ id: t.id, name: t.name })),
+          choose: chooseLook,
+        }}
       />
       <div className="box-name">{project.meta.title}</div>
 
@@ -461,6 +474,36 @@ export function TableScreen({ project }: { project: Project }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The pile a print was dropped on, if it isn't its own: the chapter pile (or the pile of photos
+ * with no date) whose prints lie under the drop, nearest first.
+ */
+function pileUnder(
+  project: Project,
+  nodeId: string,
+  at: { x: number; y: number },
+): string | undefined {
+  const node = project.nodes.find((n) => n.id === nodeId);
+  const placed = placeAll(project);
+  const piles = new Map<string, Placement[]>();
+  for (const n of project.nodes) {
+    if (n.id === nodeId || n.kind === 'note') continue;
+    const p = placed.get(n.id);
+    if (p) piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
+  }
+  let best: { id: string; d: number } | undefined;
+  for (const [groupId, prints] of piles) {
+    const b = unionBounds(prints.map(placementBounds));
+    if (!b) continue;
+    const pad = 60;
+    if (at.x < b.minX - pad || at.x > b.maxX + pad || at.y < b.minY - pad || at.y > b.maxY + pad)
+      continue;
+    const near = Math.min(...prints.map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
+    if (!best || near < best.d) best = { id: groupId, d: near };
+  }
+  return best && best.id !== node?.groupId ? best.id : undefined;
 }
 
 /** Whether a photo's back is turned over for everyone during Watch. */
