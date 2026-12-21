@@ -32,6 +32,8 @@ export interface TableProps {
   turned?: ReadonlySet<string>;
   draggingId?: string | null;
   arrivals?: ReadonlyMap<string, Arrival>;
+  /** Prints glide to new places instead of jumping (when the whole table is rearranged). */
+  glide?: boolean;
   onCameraChange?: (pose: Pose) => void;
   /** World-space movement of a print being dragged. `done` on release. */
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean) => void;
@@ -245,7 +247,7 @@ export function Table(props: TableProps) {
   return (
     <div
       ref={viewportRef}
-      className={`table table--${mode} table--${light}`}
+      className={`table table--${mode} table--${light}${props.glide ? ' table--glide' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

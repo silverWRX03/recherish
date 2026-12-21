@@ -5,10 +5,10 @@
  * They follow a made-up child, Emma, from before she was born to 18: she grows taller in each photo,
  * birthdays have a cake with the right number of candles, and a few backs carry a note.
  */
-import { buildStory } from '@recherish/autobuilder';
 import { rng } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import { useEffect, useRef } from 'react';
+import { arrangeStory } from '../app/letters.ts';
 import { useApp } from '../app/store.ts';
 
 export const STAND_IN_BIRTHDAY = '2008-05-12';
@@ -86,7 +86,7 @@ function writeSampleNotes() {
   });
   // The notes are in the story now: rebuild stops so each one gets its moment.
   const p = useApp.getState().project;
-  if (p) useApp.getState().commit('Arrange the story', () => buildStory(p));
+  if (p) useApp.getState().commit('Arrange the story', () => arrangeStory(p));
 }
 
 // ---- Drawing -------------------------------------------------------------------------------------

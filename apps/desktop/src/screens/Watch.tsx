@@ -34,16 +34,20 @@ export function Watch({
   const [chromeVisible, setChromeVisible] = useState(false);
   const [mediaVersion, setMediaVersion] = useState(media.version);
   const clock = useRef({ startedAt: 0, from: 0 });
+  /** Read inside the frame loop, so a pause takes effect before the next frame, not after. */
+  const running = useRef(true);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `t` is read once when play starts; with it the clock would restart every frame.
   useEffect(() => {
+    running.current = playing;
     if (!playing) return;
     clock.current = { startedAt: performance.now(), from: t };
     let raf = 0;
     const tick = (now: number) => {
+      if (!running.current) return;
       const next = clock.current.from + (now - clock.current.startedAt) / 1000;
       setT(Math.min(next, timeline.duration));
       if (next < timeline.duration) raf = requestAnimationFrame(tick);
@@ -58,6 +62,7 @@ export function Watch({
     window.__recherishWatch = {
       duration: timeline.duration,
       seek: (time: number) => {
+        running.current = false;
         setPlaying(false);
         setT(time);
       },

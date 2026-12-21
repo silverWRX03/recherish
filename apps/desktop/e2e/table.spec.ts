@@ -17,6 +17,7 @@ async function savedBox(page: Page) {
       return JSON.parse(await file.text()) as {
         chapters: { title: string }[];
         camera: { stops: { target: { kind: string; nodeId?: string } }[] };
+        reveal?: { kind: string };
         nodes: {
           id: string;
           back?: { note?: string };
@@ -91,14 +92,22 @@ test('turning a photo over, writing on its back, and finding it there again', as
 
 test('moving a photo by hand keeps it where it was put', async ({ page }) => {
   await openStandInBox(page, 40);
-  const print = page.locator('.print--photo').nth(5);
-  const id = await print.getAttribute('data-node-id');
-  const before = (await savedBox(page))?.nodes.find((n) => n.id === id)?.transform.x ?? 0;
-  const at = await print.boundingBox();
+  const at = await page.locator('.print--photo').nth(5).boundingBox();
   if (!at) throw new Error('print not on screen');
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  const x = at.x + at.width / 2;
+  const y = at.y + at.height / 2;
+  // Prints overlap: take whichever one is on top at that spot.
+  const id = await page.evaluate(
+    ([px, py]) =>
+      document.elementFromPoint(px as number, py as number)?.closest<HTMLElement>('[data-node-id]')
+        ?.dataset.nodeId ?? '',
+    [x, y],
+  );
+  expect(id).toMatch(/^n-/);
+  const before = (await savedBox(page))?.nodes.find((n) => n.id === id)?.transform.x ?? 0;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(at.x + at.width / 2 + 60, at.y + at.height / 2 + 10, { steps: 8 });
+  await page.mouse.move(x + 60, y + 10, { steps: 8 });
   await page.mouse.up();
   await expect
     .poll(async () => (await savedBox(page))?.nodes.find((n) => n.id === id)?.pinned)
@@ -107,4 +116,33 @@ test('moving a photo by hand keeps it where it was put', async ({ page }) => {
   expect(after).toBeGreaterThan(before);
   // A drag is not a click: the photo stays face up.
   await expect(page.locator(`[data-node-id="${id}"] textarea`)).toHaveCount(0);
+});
+
+test('the photos can spell the name, and Watch opens on it', async ({ page }) => {
+  await openStandInBox(page, 120);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Spell Emma' }).click();
+  await expect.poll(async () => (await savedBox(page))?.reveal?.kind).toBe('name');
+
+  // Every photo is still there, and the word is much wider than it is tall.
+  const box = await savedBox(page);
+  expect(box?.assets).toHaveLength(120);
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await page.evaluate(() => window.__recherishWatch?.seek(1));
+  const shape = await page.evaluate(() => {
+    const rects = [...document.querySelectorAll('.watch .print')].map((el) =>
+      el.getBoundingClientRect(),
+    );
+    const w = Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left));
+    const h = Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top));
+    return { count: rects.length, aspect: w / h };
+  });
+  // 114 dated photos and 5 chapter cards; the 6 undated photos wait outside the story.
+  expect(shape.count).toBe(119);
+  expect(shape.aspect).toBeGreaterThan(2.2);
+
+  // Undo puts the piles back.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await savedBox(page))?.reveal?.kind).toBe('none');
 });

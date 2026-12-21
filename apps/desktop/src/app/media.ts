@@ -13,6 +13,12 @@ export function bucketFor(longEdgePx: number): Bucket {
   return 0;
 }
 
+declare global {
+  interface Window {
+    __recherishMedia?: MediaCache;
+  }
+}
+
 export const thumbName = (assetId: string, size: number) => `${assetId}-${size}.jpg`;
 
 export class MediaCache {
@@ -26,6 +32,13 @@ export class MediaCache {
 
   constructor(boxId: string) {
     this.boxId = boxId;
+    // Development only: lets browser tests wait until every photo they need has loaded.
+    if (import.meta.env.DEV) window.__recherishMedia = this;
+  }
+
+  /** How many photos are still on their way. */
+  get pending(): number {
+    return this.loading.size;
   }
 
   setProject(project: Project) {

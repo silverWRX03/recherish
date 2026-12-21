@@ -55,7 +55,8 @@ function PrintImpl(props: PrintProps) {
       arrival && arrived
         ? `transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1) ${arrival.delayMs}ms, opacity 300ms ease ${arrival.delayMs}ms`
         : undefined,
-    zIndex: dragging || lift > 0.01 ? 10 : undefined,
+    // Lifted prints come up; chapter cards are never buried under a pile.
+    zIndex: dragging || lift > 0.01 ? 10 : node.kind === 'note' ? 4 : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
   };
 

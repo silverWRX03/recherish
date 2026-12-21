@@ -1,4 +1,3 @@
-import { buildStory } from '@recherish/autobuilder';
 import {
   easingFor,
   fitPose,
@@ -15,6 +14,7 @@ import type { Back, Pose, Project } from '@recherish/schema';
 import { type Arrival, screenToWorld, Table } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
+import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
 import { useApp } from '../app/store.ts';
 import { useStandIns } from '../dev/standIns.ts';
@@ -189,7 +189,7 @@ export function TableScreen({ project }: { project: Project }) {
       const changesStory = tellsInWatch(node.back) !== tellsInWatch(back);
       commit(
         'Write on the back',
-        () => (changesStory ? buildStory(withBack) : withBack),
+        () => (changesStory ? arrangeStory(withBack) : withBack),
         `back:${nodeId}`,
       );
     },
@@ -213,7 +213,7 @@ export function TableScreen({ project }: { project: Project }) {
         if (result.assets.length) {
           const fresh = useApp.getState().project ?? base;
           const before = new Set(fresh.nodes.map((n) => n.id));
-          const built = buildStory({ ...fresh, assets: [...fresh.assets, ...result.assets] });
+          const built = arrangeStory({ ...fresh, assets: [...fresh.assets, ...result.assets] });
           // The new prints fly out of the open box at the bottom of the screen.
           const vp = viewportNow.current;
           const cam = cameraNow.current;
@@ -252,6 +252,32 @@ export function TableScreen({ project }: { project: Project }) {
   );
 
   useStandIns(project, addFiles, busy);
+
+  // ---- A name made of photos -------------------------------------------------------------------
+  const [gliding, setGliding] = useState(false);
+  const spelling = project.reveal.kind === 'name';
+  const toggleSpell = useCallback(() => {
+    const p = projectNow.current;
+    const on = p.reveal.kind !== 'name';
+    const next = arrangeStory(
+      { ...p, reveal: on ? { kind: 'name', at: 'opening' } : { kind: 'none', at: 'opening' } },
+      { rearrange: true },
+    );
+    setTurned(new Set());
+    setGliding(true);
+    commit(on ? 'Spell the name' : 'Back to piles', () => next);
+    const placed = placeAll(next);
+    const b = unionBounds(
+      next.nodes
+        .filter((n) => n.groupId !== 'g-unsure')
+        .map((n) => placed.get(n.id))
+        .filter((x): x is Placement => !!x)
+        .map(placementBounds),
+    );
+    const vp = viewportNow.current;
+    if (b && vp) flyTo(fitPose(b, vp, 0.86), 1500);
+    setTimeout(() => setGliding(false), 1700);
+  }, [commit, flyTo]);
 
   // ---- Keys -------------------------------------------------------------------------------------
   useEffect(() => {
@@ -325,6 +351,7 @@ export function TableScreen({ project }: { project: Project }) {
           turned={turned}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
+          glide={gliding}
           onCameraChange={onCameraChange}
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
@@ -344,6 +371,11 @@ export function TableScreen({ project }: { project: Project }) {
           setWatching(true);
         }}
         canWatch={storyReady && !busy}
+        spell={
+          spelling || canSpell(project)
+            ? { word: revealWord(project), on: spelling, toggle: toggleSpell }
+            : undefined
+        }
       />
       <div className="box-name">{project.meta.title}</div>
 

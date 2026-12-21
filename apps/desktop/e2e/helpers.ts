@@ -11,6 +11,22 @@ export async function openStandInBox(page: Page, count: number): Promise<void> {
   await expect
     .poll(() => page.locator('.back-note').count(), { timeout: 20_000 })
     .toBeGreaterThan(0);
+  // The camera glides over to show everything; wait until it has landed.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const where = () => {
+            const world = document.querySelector<HTMLElement>('.table-world')?.style.transform;
+            return `${world}|${document.getAnimations().length}`;
+          };
+          const before = where();
+          await new Promise((r) => setTimeout(r, 400));
+          return before === where();
+        }),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 }
 
 /** Waits until every photo on screen has loaded and nothing is still changing. */
@@ -34,6 +50,8 @@ export async function settle(page: Page): Promise<void> {
           await frame();
           const after = snap();
           const moving = document.getAnimations().some((a) => a.playState === 'running');
+          const loading = (window.__recherishMedia?.pending ?? 0) > 0;
+          if (loading) return false;
           return photos === withImage && before === after && !after.includes(':false') && !moving;
         }),
       { timeout: 30_000, intervals: [100, 250, 500] },

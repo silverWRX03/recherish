@@ -431,7 +431,10 @@ license-clear.
 ## Early spikes (small throwaway experiments)
 
 1. TV test kit on real TVs (T6) — first
-2. WebView2 frame-capture throughput at 1080p (O11)
+2. WebView2 frame-capture throughput at 1080p (O11). Found in Phase 1: `seekTo` gives the exact same
+   camera and print state at the same `t` however you got there, but after the camera has been elsewhere
+   the browser can redraw a photo a little less sharply for a moment. Frame capture must wait until every
+   photo is drawn at full sharpness before it takes each frame.
 3. `file://` audio + ducking in Chrome, Edge, Firefox, Safari (O12)
 4. Text crispness when zoomed in: Chrome rasterizes `will-change: transform` layers at their starting scale, so captions can blur at high zoom. Test toggling `will-change` around camera moves.
 5. 500 nodes with LOD swapping at 60 fps on a mid-range laptop

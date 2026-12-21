@@ -29,7 +29,45 @@ const CELL_W = PRINT_LONG_EDGE * 1.02;
 const CELL_H = PRINT_LONG_EDGE * 0.86;
 const SCREEN_ASPECT = 16 / 9;
 
-export function buildStory(project: Project): Project {
+/** One cell of a word drawn on a grid: which column and row, and which letter it belongs to. */
+export interface LetterCell {
+  col: number;
+  row: number;
+  letter: number;
+}
+
+/** A word as a grid of cells, in reading order: letter by letter, then top to bottom, left to right. */
+export interface LetterMask {
+  cols: number;
+  rows: number;
+  cells: LetterCell[];
+}
+
+export interface BuildOptions {
+  /**
+   * For a name made of photos (reveal kind 'name'): the word's letter shapes as a grid with at most
+   * `wanted` cells. Drawing the letters needs a font, so the app supplies it; the result is stored in
+   * the project, which keeps playback independent of fonts.
+   */
+  letters?: (wanted: number) => LetterMask;
+  /** Lay everything out afresh, letting go of where prints were put by hand. */
+  rearrange?: boolean;
+}
+
+interface Place {
+  x: number;
+  y: number;
+  scale: number;
+  rotationDeg: number;
+}
+
+interface ChapterPlan {
+  group: { x: number; y: number };
+  card: Place;
+  prints: Place[];
+}
+
+export function buildStory(project: Project, options: BuildOptions = {}): Project {
   const media = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
   const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
@@ -65,44 +103,29 @@ export function buildStory(project: Project): Project {
     },
   ];
 
-  // Each chapter is a pile with its card on the left. Piles are laid out like sorting photos on a
-  // table: in reading order, in as many rows as make the whole table about the shape of a screen.
-  const piles = buckets.map((b) => {
-    const cols = Math.max(1, Math.ceil(Math.sqrt(b.assets.length * 1.15)));
-    const rows = Math.max(1, Math.ceil(b.assets.length / cols));
-    const pileW = cols * CELL_W;
-    const pileH = rows * CELL_H;
-    const cardScale = Math.min(Math.max(pileH / 1100, 1), 2.4);
-    const cardW = CARD_SIZE.width * cardScale;
-    return {
-      cols,
-      rows,
-      pileW,
-      pileH,
-      cardScale,
-      cardW,
-      w: cardW + CARD_GAP + pileW,
-      h: Math.max(pileH, CARD_SIZE.height * cardScale),
-    };
-  });
-  const spots = arrange(piles);
+  const spell =
+    project.reveal.kind === 'name' && options.letters !== undefined && buckets.length > 0;
+  const keepPlaces = !options.rearrange;
+  const layout = spell
+    ? planName(
+        buckets,
+        project.seed,
+        (options.letters as NonNullable<BuildOptions['letters']>)(
+          buckets.reduce((n, b) => n + 1 + b.assets.length, 0),
+        ),
+      )
+    : planPiles(buckets, project.seed);
+  if (spell) (stops[0] as Stop).holdSec = 4.5; // the name, whole, before the camera dives in
 
   buckets.forEach((b, i) => {
     const mood = moods[i] as Mood;
-    const r = rng(project.seed, `chapter:${b.key}`);
-    const { cols, pileW, pileH, cardScale, cardW } = piles[i] as (typeof piles)[number];
-    const spot = spots[i] as { x: number; y: number };
-    const cellW = CELL_W;
-    const cellH = CELL_H;
+    const plan = layout.chapters[i] as ChapterPlan;
     const groupId = `g-${b.key}`;
     const chapterId = `c-${b.key}`;
-    // The group's origin is the pile's centre; the card sits to its left.
-    const gx = spot.x + (cardW + CARD_GAP) / 2;
-    const gy = spot.y + Math.round(r.range(-50, 50));
     groups.push({
       id: groupId,
       parentId: 'root',
-      transform: { x: gx, y: gy, scale: 1, rotationDeg: 0 },
+      transform: { x: plan.group.x, y: plan.group.y, scale: 1, rotationDeg: 0 },
     });
 
     const old = oldChapters.get(chapterId);
@@ -126,35 +149,19 @@ export function buildStory(project: Project): Project {
       text: '',
       groupId,
       chapterId,
-      transform: oldCard?.pinned
-        ? oldCard.transform
-        : {
-            x: -pileW / 2 - CARD_GAP - cardW / 2,
-            y: 0,
-            scale: cardScale,
-            rotationDeg: r.range(-2, 2),
-          },
+      transform: keepPlaces && oldCard?.pinned ? oldCard.transform : plan.card,
       quarterTurns: 0,
-      ...(oldCard?.pinned ? { pinned: true } : {}),
+      ...(keepPlaces && oldCard?.pinned ? { pinned: true } : {}),
     });
 
     const inPile: Node[] = [];
     b.assets.forEach((asset, k) => {
-      const col = k % cols;
-      const row = Math.floor(k / cols);
-      const jitterX = r.range(-0.16, 0.16) * cellW;
-      const jitterY = r.range(-0.16, 0.16) * cellH;
-      const rot = r.range(-4, 4);
-      const node = keepHandWork(existing.get(nodeId(asset)), asset, {
-        groupId,
-        chapterId,
-        transform: {
-          x: -pileW / 2 + cellW * (col + 0.5) + jitterX,
-          y: -pileH / 2 + cellH * (row + 0.5) + jitterY,
-          scale: 1,
-          rotationDeg: rot,
-        },
-      });
+      const node = keepHandWork(
+        existing.get(nodeId(asset)),
+        asset,
+        { groupId, chapterId, transform: plan.prints[k] as Place },
+        keepPlaces,
+      );
       nodes.push(node);
       inPile.push(node);
     });
@@ -187,12 +194,7 @@ export function buildStory(project: Project): Project {
     groups.push({
       id: groupId,
       parentId: 'root',
-      transform: {
-        x: tableLeft(spots, piles) + 360,
-        y: tableBottom(spots, piles) + ROW_GAP,
-        scale: 1,
-        rotationDeg: 0,
-      },
+      transform: { x: layout.left + 360, y: layout.bottom + ROW_GAP, scale: 1, rotationDeg: 0 },
     });
     nodes.push({
       id: 'card-unsure',
@@ -205,15 +207,20 @@ export function buildStory(project: Project): Project {
     });
     loose.forEach((asset, k) => {
       nodes.push(
-        keepHandWork(existing.get(nodeId(asset)), asset, {
-          groupId,
-          transform: {
-            x: (k % 10) * PRINT_LONG_EDGE * 0.55 + r.range(-20, 20),
-            y: Math.floor(k / 10) * PRINT_LONG_EDGE * 0.5 + r.range(-20, 20),
-            scale: 0.85,
-            rotationDeg: r.range(-6, 6),
+        keepHandWork(
+          existing.get(nodeId(asset)),
+          asset,
+          {
+            groupId,
+            transform: {
+              x: (k % 10) * PRINT_LONG_EDGE * 0.55 + r.range(-20, 20),
+              y: Math.floor(k / 10) * PRINT_LONG_EDGE * 0.5 + r.range(-20, 20),
+              scale: 0.85,
+              rotationDeg: r.range(-6, 6),
+            },
           },
-        }),
+          keepPlaces,
+        ),
       );
     });
   }
@@ -228,6 +235,121 @@ export function buildStory(project: Project): Project {
       ending: project.meta.occasion === 'memorial' ? 'gentle_settle' : 'open_horizon',
       endingSec: project.camera.endingSec || 12,
     },
+  };
+}
+
+interface Layout {
+  chapters: ChapterPlan[];
+  /** Left and bottom edges of the story, to set the undated pile below it. */
+  left: number;
+  bottom: number;
+}
+
+/**
+ * Each chapter is a pile with its card on the left. Piles are laid out like sorting photos on a
+ * table: in reading order, in as many rows as make the whole table about the shape of a screen.
+ */
+function planPiles(buckets: Bucket[], seed: number): Layout {
+  const piles = buckets.map((b) => {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(b.assets.length * 1.15)));
+    const rows = Math.max(1, Math.ceil(b.assets.length / cols));
+    const pileW = cols * CELL_W;
+    const pileH = rows * CELL_H;
+    const cardScale = Math.min(Math.max(pileH / 1100, 1), 2.4);
+    const cardW = CARD_SIZE.width * cardScale;
+    return {
+      cols,
+      pileW,
+      pileH,
+      cardScale,
+      cardW,
+      w: cardW + CARD_GAP + pileW,
+      h: Math.max(pileH, CARD_SIZE.height * cardScale),
+    };
+  });
+  const spots = arrange(piles);
+  const chapters = buckets.map((b, i): ChapterPlan => {
+    const r = rng(seed, `chapter:${b.key}`);
+    const { cols, pileW, pileH, cardScale, cardW } = piles[i] as (typeof piles)[number];
+    const spot = spots[i] as { x: number; y: number };
+    // The group's origin is the pile's centre; the card sits to its left.
+    const group = { x: spot.x + (cardW + CARD_GAP) / 2, y: spot.y + Math.round(r.range(-50, 50)) };
+    const card = {
+      x: -pileW / 2 - CARD_GAP - cardW / 2,
+      y: 0,
+      scale: cardScale,
+      rotationDeg: r.range(-2, 2),
+    };
+    const prints = b.assets.map((_, k) => {
+      const col = k % cols;
+      const row = Math.floor(k / cols);
+      const jitterX = r.range(-0.16, 0.16) * CELL_W;
+      const jitterY = r.range(-0.16, 0.16) * CELL_H;
+      return {
+        x: -pileW / 2 + CELL_W * (col + 0.5) + jitterX,
+        y: -pileH / 2 + CELL_H * (row + 0.5) + jitterY,
+        scale: 1,
+        rotationDeg: r.range(-4, 4),
+      };
+    });
+    return { group, card, prints };
+  });
+  return { chapters, left: tableLeft(spots, piles), bottom: tableBottom(spots, piles) };
+}
+
+/** World units per cell of a name made of photos: prints overlap a little, as in a real pile. */
+export const NAME_CELL = PRINT_LONG_EDGE * 0.9;
+
+/**
+ * A name made of photos (how-it-plays.md, Reveals): the chapters fill the letters in reading order,
+ * each with its card first. When there are more photos than cells, the rest lie on top, inside
+ * their own chapter's part of the letters, so every photo is still there to find.
+ */
+function planName(buckets: Bucket[], seed: number, mask: LetterMask): Layout {
+  const cells = mask.cells.length ? mask.cells : [{ col: 0, row: 0, letter: 0 }];
+  const world = (c: LetterCell) => ({
+    x: (c.col + 0.5 - mask.cols / 2) * NAME_CELL,
+    y: (c.row + 0.5 - mask.rows / 2) * NAME_CELL,
+  });
+  const total = buckets.reduce((n, b) => n + 1 + b.assets.length, 0);
+  const printScale = (NAME_CELL * 1.12) / PRINT_LONG_EDGE;
+  const cardScale = (NAME_CELL * 1.2) / CARD_SIZE.width;
+  let used = 0;
+  let before = 0;
+  const chapters = buckets.map((b, i): ChapterPlan => {
+    const r = rng(seed, `name:${b.key}`);
+    before += 1 + b.assets.length;
+    const end =
+      i === buckets.length - 1 ? cells.length : Math.round((cells.length * before) / total);
+    const start = Math.min(used, cells.length - 1);
+    const mine = cells.slice(start, Math.max(end, start + 1)).map(world);
+    used = Math.max(end, start + 1);
+    const group = {
+      x: mine.reduce((s, p) => s + p.x, 0) / mine.length,
+      y: mine.reduce((s, p) => s + p.y, 0) / mine.length,
+    };
+    const at = (slot: number, spread: number, onTop = false): Place => {
+      const p = mine[slot % mine.length] as { x: number; y: number };
+      return {
+        x: p.x - group.x + r.range(-spread, spread) * NAME_CELL,
+        y: p.y - group.y + r.range(-spread, spread) * NAME_CELL,
+        scale: printScale * (onTop ? 0.9 : 1),
+        rotationDeg: r.range(-3, 3),
+      };
+    };
+    const first = at(0, 0.04);
+    const card = { ...first, scale: cardScale, rotationDeg: r.range(-1.5, 1.5) };
+    const prints = b.assets.map((_, k) => {
+      const slot = k + 1;
+      // Past the last cell, lie on top of an earlier one in this chapter.
+      return slot < mine.length ? at(slot, 0.06) : at(slot * 7, 0.28, true);
+    });
+    return { group, card, prints };
+  });
+  return {
+    chapters,
+    left: -(mask.cols / 2) * NAME_CELL,
+    bottom: (mask.rows / 2) * NAME_CELL,
   };
 }
 
@@ -284,16 +406,18 @@ function keepHandWork(
   old: Node | undefined,
   asset: Asset,
   fresh: { groupId: string; chapterId?: string; transform: Node['transform'] },
+  keepPlace = true,
 ): Node {
+  const pinned = keepPlace && old?.pinned === true;
   const common = {
     id: nodeId(asset),
-    groupId: old?.pinned ? old.groupId : fresh.groupId,
+    groupId: pinned && old ? old.groupId : fresh.groupId,
     ...(fresh.chapterId ? { chapterId: fresh.chapterId } : {}),
-    transform: old?.pinned ? old.transform : fresh.transform,
+    transform: pinned && old ? old.transform : fresh.transform,
     quarterTurns: old?.quarterTurns ?? 0,
     ...(old?.caption ? { caption: old.caption } : {}),
     ...(old?.back ? { back: old.back } : {}),
-    ...(old?.pinned ? { pinned: true } : {}),
+    ...(pinned ? { pinned: true } : {}),
     ...(old?.seriesId ? { seriesId: old.seriesId } : {}),
     ...(old?.pairId ? { pairId: old.pairId } : {}),
   };

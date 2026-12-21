@@ -7,6 +7,8 @@ interface TopBarProps {
   onChooseFolder: () => void;
   onWatch: () => void;
   canWatch: boolean;
+  /** Offered once there are enough photos to spell the name. */
+  spell?: { word: string; on: boolean; toggle: () => void } | undefined;
 }
 
 /**
@@ -87,12 +89,12 @@ export function TopBar(props: TopBarProps) {
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
       </nav>
-      <Gear />
+      <Gear spell={props.spell} />
     </header>
   );
 }
 
-function Gear() {
+function Gear({ spell }: { spell: TopBarProps['spell'] }) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -127,6 +129,20 @@ function Gear() {
         >
           {light === 'lamp' ? 'Daylight' : 'Lamp light'}
         </button>
+        {spell ? (
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={spell.on}
+            className="menu-item menu-item--check"
+            onClick={() => {
+              setOpen(false);
+              spell.toggle();
+            }}
+          >
+            {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
+          </button>
+        ) : null}
       </Popover>
     </div>
   );
