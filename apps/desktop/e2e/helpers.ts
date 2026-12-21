@@ -4,7 +4,8 @@ import { expect, type Page } from '@playwright/test';
 export async function openStandInBox(page: Page, count: number): Promise<void> {
   await page.goto(`/?standins=${count}`);
   await expect(page.locator('.table')).toBeVisible();
-  await expect(page.getByText('Adding photos…')).toBeVisible({ timeout: 30_000 });
+  // The stand-ins are drawn before they are added; without a graphics card that takes a while.
+  await expect(page.getByText('Adding photos…')).toBeVisible({ timeout: 30_000 + count * 250 });
   await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 280_000 });
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeEnabled();
   // The sample notes are written just after the photos land.

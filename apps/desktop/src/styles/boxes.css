@@ -1,0 +1,640 @@
+/*
+ * The boxes screen: shoe boxes standing on the family table, seen from a chair beside it. Each box is
+ * built from real faces in 3D, lit by the same light as the table, with its name on a strip of
+ * masking tape. The lid of a new box comes up to ask who it is for.
+ */
+
+.boxes-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* The room beyond the far edge of the table. */
+  background: #1a110a;
+  --ink-board: #2b2016;
+}
+
+/* ---- The table, in perspective ----------------------------------------------------------------- */
+
+.desk {
+  position: absolute;
+  inset: 0;
+  perspective: 2100px;
+  perspective-origin: 50% 24%;
+}
+
+.desk-plane {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.desk-wood {
+  position: absolute;
+  background-color: #6b4a2f;
+  background-position: center;
+}
+
+/* Far across the table the light gives out, and the boards fade into the room. */
+.desk-far {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 10, 4, 0.94) 0%,
+    rgba(18, 10, 4, 0.7) 12%,
+    rgba(18, 10, 4, 0.28) 30%,
+    rgba(18, 10, 4, 0) 46%
+  );
+}
+
+/* Daylight from a window to the left: warm across the near table, falling off to the right. */
+.boxes-screen--day .table-light {
+  background-image:
+    var(--grain, none),
+    radial-gradient(
+      ellipse 74% 96% at 0% 60%,
+      rgba(255, 234, 200, 0.24) 0%,
+      rgba(255, 234, 200, 0.08) 48%,
+      rgba(255, 234, 200, 0) 76%
+    ),
+    linear-gradient(90deg, rgba(14, 7, 2, 0) 42%, rgba(14, 7, 2, 0.26) 100%),
+    radial-gradient(
+      ellipse 90% 84% at 46% 58%,
+      rgba(14, 7, 2, 0) 48%,
+      rgba(14, 7, 2, 0.3) 80%,
+      rgba(14, 7, 2, 0.62) 100%
+    );
+  background-size:
+    192px 192px,
+    auto,
+    auto,
+    auto;
+}
+
+/* Lamp light: one warm pool over the boxes; the room falls into dark around it. */
+.boxes-screen--lamp .table-light {
+  background-image:
+    var(--grain, none),
+    radial-gradient(
+      ellipse 48% 54% at 50% 60%,
+      rgba(255, 192, 112, 0.16) 0%,
+      rgba(255, 180, 100, 0.05) 50%,
+      rgba(255, 180, 100, 0) 74%
+    ),
+    radial-gradient(
+      ellipse 66% 70% at 50% 60%,
+      rgba(8, 4, 1, 0) 32%,
+      rgba(8, 4, 1, 0.5) 66%,
+      rgba(5, 2, 0, 0.86) 100%
+    );
+  background-size:
+    192px 192px,
+    auto,
+    auto;
+}
+
+.boxes-heading {
+  position: absolute;
+  top: 36px;
+  left: 48px;
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 34px;
+  color: #f3e6d2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* ---- A shoe box --------------------------------------------------------------------------------- */
+
+.shoebox {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  /* How much each side of the box turns from the light (0 = full light). */
+  --shade-top: 0;
+  --shade-front: 0.27;
+  --shade-left: 0.06;
+  --shade-right: 0.46;
+}
+.boxes-screen--lamp .shoebox {
+  --shade-front: 0.22;
+  --shade-left: 0.32;
+  --shade-right: 0.32;
+}
+
+.sb-face {
+  position: absolute;
+  backface-visibility: hidden;
+  background-size: 384px 384px;
+  background-blend-mode: overlay;
+}
+/* The light on each face, laid over everything on it, tape included. */
+.sb-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* On the table: a tight dark line where the box meets the wood, a soft pool, and its cast shadow. */
+.sb-shadow {
+  border-radius: 3px;
+  box-shadow:
+    0 0 1.5px 1px rgba(12, 6, 1, 0.66),
+    0 0 14px 4px rgba(12, 6, 1, 0.3),
+    calc(var(--shadow-x) * 0.35) calc(var(--shadow-y) * 0.35) 10px 1px rgba(12, 6, 1, 0.42),
+    var(--shadow-x) var(--shadow-y) 34px 4px rgba(12, 6, 1, 0.5);
+  transition: box-shadow 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.boxes-screen--lamp .sb-shadow {
+  box-shadow:
+    0 0 1.5px 1px rgba(10, 5, 0, 0.66),
+    0 0 22px 7px rgba(10, 5, 0, 0.4),
+    var(--shadow-x) var(--shadow-y) 40px 8px rgba(10, 5, 0, 0.36);
+}
+
+/* Where the keyboard is: a warm glow on the table around the box. */
+.sb-ring {
+  border-radius: 16px;
+  border: 2px solid transparent;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.shoebox:focus-visible .sb-ring {
+  border-color: rgba(236, 160, 118, 0.95);
+  box-shadow: 0 0 22px rgba(236, 160, 118, 0.4);
+}
+
+/* Lid top: lit from the window, its edges a little worn. */
+.sb-lid-top {
+  border-radius: 1.5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 240, 0.2),
+    inset 0 0 0 2.5px rgba(255, 250, 240, 0.05),
+    inset 0 0 26px rgba(30, 16, 4, 0.1);
+}
+.sb-lid-top::after {
+  background: linear-gradient(
+    108deg,
+    rgba(255, 248, 232, 0.26) 0%,
+    rgba(255, 248, 232, 0.07) 36%,
+    rgba(20, 10, 2, 0) 58%,
+    rgba(20, 10, 2, 0.16) 100%
+  );
+}
+.boxes-screen--lamp .sb-lid-top::after {
+  background: radial-gradient(
+    ellipse 90% 90% at 50% 70%,
+    rgba(255, 214, 150, 0.16),
+    rgba(20, 10, 2, 0.1) 100%
+  );
+}
+
+/* The lid's lip: a fold along its top edge catches the light; its bottom edge is a hard line. */
+.sb-lip {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.28),
+    inset 0 -1px 0 rgba(10, 5, 0, 0.3);
+}
+.sb-lip.sb-front::after {
+  background: rgba(20, 10, 2, var(--shade-front));
+}
+.sb-lip.sb-left::after {
+  background: rgba(20, 10, 2, var(--shade-left));
+}
+.sb-lip.sb-right::after {
+  background: rgba(20, 10, 2, var(--shade-right));
+}
+
+/* The body: shaded under the lid's lip, and darker where it meets the table. */
+.sb-side {
+  --under-lip: linear-gradient(
+    180deg,
+    transparent 31px,
+    rgba(12, 6, 1, 0.5) 32px,
+    rgba(12, 6, 1, 0.16) 38px,
+    rgba(12, 6, 1, 0) 50px
+  );
+  --at-table: linear-gradient(0deg, rgba(12, 6, 1, 0.3), rgba(12, 6, 1, 0) 18px);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 250, 240, 0.1),
+    inset -1px 0 0 rgba(10, 5, 0, 0.12);
+}
+.shoebox--open .sb-side {
+  --under-lip: linear-gradient(transparent, transparent);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 240, 0.32),
+    inset 1px 0 0 rgba(255, 250, 240, 0.1);
+}
+.sb-side.sb-front::after {
+  background: var(--under-lip), var(--at-table), rgba(20, 10, 2, var(--shade-front));
+}
+.sb-side.sb-left::after {
+  background: var(--under-lip), var(--at-table), rgba(20, 10, 2, var(--shade-left));
+}
+.sb-side.sb-right::after {
+  background: var(--under-lip), var(--at-table), rgba(20, 10, 2, var(--shade-right));
+}
+
+/* Inside the box, out of the light; deeper is darker. */
+.sb-inner::after {
+  background: linear-gradient(0deg, rgba(12, 6, 1, 0.42), rgba(12, 6, 1, 0.08) 80%);
+}
+.sb-inner-back::after {
+  background:
+    linear-gradient(0deg, rgba(12, 6, 1, 0.4), rgba(12, 6, 1, 0) 70%), rgba(20, 10, 2, 0.16);
+}
+.sb-inner-left::after {
+  background:
+    linear-gradient(0deg, rgba(12, 6, 1, 0.42), rgba(12, 6, 1, 0) 80%), rgba(20, 10, 2, 0.36);
+}
+.sb-inner-right::after {
+  background:
+    linear-gradient(0deg, rgba(12, 6, 1, 0.36), rgba(12, 6, 1, 0) 80%), rgba(20, 10, 2, 0.08);
+}
+.sb-floor::after {
+  background:
+    radial-gradient(ellipse 80% 90% at 54% 60%, rgba(12, 6, 1, 0.12), rgba(12, 6, 1, 0.46) 100%),
+    linear-gradient(180deg, rgba(12, 6, 1, 0.3), rgba(12, 6, 1, 0) 40%);
+}
+/* The cut edge of the board along the open top: paler than its faces. */
+.sb-rim::after {
+  background: rgba(255, 246, 230, 0.34);
+}
+
+/* A full box: its photos lying loose inside, seen when the lid lifts. */
+.sb-print {
+  position: absolute;
+  width: 74%;
+  height: 80%;
+  padding: 5px;
+  background: #f1ebdf;
+  box-shadow:
+    0 0.5px 1px rgba(10, 5, 0, 0.4),
+    0 2px 6px rgba(10, 5, 0, 0.25);
+}
+.sb-print::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: linear-gradient(160deg, #b9b2a2, #8c8473);
+}
+.sb-print--top::before {
+  display: none;
+}
+.sb-print img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Under the lid it is dim, darker towards the back. */
+.sb-contents::after {
+  background: linear-gradient(180deg, rgba(10, 5, 0, 0.5), rgba(10, 5, 0, 0.18));
+}
+
+/* A print caught under the lid, hanging down the front. */
+.sb-peek-sheet {
+  pointer-events: none;
+}
+.sb-peek {
+  position: absolute;
+  width: 112px;
+  height: 84px;
+  padding: 5px;
+  background: #f7f2e8;
+  transform-origin: 50% 0;
+  box-shadow:
+    0 0.5px 1px rgba(10, 5, 0, 0.45),
+    0 3px 6px rgba(10, 5, 0, 0.2);
+}
+.sb-peek img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sb-peek::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* The lid's lip shades the top of the print where it comes out from under it. */
+  background:
+    linear-gradient(
+      180deg,
+      rgba(10, 5, 0, 0.55) 22px,
+      rgba(10, 5, 0, 0.16) 28px,
+      rgba(10, 5, 0, 0) 40px
+    ),
+    rgba(20, 10, 2, var(--shade-front));
+}
+
+/* Pencil on the lid: how many photos are inside. */
+.sb-pencil {
+  position: absolute;
+  right: 22px;
+  bottom: 16px;
+  font-family: "Ink Free", "Segoe Print", var(--hand);
+  font-size: 23px;
+  line-height: 1;
+  color: rgba(44, 38, 32, 0.6);
+  white-space: nowrap;
+}
+.shoebox--dark .sb-pencil {
+  color: rgba(236, 228, 214, 0.5);
+}
+
+/* ---- Lifting the lid ---------------------------------------------------------------------------- */
+
+.sb-lid {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  /* It hinges on its back edge, as a lid does when you lift its front with a finger. */
+  transform-origin: 50% -5px;
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.shoebox:hover .sb-lid,
+.shoebox:focus-visible .sb-lid {
+  transform: translateZ(6px) rotateX(5.5deg);
+}
+.shoebox:hover .sb-shadow,
+.shoebox:focus-visible .sb-shadow {
+  box-shadow:
+    0 0 1.5px 1px rgba(12, 6, 1, 0.62),
+    0 0 16px 5px rgba(12, 6, 1, 0.32),
+    calc(var(--shadow-x) * 0.4) calc(var(--shadow-y) * 0.4) 12px 2px rgba(12, 6, 1, 0.42),
+    var(--shadow-x) var(--shadow-y) 38px 6px rgba(12, 6, 1, 0.52);
+}
+.shoebox.shoebox--opening .sb-lid {
+  transform: translateZ(190px) translateY(-24px) rotateX(-8deg);
+  transition: transform 430ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* A new, empty box: its lid pushed back, the inside showing; it slides back further to the hand. */
+.shoebox.shoebox--open .sb-lid {
+  transform: translate3d(10px, -82px, 0);
+}
+.shoebox.shoebox--open:hover .sb-lid,
+.shoebox.shoebox--open:focus-visible .sb-lid {
+  transform: translate3d(10px, -98px, 0);
+}
+
+/* ---- Masking tape ------------------------------------------------------------------------------- */
+
+.tape {
+  position: absolute;
+  height: 40px;
+  filter: drop-shadow(0 0.7px 0.6px rgba(20, 10, 0, 0.32));
+}
+.tape-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(229, 214, 178, 0.9);
+  background-size: 256px 96px;
+  background-blend-mode: overlay;
+}
+/* The long edges of the tape: a touch lighter where they lift, a touch darker under them. */
+.tape-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0,
+    rgba(255, 255, 255, 0) 3px,
+    rgba(0, 0, 0, 0) calc(100% - 3px),
+    rgba(40, 24, 8, 0.1) 100%
+  );
+}
+.tape-ink {
+  position: relative;
+  font-family: "Ink Free", "Segoe Print", var(--hand);
+  line-height: 1;
+  white-space: nowrap;
+  color: #1d1a18;
+  -webkit-text-stroke: 0.55px #1d1a18;
+  text-shadow: 0 0 0.8px rgba(29, 26, 24, 0.5);
+  opacity: 0.94;
+}
+
+/* ---- The lid of a new box ----------------------------------------------------------------------- */
+
+.lid-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(
+    ellipse 70% 70% at 50% 54%,
+    rgba(14, 8, 3, 0.42),
+    rgba(14, 8, 3, 0.78)
+  );
+  animation: scrim-in 280ms ease-out;
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lid {
+  position: relative;
+  width: min(680px, 100%);
+  padding: 40px 48px 30px;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: var(--ink-board);
+  background-size: 384px 384px;
+  background-blend-mode: overlay;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 240, 0.2),
+    inset 0 0 50px rgba(40, 22, 6, 0.2),
+    0 2px 0 #94704a,
+    0 4px 0 #7c5d3c,
+    0 5px 2px rgba(10, 5, 0, 0.3),
+    0 30px 70px rgba(10, 5, 0, 0.6);
+  animation: lid-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Light across the lid, from the window. */
+.lid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 250, 238, 0.2) 0%,
+    rgba(255, 250, 238, 0.04) 42%,
+    rgba(20, 10, 2, 0.1) 100%
+  );
+}
+.lid > * {
+  position: relative;
+}
+@keyframes lid-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+
+.lid-question {
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 400;
+}
+
+/* The name goes on a fresh strip of tape, in marker. */
+.lid-tape {
+  margin: 0 -10px 2px -6px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 0 30px;
+  transform: rotate(-1deg);
+  filter: drop-shadow(0 1px 0.8px rgba(20, 10, 0, 0.3));
+}
+.lid-tape-strip {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(231, 217, 183, 0.97);
+  background-size: 256px 96px;
+  background-blend-mode: overlay;
+}
+.lid-tape-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0,
+    rgba(255, 255, 255, 0) 4px,
+    rgba(0, 0, 0, 0) calc(100% - 4px),
+    rgba(40, 24, 8, 0.12) 100%
+  );
+}
+.lid-name {
+  position: relative;
+  width: 100%;
+  border: none;
+  border-bottom: 1.5px solid rgba(43, 32, 22, 0.16);
+  background: transparent;
+  font-family: "Ink Free", "Segoe Print", var(--hand);
+  font-size: 44px;
+  line-height: 1.15;
+  padding: 2px 2px 4px;
+  outline: none;
+  color: #1d1a18;
+  caret-color: #1d1a18;
+  -webkit-text-stroke: 0.5px #1d1a18;
+}
+.lid-name:focus,
+.lid-name:focus-visible {
+  outline: none;
+  border-bottom-color: var(--terracotta);
+}
+
+.lid-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.lid-label {
+  font-size: 15px;
+  font-weight: 550;
+  color: rgba(43, 32, 22, 0.88);
+  min-width: 110px;
+}
+.lid-occasions {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+}
+.chip--board {
+  border-color: rgba(43, 32, 22, 0.34);
+  color: var(--ink-board);
+  background: rgba(255, 248, 236, 0.1);
+}
+.chip--board:hover {
+  background: rgba(255, 248, 236, 0.24);
+}
+.chip--board.chip--on,
+.chip--board.chip--on:hover {
+  background: var(--ink-board);
+  border-color: var(--ink-board);
+  color: #f5e9d5;
+}
+.lid-date {
+  border: 1px solid rgba(43, 32, 22, 0.28);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 250, 241, 0.82);
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+.lid-hint {
+  font-size: 14px;
+  color: rgba(43, 32, 22, 0.78);
+}
+.lid-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+.button--board {
+  background: transparent;
+  color: var(--ink-board);
+}
+.button--board:hover {
+  background: rgba(43, 32, 22, 0.1);
+}
+.button--ink {
+  background: var(--ink-board);
+  color: #f6eada;
+}
+.button--ink:not(:disabled):hover {
+  background: #1a120b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-lid,
+  .sb-shadow,
+  .sb-ring {
+    transition: none;
+  }
+  .lid,
+  .lid-scrim {
+    animation: none;
+  }
+}

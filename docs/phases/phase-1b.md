@@ -1,6 +1,7 @@
 # Phase 1b — The keepsake in its own world, in a browser
 
-**Status:** proposed 2026-12-20, waiting for the owner's approval. No code until it is approved.
+**Status:** approved by the owner, 2026-12-20. Look check (1b.0): stills in
+[`docs/design/look-check/`](../design/look-check/README.md), waiting for the owner to pick and adjust.
 **Runs in:** a plain browser on this PC, like Phase 1. No Tauri, Rust or FFmpeg.
 **Why before Phase 2:** it changes what Watch is. That is easiest to settle while everything still runs in
 the browser, before Phase 2 builds the desktop shell around it.

@@ -10,8 +10,10 @@ app. A Party keepsake and a Remembrance keepsake are both made at the same table
 
 - **The table.** The main screen is the table top: worn wood, warm light from above. It fills nearly the
   whole window (at least 85%).
-- **The box.** Each project is a box of photos. The first screen shows your boxes, each with a name
-  written on the lid. Opening one picks up where you left off.
+- **The box.** Each project is a box of photos. The first screen shows your boxes as real shoe boxes
+  standing on the table, no two quite the same size or color, each with its name in marker on a strip
+  of masking tape on the front, and one of its photos caught under the lid. Lifting the lid shows the
+  photos inside; opening one picks up where you left off. A new box stands empty, its lid pushed back.
 - **Tipping it out.** Adding photos tips them out onto the table in a loose pile, each print at a small
   tilt (from a stored seed, so the table looks the same every time it opens). From there you sort them
   into piles, which become chapters.

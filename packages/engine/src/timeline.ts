@@ -1,5 +1,5 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
-import { type FlyPath, fitPose, flyPath, printPose, STAGE } from './camera.ts';
+import { type FlyPath, fitPose, flyPath, MAX_TILT_DEG, printPose, STAGE } from './camera.ts';
 import { type Easing, easingFor } from './easing.ts';
 import { clamp, smoothstep } from './math.ts';
 import { type Placement, placementBounds, placements, type Size, unionBounds } from './world.ts';
@@ -76,11 +76,21 @@ const MAX_DRIFT_SHARE = 0.22;
 /** Opening hold on the whole table before the first move. */
 const OPENING_SEC = 2.5;
 
+/** How the world is seen: how far the camera leans back when far away (see `lensFor`). */
+export interface CompileOptions {
+  maxTiltDeg?: number;
+}
+
 /**
  * Turns a project's camera stops into a timeline with absolute times. Pure and deterministic:
- * it reads only the project and the stage size.
+ * it reads only the project, the stage size and how the world is seen.
  */
-export function compile(project: Project, stage: Size = STAGE): Timeline {
+export function compile(
+  project: Project,
+  stage: Size = STAGE,
+  options: CompileOptions = {},
+): Timeline {
+  const tilt = options.maxTiltDeg ?? MAX_TILT_DEG;
   const place = placements(project);
   const chapterOrder = new Map(
     [...project.chapters].sort((a, b) => a.order - b.order).map((c, i) => [c.id, i]),
@@ -99,7 +109,7 @@ export function compile(project: Project, stage: Size = STAGE): Timeline {
     maxX: 960,
     maxY: 540,
   };
-  const overview = fitPose(all, stage, 0.86);
+  const overview = fitPose(all, stage, 0.86, 0, tilt);
 
   const groupBounds = (groupId: string) => {
     const ids = project.nodes.filter((n) => n.groupId === groupId).map((n) => n.id);
@@ -120,7 +130,7 @@ export function compile(project: Project, stage: Size = STAGE): Timeline {
       return p ? printPose(p, stage) : overview;
     }
     const b = groupBounds(t.groupId);
-    return b ? fitPose(b, stage, 0.8) : overview;
+    return b ? fitPose(b, stage, 0.8, 0, tilt) : overview;
   };
 
   const chapterOf = (s: Stop, fallback: number): number => {

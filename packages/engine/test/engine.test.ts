@@ -239,6 +239,33 @@ describe('the lens', () => {
     const wide = Math.max(...corners.map((c) => c.x)) - Math.min(...corners.map((c) => c.x));
     expect(wide / view.width).toBeGreaterThan(0.8);
   });
+
+  it('leans less in a flatter world, such as a page seen from above', () => {
+    expect(lensFor(0.02, view.height, 18).tiltDeg).toBeCloseTo(18, 6);
+    expect(lensFor(0.02, view.height, 0).tiltDeg).toBe(0);
+    // The same box, fitted for each world: each fit uses its own lean, and both keep it in view.
+    const b = { minX: -20000, minY: -6000, maxX: 20000, maxY: 6000 };
+    for (const tilt of [0, 18, MAX_TILT_DEG]) {
+      const fit = fitPose(b, view, 0.86, 0, tilt);
+      const lens = lensFor(fit.zoom, view.height, tilt);
+      for (const [x, y] of [
+        [b.minX, b.minY],
+        [b.maxX, b.maxY],
+      ]) {
+        const c = toPicture(fit, fit.zoom, lens, x as number, y as number);
+        expect(Math.abs(c.x)).toBeLessThanOrEqual(view.width / 2 + 1);
+        expect(Math.abs(c.y)).toBeLessThanOrEqual(view.height / 2 + 1);
+      }
+    }
+  });
+
+  it('compiles the same story for a flatter world, still the same every time', () => {
+    const project = sample();
+    const page = compile(project, STAGE, { maxTiltDeg: 18 });
+    const again = compile(project, STAGE, { maxTiltDeg: 18 });
+    for (let t = 0; t <= page.duration; t += 0.7) expect(seekTo(again, t)).toEqual(seekTo(page, t));
+    expect(page.stopTimes).toEqual(compile(project).stopTimes);
+  });
 });
 
 describe('prints in the story', () => {
