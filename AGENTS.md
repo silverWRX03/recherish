@@ -8,7 +8,7 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 Build only what `docs/phases/phase-1.md` describes: the Family Table in a browser. Every later phase
 needs its own plan in `docs/phases/`, approved by the owner, before any of its code is written. No
 `Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved. Phase 1b (the keepsake in its own world,
-`docs/phases/phase-1b.md`) is proposed and waiting for approval: no code for it yet.
+`docs/phases/phase-1b.md`) was approved 2026-12-20 and may be built too.
 
 ## Who this is for
 

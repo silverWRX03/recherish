@@ -6,10 +6,12 @@
 import { rng } from '@recherish/engine';
 
 const SIZE = 192;
-let url = '';
+const made = new Map<number, string>();
 
-export function grainTexture(): string {
-  if (url || typeof document === 'undefined') return url;
+/** The grain, at a strength (1 is the table's; bright paper wants less). */
+export function grainTexture(strength = 1): string {
+  const known = made.get(strength);
+  if (known !== undefined || typeof document === 'undefined') return known ?? '';
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -24,9 +26,10 @@ export function grainTexture(): string {
     img.data[i * 4] = v;
     img.data[i * 4 + 1] = v;
     img.data[i * 4 + 2] = v;
-    img.data[i * 4 + 3] = Math.round(r.next() * (light ? 20 : 24));
+    img.data[i * 4 + 3] = Math.round(r.next() * (light ? 20 : 24) * strength);
   }
   ctx.putImageData(img, 0, 0);
-  url = canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  made.set(strength, url);
   return url;
 }

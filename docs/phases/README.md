@@ -6,7 +6,7 @@ One file per phase, written and approved **before** coding that phase.
 |---|---|---|---|
 | 0 | TV test kit — which video files play on real TVs from USB (proposed) | `phase-0.md` | Not started |
 | 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; built, in review |
-| 1b | The keepsake in its own world: theme layouts, keepsake player, 2 themes (browser) | [`phase-1b.md`](phase-1b.md) | Proposed 2026-12-20, waiting for approval |
+| 1b | The keepsake in its own world: theme layouts, keepsake player, 2 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; started |
 | 2 | Tauri shell, Rust indexer, FFmpeg sidecar | — | — |
 | 2.5 | 1-click auto-builder, date tray, Party Mode | — | — |
 | 3 | Manual editor, back-of-photo studio, voice recording | — | — |

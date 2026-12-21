@@ -8,6 +8,7 @@
  * daylight are layers above the table, as in a room.
  */
 import { rng } from '@recherish/engine';
+import { smooth, tiledNoise } from './noise.ts';
 
 /** World units covered by one repeating tile of the table. A print's long edge is 360. */
 export const WOOD_TILE = { width: 3072, height: 2304 } as const;
@@ -29,32 +30,7 @@ function periodicNoise(
   label: string,
   tile: { width: number; height: number } = WOOD_TILE,
 ) {
-  const nx = Math.max(1, Math.round(tile.width / cellX));
-  const ny = Math.max(1, Math.round(tile.height / cellY));
-  const r = rng(SEED, label);
-  const lattice = new Float32Array(nx * ny);
-  for (let i = 0; i < lattice.length; i++) lattice[i] = r.next();
-  const sx = nx / tile.width;
-  const sy = ny / tile.height;
-  return (x: number, y: number) => {
-    const gx = x * sx;
-    const gy = y * sy;
-    const xf = Math.floor(gx);
-    const yf = Math.floor(gy);
-    const fx = gx - xf;
-    const fy = gy - yf;
-    const x0 = ((xf % nx) + nx) % nx;
-    const y0 = ((yf % ny) + ny) % ny;
-    const x1 = (x0 + 1) % nx;
-    const y1 = (y0 + 1) % ny;
-    const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
-    const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-    const a = lattice[y0 * nx + x0] as number;
-    const b = lattice[y0 * nx + x1] as number;
-    const c = lattice[y1 * nx + x0] as number;
-    const d = lattice[y1 * nx + x1] as number;
-    return a + (b - a) * ux + (c - a + (a - b + d - c) * ux) * uy;
-  };
+  return tiledNoise(SEED, cellX, cellY, label, tile);
 }
 
 /** Smooth noise along one axis that does not need to wrap (ring spacing). */
@@ -71,11 +47,6 @@ function noise1(label: string, size = 4096) {
     return a + (b - a) * u;
   };
 }
-
-const smooth = (e0: number, e1: number, x: number) => {
-  const t = Math.min(Math.max((x - e0) / (e1 - e0), 0), 1);
-  return t * t * (3 - 2 * t);
-};
 
 interface Board {
   top: number;
@@ -147,7 +118,7 @@ function boards(): Board[] {
 }
 
 /** Light raking across the table from up and to the left, as from a window: it shows the relief. */
-const LIGHT = (() => {
+export const LIGHT = (() => {
   const [x, y, z] = [-0.42, -0.52, 0.74];
   const n = Math.hypot(x, y, z);
   return [x / n, y / n, z / n] as const;

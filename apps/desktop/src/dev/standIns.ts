@@ -184,48 +184,71 @@ const SCENES: Record<Shot['kind'], { sky: [string, string]; ground: string; floo
 
 async function draw(s: Shot, index: number, w: number, h: number): Promise<Blob> {
   const r = rng(index, 'stand-in');
-  const c = new OffscreenCanvas(w, h);
-  const ctx = c.getContext('2d') as OffscreenCanvasRenderingContext2D;
   const scene = SCENES[s.kind];
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  const floorY = h * scene.floor;
+  const indoors = s.kind === 'before' || s.kind === 'birthday' || s.kind === 'home';
+  const sunLeft = r.next() < 0.5;
+
+  // 1. The place behind the people, softened as a lens focused on them would soften it.
+  const back = new OffscreenCanvas(w, h);
+  const b = back.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  const sky = b.createLinearGradient(0, 0, 0, floorY);
   sky.addColorStop(0, scene.sky[0]);
   sky.addColorStop(1, scene.sky[1]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  const floorY = h * scene.floor;
-  ctx.fillStyle = scene.ground;
-  ctx.fillRect(0, floorY, w, h - floorY);
-
+  b.fillStyle = sky;
+  b.fillRect(0, 0, w, floorY);
+  const ground = b.createLinearGradient(0, floorY, 0, h);
+  ground.addColorStop(0, scene.ground);
+  ground.addColorStop(1, shade(scene.ground, -0.18));
+  b.fillStyle = ground;
+  b.fillRect(0, floorY, w, h - floorY);
   if (s.kind === 'beach') {
-    ctx.fillStyle = '#6fa3c4';
-    ctx.fillRect(0, floorY - h * 0.06, w, h * 0.06);
+    b.fillStyle = '#6fa3c4';
+    b.fillRect(0, floorY - h * 0.06, w, h * 0.06);
   }
   if (s.kind === 'park' || s.kind === 'school') {
-    for (let i = 0; i < 3; i++)
-      tree(ctx, r.range(0.05, 0.95) * w, floorY, h * r.range(0.28, 0.4), r);
+    for (let i = 0; i < 4; i++)
+      tree(b, r.range(0.02, 0.98) * w, floorY, h * r.range(0.26, 0.42), r);
   }
   if (s.kind === 'school') {
-    ctx.fillStyle = '#b06b4f';
-    ctx.fillRect(w * 0.58, floorY - h * 0.34, w * 0.36, h * 0.34);
-    ctx.fillStyle = '#f2e6d6';
+    b.fillStyle = '#b06b4f';
+    b.fillRect(w * 0.58, floorY - h * 0.34, w * 0.36, h * 0.34);
+    b.fillStyle = '#f2e6d6';
     for (let i = 0; i < 4; i++)
-      ctx.fillRect(w * (0.61 + i * 0.08), floorY - h * 0.27, w * 0.04, h * 0.07);
+      b.fillRect(w * (0.61 + i * 0.08), floorY - h * 0.27, w * 0.04, h * 0.07);
   }
+  if (indoors) {
+    // A window on the far wall, bright with daylight.
+    const wx = w * r.range(0.08, 0.6);
+    const win = b.createLinearGradient(0, h * 0.12, 0, h * 0.5);
+    win.addColorStop(0, 'rgba(255,250,236,0.9)');
+    win.addColorStop(1, 'rgba(240,232,214,0.7)');
+    b.fillStyle = win;
+    b.fillRect(wx, h * 0.12, w * 0.22, h * 0.36);
+  }
+
+  const c = new OffscreenCanvas(w, h);
+  const ctx = c.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  ctx.filter = `blur(${(h * 0.0055).toFixed(1)}px)`;
+  ctx.drawImage(back, 0, 0);
+  ctx.filter = 'none';
   if (s.kind === 'snow') {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    // Falling snow, near and soft.
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (let i = 0; i < 70; i++) {
       ctx.beginPath();
       ctx.arc(r.next() * w, r.next() * floorY, r.range(2, 6), 0, Math.PI * 2);
       ctx.fill();
     }
   }
+
+  // 2. The people, in focus, standing on the ground (each casts a soft shadow).
+  const light = { fromLeft: sunLeft };
   if (s.kind === 'before') {
-    // Two grown-ups, close together.
-    person(ctx, w * 0.42, floorY, h * 0.55, '#6d7f99', r);
-    person(ctx, w * 0.58, floorY, h * 0.5, '#a5675a', r);
+    person(ctx, w * 0.42, floorY, h * 0.55, '#6d7f99', r, light);
+    person(ctx, w * 0.58, floorY, h * 0.5, '#a5675a', r, light);
   } else {
-    // A grown-up nearby now and then, and Emma, a little taller every year.
-    if (r.next() < 0.45) person(ctx, w * r.range(0.15, 0.3), floorY, h * 0.56, '#6d7f99', r);
+    if (r.next() < 0.45) person(ctx, w * r.range(0.15, 0.3), floorY, h * 0.56, '#6d7f99', r, light);
     const childH = h * (0.16 + Math.min(s.age, 18) * 0.022);
     person(
       ctx,
@@ -234,12 +257,57 @@ async function draw(s: Shot, index: number, w: number, h: number): Promise<Blob>
       childH,
       ['#c0704e', '#7a9a6b', '#d4a24c', '#6c87a8'][s.age % 4] as string,
       r,
+      light,
     );
   }
   if (s.kind === 'birthday') cake(ctx, w * 0.72, floorY + h * 0.02, w * 0.16, Math.max(1, s.age));
 
-  // A soft vignette and grain, so it reads as a photo.
-  const v = ctx.createRadialGradient(
+  // 3. The light of the moment: low sun outdoors, a warm lamp or window light inside.
+  const sx = sunLeft ? w * 0.05 : w * 0.95;
+  const sun = ctx.createRadialGradient(sx, h * 0.05, 0, sx, h * 0.05, Math.max(w, h) * 0.9);
+  sun.addColorStop(0, indoors ? 'rgba(255,214,160,0.36)' : 'rgba(255,236,200,0.3)');
+  sun.addColorStop(0.5, indoors ? 'rgba(255,200,140,0.1)' : 'rgba(255,230,190,0.1)');
+  sun.addColorStop(1, 'rgba(255,220,180,0)');
+  ctx.globalCompositeOperation = 'screen';
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 4. The camera of the day: film before about 2011, early digital after, then today's phones.
+  const year = s.date.getFullYear();
+  const era = year < 2011 ? 'film' : year < 2017 ? 'early' : 'phone';
+  const out = new OffscreenCanvas(w, h);
+  const o = out.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  o.filter =
+    era === 'film'
+      ? 'sepia(0.16) saturate(0.92) contrast(1.02) brightness(1.03)'
+      : era === 'early'
+        ? 'saturate(1.08) contrast(1.1) brightness(1.01)'
+        : 'saturate(1.14) contrast(1.08)';
+  o.drawImage(c, 0, 0);
+  o.filter = 'none';
+  if (era === 'film') {
+    // Faded blacks and a warm cast, as old prints have.
+    o.globalCompositeOperation = 'screen';
+    o.fillStyle = 'rgba(40,30,24,0.2)';
+    o.fillRect(0, 0, w, h);
+    o.globalCompositeOperation = 'soft-light';
+    o.fillStyle = 'rgba(255,196,132,0.3)';
+    o.fillRect(0, 0, w, h);
+  } else if (era === 'early') {
+    o.globalCompositeOperation = 'soft-light';
+    o.fillStyle = 'rgba(150,185,230,0.22)';
+    o.fillRect(0, 0, w, h);
+  }
+  o.globalCompositeOperation = 'overlay';
+  o.globalAlpha = era === 'film' ? 0.3 : era === 'early' ? 0.18 : 0.1;
+  o.fillStyle = o.createPattern(grainTile(), 'repeat') as CanvasPattern;
+  o.fillRect(0, 0, w, h);
+  o.globalAlpha = 1;
+  o.globalCompositeOperation = 'source-over';
+
+  // 5. The lens: a little darker towards the corners.
+  const v = o.createRadialGradient(
     w / 2,
     h / 2,
     Math.min(w, h) * 0.35,
@@ -248,16 +316,46 @@ async function draw(s: Shot, index: number, w: number, h: number): Promise<Blob>
     Math.max(w, h) * 0.75,
   );
   v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, 'rgba(40,25,10,0.28)');
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, w, h);
+  v.addColorStop(1, 'rgba(40,25,10,0.24)');
+  o.fillStyle = v;
+  o.fillRect(0, 0, w, h);
 
-  ctx.font = `600 ${Math.round(h * 0.03)}px "Plus Jakarta Sans Variable", sans-serif`;
-  ctx.fillStyle = 'rgba(35,31,27,0.55)';
+  o.font = `600 ${Math.round(h * 0.03)}px "Plus Jakarta Sans Variable", sans-serif`;
+  o.fillStyle = 'rgba(35,31,27,0.55)';
   const label =
     s.kind === 'before' ? 'Stand-in photo · before Emma' : `Stand-in photo · Emma, age ${s.age}`;
-  ctx.fillText(label, w * 0.04, h * 0.95);
-  return c.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+  o.fillText(label, w * 0.04, h * 0.95);
+  return out.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+}
+
+let grain: OffscreenCanvas | null = null;
+/** Film grain, made once: grey speckle that the overlay turns into light and dark. */
+function grainTile(): OffscreenCanvas {
+  if (grain) return grain;
+  const size = 256;
+  grain = new OffscreenCanvas(size, size);
+  const g = grain.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  const img = g.createImageData(size, size);
+  const r = rng(7, 'film grain');
+  for (let i = 0; i < size * size; i++) {
+    const v = 128 + (r.next() + r.next() + r.next() - 1.5) * 90;
+    img.data[i * 4] = v;
+    img.data[i * 4 + 1] = v;
+    img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return grain;
+}
+
+/** A color a little lighter (amount > 0) or darker (amount < 0). */
+function shade(hex: string, amount: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const ch = (v: number) =>
+    Math.round(amount >= 0 ? v + (255 - v) * amount : v * (1 + amount))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
 function person(
@@ -267,21 +365,41 @@ function person(
   height: number,
   color: string,
   r: ReturnType<typeof rng>,
+  light: { fromLeft: boolean },
 ) {
   const head = height * 0.17;
   const bodyW = height * 0.3;
-  ctx.fillStyle = color;
-  roundRect(
-    ctx,
-    x - bodyW / 2,
-    floor - height + head * 1.9,
-    bodyW,
-    height - head * 1.9,
-    bodyW * 0.35,
-  );
-  ctx.fillStyle = ['#e9c3a0', '#c99a74', '#8d5f43', '#f0d2b4'][Math.floor(r.next() * 4)] as string;
+  // A soft shadow on the ground.
+  ctx.save();
+  ctx.filter = `blur(${(height * 0.03).toFixed(1)}px)`;
+  ctx.fillStyle = 'rgba(30,20,10,0.35)';
   ctx.beginPath();
-  ctx.arc(x, floor - height + head, head, 0, Math.PI * 2);
+  const lean = (light.fromLeft ? 1 : -1) * bodyW * 0.35;
+  ctx.ellipse(x + lean, floor, bodyW * 0.85, bodyW * 0.16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // Clothes, lit from the side the sun is on.
+  const top = floor - height + head * 1.9;
+  const lit = ctx.createLinearGradient(x - bodyW / 2, 0, x + bodyW / 2, 0);
+  lit.addColorStop(light.fromLeft ? 0 : 1, shade(color, 0.16));
+  lit.addColorStop(light.fromLeft ? 1 : 0, shade(color, -0.22));
+  ctx.fillStyle = lit;
+  roundRect(ctx, x - bodyW / 2, top, bodyW, height - head * 1.9, bodyW * 0.35);
+  // A face, lit the same way, and hair.
+  const skin = ['#e9c3a0', '#c99a74', '#8d5f43', '#f0d2b4'][Math.floor(r.next() * 4)] as string;
+  const hy = floor - height + head;
+  const fx = x + (light.fromLeft ? -0.35 : 0.35) * head;
+  const face = ctx.createRadialGradient(fx, hy - head * 0.3, head * 0.1, x, hy, head * 1.05);
+  face.addColorStop(0, shade(skin, 0.14));
+  face.addColorStop(1, shade(skin, -0.2));
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.arc(x, hy, head, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ['#3b2a20', '#6b4a2f', '#a07a4c', '#2a2220'][Math.floor(r.next() * 4)] as string;
+  ctx.beginPath();
+  ctx.arc(x, hy, head * 1.02, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.closePath();
   ctx.fill();
 }
 

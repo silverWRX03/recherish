@@ -1,11 +1,15 @@
 /**
- * The table top as pictures the browser can show: the wood from `wood.ts` at several sizes, each half
- * the one before. A rough small version is ready at once; the full one arrives from a worker a moment
- * later. Light is not part of the wood: see the light layers in `table.css`.
+ * Surfaces as pictures the browser can show: the table's wood (`wood.ts`) or a sheet of paper
+ * (`paper.ts`), each at several sizes, each half the one before. A rough small version is ready at
+ * once; the full one arrives from a worker a moment later. Light is not part of a surface: see the
+ * light layers in `table.css`.
  */
 import { useSyncExternalStore } from 'react';
+import { PAPER_PX, PAPER_TILE, paintPaper } from './paper.ts';
+import type { SurfaceKind } from './surface.worker.ts';
 import { paintWood, WOOD_PX, WOOD_TILE } from './wood.ts';
 
+export type { SurfaceKind };
 export type Light = 'day' | 'lamp';
 
 /**
@@ -14,87 +18,137 @@ export type Light = 'day' | 'lamp';
  */
 export const TILE_WORLD = { width: WOOD_TILE.width * 2, height: WOOD_TILE.height * 2 } as const;
 
-export interface Wood {
+export interface Surface {
+  kind: SurfaceKind;
   /** Picture URLs, finest first. Each level is half the size of the one before. */
   levels: readonly string[];
   /** Pixel width of the finest level. */
   finestWidth: number;
-  /** Close-up detail to lay over the wood when the camera is near (empty until painted). */
+  /** World units one tile of the surface covers. */
+  tileWorld: { width: number; height: number };
+  /** Close-up detail to lay over the surface when the camera is near (empty if none, or not yet). */
   detail: string;
-  /** The full table has been painted. */
+  /** The full surface has been painted. */
   ready: boolean;
 }
+/** The table's surface. */
+export type Wood = Surface;
 
 const LEVELS = 6;
-let wood: Wood = { levels: [], finestWidth: WOOD_PX.width, detail: '', ready: false };
-const listeners = new Set<() => void>();
-let started = false;
+const SPEC: Record<
+  SurfaceKind,
+  {
+    px: { width: number; height: number };
+    tileWorld: { width: number; height: number };
+    paint: (w: number, h: number) => Uint8ClampedArray;
+  }
+> = {
+  wood: { px: WOOD_PX, tileWorld: TILE_WORLD, paint: paintWood },
+  paper: { px: PAPER_PX, tileWorld: PAPER_TILE, paint: paintPaper },
+};
+
+interface Store {
+  surface: Surface;
+  started: boolean;
+  listeners: Set<() => void>;
+}
+const stores: Record<SurfaceKind, Store> = {
+  wood: blank('wood'),
+  paper: blank('paper'),
+};
 /** Kept so the browser keeps the pictures unpacked. */
 const decoded: HTMLImageElement[] = [];
 
-function quickWood(): string {
-  // A small version painted at once, shown until the full table is ready.
-  const w = WOOD_PX.width / 16;
-  const h = WOOD_PX.height / 16;
+function blank(kind: SurfaceKind): Store {
+  const spec = SPEC[kind];
+  return {
+    surface: {
+      kind,
+      levels: [],
+      finestWidth: spec.px.width,
+      tileWorld: spec.tileWorld,
+      detail: '',
+      ready: false,
+    },
+    started: false,
+    listeners: new Set(),
+  };
+}
+
+function quick(kind: SurfaceKind): string {
+  // A small version painted at once, shown until the full surface is ready.
+  const { px, paint } = SPEC[kind];
+  const w = px.width / 16;
+  const h = px.height / 16;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(paintWood(w, h)), w, h), 0, 0);
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(paint(w, h)), w, h), 0, 0);
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
-function start() {
-  if (started || typeof window === 'undefined') return;
-  started = true;
-  const quick = quickWood();
-  wood = {
-    levels: Array.from({ length: LEVELS }, () => quick),
-    finestWidth: WOOD_PX.width,
-    detail: '',
-    ready: false,
-  };
-  const worker = new Worker(new URL('./wood.worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = async (e: MessageEvent<{ levels: Blob[]; detail: Blob }>) => {
+function start(kind: SurfaceKind) {
+  const store = stores[kind];
+  if (store.started || typeof window === 'undefined') return;
+  store.started = true;
+  const q = quick(kind);
+  store.surface = { ...store.surface, levels: Array.from({ length: LEVELS }, () => q) };
+  const worker = new Worker(new URL('./surface.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = async (e: MessageEvent<{ levels: Blob[]; detail: Blob | null }>) => {
     worker.terminate();
     const levels = e.data.levels.map((b) => URL.createObjectURL(b));
-    const detail = URL.createObjectURL(e.data.detail);
+    const detail = e.data.detail ? URL.createObjectURL(e.data.detail) : '';
     // Unpack every size before the first is shown, and keep them unpacked, so moving between
     // sizes as the camera travels never waits on a picture.
     await Promise.all(
-      [...levels, detail].map((url) => {
+      [...levels, ...(detail ? [detail] : [])].map((url) => {
         const img = new Image();
         img.src = url;
         decoded.push(img);
         return img.decode().catch(() => undefined);
       }),
     );
-    wood = { levels, finestWidth: WOOD_PX.width, detail, ready: true };
-    for (const l of listeners) l();
+    store.surface = { ...store.surface, levels, detail, ready: true };
+    for (const l of store.listeners) l();
   };
-  worker.postMessage('paint');
+  worker.postMessage(kind);
 }
 
-function subscribe(fn: () => void) {
-  start();
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+const subscribers: Record<SurfaceKind, (fn: () => void) => () => void> = {
+  wood: (fn) => subscribe('wood', fn),
+  paper: (fn) => subscribe('paper', fn),
+};
+const getters: Record<SurfaceKind, () => Surface> = {
+  wood: () => current('wood'),
+  paper: () => current('paper'),
+};
+
+function subscribe(kind: SurfaceKind, fn: () => void) {
+  start(kind);
+  stores[kind].listeners.add(fn);
+  return () => stores[kind].listeners.delete(fn);
 }
 
-function current(): Wood {
-  start();
-  return wood;
+function current(kind: SurfaceKind): Surface {
+  start(kind);
+  return stores[kind].surface;
 }
 
-/** The table top, at every size. Re-renders once when the full table is ready. */
-export function useWood(): Wood {
-  return useSyncExternalStore(subscribe, current, current);
+/** A surface, at every size. Re-renders once when the full surface is ready. */
+export function useSurface(kind: SurfaceKind): Surface {
+  return useSyncExternalStore(subscribers[kind], getters[kind], getters[kind]);
 }
 
-/** For tests: whether the full table has been painted. */
+/** The table's wood, at every size. */
+export function useWood(): Surface {
+  return useSurface('wood');
+}
+
+/** For tests: whether the table's wood has been painted. */
 export function woodReady(): boolean {
-  return wood.ready;
+  return stores.wood.surface.ready;
 }
 
 /**
@@ -102,7 +156,10 @@ export function woodReady(): boolean {
  * one to blend in: the browser never has to shrink a picture by more than half, so the grain stays
  * calm instead of shimmering as the camera moves.
  */
-export function woodLevels(w: Wood, tilePx: number): { fine: number; coarse: number; mix: number } {
+export function woodLevels(
+  w: Surface,
+  tilePx: number,
+): { fine: number; coarse: number; mix: number } {
   const last = w.levels.length - 1;
   const lf = Math.log2(w.finestWidth / Math.max(tilePx, 1));
   if (lf <= 0) return { fine: 0, coarse: 0, mix: 0 };
@@ -113,10 +170,10 @@ export function woodLevels(w: Wood, tilePx: number): { fine: number; coarse: num
 }
 
 /**
- * How much close-up detail to lay over the wood, for a tile drawn `tilePx` device pixels wide: none
- * while the wood picture holds enough on its own, all of it once the picture is being enlarged.
+ * How much close-up detail to lay over the surface, for a tile drawn `tilePx` device pixels wide:
+ * none while the picture holds enough on its own, all of it once the picture is being enlarged.
  */
-export function woodDetail(w: Wood, tilePx: number): number {
+export function woodDetail(w: Surface, tilePx: number): number {
   if (!w.detail) return 0;
   const enlarged = tilePx / w.finestWidth;
   const t = Math.min(Math.max((enlarged - 1.2) / (2.6 - 1.2), 0), 1);

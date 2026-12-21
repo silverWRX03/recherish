@@ -11,10 +11,12 @@ import {
 } from '@recherish/engine';
 import type { Back, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Confetti } from './Confetti.tsx';
 import { grainTexture } from './grain.ts';
 import { type Arrival, Print } from './Print.tsx';
-import { type Light, TILE_WORLD, useWood, woodDetail, woodLevels } from './surface.ts';
+import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
+import { WORLDS, type World } from './worlds.ts';
 import './table.css';
 
 /** How the wood was last drawn: at which zoom, around which point, and how large. */
@@ -32,6 +34,13 @@ export interface TableProps {
   camera: Pose;
   mode: TableMode;
   light: Light;
+  /** The world the prints lie in: the family table (the default), or a page. */
+  world?: World;
+  /**
+   * On a page: a line lettered under everything, such as the years the story spans. (Until layouts
+   * place their own words, Phase 1b.3.)
+   */
+  caption?: string;
   /** Watch: the picture is framed for this stage and scaled to fit the window. */
   stage?: Size;
   /** Watch: per-print lift and turn from seekTo. */
@@ -67,8 +76,8 @@ function pictureHeight(viewport: Size, stage?: Size): number {
   return stage.height * Math.min(viewport.width / stage.width, viewport.height / stage.height);
 }
 
-export function lensOf(zoom: number, viewport: Size, stage?: Size): Lens {
-  return lensFor(zoom, pictureHeight(viewport, stage));
+export function lensOf(zoom: number, viewport: Size, stage?: Size, maxTiltDeg?: number): Lens {
+  return lensFor(zoom, pictureHeight(viewport, stage), maxTiltDeg);
 }
 
 /** The point of the table under a point of the window. */
@@ -109,7 +118,8 @@ export function Table(props: TableProps) {
 
   const zoom = effectiveZoom(camera, viewport, stage);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  const wood = useWood();
+  const world = WORLDS[props.world ?? 'table'];
+  const wood = useSurface(world.surface);
 
   // Only prints near the view are drawn (virtualized DOM).
   const bounds = useMemo(() => {
@@ -118,7 +128,7 @@ export function Table(props: TableProps) {
     return m;
   }, [placements]);
 
-  const lens = lensOf(zoom, viewport, stage);
+  const lens = lensOf(zoom, viewport, stage, world.maxTiltDeg);
   const tilt = lens.tiltDeg;
   // What the window sees of the table: its corners, traced back through the lens.
   const hwv = viewport.width / 2;
@@ -141,6 +151,21 @@ export function Table(props: TableProps) {
     minY: seenMinY - padY,
     maxY: seenMaxY + padY,
   };
+
+  // Everything laid out, as one box: the page's caption is lettered beneath it.
+  const whole = useMemo(() => {
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const b of bounds.values()) {
+      minX = Math.min(minX, b.minX);
+      minY = Math.min(minY, b.minY);
+      maxX = Math.max(maxX, b.maxX);
+      maxY = Math.max(maxY, b.maxY);
+    }
+    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+  }, [bounds]);
 
   const chapterInfo = useMemo(
     () => new Map(project.chapters.map((c) => [c.id, c])),
@@ -450,8 +475,8 @@ export function Table(props: TableProps) {
   }
   // Remembered for the next frame (the same inputs always give the same drawing).
   woodDrawing.current = drawn;
-  const tileW = TILE_WORLD.width * drawn.zoom;
-  const tileH = TILE_WORLD.height * drawn.zoom;
+  const tileW = wood.tileWorld.width * drawn.zoom;
+  const tileH = wood.tileWorld.height * drawn.zoom;
   const stretch = zoom / drawn.zoom;
   const slideX = (drawn.x - camera.x) * zoom;
   const slideY = (drawn.y - camera.y) * zoom;
@@ -470,12 +495,12 @@ export function Table(props: TableProps) {
   // The wood at the size closest to how it is shown, blended with the next size down.
   const lv = woodLevels(wood, tileW * dpr);
   const detail = woodDetail(wood, tileW * dpr);
-  const depth = tilt / 34;
+  const depth = world.maxTiltDeg > 0 ? tilt / world.maxTiltDeg : 0;
 
   return (
     <div
       ref={viewportRef}
-      className={`table table--${mode} table--${light}${props.glide ? ' table--glide' : ''}${
+      className={`table table--${mode} table--${light} table--world-${props.world ?? 'table'}${props.glide ? ' table--glide' : ''}${
         editing && moving ? ' table--moving' : ''
       }`}
       onPointerDown={onPointerDown}
@@ -523,6 +548,19 @@ export function Table(props: TableProps) {
       </div>
       <div className="table-plane" style={{ transform: planeTransform }}>
         <div className="table-world" style={{ transform: worldTransform }}>
+          {world.confetti ? <Confetti view={view} zoom={zoom} /> : null}
+          {props.caption && whole && props.world === 'page' ? (
+            <div
+              className="page-caption"
+              style={{
+                left: (whole.minX + whole.maxX) / 2,
+                top: whole.maxY + (whole.maxY - whole.minY) * 0.16,
+                fontSize: (whole.maxX - whole.minX) * 0.03,
+              }}
+            >
+              {props.caption}
+            </div>
+          ) : null}
           {visible.map((n) => {
             const p = placements.get(n.id) as Placement;
             const state = frameNodes?.[n.id];
@@ -554,7 +592,10 @@ export function Table(props: TableProps) {
       </div>
       {/* The far side of the table: further from the lamp, and out of the lens's focus. */}
       <div className="table-far" style={{ opacity: depth }} />
-      <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
+      <div
+        className="table-light"
+        style={{ ['--grain' as string]: `url(${grainTexture(world.grain)})` }}
+      />
       {mode === 'watch' ? (
         <div className="table-horizon" style={{ opacity: props.horizon ?? 0 }} />
       ) : null}

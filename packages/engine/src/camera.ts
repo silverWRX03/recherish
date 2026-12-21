@@ -23,11 +23,14 @@ export interface Lens {
   distance: number;
 }
 
-/** The lens for a zoom (picture pixels per world unit) on a picture this many pixels high. */
-export function lensFor(zoomPx: number, pictureHeight: number): Lens {
+/**
+ * The lens for a zoom (picture pixels per world unit) on a picture this many pixels high. A world
+ * can lean less, or not at all (`maxTiltDeg`): a table is seen from a chair, a page from above.
+ */
+export function lensFor(zoomPx: number, pictureHeight: number, maxTiltDeg = MAX_TILT_DEG): Lens {
   const printShare = (PRINT_LONG_EDGE * zoomPx) / Math.max(pictureHeight, 1);
   const near = smoothstep(Math.log(0.075), Math.log(0.42), Math.log(Math.max(printShare, 1e-9)));
-  return { tiltDeg: MAX_TILT_DEG * (1 - near), distance: PERSPECTIVE * pictureHeight };
+  return { tiltDeg: maxTiltDeg * (1 - near), distance: PERSPECTIVE * pictureHeight };
 }
 
 /** Where a world point lands on the picture (relative to its center), and how much it is enlarged. */
@@ -68,7 +71,13 @@ export function fromPicture(
 }
 
 /** A pose that fits a box of the world on the stage, with room around it, as the lens sees it. */
-export function fitPose(b: Bounds, stage: Size, fill = 0.82, rotationDeg = 0): Pose {
+export function fitPose(
+  b: Bounds,
+  stage: Size,
+  fill = 0.82,
+  rotationDeg = 0,
+  maxTiltDeg = MAX_TILT_DEG,
+): Pose {
   const w = Math.max(b.maxX - b.minX, 1);
   const h = Math.max(b.maxY - b.minY, 1);
   let pose: Pose = {
@@ -79,7 +88,7 @@ export function fitPose(b: Bounds, stage: Size, fill = 0.82, rotationDeg = 0): P
   };
   // Leaning back makes the near side bigger and the far side smaller: refit until it sits right.
   for (let i = 0; i < 6; i++) {
-    const lens = lensFor(pose.zoom, stage.height);
+    const lens = lensFor(pose.zoom, stage.height, maxTiltDeg);
     if (lens.tiltDeg < 0.01) break;
     const pts = [
       [b.minX, b.minY],

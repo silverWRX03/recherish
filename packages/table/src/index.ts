@@ -2,7 +2,10 @@ export { grainTexture } from './grain.ts';
 export { type Arrival, Print, type PrintProps } from './Print.tsx';
 export {
   type Light,
+  type Surface,
+  type SurfaceKind,
   TILE_WORLD,
+  useSurface,
   useWood,
   type Wood,
   woodDetail,
@@ -10,3 +13,4 @@ export {
   woodReady,
 } from './surface.ts';
 export { effectiveZoom, screenToWorld, Table, type TableMode, type TableProps } from './Table.tsx';
+export { WORLDS, type World, type WorldSpec } from './worlds.ts';
