@@ -1,0 +1,23 @@
+name: Idea
+description: Suggest something that would make a keepsake better
+labels: [idea]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: What moment are you trying to create?
+      description: Describe it from the family's side, not the feature's.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: checkboxes
+    id: surface
+    attributes:
+      label: Where should it live?
+      options:
+        - label: On the main table (must stay simple for a non-technical parent)
+        - label: In a theme
+        - label: Settings → Advanced

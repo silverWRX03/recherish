@@ -1,0 +1,441 @@
+# Decision log
+
+Decisions already made come from `docs/recherish-antigravity-spec.json` and from planning sessions.
+Open items are grouped by the phase they block. When one is settled, move it to **Decided** with a date
+and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning is long).
+
+## Decided
+
+| # | Decision | Instead of | Why |
+|---|---|---|---|
+| 1 | Virtualized DOM + CSS 3D spatial viewport | tldraw | tldraw needs a commercial license to remove its watermark |
+| 2 | Virtualized DOM + CSS 3D | Konva / `<canvas>` | Inline `<video>` and crisp click-to-edit captions drift on canvas overlays |
+| 3 | Custom bezier/spring math + Motion (MIT) | GSAP | GSAP's license is neither open source nor GPL-compatible |
+| 4 | Rust `cpal` mic recording on desktop | Browser MediaRecorder | No codec drift across Windows machines or webview permission quirks |
+| 5 | React + TypeScript + Vite | Angular | Lighter, better with 60 fps animation tooling |
+| 6 | DOM + CSS 3D as the universal renderer | HTML-in-Canvas | Not supported in Safari/iOS or Firefox |
+| 7 | Windows-first (Tauri v2 + WebView2) | macOS at launch | One FFmpeg sidecar, no notarization cost yet; core stays portable |
+| 8 | Windows desktop only — no phone app, no phone-to-PC transfer (2026-12-20) | Mobile companion PWA with Wi-Fi sync | Never in the intended scope (added by an earlier AI draft); keeps v1 focused |
+| 9 | License: GNU GPL v3, GPL-3.0-or-later (2026-12-20) | Apache-2.0 / MIT | Recherish and every derivative stay free and open; no closed-source copies. Also allows libx264 and aubio |
+| 10 | Imported photos, videos and music are copied into the project folder (2026-12-20) | Pointing at original locations | The project is a self-contained box that survives moved or deleted folders and moves to another PC on a USB stick |
+| 11 | Themes are a core feature: pre-made themes for every kind of moment (celebration, party, remembrance, ...), built so people can add their own later (2026-12-20) | One fixed look | Keepsakes range from joyful to grieving; one look can't fit both |
+| 12 | Starter themes for now: Family Table, Celebration, Party, Golden Hour, Postcards, Remembrance; Late Night becomes the app's dark appearance (2026-12-20) | The spec's 5 "starter looks" | Covers the common occasions from party to memorial; can grow later (see TH3) |
+| 13 | The app has one look of its own: a shoebox of old photos on the family table, making something for someone you love. Keepsake themes never change it (2026-12-20) | The app taking on each theme, or a generic editor look | The app should feel like the moment of making it; themes are for the room the keepsake is shown in. Brief: `docs/design/family-table.md` |
+| 14 | Projects are called "boxes" on screen: "Boxes" in the top bar, "New box", "Open box" (2026-12-20) | "Projects" | Fits the shoebox on the family table; code and developer docs keep "project" (`project.json`) |
+| 15 | A keepsake is a zooming presentation across one big canvas, not a slideshow, and can open or end with a reveal: a name made of photos, or the whole keepsake turning out to be the dot of an i (2026-12-20) | One photo after another | Zooming reads well on a TV, keeps every photo in its place, and the reveal gives the moment people remember. Brief: `docs/design/how-it-plays.md` |
+| 16 | Home movies play inside the keepsake as equals to photos, with their own sound, from any old format a family has (2026-12-20) | Photos only, or short phone clips only | Old tapes and camcorder clips hold voices and moments no photo has |
+| 17 | Each theme ships a few royalty-free songs, CC0 only (2026-12-20) | Families bringing their own music files | Most families stream music and own no files they can put in a video; a keepsake should have music on the first night (TH5). CC0 because a keepsake never shows credits (#18) |
+| 18 | Recherish's name never appears in a keepsake: no credit, logo or link, not after the ending, not in the file's details (2026-12-20) | A quiet "Made with Recherish" line after the ending | The keepsake belongs to the family's moment, and Recherish never stands in its way. People who love it will ask, and friends will tell friends |
+
+## Open — TV playback (start here)
+
+Most guests will only ever see the TV version, so this is where a keepsake succeeds or fails.
+
+**T1. The TV file recipe.** Proposal, to be confirmed by the test kit (T6):
+- Video: H.264 via libx264, 1920×1080, 30 fps constant, 8-bit 4:2:0, progressive. Profile Main or High at Level 4.0 (the spec defaults to Main@4.0).
+- Color: convert with the BT.709 matrix and tag the file BT.709, limited (TV) range. Without this, colors look washed out or slightly shifted on TVs.
+- Audio: AAC-LC, 48 kHz, stereo, 192 kbps.
+- Container: `.mp4` with the index at the front of the file (`+faststart`).
+- Bitrate around 10 Mbps (about 75 MB per minute). Alternative to test: quality-based encoding with a
+  ceiling of about 12 Mbps, which spends far less on calm photo stretches and more on home movies.
+
+**T2. The USB stick.** Many TVs only read FAT32 reliably; exFAT and NTFS support varies by brand and age.
+FAT32 caps each file at 4 GB. That limit depends on length, not on whether movies are included: the TV
+video is re-made at a steady rate, so a minute of home movie costs about the same as a minute of photos
+(about 75 MB at 10 Mbps), and the size of the original movie files doesn't matter. One FAT32 file holds
+about 55 minutes; most keepsakes run 5 to 20. The limit bites for very long keepsakes, the "about an
+hour" loop (T3), and any 4K version.
+- Quality-based encoding (T1) could stretch one file toward 80 to 100 minutes.
+- exFAT has no 4 GB limit, and sticks of 64 GB and up usually come formatted exFAT (Windows' own format
+  window won't offer FAT32 above 32 GB). Older and cheaper TVs may not read it. The test kit tries both.
+- Over the limit on FAT32: split at chapter turns into numbered files ("01 Emma - Part 1.mp4") that most
+  TVs play in order.
+- Recherish writes the stick itself: checks the format and free space, explains any problem in plain
+  words, writes a short plain filename at the top level, reads the file back to check it, then ejects the
+  stick and says "Safe to unplug". Formatting erases a stick, so if Recherish ever offers it, it needs a
+  clear confirm.
+
+**T3. Looping.** TVs differ: some repeat one file, some repeat a folder, some can't repeat at all.
+Options: an ending that flows back into the opening, plus an optional "about an hour" export that
+repeats the keepsake inside one file (staying under the FAT32 limit).
+
+**T4. Laptop + HDMI.** For a party, plugging the laptop into the TV and pressing Watch → Party Mode avoids
+file formats entirely and keeps voices and flips. Worth presenting as an equal option next to the USB stick.
+
+**T5. The back-of-photo moment belongs in the TV version.** The spec says the MP4 doesn't keep flips; that
+should mean *interactive* flips. Notes marked for playback should appear as a scripted flip — the photo
+turns over, the note shows, the voice plays, the music dips.
+
+**T6. TV test kit (proposed Phase 0).** Before any app code: about eight short test videos, each with
+different settings and its own settings printed on screen. Two of them test the hardest content: a slow
+pull-back over hundreds of tiny photos (R5), and an old tape capture (interlaced, 4:3, 25 fps) inside
+the 30 fps video (V2). Each TV gets the same files on a FAT32 stick and an exFAT stick, plus a folder of
+numbered parts to see whether it plays on to the next one. Put them on a USB stick and try them on every
+TV available (your own, family members', older sets). Record results in `docs/tv-compatibility.md`.
+This settles T1 and T2 with real data.
+
+**T7. Smooth motion at 30 fps.** Fast camera pans judder on TVs at 30 fps. Lively themes should get their
+energy from music-synced cuts, color, effects and zooms instead; the engine caps sideways camera speed
+in every theme. Zooming is the main camera move (Decided #15).
+
+**T8. Time to make the TV video.** Long keepsakes with home movies take a while to make: at 10 frames a
+second, a 20-minute keepsake (36,000 frames) takes an hour. Needs an honest time estimate before
+starting, keeping the PC awake, picking up where it left off after an interruption, and leaving the PC
+usable meanwhile. Early spike 2 (O11) gives the real speed.
+
+**T9. Try the TV first.** Save & Share can put a 20-second sample on the stick, so a family can check their
+TV days before the party instead of in front of the guests.
+
+## Open — themes
+
+**TH1. Three separate ideas.** The spec blends them; the schema should keep them apart.
+- **Occasion** — what the keepsake is about (graduation, memorial, ...). Sets the chapter rules and suggests a theme.
+- **Theme** — how the keepsake looks, moves and sounds. Can be changed any time.
+- **App appearance** — the app's own look (Decided #13): the family table by day, the same table under a
+  lamp at night. Light or dark is a per-person app setting, not part of the keepsake, so it doesn't belong
+  in `project.json`.
+
+**TH2. What a theme controls.** Proposal:
+- Look: colors, fonts, table surface, print style (white border, instant photo, torn edge, borderless), shadows, photo finish
+- Motion: how long photos hold, transition speed, camera style, how tightly cuts follow the music
+- Effects: chosen from a built-in library (confetti, bokeh lights, light leaks, petals, snow, sunbeam dust) and tuned with settings and the theme's own images
+- Words: title and chapter card styles, suggested wording
+- Ending: open horizon, gentle settle, big finish, or a reveal (R1)
+- Lettering: the font and style for a name made of photos (OFL fonts only)
+- Music: a mood, and optionally a few bundled tracks (TH5)
+
+**TH3. Starter set.** Accepted for now (Decided #12); each occasion suggests one, and any can be picked.
+
+| Theme | Feel | Suggested for |
+|---|---|---|
+| Family Table | warm, everyday; the app's own table carried into the keepsake | default, retirement |
+| Celebration | bright, confetti at chapter turns, upbeat | graduation, milestone birthday |
+| Party | bold, music-synced, built to loop on a TV | open houses, birthday parties |
+| Golden Hour | soft gold light, romantic, slower | anniversary |
+| Postcards | travel-worn paper, stamps, maps | family trip |
+| Remembrance | gentle light, long holds, quiet ending | memorial |
+
+The spec planned 5 "starter looks" including Kitchen Table and Late Night; Kitchen Table is renamed Family
+Table to match the app, and Late Night becomes the app's lamp-light appearance (TH1).
+
+**TH4. Themes people add.** A theme is a folder (or one file to share) holding `theme.json` plus images,
+fonts and optional music. See `themes/README.md`.
+- **No code inside a theme, ever.** Safe to share, and guaranteed to look the same in Watch, the TV video and the keepsake.
+- Added by dragging the file onto the app: no settings, no jargon.
+- Checked against a versioned theme format; a broken theme is turned away with a plain message.
+- Built-in themes use exactly the same format, so added themes are first-class.
+- Exports carry their theme inside, so a keepsake never depends on what's installed.
+- Every theme states its license: fonts SIL OFL; images and music CC0, because a keepsake never shows
+  credits (#18). This applies to themes people add too.
+- New kinds of effects arrive with app updates; themes pick and tune them.
+- A place to share themes (a gallery, or a GitHub repo of themes) comes later.
+
+**TH5. Music.** Decided (#17): each theme ships two or three royalty-free tracks, because most families
+stream music, own no files, and streamed songs can't be put into a video. Rules:
+- CC0 only. GPL lets anyone pass the app on, so "non-commercial" tracks don't fit, and CC BY would need a
+  credit line in the keepsake, which never shows credits (#18).
+- Many "free music" libraries allow use in videos but forbid handing out the files themselves, which is
+  what bundling them in an app does. Check each library's terms.
+- Avoid tracks registered with YouTube's Content ID: videos using them can get claimed or muted online
+  even though the music is free.
+- Good CC0 music is scarcer than CC BY. Worth asking a musician to write a small set for Recherish and
+  release it CC0.
+
+**TH6. A theme per export.** Since the theme is separate from the layout, one project could save a Party
+version for the TV at the open house and a gentler version as the keepsake for the graduate. Decide
+whether Save & Share offers this.
+
+**TH7. Where the theme picker lives.** Chosen at the start (the occasion suggests one), changed later from
+the gear menu, and possibly in Save & Share (TH6). Never a new top-bar button (no chrome creep).
+
+## Open — the app's look
+
+The direction is decided (#13, `docs/design/family-table.md`); these details are proposals.
+
+**A1. What you see while arranging.** Proposal: always the family table. The prints on it wear the chosen
+theme's print style (border, finish) so you get a feel for it; Watch shows the full theme. The
+alternative, the whole table turning into the theme while you work, would make the app look different
+every time and lose the shoebox feel.
+
+**A2. "Boxes" instead of "projects".** Decided (#14).
+
+**A3. "Who is it for?"** A new box asks one thing, written on its lid, and that name becomes the
+keepsake's title. Allow two or more names ("Mom and Dad") to match the `subjects` change in O2.
+
+## Open — the story (how the feeling moves)
+
+**ST1. Every occasion has an arc, not just a mood.** A graduation is not only a party. Raising a child
+from birth to 18 leaves a parent proud, happy, sad and scared all at once, and the keepsake should hold
+all of it. The theme sets the look; the occasion sets how the feeling moves over time. Graduation,
+proposal:
+- The early years: light and playful, holding a little longer on small faces.
+- The school years: building, the music picking up.
+- A quieter stretch near the end: fewer and slower photos, softer music, room for a voice. The letting go.
+- The open horizon: the camera drifts past the last photo into open space. What comes next, unwritten.
+Even the Party theme keeps the quiet turn, just shorter.
+
+**ST2. Moments that carry the feeling.** The auto-builder should know how to make these, and a parent
+should be able to make them by hand:
+- The flip-through: the same moment across the years (first day of school, every birthday, the height
+  marks on the doorframe), played one after another so they grow up in seconds.
+- Then and now: two prints side by side, years apart. A tiny hand holding a finger; the same hand on a
+  steering wheel.
+- Their little voice: a few seconds of a home movie from when they were small.
+- The everyday, not just milestones: the car seat, the messy kitchen, the bad haircut.
+- A last message: the parent's own voice on the back of the final photo. Short and plain is enough.
+
+**ST3. Help for someone who has never done this.** No wizards and no tip pop-ups, so the help lives in
+the work itself:
+- The auto-builder's first version already has the arc (ST1) and a flip-through or two (ST2).
+- The back of a blank photo shows a faint line, "What do you remember?", that disappears when you write.
+- One optional line on the box lid, their birthday, lets the auto-builder find each year's birthday
+  photos for a flip-through and name chapters by age ("Age 5").
+
+## Open — reveals (Decided #15)
+
+**R1. Which reveals in v1.** Proposal: a name made of photos (opening or ending) and the dot of the i
+(ending). Hearts, numbers and phrases come later.
+
+**R2. How a parent chooses.** One plain choice, never frame editing: the theme and occasion suggest a
+reveal, and it can be changed or turned off from the gear menu or in Save & Share. Never a top-bar button.
+
+**R3. Deep zoom.** The dot of the i can be a thousand times smaller than the word around it. Needs:
+- Zoom interpolated on a log scale, so a long pull-back feels steady instead of rushing at one end.
+- Positions computed relative to the camera, so precision doesn't break down at extreme zoom.
+- Several thumbnail sizes, down to tiny tiles for the far view, and nothing drawn that's under a pixel.
+- Crisp text and photos at both ends (early spike 4).
+
+**R4. Filling the letters.** The auto-builder fills each letter's outline (from the theme's font) with
+photos, seeded so it's the same every time. Chapters go to letters in reading order. Photos are cropped,
+never tinted. Needs a rule for too few photos (first name only, or suggest the dot of the i).
+
+**R5. Reveals on a TV.** A pull-back over hundreds of tiny photos is the hardest picture to encode:
+fine detail moving everywhere can shimmer or break into blocks at 10 Mbps. It's in the TV test kit (T6);
+fixes might be a slower reveal, pre-softened tiles, or a higher bitrate for that stretch.
+
+## Open — home movies (Decided #16)
+
+**V1. Picking the part.** "Pick the part" on the print: one strip of frames with start and end handles,
+no timeline. The auto-builder picks a short first part (length set by the theme). "Use another part"
+makes a second print from the same movie.
+
+**V2. Old and odd files.** The working copy must quietly handle:
+- Tape captures (VHS, Hi8, MiniDV) that are interlaced: remove the combing lines.
+- 4:3 and other shapes: shown as their own shape on the table, never stretched.
+- 25 and 50 fps (European tapes) inside a 30 fps TV video, with as little judder as possible.
+- iPhone HDR video: converted so it looks right on ordinary TVs, not washed out.
+- Sideways phone video: turned the right way using its rotation tag.
+- Variable frame rate phone video: made steady so sound stays in sync.
+- Camcorder folders (AVCHD `.MTS`) and home-burned DVD folders (`VIDEO_TS`). Copy-protected store-bought
+  discs are out of scope.
+
+**V3. Movies and the clock.** A playing video runs on its own clock, which invariant 1 forbids on the
+timeline. Proposal: in Watch, the engine's clock leads and videos follow it, nudged back if they drift;
+the export never plays video, it takes exact frames by time.
+
+**V4. Exact frames in the TV video.** The spec seeks a WebView2 `<video>` for every frame, but browsers
+don't always land on the exact frame. Alternative: FFmpeg decodes the chosen part and the exporter
+places those frames. Test together with O11.
+
+**V5. Movie sound.** A movie's own sound counts as a voice: music dips under it. Old tapes have hiss and
+uneven volume; even out loudness gently and automatically, and never cut voices.
+
+**V6. Disk space.** With copy-in (Decided #10), a box with an hour of camcorder video can pass 10 GB.
+Before copying, say how much space it needs in plain words; hard links (S1) help on the same drive.
+The keepsake folder carries only the chosen parts.
+
+## Open — getting photos onto the PC
+
+Recherish works from folders on the PC (Decided #8). Most family photos now live in Google Photos or
+iCloud, so getting them into a folder is the first real hurdle.
+
+**G1. No sign-ins in v1, but real help.** Recherish never signs in to Google or Apple. Instead, a short
+"Getting your photos" help with picture-by-picture steps for Google Photos, iCloud and Facebook, plus
+relatives (G7). Those websites change often, so the steps need an owner who keeps them current. Reached
+from the empty table and the gear menu, never the top bar.
+
+**G2. Drop the download as it comes.** Google Photos and iCloud.com hand out `.zip` files, and big
+downloads can come in several. Add Photos takes zip files directly and unpacks them into the box, so
+nobody needs to know how to unzip.
+
+**G3. Google Photos (the easier one).** Pick the person, make an album that adds that person's photos
+automatically, then "Download all" from the album menu on the website: one zip. To check: that it works
+for a people album, how big downloads split, and whether dates corrected in Google Photos survive.
+
+**G4. Apple (the harder one).** Picking a person (People & Pets) only works on the iPhone, iPad or Mac;
+as far as we can find, iCloud.com still has no People album. So the steps cross two devices: on the
+iPhone, open the person, select all, add to a new album; then on the PC, open that album on iCloud.com
+(or in iCloud for Windows) and download it.
+- Either download choice works: "Most Compatible" (ordinary photos and video) or "Highest Resolution"
+  (HEIC/HEVC, handled by O7).
+- Apple says Shared Albums on version 27 and later keep originals, but on older iPhones they shrink
+  photos to 2048 pixels and video to 720p. The steps should use a regular album, not a shared one.
+- iCloud for Windows' photo folder holds cloud-only placeholders (S4).
+
+**G5. Live Photos.** iPhone Live Photos arrive as a photo plus a short movie with the same name. Pair them
+instead of showing two prints; the print could come alive for a moment when the camera arrives. The theme
+decides. It's real footage, never generated.
+
+**G6. Duplicates.** Pulling from Google, iCloud and old folders brings the same photo two or three times.
+Find look-alikes and quietly put the best copy on the table; the others stay in the box, set aside.
+
+**G7. Photos from relatives.** No new code needed: relatives drop photos into a shared Google Drive or
+OneDrive folder, and on the PC it's just a folder to add from (cloud placeholders, S4, apply). The help
+(G1) explains it.
+
+## Open — license follow-ups
+
+**L1. Exported keepsakes.** Every exported HTML keepsake contains Recherish's player code. Under plain GPL,
+a family sharing their keepsake would technically be distributing GPL software (license notice, source
+offer). Fix: a short written exception saying exported keepsakes, including the player inside them, may be
+shared under any terms (like GCC's runtime exception), or license only `packages/keepsake` under MIT. As
+copyright holder this is your call. Leaning: the exception. Decided #18 makes this more pressing: no
+license notice may ever show on screen in a keepsake; any license text stays inside the player's files.
+
+**L2. The name.** GPL covers code, not names. Anyone may sell copies of GPL software, but a trademark policy
+(forks must use a different name and logo) stops someone selling it *as Recherish*. Start with a short
+`TRADEMARKS.md`; register the name later if it ever matters.
+
+**L3. Outside contributions.** If others contribute code, you can only relicense later (for example to sell
+a separate commercial license) if contributors sign an agreement (CLA). A lighter sign-off (DCO) doesn't
+give you that. Decide before accepting the first outside pull request.
+
+## Open — blocks Phase 1
+
+**O2. Schema cleanups before `schemaVersion: 1` is frozen.** Settled by `docs/phases/phase-1.md`
+(approved 2026-12-20); the list below is kept for the reasoning.
+- Voice-note visibility is stored three ways (`backOfPhoto.visibility`, `voiceovers[].includeInTvExport`, `voiceovers[].placement`). Pick one owner. Also decide: is "plays during live Auto-Flow" the same choice as "in the TV video", or two choices?
+- Two-way links (`backOfPhoto.voiceoverId` ↔ `voiceovers[].attachedNodeId`) can disagree. Keep one direction.
+- Camera stops are over-specified (`arriveAtSec` + `holdSec` + `transitionDurationSec` + `totalDurationSec`). Store durations, derive absolute times. Agents writing through MCP will otherwise create contradictions.
+- `chapters[].dateRange` is a display string. Store `startDate` / `endDate`; format for display.
+- `meta.subjectName` is singular; anniversaries have two people. Consider `subjects: string[]`.
+- Define the world coordinate unit and origin.
+- Auto-builder randomness (scatter) needs a stored seed so rebuilding is reproducible.
+- Asset paths: with copy-in (Decided #10) `originalPath` is relative to the project folder; thumbnails and proxies may move to a cache (S2).
+- Theme fields: store `occasion` and `themeId` (+ theme version) separately; drop `workspaceAtmosphere`, which is an app setting (TH1).
+- Groups inside groups: each group has its own position and scale, so a chapter can sit inside a letter (R3).
+- Home movie parts: start and end times on the print, several prints allowed from one movie file (V1).
+- Reveal settings: kind (name, dot of the i, none), the word, opening or ending (R1).
+- Story: an optional birthday for the person it's for; series (flip-throughs) and then-and-now pairs (ST2, ST3).
+
+**O3. Monorepo tooling.** Settled by `phase-1.md`: npm workspaces instead of pnpm (nothing extra to install), Vitest, Playwright on the installed Edge, Biome. Proposal: pnpm workspaces + Cargo workspace; Vitest for unit tests; Playwright for browser tests (including a determinism test: render `seekTo(t)` twice at random `t`, compare pixels).
+
+**O4. Where Motion is allowed.** Settled for Phase 1: not used at all; lift and flip are CSS transitions. Motion animations run on their own clock, which breaks `seekTo` purity. Proposal: everything on the playback timeline is computed by `packages/engine`; Motion is used only for editor micro-interactions (lift-on-drag, popovers, the flip in Explore).
+
+**O5. Safari testing from a Windows PC.** For the HTML keepsake on Macs and iPads: Playwright WebKit as a proxy, plus spot checks on a real device.
+
+## Open — blocks Phase 2
+
+**O7. HEIC decoding path.** HEIC files sit on many PCs. Options: FFmpeg's HEIF support, libheif (LGPL), or Windows' own image codecs (which depend on installed Store extensions). HEVC patent licensing is a gray area for open-source distribution; note it, don't block on it.
+
+**O8. Beat detection.** aubio (GPLv3) is now allowed, or write a small onset/tempo detector in Rust on PCM decoded by the FFmpeg sidecar. Pick whichever gives steadier results on real music.
+
+**O9. Schema in Rust.** Proposal: generate JSON Schema from Zod, commit it, validate in Rust with a JSON Schema crate; CI fails if the generated file is stale.
+
+**O10. Where the auto-builder runs.** Proposal: TypeScript (`packages/autobuilder`) — pure, testable in the Phase 1 browser prototype with mock data, no Rust round-trip.
+
+## Open — keeping projects safe (blocks Phase 2)
+
+**S1. Hard links (detail of Decided #10).** When source and project are on the same drive, an NTFS hard link
+gives a real copy at no extra disk space; deleting the source doesn't remove it from the project. Caveat:
+editing the source in place in another app would change the project's copy too. Default: plain copy, with
+hard links as a space saver.
+
+**S2. Precious vs. rebuildable files.** Precious: `project.json`, voice recordings, copied originals.
+Rebuildable: thumbnails, video proxies, beat maps. Proposal: rebuildable files live in a local cache
+(`%LOCALAPPDATA%\Recherish\cache\<projectId>`), not in the project folder, so they never get synced or
+backed up and can be deleted to free space.
+
+**S3. Default project location.** On many Windows 11 PCs, Documents and Pictures are quietly backed up by
+OneDrive. A project there means `project.json` syncing while it's being edited, and possible conflict
+copies. Options: default to `%USERPROFILE%\Recherish`, or allow OneDrive with safe saves (S7).
+
+**S4. Cloud-only files.** In OneDrive-backed folders, many files are placeholders; reading them (even just
+the date) downloads them. Adding a large folder could pull tens of GB. The importer must detect
+placeholders before opening them and ask first, in plain words.
+
+**S7. Safe saves.** Write `project.json` to a temp file and rename it into place, so a crash or a sync
+client never sees half a file. Keep a few rolling backups, since a parent can't repair a broken file by hand.
+
+**S8. Moving a project to another PC** (a sibling adding notes, a new laptop). With copy-in, the project
+folder is self-contained: copy it to a USB stick and open it.
+
+## Open — blocks Phase 4
+
+**O11. Capturing MP4 frames.** How frames come out of WebView2 (its capture API vs. bundling a headless Chromium, which is very large) and how fast. A 3-minute keepsake is 5,400 frames at 30 fps. Run a throughput spike early (during Phase 2).
+
+**O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
+
+**O13. Autoplay.** Browsers block sound until the first tap, so the keepsake needs a "tap to open" moment (a design opportunity: lifting the lid of a photo box). Desktop Party Mode can allow autoplay through WebView2 settings.
+
+**O14. Relatives on iPads.** The iOS Files app doesn't run a multi-file local website well. Options: single-file HTML (media inlined, large), or positioning the keepsake as "open on a computer" and the MP4 for everything else.
+
+## Open — getting it onto a parent's PC (blocks the first release)
+
+**D1. The "Windows protected your PC" warning.** Windows SmartScreen shows a scary blue screen for new,
+unsigned apps, and the way past it ("More info" → "Run anyway") is hidden. Many parents will stop right
+there. Options to check (terms and prices change, so confirm before choosing):
+- Publish through the Microsoft Store: Microsoft signs the app, and updates happen on their own. Check the Store's current terms for GPL apps and the bundled FFmpeg.
+- Free code signing for open-source projects (for example SignPath Foundation).
+- A paid signing certificate or Microsoft's own signing service.
+
+**D2. Updates.** Updates must be quiet: never a pop-up while someone is working or watching (no nagging).
+The Store does this itself; outside the Store, Tauri's updater with an update that waits for the next start.
+
+**D3. One-click install.** One installer, no extra downloads to explain. WebView2 is already on Windows 11
+and most Windows 10 PCs; the installer should handle the rest without questions.
+
+## Open — how people find it
+
+**W1. The keepsake is how people find Recherish.** There's no marketing plan, and there shouldn't need to
+be. Every keepsake shown at a party is seen by dozens of people, and the ones who are moved ask "how did
+you make that?" Nothing in the app is built for ads, tracking or social posting. It's built so that
+moment lands. The family tells them, and friends tell friends.
+
+**W2. No credit in the keepsake.** Decided (#18): Recherish's name never appears in a keepsake, not even
+a quiet line after the ending. Word of mouth is the only way people hear about it.
+
+**W3. A name people can find after hearing it once.** "Recherish", heard across a room, may be typed
+recharish, re-cherish or recherrish. With no credit in the keepsake (#18), a friend saying the name is the
+only way in, so it has to work spoken: point the common misspellings at the real site, and test it by
+saying the name to five people and asking them to type it.
+
+**W4. Nothing in the way.** Free, no account, a signed installer (D1), a first keepsake in under a minute,
+and a TV video that plays (T9). A keepsake that fails at the party is the one story that spreads the
+wrong way. Videos posted online keep their music because the bundled songs aren't claimed (TH5).
+
+**W5. Personal, from the maker.** A short letter from the maker, in their own words, in the app (gear →
+About) and on the website: why Recherish exists. The website is itself a keepsake, made with the
+keepsake player, not a marketing page. Its photos are the maker's own, with the family's consent, or
+license-clear.
+
+**W6. Protect the name.** When something spreads, copies with ads or malware follow. A trademark policy
+(L2), a signed installer (D1) and one official place to download it.
+
+## Open — product
+
+**O16. Memorial tone.** "Open horizon / stepping into what's next" lands differently at a memorial. Now handled by themes: the memorial occasion suggests Remembrance (TH3), with a gentle-settle ending by default.
+
+**O17. Name/folder.** The local folder is `recharish`; the repo slug is `recherish`. Rename before the first push.
+
+**O18. What is v0.1?** Define the smallest release a family could actually use (for example Phase 0 → 1 → 2 → 2.5 → 4, with notes but no voice), and push the MCP layer past it.
+
+## Parked (not now)
+
+- Phone-to-PC transfer of any kind, including phones over USB and Google Takeout archive import (2026-12-20).
+- Signing in to Google Photos or iCloud from inside Recherish. Google's photo picker needs a Google
+  sign-in, a registered app and likely Google's review; Apple has no public iCloud Photos API for Windows.
+  Revisit after v1 (2026-12-20).
+- O1 (license choice), O6 (LGPL encoder workaround) and O15 (phone sync) are closed by Decided #8 and #9.
+
+## Early spikes (small throwaway experiments)
+
+1. TV test kit on real TVs (T6) — first
+2. WebView2 frame-capture throughput at 1080p (O11)
+3. `file://` audio + ducking in Chrome, Edge, Firefox, Safari (O12)
+4. Text crispness when zoomed in: Chrome rasterizes `will-change: transform` layers at their starting scale, so captions can blur at high zoom. Test toggling `will-change` around camera moves.
+5. 500 nodes with LOD swapping at 60 fps on a mid-range laptop
+6. Deep zoom: a name made of 500 photos, zooming from the whole word to one face and back (1000× or
+   more), smooth at 60 fps and crisp at both ends (R3)
+7. Home movies and the clock: ten clips in a 3-minute Watch staying in step with `seekTo`, and exact
+   frames in the export (V3, V4)

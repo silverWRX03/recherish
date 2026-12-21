@@ -1,0 +1,62 @@
+# How a keepsake plays: zooming, reveals and home movies
+
+A keepsake is not a slideshow. It is one big world laid out like a table, and the camera travels across
+it, zooming in to a face and out to a whole chapter, past photos, home movies, notes and voices, each in
+its place. It's the zooming style Prezi made familiar; the app never uses that name.
+
+## One big world, not slides
+
+- **Everything has a place and a size.** Photos, home movies and notes sit on one canvas. The camera
+  moves between them: closer to see a face, farther to see a chapter.
+- **Zooming is the main move.** Zooming in and out reads well on a TV; fast side-to-side pans judder at
+  30 fps (T7). Lively themes zoom quicker and cut harder; gentle themes drift.
+- **Groups inside groups.** A chapter can sit inside a letter, and a whole keepsake can sit inside a dot.
+  That's what makes reveals possible.
+
+## Reveals
+
+Optional, and always one plain choice for the parent, never Prezi-style frame editing.
+
+1. **A name made of photos.** The keepsake opens on a word, usually the name from "Who is it for?",
+   lettered in the theme's font. As the camera moves in, the letters turn out to be made of photos. The
+   chapters live inside the letters in reading order: the E holds the baby years, the M school, and so on.
+   It can run the other way too: the last chapter pulls back until the whole name appears.
+2. **The dot of the i.** You watch the whole keepsake up close. At the end the camera pulls back, and
+   back, and everything you just watched turns out to be the dot of the i in their name. No i? The period
+   after the name, the 0 in "50", or a small heart.
+
+Later: other shapes, such as a heart, a number (18, 50, a class year) or a phrase ("Thank you", "Welcome
+home").
+
+**Rules for reveals**
+- Photos in the letters are cropped to fit, never recolored or tinted to make a picture. Faces stay whole
+  where possible. Crops are stored in `project.json`; originals are untouched.
+- Too few photos for a long name: use the first name only, or suggest the dot of the i instead. Photos
+  may repeat only where they're too small to tell apart.
+- The reveal fits the theme. Party: a quick zoom into the name on the beat. Remembrance: a slow, quiet
+  pull-back at the end.
+- It's the same reveal in Watch, the TV video and the keepsake folder. In the keepsake, guests can zoom
+  into the letters themselves and find every photo.
+
+## Home movies
+
+Home movies are equals to photos, not an add-on.
+
+- **On the table.** A home movie is a print that moves: a still frame with a small "film" label. It plays
+  silently when the pointer rests on it. It can be turned over for a note like any photo.
+- **Pick the part.** Home movies are long; a converted tape can run two hours. "Pick the part" works on
+  the print itself: a single strip of frames with a start and an end handle. No timeline. The auto-builder
+  picks a short part to begin with, and "Use another part" makes a second print from the same movie.
+- **In Watch.** The camera arrives, the part plays, and the camera waits for it to finish before moving
+  on. The movie's own sound plays, and the music dips under it, just as it does for a voice.
+- **Long parts are fine.** A chapter can be mostly one movie: the first dance, the school play.
+- **Zoomed out, they hold still.** Far away, movies show a still frame; only the ones up close play.
+- **Every kind of old file.** Families have tapes converted years ago, DVDs they burned, old phone clips
+  and new iPhone videos. Recherish quietly makes a smooth working copy of each, so nobody needs to know
+  what format anything is (details: V2 in the decision log).
+
+## In the saved keepsakes
+
+- **TV video:** the chosen parts are re-made to the TV recipe and mixed with the music and voices.
+- **Keepsake folder:** carries only the chosen parts, as copies any browser can play, so it stays a
+  sensible size.

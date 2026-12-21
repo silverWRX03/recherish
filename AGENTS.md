@@ -1,0 +1,122 @@
+# AGENTS.md — rules for every AI coding agent on Recherish
+
+Claude Code, Google Antigravity, Cursor and any other agent: read this before doing anything.
+Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decisions/README.md`.
+
+## Current stage: PHASE 1 (approved 2026-12-20)
+
+Build only what `docs/phases/phase-1.md` describes: the Family Table in a browser. Every later phase
+needs its own plan in `docs/phases/`, approved by the owner, before any of its code is written. No
+`Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved.
+
+## Who this is for
+
+A 0-tech parent at the kitchen table, late at night, who has never made anything like this and is
+feeling a lot at once: proud, happy, sad, scared. Every default screen is built for them. The app gives
+the story its shape (see "Open — the story" in the decision log) so they only have to bring the memories.
+Technical controls live only in **Settings → Advanced** (the "trapdoor") and the project folder.
+
+## Scope: Windows desktop only
+
+Recherish v1 is a Windows 10/11 desktop app. **There is no phone app, mobile PWA, or phone-to-PC sync.**
+Do not add one, plan one, or design features around one, even if older notes mention it. Recherish works
+from folders of photos, videos and music already on the PC (and the `.zip` files Google Photos and
+iCloud hand out), and copies what it imports into the project folder. It never signs in to Google or
+Apple in v1.
+
+## The feel — as important as any architecture rule
+
+Recherish holds graduation parties, birthdays, anniversaries, retirements and memorials. It must never
+feel like generic software. The feel has two layers.
+
+**1. The app itself — a shoebox of old photos on the family table.** Always the same, whatever the
+occasion or theme: someone going through old photos to make something for someone they love. Full brief:
+`docs/design/family-table.md`.
+
+- **The scene, not the chrome.** The table, the prints and the words carry the idea: boxes, piles,
+  turning a photo over to its back. Buttons and menus stay plain. No fake cardboard, wood-grain menus,
+  sticky notes or clip-art.
+- **The photos and voices are the hero.** The interface steps back; while watching, it disappears.
+- **Plain, warm words.** "Add a note", "Leave a message", "Watch". Projects are called **boxes** on screen. No hype, no exclamation marks, no emoji,
+  no marketing voice in the app's own screens.
+- **Never gamify or nag.** No streaks, badges, scores, "well done" confetti, percent-complete meters,
+  upsells or tip pop-ups.
+- **Respect the memories.** Never alter faces, never generate fake photos, never put AI-written words on a
+  photo unless the person chose them.
+- **Gentle errors.** Never blame the person; say what to do next in a few plain words.
+
+**2. The keepsake — its mood comes from the theme.** Themes range from a joyful party to a quiet memorial,
+and each one must fit its moment (see `themes/` and "Open — themes" in the decision log).
+
+- **Not a slideshow.** A keepsake is one big canvas the camera zooms across, with photos and home movies
+  in their places, and it can open or end with a reveal: a name made of photos, or the whole keepsake
+  turning out to be the dot of an i. Brief: `docs/design/how-it-plays.md`.
+- A Party or Celebration theme can be bright and full of energy: music-synced cuts, bold titles, confetti
+  at a chapter turn, a big finish.
+- A Remembrance theme is slow and soft: long holds, gentle light, quiet pauses, a calm ending.
+- Every theme feels made by hand: paper, light, texture. Never stock-template looks, clip-art or cheesy
+  transitions (3D cube spins, star wipes).
+- In every theme, holds are long enough to recognize a face, and voices always win over music. A home
+  movie's own sound counts as a voice.
+- **Never our name.** Recherish never puts its name, logo or a link anywhere in a keepsake: not on a
+  photo, not during the story, not after the ending, not in the file's details. The keepsake belongs to
+  the family's moment. People who love it will ask (Decided #18).
+- Energy comes from music, color, cuts, effects and zooms, not fast sideways pans (they judder on TVs at
+  30 fps).
+
+The tests: does this screen feel right to a parent at 11 pm with a box of old photos? Does this theme feel
+right in the room it was made for?
+
+## Architecture invariants
+
+1. **Determinism.** Live Auto-Flow and MP4 export are both driven by one pure function, `seekTo(seconds)`.
+   Same project + same `t` ⇒ same camera pose and node state. Nothing on the playback timeline may
+   depend on wall-clock time, `Math.random()` without a stored seed, or animation-library internal clocks.
+2. **Renderer.** Virtualized DOM + CSS 3D transforms. No `<canvas>` renderer, no tldraw, no Konva.
+   HTML-in-Canvas only as feature-detected polish, never required.
+3. **Originals are sacred.** Never modify or delete a user's original media. All edits (finishes, crops,
+   90° turns) are declarative in `project.json`.
+4. **Schema first.** `packages/schema` (Zod) is the single source of truth for `project.json`.
+   Rust validates against the generated JSON Schema. Every write — UI or agent — must validate.
+5. **Local-first.** No cloud storage, no accounts, no CDN fonts or scripts. The HTML keepsake must
+   work from `file://` (manifest inlined, relative media paths).
+6. **License: GNU GPL v3 (GPL-3.0-or-later).** Every dependency must be GPLv3-compatible: MIT, BSD,
+   Apache-2.0, LGPL, MPL-2.0 and GPLv3 are fine; GPLv2-only, non-commercial and proprietary code are not.
+   No GSAP, no tldraw. FFmpeg is a GPL build with libx264, run as a separate sidecar process.
+
+## UI hard rules (never do this)
+
+1. **No stock SaaS look** — no Tailwind blue/indigo, slate backgrounds, neon gradients, glass cards, KPI widgets, tables.
+2. **No chrome creep** — backend features never add buttons, badges, dots or panels to the top bar.
+3. **No sidebars or property inspectors** — no permanent panels with X/Y/Scale/Rotation inputs. Direct manipulation or a floating pill.
+4. **No walls of text** — buttons 1–2 words; empty states/confirmations 6–8 words max; no wizards or welcome modals.
+5. **No jargon on the surface** — outside Settings → Advanced never show: EXIF, HEIC, FFmpeg, H.264, JSON, MCP, Proxy, CORS, Keyframe, Shader, WebView, Codec.
+6. **No icon-only guessing** — every non-universal icon gets a 1–2 word label.
+7. **No multi-track timeline** — chapter navigation is clickable pills.
+8. **No unnecessary modals** — modals only for Save & Share choices and irreversible deletes.
+
+Layout: ≥ 85% of the window is open canvas. Top floating bar has at most 5 controls:
+Back/Boxes · Add Photos · Undo/Redo · **Watch** (terracotta pill) · Save & Share — plus one quiet gear icon.
+
+## UI Audit Gate (before merging any frontend work)
+
+- [ ] ≥ 85% open canvas, ≤ 5 top-bar controls
+- [ ] Zero surface jargon, zero chrome creep
+- [ ] Direct manipulation only — no inspectors, no NLE timeline
+- [ ] Warm Family Table look (the shoebox on the table), 1–2 word labels
+- [ ] App screens stay calm, warm and plain; keepsake themes fit their moment and never look generic
+
+## Repo map
+
+```
+apps/desktop      Family Table app (browser in Phase 1, Tauri v2 from Phase 2)
+packages/schema   project.json v1 Zod contract
+packages/engine   seekTo(t), camera + audio envelope math (pure TS)
+packages/table    Spatial viewport React components
+packages/themes   Theme engine: format, loader, seeded effects library
+themes/           Built-in themes (data only, same format people use for their own)
+packages/autobuilder  Deterministic 1-click builder
+packages/keepsake HTML keepsake player
+crates/*          Rust: indexer, beats, voice, export, mcp
+docs/             Spec, decisions, design briefs, phase plans
+```

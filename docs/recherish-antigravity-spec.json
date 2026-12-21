@@ -1,0 +1,646 @@
+{
+  "document_type": "recherish_canonical_specification_and_build_plan",
+  "schema_version": "2.2.0",
+  "generated_date": "2026-12-19",
+  "revised_date": "2026-12-20",
+  "target_consumer": "Google Antigravity (and compatible AI coding agents)",
+  "source_hygiene": {
+    "canonical_scope": "Consolidated from all canonical Recherish product, architecture, UI/guardrails, dual-export/MCP, and roadmap specifications. Revised 2026-12-20: Windows desktop only (phone features and Google Takeout import parked); license changed to GNU GPL v3; photos are copied into the project folder.",
+    "excluded_outdated_drafts": [
+      "Graduation 293032 — Product Planning Brief",
+      "Memory Conductor (earlier planning draft)"
+    ],
+    "superseded_decisions_do_not_use": [
+      {
+        "rejected": "tldraw SDK",
+        "replaced_by": "Virtualized DOM + CSS 3D Transform Spatial Viewport",
+        "reason": "Visible watermark requires commercial license, conflicting with the project's free and open-source (GPLv3) license."
+      },
+      {
+        "rejected": "Konva / react-konva",
+        "replaced_by": "Virtualized DOM + CSS 3D Transform Spatial Viewport",
+        "reason": "HTML5 <canvas> causes split-brain bugs with inline <video> playback and crisp click-to-edit captions (floating DOM overlays drift during pan/zoom)."
+      },
+      {
+        "rejected": "GSAP (default dependency)",
+        "replaced_by": "Custom MIT bezier/spring camera math + Motion (MIT)",
+        "reason": "Avoid non-OSI license contamination unless Webflow standard license terms are explicitly accepted."
+      },
+      {
+        "rejected": "Browser MediaRecorder API for desktop voiceover capture",
+        "replaced_by": "Native Rust cpal microphone recorder + WAV/Ogg writer",
+        "reason": "Eliminates codec drift across Windows machines and webview permission quirks."
+      },
+      {
+        "rejected": "Angular",
+        "replaced_by": "React + TypeScript (Vite)",
+        "reason": "Heavy zone-based change detection and weaker compatibility with 60fps canvas/animation tooling."
+      },
+      {
+        "rejected": "HTML-in-Canvas as universal production renderer",
+        "replaced_by": "Virtualized DOM + CSS 3D (universal production); HTML-in-Canvas restricted to Claude Desktop vibe prototyping or feature-detected Windows polish only",
+        "reason": "Unsupported in Safari/iOS and Firefox; would break portable interactive HTML keepsakes."
+      },
+      {
+        "rejected": "Mobile Companion PWA (couch dictation, QR-paired WebRTC Wi-Fi sync, Memory Pack .zip)",
+        "replaced_by": "Windows desktop only. Recherish works from folders of photos, videos and music already on the PC; phone-to-PC transfer is out of scope.",
+        "reason": "Not part of the owner's intended scope (added by an earlier AI drafting pass). Serverless phone-to-PC WebRTC signaling is unsolved and would bend the zero-cloud promise. Keeps v1 focused on the Windows Family Table."
+      },
+      {
+        "rejected": "Apache-2.0 / MIT license target",
+        "replaced_by": "GNU GPL v3 (GPL-3.0-or-later)",
+        "reason": "Owner wants Recherish and every derivative to stay free and open; nobody may ship a closed-source copy. Also permits the GPL libx264 encoder for the most TV-compatible MP4s."
+      }
+    ]
+  },
+  "project": {
+    "name": "Recherish",
+    "name_status": "Prototype Name (literally 'cherish again' — verified clear across GitHub, Apple App Store, and Google Play)",
+    "subtitle": "Local-First Interactive Photo & Voice Keepsakes",
+    "repository_slug": "recherish",
+    "optional_engine_credit": "Built on the open-source Conductor family ethos (local-first, parent-friendly, zero cloud lock-in).",
+    "emotional_north_star": "The Family Kitchen Table — sitting late at night with tactile prints spread out, flipping photos over to read notes and hear real voices, and ending with an open horizon as loved ones step into what is next. 1-click speed exists to eliminate technical friction so emotion has room to breathe.",
+    "license_target": "GNU GPL v3 (GPL-3.0-or-later). Every dependency must be GPLv3-compatible.",
+    "supported_event_templates": [
+      "graduation",
+      "anniversary",
+      "retirement",
+      "memorial",
+      "milestone_birthday",
+      "family_trip",
+      "custom"
+    ],
+    "evolution_stages": [
+      "Stage 1 — Local Media Compilation: Combining personal music (MP3/FLAC), videos, and photos locally without cloud lock-in.",
+      "Stage 2 — AI-Assisted Curation: Moving beyond manual NLE timeline editors (Kdenlive, Shotcut) toward automated event grouping, chronological sorting, and highlight selection.",
+      "Stage 3 — Cloud & Agentic Orchestration: Recognizing consumer chat apps cannot render full movies, while local coding agents (Claude Code, Google Antigravity, Cursor) can orchestrate media indexing and declarative layout pipelines.",
+      "Stage 4 — Shift from Flat MP4 to Interactive Spatial Canvas: Replacing slow, rigid timelines with a tactile 2D family-table canvas supporting Auto-Flow, Interactive Explore, and TV-ready USB MP4 export.",
+      "Stage 5 — Recherish (Family Table): Open-source Windows-first desktop keepsake app with 1-click zero-AI auto-builder, organic layouts, flip-over notes/voiceovers, open-horizon endings, dual exports, and optional BYOA MCP layer."
+    ]
+  },
+  "product_vision_and_ux": {
+    "signature_emotional_mechanics": {
+      "back_of_the_photo": {
+        "concept": "Time-capsule keepsake mechanic modeled on physical prints.",
+        "front_of_print": "Joyful and uncluttered — clean prints with optional brief date/title and zero visual clutter for party TV loops and Auto-Flow.",
+        "back_of_print": "Quiet and personal — clicking or tapping smoothly flips the photo in 3D (rotateY(180deg)) to reveal a handwritten-feel personal note and/or recorded voice message.",
+        "privacy_and_party_toggle": "Creators choose per-note or per-export whether back-of-photo voice notes play during TV/Party Auto-Flow (include_in_autoflow / includeInTvExport) or stay private on the back of the print for quiet interactive viewing (interactive_only)."
+      },
+      "surface_vs_trapdoor_architecture": {
+        "principle": "Never average the UI between a 0-tech parent and an engineer; separate them completely.",
+        "the_surface": "100% of default screens. Built exclusively for a 0-tech parent sitting down late at night. Direct manipulation only (click to caption, flip to leave a note or voice message, drag to arrange). Zero coordinates, codecs, schemas, or AI plumbing.",
+        "the_trapdoor": "Located strictly inside Settings -> Advanced plus the local Project Folder. Houses local MCP server toggle/port, beat-snap timing tweaks, raw project.json folder shortcut, FFmpeg encoding profiles, and indexer diagnostics. Zero bleed onto the main table."
+      },
+      "open_horizon_ending": {
+        "concept": "Forward-looking spatial arc instead of fading to black.",
+        "behavior": "Camera moves from tightly gathered, warm clusters of childhood/home outward into wider, brighter open space at the end, leaving the final edge of the canvas intentionally open."
+      }
+    },
+    "playback_modes": {
+      "auto_flow": {
+        "description": "Hands-free cinematic camera flights across chronological chapters (e.g., Early Years -> Elementary -> Middle School -> Senior Year -> Open Horizon).",
+        "capabilities": [
+          "Inline video clip playback",
+          "Local music crossfades",
+          "Automatic music ducking beneath opted-in voice notes",
+          "Gentle per-node motion presets"
+        ]
+      },
+      "interactive_explore": {
+        "description": "Free pan, zoom, slight print dragging, and click/tap to flip photos over to read notes or listen to recorded voices."
+      },
+      "party_kiosk_mode": {
+        "description": "Locked read-only mode built for open houses and family gatherings.",
+        "behaviors": [
+          "Disables all editing, moving, and deletion so guests cannot break the layout",
+          "Configurable idle timeout (default: 60 seconds) that smoothly glides back into Auto-Flow loop if a guest walks away",
+          "PIN code or keyboard shortcut escape to return to editor mode"
+        ]
+      }
+    },
+    "deterministic_zero_ai_auto_builder": {
+      "requirement": "Mandatory before any AI/MCP layer. Must produce a complete, warm keepsake in under 60 seconds with zero AI configured.",
+      "workflow_steps": [
+        "1. Pick an occasion (Graduation, Anniversary, Retirement, Memorial, Family Trip, or Start Blank), enter title/year, and drop in local photo/video/music folders.",
+        "2. Parallel Rust indexer scans files, extracts timestamps (EXIF, filename heuristics, FFmpeg fallback), and generates thumbnails/proxies quietly in the background.",
+        "3. Deterministic clustering gathers prints into warm chronological chapter clusters, tapering into an open-horizon final chapter.",
+        "4. Undated or scanned files route gently to the collapsible 'Photos That Need a Date' staging tray so childhood scans never pile up at the end of Senior Year.",
+        "5. Complete tabletop layout and default camera flight path appear in under 60 seconds. Optional AI curation upgrades this baseline rather than replacing it."
+      ]
+    }
+  },
+  "ui_design_system_and_agent_guardrails": {
+    "layout_hierarchy": {
+      "85_percent_canvas_rule": "At least 85% of the application window must remain open spatial canvas at all times. No permanent left + right sidebars; contextual panels appear only when summoned and dismiss cleanly on Escape or clicking the canvas.",
+      "top_floating_bar_hard_budget": {
+        "max_primary_controls": 5,
+        "style": "Floating cleanly at the top with generous margin (never a full-width heavy navbar).",
+        "controls": [
+          {
+            "slot": 1,
+            "label": "Back / Projects",
+            "details": "Home icon + project title (click title inline to rename)"
+          },
+          {
+            "slot": 2,
+            "label": "Add Photos",
+            "details": "Plus icon + 'Add Photos' (opens folder/file picker for photos, videos, or music)"
+          },
+          {
+            "slot": 3,
+            "label": "Undo / Redo",
+            "details": "Compact paired icon buttons, always visible so experimenting feels safe"
+          },
+          {
+            "slot": 4,
+            "label": "Watch",
+            "details": "Primary terracotta pill button — Play icon + 'Watch', with small chevron for Party Mode"
+          },
+          {
+            "slot": 5,
+            "label": "Save & Share",
+            "details": "Share/Export icon + 'Save & Share' — opens simple 2-card choice: 'Save for TV (USB)' or 'Save Keepsake (Laptop)'"
+          }
+        ],
+        "quiet_utility_anchor": "Single subtle Gear icon in the far corner opening Theme/Music/Settings and the Advanced trapdoor."
+      }
+    },
+    "visual_tokens_starter_kitchen_table": {
+      "atmospheres": [
+        "kitchen_table",
+        "late_night"
+      ],
+      "starter_looks_target_count": 5,
+      "kitchen_table_colors": {
+        "background": "#F4EFE6",
+        "primary_terracotta": "#B85D3B",
+        "accent_sage": "#3F7A5A",
+        "text": "#231F1B"
+      },
+      "typography": {
+        "headingFont": "Fraunces",
+        "bodyFont": "Plus Jakarta Sans",
+        "backNoteFont": "Newsreader"
+      },
+      "tactile_print_physics": {
+        "organic_scatter_rotation_deg": [
+          -4,
+          4
+        ],
+        "lift_on_drag": "Soft shadow/elevation lift physics",
+        "flip_transform": "CSS 3D rotateY(180deg)"
+      }
+    },
+    "advanced_trapdoor_contents": {
+      "location": "Settings -> Advanced (never pinned to main workspace)",
+      "sections": {
+        "music_and_pacing": [
+          "Hold duration",
+          "Transition speed",
+          "Music ducking level",
+          "Toggle: Snap transitions to music beats (using Rust pre-computed beat markers)"
+        ],
+        "custom_export_settings": [
+          "Resolution",
+          "Framerate",
+          "H.264 compatibility profile (Main@L4.0 vs High@L4.1)",
+          "Bitrate overrides"
+        ],
+        "ai_helper_byoa_mcp": [
+          "One-click toggle to enable local MCP server (stdio / localhost)",
+          "Copy connection snippet for Claude Code / Antigravity / Cursor",
+          "Configure local Ollama endpoint"
+        ],
+        "project_files": [
+          "Open Project Folder button",
+          "Inspect raw project.json",
+          "View media proxy / HEIC status log"
+        ]
+      }
+    },
+    "hard_never_do_this_rules": [
+      {
+        "id": 1,
+        "rule": "NO Stock SaaS Aesthetics",
+        "detail": "Do not use default Tailwind blue/indigo accents, cold slate-* backgrounds, neon gradients, glassmorphic dark-mode cliché cards, KPI/stat widgets, or dashboard tables."
+      },
+      {
+        "id": 2,
+        "rule": "NO Chrome Creep",
+        "detail": "When implementing a new backend feature (FFmpeg proxy transcoding, beat detection, MCP server, schema validation), NEVER add a new button, status badge, indicator dot, or panel to the top bar. Backend work must stay invisible or live inside Settings -> Advanced."
+      },
+      {
+        "id": 3,
+        "rule": "NO Dual Sidebars or Property Inspectors",
+        "detail": "Never add a permanent right-hand Inspector panel with numeric X, Y, Scale, Rotation, or Opacity text inputs on the main screen. All primary adjustments happen via direct manipulation or a contextual floating pill."
+      },
+      {
+        "id": 4,
+        "rule": "NO Walls of Text",
+        "detail": "Maximum 1-2 words per button, maximum 6-8 words for any empty state or confirmation prompt. No onboarding wizard carousels, no welcome modals, no instructional paragraphs."
+      },
+      {
+        "id": 5,
+        "rule": "NO Technical Jargon on the Surface",
+        "detail": "Strictly forbidden anywhere outside the Advanced drawer: EXIF, HEIC, FFmpeg, H.264, JSON, MCP, Proxy, CORS, Keyframe, Shader, WebView, Codec."
+      },
+      {
+        "id": 6,
+        "rule": "NO Icon-Only Guessing Games",
+        "detail": "Never ship bare icons for non-universal actions (themes, filters, voice notes, export, party mode). Pair every non-universal icon with a 1-2 word label."
+      },
+      {
+        "id": 7,
+        "rule": "NO Multi-Track Video Timeline",
+        "detail": "Never build an NLE-style horizontal track editor (Premiere/Kdenlive/CapCut clone) on the main canvas. Chapter navigation uses simple clickable pills."
+      },
+      {
+        "id": 8,
+        "rule": "NO Unnecessary Modals",
+        "detail": "Use inline editing and popovers by default. Reserve modal dialogs strictly for Export/Save choices and irreversible destructive actions."
+      }
+    ],
+    "forbidden_surface_jargon": [
+      "EXIF",
+      "HEIC",
+      "FFmpeg",
+      "H.264",
+      "JSON",
+      "MCP",
+      "Proxy",
+      "CORS",
+      "Keyframe",
+      "Shader",
+      "WebView",
+      "Codec"
+    ],
+    "agent_ui_audit_gate": "Run a 4-point UI Audit Gate before merging every frontend phase verifying: (1) >=85% open canvas & <=5 top bar controls, (2) zero surface jargon / chrome creep, (3) direct manipulation with zero permanent property inspectors or NLE timelines, (4) warm Kitchen Table tactile aesthetic with concise 1-2 word button labels."
+  },
+  "technical_architecture": {
+    "platform_strategy": {
+      "desktop_primary_v1": "Windows 10/11 (x64) via Rust + Tauri v2 (WebView2) + bundled static FFmpeg/FFprobe sidecar via externalBin.",
+      "media_sources_v1": "Recherish works from folders of photos, videos and music already on the PC. Phone-to-PC transfer is out of scope. Imported media is copied into the project folder so the project is self-contained.",
+      "desktop_future": "macOS (portable Rust + React core; packaging/notarization deferred).",
+      "rationale": "Windows-first eliminates Safari/WKWebView desktop quirks, requires a single Windows static FFmpeg sidecar, and defers macOS Gatekeeper / $99 Apple Developer notarization while keeping core logic portable."
+    },
+    "backend_and_media_pipeline": {
+      "shell": "Tauri v2 (Rust)",
+      "media_sidecar": "Bundled static FFmpeg + FFprobe via Tauri externalBin (GPL build including libx264 for the most TV-compatible H.264 output; compatible with the project's GPLv3 license).",
+      "parallel_rust_indexer": {
+        "date_extraction_cascade": [
+          "nom-exif (EXIF/media metadata)",
+          "Filename date heuristics",
+          "FFmpeg/FFprobe fallback",
+          "Route unresolved dates to needsDate=true ('Photos That Need a Date' staging tray)"
+        ],
+        "image_processing": "Rust image crate + FFmpeg fallback for .heic -> JPEG thumbnails and web proxies (non-destructive; originals remain untouched).",
+        "video_proxy_strategy": "Transcode imported clips (including iPhone HEVC .mov) to intra-friendly H.264 WebView2 proxies with frequent keyframes (-g 15) so video.currentTime seeks complete in milliseconds during MP4 frame-stepping."
+      }
+    },
+    "frontend_and_spatial_renderer": {
+      "framework": "React + TypeScript + Vite",
+      "production_renderer": "Virtualized DOM + CSS 3D Transform Spatial Viewport (impress.js-style camera transform math + 3D rotateY(180deg) photo flips).",
+      "html_in_canvas_policy": "Claude Desktop vibe prototyping or feature-detected Windows progressive enhancement only; never required for production or HTML export.",
+      "performance_strategy_500_plus_nodes": [
+        "Strict DOM virtualization",
+        "Load full-resolution proxies only within active viewport radius",
+        "Swap distant nodes to tiny LOD thumbnails",
+        "Detach src attributes on off-screen <video> elements to prevent GPU/RAM exhaustion"
+      ],
+      "non_destructive_photo_edits": "CSS/WebGL photo finishes (e.g., warm_glow), focal-point crops, and 90-degree rotations stored declaratively in project.json without modifying originals."
+    },
+    "deterministic_clock_and_animation": {
+      "core_invariant": "Both live Auto-Flow playback and offline MP4 frame capture are driven by a single pure function: seekTo(seconds). Calling seekTo(t) at any arbitrary timestamp must produce the exact same camera pose and node state.",
+      "animation_libraries": "Custom MIT bezier/spring camera math + Motion (MIT) for declarative node transitions."
+    },
+    "audio_voiceovers_and_beat_detection": {
+      "desktop_voiceover_recording": "Native Rust cpal microphone capture + WAV/Ogg writer saving directly to <project>/media/voiceovers/.",
+      "playback_audio_graph": "Web Audio API handles music crossfading and automatic volume ducking under voiceovers.",
+      "beat_detection": "Offline Rust beat detection runs upon music import and persists beatTimestampsSec into project.json, enabling deterministic beat-synced cuts and BYOA agent snapping."
+    }
+  },
+  "dual_export_architecture": {
+    "shared_foundation": "Both exporters consume the exact same project.json manifest and deterministic seekTo(seconds) engine.",
+    "export_1_static_html_keepsake": {
+      "output_structure": "Portable folder with index.html + relative ./media/ (web-scaled JPEGs, H.264 clips, Ogg/MP3 audio).",
+      "smart_tv_usb_compatible": false,
+      "preserves_explore_and_flips": true,
+      "compatibility": "Universal across Windows, macOS Safari, iPads, Chromebooks, and Firefox via Virtualized DOM + CSS 3D.",
+      "critical_file_protocol_cors_fix": "MUST inline the project.json manifest inside a <script id=\"project-data\" type=\"application/json\"> tag directly inside index.html and reference all media via relative paths so double-clicking index.html via file:// causes zero CORS errors.",
+      "rejected_alternatives": [
+        "Standalone portable .exe viewer (Windows-only, bloats USB, SmartScreen/antivirus blocks)",
+        "Interactive PDF / PowerPoint .pptx (no 60fps spatial camera flights, 3D flips, reliable embedded video, or auto-ducked audio)",
+        "Requiring relatives to install Recherish (fails non-technical sharing)"
+      ]
+    },
+    "export_2_tv_safe_usb_mp4": {
+      "output_format": "TV-safe H.264 MP4 (Main@L4.0 default / High@L4.1 optional in Advanced) for USB flash drive Smart TV Repeat loops.",
+      "smart_tv_usb_compatible": true,
+      "preserves_explore_and_flips": false,
+      "deterministic_frame_stepping_pipeline": [
+        "1. Launch offscreen WebView2 / headless Chromium-Edge renderer locked to 1920x1080.",
+        "2. Step deterministic clock sequentially: t = frame / 30.0 (no real-time screen recording; zero dropped frames or audio drift on slower laptops).",
+        "3. For visible <video> elements, set video.currentTime to exact clip offset and await the 'seeked' event before capturing frame (fast via -g 15 proxies).",
+        "4. Respect per-note includeInTvExport flags so private back-of-photo voice notes stay interactive-only unless opted in.",
+        "5. Pipe raw RGBA/PNG frames over stdin directly to bundled static FFmpeg sidecar.",
+        "6. Build FFmpeg audio mixdown filtergraph from project.json mirroring Web Audio fade-ins/outs, crossfades, opted-in voiceovers, and ducking envelopes for sample-accurate sync."
+      ]
+    }
+  },
+  "byoa_and_mcp_interface": {
+    "surface_visibility": "100% optional and housed strictly inside Settings -> Advanced.",
+    "supported_interfaces": [
+      "Local MCP (Model Context Protocol) Server over stdio or local SSE (Claude Code, Google Antigravity, Cursor, custom scripts)",
+      "Optional direct API key connectors (Gemini, Claude, OpenAI)",
+      "Local offline Ollama vision/text models (e.g., Qwen-VL, Llama-Vision)"
+    ],
+    "agent_safety_and_token_rules": [
+      "Agents NEVER modify or delete original media files on disk.",
+      "Every agent write applies a structured JSON patch validated against project.json v1 schema and wrapped in an automatic undo/redo snapshot.",
+      "Agents inspect downscaled thumbnails or generated contact sheets — never full 12MP originals — to keep vision token usage low and fast."
+    ],
+    "mcp_tools": [
+      {
+        "name": "get_project_summary",
+        "access": "read",
+        "description": "Returns metadata, event template, chapter list, node counts, audio beat-map summary, back-of-photo note count, and undated asset count."
+      },
+      {
+        "name": "get_media_contact_sheet",
+        "access": "read",
+        "description": "Returns downscaled thumbnail grid images or individual thumbnail paths for VLM visual inspection."
+      },
+      {
+        "name": "propose_chapter_grouping",
+        "access": "write",
+        "description": "Assigns media IDs to chapters with titles, date ranges, cluster density (tight | open_horizon), and highlight scores."
+      },
+      {
+        "name": "update_node_content",
+        "access": "write",
+        "description": "Writes front captions, back-of-photo notes (when requested), finish presets, and motion presets onto specific nodes."
+      },
+      {
+        "name": "generate_camera_path",
+        "access": "write",
+        "description": "Writes or updates camera keyframes, optionally snapping transitions to pre-computed beatTimestampsSec."
+      },
+      {
+        "name": "validate_project_manifest",
+        "access": "read",
+        "description": "Validates project.json against the v1 schema and checks for missing or broken asset paths."
+      }
+    ]
+  },
+  "phased_build_roadmap": [
+    {
+      "phase": "Phase 1",
+      "title": "Schema Contract & Deterministic Family-Table Canvas Prototype (Browser First)",
+      "goals": [
+        "(Optional Pre-Step) Vibe-test tactile print lift, flip feel, and warm lighting before locking React components.",
+        "Define and freeze project.json v1 TypeScript + Zod / JSON-Schema contract (schemaVersion: 1, backOfPhoto fields, endingStyle: 'open_horizon').",
+        "Build universal Virtualized DOM + CSS 3D spatial tabletop driven purely by seekTo(seconds) with organic print scatter (-4 deg to +4 deg), soft lift-on-drag physics, and smooth 3D Flip Over (rotateY(180deg)) photo cards.",
+        "Implement a 5-stop sample camera flight ending on an open-horizon final canvas, Auto-Flow vs. Explore toggle, and 2 starter looks (Kitchen Table & Late Night).",
+        "Verify LOD thumbnail swapping and off-screen <video> unloading across 200+ mock nodes at 60fps."
+      ],
+      "exit_criteria": "Calling seekTo(t) at any arbitrary timestamp renders the exact same camera pose and node state deterministically, and clicking any print flips it smoothly to show its paper back across Chromium and Safari."
+    },
+    {
+      "phase": "Phase 2",
+      "title": "Windows Tauri v2 Shell, Rust Media Indexer & Bundled FFmpeg Sidecar",
+      "goals": [
+        "Wrap React app in Tauri v2 (Windows WebView2) and wire up static FFmpeg/FFprobe sidecar via externalBin.",
+        "Build parallel Rust folder scanner (nom-exif + image crate + filename heuristics + FFmpeg fallback).",
+        "Generate JPEG thumbnails and intra-friendly H.264 WebView2 proxies (-g 15) for iPhone .heic and HEVC .mov files.",
+        "Implement offline Rust beat detection on imported music files and persist beatTimestampsSec."
+      ],
+      "exit_criteria": "Stress test passes on a real messy folder containing .heic photos, HEVC .mov clips, scanned prints, and stripped-EXIF JPEGs with zero broken previews."
+    },
+    {
+      "phase": "Phase 2.5",
+      "title": "Zero-AI 1-Click Auto-Builder, Staging Tray & Party/Kiosk Mode",
+      "goals": [
+        "Build deterministic chapter clustering (supporting Graduation, Anniversary, Retirement, Memorial, Family Trip, and Custom templates) plus organic tabletop cluster layout, open-horizon finale spacing, and default camera path generator.",
+        "Build the 'Photos That Need a Date' collapsible staging tray for dragging undated/scanned prints onto chapter piles.",
+        "Implement locked read-only Party Mode with configurable idle-return timer back to Auto-Flow."
+      ],
+      "exit_criteria": "A non-technical parent can pick a folder and have a warm, complete, looping keepsake ready in under 60 seconds with zero AI configured."
+    },
+    {
+      "phase": "Phase 3",
+      "title": "Parent-Friendly Manual Editor, Back-of-Photo Studio & Rust Voiceovers",
+      "goals": [
+        "Direct-manipulation front captions, drag-to-arrange prints, and Flip Over back-of-photo studio for personal letters and voice recordings (with per-note visibility option: interactive_only vs. include_in_autoflow).",
+        "Non-destructive CSS/WebGL photo finishes, focal-point crops, 90-degree turns, and all 5 starter looks.",
+        "Native Rust cpal microphone recorder saving standard WAV/Ogg voiceovers into the project folder.",
+        "Web Audio API playback graph with music crossfades and automatic ducking under voiceovers."
+      ],
+      "exit_criteria": "Voice notes record cleanly on the back of photos with zero codec mismatch, music ducks smoothly during playback, original files stay untouched, and every edit passes the UI Audit Gate."
+    },
+    {
+      "phase": "Phase 4",
+      "title": "Dual Export Pipeline (Offline HTML Keepsake + TV-Safe USB MP4)",
+      "goals": [
+        "Implement static HTML keepsake exporter with inlined project.json <script> tag, relative web-optimized ./media/ folder, and full interactive Flip-Over photo notes/voice playback.",
+        "Implement deterministic 30fps frame-stepping MP4 renderer driving seekTo(t), awaiting <video> seeked events, and piping frames to FFmpeg (respecting includeInTvExport flags on back-of-photo notes).",
+        "Implement FFmpeg audio mixdown filtergraph mirroring Web Audio crossfades and voiceover ducking.",
+        "Validate USB flash drive MP4 playback on at least two different Smart TV brands."
+      ],
+      "exit_criteria": "HTML bundle opens directly via file:// double-click with zero CORS errors and working flip-over voice notes; MP4 loops cleanly on Smart TV USB players with synced audio."
+    },
+    {
+      "phase": "Phase 5",
+      "title": "BYOA Local MCP Server & Agentic Curation Layer",
+      "goals": [
+        "Expose local MCP server (toggled inside Settings -> Advanced) with schema-validated read/write tools.",
+        "Generate downscaled contact sheets for vision models (Claude, Gemini, OpenAI, local Ollama VLMs).",
+        "Wrap every agent write in automatic undo/redo history snapshots."
+      ],
+      "exit_criteria": "An external agent (Claude Code, Antigravity, etc.) can inspect thumbnails, group highlights, suggest captions, snap transitions to music beats, and update project.json safely without cluttering the parent UI."
+    }
+  ],
+  "risks_and_mitigations": [
+    {
+      "risk": "Windows SmartScreen blocks unsigned .exe/.msi installer for parents",
+      "severity": "High",
+      "mitigation": "Provide clear visual two-step install instructions in README/site for v1; pursue open-source code signing (e.g., SignPath) or OV/EV certificate once stable."
+    },
+    {
+      "risk": "Inline <video> seeking lags or freezes during MP4 frame-stepping",
+      "severity": "Medium-High",
+      "mitigation": "Transcode imported clips to intra-friendly H.264 proxies with frequent keyframes (-g 15) during Phase 2 indexing so video.currentTime seeks complete in milliseconds."
+    },
+    {
+      "risk": "GPU/RAM exhaustion on large libraries (500+ photos)",
+      "severity": "Medium",
+      "mitigation": "Enforce strict DOM virtualization: full-res proxies only near viewport, tiny thumbnails for distant nodes, detach src on off-screen <video> elements."
+    },
+    {
+      "risk": "HTML-in-Canvas incompatibility breaking Safari/iOS keepsakes",
+      "severity": "Medium",
+      "mitigation": "Use HTML-in-Canvas only for Claude Desktop vibe prototyping or feature-detected Windows polish; keep Virtualized DOM + CSS 3D as the universal renderer."
+    },
+    {
+      "risk": "License contamination from GPLv3-incompatible packages (tldraw, GSAP, GPLv2-only, non-commercial or proprietary code)",
+      "severity": "Medium",
+      "mitigation": "Default to MIT/BSD/Apache-2.0/LGPL/MPL-2.0/GPLv3 dependencies, custom bezier math, and automated license checks in CI."
+    },
+    {
+      "risk": "AI coding agents drifting back into sterile SaaS/developer UI",
+      "severity": "High",
+      "mitigation": "Enforce hard 'Never Do This' anti-pattern rules and run the 4-point Agent UI Audit Gate before merging every frontend phase."
+    }
+  ],
+  "project_json_schema_v1": {
+    "schemaVersion": 1,
+    "projectId": "uuid-v4",
+    "meta": {
+      "title": "Class of 2029 - Alex",
+      "template": "graduation",
+      "subjectName": "Alex",
+      "milestoneYear": 2029,
+      "createdAt": "2026-12-12T15:00:00Z",
+      "updatedAt": "2026-12-12T15:00:00Z"
+    },
+    "theme": {
+      "workspaceAtmosphere": "kitchen_table | late_night",
+      "presetId": "classic_kitchen_table",
+      "endingStyle": "open_horizon | classic_settle",
+      "colors": {
+        "background": "#F4EFE6",
+        "primary": "#B85D3B",
+        "accent": "#3F7A5A",
+        "text": "#231F1B"
+      },
+      "typography": {
+        "headingFont": "Fraunces",
+        "bodyFont": "Plus Jakarta Sans",
+        "backNoteFont": "Newsreader"
+      }
+    },
+    "partyMode": {
+      "idleReturnSeconds": 60,
+      "loopAutoFlow": true,
+      "pinCodeHash": null
+    },
+    "assets": [
+      {
+        "id": "asset_001",
+        "type": "image | video | audio",
+        "originalPath": "media/originals/IMG_1024.HEIC",
+        "webProxyPath": "media/proxies/asset_001.jpg",
+        "thumbPath": "media/thumbs/asset_001_sm.jpg",
+        "width": 4032,
+        "height": 3024,
+        "durationSec": null,
+        "capturedAt": "2018-09-05T14:22:00Z",
+        "dateSource": "exif | filename | manual | unknown",
+        "needsDate": false
+      }
+    ],
+    "audio": {
+      "musicTracks": [
+        {
+          "id": "track_01",
+          "assetId": "asset_music_01",
+          "startTimeSec": 0.0,
+          "fadeInSec": 2.0,
+          "fadeOutSec": 3.0,
+          "volume": 0.8,
+          "beatTimestampsSec": [
+            0.52,
+            1.04,
+            1.56,
+            2.08
+          ]
+        }
+      ],
+      "voiceovers": [
+        {
+          "id": "vo_01",
+          "assetId": "asset_vo_01",
+          "attachedNodeId": "node_01",
+          "recordedVia": "desktop_rust_cpal",
+          "placement": "back_of_photo | autoflow_overlay",
+          "includeInTvExport": false,
+          "duckMusicTo": 0.2,
+          "duckFadeSec": 0.4
+        }
+      ]
+    },
+    "chapters": [
+      {
+        "id": "chap_01",
+        "title": "Early Years",
+        "dateRange": "2011 - 2016",
+        "order": 0,
+        "clusterDensity": "tight | open_horizon",
+        "anchor": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "node_01",
+        "chapterId": "chap_01",
+        "assetId": "asset_001",
+        "kind": "photo | video | chapter_note",
+        "transform": {
+          "x": 120,
+          "y": -80,
+          "z": 0,
+          "scale": 1.0,
+          "rotationDeg": -3.2
+        },
+        "caption": "First day of kindergarten",
+        "dateLabel": "Sept 2016",
+        "backOfPhoto": {
+          "note": "You wouldn't let go of my hand in the parking lot, then didn't even look back once you saw the Lego table. Wait until you have your own kid—you'll finally understand why I sat in the truck for ten minutes after.",
+          "author": "Dad",
+          "writtenAt": "2026-12-12",
+          "voiceoverId": "vo_01",
+          "visibility": "interactive_only | include_in_autoflow"
+        },
+        "edits": {
+          "filterPreset": "warm_glow",
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.4
+          },
+          "rotationQuad": 0
+        },
+        "animation": {
+          "preset": "gentle_zoom",
+          "intensity": 0.5
+        }
+      }
+    ],
+    "cameraPath": {
+      "totalDurationSec": 180.0,
+      "endingBehavior": "open_horizon_drift",
+      "stops": [
+        {
+          "id": "stop_01",
+          "targetNodeId": "node_01",
+          "arriveAtSec": 0.0,
+          "holdSec": 4.5,
+          "transitionDurationSec": 2.0,
+          "easing": "cubic-bezier(0.42, 0, 0.58, 1)",
+          "camera": {
+            "x": 120,
+            "y": -80,
+            "zoom": 1.4,
+            "rotationDeg": -3.2
+          }
+        }
+      ]
+    }
+  },
+  "antigravity_workflow_hints": {
+    "recommended_workspace_placement": "docs/recherish-antigravity-spec.json (and mirror hard UI/architecture invariants in workspace root GEMINI.md or .agent/rules/)",
+    "phase_1_starter_prompt": "Read @docs/recherish-antigravity-spec.json. In Planning mode, create a Phase 1 implementation plan for the project_json_schema_v1 Zod/TypeScript contract and the browser-first Virtualized DOM + CSS 3D Family Table prototype adhering strictly to ui_design_system_and_agent_guardrails and deterministic seekTo(seconds). Do not write code until approved."
+  }
+}
