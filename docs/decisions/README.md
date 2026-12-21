@@ -26,6 +26,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 16 | Home movies play inside the keepsake as equals to photos, with their own sound, from any old format a family has (2026-12-20) | Photos only, or short phone clips only | Old tapes and camcorder clips hold voices and moments no photo has |
 | 17 | Each theme ships a few royalty-free songs, CC0 only (2026-12-20) | Families bringing their own music files | Most families stream music and own no files they can put in a video; a keepsake should have music on the first night (TH5). CC0 because a keepsake never shows credits (#18) |
 | 18 | Recherish's name never appears in a keepsake: no credit, logo or link, not after the ending, not in the file's details (2026-12-20) | A quiet "Made with Recherish" line after the ending | The keepsake belongs to the family's moment, and Recherish never stands in its way. People who love it will ask, and friends will tell friends |
+| 19 | The table is where you work; the keepsake is its own world. At the table a parent sorts photos by date into chapters, writes on their backs and adds movies and music. The keepsake is a separate canvas the theme lays out from that work (the name made of photos, chapters as places, photos set into the theme's world), and Watch plays the keepsake, not the table. Nobody lays out the keepsake by hand in v1 (2026-12-20) | Watch flying across the table where the photos were sorted | Sorting and showing pull different ways: piles by date suit the work, not the show. One place to work keeps the app simple, and the theme does the Prezi-style design. Plan: `docs/phases/phase-1b.md` |
 
 ## Open — TV playback (start here)
 
@@ -152,10 +153,10 @@ the gear menu, and possibly in Save & Share (TH6). Never a new top-bar button (n
 
 The direction is decided (#13, `docs/design/family-table.md`); these details are proposals.
 
-**A1. What you see while arranging.** Proposal: always the family table. The prints on it wear the chosen
-theme's print style (border, finish) so you get a feel for it; Watch shows the full theme. The
-alternative, the whole table turning into the theme while you work, would make the app look different
-every time and lose the shoebox feel.
+**A1. What you see while arranging.** Always the family table (Decided #13). Proposal: the prints on it
+wear the chosen theme's print style (border, finish) so you get a feel for it; Watch shows the keepsake
+in its own world (Decided #19). The alternative, the whole table turning into the theme while you work,
+would make the app look different every time and lose the shoebox feel.
 
 **A2. "Boxes" instead of "projects".** Decided (#14).
 

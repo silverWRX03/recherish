@@ -44,10 +44,14 @@ The scene gives the app its words: box, table, pile, print, the back of the phot
 
 ## How it meets the keepsake themes
 
+- The table is where you work, and the keepsake is its own world (Decided #19). Where a print sits on
+  the table is for working: tidying the table never changes the keepsake. Moving a print to another
+  pile does, because that moves it to another chapter.
 - While arranging, you are always at the family table. Proposal (A1 in the decision log): the prints on
   it wear the chosen theme's print style (border, finish), so you get a feel for it, and Watch shows the
-  full theme.
-- The default keepsake theme, **Family Table**, carries this same table into the keepsake.
+  keepsake in its own world.
+- The default keepsake theme, **Family Table**, carries this same table into the keepsake, laid fresh
+  for the story rather than as it was left after sorting.
 
 ## The test
 

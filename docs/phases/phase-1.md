@@ -13,6 +13,9 @@ Prove the heart of Recherish before building the heavy machinery:
    The same `t` always gives the same picture (invariant 1).
 3. **Not a slideshow.** Watch is a zooming journey across the table, shaped like the story (ST1), ending on
    the open horizon. If time allows: their name made of photos (R1).
+   *Later (Decided #19):* Watch will play the keepsake in its own world, laid out by the theme, not the
+   table where the photos were sorted. The journey across the table built here becomes the Family Table
+   theme. Plan: `phase-1b.md`.
 4. **The contract.** `project.json` v1 written down in code (Zod), with the O2 cleanups, and checked on
    every save.
 
