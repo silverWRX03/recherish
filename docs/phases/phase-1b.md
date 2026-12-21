@@ -1,8 +1,9 @@
 # Phase 1b — The keepsake in its own world, in a browser
 
 **Status:** approved by the owner, 2026-12-20. Look check (1b.0): stills in
-[`docs/design/look-check/`](../design/look-check/README.md); the look choices are Decided #20.
-Milestones 1b.1 to 1b.5 are built; next is the owner's feel check with real photos.
+[`docs/design/look-check/`](../design/look-check/README.md); the look choices are Decided #20 and #21.
+Milestones 1b.1 to 1b.5 are merged (PR #3). The stretch milestone, 1b.6 Remembrance, is merged too (PR #4).
+Next is the owner's feel check with real photos.
 **Runs in:** a plain browser on this PC, like Phase 1. No Tauri, Rust or FFmpeg.
 **Why before Phase 2:** it changes what Watch is. That is easiest to settle while everything still runs in
 the browser, before Phase 2 builds the desktop shell around it.
@@ -65,7 +66,9 @@ app updates.
 
    Proves the photos can live in something other than the table.
 
-**Stretch:** Remembrance, slow and soft, to prove the quiet end of the range.
+**Stretch:** Remembrance, slow and soft, to prove the quiet end of the range. Built in 1b.6
+(Decided #21): the same paper as a quiet album in soft, low light, long holds, no confetti, and an ending
+that settles back over the whole page as the light goes down.
 
 ## How it's built
 
@@ -100,7 +103,7 @@ Each one ends with something to look at in the browser and a commit.
 | 1b.3 | Theme format v0, Family Table | Today's Watch as a theme, laid out fresh for the story |
 | 1b.4 | Celebration | The same box as a big paper page: the name, chapter spreads, confetti at chapter turns |
 | 1b.5 | Choosing the look | A plain choice in the gear menu; switching looks keeps every note and chapter |
-| 1b.6 | Stretch: Remembrance | The same box, slow and quiet |
+| 1b.6 | Stretch: Remembrance | The same box, slow and quiet: soft light, long holds, the light going down at the end |
 
 ## Not in Phase 1b
 

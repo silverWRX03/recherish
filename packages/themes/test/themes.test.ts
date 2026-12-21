@@ -55,6 +55,7 @@ function boxWith(count: number, opts: { undated?: number } = {}): Project {
 
 const familyTable = themeFor('family-table');
 const celebration = themeFor('celebration');
+const remembrance = themeFor('remembrance');
 
 /** Every photo, home movie and note in the story, by id. */
 function inStory(p: Project): string[] {
@@ -74,7 +75,7 @@ function withNode(p: Project, id: string, change: (n: Node) => Node): Project {
 
 describe('theme files', () => {
   it('loads every built-in look', () => {
-    expect(THEMES.map((t) => t.id)).toEqual(['family-table', 'celebration']);
+    expect(THEMES.map((t) => t.id)).toEqual(['family-table', 'celebration', 'remembrance']);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);
   });
 
@@ -88,10 +89,25 @@ describe('theme files', () => {
     expect(loadTheme({ ...celebration, script: 'alert(1)' }).ok).toBe(false);
   });
 
+  it('gives a theme that leaves out the light the light of its surface', () => {
+    const { light: _left, ...world } = celebration.world;
+    const result = loadTheme({ ...celebration, world });
+    expect(result.ok && result.theme.world.light).toBe('clear');
+    expect(familyTable.world.light).toBe('clear');
+    expect(celebration.world.light).toBe('clear');
+    expect(remembrance.world.light).toBe('soft');
+    expect(familyTable.motion.ending).toBe('story');
+    expect(celebration.motion.ending).toBe('story');
+    expect(loadTheme({ ...remembrance, world: { ...remembrance.world, light: 'neon' } }).ok).toBe(
+      false,
+    );
+  });
+
   it('starts a new box in the look made for its occasion', () => {
     expect(lookFor('graduation').id).toBe('celebration');
     expect(lookFor('birthday').id).toBe('celebration');
-    expect(lookFor('memorial').id).toBe('family-table');
+    expect(lookFor('memorial').id).toBe('remembrance');
+    expect(lookFor('retirement').id).toBe('family-table');
     expect(lookFor('family_trip').id).toBe('family-table');
     expect(themeFor('no-such-look').id).toBe('family-table');
   });
@@ -100,6 +116,7 @@ describe('theme files', () => {
 describe.each([
   ['Family Table', familyTable],
   ['Celebration', celebration],
+  ['Remembrance', remembrance],
 ] as [string, Theme][])('the keepsake in the %s look', (_, theme) => {
   const box = boxWith(160, { undated: 4 });
 
@@ -249,6 +266,67 @@ describe('the Celebration page', () => {
   });
 });
 
+describe('the Remembrance album', () => {
+  const box = boxWith(160);
+  const k = layoutKeepsake(box, remembrance);
+  const holds = (theme: Theme) =>
+    layoutKeepsake(box, theme).project.camera.stops.map((s) => s.holdSec);
+
+  it('is quiet: no confetti on the page or at a chapter turn', () => {
+    expect(remembrance.world.confetti).toBe(false);
+    expect(remembrance.motion.chapterTurn).toBe('none');
+  });
+
+  it('holds every view longer than the Family Table, and flies more slowly', () => {
+    const slow = holds(remembrance);
+    const table = holds(familyTable);
+    expect(slow).toHaveLength(table.length);
+    slow.forEach((h, i) => {
+      expect(h).toBeGreaterThanOrEqual((table[i] as number) * 1.5);
+    });
+    expect(Math.min(...slow)).toBeGreaterThan(4.5);
+    const flights = (theme: Theme) =>
+      layoutKeepsake(box, theme)
+        .project.camera.stops.slice(1)
+        .map((s) => s.transitionSec);
+    const table2 = flights(familyTable);
+    flights(remembrance).forEach((f, i) => {
+      expect(f).toBeGreaterThan(table2[i] as number);
+    });
+  });
+
+  it('opens on the name and the years, and letters each chapter title', () => {
+    expect(k.words.find((w) => w.role === 'name')?.text).toBe('Emma');
+    expect(k.words.find((w) => w.role === 'years')?.text).toBe('2008 – 2026');
+    expect(k.words.filter((w) => w.role === 'title')).toHaveLength(box.chapters.length);
+  });
+
+  it('lays the prints down with care: barely turned', () => {
+    for (const n of printsOf(k)) {
+      expect(Math.abs(n.transform.rotationDeg)).toBeLessThanOrEqual(1.6);
+    }
+  });
+
+  it('ends calmly whatever the occasion: back over everything, the light going down', () => {
+    for (const ending of ['gentle_settle', 'open_horizon', 'big_finish'] as const) {
+      const p = { ...box, camera: { ...box.camera, ending } };
+      const quiet = layoutKeepsake(p, remembrance);
+      expect(quiet.project.camera.ending).toBe('gentle_settle');
+      // The other looks keep the ending the box's occasion gave it.
+      expect(layoutKeepsake(p, celebration).project.camera.ending).toBe(ending);
+      expect(layoutKeepsake(p, familyTable).project.camera.ending).toBe(ending);
+      const timeline = compile(quiet.project, STAGE, {
+        maxTiltDeg: remembrance.world.lean,
+        ...(quiet.bounds ? { bounds: quiet.bounds } : {}),
+        stopChapters: quiet.stopChapters,
+        lightAtEveryEnding: true,
+      });
+      expect(seekTo(timeline, timeline.duration).light).toBe(1);
+      expect(seekTo(timeline, timeline.duration / 2).light).toBe(0);
+    }
+  });
+});
+
 describe('the Family Table keepsake', () => {
   it('keeps each chapter as a pile with its card, and letters nothing', () => {
     const box = boxWith(80);
@@ -280,6 +358,7 @@ function spelled(count: number): Project {
 describe.each([
   ['Family Table', familyTable],
   ['Celebration', celebration],
+  ['Remembrance', remembrance],
 ] as [string, Theme][])('the name made of photos, in the %s look', (_, theme) => {
   it('fills the letters in reading order, one chapter after another', () => {
     const k = layoutKeepsake(spelled(24), theme, { letters: blockLetters });

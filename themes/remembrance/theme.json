@@ -1,0 +1,15 @@
+{
+  "format": 0,
+  "id": "remembrance",
+  "name": "Remembrance",
+  "version": "1",
+  "description": "A quiet album page in soft, low light: the name and the years lettered above, each chapter a spread held by pale photo corners, long holds, and a calm ending: the whole page again as the light goes down.",
+  "suits": ["memorial"],
+  "license": { "name": "CC0-1.0", "credits": [] },
+  "world": { "surface": "paper", "lean": 12, "grain": 0.6, "confetti": false, "light": "soft" },
+  "layout": { "kind": "spreads", "rows": 4, "pickedScale": 1.85, "tiltDeg": 1.4 },
+  "prints": { "corners": "white" },
+  "titles": { "style": "lettered" },
+  "opening": { "name": true, "years": true },
+  "motion": { "hold": 1.6, "flight": 1.4, "chapterTurn": "none", "ending": "settle" }
+}

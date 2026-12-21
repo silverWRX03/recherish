@@ -131,7 +131,11 @@ export function layoutKeepsake(
     ...story,
     groups,
     nodes,
-    camera: { ...story.camera, stops },
+    camera: {
+      ...story.camera,
+      stops,
+      ...(theme.motion.ending === 'settle' ? { ending: 'gentle_settle' as const } : {}),
+    },
   };
   const bounds = unionBounds([
     ...[...placements(laid).values()].map(placementBounds),

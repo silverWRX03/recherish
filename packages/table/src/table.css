@@ -618,3 +618,77 @@
   text-transform: uppercase;
   color: #c0603f;
 }
+
+/* ---- Soft light: low and gentle, from one side (Remembrance) ---------------------------------- */
+
+/*
+ * Low evening light from a window on the left: a broad warm pool over the middle of the picture,
+ * and the edges falling slowly into warm shade. Gentler than the lamp: nothing goes dark.
+ */
+.table--light-soft .table-light {
+  background-image:
+    var(--grain, none),
+    radial-gradient(
+      ellipse 72% 84% at 16% 44%,
+      rgba(255, 234, 200, 0.3) 0%,
+      rgba(255, 234, 200, 0.1) 46%,
+      rgba(255, 234, 200, 0) 78%
+    ),
+    linear-gradient(100deg, rgba(62, 40, 22, 0) 38%, rgba(62, 40, 22, 0.2) 100%),
+    radial-gradient(
+      ellipse 84% 80% at 42% 48%,
+      rgba(52, 34, 20, 0) 42%,
+      rgba(52, 34, 20, 0.18) 70%,
+      rgba(40, 26, 14, 0.4) 100%
+    );
+  background-size:
+    192px 192px,
+    auto,
+    auto,
+    auto;
+}
+
+/* The far side of the page is a little further from the window: in gentle shade, not dark. */
+.table--light-soft .table-far {
+  background: linear-gradient(
+    180deg,
+    rgba(70, 50, 32, 0.2) 0%,
+    rgba(70, 50, 32, 0.07) 30%,
+    rgba(70, 50, 32, 0) 56%
+  );
+}
+
+/* Low light from the side lays each print's shadow longer and softer, away from the window. */
+.table--light-soft .print:not(.print--chapter_card) .print-face {
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.45),
+    0 0 0 0.5px rgba(90, 66, 40, 0.14),
+    0.8px 0.8px 1.2px rgba(70, 46, 22, 0.2),
+    5px 3px 13px rgba(70, 46, 22, 0.13);
+}
+
+/* In low light the inks look quieter: a softer color, and the name in a lighter hand. */
+.table--light-soft .lettering--name,
+.table--light-soft .lettering--title {
+  color: #41362f;
+}
+.table--light-soft .lettering--name {
+  font-weight: 400;
+}
+.table--light-soft .lettering--years {
+  color: #54473f;
+}
+.table--light-soft .lettering--subtitle {
+  color: #8f6b5a;
+}
+
+/* The ending in soft light: the light goes down, as in the evening, around one last warm glow. */
+.table--light-soft .table-horizon {
+  background: radial-gradient(
+    ellipse 64% 60% at 50% 46%,
+    rgba(48, 30, 16, 0.06) 0%,
+    rgba(40, 25, 13, 0.3) 46%,
+    rgba(28, 17, 9, 0.66) 80%,
+    rgba(20, 12, 6, 0.82) 100%
+  );
+}

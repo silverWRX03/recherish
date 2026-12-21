@@ -1,6 +1,7 @@
 import type { Occasion } from '@recherish/schema';
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
+import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { loadTheme, type Theme } from './format.ts';
 
 export * from './burst.ts';
@@ -15,7 +16,11 @@ function builtIn(json: unknown): Theme {
 }
 
 /** The looks that come with the app, in the order the gear menu offers them. */
-export const THEMES: readonly Theme[] = [builtIn(familyTable), builtIn(celebration)];
+export const THEMES: readonly Theme[] = [
+  builtIn(familyTable),
+  builtIn(celebration),
+  builtIn(remembrance),
+];
 
 /**
  * The look a new box starts with: the first one made for its occasion, else the Family Table (which

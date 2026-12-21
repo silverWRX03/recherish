@@ -44,7 +44,7 @@ export interface TableProps {
   stage?: Size;
   /** Watch: per-print lift and turn from seekTo. */
   frameNodes?: Readonly<Record<string, NodeState>>;
-  /** Watch: warmth of the open horizon, 0..1. */
+  /** Watch: the light of the ending, 0..1 (the open horizon, or evening in soft light). */
   horizon?: number;
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
@@ -485,7 +485,7 @@ export function Table(props: TableProps) {
   return (
     <div
       ref={viewportRef}
-      className={`table table--${mode} table--${light} table--world-${worldName} table--corners-${props.corners ?? (worldName === 'page' ? 'black' : 'none')}${props.glide ? ' table--glide' : ''}${
+      className={`table table--${mode} table--${light} table--world-${worldName} table--corners-${props.corners ?? (worldName === 'page' ? 'black' : 'none')} table--light-${world.light ?? 'clear'}${props.glide ? ' table--glide' : ''}${
         editing && moving ? ' table--moving' : ''
       }`}
       onPointerDown={onPointerDown}

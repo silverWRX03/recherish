@@ -15,6 +15,11 @@ export interface WorldSpec {
   confetti: boolean;
   /** How strong the picture's grain is (1 for the table). Bright paper wants less. */
   grain: number;
+  /**
+   * The light over it: the surface's own (`clear`, the default), or `soft`, low and gentle from
+   * one side, with the edges in warm shade and an ending that goes down into evening.
+   */
+  light?: 'clear' | 'soft';
 }
 
 /** Little paper pockets holding each photo to the surface. */
