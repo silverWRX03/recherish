@@ -6,8 +6,9 @@ fix this page.
 
 ## In one line
 
-Phase 1 is merged, and so is Phase 1b through milestone 1b.5 (PR #3). Phase 1b's stretch milestone,
-1b.6 Remembrance, is built and waits in [PR #4](https://github.com/silverWRX03/recherish/pull/4).
+Phase 1 (to 1.7) and all of Phase 1b, including its stretch milestone 1b.6 Remembrance (PR #4), are
+merged. Next: the owner's feel check, and 1.8 home movie prints (prompt in
+`docs/prompts/next-session.md`).
 
 ## Done
 
@@ -17,7 +18,7 @@ Phase 1 is merged, and so is Phase 1b through milestone 1b.5 (PR #3). Phase 1b's
 | 1b.0 look check, and 3D shoe boxes on the Boxes screen | `main`, PR #2 (merge `8f1e321`) | Merged; CI passed |
 | 1b.1 to 1b.5: the split, the keepsake player, theme format 0, Family Table and Celebration looks, the Look choice | `main`, PR #3 (merge `da5ed9e`) | Merged 2026-12-21; CI passed |
 | Look decisions for Celebration | Decided #20 in `docs/decisions/README.md` | Recorded |
-| 1b.6 Remembrance: the third look, and two optional theme fields (`world.light`, `motion.ending`) | branch `phase-1b-remembrance`, PR #4 | Locally: 118 unit tests and 19 browser tests passed, with lint, type check and license check |
+| 1b.6 Remembrance: the third look, and two optional theme fields (`world.light`, `motion.ending`) | `main`, PR #4 | Merged 2026-12-21; CI passed. Locally: 118 unit tests and 19 browser tests |
 | Look decisions for Remembrance | Decided #21 in `docs/decisions/README.md`; stills in `docs/design/look-check/` | Recorded |
 
 ## Approved but not built yet
@@ -27,26 +28,25 @@ Phase 1 is merged, and so is Phase 1b through milestone 1b.5 (PR #3). Phase 1b's
 
 ## Waiting on the owner
 
-1. **Merge PR #4** (1b.6 Remembrance).
-2. **The feel check with real photos**, for Phase 1 and Phase 1b: does it look finished, and right for the
+1. **The feel check with real photos**, for Phase 1 and Phase 1b: does it look finished, and right for the
    room it's made for? Nothing in the tests can stand in for this.
    - One thing to judge: a graduation ends by drifting into warm light (the "open horizon" ending). On
      the Celebration paper it fades out more than it does on the wood.
    - Remembrance: the soft light, the pale corners, how long it holds, and the ending, where the light
      goes down over the whole page (stills in `docs/design/look-check/`).
-3. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
+2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
-4. **Approving the Phase 2 plan**, once it is written. No Tauri, Rust or FFmpeg work before that.
+3. **Approving the Phase 2 plan**, once it is written. No Tauri, Rust or FFmpeg work before that.
 
 ## The plan, in order
 
-1. Owner merges PR #4.
-2. Owner's feel check with real photos; fix what it finds.
-3. Build 1.8 home movie prints, for the formats a browser can already play (MP4 with H.264). Older
-   formats need Phase 2's working copies.
-4. Write `docs/phases/phase-2.md` (Tauri shell, Rust indexer, FFmpeg sidecar) for the owner to approve.
+1. Owner's feel check with real photos; fix what it finds.
+2. Build 1.8 home movie prints, for the formats a browser can already play (MP4 with H.264). Older
+   formats need Phase 2's working copies. The prompt is `docs/prompts/next-session.md`; it doesn't wait
+   for the feel check.
+3. Write `docs/phases/phase-2.md` (Tauri shell, Rust indexer, FFmpeg sidecar) for the owner to approve.
    Open questions it must settle: O7 to O10 and S1 to S8 in the decision log.
-5. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
+4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
    before Phase 4.
 
@@ -83,7 +83,7 @@ git fetch; git log --oneline -5 origin/main
 ```
 
 ```powershell
-gh pr view 4 --json state,mergeable,statusCheckRollup
+gh pr list --state all --limit 5
 ```
 
 ```powershell

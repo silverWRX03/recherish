@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner, 2026-12-20. Look check (1b.0): stills in
 [`docs/design/look-check/`](../design/look-check/README.md); the look choices are Decided #20 and #21.
-Milestones 1b.1 to 1b.5 are merged (PR #3). The stretch milestone, 1b.6 Remembrance, is built (PR #4).
+Milestones 1b.1 to 1b.5 are merged (PR #3). The stretch milestone, 1b.6 Remembrance, is merged too (PR #4).
 Next is the owner's feel check with real photos.
 **Runs in:** a plain browser on this PC, like Phase 1. No Tauri, Rust or FFmpeg.
 **Why before Phase 2:** it changes what Watch is. That is easiest to settle while everything still runs in
