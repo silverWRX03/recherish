@@ -7,8 +7,8 @@ fix this page.
 ## In one line
 
 Phase 1 (to 1.7) and all of Phase 1b, including its stretch milestone 1b.6 Remembrance (PR #4), are
-merged. Next: the owner's feel check, and 1.8 home movie prints (prompt in
-`docs/prompts/next-session.md`).
+merged. 1.8 home movie prints, Phase 1's last milestone, is built and in review (PR #5). Next: the
+owner's feel check, with real photos and home movies.
 
 ## Done
 
@@ -20,11 +20,12 @@ merged. Next: the owner's feel check, and 1.8 home movie prints (prompt in
 | Look decisions for Celebration | Decided #20 in `docs/decisions/README.md` | Recorded |
 | 1b.6 Remembrance: the third look, and two optional theme fields (`world.light`, `motion.ending`) | `main`, PR #4 | Merged 2026-12-21; CI passed. Locally: 118 unit tests and 19 browser tests |
 | Look decisions for Remembrance | Decided #21 in `docs/decisions/README.md`; stills in `docs/design/look-check/` | Recorded |
+| 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | Branch `phase-1-home-movies`, PR #5 | In review. Locally: 147 unit tests and 24 browser tests pass |
+| Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
 
 ## Approved but not built yet
 
-- **1.8 Home movie prints** (Phase 1's stretch milestone): MP4 prints that play in place, and Watch waits
-  for them.
+Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 needs its plan approved.
 
 ## Waiting on the owner
 
@@ -34,16 +35,18 @@ merged. Next: the owner's feel check, and 1.8 home movie prints (prompt in
      the Celebration paper it fades out more than it does on the wood.
    - Remembrance: the soft light, the pale corners, how long it holds, and the ending, where the light
      goes down over the whole page (stills in `docs/design/look-check/`).
+   - Home movies (Decided #22): the "Movie" label on the print, how long a part plays (8 seconds, 12 in
+     Remembrance), and how the camera holds on one in Watch (stills `movie-*.jpg` in
+     `docs/design/look-check/`). Try it with a few real phone movies; older camcorder or tape files
+     are turned away until Phase 2.
 2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
 3. **Approving the Phase 2 plan**, once it is written. No Tauri, Rust or FFmpeg work before that.
 
 ## The plan, in order
 
-1. Owner's feel check with real photos; fix what it finds.
-2. Build 1.8 home movie prints, for the formats a browser can already play (MP4 with H.264). Older
-   formats need Phase 2's working copies. The prompt is `docs/prompts/next-session.md`; it doesn't wait
-   for the feel check.
+1. Merge PR #5 (1.8 home movie prints) once CI passes.
+2. Owner's feel check with real photos and home movies; fix what it finds.
 3. Write `docs/phases/phase-2.md` (Tauri shell, Rust indexer, FFmpeg sidecar) for the owner to approve.
    Open questions it must settle: O7 to O10 and S1 to S8 in the decision log.
 4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
@@ -56,12 +59,30 @@ merged. Next: the owner's feel check, and 1.8 home movie prints (prompt in
   until it is rearranged. Only development boxes have this.
 - The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 1.5 MB, mostly the fonts written
   inside it. Fine next to the photos; it could shrink by dropping font subsets later.
+- A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
+- A keepsake folder carries whole movies, not just the part that plays (V6, until Phase 2 can cut them).
+  Whatever writes the folder (Save & Share, later) must also pass each movie's still to `toFile`, or its
+  print shows plain paper until its part comes.
+- The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
+  warning; splitting it can wait.
 
 ## Gotchas found while building
 
 - **The dev server can cache a file it read halfway through being rewritten** and serve an empty module.
   The app then loads blank with "does not provide an export named …" in the console. Fix: touch the file
   (`touch path/to/file.ts`).
+- **A dev server left running from an earlier session can stop noticing changes at all**, and Playwright
+  reuses it, so browser tests quietly run old code. Check what it serves
+  (`curl -s http://localhost:5173/@fs/E:/recharish/<path>`); if it's old, stop that server and let
+  Playwright start a fresh one.
+- **`window.__recherishMedia` is set from an effect in `TableScreen`**, not when the cache is made: in
+  development React makes it twice and keeps one. (Before 1.8 it pointed at the one thrown away, so
+  `settle()` never really waited for photos still loading.)
+- **Headless Edge can make real movies**: `MediaRecorder` with
+  `video/mp4;codecs=avc1.42E01E,mp4a.40.2` records H.264 and AAC from a canvas and an `AudioContext`,
+  with no click needed. It stamps the moment of recording into the movie as its date, so the stand-ins
+  write their own dates in. `webkitAudioDecodedByteCount` on a `<video>` shows its sound was played
+  (the test browser is muted, but still decodes).
 - **A Playwright run with another config wipes the root `test-results/` folder.** Copy anything you need
   out of it first.
 - **Importing a theme's JSON in Node** (Playwright tests) needs `with { type: 'json' }`.

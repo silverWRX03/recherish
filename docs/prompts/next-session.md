@@ -1,5 +1,8 @@
 # Next session: 1.8, home movie prints
 
+> **Done** 2026-12-21: built on branch `phase-1-home-movies`, PR #5. See `docs/STATUS.md` for what
+> comes next.
+
 Open a new Claude Code session in `E:\recharish` and paste everything below the line.
 (The prompt for 1b.6 Remembrance, used on 2026-12-21 for PR #4, is in this file's git history.)
 

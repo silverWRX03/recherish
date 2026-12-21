@@ -64,6 +64,23 @@ The same hand-made paper as Celebration, made into a quiet album (Decided #21):
 The stand-in box is Emma's graduation, so these stills show a memorial look over a child's photos and
 dates. A real memorial box starts in Remembrance by itself.
 
+## Home movies (milestone 1.8)
+
+From the same box of 240 stand-ins with three stand-in home movies, recorded in the browser (never
+anyone's real movies), at TV size. The box is a graduation, so Watch is in Celebration.
+
+| | |
+|---|---|
+| A movie print on the table, among its chapter | [movie-table.jpg](movie-table.jpg) |
+| The same print picked up, playing in place with its sound | [movie-playing.jpg](movie-playing.jpg) |
+| Watch holding on it, halfway through its part | [movie-watch.jpg](movie-watch.jpg) |
+
+- On the table a movie is a print of a still from it, with a small "Movie" label in its corner.
+- Picked up, it comes close and plays its part over and over, with its sound; the label goes while it
+  plays. Put down, it stops.
+- In Watch it is picked out like a photo with words on its back, and the camera holds on it while its
+  part plays: 8 seconds here, 12 in Remembrance (Decided #22).
+
 ## Asked of the owner at the time
 
 - Which look comes first in full, or both as planned.
