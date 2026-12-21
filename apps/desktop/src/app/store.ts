@@ -5,6 +5,7 @@
 
 import { createProject, type Occasion, type Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
+import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
 import { type BoxSummary, keepSafe, listBoxes, loadBox, saveBox } from './storage.ts';
@@ -74,6 +75,10 @@ export const useApp = create<AppState>((set, get) => ({
       subjects: input.subjects,
       occasion: input.occasion,
       ...(input.birthday ? { birthday: input.birthday } : {}),
+      theme: (() => {
+        const look = lookFor(input.occasion);
+        return { themeId: look.id, themeVersion: look.version };
+      })(),
       now: new Date().toISOString(),
     });
     await saveBox(project);

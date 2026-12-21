@@ -1,15 +1,7 @@
 import { compile, placementBounds, placements, rng, storyOnly } from '@recherish/engine';
 import { type Asset, createProject, type Project, parseProject } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import {
-  ageAt,
-  arc,
-  arrange,
-  buildStory,
-  type LetterCell,
-  type LetterMask,
-  nodeId,
-} from '../src/index.ts';
+import { ageAt, arc, arrange, buildStory, nodeId } from '../src/index.ts';
 
 function boxWith(count: number, opts: { birthday?: string; undated?: number } = {}): Project {
   const p = createProject({
@@ -212,60 +204,7 @@ describe('the table layout', () => {
   });
 });
 
-/**
- * Two block letters, "L" and "I", standing in for a real name (the app draws real letters with a
- * font). Gives at most `wanted` cells, as the app's letters do.
- */
-function blockLetters(wanted: number): LetterMask {
-  const all: LetterCell[] = [];
-  for (let row = 0; row < 12; row++) all.push({ col: 0, row, letter: 0 });
-  for (let col = 1; col < 7; col++) all.push({ col, row: 11, letter: 0 });
-  for (let row = 0; row < 12; row++) all.push({ col: 10, row, letter: 1 });
-  const cells = all.slice(0, Math.min(wanted, all.length));
-  return { cols: 11, rows: 12, cells };
-}
-
-function spelled(count: number): Project {
-  const p = boxWith(count, { birthday: '2008-05-12' });
-  return { ...p, reveal: { kind: 'name', word: 'LI', at: 'opening' } };
-}
-
-describe('a name made of photos', () => {
-  it('fills the letters in reading order, one chapter after another', () => {
-    const built = buildStory(spelled(24), { letters: blockLetters });
-    const check = parseProject(built);
-    expect(check.ok ? [] : check.problems).toEqual([]);
-    // Fewer photos than cells: every print sits on its own cell, chapters in order through the
-    // letters, so the first chapter starts at the top of the L.
-    const place = placements(built);
-    const first = built.nodes.find((n) => n.id === `card-${built.chapters[0]?.id.slice(2)}`);
-    expect(first).toBeDefined();
-    const top = place.get(first?.id ?? '');
-    expect(top?.y).toBeLessThan(0);
-    expect(top?.x).toBeLessThan(0);
-  });
-
-  it('keeps every photo, laying extras on top inside their own chapter', () => {
-    const p = spelled(120);
-    const built = buildStory(p, { letters: blockLetters });
-    for (const a of p.assets) expect(built.nodes.filter((n) => n.id === nodeId(a))).toHaveLength(1);
-    // Every print lies within the word, give or take a cell.
-    const place = placements(built);
-    for (const n of built.nodes) {
-      const at = place.get(n.id);
-      expect(Math.abs(at?.x ?? 0)).toBeLessThan(6.5 * 324 + 400);
-      expect(Math.abs(at?.y ?? 0)).toBeLessThan(6 * 324 + 400);
-    }
-  });
-
-  it('opens on the whole name a little longer, and is the same every time', () => {
-    const a = buildStory(spelled(60), { letters: blockLetters });
-    const b = buildStory(spelled(60), { letters: blockLetters });
-    expect(a).toEqual(b);
-    expect(a.camera.stops[0]?.holdSec).toBe(4.5);
-    expect(compile(a).duration).toBeGreaterThan(30);
-  });
-
+describe('hand work on the table', () => {
   it('lets go of hand placement only when asked to rearrange', () => {
     const base = buildStory(boxWith(30));
     const moved: Project = {
@@ -281,11 +220,46 @@ describe('a name made of photos', () => {
     expect(fresh?.pinned).toBeUndefined();
   });
 
-  it('without letters to draw with, keeps the piles', () => {
-    const p = spelled(40);
-    const piles = buildStory({ ...p, reveal: { kind: 'none', at: 'opening' } });
-    const asked = buildStory(p);
-    expect(asked.nodes).toEqual(piles.nodes);
-    expect(asked.camera).toEqual(piles.camera);
+  it('keeps a print put into another pile in that pile and its chapter', () => {
+    const base = buildStory(boxWith(80, { birthday: '2008-05-12' }));
+    const [first, second] = base.chapters;
+    if (!first || !second) throw new Error('two chapters wanted');
+    const print = base.nodes.find((n) => n.chapterId === first.id && n.kind === 'photo');
+    if (!print) throw new Error('no print');
+    const moved: Project = {
+      ...base,
+      nodes: base.nodes.map((n) =>
+        n.id === print.id
+          ? { ...n, groupId: second.groupId, chapterId: second.id, pinned: true }
+          : n,
+      ),
+    };
+    const rebuilt = buildStory(moved).nodes.find((n) => n.id === print.id);
+    expect(rebuilt?.groupId).toBe(second.groupId);
+    expect(rebuilt?.chapterId).toBe(second.id);
+    expect(parseProject(buildStory(moved)).ok).toBe(true);
+  });
+
+  it('puts a print back by its date when its pile is gone', () => {
+    const base = buildStory(boxWith(40, { birthday: '2008-05-12' }));
+    const print = base.nodes.find((n) => n.kind === 'photo');
+    if (!print) throw new Error('no print');
+    const lost: Project = {
+      ...base,
+      nodes: base.nodes.map((n) =>
+        n.id === print.id ? { ...n, groupId: 'g-gone', pinned: true } : n,
+      ),
+    };
+    const rebuilt = buildStory(lost).nodes.find((n) => n.id === print.id);
+    expect(rebuilt?.groupId).toBe(print.groupId);
+    expect(rebuilt?.pinned).toBeUndefined();
+  });
+
+  it('never spells the name on the table: the keepsake does that', () => {
+    const p = boxWith(60, { birthday: '2008-05-12' });
+    const spelled = buildStory({ ...p, reveal: { kind: 'name', at: 'opening' } });
+    const piles = buildStory(p);
+    expect(spelled.nodes).toEqual(piles.nodes);
+    expect(spelled.camera).toEqual(piles.camera);
   });
 });

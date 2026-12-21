@@ -1,16 +1,14 @@
 /**
  * A name made of photos: the word is drawn once, large, in heavy capitals with even strokes (thin
  * strokes vanish when each cell is one photo), then read back as a grid of cells sized so there's
- * about one cell per photo. The builder fills the cells; the positions are
- * stored in the box, so Watch and the TV video never depend on how a font is drawn.
+ * about one cell per photo. The keepsake layout fills the cells (`@recherish/themes`); the font is
+ * bundled with the app, so the same name always gives the same cells.
  */
-import {
-  type BuildOptions,
-  buildStory,
-  type LetterCell,
-  type LetterMask,
-} from '@recherish/autobuilder';
+import { type BuildOptions, buildStory } from '@recherish/autobuilder';
 import type { Project } from '@recherish/schema';
+import { type LetterCell, type LetterMask, type Letters, revealWord } from '@recherish/themes';
+
+export { canSpell, revealWord } from '@recherish/themes';
 
 const DRAW_PX = 360;
 const FONT = `800 ${DRAW_PX}px "Plus Jakarta Sans Variable", "Segoe UI", sans-serif`;
@@ -105,7 +103,7 @@ function grid(d: Drawn, cell: number): LetterMask {
 }
 
 /** Letter shapes for a word, with as many cells as there are photos but never more. */
-export function nameLetters(word: string): (wanted: number) => LetterMask {
+export function nameLetters(word: string): Letters {
   return (wanted) => {
     const d = draw(word);
     let lo = 2;
@@ -120,25 +118,12 @@ export function nameLetters(word: string): (wanted: number) => LetterMask {
   };
 }
 
-/** The word the photos spell: the name from "Who is it for?". */
-export function revealWord(project: Project): string {
-  if (project.reveal.word) return project.reveal.word;
-  const names = project.meta.subjects;
-  return names.length === 1 ? (names[0] as string) : names.join(' & ');
+/** The letters of the box's name, for the keepsake. */
+export function lettersFor(project: Project): Letters {
+  return nameLetters(revealWord(project));
 }
 
-/** About ten photos per letter are needed for the letters to read from across the room. */
-export function canSpell(project: Project): boolean {
-  const letters = revealWord(project).replace(/\s/g, '').length;
-  const photos = project.assets.filter((a) => a.type === 'image' || a.type === 'video').length;
-  return letters > 0 && photos >= letters * 10;
-}
-
-/** The builder, given letters to draw with when the box spells a name. */
+/** The builder: chapters, piles and the story's stops, from the photos on the table. */
 export function arrangeStory(project: Project, options: BuildOptions = {}): Project {
-  const spell = project.reveal.kind === 'name';
-  return buildStory(project, {
-    ...options,
-    ...(spell ? { letters: nameLetters(revealWord(project)) } : {}),
-  });
+  return buildStory(project, options);
 }

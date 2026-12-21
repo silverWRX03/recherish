@@ -1,0 +1,23 @@
+{
+  "format": 0,
+  "id": "family-table",
+  "name": "Family Table",
+  "version": "1",
+  "description": "The family table itself: worn wood in window light, each chapter a pile with its card, seen from a chair.",
+  "suits": [
+    "graduation",
+    "anniversary",
+    "retirement",
+    "memorial",
+    "birthday",
+    "family_trip",
+    "custom"
+  ],
+  "license": { "name": "CC0-1.0", "credits": [] },
+  "world": { "surface": "wood", "lean": 34, "grain": 1, "confetti": false },
+  "layout": { "kind": "piles", "looseness": 0.16, "tiltDeg": 4 },
+  "prints": { "corners": "none" },
+  "titles": { "style": "card" },
+  "opening": { "name": false, "years": false },
+  "motion": { "hold": 1, "flight": 1, "chapterTurn": "none" }
+}

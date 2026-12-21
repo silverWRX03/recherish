@@ -13,4 +13,4 @@ export {
   woodReady,
 } from './surface.ts';
 export { effectiveZoom, screenToWorld, Table, type TableMode, type TableProps } from './Table.tsx';
-export { WORLDS, type World, type WorldSpec } from './worlds.ts';
+export { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';

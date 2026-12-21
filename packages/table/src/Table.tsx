@@ -16,7 +16,7 @@ import { grainTexture } from './grain.ts';
 import { type Arrival, Print } from './Print.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
-import { WORLDS, type World } from './worlds.ts';
+import { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
 import './table.css';
 
 /** How the wood was last drawn: at which zoom, around which point, and how large. */
@@ -34,13 +34,12 @@ export interface TableProps {
   camera: Pose;
   mode: TableMode;
   light: Light;
-  /** The world the prints lie in: the family table (the default), or a page. */
-  world?: World;
-  /**
-   * On a page: a line lettered under everything, such as the years the story spans. (Until layouts
-   * place their own words, Phase 1b.3.)
-   */
-  caption?: string;
+  /** The world the prints lie in: the family table (the default), a page, or a theme's own tuning. */
+  world?: World | WorldSpec;
+  /** Little paper pockets holding each photo to the surface. */
+  corners?: Corners;
+  /** Words lettered on the surface, under the prints: the name, the years, chapter titles. */
+  words?: readonly Lettering[];
   /** Watch: the picture is framed for this stage and scaled to fit the window. */
   stage?: Size;
   /** Watch: per-print lift and turn from seekTo. */
@@ -118,7 +117,8 @@ export function Table(props: TableProps) {
 
   const zoom = effectiveZoom(camera, viewport, stage);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  const world = WORLDS[props.world ?? 'table'];
+  const world = typeof props.world === 'object' ? props.world : WORLDS[props.world ?? 'table'];
+  const worldName = world.surface === 'paper' ? 'page' : 'table';
   const wood = useSurface(world.surface);
 
   // Only prints near the view are drawn (virtualized DOM).
@@ -151,21 +151,6 @@ export function Table(props: TableProps) {
     minY: seenMinY - padY,
     maxY: seenMaxY + padY,
   };
-
-  // Everything laid out, as one box: the page's caption is lettered beneath it.
-  const whole = useMemo(() => {
-    let minX = Number.POSITIVE_INFINITY;
-    let minY = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
-    for (const b of bounds.values()) {
-      minX = Math.min(minX, b.minX);
-      minY = Math.min(minY, b.minY);
-      maxX = Math.max(maxX, b.maxX);
-      maxY = Math.max(maxY, b.maxY);
-    }
-    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
-  }, [bounds]);
 
   const chapterInfo = useMemo(
     () => new Map(project.chapters.map((c) => [c.id, c])),
@@ -500,7 +485,7 @@ export function Table(props: TableProps) {
   return (
     <div
       ref={viewportRef}
-      className={`table table--${mode} table--${light} table--world-${props.world ?? 'table'}${props.glide ? ' table--glide' : ''}${
+      className={`table table--${mode} table--${light} table--world-${worldName} table--corners-${props.corners ?? (worldName === 'page' ? 'black' : 'none')}${props.glide ? ' table--glide' : ''}${
         editing && moving ? ' table--moving' : ''
       }`}
       onPointerDown={onPointerDown}
@@ -549,18 +534,20 @@ export function Table(props: TableProps) {
       <div className="table-plane" style={{ transform: planeTransform }}>
         <div className="table-world" style={{ transform: worldTransform }}>
           {world.confetti ? <Confetti view={view} zoom={zoom} /> : null}
-          {props.caption && whole && props.world === 'page' ? (
+          {props.words?.map((w) => (
             <div
-              className="page-caption"
+              key={w.id}
+              className={`lettering lettering--${w.role}`}
               style={{
-                left: (whole.minX + whole.maxX) / 2,
-                top: whole.maxY + (whole.maxY - whole.minY) * 0.16,
-                fontSize: (whole.maxX - whole.minX) * 0.03,
+                left: w.x,
+                top: w.y,
+                fontSize: w.size,
+                transform: `translate(${w.align === 'center' ? '-50%' : '0'}, -50%) rotate(${w.rotationDeg}deg)`,
               }}
             >
-              {props.caption}
+              {w.text}
             </div>
-          ) : null}
+          ))}
           {visible.map((n) => {
             const p = placements.get(n.id) as Placement;
             const state = frameNodes?.[n.id];

@@ -330,3 +330,36 @@ describe('helpers', () => {
     expect(Array.from({ length: 5 }, () => c.next())).not.toEqual(seqA);
   });
 });
+
+describe('what a keepsake tells the timeline', () => {
+  it('frames the opening around everything, words included', () => {
+    const p = sample();
+    const plain = seekTo(compile(p), 0).camera;
+    const wide = seekTo(
+      compile(p, STAGE, { bounds: { minX: -6000, minY: -4000, maxX: 6000, maxY: 4000 } }),
+      0,
+    ).camera;
+    expect(wide.zoom).toBeLessThan(plain.zoom);
+  });
+
+  it('knows when each chapter arrives, even at a view it framed itself', () => {
+    const p = sample();
+    const pose = { x: 2400, y: 400, zoom: 0.5, rotationDeg: 0 };
+    const framed: Project = {
+      ...p,
+      camera: {
+        ...p.camera,
+        stops: p.camera.stops.map((s) =>
+          s.id === 's2' ? { ...s, target: { kind: 'pose' as const, pose } } : s,
+        ),
+      },
+    };
+    const before = compile(framed);
+    const after = compile(framed, STAGE, { stopChapters: new Map([['s2', 'c0']]) });
+    expect(after.chapterTimes).toHaveLength(1);
+    expect(after.chapterTimes[0]).toBe(after.stopTimes[2]);
+    // Without being told, the camera only reaches the chapter at its next print.
+    expect(before.chapterTimes[0]).toBe(before.stopTimes[3]);
+    expect(seekTo(after, (after.stopTimes[2] as number) + 0.5).chapter).toBe(0);
+  });
+});

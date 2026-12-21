@@ -17,6 +17,23 @@ export interface WorldSpec {
   grain: number;
 }
 
+/** Little paper pockets holding each photo to the surface. */
+export type Corners = 'none' | 'black' | 'white' | 'gold';
+
+/** A word lettered on the surface, in world units: the name, the years, a chapter's title. */
+export interface Lettering {
+  id: string;
+  text: string;
+  role: 'name' | 'years' | 'title' | 'subtitle';
+  /** The middle of the word (align 'center') or the middle of its left edge (align 'left'). */
+  x: number;
+  y: number;
+  /** Letter height. */
+  size: number;
+  align: 'center' | 'left';
+  rotationDeg: number;
+}
+
 export const WORLDS: Record<World, WorldSpec> = {
   /** The family table: wood, window light, seen from a chair. */
   table: { surface: 'wood', maxTiltDeg: MAX_TILT_DEG, confetti: false, grain: 1 },

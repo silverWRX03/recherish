@@ -9,6 +9,14 @@ interface TopBarProps {
   canWatch: boolean;
   /** Offered once there are enough photos to spell the name. */
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
+  /** The keepsake's look: what Watch shows. */
+  look?: Look | undefined;
+}
+
+interface Look {
+  current: string;
+  options: { id: string; name: string }[];
+  choose: (id: string) => void;
 }
 
 /**
@@ -89,12 +97,12 @@ export function TopBar(props: TopBarProps) {
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
       </nav>
-      <Gear spell={props.spell} />
+      <Gear spell={props.spell} look={props.look} />
     </header>
   );
 }
 
-function Gear({ spell }: { spell: TopBarProps['spell'] }) {
+function Gear({ spell, look }: { spell: TopBarProps['spell']; look: Look | undefined }) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -142,6 +150,26 @@ function Gear({ spell }: { spell: TopBarProps['spell'] }) {
           >
             {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
           </button>
+        ) : null}
+        {look ? (
+          <fieldset className="menu-group">
+            <legend className="menu-heading">Look</legend>
+            {look.options.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={o.id === look.current}
+                className="menu-item menu-item--radio"
+                onClick={() => {
+                  setOpen(false);
+                  look.choose(o.id);
+                }}
+              >
+                {o.name}
+              </button>
+            ))}
+          </fieldset>
         ) : null}
       </Popover>
     </div>

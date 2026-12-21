@@ -1,0 +1,32 @@
+{
+  "name": "@recherish/keepsake",
+  "version": "0.0.0",
+  "description": "The keepsake player: Watch in the app, and the player saved into the keepsake folder",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./file": "./src/file.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@recherish/engine": "0.0.0",
+    "@recherish/schema": "0.0.0",
+    "@recherish/table": "0.0.0",
+    "@recherish/themes": "0.0.0"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

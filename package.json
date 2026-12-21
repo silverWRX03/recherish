@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "npm run dev -w @recherish/desktop",
     "build": "npm run build -w @recherish/desktop",
+    "build:keepsake": "npm run build -w @recherish/keepsake",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

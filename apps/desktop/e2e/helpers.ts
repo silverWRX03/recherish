@@ -30,7 +30,7 @@ export async function openStandInBox(page: Page, count: number): Promise<void> {
     .toBe(true);
 }
 
-/** Waits until every photo on screen has loaded and nothing is still changing. */
+/** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
 export async function settle(page: Page): Promise<void> {
   await expect
     .poll(
@@ -52,7 +52,9 @@ export async function settle(page: Page): Promise<void> {
           const after = snap();
           const moving = document.getAnimations().some((a) => a.playState === 'running');
           const loading = (window.__recherishMedia?.pending ?? 0) > 0;
-          if (loading) return false;
+          // The wood or the paper under the photos is painted once, a moment after it first shows.
+          const painting = document.querySelector('.table[data-wood="painting"]') !== null;
+          if (loading || painting) return false;
           return photos === withImage && before === after && !after.includes(':false') && !moving;
         }),
       { timeout: 30_000, intervals: [100, 250, 500] },

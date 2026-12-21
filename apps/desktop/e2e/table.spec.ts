@@ -15,14 +15,18 @@ async function savedBox(page: Page) {
         await (handle as FileSystemDirectoryHandle).getFileHandle('project.json')
       ).getFile();
       return JSON.parse(await file.text()) as {
-        chapters: { title: string }[];
+        chapters: { id: string; title: string; order: number }[];
         camera: { stops: { target: { kind: string; nodeId?: string } }[] };
         reveal?: { kind: string };
+        theme: { themeId: string };
         nodes: {
           id: string;
+          kind: string;
+          chapterId?: string;
+          groupId?: string;
           back?: { note?: string };
           pinned?: boolean;
-          transform: { x: number };
+          transform: { x: number; y: number };
         }[];
         assets: unknown[];
       };
@@ -145,4 +149,81 @@ test('the photos can spell the name, and Watch opens on it', async ({ page }) =>
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await savedBox(page))?.reveal?.kind).toBe('none');
+});
+
+/** The print on top at the middle of a print of the given chapter, and that middle on screen. */
+async function topPrintOf(page: Page, ids: string[]) {
+  return page.evaluate((wanted) => {
+    for (const id of wanted) {
+      const el = document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+      const r = el?.getBoundingClientRect();
+      if (!r || r.width === 0) continue;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const top = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-node-id]');
+      if (top?.dataset.nodeId === id) return { id, x, y };
+    }
+    return null;
+  }, ids);
+}
+
+test('a photo put onto another pile joins that chapter', async ({ page }) => {
+  await openStandInBox(page, 40);
+  const box = await savedBox(page);
+  const chapters = [...(box?.chapters ?? [])].sort((a, b) => a.order - b.order);
+  const [from, to] = [chapters[1], chapters[2]];
+  if (!box || !from || !to) throw new Error('chapters wanted');
+  const photosOf = (id: string) =>
+    box.nodes.filter((n) => n.kind === 'photo' && n.chapterId === id).map((n) => n.id);
+  const moving = await topPrintOf(page, photosOf(from.id));
+  const onto = await topPrintOf(page, photosOf(to.id));
+  if (!moving || !onto) throw new Error('prints not on screen');
+
+  await page.mouse.move(moving.x, moving.y);
+  await page.mouse.down();
+  await page.mouse.move(onto.x, onto.y, { steps: 14 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await savedBox(page))?.nodes.find((n) => n.id === moving.id)?.chapterId)
+    .toBe(to.id);
+  // It lies where it was dropped, on that pile.
+  await expect
+    .poll(async () => {
+      const r = await page.locator(`[data-node-id="${moving.id}"]`).boundingBox();
+      return r ? Math.hypot(r.x + r.width / 2 - onto.x, r.y + r.height / 2 - onto.y) : 999;
+    })
+    .toBeLessThan(40);
+
+  // Undo puts it back in its own chapter.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(async () => (await savedBox(page))?.nodes.find((n) => n.id === moving.id)?.chapterId)
+    .toBe(from.id);
+});
+
+test('choosing another look changes the keepsake, never the table', async ({ page }) => {
+  await openStandInBox(page, 60);
+  const before = await savedBox(page);
+  // A graduation box starts in the Celebration look.
+  expect(before?.theme.themeId).toBe('celebration');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Celebration' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
+  await expect.poll(async () => (await savedBox(page))?.theme.themeId).toBe('family-table');
+
+  // The table is just as it was: every photo, note and chapter where it lay.
+  const after = await savedBox(page);
+  expect(after?.nodes).toEqual(before?.nodes);
+  expect(after?.chapters).toEqual(before?.chapters);
+
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.keepsake')).toHaveAttribute('data-look', 'family-table');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await savedBox(page))?.theme.themeId).toBe('celebration');
 });

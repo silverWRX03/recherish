@@ -265,6 +265,45 @@ textarea:focus-visible {
     var(--sage);
 }
 
+/* A set of choices in a menu, such as the keepsake's look: one of them is chosen. */
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border: none;
+  border-top: 1px solid rgba(35, 31, 27, 0.1);
+}
+.menu-heading {
+  float: left;
+  width: calc(100% - 28px);
+  padding: 0;
+  margin: 4px 14px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft, rgba(35, 31, 27, 0.55));
+}
+.menu-item--radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.menu-item--radio::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(35, 31, 27, 0.35);
+  flex: none;
+}
+.menu-item--radio[aria-checked="true"]::before {
+  border-color: var(--sage);
+  background: radial-gradient(circle, var(--sage) 0 3.5px, transparent 4px);
+}
+
 .box-name {
   position: absolute;
   top: 25px;
@@ -407,25 +446,5 @@ textarea:focus-visible {
 /* ---- Watch ------------------------------------------------------------------------------------ */
 
 .watch {
-  position: fixed;
-  inset: 0;
   z-index: 50;
-  background: #1c120a;
-}
-
-.watch-chrome {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 28px;
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  opacity: 0;
-  transition: opacity 400ms ease;
-  pointer-events: none;
-}
-.watch-chrome--on {
-  opacity: 1;
-  pointer-events: auto;
 }

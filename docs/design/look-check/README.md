@@ -22,22 +22,25 @@ One big sheet of hand-made paper in bright, even light, seen from a little above
 
 - The opening is the name spelled in photos, with the years lettered underneath.
 - Each chapter is a spread: its title on a pasted paper label, then the photos left to right in the
-  order they were taken.
+  order they were taken. (Chosen since: the title lettered straight onto the paper.)
 - Every print is held by black photo corners.
 - Photos with something written on the back, and each birthday, are twice the size.
 - Paper confetti lies in small handfuls on the page.
 
-## What is only a sketch
+## What was only a sketch
 
-- **The spread layout.** A development sketch (`apps/desktop/src/dev/lookCheck.ts`) lays out the
-  Celebration chapter so the look can be judged. The real layout comes from the theme, in
-  `packages/themes` (milestones 1b.3 and 1b.4).
-- **Motion and the stretch goal.** Movement, confetti falling at chapter turns and the Remembrance
-  look all come later in Phase 1b.
+- **The spread layout.** A development sketch laid out the Celebration chapter so the look could be
+  judged. The real layout now comes from the theme, in `packages/themes`.
+- **Motion.** Movement and confetti falling at chapter turns were built after these stills.
 - **The stand-in photos.** They are drawn figures with a film, early digital or phone finish by year.
   Real photos will carry either look much further.
 
-## For the owner to pick or adjust
+## What was picked (Decided #20)
+
+Both looks, in plan order. Celebration: black corners, titles lettered onto the paper, a few handfuls
+of confetti on the page and a fresh throw at each chapter, picked-out photos about twice the size.
+
+## Asked of the owner at the time
 
 - Which look comes first in full, or both as planned.
 - Celebration:
@@ -50,10 +53,6 @@ One big sheet of hand-made paper in bright, even light, seen from a little above
 
 ## Seeing it live (development only)
 
-Run `npm run dev`, then open these addresses:
-
-- `http://localhost:5173/?standins=240` for the Family Table;
-- `http://localhost:5173/?standins=240&look=celebration` for Celebration.
-
-Turn on Settings → Spell Emma, then press Watch. To hold Watch on the spread, add `&still=chapter`
-or `&still=closeup` to the Celebration address before pressing Watch.
+Run `npm run dev`, open `http://localhost:5173/?standins=240` and press Watch. The stand-in box is
+for a graduation, so it starts in Celebration; Settings → Look switches to the Family Table, and
+Settings → Spell Emma turns on the name made of photos.

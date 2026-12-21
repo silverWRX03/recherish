@@ -7,38 +7,44 @@ import { expect, type Page, test } from '@playwright/test';
 import { rng } from '@recherish/engine';
 import { openStandInBox, seek, settle, watchDuration } from './helpers.ts';
 
-test('the same moment looks the same, to the pixel', async ({ page }) => {
-  await openStandInBox(page, 80);
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('.watch')).toBeVisible();
-  const duration = await watchDuration(page);
-  expect(duration).toBeGreaterThan(60);
+for (const look of ['Celebration', 'Family Table']) {
+  test(`the same moment looks the same, to the pixel: ${look}`, async ({ page }) => {
+    await openStandInBox(page, 80);
+    if (look !== 'Celebration') {
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('menuitemradio', { name: look }).click();
+    }
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    await expect(page.locator('.watch')).toBeVisible();
+    const duration = await watchDuration(page);
+    expect(duration).toBeGreaterThan(60);
 
-  const r = rng(20261220, 'pixel-test');
-  const moments = Array.from({ length: 4 }, () => r.range(0, duration));
-  for (const t of moments) {
-    await seek(page, t);
-    await settle(page);
-    const state = await frameState(page);
-    const shot = await page.screenshot();
-    await page.waitForTimeout(300);
-    await settle(page);
-    // Held at one moment, the picture does not change by a single pixel.
-    const still = await page.screenshot();
-    const diff = await pixelDiff(page, shot, still);
-    expect(diff.changed, `pixels changed while held at t=${t.toFixed(2)} s`).toBe(0);
+    const r = rng(20261220, 'pixel-test');
+    const moments = Array.from({ length: 4 }, () => r.range(0, duration));
+    for (const t of moments) {
+      await seek(page, t);
+      await settle(page);
+      const state = await frameState(page);
+      const shot = await page.screenshot();
+      await page.waitForTimeout(300);
+      await settle(page);
+      // Held at one moment, the picture does not change by a single pixel.
+      const still = await page.screenshot();
+      const diff = await pixelDiff(page, shot, still);
+      expect(diff.changed, `pixels changed while held at t=${t.toFixed(2)} s`).toBe(0);
 
-    // Go somewhere else entirely, then come back: exactly the same camera, and every print in
-    // exactly the same place, lift and turn. (Pixels can differ a little here, in how sharply the
-    // browser has redrawn a photo it showed smaller a moment ago; the TV video in Phase 4 waits for
-    // full sharpness before it takes each frame.)
-    await seek(page, (t + duration / 2) % duration);
-    await settle(page);
-    await seek(page, t);
-    await settle(page);
-    expect(await frameState(page), `state at t=${t.toFixed(2)} s`).toEqual(state);
-  }
-});
+      // Go somewhere else entirely, then come back: exactly the same camera, and every print in
+      // exactly the same place, lift and turn. (Pixels can differ a little here, in how sharply the
+      // browser has redrawn a photo it showed smaller a moment ago; the TV video in Phase 4 waits for
+      // full sharpness before it takes each frame.)
+      await seek(page, (t + duration / 2) % duration);
+      await settle(page);
+      await seek(page, t);
+      await settle(page);
+      expect(await frameState(page), `state at t=${t.toFixed(2)} s`).toEqual(state);
+    }
+  });
+}
 
 /** Everything seekTo decides, as drawn: the camera and each print's place, lift and turn. */
 function frameState(page: Page) {

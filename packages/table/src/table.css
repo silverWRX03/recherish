@@ -434,8 +434,8 @@
 .table--world-page .table-far {
   background: linear-gradient(
     180deg,
-    rgba(252, 247, 238, 0.6) 0%,
-    rgba(252, 247, 238, 0.22) 30%,
+    rgba(252, 247, 238, 0.38) 0%,
+    rgba(252, 247, 238, 0.12) 30%,
     rgba(252, 247, 238, 0) 56%
   );
 }
@@ -449,8 +449,10 @@
     1.5px 4px 9px rgba(70, 46, 22, 0.12);
 }
 
-/* Photo corners: little black paper pockets holding each print to the page. */
-.table--world-page .print--photo .print-front::before {
+/* Photo corners: little paper pockets holding each print to the page. */
+.table--corners-black .print--photo .print-front::before,
+.table--corners-white .print--photo .print-front::before,
+.table--corners-gold .print--photo .print-front::before {
   content: "";
   position: absolute;
   inset: -2px;
@@ -470,6 +472,12 @@
   filter: drop-shadow(0.3px 0.7px 0.6px rgba(40, 24, 10, 0.35));
   /* From far away the corners would only speckle the name: they come in as the camera nears. */
   opacity: clamp(0, calc((var(--zoom, 1) - 0.12) * 5), 1);
+}
+.table--corners-white .print--photo .print-front::before {
+  --corner: rgba(250, 246, 238, 0.96);
+}
+.table--corners-gold .print--photo .print-front::before {
+  --corner: #c9a458;
 }
 
 /* Chapter titles are lettered on a cut label of the same paper, pasted onto the page. */
@@ -556,13 +564,31 @@
   );
 }
 
-/* A line lettered on the page under the whole keepsake: the years the story spans. */
-.page-caption {
+/* ---- Words lettered on the surface ------------------------------------------------------------ */
+
+.lettering {
   position: absolute;
-  transform: translate(-50%, 0);
   white-space: nowrap;
   pointer-events: none;
+  line-height: 1;
   font-family: "Fraunces Variable", Georgia, serif;
+  color: #2b2533;
+}
+
+/* The name, lettered by hand in ink: big, warm, a little wonky. */
+.lettering--name {
+  font-style: italic;
+  font-weight: 520;
+  letter-spacing: -0.01em;
+  color: #2a2230;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1,
+    "opsz" 144;
+}
+
+/* The years, in a lighter hand under the name. */
+.lettering--years {
   font-style: italic;
   font-weight: 340;
   letter-spacing: 0.04em;
@@ -571,4 +597,24 @@
     "SOFT" 100,
     "WONK" 0,
     "opsz" 144;
+}
+
+/* A chapter's title at the start of its spread. */
+.lettering--title {
+  font-style: italic;
+  font-weight: 400;
+  color: #2b2533;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1,
+    "opsz" 144;
+}
+
+/* Its ages or years, small and spaced, in the warm red of the app's ink. */
+.lettering--subtitle {
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #c0603f;
 }

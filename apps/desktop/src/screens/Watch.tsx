@@ -1,9 +1,10 @@
-import { compile, placements as placeAll, STAGE, seekTo, storyOnly } from '@recherish/engine';
+import { type Playback, Player, prepare } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
-import { type Light, Table, WORLDS, type World } from '@recherish/table';
+import type { Light } from '@recherish/table';
+import { themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lettersFor } from '../app/letters.ts';
 import type { MediaCache } from '../app/media.ts';
-import { devStill, sketchSpread } from '../dev/lookCheck.ts';
 
 declare global {
   interface Window {
@@ -11,6 +12,8 @@ declare global {
     __recherishWatch?: {
       duration: number;
       seek: (t: number) => void;
+      /** The look being played. */
+      look: string;
       /** The middle of every hold, and the print it is on (if any). */
       holds: {
         t: number;
@@ -20,36 +23,18 @@ declare global {
         chapter: number;
         flip: boolean;
       }[];
+      /** When the camera arrives at each chapter. */
+      chapterTimes: number[];
     };
   }
 }
 
 /**
- * Development only, until looks can be chosen (Phase 1b.5): `?look=celebration` shows the keepsake
- * on the paper page instead of the family table.
- */
-function devWorld(): World {
-  if (!import.meta.env.DEV || typeof location === 'undefined') return 'table';
-  return new URLSearchParams(location.search).get('look') === 'celebration' ? 'page' : 'table';
-}
-
-/** The years the story spans: from the birthday (or the first photo) to the last photo. */
-function yearsOf(project: Project): string | undefined {
-  const years = project.assets
-    .map((a) => a.capturedAt?.slice(0, 4))
-    .filter((y): y is string => Boolean(y))
-    .sort();
-  const first = project.meta.birthday?.slice(0, 4) ?? years[0];
-  const last = years[years.length - 1];
-  return first && last && first !== last ? `${first} – ${last}` : undefined;
-}
-
-/**
- * Watch: the screen clock only feeds `t` into seekTo; the picture comes from the engine alone, so
- * the TV video (Phase 4) will show exactly the same frames.
+ * Watch plays the keepsake, not the table (Decided #19): the box laid out afresh by its look, in
+ * the same player the keepsake folder will use. Tidying the table never changes what plays here.
  */
 export function Watch({
-  project: whole,
+  project,
   media,
   light,
   onClose,
@@ -59,51 +44,26 @@ export function Watch({
   light: Light;
   onClose: () => void;
 }) {
-  const project = useMemo(() => storyOnly(whole), [whole]);
-  const world = useMemo(devWorld, []);
-  const timeline = useMemo(
-    () => compile(project, STAGE, { maxTiltDeg: WORLDS[world].maxTiltDeg }),
-    [project, world],
+  const theme = themeFor(project.theme.themeId);
+  const played = useMemo(
+    () => prepare(project, theme, project.reveal.kind === 'name' ? lettersFor(project) : undefined),
+    [project, theme],
   );
-  const placements = useMemo(() => placeAll(project), [project]);
-  const still = useMemo(() => {
-    const kind = devStill();
-    const spread =
-      kind && world === 'page' ? sketchSpread(project, WORLDS[world].maxTiltDeg) : null;
-    return kind && spread ? { kind, spread } : null;
-  }, [project, world]);
-  const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [chromeVisible, setChromeVisible] = useState(false);
+  const { timeline } = played;
   const [mediaVersion, setMediaVersion] = useState(media.version);
-  const clock = useRef({ startedAt: 0, from: 0 });
-  /** Read inside the frame loop, so a pause takes effect before the next frame, not after. */
-  const running = useRef(true);
-  const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const seek = useRef<(t: number) => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` is read once when play starts; with it the clock would restart every frame.
-  useEffect(() => {
-    running.current = playing;
-    if (!playing) return;
-    clock.current = { startedAt: performance.now(), from: t };
-    let raf = 0;
-    const tick = (now: number) => {
-      if (!running.current) return;
-      const next = clock.current.from + (now - clock.current.startedAt) / 1000;
-      setT(Math.min(next, timeline.duration));
-      if (next < timeline.duration) raf = requestAnimationFrame(tick);
-      else setPlaying(false);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing, timeline]);
+  const onPlayback = useCallback((p: Playback) => {
+    seek.current = p.seek;
+  }, []);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     window.__recherishWatch = {
       duration: timeline.duration,
+      look: theme.id,
       holds: timeline.segments.flatMap((s) =>
         s.kind === 'hold'
           ? [
@@ -118,88 +78,23 @@ export function Watch({
             ]
           : [],
       ),
-      seek: (time: number) => {
-        running.current = false;
-        setPlaying(false);
-        setT(time);
-      },
+      chapterTimes: [...timeline.chapterTimes],
+      seek: (t) => seek.current(t),
     };
     return () => {
       delete window.__recherishWatch;
     };
-  }, [timeline]);
-
-  const showChrome = useCallback(() => {
-    setChromeVisible(true);
-    clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setChromeVisible(false), 2200);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === ' ') {
-        e.preventDefault();
-        if (t >= timeline.duration) setT(0);
-        setPlaying((p) => !p);
-        showChrome();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, showChrome, t, timeline.duration]);
-
-  const frame = seekTo(timeline, t);
-  const ended = frame.ended;
+  }, [timeline, theme.id]);
 
   return (
-    <div
+    <Player
       className="watch"
-      onPointerMove={showChrome}
-      data-t={t.toFixed(3)}
-      data-duration={timeline.duration.toFixed(3)}
-    >
-      <Table
-        project={project}
-        placements={still?.spread.placements ?? placements}
-        camera={still ? still.spread[still.kind] : frame.camera}
-        mode="watch"
-        light={light}
-        world={world}
-        caption={world === 'page' && !still ? yearsOf(whole) : undefined}
-        stage={STAGE}
-        frameNodes={still ? undefined : frame.nodes}
-        horizon={frame.light}
-        srcFor={media.srcFor}
-        mediaVersion={mediaVersion}
-      />
-      <div
-        className={`watch-chrome ${chromeVisible || ended || !playing ? 'watch-chrome--on' : ''}`}
-      >
-        <button type="button" className="button button--on-photo" onClick={onClose}>
-          Back to the table
-        </button>
-        {ended ? (
-          <button
-            type="button"
-            className="button button--on-photo"
-            onClick={() => {
-              setT(0);
-              setPlaying(true);
-            }}
-          >
-            Watch again
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button button--on-photo"
-            onClick={() => setPlaying((p) => !p)}
-          >
-            {playing ? 'Pause' : 'Play'}
-          </button>
-        )}
-      </div>
-    </div>
+      played={played}
+      light={light}
+      srcFor={media.srcFor}
+      mediaVersion={mediaVersion}
+      close={{ label: 'Back to the table', onClose }}
+      onPlayback={onPlayback}
+    />
   );
 }
