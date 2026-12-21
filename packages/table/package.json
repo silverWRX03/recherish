@@ -1,0 +1,19 @@
+{
+  "name": "@recherish/table",
+  "version": "0.0.0",
+  "description": "The family table: virtualized DOM + CSS 3D viewport and prints",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@recherish/schema": "0.0.0",
+    "@recherish/engine": "0.0.0"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@recherish/engine",
+  "version": "0.0.0",
+  "description": "Deterministic playback: compile a project into a timeline, seekTo(t) a frame",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@recherish/schema": "0.0.0"
+  }
+}

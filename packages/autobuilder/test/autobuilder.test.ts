@@ -1,0 +1,205 @@
+import { compile, placementBounds, placements, rng, storyOnly } from '@recherish/engine';
+import { type Asset, createProject, type Project, parseProject } from '@recherish/schema';
+import { describe, expect, it } from 'vitest';
+import { ageAt, arc, arrange, buildStory, nodeId } from '../src/index.ts';
+
+function boxWith(count: number, opts: { birthday?: string; undated?: number } = {}): Project {
+  const p = createProject({
+    projectId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+    seed: 2026,
+    subjects: ['Emma'],
+    occasion: 'graduation',
+    ...(opts.birthday ? { birthday: opts.birthday } : {}),
+    now: '2026-12-20T21:00:00.000Z',
+  });
+  const r = rng(5, 'assets');
+  const start = Date.UTC(2007, 0, 1);
+  const span = Date.UTC(2026, 5, 1) - start;
+  const assets: Asset[] = Array.from({ length: count }, (_, i) => ({
+    id: `a${i.toString(16).padStart(4, '0')}`,
+    type: 'image',
+    path: `media/originals/a${i}.jpg`,
+    originalName: `IMG_${i}.jpg`,
+    width: r.next() > 0.3 ? 4032 : 3024,
+    height: r.next() > 0.3 ? 3024 : 4032,
+    ...(i < count - (opts.undated ?? 0)
+      ? { capturedAt: new Date(start + r.next() * span).toISOString(), dateSource: 'exif' as const }
+      : { dateSource: 'unknown' as const }),
+  }));
+  return { ...p, assets };
+}
+
+describe('buildStory', () => {
+  it('makes a valid project that compiles into a few minutes of story', () => {
+    const built = buildStory(boxWith(240, { birthday: '2008-05-12' }));
+    const check = parseProject(built);
+    expect(check.ok ? [] : check.problems).toEqual([]);
+    const tl = compile(built);
+    expect(tl.duration).toBeGreaterThan(90);
+    expect(tl.duration).toBeLessThan(600);
+  });
+
+  it('is deterministic', () => {
+    const p = boxWith(120, { birthday: '2008-05-12' });
+    expect(buildStory(p)).toStrictEqual(buildStory(p));
+  });
+
+  it('names chapters by age when it knows the birthday, oldest last', () => {
+    const built = buildStory(boxWith(240, { birthday: '2008-05-12' }));
+    const titles = [...built.chapters].sort((a, b) => a.order - b.order).map((c) => c.title);
+    expect(titles).toEqual([
+      'Before Emma',
+      'The early years',
+      'School days',
+      'Growing up',
+      'These last years',
+    ]);
+    expect(built.chapters.at(-1)?.subtitle).toMatch(/^Ages 14 to 1[78]$/);
+  });
+
+  it('follows the story arc: playful first, quiet last', () => {
+    const built = buildStory(boxWith(240, { birthday: '2008-05-12' }));
+    const moods = [...built.chapters].sort((a, b) => a.order - b.order).map((c) => c.mood);
+    expect(moods[0]).toBe('playful');
+    expect(moods.at(-1)).toBe('quiet');
+    expect(arc(1)).toEqual(['building']);
+  });
+
+  it('splits by years when there is no birthday, with no empty or overlapping chapters', () => {
+    const built = buildStory(boxWith(300));
+    expect(built.chapters.length).toBeGreaterThanOrEqual(2);
+    expect(built.chapters.length).toBeLessThanOrEqual(6);
+    const counts = built.chapters.map(
+      (c) => built.nodes.filter((n) => n.chapterId === c.id && n.kind !== 'note').length,
+    );
+    expect(counts.every((c) => c > 0)).toBe(true);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(300);
+  });
+
+  it('keeps photos with no date out of the story, in their own pile', () => {
+    const built = buildStory(boxWith(50, { undated: 5 }));
+    const unsure = built.nodes.filter((n) => n.groupId === 'g-unsure' && n.kind === 'photo');
+    expect(unsure).toHaveLength(5);
+    const inStops = new Set(
+      built.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+    );
+    expect(unsure.some((n) => inStops.has(n.id))).toBe(false);
+  });
+
+  it('keeps hand work: notes, turns, and prints placed by hand', () => {
+    const p = buildStory(boxWith(60, { birthday: '2008-05-12' }));
+    const target = p.nodes.find((n) => n.kind === 'photo');
+    if (!target) throw new Error('no photo');
+    const edited: Project = {
+      ...p,
+      nodes: p.nodes.map((n) =>
+        n.id === target.id
+          ? {
+              ...n,
+              pinned: true,
+              quarterTurns: 1,
+              transform: { x: 12345, y: -678, scale: 1.4, rotationDeg: 9 },
+              back: { note: 'The day the cast came off.', author: 'Mom', inStory: true },
+            }
+          : n,
+      ),
+    };
+    const rebuilt = buildStory(edited);
+    const after = rebuilt.nodes.find((n) => n.id === target.id);
+    expect(after?.transform).toEqual({ x: 12345, y: -678, scale: 1.4, rotationDeg: 9 });
+    expect(after?.quarterTurns).toBe(1);
+    expect(after?.back?.note).toBe('The day the cast came off.');
+    // A note in the story always gets a stop, held longer.
+    const stop = rebuilt.camera.stops.find(
+      (s) => s.target.kind === 'node' && s.target.nodeId === target.id,
+    );
+    expect(stop?.holdSec).toBeGreaterThan(6);
+  });
+
+  it('keeps chapter titles the person changed', () => {
+    const p = buildStory(boxWith(80, { birthday: '2008-05-12' }));
+    const renamed: Project = {
+      ...p,
+      chapters: p.chapters.map((c) =>
+        c.id === 'c-age-5-9' ? { ...c, title: 'The soccer years' } : c,
+      ),
+    };
+    expect(buildStory(renamed).chapters.find((c) => c.id === 'c-age-5-9')?.title).toBe(
+      'The soccer years',
+    );
+  });
+
+  it('gives every asset exactly one print', () => {
+    const p = boxWith(100);
+    const built = buildStory(p);
+    for (const a of p.assets) expect(built.nodes.filter((n) => n.id === nodeId(a))).toHaveLength(1);
+  });
+
+  it('ends gently for a memorial', () => {
+    const p = boxWith(40);
+    const built = buildStory({ ...p, meta: { ...p.meta, occasion: 'memorial' } });
+    expect(built.camera.ending).toBe('gentle_settle');
+  });
+});
+
+describe('ageAt', () => {
+  it('counts birthdays correctly', () => {
+    expect(ageAt('2008-05-12', '2013-05-11T12:00:00Z')).toBe(4);
+    expect(ageAt('2008-05-12', '2013-05-12T12:00:00Z')).toBe(5);
+    expect(ageAt('2008-05-12', '2007-12-25T12:00:00Z')).toBe(-1);
+  });
+});
+
+describe('the table layout', () => {
+  it('lays piles out in reading order, about the shape of a screen', () => {
+    const piles = [3, 9, 8, 7, 6].map((k) => ({ w: k * 400, h: k * 260 }));
+    const spots = arrange(piles);
+    expect(spots).toHaveLength(5);
+    // Reading order: each pile is right of the one before, or starts a lower row.
+    for (let i = 1; i < spots.length; i++) {
+      const a = spots[i - 1] as { x: number; y: number };
+      const b = spots[i] as { x: number; y: number };
+      expect(b.x > a.x || b.y > a.y).toBe(true);
+    }
+    const minX = Math.min(...spots.map((s, i) => s.x - (piles[i]?.w ?? 0) / 2));
+    const maxX = Math.max(...spots.map((s, i) => s.x + (piles[i]?.w ?? 0) / 2));
+    const minY = Math.min(...spots.map((s, i) => s.y - (piles[i]?.h ?? 0) / 2));
+    const maxY = Math.max(...spots.map((s, i) => s.y + (piles[i]?.h ?? 0) / 2));
+    const aspect = (maxX - minX) / (maxY - minY);
+    expect(aspect).toBeGreaterThan(1.1);
+    expect(aspect).toBeLessThan(3.2);
+  });
+
+  it('never lets two chapter piles overlap', () => {
+    const built = buildStory(boxWith(300, { birthday: '2008-05-12' }));
+    const place = placements(built);
+    const boxes = built.chapters.map((c) => {
+      const ids = built.nodes.filter((n) => n.groupId === c.groupId).map((n) => n.id);
+      const b = ids.map((id) =>
+        placementBounds(place.get(id) as NonNullable<ReturnType<typeof place.get>>),
+      );
+      return {
+        minX: Math.min(...b.map((x) => x.minX)),
+        maxX: Math.max(...b.map((x) => x.maxX)),
+        minY: Math.min(...b.map((x) => x.minY)),
+        maxY: Math.max(...b.map((x) => x.maxY)),
+      };
+    });
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i] as (typeof boxes)[number];
+        const b = boxes[j] as (typeof boxes)[number];
+        const apart = a.maxX < b.minX || b.maxX < a.minX || a.maxY < b.minY || b.maxY < a.minY;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the photos with no date out of Watch', () => {
+    const built = buildStory(boxWith(60, { undated: 5 }));
+    const story = storyOnly(built);
+    expect(built.nodes.length - story.nodes.length).toBe(6); // 5 photos and their note
+    expect(story.nodes.some((n) => n.groupId === 'g-unsure')).toBe(false);
+    expect(compile(story).duration).toBeGreaterThan(0);
+  });
+});

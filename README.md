@@ -41,6 +41,26 @@ Occasions: graduation, anniversary, retirement, memorial, milestone birthday, fa
 
 Recherish is a Windows desktop app. It works from folders of photos, videos and music already on your PC.
 
+## Try it (Phase 1)
+
+Phase 1 runs in a browser on Windows. You need [Node.js 24](https://nodejs.org/) and Microsoft Edge.
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. Make a box and drop a folder of photos on the table. To try it
+without your own photos, open http://localhost:5173/?standins=240 instead: it makes a box of 240
+drawn stand-in photos of a made-up child, Emma, from before she was born to 18.
+
+Checks before a change goes in:
+
+```
+npm run verify        # style, types, unit tests, licenses
+npm run test:browser  # the table, Watch, and the UI audit gate, in headless Edge
+```
+
 ## Repository layout
 
 ```
