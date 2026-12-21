@@ -369,15 +369,23 @@ function person(
 ) {
   const head = height * 0.17;
   const bodyW = height * 0.3;
-  // A soft shadow on the ground.
-  ctx.save();
-  ctx.filter = `blur(${(height * 0.03).toFixed(1)}px)`;
-  ctx.fillStyle = 'rgba(30,20,10,0.35)';
-  ctx.beginPath();
+  // A soft shadow on the ground, blurred on a small sheet of its own: a blur on the whole photo
+  // costs as much as the rest of the drawing when there is no graphics card.
+  const blur = height * 0.03;
   const lean = (light.fromLeft ? 1 : -1) * bodyW * 0.35;
-  ctx.ellipse(x + lean, floor, bodyW * 0.85, bodyW * 0.16, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  const rx = bodyW * 0.85;
+  const ry = bodyW * 0.16;
+  const pad = Math.ceil(blur * 3);
+  const sw = Math.ceil(rx * 2) + pad * 2;
+  const sh = Math.ceil(ry * 2) + pad * 2;
+  const sheet = new OffscreenCanvas(sw, sh);
+  const sc = sheet.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  sc.filter = `blur(${blur.toFixed(1)}px)`;
+  sc.fillStyle = 'rgba(30,20,10,0.35)';
+  sc.beginPath();
+  sc.ellipse(sw / 2, sh / 2, rx, ry, 0, 0, Math.PI * 2);
+  sc.fill();
+  ctx.drawImage(sheet, x + lean - sw / 2, floor - sh / 2);
   // Clothes, lit from the side the sun is on.
   const top = floor - height + head * 1.9;
   const lit = ctx.createLinearGradient(x - bodyW / 2, 0, x + bodyW / 2, 0);
