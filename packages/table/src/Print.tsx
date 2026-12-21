@@ -2,6 +2,12 @@ import type { Placement } from '@recherish/engine';
 import type { Back, Node } from '@recherish/schema';
 import { memo, useEffect, useRef, useState } from 'react';
 
+/**
+ * The face turned away from the camera. It is made see-through rather than hidden, so the back can
+ * take the cursor the moment a photo is picked up, before it has come round: no letters are lost.
+ */
+const HIDDEN_FACE: React.CSSProperties = { opacity: 0, pointerEvents: 'none' };
+
 export interface Arrival {
   /** Where the print starts its trip, in world units (the box it was tipped out of). */
   x: number;
@@ -74,10 +80,7 @@ function PrintImpl(props: PrintProps) {
     <div className={cls} style={style} data-node-id={node.id}>
       <div className="print-lift">
         <div className="print-card" style={{ transform: `rotateY(${flip * 180}deg)` }}>
-          <div
-            className="print-face print-front"
-            style={{ visibility: flip < 0.5 ? 'visible' : 'hidden' }}
-          >
+          <div className="print-face print-front" style={flip < 0.5 ? undefined : HIDDEN_FACE}>
             {node.kind === 'note' ? (
               <NoteFace node={node} title={props.title} subtitle={props.subtitle} />
             ) : (
@@ -88,7 +91,7 @@ function PrintImpl(props: PrintProps) {
             <div
               className="print-face print-back"
               aria-hidden={flip < 0.5}
-              style={{ visibility: flip < 0.5 ? 'hidden' : 'visible' }}
+              style={flip < 0.5 ? HIDDEN_FACE : undefined}
             >
               <BackFace
                 node={node}
@@ -170,21 +173,7 @@ function BackFace({
     if (document.activeElement !== ref.current) setDraft(back?.note ?? '');
   }, [back?.note]);
   useEffect(() => {
-    const el = ref.current;
-    if (!editable || !el) return;
-    const focus = () => {
-      if (document.activeElement !== el) el.focus({ preventScroll: true });
-    };
-    focus();
-    if (document.activeElement === el) return;
-    // Mid-turn, the back is not showing yet and cannot take the cursor: give it as it comes round.
-    const face = el.closest('.print-face');
-    face?.addEventListener('transitionend', focus);
-    const late = window.setTimeout(focus, 450);
-    return () => {
-      face?.removeEventListener('transitionend', focus);
-      window.clearTimeout(late);
-    };
+    if (editable) ref.current?.focus({ preventScroll: true });
   }, [editable]);
 
   const save = (patch: Partial<Back> = {}, text = draft) => {

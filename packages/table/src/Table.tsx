@@ -17,6 +17,13 @@ import { type Light, TILE_WORLD, useWood, woodDetail, woodLevels } from './surfa
 import { DETAIL_TILE } from './wood.ts';
 import './table.css';
 
+/** How the wood was last drawn: at which zoom, around which point, and how large. */
+interface WoodDrawing {
+  zoom: number;
+  x: number;
+  y: number;
+  side: number;
+}
 export type TableMode = 'edit' | 'watch';
 
 export interface TableProps {
@@ -169,9 +176,16 @@ export function Table(props: TableProps) {
     set?: Pose;
   } | null>(null);
 
+  /**
+   * The table is being moved by hand (panned, coasting or gliding to a zoom). While it is, the wood
+   * is stretched from its last drawing instead of drawn afresh each frame (see "Drawing").
+   */
+  const [moving, setMoving] = useState(false);
+
   const stopMotion = useCallback(() => {
     if (motion.current) cancelAnimationFrame(motion.current.raf);
     motion.current = null;
+    setMoving(false);
   }, []);
 
   const startMotion = useCallback(
@@ -186,6 +200,7 @@ export function Table(props: TableProps) {
       Object.assign(m, change);
       if (running) return;
       motion.current = m;
+      setMoving(true);
       const step = (now: number) => {
         const cur = motion.current;
         if (cur !== m) return;
@@ -193,6 +208,7 @@ export function Table(props: TableProps) {
         // The camera was moved by something else (a flight to a chapter): let it.
         if (m.set && cam !== m.set) {
           motion.current = null;
+          setMoving(false);
           return;
         }
         const dt = Math.min(now - m.last, 48);
@@ -239,7 +255,10 @@ export function Table(props: TableProps) {
         };
         onCameraChange?.(next);
         if (busy) m.raf = requestAnimationFrame(step);
-        else motion.current = null;
+        else {
+          motion.current = null;
+          setMoving(false);
+        }
       };
       m.raf = requestAnimationFrame(step);
     },
@@ -247,6 +266,8 @@ export function Table(props: TableProps) {
   );
 
   useEffect(() => stopMotion, [stopMotion]);
+
+  const woodDrawing = useRef<WoodDrawing | null>(null);
 
   // ---- Editing: pan, zoom, drag, turn over --------------------------------------------------
   const gesture = useRef<{
@@ -315,6 +336,7 @@ export function Table(props: TableProps) {
         const now = performance.now();
         g.trail.push({ t: now, x, y });
         while (g.trail.length > 2 && now - (g.trail[0] as { t: number }).t > 90) g.trail.shift();
+        setMoving(true);
         onCameraChange?.({ ...g.camera, x, y });
       } else if (g.nodeId) {
         const from = screenToWorld(
@@ -343,14 +365,17 @@ export function Table(props: TableProps) {
       else onToggleTurn?.(g.nodeId);
     }
     // A table let go while moving coasts on, slowing, as if slid across the room.
+    let coasting = false;
     if (g.kind === 'pan' && g.moved && g.trail.length >= 2) {
       const a = g.trail[0] as { t: number; x: number; y: number };
       const b = g.trail[g.trail.length - 1] as { t: number; x: number; y: number };
       const dt = b.t - a.t;
       if (dt > 8 && performance.now() - b.t < 60) {
         startMotion({ vel: { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt } });
+        coasting = true;
       }
     }
+    if (!coasting && !motion.current) setMoving(false);
   }, [onDragNode, onToggleTurn, startMotion]);
 
   // Wheel zooms around the pointer (non-passive, so the page itself never scrolls).
@@ -401,17 +426,46 @@ export function Table(props: TableProps) {
       return Math.hypot((sx as number) / f, v);
     }),
   );
-  const side = Math.ceil(reach * 2.1);
-  const tileW = TILE_WORLD.width * zoom;
-  const tileH = TILE_WORLD.height * zoom;
+  // Drawing the leaning wood afresh is the costliest thing on screen without a graphics card. While
+  // the table is moved by hand, the last drawing is slid and stretched instead, and drawn afresh
+  // only when it no longer covers the window or has stretched too far; once the table is still,
+  // it is drawn exactly again. Watch always draws exactly, so every frame of it is the same each time.
+  const exact: WoodDrawing = { zoom, x: camera.x, y: camera.y, side: Math.ceil(reach * 2.1) };
+  let drawn = exact;
+  if (editing && moving) {
+    const b = woodDrawing.current;
+    const s = b ? zoom / b.zoom : 0;
+    const need = reach * 1.05;
+    if (
+      b &&
+      s > 0.75 &&
+      s < 1.5 &&
+      Math.abs((b.x - camera.x) * zoom) + need <= (b.side / 2) * s &&
+      Math.abs((b.y - camera.y) * zoom) + need <= (b.side / 2) * s
+    ) {
+      drawn = b;
+    } else {
+      drawn = { ...exact, side: Math.ceil(reach * 2.1 * 1.4) };
+    }
+  }
+  // Remembered for the next frame (the same inputs always give the same drawing).
+  woodDrawing.current = drawn;
+  const tileW = TILE_WORLD.width * drawn.zoom;
+  const tileH = TILE_WORLD.height * drawn.zoom;
+  const stretch = zoom / drawn.zoom;
+  const slideX = (drawn.x - camera.x) * zoom;
+  const slideY = (drawn.y - camera.y) * zoom;
   const surfaceBase: React.CSSProperties = {
-    width: side,
-    height: side,
-    left: -side / 2,
-    top: -side / 2,
-    transform: `rotate(${-camera.rotationDeg}deg)`,
+    width: drawn.side,
+    height: drawn.side,
+    left: -drawn.side / 2,
+    top: -drawn.side / 2,
+    transform:
+      drawn === exact
+        ? `rotate(${-camera.rotationDeg}deg)`
+        : `rotate(${-camera.rotationDeg}deg) translate(${slideX}px, ${slideY}px) scale(${stretch})`,
     backgroundSize: `${tileW}px ${tileH}px`,
-    backgroundPosition: `${side / 2 - camera.x * zoom}px ${side / 2 - camera.y * zoom}px`,
+    backgroundPosition: `${drawn.side / 2 - drawn.x * drawn.zoom}px ${drawn.side / 2 - drawn.y * drawn.zoom}px`,
   };
   // The wood at the size closest to how it is shown, blended with the next size down.
   const lv = woodLevels(wood, tileW * dpr);
@@ -421,7 +475,9 @@ export function Table(props: TableProps) {
   return (
     <div
       ref={viewportRef}
-      className={`table table--${mode} table--${light}${props.glide ? ' table--glide' : ''}`}
+      className={`table table--${mode} table--${light}${props.glide ? ' table--glide' : ''}${
+        editing && moving ? ' table--moving' : ''
+      }`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -459,7 +515,7 @@ export function Table(props: TableProps) {
             style={{
               ...surfaceBase,
               backgroundImage: `url(${wood.detail})`,
-              backgroundSize: `${DETAIL_TILE.width * zoom}px ${DETAIL_TILE.height * zoom}px`,
+              backgroundSize: `${DETAIL_TILE.width * drawn.zoom}px ${DETAIL_TILE.height * drawn.zoom}px`,
               opacity: detail,
             }}
           />
@@ -498,11 +554,10 @@ export function Table(props: TableProps) {
       </div>
       {/* The far side of the table: further from the lamp, and out of the lens's focus. */}
       <div className="table-far" style={{ opacity: depth }} />
-      <div className="table-light" />
+      <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       {mode === 'watch' ? (
         <div className="table-horizon" style={{ opacity: props.horizon ?? 0 }} />
       ) : null}
-      <div className="table-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
       <span hidden data-media-version={props.mediaVersion} />
     </div>
   );

@@ -25,6 +25,11 @@
   transform-origin: 50% 50%;
 }
 
+/* While the table is moved by hand, the wood is slid and stretched rather than drawn afresh. */
+.table--moving .table-surface {
+  will-change: transform;
+}
+
 /* The table top, leaned back by the lens. Its origin is the middle of the window. */
 .table-plane {
   position: absolute;
@@ -41,8 +46,9 @@
 }
 
 /*
- * When the camera leans back, the far side of the table is further from the lamp and outside the
- * lens's focus: a little darker, a little soft. Shown in proportion to the lean.
+ * When the camera leans back, the far side of the table is further from the light: a little darker
+ * and hazier. Shown in proportion to the lean. (No blur: on a PC without a graphics card it costs
+ * more than the whole rest of the table.)
  */
 .table-far {
   position: absolute;
@@ -54,8 +60,6 @@
     rgba(14, 7, 2, 0.22) 26%,
     rgba(14, 7, 2, 0) 52%
   );
-  backdrop-filter: blur(2.2px);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 22%, rgba(0, 0, 0, 0) 50%);
 }
 
 /*
@@ -67,7 +71,9 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
+  /* The film grain rides in the same layer as the light: one layer fewer to draw every frame. */
+  background-image:
+    var(--grain, none),
     radial-gradient(
       ellipse 80% 70% at 22% 2%,
       rgba(255, 246, 228, 0.3) 0%,
@@ -81,11 +87,17 @@
       rgba(16, 8, 2, 0.3) 78%,
       rgba(16, 8, 2, 0.58) 100%
     );
+  background-size:
+    192px 192px,
+    auto,
+    auto,
+    auto;
 }
 
 /* Lamp light: one warm pool over the middle of the table; the room around it falls into dark. */
 .table--lamp .table-light {
-  background:
+  background-image:
+    var(--grain, none),
     radial-gradient(
       ellipse 46% 50% at 50% 46%,
       rgba(255, 196, 120, 0.22) 0%,
@@ -99,6 +111,10 @@
       rgba(6, 3, 1, 0.78) 84%,
       rgba(4, 2, 0, 0.9) 100%
     );
+  background-size:
+    192px 192px,
+    auto,
+    auto;
 }
 
 .table-grain {
@@ -179,7 +195,7 @@
 
 /* While a turn is animated, the face changes when the print is edge-on. */
 .print--animate .print-face {
-  transition: visibility 0s linear 310ms;
+  transition: opacity 0s linear 310ms;
 }
 
 /* A deeper, softer shadow, further from the print, as it lifts off the table. */
