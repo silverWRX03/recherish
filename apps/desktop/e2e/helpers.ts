@@ -11,16 +11,16 @@ export async function openStandInBox(
 ): Promise<void> {
   await page.goto(`/?standins=${count}${movies ? `&movies=${movies}` : ''}`);
   await expect(page.locator('.table')).toBeVisible();
-  // The stand-ins are drawn before they are added; without a graphics card that takes a while.
-  await expect(page.getByText('Adding photos…')).toBeVisible({
-    timeout: 30_000 + count * 250 + (movies ? 20_000 : 0),
-  });
-  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 280_000 });
-  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeEnabled();
-  // The sample notes are written just after the photos land.
+  // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
+  // takes a while. The sample notes are written once every one has been added, so they mark the end.
+  // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
   await expect
-    .poll(() => page.locator('.back-note').count(), { timeout: 20_000 })
+    .poll(() => page.locator('.back-note').count(), {
+      timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
+    })
     .toBeGreaterThan(0);
+  await expect(page.getByText('Adding photos…')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeEnabled();
   // The camera glides over to show everything; wait until it has landed.
   await expect
     .poll(
