@@ -10,6 +10,7 @@ import {
   baseSize,
   CARD_SIZE,
   fitPose,
+  moviePart,
   PRINT_LONG_EDGE,
   placementBounds,
   placements,
@@ -104,6 +105,7 @@ export function layoutKeepsake(
     { id: 'root', parentId: null, transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } },
   ];
   const nodes: Node[] = [];
+  const assets = new Map(story.assets.map((a) => [a.id, a]));
   for (const part of parts) {
     groups.push({
       id: part.chapter.groupId,
@@ -116,12 +118,22 @@ export function layoutKeepsake(
       if (!transform) continue;
       // Where it lies on the table, and whether it was put there by hand, is the table's business.
       const { pinned: _onTheTable, ...print } = n;
-      nodes.push({
+      const placed: Node = {
         ...print,
         groupId: part.chapter.groupId,
         chapterId: part.chapter.id,
         transform,
-      });
+      };
+      // A home movie plays the part its person chose, else the look's own first part. The
+      // keepsake carries it; the box keeps only what a person chose.
+      nodes.push(
+        placed.kind === 'video'
+          ? {
+              ...placed,
+              videoPart: moviePart(placed, assets.get(placed.assetId), theme.motion.moviePart),
+            }
+          : placed,
+      );
     }
   }
 
@@ -173,17 +185,23 @@ function partsOf(story: Project): Part[] {
       const prints = mine
         .filter((n) => n !== card && !(n.kind === 'note' && n.style === 'chapter_card'))
         .sort((a, b) => order(a, b, taken, assets));
-      // Picked out: every photo with words or a voice on its back, then birthdays, a few at most.
+      // Picked out: every photo with words or a voice on its back and every home movie, then
+      // birthdays, a few at most.
       const withBack = prints.filter(
         (n) => n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId),
       );
+      const movies = prints.filter((n) => n.kind === 'video' && !withBack.includes(n));
       const birthdays = prints.filter(
         (n) =>
-          !withBack.includes(n) && birthday !== undefined && taken(n)?.slice(5, 10) === birthday,
+          !withBack.includes(n) &&
+          !movies.includes(n) &&
+          birthday !== undefined &&
+          taken(n)?.slice(5, 10) === birthday,
       );
-      const room = Math.max(withBack.length, Math.round(prints.length * 0.22));
+      const always = withBack.length + movies.length;
+      const room = Math.max(always, Math.round(prints.length * 0.22));
       const picked = new Set(
-        [...withBack, ...birthdays].slice(0, Math.max(room, withBack.length)).map((n) => n.id),
+        [...withBack, ...movies, ...birthdays].slice(0, room).map((n) => n.id),
       );
       return {
         chapter,

@@ -24,13 +24,13 @@ const opened = openFile(read());
 const root = createRoot(document.getElementById('root') as HTMLElement);
 
 if (opened.ok) {
-  const paths = new Map(opened.played.keepsake.project.assets.map((a) => [a.id, a.path]));
   root.render(
     <StrictMode>
       <Player
         played={opened.played}
         light="day"
-        srcFor={(id) => paths.get(id)}
+        srcFor={opened.media.picture}
+        movieFor={opened.media.movie}
         mediaVersion={0}
         autoplay={false}
       />

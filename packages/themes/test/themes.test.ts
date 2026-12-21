@@ -449,3 +449,86 @@ describe('the opening name', () => {
     }
   });
 });
+
+describe('home movies in the keepsake', () => {
+  /** The box with three home movies in it, of different lengths, through the years. */
+  function withMovies(chosen?: { startSec: number; endSec: number }): Project {
+    const p = boxWith(90);
+    const movies: Asset[] = [
+      { id: 'v0', durationSec: 5.5, year: 2010 },
+      { id: 'v1', durationSec: 40, year: 2015 },
+      { id: 'v2', durationSec: 75, year: 2021 },
+    ].map(({ id, durationSec, year }) => ({
+      id,
+      type: 'video',
+      path: `media/originals/${id}.mp4`,
+      originalName: `VID_${id}.mp4`,
+      width: 1280,
+      height: 720,
+      durationSec,
+      capturedAt: new Date(Date.UTC(year, 3, 10)).toISOString(),
+      dateSource: 'exif',
+    }));
+    const built = buildStory({ ...p, assets: [...p.assets, ...movies] });
+    if (!chosen) return built;
+    return {
+      ...built,
+      nodes: built.nodes.map((n) =>
+        n.kind === 'video' && n.assetId === 'v1' ? { ...n, videoPart: chosen } : n,
+      ),
+    };
+  }
+
+  const partOf = (k: Keepsake, assetId: string) => {
+    const n = k.project.nodes.find((x) => x.kind === 'video' && x.assetId === assetId);
+    return n?.kind === 'video' ? n.videoPart : undefined;
+  };
+
+  it('plays the look’s own first part, worked out afresh and never written into the box', () => {
+    const box = withMovies();
+    expect(familyTable.motion.moviePart).toBe(8);
+    expect(celebration.motion.moviePart).toBe(8);
+    expect(remembrance.motion.moviePart).toBe(12);
+    expect(partOf(layoutKeepsake(box, familyTable), 'v1')).toEqual({ startSec: 1, endSec: 9 });
+    expect(partOf(layoutKeepsake(box, remembrance), 'v1')).toEqual({ startSec: 1, endSec: 13 });
+    // A short movie plays whole.
+    expect(partOf(layoutKeepsake(box, remembrance), 'v0')).toEqual({ startSec: 0, endSec: 5.5 });
+    expect(box.nodes.some((n) => n.kind === 'video' && n.videoPart)).toBe(false);
+  });
+
+  it('plays the part a person chose, in every look', () => {
+    const box = withMovies({ startSec: 20, endSec: 26 });
+    for (const theme of THEMES) {
+      expect(partOf(layoutKeepsake(box, theme), 'v1')).toEqual({ startSec: 20, endSec: 26 });
+    }
+  });
+
+  it('holds on each movie for its part, and plays it then', () => {
+    for (const theme of THEMES) {
+      const k = layoutKeepsake(withMovies(), theme);
+      const tl = compile(k.project, STAGE, { maxTiltDeg: theme.world.lean });
+      expect(tl.movies.map((w) => w.assetId).sort()).toEqual(['v0', 'v1', 'v2']);
+      for (const w of tl.movies) {
+        const hold = tl.segments.find((s) => s.kind === 'hold' && s.nodeId === w.nodeId);
+        if (!hold) throw new Error('no hold');
+        expect(hold.dur).toBeGreaterThanOrEqual(w.to - w.from - 1e-9);
+        expect(seekTo(tl, (w.start + w.end) / 2).movies[w.nodeId]?.playing).toBe(true);
+      }
+    }
+  });
+
+  it('picks each movie out, as it does a photo with words on its back', () => {
+    const k = layoutKeepsake(withMovies(), celebration);
+    const movies = k.project.nodes.filter((n) => n.kind === 'video');
+    expect(movies).toHaveLength(3);
+    const picked = celebration.layout.kind === 'spreads' ? celebration.layout.pickedScale : 0;
+    for (const m of movies) expect(m.transform.scale).toBe(picked);
+  });
+
+  it('gives a look that leaves the movie part out the usual length', () => {
+    const { moviePart: _left, ...motion } = celebration.motion;
+    const result = loadTheme({ ...celebration, motion });
+    expect(result.ok && result.theme.motion.moviePart).toBe(8);
+    expect(loadTheme({ ...celebration, motion: { ...motion, moviePart: 1 } }).ok).toBe(false);
+  });
+});

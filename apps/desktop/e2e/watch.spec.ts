@@ -9,7 +9,8 @@ import { openStandInBox, seek, settle, watchDuration } from './helpers.ts';
 
 for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
   test(`the same moment looks the same, to the pixel: ${look}`, async ({ page }) => {
-    await openStandInBox(page, 80);
+    // Home movies in the box too: the photos around them still hold to the pixel.
+    await openStandInBox(page, 80, { movies: 2 });
     if (look !== 'Celebration') {
       await page.getByRole('button', { name: 'Settings' }).click();
       await page.getByRole('menuitemradio', { name: look }).click();
@@ -19,8 +20,15 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
     const duration = await watchDuration(page);
     expect(duration).toBeGreaterThan(60);
 
+    // Photo moments: no movie on screen, as a playing movie has no single picture to hold to.
+    const movies = await page.evaluate(() => window.__recherishWatch?.movies ?? []);
+    expect(movies).toHaveLength(2);
     const r = rng(20261220, 'pixel-test');
-    const moments = Array.from({ length: 4 }, () => r.range(0, duration));
+    const moments: number[] = [];
+    while (moments.length < 4) {
+      const t = r.range(0, duration);
+      if (movies.every((w) => t < w.shownFrom || t > w.shownTo)) moments.push(t);
+    }
     for (const t of moments) {
       await seek(page, t);
       await settle(page);

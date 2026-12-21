@@ -11,5 +11,11 @@
   "prints": { "corners": "white" },
   "titles": { "style": "lettered" },
   "opening": { "name": true, "years": true },
-  "motion": { "hold": 1.6, "flight": 1.4, "chapterTurn": "none", "ending": "settle" }
+  "motion": {
+    "hold": 1.6,
+    "flight": 1.4,
+    "chapterTurn": "none",
+    "ending": "settle",
+    "moviePart": 12
+  }
 }

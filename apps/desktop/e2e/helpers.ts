@@ -1,11 +1,20 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. */
-export async function openStandInBox(page: Page, count: number): Promise<void> {
-  await page.goto(`/?standins=${count}`);
+/**
+ * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
+ * `movies`, a few stand-in home movies too, recorded in the page (as long as they last).
+ */
+export async function openStandInBox(
+  page: Page,
+  count: number,
+  { movies = 0 }: { movies?: number } = {},
+): Promise<void> {
+  await page.goto(`/?standins=${count}${movies ? `&movies=${movies}` : ''}`);
   await expect(page.locator('.table')).toBeVisible();
   // The stand-ins are drawn before they are added; without a graphics card that takes a while.
-  await expect(page.getByText('Adding photos…')).toBeVisible({ timeout: 30_000 + count * 250 });
+  await expect(page.getByText('Adding photos…')).toBeVisible({
+    timeout: 30_000 + count * 250 + (movies ? 20_000 : 0),
+  });
   await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 280_000 });
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeEnabled();
   // The sample notes are written just after the photos land.
@@ -85,6 +94,30 @@ export async function surfaceText(page: Page): Promise<string> {
   });
 }
 
-/** AGENTS.md, UI hard rule 5: none of these outside Settings → Advanced. */
+/**
+ * AGENTS.md, UI hard rule 5: none of these outside Settings → Advanced. A home movie is a "movie",
+ * never its kind of file.
+ */
 export const BANNED =
-  /\b(EXIF|HEIC|FFmpeg|H\.?264|JSON|MCP|Proxy|CORS|Keyframes?|Shaders?|WebView|Codecs?)\b/i;
+  /\b(EXIF|HEIC|HEVC|MP4|FFmpeg|H\.?264|JSON|MCP|Proxy|CORS|Keyframes?|Shaders?|WebView|Codecs?)\b/i;
+
+/** A point on screen where the print is on top, so a click lands on it and not on its neighbor. */
+export async function visiblePoint(page: Page, print: Locator) {
+  const id = await print.getAttribute('data-node-id');
+  const point = await page.evaluate((wanted) => {
+    const el = document.querySelector<HTMLElement>(`[data-node-id="${wanted}"]`);
+    const r = el?.getBoundingClientRect();
+    if (!r || r.width === 0) return null;
+    for (const fy of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx;
+        const y = r.top + r.height * fy;
+        const top = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-node-id]');
+        if (top?.dataset.nodeId === wanted) return { x, y };
+      }
+    }
+    return null;
+  }, id);
+  if (!point || !id) throw new Error('the print is hidden under others');
+  return { id, ...point };
+}

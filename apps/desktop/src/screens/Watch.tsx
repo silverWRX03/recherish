@@ -1,3 +1,4 @@
+import type { MovieWindow } from '@recherish/engine';
 import { type Playback, Player, prepare } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
@@ -25,6 +26,10 @@ declare global {
       }[];
       /** When the camera arrives at each chapter. */
       chapterTimes: number[];
+      /** When each home movie plays, which part of it, and the print it is on. */
+      movies: MovieWindow[];
+      /** Plays on from wherever it is held. */
+      play: () => void;
     };
   }
 }
@@ -52,11 +57,13 @@ export function Watch({
   const { timeline } = played;
   const [mediaVersion, setMediaVersion] = useState(media.version);
   const seek = useRef<(t: number) => void>(() => undefined);
+  const playOn = useRef<() => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
 
   const onPlayback = useCallback((p: Playback) => {
     seek.current = p.seek;
+    playOn.current = p.play;
   }, []);
 
   useEffect(() => {
@@ -79,7 +86,9 @@ export function Watch({
           : [],
       ),
       chapterTimes: [...timeline.chapterTimes],
+      movies: [...timeline.movies],
       seek: (t) => seek.current(t),
+      play: () => playOn.current(),
     };
     return () => {
       delete window.__recherishWatch;
@@ -92,6 +101,7 @@ export function Watch({
       played={played}
       light={light}
       srcFor={media.srcFor}
+      movieFor={media.movieFor}
       mediaVersion={mediaVersion}
       close={{ label: 'Back to the table', onClose }}
       onPlayback={onPlayback}

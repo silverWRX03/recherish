@@ -372,7 +372,10 @@ function keepHandWork(
   };
 }
 
-/** Evenly spread picks through a pile, plus every print whose note is in the story. */
+/**
+ * Evenly spread picks through a pile, plus every print whose note is in the story and every home
+ * movie: a movie only plays while the camera holds on it.
+ */
 function featured(pile: Node[], rate: number): Node[] {
   if (pile.length === 0) return [];
   const want = Math.min(
@@ -383,8 +386,8 @@ function featured(pile: Node[], rate: number): Node[] {
   const picked = new Set<number>();
   for (let j = 0; j < want; j++) picked.add(Math.floor(((j + 0.5) * pile.length) / want));
   pile.forEach((n, i) => {
-    if (n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId) && picked.size < 30)
-      picked.add(i);
+    const tells = n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId);
+    if ((tells || n.kind === 'video') && picked.size < 30) picked.add(i);
   });
   return [...picked].sort((a, b) => a - b).map((i) => pile[i] as Node);
 }

@@ -44,6 +44,10 @@ export const Occasion = z.enum([
 
 export const Mood = z.enum(['playful', 'building', 'quiet', 'horizon']);
 
+/**
+ * Where a date came from. `exif` is the camera's own record: EXIF in a photo, and the movie's own
+ * header (its creation time) in a home movie.
+ */
 export const DateSource = z.enum(['exif', 'filename', 'file_date', 'manual', 'unknown']);
 
 export const Meta = z.strictObject({

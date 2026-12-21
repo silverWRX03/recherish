@@ -225,7 +225,8 @@
   background: #e9e1d2;
 }
 
-.print-photo img {
+.print-photo img,
+.print-photo video {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -233,6 +234,35 @@
   display: block;
   /* A faint paper sheen over the photo: printed, not on a screen. */
   filter: saturate(0.96) contrast(1.02);
+}
+
+/* A home movie plays over its own still, so nothing changes until its first moment is ready. */
+.print-movie {
+  background: transparent;
+}
+
+/*
+ * The one word that says a print is a home movie, on the table only. Small and quiet, in the
+ * corner of the picture; it steps away while the movie plays.
+ */
+.print-label {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  background: rgba(28, 20, 14, 0.52);
+  color: rgba(255, 249, 238, 0.94);
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.print--playing .print-label {
+  opacity: 0;
 }
 
 .print-photo::after {
@@ -449,10 +479,10 @@
     1.5px 4px 9px rgba(70, 46, 22, 0.12);
 }
 
-/* Photo corners: little paper pockets holding each print to the page. */
-.table--corners-black .print--photo .print-front::before,
-.table--corners-white .print--photo .print-front::before,
-.table--corners-gold .print--photo .print-front::before {
+/* Photo corners: little paper pockets holding each print to the page, home movies' too. */
+.table--corners-black :is(.print--photo, .print--video) .print-front::before,
+.table--corners-white :is(.print--photo, .print--video) .print-front::before,
+.table--corners-gold :is(.print--photo, .print--video) .print-front::before {
   content: "";
   position: absolute;
   inset: -2px;
@@ -473,10 +503,10 @@
   /* From far away the corners would only speckle the name: they come in as the camera nears. */
   opacity: clamp(0, calc((var(--zoom, 1) - 0.12) * 5), 1);
 }
-.table--corners-white .print--photo .print-front::before {
+.table--corners-white :is(.print--photo, .print--video) .print-front::before {
   --corner: rgba(250, 246, 238, 0.96);
 }
-.table--corners-gold .print--photo .print-front::before {
+.table--corners-gold :is(.print--photo, .print--video) .print-front::before {
   --corner: #c9a458;
 }
 

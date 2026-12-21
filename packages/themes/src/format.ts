@@ -5,6 +5,7 @@
  * tunes them; new kinds of world, layout and effect arrive with app updates. Built-in themes live in
  * `themes/<id>/theme.json`, in exactly the format people will use for their own.
  */
+import { MOVIE_PART_SEC } from '@recherish/engine';
 import { Occasion } from '@recherish/schema';
 import * as z from 'zod';
 
@@ -102,6 +103,12 @@ export const ThemeFile = z.strictObject({
      * occasion. Added after the first themes, so it can be left out.
      */
     ending: z.enum(['story', 'settle']).default('story'),
+    /**
+     * How long a home movie plays when nobody has picked its part, in seconds. The camera holds on
+     * the movie that long, and never less than on a photo. Added after the first themes, so it can
+     * be left out.
+     */
+    moviePart: z.number().min(3).max(30).default(MOVIE_PART_SEC),
   }),
 });
 

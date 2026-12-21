@@ -4,6 +4,7 @@ export {
   FILE_FORMAT,
   fillPlayer,
   type KeepsakeFile,
+  type KeepsakeMedia,
   type Opened,
   openFile,
   toFile,

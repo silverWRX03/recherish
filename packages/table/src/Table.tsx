@@ -2,6 +2,8 @@ import {
   fromPicture,
   type Lens,
   lensFor,
+  type MovieState,
+  moviePart,
   type NodeState,
   type Placement,
   PRINT_LONG_EDGE,
@@ -13,7 +15,7 @@ import type { Back, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { grainTexture } from './grain.ts';
-import { type Arrival, Print } from './Print.tsx';
+import { type Arrival, Print, type PrintMovie } from './Print.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
 import { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
@@ -50,6 +52,20 @@ export interface TableProps {
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
+  /**
+   * A home movie's file: its URL, undefined while it is on its way, or null when it can't be had
+   * (its print then keeps showing its still).
+   */
+  movieFor?: (assetId: string) => string | null | undefined;
+  /** Watch: each movie shown at this moment, from seekTo. */
+  frameMovies?: Readonly<Record<string, MovieState>>;
+  /** Watch: the clock is running, so a movie whose part is on plays. */
+  running?: boolean;
+  /** Watch: hands out each movie's element while it is shown, so the clock can wait for it. */
+  onMovieElement?: (nodeId: string, el: HTMLVideoElement | null) => void;
+  /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
+  moviePartSec?: number;
+  /** Prints picked up by hand: a photo turned over to its back, or a movie playing. */
   turned?: ReadonlySet<string>;
   draggingId?: string | null;
   arrivals?: ReadonlyMap<string, Arrival>;
@@ -156,6 +172,26 @@ export function Table(props: TableProps) {
     () => new Map(project.chapters.map((c) => [c.id, c])),
     [project.chapters],
   );
+  const assetInfo = useMemo(() => new Map(project.assets.map((a) => [a.id, a])), [project.assets]);
+
+  /** A home movie's print, while its movie is shown: in Watch by the clock, on the table by hand. */
+  const movieOf = (n: Project['nodes'][number], pickedUp: boolean): PrintMovie | undefined => {
+    if (n.kind !== 'video') return undefined;
+    const want = props.frameMovies?.[n.id];
+    // Only a movie about to play is fetched; the rest show their still.
+    if (!want && !(mode === 'edit' && pickedUp)) return undefined;
+    // With nowhere to find movies, a movie print is only its still.
+    const src = props.movieFor ? props.movieFor(n.assetId) : null;
+    if (src === null) return undefined;
+    if (want) {
+      return {
+        src,
+        follow: { time: want.time, playing: want.playing && props.running === true },
+        onElement: props.onMovieElement,
+      };
+    }
+    return { src, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
+  };
 
   const visible = project.nodes.filter((n) => {
     const b = bounds.get(n.id);
@@ -565,11 +601,13 @@ export function Table(props: TableProps) {
                 title={chapter?.title}
                 subtitle={chapter?.subtitle}
                 lift={state?.lift ?? (turnedByHand ? 1 : 0)}
-                flip={state?.flip ?? (turnedByHand ? 1 : 0)}
+                // A home movie picked up stays face up and plays.
+                flip={state?.flip ?? (turnedByHand && n.kind === 'photo' ? 1 : 0)}
                 animate={editing}
                 editable={editing}
                 dragging={props.draggingId === n.id}
                 arrival={props.arrivals?.get(n.id)}
+                movie={movieOf(n, turnedByHand)}
                 onBackChange={props.onBackChange}
                 onTurn={onToggleTurn}
               />
