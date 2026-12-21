@@ -1,12 +1,14 @@
 # Phase plans
 
+Where things stand right now: [`docs/STATUS.md`](../STATUS.md).
+
 One file per phase, written and approved **before** coding that phase.
 
 | Phase | Title | Plan | Status |
 |---|---|---|---|
-| 0 | TV test kit — which video files play on real TVs from USB (proposed) | `phase-0.md` | Not started |
-| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; built, in review |
-| 1b | The keepsake in its own world: theme layouts, keepsake player, 2 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; started |
+| 0 | TV test kit — which video files play on real TVs from USB (proposed) | not written yet | Not started |
+| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 not started; feel check pending |
+| 1b | The keepsake in its own world: theme layouts, keepsake player, 2 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; 1b.0 merged (PR #2); 1b.1–1b.5 in PR #3; 1b.6 not started |
 | 2 | Tauri shell, Rust indexer, FFmpeg sidecar | — | — |
 | 2.5 | 1-click auto-builder, date tray, Party Mode | — | — |
 | 3 | Manual editor, back-of-photo studio, voice recording | — | — |
