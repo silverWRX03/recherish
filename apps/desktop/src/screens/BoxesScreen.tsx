@@ -1,5 +1,5 @@
 import type { Occasion } from '@recherish/schema';
-import { tableTexture } from '@recherish/table';
+import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/store.ts';
 
@@ -13,14 +13,17 @@ const OCCASIONS: { id: Occasion; label: string }[] = [
   { id: 'custom', label: 'Something else' },
 ];
 
-const LAMP = {
-  day: 'radial-gradient(ellipse 70% 65% at 50% 42%, rgba(255, 228, 190, 0.16), rgba(20, 10, 4, 0.42))',
-  lamp: 'radial-gradient(ellipse 55% 55% at 50% 44%, rgba(255, 210, 140, 0.14), rgba(8, 4, 2, 0.78))',
-} as const;
+/** How close the table is seen on the boxes screen: a tile this many screen pixels wide. */
+const BOXES_ZOOM = 0.24;
 
 export function BoxesScreen() {
   const { boxes, refreshBoxes, openBox, light } = useApp();
   const [lidOpen, setLidOpen] = useState(false);
+  const wood = useWood();
+  const tileW = TILE_WORLD.width * BOXES_ZOOM;
+  const tileH = TILE_WORLD.height * BOXES_ZOOM;
+  const dpr = window.devicePixelRatio || 1;
+  const level = wood.levels[woodLevels(wood, tileW * dpr).fine];
 
   useEffect(() => {
     void refreshBoxes();
@@ -28,9 +31,15 @@ export function BoxesScreen() {
 
   return (
     <div
-      className={`boxes-screen boxes-screen--${light}`}
-      style={{ backgroundImage: `${LAMP[light]}, url(${tableTexture(light)})` }}
+      className={`boxes-screen table--${light}`}
+      style={{
+        backgroundImage: `url(${level})`,
+        backgroundSize: `${tileW}px ${tileH}px`,
+        backgroundPosition: 'center',
+      }}
     >
+      <div className="table-light" />
+      <div className="table-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
       {lidOpen ? (
         <NewBoxLid onCancel={() => setLidOpen(false)} />
       ) : (

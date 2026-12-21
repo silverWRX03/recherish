@@ -25,6 +25,14 @@
   transform-origin: 50% 50%;
 }
 
+/* The table top, leaned back by the lens. Its origin is the middle of the window. */
+.table-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
 .table-world {
   position: absolute;
   left: 0;
@@ -32,25 +40,73 @@
   transform-origin: 0 0;
 }
 
-/* Light from above: brighter in the middle, falling off at the edges. */
-.table-lamp {
+/*
+ * When the camera leans back, the far side of the table is further from the lamp and outside the
+ * lens's focus: a little darker, a little soft. Shown in proportion to the lean.
+ */
+.table-far {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 75% 70% at 50% 45%,
-    rgba(255, 236, 205, 0.1) 0%,
-    rgba(255, 236, 205, 0) 45%,
-    rgba(36, 20, 8, 0.28) 100%
+  background: linear-gradient(
+    180deg,
+    rgba(14, 7, 2, 0.5) 0%,
+    rgba(14, 7, 2, 0.22) 26%,
+    rgba(14, 7, 2, 0) 52%
   );
+  backdrop-filter: blur(2.2px);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 22%, rgba(0, 0, 0, 0) 50%);
 }
-.table--lamp .table-lamp {
-  background: radial-gradient(
-    ellipse 55% 55% at 50% 46%,
-    rgba(255, 214, 150, 0.16) 0%,
-    rgba(255, 200, 130, 0.04) 40%,
-    rgba(10, 5, 2, 0.72) 100%
-  );
+
+/*
+ * The light in the room, laid over the table and the prints together, so they share it.
+ * Daylight: a window up and to the left; the far side of the table is a little darker, and the
+ * picture falls off at its edges as a camera lens does.
+ */
+.table-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 80% 70% at 22% 2%,
+      rgba(255, 246, 228, 0.3) 0%,
+      rgba(255, 246, 228, 0.1) 42%,
+      rgba(255, 246, 228, 0) 74%
+    ),
+    linear-gradient(156deg, rgba(22, 11, 3, 0) 34%, rgba(22, 11, 3, 0.3) 100%),
+    radial-gradient(
+      ellipse 82% 80% at 46% 44%,
+      rgba(16, 8, 2, 0) 46%,
+      rgba(16, 8, 2, 0.3) 78%,
+      rgba(16, 8, 2, 0.58) 100%
+    );
+}
+
+/* Lamp light: one warm pool over the middle of the table; the room around it falls into dark. */
+.table--lamp .table-light {
+  background:
+    radial-gradient(
+      ellipse 46% 50% at 50% 46%,
+      rgba(255, 196, 120, 0.22) 0%,
+      rgba(255, 184, 104, 0.08) 45%,
+      rgba(255, 184, 104, 0) 72%
+    ),
+    radial-gradient(
+      ellipse 70% 74% at 50% 46%,
+      rgba(8, 4, 1, 0) 26%,
+      rgba(8, 4, 1, 0.48) 60%,
+      rgba(6, 3, 1, 0.78) 84%,
+      rgba(4, 2, 0, 0.9) 100%
+    );
+}
+
+.table-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: 192px 192px;
 }
 
 /* The open horizon: warm light the camera drifts into at the end. */
@@ -93,10 +149,14 @@
   transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/*
+ * Turning a print over. Which face shows is decided by the print itself, halfway through the turn,
+ * not by the browser's back-face test: on a table seen at an angle that test misjudges which way a
+ * print faces and hides photos that are face up.
+ */
 .print-card {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
 }
 
 .print--animate .print-card {
@@ -106,16 +166,23 @@
 .print-face {
   position: absolute;
   inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border-radius: 2px;
-  background: #fbf8f1;
+  border-radius: 1.5px;
+  /* Photo paper: warm white, a breath lighter where the light falls on it. */
+  background: linear-gradient(135deg, #fdfaf3 0%, #f6f0e4 60%, #efe7d8 100%);
   box-shadow:
-    0 0.5px 1px rgba(28, 16, 6, 0.35),
-    0 3px 8px rgba(28, 16, 6, 0.22);
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 0 0 0.5px rgba(60, 38, 18, 0.22),
+    0.6px 1.2px 1px rgba(22, 12, 4, 0.38),
+    3px 6px 9px rgba(22, 12, 4, 0.26),
+    9px 18px 30px rgba(22, 12, 4, 0.16);
 }
 
-/* A deeper shadow fades in as the print lifts off the table. */
+/* While a turn is animated, the face changes when the print is edge-on. */
+.print--animate .print-face {
+  transition: visibility 0s linear 310ms;
+}
+
+/* A deeper, softer shadow, further from the print, as it lifts off the table. */
 .print-face::after {
   content: "";
   position: absolute;
@@ -123,7 +190,9 @@
   border-radius: 2px;
   pointer-events: none;
   opacity: var(--lift);
-  box-shadow: 0 22px 46px rgba(20, 10, 2, 0.4);
+  box-shadow:
+    14px 30px 40px rgba(20, 10, 2, 0.32),
+    30px 60px 90px rgba(20, 10, 2, 0.22);
 }
 
 .print--editable:hover {
@@ -155,11 +224,14 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Where the picture meets the paper, and a soft sheen from the window across its surface. */
+  box-shadow: inset 0 0 0 0.6px rgba(30, 20, 10, 0.16);
   background: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    rgba(255, 255, 255, 0) 40%,
-    rgba(0, 0, 0, 0.04) 100%
+    128deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 26%,
+    rgba(255, 255, 255, 0) 48%,
+    rgba(0, 0, 0, 0.06) 100%
   );
 }
 

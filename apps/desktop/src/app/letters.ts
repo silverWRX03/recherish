@@ -15,6 +15,18 @@ import type { Project } from '@recherish/schema';
 const DRAW_PX = 360;
 const FONT = `800 ${DRAW_PX}px "Plus Jakarta Sans Variable", "Segoe UI", sans-serif`;
 const SPACING = '0.1em';
+
+/**
+ * Loads the letters' font. Call before anything can spell a name: measured in a stand-in font, the
+ * letters come out a different shape, and photos would leave holes in them.
+ */
+export async function loadLetters(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  await Promise.race([
+    document.fonts.load(FONT, 'EMMA'),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+}
 /** A cell counts as part of a letter when this much of it is ink. */
 const INKED = 0.42;
 

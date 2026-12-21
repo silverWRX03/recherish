@@ -23,13 +23,18 @@ export interface Frame {
   ended: boolean;
 }
 
+/** The first or last stretch of a flight, travelled slowly while the camera holds on a view. */
+type Drift = { path: FlyPath; share: number };
+
 type HoldSeg = {
   kind: 'hold';
   start: number;
   dur: number;
   pose: Pose;
-  /** Pose at the end of the hold, after the slow push-in. */
-  endPose: Pose;
+  /** Arriving: the end of the flight in, slowing to a stop at the middle of the hold. */
+  arrive?: Drift;
+  /** Leaving: the start of the flight out, gathering pace towards the end of the hold. */
+  leave?: Drift;
   nodeId?: string;
   flip: boolean;
   chapter: number;
@@ -39,6 +44,9 @@ type MoveSeg = {
   start: number;
   dur: number;
   path: FlyPath;
+  /** Shares of the path travelled during the holds either side. */
+  from: number;
+  to: number;
   ease: Easing;
   fromNode?: string;
   toNode?: string;
@@ -57,8 +65,14 @@ export interface Timeline {
 
 /** Sideways speed cap (T7): perceived motion per second. Faster moves judder on TVs at 30 fps. */
 export const MAX_PATH_SPEED = 1.5;
-/** Slow push-in while holding on a view: zoom grows by this much over a hold. */
-const BREATHE = 0.035;
+/**
+ * The camera never parks. While it holds on a view it keeps drifting, slowly: it eases in along the
+ * end of the flight that brought it, comes to rest for an instant, then leans away along the start
+ * of the next. This is how fast it drifts as a hold begins and ends, in screen widths per second.
+ */
+const DRIFT_SPEED = 0.05;
+/** At most this share of a flight is spent drifting in a hold. */
+const MAX_DRIFT_SHARE = 0.22;
 /** Opening hold on the whole table before the first move. */
 const OPENING_SEC = 2.5;
 
@@ -122,48 +136,40 @@ export function compile(project: Project, stage: Size = STAGE): Timeline {
 
   const segments: Segment[] = [];
   const stopTimes: number[] = [];
-  let t = 0;
-  let chapter = -1;
 
   const stops = project.camera.stops;
   if (stops.length === 0) {
-    segments.push(hold(0, OPENING_SEC, overview, undefined, false, -1));
+    segments.push({
+      kind: 'hold',
+      start: 0,
+      dur: OPENING_SEC,
+      pose: overview,
+      flip: false,
+      chapter: -1,
+    });
     return { duration: OPENING_SEC, stage, segments, stopTimes };
   }
 
-  let prev: { pose: Pose; nodeId?: string } | null = null;
-  for (const s of stops) {
-    const pose = poseFor(s);
-    const nodeId = s.target.kind === 'node' ? s.target.nodeId : undefined;
-    chapter = chapterOf(s, chapter);
-    if (prev) {
-      const path = flyPath(prev.pose, pose, stage);
-      const dur = Math.max(s.transitionSec, path.length / MAX_PATH_SPEED, 0.1);
-      segments.push({
-        kind: 'move',
-        start: t,
-        dur,
-        path,
-        ease: easingFor(s.easing),
-        fromNode: prev.nodeId,
-        toNode: nodeId,
-        chapter,
-        light: false,
-      });
-      t += dur;
-    }
-    stopTimes.push(t);
-    const holdSec = Math.max(s.holdSec, prev ? 0 : OPENING_SEC);
-    const flip = nodeId !== undefined && hasStoryBack.has(nodeId);
-    const seg = hold(t, holdSec, pose, nodeId, flip, chapter);
-    segments.push(seg);
-    t += holdSec;
-    prev = { pose: seg.endPose, nodeId };
+  // Every view, then every flight between them (the last one into the ending).
+  const views = stops.map((s, i) => ({
+    stop: s,
+    pose: poseFor(s),
+    nodeId: s.target.kind === 'node' ? s.target.nodeId : undefined,
+    hold: Math.max(s.holdSec, i === 0 ? OPENING_SEC : 0),
+  }));
+  const chapters: number[] = [];
+  let chapter = -1;
+  for (const v of views) {
+    chapter = chapterOf(v.stop, chapter);
+    chapters.push(chapter);
   }
-
-  // The ending.
-  const last = prev as { pose: Pose; nodeId?: string };
+  const flights: FlyPath[] = [];
+  for (let i = 1; i < views.length; i++) {
+    flights.push(flyPath((views[i - 1] as View).pose, (views[i] as View).pose, stage));
+  }
+  const last = views[views.length - 1] as View;
   const endingSec = project.camera.endingSec;
+  let ending: { path: FlyPath; ease: Easing; light: boolean } | null = null;
   if (endingSec > 0) {
     let to: Pose;
     let ease = easingFor('drift');
@@ -182,17 +188,88 @@ export function compile(project: Project, stage: Size = STAGE): Timeline {
     } else {
       to = overview;
     }
-    const path = flyPath(last.pose, to, stage);
-    const dur = Math.max(endingSec, path.length / MAX_PATH_SPEED);
+    ending = {
+      path: flyPath(last.pose, to, stage),
+      ease,
+      light: project.camera.ending === 'open_horizon',
+    };
+  }
+
+  // How much of each flight is drifted through in the holds either side of it.
+  const share = (path: FlyPath, holdSec: number) =>
+    path.length > 1e-6 ? Math.min((DRIFT_SPEED * holdSec) / 4 / path.length, MAX_DRIFT_SHARE) : 0;
+  const outOf = (i: number): Drift | undefined => {
+    const path = i < flights.length ? flights[i] : (ending?.path ?? undefined);
+    if (!path) return undefined;
+    // The opening view holds still for the name to be seen whole, then leans away.
+    return { path, share: share(path, (views[i] as View).hold) };
+  };
+  const into = (i: number): Drift | undefined => {
+    if (i === 0) return undefined;
+    const path = flights[i - 1] as FlyPath;
+    return { path, share: share(path, (views[i] as View).hold) };
+  };
+
+  let t = 0;
+  views.forEach((v, i) => {
+    if (i > 0) {
+      const path = flights[i - 1] as FlyPath;
+      const leave = outOf(i - 1) as Drift;
+      const arrive = into(i) as Drift;
+      const middle = Math.max(1 - leave.share - arrive.share, 1e-6);
+      const dur = Math.max(v.stop.transitionSec, (path.length * middle) / MAX_PATH_SPEED, 0.1);
+      segments.push({
+        kind: 'move',
+        start: t,
+        dur,
+        path,
+        from: leave.share,
+        to: arrive.share,
+        ease: joined(
+          easingFor(v.stop.easing),
+          slopeFor(leave.share, (views[i - 1] as View).hold, dur, middle),
+          slopeFor(arrive.share, v.hold, dur, middle),
+        ),
+        fromNode: (views[i - 1] as View).nodeId,
+        toNode: v.nodeId,
+        chapter: chapters[i] as number,
+        light: false,
+      });
+      t += dur;
+    }
+    stopTimes.push(t);
+    const arrive = into(i);
+    const leave = outOf(i);
+    segments.push({
+      kind: 'hold',
+      start: t,
+      dur: v.hold,
+      pose: v.pose,
+      ...(arrive ? { arrive } : {}),
+      ...(leave ? { leave } : {}),
+      ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
+      flip: v.nodeId !== undefined && hasStoryBack.has(v.nodeId),
+      chapter: chapters[i] as number,
+    });
+    t += v.hold;
+  });
+
+  // The ending.
+  if (ending) {
+    const leave = outOf(views.length - 1) as Drift;
+    const middle = Math.max(1 - leave.share, 1e-6);
+    const dur = Math.max(endingSec, (ending.path.length * middle) / MAX_PATH_SPEED);
     segments.push({
       kind: 'ending',
       start: t,
       dur,
-      path,
-      ease,
+      path: ending.path,
+      from: leave.share,
+      to: 0,
+      ease: joined(ending.ease, slopeFor(leave.share, last.hold, dur, middle), 0),
       fromNode: last.nodeId,
       chapter,
-      light: project.camera.ending === 'open_horizon',
+      light: ending.light,
     });
     t += dur;
   }
@@ -200,28 +277,30 @@ export function compile(project: Project, stage: Size = STAGE): Timeline {
   return { duration: t, stage, segments, stopTimes };
 }
 
-function hold(
-  start: number,
-  dur: number,
-  pose: Pose,
-  nodeId: string | undefined,
-  flip: boolean,
-  chapter: number,
-): HoldSeg {
-  return {
-    kind: 'hold',
-    start,
-    dur,
-    pose,
-    endPose: breathe(pose, dur > 0 ? 1 : 0),
-    ...(nodeId !== undefined ? { nodeId } : {}),
-    flip,
-    chapter,
-  };
+type View = { stop: Stop; pose: Pose; nodeId: string | undefined; hold: number };
+
+/**
+ * The speed a hold's drift reaches where it meets a flight, as a slope of the flight's own easing
+ * (share of the middle of the path per share of its time). Drifts ease from rest at the middle of
+ * a hold to twice their average speed at its edge, so that is the speed the flight starts or ends at.
+ */
+function slopeFor(share: number, holdSec: number, moveSec: number, middle: number): number {
+  if (share <= 0 || holdSec <= 0) return 0;
+  const edgeSpeed = (2 * share) / (holdSec / 2); // path share per second
+  return (edgeSpeed * moveSec) / middle;
 }
 
-function breathe(pose: Pose, p: number): Pose {
-  return { ...pose, zoom: pose.zoom * (1 + BREATHE * easingFor('gentle')(p)) };
+/**
+ * An easing that keeps its own character but starts and ends at the given slopes, so a flight
+ * picks up exactly the pace of the drift before it and hands over to the drift after it.
+ */
+function joined(base: Easing, startSlope: number, endSlope: number): Easing {
+  if (startSlope === 0 && endSlope === 0) return base;
+  return (p) => {
+    const p2 = p * p;
+    const p3 = p2 * p;
+    return base(p) + (p3 - 2 * p2 + p) * startSlope + (p3 - p2) * endSlope;
+  };
 }
 
 function isPlacement(p: Placement | undefined): p is Placement {
@@ -259,9 +338,19 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     if (seg.nodeId !== undefined) {
       nodes[seg.nodeId] = { lift: 1, flip: seg.flip ? flipCurve(local) : 0 };
     }
+    // Easing in along the flight that arrived, at rest for an instant at the middle, then leaning
+    // away along the next.
+    let camera = seg.pose;
+    if (local < 0.5 && seg.arrive) {
+      const q = 1 - local / 0.5;
+      camera = seg.arrive.path.at(1 - seg.arrive.share * q * q);
+    } else if (local > 0.5 && seg.leave) {
+      const q = (local - 0.5) / 0.5;
+      camera = seg.leave.path.at(seg.leave.share * q * q);
+    }
     return {
       t,
-      camera: breathe(seg.pose, local),
+      camera,
       nodes,
       chapter: seg.chapter,
       light: 0,
@@ -269,7 +358,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     };
   }
 
-  const e = seg.ease(local);
+  const e = seg.from + (1 - seg.from - seg.to) * seg.ease(local);
   const camera = seg.path.at(e);
   if (seg.fromNode !== undefined) {
     const lift = 1 - smoothstep(0, 0.35, local);

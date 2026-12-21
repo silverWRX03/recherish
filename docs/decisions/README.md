@@ -159,6 +159,16 @@ every time and lose the shoebox feel.
 
 **A2. "Boxes" instead of "projects".** Decided (#14).
 
+**A2b. Depth, light and motion (built 2026-12-20, owner asked for production polish).** The table is
+no longer a flat picture. The camera leans back up to 34° when far, so the table recedes to a hazy far
+edge, and straightens to look straight down at a single photo (`lensFor` in `packages/engine`, pure, so
+Watch and export still agree to the pixel). The wood is painted in code as boards sawn from logs, with
+a surface that the light rakes across (rings stand a hair proud, open pores, glued seams, varnish
+shine), shown at six sizes plus close-up fibres so it holds up from the whole table down to one print.
+Watch's camera never parks: it eases into each photo, rests for an instant, and leans away along the
+next flight. By hand, the wheel glides and a flung table coasts. Rendering note: the wood and the
+prints are two leaned layers, never one, or the browser draws wood over some prints.
+
 **A3. "Who is it for?"** A new box asks one thing, written on its lid, and that name becomes the
 keepsake's title. Allow two or more names ("Mom and Dad") to match the `subjects` change in O2.
 

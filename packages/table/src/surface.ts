@@ -1,118 +1,124 @@
 /**
- * The table top: a wood texture drawn once, in code, from a fixed seed. No image files to license,
- * and the same table on every PC. Two palettes: day light, and the same table under a lamp.
+ * The table top as pictures the browser can show: the wood from `wood.ts` at several sizes, each half
+ * the one before. A rough small version is ready at once; the full one arrives from a worker a moment
+ * later. Light is not part of the wood: see the light layers in `table.css`.
  */
-import { rng } from '@recherish/engine';
+import { useSyncExternalStore } from 'react';
+import { paintWood, WOOD_PX, WOOD_TILE } from './wood.ts';
 
 export type Light = 'day' | 'lamp';
 
-const TILE = 1024;
-const PLANK = 256;
+/**
+ * World units covered by one repeating tile of the table: wide farmhouse boards, each about two and
+ * a half prints across, so the boards still read as boards when the whole table is in view.
+ */
+export const TILE_WORLD = { width: WOOD_TILE.width * 2, height: WOOD_TILE.height * 2 } as const;
 
-const PALETTES: Record<Light, { dark: [number, number, number]; light: [number, number, number] }> =
-  {
-    day: { dark: [104, 68, 42], light: [172, 124, 82] },
-    lamp: { dark: [58, 35, 20], light: [116, 76, 46] },
-  };
-
-/** Value noise on a lattice that wraps, so the tile repeats without seams. */
-function makeNoise(cellX: number, cellY: number, seed: number, label: string) {
-  const px = TILE / cellX;
-  const py = TILE / cellY;
-  const r = rng(seed, label);
-  const table = new Float32Array(px * py);
-  for (let i = 0; i < table.length; i++) table[i] = r.next();
-  const at = (ix: number, iy: number) => table[(iy % py) * px + (ix % px)] as number;
-  return (x: number, y: number) => {
-    const gx = x / cellX;
-    const gy = y / cellY;
-    const xi = Math.floor(gx);
-    const yi = Math.floor(gy);
-    const fx = gx - xi;
-    const fy = gy - yi;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const a = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx;
-    const b = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx;
-    return a + (b - a) * sy;
-  };
+export interface Wood {
+  /** Picture URLs, finest first. Each level is half the size of the one before. */
+  levels: readonly string[];
+  /** Pixel width of the finest level. */
+  finestWidth: number;
+  /** Close-up detail to lay over the wood when the camera is near (empty until painted). */
+  detail: string;
+  /** The full table has been painted. */
+  ready: boolean;
 }
 
-const cache = new Map<Light, string>();
-const farCache = new Map<Light, string>();
+const LEVELS = 6;
+let wood: Wood = { levels: [], finestWidth: WOOD_PX.width, detail: '', ready: false };
+const listeners = new Set<() => void>();
+let started = false;
+/** Kept so the browser keeps the pictures unpacked. */
+const decoded: HTMLImageElement[] = [];
 
-/** A data URL for one repeating tile of the table. Drawn once per light, then cached. */
-export function tableTexture(light: Light): string {
-  const hit = cache.get(light);
-  if (hit) return hit;
-  if (typeof document === 'undefined') return '';
+function quickWood(): string {
+  // A small version painted at once, shown until the full table is ready.
+  const w = WOOD_PX.width / 16;
+  const h = WOOD_PX.height / 16;
   const canvas = document.createElement('canvas');
-  canvas.width = TILE;
-  canvas.height = TILE;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
-  const img = ctx.createImageData(TILE, TILE);
-  const { dark, light: lit } = PALETTES[light];
-  const seed = 0x7ab1e;
-  const planks = TILE / PLANK;
-  // Grain lines run along each plank. Their wander changes slowly across the plank, so the lines
-  // never fold into swirls; a few planks get a broad cathedral arch, as sawn boards do.
-  const warps = Array.from({ length: planks }, (_, p) => makeNoise(256, 128, seed, `warp${p}`));
-  const arches = Array.from({ length: planks }, (_, p) => rng(seed, `arch${p}`).range(0, 1));
-  const streak = makeNoise(128, 4, seed, 'streak');
-  const pores = makeNoise(4, 2, seed, 'pores');
-  const tints = Array.from({ length: planks }, (_, p) => rng(seed, `tint${p}`).range(-0.5, 0.5));
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(paintWood(w, h)), w, h), 0, 0);
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
 
-  for (let y = 0; y < TILE; y++) {
-    const plank = Math.floor(y / PLANK);
-    const inPlank = (y % PLANK) / PLANK;
-    const warp = warps[plank] as (x: number, y: number) => number;
-    const tint = tints[plank] as number;
-    const arch = arches[plank] as number;
-    const seam = inPlank < 0.006 ? 0.55 : inPlank < 0.012 ? 0.85 : inPlank > 0.994 ? 0.7 : 1;
-    for (let x = 0; x < TILE; x++) {
-      const u = x / TILE;
-      // A broad arch on some planks: rings bending around the heart of the tree.
-      const bend = arch > 0.55 ? Math.sin(u * Math.PI * 2) * 26 * (arch - 0.55) * (1 - inPlank) : 0;
-      const shift = (warp(x, y) - 0.5) * 30 + bend;
-      const phase = (y + shift) / 3.1 + plank * 2.3;
-      const rings = 0.5 + 0.5 * Math.sin(phase);
-      const line = rings * rings * rings * rings * rings * rings; // thin, darker late-wood lines
-      let v =
-        0.6 - 0.3 * line + 0.26 * (streak(x, y) - 0.5) + 0.1 * (pores(x, y) - 0.5) + tint * 0.2;
-      v = Math.min(Math.max(v, 0), 1);
-      const i = (y * TILE + x) * 4;
-      img.data[i] = (dark[0] + (lit[0] - dark[0]) * v) * seam;
-      img.data[i + 1] = (dark[1] + (lit[1] - dark[1]) * v) * seam;
-      img.data[i + 2] = (dark[2] + (lit[2] - dark[2]) * v) * seam;
-      img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const url = canvas.toDataURL('image/jpeg', 0.9);
-  cache.set(light, url);
+function start() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  const quick = quickWood();
+  wood = {
+    levels: Array.from({ length: LEVELS }, () => quick),
+    finestWidth: WOOD_PX.width,
+    detail: '',
+    ready: false,
+  };
+  const worker = new Worker(new URL('./wood.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = async (e: MessageEvent<{ levels: Blob[]; detail: Blob }>) => {
+    worker.terminate();
+    const levels = e.data.levels.map((b) => URL.createObjectURL(b));
+    const detail = URL.createObjectURL(e.data.detail);
+    // Unpack every size before the first is shown, and keep them unpacked, so moving between
+    // sizes as the camera travels never waits on a picture.
+    await Promise.all(
+      [...levels, detail].map((url) => {
+        const img = new Image();
+        img.src = url;
+        decoded.push(img);
+        return img.decode().catch(() => undefined);
+      }),
+    );
+    wood = { levels, finestWidth: WOOD_PX.width, detail, ready: true };
+    for (const l of listeners) l();
+  };
+  worker.postMessage('paint');
+}
 
-  const far = document.createElement('canvas');
-  far.width = TILE / 8;
-  far.height = TILE / 8;
-  const fctx = far.getContext('2d');
-  if (fctx) {
-    fctx.imageSmoothingEnabled = true;
-    fctx.imageSmoothingQuality = 'high';
-    fctx.drawImage(canvas, 0, 0, far.width, far.height);
-    farCache.set(light, far.toDataURL('image/png'));
-  }
-  return url;
+function subscribe(fn: () => void) {
+  start();
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function current(): Wood {
+  start();
+  return wood;
+}
+
+/** The table top, at every size. Re-renders once when the full table is ready. */
+export function useWood(): Wood {
+  return useSyncExternalStore(subscribe, current, current);
+}
+
+/** For tests: whether the full table has been painted. */
+export function woodReady(): boolean {
+  return wood.ready;
 }
 
 /**
- * The same table seen from further away: the grain averaged into soft planks. Shown under the
- * detailed tile and revealed as the camera pulls back, so fine grain never turns into a pattern.
+ * Which two levels to show for a tile drawn `tilePx` device pixels wide, and how much of the coarser
+ * one to blend in: the browser never has to shrink a picture by more than half, so the grain stays
+ * calm instead of shimmering as the camera moves.
  */
-export function tableTextureFar(light: Light): string {
-  tableTexture(light);
-  return farCache.get(light) ?? '';
+export function woodLevels(w: Wood, tilePx: number): { fine: number; coarse: number; mix: number } {
+  const last = w.levels.length - 1;
+  const lf = Math.log2(w.finestWidth / Math.max(tilePx, 1));
+  if (lf <= 0) return { fine: 0, coarse: 0, mix: 0 };
+  const fine = Math.min(Math.floor(lf), last);
+  if (fine >= last) return { fine: last, coarse: last, mix: 0 };
+  const t = lf - fine;
+  return { fine, coarse: fine + 1, mix: t * t * (3 - 2 * t) };
 }
 
-/** World units covered by one tile. Planks come out about a hand wide next to a print. */
-export const TILE_WORLD = 1400;
+/**
+ * How much close-up detail to lay over the wood, for a tile drawn `tilePx` device pixels wide: none
+ * while the wood picture holds enough on its own, all of it once the picture is being enlarged.
+ */
+export function woodDetail(w: Wood, tilePx: number): number {
+  if (!w.detail) return 0;
+  const enlarged = tilePx / w.finestWidth;
+  const t = Math.min(Math.max((enlarged - 1.2) / (2.6 - 1.2), 0), 1);
+  return t * t * (3 - 2 * t);
+}

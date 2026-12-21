@@ -74,7 +74,10 @@ function PrintImpl(props: PrintProps) {
     <div className={cls} style={style} data-node-id={node.id}>
       <div className="print-lift">
         <div className="print-card" style={{ transform: `rotateY(${flip * 180}deg)` }}>
-          <div className="print-face print-front">
+          <div
+            className="print-face print-front"
+            style={{ visibility: flip < 0.5 ? 'visible' : 'hidden' }}
+          >
             {node.kind === 'note' ? (
               <NoteFace node={node} title={props.title} subtitle={props.subtitle} />
             ) : (
@@ -82,7 +85,11 @@ function PrintImpl(props: PrintProps) {
             )}
           </div>
           {node.kind !== 'note' && (
-            <div className="print-face print-back" aria-hidden={flip < 0.5}>
+            <div
+              className="print-face print-back"
+              aria-hidden={flip < 0.5}
+              style={{ visibility: flip < 0.5 ? 'hidden' : 'visible' }}
+            >
               <BackFace
                 node={node}
                 editable={editable && flip > 0.5}
@@ -163,7 +170,21 @@ function BackFace({
     if (document.activeElement !== ref.current) setDraft(back?.note ?? '');
   }, [back?.note]);
   useEffect(() => {
-    if (editable) ref.current?.focus({ preventScroll: true });
+    const el = ref.current;
+    if (!editable || !el) return;
+    const focus = () => {
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+    };
+    focus();
+    if (document.activeElement === el) return;
+    // Mid-turn, the back is not showing yet and cannot take the cursor: give it as it comes round.
+    const face = el.closest('.print-face');
+    face?.addEventListener('transitionend', focus);
+    const late = window.setTimeout(focus, 450);
+    return () => {
+      face?.removeEventListener('transitionend', focus);
+      window.clearTimeout(late);
+    };
   }, [editable]);
 
   const save = (patch: Partial<Back> = {}, text = draft) => {

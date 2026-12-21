@@ -4,11 +4,17 @@ import {
   compose,
   cubicBezier,
   EASINGS,
+  fitPose,
   flyPath,
+  fromPicture,
+  lensFor,
   MAX_PATH_SPEED,
+  MAX_TILT_DEG,
+  PRINT_LONG_EDGE,
   placements,
   rng,
   STAGE,
+  toPicture,
 } from '../src/index.ts';
 import { compile, seekTo } from '../src/timeline.ts';
 
@@ -156,6 +162,82 @@ describe('the camera moves smoothly', () => {
     const mid = flyPath(from, to, STAGE).at(0.5);
     expect(mid.zoom).toBeLessThan(2);
     expect(mid.x).toBeCloseTo(2000, 6);
+  });
+});
+
+describe('the camera never parks', () => {
+  const tl = compile(sample());
+
+  it('rests on each view only for an instant, drifting in and out of it', () => {
+    for (let i = 1; i < tl.stopTimes.length; i++) {
+      const start = tl.stopTimes[i] as number;
+      const end = i + 1 < tl.stopTimes.length ? (tl.stopTimes[i + 1] as number) : tl.duration;
+      const holdEnd = start + (seekToHoldLength(i) ?? 0);
+      const mid = (start + holdEnd) / 2;
+      const at = (t: number) => seekTo(tl, t).camera;
+      const still = at(mid);
+      // Moving a quarter of the way into the hold, and a quarter of the way before its end...
+      expect(at(start + (holdEnd - start) * 0.2), `drifting in to stop ${i}`).not.toEqual(still);
+      expect(at(start + (holdEnd - start) * 0.8), `leaning away from stop ${i}`).not.toEqual(still);
+      // ...and never moving fast while holding (a gentle drift, not a pan).
+      const a = at(start + (holdEnd - start) * 0.25);
+      const b = at(start + (holdEnd - start) * 0.25 + 1 / 30);
+      expect(Math.abs(Math.log(b.zoom / a.zoom))).toBeLessThan(0.01);
+      expect(end).toBeGreaterThan(start);
+    }
+  });
+
+  function seekToHoldLength(i: number): number | undefined {
+    return sample().camera.stops[i]?.holdSec;
+  }
+});
+
+describe('the lens', () => {
+  const view = { width: 1920, height: 1080 };
+  const pose = { x: 1200, y: -400, zoom: 0.08, rotationDeg: 7 };
+
+  it('leans back far away and looks straight down at a photo', () => {
+    expect(lensFor(0.02, view.height).tiltDeg).toBeCloseTo(MAX_TILT_DEG, 6);
+    const close = (view.height * 0.7) / PRINT_LONG_EDGE;
+    expect(lensFor(close, view.height).tiltDeg).toBe(0);
+  });
+
+  it('traces a point of the picture back to the same point of the table', () => {
+    const lens = lensFor(pose.zoom, view.height);
+    expect(lens.tiltDeg).toBeGreaterThan(10);
+    for (const [sx, sy] of [
+      [0, 0],
+      [-900, -500],
+      [900, 500],
+      [300, -200],
+    ]) {
+      const w = fromPicture(pose, pose.zoom, lens, sx as number, sy as number);
+      const back = toPicture(pose, pose.zoom, lens, w.x, w.y);
+      expect(back.x).toBeCloseTo(sx as number, 6);
+      expect(back.y).toBeCloseTo(sy as number, 6);
+    }
+    // The far side of the table is smaller, the near side larger.
+    expect(toPicture(pose, pose.zoom, lens, pose.x, pose.y - 3000).scale).toBeLessThan(1);
+    expect(toPicture(pose, pose.zoom, lens, pose.x, pose.y + 3000).scale).toBeGreaterThan(1);
+  });
+
+  it('fits a whole table in view, leaning back, with room around it', () => {
+    const b = { minX: -20000, minY: -6000, maxX: 20000, maxY: 6000 };
+    const fit = fitPose(b, view, 0.86);
+    const lens = lensFor(fit.zoom, view.height);
+    expect(lens.tiltDeg).toBeGreaterThan(20);
+    const corners = [
+      [b.minX, b.minY],
+      [b.maxX, b.minY],
+      [b.minX, b.maxY],
+      [b.maxX, b.maxY],
+    ].map(([x, y]) => toPicture(fit, fit.zoom, lens, x as number, y as number));
+    for (const c of corners) {
+      expect(Math.abs(c.x)).toBeLessThanOrEqual(view.width / 2 + 1);
+      expect(Math.abs(c.y)).toBeLessThanOrEqual(view.height / 2 + 1);
+    }
+    const wide = Math.max(...corners.map((c) => c.x)) - Math.min(...corners.map((c) => c.x));
+    expect(wide / view.width).toBeGreaterThan(0.8);
   });
 });
 
