@@ -1,0 +1,322 @@
+/**
+ * project.json v1 — the single source of truth for a box (AGENTS.md invariant 4).
+ *
+ * Rules baked in (docs/phases/phase-1.md, "Schema v1"):
+ * - Durations are stored; absolute times are derived by the engine.
+ * - Every link points one way (a print's back owns its voice; stops point at nodes).
+ * - World units: 1 unit = 1 CSS pixel at zoom 1 in the root group; origin at the table's center; +y down.
+ * - Unknown keys are rejected, so a typo from a person or an agent never slips through.
+ */
+import * as z from 'zod';
+
+const Id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ids use letters, digits, _ and - (max 64)');
+const Text = (max: number) => z.string().max(max);
+const Finite = z.number().refine(Number.isFinite, 'must be a finite number');
+
+/** A path inside the box folder, such as `media/originals/ab12.jpg`. Never absolute, never `..`. */
+export const BoxPath = z
+  .string()
+  .max(260)
+  .refine(
+    (p) =>
+      p.startsWith('media/') &&
+      !p.includes('\\') &&
+      !p.split('/').some((part) => part === '..' || part === '.' || part === ''),
+    'must be a relative path inside the box, starting with media/',
+  );
+
+export const Transform = z.strictObject({
+  x: Finite,
+  y: Finite,
+  scale: z.number().positive().max(1_000_000),
+  rotationDeg: Finite,
+});
+
+export const Occasion = z.enum([
+  'graduation',
+  'anniversary',
+  'retirement',
+  'memorial',
+  'birthday',
+  'family_trip',
+  'custom',
+]);
+
+export const Mood = z.enum(['playful', 'building', 'quiet', 'horizon']);
+
+export const DateSource = z.enum(['exif', 'filename', 'file_date', 'manual', 'unknown']);
+
+export const Meta = z.strictObject({
+  title: Text(120),
+  /** "Who is it for?" — one or more names, as written on the lid. */
+  subjects: z.array(Text(80).min(1)).min(1).max(8),
+  /** Optional; lets the builder name chapters by age and find birthdays. */
+  birthday: z.iso.date().optional(),
+  occasion: Occasion,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export const ThemeRef = z.strictObject({
+  themeId: Id,
+  themeVersion: Text(32).min(1),
+});
+
+export const Reveal = z.strictObject({
+  kind: z.enum(['none', 'name', 'dot_of_i']),
+  word: Text(40).optional(),
+  at: z.enum(['opening', 'ending']),
+});
+
+export const PartyMode = z.strictObject({
+  idleReturnSeconds: z.number().int().min(5).max(3600),
+  loop: z.boolean(),
+});
+
+export const Asset = z.strictObject({
+  id: Id,
+  type: z.enum(['image', 'video', 'audio']),
+  path: BoxPath,
+  /** The file's name when it was added, for the person's own reference. */
+  originalName: Text(260).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  durationSec: z.number().nonnegative().optional(),
+  capturedAt: z.iso.datetime({ offset: true }).optional(),
+  dateSource: DateSource,
+  /** SHA-256 of the original file, lowercase hex. Finds duplicates (G6). */
+  contentHash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
+
+export const Group = z.strictObject({
+  id: Id,
+  parentId: Id.nullable(),
+  transform: Transform,
+});
+
+export const Chapter = z.strictObject({
+  id: Id,
+  groupId: Id,
+  order: z.number().int().nonnegative(),
+  title: Text(120),
+  subtitle: Text(120).optional(),
+  startDate: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
+  mood: Mood,
+});
+
+export const Back = z.strictObject({
+  note: Text(4000).optional(),
+  author: Text(80).optional(),
+  writtenAt: z.iso.date().optional(),
+  voiceAssetId: Id.optional(),
+  /** Shown during Watch and in the TV video. One choice covers both (invariant 1). */
+  inStory: z.boolean(),
+});
+
+const NodeBase = {
+  id: Id,
+  groupId: Id,
+  chapterId: Id.optional(),
+  transform: Transform,
+  /** 90° turns the person chose. The original file is never changed. */
+  quarterTurns: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  caption: Text(200).optional(),
+  back: Back.optional(),
+  /** True when the person placed it by hand; the builder leaves it where it is. */
+  pinned: z.boolean().optional(),
+  /** Prints in the same series play as a flip-through (ST2). */
+  seriesId: Id.optional(),
+  /** Two prints shown together as "then and now" (ST2). */
+  pairId: Id.optional(),
+};
+
+const Focal = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+
+export const PhotoNode = z.strictObject({
+  ...NodeBase,
+  kind: z.literal('photo'),
+  assetId: Id,
+  focal: Focal.optional(),
+});
+
+export const VideoNode = z.strictObject({
+  ...NodeBase,
+  kind: z.literal('video'),
+  assetId: Id,
+  videoPart: z
+    .strictObject({ startSec: z.number().nonnegative(), endSec: z.number().positive() })
+    .refine((p) => p.endSec > p.startSec, 'endSec must be after startSec')
+    .optional(),
+});
+
+export const NoteNode = z.strictObject({
+  ...NodeBase,
+  kind: z.literal('note'),
+  text: Text(600),
+  style: z.enum(['chapter_card', 'note']),
+});
+
+export const Node = z.discriminatedUnion('kind', [PhotoNode, VideoNode, NoteNode]);
+
+export const Pose = z.strictObject({
+  x: Finite,
+  y: Finite,
+  zoom: z.number().positive().max(1_000_000),
+  rotationDeg: Finite,
+});
+
+export const StopTarget = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('node'), nodeId: Id }),
+  z.strictObject({ kind: z.literal('group'), groupId: Id }),
+  z.strictObject({ kind: z.literal('overview') }),
+  z.strictObject({ kind: z.literal('pose'), pose: Pose }),
+]);
+
+export const EasingName = z.enum(['gentle', 'drift', 'settle', 'linear']);
+export const CubicBezier = z.tuple([
+  z.number().min(0).max(1),
+  Finite,
+  z.number().min(0).max(1),
+  Finite,
+]);
+
+export const Stop = z.strictObject({
+  id: Id,
+  target: StopTarget,
+  holdSec: z.number().nonnegative().max(600),
+  transitionSec: z.number().nonnegative().max(120),
+  easing: z.union([EasingName, CubicBezier]),
+});
+
+export const Camera = z.strictObject({
+  stops: z.array(Stop).max(5000),
+  ending: z.enum(['open_horizon', 'gentle_settle', 'big_finish']),
+  endingSec: z.number().nonnegative().max(120),
+});
+
+const ProjectShape = z.strictObject({
+  schemaVersion: z.literal(1),
+  projectId: z.uuid(),
+  seed: z.number().int().min(0).max(0xffffffff),
+  meta: Meta,
+  theme: ThemeRef,
+  reveal: Reveal,
+  partyMode: PartyMode,
+  assets: z.array(Asset).max(100_000),
+  groups: z.array(Group).max(10_000),
+  chapters: z.array(Chapter).max(1_000),
+  nodes: z.array(Node).max(100_000),
+  camera: Camera,
+});
+
+type ProjectData = z.infer<typeof ProjectShape>;
+
+/** Checks the links between parts of a project; the JSON Schema can't express these. */
+export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): void {
+  const issue = (message: string, path: (string | number)[]) =>
+    ctx.addIssue({ code: 'custom', message, path });
+
+  const unique = <T extends { id: string }>(items: T[], name: string) => {
+    const seen = new Set<string>();
+    items.forEach((item, i) => {
+      if (seen.has(item.id)) issue(`duplicate ${name} id "${item.id}"`, [name, i, 'id']);
+      seen.add(item.id);
+    });
+    return seen;
+  };
+
+  const assetIds = unique(p.assets, 'assets');
+  const groupIds = unique(p.groups, 'groups');
+  const chapterIds = unique(p.chapters, 'chapters');
+  const nodeIds = unique(p.nodes, 'nodes');
+  unique(p.camera.stops, 'stops');
+
+  const assetType = new Map(p.assets.map((a) => [a.id, a.type]));
+
+  // Groups: parents exist and there are no loops.
+  const parent = new Map(p.groups.map((g) => [g.id, g.parentId]));
+  p.groups.forEach((g, i) => {
+    if (g.parentId !== null && !groupIds.has(g.parentId)) {
+      issue(`group "${g.id}" has unknown parent "${g.parentId}"`, ['groups', i, 'parentId']);
+    }
+    const visited = new Set<string>([g.id]);
+    let up = g.parentId;
+    while (up !== null && up !== undefined) {
+      if (visited.has(up)) {
+        issue(`group "${g.id}" is inside itself`, ['groups', i, 'parentId']);
+        break;
+      }
+      visited.add(up);
+      up = parent.get(up) ?? null;
+    }
+  });
+
+  p.chapters.forEach((c, i) => {
+    if (!groupIds.has(c.groupId))
+      issue(`chapter "${c.id}" has unknown group`, ['chapters', i, 'groupId']);
+    if (c.startDate && c.endDate && c.endDate < c.startDate) {
+      issue(`chapter "${c.id}" ends before it starts`, ['chapters', i, 'endDate']);
+    }
+  });
+
+  p.nodes.forEach((n, i) => {
+    if (!groupIds.has(n.groupId))
+      issue(`node "${n.id}" has unknown group`, ['nodes', i, 'groupId']);
+    if (n.chapterId !== undefined && !chapterIds.has(n.chapterId)) {
+      issue(`node "${n.id}" has unknown chapter`, ['nodes', i, 'chapterId']);
+    }
+    if (n.kind === 'photo' || n.kind === 'video') {
+      const want = n.kind === 'photo' ? 'image' : 'video';
+      const got = assetType.get(n.assetId);
+      if (got === undefined) issue(`node "${n.id}" has unknown asset`, ['nodes', i, 'assetId']);
+      else if (got !== want)
+        issue(`node "${n.id}" needs an ${want} asset, not ${got}`, ['nodes', i, 'assetId']);
+    }
+    const voice = n.back?.voiceAssetId;
+    if (voice !== undefined && assetType.get(voice) !== 'audio') {
+      issue(`node "${n.id}" voice must be an audio asset`, ['nodes', i, 'back', 'voiceAssetId']);
+    }
+  });
+
+  p.camera.stops.forEach((s, i) => {
+    const t = s.target;
+    if (t.kind === 'node' && !nodeIds.has(t.nodeId)) {
+      issue(`stop "${s.id}" points at unknown node`, ['camera', 'stops', i, 'target']);
+    }
+    if (t.kind === 'group' && !groupIds.has(t.groupId)) {
+      issue(`stop "${s.id}" points at unknown group`, ['camera', 'stops', i, 'target']);
+    }
+  });
+
+  if (!assetIds.size && p.nodes.some((n) => n.kind !== 'note')) {
+    issue('prints need assets', ['assets']);
+  }
+}
+
+export const Project = ProjectShape.superRefine(crossCheck);
+
+export type Project = z.infer<typeof Project>;
+export type Transform = z.infer<typeof Transform>;
+export type Asset = z.infer<typeof Asset>;
+export type Group = z.infer<typeof Group>;
+export type Chapter = z.infer<typeof Chapter>;
+export type Back = z.infer<typeof Back>;
+export type Node = z.infer<typeof Node>;
+export type PhotoNode = z.infer<typeof PhotoNode>;
+export type VideoNode = z.infer<typeof VideoNode>;
+export type NoteNode = z.infer<typeof NoteNode>;
+export type Pose = z.infer<typeof Pose>;
+export type Stop = z.infer<typeof Stop>;
+export type StopTarget = z.infer<typeof StopTarget>;
+export type Camera = z.infer<typeof Camera>;
+export type Occasion = z.infer<typeof Occasion>;
+export type Mood = z.infer<typeof Mood>;
+export type EasingName = z.infer<typeof EasingName>;
+export type DateSource = z.infer<typeof DateSource>;
+
+/** The JSON Schema for tools outside TypeScript (Rust, agents). Links are checked only in code. */
+export const ProjectForJsonSchema = ProjectShape;

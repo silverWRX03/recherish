@@ -1,13 +1,25 @@
 # How a keepsake plays: zooming, reveals and home movies
 
-A keepsake is not a slideshow. It is one big world laid out like a table, and the camera travels across
-it, zooming in to a face and out to a whole chapter, past photos, home movies, notes and voices, each in
-its place. It's the zooming style Prezi made familiar; the app never uses that name.
+A keepsake is not a slideshow. It is one big world, and the camera travels across it, zooming in to a
+face and out to a whole chapter, past photos, home movies, notes and voices, each in its place. It's the
+zooming style Prezi made familiar; the app never uses that name.
+
+## Made at the table, shown in its own world (Decided #19)
+
+- **The table is where the work happens.** Photos are sorted by date into chapters, turned over and
+  written on, and chosen for the story. The table is laid out for working, never for showing.
+- **The keepsake is its own world, and the theme builds it** from that work: which photos are in the
+  story, their chapters and order, the notes, the name on the lid. A Family Table keepsake is a table
+  laid fresh for the story; a Celebration keepsake might be one big paper page; a Remembrance keepsake,
+  pools of soft light. The photos live in that world, not in the piles they were sorted in.
+- **Nobody lays the keepsake out by hand.** The parent's choices are the look and the reveal. Everything
+  else they change at the table, and the keepsake follows.
+- **Watch plays the keepsake,** the same one that is saved for the TV and the keepsake folder.
 
 ## One big world, not slides
 
-- **Everything has a place and a size.** Photos, home movies and notes sit on one canvas. The camera
-  moves between them: closer to see a face, farther to see a chapter.
+- **Everything has a place and a size.** Photos, home movies and notes sit on one canvas, placed by the
+  theme. The camera moves between them: closer to see a face, farther to see a chapter.
 - **Zooming is the main move.** Zooming in and out reads well on a TV; fast side-to-side pans judder at
   30 fps (T7). Lively themes zoom quicker and cut harder; gentle themes drift.
 - **Groups inside groups.** A chapter can sit inside a letter, and a whole keepsake can sit inside a dot.

@@ -1,0 +1,72 @@
+/**
+ * The UI audit gate (AGENTS.md), automated: at most five controls on the top bar, no jargon on any
+ * default screen, and at least 85% of the window left open for the table.
+ */
+import { expect, test } from '@playwright/test';
+import { BANNED, openStandInBox, surfaceText } from './helpers.ts';
+
+test('a new box: one question, then an open table', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  await page.getByRole('button', { name: 'New box' }).click();
+  await expect(page.getByText('Who is it for?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open box' })).toBeDisabled();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  await page.getByLabel('Who is it for?').fill('Sam and Alex');
+  await page.getByRole('button', { name: 'Anniversary' }).click();
+  await page.getByRole('button', { name: 'Open box' }).click();
+
+  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
+  await expect(page.locator('.box-name')).toHaveText('For Sam and Alex');
+  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeDisabled();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  // Back to the boxes: the new box is there, with its lid.
+  await page.getByRole('button', { name: 'Boxes' }).click();
+  await expect(page.getByRole('button', { name: /For Sam and Alex/ })).toBeVisible();
+});
+
+test('the table stays open: few controls, no jargon, no panels', async ({ page }) => {
+  await openStandInBox(page, 60);
+
+  // At most five controls on the bar (Undo and Redo are one pair), plus the one quiet gear.
+  const bar = page.locator('.topbar-bar');
+  const controls = await bar.evaluate((el) => el.children.length);
+  expect(controls).toBeLessThanOrEqual(5);
+  await expect(page.locator('.topbar > *')).toHaveCount(2);
+
+  // Every visible control says what it does, in one or two words.
+  const labels = await page
+    .locator('.topbar button:visible')
+    .evaluateAll((els) =>
+      els.map((b) => (b.textContent?.trim() || b.getAttribute('aria-label')) ?? ''),
+    );
+  for (const label of labels) {
+    expect(label.length).toBeGreaterThan(0);
+    expect(label.split(/\s+/).length).toBeLessThanOrEqual(2);
+  }
+
+  // At least 85% of the window is table.
+  const chrome = await page.evaluate(() => {
+    const parts = ['.topbar-bar', '.gear-button', '.pills', '.box-name'];
+    let area = 0;
+    for (const sel of parts) {
+      for (const el of document.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        area += r.width * r.height;
+      }
+    }
+    return area / (innerWidth * innerHeight);
+  });
+  expect(chrome).toBeLessThan(0.15);
+
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  // The settings menu says it plainly too.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Lamp light' })).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+});

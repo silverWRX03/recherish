@@ -1,0 +1,15 @@
+{
+  "name": "@recherish/autobuilder",
+  "version": "0.0.0",
+  "description": "Deterministic 1-click builder: chapters, layout and camera path from photos",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@recherish/schema": "0.0.0",
+    "@recherish/engine": "0.0.0"
+  }
+}

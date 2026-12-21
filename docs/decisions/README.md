@@ -26,6 +26,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 16 | Home movies play inside the keepsake as equals to photos, with their own sound, from any old format a family has (2026-12-20) | Photos only, or short phone clips only | Old tapes and camcorder clips hold voices and moments no photo has |
 | 17 | Each theme ships a few royalty-free songs, CC0 only (2026-12-20) | Families bringing their own music files | Most families stream music and own no files they can put in a video; a keepsake should have music on the first night (TH5). CC0 because a keepsake never shows credits (#18) |
 | 18 | Recherish's name never appears in a keepsake: no credit, logo or link, not after the ending, not in the file's details (2026-12-20) | A quiet "Made with Recherish" line after the ending | The keepsake belongs to the family's moment, and Recherish never stands in its way. People who love it will ask, and friends will tell friends |
+| 19 | The table is where you work; the keepsake is its own world. At the table a parent sorts photos by date into chapters, writes on their backs and adds movies and music. The keepsake is a separate canvas the theme lays out from that work (the name made of photos, chapters as places, photos set into the theme's world), and Watch plays the keepsake, not the table. Nobody lays out the keepsake by hand in v1 (2026-12-20) | Watch flying across the table where the photos were sorted | Sorting and showing pull different ways: piles by date suit the work, not the show. One place to work keeps the app simple, and the theme does the Prezi-style design. Plan: `docs/phases/phase-1b.md` |
 
 ## Open — TV playback (start here)
 
@@ -152,12 +153,22 @@ the gear menu, and possibly in Save & Share (TH6). Never a new top-bar button (n
 
 The direction is decided (#13, `docs/design/family-table.md`); these details are proposals.
 
-**A1. What you see while arranging.** Proposal: always the family table. The prints on it wear the chosen
-theme's print style (border, finish) so you get a feel for it; Watch shows the full theme. The
-alternative, the whole table turning into the theme while you work, would make the app look different
-every time and lose the shoebox feel.
+**A1. What you see while arranging.** Always the family table (Decided #13). Proposal: the prints on it
+wear the chosen theme's print style (border, finish) so you get a feel for it; Watch shows the keepsake
+in its own world (Decided #19). The alternative, the whole table turning into the theme while you work,
+would make the app look different every time and lose the shoebox feel.
 
 **A2. "Boxes" instead of "projects".** Decided (#14).
+
+**A2b. Depth, light and motion (built 2026-12-20, owner asked for production polish).** The table is
+no longer a flat picture. The camera leans back up to 34° when far, so the table recedes to a hazy far
+edge, and straightens to look straight down at a single photo (`lensFor` in `packages/engine`, pure, so
+Watch and export still agree to the pixel). The wood is painted in code as boards sawn from logs, with
+a surface that the light rakes across (rings stand a hair proud, open pores, glued seams, varnish
+shine), shown at six sizes plus close-up fibres so it holds up from the whole table down to one print.
+Watch's camera never parks: it eases into each photo, rests for an instant, and leans away along the
+next flight. By hand, the wheel glides and a flung table coasts. Rendering note: the wood and the
+prints are two leaned layers, never one, or the browser draws wood over some prints.
 
 **A3. "Who is it for?"** A new box asks one thing, written on its lid, and that name becomes the
 keepsake's title. Allow two or more names ("Mom and Dad") to match the `subjects` change in O2.
@@ -431,7 +442,10 @@ license-clear.
 ## Early spikes (small throwaway experiments)
 
 1. TV test kit on real TVs (T6) — first
-2. WebView2 frame-capture throughput at 1080p (O11)
+2. WebView2 frame-capture throughput at 1080p (O11). Found in Phase 1: `seekTo` gives the exact same
+   camera and print state at the same `t` however you got there, but after the camera has been elsewhere
+   the browser can redraw a photo a little less sharply for a moment. Frame capture must wait until every
+   photo is drawn at full sharpness before it takes each frame.
 3. `file://` audio + ducking in Chrome, Edge, Firefox, Safari (O12)
 4. Text crispness when zoomed in: Chrome rasterizes `will-change: transform` layers at their starting scale, so captions can blur at high zoom. Test toggling `will-change` around camera moves.
 5. 500 nodes with LOD swapping at 60 fps on a mid-range laptop

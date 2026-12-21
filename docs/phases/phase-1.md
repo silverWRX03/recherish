@@ -1,6 +1,7 @@
 # Phase 1 — The Family Table, in a browser
 
-**Status:** approved by the owner, 2026-12-20.
+**Status:** approved by the owner, 2026-12-20. Built 2026-12-20: milestones 1.0 to 1.7 are done and
+tested; 1.8 (home movie prints) is not started. Waiting on the owner's feel check with real photos.
 **Runs in:** a plain browser on this PC (`localhost`). No Tauri, Rust or FFmpeg yet; those arrive in Phase 2.
 
 ## The goal
@@ -12,6 +13,9 @@ Prove the heart of Recherish before building the heavy machinery:
    The same `t` always gives the same picture (invariant 1).
 3. **Not a slideshow.** Watch is a zooming journey across the table, shaped like the story (ST1), ending on
    the open horizon. If time allows: their name made of photos (R1).
+   *Later (Decided #19):* Watch will play the keepsake in its own world, laid out by the theme, not the
+   table where the photos were sorted. The journey across the table built here becomes the Family Table
+   theme. Plan: `phase-1b.md`.
 4. **The contract.** `project.json` v1 written down in code (Zod), with the O2 cleanups, and checked on
    every save.
 
@@ -41,6 +45,18 @@ Each one ends with something to look at in the browser and a commit.
 | 1.6 | Scale and the audit gate | 500 prints stay smooth; automatic UI checks pass |
 | 1.7 | Stretch: name made of photos | The keepsake opens on their name, and the camera dives into it |
 | 1.8 | Stretch: home movie prints | MP4 prints play in place; Watch waits for them |
+
+### Where it stands (2026-12-20)
+
+| Exit criterion | State |
+|---|---|
+| 1. Same `t`, same pose and prints | Unit tests (500 random times, both directions), and in the browser: a held moment is identical to the pixel; revisiting a moment gives exactly the same camera and prints. |
+| 2. Turn over, note saved | Click a print: it is picked up and turned over; the note saves as you type and is one Undo step. Browser-tested. |
+| 3. 200+ photos, chapters, Watch to the horizon | Stand-in boxes of 40 to 500 photos; chapters by age; Watch ends on the open horizon. Browser-tested. |
+| 4. 500 prints smooth | Headless Edge, no graphics card: median frame 7 ms (zoom, Watch) and 14 ms (pan). Still to try on a mid-range laptop. |
+| 5. Audit gate | Automated: 4 controls plus the gear, no banned words on any default screen, chrome under 15% of the window. |
+| 6. Schema v1 frozen | Zod source and generated JSON Schema committed, staleness-checked; every save validates. |
+| Feel | **Owner, by hand, at night, with real photos.** |
 
 ## How it's built
 

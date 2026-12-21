@@ -7,7 +7,8 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 
 Build only what `docs/phases/phase-1.md` describes: the Family Table in a browser. Every later phase
 needs its own plan in `docs/phases/`, approved by the owner, before any of its code is written. No
-`Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved.
+`Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved. Phase 1b (the keepsake in its own world,
+`docs/phases/phase-1b.md`) is proposed and waiting for approval: no code for it yet.
 
 ## Who this is for
 
@@ -47,6 +48,11 @@ occasion or theme: someone going through old photos to make something for someon
 
 **2. The keepsake — its mood comes from the theme.** Themes range from a joyful party to a quiet memorial,
 and each one must fit its moment (see `themes/` and "Open — themes" in the decision log).
+
+- **Made at the table, shown in its own world** (Decided #19). The table is where the parent works:
+  sorting by date, writing on backs, choosing photos. The keepsake is a separate canvas the theme lays
+  out from that work, and Watch plays the keepsake, not the table. Never add a way to lay out the
+  keepsake by hand, and never let tidying the table change it.
 
 - **Not a slideshow.** A keepsake is one big canvas the camera zooms across, with photos and home movies
   in their places, and it can open or end with a reveal: a name made of photos, or the whole keepsake
