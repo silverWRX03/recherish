@@ -243,6 +243,10 @@ makes a second print from the same movie. (The first part is built: Decided #22.
 - Camcorder folders (AVCHD `.MTS`) and home-burned DVD folders (`VIDEO_TS`). Copy-protected store-bought
   discs are out of scope.
 
+*Proposed in phase-2.md (2026-12-21):* working copies (H.264 and AAC, never above 1080p) only for movies
+WebView2 can't play, made in the background by FFmpeg, covering every case above; movies keep their own
+frame rate, and fitting 25 fps into the TV video stays with T6.
+
 **V3. Movies and the clock.** A playing video runs on its own clock, which invariant 1 forbids on the
 timeline. Proposal: in Watch, the engine's clock leads and videos follow it, nudged back if they drift;
 the export never plays video, it takes exact frames by time.
@@ -261,6 +265,10 @@ Before copying, say how much space it needs in plain words; hard links (S1) help
 The keepsake folder carries only the chosen parts. (Until Phase 2 can cut them, it carries whole movies:
 Decided #22.)
 
+*Proposed in phase-2.md (2026-12-21):* before copying, add up the files and their working copies and
+compare with the free room, keeping 2 GB spare; ask over 5 GB, stop before copying if they don't fit. The
+keepsake folder carries each movie cut to its part (milestone 2.6).
+
 ## Open — getting photos onto the PC
 
 Recherish works from folders on the PC (Decided #8). Most family photos now live in Google Photos or
@@ -274,6 +282,8 @@ from the empty table and the gear menu, never the top bar.
 **G2. Drop the download as it comes.** Google Photos and iCloud.com hand out `.zip` files, and big
 downloads can come in several. Add Photos takes zip files directly and unpacks them into the box, so
 nobody needs to know how to unzip.
+
+*Proposed in phase-2.md (2026-12-21):* stretch milestone 2.7.
 
 **G3. Google Photos (the easier one).** Pick the person, make an album that adds that person's photos
 automatically, then "Download all" from the album menu on the website: one zip. To check: that it works
@@ -292,6 +302,9 @@ iPhone, open the person, select all, add to a new album; then on the PC, open th
 **G5. Live Photos.** iPhone Live Photos arrive as a photo plus a short movie with the same name. Pair them
 instead of showing two prints; the print could come alive for a moment when the camera arrives. The theme
 decides. It's real footage, never generated.
+
+*Proposed in phase-2.md (2026-12-21):* until then, the photo goes on the table and its little movie is
+left out, instead of two prints.
 
 **G6. Duplicates.** Pulling from Google, iCloud and old folders brings the same photo two or three times.
 Find look-alikes and quietly put the best copy on the table; the others stay in the box, set aside.
@@ -316,6 +329,12 @@ license notice may ever show on screen in a keepsake; any license text stays ins
 **L3. Outside contributions.** If others contribute code, you can only relicense later (for example to sell
 a separate commercial license) if contributors sign an agreement (CLA). A lighter sign-off (DCO) doesn't
 give you that. Decide before accepting the first outside pull request.
+
+**L4. FFmpeg's source.** The repo is public, so anything published with FFmpeg inside it, even a test
+installer, must come with the source of FFmpeg and every library built into it (GPLv3, section 6).
+*Proposed in phase-2.md (2026-12-21):* build our own FFmpeg on GitHub from pinned, checked sources with
+only the libraries Recherish needs (x264, zimg, dav1d), and publish it in the repo's Releases with those
+sources and the build script beside it.
 
 ## Open — blocks Phase 1
 
@@ -345,11 +364,25 @@ give you that. Decide before accepting the first outside pull request.
 
 **O7. HEIC decoding path.** HEIC files sit on many PCs. Options: FFmpeg's HEIF support, libheif (LGPL), or Windows' own image codecs (which depend on installed Store extensions). HEVC patent licensing is a gray area for open-source distribution; note it, don't block on it.
 
+*Proposed in phase-2.md (2026-12-21):* FFmpeg makes a full-size JPEG working copy, if a first test in
+milestone 2.4 shows it puts iPhone tiled photos together whole, upright and in the right colors;
+otherwise libheif (LGPL). The patent note is for the owner to accept.
+
 **O8. Beat detection.** aubio (GPLv3) is now allowed, or write a small onset/tempo detector in Rust on PCM decoded by the FFmpeg sidecar. Pick whichever gives steadier results on real music.
+
+*Proposed in phase-2.md (2026-12-21):* not in Phase 2. Families bring no music (Decided #17), so beats
+are found once per bundled song when a theme is made. When music arrives: our own small finder in Rust
+first, aubio as the fallback.
 
 **O9. Schema in Rust.** Proposal: generate JSON Schema from Zod, commit it, validate in Rust with a JSON Schema crate; CI fails if the generated file is stale.
 
+*Proposed in phase-2.md (2026-12-21):* Rust checks every write against the committed JSON Schema
+(`jsonschema` crate, MIT); the links between parts stay checked in TypeScript, which makes every change
+in Phase 2, until Phase 5.
+
 **O10. Where the auto-builder runs.** Proposal: TypeScript (`packages/autobuilder`) — pure, testable in the Phase 1 browser prototype with mock data, no Rust round-trip.
+
+*Proposed in phase-2.md (2026-12-21):* TypeScript, as it already is.
 
 ## Open — keeping projects safe (blocks Phase 2)
 
@@ -358,24 +391,42 @@ gives a real copy at no extra disk space; deleting the source doesn't remove it 
 editing the source in place in another app would change the project's copy too. Default: plain copy, with
 hard links as a space saver.
 
+*Proposed in phase-2.md (2026-12-21):* plain copy only; hard links parked, because a photo editor saving
+over the original would change the box too.
+
 **S2. Precious vs. rebuildable files.** Precious: `project.json`, voice recordings, copied originals.
 Rebuildable: thumbnails, video proxies, beat maps. Proposal: rebuildable files live in a local cache
 (`%LOCALAPPDATA%\Recherish\cache\<projectId>`), not in the project folder, so they never get synced or
 backed up and can be deleted to free space.
 
+*Proposed in phase-2.md (2026-12-21):* as proposed: the box folder holds `project.json`, its backups and
+the originals; everything else goes in the cache.
+
 **S3. Default project location.** On many Windows 11 PCs, Documents and Pictures are quietly backed up by
 OneDrive. A project there means `project.json` syncing while it's being edited, and possible conflict
 copies. Options: default to `%USERPROFILE%\Recherish`, or allow OneDrive with safe saves (S7).
+
+*Proposed in phase-2.md (2026-12-21):* `%USERPROFILE%\Recherish\<name>`, one folder per box, named from
+the lid when made and never renamed.
 
 **S4. Cloud-only files.** In OneDrive-backed folders, many files are placeholders; reading them (even just
 the date) downloads them. Adding a large folder could pull tens of GB. The importer must detect
 placeholders before opening them and ask first, in plain words.
 
+*Proposed in phase-2.md (2026-12-21):* read Windows' file attributes first (never downloads), then ask
+once with the size; Google Drive for desktop checked in milestone 2.3.
+
 **S7. Safe saves.** Write `project.json` to a temp file and rename it into place, so a crash or a sync
 client never sees half a file. Keep a few rolling backups, since a parent can't repair a broken file by hand.
 
+*Proposed in phase-2.md (2026-12-21):* as proposed, plus 20 rolling backups in the box's `backups`
+folder, the newest good one opened if the file is damaged, and one window at a time.
+
 **S8. Moving a project to another PC** (a sibling adding notes, a new laptop). With copy-in, the project
 folder is self-contained: copy it to a USB stick and open it.
+
+*Proposed in phase-2.md (2026-12-21):* dropping a box folder on the Boxes screen copies it in; a box
+already there arrives as a second box, never overwritten.
 
 ## Open — blocks Phase 4
 

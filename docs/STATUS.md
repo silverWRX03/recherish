@@ -7,8 +7,9 @@ fix this page.
 ## In one line
 
 Phase 1 (to 1.7) and all of Phase 1b, including its stretch milestone 1b.6 Remembrance (PR #4), are
-merged. 1.8 home movie prints, Phase 1's last milestone, is built and in review (PR #5). Next: the
-owner's feel check, with real photos and home movies.
+merged. 1.8 home movie prints, Phase 1's last milestone, is built and in review (PR #5). The Phase 2
+plan is written and waits for the owner's approval (`docs/phases/phase-2.md`). Next: the owner's feel
+check, with real photos and home movies, and the plan's approval.
 
 ## Done
 
@@ -22,6 +23,7 @@ owner's feel check, with real photos and home movies.
 | Look decisions for Remembrance | Decided #21 in `docs/decisions/README.md`; stills in `docs/design/look-check/` | Recorded |
 | 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | Branch `phase-1-home-movies`, PR #5 | In review. Locally: 147 unit tests and 24 browser tests pass |
 | Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
+| The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, branch `phase-2-plan` (stacked on PR #5) | Written 2026-12-21; awaiting approval. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
@@ -41,15 +43,16 @@ Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 need
      are turned away until Phase 2.
 2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
-3. **Approving the Phase 2 plan**, once it is written. No Tauri, Rust or FFmpeg work before that.
+3. **Approving the Phase 2 plan** (`docs/phases/phase-2.md`). No Tauri, Rust or FFmpeg work before that.
+   Two things in it are the owner's: whether to read iPhone photos and movies (HEVC patents, a gray area
+   that costs nothing), and a few iPhone test files of things, not people, to keep in the repo under CC0.
 
 ## The plan, in order
 
 1. Merge PR #5 (1.8 home movie prints) once CI passes.
 2. Owner's feel check with real photos and home movies; fix what it finds.
-3. Write `docs/phases/phase-2.md` (Tauri shell, Rust indexer, FFmpeg sidecar) for the owner to approve.
-   Open questions it must settle: O7 to O10 and S1 to S8 in the decision log. The prompt is
-   `docs/prompts/next-session.md`; writing the plan doesn't wait for the feel check.
+3. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
+   build it, milestone 2.0 first, with a new prompt in `docs/prompts/next-session.md`.
 4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
    before Phase 4.
