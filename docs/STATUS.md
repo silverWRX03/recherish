@@ -48,7 +48,8 @@ Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 need
 1. Merge PR #5 (1.8 home movie prints) once CI passes.
 2. Owner's feel check with real photos and home movies; fix what it finds.
 3. Write `docs/phases/phase-2.md` (Tauri shell, Rust indexer, FFmpeg sidecar) for the owner to approve.
-   Open questions it must settle: O7 to O10 and S1 to S8 in the decision log.
+   Open questions it must settle: O7 to O10 and S1 to S8 in the decision log. The prompt is
+   `docs/prompts/next-session.md`; writing the plan doesn't wait for the feel check.
 4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
    before Phase 4.
