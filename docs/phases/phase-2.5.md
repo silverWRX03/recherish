@@ -126,6 +126,18 @@ browser version does the same in `apps/desktop/src/app/smallCopies.ts`). Kept fo
 A scan whose date is only the day it was scanned counts as undated (left open in `phase-2.md`, 2.3).
 *Proposed:* when the file says a scanner made it, its date is not trusted.
 
+*Built 2026-12-22.*
+- Looking takes about 2 ms of the 150 ms of processor time a 12-megapixel photo needs: 1.3% on top, not 5%.
+- The app and the browser do the same sums in whole numbers and are tested with the same made-up pictures, so
+  they agree to the last digit. A picture with nothing in it to compare (a snowy field) gets no mark.
+- A good photo comes out at about 500 to 600 and a blurred one at 150 to 250. These numbers, and how alike two
+  marks must be, still have to be tried on real photos.
+- Only new photos are judged. Screenshots already in a box from before stay where they are.
+- Undated photos that came together get a number, so 2.5f can sort them all at once. The name of their folder is
+  read for its year ("Summer 1994") and is never kept.
+- A box with no dates at all stays in the order of its files' names until half of its photos have a date.
+  Otherwise the first folder with a year on it would turn the whole table around.
+
 ### 2.5d Stacks
 
 *You'd see:* a burst as one print with corners showing under it.
@@ -164,6 +176,21 @@ A scan whose date is only the day it was scanned counts as undated (left open in
 - **Many at once.** Photos that came together (the same folder, or scanned within half an hour) lie as a
   bundle with a slip of paper on it. Drag the slip and they all go. One Undo brings them all back.
 - **A pile's card moves its whole pile** when dropped on another pile, on a pill or on "Left out".
+
+*Built 2026-12-22.*
+- The next print is in the hand about half a second after a part is pressed. A second press may come sooner: each
+  print goes where its own press said.
+- An undated print comes to the hand picture side up, to be looked at. "Turn over" gives its back, with the line
+  "When was this?" ready to write on. Enter sends the print to that date's place and the next one comes; words with
+  no date in them stay on its back, and it waits for later.
+- If a part is pressed after a date was written, the part counts. What a person said last wins.
+- A print that was put off with "Later" comes round again once the others have been seen. Undo brings its print
+  back to the hand.
+- For whoever finds them there are keys: 1 to 9 for the parts, the arrows for the next and the one before, Delete to
+  leave a photo out.
+- The pile is now laid in rows, with nothing on anything else. In a box made before, it is laid out that way when
+  photos are next added.
+- Moving a whole pile, or a bundle, needs the mouse. One print at a time can be done from the keyboard.
 
 ### 2.5g "When was this?" on the back
 
@@ -208,6 +235,20 @@ A scan whose date is only the day it was scanned counts as undated (left open in
 - **To stop:** hold Esc for two seconds. While paused, there is also a "Stop" button. No PIN (the spec had one):
   a forgotten PIN at a party is worse than a curious guest.
 - **One box.** Playing every box in turn could show guests a surprise meant for someone else, or a memorial.
+
+*Built 2026-12-22.*
+- The rest between two rounds is 7 seconds, in the dark. Which moment is shown is worked out from the time alone
+  (`packages/engine/src/rounds.ts`), so every round is the same as the first.
+- A tap on Esc says how to stop. A pause nobody ends goes on by itself after a minute.
+- A home movie that isn't ready within 10 seconds shows its still for that round, so one bad file can't stop the
+  evening. After the PC has slept, the story goes on from where it was.
+- The app looks every 2 seconds whether the TV is still there. With its cable pulled, the window comes back to
+  the PC's own screen and plays on.
+- F5, printing and the browser's other keys do nothing in the built app.
+- "Keep playing" is on a keepsake folder's own page too, for a party without the app. There the browser may still
+  want one press before it gives sound.
+- Twenty rounds take no more memory than two.
+- Not tried yet: a real TV cable pulled out and put back, and a second screen that is scaled differently.
 
 ## The hard parts
 

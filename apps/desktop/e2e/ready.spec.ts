@@ -8,20 +8,18 @@ import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
 import { grayPhoto, type MadeUpFile } from '../e2e-app/photos.ts';
 import { draw, type Recipe } from '../src/dev/madeUp.ts';
-import { BANNED, openStandInBox, seek, settle, surfaceText, visiblePoint } from './helpers.ts';
+import {
+  BANNED,
+  openStandInBox,
+  seek,
+  settle,
+  surfaceText,
+  visiblePoint,
+  whenSaved,
+} from './helpers.ts';
 
 /** Every box saved in the browser's private storage, and the folders of small copies beside them. */
-async function shelf(page: Page) {
-  // Read while it is being written, a file is refused, or not there at all, for a moment: ask again.
-  for (let tries = 0; ; tries++) {
-    try {
-      return await readShelf(page);
-    } catch (err) {
-      if (tries >= 8 || !/NotReadable|NotFound/.test(String(err))) throw err;
-      await page.waitForTimeout(120);
-    }
-  }
-}
+const shelf = (page: Page) => whenSaved(page, () => readShelf(page));
 
 async function readShelf(page: Page) {
   return page.evaluate(async () => {

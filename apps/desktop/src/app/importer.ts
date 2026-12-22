@@ -165,7 +165,9 @@ export async function importFiles(
     seen.add(hash);
     // Then the proof: it opens here and shows a picture. The still is the moment its part starts.
     const url = URL.createObjectURL(file);
-    const still = await stillOf(url, record.durationSec);
+    // On a PC that is very busy it may not open the first time.
+    const still =
+      (await stillOf(url, record.durationSec)) ?? (await stillOf(url, record.durationSec));
     URL.revokeObjectURL(url);
     if (!still) {
       seen.delete(hash);
