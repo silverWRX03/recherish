@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Receiver, Sender, channel};
 use tauri::{AppHandle, Manager, State};
 
-use crate::boxes_on_pc::{Answer, Boxes};
+use crate::boxes_on_pc::{Answer, Boxes, Why};
 
 /// A movie in a box, and the part of it that plays, in thousandths of a second.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -79,7 +79,8 @@ trait Maker: Send + Sync {
 // ---- The line ---------------------------------------------------------------------------------------
 
 pub struct Movies {
-    /// None without FFmpeg: then every movie is played as it is.
+    /// None where it hasn't been built: then every movie is played as it is.
+    ffmpeg: Option<Ffmpeg>,
     line: Option<Arc<Line>>,
 }
 
@@ -110,8 +111,24 @@ enum Asked {
 
 impl Movies {
     pub fn new(ffmpeg: Option<Ffmpeg>) -> Self {
-        let line = ffmpeg.map(|f| Line::start(Box::new(f)));
-        Self { line }
+        let line = ffmpeg.clone().map(|f| Line::start(Box::new(f)));
+        Self { ffmpeg, line }
+    }
+
+    /// Puts a part of a movie in a keepsake folder: the copy that Watch plays, if there is one.
+    pub fn give(&self, library: &Library, id: BoxId, shown: &Shown, to: &Path) -> Answer<()> {
+        let part = part(library, id, shown)?;
+        if part.copy().exists() {
+            fs::copy(part.copy(), to)?;
+            return Ok(());
+        }
+        let Some(ffmpeg) = &self.ffmpeg else {
+            return Err(Why::asked_wrong("nothing here can cut a movie"));
+        };
+        cut(ffmpeg, &part, to, &|| false).map_err(|why| Why {
+            kind: "failed",
+            more: format!("{}: {why:?}", shown.name),
+        })
     }
 
     /// Lets go of every movie of a box, before the box is thrown away.
@@ -279,23 +296,28 @@ fn copy(ffmpeg: &Ffmpeg, part: &Part, stopped: &dyn Fn() -> bool) -> Result<(), 
     // been left by a crash, or by the app being closed.
     let unfinished = part.copy().with_extension("part");
     let _ = fs::remove_file(&unfinished);
-    let movie = ffmpeg.look(&part.original, stopped)?;
-    let seconds = |ms: u32| f64::from(ms) / 1000.0;
-    let shown = seconds(part.from)..seconds(part.to.saturating_add(TAIL_MS));
-    let made = ffmpeg.copy(&movie, Some(&shown), &unfinished, stopped);
-    let made = made.and_then(|()| {
-        let made = ffmpeg.record(&unfinished, stopped)?;
-        if made.plays_as_it_is() && made.duration_sec.is_some() {
-            clear_others(part);
-            fs::rename(&unfinished, part.copy()).map_err(Failed::NotStarted)
-        } else {
-            Err(Failed::Refused("its copy doesn't play either".to_owned()))
-        }
+    let made = cut(ffmpeg, part, &unfinished, stopped).and_then(|()| {
+        clear_others(part);
+        fs::rename(&unfinished, part.copy()).map_err(Failed::NotStarted)
     });
     if made.is_err() {
         let _ = fs::remove_file(&unfinished);
     }
     made
+}
+
+/// Copies the part out of the movie, as a movie of its own that begins at 0 and plays anywhere.
+fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+    let movie = ffmpeg.look(&part.original, stopped)?;
+    let seconds = |ms: u32| f64::from(ms) / 1000.0;
+    let shown = seconds(part.from)..seconds(part.to.saturating_add(TAIL_MS));
+    ffmpeg.copy(&movie, Some(&shown), to, stopped)?;
+    let made = ffmpeg.record(to, stopped)?;
+    if made.plays_as_it_is() && made.duration_sec.is_some() {
+        Ok(())
+    } else {
+        Err(Failed::Refused("its copy doesn't play either".to_owned()))
+    }
 }
 
 /// Another look plays more or less of each movie: the copies made for the last one go.
@@ -313,11 +335,20 @@ fn clear_others(part: &Part) {
 // ---- What the page may ask --------------------------------------------------------------------------
 
 /// A movie in the open box, and the part of it that plays, in thousandths of a second.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct Shown {
     name: String,
     from: u32,
     to: u32,
+}
+
+impl Shown {
+    /// The most its copy can take, in bytes: `Ffmpeg::copy` holds it to 32 million bits a second, and
+    /// its sound is little beside that.
+    pub fn at_most(&self) -> u64 {
+        let ms = self.to.saturating_sub(self.from).saturating_add(TAIL_MS);
+        u64::from(ms) * 4_200
+    }
 }
 
 /// The file the window should play.

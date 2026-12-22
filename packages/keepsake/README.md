@@ -14,14 +14,18 @@
 - `file.ts`: the keepsake as data for the folder. `toFile` keeps only what the story shows: no photo
   left out, no note kept private, no file names, nothing that names the app (Decided #18).
   `openFile` checks it on the way back in; `fillPlayer` writes it into the player page.
-  A home movie goes in whole, with a still for its print (the third argument to `toFile`); `openFile`
-  gives the player both, as `media.picture` and `media.movie`.
+  A home movie has a still for its print too (the third argument to `toFile`); `openFile` gives the
+  player both, as `media.picture` and `media.movie`. `cutMovies` rewrites a keepsake for a folder that
+  holds only the part of each movie that plays.
+- `folder.ts`: what a keepsake folder is made of: its page, and every file beside it. The app does the
+  copying and cutting (`apps/desktop/src-tauri/src/keepsakes.rs`).
 - `player/`: the page itself. `npm run build -w @recherish/keepsake` builds `dist/keepsake.html`, one
   file with its code, styles and fonts inside, which plays from `file://` with the photos and home
   movies beside it under `media/` (invariant 5). Opened from a folder it paints the paper or wood on
   the page, since a page there can't start a worker.
 
-Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and opens it from the PC.
+Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and opens it from the PC, and in
+`apps/desktop/e2e-app/keepsake.spec.ts`, where the app itself writes one.
 
 License note: this player is copied into every saved keepsake, so families sharing a keepsake must
 not inherit GPL obligations. See decision L1 in `docs/decisions/README.md` (the owner's call, needed

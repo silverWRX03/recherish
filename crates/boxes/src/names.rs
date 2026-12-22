@@ -87,6 +87,12 @@ pub(crate) fn folder_name(subjects: &[String]) -> String {
         [one] => one.clone(),
         [most @ .., last] => format!("{} and {last}", most.join(", ")),
     };
+    safe_name(&said)
+}
+
+/// What can be on a lid, as a folder's name: without what Windows doesn't allow. "Box" when nothing is
+/// left.
+pub fn safe_name(said: &str) -> String {
     let mut name = String::new();
     let mut length = 0;
     for c in said.chars().filter(|c| !is_unseen(*c)) {

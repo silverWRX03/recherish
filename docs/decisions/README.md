@@ -307,6 +307,8 @@ Decided #22.)
 *Decided 2026-12-22 (#29), as proposed in phase-2.md:* before copying, add up the files and their working copies and
 compare with the free room, keeping 2 GB spare; ask over 5 GB, stop before copying if they don't fit. The
 keepsake folder carries each movie cut to its part (milestone 2.6).
+*Built in 2.6.* And photos in a keepsake folder leave behind what the camera wrote in them, above all where
+they were taken: a keepsake is handed to guests, and that is often the family's home. For now JPEG only.
 
 ## Open — getting photos onto the PC
 

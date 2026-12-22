@@ -457,6 +457,24 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 - Cutting each movie's part, and the keepsake data that goes with it; iPhone photos as JPEG.
 - **Tested:** a folder written from a box with movies holds only the parts; it plays from `file://` and
   matches Watch to the pixel at held moments, as the 1.8 test does.
+- **As built (2026-12-22):** the page says what the folder is made of (`packages/keepsake/src/folder.ts`), and
+  the app asks where it goes, then copies and cuts (`apps/desktop/src-tauri/src/keepsakes.rs`). Nothing on
+  screen asks for it yet: that is Save & Share, in Phase 4, which must also carry the player page in the app,
+  show that it is busy and let the person stop it.
+- **Watch's own copy of a movie's part goes into the folder**, when there is one. A movie the window plays by
+  itself is cut from the original.
+- **Saved whole or not at all:** the folder is called "For Emma (saving)" until everything is in it. If
+  something fails, only that folder is taken away again. A second one becomes "For Emma 2"; nothing already
+  there is touched.
+- **A photo leaves its record behind** (new, not in the plan): a phone writes into each photo where it was
+  taken, which is often the family's home, and a keepsake is handed to guests. A JPEG goes into the folder
+  without its place, date, camera and any words, but with its colors and the right way up; the picture itself
+  isn't touched. The box keeps the photo as it was. Movies and scans lose theirs by being copied. PNG, WebP,
+  GIF and AVIF pictures go as they are, with whatever they say.
+- **How it was checked against Watch:** not by comparing two screens. In the test, a tape's part in the folder
+  is byte for byte the file Watch plays, the story is the same at every moment looked at (a unit test), and a
+  paused movie stands within a fiftieth of a second of its moment and holds still to the pixel.
+- iPhone photos wait for 2.4.
 
 ### 2.7 Stretch: zip downloads
 - A `.zip` dropped on the table is added as if it were a folder: its photos and movies are copied

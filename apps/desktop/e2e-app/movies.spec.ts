@@ -2,44 +2,17 @@
  * Every home movie (Phase 2, milestone 2.5): tapes, camcorders, old PCs and burned discs land with a
  * still, and play on the table and in Watch like any other. The window can open none of these itself.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { visiblePoint } from '../e2e/helpers.ts';
-import { added, drawn, EXE, emptyBox, files, openBox, prints, read, test } from './app.ts';
-import { type MadeUpFile, madeUpMovie, madeUpPhotos } from './photos.ts';
+import { added, drawn, emptyBox, files, openBox, prints, read, test } from './app.ts';
+import { film, HALVES, tape } from './films.ts';
+import { madeUpMovie, madeUpPhotos } from './photos.ts';
 
 // GitHub's machines take several times as long to make and copy a movie.
 test.describe.configure({ timeout: 240_000 });
 
-/** A test picture that counts its seconds and a tone, as `how` keeps them, by the app's own FFmpeg. */
-function film(name: string, seconds: number, picture: string, how: string): MadeUpFile {
-  const folder = mkdtempSync(join(tmpdir(), 'recherish-film-'));
-  try {
-    const to = join(folder, name);
-    const from = [`testsrc2=${picture}:duration=${seconds}`, `sine=duration=${seconds}:r=48000`];
-    const made = [...from.flatMap((f) => ['-f', 'lavfi', '-i', f]), ...how.split(' '), to];
-    execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...made], {
-      windowsHide: true,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    return { name, mimeType: '', buffer: readFileSync(to) };
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
-}
-
-const HALVES = 'tinterlace=interleave_bottom';
-/** As a camcorder's tape comes over the cable, in Europe. */
-const tape = (name: string, seconds = 12) =>
-  film(
-    name,
-    seconds,
-    'size=720x576:rate=50',
-    `-vf ${HALVES},setsar=16/15 -c:v dvvideo -pix_fmt yuv420p -c:a pcm_s16le`,
-  );
 const camcorder = () =>
   film(
     '00001.MTS',

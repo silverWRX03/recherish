@@ -151,7 +151,7 @@ fn allow_writing(path: &Path) {
 
 /// Virus checkers and sync programs hold a new file for a moment; that must not lose a save. Gives up
 /// after two thirds of a second.
-pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+pub fn patiently<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let mut wait = Duration::from_millis(10);
     loop {
         match attempt() {

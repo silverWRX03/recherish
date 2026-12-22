@@ -4,7 +4,7 @@
  * already laid out, so the folder plays exactly what Watch played, and only what the story shows:
  * no photo left out of the story, no note kept private, nothing that names the app (Decided #18).
  */
-import type { Bounds } from '@recherish/engine';
+import { type Bounds, type MoviePart, moviePart } from '@recherish/engine';
 import { type Asset, type Node, parseProject } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 import {
@@ -41,6 +41,44 @@ export interface KeepsakeFile {
 
 /** Where the player page keeps its keepsake. */
 export const DATA_ID = 'keepsake';
+
+/**
+ * The same keepsake, for a folder that holds only the part of each home movie that plays: every movie
+ * begins at 0 there. `parts` says which part of each to cut, in seconds, whole thousandths of one.
+ */
+export function cutMovies(keepsake: Keepsake): {
+  keepsake: Keepsake;
+  parts: ReadonlyMap<string, MoviePart>;
+} {
+  const { project } = keepsake;
+  const assets = new Map(project.assets.map((a) => [a.id, a]));
+  const partSec = keepsake.theme.motion.moviePart;
+  const parts = new Map<string, MoviePart>();
+  for (const n of project.nodes) {
+    if (n.kind !== 'video') continue;
+    const part = moviePart(n, assets.get(n.assetId), partSec);
+    // A movie that is in the story twice, a part each time, is one file that holds both.
+    const was = parts.get(n.assetId) ?? part;
+    parts.set(n.assetId, {
+      startSec: Math.floor(Math.min(was.startSec, part.startSec) * 1000) / 1000,
+      endSec: Math.ceil(Math.max(was.endSec, part.endSec) * 1000) / 1000,
+    });
+  }
+  const nodes = project.nodes.map((n): Node => {
+    const cut = n.kind === 'video' ? parts.get(n.assetId) : undefined;
+    if (n.kind !== 'video' || !cut) return n;
+    const { startSec, endSec } = moviePart(n, assets.get(n.assetId), partSec);
+    return {
+      ...n,
+      videoPart: { startSec: startSec - cut.startSec, endSec: endSec - cut.startSec },
+    };
+  });
+  const shorter = project.assets.map((a) => {
+    const cut = parts.get(a.id);
+    return cut ? { ...a, durationSec: cut.endSec - cut.startSec } : a;
+  });
+  return { keepsake: { ...keepsake, project: { ...project, nodes, assets: shorter } }, parts };
+}
 
 /**
  * The keepsake as data for the folder. `mediaFor` gives each photo's or movie's path in the folder,

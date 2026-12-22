@@ -3,7 +3,8 @@ import { rng, seekTo } from '@recherish/engine';
 import { type Asset, createProject, type Project } from '@recherish/schema';
 import { layoutKeepsake, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
-import { fillPlayer, openFile, toFile } from '../src/file.ts';
+import { cutMovies, fillPlayer, openFile, toFile } from '../src/file.ts';
+import { toFolder } from '../src/folder.ts';
 import { play, prepare } from '../src/keepsake.ts';
 
 function box(): Project {
@@ -167,6 +168,67 @@ describe('a keepsake with a home movie', () => {
     const text = JSON.stringify(file);
     expect(text).not.toContain('VID_');
     expect(text).not.toContain('cd'.repeat(32));
+  });
+
+  it('holds only the part that plays, and plays it at the same moments', () => {
+    const { keepsake: cut, parts } = cutMovies(keepsake);
+    expect([...parts]).toEqual([['v0', { startSec: 1, endSec: 9 }]]);
+    const opened = openFile(JSON.parse(JSON.stringify(toFile(cut, (a) => `media/${a.id}.mp4`))));
+    if (!opened.ok) throw new Error(opened.problem);
+    const [whole, short] = [play(keepsake).timeline, opened.played.timeline];
+    const w = whole.movies[0];
+    if (!w) throw new Error('the movie should play');
+    expect(short.movies).toEqual([{ ...w, from: 0, to: 8 }]);
+    // Everything else is as in Watch at every moment, and the movie is a second further back.
+    expect(short.duration).toBe(whole.duration);
+    for (let t = 0; t <= whole.duration; t += 1.7) {
+      const [want, got] = [seekTo(whole, t), seekTo(short, t)];
+      const movies = Object.entries(want.movies).map(([id, m]) => [id, { ...m, time: m.time - 1 }]);
+      expect(got).toEqual({ ...want, movies: Object.fromEntries(movies) });
+    }
+  });
+
+  it('keeps one file for a movie that is in the story twice', () => {
+    const nodes = keepsake.project.nodes.flatMap((n): Project['nodes'] =>
+      n.kind === 'video'
+        ? [
+            { ...n, videoPart: { startSec: 4.0004, endSec: 9 } },
+            { ...n, id: 'again', videoPart: { startSec: 20, endSec: 26.5 } },
+          ]
+        : [n],
+    );
+    const twice = { ...keepsake, project: { ...keepsake.project, nodes } };
+    const { keepsake: cut, parts } = cutMovies(twice);
+    expect(parts.get('v0')).toEqual({ startSec: 4, endSec: 26.5 });
+    const shown = cut.project.nodes.flatMap((n) => (n.kind === 'video' ? [n.videoPart] : []));
+    expect(shown[0]?.startSec).toBeCloseTo(0.0004);
+    expect(shown[1]).toEqual({ startSec: 16, endSec: 22.5 });
+    expect(cut.project.assets.find((a) => a.id === 'v0')?.durationSec).toBe(22.5);
+  });
+
+  it('says what lies beside the page, and calls it what the page does', () => {
+    const player =
+      '<title>x</title><script type="application/json" id="keepsake"></script><div id="root"></div>';
+    const assets = keepsake.project.assets.map((a) =>
+      a.id === 'a0003' ? { ...a, path: 'media/originals/a0003.tiff' } : a,
+    );
+    const scanned = { ...keepsake, project: { ...keepsake.project, assets } };
+    const { page, beside } = toFolder(scanned, player, 'For Emma');
+    expect(beside.filter((b) => b.kind !== 'photo')).toEqual([
+      { kind: 'movie', name: 'v0.mp4', from: 1000, to: 9000, file: 'v0.mp4' },
+      { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg' },
+    ]);
+    expect(beside).toContainEqual({ kind: 'photo', name: 'a0003.tiff', to: 'a0003.jpg' });
+    expect(beside).toHaveLength(new Set(beside.map((b) => JSON.stringify(b))).size);
+    const start = page.indexOf('id="keepsake">') + 'id="keepsake">'.length;
+    const opened = openFile(JSON.parse(page.slice(start, page.indexOf('</script>'))));
+    if (!opened.ok) throw new Error(opened.problem);
+    const { project } = opened.played.keepsake;
+    const asked = project.assets.flatMap((a) =>
+      a.type === 'video' ? [a.path, opened.media.picture(a.id)] : [a.path],
+    );
+    const there = beside.map((b) => `media/${b.kind === 'movie' ? b.file : b.to}`);
+    expect(asked.sort()).toEqual(there.sort());
   });
 
   it('opens a keepsake saved before home movies, with no stills', () => {
