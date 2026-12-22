@@ -129,6 +129,7 @@ themes/           Built-in themes (data only, same format people use for their o
 favorites/        What they love: one data sheet each (soccer, guitar, ...)
 packages/autobuilder  Deterministic 1-click builder
 packages/keepsake HTML keepsake player
-crates/*          Rust: indexer, beats, voice, export, mcp
+crates/*          Rust: boxes, ffmpeg, indexer; later beats, voice, export, mcp
+ffmpeg/           How our own FFmpeg is built, from pinned sources
 docs/             Spec, decisions, design briefs, phase plans
 ```

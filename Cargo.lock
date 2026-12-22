@@ -2900,6 +2900,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "recherish-ffmpeg"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "recherish-indexer"
 version = "0.0.0"
 dependencies = [

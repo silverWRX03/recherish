@@ -1,0 +1,106 @@
+//! Starting it, listening to it, and ending it.
+
+use std::ffi::OsString;
+use std::io::{self, Read};
+use std::os::windows::process::CommandExt;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+
+use crate::job;
+
+/// How often it is asked whether it is done, and whoever wants it whether they still do.
+const LOOK_AGAIN: Duration = Duration::from_millis(15);
+/// As much of its complaints as is worth keeping.
+const COMPLAINTS: usize = 4096;
+
+/// Why nothing came of it.
+#[derive(Debug)]
+pub enum Failed {
+    /// It couldn't be started.
+    NotStarted(io::Error),
+    /// Whoever wanted it doesn't any more.
+    Stopped,
+    /// It took too long.
+    TooLong,
+    /// It couldn't do it, and this is what it said. For the log, never for the screen.
+    Refused(String),
+}
+
+/// Runs one of its programs to the end and gives what it wrote.
+pub(crate) fn run(
+    program: &Path,
+    how: impl IntoIterator<Item = OsString>,
+    patience: Duration,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, Failed> {
+    let mut child = Command::new(program)
+        .args(how)
+        // This would have it write a report into whatever folder it is in.
+        .env_remove("FFREPORT")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+        .spawn()
+        .map_err(Failed::NotStarted)?;
+    job::end_with_us(&child);
+
+    // Both are read as they come: a full pipe would hold it up for ever.
+    let (out, err) = (child.stdout.take(), child.stderr.take());
+    let written = thread::spawn(move || read_all(out));
+    let complaints = thread::spawn(move || last_of(err));
+
+    let ended = wait(&mut child, patience, stopped);
+    if ended.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    let written = written.join().unwrap_or_default();
+    let complaints = complaints.join().unwrap_or_default();
+    if ended? {
+        Ok(written)
+    } else {
+        Err(Failed::Refused(complaints.trim().to_owned()))
+    }
+}
+
+/// Whether it says it went well.
+fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
+    let started = Instant::now();
+    loop {
+        if stopped() {
+            return Err(Failed::Stopped);
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status.success()),
+            Ok(None) if started.elapsed() > patience => return Err(Failed::TooLong),
+            Ok(None) => thread::sleep(LOOK_AGAIN),
+            Err(e) => return Err(Failed::NotStarted(e)),
+        }
+    }
+}
+
+fn read_all(from: Option<impl Read>) -> Vec<u8> {
+    let mut all = Vec::new();
+    if let Some(mut from) = from {
+        let _ = from.read_to_end(&mut all);
+    }
+    all
+}
+
+/// The end of what it complained about. A badly damaged movie can make it complain for megabytes.
+fn last_of(from: Option<impl Read>) -> String {
+    let mut last = Vec::new();
+    if let Some(mut from) = from {
+        let mut piece = [0; COMPLAINTS];
+        while let Ok(n @ 1..) = from.read(&mut piece) {
+            last.extend_from_slice(&piece[..n]);
+            last.drain(..last.len().saturating_sub(COMPLAINTS));
+        }
+    }
+    String::from_utf8_lossy(&last).into_owned()
+}

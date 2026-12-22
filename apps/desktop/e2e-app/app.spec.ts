@@ -2,9 +2,11 @@
  * Recherish in its own window (Phase 2, milestone 2.0): it opens, a box is made and filled, Watch
  * plays, and everything is still there the next time.
  */
+import { existsSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
-import { drawn, newBox, openBox, test } from './app.ts';
+import { drawn, EXE, newBox, openBox, test } from './app.ts';
 
 test('it opens on the boxes, in plain words, with nothing wrong inside', async ({ pc }) => {
   const page = await pc.open();
@@ -71,6 +73,13 @@ test('the page can do nothing on the PC but what the app allows', async ({ pc })
     };
   });
   expect(answers).toEqual({ title: 'refused', second: 'refused', web: 'refused' });
+});
+
+test('what opens old home movies comes with it, and its license beside it', () => {
+  const built = existsSync(resolve('ffmpeg/built/ffmpeg.exe'));
+  test.skip(!built && !process.env.CI, 'FFmpeg has not been built here');
+  const beside = readdirSync(join(dirname(EXE), 'ffmpeg'));
+  expect(beside).toEqual(expect.arrayContaining(['ffmpeg.exe', 'ffprobe.exe', 'README.txt']));
 });
 
 /** These need the window in sight, so they run where nobody is sitting: on GitHub's machines. */

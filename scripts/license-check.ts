@@ -1,6 +1,6 @@
 // Fails if anything Recherish is built with has a license that isn't GPLv3-compatible (AGENTS.md
 // invariant 6): every package.json under node_modules, nested ones too, and every Rust library that
-// goes into the Windows app.
+// goes into the Windows app, and what our FFmpeg is made of.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -127,6 +127,15 @@ const rust = JSON.parse(
 ) as { packages: { name: string; version: string; license: string | null }[] };
 for (const { name, version, license } of rust.packages) {
   seen.set(`${name} (Rust)@${version}`, license ?? 'UNKNOWN');
+}
+
+// Beside FFmpeg, which is a program of its own: these two may go with GPLv3 but are rarely met elsewhere.
+const HELPER = new Set([...ALLOWED, 'GPL-2.0-or-later', 'WTFPL']);
+const made = readFileSync(new URL('../ffmpeg/sources.txt', import.meta.url), 'utf8');
+for (const line of made.split('\n').filter((l) => l && !l.startsWith('#'))) {
+  const [name, version, license = 'UNKNOWN'] = line.split(' ');
+  // Known and fine here is as good as MIT to the check below.
+  seen.set(`${name} (FFmpeg)@${version}`, HELPER.has(license) ? 'MIT' : license);
 }
 
 const bad = [...seen].filter(([id, lic]) => !allowed(lic) && !REVIEWED[id.replace(/@[^@]*$/, '')]);

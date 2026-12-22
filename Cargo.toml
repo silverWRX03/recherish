@@ -1,7 +1,7 @@
 # The Rust side of Recherish: the app's window and the libraries it leans on.
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/boxes", "crates/indexer"]
+members = ["apps/desktop/src-tauri", "crates/boxes", "crates/ffmpeg", "crates/indexer"]
 
 [workspace.package]
 version = "0.0.0"

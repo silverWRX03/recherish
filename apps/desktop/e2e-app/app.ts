@@ -35,7 +35,8 @@ export interface HomePC {
 
 const target = process.env.CARGO_TARGET_DIR ?? resolve('target');
 const built = ['release', 'debug'].map((kind) => join(target, kind, 'recherish.exe'));
-const EXE = process.env.RECHERISH_EXE ?? built.find((path) => existsSync(path)) ?? '';
+/** The app that is tested. */
+export const EXE = process.env.RECHERISH_EXE ?? built.find((path) => existsSync(path)) ?? '';
 
 export const test = base.extend<{ pc: HomePC }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a fixture needs from here.

@@ -1,0 +1,6 @@
+# What our FFmpeg is made of: name, version, license, SHA-256 of the package, and where it comes from.
+# build.sh refuses a package whose fingerprint is another. FFmpeg's own signature is checked as well.
+ffmpeg 9.1 GPL-3.0-or-later 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+x264 b35605ace3ddf7c1a5d67a2eb553f034aef41d55 GPL-2.0-or-later 6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224 https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2
+zimg 3.0.6 WTFPL be89390f13a5c9b2388ce0f44a5e89364a20c1c57ce46d382b1fcc3967057577 https://github.com/sekrit-twc/zimg/archive/refs/tags/release-3.0.6.tar.gz
+dav1d 1.5.5 BSD-2-Clause ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
