@@ -573,16 +573,16 @@ export const SCENES = {
     },
   },
   steps: {
-    middle: 460,
+    middle: 440,
     draw(g, m) {
       meadow(g, m.r, true);
       shadow(g, 360, 652, 120, 0.35, -50);
-      shadow(g, 566, 652, 70, 0.32, -34);
+      shadow(g, 524, 652, 62, 0.32, -34);
       figure(g, {
         ...DAD,
         x: 350,
         y: 650,
-        h: 760,
+        h: 596,
         shirt: '#5f7f98',
         pants: '#3f4757',
         lean: 6,
@@ -599,9 +599,9 @@ export const SCENES = {
       figure(
         g,
         kid(m, {
-          x: 566,
+          x: 524,
           y: 650,
-          h: 280,
+          h: 232,
           shirt: '#e4694f',
           pants: '#f0e3cd',
           face: -1,

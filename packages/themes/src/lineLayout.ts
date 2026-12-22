@@ -1069,7 +1069,8 @@ function openingView(
     for (const o of taken) {
       if (y - h / 2 < o.maxY + 30 && y + h / 2 > o.minY - 30 && left < o.maxX) left = o.maxX + 55;
     }
-    const fits = Math.min(1, (x + wide / 2 - 70 * grow - left) / across);
+    // Clear of the edge, too: many TVs cut a little off all round, and wide letters need the room.
+    const fits = Math.min(1, (x + wide / 2 - 105 * grow - left) / (across * 1.05));
     const spot = at(left + (across * fits) / 2, y, hold);
     return {
       middle,

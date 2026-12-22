@@ -1,10 +1,14 @@
 # packages/autobuilder — 1-click zero-AI builder
 
-**Phase 2.5.** Pure TypeScript, deterministic.
+In the app since Phase 1. Pure TypeScript, deterministic: the same photos and seed give the same story.
 
-- Chapter clustering per template (graduation, anniversary, retirement, memorial, trip, custom)
-- Organic cluster layout, open-horizon finale spacing
-- Default camera path
-- Routes undated media to "Photos That Need a Date"
+- `build.ts`: parts by age when there is a birthday, by years when there isn't, and where each print lies
+- `retell.ts`: the story told again from the piles as they lie: moods, dates, where the camera stops
+- `moves.ts`: what a person changes by hand (another pile, left out, back in, a turn, the lid)
+- `same.ts`: which new part is which old one, so that nothing sorted by hand is lost when photos come in
+- `piles.ts`: what they share. Photos with no date wait in "Not sure when", out of the story
 
-Goal: warm, complete keepsake in < 60 s with no AI configured.
+Better parts for long lives, trips and first years, and better picks, are Phase 2.5
+([`docs/phases/phase-2.5.md`](../../docs/phases/phase-2.5.md), a draft).
+
+Goal: a warm, complete keepsake in under 60 seconds, with no AI configured.
