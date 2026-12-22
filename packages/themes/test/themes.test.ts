@@ -1,4 +1,4 @@
-import { buildStory } from '@recherish/autobuilder';
+import { buildStory, leaveOut } from '@recherish/autobuilder';
 import {
   compile,
   placementBounds,
@@ -9,7 +9,13 @@ import {
   storyOnly,
   unionBounds,
 } from '@recherish/engine';
-import { type Asset, createProject, type Node, type Project } from '@recherish/schema';
+import {
+  type Asset,
+  createProject,
+  type Node,
+  type Occasion,
+  type Project,
+} from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import {
   BURST_LEAD_SEC,
@@ -67,6 +73,15 @@ function inStory(p: Project): string[] {
 
 function printsOf(k: Keepsake): Node[] {
   return k.project.nodes.filter((n) => !(n.kind === 'note' && n.style === 'chapter_card'));
+}
+
+function withOccasion(p: Project, occasion: Occasion): Project {
+  return { ...p, meta: { ...p.meta, occasion } };
+}
+
+/** The years written with the name, if any. */
+function years(p: Project): string | undefined {
+  return layoutKeepsake(p, celebration).words.find((w) => w.role === 'years')?.text;
 }
 
 function withNode(p: Project, id: string, change: (n: Node) => Node): Project {
@@ -228,14 +243,17 @@ describe('the Celebration page', () => {
     expect(titles).toEqual([...box.chapters].sort((a, b) => a.order - b.order).map((c) => c.title));
   });
 
-  it('opens on the name and the years, lettered above everything', () => {
+  it('opens on the name, lettered above everything, with the years on an anniversary', () => {
+    const topOf = (q: Keepsake) =>
+      Math.min(...[...placements(q.project).values()].map((p) => placementBounds(p).minY));
     const name = k.words.find((w) => w.role === 'name');
-    const years = k.words.find((w) => w.role === 'years');
     expect(name?.text).toBe('Emma');
+    expect(name?.y ?? 0).toBeLessThan(topOf(k));
+    const both = layoutKeepsake(withOccasion(box, 'anniversary'), celebration);
+    const above = both.words.find((w) => w.role === 'name');
+    const years = both.words.find((w) => w.role === 'years');
     expect(years?.text).toBe('2008 – 2026');
-    const place = placements(k.project);
-    const top = Math.min(...[...place.values()].map((p) => placementBounds(p).minY));
-    expect((name?.y ?? 0) < (years?.y ?? 0) && (years?.y ?? 0) < top).toBe(true);
+    expect((above?.y ?? 0) < (years?.y ?? 0) && (years?.y ?? 0) < topOf(both)).toBe(true);
   });
 
   it('shows a picked-out photo bigger: a photo with words on its back', () => {
@@ -297,7 +315,8 @@ describe('the Remembrance album', () => {
 
   it('opens on the name and the years, and letters each chapter title', () => {
     expect(k.words.find((w) => w.role === 'name')?.text).toBe('Emma');
-    expect(k.words.find((w) => w.role === 'years')?.text).toBe('2008 – 2026');
+    const memorial = layoutKeepsake(withOccasion(box, 'memorial'), remembrance);
+    expect(memorial.words.find((w) => w.role === 'years')?.text).toBe('2008 – 2026');
     expect(k.words.filter((w) => w.role === 'title')).toHaveLength(box.chapters.length);
   });
 
@@ -450,9 +469,7 @@ describe('the opening name', () => {
   });
 
   it('takes its years from real dates, never from the day a file was made', () => {
-    const p = boxWith(36);
-    const years = (q: Project) =>
-      layoutKeepsake(q, celebration).words.find((w) => w.role === 'years')?.text;
+    const p = withOccasion(boxWith(36), 'anniversary');
     const scan: Asset = {
       id: 'scan',
       type: 'image',
@@ -464,6 +481,29 @@ describe('the opening name', () => {
     };
     expect(years(p)).toMatch(/^2008/);
     expect(years(buildStory({ ...p, assets: [...p.assets, scan] }))).toBe(years(p));
+  });
+
+  it('writes the years only where people write them so', () => {
+    const p = boxWith(36);
+    for (const o of ['graduation', 'birthday', 'retirement', 'family_trip', 'custom'] as const) {
+      expect(years(withOccasion(p, o))).toBeUndefined();
+    }
+    expect(years(withOccasion(p, 'memorial'))).toBe('2008 – 2026');
+    // The year of someone's first photo is not the year they were born.
+    const { birthday: _unknown, ...meta } = p.meta;
+    expect(years(withOccasion({ ...p, meta }, 'memorial'))).toBeUndefined();
+    expect(years(withOccasion({ ...p, meta }, 'anniversary'))).toBe('2008 – 2026');
+  });
+
+  it('counts only the photos in the story, not one left out', () => {
+    const p = withOccasion(boxWith(36), 'anniversary');
+    const late = p.assets.reduce((a, b) =>
+      (a.capturedAt ?? '') > (b.capturedAt ?? '') ? a : b,
+    ) as Asset;
+    const stray: Asset = { ...late, id: 'stray', capturedAt: '2031-03-01T12:00:00.000Z' };
+    const added = buildStory({ ...p, assets: [...p.assets, stray] });
+    expect(years(added)).toBe('2008 – 2031');
+    expect(years(leaveOut(added, 'n-stray'))).toBe('2008 – 2026');
   });
 });
 

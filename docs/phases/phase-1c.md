@@ -1,6 +1,7 @@
 # Phase 1c — A keepsake built around what they love
 
-**Status:** approved by the owner 2026-12-21, after watching the sample. In progress: see "Steps".
+**Status:** approved by the owner 2026-12-21, after watching the sample. Built and merged the same day (PR #7
+and PR #8). The owner has since asked for Diving and men's gymnastics too.
 **The sample:** [`docs/design/concepts/one-line.html`](../design/concepts/one-line.html). Open it in a
 browser. One box in two styles, Soccer and Guitar, about a minute and a half each.
 **Comes before:** 1.9 and Phase 2. It changes what people see first, so it is settled while everything still

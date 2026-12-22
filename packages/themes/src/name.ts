@@ -3,7 +3,7 @@
  * reading order, each with its card first. The letter shapes are drawn by the app from a font and
  * handed in, so everything here stays pure.
  */
-import { CARD_SIZE, PRINT_LONG_EDGE, rng } from '@recherish/engine';
+import { CARD_SIZE, PRINT_LONG_EDGE, rng, storyOnly } from '@recherish/engine';
 import type { Project, Transform } from '@recherish/schema';
 
 /** One cell of a word drawn on a grid: which column and row, and which letter it belongs to. */
@@ -36,7 +36,7 @@ export function revealWord(project: Project): string {
 /** About ten photos per letter are needed for the letters to read from across the room. */
 export function canSpell(project: Project): boolean {
   const letters = revealWord(project).replace(/\s/g, '').length;
-  const photos = project.assets.filter((a) => a.type === 'image' || a.type === 'video').length;
+  const photos = storyOnly(project).nodes.filter((n) => n.kind !== 'note').length;
   return letters > 0 && photos >= letters * 10;
 }
 

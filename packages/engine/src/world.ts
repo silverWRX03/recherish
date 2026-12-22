@@ -75,8 +75,9 @@ export function groupTransforms(groups: readonly Group[]): Map<string, Transform
 
 /**
  * The part of the table that Watch and the TV video show: the chapters and everything in them.
- * Piles outside every chapter (photos with no date yet) stay on the table but out of the story.
- * With no chapters yet, the whole table is the story.
+ * Piles outside every chapter (photos with no date yet, photos left out) stay on the table but out
+ * of the story, and so does a chapter with nothing left in it but its card. With no chapters yet,
+ * the whole table is the story.
  */
 export function storyOnly(project: Project): Project {
   if (project.chapters.length === 0) return project;
@@ -92,7 +93,39 @@ export function storyOnly(project: Project): Project {
     }
   }
   const nodes = project.nodes.filter((n) => inStory.has(n.groupId));
+  const bare = emptyChapters(project, nodes);
+  if (bare.size) {
+    const told = (n: Node) =>
+      n.kind !== 'note' || n.chapterId === undefined || !bare.has(n.chapterId);
+    return {
+      ...project,
+      chapters: project.chapters.filter((c) => !bare.has(c.id)),
+      nodes: nodes.filter(told),
+    };
+  }
   return nodes.length === project.nodes.length ? project : { ...project, nodes };
+}
+
+/** Chapters with nothing in them but their card: everything else was put in other piles. */
+function emptyChapters(project: Project, nodes: readonly Node[]): ReadonlySet<string> {
+  const groups = new Map(project.groups.map((g) => [g.id, g.parentId]));
+  const byGroup = new Map(project.chapters.map((c) => [c.groupId, c.id]));
+  const bare = new Set(project.chapters.map((c) => c.id));
+  const seen = new Set<string>();
+  for (const n of nodes) {
+    if ((n.kind === 'note' && n.style === 'chapter_card') || seen.has(n.groupId)) continue;
+    seen.add(n.groupId);
+    let at: string | null | undefined = n.groupId;
+    for (let depth = 0; at && depth < 64; depth++) {
+      const chapter = byGroup.get(at);
+      if (chapter) {
+        bare.delete(chapter);
+        break;
+      }
+      at = groups.get(at);
+    }
+  }
+  return bare;
 }
 
 /** Every node's world placement. Pure: same project, same answer. */

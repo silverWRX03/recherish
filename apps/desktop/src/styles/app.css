@@ -397,20 +397,32 @@ textarea:focus-visible {
   font: inherit;
 }
 
+/* The name on the box. Clicking it opens the lid again. */
 .box-name {
   position: absolute;
-  top: 25px;
-  right: 76px;
+  top: 18px;
+  right: 64px;
   max-width: 36vw;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 999px;
+  /* Dark enough to read when a white print lies under it. */
+  background: rgba(38, 23, 11, 0.42);
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--serif);
   font-size: 19px;
-  color: rgba(250, 240, 225, 0.86);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
+  line-height: 1.3;
+  color: #fbf2e4;
   white-space: nowrap;
-  z-index: 15;
+  cursor: pointer;
+  z-index: 21;
+}
+.box-name:disabled {
+  cursor: default;
+}
+.box-name:enabled:hover {
+  background: rgba(38, 23, 11, 0.62);
 }
 
 /* Chapter pills along the bottom edge of the table. */
@@ -426,6 +438,13 @@ textarea:focus-visible {
   padding: 4px;
   scrollbar-width: none;
   z-index: 15;
+  transition:
+    opacity 260ms ease,
+    visibility 260ms;
+}
+.pills--away {
+  opacity: 0;
+  visibility: hidden;
 }
 .chip--on-wood {
   background: rgba(244, 239, 230, 0.9);

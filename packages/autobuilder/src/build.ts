@@ -1,0 +1,457 @@
+/**
+ * The 1-click builder: photos in, a story out. Deterministic: same project and seed, same result.
+ * Shapes the story by the occasion's arc (decision log ST1) and keeps everything a person did by hand:
+ * notes, captions, turns, and prints they placed themselves (`pinned`).
+ */
+import { CARD_SIZE, rng } from '@recherish/engine';
+import {
+  type Asset,
+  type Chapter,
+  type Group,
+  type Node,
+  type Project,
+  takenAt,
+} from '@recherish/schema';
+import {
+  AGE_BANDS,
+  ASIDE_GAP,
+  ASIDE_INSET,
+  ageAt,
+  agesOf,
+  asideCard,
+  asideSlot,
+  bandOf,
+  beforeTitle,
+  byName,
+  CELL_H,
+  CELL_W,
+  isLeftOut,
+  LEFT_OUT,
+  nodeId,
+  ROW_GAP,
+  SLOT_W,
+  span,
+  UNSURE,
+} from './piles.ts';
+import { retell } from './retell.ts';
+
+interface Bucket {
+  key: string;
+  title: string;
+  subtitle?: string;
+  startDate?: string;
+  endDate?: string;
+  assets: Asset[];
+}
+
+const CHAPTER_GAP = 640;
+const CARD_GAP = 120;
+const SCREEN_ASPECT = 16 / 9;
+
+export interface BuildOptions {
+  /** Lay everything out afresh, letting go of where prints were put by hand. */
+  rearrange?: boolean;
+}
+
+interface Place {
+  x: number;
+  y: number;
+  scale: number;
+  rotationDeg: number;
+}
+
+interface ChapterPlan {
+  group: { x: number; y: number };
+  card: Place;
+  prints: Place[];
+}
+
+export function buildStory(project: Project, options: BuildOptions = {}): Project {
+  const existing = new Map(project.nodes.map((n) => [n.id, n]));
+  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies.
+  const all = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
+  const media = all.filter((a) => !isLeftOut(existing.get(nodeId(a))));
+  const leftOut = all.filter((a) => isLeftOut(existing.get(nodeId(a))));
+  const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
+
+  // A date that is only the file's own counts as none: those prints wait in "Not sure when".
+  const dated = media.filter((a) => takenAt(a)).sort(byDate);
+  const undated = media.filter((a) => !takenAt(a)).sort(byName);
+  const name = project.meta.subjects[0] ?? '';
+
+  let buckets: Bucket[];
+  let loose: Asset[] = [];
+  if (dated.length === 0) {
+    buckets = chunkBuckets(undated);
+  } else {
+    buckets = project.meta.birthday
+      ? ageBuckets(dated, project.meta.birthday, name)
+      : yearBuckets(dated);
+    loose = undated;
+  }
+
+  const groups: Group[] = [
+    project.groups.find((g) => g.parentId === null && g.id === 'root') ?? rootGroup(),
+  ];
+  const chapters: Chapter[] = [];
+  const nodes: Node[] = [];
+
+  const keepPlaces = !options.rearrange;
+  const layout = planPiles(buckets, project.seed);
+  // The piles that will be on the table, and their chapters: a print put into one by hand stays.
+  const homes = new Map<string, string | undefined>(
+    buckets.map((b) => [`g-${b.key}`, `c-${b.key}`]),
+  );
+  if (loose.length) homes.set(UNSURE, undefined);
+
+  buckets.forEach((b, i) => {
+    const plan = layout.chapters[i] as ChapterPlan;
+    const groupId = `g-${b.key}`;
+    const chapterId = `c-${b.key}`;
+    groups.push({
+      id: groupId,
+      parentId: 'root',
+      transform: { x: plan.group.x, y: plan.group.y, scale: 1, rotationDeg: 0 },
+    });
+
+    const old = oldChapters.get(chapterId);
+    chapters.push({
+      id: chapterId,
+      groupId,
+      order: i,
+      title: old?.title ?? b.title,
+      ...((old?.subtitle ?? b.subtitle) ? { subtitle: old?.subtitle ?? b.subtitle } : {}),
+      ...(b.startDate ? { startDate: b.startDate } : {}),
+      ...(b.endDate ? { endDate: b.endDate } : {}),
+      mood: 'building',
+      ...(old?.favoriteId ? { favoriteId: old.favoriteId } : {}),
+    });
+
+    const cardId = `card-${b.key}`;
+    const oldCard = existing.get(cardId);
+    nodes.push({
+      id: cardId,
+      kind: 'note',
+      style: 'chapter_card',
+      text: '',
+      groupId,
+      chapterId,
+      transform: keepPlaces && oldCard?.pinned ? oldCard.transform : plan.card,
+      quarterTurns: 0,
+      ...(keepPlaces && oldCard?.pinned ? { pinned: true } : {}),
+    });
+
+    b.assets.forEach((asset, k) => {
+      nodes.push(
+        keepHandWork(
+          existing.get(nodeId(asset)),
+          asset,
+          { groupId, chapterId, transform: plan.prints[k] as Place },
+          homes,
+          keepPlaces,
+        ),
+      );
+    });
+  });
+
+  // Photos with no date wait in their own pile below the story, out of Watch.
+  if (loose.length) {
+    const r = rng(project.seed, 'loose');
+    groups.push({
+      id: UNSURE,
+      parentId: 'root',
+      transform: {
+        x: layout.left + ASIDE_INSET,
+        y: layout.bottom + ROW_GAP,
+        scale: 1,
+        rotationDeg: 0,
+      },
+    });
+    nodes.push(asideCard(UNSURE));
+    loose.forEach((asset, k) => {
+      nodes.push(
+        keepHandWork(
+          existing.get(nodeId(asset)),
+          asset,
+          { groupId: UNSURE, transform: asideSlot(k, r) },
+          homes,
+          keepPlaces,
+        ),
+      );
+    });
+  }
+
+  // What was left out lies beside them, just as it was put there.
+  if (leftOut.length) {
+    const r = rng(project.seed, 'out');
+    const beside = loose.length ? (Math.min(loose.length, 10) - 1) * SLOT_W + ASIDE_GAP : 0;
+    groups.push({
+      id: LEFT_OUT,
+      parentId: 'root',
+      transform: {
+        x: layout.left + ASIDE_INSET + beside,
+        y: layout.bottom + ROW_GAP,
+        scale: 1,
+        rotationDeg: 0,
+      },
+    });
+    nodes.push(asideCard(LEFT_OUT));
+    leftOut.forEach((asset, k) => {
+      const old = existing.get(nodeId(asset)) as Node;
+      const slot = asideSlot(k, r);
+      nodes.push(keepPlaces ? old : { ...old, transform: slot });
+    });
+  }
+
+  return retell({ ...project, groups, chapters, nodes });
+}
+
+interface Layout {
+  chapters: ChapterPlan[];
+  /** Left and bottom edges of the story, to set the undated pile below it. */
+  left: number;
+  bottom: number;
+}
+
+/**
+ * Each chapter is a pile with its card on the left. Piles are laid out like sorting photos on a
+ * table: in reading order, in as many rows as make the whole table about the shape of a screen.
+ */
+function planPiles(buckets: Bucket[], seed: number): Layout {
+  const piles = buckets.map((b) => {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(b.assets.length * 1.15)));
+    const rows = Math.max(1, Math.ceil(b.assets.length / cols));
+    const pileW = cols * CELL_W;
+    const pileH = rows * CELL_H;
+    const cardScale = Math.min(Math.max(pileH / 1100, 1), 2.4);
+    const cardW = CARD_SIZE.width * cardScale;
+    return {
+      cols,
+      pileW,
+      pileH,
+      cardScale,
+      cardW,
+      w: cardW + CARD_GAP + pileW,
+      h: Math.max(pileH, CARD_SIZE.height * cardScale),
+    };
+  });
+  const spots = arrange(piles);
+  const chapters = buckets.map((b, i): ChapterPlan => {
+    const r = rng(seed, `chapter:${b.key}`);
+    const { cols, pileW, pileH, cardScale, cardW } = piles[i] as (typeof piles)[number];
+    const spot = spots[i] as { x: number; y: number };
+    // The group's origin is the pile's centre; the card sits to its left.
+    const group = { x: spot.x + (cardW + CARD_GAP) / 2, y: spot.y + Math.round(r.range(-50, 50)) };
+    const card = {
+      x: -pileW / 2 - CARD_GAP - cardW / 2,
+      y: 0,
+      scale: cardScale,
+      rotationDeg: r.range(-2, 2),
+    };
+    const prints = b.assets.map((_, k) => {
+      const col = k % cols;
+      const row = Math.floor(k / cols);
+      const jitterX = r.range(-0.16, 0.16) * CELL_W;
+      const jitterY = r.range(-0.16, 0.16) * CELL_H;
+      return {
+        x: -pileW / 2 + CELL_W * (col + 0.5) + jitterX,
+        y: -pileH / 2 + CELL_H * (row + 0.5) + jitterY,
+        scale: 1,
+        rotationDeg: r.range(-4, 4),
+      };
+    });
+    return { group, card, prints };
+  });
+  // With everything left out there is no story to lie beside.
+  if (!piles.length) return { chapters, left: 0, bottom: 0 };
+  return { chapters, left: tableLeft(spots, piles), bottom: tableBottom(spots, piles) };
+}
+
+export interface PileSize {
+  w: number;
+  h: number;
+}
+
+/**
+ * Centres for each pile, in reading order: left to right, then the next row down. Rows are
+ * centred. The number of rows is whichever makes the whole table closest to a screen's shape.
+ */
+export function arrange(
+  piles: readonly PileSize[],
+  gap: { x: number; y: number } = { x: CHAPTER_GAP, y: ROW_GAP },
+): { x: number; y: number }[] {
+  if (piles.length === 0) return [];
+  let best: { x: number; y: number }[] = [];
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let rows = 1; rows <= piles.length; rows++) {
+    const perRow = Math.ceil(piles.length / rows);
+    const lines: PileSize[][] = [];
+    for (let k = 0; k < piles.length; k += perRow) lines.push(piles.slice(k, k + perRow));
+    const widths = lines.map((l) => l.reduce((s, p) => s + p.w, 0) + gap.x * (l.length - 1));
+    const heights = lines.map((l) => Math.max(...l.map((p) => p.h)));
+    const W = Math.max(...widths);
+    const H = heights.reduce((s, h) => s + h, 0) + gap.y * (lines.length - 1);
+    const score = Math.abs(Math.log(W / H / SCREEN_ASPECT));
+    if (score >= bestScore - 1e-9) continue;
+    bestScore = score;
+    best = [];
+    let y = -H / 2;
+    lines.forEach((line, li) => {
+      const rowH = heights[li] as number;
+      let x = -(widths[li] as number) / 2;
+      for (const p of line) {
+        best.push({ x: x + p.w / 2, y: y + rowH / 2 });
+        x += p.w + gap.x;
+      }
+      y += rowH + gap.y;
+    });
+  }
+  return best;
+}
+
+function tableLeft(spots: { x: number }[], piles: PileSize[]): number {
+  return Math.min(...spots.map((s, i) => s.x - (piles[i] as PileSize).w / 2));
+}
+
+function tableBottom(spots: { y: number }[], piles: PileSize[]): number {
+  return Math.max(...spots.map((s, i) => s.y + (piles[i] as PileSize).h / 2));
+}
+
+/**
+ * A print as the builder lays it, keeping what a person did by hand. A print put somewhere by hand
+ * stays there, in the pile it was put in, as long as that pile is still on the table.
+ */
+function keepHandWork(
+  old: Node | undefined,
+  asset: Asset,
+  fresh: { groupId: string; chapterId?: string; transform: Node['transform'] },
+  homes: ReadonlyMap<string, string | undefined>,
+  keepPlace = true,
+): Node {
+  const pinned = keepPlace && old?.pinned === true && homes.has(old.groupId);
+  const groupId = pinned && old ? old.groupId : fresh.groupId;
+  const chapterId = pinned ? homes.get(groupId) : fresh.chapterId;
+  const common = {
+    id: nodeId(asset),
+    groupId,
+    ...(chapterId ? { chapterId } : {}),
+    transform: pinned && old ? old.transform : fresh.transform,
+    quarterTurns: old?.quarterTurns ?? 0,
+    ...(old?.caption ? { caption: old.caption } : {}),
+    ...(old?.back ? { back: old.back } : {}),
+    ...(pinned ? { pinned: true } : {}),
+    ...(old?.seriesId ? { seriesId: old.seriesId } : {}),
+    ...(old?.pairId ? { pairId: old.pairId } : {}),
+  };
+  if (asset.type === 'video') {
+    return {
+      ...common,
+      kind: 'video',
+      assetId: asset.id,
+      ...(old?.kind === 'video' && old.videoPart ? { videoPart: old.videoPart } : {}),
+    };
+  }
+  return {
+    ...common,
+    kind: 'photo',
+    assetId: asset.id,
+    ...(old?.kind === 'photo' && old.focal ? { focal: old.focal } : {}),
+  };
+}
+
+function ageBuckets(dated: Asset[], birthday: string, name: string): Bucket[] {
+  const before: Asset[] = [];
+  const bands = AGE_BANDS.map((b) => ({ ...b, assets: [] as Asset[], maxAge: b.from }));
+  for (const a of dated) {
+    const age = ageAt(birthday, a.capturedAt as string);
+    if (age < 0) {
+      before.push(a);
+      continue;
+    }
+    const { key } = bandOf(age);
+    const band = bands.find((b) => b.key === key) as (typeof bands)[number];
+    band.assets.push(a);
+    band.maxAge = Math.max(band.maxAge, age);
+  }
+  const out: Bucket[] = [];
+  if (before.length) {
+    out.push({
+      key: 'before',
+      title: beforeTitle(name),
+      ...span(before),
+      assets: before,
+    });
+  }
+  for (const b of bands) {
+    if (!b.assets.length) continue;
+    out.push({
+      key: b.key,
+      title: b.title,
+      subtitle: agesOf(b, b.maxAge),
+      ...span(b.assets),
+      assets: b.assets,
+    });
+  }
+  return out;
+}
+
+function yearBuckets(dated: Asset[]): Bucket[] {
+  const byYear = new Map<number, Asset[]>();
+  for (const a of dated) {
+    const y = new Date(a.capturedAt as string).getUTCFullYear();
+    byYear.set(y, [...(byYear.get(y) ?? []), a]);
+  }
+  const years = [...byYear.keys()].sort((a, b) => a - b);
+  const n = dated.length;
+  const k = n < 12 ? 1 : Math.min(6, Math.max(2, Math.round(n / 45)), years.length);
+  const out: Bucket[] = [];
+  let current: number[] = [];
+  let count = 0;
+  let made = 0;
+  years.forEach((y, i) => {
+    current.push(y);
+    count += byYear.get(y)?.length ?? 0;
+    const left = years.length - i - 1;
+    const groupsAfterThis = k - made - 1;
+    const target = ((made + 1) * n) / k;
+    // Close on the last year; when every remaining group needs one of the remaining years; or when
+    // this group has its share (unless it's the last group, which takes the rest).
+    const close =
+      left === 0 || left === groupsAfterThis || (count >= target && groupsAfterThis > 0);
+    if (close) {
+      const first = current[0] as number;
+      const last = current.at(-1) as number;
+      const assets = current.flatMap((yy) => byYear.get(yy) ?? []);
+      out.push({
+        key: `years-${first}-${last}`,
+        title: first === last ? `${first}` : `${first} to ${last}`,
+        ...span(assets),
+        assets,
+      });
+      made += 1;
+      current = [];
+    }
+  });
+  return out;
+}
+
+const WORDS = ['one', 'two', 'three', 'four', 'five', 'six'];
+
+function chunkBuckets(assets: Asset[]): Bucket[] {
+  if (!assets.length) return [];
+  const k = assets.length < 12 ? 1 : Math.min(6, Math.max(2, Math.round(assets.length / 45)));
+  const size = Math.ceil(assets.length / k);
+  return Array.from({ length: k }, (_, i) => ({
+    key: `part-${i + 1}`,
+    title: k === 1 ? 'The photos' : `Part ${WORDS[i]}`,
+    assets: assets.slice(i * size, (i + 1) * size),
+  })).filter((b) => b.assets.length);
+}
+
+function byDate(a: Asset, b: Asset): number {
+  return (a.capturedAt as string).localeCompare(b.capturedAt as string) || byName(a, b);
+}
+
+function rootGroup(): Group {
+  return { id: 'root', parentId: null, transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } };
+}

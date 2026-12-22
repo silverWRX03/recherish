@@ -7,6 +7,7 @@
  *
  * In Phase 2 the same layout moves to a real folder on disk.
  */
+import { isLeftOut } from '@recherish/autobuilder';
 import { type Project, parseProject } from '@recherish/schema';
 
 export interface BoxSummary {
@@ -16,6 +17,8 @@ export interface BoxSummary {
   updatedAt: string;
   photoCount: number;
   coverAssetId: string | undefined;
+  /** Quarter turns the person gave that photo. */
+  coverTurns: number;
 }
 
 let rootPromise: Promise<FileSystemDirectoryHandle> | null = null;
@@ -54,7 +57,9 @@ export async function listBoxes(): Promise<BoxSummary[]> {
     if (handle.kind !== 'directory') continue;
     try {
       const p = await loadBox(name);
-      const cover = p.nodes.find((n) => n.kind === 'photo');
+      const cover =
+        p.nodes.find((n) => n.kind === 'photo' && !isLeftOut(n)) ??
+        p.nodes.find((n) => n.kind === 'photo');
       out.push({
         id: p.projectId,
         title: p.meta.title,
@@ -62,6 +67,7 @@ export async function listBoxes(): Promise<BoxSummary[]> {
         updatedAt: p.meta.updatedAt,
         photoCount: p.assets.filter((a) => a.type === 'image').length,
         coverAssetId: cover && cover.kind === 'photo' ? cover.assetId : undefined,
+        coverTurns: cover?.quarterTurns ?? 0,
       });
     } catch (err) {
       console.warn(`box ${name} could not be read`, err);
@@ -94,6 +100,22 @@ async function writeBox(project: Project): Promise<void> {
   }
   const box = await dir(['boxes', project.projectId]);
   await writeFile(box, 'project.json', `${JSON.stringify(result.project, null, 2)}\n`);
+}
+
+/**
+ * Throws a box away for good: the box, the copies of photos and movies in it, and its small copies.
+ * The files they were copied from are never touched. Waits its turn behind any save, and whoever
+ * lists the boxes waits for it.
+ */
+export function throwAway(id: string): Promise<void> {
+  const next = saving
+    .catch(() => undefined)
+    .then(async () => {
+      await (await dir(['boxes'])).removeEntry(id, { recursive: true });
+      await (await dir(['cache'])).removeEntry(id, { recursive: true }).catch(() => undefined);
+    });
+  saving = next;
+  return next;
 }
 
 export async function putOriginal(boxId: string, fileName: string, data: Blob): Promise<void> {

@@ -73,9 +73,12 @@ export function takenAt(asset: Pick<Asset, 'capturedAt' | 'dateSource'>): string
   return asset.dateSource === 'file_date' ? undefined : asset.capturedAt;
 }
 
-/** "For Emma", "For Mom and Dad", "For Ana, Ben and Cy". */
+/** "For Emma", "For Mom and Dad", "For Ana, Ben and Cy". Never longer than a title may be. */
 export function titleFor(names: string[]): string {
   if (names.length === 0) return 'Untitled';
-  if (names.length === 1) return `For ${names[0]}`;
-  return `For ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const all =
+    names.length === 1
+      ? `For ${names[0]}`
+      : `For ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return all.length <= 120 ? all : `${all.slice(0, 119).trimEnd()}…`;
 }
