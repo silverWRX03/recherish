@@ -24,15 +24,7 @@ import {
 } from '@recherish/engine';
 import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
 import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
-import {
-  FAVORITES,
-  type Favorite,
-  lookFor,
-  outfitOf,
-  THEMES,
-  themeFor,
-  wearing,
-} from '@recherish/themes';
+import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -448,8 +440,8 @@ export function TableScreen({ project }: { project: Project }) {
     ...new Set([project.theme.favoriteId, ...project.chapters.map((c) => c.favoriteId)]),
   ]
     .flatMap((id) => FAVORITES.find((f) => f.id === id) ?? [])
-    .filter((f) => f.wears.team || f.wears.skin || f.wears.outfits)
-    .map((f) => ({ sheet: wearing(f, dress), outfit: outfitOf(f, dress) }));
+    .filter((f) => f.wears.team || f.wears.skin)
+    .map((f) => wearing(f, dress));
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(false), []);
@@ -621,11 +613,6 @@ export function TableScreen({ project }: { project: Project }) {
                   dressUp('Choose team colors', (d) => ({
                     ...d,
                     teams: { ...d.teams, [id]: colors },
-                  })),
-                onOutfit: (id, outfit) =>
-                  dressUp('Choose a suit', (d) => ({
-                    ...d,
-                    outfits: { ...d.outfits, [id]: outfit },
                   })),
                 onSkin: (skin) => dressUp('Choose skin', (d) => ({ ...d, skin })),
                 onHair: (change) =>

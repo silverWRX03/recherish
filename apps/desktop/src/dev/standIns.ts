@@ -109,13 +109,12 @@ function writeSampleNotes() {
   if (!loves.length) return;
   commit('What they love', (draft) => {
     draft.theme.favoriteId = loves[0] as string;
-    // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&outfit=briefs&hair=long,8a4b2a&figure=male
+    // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&hair=long,8a4b2a&figure=male
     const [first, second] = asked.get('team')?.split(',') ?? [];
     const skin = asked.get('skin');
-    const outfit = asked.get('outfit');
     const [worn, hairColor] = asked.get('hair')?.split(',') ?? [];
     const figure = asked.get('figure');
-    if (first || skin || outfit || worn || hairColor || figure) {
+    if (first || skin || worn || hairColor || figure) {
       draft.theme.dress = {
         ...(skin ? { skin: `#${skin}` } : {}),
         ...(worn || hairColor
@@ -130,7 +129,6 @@ function writeSampleNotes() {
         ...(first && second
           ? { teams: Object.fromEntries(loves.map((l) => [l, [`#${first}`, `#${second}`]])) }
           : {}),
-        ...(outfit ? { outfits: Object.fromEntries(loves.map((l) => [l, outfit])) } : {}),
       };
     }
     if (loves.length < 2) return;

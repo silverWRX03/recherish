@@ -7,7 +7,6 @@ import {
   type FavoriteHead,
   hairOf,
   loadFavorite,
-  outfitOf,
   type Worn,
   wearing,
 } from '../src/index.ts';
@@ -144,16 +143,13 @@ describe('the figure', () => {
     expect(dressed(f, undefined).pictures).toEqual(own.pictures);
   });
 
-  it('brings hair and an outfit that go with it, until they choose those too', () => {
-    const { running, diving } = { running: sheet('running'), diving: sheet('diving') };
+  it('brings hair that goes with it, until they choose that too', () => {
+    const running = sheet('running');
     const worn = (dress: Dress) => dressed(running, dress).wears.hair?.worn;
     expect(worn({ figure: 'male' })).toBe('short');
     expect(worn({ figure: 'female' })).toBe('long');
     expect(worn({ figure: 'female', hair: { worn: 'short' } })).toBe('short');
     expect(worn({ figure: 'female', hair: { color: '#6a4326' } })).toBe('long');
-    expect(outfitOf(diving, { figure: 'female' })).toBe('suit');
-    expect(outfitOf(diving, { figure: 'male' })).toBe('briefs');
-    expect(outfitOf(diving, { figure: 'male', outfits: { diving: 'suit' } })).toBe('suit');
   });
 
   it('is not asked of a sheet that says nothing of it', () => {
