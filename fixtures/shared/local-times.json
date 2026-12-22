@@ -1,0 +1,35 @@
+{
+  "about": "Moments, and how a box writes them: the time on the family's own clock with its offset beside it, so its first ten letters are the day it was for them. Tested by both packages/schema/test/project.test.ts (localTime) and crates/indexer (Clock::written), so the browser and the app always agree.",
+  "times": [
+    {
+      "zone": "America/Chicago",
+      "moment": "2009-01-01T02:00:00.000Z",
+      "written": "2008-12-31T20:00:00.000-06:00"
+    },
+    {
+      "zone": "America/Chicago",
+      "moment": "2014-07-05T01:30:15.250Z",
+      "written": "2014-07-04T20:30:15.250-05:00"
+    },
+    {
+      "zone": "Europe/Berlin",
+      "moment": "2008-12-31T23:30:00.000Z",
+      "written": "2009-01-01T00:30:00.000+01:00"
+    },
+    {
+      "zone": "Asia/Kolkata",
+      "moment": "2014-09-02T19:00:00.000Z",
+      "written": "2014-09-03T00:30:00.000+05:30"
+    },
+    {
+      "zone": "America/St_Johns",
+      "moment": "2020-01-01T03:00:00.000Z",
+      "written": "2019-12-31T23:30:00.000-03:30"
+    },
+    {
+      "zone": "UTC",
+      "moment": "2014-09-02T08:15:00.000Z",
+      "written": "2014-09-02T08:15:00.000+00:00"
+    }
+  ]
+}

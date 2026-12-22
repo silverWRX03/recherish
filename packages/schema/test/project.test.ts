@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import {
   createProject,
+  localDay,
+  localTime,
   type Project,
   ProjectForJsonSchema,
   parseProject,
@@ -252,3 +254,24 @@ function setNode(p: Project, patch: Record<string, unknown>): unknown {
 function setStop(p: Project, patch: Record<string, unknown>): unknown {
   return { ...p, camera: { ...p.camera, stops: [{ ...p.camera.stops[0], ...patch }] } };
 }
+
+describe('the time it was for the family', () => {
+  /** The same list the Rust side is tested with (`crates/indexer/src/dates.rs`). */
+  const { times }: { times: { zone: string; moment: string; written: string }[] } = JSON.parse(
+    readFileSync(new URL('../../../fixtures/shared/local-times.json', import.meta.url), 'utf8'),
+  );
+  const here = process.env.TZ;
+  afterEach(() => {
+    if (here === undefined) delete process.env.TZ;
+    else process.env.TZ = here;
+  });
+
+  it.each(times)('in $zone, $moment is $written', ({ zone, moment, written }) => {
+    process.env.TZ = zone;
+    expect(localTime(new Date(moment))).toBe(written);
+    expect(localDay(new Date(moment))).toBe(written.slice(0, 10));
+    // Nothing is lost: it is still the same moment, and the box takes it.
+    expect(Date.parse(written)).toBe(Date.parse(moment));
+    expect(z.iso.datetime({ offset: true }).safeParse(written).success).toBe(true);
+  });
+});

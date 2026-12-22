@@ -180,6 +180,53 @@ describe('ageAt', () => {
     expect(ageAt('2008-05-12', '2013-05-12T12:00:00Z')).toBe(5);
     expect(ageAt('2008-05-12', '2007-12-25T12:00:00Z')).toBe(-1);
   });
+
+  it('goes by the day it was for the family, not the day in London', () => {
+    // Eight in the evening before the fifth birthday, in Chicago: already the birthday in UTC.
+    expect(ageAt('2008-05-12', '2013-05-11T20:00:00.000-05:00')).toBe(4);
+    expect(ageAt('2008-05-12', '2013-05-12T20:00:00.000-05:00')).toBe(5);
+  });
+});
+
+describe('evening photos', () => {
+  const evening = (id: string, capturedAt: string): Asset => ({
+    id,
+    type: 'image',
+    path: `media/originals/${id}.jpg`,
+    originalName: `${id}.jpg`,
+    width: 4032,
+    height: 3024,
+    capturedAt,
+    dateSource: 'exif',
+  });
+
+  it('stay in their own year and on their own day', () => {
+    const box = boxWith(0);
+    const story = buildStory({
+      ...box,
+      assets: [
+        evening('newyearseve', '2013-12-31T21:00:00.000-06:00'),
+        evening('morning', '2013-06-01T09:00:00.000-05:00'),
+      ],
+    });
+    const [chapter] = story.chapters;
+    expect(chapter?.startDate).toBe('2013-06-01');
+    expect(chapter?.endDate).toBe('2013-12-31');
+  });
+
+  it('are told in the order they happened, across a clock change', () => {
+    // The hour that comes twice in November: 1:50 in summer time is before 1:10 in winter time.
+    const box = boxWith(0);
+    const story = buildStory({
+      ...box,
+      assets: [
+        evening('second', '2013-11-03T01:10:00.000-06:00'),
+        evening('first', '2013-11-03T01:50:00.000-05:00'),
+      ],
+    });
+    const shown = story.nodes.flatMap((n) => (n.kind === 'photo' ? [n.assetId] : []));
+    expect(shown).toEqual(['first', 'second']);
+  });
 });
 
 describe('the table layout', () => {

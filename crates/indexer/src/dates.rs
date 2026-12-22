@@ -50,6 +50,20 @@ impl Clock {
         self.zone.to_ambiguous_timestamp(wall).compatible().ok()
     }
 
+    /// The moment as this clock showed it, with the offset beside it, exactly as `localTime` in the
+    /// schema package writes it: `2008-12-31T20:00:00.000-06:00`. The first ten letters are the day
+    /// it was for the family. In UTC that evening is already the next day, and the next year.
+    fn written(&self, at: Timestamp) -> String {
+        let here = at.to_zoned_datetime(self.zone.clone());
+        // Before the 1930s some places were seconds off the hour; an offset has no room for those.
+        let behind: i32 = -here.offset().seconds();
+        let ahead = -(behind + 30).div_euclid(60);
+        let sign = if ahead < 0 { '-' } else { '+' };
+        let (hours, minutes) = (ahead.abs() / 60, ahead.abs() % 60);
+        let wall = here.strftime("%Y-%m-%dT%H:%M:%S.%3f");
+        format!("{wall}{sign}{hours:02}:{minutes:02}")
+    }
+
     /// True for anything more than a day ahead: a clock set wrong, or not a date at all.
     pub(crate) fn is_ahead(&self, at: Timestamp) -> bool {
         at.duration_since(self.now) > SignedDuration::from_hours(24)
@@ -69,14 +83,9 @@ pub(crate) fn when(camera: Option<Timestamp>, name: &str, modified: i64, clock: 
         (None, DateSource::Unknown)
     };
     Taken {
-        captured_at: at.map(iso),
+        captured_at: at.map(|at| clock.written(at)),
         date_source,
     }
-}
-
-/// As JavaScript's `toISOString` writes it.
-fn iso(at: Timestamp) -> String {
-    at.strftime("%Y-%m-%dT%H:%M:%S.%3fZ").to_string()
 }
 
 /// Dates from names like IMG_20140902_081500.jpg, PXL_20210101…, 2014-09-02 12.30.15.jpg. The rules
@@ -198,7 +207,7 @@ mod tests {
     }
 
     fn camera(text: &str) -> Option<String> {
-        camera_moment(text, &chicago()).map(iso)
+        camera_moment(text, &chicago()).map(|at| at.strftime("%Y-%m-%dT%H:%M:%S.%3fZ").to_string())
     }
 
     #[test]
@@ -263,6 +272,21 @@ mod tests {
     }
 
     #[test]
+    fn writes_the_time_it_was_for_the_family() {
+        let shared = include_str!("../../../fixtures/shared/local-times.json");
+        let shared: serde_json::Value = serde_json::from_str(shared).unwrap();
+        for time in shared["times"].as_array().unwrap() {
+            let said = |key: &str| time[key].as_str().unwrap();
+            let clock = Clock {
+                zone: TimeZone::get(said("zone")).unwrap(),
+                now: Timestamp::now(),
+            };
+            let moment: Timestamp = said("moment").parse().unwrap();
+            assert_eq!(clock.written(moment), said("written"));
+        }
+    }
+
+    #[test]
     fn takes_the_camera_then_the_name_then_the_file() {
         let clock = chicago();
         let camera = camera_moment("2014:09:02 08:15:00", &clock);
@@ -273,15 +297,15 @@ mod tests {
         };
         assert_eq!(
             got(camera, "IMG_20130704_101500.jpg", file),
-            (DateSource::Exif, "2014-09-02T13:15:00.000Z".into())
+            (DateSource::Exif, "2014-09-02T08:15:00.000-05:00".into())
         );
         assert_eq!(
             got(None, "IMG_20130704_101500.jpg", file),
-            (DateSource::Filename, "2013-07-04T15:15:00.000Z".into())
+            (DateSource::Filename, "2013-07-04T10:15:00.000-05:00".into())
         );
         assert_eq!(
             got(None, "birthday.jpg", file + 7),
-            (DateSource::FileDate, "2020-01-01T00:00:00.007Z".into())
+            (DateSource::FileDate, "2019-12-31T18:00:00.007-06:00".into())
         );
         assert_eq!(
             got(None, "birthday.jpg", 0),

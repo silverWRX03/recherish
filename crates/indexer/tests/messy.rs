@@ -25,7 +25,7 @@ struct Want {
     seconds: Option<f64>,
 }
 
-const COPIED: &str = "2020-01-01T00:00:00.000Z";
+const COPIED: &str = "2019-12-31T18:00:00.000-06:00";
 
 struct Folder<'a> {
     root: &'a Path,
@@ -74,7 +74,7 @@ fn a_messy_folder_lands_on_the_table() {
             name,
             bytes,
             (1500, 1000),
-            "2014-09-02T13:15:00.000Z",
+            "2014-09-02T08:15:00.000-05:00",
             Exif,
             "jpg",
         );
@@ -86,7 +86,7 @@ fn a_messy_folder_lands_on_the_table() {
         "winter.jpeg",
         winter,
         (300, 200),
-        "2003-01-16T05:30:00.000Z",
+        "2003-01-15T23:30:00.000-06:00",
         Exif,
         "jpeg",
     );
@@ -97,7 +97,7 @@ fn a_messy_folder_lands_on_the_table() {
         "IMG_20140902_081500.jpg",
         named,
         (300, 200),
-        "2010-06-01T17:00:00.000Z",
+        "2010-06-01T12:00:00.000-05:00",
         Exif,
         "jpg",
     );
@@ -106,7 +106,7 @@ fn a_messy_folder_lands_on_the_table() {
         "IMG_20140902_081501.jpg",
         unset,
         (300, 200),
-        "2014-09-02T13:15:01.000Z",
+        "2014-09-02T08:15:01.000-05:00",
         Filename,
         "jpg",
     );
@@ -114,7 +114,7 @@ fn a_messy_folder_lands_on_the_table() {
         "IMG-20160229-WA0003.jpg",
         plain(23),
         (300, 200),
-        "2016-02-29T18:00:00.000Z",
+        "2016-02-29T12:00:00.000-06:00",
         Filename,
         "jpg",
     );
@@ -160,7 +160,7 @@ fn a_messy_folder_lands_on_the_table() {
         "2019-05-06.png",
         as_kind(30, ImageFormat::Png),
         (300, 200),
-        "2019-05-06T17:00:00.000Z",
+        "2019-05-06T12:00:00.000-05:00",
         Filename,
         "png",
     );
@@ -220,7 +220,7 @@ fn a_messy_folder_lands_on_the_table() {
         "beach.MP4",
         beach,
         (1920, 1080),
-        "2012-07-04T20:00:00.000Z",
+        "2012-07-04T15:00:00.000-05:00",
         Exif,
         "mp4",
     );
@@ -230,7 +230,7 @@ fn a_messy_folder_lands_on_the_table() {
         "VID_20130704_101500.mov",
         unset,
         (1920, 1080),
-        "2013-07-04T15:15:00.000Z",
+        "2013-07-04T10:15:00.000-05:00",
         Filename,
         "mov",
     );
