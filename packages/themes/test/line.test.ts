@@ -1,9 +1,10 @@
-import { placements } from '@recherish/engine';
+import { placements, storyOnly } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import {
   boxesTouch,
+  canSpell,
   canWrite,
   FAVORITES,
   favoritesOf,
@@ -83,8 +84,77 @@ describe('favorites', () => {
   });
 
   it('are used only when chosen', () => {
-    expect(favoritesOf(lineBox(['Emma'], 12))).toBeUndefined();
+    for (const themeId of ['family-table', 'remembrance']) {
+      const box = lineBox(['Emma'], 12);
+      box.theme.themeId = themeId;
+      expect(favoritesOf(box), themeId).toBeUndefined();
+    }
     expect(layoutKeepsake(lineBox(['Emma'], 12), celebration).line).toBeUndefined();
+  });
+
+  it('each lay out a whole box, no photo lost and nothing on top of anything else', () => {
+    for (const { id } of FAVORITES) {
+      const box = lineBox(['Emma'], 30, { movies: 1, favorite: id });
+      const laid = lay(box);
+      expect(laid.line.favorites[0]?.id).toBe(id);
+      expect(laid.keepsake.project.nodes.filter((n) => n.kind !== 'note').length, id).toBe(
+        storyOnly(box).nodes.filter((n) => n.kind === 'photo' || n.kind === 'video').length,
+      );
+      const boxes = printBoxes(laid);
+      boxes.forEach((a, i) => {
+        for (const b of boxes.slice(i + 1))
+          expect(boxesTouch(a, b), `${id} ${a.id} ${b.id}`).toBe(false);
+      });
+    }
+  });
+});
+
+describe("Celebration's own line", () => {
+  const box = (name = 'Emma', photos = 24) => {
+    const b = lineBox([name], photos);
+    b.theme.themeId = 'celebration';
+    return b;
+  };
+
+  it('draws the keepsake when nobody has said what they love', () => {
+    const { line } = lay(box());
+    expect(line.favorites.map((f) => f.id)).toEqual(['celebration-line']);
+    expect(line.favorites[0]?.chapterTurn).toBe('confetti');
+    // It is the look's, not something they love, so the menu never offers it.
+    expect(FAVORITES.some((f) => f.id === 'celebration-line')).toBe(false);
+  });
+
+  it('gives way to what they love, one part of the life at a time', () => {
+    const all = box();
+    all.theme.favoriteId = 'piano';
+    expect(lay(all).line.favorites.map((f) => f.id)).toEqual(['piano']);
+    const one = box();
+    (one.chapters[1] as Project['chapters'][number]).favoriteId = 'piano';
+    expect(new Set(lay(one).line.favorites.map((f) => f.id))).toEqual(
+      new Set(['celebration-line', 'piano']),
+    );
+  });
+
+  it('leaves a name made of photos alone', () => {
+    const b = box('Emma', 60);
+    b.reveal = { ...b.reveal, kind: 'name' } as Project['reveal'];
+    expect(canSpell(b)).toBe(true);
+    expect(favoritesOf(b)).toBeUndefined();
+  });
+
+  it('keeps the opening words on the picture, however few they are', () => {
+    for (const photos of [1, 24]) {
+      const { line, keepsake } = lay(box('Jo', photos));
+      const stop = keepsake.project.camera.stops[0] as Project['camera']['stops'][number];
+      if (stop.target.kind !== 'pose') throw new Error('the opening is a view');
+      const { pose } = stop.target;
+      const title = line.titles.find((q) => q.kind === 'opening') as LinePlan['titles'][number];
+      const a = (-pose.rotationDeg * Math.PI) / 180;
+      const [dx, dy] = [title.x - pose.x, title.y - pose.y];
+      const low = (dx * Math.sin(a) + dy * Math.cos(a)) * pose.zoom;
+      // Room for the tail of a letter under the last line.
+      expect(low + title.lines.length * title.size * 0.5 * pose.zoom).toBeLessThan(540 - 40);
+    }
   });
 });
 

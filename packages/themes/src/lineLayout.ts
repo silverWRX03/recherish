@@ -933,14 +933,16 @@ function openingView(
       }
     : { x: leaves.x, y: leaves.y };
   const longest = Math.max(...lines.map((l) => l.length));
-  const size = Math.min(205, 1040 / (longest * ADVANCE[fav.titles.face]));
+  const size = Math.min(picture ? 180 : 205, 1040 / (longest * ADVANCE[fav.titles.face]));
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
   // The words go under the line, or over it when it runs down that way.
   const views = (picture ? [over ? -1 : 1] : [1, -1]).map((side) => {
     const low = Math.max(-215 * side, tall + 60 - half);
     const middle = picture ? at(616, -34 * side, hold) : at((430 * wide) / 1760, -low, hold);
-    const spot = picture ? at(330, 330 * side, middle) : at(150, low + 385 * side, middle);
+    // Short words are written large, so they sit nearer the middle to stay on the picture whole.
+    const down = Math.min(330, half - 110 - h / 2);
+    const spot = picture ? at(330, down * side, middle) : at(150, low + 385 * side, middle);
     return { middle, spot, box: { x: spot.x, y: spot.y, w, h, deg } };
   });
   const { middle, spot, box } = (views.find((v) => ground.free([v.box], 20)) ??

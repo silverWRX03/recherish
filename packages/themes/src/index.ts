@@ -12,11 +12,13 @@ import piano from '../../../favorites/piano/favorite.json' with { type: 'json' }
 import running from '../../../favorites/running/favorite.json' with { type: 'json' };
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import swimming from '../../../favorites/swimming/favorite.json' with { type: 'json' };
+import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
+import { canSpell } from './name.ts';
 
 export * from './burst.ts';
 export * from './favorite.ts';
@@ -79,14 +81,23 @@ export const FAVORITES: readonly Favorite[] = [
 ].map(builtInFavorite);
 
 /**
- * Which favorite draws each part of the life: the part's own, else the story's. Undefined when
- * nothing is chosen anywhere, and the look lays the keepsake out by itself.
+ * A look's own line, for when nobody has said what they love: a sheet like any favorite's, kept beside
+ * the look in its folder. A look without one lays the keepsake out by itself.
+ */
+const LINES: Readonly<Record<string, Favorite>> = { celebration: builtInFavorite(streamer) };
+
+/**
+ * What draws each part of the life: the part's own favorite, else the story's, else the look's own
+ * line. Undefined when there is none of these, or when the photos themselves spell the name.
  */
 export function favoritesOf(
   project: Project,
 ): ((chapter: Chapter) => Favorite | undefined) | undefined {
   const byId = (id: string | undefined) => FAVORITES.find((f) => f.id === id);
   const story = byId(project.theme.favoriteId);
-  if (!story && !project.chapters.some((c) => byId(c.favoriteId))) return undefined;
-  return (chapter) => byId(chapter.favoriteId) ?? story;
+  const look = LINES[themeFor(project.theme.themeId).id];
+  if (!story && !project.chapters.some((c) => byId(c.favoriteId))) {
+    if (!look || (project.reveal.kind === 'name' && canSpell(project))) return undefined;
+  }
+  return (chapter) => byId(chapter.favoriteId) ?? story ?? look;
 }

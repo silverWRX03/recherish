@@ -369,7 +369,11 @@ export class Runner {
             ? h.x * 5 + wobble * 0.3
             : shape.turns === 'points'
               ? ang + look.rotationDeg * -1
-              : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
+              : shape.turns === 'rolls'
+                ? place.s > course.length - 1
+                  ? 0
+                  : (place.s / (size / 2)) * (180 / Math.PI)
+                : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
       const { steps, faces } = this;
       if (steps.length) {
         const every = shape.steps?.every ?? 100;

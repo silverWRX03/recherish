@@ -33,6 +33,7 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
       await seek(page, t);
       await settle(page);
       const state = await frameState(page);
+      expect(state.camera).toBeTruthy();
       const shot = await page.screenshot();
       await page.waitForTimeout(300);
       await settle(page);
@@ -57,11 +58,14 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
 /** Everything seekTo decides, as drawn: the camera and each print's place, lift and turn. */
 function frameState(page: Page) {
   return page.evaluate(() => ({
-    camera: document.querySelector<HTMLElement>('.watch .table-world')?.style.transform,
-    horizon: document.querySelector<HTMLElement>('.watch .table-horizon')?.style.opacity,
+    camera: document.querySelector<HTMLElement>('.watch .table-world, .watch .show-world')?.style
+      .transform,
+    horizon: document.querySelector<HTMLElement>('.watch .table-horizon, .watch .show-horizon')
+      ?.style.opacity,
     prints: [...document.querySelectorAll<HTMLElement>('.watch .print')].map((el) => [
       el.dataset.nodeId,
       el.style.transform,
+      el.closest<HTMLElement>('.show-print')?.style.transform,
       el.style.getPropertyValue('--lift'),
       el.querySelector<HTMLElement>('.print-card')?.style.transform,
       el.querySelector('img')?.getAttribute('src'),
@@ -101,6 +105,10 @@ function pixelDiff(page: Page, a: Buffer, b: Buffer) {
 
 test('Watch plays to the open horizon, then offers to watch again', async ({ page }) => {
   await openStandInBox(page, 40);
+  // On the Family Table a graduation drifts on into the light. (Celebration's own line ends on the
+  // finished name instead: loves.spec.ts.)
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   const duration = await watchDuration(page);
 

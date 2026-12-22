@@ -157,7 +157,14 @@ export function LineShow({
   );
 
   useLayoutEffect(() => {
-    scene.current?.draw({ t, camera, lens, runner: frame.runner, size: zoom * nearest });
+    scene.current?.draw({
+      t,
+      camera,
+      lens,
+      runner: frame.runner,
+      size: zoom * nearest,
+      resting: Math.max(0, ...Object.values(frame.nodes).map((n) => n.lift)),
+    });
   });
 
   const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;

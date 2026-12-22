@@ -295,6 +295,38 @@
 .print--instant .print-name {
   display: none;
 }
+.show .print--album .print-face {
+  border-radius: 1px;
+}
+.show .print--album .print-foot {
+  justify-content: center;
+  color: var(--card-ink);
+  font:
+    italic 440 calc(var(--foot) * 0.58) / 1 "Newsreader Variable",
+    Georgia,
+    serif;
+}
+.print--album .print-name {
+  display: none;
+}
+/* Little paper pockets hold each picture to the page by its corners, as in an album. */
+.show .print--album .print-front::before {
+  content: "";
+  position: absolute;
+  inset: -5px -5px calc(var(--foot) * -1 - 5px);
+  z-index: 1;
+  --size: 46px;
+  background:
+    linear-gradient(135deg, var(--strip) 0 49.4%, transparent 50.6%) top left / var(--size)
+    var(--size) no-repeat,
+    linear-gradient(225deg, var(--strip) 0 49.4%, transparent 50.6%) top right / var(--size)
+    var(--size) no-repeat,
+    linear-gradient(45deg, var(--strip) 0 49.4%, transparent 50.6%) bottom left / var(--size)
+    var(--size) no-repeat,
+    linear-gradient(315deg, var(--strip) 0 49.4%, transparent 50.6%) bottom right / var(--size)
+    var(--size) no-repeat;
+  filter: drop-shadow(0.5px 1.5px 1.5px rgba(40, 24, 10, 0.45));
+}
 /* A strip of cloth tape holds each instant picture to the floor. */
 .show .print--instant .print-front::before {
   content: "";

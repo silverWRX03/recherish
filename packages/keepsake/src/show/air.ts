@@ -4,6 +4,7 @@
  * all of it is drawn as a few shapes, so hundreds of pieces cost no more than a handful.
  */
 import { clamp, rng } from '@recherish/engine';
+import { confettiAt, throwAt } from '@recherish/themes';
 import { put, show, svg } from './draw.ts';
 import { clear } from './textures.ts';
 
@@ -14,6 +15,8 @@ export interface AirView {
   t: number;
   /** 0..1 as the finished name is shown. */
   reveal: number;
+  /** 0..1 as the camera comes to rest on a photo: nothing falls over a face. */
+  resting: number;
 }
 
 export interface AirPlan {
@@ -26,6 +29,8 @@ export interface AirPlan {
     fallsFrom: number;
     petals: boolean;
   } | null;
+  /** A throw as each part of the life begins: when, by part (NaN for none), and in which colors. */
+  throws: { at: number[]; colors: string[][] };
   flashes: { minX: number; maxX: number; minY: number; maxY: number } | null;
   beams: string[] | null;
   /** Dust hanging in the light, for each act that has a stage. */
@@ -40,6 +45,7 @@ const BEAM = [1, 0.8, 0.6, 0.4] as const;
 
 export class Air {
   private readonly confetti: SVGPathElement[] = [];
+  private readonly thrown: SVGPathElement[] = [];
   private readonly bits: number[][];
   private readonly flecks: number[][];
   private readonly flashes: { e: SVGCircleElement; f: number[] }[] = [];
@@ -94,6 +100,10 @@ export class Air {
       // The far side of each piece, a little darker, as it turns over.
       this.confetti.push(svg('path', { fill: color, class: 'air-shade' }, root));
     }
+    const most = Math.max(0, ...plan.throws.colors.map((c) => c.length));
+    for (let i = 0; i < most * 2; i++) {
+      this.thrown.push(svg('path', { class: `air-throw${i % 2 ? ' air-shade' : ''}` }, root));
+    }
   }
 
   draw(v: AirView): void {
@@ -102,6 +112,7 @@ export class Air {
     this.drawFlashes(v);
     this.drawScuffs(v);
     this.drawConfetti(v);
+    this.drawThrow(v);
   }
 
   private drawDust(v: AirView) {
@@ -236,6 +247,31 @@ export class Air {
     }
     this.confetti.forEach((e, i) => {
       put(e, 'd', paths[i] as string);
+    });
+  }
+
+  /** The handful thrown as a part of the life begins, thinning out as the camera nears a face. */
+  private drawThrow(v: AirView) {
+    if (!this.thrown.length) return;
+    const now = v.resting < 1 ? throwAt(this.plan.throws.at, v.t) : null;
+    const colors = now ? (this.plan.throws.colors[now.chapter] as string[]) : [];
+    const paths = this.thrown.map(() => '');
+    if (now) {
+      const seed = (this.plan.seed + now.chapter * 104_729) >>> 0;
+      for (const p of confettiAt(seed, now.since)) {
+        const [x, y, w, h] = [p.x * 1920, p.y * 1080, p.w * 1080, p.h * 1080];
+        const n = (p.key % colors.length) * 2 + (p.turn < 0 ? 1 : 0);
+        paths[n] += p.round
+          ? `M${(x - w / 2).toFixed(1)},${y.toFixed(1)}a${(w / 2).toFixed(1)},${(w / 2).toFixed(1)} 0 1 0 ${w.toFixed(1)},0a${(w / 2).toFixed(1)},${(w / 2).toFixed(1)} 0 1 0 ${(-w).toFixed(1)},0Z`
+          : quad(x, y, w * Math.max(Math.abs(p.turn), 0.08), h, (p.rotationDeg * Math.PI) / 180);
+      }
+    }
+    this.thrown.forEach((e, i) => {
+      put(e, 'd', paths[i] as string);
+      const color = colors[i >> 1];
+      if (!now || !color) return;
+      put(e, 'fill', color);
+      put(e, 'opacity', (1 - v.resting).toFixed(2));
     });
   }
 }

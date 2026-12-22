@@ -11,6 +11,7 @@ import {
   lerp,
   type RunnerState,
   rng,
+  seekTo,
   smoothstep,
   type Timeline,
   toPicture,
@@ -57,6 +58,8 @@ export interface SceneFrame {
   runner: RunnerState | undefined;
   /** Screen pixels to one of the world's, where the picture is nearest. */
   size: number;
+  /** 0..1 as a photo comes up to the camera. */
+  resting: number;
 }
 
 interface Stroke {
@@ -204,7 +207,7 @@ export class Scene {
       const e = box(`show-light show-light--${this.fav(a).ground.light}`, parts.light);
       this.lights.push({ e, act });
     }
-    this.air = new Air(parts.air, this.airPlan(keepsake.project.seed));
+    this.air = new Air(parts.air, this.airPlan(keepsake.project.seed, timeline));
   }
 
   dispose(): void {
@@ -287,7 +290,7 @@ export class Scene {
     } else {
       const image = paper(light, dark);
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${mottle('#ffffff', dark, ground.light === 'day' ? 1.7 : 0.5)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
+        background: `url(${mottle('#ffffff', dark, ground.light === 'day' ? 0.8 : 0.5)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
       });
       this.detail(image, 900 * u, 900 * u, 7, 6, 1.18 * u, x0, x1, act);
     }
@@ -866,8 +869,13 @@ export class Scene {
     return leg ? leg.start + leg.dur : this.endAt;
   }
 
-  private airPlan(seed: number) {
+  private airPlan(seed: number, timeline: Timeline) {
     const { plan } = this;
+    // Whoever draws a part of the life says what happens as it begins.
+    const begins = timeline.chapterTimes.map((at) => {
+      const act = Number.isFinite(at) ? (seekTo(timeline, at).runner?.act ?? 0) : 0;
+      return { at, fav: this.fav(plan.acts[act] as ActPlan) };
+    });
     const lastFav = this.fav(plan.acts[plan.acts.length - 1] as ActPlan);
     const quiet = plan.quiet;
     const { course } = this.track;
@@ -885,6 +893,10 @@ export class Scene {
               petals: lastFav.finish.falls === 'petals',
             }
           : null,
+      throws: {
+        at: begins.map((b) => (b.fav.chapterTurn === 'confetti' && !quiet ? b.at : Number.NaN)),
+        colors: begins.map((b) => (b.fav.chapterTurn === 'confetti' ? [...b.fav.colors] : [])),
+      },
       flashes: lastFav.finish.air === 'flashes' && !quiet ? plan.field : null,
       beams: lastFav.finish.air === 'beams' && !quiet ? beamColors(lastFav.colors) : null,
       dust: plan.acts.some((a) => this.fav(a).ground.light === 'stage'),
@@ -947,6 +959,7 @@ export class Scene {
     this.air.draw({
       t,
       reveal,
+      resting: frame.resting,
       camera,
       at: (x, y) => {
         const p = toPicture(camera, camera.zoom, lens, x, y);

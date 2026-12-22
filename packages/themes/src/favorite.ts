@@ -115,10 +115,10 @@ const Thing = z.strictObject({
   picture: Name,
   /**
    * How it turns as it goes: it keeps upright, leans into the line, points along it, twirls like a
-   * dancer, faces the way it goes, or tumbles head over heels, once for each hop. One that faces or
-   * tumbles is drawn going right.
+   * dancer, faces the way it goes, tumbles head over heels, once for each hop, or rolls along like a
+   * wheel. One that faces or tumbles is drawn going right; one that rolls, round its (0, 0).
    */
-  turns: z.enum(['upright', 'leans', 'points', 'twirls', 'faces', 'tumbles']),
+  turns: z.enum(['upright', 'leans', 'points', 'twirls', 'faces', 'tumbles', 'rolls']),
   /** The picture it ends in, at rest at the very end of the line, such as arms in the air. */
   ends: Name.optional(),
   /** While it goes, these take turns, each for `every` units of the way, as legs do. */
@@ -165,6 +165,8 @@ export const FavoriteFile = z
     }),
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
+    /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
+    chapterTurn: z.enum(['none', 'confetti']).default('none'),
     ground: z.strictObject({
       surface: z.enum(['grass', 'boards', 'paper', 'clay', 'water']),
       /** The surface's own colors, light then dark. */
@@ -256,10 +258,11 @@ export const FavoriteFile = z
     }),
     move: Move,
     prints: z.strictObject({
-      frame: z.enum(['card', 'instant', 'plain']),
+      /** A trading card, an instant picture taped down, one held by photo corners, or just the photo. */
+      frame: z.enum(['card', 'instant', 'album', 'plain']),
       paper: Color,
       ink: Color,
-      /** A card's strip below the photo: its color, and the corner of the other color. */
+      /** A card's strip and its other color, the tape's two shades, or the photo corners' color. */
       strip: z.tuple([Color, Color]).optional(),
       /** How a photo lands: dealt in from the side, dropped to bounce, or set down. */
       lands: z.enum(['dealt', 'dropped', 'set']),
