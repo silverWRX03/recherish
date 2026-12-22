@@ -13,13 +13,15 @@ import {
 import {
   type Bounds,
   easingFor,
-  fitPose,
   flyPath,
+  fromPicture,
+  lensFor,
   type Placement,
   placements as placeAll,
   placementBounds,
   printPose,
   type Size,
+  toPicture,
   unionBounds,
 } from '@recherish/engine';
 import type { Asset, Back, Dress, Node, Pose, Project } from '@recherish/schema';
@@ -513,17 +515,30 @@ export function TableScreen({ project }: { project: Project }) {
     () => [...project.chapters].sort((a, b) => a.order - b.order),
     [project.chapters],
   );
-  const groupPose = (groupId: string): Pose | null => {
-    if (!viewport) return null;
-    const ids = project.nodes.filter((n) => n.groupId === groupId).map((n) => n.id);
-    const b = unionBounds(
-      ids
-        .map((id) => placements.get(id))
-        .filter((p): p is Placement => !!p)
-        .map(placementBounds),
-    );
-    return b ? fitPose(b, viewport, 0.84) : null;
-  };
+  // While a print is in the hand the piles are as they were before it was picked up.
+  const lying = useRef(placements);
+  if (!drag) lying.current = placements;
+  const piled = lying.current;
+  /** The views the pills go to: the whole table, and each chapter's pile. */
+  const views = useMemo(() => {
+    if (!viewport) return [];
+    const piles = new Map<string, Placement[]>();
+    for (const n of project.nodes) {
+      const p = piled.get(n.id);
+      if (p) piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
+    }
+    return [
+      { id: 'all', name: 'Whole table', pose: wholeTable(piled, viewport) },
+      ...chapters.map((c) => ({
+        id: c.id,
+        name: c.title,
+        pose: inView(piles.get(c.groupId) ?? [], viewport),
+      })),
+    ];
+  }, [viewport, project.nodes, piled, chapters]);
+  // Where the camera is, or is on its way to.
+  const at = goal.current ?? camera;
+  const here = at && views.find((v) => v.pose && samePose(at, v.pose))?.id;
 
   const empty = project.nodes.length === 0;
   const storyReady = project.camera.stops.length > 1;
@@ -644,24 +659,23 @@ export function TableScreen({ project }: { project: Project }) {
       {chapters.length > 0 && !empty ? (
         // With a photo in the hand they step back: there is only the photo, and what to do with it.
         <nav className={`pills${turned.size ? ' pills--away' : ''}`} aria-label="Chapters">
-          <button
-            type="button"
-            className="chip chip--on-wood"
-            onClick={() => viewport && flyTo(overview(viewport))}
-          >
-            Whole table
-          </button>
-          {chapters.map((c) => (
+          {views.map((v) => (
             <button
-              key={c.id}
+              key={v.id}
               type="button"
               className="chip chip--on-wood"
-              onClick={() => {
-                const pose = groupPose(c.groupId);
-                if (pose) flyTo(pose);
+              aria-current={v.id === here ? 'true' : undefined}
+              onClick={(e) => {
+                if (v.pose) flyTo(v.pose);
+                // In a small window its name may be half out of sight.
+                e.currentTarget.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'nearest',
+                  inline: 'center',
+                });
               }}
             >
-              {c.title}
+              {v.name}
             </button>
           ))}
         </nav>
@@ -712,9 +726,57 @@ export function TableScreen({ project }: { project: Project }) {
 
 /** The whole table, a little air around it. */
 function wholeTable(placements: ReadonlyMap<string, Placement>, vp: Size): Pose {
-  const b = unionBounds([...placements.values()].map(placementBounds));
-  return b ? fitPose(b, vp, 0.86) : { x: 0, y: 0, zoom: 1, rotationDeg: 0 };
+  return inView([...placements.values()], vp) ?? { x: 0, y: 0, zoom: 1, rotationDeg: 0 };
 }
+
+/**
+ * The view that shows all of these prints as large as they go, between the bar at the top and the
+ * names along the bottom. Fitted to the prints themselves as the lens sees them: where a corner of
+ * the table is empty, or the far side looks smaller, the rest comes closer.
+ */
+function inView(prints: readonly Placement[], vp: Size): Pose | null {
+  const all = prints.map(placementBounds);
+  const b = unionBounds(all);
+  if (!b) return null;
+  // In a narrow window the box's name hangs under the bar.
+  const top = vp.width <= 1040 ? 122 : 84;
+  const bottom = 84;
+  const wide = vp.width * 0.91;
+  const high = Math.max(vp.height - top - bottom, vp.height * 0.4);
+  const corners = all.flatMap((q) => [
+    [q.minX, q.minY],
+    [q.maxX, q.minY],
+    [q.minX, q.maxY],
+    [q.maxX, q.maxY],
+  ]) as [number, number][];
+  let pose: Pose = {
+    x: (b.minX + b.maxX) / 2,
+    y: (b.minY + b.maxY) / 2,
+    zoom: Math.min(wide / (b.maxX - b.minX), high / (b.maxY - b.minY)),
+    rotationDeg: 0,
+  };
+  // How far the lens leans depends on the zoom, and the zoom on how it leans: refit until it sits.
+  for (let i = 0; i < 8; i++) {
+    const lens = lensFor(pose.zoom, vp.height);
+    const seen = corners.map(([x, y]) => toPicture(pose, pose.zoom, lens, x, y));
+    const xs = seen.map((q) => q.x);
+    const ys = seen.map((q) => q.y);
+    const [x0, x1, y0, y1] = [least(xs), most(xs), least(ys), most(ys)];
+    const k = Math.min(wide / (x1 - x0), high / (y1 - y0));
+    const mid = fromPicture(
+      pose,
+      pose.zoom,
+      lens,
+      (x0 + x1) / 2,
+      (y0 + y1) / 2 - (top - bottom) / 2 / k,
+    );
+    pose = { ...pose, x: mid.x, y: mid.y, zoom: pose.zoom * k };
+  }
+  return pose;
+}
+
+const least = (n: readonly number[]) => n.reduce((a, b) => Math.min(a, b));
+const most = (n: readonly number[]) => n.reduce((a, b) => Math.max(a, b));
 
 /** A print held up to look at, with room under it for what can be done with it. */
 function inHand(p: Placement, vp: Size): Pose {

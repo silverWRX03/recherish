@@ -40,52 +40,52 @@
         "offset": 26
       },
       {
-        "color": "#18142e8c",
+        "color": "#231c5ccc",
         "width": 116
       },
       {
-        "color": "#e9e6f7e6",
+        "color": "#f4f2ff",
         "width": 112,
-        "dash": [5, 21]
+        "dash": [8, 18]
       },
       {
-        "color": "#e9e6f7e6",
-        "width": 4.5,
+        "color": "#f4f2ff",
+        "width": 7,
         "offset": -34
       },
       {
-        "color": "#e9e6f7e6",
-        "width": 4.5,
+        "color": "#f4f2ff",
+        "width": 7,
         "offset": -17
       },
       {
-        "color": "#e9e6f7e6",
-        "width": 4.5,
+        "color": "#f4f2ff",
+        "width": 7,
         "offset": 0
       },
       {
-        "color": "#e9e6f7e6",
-        "width": 4.5,
+        "color": "#f4f2ff",
+        "width": 7,
         "offset": 17
       },
       {
-        "color": "#e9e6f7e6",
-        "width": 4.5,
+        "color": "#f4f2ff",
+        "width": 7,
         "offset": 34
       },
       {
         "color": "#ffffff",
-        "width": 34,
-        "offset": -62
+        "width": 42,
+        "offset": -64
       },
       {
         "color": "#f0476b",
-        "width": 9,
-        "offset": -62
+        "width": 10,
+        "offset": -64
       },
       {
         "color": "#ffffff",
-        "width": 20,
+        "width": 28,
         "offset": 57
       }
     ]

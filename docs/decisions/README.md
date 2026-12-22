@@ -151,6 +151,7 @@ fonts and optional music. See `themes/README.md`.
 stream music, own no files, and streamed songs can't be put into a video. Rules:
 - CC0 only. GPL lets anyone pass the app on, so "non-commercial" tracks don't fit, and CC BY would need a
   credit line in the keepsake, which never shows credits (#18).
+- First candidates, with where each says it is CC0: [`docs/music.md`](../music.md) (2026-12-22, not listened to yet).
 - Many "free music" libraries allow use in videos but forbid handing out the files themselves, which is
   what bundling them in an app does. Check each library's terms.
 - Avoid tracks registered with YouTube's Content ID: videos using them can get claimed or muted online

@@ -17,8 +17,9 @@ the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, w
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
 #14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
 the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2.6, the keepsake
-folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV video (PR #21), and 2.9, a clear picture
-(PR #22): the owner saw heavy film grain over everything, and was right.
+folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV video (PR #21), 2.9, a clear picture
+(PR #22): the owner saw heavy film grain over everything, and was right; and 2.10, big boxes and a round of polish
+(PR #24 and PR #25). The TV test (Phase 0) is PR #23.
 Only 2.4, iPhone photos, is left. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
@@ -45,12 +46,13 @@ photos and home movies is still to come, and can happen in the app.
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Nine are built and in review, each on top of the one
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Ten are built and in review, each on top of the one
 before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
 `phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), 2.5, every home movie, on
 `phase-2.5-movies` (PR #18), 2.6, the keepsake folder's movies, on
 `phase-2.6-keepsake-folder` (PR #19), 2.7, zip downloads, on `phase-2.7-zips` (PR #20), 2.8, measuring for the
-TV video, on `phase-2.8-measuring` (PR #21), and 2.9, a clear picture, on `phase-2.9-clear-picture` (PR #22). 2.4 waits for the owner's iPhone photos (below).
+TV video, on `phase-2.8-measuring` (PR #21), 2.9, a clear picture, on `phase-2.9-clear-picture` (PR #22), and 2.10, big boxes and
+polish, on `fix-hand-sorting` (PR #24) and `phase-2.10-polish` (PR #25). 2.4 waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
@@ -72,6 +74,7 @@ TV video, on `phase-2.8-measuring` (PR #21), and 2.9, a clear picture, on `phase
    for 2.4.
 4. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
    each did. About six minutes a TV (`docs/phases/phase-0.md`).
+5. **The plan for Phase 2.5** (`docs/phases/phase-2.5.md`), a draft: yes, no or change, and its three questions at the end.
 
 ## The plan, in order
 
@@ -81,8 +84,8 @@ TV video, on `phase-2.8-measuring` (PR #21), and 2.9, a clear picture, on `phase
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
    `docs/tv-compatibility.md`. It settles T1 and T2 (which video files play on real TVs from a USB stick) before
    Phase 4.
-5. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
-   the longest.
+5. CC0 songs (TH5): the first candidates are listed in [`docs/music.md`](music.md); nobody has listened to them yet.
+   Music arrives in Phase 3, and choosing it takes the longest.
 
 ## Rough edges we know about
 

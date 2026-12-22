@@ -7,11 +7,11 @@ One file per phase, written and approved **before** coding that phase.
 | Phase | Title | Plan | Status |
 |---|---|---|---|
 | 0 | TV test: which video files play on real TVs from a USB stick | [`phase-0.md`](phase-0.md) | The owner gave a stick for it 2026-12-22; the test videos are made; waiting to be tried on TVs |
-| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 home movie prints merged (PR #5). 1.9 "Ready for real photos" built 2026-12-21, in review; then the feel check |
+| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 home movie prints merged (PR #5). 1.9 "Ready for real photos" merged (PR #9); feel check pending |
 | 1b | The keepsake in its own world: theme layouts, keepsake player, 3 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; 1b.0 merged (PR #2); 1b.1–1b.5 merged (PR #3); 1b.6 Remembrance merged (PR #4); feel check pending |
 | 1c | A keepsake built around what they love: a line that writes their name, drawings of their favorites (browser) | [`phase-1c.md`](phase-1c.md) | Approved 2026-12-21; merged (PR #7 and PR #8), and so are eight more sports, team colors, skin, hair and figure, and a round of polish (1c.8 to 1c.12; PR #10 to PR #12); suits by the rules (1c.13, PR #13); feel check pending; playable sample in `docs/design/concepts/` |
-| 2 | Tauri shell, Rust indexer, FFmpeg sidecar | [`phase-2.md`](phase-2.md) | Approved 2026-12-22; 2.0 (the app in its own window), 2.1 (boxes are folders), 2.2 (our own FFmpeg), 2.3 (adding from the PC), 2.5 (every home movie), 2.6 (the keepsake folder's movies), 2.7 (zip downloads), 2.8 (measuring for the TV video) and 2.9 (a clear picture) in review; 2.4 (iPhone photos) waits for sample files |
-| 2.5 | 1-click auto-builder, date tray, Party Mode | — | — |
+| 2 | Tauri shell, Rust indexer, FFmpeg sidecar | [`phase-2.md`](phase-2.md) | Approved 2026-12-22; 2.0 (the app in its own window), 2.1 (boxes are folders), 2.2 (our own FFmpeg), 2.3 (adding from the PC), 2.5 (every home movie), 2.6 (the keepsake folder's movies), 2.7 (zip downloads), 2.8 (measuring for the TV video), 2.9 (a clear picture) and 2.10 (big boxes, and a round of polish) in review; 2.4 (iPhone photos) waits for sample files |
+| 2.5 | The story it finds by itself, and the party: better parts and picks, sorting undated photos, "Keep playing" | [`phase-2.5.md`](phase-2.5.md) | Draft 2026-12-22, waiting for the owner. Its milestones have letters (2.5a), so they aren't mixed up with Phase 2's own 2.5 |
 | 3 | Manual editor, back-of-photo studio, voice recording, and the themes' music (it had no phase until 2026-12-21) | — | Finding CC0 songs starts alongside Phase 2 (TH5) |
 | 4 | Dual export (HTML keepsake + TV MP4) | — | — |
 | 5 | Optional AI helper (MCP) | — | — |

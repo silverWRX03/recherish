@@ -252,13 +252,20 @@ export const boards = (light: string, dark: string) =>
     }
   });
 
-/** Drawing paper: a soft tooth and a few long fibers. */
+/**
+ * Drawing paper: a soft tooth and a few long fibers. In a deep color, as a court or a mat has, both are
+ * much fainter: white flecks on blue look like dust.
+ */
 export const paper = (light: string, dark: string) =>
   tile(`paper|${light}|${dark}`, 768, 768, (g, r) => {
+    const n = Number.parseInt(light.slice(1, 7), 16);
+    const pale = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 190;
+    const soft = pale ? 1 : 0.26;
+    const shadow = pale ? '#6a5230' : '#0a1020';
     for (let i = 0; i < 26000; i++) {
       const s = 1 + r.next() * 1.8;
       g.fillStyle =
-        r.next() > 0.5 ? clear('#ffffff', r.next() * 0.3) : clear('#6a5230', r.next() * 0.085);
+        r.next() > 0.5 ? clear('#ffffff', r.next() * 0.3 * soft) : clear(shadow, r.next() * 0.085);
       g.fillRect(r.next() * 768, r.next() * 768, s, s);
     }
     for (let i = 0; i < 260; i++) {
@@ -267,7 +274,8 @@ export const paper = (light: string, dark: string) =>
       const a = r.next() * 7;
       const l = 14 + r.next() * 34;
       const bend = (r.next() - 0.5) * 18;
-      g.strokeStyle = r.next() > 0.45 ? clear(dark, 0.5) : clear(light, 0.7);
+      g.strokeStyle =
+        r.next() > 0.45 ? clear(dark, pale ? 0.5 : 0.4) : clear(light, pale ? 0.7 : 0.4);
       g.lineWidth = 0.8 + r.next() * 0.9;
       wrap(768, 768, x, y, (px, py) => {
         g.beginPath();

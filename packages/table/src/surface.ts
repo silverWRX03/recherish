@@ -1,12 +1,21 @@
 /**
  * Surfaces as pictures the browser can show: the table's wood (`wood.ts`) or a sheet of paper
  * (`paper.ts`), each at several sizes, each half the one before. A rough small version is ready at
- * once; the full one arrives a moment later, painted in a worker when one can be started. Light is not part of a surface: see the
- * light layers in `table.css`.
+ * once and a better one soon after; the full one arrives a moment later, painted by a few workers
+ * together when they can be started. Light is not part of a surface: see the light layers in
+ * `table.css`.
  */
 import { useSyncExternalStore } from 'react';
 import { PAPER_PX, PAPER_TILE, paintPaper } from './paper.ts';
-import { type Painted, paintSurface, SURFACE_LEVELS, type SurfaceKind } from './surfacePaint.ts';
+import {
+  type Band,
+  type Job,
+  type Painted,
+  paintSurface,
+  SURFACE_LEVELS,
+  type SurfaceKind,
+  shares,
+} from './surfacePaint.ts';
 import { paintWood, WOOD_PX, WOOD_TILE } from './wood.ts';
 
 export type { SurfaceKind };
@@ -118,20 +127,44 @@ function start(kind: SurfaceKind) {
     onPage();
     return;
   }
-  try {
+  // A better first look, unless the full surface is there before it.
+  void byWorker<Blob>({ kind, want: 'sketch' }).then(
+    (blob) => {
+      if (store.surface.ready) return;
+      const url = URL.createObjectURL(blob);
+      store.surface = { ...store.surface, levels: Array.from({ length: LEVELS }, () => url) };
+      for (const l of store.listeners) l();
+    },
+    () => undefined,
+  );
+  // The rest in bands, one worker each, with a core left over for the page.
+  const hands = Math.min(Math.max((navigator.hardwareConcurrency || 2) - 1, 1), 4);
+  void Promise.all(
+    shares(kind, hands).map((rows) => byWorker<Band>({ kind, want: 'band', ...rows })),
+  )
+    .then((bands) =>
+      byWorker<Painted>(
+        { kind, want: 'whole', bands },
+        bands.map((b) => b.pixels.buffer as ArrayBuffer),
+      ),
+    )
+    .then(show, onPage);
+}
+
+/** One job done by a worker of its own. */
+function byWorker<T>(job: Job, hand: Transferable[] = []): Promise<T> {
+  return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./surface.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<Painted>) => {
+    worker.onmessage = (e: MessageEvent<T>) => {
       worker.terminate();
-      void show(e.data);
+      resolve(e.data);
     };
-    worker.onerror = () => {
+    worker.onerror = (e) => {
       worker.terminate();
-      onPage();
+      reject(new Error(e.message));
     };
-    worker.postMessage(kind);
-  } catch {
-    onPage();
-  }
+    worker.postMessage(job, hand);
+  });
 }
 
 const subscribers: Record<SurfaceKind, (fn: () => void) => () => void> = {

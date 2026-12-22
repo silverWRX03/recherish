@@ -129,16 +129,29 @@ async function record(scene: Scene, index: number): Promise<Uint8Array<ArrayBuff
 }
 
 /**
+ * Sound that has really started. With several browsers starting at once, one may never answer when
+ * asked to start it, so it is given a moment, then asked afresh. Null when it won't start at all.
+ */
+async function running(): Promise<AudioContext | null> {
+  for (let tries = 0; tries < 4; tries++) {
+    const ac = new AudioContext();
+    if (ac.state !== 'running') {
+      const asked = ac.resume().catch(() => undefined);
+      await Promise.race([asked, new Promise((r) => setTimeout(r, 2500))]);
+    }
+    if (ac.state === 'running') return ac;
+    void ac.close().catch(() => undefined);
+  }
+  return null;
+}
+
+/**
  * A music-box tune for the movie's sound, played into the recording. Null when the browser won't
  * make sound without a click first; the movie is then silent.
  */
 async function tune(scene: Scene) {
-  const ac = new AudioContext();
-  if (ac.state !== 'running') await ac.resume().catch(() => undefined);
-  if (ac.state !== 'running') {
-    await ac.close();
-    return null;
-  }
+  const ac = await running();
+  if (!ac) return null;
   const out = ac.createMediaStreamDestination();
   const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
   return {

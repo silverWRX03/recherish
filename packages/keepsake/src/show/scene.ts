@@ -62,6 +62,8 @@ export interface SceneFrame {
   size: number;
   /** 0..1 as a photo comes up to the camera. */
   resting: number;
+  /** That photo, with its strip: its middle, its size and its turn in the world. */
+  held: { x: number; y: number; w: number; h: number; deg: number } | undefined;
 }
 
 interface Stroke {
@@ -80,6 +82,19 @@ interface Cap {
   e: SVGPathElement;
   offset: number;
   r: number;
+}
+
+/** How wide a title's letters run, as a share of their height. */
+const WIDE = { block: 0.71, serif: 0.53, hand: 0.43 } as const;
+
+/** Words on the ground: their middle, which way they are turned, and half their size. */
+interface WordBox {
+  x: number;
+  y: number;
+  c: number;
+  s: number;
+  hw: number;
+  hh: number;
 }
 
 /** A drawn layer, built smaller when it is seen from far away. */
@@ -146,6 +161,7 @@ export class Scene {
     to: number;
   }[] = [];
   private readonly pools: { e: HTMLElement; at: number }[] = [];
+  private readonly stands: HTMLElement[] = [];
   private readonly drawings: {
     drawn: Sized;
     k: number;
@@ -273,7 +289,7 @@ export class Scene {
     const u = this.plan.follow / 3060;
 
     if (ground.surface === 'grass') {
-      const layers = [`url(${mottle('#c8ec6e', '#002814')}) 0 0/${2900 / k}px ${2900 / k}px`];
+      const layers = [`url(${mottle('#c8ec6e', '#002814', 0.42)}) 0 0/${2900 / k}px ${2900 / k}px`];
       if (ground.bands > 0) {
         const b = (ground.bands * u) / 2 / k;
         // Mown the same way across a seam: the bands are measured from one place.
@@ -295,18 +311,18 @@ export class Scene {
       this.detail(image, w, h, 3, 4, 1.5 * u, x0, x1, act);
     } else if (ground.surface === 'clay') {
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${mottle('#ffe2bd', dark, 1.5)}) 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
+        background: `url(${mottle('#ffe2bd', dark, 0.55)}) 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
       });
       this.detail(clay(light, dark), 1000 * u, 1000 * u, 6, 5, 1.3 * u, x0, x1, act);
     } else if (ground.surface === 'water') {
       const image = water();
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${image}) 0 0/${1500 / k}px ${1500 / k}px, url(${mottle('#ffffff', dark, 1.6)}) 0 0/${2900 / k}px ${2900 / k}px, linear-gradient(${light}, ${dark})`,
+        background: `url(${image}) 0 0/${1500 / k}px ${1500 / k}px, url(${mottle('#ffffff', dark, 0.75)}) 0 0/${2900 / k}px ${2900 / k}px, linear-gradient(${light}, ${dark})`,
       });
     } else {
       const image = paper(light, dark);
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${mottle('#ffffff', dark, ground.light === 'day' ? 0.8 : 0.5)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
+        background: `url(${mottle('#ffffff', dark, 0.4)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
       });
       this.detail(image, 900 * u, 900 * u, 7, 6, 1.18 * u, x0, x1, act);
     }
@@ -363,9 +379,11 @@ export class Scene {
     const image = crowd((this.fav(act).wears.team ?? []).map((shades) => shades[0] as string));
     const k = Math.max(3, whole.w / 6000);
     const stand = (x: number, y: number, w: number, h: number, side: string) =>
-      big(this.under, '', { x, y, w, h }, k, {
-        background: `linear-gradient(to ${side}, rgba(6,9,18,.86), rgba(6,9,18,0)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
-      });
+      this.stands.push(
+        big(this.under, 'show-stand', { x, y, w, h }, k, {
+          background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
+        }),
+      );
     stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
     stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
     if (act.left === null) stand(whole.x, T, L - whole.x, D - T, 'right');
@@ -387,22 +405,25 @@ export class Scene {
     const T = field.minY;
     const D = field.maxY;
     const midY = clamp(-330 * this.plan.scale, T + 1700, D - 1700);
-    let fill = false;
-    const add = (d: string, transform?: string) => {
+    const words = this.wordBoxes();
+    let shape = marks.shapes[0] as (typeof marks.shapes)[number];
+    const add = (d: string, x = 0, y = 0, sx = 1, sy = sx) => {
       const g = this.ink('show-marks', 2);
-      svg(
+      const color = shape.color ?? marks.color;
+      const opacity = shape.opacity ?? marks.opacity;
+      const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
+      const e = svg(
         'path',
-        fill
-          ? { d, transform, fill: marks.color, stroke: 'none', opacity: marks.opacity }
-          : {
-              d,
-              transform,
-              stroke: marks.color,
-              'stroke-width': marks.width,
-              opacity: marks.opacity,
-            },
+        shape.fill
+          ? { d, transform, fill: color, stroke: 'none', opacity }
+          : { d, transform, stroke: color, 'stroke-width': shape.width ?? marks.width, opacity },
         g,
       );
+      if (shape.fill) return;
+      const broken = around(e, words, (p) => ({ x: x + p.x * sx, y: y + p.y * sy }));
+      if (!broken) return;
+      e.setAttribute('stroke-dasharray', broken);
+      e.setAttribute('stroke-linecap', 'butt');
     };
     const u = this.weight;
     /** Places along the ground, from its middle outwards, clear of its ends. */
@@ -414,7 +435,7 @@ export class Scene {
       return Array.from({ length: n * 2 + 1 }, (_, i) => middle + (i - n) * gap);
     };
     for (const s of marks.shapes) {
-      fill = s.fill;
+      shape = s;
       if (s.at === 'lines') {
         for (const x of along(s.every)) add(`M${x},${T} L${x},${D}`);
       } else if (s.at === 'lanes') {
@@ -429,22 +450,35 @@ export class Scene {
       } else if (s.at === 'half') {
         add(`M${(L + R) / 2},${T} L${(L + R) / 2},${D}`);
       } else if (s.at === 'middle' && s.d) {
-        for (const x of along(s.every)) add(s.d, `translate(${x} ${midY}) scale(${u})`);
+        for (const x of along(s.every)) add(s.d, x, midY, u);
       } else if (s.at === 'left' && s.d && act.left === null) {
-        add(s.d, `translate(${L} ${midY}) scale(${u})`);
+        add(s.d, L, midY, u);
       } else if (s.at === 'right' && s.d && act.right === null) {
-        add(s.d, `translate(${R} ${midY}) scale(${-u} ${u})`);
+        add(s.d, R, midY, -u, u);
       } else if (s.at === 'corners' && s.d) {
         for (const [x, sx, own] of [
           [L, 1, act.left === null],
           [R, -1, act.right === null],
         ] as const) {
           if (!own) continue;
-          add(s.d, `translate(${x} ${T}) scale(${sx} 1)`);
-          add(s.d, `translate(${x} ${D}) scale(${sx} -1)`);
+          add(s.d, x, T, sx, 1);
+          add(s.d, x, D, sx, -1);
         }
       }
     }
+  }
+
+  /** Where words are written on the ground: painted lines stop short of them. */
+  private wordBoxes(): WordBox[] {
+    return this.plan.titles.map((t) => {
+      const { face } = this.fav(this.plan.acts[t.act] as ActPlan).titles;
+      const longest = Math.max(...t.lines.map((l) => l.length));
+      const wide = Math.max(longest * WIDE[face] * t.size, t.sub ? t.sub.length * 30 + 70 : 0);
+      const high = t.lines.length * t.size + (t.sub ? 92 : 0);
+      const a = (t.rotationDeg * Math.PI) / 180;
+      const room = 34 + t.size * 0.16;
+      return { ...t, c: Math.cos(a), s: Math.sin(a), hw: wide / 2 + room, hh: high / 2 + room };
+    });
   }
 
   /** Pools of warm light that come up over each part as the camera reaches it. */
@@ -1017,12 +1051,19 @@ export class Scene {
       const r = a.right === null ? 1 : 1 - smoothstep(a.right - span, a.right + span, camera.x);
       return l * r;
     });
-    for (const { e, act: i } of this.lights) style(e, 'opacity', (weights[i] as number).toFixed(3));
+    // Off the photo that is held: it is seen in its own colors, and the shade behind it is enough.
+    const over = 1 - frame.resting * 0.85;
+    for (const { e, act: i } of this.lights) {
+      style(e, 'opacity', ((weights[i] as number) * over).toFixed(3));
+    }
+    // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
+    const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (plan.follow / 3060)));
+    for (const e of this.stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
 
     this.sharpen(frame.size);
     this.drawNear(camera);
     this.drawLine(s, t, runner);
-    this.drawRunners(t, camera, lens, runner);
+    this.drawRunners(frame);
     this.passes.draw(t);
     for (const p of this.pools) {
       style(p.e, 'opacity', lerp(smoothstep(p.at, p.at + 1.4, t), 0.75, reveal).toFixed(3));
@@ -1196,7 +1237,7 @@ export class Scene {
     return pts.length > 1 ? poly(pts) : '';
   }
 
-  private drawRunners(t: number, camera: Pose, lens: Lens, runner: RunnerState | undefined) {
+  private drawRunners({ t, camera, lens, runner, held, resting }: SceneFrame) {
     const { plan, legs } = this;
     const { course } = this.track;
     const look = { t, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
@@ -1245,6 +1286,7 @@ export class Scene {
         },
         look,
       );
+      (this.runners[i] as Runner).stepBack(resting, held, camera.rotationDeg);
     });
   }
 
@@ -1317,6 +1359,35 @@ export function stopMoments(
     leaves.set(s.id, at + (h?.dur ?? s.holdSec));
   });
   return { arrives, leaves };
+}
+
+/** The dashes that leave out whatever part of a painted line lies under words; null for none. */
+function around(
+  e: SVGPathElement,
+  words: readonly WordBox[],
+  place: (p: { x: number; y: number }) => { x: number; y: number },
+): string | null {
+  const length = e.getTotalLength();
+  const n = Math.min(2400, Math.ceil(length / 12));
+  const out: number[] = [];
+  let from = 0;
+  let clearOfWords = true;
+  for (let i = 0; i <= n; i++) {
+    const at = (length * i) / n;
+    const p = place(e.getPointAtLength(at));
+    const free = !words.some((w) => {
+      const dx = p.x - w.x;
+      const dy = p.y - w.y;
+      return Math.abs(dx * w.c + dy * w.s) < w.hw && Math.abs(dy * w.c - dx * w.s) < w.hh;
+    });
+    if (free === clearOfWords) continue;
+    out.push(at - from);
+    from = at;
+    clearOfWords = free;
+  }
+  if (!out.length) return null;
+  // Drawn, left out, and so on; the last one runs to the end.
+  return `${[...out, length - from + 10].map((d) => d.toFixed(0)).join(' ')} ${clearOfWords ? length.toFixed(0) : 0}`;
 }
 
 function actIndex(acts: readonly ActPlan[], s: number): number {

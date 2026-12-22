@@ -312,6 +312,7 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 | 2.7 | Stretch: zip downloads | A Google Photos or iCloud download dropped as it comes |
 | 2.8 | Measuring for the TV video | — (a short report for Phase 4's plan: how fast the app can make video frames) |
 | 2.9 | A clear picture | No grain over anything; clean wood and paper; photos in their own colors; a small window that holds together |
+| 2.10 | Big boxes, and a round of polish | A thousand photos all lie on the table and move smoothly; sorting is never lost; every screen and favorite looked at again |
 
 ### 2.0 The app in its own window
 - Tauri around today's app, unchanged; boxes still kept inside the window's own storage for now.
@@ -527,10 +528,32 @@ The owner asked on 2026-12-22 why everything had heavy film grain over it, and f
 - **The stand-in photos and movies** (development only) are drawn again as small scenes, with a child who grows
   up through them. The old ones had grain drawn into them too.
 
+### 2.10 Big boxes, and a round of polish
+Drafting the next phase meant trying boxes the size a real family has. That turned up faults, mended here:
+
+- **Hand sorting was lost.** Without a birthday on the lid, parts are named by their years. Adding photos made other
+  parts, and what had been put into one by hand went back to "Not sure when"; a favorite chosen for it was gone.
+  Now it goes along with its part, wherever most of that part's photos went (`packages/autobuilder/src/same.ts`).
+- **An undated photo put into a part** is told among the others, spread through it, not after them all.
+- **Photos were missing from the table.** With a thousand on it, hundreds weren't drawn, and sometimes none. The
+  browser drew each one by itself, never smaller than its full size, and ran out of room. More than a hundred
+  in view are drawn together now, on one sheet the size of the window, which also makes moving the table smooth.
+- **Watch took most of a minute to start** with 2,000 photos in a keepsake with a favorite: every photo was held
+  against every other to find it a free place. It only looks at its neighbors now. Same layout, a second or two.
+
+And every screen and every favorite was looked at one by one:
+
+- **Keepsakes:** a held photo is seen whole, with its tape and its name strip. The shade behind it is the ground's
+  own color, so ice stays ice. Titles keep clear of circles, lines and pencils. The crowd is calm from far away,
+  the grounds have no stains, and the name stands out more in the last view.
+- **The app:** the boxes are bigger and easier to tell apart; the whole table fills the window, and its cards can be
+  read from there; the pill for the part you're looking at is marked; the wood is there about three seconds
+  sooner when the app starts; Watch's buttons stand in the corner, off the photo.
+
+
 ## Tests
 
-- **Everything from Phase 1 and 1b keeps running unchanged**: 149 unit tests and 24 browser tests today,
-  in headless Edge.
+- **Everything from Phase 1, 1b and 1c keeps running unchanged**, in headless Edge.
 - **Rust:** `cargo test`, plus Rust's own style and lint checks, on GitHub's Windows machine and here.
 - **The desktop app:** Playwright attached to the built app, with the audit gate run there too, so
   every new message is checked for jargon (no "HEIC", "FFmpeg" or "codec" on any default screen). The
