@@ -75,7 +75,8 @@ packages/
   keepsake/       Offline HTML keepsake player
 crates/           Rust: indexer, beats, voice, export, mcp
 themes/           Built-in themes (the same format anyone can use to make their own)
-docs/             Spec, decision log, design briefs, phase plans
+docs/             Spec, decision log, design briefs, phase plans, measurements
+spikes/           Short experiments, never part of the app
 fixtures/         Test-media notes (real media is never committed)
 scripts/          Repo tooling (FFmpeg fetch, license check, schema gen)
 ```

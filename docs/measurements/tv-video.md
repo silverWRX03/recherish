@@ -1,0 +1,122 @@
+# Making the TV video: what was measured
+
+Milestone 2.8 of Phase 2, on 2026-12-22. It answers O11 (how finished pictures get out of the window, and how
+fast), V4 (the exact picture of a home movie) and gives T8 (how long it takes) its real speed. Nothing here
+is part of the app. The scripts are in [`spikes/tv-video/`](../../spikes/tv-video/README.md).
+
+## In short
+
+- **The app can make the TV video by itself**, with the browser window it is already built on. No second browser
+  is needed.
+- **About as long as the keepsake plays**, on this PC: a 2½-minute keepsake took 3 minutes. A 20-minute one
+  would take 20 to 25 minutes, not the hour T8 feared.
+- **Every home movie lands on the exact picture**, if FFmpeg first makes a copy of the part that plays.
+- **One trap was found:** the newest way Edge draws makes the lines of a favorite far too thick in the video.
+  Asking for the older way puts it right.
+- **An ordinary laptop is not measured.** This PC has a fast graphics card (RTX 2080 Ti, i7-9700K).
+
+## How fast pictures come out
+
+1920 × 1080, 30 pictures in a row in each of four places: the opening, a home movie, a flight, and the last
+view with everything in it. Soccer keepsake, 60 photos, 3 movies, in the app's own window (WebView2 159).
+
+| Way | Each picture | A second | Right? |
+|---|---|---|---|
+| Page drawn into a canvas, Edge's newest way of drawing | 25 ms | 40 | **No:** lines in a tilted view far too thick |
+| **Page drawn into a canvas, the older way** | 46 ms | 22 | Yes |
+| Screenshot, JPEG | 88 ms | 11 | Yes, but pressed once more |
+| Screenshot, PNG | 230 ms | 4 | Yes |
+| Page drawn into a canvas by the processor alone (in headless Edge) | 403 ms | 2 | Yes |
+
+- "Drawn into a canvas" is `drawElementImage`, which Edge has had switched on since version 157. It draws the
+  real page, with its tilt, movies, fonts and shadows. The keepsake itself stays what it is: a page (invariant 2).
+- "The older way" is `--disable-features=SkiaGraphite`, told to Edge when the window opens.
+- The last view is the slowest: 101 ms a picture, against 16 to 38 ms elsewhere.
+
+**Whole keepsakes, from the first picture to the last**, in the app's window, the older way:
+
+| Keepsake | Lasts | Took | A second |
+|---|---|---|---|
+| Soccer | 2 min 27 s | 2 min 55 s | 25 |
+| Remembrance | 3 min 21 s | 3 min 33 s | 28 |
+| Family Table | 2 min 16 s | 2 min 18 s | 30 |
+
+FFmpeg then makes the TV's file (T1's recipe, `medium`) at 57 pictures a second, or 130 with `veryfast`, so
+it keeps up while the pictures come.
+
+## Getting them to FFmpeg
+
+One picture is 8.3 MB, and there are 30 for every second of the keepsake.
+
+| Way | Each picture |
+|---|---|
+| Sent to an address on this PC | 326 ms |
+| The app's own line between page and Rust | 135 ms |
+| **Memory the page and the app share** | 11 ms to fill, 1 ms to hand over, 0.5 ms to copy |
+
+Shared memory is WebView2's `CreateSharedBuffer`. It was measured in a small program of its own, not in the
+app, and all 240 pictures came through whole.
+
+The whole keepsakes above went another way: Edge pressed the pictures itself, on the graphics card, and FFmpeg
+pressed them again. That works, but presses twice, and not every PC has a chip for it.
+
+## Is a picture finished when it is taken?
+
+Each was taken at once, and again a moment later, and the two compared dot by dot.
+
+- **One after another**, as a video needs them: 480 of 480 were finished, in twelve places in each of the three
+  looks, and in the app's own window.
+- **After a jump** to somewhere else in the story: 370 of 384. Most of the others were off by a few dots; three
+  times it was a larger part of the picture.
+
+So the page waits for its photos to be opened and its movies to be in place, and after any jump (the start, or
+picking up after a break) a few pictures are shown and thrown away first.
+
+## The exact picture of a home movie
+
+Each test movie carries its own number in every picture, so a wrong one shows.
+
+| Movie | Edge finds it | FFmpeg finds it |
+|---|---|---|
+| 30, 29.97 and 60 pictures a second | All but 2 of 1,074 | All |
+| Uneven, as phones make them | 98 of 100, 110 ms each | All |
+| 4K at 60 | 385 to 763 ms each | All, 11 to 16 ms each |
+| **A copy FFmpeg made first** | **All of 2,511** | |
+
+Asked for exactly the moment a picture starts, Edge often gives the one before (as few as 79 of 238 right).
+Asking a thousandth of a second later mends most of it, but not all: when the next picture starts within a
+thousandth of a second, Edge shows the one before and puts it right a moment later.
+
+The copy settles it: before the pictures are made, FFmpeg writes the part that plays with one picture for each
+thirtieth of a second (`fps=30:round=up:start_time=0`), each a full picture (`-g 1`). The page then asks for the
+middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge can also say which picture is up
+(`requestVideoFrameCallback`); the export should check that every time, and not trust.
+
+## What this means for Phase 4
+
+1. **A window of its own, never shown**, opened for the export with its own data folder and the older way of
+   drawing. (Edge allows different settings only with a different folder; not tried yet.)
+2. **Home movies first:** FFmpeg copies each part, as above.
+3. **For each thirtieth of a second:** show it, wait for photos and movies, draw it into the canvas, put it in the
+   shared memory, and hand it to FFmpeg, which makes the TV's file.
+4. **Let the canvas have the photos.** The app hands out photos and movies from an address of their own, and the
+   canvas leaves those blank without a word (tried in headless Edge). It takes both: that address must allow it
+   (`Access-Control-Allow-Origin`), and the page must ask for them that way (`crossorigin`). The app does neither yet.
+5. **Check the way of drawing before starting:** take one picture both ways, canvas and screenshot, and compare.
+   If they differ, or this Edge has no `drawElementImage`, use screenshots. Slower, but the same video.
+   So the canvas stays a faster way and is never required, as invariant 2 asks.
+6. **Say how long it takes (T8)** by timing a few pictures from all over the story first, the last view included.
+7. **Make it in pieces** of about a minute. Any moment can be drawn again just the same, so a break costs one
+   piece at most.
+
+## Not known yet
+
+- **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
+  worst case, and a laptop's own graphics should be far from it. To be tried before Phase 4's plan is approved.
+- **The full chain**, canvas to shared memory to FFmpeg, in the app. Its parts were measured one by one.
+- **Using the PC meanwhile**, a keepsake with hundreds of photos, and the sound, which wasn't looked at.
+- **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
+
+Where the facts about `drawElementImage` come from: Chrome's
+[HTML-in-Canvas article](https://developer.chrome.com/blog/html-in-canvas) (switched on from version 157) and the
+[proposal](https://github.com/WICG/html-in-canvas).

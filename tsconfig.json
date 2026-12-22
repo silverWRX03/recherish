@@ -27,6 +27,7 @@
     "packages/*/src",
     "packages/*/test",
     "scripts",
+    "spikes",
     "*.ts"
   ]
 }
