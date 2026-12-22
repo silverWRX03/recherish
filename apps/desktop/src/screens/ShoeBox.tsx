@@ -13,18 +13,30 @@ export const BOX = { width: 300, depth: 188, height: 112 } as const;
 const OVER = 5;
 const LIP = 34;
 
-/** Colors shoe boxes really come in: plain board, white, and a few faded prints. Never a brand. */
-const COLORS = [
+interface Board {
+  body: string;
+  lid: string;
+  /** Too dark for pencil: what is written on it is written light. */
+  dark?: true;
+}
+/**
+ * Colors shoe boxes really come in: plain board, white, and a few faded prints. Never a brand. Far
+ * enough apart that warm light doesn't make two of them one.
+ */
+const COLORS: readonly Board[] = [
   { body: '#a98057', lid: '#ad845a' },
   { body: '#e4dccd', lid: '#e8e1d3' },
-  { body: '#84979d', lid: '#889ba1' },
-  { body: '#9f5a46', lid: '#a35e49' },
+  { body: '#7690a8', lid: '#7a95ad' },
+  { body: '#9f5a46', lid: '#a35e49', dark: true },
   { body: '#88937a', lid: '#8c977e' },
-  { body: '#34302e', lid: '#393532' },
+  { body: '#34302e', lid: '#393532', dark: true },
   { body: '#b89654', lid: '#bc9a57' },
   { body: '#c4a39a', lid: '#c8a79e' },
-] as const;
-export const NEW_BOX_COLOR = { body: '#b48a5e', lid: '#b88e61' } as const;
+  { body: '#3d4c66', lid: '#42526d', dark: true },
+  { body: '#a9bfc6', lid: '#aec4cb' },
+  { body: '#6d4a57', lid: '#73505d', dark: true },
+];
+export const NEW_BOX_COLOR: Board = { body: '#b48a5e', lid: '#b88e61' };
 
 export function seedOf(id: string): number {
   let h = 2166136261;
@@ -32,14 +44,14 @@ export function seedOf(id: string): number {
   return h >>> 0;
 }
 
-export function colorFor(id: string) {
-  return COLORS[seedOf(id) % COLORS.length] as (typeof COLORS)[number];
+export function colorFor(id: string): Board {
+  return COLORS[seedOf(id) % COLORS.length] as Board;
 }
 
 /** The lid held up to write on: its own color, or its plain inside when ink wouldn't show. */
 export function lidToWriteOn(id: string): string {
-  const { lid } = colorFor(id);
-  return lid === '#a35e49' || lid === '#393532' ? NEW_BOX_COLOR.lid : lid;
+  const { lid, dark } = colorFor(id);
+  return dark ? NEW_BOX_COLOR.lid : lid;
 }
 
 /** No two boxes are quite the same size: a child's shoe box, a boot box. */
@@ -106,6 +118,28 @@ function markerWidth(text: string, sizePx: number): number {
   return measure.measureText(text).width;
 }
 
+/** A name too long to read on one line of tape is written on two, as a person would. */
+function written(text: string, size: number, room: number): { lines: string[]; fontSize: number } {
+  const fits = (line: string) => (size * room) / markerWidth(line, size);
+  let lines = [text];
+  let fit = fits(text);
+  const words = text.split(' ');
+  if (fit < TWO_LINES && words.length > 2) {
+    // "For" stays with what comes after it.
+    for (let i = 2; i < words.length; i++) {
+      const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const smaller = Math.min(TWO_LINES, ...two.map(fits));
+      if (smaller > fit) {
+        lines = two;
+        fit = smaller;
+      }
+    }
+  }
+  return { lines, fontSize: Math.max(11, Math.min(size, fit)) };
+}
+/** Below this size one line is hard to read; two lines of it just fit the tape. */
+const TWO_LINES = 19;
+
 export function Tape({
   seed,
   text,
@@ -121,9 +155,9 @@ export function Tape({
 }) {
   const r = rng(seed, 'tape');
   const pad = 22;
-  const natural = markerWidth(text, size);
-  const fontSize = Math.max(15, Math.min(size, (size * (maxWidth - pad * 2)) / natural));
-  const width = Math.min(maxWidth, markerWidth(text, fontSize) + pad * 2 + r.range(0, 18));
+  const { lines, fontSize } = written(text, size, maxWidth - pad * 2);
+  const longest = Math.max(...lines.map((line) => markerWidth(line, fontSize)));
+  const width = Math.min(maxWidth, longest + pad * 2 + r.range(0, 18));
   const clip = [...tornEdge(seed, 'left', 5), ...tornEdge(seed, 'right', 5)].join(', ');
   return (
     <div
@@ -149,7 +183,7 @@ export function Tape({
             transform: `rotate(${r.range(-1.6, 1.2).toFixed(2)}deg) translateY(${r.range(-1, 1.5).toFixed(1)}px)`,
           }}
         >
-          {text}
+          {lines.join('\n')}
         </span>
       </div>
     </div>
@@ -171,7 +205,7 @@ interface Props {
   open?: boolean;
   /** The lid is coming off: the box is being opened. */
   opening?: boolean;
-  colors: { body: string; lid: string };
+  colors: Board;
   /** Where it stands on the table, and how it is turned. */
   x: number;
   y: number;
@@ -204,14 +238,13 @@ export function ShoeBox(props: Props) {
     backgroundImage: `url(${board})`,
     backgroundPosition: `${Math.round(r.range(0, 384))}px ${Math.round(r.range(0, 384))}px`,
   };
-  const dark = colors.body === '#34302e';
   const peekTurn = r.range(-13, -8);
   const peekX = r.range(0.84, 0.88);
 
   return (
     <button
       type="button"
-      className={`shoebox${open ? ' shoebox--open' : ''}${dark ? ' shoebox--dark' : ''}${props.opening ? ' shoebox--opening' : ''}`}
+      className={`shoebox${open ? ' shoebox--open' : ''}${colors.dark ? ' shoebox--dark' : ''}${props.opening ? ' shoebox--opening' : ''}`}
       style={{
         left: props.x - W / 2,
         top: props.y - D / 2,

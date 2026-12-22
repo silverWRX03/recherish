@@ -258,7 +258,11 @@
   pointer-events: none;
   transition: opacity 300ms ease;
 }
-.print--playing .print-label {
+/* From far away it could only be a dark smudge on the picture: it comes in with the camera. */
+.table--edit .print-label {
+  opacity: clamp(0, calc((var(--zoom, 1) - 0.3) * 6), 1);
+}
+.table--edit .print--playing .print-label {
   opacity: 0;
 }
 
@@ -460,6 +464,22 @@
   color: #8a5a3f;
 }
 
+/*
+ * On the table a pile is known by its card, so from far away the name on it is written larger: it can
+ * still be read with every pile in view. It is back to its own size as the camera comes near.
+ */
+.table--edit .card-title {
+  font-size: clamp(44px, calc(109px - 155px * var(--zoom, 1)), 78px);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.table--edit .card-face {
+  padding: 12px 16px;
+}
+.table--edit .card-subtitle {
+  opacity: clamp(0, calc((var(--zoom, 1) - 0.3) * 8), 1);
+}
+
 .note-face {
   position: absolute;
   inset: 0;
@@ -472,6 +492,13 @@
   font-size: 30px;
   color: #3a3028;
   background: #f4ecdc;
+}
+.table--edit .note-face {
+  padding: 14px;
+  font-size: clamp(30px, calc(95px - 155px * var(--zoom, 1)), 64px);
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* ---- The page: one big sheet of hand-made paper (Celebration) ---------------------------------- */
@@ -759,4 +786,25 @@
     rgba(28, 17, 9, 0.66) 80%,
     rgba(20, 12, 6, 0.82) 100%
   );
+}
+
+/* ---- While sorting ----------------------------------------------------------------------------- */
+
+/* While sorting, the pool of light is wider: with every pile in view, the far ones must still be seen. */
+.table--edit.table--lamp .table-light {
+  background-image:
+    var(--grain, none),
+    radial-gradient(
+      ellipse 50% 54% at 50% 46%,
+      rgba(255, 196, 120, 0.2) 0%,
+      rgba(255, 184, 104, 0.08) 48%,
+      rgba(255, 184, 104, 0) 76%
+    ),
+    radial-gradient(
+      ellipse 78% 82% at 50% 46%,
+      rgba(8, 4, 1, 0) 28%,
+      rgba(8, 4, 1, 0.34) 60%,
+      rgba(6, 3, 1, 0.62) 84%,
+      rgba(4, 2, 0, 0.8) 100%
+    );
 }

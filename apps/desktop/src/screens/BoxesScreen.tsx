@@ -27,9 +27,14 @@ interface Spot {
   rotationDeg: number;
 }
 
-/** Boxes stand in rows of up to three, the newest at the front; the empty new box waits at the end. */
-function arrange(keys: string[]): { spots: Spot[]; width: number; depth: number } {
-  const rows = Math.max(1, Math.ceil(keys.length / 3));
+interface Shelf {
+  spots: Spot[];
+  width: number;
+  depth: number;
+}
+
+/** Boxes stand in rows, the newest at the front; the empty new box waits at the end. */
+function arrange(keys: string[], rows: number): Shelf {
   const perRow = Math.ceil(keys.length / rows);
   const spots = keys.map((key, i) => {
     const row = Math.floor(i / perRow);
@@ -48,6 +53,28 @@ function arrange(keys: string[]): { spots: Spot[]; width: number; depth: number 
     width: (perRow - 1) * PITCH.x + BOX.width * 1.2 + (rows > 1 ? PITCH.x * 0.2 : 0),
     depth: (rows - 1) * PITCH.y + BOX.depth,
   };
+}
+
+/** As large as the window allows, smaller when there are more boxes than fit. */
+function scaleOf(shelf: Shelf, viewport: { width: number; height: number }): number {
+  const leaning = Math.cos((TILT_DEG * Math.PI) / 180);
+  return Math.min(
+    viewport.width / 820,
+    viewport.height / 690,
+    (viewport.width * 0.84) / shelf.width,
+    (viewport.height * 0.66) / (shelf.depth * leaning + BOX.height * 2.2),
+  );
+}
+
+/** In as many rows as show the boxes largest: side by side in a wide window, deeper in a tall one. */
+function fitShelf(keys: string[], viewport: { width: number; height: number }) {
+  let best: { shelf: Shelf; scale: number } | undefined;
+  for (let rows = 1; rows <= keys.length; rows++) {
+    const shelf = arrange(keys, rows);
+    const scale = scaleOf(shelf, viewport);
+    if (!best || scale > best.scale * 1.02) best = { shelf, scale };
+  }
+  return best as { shelf: Shelf; scale: number };
 }
 
 /** The first photo in each box, to show caught under its lid. */
@@ -115,20 +142,26 @@ export function BoxesScreen() {
     });
   }, [away, bringIn]);
 
-  const layout = useMemo(() => arrange([...boxes.map((b) => b.id), NEW]), [boxes]);
-  // As large as the window allows, smaller when there are more boxes than fit.
-  const tilt = (TILT_DEG * Math.PI) / 180;
-  const scale = Math.min(
-    viewport.width / 1060,
-    viewport.height / 690,
-    (viewport.width * 0.84) / layout.width,
-    (viewport.height * 0.62) / (layout.depth * Math.cos(tilt) + BOX.height * 2.4),
+  const { shelf, scale } = useMemo(
+    () => fitShelf([...boxes.map((b) => b.id), NEW], viewport),
+    [boxes, viewport],
   );
 
   const tileW = TILE_WORLD.width * WOOD_SCALE;
   const tileH = TILE_WORLD.height * WOOD_SCALE;
   const dpr = window.devicePixelRatio || 1;
   const level = wood.levels[woodLevels(wood, tileW * scale * 1.35 * dpr).fine];
+  // The app opens here, a moment before the wood is painted: it comes into focus over a rough one.
+  const [rough, setRough] = useState(wood.ready ? undefined : level);
+  if (rough !== undefined && !wood.ready && rough !== level) setRough(level);
+  // Only as much table as the window can see, from the near edge to where it fades out.
+  const table = {
+    left: -2400 / scale,
+    top: -1700 / scale,
+    width: 4800 / scale,
+    height: 3100 / scale,
+    backgroundSize: `${tileW}px ${tileH}px`,
+  };
 
   const open = (id: string) => {
     if (opening) return;
@@ -145,24 +178,27 @@ export function BoxesScreen() {
 
   return (
     <div className={`boxes-screen boxes-screen--${light}${lidOpen ? ' boxes-screen--lid' : ''}`}>
-      <div className="desk" aria-hidden={lidOpen}>
+      <div
+        className="desk"
+        aria-hidden={lidOpen}
+        // In a big window the boxes are bigger, and seen from as much further away: never stretched.
+        style={{ perspective: Math.max(2100, 1615 * scale) }}
+      >
         <div
           className="desk-plane"
           style={{ transform: `rotateX(${TILT_DEG}deg) scale3d(${scale}, ${scale}, ${scale})` }}
         >
-          <div
-            className="desk-wood"
-            style={{
-              // Only as much table as the window can see, from the near edge to where it fades out.
-              left: -2400 / scale,
-              top: -1700 / scale,
-              width: 4800 / scale,
-              height: 3100 / scale,
-              backgroundImage: `url(${level})`,
-              backgroundSize: `${tileW}px ${tileH}px`,
-            }}
-          />
-          {layout.spots.map((spot) => {
+          {rough !== undefined ? (
+            <div className="desk-wood" style={{ ...table, backgroundImage: `url(${rough})` }} />
+          ) : null}
+          {wood.ready ? (
+            <div
+              className={`desk-wood${rough !== undefined ? ' desk-wood--arriving' : ''}`}
+              style={{ ...table, backgroundImage: `url(${level})` }}
+              onAnimationEnd={() => setRough(undefined)}
+            />
+          ) : null}
+          {shelf.spots.map((spot) => {
             if (spot.key === NEW) {
               return (
                 <ShoeBox

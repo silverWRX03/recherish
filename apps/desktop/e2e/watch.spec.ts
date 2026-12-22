@@ -178,6 +178,33 @@ function brightness(page: Page, shot: Buffer) {
   }, shot.toString('base64'));
 }
 
+test('the buttons never cover the words under a photo', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openStandInBox(page, 40);
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await watchDuration(page);
+  const holds = await page.evaluate(() =>
+    (window.__recherishWatch?.holds ?? []).filter((h) => h.nodeId),
+  );
+  let captions = 0;
+  for (const hold of holds) {
+    await seek(page, hold.t);
+    const covered = await page.evaluate((id) => {
+      const words = document.querySelector(`.watch [data-node-id="${id}"] .print-when`);
+      const w = words?.getBoundingClientRect();
+      if (!w?.width) return null;
+      return [...document.querySelectorAll('.watch .player-button')].some((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top;
+      });
+    }, hold.nodeId as string);
+    if (covered === null) continue;
+    captions++;
+    expect(covered, `words covered at t=${hold.t.toFixed(2)} s`).toBe(false);
+  }
+  expect(captions).toBeGreaterThan(3);
+});
+
 test('the photos with no date wait outside the story', async ({ page }) => {
   await openStandInBox(page, 40);
   await expect(page.getByText('Not sure when')).toBeVisible();

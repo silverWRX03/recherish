@@ -90,7 +90,11 @@ export function Lid({
     else onCancel();
   };
 
-  const board = { backgroundColor: color, backgroundImage: `url(${cardboardTexture()})` };
+  const board = {
+    ['--board' as string]: color,
+    backgroundColor: color,
+    backgroundImage: `url(${cardboardTexture()})`,
+  };
 
   if (throwing) {
     return (
