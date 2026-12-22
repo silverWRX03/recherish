@@ -17,7 +17,8 @@ the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, w
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
 #14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
 the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2.6, the keepsake
-folder's movies (PR #19), and 2.7, zip downloads (PR #20). The owner's feel check with real
+folder's movies (PR #19), 2.7, zip downloads (PR #20), and 2.8, measuring for the TV video (PR @@PR@@).
+Only 2.4, iPhone photos, is left. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -43,11 +44,12 @@ photos and home movies is still to come, and can happen in the app.
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Seven are built and in review, each on top of the one
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Eight are built and in review, each on top of the one
 before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
 `phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), 2.5, every home movie, on
 `phase-2.5-movies` (PR #18), 2.6, the keepsake folder's movies, on
-`phase-2.6-keepsake-folder` (PR #19), and 2.7, zip downloads, on `phase-2.7-zips` (PR #20). 2.4 waits for the owner's iPhone photos (below).
+`phase-2.6-keepsake-folder` (PR #19), 2.7, zip downloads, on `phase-2.7-zips` (PR #20), and 2.8, measuring for the
+TV video, on `phase-2.8-measuring` (PR @@PR@@). 2.4 waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
@@ -98,6 +100,8 @@ before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR 
 - The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 1.5 MB, mostly the fonts written
   inside it. Fine next to the photos; it could shrink by dropping font subsets later.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
+- The TV video's speed (2.8) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
+  plain laptop before approving Phase 4's plan.
 - The app can write a keepsake folder (2.6), but no button asks for it until Save & Share (Phase 4).
 - Only JPEG photos leave their record (where they were taken) behind in a keepsake folder. PNG, WebP, GIF and
   AVIF pictures go as they are. Settle this before Save & Share.

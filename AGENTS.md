@@ -131,5 +131,6 @@ packages/autobuilder  Deterministic 1-click builder
 packages/keepsake HTML keepsake player
 crates/*          Rust: boxes, ffmpeg, indexer; later beats, voice, export, mcp
 ffmpeg/           How our own FFmpeg is built, from pinned sources
-docs/             Spec, decisions, design briefs, phase plans
+docs/             Spec, decisions, design briefs, phase plans, measurements
+spikes/           Short experiments, never part of the app
 ```

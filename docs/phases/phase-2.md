@@ -504,6 +504,9 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   finished frames at 1080p, waiting until every photo is drawn sharp, and whether FFmpeg can give the
   exact frame of a movie at any moment (V4).
 - **Result:** a short report in `docs/`, for Phase 4's plan and the time estimate T8 needs.
+- **As built (2026-12-22):** the report is [`docs/measurements/tv-video.md`](../measurements/tv-video.md); the scripts
+  are in `spikes/tv-video/`. In short: the app can make the video in its own window in about the time the keepsake
+  plays, on this PC; every home movie can land on the exact picture; an ordinary laptop is not measured yet.
 
 ## Tests
 

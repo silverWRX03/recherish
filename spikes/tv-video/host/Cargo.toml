@@ -1,0 +1,15 @@
+# Measures one thing: pictures handed over in memory that the page and the app share. Not part of the app.
+[package]
+name = "tv-spike-host"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+tao = "0.38"
+wry = "0.58"
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_System_WinRT"] }
+
+[workspace]

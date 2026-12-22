@@ -93,6 +93,8 @@ in every theme. Zooming is the main camera move (Decided #15).
 second, a 20-minute keepsake (36,000 frames) takes an hour. Needs an honest time estimate before
 starting, keeping the PC awake, picking up where it left off after an interruption, and leaving the PC
 usable meanwhile. Early spike 2 (O11) gives the real speed.
+*Measured 2026-12-22:* about as long as the keepsake plays, on a PC with a fast graphics card: 20 minutes would
+take 20 to 25. An ordinary laptop is still to be measured (`docs/measurements/tv-video.md`).
 
 **T9. Try the TV first.** Save & Share can put a 20-second sample on the stick, so a family can check their
 TV days before the party instead of in front of the guests.
@@ -295,6 +297,9 @@ is still open with V4.
 **V4. Exact frames in the TV video.** The spec seeks a WebView2 `<video>` for every frame, but browsers
 don't always land on the exact frame. Alternative: FFmpeg decodes the chosen part and the exporter
 places those frames. Test together with O11.
+*Measured 2026-12-22:* browsers do miss, above all on phones' uneven movies; FFmpeg never did. Proposed for
+Phase 4: FFmpeg first copies the part that plays, one full picture for each thirtieth of a second, and the page
+steps through that copy (`docs/measurements/tv-video.md`).
 
 **V5. Movie sound.** A movie's own sound counts as a voice: music dips under it. Old tapes have hiss and
 uneven volume; even out loudness gently and automatically, and never cut voices.
@@ -482,6 +487,9 @@ already there arrives as a second box, never overwritten.
 ## Open — blocks Phase 4
 
 **O11. Capturing MP4 frames.** How frames come out of WebView2 (its capture API vs. bundling a headless Chromium, which is very large) and how fast. A 3-minute keepsake is 5,400 frames at 30 fps. Run a throughput spike early (during Phase 2).
+*Measured 2026-12-22:* no second browser is needed. The page is drawn into a canvas in a window of the app's own
+(25 to 30 pictures a second), with screenshots as the slower fallback (11 a second), so the canvas is never
+required. Proposed for Phase 4, with what is still unknown, in `docs/measurements/tv-video.md`.
 
 **O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
 
@@ -553,7 +561,8 @@ license-clear.
 2. WebView2 frame-capture throughput at 1080p (O11). Found in Phase 1: `seekTo` gives the exact same
    camera and print state at the same `t` however you got there, but after the camera has been elsewhere
    the browser can redraw a photo a little less sharply for a moment. Frame capture must wait until every
-   photo is drawn at full sharpness before it takes each frame.
+   photo is drawn at full sharpness before it takes each frame. *Done 2026-12-22:*
+   `docs/measurements/tv-video.md`.
 3. `file://` audio + ducking in Chrome, Edge, Firefox, Safari (O12)
 4. Text crispness when zoomed in: Chrome rasterizes `will-change: transform` layers at their starting scale, so captions can blur at high zoom. Test toggling `will-change` around camera moves.
 5. 500 nodes with LOD swapping at 60 fps on a mid-range laptop
