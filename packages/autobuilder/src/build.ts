@@ -34,8 +34,10 @@ import {
   UNSURE,
 } from './piles.ts';
 import { retell } from './retell.ts';
+import { follow, type Home, keptParts, straysOf } from './same.ts';
 
-interface Bucket {
+/** One part of the story, before it is laid out. */
+export interface Bucket {
   key: string;
   title: string;
   subtitle?: string;
@@ -89,6 +91,17 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       : yearBuckets(dated);
     loose = undated;
   }
+  // The parts change as photos come in. What was sorted by hand goes along with its part, and a part
+  // nothing else would make any more stays for what was put in it.
+  const kept = options.rearrange ? [] : keptParts(project, buckets, media);
+  if (kept.length) {
+    const taken = new Set(kept.flatMap((b) => b.assets));
+    buckets = [
+      ...kept,
+      ...buckets.map((b) => ({ ...b, assets: b.assets.filter((a) => !taken.has(a)) })),
+    ].sort((a, b) => ((a.startDate ?? '') < (b.startDate ?? '') ? -1 : a.startDate ? 1 : 0));
+    loose = loose.filter((a) => !taken.has(a));
+  }
 
   const groups: Group[] = [
     project.groups.find((g) => g.parentId === null && g.id === 'root') ?? rootGroup(),
@@ -98,11 +111,16 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
 
   const keepPlaces = !options.rearrange;
   const layout = planPiles(buckets, project.seed);
-  // The piles that will be on the table, and their chapters: a print put into one by hand stays.
-  const homes = new Map<string, string | undefined>(
-    buckets.map((b) => [`g-${b.key}`, `c-${b.key}`]),
-  );
-  if (loose.length) homes.set(UNSURE, undefined);
+  const { homes, came } = follow(project, buckets);
+  if (loose.length) homes.set(UNSURE, { groupId: UNSURE });
+  const strays = straysOf(project);
+  /** Where a print moved by hand stays: nowhere, when its pile has split and its date is in the other half. */
+  const homeOf = (asset: Asset, fresh: Home): Home | undefined => {
+    const old = existing.get(nodeId(asset));
+    const home = keepPlaces && old?.pinned === true ? homes.get(old.groupId) : undefined;
+    const split = home && home.groupId !== old?.groupId && home.groupId !== fresh.groupId;
+    return split && !strays.has(nodeId(asset)) ? undefined : home;
+  };
 
   buckets.forEach((b, i) => {
     const plan = layout.chapters[i] as ChapterPlan;
@@ -115,16 +133,19 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     });
 
     const old = oldChapters.get(chapterId);
+    const from = came.get(b.key);
+    const subtitle = old?.subtitle ?? from?.subtitle ?? b.subtitle;
+    const favoriteId = old ? old.favoriteId : from?.favoriteId;
     chapters.push({
       id: chapterId,
       groupId,
       order: i,
-      title: old?.title ?? b.title,
-      ...((old?.subtitle ?? b.subtitle) ? { subtitle: old?.subtitle ?? b.subtitle } : {}),
+      title: old?.title ?? from?.title ?? b.title,
+      ...(subtitle ? { subtitle } : {}),
       ...(b.startDate ? { startDate: b.startDate } : {}),
       ...(b.endDate ? { endDate: b.endDate } : {}),
       mood: 'building',
-      ...(old?.favoriteId ? { favoriteId: old.favoriteId } : {}),
+      ...(favoriteId ? { favoriteId } : {}),
     });
 
     const cardId = `card-${b.key}`;
@@ -142,20 +163,21 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     });
 
     b.assets.forEach((asset, k) => {
-      nodes.push(
-        keepHandWork(
-          existing.get(nodeId(asset)),
-          asset,
-          { groupId, chapterId, transform: plan.prints[k] as Place },
-          homes,
-          keepPlaces,
-        ),
-      );
+      const fresh = { groupId, chapterId, transform: plan.prints[k] as Place };
+      nodes.push(keepHandWork(existing.get(nodeId(asset)), asset, fresh, homeOf(asset, fresh)));
     });
   });
 
-  // Photos with no date wait in their own pile below the story, out of Watch.
-  if (loose.length) {
+  // Photos with no date wait in their own pile below the story, out of Watch: those nobody has put into a
+  // part. With none left waiting there is no pile.
+  const waiting = loose.filter((asset) => {
+    const home = homeOf(asset, { groupId: UNSURE });
+    if (!home || home.groupId === UNSURE) return true;
+    const fresh = { ...home, transform: asideSlot(0, rng(project.seed, 'loose')) };
+    nodes.push(keepHandWork(existing.get(nodeId(asset)), asset, fresh, home));
+    return false;
+  });
+  if (waiting.length) {
     const r = rng(project.seed, 'loose');
     groups.push({
       id: UNSURE,
@@ -168,23 +190,16 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       },
     });
     nodes.push(asideCard(UNSURE));
-    loose.forEach((asset, k) => {
-      nodes.push(
-        keepHandWork(
-          existing.get(nodeId(asset)),
-          asset,
-          { groupId: UNSURE, transform: asideSlot(k, r) },
-          homes,
-          keepPlaces,
-        ),
-      );
+    waiting.forEach((asset, k) => {
+      const fresh = { groupId: UNSURE, transform: asideSlot(k, r) };
+      nodes.push(keepHandWork(existing.get(nodeId(asset)), asset, fresh, homeOf(asset, fresh)));
     });
   }
 
   // What was left out lies beside them, just as it was put there.
   if (leftOut.length) {
     const r = rng(project.seed, 'out');
-    const beside = loose.length ? (Math.min(loose.length, 10) - 1) * SLOT_W + ASIDE_GAP : 0;
+    const beside = waiting.length ? (Math.min(waiting.length, 10) - 1) * SLOT_W + ASIDE_GAP : 0;
     groups.push({
       id: LEFT_OUT,
       parentId: 'root',
@@ -319,18 +334,16 @@ function tableBottom(spots: { y: number }[], piles: PileSize[]): number {
 
 /**
  * A print as the builder lays it, keeping what a person did by hand. A print put somewhere by hand
- * stays there, in the pile it was put in, as long as that pile is still on the table.
+ * stays there, in the pile it was put in, or in the one that pile has become (`same.ts`).
  */
 function keepHandWork(
   old: Node | undefined,
   asset: Asset,
-  fresh: { groupId: string; chapterId?: string; transform: Node['transform'] },
-  homes: ReadonlyMap<string, string | undefined>,
-  keepPlace = true,
+  fresh: Home & { transform: Node['transform'] },
+  home: Home | undefined,
 ): Node {
-  const pinned = keepPlace && old?.pinned === true && homes.has(old.groupId);
-  const groupId = pinned && old ? old.groupId : fresh.groupId;
-  const chapterId = pinned ? homes.get(groupId) : fresh.chapterId;
+  const pinned = home !== undefined;
+  const { groupId, chapterId } = home ?? fresh;
   const common = {
     id: nodeId(asset),
     groupId,
