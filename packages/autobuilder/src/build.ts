@@ -221,7 +221,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     });
   }
 
-  return retell({ ...project, groups, chapters, nodes });
+  return retell({ ...project, groups, chapters, nodes }, { afresh: true });
 }
 
 interface Layout {

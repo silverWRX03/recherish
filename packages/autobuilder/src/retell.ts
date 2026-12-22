@@ -4,6 +4,7 @@
  */
 import type { Asset, Chapter, Mood, Node, Project, Stop } from '@recherish/schema';
 import { takenAt } from '@recherish/schema';
+import { choose, tells } from './choose.ts';
 import { AGE_BANDS, ageAt, agesOf, belongs, span } from './piles.ts';
 
 const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
@@ -13,8 +14,14 @@ const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
   horizon: { hold: 5, transition: 3, rate: 0.1 },
 };
 const NOTE_EXTRA_HOLD = 4.5;
+/** "Show longer". */
+const PICKED_EXTRA_HOLD = 2.5;
 
-export function retell(project: Project): Project {
+/**
+ * `afresh` chooses every stop again, as when photos were added. Otherwise the ones there are stay, and one
+ * change by hand never shuffles the rest of the story.
+ */
+export function retell(project: Project, { afresh = false } = {}): Project {
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   // A print belongs to the pile it lies in, wherever its date would have put it.
   const piles = new Map<string, Node[]>();
@@ -47,7 +54,23 @@ export function retell(project: Project): Project {
       easing: 'gentle',
     },
   ];
-  // The camera: each chapter, then a few of its prints, always including notes in the story.
+  const now = project.camera.stops.flatMap((s) =>
+    s.target.kind === 'node' ? [s.target.nodeId] : [],
+  );
+  const chosen = choose(
+    told.map((c, i) => ({
+      id: c.id,
+      prints: piles.get(c.groupId) ?? [],
+      rate: PACE[moods[i] as Mood].rate,
+    })),
+    {
+      seed: project.seed,
+      birthday: project.meta.birthday,
+      assets,
+      ...(afresh ? {} : { now: new Set(now) }),
+    },
+  );
+  // The camera: each chapter, then some of its prints.
   told.forEach((c, i) => {
     const mood = moods[i] as Mood;
     const pace = PACE[mood];
@@ -58,11 +81,14 @@ export function retell(project: Project): Project {
       transitionSec: 2.6,
       easing: 'drift',
     });
-    for (const n of featured(piles.get(c.groupId) ?? [], pace.rate)) {
+    for (const n of chosen.get(c.id) ?? []) {
       stops.push({
         id: `s-${n.id}`,
         target: { kind: 'node', nodeId: n.id },
-        holdSec: pace.hold + (tells(n) ? NOTE_EXTRA_HOLD : 0),
+        holdSec:
+          pace.hold +
+          (tells(n) ? NOTE_EXTRA_HOLD : 0) +
+          (n.kind !== 'note' && n.picked ? PICKED_EXTRA_HOLD : 0),
         transitionSec: pace.transition,
         easing: mood === 'quiet' ? 'drift' : 'gentle',
       });
@@ -78,11 +104,6 @@ export function retell(project: Project): Project {
       endingSec: project.camera.endingSec || 12,
     },
   };
-}
-
-/** Whether a photo's back is turned over for everyone during Watch. */
-function tells(n: Node): boolean {
-  return Boolean(n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId));
 }
 
 /**
@@ -107,25 +128,6 @@ function withDates(
   if (!band || !birthday || !/^Ages? \d+( to \d+)?$/.test(chapter.subtitle ?? '')) return next;
   const oldest = Math.max(...own.map((a) => ageAt(birthday, takenAt(a) as string)));
   return { ...next, subtitle: agesOf(band, oldest) };
-}
-
-/**
- * Evenly spread picks through a pile, plus every print whose note is in the story and every home
- * movie: a movie only plays while the camera holds on it.
- */
-function featured(pile: Node[], rate: number): Node[] {
-  if (pile.length === 0) return [];
-  const want = Math.min(
-    pile.length,
-    Math.max(Math.min(pile.length, 3), Math.round(pile.length * rate)),
-    12,
-  );
-  const picked = new Set<number>();
-  for (let j = 0; j < want; j++) picked.add(Math.floor(((j + 0.5) * pile.length) / want));
-  pile.forEach((n, i) => {
-    if ((tells(n) || n.kind === 'video') && picked.size < 30) picked.add(i);
-  });
-  return [...picked].sort((a, b) => a - b).map((i) => pile[i] as Node);
 }
 
 /** The story's shape: playful early, building, quiet near the end (ST1). */
