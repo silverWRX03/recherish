@@ -1,6 +1,9 @@
 //! The one window.
 
-use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
@@ -76,5 +79,42 @@ fn show_out_of_sight(window: &WebviewWindow) -> tauri::Result<()> {
         Ok(())
     } else {
         Err(std::io::Error::other("a test window must stay out of sight").into())
+    }
+}
+
+// ---- Closing ----------------------------------------------------------------------------------------
+
+/// How long the page gets for its last save. A box of 2,000 prints takes a fifth of a second.
+const PATIENCE: Duration = Duration::from_secs(5);
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// The X closes the window at once to look at, and for real when the last change is on the disk.
+pub fn on_event(window: &Window, event: &WindowEvent) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
+        return;
+    };
+    if CLOSING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let Some(page) = window.app_handle().get_webview_window(window.label()) else {
+        return;
+    };
+    if page.eval("window.__recherishClosing?.()").is_err() {
+        return;
+    }
+    api.prevent_close();
+    let _ = page.hide();
+    std::thread::spawn(move || {
+        std::thread::sleep(PATIENCE);
+        let _ = page.destroy();
+    });
+}
+
+/// The page has saved its last change.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
+pub fn all_saved(window: WebviewWindow) {
+    if CLOSING.load(Ordering::Relaxed) {
+        let _ = window.destroy();
     }
 }

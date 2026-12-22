@@ -4,10 +4,15 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { type Browser, test as base, chromium, type Page } from '@playwright/test';
+import { type Browser, test as base, chromium, expect, type Page } from '@playwright/test';
+import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
 /** A made-up family's PC: its own place for everything the app keeps. */
 export interface HomePC {
+  /** The folder that stands for everything the app keeps: boxes, small copies, settings, the bin. */
+  readonly home: string;
+  /** What Windows' folder chooser will answer. */
+  picks(folder: string): void;
   /** Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. */
   open(how?: { inSight?: boolean }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
@@ -42,7 +47,13 @@ export const test = base.extend<{ pc: HomePC }>({
       await gone;
     };
 
+    const home = join(kept, 'home');
+    let picked = '';
     await use({
+      home,
+      picks: (folder) => {
+        picked = folder;
+      },
       close,
       openAgain: () =>
         new Promise((done, fail) => {
@@ -56,7 +67,9 @@ export const test = base.extend<{ pc: HomePC }>({
         const port = await freePort();
         env = {
           ...process.env,
-          WEBVIEW2_USER_DATA_FOLDER: kept,
+          WEBVIEW2_USER_DATA_FOLDER: join(kept, 'window'),
+          RECHERISH_TEST_HOME: home,
+          RECHERISH_TEST_FOLDER: picked,
           ...(inSight
             ? { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
             : { RECHERISH_TEST_WINDOW: String(port) }),
@@ -108,3 +121,53 @@ function freePort(): Promise<number> {
     });
   });
 }
+
+/** Makes a box for `name` and tips made-up photos onto its table, and `more` files if any. */
+export async function newBox(
+  page: Page,
+  name: string,
+  photos: number,
+  more: MadeUpFile[] = [],
+): Promise<void> {
+  await page.getByRole('button', { name: 'New box' }).click();
+  await page.getByLabel('Who is it for?').fill(name);
+  await page.getByLabel('Their birthday').fill('2008-03-02');
+  await page.getByRole('button', { name: 'Open box' }).click();
+  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
+  await page
+    .locator('input[type="file"]:not([webkitdirectory])')
+    .setInputFiles([...madeUpPhotos(photos), ...more]);
+  // The birthday has a card of its own on the table; it isn't one of these.
+  await expect(page.locator('.print--photo, .print--video')).toHaveCount(photos + more.length, {
+    timeout: 40_000,
+  });
+  await expect(page.getByText('Adding photos…')).toBeHidden();
+  await settled(page);
+}
+
+/** Lifts the lid off a box on the shelf. */
+export async function openBox(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`For ${name}`) }).click();
+  await expect(page.locator('.table')).toBeVisible();
+  await settled(page);
+}
+
+/** The view glides over to show everything; wait until it has landed. */
+async function settled(page: Page): Promise<void> {
+  const where = () =>
+    page.evaluate(() => document.querySelector<HTMLElement>('.table-world')?.style.transform ?? '');
+  await expect
+    .poll(async () => {
+      const before = await where();
+      await page.waitForTimeout(400);
+      return before === (await where());
+    })
+    .toBe(true);
+}
+
+/** How many prints show their picture. */
+export const drawn = (page: Page) =>
+  page.locator('.print--photo img, .print--video img').evaluateAll((all) => {
+    const shown = (i: Element) => (i as HTMLImageElement).complete && i.clientWidth > 0;
+    return all.filter((i) => shown(i) && (i as HTMLImageElement).naturalWidth > 0).length;
+  });

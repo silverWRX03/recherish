@@ -80,7 +80,7 @@ impl Incoming {
     }
 
     /// The same, for a caller that has worked out the name itself. It must be the right one.
-    pub(crate) fn finish_as(mut self, name: &str) -> Result<Original> {
+    pub fn finish_as(mut self, name: &str) -> Result<Original> {
         let content_hash = self.fingerprint();
         let extension = name.rsplit('.').next().unwrap_or_default();
         if name != name_for(&content_hash, extension) {

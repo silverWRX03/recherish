@@ -14,7 +14,8 @@ merged: 1.9 "Ready for real photos" (`docs/phases/phase-1.md`, PR #9); four more
 color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, wrestling and a round of polish
 (1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). So were suits by
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
-(Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, first. The owner's
+(Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
+#14), and so is 2.1, each box a folder on the PC. The owner's
 feel check with real photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -40,8 +41,9 @@ feel check with real photos and home movies is still to come, and can happen in 
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. 2.0 is on branch `phase-2.0-window`. The libraries for
-2.1 (`crates/boxes`) and 2.3 (`crates/indexer`) are being written beside it, on branches of their own.
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. 2.0 is on branch `phase-2.0-window` (PR #14) and 2.1 on
+`phase-2.1-boxes`, which sits on top of it. The library for 2.3 (`crates/indexer`) is written, on branch
+`phase-2.3-adding`; the app doesn't use it yet.
 
 ## Waiting on the owner
 

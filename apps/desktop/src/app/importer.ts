@@ -3,21 +3,19 @@
  * id from its content (so the same file twice is added once, G6), dated, and given small copies for
  * the table. A home movie's small copies are of a still from it.
  */
-import { defaultPart } from '@recherish/engine';
 import type { Asset } from '@recherish/schema';
 import { whenFilmed, whenTaken } from './dates.ts';
-import { type MediaCache, THUMB_SIZES, thumbName } from './media.ts';
+import type { MediaCache } from './media.ts';
 import { playableNow, readerFor, readMovie } from './movieFile.ts';
 import { fingerprint } from './sha256.ts';
-import { putOriginal, putThumb } from './storage.ts';
+import { makeSmallCopies, stillOf } from './smallCopies.ts';
+import { putOriginal } from './storage.ts';
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif|bmp)$/;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 /** Movies that may play as they are: MP4 with H.264 pictures. Checked inside before adding. */
 const MOVIE_EXT = /\.(mp4|m4v|mov)$/i;
 const PARALLEL = 3;
-/** How long to give a movie to show its first picture before deciding it can't be played here. */
-const MOVIE_PATIENCE_MS = 20_000;
 
 export interface ImportResult {
   assets: Asset[];
@@ -65,23 +63,12 @@ export async function importFiles(
     else if (MOVIES_LATER.test(file.name) || file.type.startsWith('video/')) moviesNotYet += 1;
   }
 
-  /** Makes the small copies, largest first: each is drawn from the one before, which is quicker. */
+  /** The small copies, straight onto the table without being read back. */
   const thumbnails = async (id: string, picture: CanvasImageSource, w: number, h: number) => {
-    let first: string | undefined;
-    let source = picture;
-    let sw = w;
-    let sh = h;
-    for (const size of [...THUMB_SIZES].reverse()) {
-      const canvas = shrink(source, sw, sh, size);
-      const thumb = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
-      await putThumb(boxId, thumbName(id, size), thumb);
-      media.prime(id, size, thumb);
-      if (size === 160) first = URL.createObjectURL(thumb);
-      source = canvas;
-      sw = canvas.width;
-      sh = canvas.height;
-    }
-    return first;
+    const made = await makeSmallCopies(boxId, id, picture, w, h);
+    for (const [size, thumb] of made) media.prime(id, size, thumb);
+    const smallest = made.get(160);
+    return smallest && URL.createObjectURL(smallest);
   };
 
   const addPhoto = async (file: File) => {
@@ -130,7 +117,9 @@ export async function importFiles(
     }
     seen.add(hash);
     // Then the proof: it opens here and shows a picture. The still is the moment its part starts.
-    const still = await stillOf(file, record.durationSec);
+    const url = URL.createObjectURL(file);
+    const still = await stillOf(url, record.durationSec);
+    URL.revokeObjectURL(url);
     if (!still) {
       seen.delete(hash);
       moviesNotYet += 1;
@@ -176,79 +165,6 @@ export async function importFiles(
     }),
   );
   return { assets, notYet, moviesNotYet, duplicates };
-}
-
-interface Still {
-  picture: CanvasImageSource;
-  width: number;
-  height: number;
-  durationSec: number;
-}
-
-/**
- * Opens a movie in the browser, as Watch will, and takes a still from the moment its part starts.
- * Nothing if it can't be opened or never shows a picture.
- */
-async function stillOf(file: File, recorded: number | undefined): Promise<Still | null> {
-  const url = URL.createObjectURL(file);
-  const v = document.createElement('video');
-  v.muted = true;
-  v.preload = 'auto';
-  v.playsInline = true;
-  try {
-    const opened = await within(
-      new Promise<boolean>((resolve) => {
-        v.addEventListener('loadedmetadata', () => resolve(true), { once: true });
-        v.addEventListener('error', () => resolve(false), { once: true });
-        v.src = url;
-      }),
-    );
-    if (!opened || !v.videoWidth || !v.videoHeight) return null;
-    const durationSec = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : recorded;
-    if (!durationSec) return null;
-    const at = defaultPart(durationSec).startSec;
-    const shown = await within(
-      new Promise<boolean>((resolve) => {
-        v.addEventListener('seeked', () => resolve(true), { once: true });
-        v.addEventListener('error', () => resolve(false), { once: true });
-        v.currentTime = at;
-      }),
-    );
-    if (!shown || v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
-    const canvas = new OffscreenCanvas(v.videoWidth, v.videoHeight);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight);
-    return { picture: canvas, width: v.videoWidth, height: v.videoHeight, durationSec };
-  } finally {
-    v.removeAttribute('src');
-    v.load();
-    URL.revokeObjectURL(url);
-  }
-}
-
-function within(p: Promise<boolean>): Promise<boolean> {
-  return Promise.race([
-    p,
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), MOVIE_PATIENCE_MS)),
-  ]);
-}
-
-function shrink(
-  source: CanvasImageSource,
-  sw: number,
-  sh: number,
-  longEdge: number,
-): OffscreenCanvas {
-  const k = Math.min(1, longEdge / Math.max(sw, sh));
-  const w = Math.max(1, Math.round(sw * k));
-  const h = Math.max(1, Math.round(sh * k));
-  const canvas = new OffscreenCanvas(w, h);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('no 2d context');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, 0, 0, w, h);
-  return canvas;
 }
 
 function hex(buf: ArrayBuffer): string {
