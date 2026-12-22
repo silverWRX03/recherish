@@ -8,8 +8,12 @@ import {
   leaveOut,
   moveTo,
   nodeId,
+  othersOf,
   putIn,
+  putOnTop,
   renamePart,
+  showLonger,
+  takeOut,
 } from '../src/index.ts';
 import { belongs, weigh } from '../src/parts.ts';
 import { BOXES, box, couple, DAY, photos, undated } from './lives.ts';
@@ -236,7 +240,29 @@ describe('what was done by hand, when a hundred photos come', () => {
 
   it.each(Object.entries(lives))('%s, nothing of it moves', (_, { lid, from, to, count = 60 }) => {
     const scans = undated('scan', 5);
-    const start = box(lid, [...photos('a', [from, to, count]), ...scans]);
+    // And one moment taken five times over; the last of them comes with the others.
+    const mid = (Date.parse(from) + Date.parse(to)) / 2;
+    const burst = [0, 1, 2, 3, 4].map(
+      (i): Asset => ({
+        id: `burst-${i}`,
+        type: 'image',
+        path: `media/originals/burst-${i}.jpg`,
+        originalName: `burst_${i}.jpg`,
+        width: 4032,
+        height: 3024,
+        capturedAt: new Date(mid + i * 2000).toISOString(),
+        dateSource: 'exif',
+        look: { sharp: 500 + i, mark: '5a3c96e10f78b4d2' },
+      }),
+    );
+    const [first, second, , top, late] = burst.map(nodeId) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const start = box(lid, [...photos('a', [from, to, count]), ...scans, ...burst.slice(0, 4)]);
     const parts = inOrder(start);
     const [one, two] = [parts[0], parts.at(-1)] as [(typeof parts)[0], (typeof parts)[0]];
     expect(one.id).not.toBe(two.id);
@@ -251,6 +277,18 @@ describe('what was done by hand, when a hundred photos come', () => {
     for (const a of scans) p = putIn(p, nodeId(a), two.groupId);
     p = moveTo(p, tidied, one.groupId, { x: 5, y: 6, scale: 1, rotationDeg: 2 });
     p = leaveOut(renamePart(p, two.id, 'The lake'), out);
+    const inHand = photosIn(start, two.groupId).slice(2).map(nodeId);
+    const picked = inHand.find((id) => !burst.some((b) => nodeId(b) === id)) as string;
+    p = showLonger(p, picked);
+    // Another of the five on top, and one taken out for good.
+    const lying = (q: Project, id: string) => {
+      const n = q.nodes.find((m) => m.id === id);
+      return n?.kind === 'photo' ? n.under : 'gone';
+    };
+    expect(othersOf(p, top)).toHaveLength(3);
+    p = putOnTop(p, first);
+    const home = p.nodes.find((n) => n.id === first)?.groupId as string;
+    p = takeOut(p, second, home, { x: 400, y: 900, scale: 1, rotationDeg: 0 });
     p = {
       ...p,
       chapters: p.chapters.map((c) => (c.id === one.id ? { ...c, favoriteId: 'guitar' } : c)),
@@ -259,7 +297,8 @@ describe('what was done by hand, when a hundred photos come', () => {
       ),
     };
 
-    const more = buildStory({ ...p, assets: [...p.assets, ...photos('b', [from, to, 100])] });
+    const come = [...photos('b', [from, to, 100]), burst[4] as Asset];
+    const more = buildStory({ ...p, assets: [...p.assets, ...come] });
     assertProject(more);
     const part = (id: string) => more.chapters.find((c) => c.id === id);
     expect(part(two.id)?.title).toBe('The lake');
@@ -270,6 +309,14 @@ describe('what was done by hand, when a hundred photos come', () => {
     expect(pile(more, tidied)).toBe(one.groupId);
     const lies = (q: Project, id: string) => q.nodes.find((n) => n.id === id)?.transform;
     for (const id of [stray, tidied, out]) expect(lies(more, id)).toEqual(lies(p, id));
+    expect(more.nodes.find((n) => n.id === picked)).toMatchObject({ picked: true });
+    expect([first, second, top, late].map((id) => lying(more, id))).toEqual([
+      undefined,
+      null,
+      first,
+      first,
+    ]);
+    expect(lies(more, second)).toEqual(lies(p, second));
     expect(isLeftOut(more.nodes.find((n) => n.id === out))).toBe(true);
     expect(buildStory(more)).toStrictEqual(more);
   });
