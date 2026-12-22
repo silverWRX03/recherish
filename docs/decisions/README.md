@@ -45,6 +45,8 @@ Most guests will only ever see the TV version, so this is where a keepsake succe
 **T1. The TV file recipe.** Proposal, to be confirmed by the test kit (T6):
 - Video: H.264 via libx264, 1920×1080, 30 fps constant, 8-bit 4:2:0, progressive. Profile Main or High at Level 4.0 (the spec defaults to Main@4.0).
 - Color: convert with the BT.709 matrix and tag the file BT.709, limited (TV) range. Without this, colors look washed out or slightly shifted on TVs.
+  *Found making the test videos:* asking FFmpeg's encoder for these labels isn't enough; two of the three are dropped
+  without a word. `setparams` at the end of the filters puts all of them in, as the working copies (2.5) already do.
 - Audio: AAC-LC, 48 kHz, stereo, 192 kbps.
 - Container: `.mp4` with the index at the front of the file (`+faststart`).
 - Bitrate around 10 Mbps (about 75 MB per minute). Alternative to test: quality-based encoding with a
@@ -84,6 +86,8 @@ the 30 fps video (V2). Each TV gets the same files on a FAT32 stick and an exFAT
 numbered parts to see whether it plays on to the next one. Put them on a USB stick and try them on every
 TV available (your own, family members', older sets). Record results in `docs/tv-compatibility.md`.
 This settles T1 and T2 with real data.
+*The videos are made (2026-12-22):* eleven, and a folder of three parts, on a FAT32 stick from the owner
+(`docs/phases/phase-0.md`). exFAT waits for a second stick. Answers: `docs/tv-compatibility.md`.
 
 **T7. Smooth motion at 30 fps.** Fast camera pans judder on TVs at 30 fps. Lively themes should get their
 energy from music-synced cuts, color, effects and zooms instead; the engine caps sideways camera speed

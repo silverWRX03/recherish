@@ -70,15 +70,17 @@ TV video, on `phase-2.8-measuring` (PR #21), and 2.9, a clear picture, on `phase
    follow-ups"). Needed before Phase 4.
 3. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
    for 2.4.
+4. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
+   each did. About six minutes a TV (`docs/phases/phase-0.md`).
 
 ## The plan, in order
 
 1. Phase 2 in order: 2.0, 2.1, and so on.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
-4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
-   file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
-   before Phase 4. It fits now: with 2.2 we have our own FFmpeg to make the test videos.
+4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
+   `docs/tv-compatibility.md`. It settles T1 and T2 (which video files play on real TVs from a USB stick) before
+   Phase 4.
 5. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
    the longest.
 

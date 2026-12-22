@@ -136,6 +136,8 @@ export async function open(
   const context = browser.contexts()[0];
   if (!context) throw new Error('the app did not open');
   const page = context.pages()[0] ?? (await context.waitForEvent('page'));
+  // The window opens empty, and goes to the app a moment later.
+  await page.waitForURL(/tauri\.localhost/);
   await page.waitForLoadState();
   await page.setViewportSize({ width: 1920, height: 1080 });
   return {

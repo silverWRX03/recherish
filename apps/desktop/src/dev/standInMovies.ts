@@ -193,6 +193,9 @@ function draw(ctx: CanvasRenderingContext2D, scene: Scene, index: number, s: num
   ctx.restore();
 }
 
+/** For the TV test (`spikes/tv-test`), which takes a scene picture by picture. */
+export { draw as drawStandInMovie, SCENES as standInMovieScenes };
+
 const places = new Map<Scene, OffscreenCanvas>();
 /** The place behind the people: it doesn't move, so it is drawn once. */
 function place(scene: Scene, index: number): OffscreenCanvas {
