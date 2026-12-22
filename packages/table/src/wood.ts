@@ -20,8 +20,8 @@ const SEED = 0x7ab1e;
 
 type Rgb = readonly [number, number, number];
 /** Earlywood (the pale part of a year's growth) and latewood (the dark line that ends it). */
-const EARLY: Rgb = [178, 128, 86];
-const LATE: Rgb = [96, 55, 33];
+const EARLY: Rgb = [168, 121, 83];
+const LATE: Rgb = [104, 65, 42];
 
 /** Value noise on a lattice that wraps with the tile, so the table repeats without seams. */
 function periodicNoise(
@@ -134,10 +134,9 @@ const SHINE = 48;
 /**
  * Paints the tile at any size (the finest is WOOD_PX). Returns RGBA pixels, row by row.
  *
- * The wood is not flat: it has a surface, and the light falls across it. Latewood wears less than
- * the softer earlywood, so each dark ring stands a hair proud; pores are tiny pits; each board is
- * very slightly crowned, and the seams between boards are fine grooves with eased edges. The relief
- * is lit, and the varnish catches the light on every rise that faces it.
+ * A finished table, sanded and oiled: the grain is color in the wood, not ridges you could feel. Only
+ * the pores and the boards have a surface the light falls across: pores are tiny pits, each board is
+ * very slightly crowned, and the seams between boards are fine grooves with eased edges.
  *
  * Grain finer than a pixel fades to its average instead of shimmering.
  */
@@ -148,9 +147,9 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
   const height = new Float32Array(n);
   const perPx = WOOD_TILE.width / widthPx; // world units per pixel
   const list = boards();
-  const wobble = periodicNoise(96, 24, 'wobble');
+  const wobble = periodicNoise(420, 34, 'wobble');
   const fiber = periodicNoise(220, 2.2, 'fiber');
-  const fiberFine = periodicNoise(60, 0.9, 'fiber-fine');
+  const fiberFine = periodicNoise(90, 1.3, 'fiber-fine');
   const pores = periodicNoise(12, 1.1, 'pores');
   const mottle = periodicNoise(768, 192, 'mottle');
   const contrast = periodicNoise(512, 96, 'contrast');
@@ -178,7 +177,10 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
       const dy = y - (board.heart[xi] as number);
       const dz = board.depth[xi] as number;
       const r0 = Math.sqrt(dy * dy + dz * dz);
-      const r = r0 + (wobble(x, y) - 0.5) * 7;
+      // Near the heart the rings lie almost flat to the face, where any wander would spread into
+      // puddles: there they keep their clean, long arches.
+      const steep = Math.abs(dy) / Math.max(r0, 1e-3);
+      const r = r0 + (wobble(x, y) - 0.5) * 9 * smooth(0, 0.55, steep);
       // Years were not all alike: ring spacing wanders.
       // The rings' wander is worked out before the taper is added, and the taper adds a whole
       // number of rings over the tile, so everything still meets itself at the tile's edges.
@@ -187,19 +189,20 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
       const drift = (board.taper * x) / board.ring;
       const pos = tw + drift;
       const f = pos - Math.floor(pos);
-      // Latewood darkens gradually through the year, then the next spring starts pale, abruptly.
+      // Latewood darkens through the year, then the next spring starts pale again. Sanding and oil
+      // soften that edge: left sharp, every ring looks like a ridge.
       // How much of each year is latewood, and how dark it shows, wanders along the board.
       const share = 0.3 + 0.3 * lateShare(x, y);
-      const late = smooth(share, 0.93, f) * (1 - smooth(0.965, 1, f));
+      const late = smooth(share, 0.84, f) * (1 - smooth(0.84, 1, f));
       // Good years and hard years: each ring's dark line has its own strength.
       const year = yearStrength((Math.floor(pos) - drift) * 1.7);
-      const depthOfLine = (0.4 + 0.6 * contrast(x, y)) * (0.35 + 0.75 * year);
+      const depthOfLine = (0.35 + 0.5 * contrast(x, y)) * (0.25 + 0.75 * year);
       // How many rings cross one pixel here: fade fine rings to their average, no shimmer.
-      const ringsPerPx =
-        (Math.abs(dy) / Math.max(r0, 1e-3) / board.ring + Math.abs(board.taper) / board.ring) *
-        perPx;
+      const ringsPerPx = (steep / board.ring + Math.abs(board.taper) / board.ring) * perPx;
       const clarity = 1 - smooth(0.14, 0.42, ringsPerPx);
-      const tone = (late * clarity + 0.3 * (1 - clarity)) * depthOfLine;
+      // A ring cut almost flat is a wide pale band, never a dark one.
+      const flat = 0.45 + 0.55 * smooth(0.05, 0.6, steep);
+      const tone = (late * clarity + 0.3 * (1 - clarity)) * depthOfLine * flat;
 
       // Fibres and pores run along the board. (Sampled across y, not across the rings: near the
       // heart the rings spread wide apart and would stretch them into ticks.)
@@ -207,14 +210,14 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
       const fineOk = perPx < 1.5 ? 1 : 0;
       const fb = fiber(x, across) - 0.5;
       const ff = (fiberFine(x, across) - 0.5) * fineOk;
-      const fib = fb * 0.11 + ff * 0.06;
+      const fib = fb * 0.13 + ff * 0.07;
       const pore = perPx < 1.6 ? smooth(0.86, 0.96, pores(x, across)) * (1 - late) : 0;
       const m = (mottle(x, y) - 0.5) * 0.1 + (streak(x, across) - 0.5) * 0.16;
 
       const k = py * widthPx + px;
-      height[k] = 0.45 * late * clarity + 0.3 * fb + 0.18 * ff - 0.45 * pore + groove + crown;
+      height[k] = 0.03 * late * clarity + 0.08 * fb + 0.05 * ff - 0.12 * pore + groove + crown;
 
-      const lift = (1 + board.value + m + fib) * (1 - pore * 0.16) * glue;
+      const lift = (1 + board.value + m + fib) * (1 - pore * 0.13) * glue;
       const warm = 1 + board.warmth;
       albedo[k * 3] = (EARLY[0] + (LATE[0] - EARLY[0]) * tone) * lift * warm;
       albedo[k * 3 + 1] = (EARLY[1] + (LATE[1] - EARLY[1]) * tone) * lift;

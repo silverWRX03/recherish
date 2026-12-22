@@ -43,17 +43,18 @@ export function paintPaper(widthPx: number, heightPx: number): Uint8ClampedArray
       const x = (px + 0.5) * perPx;
       const k = py * widthPx + px;
       const cloud = 0.56 * cloudA(x, y) + 0.32 * cloudB(x, y) + 0.12 * cloudC(x, y) - 0.5;
-      tone[k] = cloud * 0.03;
-      warm[k] = (cloudA(x + 700, y + 300) - 0.5) * 0.03;
+      // Barely there: any stronger and a sheet seen whole looks stained.
+      tone[k] = cloud * 0.012;
+      warm[k] = (cloudA(x + 700, y + 300) - 0.5) * 0.004;
       // Fine tooth fades out where a pixel covers several bumps, so far away the paper is calm.
       const fine = perPx < 2.5 ? 1 - perPx / 2.5 : 0;
-      height[k] = (toothA(x, y) - 0.5) * 1.05 + (toothB(x, y) - 0.5) * 0.45 * fine;
+      height[k] = (toothA(x, y) - 0.5) * 0.5 + (toothB(x, y) - 0.5) * 0.24 * fine;
     }
   }
 
   // 3. Fibres: long, thin and curling, most a little paler than the sheet, some a little darker.
   const r = rng(SEED, 'fibres');
-  const fibres = Math.round(16000 * (PAPER_TILE.width / 2048) ** 2);
+  const fibres = Math.round(9000 * (PAPER_TILE.width / 2048) ** 2);
   const splat = (fx: number, fy: number, dTone: number, dHeight: number, w: number) => {
     const cx = fx / perPx - 0.5;
     const cy = fy / perPx - 0.5;
@@ -85,8 +86,8 @@ export function paintPaper(widthPx: number, heightPx: number): Uint8ClampedArray
     const length = r.range(8, 42);
     const width = r.range(0.35, 0.9);
     const pale = r.next() < 0.72;
-    const dTone = pale ? r.range(0.012, 0.035) : -r.range(0.012, 0.03);
-    const dHeight = r.range(0.25, 0.6);
+    const dTone = pale ? r.range(0.006, 0.018) : -r.range(0.008, 0.022);
+    const dHeight = r.range(0.06, 0.2);
     const step = Math.max(perPx * 0.6, 0.45);
     for (let s = 0; s < length; s += step) {
       splat(x, y, dTone, dHeight, width);

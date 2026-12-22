@@ -21,7 +21,7 @@ export const ThemeWorld = z.strictObject({
   surface: z.enum(['wood', 'paper']),
   /** How far the camera leans back from straight down when far away, in degrees. */
   lean: z.number().min(0).max(40),
-  /** How strong the film grain over the whole picture is (1 for the table). */
+  /** How strong the unseen speckle is that keeps soft light from showing in stripes (1 for the table). */
   grain: z.number().min(0).max(1.5),
   /** Paper confetti lying on the surface, under the photos. */
   confetti: z.boolean(),

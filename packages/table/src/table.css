@@ -57,36 +57,37 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(14, 7, 2, 0.5) 0%,
-    rgba(14, 7, 2, 0.22) 26%,
-    rgba(14, 7, 2, 0) 52%
+    rgba(26, 13, 5, 0.34) 0%,
+    rgba(26, 13, 5, 0.13) 26%,
+    rgba(26, 13, 5, 0) 50%
   );
 }
 
 /*
  * The light in the room, laid over the table and the prints together, so they share it.
  * Daylight: a window up and to the left; the far side of the table is a little darker, and the
- * picture falls off at its edges as a camera lens does.
+ * picture falls off at its edges as a camera lens does. Kept light: a photo near the edge must still
+ * look like the photo, not a grey copy of it.
  */
 .table-light {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* The film grain rides in the same layer as the light: one layer fewer to draw every frame. */
+  /* The unseen speckle (grain.ts) rides in the same layer: one layer fewer to draw every frame. */
   background-image:
     var(--grain, none),
     radial-gradient(
-      ellipse 80% 70% at 22% 2%,
-      rgba(255, 246, 228, 0.3) 0%,
-      rgba(255, 246, 228, 0.1) 42%,
-      rgba(255, 246, 228, 0) 74%
+      ellipse 90% 80% at 20% 0%,
+      rgba(255, 238, 206, 0.26) 0%,
+      rgba(255, 238, 206, 0.09) 44%,
+      rgba(255, 238, 206, 0) 76%
     ),
-    linear-gradient(156deg, rgba(22, 11, 3, 0) 34%, rgba(22, 11, 3, 0.3) 100%),
+    linear-gradient(156deg, rgba(40, 18, 5, 0) 44%, rgba(40, 18, 5, 0.17) 100%),
     radial-gradient(
-      ellipse 82% 80% at 46% 44%,
-      rgba(16, 8, 2, 0) 46%,
-      rgba(16, 8, 2, 0.3) 78%,
-      rgba(16, 8, 2, 0.58) 100%
+      ellipse 90% 88% at 48% 46%,
+      rgba(34, 15, 4, 0) 52%,
+      rgba(34, 15, 4, 0.13) 80%,
+      rgba(34, 15, 4, 0.36) 100%
     );
   background-size:
     192px 192px,
@@ -116,14 +117,6 @@
     192px 192px,
     auto,
     auto;
-}
-
-.table-grain {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-repeat: repeat;
-  background-size: 192px 192px;
 }
 
 /* The open horizon: warm light the camera drifts into at the end. */
@@ -709,12 +702,12 @@
       rgba(255, 234, 200, 0.1) 46%,
       rgba(255, 234, 200, 0) 78%
     ),
-    linear-gradient(100deg, rgba(62, 40, 22, 0) 38%, rgba(62, 40, 22, 0.2) 100%),
+    linear-gradient(100deg, rgba(92, 58, 28, 0) 42%, rgba(92, 58, 28, 0.13) 100%),
     radial-gradient(
-      ellipse 84% 80% at 42% 48%,
-      rgba(52, 34, 20, 0) 42%,
-      rgba(52, 34, 20, 0.18) 70%,
-      rgba(40, 26, 14, 0.4) 100%
+      ellipse 92% 88% at 44% 48%,
+      rgba(84, 52, 26, 0) 46%,
+      rgba(84, 52, 26, 0.1) 74%,
+      rgba(66, 40, 20, 0.28) 100%
     );
   background-size:
     192px 192px,
