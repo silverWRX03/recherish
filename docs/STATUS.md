@@ -34,7 +34,7 @@ photos and home movies. The Phase 2 plan is merged as a document and waits for t
 | 1.9 Ready for real photos: leave a photo out and put it back, rotate it, write the lid again, throw a box away, Watch on the whole screen, no years under a graduate's name (Decided #25) | Branch `phase-1-ready-for-real-photos`, PR #9 | In review. Locally: 207 unit tests and 38 browser tests pass |
 | 1c.8 Diving, men's gymnastics, volleyball and hockey; 1c.9 team colors, skin color and a diver's suit (Decided #26) | Branch `phase-1c-more-sports`, PR #10, on top of 1.9 | In review. Locally: 225 unit tests and 39 browser tests pass |
 | 1c.10 Track, golf, tennis and wrestling; 1c.11 polish: openings, photos that stand out, the runner going by between photos, each sport's colors under its own name | Branch `phase-1c-polish`, PR #11, on top of 1c.9 | In review. Locally: 257 unit tests and 39 browser tests pass |
-| 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | Branch `phase-1c-hair-and-figure`, on top of 1c.11 | In review. Locally: 281 unit tests and 41 browser tests pass |
+| 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | Branch `phase-1c-hair-and-figure`, PR #12, on top of 1c.11 | In review. Locally: 281 unit tests and 41 browser tests pass |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
