@@ -1,6 +1,14 @@
 /** The 1-click builder, and what a person can change about the piles afterwards. */
 export { arrange, type BuildOptions, buildStory, type PileSize } from './build.ts';
 export {
+  byFolder,
+  LONGEST_WHEN,
+  type Reading,
+  readAgain,
+  toItsPlace,
+  writeWhen,
+} from './dating.ts';
+export {
   changeLid,
   type Lid,
   leaveOut,
