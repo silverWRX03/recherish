@@ -1,0 +1,24 @@
+# The Rust side of Recherish: the libraries in crates/, and later the app's window.
+[workspace]
+resolver = "3"
+members = ["crates/boxes"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# The parts of pedantic that catch real slips; the rest is taste.
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+map_unwrap_or = "warn"
+match_wildcard_for_single_variants = "warn"
+needless_pass_by_value = "warn"
+redundant_closure_for_method_calls = "warn"
+semicolon_if_nothing_returned = "warn"
+undocumented_unsafe_blocks = "warn"
+uninlined_format_args = "warn"
