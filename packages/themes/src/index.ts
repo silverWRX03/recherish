@@ -107,7 +107,7 @@ const LINES: Readonly<Record<string, Favorite>> = { celebration: builtInFavorite
 /** Sheets already dressed, so asking twice for the same one gives the very same one. */
 const wardrobe = new Map<string, Favorite>();
 
-/** A favorite in the colors this family chose for it (Decided #26). */
+/** A favorite dressed as this family chose (Decided #26 and #27). */
 export function wearing(sheet: Favorite, dress: Dress | undefined): Favorite {
   const key = JSON.stringify([
     sheet.id,
@@ -115,6 +115,9 @@ export function wearing(sheet: Favorite, dress: Dress | undefined): Favorite {
     dress?.skin,
     dress?.teams?.[sheet.id],
     dress?.outfits?.[sheet.id],
+    dress?.figure,
+    dress?.hair?.worn,
+    dress?.hair?.color,
   ]);
   const had = wardrobe.get(key);
   if (had) return had;

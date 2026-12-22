@@ -1,0 +1,150 @@
+/**
+ * Hair, for anyone drawn in any sheet (Decided #27). A picture only says where the head is, which way
+ * its crown points and which way loose hair falls just then; the hair itself is drawn here, once, so
+ * every length works on everyone. Pure: the same head and the same choice give the same shapes.
+ */
+import type { Dress } from '@recherish/schema';
+import type { FavoriteHead, FavoritePicture } from './favorite.ts';
+
+export type Worn = NonNullable<NonNullable<Dress['hair']>['worn']>;
+type Shape = FavoritePicture['shapes'][number];
+type Pt = readonly [number, number];
+
+const n = (v: number) => (Math.round(v * 10) / 10).toString();
+const pt = ([x, y]: Pt) => `${n(x)},${n(y)}`;
+
+/** The shapes of the hair: what falls behind the head and body, and what lies over the head. */
+export function hairOf(
+  head: FavoriteHead,
+  worn: Worn,
+  [main, light]: readonly [string, string],
+): { fall: Shape[]; top: Shape[] } {
+  const [cx, cy] = head.at;
+  const r = head.size;
+  const long = Math.hypot(...head.crown) || 1;
+  const up: Pt = [head.crown[0] / long, head.crown[1] / long];
+  // Everyone is drawn looking right, so the face is a quarter turn on from the crown.
+  const face: Pt = [-up[1], up[0]];
+  /** A place on the head: `u` towards the face, `v` towards the crown, in head sizes. */
+  const on = (u: number, v: number): Pt => [
+    cx + r * (u * face[0] + v * up[0]),
+    cy + r * (u * face[1] + v * up[1]),
+  ];
+  const far = Math.hypot(...head.flow) || 1;
+  const flow: Pt = [head.flow[0] / far, head.flow[1] / far];
+
+  /** One lock from the head outwards: it leaves by `via` and then goes the way loose hair goes. */
+  const lock = (from: Pt, via: Pt, reach: number, thick: number, thin: number): Shape[] => {
+    const to: Pt = [from[0] + flow[0] * reach * r, from[1] + flow[1] * reach * r];
+    // A little life in it: the end curls the way it was going round the head.
+    const side: Pt = [-flow[1], flow[0]];
+    const bend = (side[0] * (via[0] - from[0]) + side[1] * (via[1] - from[1])) * 0.55;
+    const c2: Pt = [
+      to[0] - flow[0] * reach * r * 0.42 + side[0] * bend * 1.6,
+      to[1] - flow[1] * reach * r * 0.42 + side[1] * bend * 1.6,
+    ];
+    const at = (q: number): Pt => {
+      const p = 1 - q;
+      const mix = (i: 0 | 1) =>
+        p ** 3 * from[i] + 3 * p * p * q * via[i] + 3 * p * q * q * c2[i] + q ** 3 * to[i];
+      return [mix(0), mix(1)];
+    };
+    const edge = (offset: number, steps = 12): Pt[] =>
+      Array.from({ length: steps + 1 }, (_, i) => {
+        const q = i / steps;
+        const a = at(Math.max(0, q - 0.02));
+        const b = at(Math.min(1, q + 0.02));
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        // Narrower as it goes, and round at the end.
+        const round = q > 0.82 ? Math.sqrt(Math.max(0, 1 - ((q - 0.82) / 0.18) ** 2)) : 1;
+        const wide = (thick + (thin - thick) * q ** 1.3) * r * 0.5 * offset * round;
+        const p = at(q);
+        return [p[0] - ((b[1] - a[1]) / d) * wide, p[1] + ((b[0] - a[0]) / d) * wide];
+      });
+    const outline = [...edge(1), ...edge(-1).reverse()];
+    const strand = (offset: number): Shape => ({
+      d: `M${edge(offset).slice(1, -3).map(pt).join(' L')}`,
+      stroke: light,
+      width: Math.max(1.5, r * 0.09),
+      opacity: 0.55,
+    });
+    return [
+      {
+        d: `M${outline.map(pt).join(' L')} Z`,
+        fill: main,
+        stroke: main,
+        width: Math.max(2, r * 0.22),
+      },
+      strand(0.45),
+      strand(-0.3),
+    ];
+  };
+  const disc = (at: Pt, size: number, fill = main): Shape => {
+    const q = n(size * r);
+    return {
+      d: `M${n(at[0] - size * r)},${n(at[1])} a${q},${q} 0 1 1 ${n(2 * size * r)},0 a${q},${q} 0 1 1 ${n(-2 * size * r)},0 Z`,
+      fill,
+    };
+  };
+  /** Over the top of the head, from the nape round to the forehead. */
+  const cap = (nape: number, brow: number, deep: number): Shape[] => {
+    const R = 1.09;
+    const round = (k: number, q: number) => on(Math.sin(k) * q, Math.cos(k) * q);
+    const a = round(nape, R);
+    const b = round(brow, R);
+    return [
+      {
+        d: `M${pt(a)} A${n(R * r)},${n(R * r)} 0 ${brow - nape > Math.PI ? 1 : 0} 1 ${pt(b)} C${pt(round(brow * 0.62, 0.52))} ${pt(round(nape * 0.5, deep))} ${pt(a)} Z`,
+        fill: main,
+      },
+      {
+        d: `M${pt(round(nape * 0.45, 0.86))} A${n(0.86 * r)},${n(0.86 * r)} 0 0 1 ${pt(round(brow * 0.35, 0.86))}`,
+        stroke: light,
+        width: Math.max(1.5, r * 0.1),
+        opacity: 0.5,
+      },
+    ];
+  };
+
+  // Under a helmet only what hangs out of it is seen.
+  if (head.seen === 'covered') {
+    if (worn === 'medium')
+      return { fall: lock(on(-0.75, -0.55), on(-1.0, -0.8), 0.85, 1.0, 0.7), top: [] };
+    if (worn === 'long')
+      return { fall: lock(on(-0.75, -0.55), on(-1.15, -0.9), 2.7, 0.95, 0.4), top: [] };
+    return { fall: [], top: [] };
+  }
+  if (head.seen === 'back') {
+    const top = [...cap(-2.5, 2.5, 0.2), disc(on(0, 0), 1.02)];
+    if (worn === 'short') return { fall: [], top };
+    if (worn === 'up') return { fall: [], top: [...top, disc(on(0, 0.95), 0.52)] };
+    const falls =
+      worn === 'medium'
+        ? lock(on(0, -0.1), on(0, -0.5), 1.25, 1.9, 1.7)
+        : lock(on(0, -0.1), on(0, -0.6), 3, 1.8, 1.0);
+    return { fall: [], top: [...falls, ...top.slice(0, 1), top[2] as Shape] };
+  }
+  if (head.seen === 'front') {
+    // Combed over to one side, as it is from the side.
+    const top = cap(-1.95, 1.05, 0.2);
+    if (worn === 'short') return { fall: [], top };
+    if (worn === 'up') return { fall: [disc(on(0, 1.18), 0.5)], top };
+    const reach = worn === 'medium' ? 1.35 : 2.9;
+    const thin = worn === 'medium' ? 0.55 : 0.3;
+    return {
+      // Behind the neck too, so nothing shows between the hair and the neck.
+      fall: [disc(on(0, 0.02), 1.2), disc(on(0, -0.55), 0.95)],
+      top: [
+        ...lock(on(-0.86, 0.35), on(-1.2, -0.1), reach, 0.55, thin),
+        ...lock(on(0.86, 0.35), on(1.2, -0.1), reach, 0.55, thin),
+        ...top,
+      ],
+    };
+  }
+  const top = cap(-1.95, 1.05, 0.2);
+  if (worn === 'short') return { fall: [], top };
+  if (worn === 'up') return { fall: [disc(on(-0.72, 0.98), 0.5)], top };
+  return worn === 'medium'
+    ? { fall: lock(on(-0.36, 0.3), on(-0.95, -0.2), 1.75, 1.6, 1.15), top }
+    : { fall: lock(on(-0.5, 0.35), on(-1.3, 0.05), 3.4, 1.3, 0.45), top };
+}

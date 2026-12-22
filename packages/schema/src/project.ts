@@ -67,6 +67,15 @@ const Color = z.string().regex(/^#[0-9a-f]{6}$/, 'use a color such as #1f3f73');
 export const Dress = z.strictObject({
   /** The skin of the people drawn. Without it they are cut from one dark paper. */
   skin: Color.optional(),
+  /** Their hair: how it is worn, and its color. Each is as the favorite draws it until chosen. */
+  hair: z
+    .strictObject({
+      worn: z.enum(['short', 'medium', 'long', 'up']).optional(),
+      color: Color.optional(),
+    })
+    .optional(),
+  /** Whose figure is drawn, where a favorite can draw either. */
+  figure: z.enum(['female', 'male']).optional(),
   /** For a favorite with a team: the team's two colors. */
   teams: z.record(Id, z.tuple([Color, Color])).optional(),
   /** For a favorite with more than one outfit: which one. */
