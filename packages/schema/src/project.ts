@@ -78,7 +78,7 @@ export const Dress = z.strictObject({
   figure: z.enum(['female', 'male']).optional(),
   /** For a favorite with a team: the team's two colors. */
   teams: z.record(Id, z.tuple([Color, Color])).optional(),
-  /** For a favorite with more than one outfit: which one. */
+  /** Not used any more: what someone wears goes with the figure. Read so that a box with it opens. */
   outfits: z.record(Id, Id).optional(),
 });
 

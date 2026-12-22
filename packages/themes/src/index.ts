@@ -115,7 +115,6 @@ export function wearing(sheet: Favorite, dress: Dress | undefined): Favorite {
     sheet.version,
     dress?.skin,
     dress?.teams?.[sheet.id],
-    dress?.outfits?.[sheet.id],
     dress?.figure,
     dress?.hair?.worn,
     dress?.hair?.color,

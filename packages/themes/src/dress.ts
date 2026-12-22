@@ -1,7 +1,9 @@
 /**
- * Dressing a favorite: the team's own colors, the skin of whoever is drawn, and what they wear
- * (Decided #26), their hair and their figure (Decided #27). A sheet lists which of its colors are the
- * team's and which are skin, and where each head is; everything else about it stays as it was drawn. Pure: the same sheet and the same choices give the same colors.
+ * Dressing a favorite: the team's own colors and the skin of whoever is drawn (Decided #26), their
+ * hair and their figure (Decided #27). A sheet lists which of its colors are the team's and which are
+ * skin, and where each head is; everything else about it stays as it was drawn. What someone wears
+ * comes with the figure, by the rules of the sport, and is not asked (Decided #28). Pure: the same
+ * sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
 import type { Favorite, FavoritePicture } from './favorite.ts';
@@ -119,26 +121,15 @@ function figureOf(fav: Favorite, dress: Dress | undefined) {
   return fav.wears.figure && (dress?.figure ?? fav.wears.figure);
 }
 
-/** What they wear: the outfit chosen, else the one meant for the figure drawn, else the first. */
-export function outfitOf(fav: Favorite, dress: Dress | undefined): string | undefined {
-  const { outfits } = fav.wears;
-  const wanted = dress?.outfits?.[fav.id];
-  const figure = figureOf(fav, dress);
-  const theirs = (o: { figure?: string | undefined }) =>
-    figure !== undefined && o.figure === figure;
-  return (outfits?.find((o) => o.id === wanted) ?? outfits?.find(theirs) ?? outfits?.[0])?.id;
-}
-
 /**
  * The sheet as this family dressed it. Its own `wears` then lists the colors it has now, so whoever
- * asks can show them. With nothing chosen it is the sheet as drawn, in its first outfit.
+ * asks can show them. With nothing chosen it is the sheet as drawn.
  */
 export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
   const { team, skin, hair } = fav.wears;
   const colors = team ? dress?.teams?.[fav.id] : undefined;
   const tone = skin ? dress?.skin : undefined;
   const figure = figureOf(fav, dress);
-  const outfit = outfitOf(fav, dress);
 
   const now = new Map<string, string>();
   const list = (shades: readonly string[], to: string) => {
@@ -151,11 +142,11 @@ export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
   }
 
   let out = fav;
-  if (outfit || figure) {
-    const drawn = (s: FavoritePicture['shapes'][number]) =>
-      (s.only === undefined || s.only === outfit) &&
-      (s.figure === undefined || s.figure === figure);
-    out = everyPicture(out, (p) => ({ ...p, shapes: p.shapes.filter(drawn) }));
+  if (figure) {
+    out = everyPicture(out, (p) => ({
+      ...p,
+      shapes: p.shapes.filter((s) => s.figure === undefined || s.figure === figure),
+    }));
   }
   if (now.size) {
     const change = (hex: string) => {

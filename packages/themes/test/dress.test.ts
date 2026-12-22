@@ -6,6 +6,7 @@ import {
   dressed,
   FAVORITES,
   type Favorite,
+  type FavoritePicture,
   favoritesOf,
   shadeLike,
   wearing,
@@ -83,11 +84,14 @@ describe('dressing a favorite', () => {
   it('with nothing chosen leaves every sheet as it was drawn', () => {
     for (const f of FAVORITES) {
       const plain = wearing(f, undefined);
-      if (!f.wears.outfits && !f.wears.hair && !f.wears.figure) expect(plain).toBe(f);
+      if (!f.wears.hair && !f.wears.figure) expect(plain).toBe(f);
       expect(plain.colors).toEqual(f.colors);
       expect(plain.line).toEqual(f.line);
-      // An outfit nobody has heard of, or a team for another sport, changes nothing either.
-      const odd: Dress = { outfits: { [f.id]: 'nope' }, teams: { nobody: ['#000000', '#ffffff'] } };
+      // A suit chosen when there still was a choice, or a team for another sport, changes nothing.
+      const odd: Dress = {
+        outfits: { [f.id]: 'briefs' },
+        teams: { nobody: ['#000000', '#ffffff'] },
+      };
       expect(dressed(f, odd)).toEqual(dressed(f, undefined));
     }
   });
@@ -104,7 +108,6 @@ describe('dressing a favorite', () => {
         listed.filter((c) => !drawn.includes(c)),
         f.id,
       ).toEqual([]);
-      for (const o of wears.outfits ?? []) expect(drawn).toContain(`"only":"${o.id}"`);
     }
   });
 
@@ -183,17 +186,24 @@ describe('dressing a favorite', () => {
     }
   });
 
-  it('puts on one outfit at a time', () => {
+  it('dresses a diver by the rules: a one-piece for her, nothing above the waist for him', () => {
     const diving = sheet('diving');
-    const shapes = (outfit?: string) =>
-      dressed(diving, outfit ? { outfits: { diving: outfit } } : undefined).pictures.stand
-        ?.shapes ?? [];
-    const [first, second] = (diving.wears.outfits ?? []).map((o) => o.id) as [string, string];
-    expect(shapes()).toEqual(shapes(first));
-    for (const o of [first, second]) {
-      expect(shapes(o).every((s) => s.only === undefined || s.only === o)).toBe(true);
-      expect(shapes(o).some((s) => s.only === o)).toBe(true);
-    }
+    const team = diving.wears.team?.flat().map((c) => c.toLowerCase()) ?? [];
+    /** How far down the diver the suit begins, standing with both arms up. */
+    const top = (dress: Dress) => {
+      const p = dressed(diving, dress).pictures.stand as FavoritePicture;
+      const suit = p.shapes.filter((s) => {
+        const paint = s.fill ?? '';
+        const colors = p.blends[paint]?.stops.map(([, c]) => c) ?? [paint];
+        return colors.some((c) => team.includes(c.toLowerCase()));
+      });
+      const ys = suit.flatMap((s) => (s.d.match(/-?[\d.]+/g) ?? []).filter((_, i) => i % 2));
+      return (Math.min(...ys.map(Number)) - p.box[1]) / p.box[3];
+    };
+    expect(top({ figure: 'female' })).toBeLessThan(0.42);
+    expect(top({ figure: 'male' })).toBeGreaterThan(0.5);
+    // Briefs chosen for her while that could still be chosen don't come back.
+    expect(top({ figure: 'female', outfits: { diving: 'briefs' } })).toBeLessThan(0.42);
   });
 
   it('is the same every time, and never changes the sheet itself', () => {

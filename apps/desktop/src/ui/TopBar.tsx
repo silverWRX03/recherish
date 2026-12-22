@@ -14,7 +14,7 @@ interface TopBarProps {
   look?: Look | undefined;
   /** What they love: the keepsake is drawn by it, all of it or part by part. */
   loves?: Loves | undefined;
-  /** How what they love is dressed: team colors, outfit and skin. */
+  /** How what they love is dressed: team colors, figure, hair and skin. */
   theirs?: TheirsProps | undefined;
 }
 

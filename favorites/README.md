@@ -24,7 +24,7 @@ turned away in plain words. The built-in ones get no special treatment.
 | `id`, `name`, `version`, `description` | Who it is; `name` is what the gear menu shows, in one to three words |
 | `license` | Its license and credits. Never shown in a keepsake (Decided #18) |
 | `colors` | Confetti, and the colors of the stage lights |
-| `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn; `outfits`, each with an `id`, a `name` and the `figure` it is meant for, if any. A shape marked `only` belongs to one outfit. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step. For people also (Decided #27): `hair`, its color, one lighter shade and how it is `worn` at first; and `figure`, the one drawn until someone chooses, in a sheet that can draw both. A shape marked with a `figure` is drawn only for that one |
+| `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step. For people also (Decided #27): `hair`, its color, one lighter shade and how it is `worn` at first; and `figure`, the one drawn until someone chooses, in a sheet that can draw both. A shape marked with a `figure` is drawn only for that one |
 | `chapterTurn` | `confetti` throws some as each part of the life begins; `none` is the default |
 | `ground` | Where it happens: the `surface` (`grass`, `boards`, `paper`, `clay` or `water`) and its two colors, mown `bands`, what lies `around` it (`stands`, `dark`, `open`), the `light`, and what is painted on it (`marks`): shapes at the ends, the middle or the corners, `lines` across it, `lanes` along it |
 | `line` | What it leaves behind: strokes side by side, each of them whole or broken up (`dash`, as stitches, keys or a fringe), how much they `hum` like plucked strings, and small `beads` that spring up beside it, or across it under each leap (`at`: `aside` or `leaps`, as hurdles do) |
@@ -68,12 +68,14 @@ A look can have a line of its own in the same format, for when nobody has said w
 
 ## Adding one
 
-1. Copy the nearest sheet and fill it in.
-2. Add it to `FAVORITES` in `packages/themes/src/index.ts`; the order there is the order in the menu.
-3. Watch it on the dev server with `?standins=60&movies=3&loves=<id>`, start to finish. Then dressed
-   differently, with a dark and a light skin: `&team=14532d,f4b92e&skin=8a4f2c&outfit=<id>`. Someone drawn also needs every
+1. For a sport, read its rules first: what is worn, by whom, and with what gear (Decided #28). Whoever is drawn
+   wears that, for each figure, and nothing in the menu can put them in something else.
+2. Copy the nearest sheet and fill it in.
+3. Add it to `FAVORITES` in `packages/themes/src/index.ts`; the order there is the order in the menu.
+4. Watch it on the dev server with `?standins=60&movies=3&loves=<id>`, start to finish. Then dressed
+   differently, with a dark and a light skin: `&team=14532d,f4b92e&skin=8a4f2c`. Someone drawn also needs every
    length of hair, and both figures: `&hair=long,dcb76c&figure=male`.
-4. `npm test` checks that it loads, and that every color in `wears` is really used.
+5. `npm test` checks that it loads, and that every color in `wears` is really used.
 
 If it needs something the engine can't do yet, add that to the engine as a choice any sheet can use, with a
 plain name, and never as a special case for one favorite.

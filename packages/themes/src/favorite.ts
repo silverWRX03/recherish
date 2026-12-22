@@ -65,8 +65,6 @@ export const Picture = z.strictObject({
         dash: z.array(z.number().positive()).max(6).optional(),
         /** Softened, for a shadow. */
         blur: z.number().min(0).max(80).optional(),
-        /** Drawn only in this one of the sheet's outfits. */
-        only: Name.optional(),
         /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
         figure: Figure.optional(),
         /**
@@ -219,21 +217,6 @@ export const FavoriteFile = z
           .optional(),
         /** For a sheet that can draw either figure: the one it draws until someone chooses. */
         figure: Figure.optional(),
-        /**
-         * What the people drawn can wear. Until someone chooses, they wear the first that is meant for
-         * their figure, or else the first.
-         */
-        outfits: z
-          .array(
-            z.strictObject({
-              id: Name,
-              name: z.string().min(1).max(24),
-              figure: Figure.optional(),
-            }),
-          )
-          .min(2)
-          .max(4)
-          .optional(),
       })
       .default({}),
     /** The colors of confetti, and of anything thrown up at the finish. */
@@ -430,7 +413,7 @@ export const FavoriteFile = z
     for (const d of [f.drawings.sign, ...f.drawings.big, ...f.drawings.small]) {
       need(d, f.drawings.set, ['drawings']);
     }
-    // Whichever figure and outfit is chosen, there is one head for the hair to go on.
+    // Whichever figure is chosen, there is one head for the hair to go on.
     const say = (message: string, name: string) =>
       ctx.addIssue({ code: 'custom', message, path: ['pictures', name] });
     for (const [name, p] of Object.entries(f.pictures)) {

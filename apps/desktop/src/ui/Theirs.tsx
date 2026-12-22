@@ -7,13 +7,12 @@ type Hair = NonNullable<Dress['hair']>;
 /** How the one drawn looks. It is one child, whatever they play, so this is chosen once for all. */
 export type Looks = Pick<Dress, 'skin' | 'hair' | 'figure'>;
 
-/** What they love, made to look like them: the team's colors, what they wear, and how they look. */
+/** What they love, made to look like them: the team's colors, and how they look. */
 export interface TheirsProps {
   /** Each favorite in the box that has something to choose, already dressed as it is now. */
-  items: { sheet: Favorite; outfit: string | undefined }[];
+  items: Favorite[];
   looks: Looks;
   onTeam: (id: string, colors: [string, string]) => void;
-  onOutfit: (id: string, outfit: string) => void;
   onSkin: (skin: string | undefined) => void;
   onHair: (change: Hair) => void;
   onFigure: (figure: 'female' | 'male') => void;
@@ -73,17 +72,17 @@ const FIGURES = [
 ] as const;
 
 export function Theirs(props: TheirsProps) {
-  const { items, looks, onTeam, onOutfit, onSkin, onHair, onFigure } = props;
+  const { items, looks, onTeam, onSkin, onHair, onFigure } = props;
   if (!items.length) return null;
   const { skin, hair } = looks;
   // What it is now, chosen or not, is what the first of them shows.
-  const worn = items.find((i) => i.sheet.wears.hair)?.sheet.wears.hair?.worn;
-  const figure = items.find((i) => i.sheet.wears.figure)?.sheet.wears.figure;
+  const worn = items.find((f) => f.wears.hair)?.wears.hair?.worn;
+  const figure = items.find((f) => f.wears.figure)?.wears.figure;
   return (
     <fieldset className="menu-group">
       <legend className="menu-heading">Make it theirs</legend>
-      {items.map(({ sheet, outfit }) => {
-        const { team, outfits } = sheet.wears;
+      {items.map((sheet) => {
+        const { team } = sheet.wears;
         return (
           <div key={sheet.id} className="theirs">
             <Preview sheet={sheet} />
@@ -94,14 +93,6 @@ export function Theirs(props: TheirsProps) {
                 <TeamColors
                   colors={[team[0][0] as string, team[1][0] as string]}
                   onChange={(colors) => onTeam(sheet.id, colors)}
-                />
-              ) : null}
-              {outfits ? (
-                <Words
-                  label="Suit"
-                  options={outfits.map((o) => [o.id, o.name] as const)}
-                  now={outfit}
-                  onPick={(id) => onOutfit(sheet.id, id)}
                 />
               ) : null}
             </div>
@@ -124,7 +115,7 @@ export function Theirs(props: TheirsProps) {
             </Swatches>
           </>
         ) : null}
-        {items.some((i) => i.sheet.wears.skin) ? (
+        {items.some((f) => f.wears.skin) ? (
           <Swatches
             label="Skin"
             options={[['Paper', undefined], ...SKIN]}
