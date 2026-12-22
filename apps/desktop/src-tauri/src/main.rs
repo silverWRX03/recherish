@@ -13,7 +13,7 @@ use tauri::Manager;
 fn main() {
     let mut app = tauri::Builder::default();
     // Two windows must never write the same box. Opening Recherish again shows the one already open.
-    if !window::testing() {
+    if !window::out_of_sight() {
         app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window(window::MAIN) {
                 let _ = w.unminimize();
