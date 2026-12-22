@@ -1,11 +1,34 @@
+# The Rust side of Recherish: the app's window and the libraries it leans on.
 [workspace]
 resolver = "3"
-members = ["crates/indexer"]
+members = ["apps/desktop/src-tauri", "crates/boxes", "crates/indexer"]
 
 [workspace.package]
+version = "0.0.0"
 edition = "2024"
+rust-version = "1.92"
 license = "GPL-3.0-or-later"
-rust-version = "1.89"
+repository = "https://github.com/silverWRX03/recherish"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# The parts of pedantic that catch real slips; the rest is taste.
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+map_unwrap_or = "warn"
+match_wildcard_for_single_variants = "warn"
+needless_pass_by_value = "warn"
+redundant_closure_for_method_calls = "warn"
+semicolon_if_nothing_returned = "warn"
+undocumented_unsafe_blocks = "warn"
+uninlined_format_args = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
 
 # Pictures are opened and shrunk by other people's libraries: without this, a test run would spend
 # minutes on work that takes seconds.

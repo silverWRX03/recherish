@@ -195,6 +195,7 @@ impl Walk<'_> {
         });
     }
 
+    #[allow(clippy::needless_pass_by_value)] // Each folder is walked by a job of its own, which has it.
     fn folder<'s>(&'s self, s: &rayon::Scope<'s>, dropped: usize, folder: PathBuf) {
         let Ok(entries) = fs::read_dir(&folder) else {
             self.closed.fetch_add(1, Relaxed);

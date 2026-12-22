@@ -11,6 +11,8 @@
 //! The files people drop are only ever opened for reading (invariant 3).
 
 #![deny(unsafe_code)]
+// The tests make their stand-ins with small numbers.
+#![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::cast_sign_loss))]
 
 mod add;
 mod camera;

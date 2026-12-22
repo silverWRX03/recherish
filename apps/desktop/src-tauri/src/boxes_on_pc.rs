@@ -1,0 +1,290 @@
+//! What the page may ask about boxes. Every box, photo and movie goes through [`Library`], which
+//! trusts no name the page sends.
+
+// Tauri hands commands what they ask for by value.
+#![allow(clippy::needless_pass_by_value)]
+
+use std::collections::HashMap;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+
+use boxes::{Bin, BoxId, BoxSummary, Error, Incoming, Library, OffsetDateTime, RecycleBin};
+use serde::Serialize;
+use tauri::ipc::{InvokeBody, Request};
+use tauri::{AppHandle, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::places::{Places, TEST_HOME};
+
+/// Set by the desktop tests, which can't click in Windows' own folder chooser: the folder it gives.
+const TEST_FOLDER: &str = "RECHERISH_TEST_FOLDER";
+
+pub struct Boxes {
+    places: Places,
+    library: RwLock<Arc<Library>>,
+    /// Photos and movies the page is sending over, piece by piece.
+    arriving: Mutex<HashMap<u32, Incoming>>,
+    next: AtomicU32,
+}
+
+impl Boxes {
+    pub fn new(places: Places) -> Self {
+        let library = library_in(&places);
+        library.sweep();
+        Self {
+            places,
+            library: RwLock::new(library),
+            arriving: Mutex::default(),
+            next: AtomicU32::new(1),
+        }
+    }
+
+    pub fn library(&self) -> Arc<Library> {
+        let library = self.library.read().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(&library)
+    }
+
+    fn arriving(&self) -> MutexGuard<'_, HashMap<u32, Incoming>> {
+        self.arriving.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn library_in(places: &Places) -> Arc<Library> {
+    let (home, others) = places.all();
+    Arc::new(Library::new(home, others))
+}
+
+/// Why something didn't work: a word the page can act on, and the whole story for the log.
+#[derive(Debug, Serialize)]
+pub struct Why {
+    kind: &'static str,
+    more: String,
+}
+
+impl From<Error> for Why {
+    fn from(e: Error) -> Self {
+        let kind = match e {
+            Error::NoRoom => "no room",
+            Error::Newer(_) => "newer",
+            Error::NotRecycled(_) => "not recycled",
+            Error::NoSuchBox | Error::NoSuchFile => "gone",
+            Error::AlreadyHere => "already here",
+            _ => "failed",
+        };
+        let more = e.to_string();
+        Self { kind, more }
+    }
+}
+
+impl Why {
+    fn asked_wrong(more: &str) -> Self {
+        Self {
+            kind: "failed",
+            more: more.to_owned(),
+        }
+    }
+}
+
+type Answer<T> = Result<T, Why>;
+
+/// The family's own clock, so that a day is their day.
+fn now() -> OffsetDateTime {
+    OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc())
+}
+
+#[derive(Serialize)]
+pub struct Shelf {
+    boxes: Vec<BoxSummary>,
+    /// How many box folders are there but can't be read.
+    unreadable: usize,
+}
+
+#[tauri::command(async)]
+pub fn list_boxes(state: State<'_, Boxes>) -> Shelf {
+    let shelf = state.library().list();
+    for u in &shelf.unreadable {
+        eprintln!("{}: {}", u.folder.display(), u.why);
+    }
+    Shelf {
+        boxes: shelf.boxes,
+        unreadable: shelf.unreadable.len(),
+    }
+}
+
+#[tauri::command(async)]
+pub fn make_box(text: &str, state: State<'_, Boxes>) -> Answer<()> {
+    state.library().create(text, now())?;
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct Opened {
+    text: String,
+    /// The box's own file was damaged or missing, and an earlier copy was opened (S7).
+    earlier: bool,
+}
+
+#[tauri::command(async)]
+pub fn open_box(id: &str, state: State<'_, Boxes>) -> Answer<Opened> {
+    let opened = state.library().open(BoxId::parse(id)?, now())?;
+    if let Some(earlier) = &opened.earlier {
+        eprintln!(
+            "opened the copy of {}: {:?}",
+            earlier.saved_at, earlier.problems
+        );
+    }
+    Ok(Opened {
+        text: opened.project_json,
+        earlier: opened.earlier.is_some(),
+    })
+}
+
+#[tauri::command(async)]
+pub fn save_box(id: &str, text: &str, state: State<'_, Boxes>) -> Answer<()> {
+    let saved = state.library().save(BoxId::parse(id)?, text, now())?;
+    if let boxes::Backup::Failed(why) = saved.backup {
+        eprintln!("saved, but without a backup: {why}");
+    }
+    Ok(())
+}
+
+/// Into the Recycle Bin, or with `for_good` past it.
+#[tauri::command(async)]
+pub fn throw_away(
+    id: &str,
+    for_good: bool,
+    window: WebviewWindow,
+    state: State<'_, Boxes>,
+) -> Answer<()> {
+    let id = BoxId::parse(id)?;
+    if for_good {
+        state.library().remove_for_good(id)?;
+    } else {
+        let window = window.hwnd().map_or(0, |h| h.0 as isize);
+        let bin: Box<dyn Bin> = match std::env::var_os(TEST_HOME) {
+            Some(home) => Box::new(TestBin(PathBuf::from(home).join("bin"))),
+            None => Box::new(RecycleBin { window }),
+        };
+        state.library().throw_away(id, bin.as_ref())?;
+    }
+    Ok(())
+}
+
+/// The desktop tests' bin: a folder of their own, so nothing of theirs ends up in a person's.
+struct TestBin(PathBuf);
+
+impl Bin for TestBin {
+    fn take(&self, folder: &Path) -> io::Result<()> {
+        std::fs::create_dir_all(&self.0)?;
+        let name = folder.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+        std::fs::rename(folder, self.0.join(name))
+    }
+}
+
+// ---- Photos and movies the page has -----------------------------------------------------------------
+// A movie can be gigabytes, so it comes in pieces: begin, add, add, finish.
+
+#[tauri::command(async)]
+pub fn begin_original(id: &str, state: State<'_, Boxes>) -> Answer<u32> {
+    let incoming = state.library().begin_original(BoxId::parse(id)?)?;
+    let ticket = state.next.fetch_add(1, Ordering::Relaxed);
+    state.arriving().insert(ticket, incoming);
+    Ok(ticket)
+}
+
+#[tauri::command(async)]
+pub fn add_to_original(request: Request<'_>, state: State<'_, Boxes>) -> Answer<()> {
+    let ticket = header(&request, "ticket")?
+        .parse()
+        .map_err(|_| Why::asked_wrong("not a ticket"))?;
+    // Taken out while it is written, so that others can arrive at the same time.
+    let Some(mut incoming) = state.arriving().remove(&ticket) else {
+        return Err(Why::asked_wrong("no such ticket"));
+    };
+    incoming.write_all(piece(&request)?).map_err(|e| Why {
+        kind: match e.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "no room",
+            _ => "failed",
+        },
+        more: e.to_string(),
+    })?;
+    state.arriving().insert(ticket, incoming);
+    Ok(())
+}
+
+/// With a name, the file is in the box. Without one it is let go, and nothing is left of it.
+#[tauri::command(async)]
+pub fn finish_original(ticket: u32, name: Option<&str>, state: State<'_, Boxes>) -> Answer<()> {
+    let Some(incoming) = state.arriving().remove(&ticket) else {
+        return Err(Why::asked_wrong("no such ticket"));
+    };
+    if let Some(name) = name {
+        incoming.finish_as(name)?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn put_small_copy(request: Request<'_>, state: State<'_, Boxes>) -> Answer<()> {
+    let id = BoxId::parse(header(&request, "box")?)?;
+    let name = header(&request, "name")?;
+    Ok(state.library().put_small_copy(id, name, piece(&request)?)?)
+}
+
+#[tauri::command(async)]
+pub fn has_small_copy(id: &str, name: &str, state: State<'_, Boxes>) -> Answer<bool> {
+    let small = state.library().small_copy(BoxId::parse(id)?, name)?;
+    Ok(small.is_some())
+}
+
+fn header<'a>(request: &'a Request<'_>, name: &str) -> Answer<&'a str> {
+    let value = request.headers().get(name).and_then(|v| v.to_str().ok());
+    value.ok_or_else(|| Why::asked_wrong("something is missing"))
+}
+
+fn piece<'a>(request: &'a Request<'_>) -> Answer<&'a [u8]> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => Ok(bytes),
+        InvokeBody::Json(_) => Err(Why::asked_wrong("not a file")),
+    }
+}
+
+// ---- Settings → Advanced ----------------------------------------------------------------------------
+
+#[tauri::command(async)]
+pub fn where_kept(state: State<'_, Boxes>) -> PathBuf {
+    state.places.all().0.boxes
+}
+
+/// Opens Windows' folder chooser. New boxes go in the folder picked there; nothing if none was.
+#[tauri::command(async)]
+pub fn keep_elsewhere(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, Boxes>,
+) -> Answer<Option<PathBuf>> {
+    let picked = if crate::window::testing() {
+        std::env::var_os(TEST_FOLDER).map(PathBuf::from)
+    } else {
+        let chooser = app.dialog().file().set_parent(&window);
+        chooser
+            .blocking_pick_folder()
+            .and_then(|f| f.into_path().ok())
+    };
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    state.places.choose(&picked).map_err(|e| Why {
+        kind: "failed",
+        more: e.to_string(),
+    })?;
+    let mut library = state
+        .library
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
+    *library = library_in(&state.places);
+    drop(library);
+    Ok(Some(where_kept(state)))
+}

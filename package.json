@@ -14,11 +14,13 @@
   "scripts": {
     "dev": "npm run dev -w @recherish/desktop",
     "build": "npm run build -w @recherish/desktop",
+    "build:app": "npm run tauri -w @recherish/desktop -- build --no-bundle",
     "build:keepsake": "npm run build -w @recherish/keepsake",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
+    "test:app": "playwright test -c playwright.app.config.ts",
     "check": "biome check .",
     "fix": "biome check --write .",
     "gen:schema": "node scripts/gen-schema.ts",

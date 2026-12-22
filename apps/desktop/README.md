@@ -1,9 +1,19 @@
 # apps/desktop — The Family Table
 
-The main Windows app. React + TypeScript + Vite frontend.
+The main app. React + TypeScript + Vite, in two forms:
 
-- **Phase 1:** runs in a plain browser (no Tauri yet) as the Family Table prototype.
-- **Phase 2:** `src-tauri/` gets added here (Tauri v2 shell, WebView2, FFmpeg/FFprobe sidecar via `externalBin`).
+- **In a browser** (`npm run dev`), for development and the browser tests (`e2e/`). Boxes are kept in the
+  browser's own storage.
+- **In its own window** (`src-tauri/`, Tauri 2): the same page in Edge's WebView2, with a little Rust around
+  it. `npm run build:app` makes `target/release/recherish.exe`; `npm run test:app` drives it (`e2e-app/`),
+  beyond the edge of the screen, so no window is seen. The page has no Tauri
+  permissions beyond our own few commands (`src-tauri/src/boxes_on_pc.rs`) and can't reach the internet.
+  Each box is a folder in `%USERPROFILE%\Recherish`; the small copies are in the app's own data folder.
+
+The screens don't know which of the two they are in: `src/app/keeper.ts` says what keeping boxes means,
+`inBrowser.ts` and `onPC.ts` do it.
+
+To keep what Rust builds off a small drive, set `CARGO_TARGET_DIR` (and `CARGO_HOME`) before building.
 
 Composes `packages/table`, `packages/engine`, `packages/schema`, `packages/themes`.
 UI must pass the UI Audit Gate (see `AGENTS.md`). The app's look and words come from

@@ -176,6 +176,41 @@ test('a photo picked up while the view is still moving stays under the hand', as
   expect(Math.hypot(still.x - held.x, still.y - held.y)).toBeLessThan(12);
 });
 
+test('the table never slips under the hand when something out of sight is reached for', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  await settle(page);
+  // Close to the first photos, the last ones lie far below the window.
+  const near = await photoOnTop(page, 0);
+  await page.mouse.move(near.x, near.y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
+  await settle(page);
+  // As the browser does by itself for a button that is clicked or tabbed to.
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll('.print, .print-tools button'))
+      e.scrollIntoView({ block: 'center', inline: 'center' });
+  });
+  const print = await photoOnTop(page, 0);
+  await page.mouse.move(print.x, print.y);
+  await page.mouse.down();
+  await page.mouse.move(print.x + 160, print.y + 90, { steps: 8 });
+  const b = await page.locator(`[data-node-id="${print.id}"]`).boundingBox();
+  await page.mouse.up();
+  if (!b) throw new Error('the photo is gone');
+  const held = { x: print.x + 160 - b.x, y: print.y + 90 - b.y };
+  expect(held.x / b.width).toBeGreaterThan(0);
+  expect(held.x / b.width).toBeLessThan(1);
+  expect(held.y / b.height).toBeGreaterThan(0);
+  expect(held.y / b.height).toBeLessThan(1);
+  const slipped = await page.evaluate(() =>
+    [...document.querySelectorAll('html, body, #root, .table, .table *')]
+      .filter((e) => e.scrollTop || e.scrollLeft)
+      .map((e) => `${e.className} ${e.scrollLeft},${e.scrollTop}`),
+  );
+  expect(slipped).toEqual([]);
+});
+
 test('a sideways photo is turned, and is turned the same way in Watch', async ({ page }) => {
   await openStandInBox(page, 40);
   // One that Watch stops at.

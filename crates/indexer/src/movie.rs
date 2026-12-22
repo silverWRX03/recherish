@@ -238,8 +238,8 @@ mod tests {
         }
     }
 
-    fn movie(header: Vec<u8>, tracks: &[Vec<u8>]) -> Vec<u8> {
-        boxed(b"moov", &[&header, &tracks.concat()])
+    fn movie(header: &[u8], tracks: &[Vec<u8>]) -> Vec<u8> {
+        boxed(b"moov", &[header, &tracks.concat()])
     }
 
     fn read(file: &[u8]) -> Option<MovieRecord> {
@@ -253,7 +253,7 @@ mod tests {
             (mvhd(FILMED, 90_000, 630_000, true), 7.0),
         ] {
             let record = read(&movie(
-                header,
+                &header,
                 &[track(b"vide", b"avc1"), track(b"soun", b"mp4a")],
             ))
             .unwrap();
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn plays_now_only_as_h264_with_aac_or_no_sound() {
         let plays = |tracks: &[Vec<u8>]| {
-            playable_now(&read(&movie(mvhd(FILMED, 600, 6000, false), tracks)).unwrap())
+            playable_now(&read(&movie(&mvhd(FILMED, 600, 6000, false), tracks)).unwrap())
         };
         assert!(plays(&[track(b"vide", b"avc1")]));
         assert!(plays(&[track(b"vide", b"avc3"), track(b"soun", b"mp4a")]));
@@ -292,7 +292,7 @@ mod tests {
             ahead,
             u64::MAX,
         ] {
-            let record = read(&movie(mvhd(created, 600, 6000, true), &[])).unwrap();
+            let record = read(&movie(&mvhd(created, 600, 6000, true), &[])).unwrap();
             assert_eq!(record.filmed_at, None, "{created}");
         }
     }
@@ -306,7 +306,7 @@ mod tests {
         file.extend(50_016u64.to_be_bytes());
         file.extend(vec![7; 50_000]);
         file.extend(movie(
-            mvhd(FILMED, 600, 25_500, false),
+            &mvhd(FILMED, 600, 25_500, false),
             &[track(b"vide", b"avc1")],
         ));
         assert_eq!(read(&file).unwrap().duration_sec, Some(42.5));
@@ -317,7 +317,7 @@ mod tests {
         let junk: Vec<u8> = (0..4000).map(|i| (i * 37 % 256) as u8).collect();
         assert_eq!(read(&junk), None);
         assert_eq!(read(&[]), None);
-        let whole = movie(mvhd(FILMED, 600, 6000, false), &[track(b"vide", b"avc1")]);
+        let whole = movie(&mvhd(FILMED, 600, 6000, false), &[track(b"vide", b"avc1")]);
         assert_eq!(read(&whole[..whole.len() - 30]), None);
         for at in 0..whole.len() {
             for v in [0, 1, 0xff] {

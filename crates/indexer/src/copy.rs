@@ -81,7 +81,7 @@ pub(crate) fn sizes_in(folder: &Path) -> HashSet<u64> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries
         .filter_map(|e| e.metadata().ok())
-        .filter(|m| m.is_file())
+        .filter(fs::Metadata::is_file)
         .map(|m| m.len())
         .collect()
 }

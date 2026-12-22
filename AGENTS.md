@@ -3,13 +3,14 @@
 Claude Code, Google Antigravity, Cursor and any other agent: read this before doing anything.
 Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decisions/README.md`.
 
-## Current stage: PHASE 1 (approved 2026-12-20)
+## Current stage: PHASE 2 (approved 2026-12-22)
 
-Build only what `docs/phases/phase-1.md` describes: the Family Table in a browser. Every later phase
-needs its own plan in `docs/phases/`, approved by the owner, before any of its code is written. No
-`Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved. Phase 1b (the keepsake in its own world,
-`docs/phases/phase-1b.md`) was approved 2026-12-20 and may be built too, and so was Phase 1c (a keepsake
-built around what they love, `docs/phases/phase-1c.md`), approved 2026-12-21.
+Build what `docs/phases/phase-2.md` describes: Recherish as a Windows app, with boxes as folders on the
+PC. Tauri, Rust and FFmpeg work is allowed from here on. Every later phase needs its own plan in
+`docs/phases/`, approved by the owner, before any of its code is written. Phase 1 (the Family Table in a
+browser), 1b (the keepsake in its own world) and 1c (a keepsake built around what they love) are built;
+their plans still say how those parts work, and the browser version stays for development and the tests.
+Nothing is published (no release, no installer to download) until the owner says so.
 
 ## Who this is for
 

@@ -4,4 +4,5 @@
 
 - Single source of truth for the manifest.
 - Generates a JSON Schema artifact that the Rust crates (and the MCP server) validate against.
+- Writes sample boxes beside it, good and broken, that both languages' tests check (`npm run gen:schema`).
 - Includes migration hooks for future schema versions.

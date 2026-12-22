@@ -379,6 +379,12 @@ function NoteFace({
   return <div className="note-face">{node.text}</div>;
 }
 
+/**
+ * Sent to the window when it is about to close: whatever is half written is handed over at once.
+ * (Not named after us: this file goes into keepsakes too, and our name never does. Decided #18.)
+ */
+export const SAVE_NOW = 'table:save-now';
+
 function BackFace({
   node,
   editable,
@@ -430,12 +436,18 @@ function BackFace({
     }, 700);
     return () => clearTimeout(id);
   }, [draft]);
-  useEffect(
-    () => () => {
-      if (pending.current) latest.current();
-    },
-    [],
-  );
+  useEffect(() => {
+    const now = () => {
+      if (!pending.current) return;
+      pending.current = false;
+      latest.current();
+    };
+    window.addEventListener(SAVE_NOW, now);
+    return () => {
+      window.removeEventListener(SAVE_NOW, now);
+      now();
+    };
+  }, []);
 
   if (!editable) {
     return (

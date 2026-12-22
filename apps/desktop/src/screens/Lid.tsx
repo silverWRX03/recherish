@@ -5,6 +5,7 @@
 import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
 import { useEffect, useMemo, useState } from 'react';
+import { keptOnPC } from '../app/storage.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
 import '../styles/boxes.css';
 
@@ -17,6 +18,14 @@ const OCCASIONS: { id: Occasion; label: string }[] = [
   { id: 'family_trip', label: 'Family trip' },
   { id: 'custom', label: 'Something else' },
 ];
+
+/** What the person is being asked about throwing the box away, and what becomes of it. */
+type Throwing = 'to the bin' | 'past the bin' | 'for good';
+const THROWN: Record<Throwing, string> = {
+  'to the bin': 'It goes to the Recycle Bin.',
+  'past the bin': 'The Recycle Bin can’t take it.',
+  'for good': 'What’s inside goes too.',
+};
 
 export function Lid({
   color,
@@ -33,14 +42,19 @@ export function Lid({
   done: string;
   onDone: (lid: LidWords) => Promise<unknown> | undefined;
   onCancel: () => void;
-  /** Offered on a box that is already there. */
-  onThrowAway?: () => void;
+  /**
+   * Offered on a box that is already there. False when the Recycle Bin can't take it, and they have
+   * to be asked again.
+   */
+  onThrowAway?: (forGood: boolean) => Promise<boolean>;
 }) {
   const [who, setWho] = useState(written ? joinNames(written.subjects) : '');
   const [birthday, setBirthday] = useState(written?.birthday ?? '');
   const [occasion, setOccasion] = useState<Occasion>(written?.occasion ?? 'graduation');
   const [busy, setBusy] = useState(false);
-  const [throwing, setThrowing] = useState(false);
+  // In the app a box goes to the Recycle Bin, where it can be had back. A browser has none.
+  const first: Throwing = keptOnPC ? 'to the bin' : 'for good';
+  const [throwing, setThrowing] = useState<Throwing | null>(null);
   const names = splitNames(who);
   const torn = useMemo(
     () => [...tornEdge(0x11d, 'left', 7), ...tornEdge(0x11d, 'right', 7)].join(', '),
@@ -52,6 +66,9 @@ export function Lid({
     setBusy(true);
     try {
       await onDone({ subjects: names, occasion, ...(birthday ? { birthday } : {}) });
+    } catch (err) {
+      // They have been told, and the lid is still in their hands.
+      console.error(err);
     } finally {
       setBusy(false);
     }
@@ -60,12 +77,18 @@ export function Lid({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (throwing) setThrowing(false);
+      if (throwing) setThrowing(null);
       else onCancel();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel, throwing]);
+
+  const throwIt = async () => {
+    const thrown = await onThrowAway?.(throwing !== 'to the bin');
+    if (thrown === false) setThrowing('past the bin');
+    else onCancel();
+  };
 
   const board = { backgroundColor: color, backgroundImage: `url(${cardboardTexture()})` };
 
@@ -81,13 +104,13 @@ export function Lid({
           aria-describedby="lid-ask-more"
         >
           <p id="lid-ask" className="lid-question">
-            Throw this box away for good?
+            {throwing === 'to the bin' ? 'Throw this box away?' : 'Throw this box away for good?'}
           </p>
           <p id="lid-ask-more" className="lid-more">
-            What’s inside goes too. Your own files stay.
+            {THROWN[throwing]} Your own files stay.
           </p>
           <div className="lid-actions">
-            <button type="button" className="button button--board" onClick={onThrowAway}>
+            <button type="button" className="button button--board" onClick={() => void throwIt()}>
               Throw away
             </button>
             <button
@@ -95,7 +118,7 @@ export function Lid({
               className="button button--ink"
               // biome-ignore lint/a11y/noAutofocus: the safe answer is the one under the finger.
               autoFocus
-              onClick={() => setThrowing(false)}
+              onClick={() => setThrowing(null)}
             >
               Keep it
             </button>
@@ -170,7 +193,7 @@ export function Lid({
             <button
               type="button"
               className="button button--board lid-throw"
-              onClick={() => setThrowing(true)}
+              onClick={() => setThrowing(first)}
             >
               Throw away
             </button>

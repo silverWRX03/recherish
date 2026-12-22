@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::io::{self, BufReader};
+use std::num::NonZero;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -242,7 +243,7 @@ impl Run<'_> {
 
 impl<'a> Adding<'a> {
     pub fn new(places: &'a Places, known: &'a HashSet<String>) -> Self {
-        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
         Adding {
             places,
             known,

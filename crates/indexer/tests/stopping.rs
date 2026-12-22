@@ -1,5 +1,7 @@
 //! Whatever goes wrong halfway, everything added so far is whole and nothing half made is left.
 
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small numbers, all of them.
+
 mod common;
 
 use std::collections::HashSet;

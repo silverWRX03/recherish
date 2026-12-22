@@ -1,0 +1,117 @@
+/**
+ * Boxes in the browser's private file area (OPFS), for development and the browser tests:
+ *
+ *   boxes/<projectId>/project.json            precious: the box itself
+ *   boxes/<projectId>/media/originals/<file>  precious: copied-in originals (Decided #10)
+ *   cache/<projectId>/<assetId>-<size>.jpg    rebuildable: thumbnails (S2)
+ */
+import { isLeftOut } from '@recherish/autobuilder';
+import { type Project, parseProject } from '@recherish/schema';
+import type { BoxSummary, Keeper } from './keeper.ts';
+
+const FILE = 'project.json';
+
+let rootPromise: Promise<FileSystemDirectoryHandle> | null = null;
+function root(): Promise<FileSystemDirectoryHandle> {
+  rootPromise ??= navigator.storage.getDirectory();
+  return rootPromise;
+}
+
+async function dir(path: string[], create = true): Promise<FileSystemDirectoryHandle> {
+  let d = await root();
+  for (const part of path) d = await d.getDirectoryHandle(part, { create });
+  return d;
+}
+
+/** Writes a whole file and swaps it in only when complete, so nothing ever sees half a file (S7). */
+async function writeFile(d: FileSystemDirectoryHandle, name: string, data: Blob | string) {
+  const fh = await d.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(data);
+  await w.close();
+}
+
+async function readFile(d: FileSystemDirectoryHandle, name: string): Promise<File> {
+  const fh = await d.getFileHandle(name);
+  return fh.getFile();
+}
+
+async function read(id: string): Promise<string> {
+  return (await readFile(await dir(['boxes', id], false), FILE)).text();
+}
+
+function summary(p: Project): BoxSummary {
+  const cover =
+    p.nodes.find((n) => n.kind === 'photo' && !isLeftOut(n)) ??
+    p.nodes.find((n) => n.kind === 'photo');
+  return {
+    id: p.projectId,
+    title: p.meta.title,
+    subjects: p.meta.subjects,
+    updatedAt: p.meta.updatedAt,
+    photoCount: p.assets.filter((a) => a.type === 'image').length,
+    coverAssetId: cover && cover.kind === 'photo' ? cover.assetId : undefined,
+    coverTurns: cover?.quarterTurns ?? 0,
+  };
+}
+
+const save = async (id: string, text: string) => writeFile(await dir(['boxes', id]), FILE, text);
+
+export const inBrowser: Keeper = {
+  async list() {
+    const boxes: BoxSummary[] = [];
+    let unreadable = 0;
+    for (const id of await names(['boxes'], 'directory')) {
+      try {
+        const result = parseProject(JSON.parse(await read(id)));
+        if (!result.ok) throw new Error(result.problems.join('\n'));
+        boxes.push(summary(result.project));
+      } catch (err) {
+        console.warn(`box ${id} could not be read`, err);
+        unreadable += 1;
+      }
+    }
+    boxes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { boxes, unreadable };
+  },
+  make: save,
+  open: async (id) => ({ text: await read(id), earlier: false }),
+  save,
+  /** The browser has no bin: it is always for good. */
+  async throwAway(id) {
+    await (await dir(['boxes'])).removeEntry(id, { recursive: true });
+    await (await dir(['cache'])).removeEntry(id, { recursive: true }).catch(() => undefined);
+  },
+  async putOriginal(id, name, data) {
+    await writeFile(await dir(['boxes', id, 'media', 'originals']), name, data);
+  },
+  original: async (id, name) => URL.createObjectURL(await fileIn(originals(id), name)),
+  async putSmallCopy(id, name, data) {
+    await writeFile(await dir(['cache', id]), name, data);
+  },
+  async smallCopy(id, name) {
+    try {
+      return URL.createObjectURL(await fileIn(['cache', id], name));
+    } catch {
+      return null;
+    }
+  },
+};
+
+// ---- For moving boxes out of here, into folders (onPC.ts) ----------------------------------------
+
+export const originals = (id: string) => ['boxes', id, 'media', 'originals'];
+export const smallCopies = (id: string) => ['cache', id];
+
+/** The files or folders in a folder. A folder that isn't there is an empty one. */
+export async function names(path: string[], kind: FileSystemHandleKind): Promise<string[]> {
+  const found: string[] = [];
+  const folder = await dir(path, false).catch(() => null);
+  if (!folder) return found;
+  for await (const [name, handle] of folder.entries()) if (handle.kind === kind) found.push(name);
+  return found;
+}
+
+export async function fileIn(path: string[], name: string): Promise<File> {
+  return readFile(await dir(path, false), name);
+}

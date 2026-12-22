@@ -94,32 +94,33 @@ pub(crate) fn when(camera: Option<Timestamp>, name: &str, modified: i64, clock: 
 pub fn date_from_name(name: &str, clock: &Clock) -> Option<Timestamp> {
     let name = name.as_bytes();
     let found = (0..name.len()).find_map(|at| written_at(name, at))?;
-    let [y, mo, d, h, mi, s] = found;
+    let (y, [mo, d, h, mi, s]) = found;
     // 31 February and friends have no date.
-    let day = civil::Date::new(y, mo as i8, d as i8).ok()?;
-    let at = clock.moment(day.at(h as i8, mi as i8, s as i8, 0))?;
+    let day = civil::Date::new(y, mo, d).ok()?;
+    let at = clock.moment(day.at(h, mi, s, 0))?;
     (!clock.is_ahead(at)).then_some(at)
 }
 
 /// A date starting exactly here, standing alone: no digit just before it or just after.
-fn written_at(name: &[u8], start: usize) -> Option<[i16; 6]> {
+fn written_at(name: &[u8], start: usize) -> Option<(i16, [i8; 5])> {
     let digit = |at: usize| name.get(at).is_some_and(u8::is_ascii_digit);
     if start > 0 && digit(start - 1) {
         return None;
     }
     let mut at = start;
     let y = number(name, &mut at, b"", 4, 1900..=2099)?;
-    let mo = number(name, &mut at, b"-_.", 2, 1..=12)?;
-    let d = number(name, &mut at, b"-_.", 2, 1..=31)?;
+    let mut two = |after, at_all| i8::try_from(number(name, &mut at, after, 2, at_all)?).ok();
+    let mo = two(b"-_.", 1..=12)?;
+    let d = two(b"-_.", 1..=31)?;
     let mut end = at;
-    let mut time = |after, most| number(name, &mut end, after, 2, 0..=most);
+    let mut time = |after, most| i8::try_from(number(name, &mut end, after, 2, 0..=most)?).ok();
     if let (Some(h), Some(mi), Some(s)) = (time(b"-_T ", 23), time(b"-_.:", 59), time(b"-_.:", 59))
         && !digit(end)
     {
-        return Some([y, mo, d, h, mi, s]);
+        return Some((y, [mo, d, h, mi, s]));
     }
     // With no time it is taken to be noon, so no time zone can move it to another day.
-    (!digit(at)).then_some([y, mo, d, 12, 0, 0])
+    (!digit(at)).then_some((y, [mo, d, 12, 0, 0]))
 }
 
 /// The number written at `at`, which may follow one of these marks, and moves `at` past it.
@@ -153,6 +154,7 @@ pub(crate) fn camera_moment(text: &str, clock: &Clock) -> Option<Timestamp> {
             part => {
                 let n: f64 = part.parse().ok()?;
                 // Numbers no camera would write are not dates.
+                #[allow(clippy::cast_possible_truncation)] // Cut to a whole number on purpose.
                 (n.abs() < 100_000.0).then_some(n as i64)
             }
         })

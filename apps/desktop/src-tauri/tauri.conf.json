@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Recherish",
+  "identifier": "org.recherish.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Recherish",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 640,
+        "minHeight": 480,
+        "maximized": true,
+        "center": true,
+        "theme": "Light",
+        "backgroundColor": "#1a110a",
+        "useHttpsScheme": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "capabilities": [],
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "img-src": "'self' blob: data: https://box.localhost",
+        "media-src": "'self' blob: https://box.localhost",
+        "worker-src": "'self' blob:",
+        "connect-src": "'self' blob: data: ipc: https://ipc.localhost https://box.localhost",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-src": "'none'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "category": "Photography",
+    "license": "GPL-3.0-or-later",
+    "resources": { "../../../LICENSE": "LICENSE.txt" },
+    "icon": ["icons/icon.ico"],
+    "shortDescription": "Photo and voice keepsakes for your family",
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
+}

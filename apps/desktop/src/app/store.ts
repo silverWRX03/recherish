@@ -5,13 +5,31 @@
 
 import type { Lid } from '@recherish/autobuilder';
 import { createProject, type Project } from '@recherish/schema';
-import type { Light } from '@recherish/table';
+import { type Light, SAVE_NOW } from '@recherish/table';
 import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
-import { type BoxSummary, keepSafe, listBoxes, loadBox, saveBox, throwAway } from './storage.ts';
+import { allSaved } from './onPC.ts';
+import {
+  type BoxSummary,
+  keepSafe,
+  keptOnPC,
+  listBoxes,
+  loadBox,
+  makeBox,
+  saveBox,
+  saved,
+  throwAway,
+  troubleOf,
+} from './storage.ts';
 
 enablePatches();
+
+declare global {
+  interface Window {
+    __recherishClosing?: () => void;
+  }
+}
 
 interface Step {
   label: string;
@@ -33,8 +51,11 @@ interface AppState {
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
   closeBox(): void;
-  /** Throws the open box away for good. Asked for twice before it gets here. */
-  throwAwayBox(): void;
+  /**
+   * Throws the open box away, once the person has said so: into the Recycle Bin, or with `forGood`
+   * past it. False when the bin can't take it, and they have to be asked again.
+   */
+  throwAwayBox(forGood: boolean): Promise<boolean>;
   commit(
     label: string,
     recipe: (draft: Draft<Project>) => Project | undefined,
@@ -48,6 +69,8 @@ interface AppState {
 
 const LIGHT_KEY = 'recherish.light';
 let listing = 0;
+/** Said once, not every time they come back to the boxes. */
+let unreadableBefore = 0;
 const HISTORY_LIMIT = 200;
 
 export const useApp = create<AppState>((set, get) => ({
@@ -61,8 +84,17 @@ export const useApp = create<AppState>((set, get) => ({
 
   async refreshBoxes() {
     const ask = ++listing;
-    const boxes = await listBoxes();
-    if (ask === listing) set({ boxes });
+    const { boxes, unreadable } = await listBoxes();
+    if (ask !== listing) return;
+    set({ boxes });
+    if (unreadable > unreadableBefore) {
+      get().setProblem(
+        unreadable === 1
+          ? 'One box can’t be opened just now.'
+          : 'Some boxes can’t be opened just now.',
+      );
+    }
+    unreadableBefore = unreadable;
   },
 
   async newBox(lid) {
@@ -78,7 +110,11 @@ export const useApp = create<AppState>((set, get) => ({
       })(),
       now: new Date().toISOString(),
     });
-    await saveBox(project);
+    await makeBox(project).catch((err) => {
+      const full = troubleOf(err) === 'no room';
+      get().setProblem(full ? 'This PC is full.' : 'The box could not be made.');
+      throw err;
+    });
     void keepSafe();
     set({ project, screen: 'table', past: [], future: [] });
     return project;
@@ -86,11 +122,17 @@ export const useApp = create<AppState>((set, get) => ({
 
   async openBox(id) {
     try {
-      const project = await loadBox(id);
+      const { project, earlier } = await loadBox(id);
       set({ project, screen: 'table', past: [], future: [] });
+      if (earlier) set({ problem: 'Opened an earlier copy of this box.' });
     } catch (err) {
       console.error(err);
-      set({ problem: 'This box could not be opened.' });
+      set({
+        problem:
+          troubleOf(err) === 'newer'
+            ? 'This box needs a newer Recherish.'
+            : 'This box could not be opened.',
+      });
     }
   },
 
@@ -98,22 +140,29 @@ export const useApp = create<AppState>((set, get) => ({
     const p = get().project;
     set({ project: null, screen: 'boxes', past: [], future: [] });
     // The box is saved before the shelf is read again (storage.ts keeps them in order).
-    if (p) void saveBox(p).catch(() => get().setProblem('Your last change could not be saved.'));
+    if (p) keep(p);
     void get().refreshBoxes();
   },
 
-  throwAwayBox() {
+  async throwAwayBox(forGood) {
     const p = get().project;
-    if (!p) return;
+    if (!p) return true;
     // Nothing may write it back: the last change is let go with it.
     clearTimeout(timer);
     unsaved = null;
-    void throwAway(p.projectId).catch((err) => {
+    try {
+      await throwAway(p.projectId, forGood);
+    } catch (err) {
       console.error(err);
+      // It is still here, and so is the last change.
+      keep(p);
+      if (troubleOf(err) === 'not recycled') return false;
       get().setProblem('This box could not be thrown away.');
-    });
+      return true;
+    }
     set({ project: null, screen: 'boxes', past: [], future: [] });
     void get().refreshBoxes();
+    return true;
   },
 
   commit(label, recipe, mergeKey) {
@@ -171,11 +220,20 @@ function flush() {
   clearTimeout(timer);
   const project = unsaved;
   unsaved = null;
-  if (project) {
-    saveBox(project).catch(() =>
-      useApp.getState().setProblem('Your last change could not be saved.'),
-    );
-  }
+  if (project) keep(project);
+}
+
+function keep(project: Project) {
+  saveBox(project).catch((err) => {
+    console.error(err);
+    useApp
+      .getState()
+      .setProblem(
+        troubleOf(err) === 'no room'
+          ? 'This PC is full. Your last change isn’t saved.'
+          : 'Your last change could not be saved.',
+      );
+  });
 }
 
 useApp.subscribe((state, prev) => {
@@ -186,8 +244,22 @@ useApp.subscribe((state, prev) => {
   timer = setTimeout(flush, 600);
 });
 
+/** Everything, a note still being written too. */
+function flushAll() {
+  window.dispatchEvent(new Event(SAVE_NOW));
+  flush();
+}
+
 // Leaving or hiding the window saves at once.
-addEventListener('pagehide', flush);
+addEventListener('pagehide', flushAll);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flush();
+  if (document.visibilityState === 'hidden') flushAll();
 });
+
+if (keptOnPC) {
+  // Closing the app: it waits for the last change (window.rs).
+  window.__recherishClosing = () => {
+    flushAll();
+    void saved().then(allSaved);
+  };
+}

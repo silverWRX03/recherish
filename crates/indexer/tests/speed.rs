@@ -4,6 +4,8 @@
 //! cargo test --release --test speed -- --ignored --nocapture
 //! ```
 
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small numbers, all of them.
+
 mod common;
 
 use std::collections::HashSet;

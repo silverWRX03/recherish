@@ -169,6 +169,7 @@ fn from_helper<'g>(
     })
 }
 
+#[allow(clippy::needless_pass_by_value)] // As `map_err` hands it over.
 fn why(error: ImageError) -> Why {
     match error {
         ImageError::Limits(_) => Why::TooLarge,
@@ -262,6 +263,7 @@ impl<'g> Open<'g> {
 /// JavaScript rounds.
 pub fn small_size(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
     let k = (f64::from(long_edge) / f64::from(width.max(height).max(1))).min(1.0);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Between 0 and `n`.
     let side = |n: u32| ((f64::from(n) * k + 0.5).floor() as u32).max(1);
     (side(width), side(height))
 }
@@ -302,6 +304,7 @@ fn from_bytes(gray: bool, width: u32, height: u32, bytes: Vec<u8>) -> Result<Dyn
 /// 8 bits, in color or gray. Clear parts turn black, as they do when a browser saves a JPEG.
 fn on_black(image: DynamicImage) -> DynamicImage {
     use DynamicImage::{ImageLuma8, ImageLuma16, ImageLumaA8, ImageLumaA16, ImageRgb8};
+    #[allow(clippy::cast_possible_truncation)] // 255 at the most.
     let over = |c: u8, a: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
     match image {
         ImageLuma8(_) | ImageRgb8(_) => image,

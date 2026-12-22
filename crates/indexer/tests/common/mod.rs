@@ -1,5 +1,6 @@
 //! Stand-ins for a family's folder, made here: never real photos.
 #![allow(dead_code)]
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small numbers, all of them.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, FileTimes};

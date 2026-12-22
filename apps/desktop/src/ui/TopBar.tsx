@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
+import { Advanced } from './Advanced.tsx';
 import { Theirs, type TheirsProps } from './Theirs.tsx';
 
 interface TopBarProps {
@@ -193,6 +195,7 @@ function Gear({
             ))}
           </fieldset>
         ) : null}
+        {keptOnPC ? <Advanced /> : null}
       </Popover>
     </div>
   );

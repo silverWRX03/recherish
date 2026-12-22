@@ -1,7 +1,7 @@
 # Phase 2 — Recherish on the PC
 
-**Status:** plan written 2026-12-21, waiting for the owner's approval. No Phase 2 code (no `Cargo.toml`,
-Tauri or FFmpeg) until then (AGENTS.md, "Current stage").
+**Status:** plan written 2026-12-21, approved by the owner 2026-12-22 (Decided #29). Being built, milestone by
+milestone. Nothing is published until the owner says so.
 **Checked 2026-12-21** against the running app, the code and Tauri's installer. Changed: where the cache
 lives (S2), choosing where boxes live (S3), photos with no real date ("Adding from the PC"), and who
 brings the music ("Not in Phase 2").
@@ -302,9 +302,9 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 | # | Milestone | You'll see |
 |---|---|---|
 | 2.0 | The app in its own window | Recherish installs, opens from the Start menu in its own window, and works as it does in the browser |
-| 2.1 | Boxes become folders | Each box is a folder on the PC. Pull the plug mid-save and the box is still there. Boxes made earlier come across. A box folder from a stick opens |
+| 2.1 | Boxes become folders | Each box is a folder on the PC. Pull the plug mid-save and the box is still there. Boxes made earlier come across |
 | 2.2 | Our own FFmpeg | — (checks: what's inside it, its licenses, its source published beside it) |
-| 2.3 | Adding from the PC | Drop a big folder: prints start landing within seconds, sideways photos stand up, scans come in. It says how much room it needs, and asks before downloading photos still in OneDrive |
+| 2.3 | Adding from the PC | Drop a big folder: prints start landing within seconds, sideways photos stand up, scans come in. A box folder from a stick opens. It says how much room it needs, and asks before downloading photos still in OneDrive |
 | 2.4 | iPhone photos | HEIC photos on the table like any other; a Live Photo is one print, not two |
 | 2.5 | Every home movie | Old camcorder and tape files, iPhone and Android movies all play on the table and in Watch, looking right |
 | 2.6 | The keepsake folder's movies | A keepsake folder with only each movie's part in it, and iPhone photos as ordinary photos |
@@ -323,17 +323,34 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   plays, the audit gate passes. On this PC the app starts off-screen and out of the taskbar, so no window
   appears; checking that this works is part of 2.0, and if it can't, those tests run only on GitHub.
 - **Measured:** installer size, and how long the app takes to open.
+- **As built (2026-12-22):** the window can't go below 640 pixels, and the whole top bar fits at that width.
+  The page has no Tauri permissions, no commands and no way to the internet; a test asks for all three. The
+  test window opens 400 pixels past the last screen, never takes the keyboard, and the app ends itself
+  rather than show a test window where a screen can see it. Two tests need a window in sight (Watch filling
+  the whole screen, and opening Recherish twice), so they run only on GitHub. The installer is 3.1 MB
+  (before FFmpeg), needs no administrator, and brings the license along as a file, not as a page to click
+  through. The boxes are on screen 1.3 to 2.2 seconds after opening it on this PC, while it was busy.
 
 ### 2.1 Boxes become folders
 - `crates/boxes`: box folders (S3), safe saves and backups (S7), the cache folder (S2), the schema check
-  (O9), dropping a box folder (S8), boxes made earlier come across.
+  (O9), boxes made earlier come across. (Dropping a box folder, S8, moved to 2.3 on 2026-12-22: the page
+  isn't told where a dropped folder is, and 2.3 brings Windows' own way of dropping. `crates/boxes` can
+  copy one in already.)
 - Settings → Advanced, new in the gear menu, with one thing in it: "Where boxes are kept" (S3).
 - The app's file server for the boxes and the cache.
 - **Tested in Rust:** a save cut off at any point leaves either the old box or the new one, never half
   (the test stops a save at every step); backups roll as described; a damaged file opens the newest good
   backup; the schema check accepts the sample boxes and rejects the broken ones that the Zod tests use.
-- **Tested in the app:** a box is made, filled, closed and opened again; a box folder copied elsewhere
-  opens with every photo and note; a movie is jumped to 80% through the file server.
+- **Tested in the app:** a box is made, filled, closed and opened again; a box folder renamed or copied by
+  hand opens; a movie is jumped to 80% through the file server.
+- **As built (2026-12-22):** the page saves through a few commands of ours and no others: list, make, open,
+  save and throw away a box, hand over a photo, and choose where boxes are kept. It never learns or names
+  a path except that last one, which it can only show. Photos and movies come to it from
+  `https://box.localhost`, an address inside the app that answers for files in a box and nothing else.
+  Closing the window hands over a note still being typed, waits for the last save (five seconds at most)
+  and then goes. A box thrown away goes to the Recycle Bin; if the bin can't take it (a drive without one),
+  the app says so and asks again. The browser version keeps boxes in the browser as before: the screens
+  don't know which of the two they are using (`keeper.ts`).
 
 ### 2.2 Our own FFmpeg
 - The build (L4) as a GitHub workflow, run when its recipe changes, published to Releases with its source.
@@ -343,6 +360,7 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 - **Measured:** its size, and the installer's size with it.
 
 ### 2.3 Adding from the PC
+- Dropping a box folder on the Boxes screen copies it in and opens it (S8, from 2.1).
 - `crates/indexer`: folders walked in parallel, copying with fingerprints, the date order, small copies
   with orientation and color profiles, TIFF scans, the space check (V6), cloud files (S4).
 - Movies the browser already plays (MP4 with H.264) are added as in 1.8, with their still and their own
@@ -405,15 +423,15 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   every new message is checked for jargon (no "HEIC", "FFmpeg" or "codec" on any default screen). The
   browser tests lean on helpers that only exist in development, so they stay in the browser; the desktop
   tests cover what only the app does.
-- **Licenses:** the npm check as today; `cargo-deny` checks every Rust library against the same list of
-  GPLv3-compatible licenses; the FFmpeg checks in L4.
+- **Licenses:** one script (`npm run license-check`) checks npm's packages and every Rust library that goes
+  into the app against the same list of GPLv3-compatible licenses; the FFmpeg checks in L4.
 - **Stand-in files only.** Every automated test uses files made by a script, plus your iPhone samples
   (listed in `fixtures/SOURCES.md` with their license). Real family photos stay in `fixtures/media/`,
   which git ignores.
 
 ## New dependencies (all GPLv3-compatible)
 
-Each is checked again when it's added; `cargo-deny` fails the build if a license isn't on the list.
+Each is checked again when it's added; the license check fails the build if a license isn't on the list.
 
 | What | Use | License |
 |---|---|---|
@@ -424,7 +442,6 @@ Each is checked again when it's added; `cargo-deny` fails the build if a license
 | jsonschema | the box file check (O9) | MIT |
 | windows-sys | free space, files still in the cloud, low priority | MIT or Apache-2.0 |
 | zip (stretch) | Google Photos and iCloud downloads | MIT |
-| cargo-deny (tool) | license check | MIT or Apache-2.0 |
 | FFmpeg (our build) | movies, HEIC, stills, cutting parts | GPL-3.0-or-later as built |
 | inside it: x264, zimg, dav1d | making H.264, HDR colors, AV1 movies | GPL-2.0-or-later, WTFPL, BSD-2-Clause |
 | libheif, libde265 (only if 2.4 needs them) | HEIC, if FFmpeg can't | LGPL-3.0 |
