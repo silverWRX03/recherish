@@ -163,6 +163,18 @@ A scan whose date is only the day it was scanned counts as undated (left open in
   piles. Anything picked or written on is always in, even past 240.
 - **One more word under a held print: "Show longer"**, which picks it. Press again to undo.
 
+*Built 2026-12-22.*
+- 2,000 photos and 60 movies make 5 to 8 minutes in every look. Of the 25 test lives, every one with 100 photos or
+  more comes out between 3 and 8.1 minutes; without that being asked for, two of about a hundred photos came to
+  2.3 and 2.7. So a story has at least 28 holds from 100 photos on, and fewer, step by step, down to 40 photos.
+- The slow looks have 42 holds, not 45, and 14 movies play in them, not 24. More came out over 8 minutes.
+- No part of three or more has over 45% of the holds.
+- A photo that is picked is held 2.5 seconds longer. It is also bigger on the page, for at least three in each
+  part. It stays picked when photos are added.
+- The camera's stops are kept in the box. One change by hand (a note, a photo left out) changes that stop only and
+  never shuffles the others; adding photos chooses afresh.
+- Which 240 are shown is chosen as the keepsake is laid out, so the box itself still holds every photo.
+
 ### 2.5f Sorting "Not sure when"
 
 *You'd see:* a hundred scans sorted in a few minutes, without zooming in and out. *All proposed:*

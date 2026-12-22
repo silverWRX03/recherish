@@ -10,6 +10,10 @@ type Print = Exclude<Node, { kind: 'note' }>;
 
 /** How many stops at prints a whole story has, about: five to eight minutes. */
 export const HOLDS = 60;
+/** A hundred prints are a story of three minutes at least. Forty or fewer are as short as they are. */
+const LEAST = 28;
+const leastFor = (prints: number) =>
+  Math.round(LEAST * Math.min(Math.max((prints - 40) / 60, 0), 1));
 /** How many home movies play. The others are in the keepsake too, as stills. */
 export const MOVIES = 24;
 /** Every part has at least this many, when it has as many prints. */
@@ -89,8 +93,11 @@ export function tells(n: Node): boolean {
 /** The stops shared out: by how full a part is, but half of them evenly, so a quiet year has its place. */
 function shares(parts: readonly { prints: number; wants: number }[]): number[] {
   const total = parts.reduce((n, p) => n + p.wants, 0);
-  if (total <= HOLDS) return parts.map((p) => p.wants);
   const all = parts.reduce((n, p) => n + p.prints, 0);
+  if (total <= HOLDS) {
+    const more = Math.max(1, leastFor(all) / total);
+    return parts.map((p) => Math.min(p.prints, Math.round(p.wants * more)));
+  }
   const most = parts.length > 2 ? MOST : 1;
   const counts = parts.map((p) => Math.min(p.wants, FEWEST));
   const weight = parts.map((p) => (1 / parts.length + p.prints / all) / 2);
