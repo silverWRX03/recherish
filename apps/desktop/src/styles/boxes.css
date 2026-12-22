@@ -479,7 +479,7 @@
 
 .lid {
   position: relative;
-  width: min(680px, 100%);
+  width: min(704px, 100%);
   padding: 40px 48px 30px;
   border-radius: 3px;
   display: flex;
@@ -587,7 +587,20 @@
   font-size: 15px;
   font-weight: 550;
   color: rgba(43, 32, 22, 0.88);
-  min-width: 110px;
+  min-width: 132px;
+}
+/*
+ * The dates. The lid keeps still while an occasion is chosen: without a date the room for one stays, and a
+ * second one makes the lid longer at the bottom only (it stands in the middle of the screen).
+ */
+.lid-days {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 40px;
+}
+.lid:has(.lid-days > :nth-child(2)) {
+  margin-bottom: -50px;
 }
 /* The words beside the choices sit level with the first line of them. */
 .lid-row:has(.lid-occasions) {

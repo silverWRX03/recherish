@@ -1,6 +1,7 @@
 /** Photos and movies made up for the tests: never anyone's real ones. */
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
+import type { Gray } from '../src/app/seeing.ts';
 
 export interface MadeUpFile {
   name: string;
@@ -186,6 +187,17 @@ export function zipped(name: string, files: MadeUpFile[]): MadeUpFile {
   return { name, mimeType: 'application/zip', buffer: Buffer.concat([...parts, ...list, end]) };
 }
 
+/** A gray picture, exactly as it was drawn. */
+export function grayPhoto(name: string, { width, height, light }: Gray): MadeUpFile {
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let i = 0; i < light.length; i++) {
+    const [x, y] = [i % width, Math.floor(i / width)];
+    const at = y * (width * 3 + 1) + 1 + x * 3;
+    rows.fill(light[i] as number, at, at + 3);
+  }
+  return { name, mimeType: 'image/png', buffer: packed(width, height, rows) };
+}
+
 /** A hill, a sky and a sun, in colors of their own. */
 function png(width: number, height: number, seed: number): Buffer {
   const hue = (k: number) => 90 + ((seed * 47 + k * 71) % 140);
@@ -200,6 +212,10 @@ function png(width: number, height: number, seed: number): Buffer {
         rows[at + k] = Math.round((light * 2 + hue(k + (hill ? 3 : 0))) / 3);
     }
   }
+  return packed(width, height, rows);
+}
+
+function packed(width: number, height: number, rows: Buffer): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);

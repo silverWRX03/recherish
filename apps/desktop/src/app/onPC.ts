@@ -101,6 +101,12 @@ export const onPC: Keeper = {
 export const whereKept = () => ask<string>('where_kept');
 /** Asks for another folder. Null when none was picked. */
 export const keepElsewhere = () => ask<string | null>('keep_elsewhere');
+/** The window fills its screen, or the TV's when the keepsake keeps playing and there is one. */
+export const fillScreenOnPC = (keep: boolean) => ask<void>('fill_screen', { keep });
+/** The window goes back to where it was, and how it was. */
+export const giveScreenBackOnPC = () => ask<void>('give_screen_back');
+/** Whether the PC and its screen may go to sleep. */
+export const stayAwakeOnPC = (on: boolean) => ask<boolean>('stay_awake', { on });
 /** The last change is on the disk: the window may close. */
 export const allSaved = () => ask<void>('all_saved');
 

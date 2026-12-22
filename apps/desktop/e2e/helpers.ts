@@ -90,6 +90,54 @@ export async function watchDuration(page: Page): Promise<number> {
   return page.evaluate(() => window.__recherishWatch?.duration ?? 0);
 }
 
+/** Everything seekTo decides, as drawn: the camera and each print's place, lift and turn. */
+export function frameState(page: Page) {
+  return page.evaluate(() => ({
+    camera: document.querySelector<HTMLElement>('.watch .table-world, .watch .show-world')?.style
+      .transform,
+    horizon: document.querySelector<HTMLElement>('.watch .table-horizon, .watch .show-horizon')
+      ?.style.opacity,
+    prints: [...document.querySelectorAll<HTMLElement>('.watch .print')].map((el) => [
+      el.dataset.nodeId,
+      el.style.transform,
+      el.closest<HTMLElement>('.show-print')?.style.transform,
+      el.style.getPropertyValue('--lift'),
+      el.querySelector<HTMLElement>('.print-card')?.style.transform,
+      el.querySelector('img')?.getAttribute('src'),
+    ]),
+  }));
+}
+
+/** Compares two screenshots inside the page: how many pixels changed, and by how much at most. */
+export function pixelDiff(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async ([one, two]) => {
+      const read = async (b64: string) => {
+        const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+        const bmp = await createImageBitmap(blob);
+        const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+        if (!ctx) throw new Error('no 2d context');
+        ctx.drawImage(bmp, 0, 0);
+        return ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+      };
+      const [x, y] = await Promise.all([read(one as string), read(two as string)]);
+      let changed = 0;
+      let largest = 0;
+      for (let i = 0; i < x.length; i += 4) {
+        const d = Math.max(
+          Math.abs((x[i] as number) - (y[i] as number)),
+          Math.abs((x[i + 1] as number) - (y[i + 1] as number)),
+          Math.abs((x[i + 2] as number) - (y[i + 2] as number)),
+        );
+        if (d > 0) changed++;
+        if (d > largest) largest = d;
+      }
+      return { changed, largest, total: x.length / 4 };
+    },
+    [a.toString('base64'), b.toString('base64')],
+  );
+}
+
 /** Every word a person can see or hear from a screen reader, plus the page title. */
 export async function surfaceText(page: Page): Promise<string> {
   return page.evaluate(() => {

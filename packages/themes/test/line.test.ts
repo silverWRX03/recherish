@@ -119,18 +119,20 @@ describe('favorites', () => {
 
 describe('a box with a whole life in it', () => {
   // It took most of a minute when every photo was held against every other. Nobody waits that long for Watch.
+  // It takes under a second here. GitHub's machines are sometimes seven times slower at everything.
+  const limit = process.env.CI ? 20_000 : 6000;
   it('is laid out in a few seconds, with nothing on top of anything else', () => {
     const box = lineBox(['Emma'], 1500, { movies: 20, favorite: 'soccer' });
     const from = performance.now();
     const laid = lay(box);
-    expect(performance.now() - from).toBeLessThan(6000);
+    expect(performance.now() - from).toBeLessThan(limit);
     const boxes = printBoxes(laid);
     expect(boxes.length).toBe(1520);
     const over = boxes.flatMap((a, i) =>
       boxes.slice(i + 1).flatMap((b) => (boxesTouch(a, b) ? [`${a.id} ${b.id}`] : [])),
     );
     expect(over).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("Celebration's own line", () => {
@@ -366,9 +368,22 @@ describe('a keepsake drawn as one line', () => {
         expect(foot?.when).toMatch(/^\d{4}$/);
       } else {
         expect(foot?.name).toBe('Emma');
-        expect(foot?.when).toMatch(/^Age \d+$/);
+        expect(foot?.when).toMatch(/^(Newborn|1 month|([2-9]|1[01]) months|Age [1-9]\d*)$/);
       }
     }
     expect(before).toBeGreaterThan(0);
+  });
+
+  it('counts nobody older than they became, and nobody’s age among a couple’s photos', () => {
+    const box = lineBox(['Emma'], 60, { favorite: 'soccer' });
+    const under = (meta: Partial<Project['meta']>) => {
+      const { line } = lay({ ...box, meta: { ...box.meta, ...meta } });
+      return line.feet.map(([, foot]) => foot);
+    };
+    const after = under({ occasion: 'memorial', until: '2020-05-13' });
+    expect(after).toContainEqual({ name: '', when: '2023' });
+    expect(after.map((f) => f.when)).toContain('Age 11');
+    expect(after.map((f) => f.when)).not.toContain('Age 13');
+    for (const f of under({ occasion: 'anniversary' })) expect(f.when).toMatch(/^(\d{4})?$/);
   });
 });

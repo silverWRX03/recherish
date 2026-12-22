@@ -231,6 +231,55 @@ test('Later, the way back, and Esc', async ({ page }) => {
   expect((await box(page)).pile(UNSURE)).toHaveLength(2);
 });
 
+test('a date written on the back while sorting: off it goes, and the next one comes', async ({
+  page,
+}) => {
+  await openStandInBox(page, 60, { undated: 4 });
+  const before = await box(page);
+  await begin(page);
+  const line = page.getByRole('textbox', { name: 'When was this?' });
+  const partOf = async (id: string) => {
+    const now = await box(page);
+    return before.parts.find((c) => c.groupId === now.pileOf(id))?.title;
+  };
+  /** Turned over, the date can be written at once: the numbers in it are no keys for the parts. */
+  const write = async (words: string) => {
+    const id = (await inHand(page)) as string;
+    await tool(page, 'Turn over').click();
+    await expect(line).toBeFocused();
+    await page.keyboard.type(words);
+    return id;
+  };
+
+  const first = await write('summer 2015');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => partOf(first)).toBe('School days');
+  await settle(page);
+  const second = await write('at grandma\u2019s');
+  expect(second).not.toBe(first);
+  // Nobody can tell from that when it was: the words stay, and it waits for later.
+  await page.keyboard.press('Enter');
+  await settle(page);
+  const third = await write('age 7');
+  expect([first, second]).not.toContain(third);
+  // Thought better of it: the part that is pressed counts.
+  await pill(page, 'Growing up').click();
+  await expect.poll(() => partOf(third)).toBe('Growing up');
+  await settle(page);
+  expect(await partOf(third)).toBe('Growing up');
+  const fourth = await write('2024');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => partOf(fourth)).toBe('These last years');
+  await settle(page);
+  // The one put off comes round again.
+  expect(await inHand(page)).toBe(second);
+
+  // One Undo for the date and the move, and that print is in the hand again.
+  await undo(page);
+  await expect.poll(async () => (await box(page)).pileOf(fourth)).toBe(UNSURE);
+  await expect.poll(() => inHand(page)).toBe(fourth);
+});
+
 test('twenty undated photos, dropped on the names, and all of it undone', async ({ page }) => {
   await openStandInBox(page, 60, { undated: 20 });
   const before = await box(page);

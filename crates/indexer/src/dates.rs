@@ -57,7 +57,7 @@ impl Clock {
     /// The moment as this clock showed it, with the offset beside it, exactly as `localTime` in the
     /// schema package writes it: `2008-12-31T20:00:00.000-06:00`. The first ten letters are the day
     /// it was for the family. In UTC that evening is already the next day, and the next year.
-    fn written(&self, at: Timestamp) -> String {
+    pub(crate) fn written(&self, at: Timestamp) -> String {
         let here = at.to_zoned_datetime(self.zone.clone());
         // Before the 1930s some places were seconds off the hour; an offset has no room for those.
         let behind: i32 = -here.offset().seconds();
@@ -68,6 +68,11 @@ impl Clock {
         format!("{wall}{sign}{hours:02}:{minutes:02}")
     }
 
+    /// The file's own date, if it has one.
+    pub(crate) fn file_date(modified: i64) -> Option<Timestamp> {
+        (modified > 0).then(|| Timestamp::from_millisecond(modified).ok())?
+    }
+
     /// True for anything more than a day ahead: a clock set wrong, or not a date at all.
     pub(crate) fn is_ahead(&self, at: Timestamp) -> bool {
         at.duration_since(self.now) > SignedDuration::from_hours(24)
@@ -75,9 +80,11 @@ impl Clock {
 }
 
 /// The cascade, from what is known of a file. `modified` is in milliseconds since 1970, and `note` is
-/// what Google Photos knew of it, if it came from there.
+/// what Google Photos knew of it, if it came from there. `scanned`: a scanner made it, so `camera` is
+/// only the day of the scan, which says no more than the file's own date.
 pub(crate) fn when(
     camera: Option<Timestamp>,
+    scanned: bool,
     name: &str,
     modified: i64,
     note: Option<Note>,
@@ -85,17 +92,21 @@ pub(crate) fn when(
 ) -> Taken {
     let note = note.unwrap_or_default();
     let known = note.taken.filter(|at| !clock.is_ahead(*at));
-    let file = || {
-        let own = || (modified > 0).then(|| Timestamp::from_millisecond(modified).ok())?;
-        known.or_else(own)
-    };
+    let own = Clock::file_date(modified);
+    let scan = camera.filter(|_| scanned);
+    // A scanner names its files by the day as well ("Scan_20240115"). Another day in the name of a scan is
+    // one that a person wrote there.
+    let same_day = |a: Timestamp, b: Timestamp| clock.written(a)[..10] == clock.written(b)[..10];
+    let of_the_scan =
+        |at: Timestamp| scanned && [scan, own].into_iter().flatten().any(|b| same_day(at, b));
+    let named = || date_from_name(name, clock).filter(|at| !of_the_scan(*at));
     let (at, date_source) = if let Some(at) = known.filter(|at| was_put_right(*at, camera, &note)) {
         (Some(at), DateSource::Manual)
-    } else if let Some(at) = camera {
+    } else if let Some(at) = camera.filter(|_| !scanned) {
         (Some(at), DateSource::Exif)
-    } else if let Some(at) = date_from_name(name, clock) {
+    } else if let Some(at) = named() {
         (Some(at), DateSource::Filename)
-    } else if let Some(at) = file() {
+    } else if let Some(at) = scan.or(known).or(own) {
         (Some(at), DateSource::FileDate)
     } else {
         (None, DateSource::Unknown)
@@ -366,7 +377,7 @@ mod tests {
         let camera = camera_moment("2014:09:02 08:15:00", &clock);
         let file = 1_577_836_800_000; // 1 January 2020
         let got = |camera, name, modified| {
-            let taken = when(camera, name, modified, None, &clock);
+            let taken = when(camera, false, name, modified, None, &clock);
             (taken.date_source, taken.captured_at.unwrap_or_default())
         };
         assert_eq!(
@@ -388,6 +399,31 @@ mod tests {
     }
 
     #[test]
+    fn a_scanner_only_knows_the_day_of_the_scan() {
+        let shared = include_str!("../../../fixtures/shared/tells.json");
+        let shared: serde_json::Value = serde_json::from_str(shared).unwrap();
+        let clock = chicago();
+        let at = |wall: &serde_json::Value| {
+            let wall: civil::DateTime = wall.as_str()?.parse().unwrap();
+            clock.moment(wall)
+        };
+        for file in shared["dates"].as_array().unwrap() {
+            let said = |key: &str| file[key].as_str().unwrap();
+            let taken = when(
+                at(&file["taken"]),
+                file["scanned"].as_bool().unwrap(),
+                said("name"),
+                at(&file["modified"]).unwrap().as_millisecond(),
+                None,
+                &clock,
+            );
+            let source = serde_json::to_value(taken.date_source).unwrap();
+            assert_eq!(source, file["source"], "{file}");
+            assert_eq!(&taken.captured_at.unwrap()[..10], said("day"), "{file}");
+        }
+    }
+
+    #[test]
     fn google_is_believed_where_only_the_person_can_have_said_it() {
         let clock = chicago();
         let at = |text: &str| text.parse::<Timestamp>().unwrap();
@@ -398,7 +434,7 @@ mod tests {
                 trashed: false,
             };
             let camera = camera.map(at);
-            let taken = when(camera, name, 1_577_836_800_000, Some(note), &clock);
+            let taken = when(camera, false, name, 1_577_836_800_000, Some(note), &clock);
             let day = taken.captured_at.unwrap()[..10].to_string();
             (taken.date_source, day)
         };

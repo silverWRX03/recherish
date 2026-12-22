@@ -2,8 +2,9 @@
  * Adding photos and movies to the box on the table: from files the browser was given, or straight
  * from the PC in the app. Both end the same way, with the new prints handed to the table.
  */
-import type { Asset, Project } from '@recherish/schema';
+import type { Project } from '@recherish/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Came } from '../app/bundles.ts';
 import { addFromPC, choose, letGo, onDrag } from '../app/fromPC.ts';
 import { type Importing, type ImportResult, importFiles, type Question } from '../app/importer.ts';
 import type { MediaCache } from '../app/media.ts';
@@ -35,7 +36,8 @@ export function useAdding(
   media: MediaCache,
   /** The table can't take anything just now: Watch is playing, or the lid is in their hands. */
   away: boolean,
-  onArrived: (assets: Asset[]) => void,
+  /** What was added, with the folder each was in and the year of its file: known only now. */
+  onArrived: (came: Came[]) => void,
 ): Adding {
   const setProblem = useApp((s) => s.setProblem);
   const [busy, setBusy] = useState(false);
@@ -74,7 +76,7 @@ export function useAdding(
           ask,
           stop: stop.signal,
         });
-        if (result.assets.length) onArrived(result.assets);
+        if (result.came.length) onArrived(result.came);
         const said = whatToSay(result);
         if (said) setProblem(said);
       } catch (err) {
@@ -154,6 +156,13 @@ export function useAdding(
 
 /** One gentle line, or none when everything went as it should. */
 function whatToSay(r: ImportResult): string | null {
+  const trouble = whatWentWrong(r);
+  if (!r.came.some((c) => c.asset.look?.screenshot)) return trouble;
+  const where = 'Screenshots are in Left out.';
+  return trouble ? `${trouble} ${where}` : where;
+}
+
+function whatWentWrong(r: ImportResult): string | null {
   if (r.ended === 'a box') return 'That’s a box. Go to Boxes and drop it there.';
   if (r.ended === 'no room') return 'Not enough room on this PC for these.';
   if (r.ended === 'diskFull') return 'This PC is full. Some of them didn’t fit.';
@@ -164,6 +173,6 @@ function whatToSay(r: ImportResult): string | null {
   if (r.notYet) return 'Some photos couldn’t be opened yet.';
   if (r.moviesNotYet) return 'Some movies couldn’t be opened.';
   if (r.closedFolders) return 'Windows wouldn’t open some of the folders.';
-  if (r.assets.length) return null;
+  if (r.came.length) return null;
   return r.duplicates ? 'These are already in the box.' : 'There are no photos in there.';
 }

@@ -355,6 +355,38 @@
   font-style: italic;
 }
 
+/* "When was this?": a faint line in the corner of the back, where people write the date. */
+.back-when {
+  flex: none;
+  align-self: flex-start;
+  width: 62%;
+  margin: 0;
+  padding: 0 0 2px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.3;
+  color: rgba(43, 36, 29, 0.82);
+}
+.back-face--editing .back-when {
+  border-bottom-color: rgba(43, 36, 29, 0.13);
+  cursor: text;
+  user-select: text;
+}
+.back-face--editing .back-when:hover {
+  border-bottom-color: rgba(43, 36, 29, 0.26);
+}
+.back-face--editing .back-when:focus-visible {
+  border-bottom-color: rgba(169, 82, 47, 0.6);
+  outline: none;
+}
+.back-when::placeholder {
+  color: rgba(43, 36, 29, 0.42);
+}
+
 .back-note {
   margin: 0;
   font-size: 21px;
@@ -380,6 +412,7 @@
 
 .back-input {
   flex: 1;
+  padding: 0;
   resize: none;
   border: none;
   outline: none;

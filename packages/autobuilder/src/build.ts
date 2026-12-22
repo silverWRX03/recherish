@@ -12,40 +12,29 @@ import {
   type Project,
   takenAt,
 } from '@recherish/schema';
+import type { Meta } from './dates.ts';
+import { type Bucket, partsFor } from './parts.ts';
 import {
-  AGE_BANDS,
   ASIDE_GAP,
   ASIDE_INSET,
-  ageAt,
-  agesOf,
   asideCard,
   asideSlot,
-  bandOf,
-  beforeTitle,
+  asideSlots,
   byName,
   CELL_H,
   CELL_W,
+  isAside,
   isLeftOut,
   LEFT_OUT,
   nodeId,
   ROW_GAP,
-  span,
   spread,
   UNSURE,
 } from './piles.ts';
 import { retell } from './retell.ts';
-import { follow, type Home, keptParts, straysOf } from './same.ts';
+import { byHandIn, follow, type Home, keptParts, straysOf } from './same.ts';
 import { withoutGhosts } from './whole.ts';
-
-/** One part of the story, before it is laid out. */
-export interface Bucket {
-  key: string;
-  title: string;
-  subtitle?: string;
-  startDate?: string;
-  endDate?: string;
-  assets: Asset[];
-}
+import { isOurs } from './words.ts';
 
 const CHAPTER_GAP = 640;
 const CARD_GAP = 120;
@@ -54,6 +43,8 @@ const SCREEN_ASPECT = 16 / 9;
 export interface BuildOptions {
   /** Lay everything out afresh, letting go of where prints were put by hand. */
   rearrange?: boolean;
+  /** What was on the lid when the piles were made, when it has just been written again. */
+  was?: Meta;
 }
 
 interface Place {
@@ -69,32 +60,53 @@ interface ChapterPlan {
   prints: Place[];
 }
 
-export function buildStory(project: Project, options: BuildOptions = {}): Project {
+/** The photos and movies in the story, and the parts their dates make. */
+function sorted(project: Project, { rearrange, was }: BuildOptions) {
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
-  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies.
+  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies. A picture
+  // of a screen starts there. Once it has a print, where that lies is the person's own business.
   const all = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
-  const media = all.filter((a) => !isLeftOut(existing.get(nodeId(a))));
-  const leftOut = all.filter((a) => isLeftOut(existing.get(nodeId(a))));
-  const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
+  const isOut = (a: Asset) => {
+    const print = existing.get(nodeId(a));
+    return print ? isLeftOut(print) : a.look?.screenshot === true;
+  };
+  const media = all.filter((a) => !isOut(a));
+  const leftOut = all.filter(isOut);
 
   // A date that is only the file's own counts as none: those prints wait in "Not sure when".
-  const dated = media.filter((a) => takenAt(a)).sort(byDate);
-  const undated = media.filter((a) => !takenAt(a)).sort(byName);
-  const name = project.meta.subjects[0] ?? '';
+  const known = goesByNames(project, media) ? [] : media.filter((a) => takenAt(a));
+  const dated = known.sort(byDate);
+  const undated = media.filter((a) => !dated.length || !takenAt(a)).sort(byName);
+  const buckets = dated.length
+    ? partsFor(dated, project.meta, rearrange ? undefined : byHandIn(project, was))
+    : chunkBuckets(undated);
+  return { existing, media, leftOut, loose: dated.length ? undated : [], buckets };
+}
 
-  let buckets: Bucket[];
-  let loose: Asset[] = [];
-  if (dated.length === 0) {
-    buckets = chunkBuckets(undated);
-  } else {
-    buckets = project.meta.birthday
-      ? ageBuckets(dated, project.meta.birthday, name)
-      : yearBuckets(dated);
-    loose = undated;
-  }
+/**
+ * A box told in the order of the files' names, because nothing in it had a date, stays that way until half
+ * of the photos have one. The first date written on a back mustn't send all the others to "Not sure when".
+ */
+function goesByNames(project: Project, media: readonly Asset[]): boolean {
+  if (!project.chapters.length || project.chapters.some((c) => c.startDate)) return false;
+  const known = media.filter((a) => takenAt(a));
+  const byCamera = known.some((a) => a.capturedAt && a.dateSource !== 'file_date');
+  return !byCamera && known.length * 2 < media.length;
+}
+
+/** The parts the photos in a box make by their dates, whatever lies where on the table. */
+export function partsByDate(project: Project, was: Meta = project.meta): Bucket[] {
+  return sorted(project, { was }).buckets;
+}
+
+export function buildStory(project: Project, options: BuildOptions = {}): Project {
+  const { was = project.meta } = options;
+  const { existing, media, leftOut, ...found } = sorted(project, options);
+  let { buckets, loose } = found;
+  const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
   // The parts change as photos come in. What was sorted by hand goes along with its part, and a part
   // nothing else would make any more stays for what was put in it.
-  const kept = options.rearrange ? [] : keptParts(project, buckets, media);
+  const kept = options.rearrange ? [] : keptParts(project, buckets, media, was);
   if (kept.length) {
     const taken = new Set(kept.flatMap((b) => b.assets));
     buckets = [
@@ -112,15 +124,15 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
 
   const keepPlaces = !options.rearrange;
   const layout = planPiles(buckets, project.seed);
-  const { homes, came } = follow(project, buckets);
+  const { homes, came } = follow(project, buckets, was);
   if (loose.length) homes.set(UNSURE, { groupId: UNSURE });
-  const strays = straysOf(project);
-  /** Where a print moved by hand stays: nowhere, when its pile has split and its date is in the other half. */
+  const strays = straysOf(project, was);
+  /** Where a print moved by hand stays: nowhere, when its own pile isn't where its date is any more. */
   const homeOf = (asset: Asset, fresh: Home): Home | undefined => {
     const old = existing.get(nodeId(asset));
     const home = keepPlaces && old?.pinned === true ? homes.get(old.groupId) : undefined;
-    const split = home && home.groupId !== old?.groupId && home.groupId !== fresh.groupId;
-    return split && !strays.has(nodeId(asset)) ? undefined : home;
+    const gone = home && home.groupId !== fresh.groupId && !isAside(old?.groupId ?? '');
+    return gone && !strays.has(nodeId(asset)) ? undefined : home;
   };
 
   buckets.forEach((b, i) => {
@@ -137,7 +149,8 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     const from = came.get(b.key);
     // Words a person wrote on the card stay; ours are always the right ones for the photos in it.
     const named = old ? (old.named ? old.title : undefined) : from?.title;
-    const subtitle = old?.subtitle ?? from?.subtitle ?? b.subtitle;
+    const written = [old?.subtitle, from?.subtitle].find((words) => words && !isOurs(words));
+    const subtitle = written ?? b.subtitle;
     const favoriteId = old ? old.favoriteId : from?.favoriteId;
     chapters.push({
       id: chapterId,
@@ -217,11 +230,17 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       },
     });
     nodes.push(asideCard(LEFT_OUT));
-    leftOut.forEach((asset, k) => {
-      const old = existing.get(nodeId(asset)) as Node;
-      const slot = asideSlot(k, r);
-      nodes.push(keepPlaces ? old : { ...old, transform: slot });
-    });
+    const lying = leftOut.flatMap((a) => existing.get(nodeId(a)) ?? []);
+    const slots = asideSlots(keepPlaces ? lying.map((n) => n.transform) : [], r);
+    for (const asset of leftOut) {
+      const old = existing.get(nodeId(asset));
+      if (old && keepPlaces) nodes.push(old);
+      else {
+        const transform = slots.next().value;
+        const fresh = { groupId: LEFT_OUT, transform };
+        nodes.push(old ? { ...old, transform } : keepHandWork(undefined, asset, fresh, undefined));
+      }
+    }
   }
 
   return retell(withoutGhosts({ ...project, groups, chapters, nodes }, oldChapters));
@@ -376,82 +395,6 @@ function keepHandWork(
     assetId: asset.id,
     ...(old?.kind === 'photo' && old.focal ? { focal: old.focal } : {}),
   };
-}
-
-function ageBuckets(dated: Asset[], birthday: string, name: string): Bucket[] {
-  const before: Asset[] = [];
-  const bands = AGE_BANDS.map((b) => ({ ...b, assets: [] as Asset[], maxAge: b.from }));
-  for (const a of dated) {
-    const age = ageAt(birthday, takenAt(a) as string);
-    if (age < 0) {
-      before.push(a);
-      continue;
-    }
-    const { key } = bandOf(age);
-    const band = bands.find((b) => b.key === key) as (typeof bands)[number];
-    band.assets.push(a);
-    band.maxAge = Math.max(band.maxAge, age);
-  }
-  const out: Bucket[] = [];
-  if (before.length) {
-    out.push({
-      key: 'before',
-      title: beforeTitle(name),
-      ...span(before),
-      assets: before,
-    });
-  }
-  for (const b of bands) {
-    if (!b.assets.length) continue;
-    out.push({
-      key: b.key,
-      title: b.title,
-      subtitle: agesOf(b, b.maxAge),
-      ...span(b.assets),
-      assets: b.assets,
-    });
-  }
-  return out;
-}
-
-function yearBuckets(dated: Asset[]): Bucket[] {
-  const byYear = new Map<number, Asset[]>();
-  for (const a of dated) {
-    const y = Number((takenAt(a) as string).slice(0, 4));
-    byYear.set(y, [...(byYear.get(y) ?? []), a]);
-  }
-  const years = [...byYear.keys()].sort((a, b) => a - b);
-  const n = dated.length;
-  const k = n < 12 ? 1 : Math.min(6, Math.max(2, Math.round(n / 45)), years.length);
-  const out: Bucket[] = [];
-  let current: number[] = [];
-  let count = 0;
-  let made = 0;
-  years.forEach((y, i) => {
-    current.push(y);
-    count += byYear.get(y)?.length ?? 0;
-    const left = years.length - i - 1;
-    const groupsAfterThis = k - made - 1;
-    const target = ((made + 1) * n) / k;
-    // Close on the last year; when every remaining group needs one of the remaining years; or when
-    // this group has its share (unless it's the last group, which takes the rest).
-    const close =
-      left === 0 || left === groupsAfterThis || (count >= target && groupsAfterThis > 0);
-    if (close) {
-      const first = current[0] as number;
-      const last = current.at(-1) as number;
-      const assets = current.flatMap((yy) => byYear.get(yy) ?? []);
-      out.push({
-        key: `years-${first}-${last}`,
-        title: first === last ? `${first}` : `${first} to ${last}`,
-        ...span(assets),
-        assets,
-      });
-      made += 1;
-      current = [];
-    }
-  });
-  return out;
 }
 
 const WORDS = ['one', 'two', 'three', 'four', 'five', 'six'];

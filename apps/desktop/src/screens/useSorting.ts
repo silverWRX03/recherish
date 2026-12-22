@@ -109,7 +109,7 @@ export function useSorting(table: TableHands) {
       const following = nextAfter(was, id);
       if (following) {
         now.current = { ...now.current, one: following };
-        pickUp(following, { next: true });
+        pickUp(following, { at: placeAll(next).get(following), next: true });
         return;
       }
       const left = printsIn(next, UNSURE);
@@ -174,6 +174,16 @@ export function useSorting(table: TableHands) {
     round.current.later.add(id);
     goOn(p, id, p);
   }, [goOn, letGo]);
+
+  /** Its date was written, and it has gone to its place; when nobody can tell from it, it waits for later. */
+  const onDated = useCallback(
+    (was: Project, id: string, next: Project) => {
+      if (next === was) round.current.later.add(id);
+      else round.current.sorted = true;
+      goOn(was, id, next);
+    },
+    [goOn],
+  );
 
   /** Back to the one before, to look again. */
   const before = useCallback(() => {
@@ -457,6 +467,7 @@ export function useSorting(table: TableHands) {
     onSlip,
     onOver,
     onDrop,
+    onDated,
     onKey,
   };
 }

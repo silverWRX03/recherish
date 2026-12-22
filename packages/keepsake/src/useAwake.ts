@@ -1,9 +1,18 @@
 import { useEffect } from 'react';
 
+/** Keeps the PC awake, or lets it rest again. The app asks Windows; a page by itself asks the browser. */
+export type StayAwake = (on: boolean) => void;
+
 /** While the story plays nobody touches the mouse: the screen must not dim or go to sleep. */
-export function useAwake(on: boolean) {
+export function useAwake(on: boolean, stayAwake?: StayAwake) {
   useEffect(() => {
-    if (!on || !navigator.wakeLock) return;
+    if (!on || !stayAwake) return;
+    stayAwake(true);
+    return () => stayAwake(false);
+  }, [on, stayAwake]);
+
+  useEffect(() => {
+    if (!on || stayAwake || !navigator.wakeLock) return;
     let over = false;
     let lock: WakeLockSentinel | undefined;
     const hold = async () => {
@@ -25,5 +34,5 @@ export function useAwake(on: boolean) {
       document.removeEventListener('visibilitychange', again);
       void lock?.release();
     };
-  }, [on]);
+  }, [on, stayAwake]);
 }

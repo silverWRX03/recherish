@@ -3,8 +3,9 @@
  * tried and tested without anyone's real family photos. Open the app with `?standins=240`, and add
  * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
  * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
- * `&name=Jackson` another made-up name. `&undated=40` makes that many old scans nobody dated instead of
- * six, and `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
+ * `&name=Jackson` another made-up name. `&life=work` is a working life, `&life=baby` a first year, and so
+ * on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
+ * `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
  *
  * They follow a made-up child, Emma, from before she was born to 18 (`scenes.ts`): she grows taller
  * from photo to photo, birthdays have a cake with the right number of candles, and a few backs carry
@@ -17,6 +18,7 @@ import { arrangeStory } from '../app/letters.ts';
 import { useApp } from '../app/store.ts';
 import { PH, PW } from './people.ts';
 import { type Child, SCENES, type Scene, type SceneName } from './scenes.ts';
+import { momentsOf, standInLife } from './standInLives.ts';
 
 export const STAND_IN_BIRTHDAY = '2008-05-12';
 const FLAG = 'recherish.standins.done';
@@ -34,6 +36,11 @@ export function useStandInBox() {
     if (!standInCount() || screen !== 'boxes' || sessionStorage.getItem(FLAG)) return;
     sessionStorage.setItem(FLAG, 'box');
     const name = new URLSearchParams(location.search).get('name') ?? 'Emma';
+    const life = standInLife();
+    if (life) {
+      void newBox(life.lid);
+      return;
+    }
     void newBox({
       subjects: name.split('&').map((q) => q.trim()),
       occasion: 'graduation',
@@ -163,6 +170,18 @@ interface Shot {
 }
 
 function plan(n: number): Shot[] {
+  const life = standInLife();
+  if (life) {
+    return momentsOf(life, n).map(({ date, age }) => {
+      const month = date.getMonth();
+      const summer = month >= 5 && month <= 7;
+      return {
+        date,
+        age,
+        kind: age < 0 ? 'before' : summer ? 'beach' : month < 2 ? 'snow' : 'home',
+      };
+    });
+  }
   const r = rng(2008, 'stand-in plan');
   const birth = new Date(2008, 4, 12);
   const shots: Shot[] = [];
