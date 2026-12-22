@@ -18,14 +18,15 @@ export interface Playback {
  * The player's clock. It only ever feeds `t` into seekTo: every picture comes from the engine, so
  * the screen, the TV video and the keepsake folder show exactly the same frames (invariant 1).
  *
- * `ready` says whether everything due at this moment can be shown, such as a home movie whose part
- * is on. While it can't, the clock stands still and carries on from the same moment once it can,
- * rather than skipping it. Waiting only holds `t` back: it never changes what any `t` looks like.
+ * `holdAt` is asked before each step: the moment, from the one shown to the next, where something due
+ * can't be shown yet, such as a home movie whose part begins; null when there is none. The clock
+ * stands still on that very moment and carries on from it, so however slow the PC is, nothing is
+ * skipped. Waiting only holds `t` back: it never changes what any `t` looks like.
  */
 export function usePlayback(
   duration: number,
   autoplay = true,
-  ready?: (t: number) => boolean,
+  holdAt?: (from: number, to: number) => number | null,
 ): Playback {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(autoplay);
@@ -35,8 +36,8 @@ export function usePlayback(
   const running = useRef(autoplay);
   const tNow = useRef(0);
   tNow.current = t;
-  const isReady = useRef(ready);
-  isReady.current = ready;
+  const holds = useRef(holdAt);
+  holds.current = holdAt;
 
   useEffect(() => {
     running.current = playing;
@@ -49,9 +50,14 @@ export function usePlayback(
     let held = false;
     const tick = (now: number) => {
       if (!running.current) return;
-      if (isReady.current && !isReady.current(tNow.current)) {
-        // Hold this moment; carry on from it, not from where the clock would have got to.
-        clock.current = { startedAt: now, from: tNow.current };
+      const next = clock.current.from + (now - clock.current.startedAt) / 1000;
+      const at = Math.min(Math.max(next, tNow.current), duration);
+      const hold = holds.current?.(tNow.current, at) ?? null;
+      if (hold !== null) {
+        // Hold that moment; carry on from it, not from where the clock would have got to.
+        clock.current = { startedAt: now, from: hold };
+        tNow.current = hold;
+        setT(hold);
         if (!held) {
           held = true;
           setWaiting(true);
@@ -63,8 +69,6 @@ export function usePlayback(
         held = false;
         setWaiting(false);
       }
-      const next = clock.current.from + (now - clock.current.startedAt) / 1000;
-      const at = Math.min(next, duration);
       tNow.current = at;
       setT(at);
       if (next < duration) raf = requestAnimationFrame(tick);

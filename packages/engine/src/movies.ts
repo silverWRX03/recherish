@@ -82,6 +82,26 @@ export interface MovieState {
   playing: boolean;
 }
 
+/**
+ * The first moment from `from` to `to` that a movie which isn't ready would have played at, or null
+ * when the story can go on to `to`. `waits` says whether a movie isn't ready to play from a time in
+ * it. The story holds on that very moment, so nothing is skipped however far apart its pictures are.
+ */
+export function holdForMovie(
+  windows: readonly MovieWindow[],
+  from: number,
+  to: number,
+  waits: (nodeId: string, time: number) => boolean,
+): number | null {
+  let hold: number | null = null;
+  for (const w of windows) {
+    const at = Math.max(w.start, from);
+    if (at > to || at >= w.end || (hold !== null && at >= hold)) continue;
+    if (waits(w.nodeId, w.from + clamp(at - w.start, 0, w.to - w.from))) hold = at;
+  }
+  return hold;
+}
+
 /** Every movie shown at `t`, by print. Pure: the same windows and `t` give the same answer. */
 export function moviesAt(
   windows: readonly MovieWindow[],
