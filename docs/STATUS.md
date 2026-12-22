@@ -16,8 +16,8 @@ color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, w
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
 #14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
-the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), and 2.6, the keepsake
-folder's movies (PR #19). The owner's feel check with real
+the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2.6, the keepsake
+folder's movies (PR #19), and 2.7, zip downloads (PR #20). The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -43,11 +43,11 @@ photos and home movies is still to come, and can happen in the app.
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Six are built and in review, each on top of the one
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Seven are built and in review, each on top of the one
 before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
 `phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), 2.5, every home movie, on
-`phase-2.5-movies` (PR #18), and 2.6, the keepsake folder's movies, on
-`phase-2.6-keepsake-folder` (PR #19). 2.4 waits for the owner's iPhone photos (below).
+`phase-2.5-movies` (PR #18), 2.6, the keepsake folder's movies, on
+`phase-2.6-keepsake-folder` (PR #19), and 2.7, zip downloads, on `phase-2.7-zips` (PR #20). 2.4 waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
@@ -81,8 +81,8 @@ before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR 
 
 ## Rough edges we know about
 
-- Adding from the PC has been tried with made-up files only. Real OneDrive and Google Drive folders, and a
-  folder dragged from Explorer on this PC, are part of the feel check.
+- Adding from the PC has been tried with made-up files only. Real OneDrive and Google Drive folders, a real
+  download from Google Photos or iCloud.com, and a folder dragged from Explorer on this PC, are part of the feel check.
 - The browser tests' stand-in movies are recorded in the page. Once, on a PC also busy with two Rust builds,
   that recording never finished and `movies.spec.ts` gave up waiting; it passed on its own twice after.
 - A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what

@@ -191,8 +191,9 @@ export interface BoxFile {
     id: string;
     path: string;
     contentHash: string;
-    originalFilename?: string;
+    originalName?: string;
     capturedAt?: string;
+    dateSource?: string;
     width?: number;
     height?: number;
     durationSec?: number;

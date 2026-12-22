@@ -9,10 +9,11 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 /// each line. It is read each time, so a test can choose one thing after another.
 const TEST_PICKS: &str = "RECHERISH_TEST_PICKS";
 
-/// What the chooser for photos shows. Everything the app knows, and what it will say "not yet" to.
+/// What the chooser for photos shows. Everything the app knows, what it will say "not yet" to, and
+/// downloads, which are looked into like folders.
 const PHOTOS_AND_MOVIES: &[&str] = &[
     "jpg", "jpeg", "jfif", "png", "webp", "gif", "avif", "bmp", "tif", "tiff", "heic", "heif",
-    "mp4", "m4v", "mov", "avi", "mts", "m2ts", "3gp", "wmv", "mpg", "mpeg", "mkv", "dv",
+    "mp4", "m4v", "mov", "avi", "mts", "m2ts", "3gp", "wmv", "mpg", "mpeg", "mkv", "dv", "zip",
 ];
 
 #[derive(Clone, Copy)]

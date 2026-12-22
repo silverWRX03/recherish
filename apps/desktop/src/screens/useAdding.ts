@@ -159,6 +159,7 @@ function whatToSay(r: ImportResult): string | null {
   if (r.ended === 'diskFull') return 'This PC is full. Some of them didn’t fit.';
   if (r.ended === 'cantWrite') return 'Some of them couldn’t be saved. Try again?';
   if (r.ended === 'stopped') return null;
+  if (r.closedZips) return 'A download couldn’t be opened. Download it again?';
   if (r.notYet && r.moviesNotYet) return 'Some photos and movies couldn’t be opened.';
   if (r.notYet) return 'Some photos couldn’t be opened yet.';
   if (r.moviesNotYet) return 'Some movies couldn’t be opened.';

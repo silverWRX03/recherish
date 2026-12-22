@@ -4,7 +4,8 @@
 //! small copies, the same dates and the same counts, so a box looks the same whichever way a photo
 //! came in. Movies come in more kinds here than a browser can play. In order:
 //!
-//! 1. [`look`] walks what was dropped and sorts it out. Nothing still online is opened.
+//! 1. [`look`] walks what was dropped and sorts it out. A zip is looked into like a folder. Nothing
+//!    still online is opened.
 //! 2. [`check_room`] says whether it will fit, before anything is copied (V6).
 //! 3. [`Adding::add`] copies, fingerprints, dates and shrinks, many files at once.
 //!
@@ -24,8 +25,10 @@ mod gate;
 mod kinds;
 mod look;
 mod movie;
+mod notes;
 mod pictures;
 mod room;
+mod source;
 mod windows;
 
 pub use add::{
@@ -35,7 +38,7 @@ pub use add::{
 pub use bare::bare_jpeg;
 pub use dates::{Clock, DateSource, Taken, date_from_name};
 pub use kinds::Kind;
-pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look};
+pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look, look_and_download};
 pub use movie::{MovieRecord, playable_now, read_movie, still_moment};
 pub use pictures::{Picture, THUMB_SIZES, small_size, thumb_name, working_name};
 pub use room::{Disk, DriveRoom, NewFile, Room, check_room};

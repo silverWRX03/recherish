@@ -324,11 +324,19 @@ from the empty table and the gear menu, never the top bar.
 downloads can come in several. Add Photos takes zip files directly and unpacks them into the box, so
 nobody needs to know how to unzip.
 
-*Decided 2026-12-22 (#29), as proposed in phase-2.md:* stretch milestone 2.7.
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* stretch milestone 2.7. *Built in 2.7:* each photo goes
+straight from the zip into the box; nothing is unpacked beside it.
 
 **G3. Google Photos (the easier one).** Pick the person, make an album that adds that person's photos
 automatically, then "Download all" from the album menu on the website: one zip. To check: that it works
 for a people album, how big downloads split, and whether dates corrected in Google Photos survive.
+
+*Built in 2.7 (2026-12-22).* An album's "Download all" holds only the photos. Google's full download (Takeout)
+also says when each was taken, but not whether a person or Google's own guess said it, and that guess is
+often the day of a scan or an upload. So Google's date sorts a photo only where it can't be a guess: it is
+more than a day off from what the camera wrote, or it is from before 2000 for a photo with no date of its own;
+and never when it is the day of the upload. Any other is only noted, and the photo waits in "Not sure when".
+Photos that were in Google's bin are not added.
 
 **G4. Apple (the harder one).** Picking a person (People & Pets) only works on the iPhone, iPad or Mac;
 as far as we can find, iCloud.com still has no People album. So the steps cross two devices: on the

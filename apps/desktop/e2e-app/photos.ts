@@ -1,5 +1,5 @@
 /** Photos and movies made up for the tests: never anyone's real ones. */
-import { crc32, deflateSync } from 'node:zlib';
+import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 
 export interface MadeUpFile {
@@ -141,6 +141,49 @@ export function scan(name: string): MadeUpFile {
     else head.writeUInt32LE(says, at + 8);
   });
   return { name, mimeType: 'image/tiff', buffer: Buffer.concat([head, picture]) };
+}
+
+/** What Google Photos keeps beside each photo in a download. Moments are in seconds since 1970. */
+export function googleNote(name: string, taken: number, more: object = {}): MadeUpFile {
+  const says = (at: number) => ({ timestamp: String(at), formatted: 'x' });
+  const words = { title: name, creationTime: says(1_588_680_000), photoTakenTime: says(taken) };
+  return {
+    name: `${name}.supplemental-metadata.json`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...words, ...more })),
+  };
+}
+
+/** A download as Google Photos and iCloud.com hand them out: zipped. */
+export function zipped(name: string, files: MadeUpFile[]): MadeUpFile {
+  const parts: Buffer[] = [];
+  const list: Buffer[] = [];
+  let at = 0;
+  for (const file of files) {
+    const path = Buffer.from(file.name);
+    const squeezed = deflateRawSync(file.buffer);
+    // How it is packed, when (never said), its check, and its sizes: the same in both places.
+    const same = Buffer.alloc(26);
+    same.writeUInt16LE(20, 0);
+    same.writeUInt16LE(0x0800, 2);
+    same.writeUInt16LE(8, 4);
+    same.writeUInt32LE(crc32(file.buffer), 10);
+    same.writeUInt32LE(squeezed.length, 14);
+    same.writeUInt32LE(file.buffer.length, 18);
+    same.writeUInt16LE(path.length, 22);
+    parts.push(Buffer.from('PK\x03\x04', 'latin1'), same, path, squeezed);
+    const where = Buffer.alloc(14);
+    where.writeUInt32LE(at, 10);
+    list.push(Buffer.from('PK\x01\x02\x14\0', 'latin1'), same, where, path);
+    at += 30 + path.length + squeezed.length;
+  }
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(Buffer.concat(list).length, 12);
+  end.writeUInt32LE(at, 16);
+  return { name, mimeType: 'application/zip', buffer: Buffer.concat([...parts, ...list, end]) };
 }
 
 /** A hill, a sky and a sun, in colors of their own. */

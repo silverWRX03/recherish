@@ -8,6 +8,8 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, civil};
 use serde::Serialize;
 
+use crate::notes::Note;
+
 /// Where a date came from, as the schema names it. (`Exif` means "the camera's own record" for
 /// movies too.)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -16,6 +18,8 @@ pub enum DateSource {
     Exif,
     Filename,
     FileDate,
+    /// The person said so.
+    Manual,
     Unknown,
 }
 
@@ -46,7 +50,7 @@ impl Clock {
 
     /// A time on the wall as a moment. An hour the clocks skipped or repeated is read as
     /// JavaScript reads it: skipped ones move on an hour, repeated ones are the first.
-    fn moment(&self, wall: civil::DateTime) -> Option<Timestamp> {
+    pub(crate) fn moment(&self, wall: civil::DateTime) -> Option<Timestamp> {
         self.zone.to_ambiguous_timestamp(wall).compatible().ok()
     }
 
@@ -70,14 +74,28 @@ impl Clock {
     }
 }
 
-/// The cascade, from what is known of a file. `modified` is in milliseconds since 1970.
-pub(crate) fn when(camera: Option<Timestamp>, name: &str, modified: i64, clock: &Clock) -> Taken {
-    let file = || (modified > 0).then(|| Timestamp::from_millisecond(modified).ok());
-    let (at, date_source) = if let Some(at) = camera {
+/// The cascade, from what is known of a file. `modified` is in milliseconds since 1970, and `note` is
+/// what Google Photos knew of it, if it came from there.
+pub(crate) fn when(
+    camera: Option<Timestamp>,
+    name: &str,
+    modified: i64,
+    note: Option<Note>,
+    clock: &Clock,
+) -> Taken {
+    let note = note.unwrap_or_default();
+    let known = note.taken.filter(|at| !clock.is_ahead(*at));
+    let file = || {
+        let own = || (modified > 0).then(|| Timestamp::from_millisecond(modified).ok())?;
+        known.or_else(own)
+    };
+    let (at, date_source) = if let Some(at) = known.filter(|at| was_put_right(*at, camera, &note)) {
+        (Some(at), DateSource::Manual)
+    } else if let Some(at) = camera {
         (Some(at), DateSource::Exif)
     } else if let Some(at) = date_from_name(name, clock) {
         (Some(at), DateSource::Filename)
-    } else if let Some(Some(at)) = file() {
+    } else if let Some(at) = file() {
         (Some(at), DateSource::FileDate)
     } else {
         (None, DateSource::Unknown)
@@ -85,6 +103,27 @@ pub(crate) fn when(camera: Option<Timestamp>, name: &str, modified: i64, clock: 
     Taken {
         captured_at: at.map(|at| clock.written(at)),
         date_source,
+    }
+}
+
+/// Whether the person gave this date themselves in Google Photos, as people do for scans. Google
+/// doesn't say so. What it does with a photo it knows nothing of is to take the file's own date, or the
+/// day it was uploaded, and those are often the day of the scan. So a date counts only where neither
+/// can be it: it isn't what the camera wrote, or it is from before there were such files.
+fn was_put_right(at: Timestamp, camera: Option<Timestamp>, note: &Note) -> bool {
+    // A camera's clock has no zone, so the same moment can seem to be most of a day off.
+    let near = |other: Timestamp| at.duration_since(other).abs() <= SignedDuration::from_hours(26);
+    if note.uploaded.is_some_and(near) {
+        return false;
+    }
+    let day = |y| TimeZone::UTC.to_timestamp(civil::date(y, 1, 1).at(0, 0, 0, 0));
+    match camera {
+        Some(camera) => !near(camera),
+        // 1970 and 1980 are where clocks begin that were never set.
+        None => {
+            day(2000).is_ok_and(|d| at < d)
+                && ![1970, 1980].map(day).into_iter().flatten().any(near)
+        }
     }
 }
 
@@ -206,6 +245,12 @@ pub(crate) fn js_milliseconds(windows: u64) -> i64 {
     i64::try_from(windows / 10_000).map_or(0, |ms| ms - TO_1970)
 }
 
+/// The other way round.
+pub(crate) fn windows_time(js: i64) -> u64 {
+    const TO_1970: i64 = 11_644_473_600_000;
+    u64::try_from(js + TO_1970).unwrap_or(0) * 10_000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,7 +366,7 @@ mod tests {
         let camera = camera_moment("2014:09:02 08:15:00", &clock);
         let file = 1_577_836_800_000; // 1 January 2020
         let got = |camera, name, modified| {
-            let taken = when(camera, name, modified, &clock);
+            let taken = when(camera, name, modified, None, &clock);
             (taken.date_source, taken.captured_at.unwrap_or_default())
         };
         assert_eq!(
@@ -343,7 +388,80 @@ mod tests {
     }
 
     #[test]
+    fn google_is_believed_where_only_the_person_can_have_said_it() {
+        let clock = chicago();
+        let at = |text: &str| text.parse::<Timestamp>().unwrap();
+        let got = |camera: Option<&str>, name, taken: &str, uploaded: &str| {
+            let note = Note {
+                taken: Some(at(taken)),
+                uploaded: Some(at(uploaded)),
+                trashed: false,
+            };
+            let camera = camera.map(at);
+            let taken = when(camera, name, 1_577_836_800_000, Some(note), &clock);
+            let day = taken.captured_at.unwrap()[..10].to_string();
+            (taken.date_source, day)
+        };
+        let is = |got: (DateSource, String), source, day: &str| {
+            assert_eq!(got, (source, day.to_string()));
+        };
+        let up = "2020-05-05T12:00:00Z";
+        // The same moment, but for the zone.
+        let camera = Some("2014-09-02T13:15:00Z");
+        is(
+            got(camera, "a.jpg", "2014-09-02T08:15:00Z", up),
+            DateSource::Exif,
+            "2014-09-02",
+        );
+        // A scanner writes the day of the scan; the family knew better.
+        let scanner = Some("2019-11-03T15:00:00Z");
+        is(
+            got(scanner, "a.jpg", "1987-06-14T17:00:00Z", up),
+            DateSource::Manual,
+            "1987-06-14",
+        );
+        is(
+            got(None, "a.jpg", "1958-06-14T17:00:00Z", up),
+            DateSource::Manual,
+            "1958-06-14",
+        );
+        // Google knew nothing, and took the day it came.
+        is(
+            got(scanner, "a.jpg", "2020-05-05T11:00:00Z", up),
+            DateSource::Exif,
+            "2019-11-03",
+        );
+        // It may only be the file's own date: noted, and in "Not sure when".
+        is(
+            got(None, "a.jpg", "2016-03-01T17:00:00Z", up),
+            DateSource::FileDate,
+            "2016-03-01",
+        );
+        is(
+            got(None, "a.jpg", "1980-01-01T00:00:00Z", up),
+            DateSource::FileDate,
+            "1979-12-31",
+        );
+        is(
+            got(None, "IMG-20140902-WA0001.jpg", "2016-03-01T17:00:00Z", up),
+            DateSource::Filename,
+            "2014-09-02",
+        );
+        // A date that hasn't come yet is none.
+        is(
+            got(None, "a.jpg", "2031-01-01T17:00:00Z", up),
+            DateSource::FileDate,
+            "2019-12-31",
+        );
+    }
+
+    #[test]
     fn a_files_date_counts_as_javascript_counts() {
+        assert_eq!(
+            js_milliseconds(windows_time(1_577_836_800_123)),
+            1_577_836_800_123
+        );
+        assert_eq!(windows_time(i64::MIN / 2), 0);
         assert_eq!(js_milliseconds(116_444_736_000_000_000), 0);
         assert_eq!(js_milliseconds(116_444_736_000_000_000 + 12_345_678), 1234);
         assert!(js_milliseconds(0) < 0);
