@@ -248,6 +248,15 @@
     rgba(14, 11, 20, 0.62)
   );
 }
+/* On paper the shade is warm, like lamp light turned down: grey makes the page look dirty. */
+.show[data-surface="paper"] .show-dim {
+  background: radial-gradient(
+    closest-side,
+    rgba(104, 66, 34, 0.16),
+    rgba(94, 58, 30, 0.34) 45%,
+    rgba(70, 40, 20, 0.56)
+  );
+}
 .show .print-face {
   background: var(--card);
 }
@@ -343,12 +352,15 @@
     var(--size) no-repeat;
   filter: drop-shadow(0.5px 1.5px 1.5px rgba(40, 24, 10, 0.45));
 }
-/* A strip of cloth tape holds each instant picture to the floor. */
+/*
+ * A strip of cloth tape holds each instant picture to the floor. It ends on the white border, tilt
+ * included: what is at the top of a photo is often someone's head.
+ */
 .show .print--instant .print-front::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: -15px;
+  top: -23px;
   z-index: 1;
   width: 104px;
   height: 31px;

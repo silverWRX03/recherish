@@ -119,21 +119,19 @@ export function TableScreen({ project }: { project: Project }) {
 
   const overview = useCallback((vp: Size): Pose => wholeTable(placements, vp), [placements]);
 
-  // The first look at a box: the whole table.
-  useEffect(() => {
-    if (viewport && !camera) setCamera(overview(viewport));
-  }, [viewport, camera, overview]);
-
   // Latest camera and window size, for callbacks that outlive the render they were made in.
   const cameraNow = useRef(camera);
   cameraNow.current = camera;
   const viewportNow = useRef(viewport);
   viewportNow.current = viewport;
 
+  /** Where the camera is going, or went last on its own; null once a hand has moved the table. */
+  const goal = useRef<Pose | null>(null);
   const flyTo = useCallback((to: Pose, ms = 1100) => {
     const from = cameraNow.current;
     const vp = viewportNow.current;
     if (!vp || !from) return;
+    goal.current = to;
     const id = ++flight.current;
     const path = flyPath(from, to, vp);
     const ease = easingFor('gentle');
@@ -156,8 +154,23 @@ export function TableScreen({ project }: { project: Project }) {
   const onCameraChange = useCallback((pose: Pose) => {
     flight.current += 1; // a hand on the table stops any camera flight
     beforeTurn.current = null;
+    goal.current = null;
     setCamera(pose);
   }, []);
+
+  // The first look at a box is the whole table. It stays the whole table when the window changes size.
+  const measured = useRef<Size | null>(null);
+  useEffect(() => {
+    const was = measured.current;
+    measured.current = viewport;
+    if (!viewport) return;
+    const at = goal.current ?? cameraNow.current;
+    const resized = was && (was.width !== viewport.width || was.height !== viewport.height);
+    if (at && !(resized && samePose(at, overview(was)))) return;
+    flight.current += 1;
+    goal.current = overview(viewport);
+    setCamera(goal.current);
+  }, [viewport, overview]);
 
   const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(glideTimer.current), []);

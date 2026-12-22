@@ -137,6 +137,7 @@ export function LineShow({
   const zoom = camera.zoom * fit;
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
+  const ground = plan.favorites[frame.runner?.act ?? 0]?.ground;
 
   // What the window can see of the world, and a little more.
   const hw = size.width / 2;
@@ -201,9 +202,13 @@ export function LineShow({
       data-look={keepsake.theme.id}
       data-chapter={frame.chapter}
       data-act={frame.runner?.act ?? 0}
-      data-surface={plan.favorites[frame.runner?.act ?? 0]?.ground.surface}
+      data-surface={ground?.surface}
       data-zoom={zoom.toFixed(4)}
-      style={{ perspective: `${seen.distance}px` }}
+      style={{
+        perspective: `${seen.distance}px`,
+        // A tall window sees past the end of the page: it goes on in the same color, with no edge.
+        backgroundColor: ground?.surface === 'paper' ? ground.colors[0] : undefined,
+      }}
     >
       <div
         className="show-world"

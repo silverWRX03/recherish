@@ -13,7 +13,7 @@ export interface WorldSpec {
   maxTiltDeg: number;
   /** Paper confetti scattered on the surface, under the photos. */
   confetti: boolean;
-  /** How strong the picture's grain is (1 for the table). Bright paper wants less. */
+  /** How strong the unseen speckle is (`grain.ts`; 1 for the table). Bright paper wants less. */
   grain: number;
   /**
    * The light over it: the surface's own (`clear`, the default), or `soft`, low and gentle from

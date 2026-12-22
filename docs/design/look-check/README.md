@@ -4,6 +4,10 @@ Still pictures of the first two looks, so the owner can pick and adjust before a
 They come from a box of 240 stand-in photos drawn in code (never anyone's real photos), at TV size
 (1920 × 1080).
 
+These stills were made on 2026-12-20 and 2026-12-21. The grain over them was a mistake and is gone
+(`docs/phases/phase-2.md`, 2.9), and the stand-in photos have been drawn again since.
+Before and now, side by side: [clear-picture.jpg](clear-picture.jpg).
+
 | | Family Table | Celebration |
 |---|---|---|
 | The opening | [table-opening.jpg](table-opening.jpg) | [celebration-opening.jpg](celebration-opening.jpg) |

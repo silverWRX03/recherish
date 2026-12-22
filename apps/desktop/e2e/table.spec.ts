@@ -2,7 +2,7 @@
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox } from './helpers.ts';
+import { openStandInBox, settle } from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
 async function savedBox(page: Page) {
@@ -92,6 +92,61 @@ test('turning a photo over, writing on its back, and finding it there again', as
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator(`[data-node-id="${id}"] .back-note`)).toHaveText(note);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
+test('the picture is clean: no grain over the photos and cards', async ({ page }) => {
+  await openStandInBox(page, 24);
+  await page.getByRole('button', { name: 'Growing up' }).click();
+  await settle(page);
+  // Plain paper at the top of a chapter's card: what is over the whole picture shows here first.
+  const card = await page
+    .locator('.print:has(.card-title)', { hasText: 'Growing up' })
+    .boundingBox();
+  if (!card) throw new Error('the card is out of sight');
+  const shot = await page.screenshot({
+    clip: {
+      x: card.x + card.width * 0.3,
+      y: card.y + card.height * 0.12,
+      width: card.width * 0.4,
+      height: card.height * 0.12,
+    },
+  });
+  const step = await page.evaluate(
+    async (png) => {
+      const image = await createImageBitmap(await (await fetch(png)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      ctx.drawImage(image, 0, 0);
+      const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+      let sum = 0;
+      for (let y = 0; y < height; y++)
+        for (let x = 1; x < width; x++) {
+          const at = (y * width + x) * 4 + 1;
+          sum += Math.abs((data[at] as number) - (data[at - 4] as number));
+        }
+      return sum / (height * (width - 1));
+    },
+    `data:image/png;base64,${shot.toString('base64')}`,
+  );
+  // From one pixel to the next, out of 255. As visible film grain it was 8.
+  expect(step).toBeLessThan(2.5);
+});
+
+test('the whole table stays in view when the window changes size', async ({ page }) => {
+  await openStandInBox(page, 24);
+  await page.setViewportSize({ width: 700, height: 860 });
+  await settle(page);
+  const outside = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('.print')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight)
+        .length,
+  );
+  expect(outside).toBe(0);
+  // The bar still fits, with everything on one line.
+  for (const name of ['Boxes', 'Add Photos', 'Undo', 'Redo', 'Watch', 'Settings'])
+    await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test('moving a photo by hand keeps it where it was put', async ({ page }) => {

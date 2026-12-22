@@ -7,7 +7,9 @@
  * Recording takes as long as the movies last, so they are only made when asked for.
  */
 import { rng } from '@recherish/engine';
-import { cake, person, shade, tree } from './drawing.ts';
+import { ball, dot, figure, fill, type G, glow, PH, PW, shadow, sky, soft } from './people.ts';
+import { cake, DAD, hat, MOM, meadow, pines, room, shore } from './scenes.ts';
+import { standInChild } from './standIns.ts';
 
 /** How many stand-in movies were asked for (`?movies=`), at most as many as there are scenes. */
 export function standInMovieCount(): number {
@@ -168,98 +170,225 @@ async function tune(scene: Scene) {
 /** One moment of a stand-in movie, `s` seconds in. Pure: the same moment draws the same picture. */
 function draw(ctx: CanvasRenderingContext2D, scene: Scene, index: number, s: number) {
   const { width: w, height: h } = scene;
-  const floorY = h * 0.72;
-  const look = BACKDROPS[scene.kind];
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-  sky.addColorStop(0, look.sky[0]);
-  sky.addColorStop(1, look.sky[1]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, floorY);
-  const ground = ctx.createLinearGradient(0, floorY, 0, h);
-  ground.addColorStop(0, look.ground);
-  ground.addColorStop(1, shade(look.ground, -0.18));
-  ctx.fillStyle = ground;
-  ctx.fillRect(0, floorY, w, h - floorY);
-
-  const r = rng(index, 'stand-in movie');
-  // The stand-in photos' drawing helpers draw on an offscreen sheet; a canvas on a page draws alike.
-  const off = ctx as unknown as OffscreenCanvasRenderingContext2D;
-  if (scene.kind === 'beach') {
-    // Waves coming in and going out.
-    const reach = h * (0.05 + 0.025 * Math.sin(s * 1.4));
-    ctx.fillStyle = '#6fa3c4';
-    ctx.fillRect(0, floorY - h * 0.07, w, h * 0.07 + reach * 0.4);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillRect(0, floorY + reach * 0.4 - 3, w, 4);
-  }
-  if (scene.kind === 'park') {
-    for (let i = 0; i < 4; i++)
-      tree(off, r.range(0.02, 0.98) * w, floorY, h * r.range(0.3, 0.44), r);
-  }
-  if (scene.kind === 'birthday') {
-    ctx.fillStyle = 'rgba(255,250,236,0.75)';
-    ctx.fillRect(w * 0.08, h * 0.12, w * 0.22, h * 0.34);
-  }
-
-  // Emma moves about; someone stands at the side.
-  const people = rng(index, 'stand-in movie people');
-  person(off, w * 0.2, floorY, h * 0.56, '#6d7f99', people, { fromLeft: true });
-  const childH = h * (0.16 + Math.min(scene.age, 18) * 0.022);
-  const sway = scene.kind === 'birthday' ? 0.05 : 0.18;
-  const x = w * (0.5 + sway * Math.sin(s * 0.9));
-  const hop = Math.abs(Math.sin(s * 3.2)) * h * (scene.kind === 'birthday' ? 0.015 : 0.03);
-  person(
-    off,
-    x,
-    floorY - hop,
-    childH,
-    ['#c0704e', '#7a9a6b', '#d4a24c', '#6c87a8'][scene.age % 4] as string,
-    people,
-    {
-      fromLeft: true,
-    },
-  );
-
-  if (scene.kind === 'birthday') {
-    cake(off, w * 0.76, floorY + h * 0.02, w * 0.16, scene.age);
-    // The candle flames flicker.
-    ctx.fillStyle = 'rgba(255,210,120,0.55)';
-    for (let i = 0; i < scene.age; i++) {
-      const cx = w * 0.76 - w * 0.16 * 0.42 + (w * 0.16 * 0.84 * (i + 0.5)) / scene.age;
-      const flick = 1 + 0.25 * Math.sin(s * 17 + i * 2.1);
-      ctx.beginPath();
-      ctx.ellipse(cx, floorY + h * 0.02 - w * 0.16 * 0.6, 6 * flick, 12 * flick, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  if (scene.kind === 'snow') {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    const flakes = rng(index, 'snow');
-    for (let i = 0; i < 90; i++) {
-      const fx = flakes.next() * w;
-      const fy = (flakes.next() * h + s * h * flakes.range(0.05, 0.14)) % floorY;
-      ctx.beginPath();
-      ctx.arc(fx + Math.sin(s + i) * 6, fy, flakes.range(2, 5), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
+  // The drawing helpers draw on an offscreen sheet; a canvas on a page draws alike.
+  const g = ctx as unknown as G;
+  const scale = Math.max(w / PW, h / PH);
+  g.save();
+  g.translate((w - PW * scale) / 2, h - PH * scale);
+  g.scale(scale, scale);
+  g.drawImage(place(scene, index), 0, 0, PW, PH);
+  ACTION[scene.kind](g, scene, s, index);
+  g.restore();
   // Older cameras: a warmer, softer picture.
   if (scene.date.getFullYear() < 2012) {
-    ctx.fillStyle = 'rgba(255,196,132,0.12)';
+    ctx.fillStyle = 'rgba(255,206,150,0.12)';
     ctx.fillRect(0, 0, w, h);
   }
-  ctx.font = `600 ${Math.round(h * 0.04)}px "Plus Jakarta Sans Variable", sans-serif`;
-  ctx.fillStyle = 'rgba(35,31,27,0.6)';
-  ctx.fillText(`Stand-in movie · Emma, age ${scene.age}`, w * 0.04, h * 0.94);
+  ctx.save();
+  ctx.font = `600 ${Math.round(h * 0.028)}px "Plus Jakarta Sans Variable", sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 5;
+  ctx.fillText(`Stand-in movie · ${standInChild().name}, age ${scene.age}`, w * 0.03, h * 0.955);
+  ctx.restore();
 }
 
-const BACKDROPS: Record<Scene['kind'], { sky: [string, string]; ground: string }> = {
-  birthday: { sky: ['#f1dcc0', '#e2c39d'], ground: '#b88d62' },
-  beach: { sky: ['#9cc3dd', '#d9ebf2'], ground: '#e8d3a8' },
-  snow: { sky: ['#cfd8e0', '#eef1f3'], ground: '#f4f6f7' },
-  park: { sky: ['#a9c9df', '#e3eef0'], ground: '#8fae6f' },
+const places = new Map<Scene, OffscreenCanvas>();
+/** The place behind the people: it doesn't move, so it is drawn once. */
+function place(scene: Scene, index: number): OffscreenCanvas {
+  const known = places.get(scene);
+  if (known) return known;
+  const c = new OffscreenCanvas(PW, PH);
+  const g = c.getContext('2d') as G;
+  const seeded = rng(index, 'stand-in movie');
+  const r = () => seeded.next();
+  if (scene.kind === 'birthday') room(g, r, 90);
+  if (scene.kind === 'beach') shore(g, r);
+  if (scene.kind === 'park') meadow(g, r, true);
+  if (scene.kind === 'snow') {
+    soft(g, 9, (b) => {
+      sky(b, [
+        [0, '#9db7d6'],
+        [0.5, '#eef0f4'],
+        [1, '#eef0f4'],
+      ]);
+      pines(b, r, 440, ['#5b7d94', '#6f91a6', '#4c6d84'], 320);
+      fill(b, '#f6f9fc', 430);
+    });
+  }
+  places.set(scene, c);
+  return c;
+}
+
+/** What happens in each movie. */
+const ACTION: Record<Scene['kind'], (g: G, scene: Scene, s: number, index: number) => void> = {
+  birthday(g, scene, s) {
+    const clap = 10 * Math.sin(s * 9);
+    figure(g, {
+      ...MOM,
+      x: 320,
+      y: 770,
+      h: 560,
+      shirt: '#4f8a80',
+      sleeves: true,
+      nod: 0.06 * Math.sin(s * 1.7),
+      arms: [
+        [-12, 34 + clap],
+        [22, -30 - clap],
+      ],
+      light: -1,
+    });
+    const up = Math.sin(s * 2.1) > 0.2;
+    figure(g, {
+      ...child(scene),
+      x: 520,
+      y: 712 - Math.abs(Math.sin(s * 4.4)) * 12,
+      h: 400,
+      shirt: '#e4694f',
+      arms: up
+        ? [
+            [-140 + clap, -164],
+            [140 - clap, 164],
+          ]
+        : [
+            [-36, 30 + clap],
+            [36, -30 - clap],
+          ],
+      light: -1,
+    });
+    fill(g, '#f6eee0', 600);
+    g.fillStyle = 'rgba(120,80,50,.16)';
+    g.fillRect(0, 600, PW, 5);
+    cake(g, 520, 660, 230, scene.age, '#e7ad4a');
+    for (let i = 0; i < scene.age; i++)
+      glow(
+        g,
+        520 + 230 * (-0.42 + (0.84 * i) / Math.max(scene.age - 1, 1)),
+        540,
+        46 + 12 * Math.sin(s * 17 + i * 2.1),
+        'rgba(255,190,90,.6)',
+      );
+  },
+  beach(g, scene, s) {
+    // A wave coming in and going out over the sand, and a child running along it.
+    const reach = 26 + 20 * Math.sin(s * 1.4);
+    g.fillStyle = 'rgba(120,196,210,.55)';
+    g.fillRect(0, 440, PW, reach);
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.fillRect(0, 438 + reach, PW, 7);
+    const along = (s * 0.13 + 0.2) % 1;
+    const right = Math.floor(s * 0.13 + 0.2) % 2 === 0;
+    const x = right ? 120 + along * 720 : 840 - along * 720;
+    const face = right ? 1 : -1;
+    const step = Math.sin(s * 8.5);
+    shadow(g, x, 652, 80, 0.24, 30);
+    figure(g, {
+      ...child(scene),
+      x,
+      y: 648,
+      up: Math.abs(Math.cos(s * 8.5)) * 14,
+      h: 340,
+      face,
+      lean: 9 * face,
+      shirt: '#f0b23c',
+      pants: '#3f8a93',
+      shorts: true,
+      shoe: child(scene).skin,
+      legs: [
+        [face * 44 * step, face * (44 * step - 34)],
+        [-face * 44 * step, face * (-44 * step - 34)],
+      ],
+      arms: [
+        [-face * 46 * step, face * (50 - 40 * step)],
+        [face * 46 * step, face * (50 + 40 * step)],
+      ],
+      light: -1,
+    });
+  },
+  snow(g, scene, s, index) {
+    const swing = Math.sin(s * 2.2);
+    shadow(g, 330, 654, 100, 0.2, 30);
+    const dad = figure(g, {
+      ...DAD,
+      x: 330,
+      y: 652,
+      h: 470,
+      shirt: '#4a617c',
+      sleeves: true,
+      shoe: '#4a3527',
+      nod: 0.05 * swing,
+      arms: [
+        [-20, -8],
+        [70 + 24 * swing, 96 + 40 * swing],
+      ],
+      light: -1,
+    });
+    hat(g, dad.head, '#8d3f3a');
+    const x = 610 + 40 * Math.sin(s * 0.9);
+    shadow(g, x, 654, 90, 0.2, 30);
+    const f = figure(g, {
+      ...child(scene),
+      x,
+      y: 652 - Math.abs(Math.sin(s * 3.6)) * 16,
+      h: 380,
+      face: -1,
+      shirt: '#c96a86',
+      sleeves: true,
+      shoe: '#7a4a2a',
+      arms: [
+        [-120 - 30 * swing, -150 - 20 * swing],
+        [120 + 30 * swing, 150 + 20 * swing],
+      ],
+      legs: [
+        [-14, -4],
+        [14, 6],
+      ],
+      light: -1,
+    });
+    hat(g, f.head, '#f1b833');
+    const flakes = rng(index, 'snow');
+    for (let i = 0; i < 90; i++) {
+      const fx = flakes.next() * PW + Math.sin(s + i) * 9;
+      const fy = (flakes.next() * PH + s * PH * flakes.range(0.05, 0.14)) % PH;
+      dot(g, fx, fy, flakes.range(2, 5), 'rgba(255,255,255,.85)');
+    }
+  },
+  park(g, scene, s) {
+    // Keeping a ball in the air.
+    const beat = (s * 1.25) % 1;
+    const high = 4 * beat * (1 - beat);
+    const kicks = Math.max(0, 1 - Math.min(beat, 1 - beat) * 6);
+    shadow(g, 430, 656, 120, 0.32, -30);
+    shadow(g, 566, 656, 50 - high * 16, 0.3 - high * 0.12, -10);
+    figure(g, {
+      ...child(scene),
+      x: 430,
+      y: 654,
+      h: 500,
+      shirt: '#4f7fb0',
+      pants: '#2b3a63',
+      shorts: true,
+      socks: '#f3efe6',
+      lean: -4,
+      legs: [
+        [-6, -4],
+        [10 + 42 * kicks, 4 + 34 * kicks],
+      ],
+      arms: [
+        [-34 - 12 * kicks, -20],
+        [34 + 16 * kicks, 24],
+      ],
+      light: 1,
+    });
+    ball(g, 566, 566 - high * 290, 30);
+    glow(g, 850, 80, 620, 'rgba(255,218,140,.45)');
+  },
 };
+
+function child(scene: Scene) {
+  const { hair, skin, tail } = standInChild();
+  return { age: scene.age, hair, skin, tail: tail ? 0.4 : 0 };
+}
 
 function stamp(d: Date): string {
   const p = (v: number) => String(v).padStart(2, '0');

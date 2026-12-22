@@ -311,6 +311,7 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 | 2.6 | The keepsake folder's movies | A keepsake folder with only each movie's part in it, and iPhone photos as ordinary photos |
 | 2.7 | Stretch: zip downloads | A Google Photos or iCloud download dropped as it comes |
 | 2.8 | Measuring for the TV video | — (a short report for Phase 4's plan: how fast the app can make video frames) |
+| 2.9 | A clear picture | No grain over anything; clean wood and paper; photos in their own colors; a small window that holds together |
 
 ### 2.0 The app in its own window
 - Tauri around today's app, unchanged; boxes still kept inside the window's own storage for now.
@@ -507,6 +508,24 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 - **As built (2026-12-22):** the report is [`docs/measurements/tv-video.md`](../measurements/tv-video.md); the scripts
   are in `spikes/tv-video/`. In short: the app can make the video in its own window in about the time the keepsake
   plays, on this PC; every home movie can land on the exact picture; an ordinary laptop is not measured yet.
+
+### 2.9 A clear picture
+The owner asked on 2026-12-22 why everything had heavy film grain over it, and for better visuals.
+
+- **Where the grain came from:** a layer of speckle laid over the whole picture so that soft light wouldn't show
+  in stripes. It was meant to be too faint to see and was about seven times too strong. Neighboring dots on plain
+  paper jumped by 8 shades of 255; now by about 1. A test in `table.spec.ts` fails if it ever shows again.
+- **The wood** was drawn like carved relief, with hard ridges. It is a smooth, finished table now. **The paper**
+  lost its yellow and blue stains.
+- **The light:** the far side and the edges of the table no longer turn photos grey. In a keepsake on paper, what
+  steps back behind a held photo goes warm instead of grey.
+- **The tape** on Guitar's photos ends on their white border. It used to reach into the picture, over the top of
+  someone's head.
+- **Small windows:** the bar stays on one line and nothing runs off the side; chapter names that don't fit fade
+  out at the edge; the whole table stays in view when the window changes size; and a tall window no longer sees
+  where the page ends.
+- **The stand-in photos and movies** (development only) are drawn again as small scenes, with a child who grows
+  up through them. The old ones had grain drawn into them too.
 
 ## Tests
 
