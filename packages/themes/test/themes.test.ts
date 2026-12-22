@@ -1,4 +1,4 @@
-import { buildStory, leaveOut } from '@recherish/autobuilder';
+import { buildStory, leaveOut, putIn } from '@recherish/autobuilder';
 import {
   compile,
   placementBounds,
@@ -32,6 +32,7 @@ import {
   themeFor,
   throwAt,
 } from '../src/index.ts';
+import { partsOf } from '../src/parts.ts';
 
 function boxWith(count: number, opts: { undated?: number } = {}): Project {
   const p = createProject({
@@ -423,6 +424,62 @@ describe.each([
     expect(k.project.nodes).toEqual(
       layoutKeepsake({ ...p, reveal: { kind: 'none', at: 'opening' } }, theme).project.nodes,
     );
+  });
+});
+
+describe('photos with no date, put into a part by hand', () => {
+  const day = (n: number) => `2015-03-${String(n).padStart(2, '0')}T12:00:00.000Z`;
+  /** One part: ten photos with dates, and as many scans as asked for. */
+  const told = (scans: number, dated = 10): (string | undefined)[] => {
+    const photo = (id: string, capturedAt?: string): Asset => ({
+      id,
+      type: 'image',
+      path: `media/originals/${id}.jpg`,
+      width: 4000,
+      height: 3000,
+      ...(capturedAt ? { capturedAt, dateSource: 'exif' } : { dateSource: 'unknown' }),
+    });
+    const box = buildStory({
+      ...boxWith(0),
+      assets: [
+        ...Array.from({ length: dated }, (_, i) => photo(`dated${i}`, day(i + 1))),
+        ...Array.from({ length: scans }, (_, i) => photo(`scan${i}`)),
+      ],
+    });
+    const home = box.chapters[0]?.groupId as string;
+    const sorted = box.assets
+      .filter((a) => a.id.startsWith('scan'))
+      .reduce((p, a) => putIn(p, `n-${a.id}`, home), box);
+    return partsOf(sorted)[0]?.prints.map((n) => (n.kind === 'note' ? undefined : n.assetId)) ?? [];
+  };
+
+  it('are told among the others, spread through them, and never last', () => {
+    const order = told(5);
+    expect(order).toHaveLength(15);
+    const at = order.flatMap((id, i) => (id?.startsWith('scan') ? [i] : []));
+    expect(at).toHaveLength(5);
+    // No two in a row, some in each half, and the part ends on a photo whose day is known.
+    at.slice(1).forEach((i, k) => {
+      expect(i - (at[k] as number)).toBeGreaterThan(1);
+    });
+    expect(at.filter((i) => i < 7).length).toBeGreaterThanOrEqual(2);
+    expect(order.at(-1)).toBe('dated9');
+  });
+
+  it('lose none, however many there are', () => {
+    for (const [scans, dated] of [
+      [1, 10],
+      [40, 10],
+      [3, 1],
+      [6, 0],
+      [0, 6],
+    ] as const) {
+      const order = told(scans, dated);
+      expect(new Set(order).size).toBe(scans + dated);
+      expect(order.filter((id) => id?.startsWith('dated'))).toEqual(
+        Array.from({ length: dated }, (_, i) => `dated${i}`),
+      );
+    }
   });
 });
 

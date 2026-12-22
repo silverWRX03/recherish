@@ -37,9 +37,12 @@ export function partsOf(story: Project): Part[] {
       const card = mine.find(
         (n) => n.kind === 'note' && n.style === 'chapter_card' && n.chapterId === chapter.id,
       );
-      const prints = mine
-        .filter((n) => n !== card && !(n.kind === 'note' && n.style === 'chapter_card'))
-        .sort((a, b) => order(a, b, taken, assets));
+      const prints = amongTheOthers(
+        mine
+          .filter((n) => n !== card && !(n.kind === 'note' && n.style === 'chapter_card'))
+          .sort((a, b) => order(a, b, taken, assets)),
+        taken,
+      );
       // Picked out: every photo with words or a voice on its back and every home movie, then
       // birthdays, a few at most.
       const withBack = prints.filter(
@@ -81,6 +84,27 @@ function order(
   const na = a.kind === 'note' ? '' : (assets.get(a.assetId)?.originalName ?? '');
   const nb = b.kind === 'note' ? '' : (assets.get(b.assetId)?.originalName ?? '');
   return na.localeCompare(nb, 'en', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/**
+ * Nobody knows when a photo with no date was taken, only which part of the life it is from: somebody put
+ * it there. It is told among the others, spread through them, and never as the part's last word.
+ */
+function amongTheOthers(prints: Node[], taken: (n: Node) => string | undefined): Node[] {
+  const dated = prints.filter((n) => taken(n));
+  const undated = prints.filter((n) => !taken(n));
+  if (!dated.length || !undated.length) return prints;
+  const out: Node[] = [];
+  let next = 0;
+  dated.forEach((n, i) => {
+    // As many of them before this one as its share of the way through.
+    while (next < undated.length && next + 0.5 < (undated.length * (i + 0.5)) / dated.length) {
+      out.push(undated[next++] as Node);
+    }
+    if (i === dated.length - 1) out.push(...undated.slice(next));
+    out.push(n);
+  });
+  return out;
 }
 
 /**
