@@ -14,6 +14,7 @@ mod files;
 mod keepsakes;
 mod movies;
 mod places;
+mod showing;
 mod window;
 
 use tauri::Manager;
@@ -54,6 +55,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(window::on_event)
+        .on_page_load(showing::on_page_load)
         .invoke_handler(tauri::generate_handler![
             boxes_on_pc::list_boxes,
             boxes_on_pc::make_box,
@@ -79,6 +81,9 @@ fn main() {
             movies::movie_to_play,
             movies::movies_soon,
             keepsakes::save_keepsake,
+            showing::fill_screen,
+            showing::give_screen_back,
+            showing::stay_awake,
             window::all_saved,
         ])
         .run(tauri::generate_context!());

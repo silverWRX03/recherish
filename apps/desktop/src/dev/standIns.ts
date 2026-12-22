@@ -3,7 +3,9 @@
  * tried and tested without anyone's real family photos. Open the app with `?standins=240`, and add
  * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
  * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
- * `&name=Jackson` another made-up name.
+ * `&name=Jackson` another made-up name. `&life=work` is a working life, `&life=baby` a first year, and so
+ * on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
+ * `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
  *
  * They follow a made-up child, Emma, from before she was born to 18 (`scenes.ts`): she grows taller
  * from photo to photo, birthdays have a cake with the right number of candles, and a few backs carry
@@ -16,6 +18,7 @@ import { arrangeStory } from '../app/letters.ts';
 import { useApp } from '../app/store.ts';
 import { PH, PW } from './people.ts';
 import { type Child, SCENES, type Scene, type SceneName } from './scenes.ts';
+import { momentsOf, standInLife } from './standInLives.ts';
 
 export const STAND_IN_BIRTHDAY = '2008-05-12';
 const FLAG = 'recherish.standins.done';
@@ -33,6 +36,11 @@ export function useStandInBox() {
     if (!standInCount() || screen !== 'boxes' || sessionStorage.getItem(FLAG)) return;
     sessionStorage.setItem(FLAG, 'box');
     const name = new URLSearchParams(location.search).get('name') ?? 'Emma';
+    const life = standInLife();
+    if (life) {
+      void newBox(life.lid);
+      return;
+    }
     void newBox({
       subjects: name.split('&').map((q) => q.trim()),
       occasion: 'graduation',
@@ -103,6 +111,20 @@ function writeSampleNotes() {
       }
     }
   });
+  // Which of the old scans came together, for sorting them.
+  const bundles = new URLSearchParams(location.search).get('bundles');
+  if (bundles) {
+    const came = bundles.split(',').flatMap((n, i) => Array<number>(Number(n)).fill(i + 1));
+    commit('Which came together', (draft) => {
+      const scans = draft.assets.filter((a) => a.originalName?.startsWith('scan_'));
+      scans.sort((a, b) => (a.originalName ?? '').localeCompare(b.originalName ?? ''));
+      scans.forEach((a, i) => {
+        const bundle = came[i];
+        if (bundle) a.bundle = bundle;
+        else delete a.bundle;
+      });
+    });
+  }
   // The notes are in the story now: rebuild stops so each one gets its moment.
   const p = useApp.getState().project;
   if (p) useApp.getState().commit('Arrange the story', () => arrangeStory(p));
@@ -148,6 +170,18 @@ interface Shot {
 }
 
 function plan(n: number): Shot[] {
+  const life = standInLife();
+  if (life) {
+    return momentsOf(life, n).map(({ date, age }) => {
+      const month = date.getMonth();
+      const summer = month >= 5 && month <= 7;
+      return {
+        date,
+        age,
+        kind: age < 0 ? 'before' : summer ? 'beach' : month < 2 ? 'snow' : 'home',
+      };
+    });
+  }
   const r = rng(2008, 'stand-in plan');
   const birth = new Date(2008, 4, 12);
   const shots: Shot[] = [];
@@ -203,8 +237,9 @@ export async function makeStandIns(n: number): Promise<File[]> {
     files.push(new File([blob], `${stamp(s.date)}.jpg`, { type: 'image/jpeg', lastModified: 0 }));
   }
   // A few photos nobody dated: old scans.
-  for (let i = 0; i < Math.min(6, n); i++) {
-    const age = 2 + i;
+  const asked = Number(new URLSearchParams(location.search).get('undated'));
+  for (let i = 0; i < (asked > 0 ? Math.min(asked, 500) : Math.min(6, n)); i++) {
+    const age = 2 + (i % 16);
     const scene = choose({ date: new Date(2010, 0, 1), age, kind: 'home' });
     const blob = await drawPhoto(scene, { age, year: 2010 }, 9000 + i, false);
     files.push(

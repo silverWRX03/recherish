@@ -14,8 +14,9 @@ use image::{
 use moxcms::{ColorProfile, Layout, TransformOptions};
 
 use crate::add::{Helper, Why};
-use crate::camera::when_written;
+use crate::camera::{Written, written};
 use crate::gate::{Gate, Permit};
+use crate::seeing::{Gray, Likeness};
 
 /// The long edges of the small copies.
 pub const THUMB_SIZES: [u32; 3] = [160, 480, 1280];
@@ -79,8 +80,8 @@ pub(crate) struct Open<'g> {
     image: DynamicImage,
     turn: Orientation,
     profile: Option<Vec<u8>>,
-    /// When the camera says it was taken, word for word.
-    pub camera: Option<String>,
+    /// What the camera wrote in it. None if this kind of file couldn't be asked.
+    pub written: Option<Written>,
     /// The app can't show the original as it is.
     pub needs_working: bool,
     _room: Permit<'g>,
@@ -93,6 +94,8 @@ pub(crate) struct Copies {
     pub height: u32,
     /// Their names and contents.
     pub files: Vec<(String, Vec<u8>)>,
+    /// What was seen in the largest small copy, if it was to be looked at.
+    pub likeness: Option<Likeness>,
 }
 
 /// Opens a photo, going by what is inside it and not by its name. What this crate can't read is
@@ -124,10 +127,10 @@ pub(crate) fn open<'g>(path: &Path, gate: &'g Gate, helper: &dyn Helper) -> Resu
         Some(ImageFormat::Bmp) => decode(bmp::BmpDecoder::new(read()?), gate),
         Some(ImageFormat::WebP) => decode(webp::WebPDecoder::new(read()?), gate),
         Some(ImageFormat::Tiff) => {
-            let camera = when_written(read()?);
+            let written = written(read()?);
             match decode(tiff::TiffDecoder::new(read()?), gate) {
                 Ok(open) => Ok(Open {
-                    camera,
+                    written: Some(written),
                     needs_working: true,
                     ..open
                 }),
@@ -168,7 +171,7 @@ fn decode<D: ImageDecoder>(decoder: Result<D, ImageError>, gate: &Gate) -> Resul
         image,
         turn: turn.unwrap_or(Orientation::NoTransforms),
         profile,
-        camera: exif.and_then(|e| when_written(Cursor::new(e))),
+        written: Some(exif.map_or_else(Written::default, |e| written(Cursor::new(e)))),
         needs_working: false,
         _room: room,
     })
@@ -214,16 +217,23 @@ impl<'g> Open<'g> {
             image,
             turn: Orientation::NoTransforms,
             profile,
-            camera: None,
+            written: None,
             needs_working: false,
             _room: room,
         })
     }
 
+    /// Its width and height, as it lies in the file.
+    pub fn size(&self) -> (u32, u32) {
+        (self.image.width(), self.image.height())
+    }
+
     /// Makes the small copies, and the working copy if the photo needs one. The largest is made
-    /// first and each from the one before, as the browser does.
-    pub fn copies(mut self, id: &str) -> Result<Copies, Why> {
+    /// first and each from the one before, as the browser does. `look`: the largest is looked at too,
+    /// upright by then, so the same picture saved lying on its side is still the same.
+    pub fn copies(mut self, id: &str, look: bool) -> Result<Copies, Why> {
         let mut files = Vec::new();
+        let mut likeness = None;
         if self.needs_working {
             self.image.apply_orientation(self.turn);
             self.turn = Orientation::NoTransforms;
@@ -246,6 +256,9 @@ impl<'g> Open<'g> {
             // Turned once it is small, which is much less work.
             self.image.apply_orientation(self.turn);
             self.turn = Orientation::NoTransforms;
+            if look && likeness.is_none() {
+                likeness = Some(Gray::of(&self.image).likeness());
+            }
             files.push((
                 thumb_name(id, size),
                 self.encode(&self.image, SMALL_QUALITY)?,
@@ -255,6 +268,7 @@ impl<'g> Open<'g> {
             width,
             height,
             files,
+            likeness,
         })
     }
 

@@ -68,6 +68,10 @@ export interface PrintProps {
   dragging: boolean;
   /** Sliding over to another pile. */
   gliding?: boolean;
+  /** Following the hand with the others of its bundle. */
+  carried?: boolean;
+  /** A pile's card, when the pile would take what is in the hand. */
+  taking?: boolean;
   arrival: Arrival | undefined;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
@@ -82,6 +86,8 @@ export interface PrintProps {
   known?: string | undefined;
   /** Without it, the back has no line for the date. */
   onWhen?: ((nodeId: string, words: string) => void) | undefined;
+  /** While photos are sorted: the date is what is asked for first, and Enter on it is the end of this one. */
+  onDated?: ((nodeId: string) => void) | undefined;
   onTurn?: (nodeId: string) => void;
   /** The name as it was written, or nothing when they thought better of it. */
   onName?: ((nodeId: string, words: string | undefined) => void) | undefined;
@@ -131,6 +137,8 @@ function PrintImpl(props: PrintProps) {
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
     props.gliding ? 'print--gliding' : '',
+    props.carried ? 'print--carried' : '',
+    props.taking ? 'print--taking' : '',
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
@@ -192,6 +200,7 @@ function PrintImpl(props: PrintProps) {
                 when={props.when}
                 known={props.known}
                 onWhen={props.onWhen}
+                onDated={props.onDated}
                 onChange={props.onBackChange}
                 onTurn={props.onTurn}
               />
@@ -507,7 +516,7 @@ function WhenLine({
   was: string;
   known: string | undefined;
   onWrite: (words: string) => void;
-  onDone: () => void;
+  onDone: (key: 'Enter' | 'Escape') => void;
 }) {
   const [words, setWords] = useState(was);
   const ref = useRef<HTMLInputElement>(null);
@@ -544,7 +553,7 @@ function WhenLine({
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
         keep.current();
-        onDone();
+        onDone(e.key);
       }}
     />
   );
@@ -556,6 +565,7 @@ function BackFace({
   when,
   known,
   onWhen,
+  onDated,
   onChange,
   onTurn,
 }: {
@@ -564,6 +574,7 @@ function BackFace({
   when: string | undefined;
   known: string | undefined;
   onWhen: PrintProps['onWhen'];
+  onDated: PrintProps['onDated'];
   onChange: ((nodeId: string, back: Back) => void) | undefined;
   onTurn: ((nodeId: string) => void) | undefined;
 }) {
@@ -575,9 +586,13 @@ function BackFace({
   useEffect(() => {
     if (document.activeElement !== ref.current) setDraft(back?.note ?? '');
   }, [back?.note]);
+  const all = useRef<HTMLDivElement>(null);
+  const dateFirst = onDated !== undefined;
   useEffect(() => {
-    if (editable) ref.current?.focus({ preventScroll: true });
-  }, [editable]);
+    if (!editable) return;
+    const date = dateFirst ? all.current?.querySelector<HTMLElement>('.back-when') : undefined;
+    (date ?? ref.current)?.focus({ preventScroll: true });
+  }, [editable, dateFirst]);
 
   const save = (patch: Partial<Back> = {}, text = draft) => {
     const note = text.trim() ? text : undefined;
@@ -636,13 +651,13 @@ function BackFace({
 
   const inStory = back?.inStory ?? true;
   return (
-    <div className="back-face back-face--editing">
+    <div ref={all} className="back-face back-face--editing">
       {onWhen ? (
         <WhenLine
           was={when ?? ''}
           known={known}
           onWrite={(words) => onWhen(node.id, words)}
-          onDone={() => onTurn?.(node.id)}
+          onDone={(key) => (key === 'Enter' && onDated ? onDated : onTurn)?.(node.id)}
         />
       ) : null}
       <textarea

@@ -251,7 +251,7 @@ struct Walk<'a> {
     stop: &'a Stop,
 }
 
-fn is_zip(path: &Path) -> bool {
+pub(crate) fn is_zip(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
 }

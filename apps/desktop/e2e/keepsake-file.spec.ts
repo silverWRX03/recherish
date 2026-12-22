@@ -264,6 +264,33 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
   });
 }
 
+test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { index } = saveFolder(info.outputPath('folder'), 'remembrance');
+  await page.goto(pathToFileURL(index).href);
+  // Just opened, it asks one thing only.
+  await expect(page.getByRole('button')).toHaveText(['Play']);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(page.locator('.player')).toHaveAttribute('data-round', '0');
+  const at = async () => Number(await page.locator('.player').getAttribute('data-t'));
+  const before = await at();
+  await page.keyboard.press('Enter');
+  await page.mouse.move(300, 300, { steps: 5 });
+  await expect.poll(at).toBeGreaterThan(before + 1);
+  await expect(page.locator('.player-chrome--on')).toHaveCount(0);
+
+  await page.keyboard.down('Escape');
+  await expect(page.getByText('Hold to stop')).toBeVisible();
+  // There is no table to go back to: it stands on its opening again, and asks the same as at first.
+  await expect(page.getByRole('button')).toHaveText(['Play']);
+  await page.keyboard.up('Escape');
+  expect(await at()).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('a keepsake folder plays a home movie from the PC itself, with its sound', async ({
   page,
 }, info) => {

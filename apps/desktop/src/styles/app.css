@@ -632,7 +632,7 @@ textarea:focus-visible {
     visibility 260ms;
 }
 /* When they don't all fit, the ones going out of sight fade instead of being cut off. */
-@media (max-width: 820px) {
+@media (max-width: 1040px) {
   .pills {
     max-width: 100%;
     padding: 4px 26px;
@@ -643,7 +643,46 @@ textarea:focus-visible {
   opacity: 0;
   visibility: hidden;
 }
+/*
+ * Something to sort is in the hand: only the parts it can be put in are left, just where they were, and
+ * what pressing one does is said before the first.
+ */
+.pills--sorting .chip--place {
+  visibility: hidden;
+}
+.pills-lead {
+  position: relative;
+  display: flex;
+}
+.pills-ask {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(38, 23, 11, 0.6);
+  color: #fbf2e4;
+  font-size: 15px;
+  white-space: nowrap;
+}
+@media (max-width: 1040px) {
+  .pills--sorting .chip--place {
+    display: none;
+  }
+  .pills-ask {
+    position: static;
+  }
+}
+/* The hand is over it: let go, and it goes there. */
+.chip--on-wood.chip--taking {
+  background: var(--paper);
+  box-shadow:
+    0 0 0 3px var(--terracotta),
+    0 6px 22px rgba(20, 10, 2, 0.45);
+  transform: scale(1.08);
+}
 .chip--on-wood {
+  transition: transform 140ms ease-out;
   background: rgba(244, 239, 230, 0.9);
   border-color: transparent;
   box-shadow: 0 2px 8px rgba(20, 10, 2, 0.25);

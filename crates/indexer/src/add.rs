@@ -2,7 +2,8 @@
 //! its content (so the same file twice is added once, G6), dated, and given small copies for the
 //! table. A home movie's small copies are of a still from it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::io::{self, BufReader};
 use std::num::NonZero;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -14,15 +15,16 @@ use serde::Serialize;
 
 use crate::claims::{Claims, Turn};
 use crate::copy::{NotCopied, Part, asset_id, copy, fingerprint, sizes_in, sweep, write_whole};
-use crate::dates::{Clock, Taken, camera_moment, said_moment, when};
+use crate::dates::{Clock, DateSource, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
 use crate::kinds::{Kind, is_movie};
-use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
+use crate::look::{Found, Incoming, LivePair, Pc, Stop, is_zip, live_pair};
 use crate::movie::{MovieRecord, read_movie};
 use crate::notes::Note;
 use crate::pictures::{Open, Picture, open};
 use crate::room::Disk;
 use crate::source::open_source;
+use crate::tells::{is_scan, is_screenshot};
 
 /// How much memory open pictures may take between them.
 const MEMORY: u64 = 1 << 30;
@@ -98,7 +100,44 @@ pub struct Asset {
     pub duration_sec: Option<f64>,
     #[serde(flatten)]
     pub taken: Taken,
+    /// None for a movie: only photos are looked at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
     pub content_hash: String,
+}
+
+/// What was found by looking at a photo: `Look` in the schema package.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Look {
+    /// Only ever compared with photos taken near it.
+    pub sharp: u32,
+    /// None when it is too plain to be known by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub screenshot: bool,
+}
+
+/// What a file's place on the PC says about it: `Came` in bundles.ts. It is for the page to work with while
+/// photos are added, and is never kept in the box or written down anywhere: a folder's name is private.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameFrom {
+    /// The name of the folder it was directly in. A zip counts as one, without its ending.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// Which folder that was, as two can have the same name: a number good for this one import only.
+    pub folder_number: usize,
+    /// The year the file itself was made: of the scan, if a scanner made it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_year: Option<i32>,
+}
+
+/// Printed, it never gives the folder's name away.
+impl fmt::Debug for CameFrom {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("CameFrom(..)")
+    }
 }
 
 /// Why a file was turned away.
@@ -134,13 +173,15 @@ pub enum Ended {
     CantWrite,
 }
 
-/// What came of it. However it ended, everything in `assets` is whole. The first four are
-/// `ImportResult` in importer.ts.
+/// What came of it. However it ended, everything in `assets` is whole. The page takes it as `Added` in
+/// fromPC.ts.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     /// In the order they were found.
     pub assets: Vec<Asset>,
+    /// Where each of them came from, in the same order.
+    pub came: Vec<CameFrom>,
     /// Files that look like photos but can't be opened yet, or are damaged.
     pub not_yet: usize,
     /// Movies that can't be played yet.
@@ -311,6 +352,14 @@ impl<'a> Adding<'a> {
         tally.assets.sort_by_key(|(place, _)| *place);
         tally.away.sort_by_key(|(place, _)| *place);
         tally.live.sort_by_key(|(place, _)| *place);
+        let mut folders = HashMap::new();
+        let came = tally.assets.iter().map(|(place, asset)| {
+            let file = &files[*place];
+            let next = folders.len();
+            let number = *folders.entry(file.path.parent()).or_insert(next);
+            self.came_from(file, asset, number)
+        });
+        let came = came.collect();
         let away = |kind| tally.away.iter().filter(|(_, a)| a.kind == kind).count();
         ImportResult {
             not_yet: found.not_yet + away(Kind::Photo),
@@ -321,6 +370,7 @@ impl<'a> Adding<'a> {
             } else {
                 Ended::Finished
             }),
+            came,
             assets: tally.assets.into_iter().map(|(_, a)| a).collect(),
             live: tally.live.into_iter().map(|(_, l)| l).collect(),
             turned_away: tally.away.into_iter().map(|(_, a)| a).collect(),
@@ -413,12 +463,21 @@ impl<'a> Adding<'a> {
     ) -> Result<Added, NotAdded> {
         let copied = self.copy_in(turn, file, run)?;
         let open = open(copied.1.path(), &run.gate, self.helper)?;
-        let camera = open
-            .camera
-            .as_deref()
+        let written = open.written.as_ref();
+        let camera = written
+            .and_then(|w| w.when.as_deref())
             .and_then(|text| camera_moment(text, &self.clock));
-        let taken = when(camera, &file.name, file.modified, note, &self.clock);
-        self.finish(file, copied, open, taken, None)
+        let scanned = written.is_some_and(is_scan);
+        let taken = when(
+            camera,
+            scanned,
+            &file.name,
+            file.modified,
+            note,
+            &self.clock,
+        );
+        let screenshot = is_screenshot(&file.name, open.size(), written);
+        self.finish(file, copied, open, taken, None, Some(screenshot))
     }
 
     fn movie(
@@ -449,8 +508,15 @@ impl<'a> Adding<'a> {
             None => seen.filmed_at.and_then(|t| said_moment(&t, &self.clock)),
         };
         let open = Open::upright(seen.still, room)?;
-        let taken = when(filmed_at, &file.name, file.modified, note, &self.clock);
-        self.finish(file, copied, open, taken, Some(seconds))
+        let taken = when(
+            filmed_at,
+            false,
+            &file.name,
+            file.modified,
+            note,
+            &self.clock,
+        );
+        self.finish(file, copied, open, taken, Some(seconds), None)
     }
 
     /// What a movie says about itself, if it is a kind that says so at the front door; and whether that
@@ -507,7 +573,7 @@ impl<'a> Adding<'a> {
     }
 
     /// Writes the small copies, and only then gives the original its name: a photo in the box is
-    /// always whole.
+    /// always whole. `screenshot` is none for a movie, which isn't looked at.
     fn finish(
         &self,
         file: &Incoming,
@@ -515,10 +581,11 @@ impl<'a> Adding<'a> {
         open: Open,
         taken: Taken,
         duration_sec: Option<f64>,
+        screenshot: Option<bool>,
     ) -> Result<Added, NotAdded> {
         let id = asset_id(&hash);
         let working_copy = open.needs_working;
-        let copies = open.copies(&id)?;
+        let copies = open.copies(&id, screenshot.is_some())?;
         let mut made = Made(Vec::new());
         for (name, bytes) in &copies.files {
             let path = self.places.cache.join(name);
@@ -542,10 +609,38 @@ impl<'a> Adding<'a> {
                 height: copies.height,
                 duration_sec,
                 taken,
+                look: copies
+                    .likeness
+                    .zip(screenshot)
+                    .map(|(seen, screenshot)| Look {
+                        sharp: seen.sharp,
+                        mark: seen.mark,
+                        screenshot,
+                    }),
                 content_hash: hash,
             },
             working_copy,
         })
+    }
+
+    fn came_from(&self, file: &Incoming, asset: &Asset, folder_number: usize) -> CameFrom {
+        let folder = file.path.parent();
+        // At the front of a zip, the zip itself is the folder.
+        let of_zip = |f: &&Path| file.inside.is_some() && is_zip(f);
+        let name = match folder.filter(of_zip) {
+            Some(zip) => zip.file_stem(),
+            None => folder.and_then(Path::file_name),
+        };
+        let own = || Clock::file_date(file.modified).map(|at| self.clock.written(at));
+        let made = match &asset.taken {
+            taken if taken.date_source == DateSource::FileDate => taken.captured_at.clone(),
+            _ => own(),
+        };
+        CameFrom {
+            folder: name.map(|n| n.to_string_lossy().into_owned()),
+            folder_number,
+            file_year: made.and_then(|day| day.get(..4)?.parse().ok()),
+        }
     }
 }
 
@@ -568,7 +663,7 @@ pub fn copies_again(
     } else {
         open(&path, &gate, helper)
     };
-    let copies = open.and_then(|o| o.copies(&id)).map_err(cant)?;
+    let copies = open.and_then(|o| o.copies(&id, false)).map_err(cant)?;
     std::fs::create_dir_all(&places.cache)?;
     for (name, bytes) in &copies.files {
         write_whole(bytes, &places.cache.join(name), disk)?;
