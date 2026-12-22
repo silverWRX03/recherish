@@ -1,9 +1,17 @@
 /** Starts the built app where nobody sees it, and hands the test its page. */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { type Browser, test as base, chromium, expect, type Page } from '@playwright/test';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
@@ -11,8 +19,12 @@ import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 export interface HomePC {
   /** The folder that stands for everything the app keeps: boxes, small copies, settings, the bin. */
   readonly home: string;
-  /** What Windows' folder chooser will answer. */
-  picks(folder: string): void;
+  /** What Windows' own chooser will answer from now on. Nothing: as if it was closed again. */
+  picks(...paths: string[]): void;
+  /** Puts files in a folder somewhere on this PC, and says where. */
+  puts(folder: string, files: MadeUpFile[]): string;
+  /** Drops files and folders on the window. */
+  drops(page: Page, ...paths: string[]): Promise<void>;
   /** Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. */
   open(how?: { inSight?: boolean }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
@@ -48,11 +60,26 @@ export const test = base.extend<{ pc: HomePC }>({
     };
 
     const home = join(kept, 'home');
-    let picked = '';
+    const answer = join(kept, 'picks.txt');
+    const picks = (...paths: string[]) => writeFileSync(answer, paths.join('\n'));
     await use({
       home,
-      picks: (folder) => {
-        picked = folder;
+      picks,
+      puts(folder, files) {
+        const there = join(kept, 'pictures', folder);
+        for (const { name, buffer } of files) {
+          const path = join(there, name);
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, buffer);
+        }
+        return there;
+      },
+      async drops(page, ...paths) {
+        picks(...paths);
+        await page.evaluate(() => {
+          type Asking = { __TAURI_INTERNALS__: { invoke(command: string): Promise<void> } };
+          return (window as unknown as Asking).__TAURI_INTERNALS__.invoke('pretend_to_drop');
+        });
       },
       close,
       openAgain: () =>
@@ -69,7 +96,7 @@ export const test = base.extend<{ pc: HomePC }>({
           ...process.env,
           WEBVIEW2_USER_DATA_FOLDER: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
-          RECHERISH_TEST_FOLDER: picked,
+          RECHERISH_TEST_PICKS: answer,
           [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),
         };
         app = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
@@ -123,25 +150,60 @@ function freePort(): Promise<number> {
 /** Makes a box for `name` and tips made-up photos onto its table, and `more` files if any. */
 export async function newBox(
   page: Page,
+  pc: HomePC,
   name: string,
   photos: number,
   more: MadeUpFile[] = [],
 ): Promise<void> {
+  await emptyBox(page, name);
+  pc.picks(pc.puts(`For ${name}`, [...madeUpPhotos(photos), ...more]));
+  await page.getByRole('button', { name: 'Add Photos' }).click();
+  await page.getByRole('button', { name: 'Choose a folder' }).click();
+  // The birthday has a card of its own on the table; it isn't one of these.
+  await expect(prints(page)).toHaveCount(photos + more.length, { timeout: 40_000 });
+  await added(page);
+}
+
+/** The photos and movies on the table. The birthday's card isn't one of them. */
+export const prints = (page: Page) => page.locator('.print--photo, .print--video');
+
+/** Waits until nothing is being added any more, and the table lies still. */
+export async function added(page: Page): Promise<void> {
+  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 40_000 });
+  await settled(page);
+}
+
+/** Makes a box for `name`, with nothing in it yet. */
+export async function emptyBox(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'New box' }).click();
   await page.getByLabel('Who is it for?').fill(name);
   await page.getByLabel('Their birthday').fill('2008-03-02');
   await page.getByRole('button', { name: 'Open box' }).click();
   await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
-  await page
-    .locator('input[type="file"]:not([webkitdirectory])')
-    .setInputFiles([...madeUpPhotos(photos), ...more]);
-  // The birthday has a card of its own on the table; it isn't one of these.
-  await expect(page.locator('.print--photo, .print--video')).toHaveCount(photos + more.length, {
-    timeout: 40_000,
-  });
-  await expect(page.getByText('Adding photos…')).toBeHidden();
-  await settled(page);
 }
+
+/** A box's own file, as far as the tests look at it. */
+export interface BoxFile {
+  projectId: string;
+  meta: { subjects: string[]; updatedAt: string };
+  assets: {
+    id: string;
+    path: string;
+    contentHash: string;
+    originalFilename?: string;
+    capturedAt?: string;
+    width?: number;
+    height?: number;
+    durationSec?: number;
+  }[];
+  nodes: { back?: { note?: string } }[];
+}
+
+export const read = (folder: string) =>
+  JSON.parse(readFileSync(join(folder, 'project.json'), 'utf8')) as BoxFile;
+/** What is in a folder; nothing when there is no such folder. */
+export const files = (...path: string[]) =>
+  existsSync(join(...path)) ? readdirSync(join(...path)) : [];
 
 /** Lifts the lid off a box on the shelf. */
 export async function openBox(page: Page, name: string): Promise<void> {

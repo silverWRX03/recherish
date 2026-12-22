@@ -3,7 +3,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry};
+use tauri::{
+    AppHandle, CloseRequestApi, Manager, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    Wry,
+};
 use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
@@ -121,17 +124,22 @@ fn show_out_of_sight(window: &WebviewWindow) -> tauri::Result<()> {
 const PATIENCE: Duration = Duration::from_secs(5);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 
-/// The X closes the window at once to look at, and for real when the last change is on the disk.
 pub fn on_event(window: &Window, event: &WindowEvent) {
-    let WindowEvent::CloseRequested { api, .. } = event else {
-        return;
-    };
-    if CLOSING.swap(true, Ordering::Relaxed) {
-        return;
-    }
     let Some(page) = window.app_handle().get_webview_window(window.label()) else {
         return;
     };
+    match event {
+        WindowEvent::DragDrop(drag) => crate::adding::on_drag(&page, drag),
+        WindowEvent::CloseRequested { api, .. } => close(page, api),
+        _ => {}
+    }
+}
+
+/// The X closes the window at once to look at, and for real when the last change is on the disk.
+fn close(page: WebviewWindow, api: &CloseRequestApi) {
+    if CLOSING.swap(true, Ordering::Relaxed) {
+        return;
+    }
     if page.eval("window.__recherishClosing?.()").is_err() {
         return;
     }

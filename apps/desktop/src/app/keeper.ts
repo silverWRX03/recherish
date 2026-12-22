@@ -32,6 +32,10 @@ export interface Keeper {
   putOriginal(id: string, name: string, data: Blob): Promise<void>;
   /** The address of a photo or movie. The one who asked lets it go with `URL.revokeObjectURL`. */
   original(id: string, name: string): Promise<string>;
+  /** The same for a photo to be shown whole, which may be a working copy of it. */
+  wholePhoto(id: string, name: string): Promise<string>;
+  /** Makes a photo's small copies again. False when the page has to do it. */
+  makeCopiesAgain(id: string, name: string): Promise<boolean>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */
   smallCopy(id: string, name: string): Promise<string | null>;

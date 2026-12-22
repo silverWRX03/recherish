@@ -67,6 +67,56 @@ export function madeUpMovie(): Promise<MadeUpFile> {
   return movie;
 }
 
+/** Many big photos at once, no two the same to a computer: enough work to be stopped in the middle. */
+export function manyBigPhotos(count: number): MadeUpFile[] {
+  const one = png(3200, 2400, 1);
+  // Before the end mark, a few words of its own.
+  const end = one.length - 12;
+  return Array.from({ length: count }, (_, i) => ({
+    name: `Big ${String(i).padStart(3, '0')}.png`,
+    mimeType: 'image/png',
+    buffer: Buffer.concat([
+      one.subarray(0, end),
+      chunk('tEXt', Buffer.from(`Comment\0${i}`, 'latin1')),
+      one.subarray(end),
+    ]),
+  }));
+}
+
+/** A scan as a flatbed scanner saves it, which no browser opens: 600 × 400, all one color. */
+export function scan(name: string): MadeUpFile {
+  const [width, height] = [600, 400];
+  const picture = Buffer.alloc(width * height * 3, Buffer.from([196, 87, 58]));
+  const entries: [tag: number, kind: 3 | 4, count: number, value: number][] = [
+    [256, 4, 1, width],
+    [257, 4, 1, height],
+    [258, 3, 1, 8],
+    [259, 3, 1, 1],
+    [262, 3, 1, 2],
+    [273, 4, 1, 0],
+    [277, 3, 1, 3],
+    [278, 4, 1, height],
+    [279, 4, 1, picture.length],
+  ];
+  const head = Buffer.alloc(8 + 2 + entries.length * 12 + 4 + 6);
+  head.write('II*\0', 'latin1');
+  head.writeUInt32LE(8, 4);
+  head.writeUInt16LE(entries.length, 8);
+  // How many bits each color has: three numbers, which don't fit in the entry itself.
+  const bits = head.length - 6;
+  for (const k of [0, 2, 4]) head.writeUInt16LE(8, bits + k);
+  entries.forEach(([tag, kind, count, value], i) => {
+    const at = 10 + i * 12;
+    head.writeUInt16LE(tag, at);
+    head.writeUInt16LE(kind, at + 2);
+    head.writeUInt32LE(tag === 258 ? 3 : count, at + 4);
+    const says = tag === 258 ? bits : tag === 273 ? head.length : value;
+    if (kind === 3 && tag !== 258) head.writeUInt16LE(says, at + 8);
+    else head.writeUInt32LE(says, at + 8);
+  });
+  return { name, mimeType: 'image/tiff', buffer: Buffer.concat([head, picture]) };
+}
+
 /** A hill, a sky and a sun, in colors of their own. */
 function png(width: number, height: number, seed: number): Buffer {
   const hue = (k: number) => 90 + ((seed * 47 + k * 71) % 140);

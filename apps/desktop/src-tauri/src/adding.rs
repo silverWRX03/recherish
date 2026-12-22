@@ -1,0 +1,427 @@
+//! Adding photos and movies straight from the PC. `crates/indexer` does the work; this holds what the
+//! person dropped or chose, under a number, and lets the page ask them what they want. The page
+//! never sees a path and can't name one.
+
+// Tauri hands commands what they ask for by value.
+#![allow(clippy::needless_pass_by_value)]
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use boxes::{BoxId, Library};
+use recherish_indexer::{
+    Adding, Found, Helper, ImportResult, MovieRecord, NoHelper, Pc, Picture, Places, Progress,
+    Room, Step, Still, Stop, check_room, copies_again, look,
+};
+use serde::Serialize;
+use tauri::ipc::{Channel, Request};
+use tauri::{AppHandle, DragDropEvent, Manager, State, WebviewWindow};
+
+use crate::boxes_on_pc::{Answer, Boxes, Why, header, piece};
+use crate::choosing::{Pick, pick};
+
+/// How long the page may take to show a movie's picture. It gives up by itself before this.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// Everything on its way in.
+#[derive(Default)]
+pub struct Hands {
+    next: AtomicU32,
+    held: Mutex<HashMap<u32, Held>>,
+    /// Files the page has been asked for a picture of, while they are on their way in.
+    shown: Mutex<HashMap<u32, Shown>>,
+    /// Photos are added one drop at a time, and pictures asked for one at a time.
+    adding: Mutex<()>,
+    asking: Mutex<()>,
+}
+
+/// What was dropped or chosen at one time.
+struct Held {
+    paths: Vec<PathBuf>,
+    found: Option<Found>,
+    stop: Stop,
+}
+
+struct Shown {
+    path: PathBuf,
+    give: SyncSender<Option<(Picture, f64)>>,
+}
+
+fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+    what.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Hands {
+    fn number(&self) -> u32 {
+        self.next.fetch_add(1, Ordering::Relaxed)
+    }
+
+    fn hold(&self, paths: Vec<PathBuf>) -> u32 {
+        let number = self.number();
+        let held = Held {
+            paths,
+            found: None,
+            stop: Stop::default(),
+        };
+        lock(&self.held).insert(number, held);
+        number
+    }
+
+    /// Where a file on its way in lies, for the page to make a picture of (`files.rs`).
+    pub fn shown(&self, number: &str) -> Option<PathBuf> {
+        let number = number.parse().ok()?;
+        lock(&self.shown).get(&number).map(|s| s.path.clone())
+    }
+
+    fn paths(&self, number: u32) -> Answer<(Vec<PathBuf>, Stop)> {
+        let held = lock(&self.held);
+        let held = held.get(&number).ok_or_else(gone)?;
+        Ok((held.paths.clone(), held.stop.clone()))
+    }
+}
+
+fn gone() -> Why {
+    Why::asked_wrong("nothing is held under that number")
+}
+
+/// Runs what may take long on a thread of its own. Tauri has one worker for each core, and on a small
+/// laptop a chooser left open and a long import would leave none for the page's other questions.
+async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
+    let done = tauri::async_runtime::spawn_blocking(work).await;
+    done.map_err(|e| Why {
+        kind: "failed",
+        more: e.to_string(),
+    })
+}
+
+// ---- Dropping and choosing --------------------------------------------------------------------------
+
+/// Something is over the window, has left again, or was let go on it.
+pub fn on_drag(page: &WebviewWindow, event: &DragDropEvent) {
+    let said = match event {
+        DragDropEvent::Enter { .. } => "{over:true}".to_owned(),
+        DragDropEvent::Leave => "{over:false}".to_owned(),
+        DragDropEvent::Drop { paths, .. } => {
+            let number = page.state::<Hands>().hold(paths.clone());
+            format!("{{over:false,held:{number}}}")
+        }
+        _ => return,
+    };
+    let _ = page.eval(format!("window.__recherishDrag?.({said})"));
+}
+
+/// The desktop tests' way of dropping something, as no program can drop a file on a window for them.
+#[tauri::command(async)]
+pub fn pretend_to_drop(app: AppHandle, window: WebviewWindow) -> Answer<()> {
+    if !crate::window::testing() {
+        return Err(Why::asked_wrong("only for tests"));
+    }
+    let paths = pick(&app, &window, Pick::Photos);
+    let position = tauri::PhysicalPosition::new(0.0, 0.0);
+    on_drag(&window, &DragDropEvent::Drop { paths, position });
+    Ok(())
+}
+
+/// Opens Windows' chooser. Nothing if nothing was chosen.
+#[tauri::command]
+pub async fn choose(folders: bool, app: AppHandle, window: WebviewWindow) -> Answer<Option<u32>> {
+    let what = if folders { Pick::Folders } else { Pick::Photos };
+    aside(move || {
+        let paths = pick(&app, &window, what);
+        (!paths.is_empty()).then(|| app.state::<Hands>().hold(paths))
+    })
+    .await
+}
+
+/// Lets go of what was held, and stops whatever is being done with it.
+#[tauri::command(async)]
+pub fn let_go(held: u32, hands: State<'_, Hands>) {
+    if let Some(held) = lock(&hands.held).remove(&held) {
+        held.stop.stop();
+    }
+}
+
+// ---- Looking it through -----------------------------------------------------------------------------
+
+/// What was found, for the page to ask the person about.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Looked {
+    /// How many photos and movies can be added.
+    files: usize,
+    /// How many can't be yet.
+    not_yet: usize,
+    movies_not_yet: usize,
+    /// Folders Windows wouldn't let us look into.
+    closed_folders: usize,
+    /// Everything dropped is a box, not photos.
+    boxes: bool,
+    /// Still online: adding them would download them (S4).
+    online: Online,
+    /// "fits", "big", "only photos" or "none" (V6).
+    room: &'static str,
+    bytes: u64,
+}
+
+#[derive(Serialize)]
+pub struct Online {
+    photos: usize,
+    movies: usize,
+    bytes: u64,
+}
+
+/// Looks through what is held, without opening or copying anything.
+#[tauri::command]
+pub async fn look_through(held: u32, id: String, app: AppHandle) -> Answer<Looked> {
+    aside(move || {
+        let hands = app.state::<Hands>();
+        let (paths, stop) = hands.paths(held)?;
+        let found = look(&paths, &Pc, &stop);
+        let mut looked = weigh(&found, &places(&app.state::<Boxes>().library(), &id)?);
+        looked.boxes = paths.iter().all(|p| is_box(p));
+        keep_found(&hands, held, found)?;
+        Ok(looked)
+    })
+    .await?
+}
+
+/// Leaves out what is still online, or the movies, and weighs the rest.
+#[tauri::command(async)]
+pub fn leave_out(
+    held: u32,
+    movies: bool,
+    id: &str,
+    hands: State<'_, Hands>,
+    boxes: State<'_, Boxes>,
+) -> Answer<Looked> {
+    let places = places(&boxes.library(), id)?;
+    let found = take_found(&hands, held)?;
+    let found = if movies {
+        found.photos_only()
+    } else {
+        found.without_cloud()
+    };
+    let looked = weigh(&found, &places);
+    keep_found(&hands, held, found)?;
+    Ok(looked)
+}
+
+fn keep_found(hands: &Hands, number: u32, found: Found) -> Answer<()> {
+    let mut held = lock(&hands.held);
+    held.get_mut(&number).ok_or_else(gone)?.found = Some(found);
+    Ok(())
+}
+
+fn take_found(hands: &Hands, number: u32) -> Answer<Found> {
+    let mut held = lock(&hands.held);
+    let found = held.get_mut(&number).and_then(|h| h.found.take());
+    found.ok_or_else(gone)
+}
+
+fn weigh(found: &Found, places: &Places) -> Looked {
+    // A drive that can't be asked how full it is may still have room: the copying will tell.
+    let room = check_room(found, places, &Pc).unwrap_or_else(|e| {
+        eprintln!("how much room there is can't be told: {e}");
+        Room::Fits { bytes: 0 }
+    });
+    let (room, bytes) = match room {
+        Room::Fits { bytes } => ("fits", bytes),
+        Room::Big { bytes } => ("big", bytes),
+        Room::OnlyPhotosFit { photos, .. } => ("only photos", photos),
+        Room::DoesntFit { bytes } => ("none", bytes),
+    };
+    let online = found.in_cloud();
+    Looked {
+        files: found.files.len(),
+        not_yet: found.not_yet,
+        movies_not_yet: found.movies_not_yet,
+        closed_folders: found.closed_folders,
+        boxes: false,
+        online: Online {
+            photos: online.photos,
+            movies: online.movies,
+            bytes: online.bytes,
+        },
+        room,
+        bytes,
+    }
+}
+
+fn places(library: &Library, id: &str) -> Answer<Places> {
+    let (originals, cache) = library.folders(BoxId::parse(id)?)?;
+    Ok(Places { originals, cache })
+}
+
+fn is_box(folder: &Path) -> bool {
+    folder.join("project.json").is_file() && folder.join("media").is_dir()
+}
+
+// ---- Adding -----------------------------------------------------------------------------------------
+
+/// What the page hears while photos are being added.
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Told {
+    /// One more is dealt with; with an id, it is in the box.
+    Done {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+        done: usize,
+        total: usize,
+    },
+    /// Make a picture of this file, and hand it over with `give_picture`.
+    Show {
+        number: u32,
+        movie: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        seconds: Option<f64>,
+    },
+}
+
+/// Copies what was found into the box. `known` is the fingerprint of everything in it already.
+#[tauri::command]
+pub async fn add_held(
+    held: u32,
+    id: String,
+    known: HashSet<String>,
+    tell: Channel<Told>,
+    app: AppHandle,
+) -> Answer<ImportResult> {
+    aside(move || {
+        let places = places(&app.state::<Boxes>().library(), &id)?;
+        add(held, &places, &known, tell, &app.state::<Hands>())
+    })
+    .await?
+}
+
+fn add(
+    held: u32,
+    places: &Places,
+    known: &HashSet<String>,
+    tell: Channel<Told>,
+    hands: &Hands,
+) -> Answer<ImportResult> {
+    let _one_at_a_time = lock(&hands.adding);
+    let (_, stop) = hands.paths(held)?;
+    let found = take_found(hands, held)?;
+    let page = Page {
+        hands,
+        tell: tell.clone(),
+        stop: &stop,
+    };
+    let mut adding = Adding::new(places, known);
+    adding.helper = &page;
+    let result = adding.add(&found, &stop, &|Progress { done, total, step }| {
+        let id = match step {
+            Step::Added { asset, .. } => Some(asset.id.clone()),
+            _ => None,
+        };
+        let _ = tell.send(Told::Done { id, done, total });
+    });
+    for away in &result.turned_away {
+        eprintln!("{}: {:?}", away.path.display(), away.why);
+    }
+    lock(&hands.held).remove(&held);
+    Ok(result)
+}
+
+/// The page itself, for what only it can open: until there is a helper program (2.2), Edge shows a
+/// movie's still.
+struct Page<'a> {
+    hands: &'a Hands,
+    tell: Channel<Told>,
+    stop: &'a Stop,
+}
+
+impl Page<'_> {
+    fn ask(&self, file: &Path, movie: bool, seconds: Option<f64>) -> Option<(Picture, f64)> {
+        let _one_at_a_time = lock(&self.hands.asking);
+        let number = self.hands.number();
+        let (give, get) = sync_channel(1);
+        let path = file.to_owned();
+        lock(&self.hands.shown).insert(number, Shown { path, give });
+        let asked = Instant::now();
+        let mut answer = None;
+        let show = Told::Show {
+            number,
+            movie,
+            seconds,
+        };
+        if self.tell.send(show).is_ok() {
+            while asked.elapsed() < PATIENCE && !self.stop.asked() {
+                match get.recv_timeout(Duration::from_millis(200)) {
+                    Err(RecvTimeoutError::Timeout) => {}
+                    given => {
+                        answer = given.ok().flatten();
+                        break;
+                    }
+                }
+            }
+        }
+        lock(&self.hands.shown).remove(&number);
+        answer
+    }
+}
+
+impl Helper for Page<'_> {
+    fn photo(&self, file: &Path) -> Option<Picture> {
+        self.ask(file, false, None).map(|(picture, _)| picture)
+    }
+
+    fn still(&self, movie: &Path, record: &MovieRecord) -> Option<Still> {
+        let (picture, seconds) = self.ask(movie, true, record.duration_sec)?;
+        Some(Still {
+            picture,
+            duration_sec: (seconds > 0.0).then_some(seconds),
+        })
+    }
+}
+
+/// The picture asked for, as a JPEG, and how long the movie is. Empty when there is none to be had.
+#[tauri::command(async)]
+pub fn give_picture(request: Request<'_>, hands: State<'_, Hands>) -> Answer<()> {
+    let wrong = |_| Why::asked_wrong("not a number");
+    let number: u32 = header(&request, "number")?.parse().map_err(wrong)?;
+    let seconds: f64 = header(&request, "seconds")?
+        .parse()
+        .map_err(|_| Why::asked_wrong("not a length"))?;
+    let picture = Picture::from_jpeg(piece(&request)?);
+    if let Some(shown) = lock(&hands.shown).remove(&number) {
+        let _ = shown.give.send(picture.map(|p| (p, seconds)));
+    }
+    Ok(())
+}
+
+/// A photo's small copies are gone from the cache: they are made again from the photo in the box.
+#[tauri::command(async)]
+pub fn make_copies_again(id: &str, name: &str, boxes: State<'_, Boxes>) -> Answer<()> {
+    let library = boxes.library();
+    // Asked for first, as it trusts no name.
+    library.original(BoxId::parse(id)?, name)?;
+    copies_again(&places(&library, id)?, name, &NoHelper, &Pc)?;
+    Ok(())
+}
+
+// ---- A box from somewhere else ----------------------------------------------------------------------
+
+/// Copies the box folders among what was dropped onto the shelf (S8), and says which they became.
+/// None of them is a box: nothing.
+#[tauri::command]
+pub async fn bring_in(held: u32, app: AppHandle) -> Answer<Vec<String>> {
+    aside(move || copy_in(held, &app.state::<Hands>(), &app.state::<Boxes>())).await?
+}
+
+fn copy_in(held: u32, hands: &Hands, boxes: &Boxes) -> Answer<Vec<String>> {
+    let (paths, _) = hands.paths(held)?;
+    lock(&hands.held).remove(&held);
+    let library = boxes.library();
+    let mut ids = Vec::new();
+    for folder in paths.iter().filter(|p| is_box(p)) {
+        ids.push(library.copy_in(folder)?.id.to_string());
+    }
+    Ok(ids)
+}

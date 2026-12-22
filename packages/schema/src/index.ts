@@ -73,6 +73,24 @@ export function takenAt(asset: Pick<Asset, 'capturedAt' | 'dateSource'>): string
   return asset.dateSource === 'file_date' ? undefined : asset.capturedAt;
 }
 
+/**
+ * A moment as the family's own clock showed it, with the offset beside it: `2008-12-31T20:00:00.000-06:00`.
+ * Its first ten letters are the day it was for them, on any PC. In UTC that evening is already the
+ * next day, and the next year.
+ */
+export function localTime(at: Date): string {
+  const two = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  // Before the 1930s some places were seconds off the hour; an offset has no room for those.
+  const ahead = -Math.round(at.getTimezoneOffset());
+  const day = `${String(at.getFullYear()).padStart(4, '0')}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  const time = `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`;
+  const ms = String(at.getMilliseconds()).padStart(3, '0');
+  return `${day}T${time}.${ms}${ahead < 0 ? '-' : '+'}${two(ahead / 60)}:${two(ahead % 60)}`;
+}
+
+/** The day it is for the family: `2008-12-31`. */
+export const localDay = (at: Date): string => localTime(at).slice(0, 10);
+
 /** "For Emma", "For Mom and Dad", "For Ana, Ben and Cy". Never longer than a title may be. */
 export function titleFor(names: string[]): string {
   if (names.length === 0) return 'Untitled';

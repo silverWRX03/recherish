@@ -10,7 +10,7 @@ import { KeepError, type Keeper, type Shelf, type Trouble, troubleOf } from './k
 /** A movie can be gigabytes: it goes over in pieces. */
 const PIECE = 4 << 20;
 
-async function ask<T>(...what: Parameters<typeof invoke>): Promise<T> {
+export async function ask<T>(...what: Parameters<typeof invoke>): Promise<T> {
   try {
     return await invoke<T>(...what);
   } catch (err) {
@@ -46,6 +46,23 @@ export const onPC: Keeper = {
     await ask('finish_original', { ticket, name });
   },
   original: async (id, name) => address(id, 'original', name),
+  async wholePhoto(id, name) {
+    // A scan is shown from its working copy: Edge can't open the scan itself.
+    const working = () => onPC.smallCopy(id, name.replace(/\.\w+$/, '-full.jpg'));
+    let whole = await working();
+    if (!whole && /\.tiff?$/.test(name) && (await onPC.makeCopiesAgain(id, name))) {
+      whole = await working();
+    }
+    return whole ?? address(id, 'original', name);
+  },
+  async makeCopiesAgain(id, name) {
+    try {
+      await ask('make_copies_again', { id, name });
+      return true;
+    } catch {
+      return false;
+    }
+  },
   async putSmallCopy(id, name, data) {
     await ask('put_small_copy', await data.arrayBuffer(), { headers: { box: id, name } });
   },

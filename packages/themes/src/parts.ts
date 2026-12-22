@@ -74,9 +74,10 @@ function order(
   taken: (n: Node) => string | undefined,
   assets: Map<string, Asset>,
 ): number {
-  const ta = taken(a) ?? '\uffff';
-  const tb = taken(b) ?? '\uffff';
-  if (ta !== tb) return ta < tb ? -1 : 1;
+  // By the moment, not the letters: summer and winter are written with different offsets.
+  const when = (n: Node) => Date.parse(taken(n) ?? '9999-12-31');
+  const apart = when(a) - when(b);
+  if (apart) return apart;
   const na = a.kind === 'note' ? '' : (assets.get(a.assetId)?.originalName ?? '');
   const nb = b.kind === 'note' ? '' : (assets.get(b.assetId)?.originalName ?? '');
   return na.localeCompare(nb, 'en', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

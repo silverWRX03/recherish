@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { rng } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
 import { fingerprint, Sha256 } from './sha256.ts';
@@ -28,5 +29,22 @@ describe('the fingerprint of a file', () => {
     const blob = new Blob([data]);
     expect(await fingerprint(blob)).toBe(node(data));
     expect(await fingerprint(blob, 0)).toBe(node(data));
+  });
+
+  it('is what the Rust side gives too', async () => {
+    const shared: { files: { length: number; seed: number; hash: string; id: string }[] } =
+      JSON.parse(
+        readFileSync(
+          new URL('../../../../fixtures/shared/fingerprints.json', import.meta.url),
+          'utf8',
+        ),
+      );
+    // The last is long enough to be read a piece at a time.
+    for (const { length, seed, hash, id } of shared.files) {
+      const data = new Uint8Array(length);
+      for (let i = 0; i < length; i++) data[i] = i * 31 + (i >> 8) * 17 + seed;
+      expect(await fingerprint(new Blob([data])), `${length} bytes`).toBe(hash);
+      expect(id).toBe(`a${hash.slice(0, 20)}`);
+    }
   });
 });

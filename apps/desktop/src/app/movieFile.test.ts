@@ -1,3 +1,4 @@
+import { localTime } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import { whenFilmed } from './dates.ts';
 import { describe as describeMovie, playableNow, type ReadAt, readMovie } from './movieFile.ts';
@@ -131,12 +132,12 @@ describe('when a movie was filmed', () => {
 
   it('takes the movie’s own record first, then its name, then the file’s date', () => {
     const named = new File([], 'VID_20130704_101500.mp4', { lastModified: Date.UTC(2020, 0, 1) });
-    expect(whenFilmed(at, named)).toEqual({ capturedAt: at.toISOString(), dateSource: 'exif' });
+    expect(whenFilmed(at, named)).toEqual({ capturedAt: localTime(at), dateSource: 'exif' });
     expect(whenFilmed(undefined, named).dateSource).toBe('filename');
     expect(whenFilmed(undefined, named).capturedAt?.slice(0, 10)).toBe('2013-07-04');
     const plain = new File([], 'birthday.mp4', { lastModified: Date.UTC(2020, 0, 1) });
     expect(whenFilmed(undefined, plain)).toEqual({
-      capturedAt: '2020-01-01T00:00:00.000Z',
+      capturedAt: localTime(new Date(Date.UTC(2020, 0, 1))),
       dateSource: 'file_date',
     });
     const nothing = new File([], 'birthday.mp4', { lastModified: 0 });

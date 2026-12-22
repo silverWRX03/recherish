@@ -3,8 +3,8 @@
 use std::fs;
 use std::io::Write;
 
-use crate::Error;
 use crate::testing::{EMMA, LIAM, NOW, Room, a_box, id, junction, names_in};
+use crate::{BoxId, Error};
 
 // SHA-256 of "a photo", worked out elsewhere.
 const HASH: &str = "d4e24d749a4fe2f161af2de913c0402b04e3ae287dafd0f9dbfa4a5c56c69285";
@@ -88,10 +88,26 @@ fn a_photo_half_added_when_the_pc_stopped_is_swept_away() {
     std::mem::forget(movie); // The file stays open here, so another stands in for it below.
     let left = ".incoming-6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b.part";
     fs::write(folder.join(left), "half").unwrap();
+    // As crates/indexer names its own.
+    fs::write(folder.join(".adding-7-0.part"), "half").unwrap();
     fs::write(folder.join("mine.part"), "not ours").unwrap();
     room.library.sweep();
     let names = names_in(&folder);
     assert!(!names.contains(&left.to_owned()) && names.contains(&"mine.part".to_owned()));
+    assert!(!names.iter().any(|n| n.starts_with(".adding-")));
+}
+
+#[test]
+fn the_folder_for_photos_is_there_when_it_is_asked_for() {
+    let room = a_room();
+    let (originals, cache) = room.library.folders(id(EMMA)).unwrap();
+    assert_eq!(originals, room.boxes().join("Emma/media/originals"));
+    assert!(originals.is_dir());
+    assert!(!cache.starts_with(room.boxes().join("Emma")));
+    assert!(matches!(
+        room.library.folders(BoxId::fresh()),
+        Err(Error::NoSuchBox)
+    ));
 }
 
 #[test]

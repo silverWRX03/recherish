@@ -5,7 +5,7 @@
  * in Phase 2.5.
  */
 
-import type { DateSource } from '@recherish/schema';
+import { type DateSource, localTime } from '@recherish/schema';
 import exifr from 'exifr';
 
 export interface Taken {
@@ -33,7 +33,7 @@ export async function whenTaken(file: File): Promise<Taken> {
     const exif = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'] });
     const d: unknown = exif?.DateTimeOriginal ?? exif?.CreateDate;
     if (d instanceof Date && !Number.isNaN(d.getTime()) && d.getFullYear() > 1900) {
-      return { capturedAt: d.toISOString(), dateSource: 'exif' };
+      return { capturedAt: localTime(d), dateSource: 'exif' };
     }
   } catch {
     // No readable camera record; fall through.
@@ -46,16 +46,16 @@ export async function whenTaken(file: File): Promise<Taken> {
  * then the file's date, as for photos. (`exif` means "the camera's own record" for movies too.)
  */
 export function whenFilmed(filmedAt: Date | undefined, file: File): Taken {
-  if (filmedAt) return { capturedAt: filmedAt.toISOString(), dateSource: 'exif' };
+  if (filmedAt) return { capturedAt: localTime(filmedAt), dateSource: 'exif' };
   return fromNameOrFile(file);
 }
 
 /** With no record from the camera: the date in the file's name, else the file's own date. */
 function fromNameOrFile(file: File): Taken {
   const fromName = dateFromName(file.name);
-  if (fromName) return { capturedAt: fromName.toISOString(), dateSource: 'filename' };
+  if (fromName) return { capturedAt: localTime(fromName), dateSource: 'filename' };
   if (file.lastModified > 0) {
-    return { capturedAt: new Date(file.lastModified).toISOString(), dateSource: 'file_date' };
+    return { capturedAt: localTime(new Date(file.lastModified)), dateSource: 'file_date' };
   }
   return { dateSource: 'unknown' };
 }

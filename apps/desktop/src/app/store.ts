@@ -9,6 +9,7 @@ import { type Light, SAVE_NOW } from '@recherish/table';
 import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
+import { bringIn } from './fromPC.ts';
 import { allSaved } from './onPC.ts';
 import {
   type BoxSummary,
@@ -43,6 +44,8 @@ interface AppState {
   screen: 'boxes' | 'table';
   light: Light;
   boxes: BoxSummary[];
+  /** A box is being copied onto the shelf. */
+  bringing: boolean;
   project: Project | null;
   past: Step[];
   future: Step[];
@@ -50,7 +53,9 @@ interface AppState {
   refreshBoxes(): Promise<void>;
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
-  closeBox(): void;
+  /** Copies box folders dropped on the shelf onto it, and opens one that came alone (S8). */
+  bringIn(held: number): Promise<void>;
+  closeBox(): Promise<void>;
   /**
    * Throws the open box away, once the person has said so: into the Recycle Bin, or with `forGood`
    * past it. False when the bin can't take it, and they have to be asked again.
@@ -77,6 +82,7 @@ export const useApp = create<AppState>((set, get) => ({
   screen: 'boxes',
   light: (localStorage.getItem(LIGHT_KEY) as Light | null) ?? 'day',
   boxes: [],
+  bringing: false,
   project: null,
   past: [],
   future: [],
@@ -136,7 +142,34 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  closeBox() {
+  async bringIn(held) {
+    set({ bringing: true });
+    try {
+      const ids = await bringIn(held);
+      if (!ids.length) get().setProblem('Open a box first, then drop photos there.');
+      const [only] = ids;
+      // They may have opened another one while it was copied.
+      if (only && ids.length === 1 && get().screen === 'boxes') await get().openBox(only);
+      else await get().refreshBoxes();
+    } catch (err) {
+      console.error(err);
+      const why = troubleOf(err);
+      get().setProblem(
+        why === 'no room'
+          ? 'Not enough room on this PC for this box.'
+          : why === 'newer'
+            ? 'This box needs a newer Recherish.'
+            : 'This box could not be copied.',
+      );
+      // Those before it may have made it.
+      void get().refreshBoxes();
+    } finally {
+      set({ bringing: false });
+    }
+  },
+
+  async closeBox() {
+    await stopAdding();
     const p = get().project;
     set({ project: null, screen: 'boxes', past: [], future: [] });
     // The box is saved before the shelf is read again (storage.ts keeps them in order).
@@ -145,6 +178,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async throwAwayBox(forGood) {
+    await stopAdding();
     const p = get().project;
     if (!p) return true;
     // Nothing may write it back: the last change is let go with it.
@@ -212,6 +246,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
 }));
 
+// Photos still being added: how to stop, and wait until those that have landed are on the table.
+let stopAdding: () => Promise<void> = async () => undefined;
+export function whileAdding(stop: () => Promise<void>) {
+  stopAdding = stop;
+}
+
 // Save quietly a moment after each change. Every save is validated first (storage.ts).
 let timer: ReturnType<typeof setTimeout> | undefined;
 let unsaved: Project | null = null;
@@ -258,8 +298,10 @@ document.addEventListener('visibilitychange', () => {
 
 if (keptOnPC) {
   // Closing the app: it waits for the last change (window.rs).
-  window.__recherishClosing = () => {
+  window.__recherishClosing = async () => {
+    await stopAdding();
     flushAll();
-    void saved().then(allSaved);
+    await saved();
+    await allSaved();
   };
 }

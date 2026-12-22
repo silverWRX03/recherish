@@ -86,6 +86,8 @@ export const inBrowser: Keeper = {
     await writeFile(await dir(['boxes', id, 'media', 'originals']), name, data);
   },
   original: async (id, name) => URL.createObjectURL(await fileIn(originals(id), name)),
+  wholePhoto: (id, name) => inBrowser.original(id, name),
+  makeCopiesAgain: async () => false,
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);
   },

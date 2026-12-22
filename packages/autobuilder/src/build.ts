@@ -398,7 +398,7 @@ function ageBuckets(dated: Asset[], birthday: string, name: string): Bucket[] {
 function yearBuckets(dated: Asset[]): Bucket[] {
   const byYear = new Map<number, Asset[]>();
   for (const a of dated) {
-    const y = new Date(a.capturedAt as string).getUTCFullYear();
+    const y = Number((a.capturedAt as string).slice(0, 4));
     byYear.set(y, [...(byYear.get(y) ?? []), a]);
   }
   const years = [...byYear.keys()].sort((a, b) => a - b);
@@ -449,7 +449,8 @@ function chunkBuckets(assets: Asset[]): Bucket[] {
 }
 
 function byDate(a: Asset, b: Asset): number {
-  return (a.capturedAt as string).localeCompare(b.capturedAt as string) || byName(a, b);
+  // By the moment, not the letters: summer and winter are written with different offsets.
+  return Date.parse(a.capturedAt as string) - Date.parse(b.capturedAt as string) || byName(a, b);
 }
 
 function rootGroup(): Group {

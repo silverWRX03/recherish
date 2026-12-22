@@ -1,0 +1,148 @@
+//! Is there room for it all? Asked before anything is copied (V6).
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::Path;
+
+use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+
+use crate::add::Places;
+use crate::kinds::Kind;
+use crate::look::{Found, Pc};
+use crate::windows::drive_room;
+
+const GB: u64 = 1024 * 1024 * 1024;
+/// Always left free on each drive, so that Windows and everything else stay well.
+const SPARE: u64 = 2 * GB;
+/// More than this is said out loud first.
+const BIG: u64 = 5 * GB;
+/// The three small copies of one photo, taken generously.
+const SMALL_COPIES: u64 = 600 * 1024;
+
+/// How much room there is on a drive.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DriveRoom {
+    /// Which drive it is, so that two folders on the same one are counted together.
+    pub drive: String,
+    pub free: u64,
+}
+
+/// A new file being written.
+pub trait NewFile: Write + Send {
+    /// The whole file is written. `safe` waits until it has truly reached the disk, for what can't be
+    /// made again: a power cut a moment later must not leave a photo of zeros.
+    fn finish(self: Box<Self>, safe: bool) -> io::Result<()>;
+}
+
+/// The drives the box and the cache are on. A trait, so that a test can fill one up.
+pub trait Disk: Sync {
+    /// The drive `folder` is on. The folder itself may not be made yet.
+    fn room(&self, folder: &Path) -> io::Result<DriveRoom>;
+    fn create(&self, path: &Path) -> io::Result<Box<dyn NewFile + '_>>;
+}
+
+impl Disk for Pc {
+    fn room(&self, folder: &Path) -> io::Result<DriveRoom> {
+        let (drive, free) = drive_room(folder)?;
+        Ok(DriveRoom { drive, free })
+    }
+
+    fn create(&self, path: &Path) -> io::Result<Box<dyn NewFile + '_>> {
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)?;
+        Ok(Box::new(file))
+    }
+}
+
+impl NewFile for File {
+    fn finish(self: Box<Self>, safe: bool) -> io::Result<()> {
+        if safe { self.sync_all() } else { Ok(()) }
+    }
+}
+
+/// The answer, with how much it all needs in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    /// Go ahead.
+    Fits {
+        bytes: u64,
+    },
+    /// It fits, but it is a lot: say how much, and ask.
+    Big {
+        bytes: u64,
+    },
+    /// Not all of it, but the photos alone would fit.
+    OnlyPhotosFit {
+        bytes: u64,
+        photos: u64,
+    },
+    DoesntFit {
+        bytes: u64,
+    },
+}
+
+/// Adds up what adding all this would take, on the box's drive and the cache's, and compares it with
+/// what is free. It counts every file, even one that turns out to be in the box already: that is only
+/// known once it has been read. Fails only if a drive can't be asked.
+pub fn check_room(found: &Found, places: &Places, disk: &dyn Disk) -> io::Result<Room> {
+    let box_drive = disk.room(&places.originals)?;
+    let cache_drive = disk.room(&places.cache)?;
+    let fits = |need: Need| {
+        let has = |drive: &DriveRoom, bytes: u64| drive.free >= bytes.saturating_add(SPARE);
+        if box_drive.drive == cache_drive.drive {
+            has(&box_drive, need.all())
+        } else {
+            has(&box_drive, need.originals) && has(&cache_drive, need.cache)
+        }
+    };
+    let all = Need::of(found, |_| true);
+    let photos = Need::of(found, |kind| kind == Kind::Photo);
+    let bytes = all.all();
+    Ok(if bytes == 0 {
+        Room::Fits { bytes }
+    } else if fits(all) {
+        if bytes > BIG {
+            Room::Big { bytes }
+        } else {
+            Room::Fits { bytes }
+        }
+    } else if photos.all() > 0 && photos.all() < bytes && fits(photos) {
+        Room::OnlyPhotosFit {
+            bytes,
+            photos: photos.all(),
+        }
+    } else {
+        Room::DoesntFit { bytes }
+    })
+}
+
+#[derive(Clone, Copy, Default)]
+struct Need {
+    originals: u64,
+    cache: u64,
+}
+
+impl Need {
+    fn of(found: &Found, wanted: impl Fn(Kind) -> bool) -> Self {
+        let mut need = Need::default();
+        for f in found.files.iter().filter(|f| wanted(f.kind)) {
+            need.originals = need.originals.saturating_add(f.bytes);
+            // A scan's working copy is a JPEG, a fraction of the size of the scan.
+            let working = if f.ending.starts_with("tif") {
+                f.bytes / 4
+            } else {
+                0
+            };
+            need.cache = need.cache.saturating_add(SMALL_COPIES + working);
+        }
+        need
+    }
+
+    fn all(self) -> u64 {
+        self.originals.saturating_add(self.cache)
+    }
+}

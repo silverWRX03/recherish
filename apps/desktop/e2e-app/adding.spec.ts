@@ -1,0 +1,249 @@
+/**
+ * Adding photos straight from the PC (Phase 2, milestone 2.3): a folder dropped as it is, with
+ * everything a family's folder has in it, and nothing lost or half done however it ends.
+ */
+import { execFileSync } from 'node:child_process';
+import { cpSync, readFileSync, rmSync, statSync, truncateSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+import { BANNED, surfaceText } from '../e2e/helpers.ts';
+import { added, drawn, emptyBox, files, newBox, openBox, prints, read, test } from './app.ts';
+import { type MadeUpFile, madeUpMovie, madeUpPhotos, manyBigPhotos, scan } from './photos.ts';
+
+const text = (name: string, words: string): MadeUpFile => ({
+  name,
+  mimeType: 'text/plain',
+  buffer: Buffer.from(words),
+});
+
+/** The box holds exactly the files it says it does, whole, and nothing half written. */
+function wholeBox(folder: string) {
+  const box = read(folder);
+  const originals = files(folder, 'media', 'originals');
+  expect(originals.sort()).toEqual(box.assets.map((a) => a.path.split('/').at(-1)).sort());
+  for (const name of originals) {
+    expect(statSync(join(folder, 'media', 'originals', name)).size).toBeGreaterThan(0);
+  }
+  return box;
+}
+
+const words = (page: Page) => page.locator('.gentle');
+
+test('a folder full of everything is dropped, and what can be added is', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const photos = madeUpPhotos(5);
+  const movie = await madeUpMovie();
+  const [first, ...rest] = photos as [MadeUpFile, ...MadeUpFile[]];
+  const folder = pc.puts('Old photos', [
+    first,
+    ...rest.map((f) => ({ ...f, name: `2009/June, at the lake/${f.name}` })),
+    { ...first, name: 'Copy of the first.png' },
+    { ...movie, name: `Movies/${movie.name}` },
+    scan('Scans/19850612_grandma.tif'),
+    text('notes.txt', 'Ask June about the lake house'),
+    text('desktop.ini', '[ViewState]'),
+  ]);
+  const before = new Map(files(folder).map((f) => [f, statSync(join(folder, f)).mtimeMs]));
+
+  await pc.drops(page, folder);
+  await expect(prints(page)).toHaveCount(7, { timeout: 40_000 });
+  await added(page);
+  await expect(page.locator('.print--video')).toHaveCount(1);
+  await expect.poll(() => drawn(page)).toBe(7);
+  await expect(words(page)).toBeHidden();
+  await pc.close();
+
+  const box = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  expect(box.assets).toHaveLength(7);
+  const video = box.assets.find((a) => a.durationSec);
+  expect(video?.durationSec).toBeGreaterThan(3);
+  expect([video?.width, video?.height]).toEqual([640, 360]);
+  const grandma = box.assets.find((a) => a.path.endsWith('.tif'));
+  expect(grandma?.capturedAt).toMatch(/^1985-06-12/);
+  // The family's own files are as they were (invariant 3).
+  expect(new Map(files(folder).map((f) => [f, statSync(join(folder, f)).mtimeMs]))).toEqual(before);
+});
+
+test('a scan is shown whole, though the window can’t open one', async ({ pc }) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 0, [scan('19850612_grandma.tif')]);
+  const folder = join(pc.home, 'Recherish', 'Emma');
+  const { projectId, assets } = read(folder);
+  const working = `${assets[0]?.id}-full.jpg`;
+  expect(files(pc.home, 'cache', projectId)).toContain(working);
+  await pc.close();
+
+  // Its small copies are gone too: all of it is made again from the scan in the box.
+  rmSync(join(pc.home, 'cache', projectId), { recursive: true });
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  await expect.poll(() => drawn(again)).toBe(1);
+  await expect.poll(() => files(pc.home, 'cache', projectId).length).toBe(4);
+  expect(files(pc.home, 'cache', projectId)).toContain(working);
+});
+
+/** The one thing the others pretend: Windows' own drag, from outside the window. */
+test.describe('in sight', () => {
+  test.skip(!process.env.CI, 'would take over the mouse');
+
+  test('a folder is dragged in with the mouse', async ({ pc }) => {
+    const page = await pc.open({ inSight: true });
+    await emptyBox(page, 'Emma');
+    const middle = await page.evaluate(() => {
+      const edge = (outerWidth - innerWidth) / 2;
+      const top = outerHeight - innerHeight - edge;
+      const at = [screenX + edge + innerWidth / 2, screenY + top + innerHeight / 2];
+      return at.map((n) => Math.round(n * devicePixelRatio));
+    });
+    const script = join(import.meta.dirname, 'drag.ps1');
+    const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script];
+    const folder = pc.puts('Pictures', madeUpPhotos(3));
+    const said = execFileSync('powershell', [...how, folder, ...middle.map(String)], {
+      windowsHide: true,
+      encoding: 'utf8',
+    });
+    expect(said.trim()).not.toBe('None');
+    await expect(prints(page)).toHaveCount(3);
+  });
+});
+
+test('photos already in the box are not added twice, and it says so', async ({ pc }) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 3);
+  await pc.drops(page, pc.puts('Again', madeUpPhotos(3)));
+  await expect(words(page)).toHaveText('These are already in the box.');
+  await expect(prints(page)).toHaveCount(3);
+
+  const torn = { ...(madeUpPhotos(1)[0] as MadeUpFile), name: 'IMG_20150203_101500.jpg' };
+  torn.buffer = torn.buffer.subarray(0, 900);
+  await pc.drops(page, pc.puts('Damaged', [torn]));
+  await expect(words(page)).toHaveText('Some photos couldn’t be opened yet.');
+  await expect(prints(page)).toHaveCount(3);
+
+  await pc.drops(page, pc.puts('Only words', [text('letter.txt', 'Dear June')]));
+  await expect(words(page)).toHaveText('There are no photos in there.');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+});
+
+test('choosing nothing changes nothing', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  pc.picks();
+  for (const what of ['Choose photos', 'Choose a folder']) {
+    await page.getByRole('button', { name: 'Add Photos' }).click();
+    await page.getByRole('button', { name: what }).click();
+  }
+  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
+  await expect(words(page)).toBeHidden();
+  // And a few files on their own, not in a folder.
+  const folder = pc.puts('A few', madeUpPhotos(3));
+  pc.picks(...files(folder).map((f) => join(folder, f)));
+  await page.getByRole('button', { name: 'Add Photos' }).click();
+  await page.getByRole('button', { name: 'Choose photos' }).click();
+  await expect(prints(page)).toHaveCount(3);
+});
+
+test('photos still online are asked about first', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const folder = pc.puts('Pictures', madeUpPhotos(4));
+  // Marked the way Windows marks a file whose contents are somewhere else.
+  for (const name of files(folder).slice(0, 2)) {
+    execFileSync('attrib', ['+O', join(folder, name)], { windowsHide: true });
+  }
+  await pc.drops(page, folder);
+  await expect(page.getByText('2 photos are still online. Download them?')).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(prints(page)).toHaveCount(2);
+  await added(page);
+
+  await pc.drops(page, folder);
+  await page.getByRole('button', { name: 'Download' }).click();
+  await expect(prints(page)).toHaveCount(4);
+});
+
+test('something very big is asked about first', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const folder = pc.puts('Movies', [text('Wedding.mp4', 'x')]);
+  const movie = join(folder, 'Wedding.mp4');
+  // Six gigabytes of nothing, which take no room.
+  execFileSync('fsutil', ['sparse', 'setflag', movie], { windowsHide: true });
+  truncateSync(movie, 6 * 2 ** 30);
+  await pc.drops(page, folder);
+  await expect(page.getByText('These need about 6 GB of space.')).toBeVisible();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.locator('.ask')).toBeHidden();
+  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
+  expect(files(pc.home, 'Recherish', 'Emma', 'media', 'originals')).toEqual([]);
+});
+
+test('it can be stopped halfway, and what has landed stays', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  await pc.drops(page, pc.puts('A lot', manyBigPhotos(150)));
+  await expect(page.getByText(/ of 150$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await added(page);
+  const there = await prints(page).count();
+  expect(there).toBeGreaterThan(0);
+  expect(there).toBeLessThan(150);
+  await pc.close();
+  expect(wholeBox(join(pc.home, 'Recherish', 'Emma')).assets).toHaveLength(there);
+});
+
+test('leaving the box or closing the window stops it too, and nothing is lost', async ({ pc }) => {
+  let page = await pc.open();
+  const folder = pc.puts('A lot', manyBigPhotos(150));
+  const underWay = async () => {
+    await pc.drops(page, folder);
+    await expect(page.getByText(/ of 150$/)).toBeVisible();
+    await expect.poll(() => page.locator('.incoming-photo').count()).toBeGreaterThan(0);
+  };
+  await emptyBox(page, 'Emma');
+  await underWay();
+  await page.getByRole('button', { name: 'Boxes' }).click();
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  // Another box is opened at once: none of Emma's photos may end up in it.
+  await emptyBox(page, 'Sam');
+  await underWay();
+  await pc.close();
+
+  for (const name of ['Emma', 'Sam']) {
+    const { assets } = wholeBox(join(pc.home, 'Recherish', name));
+    expect(assets.length).toBeGreaterThan(0);
+    expect(assets.length).toBeLessThan(150);
+  }
+  page = await pc.open();
+  await openBox(page, 'Emma');
+  await expect.poll(() => drawn(page)).toBeGreaterThan(0);
+});
+
+test('a box dropped among the boxes is copied in and opened', async ({ pc }) => {
+  let page = await pc.open();
+  await newBox(page, pc, 'Emma', 2);
+  await pc.close();
+  const shelf = join(pc.home, 'Recherish');
+  const stick = join(pc.home, 'USB stick', 'Emma');
+  cpSync(join(shelf, 'Emma'), stick, { recursive: true });
+  rmSync(join(shelf, 'Emma'), { recursive: true });
+  const words_ = readFileSync(join(stick, 'project.json'), 'utf8');
+
+  page = await pc.open();
+  await expect(page.getByRole('button', { name: 'New box' })).toBeVisible();
+  // Photos have no box to go in here.
+  await pc.drops(page, pc.puts('Loose', madeUpPhotos(1)));
+  await expect(words(page)).toHaveText('Open a box first, then drop photos there.');
+  await pc.drops(page, stick);
+  await expect(prints(page)).toHaveCount(2);
+  await expect.poll(() => drawn(page)).toBe(2);
+  expect(files(shelf)).toEqual(['Emma']);
+  expect(readFileSync(join(stick, 'project.json'), 'utf8')).toBe(words_);
+
+  // On a table, a box is not a pile of photos.
+  await pc.drops(page, stick);
+  await expect(words(page)).toHaveText('That’s a box. Go to Boxes and drop it there.');
+  await expect(prints(page)).toHaveCount(2);
+});

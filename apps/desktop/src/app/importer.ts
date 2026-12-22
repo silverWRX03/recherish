@@ -25,6 +25,27 @@ export interface ImportResult {
   moviesNotYet: number;
   /** Photos and movies already in the box. */
   duplicates: number;
+  /** Folders Windows wouldn't let us look into. */
+  closedFolders?: number;
+  /** How it ended. Whatever stopped it, everything in `assets` is whole and in the box. */
+  ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
+}
+
+/** Something to ask the person before going on: two buttons, and no more than a line or two. */
+export interface Question {
+  words: string;
+  more?: string;
+  yes: string;
+  no: string;
+}
+
+/** What the table hears, and says, while photos are being added. */
+export interface Importing {
+  /** A print has landed: its smallest picture. */
+  onPhoto?(url: string): void;
+  onCount?(done: number, total: number): void;
+  ask(question: Question): Promise<boolean>;
+  stop: AbortSignal;
 }
 
 export function isPhotoFile(f: File): boolean {
@@ -48,7 +69,7 @@ export async function importFiles(
   files: File[],
   known: ReadonlySet<string>,
   media: MediaCache,
-  onPhoto?: (thumbUrl: string) => void,
+  how: Pick<Importing, 'onPhoto' | 'onCount' | 'stop'>,
 ): Promise<ImportResult> {
   const seen = new Set(known);
   const assets: Asset[] = [];
@@ -100,7 +121,7 @@ export async function importFiles(
       ...taken,
       contentHash: hash,
     });
-    if (first) onPhoto?.(first);
+    if (first) how.onPhoto?.(first);
   };
 
   const addMovie = async (file: File) => {
@@ -141,7 +162,7 @@ export async function importFiles(
       ...whenFilmed(record.filmedAt, file),
       contentHash: hash,
     });
-    if (first) onPhoto?.(first);
+    if (first) how.onPhoto?.(first);
   };
 
   const work = async ({ file, kind }: Incoming) => {
@@ -156,15 +177,19 @@ export async function importFiles(
   };
 
   let next = 0;
+  let done = 0;
   await Promise.all(
     Array.from({ length: PARALLEL }, async () => {
-      while (next < queue.length) {
+      while (next < queue.length && !how.stop.aborted) {
         const item = queue[next++] as Incoming;
         await work(item);
+        done += 1;
+        how.onCount?.(done, queue.length);
       }
     }),
   );
-  return { assets, notYet, moviesNotYet, duplicates };
+  const ended = done < queue.length ? 'stopped' : 'finished';
+  return { assets, notYet, moviesNotYet, duplicates, ended };
 }
 
 function hex(buf: ArrayBuffer): string {

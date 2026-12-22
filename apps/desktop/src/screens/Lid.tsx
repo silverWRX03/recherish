@@ -3,7 +3,7 @@
  * clicking the name on the table opens the lid again.
  */
 import type { Lid as LidWords } from '@recherish/autobuilder';
-import type { Occasion } from '@recherish/schema';
+import { localDay, type Occasion } from '@recherish/schema';
 import { useEffect, useMemo, useState } from 'react';
 import { keptOnPC } from '../app/storage.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
@@ -183,7 +183,7 @@ export function Lid({
             className="lid-date"
             type="date"
             value={birthday}
-            max={new Date().toISOString().slice(0, 10)}
+            max={localDay(new Date())}
             onChange={(e) => setBirthday(e.target.value)}
           />
           <span className="lid-hint">if you like</span>

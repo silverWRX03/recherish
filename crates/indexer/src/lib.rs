@@ -1,0 +1,39 @@
+//! Adding photos and home movies from the PC (docs/phases/phase-2.md, "Adding from the PC").
+//!
+//! It does what `importer.ts` does in the browser, straight from the disk: the same ids, the same
+//! small copies, the same dates and the same counts, so a box looks the same whichever way a photo
+//! came in. In order:
+//!
+//! 1. [`look`] walks what was dropped and sorts it out. Nothing still online is opened.
+//! 2. [`check_room`] says whether it will fit, before anything is copied (V6).
+//! 3. [`Adding::add`] copies, fingerprints, dates and shrinks, many files at once.
+//!
+//! The files people drop are only ever opened for reading (invariant 3).
+
+#![deny(unsafe_code)]
+// The tests make their stand-ins with small numbers.
+#![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::cast_sign_loss))]
+
+mod add;
+mod camera;
+mod claims;
+mod copy;
+mod dates;
+mod gate;
+mod kinds;
+mod look;
+mod movie;
+mod pictures;
+mod room;
+mod windows;
+
+pub use add::{
+    Adding, Asset, AssetType, Ended, Helper, ImportResult, NoHelper, Places, Progress, Step, Still,
+    TurnedAway, Why, copies_again,
+};
+pub use dates::{Clock, DateSource, Taken, date_from_name};
+pub use kinds::Kind;
+pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look};
+pub use movie::{MovieRecord, playable_now, read_movie, still_moment};
+pub use pictures::{Picture, THUMB_SIZES, small_size, thumb_name, working_name};
+pub use room::{Disk, DriveRoom, NewFile, Room, check_room};

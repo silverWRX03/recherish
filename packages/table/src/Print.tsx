@@ -1,5 +1,5 @@
 import type { MoviePart, MovieState, Placement } from '@recherish/engine';
-import type { Back, Node } from '@recherish/schema';
+import { type Back, localDay, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -414,7 +414,7 @@ function BackFace({
       ...(note !== undefined ? { note } : {}),
       ...(back?.author ? { author: back.author } : {}),
       ...(back?.voiceAssetId ? { voiceAssetId: back.voiceAssetId } : {}),
-      writtenAt: back?.writtenAt ?? new Date().toISOString().slice(0, 10),
+      writtenAt: back?.writtenAt ?? localDay(new Date()),
       inStory: back?.inStory ?? true,
       ...patch,
     };

@@ -23,7 +23,7 @@
         "theme": "Light",
         "backgroundColor": "#1a110a",
         "useHttpsScheme": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": true
       }
     ],
     "security": {

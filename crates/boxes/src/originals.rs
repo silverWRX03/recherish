@@ -15,6 +15,8 @@ use crate::names::file_name;
 /// Where originals lie in a box.
 pub(crate) const FOLDER: [&str; 2] = ["media", "originals"];
 const PREFIX: &str = ".incoming-";
+/// What `crates/indexer` begins its half-written files with.
+const ADDING: &str = ".adding-";
 const SUFFIX: &str = ".part";
 
 /// A photo or movie on its way into a box. Write its bytes, in as many pieces as they come, then
@@ -41,20 +43,26 @@ pub struct Original {
     pub already_there: bool,
 }
 
+/// A box's folder for its originals, made if it isn't there yet.
+pub(crate) fn make_folder(home: &Path) -> Result<PathBuf> {
+    let mut folder = home.to_owned();
+    for part in FOLDER {
+        folder.push(part);
+        match fs::create_dir(&folder) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => {
+                return Err(e).doing("making a folder for the originals");
+            }
+            _ if !is_real_folder(&folder) => return Err(Error::Link),
+            _ => {}
+        }
+    }
+    Ok(folder)
+}
+
 impl Incoming {
     /// `home` is the box's folder.
     pub(crate) fn begin(disk: &Disk, home: &Path) -> Result<Self> {
-        let mut folder = home.to_owned();
-        for part in FOLDER {
-            folder.push(part);
-            match fs::create_dir(&folder) {
-                Err(e) if e.kind() != io::ErrorKind::AlreadyExists => {
-                    return Err(e).doing("making a folder for the originals");
-                }
-                _ if !is_real_folder(&folder) => return Err(Error::Link),
-                _ => {}
-            }
-        }
+        let folder = make_folder(home)?;
         let part = folder.join(format!("{PREFIX}{}{SUFFIX}", Uuid::new_v4()));
         let file = OpenOptions::new()
             .write(true)
@@ -150,9 +158,14 @@ pub(crate) fn sweep(folder: &Path) {
     }
 }
 
-/// Whether a file is what an [`Incoming`] leaves when the PC stops under it.
+/// Whether a file is what an [`Incoming`], or adding from the PC (`crates/indexer`), leaves when the
+/// PC stops under it.
 pub(crate) fn is_leftover(name: &str) -> bool {
-    name.strip_prefix(PREFIX)
-        .and_then(|n| n.strip_suffix(SUFFIX))
-        .is_some_and(|id| Uuid::try_parse(id).is_ok())
+    let Some(name) = name.strip_suffix(SUFFIX) else {
+        return false;
+    };
+    name.starts_with(ADDING)
+        || name
+            .strip_prefix(PREFIX)
+            .is_some_and(|id| Uuid::try_parse(id).is_ok())
 }

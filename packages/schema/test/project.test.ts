@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as z from 'zod';
-import { ProjectForJsonSchema, parseProject, titleFor } from '../src/index.ts';
+import { localDay, localTime, ProjectForJsonSchema, parseProject, titleFor } from '../src/index.ts';
 import { box, broken, samples, withDress, withMovie, withPrint } from './samples.ts';
 
 describe('createProject', () => {
@@ -70,5 +70,26 @@ describe('JSON Schema', () => {
     const read = JSON.parse(committed) as ReturnType<typeof samples>;
     for (const { what, box } of read.good) expect(parseProject(box).ok, what).toBe(true);
     for (const { what, box } of read.broken) expect(parseProject(box).ok, what).toBe(false);
+  });
+});
+
+describe('the time it was for the family', () => {
+  /** The same list the Rust side is tested with (`crates/indexer/src/dates.rs`). */
+  const { times }: { times: { zone: string; moment: string; written: string }[] } = JSON.parse(
+    readFileSync(new URL('../../../fixtures/shared/local-times.json', import.meta.url), 'utf8'),
+  );
+  const here = process.env.TZ;
+  afterEach(() => {
+    if (here === undefined) delete process.env.TZ;
+    else process.env.TZ = here;
+  });
+
+  it.each(times)('in $zone, $moment is $written', ({ zone, moment, written }) => {
+    process.env.TZ = zone;
+    expect(localTime(new Date(moment))).toBe(written);
+    expect(localDay(new Date(moment))).toBe(written.slice(0, 10));
+    // Nothing is lost: it is still the same moment, and the box takes it.
+    expect(Date.parse(written)).toBe(Date.parse(moment));
+    expect(z.iso.datetime({ offset: true }).safeParse(written).success).toBe(true);
   });
 });

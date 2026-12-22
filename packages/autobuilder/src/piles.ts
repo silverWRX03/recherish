@@ -79,13 +79,10 @@ export const AGE_BANDS: readonly AgeBand[] = [
   { from: 14, to: 200, key: 'age-14', title: 'These last years' },
 ];
 
+/** How old they were on the day it was for them, which is how `when` is written (`localTime`). */
 export function ageAt(birthday: string, when: string): number {
-  const [by, bm, bd] = birthday.split('-').map(Number) as [number, number, number];
-  const d = new Date(when);
-  let age = d.getUTCFullYear() - by;
-  const m = d.getUTCMonth() + 1;
-  if (m < bm || (m === bm && d.getUTCDate() < bd)) age -= 1;
-  return age;
+  const years = Number(when.slice(0, 4)) - Number(birthday.slice(0, 4));
+  return when.slice(5, 10) < birthday.slice(5, 10) ? years - 1 : years;
 }
 
 /** The part of a life an age belongs to. */
@@ -126,12 +123,12 @@ export function beforeTitle(name: string): string {
 /** The first and last day of these photos. */
 export function span(assets: readonly Asset[]): { startDate?: string; endDate?: string } {
   const dates = assets
-    .map((a) => a.capturedAt)
+    .map((a) => a.capturedAt?.slice(0, 10))
     .filter((d): d is string => Boolean(d))
     .sort();
   const first = dates[0];
   const last = dates[dates.length - 1];
-  return first && last ? { startDate: first.slice(0, 10), endDate: last.slice(0, 10) } : {};
+  return first && last ? { startDate: first, endDate: last } : {};
 }
 
 export function byName(a: Asset, b: Asset): number {

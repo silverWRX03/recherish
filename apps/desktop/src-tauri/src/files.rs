@@ -12,14 +12,22 @@ use std::path::{Path, PathBuf};
 use boxes::{BoxId, Library};
 use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
+use crate::adding::Hands;
+
 pub const SCHEME: &str = "box";
 const MOST_AT_ONCE: u64 = 4 << 20;
 
-pub fn answer(library: &Library, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+pub fn answer(library: &Library, hands: &Hands, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     if request.method() != Method::GET {
         return empty(StatusCode::METHOD_NOT_ALLOWED);
     }
-    let Some(path) = find(library, request.uri().path()) else {
+    // A file being added, that the page was asked for a picture of.
+    let arriving = request.uri().path().strip_prefix("/arriving/");
+    let path = match arriving {
+        Some(number) => hands.shown(number),
+        None => find(library, request.uri().path()),
+    };
+    let Some(path) = path else {
         return empty(StatusCode::NOT_FOUND);
     };
     let range = request.headers().get(header::RANGE);
@@ -65,17 +73,19 @@ fn read(path: &Path, range: Option<&str>) -> io::Result<Response<Vec<u8>>> {
     file.seek(SeekFrom::Start(part.start))?;
     file.take(length).read_to_end(&mut body)?;
 
+    // A file in a box is named after what is in it, so it never changes under its name.
+    let keep = if path.extension().is_some_and(|e| e == "part") {
+        "no-store"
+    } else {
+        "private, max-age=31536000, immutable"
+    };
     let mut answer = Response::builder()
         .header(header::CONTENT_TYPE, kind_of(path))
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::ACCEPT_RANGES, "bytes")
         // Only this window can ask, and it draws small copies from what it gets.
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        // A file is named after what is in it, so it never changes under its name.
-        .header(
-            header::CACHE_CONTROL,
-            "private, max-age=31536000, immutable",
-        );
+        .header(header::CACHE_CONTROL, keep);
     if range.is_some() {
         let said = format!("bytes {}-{}/{size}", part.start, part.end - 1);
         answer = answer
@@ -117,6 +127,8 @@ fn kind_of(path: &Path) -> &'static str {
         "bmp" => "image/bmp",
         "mp4" | "m4v" => "video/mp4",
         "mov" => "video/quicktime",
+        // On its way into the box still. Only a movie's kind has to be said: Edge looks inside a photo.
+        "part" => "video/mp4",
         _ => "application/octet-stream",
     }
 }

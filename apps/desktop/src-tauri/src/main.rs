@@ -7,7 +7,9 @@
 // Never a console window beside the app, not even from a development build.
 #![windows_subsystem = "windows"]
 
+mod adding;
 mod boxes_on_pc;
+mod choosing;
 mod files;
 mod places;
 mod window;
@@ -15,6 +17,7 @@ mod window;
 use tauri::Manager;
 use tauri::http::StatusCode;
 
+use adding::Hands;
 use boxes_on_pc::Boxes;
 
 fn main() {
@@ -33,12 +36,13 @@ fn main() {
             let app = asker.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 done.respond(match app.try_state::<Boxes>() {
-                    Some(boxes) => files::answer(&boxes.library(), &request),
+                    Some(boxes) => files::answer(&boxes.library(), &app.state::<Hands>(), &request),
                     None => files::empty(StatusCode::SERVICE_UNAVAILABLE),
                 });
             });
         })
         .setup(|app| {
+            app.manage(Hands::default());
             app.manage(Boxes::new(places::Places::of(app.handle())?));
             window::open(app.handle())?;
             Ok(())
@@ -57,6 +61,15 @@ fn main() {
             boxes_on_pc::has_small_copy,
             boxes_on_pc::where_kept,
             boxes_on_pc::keep_elsewhere,
+            adding::choose,
+            adding::look_through,
+            adding::leave_out,
+            adding::add_held,
+            adding::give_picture,
+            adding::let_go,
+            adding::make_copies_again,
+            adding::bring_in,
+            adding::pretend_to_drop,
             window::all_saved,
         ])
         .run(tauri::generate_context!());

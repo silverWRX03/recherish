@@ -6,7 +6,7 @@
  */
 import type { Asset, Project } from '@recherish/schema';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
-import { original, smallCopy } from './storage.ts';
+import { makeCopiesAgain, original, smallCopy, wholePhoto } from './storage.ts';
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
@@ -14,6 +14,9 @@ export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
   return 0;
 }
+
+/** What an original is called in the box. */
+const fileOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
 
 declare global {
   interface Window {
@@ -133,13 +136,19 @@ export class MediaCache {
     try {
       const url =
         size === 0
-          ? await this.fetchOriginal(assetId)
+          ? await this.fetchOriginal(assetId, wholePhoto)
           : await smallCopy(this.boxId, thumbName(assetId, size));
       if (url) {
         this.urls.set(key, url);
         this.bump();
       } else if (size !== 0) {
         await this.remake(assetId);
+        // Made on the PC, they are only there to be fetched; made here, they are in already.
+        const made = this.urls.has(key)
+          ? null
+          : await smallCopy(this.boxId, thumbName(assetId, size));
+        if (made) this.urls.set(key, made);
+        this.bump();
       }
     } catch (err) {
       console.warn('photo could not be loaded', assetId, size, err);
@@ -148,9 +157,9 @@ export class MediaCache {
     }
   }
 
-  private async fetchOriginal(assetId: string): Promise<string | null> {
-    const name = this.assets.get(assetId)?.path.split('/').at(-1);
-    return name ? original(this.boxId, name) : null;
+  private async fetchOriginal(assetId: string, fetch = original): Promise<string | null> {
+    const asset = this.assets.get(assetId);
+    return asset ? fetch(this.boxId, fileOf(asset)) : null;
   }
 
   /** The box came without its small copies, or they were cleared: they are made again, once. */
@@ -159,9 +168,12 @@ export class MediaCache {
     if (!asset || asset.type === 'audio') return Promise.resolve();
     let making = this.remaking.get(assetId);
     if (!making) {
-      making = makeAgain(this.boxId, asset).then((made) => {
+      making = (async () => {
+        // The app makes a photo's itself, much faster; the page does what it can't, such as movies.
+        if (asset.type === 'image' && (await makeCopiesAgain(this.boxId, fileOf(asset)))) return;
+        const made = await makeAgain(this.boxId, asset);
         for (const [size, thumb] of made) this.prime(assetId, size, thumb);
-      });
+      })();
       this.remaking.set(assetId, making);
     }
     return making;

@@ -349,6 +349,13 @@ impl Library {
 
     // ---- Photos and movies -------------------------------------------------------------------------
 
+    /// Where a box's photos and movies go and where its small copies go, for `crates/indexer`, which
+    /// writes many at once. The cache may not be made yet.
+    pub fn folders(&self, id: BoxId) -> Result<(PathBuf, PathBuf)> {
+        let home = self.place_of(id)?;
+        Ok((originals::make_folder(&home.folder)?, home.cache))
+    }
+
     /// Begins copying a photo or movie into a box, for a caller that has it in pieces.
     pub fn begin_original(&self, id: BoxId) -> Result<Incoming> {
         let home = self.place_of(id)?;

@@ -1,0 +1,531 @@
+//! Adding what was found: each file is copied into the box untouched (Decided #10), given an id from
+//! its content (so the same file twice is added once, G6), dated, and given small copies for the
+//! table. A home movie's small copies are of a still from it.
+
+use std::collections::HashSet;
+use std::io::{self, BufReader};
+use std::num::NonZero;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jiff::Timestamp;
+use serde::Serialize;
+
+use crate::claims::{Claims, Turn};
+use crate::copy::{
+    NotCopied, Part, asset_id, copy, fingerprint, open_source, sizes_in, sweep, write_whole,
+};
+use crate::dates::{Clock, Taken, camera_moment, when};
+use crate::gate::Gate;
+use crate::kinds::Kind;
+use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
+use crate::movie::{MovieRecord, playable_now, read_movie};
+use crate::pictures::{Open, Picture, open};
+use crate::room::Disk;
+
+/// How much memory open pictures may take between them.
+const MEMORY: u64 = 1 << 30;
+/// What a movie's still is taken to need.
+const STILL_NEEDS: u64 = 64 * 1024 * 1024;
+
+/// Where one box's files go.
+#[derive(Clone, Debug)]
+pub struct Places {
+    /// The box's own `media/originals`.
+    pub originals: PathBuf,
+    /// The box's folder in the cache, for what can be made again (S2).
+    pub cache: PathBuf,
+}
+
+/// The helper program (FFmpeg), for what this crate can't open itself.
+pub trait Helper: Sync {
+    /// A whole photo of a kind this crate can't read, upright. None if it isn't a photo at all: a
+    /// movie named `.jpg` comes here too.
+    fn photo(&self, file: &Path) -> Option<Picture>;
+    /// A still from a movie, upright, taken at [`crate::still_moment`]. None if it won't open or never
+    /// shows a picture: then the movie waits, so that no print is ever blank.
+    fn still(&self, movie: &Path, record: &MovieRecord) -> Option<Still>;
+}
+
+pub struct Still {
+    pub picture: Picture,
+    /// How long the movie turned out to be, if that is better known than from its own record.
+    pub duration_sec: Option<f64>,
+}
+
+/// No helper yet: movies, and photos this crate can't open, wait.
+pub struct NoHelper;
+
+impl Helper for NoHelper {
+    fn photo(&self, _: &Path) -> Option<Picture> {
+        None
+    }
+    fn still(&self, _: &Path, _: &MovieRecord) -> Option<Still> {
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AssetType {
+    Image,
+    Video,
+}
+
+/// A photo or movie as `project.json` keeps it: `Asset` in the schema package.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Asset {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: AssetType,
+    pub path: String,
+    pub original_name: String,
+    pub width: u32,
+    pub height: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_sec: Option<f64>,
+    #[serde(flatten)]
+    pub taken: Taken,
+    pub content_hash: String,
+}
+
+/// Why a file was turned away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Why {
+    /// Empty, cut off, or not a photo or movie at all.
+    Damaged,
+    /// Windows couldn't read it: another program holds it, it is gone, or its download failed.
+    Unreadable,
+    /// Larger than any real photo.
+    TooLarge,
+    /// A kind that needs the helper, which isn't there or couldn't open it.
+    NotYet,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnedAway {
+    pub path: PathBuf,
+    pub kind: Kind,
+    pub why: Why,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Ended {
+    /// Every file was dealt with.
+    Finished,
+    /// It was asked to stop.
+    Stopped,
+    DiskFull,
+    /// The box or the cache can't be written to: a stick pulled out, say.
+    CantWrite,
+}
+
+/// What came of it. However it ended, everything in `assets` is whole. The first four are
+/// `ImportResult` in importer.ts.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    /// In the order they were found.
+    pub assets: Vec<Asset>,
+    /// Files that look like photos but can't be opened yet, or are damaged.
+    pub not_yet: usize,
+    /// Movies that can't be played yet.
+    pub movies_not_yet: usize,
+    /// Photos and movies already in the box.
+    pub duplicates: usize,
+    pub ended: Ended,
+    /// The Live Photos among them.
+    #[serde(skip)]
+    pub live: Vec<LivePair>,
+    /// Each file opened and turned away, and why. (Those `look` sorted out by name aren't here.)
+    #[serde(skip)]
+    pub turned_away: Vec<TurnedAway>,
+}
+
+/// One file dealt with. They come from several threads, in the order they are finished.
+#[derive(Clone, Copy, Debug)]
+pub struct Progress<'a> {
+    pub done: usize,
+    pub total: usize,
+    pub step: Step<'a>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Step<'a> {
+    /// It is in the box, and its small copies are in the cache.
+    Added {
+        asset: &'a Asset,
+        /// The app shows its working copy (`working_name`), not the original.
+        working_copy: bool,
+    },
+    Duplicate(&'a Path),
+    TurnedAway(&'a TurnedAway),
+    /// A Live Photo's movie, when those are left out.
+    LiveMovie(&'a LivePair),
+}
+
+/// Everything adding needs to know. [`Adding::new`] gives what the app uses.
+pub struct Adding<'a> {
+    pub places: &'a Places,
+    /// The `contentHash` of everything in the box already.
+    pub known: &'a HashSet<String>,
+    pub helper: &'a dyn Helper,
+    pub disk: &'a dyn Disk,
+    pub clock: Clock,
+    /// How many files are worked on at once.
+    pub threads: usize,
+    /// How much memory open pictures may take between them, in bytes.
+    pub memory: u64,
+    /// Leave out the little movie of a Live Photo. Off, as today, until 2.4.
+    pub leave_out_live_movies: bool,
+}
+
+struct Added {
+    asset: Asset,
+    working_copy: bool,
+}
+
+/// Why a file isn't added.
+enum NotAdded {
+    Duplicate,
+    Away(Why),
+    LiveMovie(LivePair),
+    Stopped,
+    CantWrite(io::Error),
+}
+
+impl From<Why> for NotAdded {
+    fn from(why: Why) -> Self {
+        NotAdded::Away(why)
+    }
+}
+
+impl From<NotCopied> for NotAdded {
+    fn from(not: NotCopied) -> Self {
+        match not {
+            NotCopied::Reading => NotAdded::Away(Why::Unreadable),
+            NotCopied::Writing(e) => NotAdded::CantWrite(e),
+            NotCopied::Stopped => NotAdded::Stopped,
+        }
+    }
+}
+
+struct Run<'a> {
+    stop: &'a Stop,
+    claims: Claims,
+    gate: Gate,
+    next: AtomicUsize,
+    tally: Mutex<Tally>,
+}
+
+#[derive(Default)]
+struct Tally {
+    done: usize,
+    duplicates: usize,
+    assets: Vec<(usize, Asset)>,
+    away: Vec<(usize, TurnedAway)>,
+    live: Vec<(usize, LivePair)>,
+    failed: Option<Ended>,
+}
+
+impl Run<'_> {
+    fn tally(&self) -> MutexGuard<'_, Tally> {
+        self.tally.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn over(&self) -> bool {
+        self.stop.asked() || self.tally().failed.is_some()
+    }
+}
+
+impl<'a> Adding<'a> {
+    pub fn new(places: &'a Places, known: &'a HashSet<String>) -> Self {
+        let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
+        Adding {
+            places,
+            known,
+            helper: &NoHelper,
+            disk: &Pc,
+            clock: Clock::here(),
+            // One is left for the table, so prints can be moved while more land.
+            threads: cores.saturating_sub(1).max(1),
+            memory: MEMORY,
+            leave_out_live_movies: false,
+        }
+    }
+
+    /// Adds everything found, telling `tell` about each file as it is done. It returns when all are
+    /// done, or soon after `stop` is asked for. One damaged file never stops the rest.
+    pub fn add(
+        &self,
+        found: &Found,
+        stop: &Stop,
+        tell: &(dyn Fn(Progress) + Sync),
+    ) -> ImportResult {
+        let files = &found.files;
+        let run = Run {
+            stop,
+            claims: Claims::new(
+                self.known,
+                sizes_in(&self.places.originals),
+                files.iter().map(|f| f.bytes),
+            ),
+            gate: Gate::new(self.memory),
+            next: AtomicUsize::new(0),
+            tally: Mutex::default(),
+        };
+        let folders = [&self.places.originals, &self.places.cache];
+        match folders.iter().try_for_each(std::fs::create_dir_all) {
+            Ok(()) => {
+                folders.into_iter().for_each(|f| sweep(f));
+                std::thread::scope(|s| {
+                    for _ in 0..self.threads.clamp(1, files.len().max(1)) {
+                        s.spawn(|| self.work(files, &run, tell));
+                    }
+                });
+            }
+            Err(e) => run.tally().failed = Some(ended_by(&e)),
+        }
+
+        let mut tally = run
+            .tally
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner);
+        tally.assets.sort_by_key(|(place, _)| *place);
+        tally.away.sort_by_key(|(place, _)| *place);
+        tally.live.sort_by_key(|(place, _)| *place);
+        let away = |kind| tally.away.iter().filter(|(_, a)| a.kind == kind).count();
+        ImportResult {
+            not_yet: found.not_yet + away(Kind::Photo),
+            movies_not_yet: found.movies_not_yet + away(Kind::Movie),
+            duplicates: tally.duplicates,
+            ended: tally.failed.unwrap_or(if tally.done < files.len() {
+                Ended::Stopped
+            } else {
+                Ended::Finished
+            }),
+            assets: tally.assets.into_iter().map(|(_, a)| a).collect(),
+            live: tally.live.into_iter().map(|(_, l)| l).collect(),
+            turned_away: tally.away.into_iter().map(|(_, a)| a).collect(),
+        }
+    }
+
+    /// Takes the files one after another, in order (`Claims` counts on that), until none are left.
+    fn work(&self, files: &[Incoming], run: &Run, tell: &(dyn Fn(Progress) + Sync)) {
+        while !run.over() {
+            let place = run.next.fetch_add(1, Relaxed);
+            let Some(file) = files.get(place) else {
+                return;
+            };
+            // Taken before anything can go wrong with this file, as later ones may wait for it.
+            let turn = run.claims.turn(place, file.bytes);
+            // A decoder that panics on a strange file costs that file and nothing else.
+            let added = catch_unwind(AssertUnwindSafe(|| match file.kind {
+                Kind::Photo => self.photo(turn, file, run),
+                Kind::Movie => self.movie(turn, file, run),
+            }))
+            .unwrap_or(Err(NotAdded::Away(Why::Damaged)));
+            // Each is counted before it is told, and told without holding anyone else up.
+            let count = |what: &dyn Fn(&mut Tally)| {
+                let mut tally = run.tally();
+                what(&mut tally);
+                tally.done += 1;
+                tally.done
+            };
+            let say = |done, step| {
+                tell(Progress {
+                    done,
+                    total: files.len(),
+                    step,
+                });
+            };
+            match added {
+                Ok(Added {
+                    asset,
+                    working_copy,
+                }) => {
+                    let done = count(&|t| t.assets.push((place, asset.clone())));
+                    let asset = &asset;
+                    say(
+                        done,
+                        Step::Added {
+                            asset,
+                            working_copy,
+                        },
+                    );
+                }
+                Err(NotAdded::Duplicate) => {
+                    let done = count(&|t| t.duplicates += 1);
+                    say(done, Step::Duplicate(&file.path));
+                }
+                Err(NotAdded::Away(why)) => {
+                    let away = TurnedAway {
+                        path: file.path.clone(),
+                        kind: file.kind,
+                        why,
+                    };
+                    let done = count(&|t| t.away.push((place, away.clone())));
+                    say(done, Step::TurnedAway(&away));
+                }
+                Err(NotAdded::LiveMovie(pair)) => {
+                    let done = count(&|t| t.live.push((place, pair.clone())));
+                    say(done, Step::LiveMovie(&pair));
+                }
+                Err(NotAdded::Stopped) => {}
+                Err(NotAdded::CantWrite(e)) => {
+                    run.tally().failed.get_or_insert(ended_by(&e));
+                }
+            }
+        }
+    }
+
+    fn photo(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Added, NotAdded> {
+        let (hash, part) = self.copy_in(turn, file, run)?;
+        let open = open(part.path(), &run.gate, self.helper)?;
+        let camera = open
+            .camera
+            .as_deref()
+            .and_then(|text| camera_moment(text, &self.clock));
+        self.finish(file, hash, part, open, camera, None)
+    }
+
+    fn movie(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Added, NotAdded> {
+        // What the movie says about itself: if it isn't a kind the app plays, it waits.
+        let source = open_source(&file.path).map_err(|_| Why::Unreadable)?;
+        let record = read_movie(BufReader::new(source), file.bytes, &self.clock)
+            .map_err(|_| Why::Unreadable)?
+            .ok_or(Why::Damaged)?;
+        if let Some(pair) = live_pair(file, &record) {
+            if self.leave_out_live_movies {
+                return Err(NotAdded::LiveMovie(pair));
+            }
+            run.tally().live.push((turn.place, pair));
+        }
+        if !playable_now(&record) {
+            return Err(Why::NotYet.into());
+        }
+        let (hash, part) = self.copy_in(turn, file, run)?;
+        // Then the proof: it opens, and shows a picture.
+        let room = run.gate.enter(STILL_NEEDS);
+        let still = self.helper.still(part.path(), &record).ok_or(Why::NotYet)?;
+        let seconds = still.duration_sec.or(record.duration_sec);
+        let seconds = seconds.filter(|s| *s > 0.0).ok_or(Why::NotYet)?;
+        let open = Open::upright(still.picture, room)?;
+        let seconds = (seconds * 1000.0).round() / 1000.0;
+        self.finish(file, hash, part, open, record.filmed_at, Some(seconds))
+    }
+
+    /// Copies a file in under a passing name, unless the box has it already. It is read only once,
+    /// but for one that may well be there: that is looked at before it is copied, so dropping the
+    /// same folder again writes nothing.
+    fn copy_in(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<(String, Part), NotAdded> {
+        let source = || open_source(&file.path).map_err(|_| Why::Unreadable);
+        let over = || run.over();
+        let part = Part::in_folder(&self.places.originals);
+        let copied = |from| copy(from, &part, self.disk, &over);
+        let (hash, is_new) = if turn.may_be_known() {
+            let hash = fingerprint(source()?, &over)?;
+            let is_new = turn.claim(&hash);
+            if is_new && copied(source()?)? != hash {
+                // It is being written to at this moment.
+                return Err(Why::Unreadable.into());
+            }
+            (hash, is_new)
+        } else {
+            let hash = copied(source()?)?;
+            let is_new = turn.claim(&hash);
+            (hash, is_new)
+        };
+        if is_new {
+            Ok((hash, part))
+        } else {
+            Err(NotAdded::Duplicate)
+        }
+    }
+
+    /// Writes the small copies, and only then gives the original its name: a photo in the box is
+    /// always whole.
+    fn finish(
+        &self,
+        file: &Incoming,
+        hash: String,
+        part: Part,
+        open: Open,
+        camera: Option<Timestamp>,
+        duration_sec: Option<f64>,
+    ) -> Result<Added, NotAdded> {
+        let id = asset_id(&hash);
+        let working_copy = open.needs_working;
+        let copies = open.copies(&id)?;
+        let mut made = Made(Vec::new());
+        for (name, bytes) in &copies.files {
+            let path = self.places.cache.join(name);
+            write_whole(bytes, &path, self.disk).map_err(NotAdded::CantWrite)?;
+            made.0.push(path);
+        }
+        let name = format!("{id}.{}", file.ending);
+        part.keep(&self.places.originals.join(&name))
+            .map_err(NotAdded::CantWrite)?;
+        made.0.clear();
+        Ok(Added {
+            asset: Asset {
+                id,
+                kind: match file.kind {
+                    Kind::Photo => AssetType::Image,
+                    Kind::Movie => AssetType::Video,
+                },
+                path: format!("media/originals/{name}"),
+                original_name: file.name.clone(),
+                width: copies.width,
+                height: copies.height,
+                duration_sec,
+                taken: when(camera, &file.name, file.modified, &self.clock),
+                content_hash: hash,
+            },
+            working_copy,
+        })
+    }
+}
+
+/// Makes the small copies of a photo in the box again, when they are gone (S2). `name` is its file in
+/// `originals`, and its small copies are named after it.
+pub fn copies_again(
+    places: &Places,
+    name: &str,
+    helper: &dyn Helper,
+    disk: &dyn Disk,
+) -> io::Result<()> {
+    let cant = |why: Why| io::Error::other(format!("{name}: {why:?}"));
+    let id = Path::new(name).file_stem().unwrap_or_default();
+    let gate = Gate::new(MEMORY);
+    let photo = open(&places.originals.join(name), &gate, helper).map_err(cant)?;
+    let copies = photo.copies(&id.to_string_lossy()).map_err(cant)?;
+    std::fs::create_dir_all(&places.cache)?;
+    for (name, bytes) in &copies.files {
+        write_whole(bytes, &places.cache.join(name), disk)?;
+    }
+    Ok(())
+}
+
+/// Small copies whose photo isn't in the box yet. Dropped before it is, they go too.
+struct Made(Vec<PathBuf>);
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        for path in &self.0 {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn ended_by(error: &io::Error) -> Ended {
+    match error.kind() {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Ended::DiskFull,
+        _ => Ended::CantWrite,
+    }
+}

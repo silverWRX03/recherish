@@ -1,0 +1,91 @@
+//! How fast photos land. Not part of the usual tests, as it measures this PC and not the code:
+//!
+//! ```text
+//! cargo test --release --test speed -- --ignored --nocapture
+//! ```
+
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small numbers, all of them.
+
+mod common;
+
+use std::collections::HashSet;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use common::*;
+use image::{Rgb, RgbImage};
+use recherish_indexer::*;
+
+const PHOTOS: usize = 300;
+
+/// A 12-megapixel stand-in about as hard to open as a real photo: soft light, some edges, some grain.
+fn stand_in(seed: u32) -> Vec<u8> {
+    let mut grain = seed + 1;
+    let image = RgbImage::from_fn(4000, 3000, |x, y| {
+        grain = grain.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let grain = (grain >> 27) as f32;
+        let light = ((x + seed * 97) as f32 / 700.0).sin() * 60.0 + (y as f32 / 500.0).cos() * 50.0;
+        let edge = if (x / 90 + y / 70 + seed).is_multiple_of(7) {
+            40.0
+        } else {
+            0.0
+        };
+        let c = 120.0 + light + edge + grain;
+        Rgb([c as u8, (c * 0.9) as u8, (c * 0.7 + 20.0) as u8])
+    });
+    jpeg(&image, Some(record(Some(6), Some("2014:09:02 08:15:00"))))
+}
+
+#[test]
+#[ignore = "measures this PC"]
+fn photos_per_minute() {
+    let temp = temp();
+    let root = temp.path().join("in");
+    let kinds: Vec<Vec<u8>> = std::thread::scope(|s| {
+        let made: Vec<_> = (0..8).map(|i| s.spawn(move || stand_in(i))).collect();
+        made.into_iter().map(|m| m.join().unwrap()).collect()
+    });
+    let mut bytes = 0;
+    for i in 0..PHOTOS {
+        // The same picture with a comment of its own is another photo, and as much work. Each comment
+        // is a letter longer, as no two real photos are likely to be the same size.
+        let kind = &kinds[i % kinds.len()];
+        let length = (i as u16 + 2).to_be_bytes();
+        let comment = [&[0xff, 0xfe][..], &length, &vec![b'x'; i]].concat();
+        let photo = [&kind[..2], &comment, &kind[2..]].concat();
+        bytes += photo.len();
+        put(&root, format!("{}/{i}.jpg", i % 10), &photo);
+    }
+    println!(
+        "{PHOTOS} photos of 12 megapixels, {} MB each",
+        bytes / PHOTOS / 1_000_000
+    );
+
+    let known = HashSet::new();
+    let cores = std::thread::available_parallelism().unwrap().get();
+    for threads in [1, cores - 1, cores] {
+        let out = tempfile::TempDir::new_in(temp.path()).unwrap();
+        let places = places(&out);
+        let start = Instant::now();
+        let mut found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
+        let looked = start.elapsed();
+        if threads == 1 {
+            found.files.truncate(30);
+        }
+        let first: Mutex<Option<Duration>> = Mutex::new(None);
+        let adding = Adding {
+            threads,
+            ..adding(&places, &known)
+        };
+        let result = adding.add(&found, &Stop::default(), &|_| {
+            first.lock().unwrap().get_or_insert(start.elapsed());
+        });
+        let took = start.elapsed();
+        assert_eq!(result.assets.len(), found.files.len());
+        println!(
+            "{threads} at once: {:.0} a minute; looked in {looked:.1?}, the first after {:.0?}",
+            found.files.len() as f64 / took.as_secs_f64() * 60.0,
+            first.lock().unwrap().unwrap(),
+        );
+    }
+}
