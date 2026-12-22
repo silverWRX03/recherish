@@ -209,7 +209,6 @@ test('each photo is looked at, and pictures of a screen start in "Left out"', as
   ]);
   await pc.drops(page, folder);
   await expect(words(page)).toHaveText('Screenshots are in Left out.', { timeout: 40_000 });
-  await expect(prints(page)).toHaveCount(known.length + 4);
   await expect(page.getByText('Left out', { exact: true })).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await added(page);
@@ -225,6 +224,25 @@ test('each photo is looked at, and pictures of a screen start in "Left out"', as
   expect(of('IMG_0412.PNG')?.look?.screenshot).toBe(true);
   const out = box.nodes.filter((n) => n.groupId === 'g-out' && !n.id.startsWith('card-'));
   expect(out.map((n) => n.id)).toEqual([`n-${of('IMG_0412.PNG')?.id}`]);
+  // The same street and the same garden, saved again and again: one stack each, the clearest on top.
+  const drawn = box.nodes.filter((n) => n.kind === 'photo');
+  expect(drawn).toHaveLength(known.length + 4);
+  const tops: Record<string, string> = {};
+  known.forEach((p: { name: string }, i: number) => {
+    const top = drawn.find((n) => n.id === `n-${of(`drawing ${i}.png`)?.id}`)?.under;
+    if (!top) return;
+    const over = box.assets.find((a) => `n-${a.id}` === top)?.originalName;
+    tops[p.name] = known[Number(over?.match(/\d+/)?.[0])]?.name;
+  });
+  expect(tops).toMatchObject({
+    street: 'street, twice as large',
+    'street, very blurred': 'street, twice as large',
+    'street, on a gray day, blurred': 'street, on a gray day',
+    'portrait before a soft garden, blurred': 'portrait before a soft garden',
+  });
+  for (const alone of ['another street', 'street, standing up', 'a snowy field', 'a dark room']) {
+    expect(tops[alone]).toBeUndefined();
+  }
   // The drawings came together in one folder. What it is called is nowhere in the box.
   const bundles = new Set(known.map((_: unknown, i: number) => of(`drawing ${i}.png`)?.bundle));
   expect([...bundles]).toEqual([1]);

@@ -200,7 +200,13 @@ export interface BoxFile {
     look?: { sharp: number; mark?: string; screenshot?: boolean };
     bundle?: number;
   }[];
-  nodes: { id: string; groupId?: string; back?: { note?: string } }[];
+  nodes: {
+    id: string;
+    kind: string;
+    groupId?: string;
+    under?: string | null;
+    back?: { note?: string };
+  }[];
 }
 
 export const read = (folder: string) =>
