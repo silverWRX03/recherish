@@ -66,8 +66,16 @@ function written(project: Project): string {
 export const throwAway = (id: string, forGood: boolean): Promise<void> =>
   inTurn(() => keeper.throwAway(id, forGood));
 
-export const { putOriginal, original, wholePhoto, makeCopiesAgain, putSmallCopy, smallCopy } =
-  keeper;
+export const {
+  putOriginal,
+  original,
+  wholePhoto,
+  movie,
+  moviesSoon,
+  makeCopiesAgain,
+  putSmallCopy,
+  smallCopy,
+} = keeper;
 
 /** Asks the browser to keep boxes even when space runs low. A folder on the PC needs no asking. */
 export async function keepSafe(): Promise<void> {

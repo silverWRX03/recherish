@@ -5,7 +5,14 @@
  */
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
-import { KeepError, type Keeper, type Shelf, type Trouble, troubleOf } from './keeper.ts';
+import {
+  KeepError,
+  type Keeper,
+  type PartOfMovie,
+  type Shelf,
+  type Trouble,
+  troubleOf,
+} from './keeper.ts';
 
 /** A movie can be gigabytes: it goes over in pieces. */
 const PIECE = 4 << 20;
@@ -21,6 +28,13 @@ export async function ask<T>(...what: Parameters<typeof invoke>): Promise<T> {
 
 const address = (id: string, kind: 'original' | 'small', name: string) =>
   `${convertFileSrc('', 'box')}${id}/${kind}/${name}`;
+
+/** The part of a movie as the app is told it: whole thousandths of a second, and never less of it. */
+const inThousandths = (part: PartOfMovie) => ({
+  name: part.name,
+  from: Math.floor(part.startSec * 1000),
+  to: Math.ceil(part.endSec * 1000),
+});
 
 export const onPC: Keeper = {
   async list() {
@@ -54,6 +68,19 @@ export const onPC: Keeper = {
       whole = await working();
     }
     return whole ?? address(id, 'original', name);
+  },
+  async movie(id, part, anyway) {
+    const shown = inThousandths(part);
+    type ToPlay = { kind: 'original' | 'small'; name: string };
+    const file = await ask<ToPlay | null>('movie_to_play', { id, shown, anyway });
+    if (!file) return null;
+    // Made again under the same name, it is another movie to Edge only at another address.
+    const src = `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
+    if (file.kind === 'original') return { src, startSec: 0, endSec: Number.POSITIVE_INFINITY };
+    return { src, startSec: shown.from / 1000, endSec: shown.to / 1000 };
+  },
+  moviesSoon(id, parts) {
+    void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
   async makeCopiesAgain(id, name) {
     try {

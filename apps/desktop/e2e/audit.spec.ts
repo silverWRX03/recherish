@@ -81,14 +81,14 @@ test('the table stays open: few controls, no jargon, no panels', async ({ page }
   expect(await surfaceText(page)).not.toMatch(BANNED);
 });
 
-test('movies that can’t be played yet are turned away gently, in plain words', async ({ page }) => {
+test('movies that can’t be opened are turned away gently, in plain words', async ({ page }) => {
   await openStandInBox(page, 12);
   const before = await page.locator('.print').count();
   await page.locator('input[type="file"]:not([webkitdirectory])').setInputFiles([
     { name: 'Christmas 1998.avi', mimeType: 'video/x-msvideo', buffer: Buffer.alloc(4096, 7) },
     { name: 'Lake day.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(4096, 9) },
   ]);
-  await expect(page.getByText('Some movies can’t be played yet.')).toBeVisible();
+  await expect(page.getByText('Some movies couldn’t be opened.')).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await expect(page.locator('.print')).toHaveCount(before);
 });

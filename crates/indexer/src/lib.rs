@@ -2,7 +2,7 @@
 //!
 //! It does what `importer.ts` does in the browser, straight from the disk: the same ids, the same
 //! small copies, the same dates and the same counts, so a box looks the same whichever way a photo
-//! came in. In order:
+//! came in. Movies come in more kinds here than a browser can play. In order:
 //!
 //! 1. [`look`] walks what was dropped and sorts it out. Nothing still online is opened.
 //! 2. [`check_room`] says whether it will fit, before anything is copied (V6).
@@ -28,7 +28,7 @@ mod room;
 mod windows;
 
 pub use add::{
-    Adding, Asset, AssetType, Ended, Helper, ImportResult, NoHelper, Places, Progress, Step, Still,
+    Adding, Asset, AssetType, Ended, Helper, ImportResult, NoHelper, Places, Progress, Seen, Step,
     TurnedAway, Why, copies_again,
 };
 pub use dates::{Clock, DateSource, Taken, date_from_name};

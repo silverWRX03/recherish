@@ -16,6 +16,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::choosing::{Pick, pick};
+use crate::movies::Movies;
 use crate::places::{Places, TEST_HOME};
 
 pub struct Boxes {
@@ -165,8 +166,10 @@ pub fn throw_away(
     for_good: bool,
     window: WebviewWindow,
     state: State<'_, Boxes>,
+    movies: State<'_, Movies>,
 ) -> Answer<()> {
     let id = BoxId::parse(id)?;
+    movies.leave(&state.library(), id);
     if for_good {
         state.library().remove_for_good(id)?;
     } else {

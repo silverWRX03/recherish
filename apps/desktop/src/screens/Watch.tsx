@@ -60,6 +60,7 @@ export function Watch({
   const playOn = useRef<() => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
+  useEffect(() => media.readyMovies(timeline.movies.map((m) => m.assetId)), [media, timeline]);
 
   // Esc gives the screen back before any key reaches the page: that means back to the table too.
   useEffect(() => {
@@ -111,6 +112,7 @@ export function Watch({
       light={light}
       srcFor={media.srcFor}
       movieFor={media.movieFor}
+      onMovieFail={media.movieFailed}
       mediaVersion={mediaVersion}
       close={{ label: 'Back to the table', onClose }}
       onPlayback={onPlayback}

@@ -282,7 +282,9 @@ makes a second print from the same movie. (The first part is built: Decided #22.
 
 *Decided 2026-12-22 (#29), as proposed in phase-2.md:* working copies (H.264 and AAC, never above 1080p) only for movies
 WebView2 can't play, made in the background by FFmpeg, covering every case above; movies keep their own
-frame rate, and fitting 25 fps into the TV video stays with T6.
+frame rate, and fitting 25 fps into the TV video stays with T6. *Built in 2.5 (2026-12-22)*, copying only the
+part of each movie that plays: whole copies of old tapes would take hours and many gigabytes, and nobody
+sees more than those seconds.
 
 **V3. Movies and the clock.** A playing video runs on its own clock, which invariant 1 forbids on the
 timeline. Proposal: in Watch, the engine's clock leads and videos follow it, nudged back if they drift;

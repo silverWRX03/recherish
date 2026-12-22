@@ -58,7 +58,15 @@ pub struct Picture {
 impl Picture {
     /// One that comes as a JPEG in ordinary colors.
     pub fn from_jpeg(bytes: &[u8]) -> Option<Self> {
-        let image = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg).ok()?;
+        Self::from(bytes, ImageFormat::Jpeg)
+    }
+
+    pub fn from_bmp(bytes: &[u8]) -> Option<Self> {
+        Self::from(bytes, ImageFormat::Bmp)
+    }
+
+    fn from(bytes: &[u8], kind: ImageFormat) -> Option<Self> {
+        let image = image::load_from_memory_with_format(bytes, kind).ok()?;
         Some(Picture {
             image,
             profile: None,

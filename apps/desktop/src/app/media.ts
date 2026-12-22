@@ -4,9 +4,12 @@
  * movie's print shows a still from it, kept with the photos' small copies; the movie itself is
  * fetched only when it is about to play.
  */
+import { type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
+import type { MovieFile } from '@recherish/table';
+import type { MovieCopy, PartOfMovie } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
-import { makeCopiesAgain, original, smallCopy, wholePhoto } from './storage.ts';
+import { makeCopiesAgain, movie, moviesSoon, smallCopy, wholePhoto } from './storage.ts';
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
@@ -32,8 +35,15 @@ export class MediaCache {
   private assets = new Map<string, Asset>();
   /** Photos whose small copies are being made again. */
   private remaking = new Map<string, Promise<void>>();
-  /** Movies that can't be had (the file is gone): their prints keep their stills. */
+  /** Home movies that are here to play. */
+  private movies = new Map<string, MovieCopy>();
+  /** The part of each home movie that plays. */
+  private parts = new Map<string, MoviePart>();
+  private partsOf: { nodes: Project['nodes']; partSec: number } | undefined;
+  /** Movies that can't be had (the file is gone, or torn): their prints keep their stills. */
   private missing = new Set<string>();
+  /** Movies that didn't play, and were asked for once more. */
+  private askedAgain = new Set<string>();
   /** Development only: movies held back, as a slow disk would, to test that Watch waits. */
   private heldBack = false;
   private held = new Set<string>();
@@ -49,8 +59,25 @@ export class MediaCache {
     return this.loading.size;
   }
 
-  setProject(project: Project) {
+  /** The box as it is now, and how long a movie plays in its look. */
+  setProject(project: Project, partSec: number) {
     for (const a of project.assets) this.assets.set(a.id, a);
+    if (this.partsOf?.nodes === project.nodes && this.partsOf.partSec === partSec) return;
+    this.partsOf = { nodes: project.nodes, partSec };
+    this.parts.clear();
+    for (const n of project.nodes) {
+      if (n.kind !== 'video') continue;
+      this.widen(n.assetId, moviePart(n, this.assets.get(n.assetId), partSec));
+    }
+  }
+
+  /** A movie can lie on the table twice, each with a part of its own: what is fetched has both. */
+  private widen(assetId: string, part: MoviePart) {
+    const was = this.parts.get(assetId) ?? part;
+    this.parts.set(assetId, {
+      startSec: Math.min(was.startSec, part.startSec),
+      endSec: Math.max(was.endSec, part.endSec),
+    });
   }
 
   /** Loads the smallest copy of every photo in the background, so no print starts out blank. */
@@ -91,18 +118,51 @@ export class MediaCache {
     return undefined;
   };
 
-  /**
-   * A home movie, to play: its URL, undefined while it is on its way (it is fetched now), or null
-   * when it can't be had.
-   */
-  movieFor = (assetId: string): string | null | undefined => {
+  /** A home movie, to play: undefined while it is on its way (it is fetched now), or null when it
+   * can't be had. */
+  movieFor = (assetId: string): MovieFile | null | undefined => {
     if (this.missing.has(assetId)) return null;
-    const url = this.urls.get(`${assetId}:movie`);
-    if (url) return url;
+    const file = this.movies.get(assetId);
+    const part = this.parts.get(assetId);
+    if (file && (!part || (file.startSec <= part.startSec && part.endSec <= file.endSec))) {
+      return file;
+    }
     if (this.heldBack) this.held.add(assetId);
     else void this.loadMovie(assetId);
     return undefined;
   };
+
+  /**
+   * The window couldn't play what it was given: a PC may lack something most have. It is asked for
+   * once more, and then comes as a copy that any PC plays.
+   */
+  movieFailed = (assetId: string) => {
+    const file = this.movies.get(assetId);
+    if (!file) return;
+    URL.revokeObjectURL(file.src);
+    this.movies.delete(assetId);
+    if (this.askedAgain.has(assetId)) this.missing.add(assetId);
+    else {
+      this.askedAgain.add(assetId);
+      void this.loadMovie(assetId, true);
+    }
+    this.bump();
+  };
+
+  /**
+   * Home movies are made ready: those on the table once the box is open, and in the order of the
+   * story when it is about to be watched.
+   */
+  readyMovies(assetIds: Iterable<string> = this.parts.keys()) {
+    const parts = [...assetIds].map((id) => this.partOf(id)).filter((p) => p !== null);
+    if (parts.length) moviesSoon(this.boxId, parts);
+  }
+
+  private partOf(assetId: string): PartOfMovie | null {
+    const asset = this.assets.get(assetId);
+    const part = this.parts.get(assetId);
+    return asset && part ? { name: fileOf(asset), ...part } : null;
+  }
 
   /** Development only: hold movies back, or let them through (browser tests). */
   holdMovies(on: boolean) {
@@ -112,13 +172,14 @@ export class MediaCache {
     this.held.clear();
   }
 
-  private async loadMovie(assetId: string) {
+  private async loadMovie(assetId: string, anyway = false) {
     const key = `${assetId}:movie`;
-    if (this.urls.has(key) || this.loading.has(key)) return;
+    if (this.loading.has(key)) return;
     this.loading.add(key);
     try {
-      const url = await this.fetchOriginal(assetId);
-      if (url) this.urls.set(key, url);
+      const part = this.partOf(assetId);
+      const file = part && (await movie(this.boxId, part, anyway));
+      if (file) this.movies.set(assetId, file);
       else this.missing.add(assetId);
     } catch (err) {
       console.warn('movie could not be loaded', assetId, err);
@@ -136,7 +197,7 @@ export class MediaCache {
     try {
       const url =
         size === 0
-          ? await this.fetchOriginal(assetId, wholePhoto)
+          ? await this.fetchWhole(assetId)
           : await smallCopy(this.boxId, thumbName(assetId, size));
       if (url) {
         this.urls.set(key, url);
@@ -157,9 +218,9 @@ export class MediaCache {
     }
   }
 
-  private async fetchOriginal(assetId: string, fetch = original): Promise<string | null> {
+  private async fetchWhole(assetId: string): Promise<string | null> {
     const asset = this.assets.get(assetId);
-    return asset ? fetch(this.boxId, fileOf(asset)) : null;
+    return asset ? wholePhoto(this.boxId, fileOf(asset)) : null;
   }
 
   /** The box came without its small copies, or they were cleared: they are made again, once. */
@@ -169,8 +230,8 @@ export class MediaCache {
     let making = this.remaking.get(assetId);
     if (!making) {
       making = (async () => {
-        // The app makes a photo's itself, much faster; the page does what it can't, such as movies.
-        if (asset.type === 'image' && (await makeCopiesAgain(this.boxId, fileOf(asset)))) return;
+        // The app makes them itself, much faster; the page does what it can't.
+        if (await makeCopiesAgain(this.boxId, fileOf(asset))) return;
         const made = await makeAgain(this.boxId, asset);
         for (const [size, thumb] of made) this.prime(assetId, size, thumb);
       })();
@@ -191,7 +252,9 @@ export class MediaCache {
 
   dispose() {
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
+    for (const m of this.movies.values()) URL.revokeObjectURL(m.src);
     this.urls.clear();
+    this.movies.clear();
     this.listeners.clear();
   }
 }

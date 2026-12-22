@@ -302,17 +302,19 @@ fn says_whether_it_fits_before_anything_is_copied() {
     };
     let ask = |found: &Found, drives| check_room(found, &places, &drives).unwrap();
     let small = 3 * 600 * 1024;
+    let part = 25 * 1024 * 1024;
 
-    // Little enough to say nothing about. A scan's working copy is counted: a quarter of the scan.
+    // Little enough to say nothing about. Working copies are counted: a quarter of a scan, and the part
+    // of a movie that plays.
     let little = sized(GB, GB, GB);
-    let bytes = 3 * GB + GB / 4 + small;
+    let bytes = 3 * GB + GB / 4 + part + small;
     assert_eq!(ask(&little, Drives(100 * GB, None)), Room::Fits { bytes });
     // 2 GB stay free, to the byte.
     assert_eq!(
         ask(&little, Drives(bytes + 2 * GB, None)),
         Room::Fits { bytes }
     );
-    let photos = bytes - GB - 600 * 1024;
+    let photos = bytes - GB - part - 600 * 1024;
     assert_eq!(
         ask(&little, Drives(bytes + 2 * GB - 1, None)),
         Room::OnlyPhotosFit { bytes, photos }
@@ -322,7 +324,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
         Room::DoesntFit { bytes }
     );
     // On two drives, each needs room for its own part.
-    let cache = GB / 4 + small;
+    let cache = GB / 4 + part + small;
     assert_eq!(
         ask(&little, Drives(5 * GB, Some(cache + 2 * GB))),
         Room::Fits { bytes }
@@ -331,7 +333,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
         ask(&little, Drives(5 * GB, Some(2 * GB))),
         Room::DoesntFit { bytes }
     );
-    let photos = bytes - GB - 600 * 1024;
+    let photos = bytes - GB - part - 600 * 1024;
     assert_eq!(
         ask(&little, Drives(4 * GB, Some(9 * GB))),
         Room::OnlyPhotosFit { bytes, photos }
@@ -342,7 +344,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
     );
 
     let big = sized(GB, 0, 11 * GB);
-    let bytes = 12 * GB + small;
+    let bytes = 12 * GB + part + small;
     assert_eq!(ask(&big, Drives(100 * GB, None)), Room::Big { bytes });
     let photos = GB + 2 * 600 * 1024;
     assert_eq!(
@@ -357,7 +359,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
     // Only movies: there are no photos to offer instead.
     let mut movies = sized(0, 0, 50 * GB);
     movies.files.retain(|f| f.kind == Kind::Movie);
-    let bytes = 50 * GB + 600 * 1024;
+    let bytes = 50 * GB + part + 600 * 1024;
     assert_eq!(
         ask(&movies, Drives(10 * GB, None)),
         Room::DoesntFit { bytes }

@@ -65,14 +65,15 @@ test('small copies that are gone are made again, for photos and movies', async (
   await expect(page.locator('.print--video')).toHaveCount(1);
   const { projectId } = read(join(pc.home, 'Recherish', 'Emma'));
   const cache = join(pc.home, 'cache', projectId);
-  expect(files(cache)).toHaveLength(15);
+  const copies = () => files(cache).filter((f) => f.endsWith('.jpg')).length;
+  expect(copies()).toBe(15);
   await pc.close();
   rmSync(cache, { recursive: true });
 
   page = await pc.open();
   await openBox(page, 'Emma');
   await expect.poll(() => drawn(page)).toBe(5);
-  await expect.poll(() => files(cache).length, { timeout: 30_000 }).toBe(15);
+  await expect.poll(copies, { timeout: 30_000 }).toBe(15);
 });
 
 test('a home movie plays from its folder, and can be jumped far into', async ({ pc }) => {

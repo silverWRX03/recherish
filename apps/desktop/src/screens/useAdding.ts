@@ -159,9 +159,9 @@ function whatToSay(r: ImportResult): string | null {
   if (r.ended === 'diskFull') return 'This PC is full. Some of them didn’t fit.';
   if (r.ended === 'cantWrite') return 'Some of them couldn’t be saved. Try again?';
   if (r.ended === 'stopped') return null;
-  if (r.notYet && r.moviesNotYet) return 'Some photos and movies couldn’t be added yet.';
+  if (r.notYet && r.moviesNotYet) return 'Some photos and movies couldn’t be opened.';
   if (r.notYet) return 'Some photos couldn’t be opened yet.';
-  if (r.moviesNotYet) return 'Some movies can’t be played yet.';
+  if (r.moviesNotYet) return 'Some movies couldn’t be opened.';
   if (r.closedFolders) return 'Windows wouldn’t open some of the folders.';
   if (r.assets.length) return null;
   return r.duplicates ? 'These are already in the box.' : 'There are no photos in there.';

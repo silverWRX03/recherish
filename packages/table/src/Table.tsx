@@ -15,7 +15,13 @@ import type { Back, Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { grainTexture } from './grain.ts';
-import { type Arrival, Print, type PrintMovie } from './Print.tsx';
+import {
+  type Arrival,
+  type MovieFile,
+  type OnMovieElement,
+  Print,
+  type PrintMovie,
+} from './Print.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
 import { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
@@ -59,16 +65,18 @@ export interface TableProps {
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
   /**
-   * A home movie's file: its URL, undefined while it is on its way, or null when it can't be had
-   * (its print then keeps showing its still).
+   * A home movie's file: undefined while it is on its way, or null when it can't be had (its print
+   * then keeps showing its still).
    */
-  movieFor?: (assetId: string) => string | null | undefined;
+  movieFor?: (assetId: string) => MovieFile | null | undefined;
+  /** The window couldn't play the file it was given for a movie. */
+  onMovieFail?: ((assetId: string) => void) | undefined;
   /** Watch: each movie shown at this moment, from seekTo. */
   frameMovies?: Readonly<Record<string, MovieState>>;
   /** Watch: the clock is running, so a movie whose part is on plays. */
   running?: boolean;
   /** Watch: hands out each movie's element while it is shown, so the clock can wait for it. */
-  onMovieElement?: (nodeId: string, el: HTMLVideoElement | null) => void;
+  onMovieElement?: OnMovieElement;
   /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
   moviePartSec?: number;
   /** Prints picked up by hand: a photo turned over to its back, or a movie playing. */
@@ -200,16 +208,18 @@ export function Table(props: TableProps) {
     // Only a movie about to play is fetched; the rest show their still.
     if (!want && !(mode === 'edit' && pickedUp)) return undefined;
     // With nowhere to find movies, a movie print is only its still.
-    const src = props.movieFor ? props.movieFor(n.assetId) : null;
-    if (src === null) return undefined;
+    const file = props.movieFor ? props.movieFor(n.assetId) : null;
+    if (file === null) return undefined;
+    const onFail = props.onMovieFail;
     if (want) {
       return {
-        src,
+        file,
+        onFail,
         follow: { time: want.time, playing: want.playing && props.running === true },
         onElement: props.onMovieElement,
       };
     }
-    return { src, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
+    return { file, onFail, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
   };
 
   const visible = project.nodes.filter((n) => {

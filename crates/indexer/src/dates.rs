@@ -191,6 +191,15 @@ pub(crate) fn camera_moment(text: &str, clock: &Clock) -> Option<Timestamp> {
     clock.moment(wall)
 }
 
+/// When a movie of any kind says it was filmed, as the helper reads it: with a `Z` a moment, without
+/// one the time on the camera's own clock. Nonsense is no date, as in `movie.rs`.
+pub(crate) fn said_moment(text: &str, clock: &Clock) -> Option<Timestamp> {
+    let wall = || clock.moment(text.trim().parse::<civil::DateTime>().ok()?);
+    let at = text.trim().parse::<Timestamp>().ok().or_else(wall)?;
+    let year = at.to_zoned_datetime(clock.zone.clone()).year();
+    (year >= 1980 && !clock.is_ahead(at)).then_some(at)
+}
+
 /// Windows counts tenths of a microsecond since 1601; JavaScript, milliseconds since 1970.
 pub(crate) fn js_milliseconds(windows: u64) -> i64 {
     const TO_1970: i64 = 11_644_473_600_000;
@@ -205,6 +214,24 @@ mod tests {
         Clock {
             zone: TimeZone::get("America/Chicago").unwrap(),
             now: "2026-12-22T12:00:00Z".parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_movie_of_any_kind_says_when() {
+        let said = |text: &str| said_moment(text, &chicago()).map(|at| at.to_string());
+        let is = |text: &str, at: &str| assert_eq!(said(text).as_deref(), Some(at), "{text}");
+        is("2003-08-14T15:02:11.000000Z", "2003-08-14T15:02:11Z");
+        // A tape's own clock, in Chicago.
+        is("1998-12-25 18:30:00", "1998-12-26T00:30:00Z");
+        for nonsense in [
+            "1904-01-01T00:00:00Z",
+            "1970-01-01 00:00:00",
+            "2031-01-01T00:00:00Z",
+            "",
+            "June",
+        ] {
+            assert_eq!(said(nonsense), None, "{nonsense}");
         }
     }
 

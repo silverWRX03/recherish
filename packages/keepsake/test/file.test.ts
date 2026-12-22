@@ -152,7 +152,7 @@ describe('a keepsake with a home movie', () => {
   it('carries the movie, its part and its still, and plays them back as Watch did', () => {
     const opened = openFile(JSON.parse(JSON.stringify(file)));
     if (!opened.ok) throw new Error(opened.problem);
-    expect(opened.media.movie('v0')).toBe('media/v0.mp4');
+    expect(opened.media.movie('v0')).toEqual({ src: 'media/v0.mp4', startSec: 0 });
     expect(opened.media.picture('v0')).toBe('media/v0-still.jpg');
     // A photo has no movie, and shows itself.
     const photo = file.keepsake.project.assets.find((a) => a.type === 'image');

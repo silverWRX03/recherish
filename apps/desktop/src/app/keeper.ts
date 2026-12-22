@@ -3,6 +3,19 @@
  * browser's own private file area, for development and the browser tests (`inBrowser.ts`). The rest of
  * the app goes through `storage.ts` and doesn't know which one it has.
  */
+import type { MoviePart } from '@recherish/engine';
+import type { MovieFile } from '@recherish/table';
+
+/** A home movie in the box, by its file's name, and the part of it that plays. */
+export interface PartOfMovie extends MoviePart {
+  name: string;
+}
+
+/** A file to play for a home movie, and how far into the movie it goes. */
+export interface MovieCopy extends MovieFile {
+  endSec: number;
+}
+
 export interface BoxSummary {
   id: string;
   title: string;
@@ -34,7 +47,14 @@ export interface Keeper {
   original(id: string, name: string): Promise<string>;
   /** The same for a photo to be shown whole, which may be a working copy of it. */
   wholePhoto(id: string, name: string): Promise<string>;
-  /** Makes a photo's small copies again. False when the page has to do it. */
+  /**
+   * What to play for a home movie: the movie itself, or a working copy of the part that plays, once
+   * that is made. Null when it can't be had. `anyway`: what was given before didn't play after all.
+   */
+  movie(id: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy | null>;
+  /** The movies that will be needed, in order, so that they can be made ready. */
+  moviesSoon(id: string, parts: PartOfMovie[]): void;
+  /** Makes a photo's or movie's small copies again. False when the page has to do it. */
   makeCopiesAgain(id: string, name: string): Promise<boolean>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */

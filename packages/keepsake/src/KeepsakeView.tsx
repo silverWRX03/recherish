@@ -1,5 +1,5 @@
 import { placements as placeAll, STAGE, seekTo } from '@recherish/engine';
-import { type Light, Table } from '@recherish/table';
+import { type Light, type MovieFile, type OnMovieElement, Table } from '@recherish/table';
 import { useMemo } from 'react';
 import { Burst } from './Burst.tsx';
 import { type Played, worldOf } from './keepsake.ts';
@@ -15,10 +15,12 @@ export interface KeepsakeViewProps {
   light: Light;
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
-  /** A home movie's file: its URL, undefined while on its way, or null when it can't be had. */
-  movieFor?: ((assetId: string) => string | null | undefined) | undefined;
+  /** A home movie's file: undefined while on its way, or null when it can't be had. */
+  movieFor?: ((assetId: string) => MovieFile | null | undefined) | undefined;
+  /** The window couldn't play the file it was given for a movie. */
+  onMovieFail?: ((assetId: string) => void) | undefined;
   /** Hands out each movie's element while it is shown, so the clock can wait for it. */
-  onMovieElement?: ((nodeId: string, el: HTMLVideoElement | null) => void) | undefined;
+  onMovieElement?: OnMovieElement | undefined;
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
 }
@@ -36,6 +38,7 @@ function TableShow({
   light,
   srcFor,
   movieFor,
+  onMovieFail,
   onMovieElement,
   mediaVersion,
 }: KeepsakeViewProps) {
@@ -62,6 +65,7 @@ function TableShow({
         horizon={frame.light}
         srcFor={srcFor}
         {...(movieFor ? { movieFor } : {})}
+        onMovieFail={onMovieFail}
         {...(onMovieElement ? { onMovieElement } : {})}
         mediaVersion={mediaVersion}
       />

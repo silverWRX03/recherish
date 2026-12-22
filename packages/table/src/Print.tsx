@@ -15,17 +15,33 @@ export interface Arrival {
   delayMs: number;
 }
 
+/** A home movie to play. The file may hold only a part of it. */
+export interface MovieFile {
+  src: string;
+  /** Where in the movie the file begins, in seconds. */
+  startSec: number;
+}
+
 /** A home movie's print, while its movie is shown. Otherwise the print shows a still from it. */
 export interface PrintMovie {
   /** The movie itself; undefined while it is still on its way. */
-  src: string | undefined;
+  file: MovieFile | undefined;
   /** Watch: the moment of the movie `seekTo` wants shown, and whether it plays (V3). */
   follow?: MovieState;
   /** On the table: the part that plays over and over while the print is picked up. */
   loop?: MoviePart;
   /** Hands out the movie's element while it is shown, so Watch can wait for it. */
-  onElement?: ((nodeId: string, el: HTMLVideoElement | null) => void) | undefined;
+  onElement?: OnMovieElement | undefined;
+  /** The window couldn't play the file after all. */
+  onFail?: ((assetId: string) => void) | undefined;
 }
+
+/** A movie's element, or null once it is gone, and where in the movie its file begins. */
+export type OnMovieElement = (
+  nodeId: string,
+  el: HTMLVideoElement | null,
+  startSec: number,
+) => void;
 
 export interface PrintFoot {
   frame: 'card' | 'instant' | 'album';
@@ -128,6 +144,7 @@ function PrintImpl(props: PrintProps) {
                 {node.kind === 'video' && props.movie ? (
                   <Movie
                     nodeId={node.id}
+                    assetId={node.assetId}
                     movie={props.movie}
                     style={pictureStyle(node.quarterTurns, bw, bh)}
                   />
@@ -244,20 +261,31 @@ const NUDGE_SEC = 0.06;
  */
 function Movie({
   nodeId,
+  assetId,
   movie,
   style,
 }: {
   nodeId: string;
+  assetId: string;
   movie: PrintMovie;
   style: React.CSSProperties;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const { src, follow, loop, onElement } = movie;
+  const { follow, loop, onElement, onFail } = movie;
+  const src = movie.file?.src;
+  const start = movie.file?.startSec ?? 0;
 
   useEffect(() => {
-    onElement?.(nodeId, ref.current);
-    return () => onElement?.(nodeId, null);
-  }, [nodeId, onElement]);
+    onElement?.(nodeId, ref.current, start);
+    return () => onElement?.(nodeId, null, start);
+  }, [nodeId, onElement, start]);
+
+  // A file that didn't play is taken back, and another may come. Until then nothing is wrong: without
+  // this the element would go on saying so, and Watch wouldn't wait.
+  useEffect(() => {
+    const v = ref.current;
+    if (v?.error && !src) v.load();
+  }, [src]);
 
   // Watch: every moment, set the movie to where the clock says it is, or nudge it back. A movie still
   // finding its last moment can't be sent to another, so what it missed waits until it is there: with
@@ -265,22 +293,22 @@ function Movie({
   const missed = useRef<MovieState | null>(null);
   useEffect(() => {
     const v = ref.current;
-    if (v && follow && src) missed.current = steer(v, follow) ? null : follow;
+    if (v && follow && src) missed.current = steer(v, follow, start) ? null : follow;
   });
   useEffect(() => {
     const v = ref.current;
     if (!v || !src) return;
     const there = () => {
       const want = missed.current;
-      if (want) missed.current = steer(v, want) ? null : want;
+      if (want) missed.current = steer(v, want, start) ? null : want;
     };
     v.addEventListener('seeked', there);
     return () => v.removeEventListener('seeked', there);
-  }, [src]);
+  }, [src, start]);
 
   // The table: play the part, and start it again at its end.
-  const from = loop?.startSec;
-  const to = loop?.endSec;
+  const from = loop && Math.max(0, loop.startSec - start);
+  const to = loop && loop.endSec - start;
   useEffect(() => {
     const v = ref.current;
     if (!v || !src || from === undefined || to === undefined) return;
@@ -315,6 +343,10 @@ function Movie({
       disablePictureInPicture
       disableRemotePlayback
       data-movie={nodeId}
+      data-start={start}
+      onError={() => onFail?.(assetId)}
+      // Some kinds would play as sound alone.
+      onLoadedMetadata={(e) => e.currentTarget.videoWidth || onFail?.(assetId)}
     />
   );
 }
@@ -323,9 +355,9 @@ function Movie({
  * Puts a movie where the clock wants it: paused at an exact moment, or playing alongside it. False when
  * it needs to go to another moment but is still on its way to the last one.
  */
-function steer(v: HTMLVideoElement, want: MovieState): boolean {
+function steer(v: HTMLVideoElement, want: MovieState, start: number): boolean {
   const end = Number.isFinite(v.duration) ? v.duration : Number.POSITIVE_INFINITY;
-  const target = Math.min(want.time, end);
+  const target = Math.min(Math.max(0, want.time - start), end);
   if (!want.playing || target >= end - 0.05) {
     if (!v.paused) v.pause();
     v.playbackRate = 1;

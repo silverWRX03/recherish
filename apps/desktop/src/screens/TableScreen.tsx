@@ -75,7 +75,8 @@ export function TableScreen({ project }: { project: Project }) {
   const photosInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
-  media.setProject(project);
+  const look = themeFor(project.theme.themeId);
+  media.setProject(project, look.motion.moviePart);
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
   useEffect(() => () => media.dispose(), [media]);
   // Development only: lets browser tests see the photos and movies still on their way, and hold
@@ -93,6 +94,11 @@ export function TableScreen({ project }: { project: Project }) {
     // Photos, and the stills on home movies' prints.
     void media.warm(project.assets.filter((a) => a.type !== 'audio').map((a) => a.id));
   }, [media]);
+  // Home movies on the table are made ready to play: those here already, and any that are added.
+  const movieCount = project.nodes.filter((n) => n.kind === 'video').length;
+  const moviePart = look.motion.moviePart;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, or they play longer.
+  useEffect(() => media.readyMovies(), [media, movieCount, moviePart]);
 
   // Where every print sits; unchanged prints keep the same object so they don't redraw.
   const prevPlacements = useRef(new Map<string, Placement>());
@@ -364,7 +370,6 @@ export function TableScreen({ project }: { project: Project }) {
       draft.reveal = on ? { kind: 'name', at: 'opening' } : { kind: 'none', at: 'opening' };
     });
   }, [commit]);
-  const look = themeFor(project.theme.themeId);
   const chooseLook = useCallback(
     (id: string) => {
       const next = themeFor(id);
@@ -532,6 +537,7 @@ export function TableScreen({ project }: { project: Project }) {
           srcFor={media.srcFor}
           mediaVersion={mediaVersion}
           movieFor={media.movieFor}
+          onMovieFail={media.movieFailed}
           moviePartSec={look.motion.moviePart}
           turned={turned}
           faceUp={faceUp}

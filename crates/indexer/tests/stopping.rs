@@ -149,7 +149,10 @@ impl Helper for Panics {
     fn photo(&self, _: &Path) -> Option<Picture> {
         panic!("as a decoder might, on a strange file")
     }
-    fn still(&self, _: &Path, _: &MovieRecord) -> Option<Still> {
+    fn opens(&self, _: Option<&MovieRecord>) -> bool {
+        true
+    }
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Option<Seen> {
         panic!("as a decoder might, on a strange file")
     }
 }

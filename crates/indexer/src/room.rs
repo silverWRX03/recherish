@@ -8,7 +8,7 @@ use std::path::Path;
 use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
 use crate::add::Places;
-use crate::kinds::Kind;
+use crate::kinds::{Kind, is_movie};
 use crate::look::{Found, Pc};
 use crate::windows::drive_room;
 
@@ -19,6 +19,8 @@ const SPARE: u64 = 2 * GB;
 const BIG: u64 = 5 * GB;
 /// The three small copies of one photo, taken generously.
 const SMALL_COPIES: u64 = 600 * 1024;
+/// The part of a movie that plays, where it needs a working copy.
+const MOVIE_COPY: u64 = 25 * 1024 * 1024;
 
 /// How much room there is on a drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,6 +122,16 @@ pub fn check_room(found: &Found, places: &Places, disk: &dyn Disk) -> io::Result
     })
 }
 
+/// About how much a file's working copy takes, going by what kind it is. It errs on the large side.
+fn working_copy(ending: &str, bytes: u64) -> u64 {
+    match ending {
+        // A JPEG, a fraction of the size of the scan.
+        "tif" | "tiff" => bytes / 4,
+        ending if is_movie(ending) => bytes.min(MOVIE_COPY),
+        _ => 0,
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 struct Need {
     originals: u64,
@@ -131,13 +143,8 @@ impl Need {
         let mut need = Need::default();
         for f in found.files.iter().filter(|f| wanted(f.kind)) {
             need.originals = need.originals.saturating_add(f.bytes);
-            // A scan's working copy is a JPEG, a fraction of the size of the scan.
-            let working = if f.ending.starts_with("tif") {
-                f.bytes / 4
-            } else {
-                0
-            };
-            need.cache = need.cache.saturating_add(SMALL_COPIES + working);
+            let copies = SMALL_COPIES.saturating_add(working_copy(f.ending, f.bytes));
+            need.cache = need.cache.saturating_add(copies);
         }
         need
     }

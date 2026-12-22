@@ -11,6 +11,7 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod files;
+mod movies;
 mod places;
 mod window;
 
@@ -19,6 +20,8 @@ use tauri::http::StatusCode;
 
 use adding::Hands;
 use boxes_on_pc::Boxes;
+use movies::Movies;
+use recherish_ffmpeg::Ffmpeg;
 
 fn main() {
     let mut app = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -42,7 +45,9 @@ fn main() {
             });
         })
         .setup(|app| {
-            app.manage(Hands::default());
+            let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
+            app.manage(Hands::new(ffmpeg.clone()));
+            app.manage(Movies::new(ffmpeg));
             app.manage(Boxes::new(places::Places::of(app.handle())?));
             window::open(app.handle())?;
             Ok(())
@@ -70,6 +75,8 @@ fn main() {
             adding::make_copies_again,
             adding::bring_in,
             adding::pretend_to_drop,
+            movies::movie_to_play,
+            movies::movies_soon,
             window::all_saved,
         ])
         .run(tauri::generate_context!());
