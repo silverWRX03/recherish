@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import { type Occasion, Project } from './project.ts';
+import { type Asset, type Occasion, Project } from './project.ts';
 
 export * from './project.ts';
 
@@ -62,6 +62,15 @@ export function createProject(input: NewBoxInput): Project {
     camera: { stops: [], ending: 'open_horizon', endingSec: 12 },
   } satisfies z.input<typeof Project>;
   return assertProject(project);
+}
+
+/**
+ * When a photo was taken or a movie filmed, if anything really says so. The file's own date doesn't:
+ * for a scan, a photo sent through a chat or a converted tape it is the day the file was made, and a
+ * baby photo would land in this year's chapter.
+ */
+export function takenAt(asset: Pick<Asset, 'capturedAt' | 'dateSource'>): string | undefined {
+  return asset.dateSource === 'file_date' ? undefined : asset.capturedAt;
 }
 
 /** "For Emma", "For Mom and Dad", "For Ana, Ben and Cy". */
