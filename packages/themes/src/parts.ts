@@ -43,23 +43,25 @@ export function partsOf(story: Project): Part[] {
           .sort((a, b) => order(a, b, taken, assets)),
         taken,
       );
-      // Picked out: every photo with words or a voice on its back and every home movie, then
-      // birthdays, a few at most.
+      // Picked out: every photo with words or a voice on its back and every home movie, then those to be
+      // shown longer and birthdays, a few at most: with half of them bigger, none would be.
       const withBack = prints.filter(
         (n) => n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId),
       );
       const movies = prints.filter((n) => n.kind === 'video' && !withBack.includes(n));
+      const longer = prints.filter((n) => n.kind === 'photo' && n.picked && !withBack.includes(n));
       const birthdays = prints.filter(
         (n) =>
           !withBack.includes(n) &&
+          !longer.includes(n) &&
           !movies.includes(n) &&
           birthday !== undefined &&
           taken(n)?.slice(5, 10) === birthday,
       );
       const always = withBack.length + movies.length;
-      const room = Math.max(always, Math.round(prints.length * 0.22));
+      const room = Math.max(always + Math.min(longer.length, 3), Math.round(prints.length * 0.22));
       const picked = new Set(
-        [...withBack, ...movies, ...birthdays].slice(0, room).map((n) => n.id),
+        [...withBack, ...movies, ...longer, ...birthdays].slice(0, room).map((n) => n.id),
       );
       return {
         chapter,
