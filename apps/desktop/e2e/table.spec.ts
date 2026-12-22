@@ -144,7 +144,7 @@ test('a photo the camera dated shows that date, faintly, until another is writte
 }) => {
   await openStandInBox(page, 24);
   const box = await savedBox(page);
-  const node = box?.nodes.find((n) => n.kind === 'photo' && n.groupId.startsWith('g-age-'));
+  const node = box?.nodes.find((n) => n.kind === 'photo' && n.groupId?.startsWith('g-age-'));
   const id = node?.id as string;
   const print = page.locator(`[data-node-id="${id}"]`);
   const at = await visiblePoint(page, print);
