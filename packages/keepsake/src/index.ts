@@ -1,4 +1,5 @@
 export { Burst } from './Burst.tsx';
+export { fillBrowserScreen, giveBrowserScreenBack } from './browserScreen.ts';
 export {
   cutMovies,
   DATA_ID,
@@ -14,4 +15,6 @@ export { type Beside, type KeepsakeFolder, toFolder } from './folder.ts';
 export { KeepsakeView, type KeepsakeViewProps } from './KeepsakeView.tsx';
 export { type Played, play, prepare, worldOf } from './keepsake.ts';
 export { Player, type PlayerProps } from './Player.tsx';
+export type { StayAwake } from './useAwake.ts';
+export type { KeepPlaying } from './useKeepPlaying.ts';
 export { type Playback, usePlayback } from './usePlayback.ts';

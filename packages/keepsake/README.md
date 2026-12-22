@@ -7,6 +7,14 @@
   "Back to the table"; a keepsake folder has nowhere to go back to. Home movies follow its clock, and
   the clock waits at a movie that isn't ready yet, then carries on from the same moment
   (`usePlayback`, Decided #22).
+- **Keep playing** (2.5h): the same player round and round all evening, in Watch and in a keepsake
+  folder. The clock runs on past the end, and `roundAt` in the engine says which moment is shown, so
+  every round is the same to the last dot. `useKeepPlaying.ts` is what guests can and can't do to it: a
+  bumped key or mouse does nothing, Space or a click pauses, a pause ends by itself, holding Esc for two
+  seconds stops it. `useMovies.ts` keeps home movies from stopping the evening: one that isn't ready in
+  ten seconds shows its still for that round. The screen and the PC's sleep belong to whoever shows the
+  player, handed in as `keepPlaying` and `stayAwake`: Windows does it for the app
+  (`apps/desktop/src-tauri/src/showing.rs`), the browser for the page (`browserScreen.ts`, `useAwake.ts`).
 - `KeepsakeView.tsx`: one moment of the keepsake, drawn from `seekTo(t)` alone, with the theme's
   world, corners, lettering and confetti.
 - `keepsake.ts`: `prepare` lays a box out in its look and compiles the timeline; `play` compiles a
@@ -25,7 +33,8 @@
   the page, since a page there can't start a worker.
 
 Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and opens it from the PC, and in
-`apps/desktop/e2e-app/keepsake.spec.ts`, where the app itself writes one.
+`apps/desktop/e2e-app/keepsake.spec.ts`, where the app itself writes one. Keep playing has its own, both
+called `keep-playing.spec.ts`.
 
 License note: this player is copied into every saved keepsake, so families sharing a keepsake must
 not inherit GPL obligations. See decision L1 in `docs/decisions/README.md` (the owner's call, needed

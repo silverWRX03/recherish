@@ -10,6 +10,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './player.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { fillBrowserScreen, giveBrowserScreenBack } from '../src/browserScreen.ts';
 import { DATA_ID, openFile } from '../src/file.ts';
 import { Player } from '../src/Player.tsx';
 
@@ -34,6 +35,11 @@ if (opened.ok) {
         movieFor={opened.media.movie}
         mediaVersion={0}
         autoplay={false}
+        keepPlaying={{
+          idleSeconds: opened.played.keepsake.project.partyMode.idleReturnSeconds,
+          takeScreen: () => void fillBrowserScreen(true),
+          onStop: giveBrowserScreenBack,
+        }}
       />
     </StrictMode>,
   );
