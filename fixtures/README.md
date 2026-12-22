@@ -12,3 +12,6 @@ The Phase 2 exit test needs a deliberately messy folder:
 
 **Never commit real family media.** `fixtures/media/` is git-ignored. Use your own files locally, or
 license-clear sample files listed in `fixtures/SOURCES.md` (to be added).
+
+`shared/` holds small lists that both the TypeScript and the Rust tests read, so the browser and the
+app always agree: dates found in file names, and fingerprints. They are made up, and are committed.

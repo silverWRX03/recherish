@@ -1,0 +1,222 @@
+{
+  "about": "Names of photos and movies, and the date dateFromName finds in each, on the PC's own clock. Tested by both apps/desktop/src/app/dates.test.ts and crates/indexer/tests/shared.rs, so the browser and the app always agree. A date with no time is taken to be noon.",
+  "now": "2026-12-22T12:00:00",
+  "names": [
+    {
+      "name": "IMG_20140902_081500.jpg",
+      "date": "2014-09-02T08:15:00"
+    },
+    {
+      "name": "PXL_20210101_235959123.MP.jpg",
+      "date": "2021-01-01T12:00:00"
+    },
+    {
+      "name": "PXL_20210101_235959.jpg",
+      "date": "2021-01-01T23:59:59"
+    },
+    {
+      "name": "20140902_081500.jpg",
+      "date": "2014-09-02T08:15:00"
+    },
+    {
+      "name": "20140902081500.jpg",
+      "date": "2014-09-02T08:15:00"
+    },
+    {
+      "name": "VID_20130704_101500.mp4",
+      "date": "2013-07-04T10:15:00"
+    },
+    {
+      "name": "2014-09-02 12.30.15.jpg",
+      "date": "2014-09-02T12:30:15"
+    },
+    {
+      "name": "2014-09-02 12:30:15.jpg",
+      "date": "2014-09-02T12:30:15"
+    },
+    {
+      "name": "2014-09-02T12-30-15.png",
+      "date": "2014-09-02T12:30:15"
+    },
+    {
+      "name": "Screenshot_2019-05-06-07-08-09.png",
+      "date": "2019-05-06T07:08:09"
+    },
+    {
+      "name": "Screenshot 2023-11-05 013000.png",
+      "date": "2023-11-05T01:30:00"
+    },
+    {
+      "name": "Photo 2014-09-02 at 8.15.00.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "IMG-20140902-WA0001.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "signal-2020-02-29-101112.jpg",
+      "date": "2020-02-29T10:11:12"
+    },
+    {
+      "name": "WhatsApp Image 2018-03-04 at 05.06.07.jpeg",
+      "date": "2018-03-04T12:00:00"
+    },
+    {
+      "name": "1999.12.31.jpg",
+      "date": "1999-12-31T12:00:00"
+    },
+    {
+      "name": "2014_09_02.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "201409-02.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "scan 19870612.tif",
+      "date": "1987-06-12T12:00:00"
+    },
+    {
+      "name": "19000101.jpg",
+      "date": "1900-01-01T12:00:00"
+    },
+    {
+      "name": "20140902_0815.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "20140902_246060.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "20140902_08150.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "20140902 081500 1.jpg",
+      "date": "2014-09-02T08:15:00"
+    },
+    {
+      "name": "20140902__081500.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "20140902t081500.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "DSC00012 20140902.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "20149999 20140902.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "Älteste 2014-09-02 🎂.jpg",
+      "date": "2014-09-02T12:00:00"
+    },
+    {
+      "name": "été_20140714_120000.jpg",
+      "date": "2014-07-14T12:00:00"
+    },
+    {
+      "name": "20261222.jpg",
+      "date": "2026-12-22T12:00:00"
+    },
+    {
+      "name": "20261223.jpg",
+      "date": "2026-12-23T12:00:00"
+    },
+    {
+      "name": "20261225.jpg",
+      "date": null
+    },
+    {
+      "name": "20991231_000000.jpg",
+      "date": null
+    },
+    {
+      "name": "20140231.jpg",
+      "date": null
+    },
+    {
+      "name": "20150229.jpg",
+      "date": null
+    },
+    {
+      "name": "20140231 20140902.jpg",
+      "date": null
+    },
+    {
+      "name": "20140431_101010.jpg",
+      "date": null
+    },
+    {
+      "name": "18991231.jpg",
+      "date": null
+    },
+    {
+      "name": "21000101.jpg",
+      "date": null
+    },
+    {
+      "name": "20141302.jpg",
+      "date": null
+    },
+    {
+      "name": "20140932.jpg",
+      "date": null
+    },
+    {
+      "name": "20140900.jpg",
+      "date": null
+    },
+    {
+      "name": "2014-9-2.jpg",
+      "date": null
+    },
+    {
+      "name": "120140902.jpg",
+      "date": null
+    },
+    {
+      "name": "201409021.jpg",
+      "date": null
+    },
+    {
+      "name": "20140902081500123.jpg",
+      "date": null
+    },
+    {
+      "name": "2014 09 02.jpg",
+      "date": null
+    },
+    {
+      "name": "2014--09-02.jpg",
+      "date": null
+    },
+    {
+      "name": "02-09-2014.jpg",
+      "date": null
+    },
+    {
+      "name": "IMG_0001.jpg",
+      "date": null
+    },
+    {
+      "name": "birthday.jpg",
+      "date": null
+    },
+    {
+      "name": "２０１４０９０２.jpg",
+      "date": null
+    },
+    {
+      "name": "",
+      "date": null
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "about": "Fingerprints and ids of made-up files, as fingerprint() in apps/desktop/src/app/sha256.ts gives them. Byte i of a file is the lowest 8 bits of i * 31 + (i >> 8) * 17 + seed. Tested by both sha256.test.ts and crates/indexer/src/copy.rs, so a photo has the same id whichever way it came in.",
+  "files": [
+    {
+      "length": 0,
+      "seed": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "id": "ae3b0c44298fc1c149afb"
+    },
+    {
+      "length": 1,
+      "seed": 7,
+      "hash": "ca358758f6d27e6cf45272937977a748fd88391db679ceda7dc7bf1f005ee879",
+      "id": "aca358758f6d27e6cf452"
+    },
+    {
+      "length": 55,
+      "seed": 1,
+      "hash": "ca419144c3a456078d885aa3b45619df2a12d083ba89af38f8cf01ecdfc68ac8",
+      "id": "aca419144c3a456078d88"
+    },
+    {
+      "length": 56,
+      "seed": 2,
+      "hash": "d0501eb543a8c8c9a303cf02e13b726970479b88d511d5f66caa3926797658b5",
+      "id": "ad0501eb543a8c8c9a303"
+    },
+    {
+      "length": 63,
+      "seed": 3,
+      "hash": "10bf14ca0d8880acb1f1904faefc5a496987e70cb532c106ff49417d104ceb89",
+      "id": "a10bf14ca0d8880acb1f1"
+    },
+    {
+      "length": 64,
+      "seed": 4,
+      "hash": "077bfa94df3896f8d64ebed4235f69d0108f99386c3150ff869129787b944370",
+      "id": "a077bfa94df3896f8d64e"
+    },
+    {
+      "length": 65,
+      "seed": 5,
+      "hash": "4ce5150a4e6f2a14dc88eb3dc9b57a2eb46fdac798c65391596c9cc2a1afa977",
+      "id": "a4ce5150a4e6f2a14dc88"
+    },
+    {
+      "length": 100003,
+      "seed": 6,
+      "hash": "d5e712e6bf93e29c55758612b2e91ab19c358f7faf823e9a2b73cd31633a76a2",
+      "id": "ad5e712e6bf93e29c5575"
+    },
+    {
+      "length": 1048576,
+      "seed": 7,
+      "hash": "0ddee3f771874a3fa775cd18d06e9be00f3eb334bf98ebe07a4a87590acc1f82",
+      "id": "a0ddee3f771874a3fa775"
+    },
+    {
+      "length": 1048577,
+      "seed": 8,
+      "hash": "a5b4a2bedfb25ebdb5caeae333f5918c123c2e8a9408a0fd62b1958bc3547fcf",
+      "id": "aa5b4a2bedfb25ebdb5ca"
+    },
+    {
+      "length": 3500000,
+      "seed": 9,
+      "hash": "10c4feb128a2a4708739f34bf870525ec45fbd7aaf0e85c0beea4f22632bccf7",
+      "id": "a10c4feb128a2a4708739"
+    },
+    {
+      "length": 67108869,
+      "seed": 10,
+      "hash": "09e922426da243bed272dafbec7037aacac8edba2acf480d0363d74d7eb1471f",
+      "id": "a09e922426da243bed272"
+    }
+  ]
+}
