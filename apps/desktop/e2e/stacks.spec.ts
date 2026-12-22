@@ -23,11 +23,15 @@ const tool = (page: Page, name: string) =>
   page.locator('.print-tools').getByRole('button', { name, exact: true });
 const print = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`);
 
+/** Pictures that are known, by name: all of one street, some of them blurred. */
+const street = (name: string) => {
+  const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
+  const { pictures } = JSON.parse(readFileSync(file, 'utf8'));
+  return draw(pictures.find((p: { name: string }) => p.name === name) as Recipe);
+};
+
 /** Four photos of one moment, taken within a few seconds, and the third of them is the sharp one. */
 async function burst(page: Page) {
-  const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
-  const pictures = JSON.parse(readFileSync(file, 'utf8')).pictures as (Recipe & { name: string })[];
-  const street = (name: string) => draw(pictures.find((p) => p.name === name) as Recipe);
   const shots = ['street, blurred', 'street, a little soft', 'street', 'street, very blurred'];
   await openStandInBox(page, 40);
   // Among photos that only show the same scene there is no stack.
@@ -170,11 +174,63 @@ test('a stack is dragged as one, and a photo dragged out of it is its own for go
   expect(await lying(page, ids)).toEqual([null, sharp, undefined, sharp]);
 
   // More photos of that moment come: the one taken out stays out.
-  const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
-  const street = JSON.parse(readFileSync(file, 'utf8')).pictures[0] as Recipe;
+  const again = street('street, saved again a little lighter');
   await page
     .locator('input[type="file"]:not([webkitdirectory])')
-    .setInputFiles([grayPhoto('IMG_20150704_142508.png', draw({ ...street, width: 638 }))]);
+    .setInputFiles([grayPhoto('IMG_20150704_142508.png', again)]);
   await expect.poll(async () => (await project(page)).assets.length).toBe(45);
-  expect((await lying(page, ids))[0]).toBeNull();
+  const came = (await project(page)).assets.find((a) => a.originalName?.includes('142508'));
+  expect(await lying(page, [...ids, `n-${came?.id}`])).toEqual([
+    null,
+    sharp,
+    undefined,
+    sharp,
+    sharp,
+  ]);
+});
+
+test('halfway through sorting, another one is put on top and the sorting goes on', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  // The same picture saved twice, with no date on either.
+  await page
+    .locator('input[type="file"]:not([webkitdirectory])')
+    .setInputFiles([
+      grayPhoto('large.png', street('street, twice as large')),
+      grayPhoto('small.png', street('street')),
+    ]);
+  await expect.poll(async () => (await project(page)).assets.length).toBe(42);
+  await settle(page);
+  const { assets, chapters } = await project(page);
+  const [large, small] = ['large.png', 'small.png'].map(
+    (name) => `n-${assets.find((a) => a.originalName === name)?.id}`,
+  ) as [string, string];
+  expect(await lying(page, [large, small])).toEqual([undefined, large]);
+
+  const name = (n: string) => page.locator('.pills').getByRole('button', { name: n, exact: true });
+  await name('Not sure when').click();
+  await settle(page);
+  const at = await visiblePoint(page, print(page, large));
+  await page.mouse.click(at.x, at.y);
+  await expect(tool(page, 'Later')).toBeVisible();
+  await settle(page);
+  await tool(page, 'Others').click();
+  await expect(tool(page, 'Later')).toHaveCount(0);
+  await settle(page);
+  const liked = await middle(page, small);
+  await page.mouse.click(liked.x, liked.y);
+  await expect.poll(() => lying(page, [large, small])).toEqual([small, undefined]);
+
+  // It is in the hand again, and goes where it is told with the other under it.
+  await expect(tool(page, 'Later')).toBeVisible();
+  await settle(page);
+  const part = chapters.find((c) => c.title === 'School days');
+  await name('School days').click();
+  const homes = async () =>
+    (await project(page)).nodes.filter((n) => [large, small].includes(n.id)).map((n) => n.groupId);
+  await expect.poll(homes).toEqual([part?.groupId, part?.groupId]);
+  expect(await lying(page, [large, small])).toEqual([small, undefined]);
+  // And the next one comes.
+  await expect(tool(page, 'Later')).toBeVisible();
 });

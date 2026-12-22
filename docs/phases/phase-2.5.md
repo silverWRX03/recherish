@@ -371,6 +371,12 @@ awake needs one more feature switched on in `windows-sys`, which we also have (M
 7. No photo is deleted, changed or sent anywhere. Every photo the app sets aside can be put back in one move.
 8. The UI Audit Gate in `AGENTS.md` passes for every milestone.
 
+*Checked 2026-12-22, with made-up photos.* Number 1: 2,000 photos of 12 megapixels (2.5 GB) were on the table 49
+seconds after the folder was dropped on the built app, and Watch was open at 53. That is on the owner's PC, from its
+own drive. Numbers 2, 3, 5 and 8 are in the tests. Number 4 follows from half a second between two photos; nobody has
+timed a person yet. Number 7: a photo set aside comes back with "Put back", or by dragging it out from "Others", and
+no code writes to an original. Number 6 still needs a real TV and an evening.
+
 ## Your check
 
 About half an hour, with real photos:

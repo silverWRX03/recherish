@@ -330,6 +330,16 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [leaveFrom, forget, slide, flyTo],
   );
+  /** The fan is a stack again, or nothing: back to the table. One still to be sorted is in the hand again. */
+  const layDown = useCallback(
+    (top: string) => {
+      const p = useApp.getState().project;
+      const node = p?.nodes.find((n) => n.id === top);
+      if (!p || node?.groupId !== UNSURE) return putDown();
+      pickUp(top, { at: placeAll(p).get(top), next: true });
+    },
+    [pickUp, putDown],
+  );
   /** Back into a stack, with this one on top. */
   const gather = useCallback(
     (nodeId?: string) => {
@@ -339,9 +349,9 @@ export function TableScreen({ project }: { project: Project }) {
       if (nodeId && nodeId !== ids[0]) {
         commit('Put on top', () => putOnTop(projectNow.current, nodeId));
       }
-      putDown();
+      layDown(nodeId ?? (ids[0] as string));
     },
-    [commit, slide, putDown],
+    [commit, slide, layDown],
   );
   /** One of them let go of. Away from the others it is a print of its own; among them it goes back. */
   const dropFromFan = useCallback(
@@ -364,9 +374,9 @@ export function TableScreen({ project }: { project: Project }) {
       commit('Take out', () => (pile?.onCard ? putIn(out, d.id, home) : out));
       const top = left.find((id) => out.nodes.some((n) => n.id === id && !under(n)));
       if (top && left.length > 1) setFan(top);
-      else putDown();
+      else layDown(top ?? d.id);
     },
-    [commit, slide, putDown],
+    [commit, slide, layDown],
   );
 
   /** Click something: it comes to the hand. Again: it is put down. */

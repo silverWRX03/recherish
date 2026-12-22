@@ -44,11 +44,14 @@ interface Photo {
  */
 export function newStacks(project: Project, assets: readonly Asset[]): Map<string, string> {
   const nodes = new Map(project.nodes.map((n) => [n.id, n]));
+  const onOthers = new Set(project.nodes.map(under));
   const photos = assets.flatMap((asset): Photo[] => {
     const id = nodeId(asset);
     const node = nodes.get(id);
     const mark = asset.type === 'image' ? asset.look?.mark : undefined;
     if (!mark || node?.kind === 'note' || isLeftOut(node)) return [];
+    // Taken out of a stack by hand: on its own for good, with nothing going under it either.
+    if (node?.under === null && !onOthers.has(id)) return [];
     // A screenshot starts among the photos left out.
     if (!node && asset.look?.screenshot) return [];
     const halves = [mark.slice(0, 8), mark.slice(8)].map((h) => Number.parseInt(h, 16) | 0);

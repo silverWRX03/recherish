@@ -158,11 +158,21 @@ describe('what is on the table already', () => {
     expect(found([a, c], [print(c, 0)])).toEqual({ a: 'c' });
   });
 
-  it('stays on top when it was written on, picked, moved, or taken out of a stack', () => {
+  it('stays on top when it was written on, picked or moved', () => {
     const back = { note: 'The kite', writtenAt: '2026-12-22', inStory: true };
-    for (const more of [{ back }, { picked: true }, { pinned: true }, { under: null }]) {
+    for (const more of [{ back }, { picked: true }, { pinned: true }]) {
       expect(found([a, c], [print(a, 0, more)])).toEqual({ c: 'a' });
     }
+  });
+
+  it('is left alone for good once it was taken out of a stack', () => {
+    const out = print(a, 0, { under: null, pinned: true });
+    expect(found([a, c], [out])).toEqual({});
+    // The new ones are a stack without it.
+    expect(found([a, b, c], [out])).toEqual({ b: 'c' });
+    // Put on top of others since, it takes one more.
+    const [top, low] = [print(a, 0, { under: null }), print(b, 0, { under: nodeId(a) })];
+    expect(found([a, b, c], [top, low])).toEqual({ c: 'a' });
   });
 
   it('keeps the top of a stack, and a new one joins it', () => {
