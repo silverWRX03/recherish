@@ -2,6 +2,7 @@ import type { Pose, Project, Stop } from '@recherish/schema';
 import { type FlyPath, fitPose, flyPath, MAX_TILT_DEG, printPose, STAGE } from './camera.ts';
 import { type Easing, easingFor } from './easing.ts';
 import { clamp, smoothstep } from './math.ts';
+import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
 import {
   type Bounds,
   type Placement,
@@ -27,6 +28,8 @@ export interface Frame {
   chapter: number;
   /** The light of the ending, 0..1: the warm open horizon, or the evening of a theme in soft light. */
   light: number;
+  /** Home movies shown at this moment, by print: which moment of the movie, and whether it plays. */
+  movies: Readonly<Record<string, MovieState>>;
   ended: boolean;
 }
 
@@ -73,6 +76,8 @@ export interface Timeline {
    * the story never visits. Themes mark chapter turns from these (confetti, a change of light).
    */
   chapterTimes: readonly number[];
+  /** When each home movie plays, and which part of it, in story order. */
+  movies: readonly MovieWindow[];
 }
 
 /** Sideways speed cap (T7): perceived motion per second. Faster moves judder on TVs at 30 fps. */
@@ -126,6 +131,20 @@ export function compile(
       .filter((n) => n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId))
       .map((n) => n.id),
   );
+  // Home movies, and the part of each that plays. The camera holds on a movie for its part, and
+  // never for less than it would hold on a photo.
+  const assets = new Map(project.assets.map((a) => [a.id, a]));
+  const movieParts = new Map(
+    project.nodes.flatMap((n) =>
+      n.kind === 'video'
+        ? [[n.id, { assetId: n.assetId, part: moviePart(n, assets.get(n.assetId)) }] as const]
+        : [],
+    ),
+  );
+  const partLength = (nodeId: string | undefined) => {
+    const m = nodeId === undefined ? undefined : movieParts.get(nodeId);
+    return m ? m.part.endSec - m.part.startSec : 0;
+  };
 
   const all = unionBounds([
     ...[...place.values()].map(placementBounds),
@@ -185,16 +204,19 @@ export function compile(
       flip: false,
       chapter: -1,
     });
-    return { duration: OPENING_SEC, stage, segments, stopTimes, chapterTimes: [] };
+    return { duration: OPENING_SEC, stage, segments, stopTimes, chapterTimes: [], movies: [] };
   }
 
   // Every view, then every flight between them (the last one into the ending).
-  const views = stops.map((s, i) => ({
-    stop: s,
-    pose: poseFor(s),
-    nodeId: s.target.kind === 'node' ? s.target.nodeId : undefined,
-    hold: Math.max(s.holdSec, i === 0 ? OPENING_SEC : 0),
-  }));
+  const views = stops.map((s, i) => {
+    const nodeId = s.target.kind === 'node' ? s.target.nodeId : undefined;
+    return {
+      stop: s,
+      pose: poseFor(s),
+      nodeId,
+      hold: Math.max(s.holdSec, i === 0 ? OPENING_SEC : 0, partLength(nodeId)),
+    };
+  });
   const chapters: number[] = [];
   let chapter = -1;
   for (const v of views) {
@@ -286,7 +308,8 @@ export function compile(
       ...(arrive ? { arrive } : {}),
       ...(leave ? { leave } : {}),
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
-      flip: v.nodeId !== undefined && hasStoryBack.has(v.nodeId),
+      // A home movie stays face up: it is playing.
+      flip: v.nodeId !== undefined && hasStoryBack.has(v.nodeId) && !movieParts.has(v.nodeId),
       chapter: chapters[i] as number,
     });
     t += v.hold;
@@ -316,7 +339,30 @@ export function compile(
   chapters.forEach((c, i) => {
     if (c >= 0 && Number.isNaN(chapterTimes[c] as number)) chapterTimes[c] = stopTimes[i] as number;
   });
-  return { duration: t, stage, segments, stopTimes, chapterTimes };
+
+  // Each movie plays through its hold: the whole hold when the part fills it, else in its middle.
+  // It is shown from the flight towards it to the flight away, so it is ready when the camera lands.
+  const movies: MovieWindow[] = [];
+  segments.forEach((seg, k) => {
+    if (seg.kind !== 'hold' || seg.nodeId === undefined) return;
+    const m = movieParts.get(seg.nodeId);
+    if (!m) return;
+    const length = m.part.endSec - m.part.startSec;
+    const start = seg.start + Math.max(0, (seg.dur - length) / 2);
+    const before = segments[k - 1];
+    const after = segments[k + 1];
+    movies.push({
+      nodeId: seg.nodeId,
+      assetId: m.assetId,
+      start,
+      end: start + length,
+      from: m.part.startSec,
+      to: m.part.endSec,
+      shownFrom: before ? before.start : seg.start,
+      shownTo: after ? after.start + after.dur : seg.start + seg.dur,
+    });
+  });
+  return { duration: t, stage, segments, stopTimes, chapterTimes, movies };
 }
 
 type View = { stop: Stop; pose: Pose; nodeId: string | undefined; hold: number };
@@ -370,9 +416,11 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       nodes,
       chapter: -1,
       light: 0,
+      movies: {},
       ended: true,
     };
   }
+  const movies = moviesAt(timeline.movies, t);
 
   const local = seg.dur > 0 ? clamp((t - seg.start) / seg.dur, 0, 1) : 1;
 
@@ -396,6 +444,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       nodes,
       chapter: seg.chapter,
       light: 0,
+      movies,
       ended: t >= timeline.duration,
     };
   }
@@ -417,6 +466,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     nodes,
     chapter: seg.chapter,
     light,
+    movies,
     ended: t >= timeline.duration,
   };
 }

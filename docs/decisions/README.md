@@ -29,6 +29,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 19 | The table is where you work; the keepsake is its own world. At the table a parent sorts photos by date into chapters, writes on their backs and adds movies and music. The keepsake is a separate canvas the theme lays out from that work (the name made of photos, chapters as places, photos set into the theme's world), and Watch plays the keepsake, not the table. Nobody lays out the keepsake by hand in v1 (2026-12-20) | Watch flying across the table where the photos were sorted | Sorting and showing pull different ways: piles by date suit the work, not the show. One place to work keeps the app simple, and the theme does the Prezi-style design. Plan: `docs/phases/phase-1b.md` |
 | 20 | Celebration's first look (2026-12-21), from the look-check stills: black photo corners; chapter titles lettered straight onto the paper; a few handfuls of paper confetti lying on the page and a fresh throw falling as each chapter begins; photos with words on their back, and birthdays, shown about twice the size. Both looks built in plan order. A new box starts in the look its occasion suggests (TH3): Celebration for a graduation, birthday or anniversary (until Golden Hour exists), the Family Table for everything else. The look can be changed any time from the gear menu | Pasted paper labels for titles; white or gold corners; confetti on every print | The owner asked Claude to choose ("just go"). Lettering on the paper reads as made by hand and keeps the page open; black corners are the classic album. Any of it can change after the owner's feel check with real photos |
 | 21 | Remembrance's first look (2026-12-21, milestone 1b.6): the hand-made paper as a quiet album, in soft, low light from one side, with the edges in warm shade; pale photo corners; the name and the years lettered above, and chapter titles lettered onto the paper in quieter ink; prints laid down neatly; no confetti; every hold 1.6 times the Family Table's and every flight 1.4 times. It always ends by settling back over the whole page, the name and the years, as the light slowly goes down, whatever the box's occasion. A memorial box now starts in Remembrance. Format 0 gained two optional fields for it, `world.light` and `motion.ending`, whose defaults leave the other looks as they were | Dark album pages with white ink; the wood in lamp light; drifting on into the open horizon | The brief asks for slow, soft, gentle light and a calm ending (AGENTS.md, O16). Dark pages would read as heavy, and the lamp-lit wood as too close to the Family Table; the same paper in a different light stays made by hand and reads as a different room. Drifting into empty space while the light goes down looked unfinished, and a parent who picks the quiet look picks its ending. Claude chose (the owner asked not to be asked about each design choice); any of it can change after the feel check |
+| 22 | Home movies in Phase 1 (2026-12-21, milestone 1.8, settles V3 for Watch): a home movie is a print showing a still from it, marked "Movie"; picked up, it plays in place with its sound and stays face up. In Watch the clock leads and the movie follows: `seekTo(t)` gives each movie's moment, a paused or held moment sets the movie exactly there, and while playing a drift of more than 0.06 s is caught up by playing 8% faster or slower, more than 0.35 s by a jump. When a movie due to play isn't ready, the clock holds its moment and carries on from it, never skipping. The part that plays, until a person picks one (V1), is the first 8 seconds from 1 second in (less on a short movie, the whole of a very short one), worked out afresh from the movie's length and never written into the box; a theme can set its length (`motion.moviePart`, Remembrance 12). The camera holds on a movie for its part, never less than on a photo. Every movie is in the story, picked out like a photo with words on its back. Only movies every browser plays are added for now (MP4, MOV and M4V with H.264 pictures and AAC sound, or none); the rest are turned away with "Some movies can't be played yet." A movie's date is its own record inside the file, then its name, then the file's date, kept as `dateSource: exif` so schema v1 is unchanged. The keepsake folder carries the whole movie, and its still | Video on its own clock; a part chosen and saved by the auto-builder; a timeline or part picker now | Invariant 1: the same `t` must always show the same thing, so the movie can only follow. A part worked out fresh can change with the look, and leaves `videoPart` meaning "a person chose this". Waiting, not skipping, keeps every family's voices whole. Other formats need Phase 2's working copies (V2), and trimming the folder's copy needs them too (V6). Claude chose the lengths and the catch-up (the owner asked not to be asked about each design choice); any of it can change after the feel check |
 
 ## Open — TV playback (start here)
 
@@ -230,7 +231,7 @@ fixes might be a slower reveal, pre-softened tiles, or a higher bitrate for that
 
 **V1. Picking the part.** "Pick the part" on the print: one strip of frames with start and end handles,
 no timeline. The auto-builder picks a short first part (length set by the theme). "Use another part"
-makes a second print from the same movie.
+makes a second print from the same movie. (The first part is built: Decided #22. The picker isn't.)
 
 **V2. Old and odd files.** The working copy must quietly handle:
 - Tape captures (VHS, Hi8, MiniDV) that are interlaced: remove the combing lines.
@@ -245,6 +246,8 @@ makes a second print from the same movie.
 **V3. Movies and the clock.** A playing video runs on its own clock, which invariant 1 forbids on the
 timeline. Proposal: in Watch, the engine's clock leads and videos follow it, nudged back if they drift;
 the export never plays video, it takes exact frames by time.
+*Built for Watch and the keepsake folder in 1.8 (Decided #22).* The export half, exact frames by time,
+is still open with V4.
 
 **V4. Exact frames in the TV video.** The spec seeks a WebView2 `<video>` for every frame, but browsers
 don't always land on the exact frame. Alternative: FFmpeg decodes the chosen part and the exporter
@@ -255,7 +258,8 @@ uneven volume; even out loudness gently and automatically, and never cut voices.
 
 **V6. Disk space.** With copy-in (Decided #10), a box with an hour of camcorder video can pass 10 GB.
 Before copying, say how much space it needs in plain words; hard links (S1) help on the same drive.
-The keepsake folder carries only the chosen parts.
+The keepsake folder carries only the chosen parts. (Until Phase 2 can cut them, it carries whole movies:
+Decided #22.)
 
 ## Open — getting photos onto the PC
 

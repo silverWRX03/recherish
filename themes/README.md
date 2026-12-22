@@ -25,9 +25,9 @@ Later formats add `preview.jpg`, `textures/`, `fonts/` (SIL Open Font License on
 | `prints` | Photo corners: `none`, `black`, `white` or `gold` |
 | `titles` | Chapter titles on a `card`, or `lettered` onto the surface |
 | `opening` | Whether the name and the years are lettered above the keepsake |
-| `motion` | How long photos hold and flights take (1 is the Family Table), what happens as a chapter begins (`none` or `confetti`), and the `ending` (see below) |
+| `motion` | How long photos hold and flights take (1 is the Family Table), what happens as a chapter begins (`none` or `confetti`), the `ending`, and how long a home movie plays (`moviePart`; see below) |
 
-Two fields came after the first looks. A theme can leave them out, and then looks exactly as it did:
+Three fields came after the first looks. A theme can leave them out, and then looks exactly as it did:
 
 - **`world.light`**: `clear` (the default) is the surface's own light: window light on the wood, a bright
   high window over the paper. `soft` is low, gentle light from one side: the edges fall into warm shade,
@@ -37,6 +37,9 @@ Two fields came after the first looks. A theme can leave them out, and then look
   drifting on into the open horizon after a graduation, or settling back over everything after a
   memorial. `settle` always settles back over the whole keepsake, for a look that ends calmly whatever
   the occasion.
+- **`motion.moviePart`**: how many seconds of a home movie play when nobody has picked the part
+  (3 to 30; 8 is the default). The part starts a second in, and a shorter movie plays whole. The camera
+  holds on a movie for its part, never less than it would on a photo. Remembrance uses 12.
 
 The built-in looks: `family-table/` (the shoebox's own table), `celebration/` (a big paper page in bright
 light) and `remembrance/` (the same paper as a quiet album, in soft light).

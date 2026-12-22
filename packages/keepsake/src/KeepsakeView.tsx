@@ -9,15 +9,30 @@ export interface KeepsakeViewProps {
   played: Played;
   /** The moment to show, in seconds. */
   t: number;
+  /** The clock is running: a home movie whose part is on plays, with its sound. */
+  running?: boolean;
   light: Light;
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
+  /** A home movie's file: its URL, undefined while on its way, or null when it can't be had. */
+  movieFor?: ((assetId: string) => string | null | undefined) | undefined;
+  /** Hands out each movie's element while it is shown, so the clock can wait for it. */
+  onMovieElement?: ((nodeId: string, el: HTMLVideoElement | null) => void) | undefined;
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
 }
 
 /** One moment of the keepsake, drawn from seekTo(t) alone (invariant 1). */
-export function KeepsakeView({ played, t, light, srcFor, mediaVersion }: KeepsakeViewProps) {
+export function KeepsakeView({
+  played,
+  t,
+  running = false,
+  light,
+  srcFor,
+  movieFor,
+  onMovieElement,
+  mediaVersion,
+}: KeepsakeViewProps) {
   const { keepsake, timeline } = played;
   const theme = keepsake.theme;
   const placements = useMemo(() => placeAll(keepsake.project), [keepsake.project]);
@@ -36,8 +51,12 @@ export function KeepsakeView({ played, t, light, srcFor, mediaVersion }: Keepsak
         words={keepsake.words}
         stage={STAGE}
         frameNodes={frame.nodes}
+        frameMovies={frame.movies}
+        running={running}
         horizon={frame.light}
         srcFor={srcFor}
+        {...(movieFor ? { movieFor } : {})}
+        {...(onMovieElement ? { onMovieElement } : {})}
         mediaVersion={mediaVersion}
       />
       {theme.motion.chapterTurn === 'confetti' ? (

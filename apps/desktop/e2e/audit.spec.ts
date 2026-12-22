@@ -3,7 +3,7 @@
  * default screen, and at least 85% of the window left open for the table.
  */
 import { expect, test } from '@playwright/test';
-import { BANNED, openStandInBox, surfaceText } from './helpers.ts';
+import { BANNED, openStandInBox, surfaceText, visiblePoint } from './helpers.ts';
 
 test('a new box: one question, then an open table', async ({ page }) => {
   await page.goto('/');
@@ -30,7 +30,7 @@ test('a new box: one question, then an open table', async ({ page }) => {
 });
 
 test('the table stays open: few controls, no jargon, no panels', async ({ page }) => {
-  await openStandInBox(page, 60);
+  await openStandInBox(page, 60, { movies: 1 });
 
   // At most five controls on the bar (Undo and Redo are one pair), plus the one quiet gear.
   const bar = page.locator('.topbar-bar');
@@ -69,4 +69,26 @@ test('the table stays open: few controls, no jargon, no panels', async ({ page }
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('menuitemcheckbox', { name: 'Lamp light' })).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
+  await page.keyboard.press('Escape');
+
+  // A home movie is a print that says "Movie", and plays with no controls of its own.
+  await expect(page.locator('.print--video .print-label')).toHaveText('Movie');
+  const { x, y } = await visiblePoint(page, page.locator('.print--video'));
+  await page.mouse.click(x, y);
+  await expect(page.locator('video')).toHaveCount(1);
+  expect(await page.locator('video').evaluate((v: HTMLVideoElement) => v.controls)).toBe(false);
+  await expect(page.locator('.topbar > *')).toHaveCount(2);
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+});
+
+test('movies that can’t be played yet are turned away gently, in plain words', async ({ page }) => {
+  await openStandInBox(page, 12);
+  const before = await page.locator('.print').count();
+  await page.locator('input[type="file"]:not([webkitdirectory])').setInputFiles([
+    { name: 'Christmas 1998.avi', mimeType: 'video/x-msvideo', buffer: Buffer.alloc(4096, 7) },
+    { name: 'Lake day.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(4096, 9) },
+  ]);
+  await expect(page.getByText('Some movies can’t be played yet.')).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await expect(page.locator('.print')).toHaveCount(before);
 });

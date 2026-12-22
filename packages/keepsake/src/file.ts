@@ -21,16 +21,27 @@ export interface KeepsakeFile {
     stopChapters: [string, string][];
     spelled: boolean;
   };
+  /**
+   * A still picture for each home movie, by asset, shown on its print while the movie isn't shown.
+   * Optional, so keepsakes saved before home movies still open; a movie print without one stays
+   * plain paper until its movie is shown.
+   */
+  stills?: [string, string][];
 }
 
 /** Where the player page keeps its keepsake. */
 export const DATA_ID = 'keepsake';
 
 /**
- * The keepsake as data for the folder. `mediaFor` gives each photo's path in the folder, relative to
- * the player page and under `media/`, as in a box.
+ * The keepsake as data for the folder. `mediaFor` gives each photo's or movie's path in the folder,
+ * relative to the player page and under `media/`, as in a box; `stillFor` gives the path of a still
+ * picture for each home movie.
  */
-export function toFile(keepsake: Keepsake, mediaFor: (asset: Asset) => string): KeepsakeFile {
+export function toFile(
+  keepsake: Keepsake,
+  mediaFor: (asset: Asset) => string,
+  stillFor?: (asset: Asset) => string | undefined,
+): KeepsakeFile {
   const project = keepsake.project;
   const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
   const nodes = project.nodes.map((n): Node => {
@@ -38,13 +49,16 @@ export function toFile(keepsake: Keepsake, mediaFor: (asset: Asset) => string): 
     const { back: _private, ...rest } = n;
     return rest as Node;
   });
-  const assets = project.assets
-    .filter((a) => shown.has(a.id))
-    .map((asset) => {
-      // A photo's own file name and fingerprint stay on the PC that made the keepsake.
-      const { originalName: _fileName, contentHash: _hash, ...a } = asset;
-      return { ...a, path: mediaFor(asset) };
-    });
+  const kept = project.assets.filter((a) => shown.has(a.id));
+  const assets = kept.map((asset) => {
+    // A photo's own file name and fingerprint stay on the PC that made the keepsake.
+    const { originalName: _fileName, contentHash: _hash, ...a } = asset;
+    return { ...a, path: mediaFor(asset) };
+  });
+  const stills = kept.flatMap((a): [string, string][] => {
+    const still = a.type === 'video' ? stillFor?.(a) : undefined;
+    return still ? [[a.id, still]] : [];
+  });
   return {
     format: FILE_FORMAT,
     keepsake: {
@@ -55,10 +69,26 @@ export function toFile(keepsake: Keepsake, mediaFor: (asset: Asset) => string): 
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
     },
+    ...(stills.length ? { stills } : {}),
   };
 }
 
-export type Opened = { ok: true; played: Played } | { ok: false; problem: string };
+export type Opened =
+  | {
+      ok: true;
+      played: Played;
+      /** Where to find each photo's picture, a movie print's still, and each movie. */
+      media: KeepsakeMedia;
+    }
+  | { ok: false; problem: string };
+
+/** The pictures and movies beside the player page, by asset. */
+export interface KeepsakeMedia {
+  /** A photo, or a home movie's still, to show on its print. */
+  picture: (assetId: string) => string | undefined;
+  /** A home movie itself; null for anything that isn't one. */
+  movie: (assetId: string) => string | null;
+}
 
 /** Reads a keepsake back, checking it the same way the app checks everything it reads. */
 export function openFile(data: unknown): Opened {
@@ -79,7 +109,19 @@ export function openFile(data: unknown): Opened {
     stopChapters: new Map(k.stopChapters ?? []),
     spelled: Boolean(k.spelled),
   };
-  return { ok: true, played: play(keepsake) };
+  const assets = new Map(keepsake.project.assets.map((a) => [a.id, a]));
+  const stills = new Map(Array.isArray(file.stills) ? file.stills : []);
+  const media: KeepsakeMedia = {
+    picture: (id) => {
+      const a = assets.get(id);
+      return a?.type === 'video' ? stills.get(id) : a?.path;
+    },
+    movie: (id) => {
+      const a = assets.get(id);
+      return a?.type === 'video' ? a.path : null;
+    },
+  };
+  return { ok: true, played: play(keepsake), media };
 }
 
 /** The player page with a keepsake inside it, and the name of whom it is for as its title. */

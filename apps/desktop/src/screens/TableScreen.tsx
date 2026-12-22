@@ -42,9 +42,20 @@ export function TableScreen({ project }: { project: Project }) {
   media.setProject(project);
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
   useEffect(() => () => media.dispose(), [media]);
+  // Development only: lets browser tests see the photos and movies still on their way, and hold
+  // movies back. Set here, not as the cache is made: in development React makes it twice and keeps
+  // one, and only the one it keeps gets here.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    window.__recherishMedia = media;
+    return () => {
+      if (window.__recherishMedia === media) delete window.__recherishMedia;
+    };
+  }, [media]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: warm once per box, not on every edit.
   useEffect(() => {
-    void media.warm(project.assets.filter((a) => a.type === 'image').map((a) => a.id));
+    // Photos, and the stills on home movies' prints.
+    void media.warm(project.assets.filter((a) => a.type !== 'audio').map((a) => a.id));
   }, [media]);
 
   // Where every print sits; unchanged prints keep the same object so they don't redraw.
@@ -119,7 +130,10 @@ export function TableScreen({ project }: { project: Project }) {
     if (back) flyTo(back, 900);
   }, [flyTo]);
 
-  /** Click a print: pick it up and turn it over, close enough to write on. Again: put it down. */
+  /**
+   * Click a print: pick it up, close enough to see. A photo turns over to be written on; a home
+   * movie plays in place, with its sound. Again: put it down.
+   */
   const onToggleTurn = useCallback(
     (nodeId: string) => {
       if (turnedNow.current.has(nodeId)) {
@@ -252,9 +266,12 @@ export function TableScreen({ project }: { project: Project }) {
           }, 250);
           setTimeout(() => setArrivals(new Map()), 3200);
         }
-        if (result.notYet) setProblem('Some photos couldn’t be opened yet.');
+        if (result.notYet && result.moviesNotYet)
+          setProblem('Some photos and movies couldn’t be added yet.');
+        else if (result.notYet) setProblem('Some photos couldn’t be opened yet.');
+        else if (result.moviesNotYet) setProblem('Some movies can’t be played yet.');
         else if (!result.assets.length && result.duplicates)
-          setProblem('These photos are already in the box.');
+          setProblem('These are already in the box.');
       } catch (err) {
         console.error(err);
         setProblem('Those photos couldn’t be added. Try again?');
@@ -357,6 +374,8 @@ export function TableScreen({ project }: { project: Project }) {
           light={light}
           srcFor={media.srcFor}
           mediaVersion={mediaVersion}
+          movieFor={media.movieFor}
+          moviePartSec={look.motion.moviePart}
           turned={turned}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
@@ -449,7 +468,7 @@ export function TableScreen({ project }: { project: Project }) {
       <input
         ref={photosInput}
         type="file"
-        accept="image/*"
+        accept="image/*,video/mp4,video/quicktime,.mp4,.m4v,.mov"
         multiple
         hidden
         onChange={(e) => {

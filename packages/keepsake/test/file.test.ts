@@ -103,3 +103,57 @@ describe('the keepsake as a file', () => {
     expect(JSON.parse(inside)).toEqual(JSON.parse(JSON.stringify(odd)));
   });
 });
+
+describe('a keepsake with a home movie', () => {
+  function withMovie(): Project {
+    const p = box();
+    const movie: Asset = {
+      id: 'v0',
+      type: 'video',
+      path: 'media/originals/v0.mp4',
+      originalName: 'VID_20150704_120000.mp4',
+      width: 1280,
+      height: 720,
+      durationSec: 30,
+      capturedAt: '2015-07-04T12:00:00.000Z',
+      dateSource: 'exif',
+      contentHash: 'cd'.repeat(32),
+    };
+    return buildStory({ ...p, assets: [...p.assets, movie] });
+  }
+
+  const keepsake = layoutKeepsake(withMovie(), themeFor('family-table'));
+  const file = toFile(
+    keepsake,
+    (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'jpg'}`,
+    (a) => `media/${a.id}-still.jpg`,
+  );
+
+  it('carries the movie, its part and its still, and plays them back as Watch did', () => {
+    const opened = openFile(JSON.parse(JSON.stringify(file)));
+    if (!opened.ok) throw new Error(opened.problem);
+    expect(opened.media.movie('v0')).toBe('media/v0.mp4');
+    expect(opened.media.picture('v0')).toBe('media/v0-still.jpg');
+    // A photo has no movie, and shows itself.
+    const photo = file.keepsake.project.assets.find((a) => a.type === 'image');
+    expect(photo && opened.media.movie(photo.id)).toBeNull();
+    expect(photo && opened.media.picture(photo.id)).toBe(photo?.path);
+    const watched = play(keepsake);
+    expect(opened.played.timeline.movies).toEqual(watched.timeline.movies);
+    const w = watched.timeline.movies[0];
+    if (!w) throw new Error('the movie should play');
+    const t = (w.start + w.end) / 2;
+    expect(seekTo(opened.played.timeline, t)).toEqual(seekTo(watched.timeline, t));
+    const text = JSON.stringify(file);
+    expect(text).not.toContain('VID_');
+    expect(text).not.toContain('cd'.repeat(32));
+  });
+
+  it('opens a keepsake saved before home movies, with no stills', () => {
+    const { stills: _none, ...older } = toFile(
+      layoutKeepsake(box(), themeFor('celebration')),
+      (a) => `media/${a.id}.jpg`,
+    );
+    expect(openFile(JSON.parse(JSON.stringify(older))).ok).toBe(true);
+  });
+});

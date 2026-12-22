@@ -263,3 +263,49 @@ describe('hand work on the table', () => {
     expect(spelled.camera).toEqual(piles.camera);
   });
 });
+
+describe('home movies', () => {
+  /** A box of photos and six home movies through the years, each a few seconds to a minute long. */
+  function withMovies(): Project {
+    const p = boxWith(160, { birthday: '2008-05-12' });
+    const movies: Asset[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `v${i}`,
+      type: 'video',
+      path: `media/originals/v${i}.mp4`,
+      originalName: `VID_${i}.mp4`,
+      width: 1920,
+      height: 1080,
+      durationSec: 4 + i * 11,
+      capturedAt: new Date(Date.UTC(2009 + i * 3, 6, 4)).toISOString(),
+      dateSource: 'exif',
+    }));
+    return { ...p, assets: [...p.assets, ...movies] };
+  }
+
+  it('lays each one out as a movie print, and stops the camera on every one of them', () => {
+    const built = buildStory(withMovies());
+    const check = parseProject(built);
+    expect(check.ok ? [] : check.problems).toEqual([]);
+    const prints = built.nodes.filter((n) => n.kind === 'video');
+    expect(prints.map((n) => n.assetId).sort()).toEqual(['v0', 'v1', 'v2', 'v3', 'v4', 'v5']);
+    const stopped = new Set(
+      built.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+    );
+    for (const n of prints) expect(stopped.has(n.id)).toBe(true);
+  });
+
+  it('keeps a part a person chose, and never chooses one itself', () => {
+    const built = buildStory(withMovies());
+    expect(built.nodes.some((n) => n.kind === 'video' && n.videoPart)).toBe(false);
+    const chosen = {
+      ...built,
+      nodes: built.nodes.map((n) =>
+        n.kind === 'video' && n.assetId === 'v3'
+          ? { ...n, videoPart: { startSec: 5, endSec: 12 } }
+          : n,
+      ),
+    };
+    const again = buildStory(chosen).nodes.find((n) => n.kind === 'video' && n.assetId === 'v3');
+    expect(again?.kind === 'video' && again.videoPart).toEqual({ startSec: 5, endSec: 12 });
+  });
+});

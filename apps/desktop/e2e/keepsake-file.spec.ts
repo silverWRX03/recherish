@@ -6,10 +6,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
-import { rng } from '@recherish/engine';
-import { fillPlayer, toFile } from '@recherish/keepsake/file';
+import { type MovieWindow, rng } from '@recherish/engine';
+import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject, type Project } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
@@ -59,8 +59,15 @@ function png(width: number, height: number, hue: number): Buffer {
   ]);
 }
 
-/** A box of 36 photos for Emma, laid out in the given look, saved as a keepsake folder. */
-function saveFolder(dir: string, look: string): string {
+/**
+ * A box of 36 photos for Emma, laid out in the given look, saved as a keepsake folder. With a movie,
+ * a home movie from her first summer too. Gives the page, and where the movie plays in the story.
+ */
+function saveFolder(
+  dir: string,
+  look: string,
+  movie?: Buffer,
+): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
   const span = Date.UTC(2026, 5, 1) - start;
@@ -77,6 +84,19 @@ function saveFolder(dir: string, look: string): string {
       dateSource: 'exif',
     };
   });
+  if (movie) {
+    assets.push({
+      id: 'v0000',
+      type: 'video',
+      path: 'media/originals/VID_20080620_101500.mp4',
+      originalName: 'VID_20080620_101500.mp4',
+      width: 320,
+      height: 240,
+      durationSec: MOVIE_SEC,
+      capturedAt: '2008-06-20T10:15:00.000Z',
+      dateSource: 'exif',
+    });
+  }
   const base: Project = {
     ...createProject({
       projectId: '0b8f4c2e-1d3a-4e5f-9a6b-7c8d9e0f1a2b',
@@ -105,12 +125,87 @@ function saveFolder(dir: string, look: string): string {
   mkdirSync(join(dir, 'media'), { recursive: true });
   for (const [i, a] of assets.entries()) {
     const wide = (a.width ?? 0) > (a.height ?? 0);
-    writeFileSync(join(dir, 'media', `${a.id}.png`), png(wide ? 320 : 240, wide ? 240 : 320, i));
+    const still = png(wide ? 320 : 240, wide ? 240 : 320, i);
+    if (a.type === 'video' && movie) {
+      writeFileSync(join(dir, 'media', `${a.id}.mp4`), movie);
+      writeFileSync(join(dir, 'media', `${a.id}-still.png`), still);
+    } else {
+      writeFileSync(join(dir, 'media', `${a.id}.png`), still);
+    }
   }
-  const file = toFile(layoutKeepsake(project, themeFor(look)), (a) => `media/${a.id}.png`);
-  const page = join(dir, 'index.html');
-  writeFileSync(page, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
-  return page;
+  const file = toFile(
+    layoutKeepsake(project, themeFor(look)),
+    (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'png'}`,
+    (a) => `media/${a.id}-still.png`,
+  );
+  const index = join(dir, 'index.html');
+  writeFileSync(index, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
+  const opened = openFile(JSON.parse(JSON.stringify(file)));
+  if (!opened.ok) throw new Error(opened.problem);
+  return { index, movies: opened.played.timeline.movies };
+}
+
+const MOVIE_SEC = 6;
+
+/**
+ * A short home movie recorded in the browser itself: a sunny wash with a ball rolling across it, and
+ * a held note for its sound. Nobody's real movie, and nothing downloaded.
+ */
+async function recordMovie(page: Page): Promise<Buffer> {
+  await page.goto('about:blank');
+  const recorded = await page.evaluate(async (seconds) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    document.body.append(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    const sound = new AudioContext();
+    await sound.resume();
+    const tone = sound.createOscillator();
+    const out = sound.createMediaStreamDestination();
+    tone.frequency.value = 330;
+    tone.connect(out);
+    tone.start();
+    const stream = new MediaStream([
+      ...canvas.captureStream(30).getVideoTracks(),
+      ...out.stream.getAudioTracks(),
+    ]);
+    const recorder = new MediaRecorder(stream, {
+      mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    });
+    const parts: Blob[] = [];
+    recorder.ondataavailable = (e) => parts.push(e.data);
+    const stopped = new Promise((done) => {
+      recorder.onstop = done;
+    });
+    const began = performance.now();
+    let frame = 0;
+    const draw = () => {
+      const s = (performance.now() - began) / 1000;
+      ctx.fillStyle = `hsl(${40 + s * 8} 70% 72%)`;
+      ctx.fillRect(0, 0, 320, 240);
+      ctx.fillStyle = '#c0573e';
+      ctx.beginPath();
+      ctx.arc(30 + ((s * 50) % 260), 160, 22, 0, Math.PI * 2);
+      ctx.fill();
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    recorder.start(250);
+    await new Promise((done) => setTimeout(done, seconds * 1000 + 300));
+    recorder.stop();
+    await stopped;
+    cancelAnimationFrame(frame);
+    tone.stop();
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(text);
+  }, MOVIE_SEC);
+  return Buffer.from(recorded, 'base64');
 }
 
 for (const look of ['celebration', 'family-table', 'remembrance']) {
@@ -120,7 +215,7 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
-    const saved = saveFolder(info.outputPath('folder'), look);
+    const { index: saved } = saveFolder(info.outputPath('folder'), look);
 
     // Nothing in it names us, no note kept private, no file names from the PC.
     const source = readFileSync(saved, 'utf8');
@@ -164,6 +259,50 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('a keepsake folder plays a home movie from the PC itself, with its sound', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const movie = await recordMovie(page);
+  const { index, movies } = saveFolder(info.outputPath('folder'), 'family-table', movie);
+  const w = movies[0];
+  if (!w) throw new Error('the movie should be in the story');
+  const source = readFileSync(index, 'utf8');
+  expect(source.toLowerCase()).not.toContain('recherish');
+  expect(source).not.toContain('VID_');
+
+  await page.goto(pathToFileURL(index).href);
+  // On its print, the still beside the page; no movie is fetched before its part comes.
+  const print = page.locator(`[data-node-id="${w.nodeId}"]`);
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+      timeout: 60_000,
+    })
+    .toBeGreaterThan(w.start + 1.5);
+  await expect(print.locator('img')).toHaveAttribute('src', 'media/v0000-still.png');
+  const video = print.locator('video');
+  await expect(video).toHaveAttribute('src', 'media/v0000.mp4');
+  const now = await page.evaluate((id) => {
+    const v = document.querySelector<HTMLVideoElement>(`video[data-movie="${id}"]`);
+    return {
+      t: Number(document.querySelector<HTMLElement>('.player')?.dataset.t),
+      time: v?.currentTime ?? -1,
+      paused: v?.paused,
+      url: v?.currentSrc,
+      heard: (v as HTMLVideoElement & { webkitAudioDecodedByteCount?: number })
+        .webkitAudioDecodedByteCount,
+    };
+  }, w.nodeId);
+  expect(now.url).toMatch(/^file:\/\/.*\/media\/v0000\.mp4$/);
+  expect(now.paused).toBe(false);
+  expect(Math.abs(now.time - (w.from + (now.t - w.start)))).toBeLessThan(0.3);
+  expect(now.heard).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
 
 test('a keepsake page with nothing inside it says so gently', async ({ page }) => {
   await page.goto(pathToFileURL(PLAYER).href);

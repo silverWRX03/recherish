@@ -141,6 +141,75 @@ describe('parseProject', () => {
   }
 });
 
+describe('a home movie', () => {
+  /** The box with a home movie beside its photo, and Watch stopping on it. */
+  function withMovie(p: Project, part?: { startSec: number; endSec: number }): Project {
+    const q = withPrint(p);
+    return {
+      ...q,
+      assets: [
+        ...q.assets,
+        {
+          id: 'v1',
+          type: 'video',
+          path: 'media/originals/v1.mp4',
+          originalName: 'VID_20140902_081500.mp4',
+          width: 1920,
+          height: 1080,
+          durationSec: 42.5,
+          capturedAt: '2014-09-02T08:15:00.000Z',
+          dateSource: 'exif',
+          contentHash: 'cd'.repeat(32),
+        },
+      ],
+      nodes: [
+        ...q.nodes,
+        {
+          id: 'm1',
+          kind: 'video',
+          assetId: 'v1',
+          groupId: 'root',
+          chapterId: 'c1',
+          transform: { x: 420, y: 0, scale: 1, rotationDeg: 1.5 },
+          quarterTurns: 0,
+          ...(part ? { videoPart: part } : {}),
+        },
+      ],
+      camera: {
+        ...q.camera,
+        stops: [
+          ...q.camera.stops,
+          {
+            id: 's2',
+            target: { kind: 'node', nodeId: 'm1' },
+            holdSec: 3,
+            transitionSec: 2,
+            easing: 'gentle',
+          },
+        ],
+      },
+    };
+  }
+
+  it('passes, with no part chosen or with the part a person chose', () => {
+    expect(parseProject(withMovie(box())).ok).toBe(true);
+    expect(parseProject(withMovie(box(), { startSec: 3, endSec: 11.5 })).ok).toBe(true);
+    const p = withMovie(box(), { startSec: 3, endSec: 11.5 });
+    expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual({ ok: true, project: p });
+  });
+
+  it('is turned away with a part that ends before it starts, or on a photo', () => {
+    expect(parseProject(withMovie(box(), { startSec: 8, endSec: 8 })).ok).toBe(false);
+    expect(parseProject(withMovie(box(), { startSec: -1, endSec: 4 })).ok).toBe(false);
+    const onPhoto = withMovie(box());
+    const wrong = {
+      ...onPhoto,
+      nodes: onPhoto.nodes.map((n) => (n.id === 'm1' ? { ...n, assetId: 'a1' } : n)),
+    };
+    expect(parseProject(wrong).ok).toBe(false);
+  });
+});
+
 describe('JSON Schema', () => {
   it('is generated and committed, and not stale', () => {
     const committed = readFileSync(

@@ -1,7 +1,8 @@
 # Phase 1 — The Family Table, in a browser
 
 **Status:** approved by the owner, 2026-12-20. Built 2026-12-20: milestones 1.0 to 1.7 are done and
-tested; 1.8 (home movie prints) is not started. Waiting on the owner's feel check with real photos.
+tested. 1.8 (home movie prints) was built 2026-12-21 (PR #5). Waiting on the owner's feel check with
+real photos and home movies.
 **Runs in:** a plain browser on this PC (`localhost`). No Tauri, Rust or FFmpeg yet; those arrive in Phase 2.
 
 ## The goal
@@ -44,9 +45,9 @@ Each one ends with something to look at in the browser and a commit.
 | 1.5 | Auto-builder v0 + Watch | Chapters by age or year, Watch flies through them, open horizon |
 | 1.6 | Scale and the audit gate | 500 prints stay smooth; automatic UI checks pass |
 | 1.7 | Stretch: name made of photos | The keepsake opens on their name, and the camera dives into it |
-| 1.8 | Stretch: home movie prints | MP4 prints play in place; Watch waits for them |
+| 1.8 | Stretch: home movie prints | MP4 prints play in place; Watch waits for them. Built 2026-12-21 (PR #5) |
 
-### Where it stands (2026-12-20)
+### Where it stands (2026-12-21)
 
 | Exit criterion | State |
 |---|---|
@@ -56,6 +57,7 @@ Each one ends with something to look at in the browser and a commit.
 | 4. 500 prints smooth | Headless Edge, no graphics card: median frame 7 ms (zoom, Watch) and 14 ms (pan). Still to try on a mid-range laptop. |
 | 5. Audit gate | Automated: 4 controls plus the gear, no banned words on any default screen, chrome under 15% of the window. |
 | 6. Schema v1 frozen | Zod source and generated JSON Schema committed, staleness-checked; every save validates. |
+| Stretch: home movies (1.8) | A movie print shows its still and plays in place with its sound when picked up. In Watch the movie follows the clock, kept within 0.3 s while playing and set exactly on a held moment, and Watch waits for a movie that isn't ready. The keepsake folder plays it from `file://`. Browser-tested with stand-in movies recorded in the page. Schema v1 unchanged. |
 | Feel | **Owner, by hand, at night, with real photos.** |
 
 ## How it's built

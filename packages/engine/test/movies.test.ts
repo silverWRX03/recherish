@@ -1,0 +1,205 @@
+import { createProject, type Node, type Project } from '@recherish/schema';
+import { describe, expect, it } from 'vitest';
+import {
+  compile,
+  defaultPart,
+  MOVIE_PART_SEC,
+  moviePart,
+  moviesAt,
+  rng,
+  seekTo,
+} from '../src/index.ts';
+
+/** Three photos and a home movie, with the camera stopping on a photo, the movie, then a photo. */
+function withMovie(movie: { durationSec?: number; holdSec?: number; part?: [number, number] }) {
+  const base = createProject({
+    projectId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+    seed: 7,
+    subjects: ['Emma'],
+    occasion: 'graduation',
+    now: '2026-12-21T09:00:00.000Z',
+  });
+  const photos = ['p0', 'p1', 'p2'];
+  const project: Project = {
+    ...base,
+    assets: [
+      ...photos.map((id) => ({
+        id,
+        type: 'image' as const,
+        path: `media/originals/${id}.jpg`,
+        width: 4000,
+        height: 3000,
+        dateSource: 'unknown' as const,
+      })),
+      {
+        id: 'v0',
+        type: 'video',
+        path: 'media/originals/v0.mp4',
+        width: 1920,
+        height: 1080,
+        ...(movie.durationSec !== undefined ? { durationSec: movie.durationSec } : {}),
+        dateSource: 'unknown',
+      },
+    ],
+    nodes: [
+      ...photos.map(
+        (id, i): Node => ({
+          id: `n-${id}`,
+          kind: 'photo',
+          assetId: id,
+          groupId: 'root',
+          transform: { x: i * 900, y: 0, scale: 1, rotationDeg: 0 },
+          quarterTurns: 0,
+        }),
+      ),
+      {
+        id: 'n-v0',
+        kind: 'video',
+        assetId: 'v0',
+        groupId: 'root',
+        transform: { x: 450, y: 700, scale: 1, rotationDeg: 1 },
+        quarterTurns: 0,
+        // A note on its back is kept, but a playing movie is never turned over.
+        back: { note: 'Her first song.', inStory: true },
+        ...(movie.part ? { videoPart: { startSec: movie.part[0], endSec: movie.part[1] } } : {}),
+      },
+    ],
+    camera: {
+      stops: [
+        { id: 's0', target: { kind: 'overview' }, holdSec: 3, transitionSec: 0, easing: 'gentle' },
+        stop('s1', 'n-p0', 3),
+        stop('s2', 'n-v0', movie.holdSec ?? 3),
+        stop('s3', 'n-p1', 3),
+      ],
+      ending: 'open_horizon',
+      endingSec: 12,
+    },
+  };
+  return project;
+}
+
+function stop(id: string, nodeId: string, holdSec: number) {
+  return {
+    id,
+    target: { kind: 'node' as const, nodeId },
+    holdSec,
+    transitionSec: 2,
+    easing: 'gentle' as const,
+  };
+}
+
+/** The hold on the movie's print. */
+function movieHold(p: Project) {
+  const tl = compile(p);
+  const hold = tl.segments.find((s) => s.kind === 'hold' && s.nodeId === 'n-v0');
+  if (!hold) throw new Error('no hold on the movie');
+  return { tl, hold };
+}
+
+describe('the part of a home movie that plays', () => {
+  it('is worked out the same way every time, from the movie’s length alone', () => {
+    for (const length of [0.5, 3, 8, 9, 9.7, 12, 60, 3600]) {
+      expect(defaultPart(length)).toEqual(defaultPart(length));
+    }
+    // A long movie: a short first part, just after the camera is raised.
+    expect(defaultPart(60)).toEqual({ startSec: 1, endSec: 1 + MOVIE_PART_SEC });
+    // A movie with little room to spare skips only what it can.
+    expect(defaultPart(9)).toEqual({ startSec: 0.5, endSec: 8.5 });
+    // A short movie plays whole.
+    expect(defaultPart(5)).toEqual({ startSec: 0, endSec: 5 });
+    // A movie of unknown length is taken to be long enough.
+    expect(defaultPart(undefined)).toEqual({ startSec: 0, endSec: MOVIE_PART_SEC });
+    // A look can ask for another length.
+    expect(defaultPart(60, 12)).toEqual({ startSec: 1, endSec: 13 });
+  });
+
+  it('is the part a person chose, when they chose one, kept inside the movie', () => {
+    const p = withMovie({ durationSec: 30, part: [10, 16] });
+    const node = p.nodes.find((n) => n.id === 'n-v0') as Node;
+    const asset = p.assets.find((a) => a.id === 'v0');
+    expect(moviePart(node, asset)).toEqual({ startSec: 10, endSec: 16 });
+    // Running past the end of the movie, it stops where the movie does.
+    const long = { ...node, videoPart: { startSec: 25, endSec: 40 } } as Node;
+    expect(moviePart(long, asset)).toEqual({ startSec: 25, endSec: 30 });
+    // Starting after the end, there is nothing to play: the first part plays instead.
+    const after = { ...node, videoPart: { startSec: 31, endSec: 40 } } as Node;
+    expect(moviePart(after, asset)).toEqual(defaultPart(30));
+  });
+});
+
+describe('a home movie in Watch', () => {
+  it('holds exactly as long as its part', () => {
+    const { tl, hold } = movieHold(withMovie({ durationSec: 60 }));
+    expect(hold.dur).toBeCloseTo(MOVIE_PART_SEC, 9);
+    const w = tl.movies[0];
+    expect(w).toMatchObject({ nodeId: 'n-v0', assetId: 'v0', from: 1, to: 1 + MOVIE_PART_SEC });
+    expect(w?.start).toBeCloseTo(hold.start, 9);
+    expect(w?.end).toBeCloseTo(hold.start + hold.dur, 9);
+  });
+
+  it('never holds for less than a photo would', () => {
+    // A two-second movie: the camera still holds as long as on a photo, the movie in its middle.
+    const { tl, hold } = movieHold(withMovie({ durationSec: 2, holdSec: 3.2 }));
+    expect(hold.dur).toBeCloseTo(3.2, 9);
+    const w = tl.movies[0];
+    expect(w?.to).toBe(2);
+    expect(w?.start).toBeCloseTo(hold.start + 0.6, 9);
+    // And a photo's hold longer than the part wins too.
+    const longer = movieHold(withMovie({ durationSec: 60, holdSec: 11 }));
+    expect(longer.hold.dur).toBeCloseTo(11, 9);
+  });
+
+  it('plays its own part: the chosen one, or the first part, never written into the box', () => {
+    const chosen = withMovie({ durationSec: 30, part: [10, 22] });
+    const { tl, hold } = movieHold(chosen);
+    expect(hold.dur).toBeCloseTo(12, 9);
+    expect(tl.movies[0]).toMatchObject({ from: 10, to: 22 });
+    const plain = withMovie({ durationSec: 30 });
+    compile(plain);
+    expect(plain.nodes.find((n) => n.id === 'n-v0')).not.toHaveProperty('videoPart');
+  });
+
+  it('gives the same moment of the movie for the same moment of the story', () => {
+    const p = withMovie({ durationSec: 60 });
+    const tl = compile(p);
+    const fresh = compile(withMovie({ durationSec: 60 }));
+    const r = rng(1, 'movie moments');
+    const times = Array.from({ length: 400 }, () => r.range(-2, tl.duration + 2));
+    const once = times.map((t) => seekTo(tl, t).movies);
+    // Asked again, backwards, from a freshly compiled timeline: the same every time.
+    const again = [...times].reverse().map((t) => seekTo(fresh, t).movies);
+    expect(again.reverse()).toEqual(once);
+    expect(once.some((m) => m['n-v0']?.playing)).toBe(true);
+  });
+
+  it('runs at the story’s pace, and rests on its first and last moments either side', () => {
+    const { tl } = movieHold(withMovie({ durationSec: 60 }));
+    const w = tl.movies[0];
+    if (!w) throw new Error('no movie');
+    for (const k of [0, 0.25, 0.5, 0.9]) {
+      const t = w.start + k * (w.end - w.start);
+      expect(seekTo(tl, t).movies['n-v0']).toEqual({ time: w.from + (t - w.start), playing: true });
+    }
+    // On the flight in it waits on its first moment, ready; on the flight out, on its last.
+    const before = seekTo(tl, (w.shownFrom + w.start) / 2).movies['n-v0'];
+    expect(before).toEqual({ time: w.from, playing: false });
+    const after = seekTo(tl, (w.end + w.shownTo) / 2).movies['n-v0'];
+    expect(after).toEqual({ time: w.to, playing: false });
+    // Further away its print shows its still.
+    expect(seekTo(tl, w.shownFrom - 0.5).movies).toEqual({});
+    expect(seekTo(tl, tl.duration).movies).toEqual({});
+  });
+
+  it('stays face up: a movie is never turned over to its back', () => {
+    const { tl, hold } = movieHold(withMovie({ durationSec: 60 }));
+    for (let k = 0; k <= 10; k++) {
+      expect(seekTo(tl, hold.start + (k / 10) * hold.dur).nodes['n-v0']?.flip ?? 0).toBe(0);
+    }
+  });
+
+  it('is found by moment alone', () => {
+    const windows = compile(withMovie({ durationSec: 60 })).movies;
+    expect(moviesAt(windows, -1)).toEqual({});
+    expect(moviesAt([], 5)).toEqual({});
+  });
+});

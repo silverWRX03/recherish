@@ -1,4 +1,4 @@
-import type { Placement } from '@recherish/engine';
+import type { MoviePart, MovieState, Placement } from '@recherish/engine';
 import type { Back, Node } from '@recherish/schema';
 import { memo, useEffect, useRef, useState } from 'react';
 
@@ -15,6 +15,18 @@ export interface Arrival {
   delayMs: number;
 }
 
+/** A home movie's print, while its movie is shown. Otherwise the print shows a still from it. */
+export interface PrintMovie {
+  /** The movie itself; undefined while it is still on its way. */
+  src: string | undefined;
+  /** Watch: the moment of the movie `seekTo` wants shown, and whether it plays (V3). */
+  follow?: MovieState;
+  /** On the table: the part that plays over and over while the print is picked up. */
+  loop?: MoviePart;
+  /** Hands out the movie's element while it is shown, so Watch can wait for it. */
+  onElement?: ((nodeId: string, el: HTMLVideoElement | null) => void) | undefined;
+}
+
 export interface PrintProps {
   node: Node;
   placement: Placement;
@@ -29,6 +41,8 @@ export interface PrintProps {
   editable: boolean;
   dragging: boolean;
   arrival: Arrival | undefined;
+  /** A home movie's print, while its movie is shown. */
+  movie?: PrintMovie | undefined;
   onBackChange?: (nodeId: string, back: Back) => void;
   onTurn?: (nodeId: string) => void;
 }
@@ -72,6 +86,7 @@ function PrintImpl(props: PrintProps) {
     animate ? 'print--animate' : '',
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
+    props.movie ? 'print--playing' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -84,10 +99,23 @@ function PrintImpl(props: PrintProps) {
             {node.kind === 'note' ? (
               <NoteFace node={node} title={props.title} subtitle={props.subtitle} />
             ) : (
-              <PhotoFace src={props.src} quarterTurns={node.quarterTurns} bw={bw} bh={bh} />
+              <PhotoFace src={props.src} quarterTurns={node.quarterTurns} bw={bw} bh={bh}>
+                {node.kind === 'video' && props.movie ? (
+                  <Movie
+                    nodeId={node.id}
+                    movie={props.movie}
+                    style={pictureStyle(node.quarterTurns, bw, bh)}
+                  />
+                ) : null}
+                {/* On the table, a quiet word says this print is a movie (UI rule 6). */}
+                {node.kind === 'video' && editable ? (
+                  <span className="print-label">Movie</span>
+                ) : null}
+              </PhotoFace>
             )}
           </div>
-          {node.kind !== 'note' && (
+          {/* A home movie stays face up: it has its own sound to tell. */}
+          {node.kind === 'photo' && (
             <div
               className="print-face print-back"
               aria-hidden={flip < 0.5}
@@ -112,25 +140,145 @@ function PhotoFace({
   quarterTurns,
   bw,
   bh,
+  children,
 }: {
   src: string | undefined;
   quarterTurns: number;
   bw: number;
   bh: number;
+  children?: React.ReactNode;
 }) {
+  return (
+    <div className="print-photo" style={{ inset: BORDER }}>
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          decoding="async"
+          style={pictureStyle(quarterTurns, bw, bh)}
+        />
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+/** The picture inside the border, turned as the person chose. */
+function pictureStyle(quarterTurns: number, bw: number, bh: number): React.CSSProperties {
   const iw = bw - BORDER * 2;
   const ih = bh - BORDER * 2;
   const sideways = quarterTurns % 2 === 1;
-  const imgStyle: React.CSSProperties = {
+  return {
     width: sideways ? ih : iw,
     height: sideways ? iw : ih,
     transform: `translate(-50%, -50%) rotate(${quarterTurns * 90}deg)`,
   };
+}
+
+/** A movie that has drifted more than this from where the clock says it should be is put back. */
+const JUMP_SEC = 0.35;
+/** A smaller drift is caught up gently, by playing a little faster or slower for a moment. */
+const NUDGE_SEC = 0.06;
+
+/**
+ * The movie itself, laid over its still. In Watch it follows the clock and never leads it (V3); on
+ * the table it plays its part over and over while the print is picked up. Its own sound plays.
+ */
+function Movie({
+  nodeId,
+  movie,
+  style,
+}: {
+  nodeId: string;
+  movie: PrintMovie;
+  style: React.CSSProperties;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const { src, follow, loop, onElement } = movie;
+
+  useEffect(() => {
+    onElement?.(nodeId, ref.current);
+    return () => onElement?.(nodeId, null);
+  }, [nodeId, onElement]);
+
+  // Watch: every moment, set the movie to where the clock says it is, or nudge it back.
+  useEffect(() => {
+    const v = ref.current;
+    if (v && follow && src) steer(v, follow);
+  });
+
+  // The table: play the part, and start it again at its end.
+  const from = loop?.startSec;
+  const to = loop?.endSec;
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !src || from === undefined || to === undefined) return;
+    const again = () => {
+      v.currentTime = from;
+      if (v.paused) playWithSound(v);
+    };
+    const onTime = () => {
+      if (v.currentTime >= to - 0.04 || v.ended) again();
+    };
+    if (v.readyState >= 1) again();
+    else v.addEventListener('loadedmetadata', again, { once: true });
+    v.addEventListener('timeupdate', onTime);
+    v.addEventListener('ended', onTime);
+    return () => {
+      v.removeEventListener('loadedmetadata', again);
+      v.removeEventListener('timeupdate', onTime);
+      v.removeEventListener('ended', onTime);
+      v.pause();
+    };
+  }, [src, from, to]);
+
   return (
-    <div className="print-photo" style={{ inset: BORDER }}>
-      {src ? <img src={src} alt="" draggable={false} decoding="async" style={imgStyle} /> : null}
-    </div>
+    // biome-ignore lint/a11y/useMediaCaption: home movies come with no captions to offer; what a family wants said is written on the backs.
+    <video
+      ref={ref}
+      className="print-movie"
+      style={style}
+      src={src}
+      preload="auto"
+      playsInline
+      disablePictureInPicture
+      disableRemotePlayback
+      data-movie={nodeId}
+    />
   );
+}
+
+/** Puts a movie where the clock wants it: paused at an exact moment, or playing alongside it. */
+function steer(v: HTMLVideoElement, want: MovieState) {
+  const end = Number.isFinite(v.duration) ? v.duration : Number.POSITIVE_INFINITY;
+  const target = Math.min(want.time, end);
+  if (!want.playing || target >= end - 0.05) {
+    if (!v.paused) v.pause();
+    v.playbackRate = 1;
+    if (!v.seeking && Math.abs(v.currentTime - target) > 0.02) v.currentTime = target;
+    return;
+  }
+  const drift = v.currentTime - target;
+  if (Math.abs(drift) > JUMP_SEC) {
+    if (!v.seeking) v.currentTime = target;
+    v.playbackRate = 1;
+  } else if (Math.abs(drift) > NUDGE_SEC) {
+    v.playbackRate = drift > 0 ? 0.92 : 1.08;
+  } else {
+    v.playbackRate = 1;
+  }
+  if (v.paused) playWithSound(v);
+}
+
+/** Plays with its sound; if the browser won't allow sound yet, the picture still moves. */
+function playWithSound(v: HTMLVideoElement) {
+  v.play().catch((err: unknown) => {
+    if ((err as { name?: string })?.name === 'NotAllowedError' && !v.muted) {
+      v.muted = true;
+      v.play().catch(() => undefined);
+    }
+  });
 }
 
 function NoteFace({

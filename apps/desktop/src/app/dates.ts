@@ -1,6 +1,7 @@
 /**
- * When was a photo taken? The cascade (spec, Stage 2): the camera's own record, then the file name,
- * then the file's date. Phase 2 adds the date tray for photos that still have none.
+ * When was a photo taken, or a home movie filmed? The cascade (spec, Stage 2): the camera's own
+ * record, then the file name, then the file's date. Phase 2 adds the date tray for those that still
+ * have none.
  */
 
 import type { DateSource } from '@recherish/schema';
@@ -36,6 +37,20 @@ export async function whenTaken(file: File): Promise<Taken> {
   } catch {
     // No readable camera record; fall through.
   }
+  return fromNameOrFile(file);
+}
+
+/**
+ * When a movie was filmed: the camera's own record inside the movie (`readMovie`), then the name,
+ * then the file's date, as for photos. (`exif` means "the camera's own record" for movies too.)
+ */
+export function whenFilmed(filmedAt: Date | undefined, file: File): Taken {
+  if (filmedAt) return { capturedAt: filmedAt.toISOString(), dateSource: 'exif' };
+  return fromNameOrFile(file);
+}
+
+/** With no record from the camera: the date in the file's name, else the file's own date. */
+function fromNameOrFile(file: File): Taken {
   const fromName = dateFromName(file.name);
   if (fromName) return { capturedAt: fromName.toISOString(), dateSource: 'filename' };
   if (file.lastModified > 0) {
