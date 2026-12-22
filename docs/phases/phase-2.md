@@ -5,10 +5,10 @@ Tauri or FFmpeg) until then (AGENTS.md, "Current stage").
 **Checked 2026-12-21** against the running app, the code and Tauri's installer. Changed: where the cache
 lives (S2), choosing where boxes live (S3), photos with no real date ("Adding from the PC"), and who
 brings the music ("Not in Phase 2").
-**Comes after:** Phase 1c (`phase-1c.md`, approved, in progress), 1.9, "Ready for real photos" (`phase-1.md`), and the owner's feel check.
+**Comes after:** Phase 1c (`phase-1c.md`, merged), 1.9, "Ready for real photos" (`phase-1.md`), and the owner's feel check.
 **Runs in:** its own window on Windows 10 and 11, installed like any other app. The browser version stays,
 for development and the tests.
-**Builds on:** Phase 1, Phase 1b, and 1.8 home movie prints (PR #5, in review).
+**Builds on:** Phase 1, Phase 1b, and 1.8 home movie prints (PR #5, merged).
 
 ## Words used here
 

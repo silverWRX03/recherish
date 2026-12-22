@@ -1,8 +1,20 @@
 import {
+  changeLid,
+  isLeftOut,
+  LEFT_OUT,
+  type Lid as LidWords,
+  leaveOut,
+  moveTo,
+  putBack,
+  putIn,
+  retell,
+  turnPrint,
+} from '@recherish/autobuilder';
+import {
+  type Bounds,
   easingFor,
   fitPose,
   flyPath,
-  groupTransforms,
   type Placement,
   placements as placeAll,
   placementBounds,
@@ -10,16 +22,19 @@ import {
   type Size,
   unionBounds,
 } from '@recherish/engine';
-import type { Back, Pose, Project } from '@recherish/schema';
-import { type Arrival, screenToWorld, Table } from '@recherish/table';
-import { FAVORITES, type Favorite, THEMES, themeFor } from '@recherish/themes';
+import type { Back, Node, Pose, Project } from '@recherish/schema';
+import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
+import { FAVORITES, type Favorite, lookFor, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
 import { useApp } from '../app/store.ts';
+import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { TopBar } from '../ui/TopBar.tsx';
+import { Lid } from './Lid.tsx';
+import { lidToWriteOn } from './ShoeBox.tsx';
 import { Watch } from './Watch.tsx';
 
 /** What they love, as the menu shows it: each name with the drawing that stands for it. */
@@ -29,12 +44,17 @@ const LOVES = FAVORITES.map(({ id, name, drawings }) => {
 });
 
 export function TableScreen({ project }: { project: Project }) {
-  const { light, commit, undo, redo, closeBox, setProblem } = useApp();
+  const { light, commit, undo, redo, closeBox, throwAwayBox, setProblem } = useApp();
   const media = useMemo(() => new MediaCache(project.projectId), [project.projectId]);
   const [mediaVersion, setMediaVersion] = useState(0);
   const [viewport, setViewport] = useState<Size | null>(null);
   const [camera, setCamera] = useState<Pose | null>(null);
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
+  /** The photo in the hand shows its picture instead of its back. */
+  const [faceUp, setFaceUp] = useState(false);
+  /** Prints sliding to new places: one of them, or the whole table. */
+  const [glide, setGlide] = useState<{ id: string } | 'all' | null>(null);
+  const [lidOpen, setLidOpen] = useState(false);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [arrivals, setArrivals] = useState<ReadonlyMap<string, Arrival>>(new Map());
   const [incoming, setIncoming] = useState<string[]>([]);
@@ -81,13 +101,7 @@ export function TableScreen({ project }: { project: Project }) {
     return fresh;
   }, [project, drag]);
 
-  const overview = useCallback(
-    (vp: Size): Pose => {
-      const b = unionBounds([...placements.values()].map(placementBounds));
-      return b ? fitPose(b, vp, 0.86) : { x: 0, y: 0, zoom: 1, rotationDeg: 0 };
-    },
-    [placements],
-  );
+  const overview = useCallback((vp: Size): Pose => wholeTable(placements, vp), [placements]);
 
   // The first look at a box: the whole table.
   useEffect(() => {
@@ -129,8 +143,17 @@ export function TableScreen({ project }: { project: Project }) {
     setCamera(pose);
   }, []);
 
+  const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(glideTimer.current), []);
+  const slide = useCallback((what: { id: string } | 'all') => {
+    clearTimeout(glideTimer.current);
+    setGlide(what);
+    glideTimer.current = setTimeout(() => setGlide(null), what === 'all' ? 1700 : 1100);
+  }, []);
+
   const putDown = useCallback(() => {
     setTurned((prev) => (prev.size ? new Set() : prev));
+    setFaceUp(false);
     const back = beforeTurn.current;
     beforeTurn.current = null;
     if (back) flyTo(back, 900);
@@ -152,8 +175,8 @@ export function TableScreen({ project }: { project: Project }) {
       if (!p || !vp || !node || node.kind === 'note') return;
       if (!turnedNow.current.size) beforeTurn.current = cameraNow.current;
       setTurned(new Set([nodeId]));
-      const pose = printPose(p, { width: vp.width, height: vp.height * 0.9 });
-      flyTo({ ...pose, y: pose.y - (vp.height * 0.02) / pose.zoom }, 900);
+      setFaceUp(false);
+      flyTo(inHand(p, vp), 900);
     },
     [flyTo, putDown],
   );
@@ -183,32 +206,88 @@ export function TableScreen({ project }: { project: Project }) {
       const node = p.nodes.find((n) => n.id === d.id);
       const placed = placeAll(p).get(d.id);
       if (!node || !placed) return;
-      const groups = groupTransforms(p.groups);
+      const at = { ...placed, x: placed.x + d.dx, y: placed.y + d.dy };
+      if (node.kind === 'note') {
+        // A card is only moved about: it stays with its pile.
+        commit('Move a card', (draft) => {
+          const n = draft.nodes.find((x) => x.id === d.id);
+          if (!n) return;
+          n.transform.x += d.dx;
+          n.transform.y += d.dy;
+          n.pinned = true;
+        });
+        return;
+      }
       // Dropped on another pile, the print joins that pile and its chapter.
-      const at = { x: placed.x + d.dx, y: placed.y + d.dy };
-      const into = node.kind === 'note' ? undefined : pileUnder(p, d.id, at);
-      const home = into ?? node.groupId;
-      const g = groups.get(home) ?? { x: 0, y: 0, scale: 1, rotationDeg: 0 };
-      const r = (g.rotationDeg * Math.PI) / 180;
-      const wx = (at.x - g.x) / g.scale;
-      const wy = (at.y - g.y) / g.scale;
-      const chapterId = p.chapters.find((c) => c.groupId === home)?.id;
-      commit(into ? 'Move to another pile' : 'Move a photo', (draft) => {
-        const n = draft.nodes.find((x) => x.id === d.id);
-        if (!n) return;
-        n.transform.x = Math.cos(r) * wx + Math.sin(r) * wy;
-        n.transform.y = -Math.sin(r) * wx + Math.cos(r) * wy;
-        if (into) {
-          n.transform.scale = placed.scale / g.scale;
-          n.transform.rotationDeg = placed.rotationDeg - g.rotationDeg;
-          n.groupId = into;
-          if (chapterId) n.chapterId = chapterId;
-          else delete n.chapterId;
-        }
-        n.pinned = true;
-      });
+      const pile = pileUnder(p, d.id, at);
+      const home = pile?.groupId ?? node.groupId;
+      const label =
+        home === node.groupId
+          ? 'Move a photo'
+          : home === LEFT_OUT
+            ? 'Leave out'
+            : isLeftOut(node)
+              ? 'Put back'
+              : 'Move to another pile';
+      if (pile?.onCard) {
+        // Dropped on the pile's card it would lie under it: it slides to a free place instead.
+        slide({ id: d.id });
+        commit(label, () => putIn(p, d.id, home));
+      } else {
+        commit(label, () => moveTo(p, d.id, home, at));
+      }
     },
-    [commit],
+    [commit, slide],
+  );
+
+  /** Out of the story, or back into it: the print slides over to its pile. */
+  const setAside = useCallback(
+    (nodeId: string) => {
+      const p = useApp.getState().project;
+      const vp = viewportNow.current;
+      const node = p?.nodes.find((n) => n.id === nodeId);
+      if (!p || !vp || !node) return;
+      const back = isLeftOut(node);
+      const next = back ? putBack(p, nodeId) : leaveOut(p, nodeId);
+      const lay = new Map(p.nodes.map((n) => [n.id, n.transform]));
+      const others = next.nodes.some((n) => n.id !== nodeId && lay.get(n.id) !== n.transform);
+      slide(others && back ? 'all' : { id: nodeId });
+      const from = beforeTurn.current ?? cameraNow.current;
+      beforeTurn.current = null;
+      setTurned(new Set());
+      setFaceUp(false);
+      commit(back ? 'Put back' : 'Leave out', () => next);
+      // Seen whole before, the table is seen whole again, with every pile on it.
+      const whole = from && samePose(from, wholeTable(placeAll(p), vp));
+      if (from) flyTo(whole ? wholeTable(placeAll(next), vp) : from, 900);
+    },
+    [commit, flyTo, slide],
+  );
+
+  /** A quarter turn, seen face up. */
+  const turnPicture = useCallback(
+    (nodeId: string) => {
+      const p = useApp.getState().project;
+      const vp = viewportNow.current;
+      if (!p || !vp) return;
+      const next = turnPrint(p, nodeId);
+      setFaceUp(true);
+      commit('Rotate', () => next);
+      const placed = placeAll(next).get(nodeId);
+      if (placed) flyTo(inHand(placed, vp), 700);
+    },
+    [commit, flyTo],
+  );
+
+  const handTools = useCallback(
+    (node: Node): HandTool[] => [
+      ...(node.kind === 'photo'
+        ? [{ label: 'Turn over', onPress: () => setFaceUp((up) => !up) }]
+        : []),
+      { label: 'Rotate', onPress: () => turnPicture(node.id) },
+      { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
+    ],
+    [turnPicture, setAside],
   );
 
   const onBackChange = useCallback(
@@ -224,7 +303,7 @@ export function TableScreen({ project }: { project: Project }) {
       const changesStory = tellsInWatch(node.back) !== tellsInWatch(back);
       commit(
         'Write on the back',
-        () => (changesStory ? arrangeStory(withBack) : withBack),
+        () => (changesStory ? retell(withBack) : withBack),
         `back:${nodeId}`,
       );
     },
@@ -263,12 +342,11 @@ export function TableScreen({ project }: { project: Project }) {
               fresh2.map((n, i) => [n.id, { x: from.x, y: from.y, delayMs: Math.round(i * step) }]),
             ),
           );
+          if (before.size) slide('all');
           commit('Add photos', () => built);
-          const placed = placeAll(built);
-          const b = unionBounds([...placed.values()].map(placementBounds));
           setTimeout(() => {
             const now = viewportNow.current;
-            if (b && now) flyTo(fitPose(b, now, 0.86), 1400);
+            if (now) flyTo(wholeTable(placeAll(built), now), 1400);
           }, 250);
           setTimeout(() => setArrivals(new Map()), 3200);
         }
@@ -286,7 +364,7 @@ export function TableScreen({ project }: { project: Project }) {
         setTimeout(() => setIncoming([]), 900);
       }
     },
-    [busy, project, media, commit, flyTo, setProblem],
+    [busy, project, media, commit, flyTo, slide, setProblem],
   );
 
   useStandIns(project, addFiles, busy);
@@ -334,10 +412,50 @@ export function TableScreen({ project }: { project: Project }) {
     [commit],
   );
 
+  // ---- The lid ----------------------------------------------------------------------------------
+  const closeLid = useCallback(() => setLidOpen(false), []);
+  const writeLid = useCallback(
+    async (lid: LidWords) => {
+      setLidOpen(false);
+      const p = useApp.getState().project;
+      if (!p || sameLid(p, lid)) return;
+      let next = changeLid(p, lid);
+      // The look made for the old day gives way to the one made for the new; one chosen by hand stays.
+      if (p.theme.themeId === lookFor(p.meta.occasion).id) {
+        const look = lookFor(lid.occasion);
+        next = { ...next, theme: { ...next.theme, themeId: look.id, themeVersion: look.version } };
+      }
+      const sorted = p.meta.birthday !== lid.birthday && next.nodes.length > 0;
+      if (sorted) slide('all');
+      commit('Write on the lid', () => next);
+      const vp = viewportNow.current;
+      if (sorted && vp) flyTo(wholeTable(placeAll(next), vp), 1500);
+    },
+    [commit, flyTo, slide],
+  );
+
+  // ---- Watch ------------------------------------------------------------------------------------
+  const watchingNow = useRef(false);
+  const watch = useCallback(() => {
+    setTurned(new Set());
+    setFaceUp(false);
+    watchingNow.current = true;
+    setWatching(true);
+    void fillScreen().then(() => {
+      // Closed again before the screen was given: hand it straight back.
+      if (!watchingNow.current) giveScreenBack();
+    });
+  }, []);
+  const endWatch = useCallback(() => {
+    watchingNow.current = false;
+    giveScreenBack();
+    setWatching(false);
+  }, []);
+
   // ---- Keys -------------------------------------------------------------------------------------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (watching) return;
+      if (watching || lidOpen) return;
       const typing = (e.target as HTMLElement).closest('input, textarea');
       if (typing) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -350,13 +468,17 @@ export function TableScreen({ project }: { project: Project }) {
         redo();
       } else if (e.key === 'Escape') {
         putDown();
+      } else if (e.key === 'Delete' && turnedNow.current.size) {
+        // Never deleted: it goes to the pile of photos left out.
+        const id = [...turnedNow.current][0] as string;
+        if (!isLeftOut(projectNow.current.nodes.find((n) => n.id === id))) setAside(id);
       } else if (e.key === 'Home' && viewport) {
         flyTo(overview(viewport));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [watching, undo, redo, viewport, flyTo, overview, putDown]);
+  }, [watching, lidOpen, undo, redo, viewport, flyTo, overview, putDown, setAside]);
 
   const chapters = useMemo(
     () => [...project.chapters].sort((a, b) => a.order - b.order),
@@ -406,6 +528,10 @@ export function TableScreen({ project }: { project: Project }) {
           movieFor={media.movieFor}
           moviePartSec={look.motion.moviePart}
           turned={turned}
+          faceUp={faceUp}
+          handTools={handTools}
+          glide={glide === 'all' && !drag}
+          glideId={glide && glide !== 'all' && !drag ? glide.id : null}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
           onCameraChange={onCameraChange}
@@ -422,10 +548,7 @@ export function TableScreen({ project }: { project: Project }) {
         onBoxes={closeBox}
         onChoosePhotos={() => photosInput.current?.click()}
         onChooseFolder={() => folderInput.current?.click()}
-        onWatch={() => {
-          setTurned(new Set());
-          setWatching(true);
-        }}
+        onWatch={watch}
         canWatch={storyReady && !busy}
         spell={
           spelling || (canSpell(project) && !project.theme.favoriteId)
@@ -451,7 +574,18 @@ export function TableScreen({ project }: { project: Project }) {
               }
         }
       />
-      <div className="box-name">{project.meta.title}</div>
+      <button
+        type="button"
+        className="box-name"
+        title="Open the lid"
+        disabled={busy}
+        onClick={() => {
+          putDown();
+          setLidOpen(true);
+        }}
+      >
+        {project.meta.title}
+      </button>
 
       {empty && !busy ? (
         <div className="empty">
@@ -461,7 +595,8 @@ export function TableScreen({ project }: { project: Project }) {
       ) : null}
 
       {chapters.length > 0 && !empty ? (
-        <nav className="pills" aria-label="Chapters">
+        // With a photo in the hand they step back: there is only the photo, and what to do with it.
+        <nav className={`pills${turned.size ? ' pills--away' : ''}`} aria-label="Chapters">
           <button
             type="button"
             className="chip chip--on-wood"
@@ -530,41 +665,87 @@ export function TableScreen({ project }: { project: Project }) {
         }}
       />
 
-      {watching ? (
-        <Watch project={project} media={media} light={light} onClose={() => setWatching(false)} />
+      {watching ? <Watch project={project} media={media} light={light} onClose={endWatch} /> : null}
+
+      {lidOpen ? (
+        <Lid
+          color={lidToWriteOn(project.projectId)}
+          written={project.meta}
+          done="Done"
+          onDone={writeLid}
+          onCancel={closeLid}
+          onThrowAway={throwAwayBox}
+        />
       ) : null}
     </div>
   );
 }
 
+/** The whole table, a little air around it. */
+function wholeTable(placements: ReadonlyMap<string, Placement>, vp: Size): Pose {
+  const b = unionBounds([...placements.values()].map(placementBounds));
+  return b ? fitPose(b, vp, 0.86) : { x: 0, y: 0, zoom: 1, rotationDeg: 0 };
+}
+
+/** A print held up to look at, with room under it for what can be done with it. */
+function inHand(p: Placement, vp: Size): Pose {
+  const pose = printPose(p, { width: vp.width, height: vp.height * 0.9 });
+  return { ...pose, y: pose.y - (vp.height * 0.02) / pose.zoom };
+}
+
+function samePose(a: Pose, b: Pose): boolean {
+  return (
+    Math.abs(a.zoom / b.zoom - 1) < 0.02 &&
+    Math.hypot(a.x - b.x, a.y - b.y) * b.zoom < 12 &&
+    Math.abs(a.rotationDeg - b.rotationDeg) < 0.1
+  );
+}
+
+function sameLid(p: Project, lid: LidWords): boolean {
+  const { subjects, occasion, birthday } = p.meta;
+  return (
+    subjects.join('\n') === lid.subjects.join('\n') &&
+    occasion === lid.occasion &&
+    birthday === lid.birthday
+  );
+}
+
 /**
- * The pile a print was dropped on, if it isn't its own: the chapter pile (or the pile of photos
- * with no date) whose prints lie under the drop, nearest first.
+ * The pile a print was dropped on: the chapter pile (or a pile beside the story) whose prints or
+ * card lie under the drop, nearest first, and whether it was the card.
  */
 function pileUnder(
   project: Project,
   nodeId: string,
   at: { x: number; y: number },
-): string | undefined {
-  const node = project.nodes.find((n) => n.id === nodeId);
+): { groupId: string; onCard: boolean } | undefined {
   const placed = placeAll(project);
+  const holds = (p: Placement, pad: number) => within(placementBounds(p), at, pad);
+  const card = project.nodes.find((n) => {
+    const p = n.kind === 'note' ? placed.get(n.id) : undefined;
+    return p !== undefined && holds(p, 0);
+  });
+  if (card) return { groupId: card.groupId, onCard: true };
   const piles = new Map<string, Placement[]>();
   for (const n of project.nodes) {
-    if (n.id === nodeId || n.kind === 'note') continue;
     const p = placed.get(n.id);
-    if (p) piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
+    if (n.id === nodeId || !p) continue;
+    piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
   }
-  let best: { id: string; d: number } | undefined;
-  for (const [groupId, prints] of piles) {
-    const b = unionBounds(prints.map(placementBounds));
-    if (!b) continue;
-    const pad = 60;
-    if (at.x < b.minX - pad || at.x > b.maxX + pad || at.y < b.minY - pad || at.y > b.maxY + pad)
-      continue;
-    const near = Math.min(...prints.map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
-    if (!best || near < best.d) best = { id: groupId, d: near };
+  let best: { groupId: string; d: number } | undefined;
+  for (const [groupId, all] of piles) {
+    const b = unionBounds(all.map(placementBounds));
+    if (!b || !within(b, at, 60)) continue;
+    const d = Math.min(...all.map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
+    if (!best || d < best.d) best = { groupId, d };
   }
-  return best && best.id !== node?.groupId ? best.id : undefined;
+  return best && { groupId: best.groupId, onCard: false };
+}
+
+function within(b: Bounds, at: { x: number; y: number }, pad: number): boolean {
+  return (
+    at.x >= b.minX - pad && at.x <= b.maxX + pad && at.y >= b.minY - pad && at.y <= b.maxY + pad
+  );
 }
 
 /** Whether a photo's back is turned over for everyone during Watch. */

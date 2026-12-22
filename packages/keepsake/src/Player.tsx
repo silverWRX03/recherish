@@ -3,6 +3,7 @@ import type { Light } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
+import { useAwake } from './useAwake.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
 
 export interface PlayerProps {
@@ -61,6 +62,7 @@ export function Player({
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onClose = close?.onClose;
 
+  useAwake(playing);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
   const showChrome = useCallback(() => {

@@ -47,7 +47,7 @@ Each one ends with something to look at in the browser and a commit.
 | 1.7 | Stretch: name made of photos | The keepsake opens on their name, and the camera dives into it |
 | 1.8 | Stretch: home movie prints | MP4 prints play in place; Watch waits for them. Built 2026-12-21 (PR #5) |
 
-### 1.9 Ready for real photos (proposed 2026-12-21, awaiting the owner)
+### 1.9 Ready for real photos (approved and built 2026-12-21)
 
 Found by using the app as a parent would. The feel check needs these first: without them, a real folder
 can't be put right once it is on the table. All in the browser; schema v1 unchanged.
@@ -64,6 +64,20 @@ can't be put right once it is on the table. All in the browser; schema v1 unchan
 **Tested:** a print left out is in no chapter and no stop, survives adding more photos, and comes back; a
 turned print is turned the same way in Watch; a changed name or birthday re-sorts the chapters and keeps
 every note; a thrown-away box is gone only after the confirm; the audit gate passes.
+
+**As built** (choices in Decided #25):
+
+- What can be done with a picked-up print is a short row of words under it, not on its back: "Turn over",
+  "Rotate", "Leave out" (or "Put back"). It works the same for a home movie, which has no back. "Rotate"
+  instead of "Turn", because "Turn over" sits beside it. It shows the photo's face, so the turn is seen.
+- Leaving a print out, or putting it back, moves nothing else on the table. It comes back to the chapter its
+  date puts it in, into the emptiest place there. Dropping a print on a pile's card puts it in that pile.
+- A print left out has no say in its chapter's years and ages, in the years a keepsake counts, or in what a
+  keepsake folder carries.
+- The words on a back are shown in Watch by a box to tick, "Show words". It is there only when there are words.
+- A new occasion on the lid brings its own look, unless another look was chosen by hand.
+- The years under the name are shown for an anniversary, and for a memorial when the birthday is known.
+- The screen is kept awake while the story plays.
 
 Fixed already, ahead of 1.9: photos and movies whose only date is their file's now wait in "Not sure when"
 instead of landing in the newest chapter.

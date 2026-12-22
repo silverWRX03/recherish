@@ -3,12 +3,13 @@
  * back (stored as immer patches, so 500 prints don't mean 500 copies).
  */
 
-import { createProject, type Occasion, type Project } from '@recherish/schema';
+import type { Lid } from '@recherish/autobuilder';
+import { createProject, type Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
 import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
-import { type BoxSummary, keepSafe, listBoxes, loadBox, saveBox } from './storage.ts';
+import { type BoxSummary, keepSafe, listBoxes, loadBox, saveBox, throwAway } from './storage.ts';
 
 enablePatches();
 
@@ -20,12 +21,6 @@ interface Step {
   undo: Patch[];
 }
 
-export interface NewBox {
-  subjects: string[];
-  occasion: Occasion;
-  birthday?: string;
-}
-
 interface AppState {
   screen: 'boxes' | 'table';
   light: Light;
@@ -35,9 +30,11 @@ interface AppState {
   future: Step[];
   problem: string | null;
   refreshBoxes(): Promise<void>;
-  newBox(input: NewBox): Promise<Project>;
+  newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
   closeBox(): void;
+  /** Throws the open box away for good. Asked for twice before it gets here. */
+  throwAwayBox(): void;
   commit(
     label: string,
     recipe: (draft: Draft<Project>) => Project | undefined,
@@ -68,15 +65,15 @@ export const useApp = create<AppState>((set, get) => ({
     if (ask === listing) set({ boxes });
   },
 
-  async newBox(input) {
+  async newBox(lid) {
     const project = createProject({
       projectId: crypto.randomUUID(),
       seed: crypto.getRandomValues(new Uint32Array(1))[0] as number,
-      subjects: input.subjects,
-      occasion: input.occasion,
-      ...(input.birthday ? { birthday: input.birthday } : {}),
+      subjects: lid.subjects,
+      occasion: lid.occasion,
+      ...(lid.birthday ? { birthday: lid.birthday } : {}),
       theme: (() => {
-        const look = lookFor(input.occasion);
+        const look = lookFor(lid.occasion);
         return { themeId: look.id, themeVersion: look.version };
       })(),
       now: new Date().toISOString(),
@@ -102,6 +99,20 @@ export const useApp = create<AppState>((set, get) => ({
     set({ project: null, screen: 'boxes', past: [], future: [] });
     // The box is saved before the shelf is read again (storage.ts keeps them in order).
     if (p) void saveBox(p).catch(() => get().setProblem('Your last change could not be saved.'));
+    void get().refreshBoxes();
+  },
+
+  throwAwayBox() {
+    const p = get().project;
+    if (!p) return;
+    // Nothing may write it back: the last change is let go with it.
+    clearTimeout(timer);
+    unsaved = null;
+    void throwAway(p.projectId).catch((err) => {
+      console.error(err);
+      get().setProblem('This box could not be thrown away.');
+    });
+    set({ project: null, screen: 'boxes', past: [], future: [] });
     void get().refreshBoxes();
   },
 

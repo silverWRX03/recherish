@@ -36,6 +36,12 @@ export function colorFor(id: string) {
   return COLORS[seedOf(id) % COLORS.length] as (typeof COLORS)[number];
 }
 
+/** The lid held up to write on: its own color, or its plain inside when ink wouldn't show. */
+export function lidToWriteOn(id: string): string {
+  const { lid } = colorFor(id);
+  return lid === '#a35e49' || lid === '#393532' ? NEW_BOX_COLOR.lid : lid;
+}
+
 /** No two boxes are quite the same size: a child's shoe box, a boot box. */
 export function sizeOf(id: string) {
   const r = rng(seedOf(id), 'size');
@@ -158,6 +164,8 @@ interface Props {
   note?: string;
   /** A photo from the box, caught under the lid and showing at the front. */
   peek?: string | undefined;
+  /** Quarter turns the person gave that photo. */
+  peekTurns?: number;
   /** How many photos are in it: a full box shows prints in the gap when its lid lifts. */
   full: boolean;
   open?: boolean;
@@ -360,7 +368,7 @@ export function ShoeBox(props: Props) {
               transform: `translate(-50%, -50%) rotate(${r.range(-2, 2).toFixed(1)}deg)`,
             }}
           >
-            {props.peek ? <img src={props.peek} alt="" draggable={false} /> : null}
+            {props.peek ? <Peek src={props.peek} turns={props.peekTurns} /> : null}
           </div>
         </Face>
       ) : null}
@@ -382,7 +390,7 @@ export function ShoeBox(props: Props) {
               transform: `translate(-50%, 0) rotate(${peekTurn.toFixed(2)}deg)`,
             }}
           >
-            <img src={props.peek} alt="" draggable={false} />
+            <Peek src={props.peek} turns={props.peekTurns} />
           </div>
         </Face>
       ) : null}
@@ -432,5 +440,18 @@ export function ShoeBox(props: Props) {
         />
       </div>
     </button>
+  );
+}
+
+/** The photo itself, the way up the person turned it, filling its print. */
+function Peek({ src, turns = 0 }: { src: string; turns?: number | undefined }) {
+  // Turned a quarter, it is as wide as the print is tall; a little larger, it fills it.
+  const style = turns
+    ? { transform: `rotate(${turns * 90}deg) scale(${turns % 2 ? 1.4 : 1})` }
+    : undefined;
+  return (
+    <span className="sb-photo">
+      <img src={src} alt="" draggable={false} style={style} />
+    </span>
   );
 }

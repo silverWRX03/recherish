@@ -18,5 +18,12 @@ export {
   woodLevels,
   woodReady,
 } from './surface.ts';
-export { effectiveZoom, screenToWorld, Table, type TableMode, type TableProps } from './Table.tsx';
+export {
+  effectiveZoom,
+  type HandTool,
+  screenToWorld,
+  Table,
+  type TableMode,
+  type TableProps,
+} from './Table.tsx';
 export { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';

@@ -158,9 +158,10 @@ test('with nothing chosen, Celebration draws the name with its own line', async 
     expect(await pieces()).toBe(0);
   }
 
-  // It ends on the finished name, with the years under it, then offers to watch again.
+  // It ends on the finished name, then offers to watch again. No years under a graduate's name: they
+  // would read like a headstone.
   await seek(page, duration);
-  await expect(page.locator('.show-title--years')).toBeVisible();
+  await expect(page.locator('.show-title--years')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Watch again' })).toBeVisible();
 });
 

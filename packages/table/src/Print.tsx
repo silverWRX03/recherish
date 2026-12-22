@@ -1,6 +1,6 @@
 import type { MoviePart, MovieState, Placement } from '@recherish/engine';
 import type { Back, Node } from '@recherish/schema';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * The face turned away from the camera. It is made see-through rather than hidden, so the back can
@@ -48,6 +48,8 @@ export interface PrintProps {
   animate: boolean;
   editable: boolean;
   dragging: boolean;
+  /** Sliding over to another pile. */
+  gliding?: boolean;
   arrival: Arrival | undefined;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
@@ -70,6 +72,9 @@ function PrintImpl(props: PrintProps) {
     return () => cancelAnimationFrame(id);
   }, [arrived]);
 
+  const lifted = useRef<HTMLDivElement>(null);
+  useQuarterTurn(lifted, node.quarterTurns, flip, animate);
+
   const place = `translate(${p.x - bw / 2}px, ${p.y - bh / 2}px) rotate(${p.rotationDeg}deg) scale(${p.scale})`;
   const start =
     arrival && !arrived
@@ -86,7 +91,7 @@ function PrintImpl(props: PrintProps) {
         ? `transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1) ${arrival.delayMs}ms, opacity 300ms ease ${arrival.delayMs}ms`
         : undefined,
     // Lifted prints come up; chapter cards are never buried under a pile.
-    zIndex: dragging || lift > 0.01 ? 10 : node.kind === 'note' ? 4 : undefined,
+    zIndex: dragging || props.gliding || lift > 0.01 ? 10 : node.kind === 'note' ? 4 : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
     ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
   };
@@ -97,6 +102,7 @@ function PrintImpl(props: PrintProps) {
     animate ? 'print--animate' : '',
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
+    props.gliding ? 'print--gliding' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
   ]
@@ -105,7 +111,7 @@ function PrintImpl(props: PrintProps) {
 
   return (
     <div className={cls} style={style} data-node-id={node.id}>
-      <div className="print-lift">
+      <div className="print-lift" ref={lifted}>
         <div
           className="print-card"
           style={
@@ -158,6 +164,32 @@ function PrintImpl(props: PrintProps) {
       </div>
     </div>
   );
+}
+
+/**
+ * A picture given a quarter turn is seen to turn. The print is already lying the new way round, so
+ * it starts from how it lay before and comes round; from its back, once it shows its face.
+ */
+function useQuarterTurn(
+  ref: React.RefObject<HTMLDivElement | null>,
+  quarterTurns: number,
+  flip: number,
+  animate: boolean,
+) {
+  const last = useRef({ quarterTurns, flip });
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = { quarterTurns, flip };
+    const by = (quarterTurns - was.quarterTurns + 4) % 4;
+    if (!by || !animate) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ref.current?.animate([{ rotate: `${by === 3 ? 90 : by * -90}deg` }, { rotate: '0deg' }], {
+      duration: 460,
+      delay: was.flip > flip ? 420 : 0,
+      easing: 'cubic-bezier(0.45, 0.05, 0.25, 1)',
+      fill: 'backwards',
+    });
+  }, [ref, quarterTurns, flip, animate]);
 }
 
 function PhotoFace({
@@ -443,27 +475,19 @@ function BackFace({
           }
         }}
       />
-      <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className={`pill pill--quiet ${inStory ? 'pill--on' : ''}`}
-          aria-pressed={inStory}
-          title="Turn this photo over during Watch"
-          onClick={() => save({ inStory: !inStory })}
-        >
-          In Watch
-        </button>
-        <button
-          type="button"
-          className="pill pill--quiet"
-          onClick={() => {
-            save();
-            onTurn?.(node.id);
-          }}
-        >
-          Turn over
-        </button>
-      </div>
+      {/* Only words can be shown: with none, there is nothing to choose. */}
+      {draft.trim() || back?.voiceAssetId ? (
+        <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <label className="back-choice" title="Turn this photo over during Watch">
+            <input
+              type="checkbox"
+              checked={inStory}
+              onChange={(e) => save({ inStory: e.target.checked })}
+            />
+            Show words
+          </label>
+        </div>
+      ) : null}
     </div>
   );
 }

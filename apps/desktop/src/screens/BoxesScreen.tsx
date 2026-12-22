@@ -1,23 +1,12 @@
 import { rng } from '@recherish/engine';
-import type { Occasion } from '@recherish/schema';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { thumbName } from '../app/media.ts';
 import { type BoxSummary, getThumb } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
-import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
+import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
 import '../styles/boxes.css';
-
-const OCCASIONS: { id: Occasion; label: string }[] = [
-  { id: 'graduation', label: 'Graduation' },
-  { id: 'birthday', label: 'Birthday' },
-  { id: 'anniversary', label: 'Anniversary' },
-  { id: 'retirement', label: 'Retirement' },
-  { id: 'memorial', label: 'Memorial' },
-  { id: 'family_trip', label: 'Family trip' },
-  { id: 'custom', label: 'Something else' },
-];
 
 /**
  * Table pixels per unit of the family table's own wood: a print is 360 units and about 15 cm, and a
@@ -101,8 +90,9 @@ function useViewport() {
 const NEW = '\u0000new';
 
 export function BoxesScreen() {
-  const { boxes, refreshBoxes, openBox, light } = useApp();
+  const { boxes, refreshBoxes, openBox, newBox, light } = useApp();
   const [lidOpen, setLidOpen] = useState(false);
+  const closeLid = useCallback(() => setLidOpen(false), []);
   const [opening, setOpening] = useState<string | null>(null);
   const wood = useWood();
   const covers = useCovers(boxes);
@@ -194,6 +184,7 @@ export function BoxesScreen() {
                       : `${b.photoCount} photos`
                 }
                 peek={covers.get(b.id)}
+                peekTurns={b.coverTurns}
                 full={b.photoCount > 0}
                 opening={opening === b.id}
                 colors={colorFor(b.id)}
@@ -210,122 +201,9 @@ export function BoxesScreen() {
       <div className="desk-far" />
       <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       <h1 className="boxes-heading">Your boxes</h1>
-      {lidOpen ? <NewBoxLid onCancel={() => setLidOpen(false)} /> : null}
+      {lidOpen ? (
+        <Lid color={NEW_BOX_COLOR.lid} done="Open box" onDone={newBox} onCancel={closeLid} />
+      ) : null}
     </div>
   );
-}
-
-function NewBoxLid({ onCancel }: { onCancel: () => void }) {
-  const newBox = useApp((s) => s.newBox);
-  const [who, setWho] = useState('');
-  const [birthday, setBirthday] = useState('');
-  const [occasion, setOccasion] = useState<Occasion>('graduation');
-  const [busy, setBusy] = useState(false);
-  const names = splitNames(who);
-  const torn = useMemo(
-    () => [...tornEdge(0x11d, 'left', 7), ...tornEdge(0x11d, 'right', 7)].join(', '),
-    [],
-  );
-
-  const open = async () => {
-    if (!names.length || busy) return;
-    setBusy(true);
-    try {
-      await newBox({ subjects: names, occasion, ...(birthday ? { birthday } : {}) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div className="lid-scrim">
-      <form
-        className="lid"
-        style={{
-          backgroundColor: NEW_BOX_COLOR.lid,
-          backgroundImage: `url(${cardboardTexture()})`,
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void open();
-        }}
-      >
-        <label className="lid-question" htmlFor="lid-who">
-          Who is it for?
-        </label>
-        <div className="lid-tape">
-          <div
-            className="lid-tape-strip"
-            style={{ clipPath: `polygon(${torn})`, backgroundImage: `url(${tapeTexture()})` }}
-          />
-          <input
-            id="lid-who"
-            className="lid-name"
-            value={who}
-            maxLength={160}
-            autoComplete="off"
-            spellCheck={false}
-            // biome-ignore lint/a11y/noAutofocus: the lid asks one question; the cursor belongs there.
-            autoFocus
-            onChange={(e) => setWho(e.target.value)}
-          />
-        </div>
-        <div className="lid-row">
-          <span className="lid-label">For their</span>
-          <fieldset className="lid-occasions" aria-label="Occasion">
-            {OCCASIONS.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                aria-pressed={occasion === o.id}
-                className={`chip chip--board ${occasion === o.id ? 'chip--on' : ''}`}
-                onClick={() => setOccasion(o.id)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </fieldset>
-        </div>
-        <div className="lid-row">
-          <label className="lid-label" htmlFor="lid-birthday">
-            Their birthday
-          </label>
-          <input
-            id="lid-birthday"
-            className="lid-date"
-            type="date"
-            value={birthday}
-            max={new Date().toISOString().slice(0, 10)}
-            onChange={(e) => setBirthday(e.target.value)}
-          />
-          <span className="lid-hint">if you like</span>
-        </div>
-        <div className="lid-actions">
-          <button type="button" className="button button--board" onClick={onCancel}>
-            Not now
-          </button>
-          <button type="submit" className="button button--ink" disabled={!names.length || busy}>
-            Open box
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-/** "Mom and Dad", "Ana, Ben & Cy" → separate names. */
-export function splitNames(text: string): string[] {
-  return text
-    .split(/\s*(?:,|&|\band\b)\s*/i)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, 8);
 }

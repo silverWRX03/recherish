@@ -9,9 +9,9 @@ fix this page.
 Phase 1 (to 1.8) and all of Phase 1b are merged. The owner watched the keepsake on 2026-12-21 and it did not
 look production-level to them. Phase 1c (`docs/phases/phase-1c.md`, approved the same day) answers that: one
 line, drawn by what they love, that turns out to have written their name. 1c.1 to 1c.5 are merged (PR #7).
-1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are built and in review. After it: 1.9 "Ready for
-real photos" (proposed in `docs/phases/phase-1.md`), then the owner's feel check with real photos and home
-movies. The Phase 2 plan is merged as a document and waits for the owner's approval
+1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are merged too (PR #8). 1.9 "Ready for real photos"
+(`docs/phases/phase-1.md`) is built and in review. After it: Diving and men's gymnastics, which the owner asked for, then the owner's
+feel check with real photos and home movies. The Phase 2 plan is merged as a document and waits for the owner's approval
 (`docs/phases/phase-2.md`).
 
 ## Done
@@ -27,12 +27,13 @@ movies. The Phase 2 plan is merged as a document and waits for the owner's appro
 | 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | `main`, PR #5 | Merged 2026-12-21; CI passed |
 | Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
 | 1c.1 to 1c.5: the line that writes any name, places for photos and home movies, a way of moving for each favorite, hand-offs between parts, and "What they love" in the gear menu; Soccer, Basketball, Guitar and Just their name | `main`, PR #7 (merge `2e47b0a`) | Merged 2026-12-21; CI passed |
-| 1c.6 nine more favorites, and a menu that shows each one's drawing; 1c.7 Celebration's own line (Decided #24) | Branch `phase-1c-more-favorites` | In review. Locally: 181 unit tests and 30 browser tests pass |
+| 1c.6 nine more favorites, and a menu that shows each one's drawing; 1c.7 Celebration's own line (Decided #24) | `main`, PR #8 (merge `b98cb48`) | Merged 2026-12-21; CI passed |
+| 1.9 Ready for real photos: leave a photo out and put it back, rotate it, write the lid again, throw a box away, Watch on the whole screen, no years under a graduate's name (Decided #25) | Branch `phase-1-ready-for-real-photos` | In review. Locally: 207 unit tests and 38 browser tests pass |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-Nothing: every approved milestone is built. 1.9 and Phase 2 each need the owner's yes.
+Diving and men's gymnastics, two favorites the owner asked for on 2026-12-21. Phase 2 needs the owner's yes.
 
 ## Waiting on the owner
 
@@ -54,10 +55,9 @@ Nothing: every approved milestone is built. 1.9 and Phase 2 each need the owner'
 
 ## The plan, in order
 
-1. Merge 1c.6 and 1c.7, the last of Phase 1c.
+1. Merge 1.9, "Ready for real photos".
 2. Look through the keepsake on a plain laptop, and the line's lettering for 200 common names (1c.1).
-3. 1.9 "Ready for real photos" (`docs/phases/phase-1.md`), once the owner says yes: leave a photo out, turn
-   it, change the lid, throw a box away, Watch on the whole screen.
+3. Draw Diving and men's gymnastics: the owner asked for both.
 4. Owner's feel check with real photos and home movies; fix what it finds.
 5. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
    build it, milestone 2.0 first, with a new prompt in `docs/prompts/next-session.md`.
@@ -71,8 +71,10 @@ Nothing: every approved milestone is built. 1.9 and Phase 2 each need the owner'
 
 - A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what
   makes the finish the slowest part, are in `phase-1c.md`, "The hard parts". Try it on a plain laptop.
-- On the table nothing can be taken out or turned, the lid can't be changed after the box is made, and a
-  box can't be thrown away. Proposed as 1.9.
+- Photos are left out one at a time. In a real folder with a hundred screenshots that is slow; see how it
+  feels before adding a way to take several.
+- A memorial's years end with the newest photo, which may not be the year they died. The lid has nowhere to
+  write that year; it needs a new field in the schema (ST4 in the decision log).
 - Photos and movies dated only by their file wait in "Not sure when" (fixed 2026-12-21; they used to land
   in the newest chapter). A box made before the fix sorts itself again the next time photos are added.
 - A box saved before Phase 1b, with its table arranged into the spelled name, keeps that arrangement

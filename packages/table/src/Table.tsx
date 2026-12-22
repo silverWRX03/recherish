@@ -11,7 +11,7 @@ import {
   type Size,
   toPicture,
 } from '@recherish/engine';
-import type { Back, Pose, Project } from '@recherish/schema';
+import type { Back, Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { grainTexture } from './grain.ts';
@@ -29,6 +29,12 @@ interface WoodDrawing {
   side: number;
 }
 export type TableMode = 'edit' | 'watch';
+
+/** Something a person can do with the print in their hand. */
+export interface HandTool {
+  label: string;
+  onPress: () => void;
+}
 
 export interface TableProps {
   project: Project;
@@ -67,10 +73,16 @@ export interface TableProps {
   moviePartSec?: number;
   /** Prints picked up by hand: a photo turned over to its back, or a movie playing. */
   turned?: ReadonlySet<string>;
+  /** The picked-up photo shows its picture, not its back. */
+  faceUp?: boolean;
+  /** What can be done with a picked-up print: a few plain words under it. */
+  handTools?: (node: Node) => readonly HandTool[];
   draggingId?: string | null;
   arrivals?: ReadonlyMap<string, Arrival>;
   /** Prints glide to new places instead of jumping (when the whole table is rearranged). */
   glide?: boolean;
+  /** One print sliding over to another pile, above the others. */
+  glideId?: string | null;
   onCameraChange?: (pose: Pose) => void;
   /** World-space movement of a print being dragged. `done` on release. */
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean) => void;
@@ -106,6 +118,13 @@ export function screenToWorld(
 ): { x: number; y: number } {
   const lens = lensOf(zoom, viewport, stage);
   return fromPicture(camera, zoom, lens, sx - viewport.width / 2, sy - viewport.height / 2);
+}
+
+/** The middle of a print's lower edge, on the table. */
+function lowerEdge(p: Placement): { x: number; y: number } {
+  const r = (p.rotationDeg * Math.PI) / 180;
+  const half = (p.base.height * p.scale) / 2;
+  return { x: p.x - Math.sin(r) * half, y: p.y + Math.cos(r) * half };
 }
 
 const MARGIN = 0.35;
@@ -202,6 +221,13 @@ export function Table(props: TableProps) {
 
   const editing = mode === 'edit';
   const { onCameraChange, onDragNode, onToggleTurn } = props;
+
+  // The print in the hand, and where the middle of its lower edge is on screen.
+  const inHand =
+    editing && props.handTools ? visible.find((n) => props.turned?.has(n.id)) : undefined;
+  const handTools = inHand ? (props.handTools?.(inHand) ?? []) : [];
+  const under = inHand ? lowerEdge(placements.get(inHand.id) as Placement) : undefined;
+  const toolsAt = under && toPicture(camera, zoom, lens, under.x, under.y);
 
   // ---- Feel: the wheel glides, and a table let go coasts --------------------------------------
   const wheelState = useRef({ camera, viewport, zoom });
@@ -602,10 +628,11 @@ export function Table(props: TableProps) {
                 subtitle={chapter?.subtitle}
                 lift={state?.lift ?? (turnedByHand ? 1 : 0)}
                 // A home movie picked up stays face up and plays.
-                flip={state?.flip ?? (turnedByHand && n.kind === 'photo' ? 1 : 0)}
+                flip={state?.flip ?? (turnedByHand && n.kind === 'photo' && !props.faceUp ? 1 : 0)}
                 animate={editing}
                 editable={editing}
                 dragging={props.draggingId === n.id}
+                gliding={props.glideId === n.id}
                 arrival={props.arrivals?.get(n.id)}
                 movie={movieOf(n, turnedByHand)}
                 onBackChange={props.onBackChange}
@@ -621,6 +648,20 @@ export function Table(props: TableProps) {
         className="table-light"
         style={{ ['--grain' as string]: `url(${grainTexture(world.grain)})` }}
       />
+      {inHand && toolsAt && handTools.length ? (
+        <div
+          key={inHand.id}
+          className="print-tools"
+          style={{ left: hwv + toolsAt.x, top: hhv + toolsAt.y }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {handTools.map((tool) => (
+            <button key={tool.label} type="button" className="print-tool" onClick={tool.onPress}>
+              {tool.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {mode === 'watch' ? (
         <div className="table-horizon" style={{ opacity: props.horizon ?? 0 }} />
       ) : null}

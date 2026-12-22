@@ -82,15 +82,25 @@ function order(
   return na.localeCompare(nb, 'en', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-/** The years the story spans: from the birthday (or the first photo) to the last photo. */
+/**
+ * The years written with the name, only where people write them so: on an anniversary, and on a
+ * memorial. Under a graduate's name, two years and a dash read like a headstone. For the same
+ * reason a memorial has them only when the birthday is known: the year of someone's first photo
+ * would be read as the year they were born.
+ */
 export function yearsOf(project: Project): string | undefined {
+  const { occasion, birthday } = project.meta;
+  if (occasion !== 'anniversary' && !(occasion === 'memorial' && birthday)) return undefined;
   const span = yearSpan(project);
   return span ? `${span[0]} – ${span[1]}` : undefined;
 }
 
 /** The first and last year of the story, when it spans more than one. */
 export function yearSpan(project: Project): [string, string] | undefined {
+  // Only what is in the story counts: a photo left out has no say in its years.
+  const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
   const years = project.assets
+    .filter((a) => shown.has(a.id))
     .map((a) => takenAt(a)?.slice(0, 4))
     .filter((y): y is string => Boolean(y))
     .sort();

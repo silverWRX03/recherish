@@ -61,6 +61,15 @@ export function Watch({
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
 
+  // Esc gives the screen back before any key reaches the page: that means back to the table too.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) onClose();
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, [onClose]);
+
   const onPlayback = useCallback((p: Playback) => {
     seek.current = p.seek;
     playOn.current = p.play;
