@@ -2,8 +2,12 @@
  * Ready for real photos (Phase 1.9): what a real folder needs that a tidy one doesn't. A photo left
  * out, a sideways one turned, a lid written again, a box thrown away, and Watch on the whole screen.
  */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
+import { grayPhoto, type MadeUpFile } from '../e2e-app/photos.ts';
+import { draw, type Recipe } from '../src/dev/madeUp.ts';
 import { BANNED, openStandInBox, seek, settle, surfaceText, visiblePoint } from './helpers.ts';
 
 /** Every box saved in the browser's private storage, and the folders of small copies beside them. */
@@ -124,6 +128,55 @@ test('a photo left out is in no part of Watch, stays out when more are added, an
   // One step each: Undo leaves it out again.
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await nodeOf(page, id)).groupId).toBe('g-out');
+});
+
+test('each photo is looked at, and a picture of a screen starts in "Left out"', async ({
+  page,
+}, info) => {
+  await openStandInBox(page, 40);
+  // The same pictures the app is tried with: what is seen in them has to be the same.
+  const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
+  const { pictures } = JSON.parse(readFileSync(file, 'utf8'));
+  const known = pictures.slice(0, 3);
+  const folder = info.outputPath('Aunt June, 1994');
+  mkdirSync(folder, { recursive: true });
+  const put = ({ name, buffer }: MadeUpFile) => writeFileSync(join(folder, name), buffer);
+  known.forEach((p: Recipe, i: number) => {
+    put(grayPhoto(`drawing ${i}.png`, draw(p)));
+  });
+  const screen = { boxes: 60, seed: 5, from: 20, to: 240 };
+  const phone = draw({ width: 1170, height: 2532, steps: [screen] });
+  put(grayPhoto('IMG_0412.PNG', phone));
+
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect(page.locator('.gentle')).toHaveText('Screenshots are in Left out.');
+  await expect(page.getByText('Left out', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(44);
+  const box = await saved(page);
+  const of = (name: string) => box.assets.find((a) => a.originalName === name);
+  known.forEach(({ sharp, mark }: { sharp: number; mark: string }, i: number) => {
+    expect(of(`drawing ${i}.png`)).toMatchObject({ look: { sharp, mark }, bundle: 1 });
+  });
+  const shot = of('IMG_0412.PNG');
+  expect(shot?.look?.screenshot).toBe(true);
+  expect(shot?.bundle).toBeUndefined();
+  expect((await nodeOf(page, `n-${shot?.id}`)).groupId).toBe('g-out');
+  // What the folder is called is nowhere in the box.
+  expect(JSON.stringify(box)).not.toMatch(/June/);
+  await settle(page);
+
+  // Put back, it is a photo like any other, and is said nothing about when more are added.
+  const lying = await visiblePoint(page, page.locator(`[data-node-id="n-${shot?.id}"]`));
+  await page.mouse.click(lying.x, lying.y);
+  await tool(page, 'Put back').click();
+  await expect.poll(async () => (await nodeOf(page, lying.id)).groupId).not.toBe('g-out');
+  await expect(page.locator('.gentle')).toBeHidden();
+  await page
+    .locator('input[type="file"]:not([webkitdirectory])')
+    .setInputFiles([grayPhoto('IMG_20150704_120000.png', draw({ ...known[0], width: 320 }))]);
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(45);
+  expect((await nodeOf(page, lying.id)).groupId).not.toBe('g-out');
+  await expect(page.locator('.gentle')).toBeHidden();
 });
 
 test('a photo is dragged onto the pile of photos left out, and back by its card', async ({

@@ -90,6 +90,11 @@ pub fn stored(upright: &RgbImage, tag: u16) -> RgbImage {
 
 /// A camera's record, with the way it was held and when.
 pub fn record(tag: Option<u16>, taken: Option<&str>) -> Vec<u8> {
+    record_by("", tag, taken)
+}
+
+/// The same, with the name of what made it.
+pub fn record_by(model: &str, tag: Option<u16>, taken: Option<&str>) -> Vec<u8> {
     let mut b = b"II*\0\x08\0\0\0".to_vec();
     let entry = |b: &mut Vec<u8>, tag: u16, kind: u16, count: u32, value: u32| {
         b.extend(tag.to_le_bytes());
@@ -97,16 +102,34 @@ pub fn record(tag: Option<u16>, taken: Option<&str>) -> Vec<u8> {
         b.extend(count.to_le_bytes());
         b.extend(value.to_le_bytes());
     };
-    b.extend(2u16.to_le_bytes());
+    // The first list, then the camera's own with the date after it, then the name.
+    let named = !model.is_empty();
+    let camera = if named { 50 } else { 38 };
+    let taken_at = camera + 18;
+    let long = taken.map_or(0, str::len) as u32;
+    b.extend((2 + u16::from(named)).to_le_bytes());
+    if named {
+        entry(
+            &mut b,
+            0x0110,
+            2,
+            model.len() as u32 + 1,
+            taken_at + long + 1,
+        );
+    }
     entry(&mut b, 0x0112, 3, 1, tag.unwrap_or(1).into());
-    entry(&mut b, 0x8769, 4, 1, 38);
+    entry(&mut b, 0x8769, 4, 1, camera);
     b.extend([0; 4]);
     b.extend(u16::from(taken.is_some()).to_le_bytes());
-    if let Some(taken) = taken {
-        entry(&mut b, 0x9003, 2, taken.len() as u32 + 1, 56);
+    if taken.is_some() {
+        entry(&mut b, 0x9003, 2, long + 1, taken_at);
+    } else {
+        b.extend([0; 12]);
     }
     b.extend([0; 4]);
     b.extend(taken.unwrap_or_default().as_bytes());
+    b.push(0);
+    b.extend(model.as_bytes());
     b.push(0);
     b
 }

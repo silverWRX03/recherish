@@ -28,7 +28,7 @@ import {
   ASIDE_INSET,
   type Aside,
   asideCard,
-  asideSlot,
+  asideSlots,
   beforeTitle,
   belongs,
   byName,
@@ -225,14 +225,8 @@ function freeSlot(project: Project, pile: Aside, nodeId: string): Transform {
   const taken = project.nodes.filter(
     (n) => n.groupId === pile && n.kind !== 'note' && n.id !== nodeId,
   );
-  const r = rng(project.seed, pile);
-  for (let k = 0; ; k++) {
-    const slot = asideSlot(k, r);
-    const free = taken.every(
-      (n) => Math.hypot(n.transform.x - slot.x, n.transform.y - slot.y) > PRINT_LONG_EDGE * 0.28,
-    );
-    if (free) return slot;
-  }
+  const lying = taken.map((n) => n.transform);
+  return asideSlots(lying, rng(project.seed, pile)).next().value;
 }
 
 /** The pile its date puts it in; nothing when there is no such pile any more. */

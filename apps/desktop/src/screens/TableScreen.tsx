@@ -25,10 +25,11 @@ import {
   toPicture,
   unionBounds,
 } from '@recherish/engine';
-import type { Asset, Back, Dress, Node, Pose, Project } from '@recherish/schema';
+import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
 import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
 import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
@@ -373,9 +374,10 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Adding photos ----------------------------------------------------------------------------
   /** The new prints fly out of the open box at the bottom of the screen. */
   const onArrived = useCallback(
-    (assets: Asset[]) => {
+    (came: Came[]) => {
       const base = useApp.getState().project;
       if (!base) return;
+      const assets = bundled(came, base.assets);
       const before = new Set(base.nodes.map((n) => n.id));
       const built = arrangeStory({ ...base, assets: [...base.assets, ...assets] });
       const vp = viewportNow.current;

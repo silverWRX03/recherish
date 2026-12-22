@@ -1,9 +1,13 @@
-//! The camera's own record of when a photo was taken. A record (EXIF) is laid out as a tiny TIFF
-//! file, inside a photo of any kind; a TIFF scan is one itself. Only the few bytes that say when are
-//! read, so a scan of hundreds of megabytes is never loaded for them.
+//! The camera's own record of when a photo was taken, and what made it. A record (EXIF) is laid out as a
+//! tiny TIFF file, inside a photo of any kind; a TIFF scan is one itself. Only the few bytes that say so
+//! are read, so a scan of hundreds of megabytes is never loaded for them.
 
 use std::io::{self, Read, Seek, SeekFrom};
 
+/// Who made the camera or scanner, which one it is, and the program that saved the file.
+const MAKER: u16 = 0x010f;
+const MODEL: u16 = 0x0110;
+const PROGRAM: u16 = 0x0131;
 /// Points from the first list of entries to the camera's own list.
 const CAMERA_LIST: u16 = 0x8769;
 /// `DateTimeOriginal`: when the picture was taken.
@@ -12,25 +16,42 @@ const TAKEN: u16 = 0x9003;
 const STORED: u16 = 0x9004;
 const TEXT: u16 = 2;
 
+/// What is written in a file about itself, word for word. What it doesn't say is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Written {
+    /// As exifr gives it to the browser: when it was taken, and only if that isn't there at all, when
+    /// it was stored.
+    pub when: Option<String>,
+    pub make: String,
+    pub model: String,
+    pub software: String,
+}
+
 struct Record<R> {
     from: R,
     big_endian: bool,
 }
 
-/// What the camera wrote for when, word for word. As exifr gives it to the browser: when it was
-/// taken, and only if that isn't there at all, when it was stored.
-pub(crate) fn when_written<R: Read + Seek>(from: R) -> Option<String> {
-    Record {
+/// What the camera, or the scanner, wrote. A damaged record says as much as can be read of it.
+pub(crate) fn written<R: Read + Seek>(from: R) -> Written {
+    let mut record = Record {
         from,
         big_endian: false,
+    };
+    let Ok(Some(first)) = record.first_list() else {
+        return Written::default();
+    };
+    let mut says = |tag| record.words(first, tag).ok().flatten().unwrap_or_default();
+    Written {
+        make: says(MAKER),
+        model: says(MODEL),
+        software: says(PROGRAM),
+        when: record.when(first).ok().flatten(),
     }
-    .when()
-    .ok()
-    .flatten()
 }
 
 impl<R: Read + Seek> Record<R> {
-    fn when(&mut self) -> io::Result<Option<String>> {
+    fn first_list(&mut self) -> io::Result<Option<u32>> {
         let mut head = [0; 4];
         self.from.seek(SeekFrom::Start(0))?;
         self.from.read_exact(&mut head)?;
@@ -39,7 +60,16 @@ impl<R: Read + Seek> Record<R> {
             b"MM\0*" => true,
             _ => return Ok(None),
         };
-        let first = self.u32()?;
+        self.u32().map(Some)
+    }
+
+    fn words(&mut self, list: u32, tag: u16) -> io::Result<Option<String>> {
+        let entry = self.entry(list, tag)?.filter(|e| e.kind == TEXT);
+        let text = entry.map(|e| self.text(&e)).transpose()?;
+        Ok(text.map(|t| t.trim().to_owned()))
+    }
+
+    fn when(&mut self, first: u32) -> io::Result<Option<String>> {
         let Some(list) = self.entry(first, CAMERA_LIST)? else {
             return Ok(None);
         };
@@ -81,7 +111,7 @@ impl<R: Read + Seek> Record<R> {
         };
         self.from.seek(SeekFrom::Start(at))?;
         let mut text = Vec::new();
-        // A date is 19 letters; anything much longer is not one.
+        // A date is 19 letters, and so many are enough to know any maker by.
         (&mut self.from)
             .take(u64::from(entry.count).min(64))
             .read_to_end(&mut text)?;
@@ -124,45 +154,54 @@ mod tests {
 
     use super::*;
 
-    /// A record with one pointer to a camera's list, which holds these dates.
-    fn record(big: bool, dates: &[(u16, &str)]) -> Vec<u8> {
-        let mut out = Vec::new();
-        let two = |out: &mut Vec<u8>, v: u16| {
-            out.extend(if big {
+    /// A record that says what made the picture, with one pointer to a camera's list, which holds these
+    /// dates.
+    fn record(big: bool, made_by: &[(u16, &str)], dates: &[(u16, &str)]) -> Vec<u8> {
+        let two = |v: u16| {
+            if big {
                 v.to_be_bytes()
             } else {
                 v.to_le_bytes()
-            });
+            }
         };
-        let four = |out: &mut Vec<u8>, v: u32| {
-            out.extend(if big {
+        let four = |v: u32| {
+            if big {
                 v.to_be_bytes()
             } else {
                 v.to_le_bytes()
-            });
+            }
         };
-        out.extend(if big { b"MM\0*" } else { b"II*\0" });
-        four(&mut out, 8);
-        two(&mut out, 1);
-        two(&mut out, CAMERA_LIST);
-        two(&mut out, 4);
-        four(&mut out, 1);
-        four(&mut out, 26);
-        four(&mut out, 0);
-        two(&mut out, dates.len() as u16);
-        let mut text_at = 26 + 2 + 12 * dates.len() as u32 + 4;
-        for (tag, text) in dates {
-            two(&mut out, *tag);
-            two(&mut out, TEXT);
-            four(&mut out, text.len() as u32 + 1);
-            four(&mut out, text_at);
-            text_at += text.len() as u32 + 1;
-        }
-        four(&mut out, 0);
-        for (_, text) in dates {
-            out.extend(text.as_bytes());
-            out.push(0);
-        }
+        let size = |entries: usize| 2 + 12 * entries as u32 + 4;
+        let camera_list = 8 + size(made_by.len() + 1);
+        let mut text_at = camera_list + size(dates.len());
+        let mut texts = Vec::new();
+        let mut words = |tag: u16, text: &str| {
+            let long = text.len() as u32 + 1;
+            // Up to four letters fit in the entry itself.
+            let value = if long <= 4 {
+                let mut short = [0; 4];
+                short[..text.len()].copy_from_slice(text.as_bytes());
+                short
+            } else {
+                texts.extend(text.as_bytes());
+                texts.push(0);
+                text_at += long;
+                four(text_at - long)
+            };
+            [&two(tag)[..], &two(TEXT), &four(long), &value].concat()
+        };
+        let made_by: Vec<u8> = made_by.iter().flat_map(|(t, w)| words(*t, w)).collect();
+        let written: Vec<u8> = dates.iter().flat_map(|(t, w)| words(*t, w)).collect();
+        let mut out = if big { b"MM\0*" } else { b"II*\0" }.to_vec();
+        out.extend(four(8));
+        out.extend(two((made_by.len() / 12) as u16 + 1));
+        out.extend(made_by);
+        out.extend([&two(CAMERA_LIST)[..], &two(4), &four(1), &four(camera_list)].concat());
+        out.extend(four(0));
+        out.extend(two(dates.len() as u16));
+        out.extend(written);
+        out.extend(four(0));
+        out.extend(texts);
         out
     }
 
@@ -171,27 +210,47 @@ mod tests {
 
     #[test]
     fn reads_either_byte_order_and_prefers_when_it_was_taken() {
+        let when = |record: Vec<u8>| written(Cursor::new(record)).when;
         for big in [false, true] {
-            let both = record(big, &[(STORED, B), (TAKEN, A)]);
-            assert_eq!(when_written(Cursor::new(&both)).as_deref(), Some(A));
-            let stored = record(big, &[(STORED, B)]);
-            assert_eq!(when_written(Cursor::new(&stored)).as_deref(), Some(B));
-            assert_eq!(when_written(Cursor::new(&record(big, &[]))), None);
+            let both = record(big, &[], &[(STORED, B), (TAKEN, A)]);
+            assert_eq!(when(both).as_deref(), Some(A));
+            assert_eq!(when(record(big, &[], &[(STORED, B)])).as_deref(), Some(B));
+            assert_eq!(when(record(big, &[], &[])), None);
+        }
+    }
+
+    #[test]
+    fn says_what_made_it() {
+        for big in [false, true] {
+            let made_by = [
+                (MAKER, "HP "),
+                (MODEL, "HP Scanjet G4050"),
+                (PROGRAM, "VueScan 9"),
+            ];
+            let says = written(Cursor::new(record(big, &made_by, &[(TAKEN, A)])));
+            let want = Written {
+                when: Some(A.to_owned()),
+                make: "HP".to_owned(),
+                model: "HP Scanjet G4050".to_owned(),
+                software: "VueScan 9".to_owned(),
+            };
+            assert_eq!(says, want);
         }
     }
 
     #[test]
     fn a_broken_record_is_no_record() {
-        let whole = record(true, &[(TAKEN, A)]);
+        let whole = record(true, &[(MAKER, "Kodak")], &[(TAKEN, A)]);
         for cut in 0..whole.len() {
-            // Cut anywhere, it says nothing or part of the date, and never fails.
-            let _ = when_written(Cursor::new(&whole[..cut]));
+            // Cut anywhere, it says nothing or part of it, and never fails.
+            let _ = written(Cursor::new(&whole[..cut]));
         }
         for at in 0..whole.len() {
             let mut spoiled = whole.clone();
             spoiled[at] = 0xff;
-            let _ = when_written(Cursor::new(&spoiled));
+            let _ = written(Cursor::new(&spoiled));
         }
-        assert_eq!(when_written(Cursor::new(b"not a record")), None);
+        let nothing = written(Cursor::new(b"not a record"));
+        assert_eq!(nothing, Written::default());
     }
 }

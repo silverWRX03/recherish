@@ -20,6 +20,7 @@ import {
   agesOf,
   asideCard,
   asideSlot,
+  asideSlots,
   bandOf,
   beforeTitle,
   byName,
@@ -70,10 +71,15 @@ interface ChapterPlan {
 
 export function buildStory(project: Project, options: BuildOptions = {}): Project {
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
-  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies.
+  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies. A picture
+  // of a screen starts there. Once it has a print, where that lies is the person's own business.
   const all = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
-  const media = all.filter((a) => !isLeftOut(existing.get(nodeId(a))));
-  const leftOut = all.filter((a) => isLeftOut(existing.get(nodeId(a))));
+  const isOut = (a: Asset) => {
+    const print = existing.get(nodeId(a));
+    return print ? isLeftOut(print) : a.look?.screenshot === true;
+  };
+  const media = all.filter((a) => !isOut(a));
+  const leftOut = all.filter(isOut);
   const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
 
   // A date that is only the file's own counts as none: those prints wait in "Not sure when".
@@ -214,11 +220,17 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       },
     });
     nodes.push(asideCard(LEFT_OUT));
-    leftOut.forEach((asset, k) => {
-      const old = existing.get(nodeId(asset)) as Node;
-      const slot = asideSlot(k, r);
-      nodes.push(keepPlaces ? old : { ...old, transform: slot });
-    });
+    const lying = leftOut.flatMap((a) => existing.get(nodeId(a)) ?? []);
+    const slots = asideSlots(keepPlaces ? lying.map((n) => n.transform) : [], r);
+    for (const asset of leftOut) {
+      const old = existing.get(nodeId(asset));
+      if (old && keepPlaces) nodes.push(old);
+      else {
+        const transform = slots.next().value;
+        const fresh = { groupId: LEFT_OUT, transform };
+        nodes.push(old ? { ...old, transform } : keepHandWork(undefined, asset, fresh, undefined));
+      }
+    }
   }
 
   return retell({ ...project, groups, chapters, nodes });

@@ -469,12 +469,17 @@ fn an_asset_is_written_as_the_schema_has_it() {
         keys.sort();
         keys.join(" ")
     };
-    assert_eq!(keys(&json), "assets duplicates ended moviesNotYet notYet");
+    assert_eq!(
+        keys(&json),
+        "assets came duplicates ended moviesNotYet notYet"
+    );
     let photo = &json["assets"][0];
     assert_eq!(
         keys(photo),
-        "capturedAt contentHash dateSource height id originalName path type width"
+        "capturedAt contentHash dateSource height id look originalName path type width"
     );
+    assert_eq!(keys(&photo["look"]), "mark sharp");
+    assert_eq!(keys(&json["came"][0]), "fileYear folder folderNumber");
     assert_eq!(
         (&photo["type"], &photo["dateSource"]),
         (&"image".into(), &"file_date".into())
@@ -484,6 +489,7 @@ fn an_asset_is_written_as_the_schema_has_it() {
         (&movie["type"], &movie["durationSec"]),
         (&"video".into(), &5.0.into())
     );
+    assert!(movie.get("look").is_none(), "only photos are looked at");
 }
 
 #[test]

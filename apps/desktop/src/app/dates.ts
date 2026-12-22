@@ -1,12 +1,13 @@
 /**
  * When was a photo taken, or a home movie filmed? The cascade (spec, Stage 2): the camera's own
  * record, then the file name. Failing both, the file's own date is noted but never sorts anything
- * (`takenAt` in the schema package): the print waits in "Not sure when". The date tray for those comes
- * in Phase 2.5.
+ * (`takenAt` in the schema package): the print waits in "Not sure when". The date in a scan is the day it
+ * was scanned, which says no more than that.
  */
 
-import { type DateSource, localTime } from '@recherish/schema';
+import { type DateSource, localDay, localTime } from '@recherish/schema';
 import exifr from 'exifr';
+import { isScan, type Written } from './tells.ts';
 
 export interface Taken {
   capturedAt?: string;
@@ -28,15 +29,40 @@ export function dateFromName(name: string, now = Date.now()): Date | null {
   return date;
 }
 
-export async function whenTaken(file: File): Promise<Taken> {
+const WANTED = ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'Software'];
+
+/** What the camera wrote in a photo. Undefined when this kind of file can't be asked. */
+export async function readWritten(file: File): Promise<Written | undefined> {
   try {
-    const exif = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'] });
-    const d: unknown = exif?.DateTimeOriginal ?? exif?.CreateDate;
-    if (d instanceof Date && !Number.isNaN(d.getTime()) && d.getFullYear() > 1900) {
-      return { capturedAt: localTime(d), dateSource: 'exif' };
-    }
+    const exif = (await exifr.parse(file, { pick: WANTED })) ?? {};
+    const d: unknown = exif.DateTimeOriginal ?? exif.CreateDate;
+    const isDate = d instanceof Date && !Number.isNaN(d.getTime()) && d.getFullYear() > 1900;
+    const words = (v: unknown) => (typeof v === 'string' ? v.trim() : undefined);
+    return {
+      ...(isDate ? { taken: d } : {}),
+      make: words(exif.Make),
+      model: words(exif.Model),
+      software: words(exif.Software),
+    };
   } catch {
-    // No readable camera record; fall through.
+    // These two kinds have no room for a camera's record. The others may have one that can't be read here.
+    return /\.(gif|bmp)$/i.test(file.name) ? {} : undefined;
+  }
+}
+
+export function whenTaken(written: Written | undefined, file: File): Taken {
+  const taken = written?.taken;
+  if (!written || !isScan(written)) {
+    return taken ? { capturedAt: localTime(taken), dateSource: 'exif' } : fromNameOrFile(file);
+  }
+  const own = file.lastModified > 0 ? new Date(file.lastModified) : undefined;
+  const scanned = taken ?? own;
+  const named = dateFromName(file.name);
+  // A scanner names its files by the day as well ("Scan_20240115"). Another day in the name of a scan is
+  // one that a person wrote there.
+  const ofTheScan = [taken, own].some((d) => d && named && localDay(d) === localDay(named));
+  if (scanned && (!named || ofTheScan)) {
+    return { capturedAt: localTime(scanned), dateSource: 'file_date' };
   }
   return fromNameOrFile(file);
 }

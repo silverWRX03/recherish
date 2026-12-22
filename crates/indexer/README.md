@@ -20,8 +20,12 @@ let result = Adding::new(&places, &known).add(&found, &stop, &|progress| { /* a 
   person says yes, `look_and_download` looks into it.
 - **One import at a time** per box. When it starts, it clears away what a crash left half made.
 - **The person's own files** are only ever opened for reading (invariant 3).
-- **Shared with TypeScript:** `fixtures/shared/file-name-dates.json` and `fingerprints.json` are used by
-  both languages' tests. Change the rules in both places, or in neither.
+- **Every photo is looked at** while it is open: how sharp it is and what it looks like (`seeing.rs`), and
+  whether it is a picture of a screen or came from a scanner (`tells.rs`, with the lists in `tells.json`).
+- **Where each came from** (`ImportResult::came`: its folder's name, the year of its file) goes to the page
+  beside the photos and is never kept or written down: a folder's name is private.
+- **Shared with TypeScript:** `fixtures/shared/` has the files both languages are tested with, and
+  `tells.json` is read by both. Change the rules in both places, or in neither.
 
 `cargo test` makes its own stand-in photos. How fast photos land on this PC:
 `cargo test --release --test speed -- --ignored --nocapture`.

@@ -35,7 +35,7 @@ export function isAside(groupId: string): groupId is Aside {
   return groupId === UNSURE || groupId === LEFT_OUT;
 }
 
-/** Whether a print was left out of the story by hand. */
+/** Whether a print lies in "Left out", beside the story. */
 export function isLeftOut(node: Node | undefined): boolean {
   return node !== undefined && node.kind !== 'note' && node.groupId === LEFT_OUT;
 }
@@ -61,6 +61,17 @@ export function asideSlot(k: number, r: Rng): Transform {
     scale: 0.85,
     rotationDeg: r.range(-6, 6),
   };
+}
+
+/** The places in the pile that none of these prints lie on, one after another, without end. */
+export function* asideSlots(taken: readonly Transform[], r: Rng): Generator<Transform, never> {
+  for (let k = 0; ; k++) {
+    const slot = asideSlot(k, r);
+    const free = taken.every(
+      (t) => Math.hypot(t.x - slot.x, t.y - slot.y) > PRINT_LONG_EDGE * 0.28,
+    );
+    if (free) yield slot;
+  }
 }
 
 // ---- Ages and dates --------------------------------------------------------------------------------

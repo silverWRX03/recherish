@@ -3,13 +3,16 @@
  * id from its content (so the same file twice is added once, G6), dated, and given small copies for
  * the table. A home movie's small copies are of a still from it.
  */
-import type { Asset } from '@recherish/schema';
-import { whenFilmed, whenTaken } from './dates.ts';
+import { type Asset, type Look, localTime } from '@recherish/schema';
+import type { Came } from './bundles.ts';
+import { readWritten, type Taken, whenFilmed, whenTaken } from './dates.ts';
 import type { MediaCache } from './media.ts';
 import { playableNow, readerFor, readMovie } from './movieFile.ts';
+import { grayOf, markOf, sharpness } from './seeing.ts';
 import { fingerprint } from './sha256.ts';
 import { makeSmallCopies, stillOf } from './smallCopies.ts';
 import { putOriginal } from './storage.ts';
+import { isScreenshot } from './tells.ts';
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif|bmp)$/;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
@@ -18,7 +21,8 @@ const MOVIE_EXT = /\.(mp4|m4v|mov)$/i;
 const PARALLEL = 3;
 
 export interface ImportResult {
-  assets: Asset[];
+  /** What was added, in the order it was found, each with what its place on the PC says about it. */
+  came: Came[];
   /** Files that look like photos but can't be opened yet (HEIC until Phase 2, damaged files). */
   notYet: number;
   /** Movies that can't be played yet (other kinds of movie, until Phase 2's working copies). */
@@ -29,7 +33,7 @@ export interface ImportResult {
   closedFolders?: number;
   /** Zipped downloads that couldn’t be opened, most often because they were cut off. */
   closedZips?: number;
-  /** How it ended. Whatever stopped it, everything in `assets` is whole and in the box. */
+  /** How it ended. Whatever stopped it, everything in `came` is whole and in the box. */
   ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
 }
 
@@ -74,7 +78,9 @@ export async function importFiles(
   how: Pick<Importing, 'onPhoto' | 'onCount' | 'stop'>,
 ): Promise<ImportResult> {
   const seen = new Set(known);
-  const assets: Asset[] = [];
+  const folders = new Map<string, number>();
+  /** By their place in the queue, as they aren't finished in order. */
+  const came: (Came | undefined)[] = [];
   let notYet = 0;
   let moviesNotYet = 0;
   let duplicates = 0;
@@ -87,14 +93,20 @@ export async function importFiles(
   }
 
   /** The small copies, straight onto the table without being read back. */
-  const thumbnails = async (id: string, picture: CanvasImageSource, w: number, h: number) => {
-    const made = await makeSmallCopies(boxId, id, picture, w, h);
+  const thumbnails = async (
+    id: string,
+    picture: CanvasImageSource,
+    w: number,
+    h: number,
+    look?: (picture: ImageData) => void,
+  ) => {
+    const made = await makeSmallCopies(boxId, id, picture, w, h, look);
     for (const [size, thumb] of made) media.prime(id, size, thumb);
     const smallest = made.get(160);
     return smallest && URL.createObjectURL(smallest);
   };
 
-  const addPhoto = async (file: File) => {
+  const addPhoto = async (file: File): Promise<Asset | undefined> => {
     const bytes = await file.arrayBuffer();
     const hash = hex(await crypto.subtle.digest('SHA-256', bytes));
     if (seen.has(hash)) {
@@ -109,11 +121,23 @@ export async function importFiles(
     });
     const bitmap = await createImageBitmap(blob);
     const { width, height } = bitmap;
-    const taken = await whenTaken(file);
+    const written = await readWritten(file);
+    const taken = whenTaken(written, file);
     await putOriginal(boxId, `${id}.${ext}`, blob);
-    const first = await thumbnails(id, bitmap, width, height);
+    const screenshot = isScreenshot(file.name, width, height, written);
+    let look: Look | undefined;
+    const first = await thumbnails(id, bitmap, width, height, (picture) => {
+      const gray = grayOf(picture);
+      const mark = markOf(gray);
+      look = {
+        sharp: sharpness(gray),
+        ...(mark ? { mark } : {}),
+        ...(screenshot ? { screenshot } : {}),
+      };
+    });
     bitmap.close();
-    assets.push({
+    if (first) how.onPhoto?.(first);
+    return {
       id,
       type: 'image',
       path: `media/originals/${id}.${ext}`,
@@ -121,12 +145,12 @@ export async function importFiles(
       width,
       height,
       ...taken,
+      ...(look ? { look } : {}),
       contentHash: hash,
-    });
-    if (first) how.onPhoto?.(first);
+    };
   };
 
-  const addMovie = async (file: File) => {
+  const addMovie = async (file: File): Promise<Asset | undefined> => {
     // What the movie says about itself: if it isn't a kind every browser plays, it waits.
     const record = await readMovie(readerFor(file), file.size);
     if (!record || !playableNow(record)) {
@@ -153,7 +177,8 @@ export async function importFiles(
     // The file itself goes into the box as it is, written straight from the disk.
     await putOriginal(boxId, `${id}.${ext}`, file);
     const first = await thumbnails(id, still.picture, still.width, still.height);
-    assets.push({
+    if (first) how.onPhoto?.(first);
+    return {
       id,
       type: 'video',
       path: `media/originals/${id}.${ext}`,
@@ -163,14 +188,21 @@ export async function importFiles(
       durationSec: Math.round(still.durationSec * 1000) / 1000,
       ...whenFilmed(record.filmedAt, file),
       contentHash: hash,
-    });
-    if (first) how.onPhoto?.(first);
+    };
   };
 
-  const work = async ({ file, kind }: Incoming) => {
+  /** The folder a file was in, by its name and by a number: two can have the same name. */
+  const folderOf = (file: File): Pick<Came, 'folder' | 'folderNumber'> => {
+    const path = folderPath(file);
+    if (!path) return {};
+    if (!folders.has(path)) folders.set(path, folders.size);
+    return { folder: path.split('/').at(-1), folderNumber: folders.get(path) };
+  };
+
+  const work = async ({ file, kind }: Incoming, place: number) => {
     try {
-      if (kind === 'photo') await addPhoto(file);
-      else await addMovie(file);
+      const asset = await (kind === 'photo' ? addPhoto(file) : addMovie(file));
+      if (asset) came[place] = { asset, ...folderOf(file), fileYear: fileYear(asset, file) };
     } catch (err) {
       console.warn('could not add', file.name, err);
       if (kind === 'photo') notYet += 1;
@@ -183,15 +215,30 @@ export async function importFiles(
   await Promise.all(
     Array.from({ length: PARALLEL }, async () => {
       while (next < queue.length && !how.stop.aborted) {
-        const item = queue[next++] as Incoming;
-        await work(item);
+        const place = next++;
+        await work(queue[place] as Incoming, place);
         done += 1;
         how.onCount?.(done, queue.length);
       }
     }),
   );
   const ended = done < queue.length ? 'stopped' : 'finished';
-  return { assets, notYet, moviesNotYet, duplicates, ended };
+  return { came: came.filter((c) => c !== undefined), notYet, moviesNotYet, duplicates, ended };
+}
+
+/** The year the file was made: of the scan, if a scanner made it, as that is noted as its date. */
+function fileYear(taken: Taken, file: File): number | undefined {
+  const own = file.lastModified > 0 ? localTime(new Date(file.lastModified)) : undefined;
+  const made = taken.dateSource === 'file_date' ? taken.capturedAt : own;
+  return made ? Number(made.slice(0, 4)) : undefined;
+}
+
+/** The folders that dropped files were in: a browser writes them only on files from its own chooser. */
+const dropped = new WeakMap<File, string>();
+
+function folderPath(file: File): string {
+  const path = file.webkitRelativePath || dropped.get(file) || '';
+  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
 }
 
 function hex(buf: ArrayBuffer): string {
@@ -206,9 +253,11 @@ export async function filesFromDrop(items: DataTransferItemList): Promise<File[]
   const out: File[] = [];
   const visit = async (entry: FileSystemEntry): Promise<void> => {
     if (entry.isFile) {
-      out.push(
-        await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej)),
+      const file = await new Promise<File>((res, rej) =>
+        (entry as FileSystemFileEntry).file(res, rej),
       );
+      dropped.set(file, entry.fullPath);
+      out.push(file);
     } else if (entry.isDirectory) {
       const reader = (entry as FileSystemDirectoryEntry).createReader();
       for (;;) {
