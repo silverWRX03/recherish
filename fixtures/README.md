@@ -4,7 +4,7 @@ The Phase 2 exit test needs a deliberately messy folder:
 
 - `.heic` photos and HEVC `.mov` clips (as iPhones make them)
 - JPEGs with stripped EXIF, scanned prints, screenshots
-- MP3 / FLAC music
+- No music files: families don't bring music (Decided #17); themes ship their own songs
 - Home movies in old and odd formats: an interlaced 4:3 tape capture (25 fps and 30 fps), a camcorder
   AVCHD folder (`.MTS`), a home-burned DVD folder (`VIDEO_TS`), an iPhone HDR clip, a sideways phone
   video, a variable-frame-rate phone clip, and one long file (an hour or more)
