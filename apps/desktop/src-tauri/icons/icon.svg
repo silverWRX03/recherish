@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>A shoe box of photos</title>
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a36"/><stop offset="1" stop-color="#5f3a20"/></linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b98c"/><stop offset="1" stop-color="#c39b69"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d9a4"/><stop offset="1" stop-color="#eeb877"/></linearGradient>
+    <clipPath id="tile"><rect x="32" y="32" width="960" height="960" rx="210"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#wood)"/>
+    <ellipse cx="512" cy="880" rx="420" ry="70" fill="#2c1808" opacity=".38"/>
+    <path d="M190 470 L834 470 L834 560 L190 560 Z" fill="#7b5531"/>
+    <g transform="rotate(-10 380 400)"><rect x="236" y="170" width="300" height="370" rx="14" fill="#fbf6ea"/><rect x="262" y="196" width="248" height="250" fill="#6f8f86"/></g>
+    <g transform="rotate(8 610 380)"><rect x="452" y="130" width="330" height="410" rx="14" fill="#fffaf0"/><rect x="482" y="160" width="270" height="280" fill="url(#sky)"/>
+      <circle cx="586" cy="286" r="44" fill="#7a4a2b"/><path d="M516 440 q4 -104 70 -104 q66 0 70 104 Z" fill="#b85d3b"/><circle cx="676" cy="326" r="34" fill="#4d2f1c"/><path d="M622 440 q4 -76 54 -76 q50 0 54 76 Z" fill="#2f6b5e"/></g>
+    <path d="M150 520 L874 520 L838 868 Q836 884 820 884 L204 884 Q188 884 186 868 Z" fill="url(#front)"/>
+    <path d="M150 520 L874 520 L868 572 L156 572 Z" fill="#8f6539" opacity=".35"/>
+    <rect x="362" y="640" width="300" height="140" rx="10" fill="#fbf6ea"/>
+    <path d="M512 752 C 440 706 446 664 480 664 C 500 664 510 680 512 690 C 514 680 524 664 544 664 C 578 664 584 706 512 752 Z" fill="#b85d3b"/>
+  </g>
+</svg>

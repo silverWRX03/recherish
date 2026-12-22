@@ -5,7 +5,7 @@
 Spread the prints out on the family table. Flip one over to read a note or hear a real voice.
 Then watch the camera drift from childhood toward an open horizon.
 
-> **Status: building Phase 1**, the Family Table in a browser. See [`docs/phases/`](docs/phases/) and
+> **Status: building Phase 2**, Recherish as a Windows app. See [`docs/phases/`](docs/phases/) and
 > [`docs/decisions/`](docs/decisions/).
 
 ## What it does
@@ -65,7 +65,7 @@ npm run test:browser  # the table, Watch, and the UI audit gate, in headless Edg
 
 ```
 apps/
-  desktop/        The Family Table app (React + Vite; Tauri v2 shell from Phase 2)
+  desktop/        The Family Table app (React + Vite, in a Tauri 2 window)
 packages/
   schema/         project.json v1 contract (Zod)
   engine/         Deterministic clock: seekTo(seconds), camera & audio math

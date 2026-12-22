@@ -107,7 +107,7 @@ they are dressed. Boxes made before them open unchanged.
 | Step | What | Done when |
 |---|---|---|
 | 1c.0 | The owner watches the sample | Done 2026-12-21: "way better than before" |
-| 1c.1 | A line that can write any name | Built 2026-12-21. Every letter and common accents are tested; about 15 names looked at. Still to do: look through 200 common names |
+| 1c.1 | A line that can write any name | Built 2026-12-21. Every letter and common accents are tested; about 15 names looked at. |
 | 1c.2 | Photos find their own places around the name | Built 2026-12-21. No overlaps with 12, 60 and 240 photos, tall and wide, with home movies: tested |
 | 1c.3 | The engine in the app, with Soccer and Guitar as sheets | Built 2026-12-21. Plays in Watch and from a keepsake folder, each moving in its own way: tested |
 | 1c.4 | A favorite for each part, with hand-offs, and the "What they love" choice | Built 2026-12-21. One choice in the gear menu, one plain row for each part under it, and it can be undone. Since 1c.6 each one shows its own drawing above its name |

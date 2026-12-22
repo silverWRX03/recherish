@@ -36,6 +36,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 26 | They can look like themselves (2026-12-21, milestone 1c.9). Under "What they love" in the gear menu, "Make it theirs" shows who or what is drawn, on its own ground, beside two team colors for a sport (sixteen to press, or any other), a skin color wherever someone is drawn, and for a diver a one-piece or briefs (that choice was taken out again: Decided #28). Until something is chosen everyone stays the dark paper cut-out they were drawn as, so nobody is assumed to be any color. A sheet lists which of its colors are the team's and which are skin; one pure function repaints the whole sheet from that, and moves the line and the words lighter or darker when a team is the color of its own ground. Each sport keeps its own team colors; the skin color goes for all of them. Schema v1 gains one optional field for it, `theme.dress` | "One ink color, never a skin tone", the rule until now; one set of team colors for the whole box; a separate drawing for each choice; choosing an outfit from their photos by ourselves | The owner asked for team colors and skin color. A child should be able to see themselves in it, in the shirt they really wore. Lists of colors in a sheet mean every favorite after this gets it without new code. Claude chose the colors to press, the words and the suit choice; they can change after the feel check |
 | 27 | Their hair and their figure (2026-12-21, milestone 1c.12). "Make it theirs" also has "Figure" (Female, Male), "Hair" (Short, Medium, Long, Up), a hair color and, as before, a skin color. It is one child whatever they play, so these are chosen once for all of it, under the sports. Another figure brings the hair that goes with it until that is chosen too, and any hair can go with either; what they wear follows the figure (Decided #28). Hair is drawn by the engine: a sheet only says where each head is, which way its crown points and how loose hair falls in that picture, so every length works in every sport, and it streams, swings and hangs with the pose. Under a hockey helmet only longer hair shows; a swimmer wears a cap. The two figures differ a little in the shoulders and waist and in the cut of what they wear, and no more than that: the one drawn may be a small child. Men's and women's gymnastics stay two sports, so there the sport decides | Hair drawn into every picture (four lengths of every step of every stride); choosing hair again for each sport; "Boy" and "Girl", which don't fit a parent, a coach or a grandmother; figures drawn as grown-ups | The owner asked for hair length, hair color and the sex of the avatar. Claude chose the words, the colors to press and what changes along with a figure; they can change after the feel check |
 | 28 | What people wear is what their sport's rules say (2026-12-22, milestone 1c.13). A female diver or swimmer is always in a one-piece, and a male one is never in anything above the waist, so there is no suit to choose: it comes with the figure. A rulebook is read before anyone is drawn in a sport, and the test for diving holds it to this. `theme.dress.outfits` stays in schema v1, read but not used, so that a box made while there was a choice still opens | A "Suit" row in the menu that let any suit go with either figure; briefs with a top for her; asking the owner what is right when a rulebook says it | The owner: female divers aren't allowed anything but a one-piece. The US high school rules for swimming and diving say the same (NFHS 2024-25, rule 3-3-2: one piece for everyone, a male's not above the waist, a female's covering the chest). A family who lived that sport sees such a mistake at once |
+| 29 | Phase 2, Recherish as a Windows app, is approved (2026-12-22), with everything marked "Proposed in phase-2.md" below, and reading iPhone photos and movies (HEVC) is part of it (O7): it costs nothing, and the patent question stays a gray area that is noted, not blocked on. Nothing is published until the owner says so: no release and no installer to download, only builds on this PC and on GitHub's machines | Waiting for the feel check with real photos first; leaving iPhone photos out | Asked "Do you approve building the Windows app, including reading iPhone photos and movies?", the owner answered: "just keep going and use your two agents as needed" |
 
 ## Open — TV playback (start here)
 
@@ -279,7 +280,7 @@ makes a second print from the same movie. (The first part is built: Decided #22.
 - Camcorder folders (AVCHD `.MTS`) and home-burned DVD folders (`VIDEO_TS`). Copy-protected store-bought
   discs are out of scope.
 
-*Proposed in phase-2.md (2026-12-21):* working copies (H.264 and AAC, never above 1080p) only for movies
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* working copies (H.264 and AAC, never above 1080p) only for movies
 WebView2 can't play, made in the background by FFmpeg, covering every case above; movies keep their own
 frame rate, and fitting 25 fps into the TV video stays with T6.
 
@@ -301,7 +302,7 @@ Before copying, say how much space it needs in plain words; hard links (S1) help
 The keepsake folder carries only the chosen parts. (Until Phase 2 can cut them, it carries whole movies:
 Decided #22.)
 
-*Proposed in phase-2.md (2026-12-21):* before copying, add up the files and their working copies and
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* before copying, add up the files and their working copies and
 compare with the free room, keeping 2 GB spare; ask over 5 GB, stop before copying if they don't fit. The
 keepsake folder carries each movie cut to its part (milestone 2.6).
 
@@ -319,7 +320,7 @@ from the empty table and the gear menu, never the top bar.
 downloads can come in several. Add Photos takes zip files directly and unpacks them into the box, so
 nobody needs to know how to unzip.
 
-*Proposed in phase-2.md (2026-12-21):* stretch milestone 2.7.
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* stretch milestone 2.7.
 
 **G3. Google Photos (the easier one).** Pick the person, make an album that adds that person's photos
 automatically, then "Download all" from the album menu on the website: one zip. To check: that it works
@@ -339,7 +340,7 @@ iPhone, open the person, select all, add to a new album; then on the PC, open th
 instead of showing two prints; the print could come alive for a moment when the camera arrives. The theme
 decides. It's real footage, never generated.
 
-*Proposed in phase-2.md (2026-12-21):* until then, the photo goes on the table and its little movie is
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* until then, the photo goes on the table and its little movie is
 left out, instead of two prints.
 
 **G6. Duplicates.** Pulling from Google, iCloud and old folders brings the same photo two or three times.
@@ -368,7 +369,7 @@ give you that. Decide before accepting the first outside pull request.
 
 **L4. FFmpeg's source.** The repo is public, so anything published with FFmpeg inside it, even a test
 installer, must come with the source of FFmpeg and every library built into it (GPLv3, section 6).
-*Proposed in phase-2.md (2026-12-21):* build our own FFmpeg on GitHub from pinned, checked sources with
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* build our own FFmpeg on GitHub from pinned, checked sources with
 only the libraries Recherish needs (x264, zimg, dav1d), and publish it in the repo's Releases with those
 sources and the build script beside it.
 
@@ -400,25 +401,25 @@ sources and the build script beside it.
 
 **O7. HEIC decoding path.** HEIC files sit on many PCs. Options: FFmpeg's HEIF support, libheif (LGPL), or Windows' own image codecs (which depend on installed Store extensions). HEVC patent licensing is a gray area for open-source distribution; note it, don't block on it.
 
-*Proposed in phase-2.md (2026-12-21):* FFmpeg makes a full-size JPEG working copy, if a first test in
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* FFmpeg makes a full-size JPEG working copy, if a first test in
 milestone 2.4 shows it puts iPhone tiled photos together whole, upright and in the right colors;
-otherwise libheif (LGPL). The patent note is for the owner to accept.
+otherwise libheif (LGPL). The owner accepted the patent note.
 
 **O8. Beat detection.** aubio (GPLv3) is now allowed, or write a small onset/tempo detector in Rust on PCM decoded by the FFmpeg sidecar. Pick whichever gives steadier results on real music.
 
-*Proposed in phase-2.md (2026-12-21):* not in Phase 2. Families bring no music (Decided #17), so beats
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* not in Phase 2. Families bring no music (Decided #17), so beats
 are found once per bundled song when a theme is made. When music arrives: our own small finder in Rust
 first, aubio as the fallback.
 
 **O9. Schema in Rust.** Proposal: generate JSON Schema from Zod, commit it, validate in Rust with a JSON Schema crate; CI fails if the generated file is stale.
 
-*Proposed in phase-2.md (2026-12-21):* Rust checks every write against the committed JSON Schema
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* Rust checks every write against the committed JSON Schema
 (`jsonschema` crate, MIT); the links between parts stay checked in TypeScript, which makes every change
 in Phase 2, until Phase 5.
 
 **O10. Where the auto-builder runs.** Proposal: TypeScript (`packages/autobuilder`) — pure, testable in the Phase 1 browser prototype with mock data, no Rust round-trip.
 
-*Proposed in phase-2.md (2026-12-21):* TypeScript, as it already is.
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* TypeScript, as it already is.
 
 ## Open — keeping projects safe (blocks Phase 2)
 
@@ -427,7 +428,7 @@ gives a real copy at no extra disk space; deleting the source doesn't remove it 
 editing the source in place in another app would change the project's copy too. Default: plain copy, with
 hard links as a space saver.
 
-*Proposed in phase-2.md (2026-12-21):* plain copy only; hard links parked, because a photo editor saving
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* plain copy only; hard links parked, because a photo editor saving
 over the original would change the box too.
 
 **S2. Precious vs. rebuildable files.** Precious: `project.json`, voice recordings, copied originals.
@@ -435,7 +436,7 @@ Rebuildable: thumbnails, video proxies, beat maps. Proposal: rebuildable files l
 (`%LOCALAPPDATA%\Recherish\cache\<projectId>`), not in the project folder, so they never get synced or
 backed up and can be deleted to free space.
 
-*Proposed in phase-2.md (2026-12-21):* as proposed: the box folder holds `project.json`, its backups and
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* as proposed: the box folder holds `project.json`, its backups and
 the originals; everything else goes in the cache, which sits in the app's own data folder
 (`%LOCALAPPDATA%\<the app's id>\cache`), because `%LOCALAPPDATA%\Recherish` is where the installer puts
 the app.
@@ -444,26 +445,26 @@ the app.
 OneDrive. A project there means `project.json` syncing while it's being edited, and possible conflict
 copies. Options: default to `%USERPROFILE%\Recherish`, or allow OneDrive with safe saves (S7).
 
-*Proposed in phase-2.md (2026-12-21):* `%USERPROFILE%\Recherish\<name>`, one folder per box, named from
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* `%USERPROFILE%\Recherish\<name>`, one folder per box, named from
 the lid when made and never renamed. Another drive can be chosen in Settings → Advanced (milestone 2.1).
 
 **S4. Cloud-only files.** In OneDrive-backed folders, many files are placeholders; reading them (even just
 the date) downloads them. Adding a large folder could pull tens of GB. The importer must detect
 placeholders before opening them and ask first, in plain words.
 
-*Proposed in phase-2.md (2026-12-21):* read Windows' file attributes first (never downloads), then ask
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* read Windows' file attributes first (never downloads), then ask
 once with the size; Google Drive for desktop checked in milestone 2.3.
 
 **S7. Safe saves.** Write `project.json` to a temp file and rename it into place, so a crash or a sync
 client never sees half a file. Keep a few rolling backups, since a parent can't repair a broken file by hand.
 
-*Proposed in phase-2.md (2026-12-21):* as proposed, plus 20 rolling backups in the box's `backups`
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* as proposed, plus 20 rolling backups in the box's `backups`
 folder, the newest good one opened if the file is damaged, and one window at a time.
 
 **S8. Moving a project to another PC** (a sibling adding notes, a new laptop). With copy-in, the project
 folder is self-contained: copy it to a USB stick and open it.
 
-*Proposed in phase-2.md (2026-12-21):* dropping a box folder on the Boxes screen copies it in; a box
+*Decided 2026-12-22 (#29), as proposed in phase-2.md:* dropping a box folder on the Boxes screen copies it in; a box
 already there arrives as a second box, never overwritten.
 
 ## Open — blocks Phase 4

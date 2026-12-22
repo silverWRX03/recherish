@@ -1,6 +1,6 @@
 # Where Recherish stands
 
-Checked against the repo, GitHub and test runs on **2026-12-21**. This page goes stale: before relying on
+Checked against the repo, GitHub and test runs on **2026-12-22**. This page goes stale: before relying on
 any line, check it again with the commands at the end. If this page and the repo disagree, the repo wins;
 fix this page.
 
@@ -12,9 +12,10 @@ line, drawn by what they love, that turns out to have written their name. 1c.1 t
 1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are merged too (PR #8). On 2026-12-22 these were
 merged: 1.9 "Ready for real photos" (`docs/phases/phase-1.md`, PR #9); four more sports, team colors and skin
 color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, wrestling and a round of polish
-(1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). In review: suits by
-the rules of the sport (1c.13). After it: the owner's feel check with real photos and home movies. The Phase 2 plan is merged as a document and waits for the owner's approval
-(`docs/phases/phase-2.md`).
+(1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). So were suits by
+the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
+(Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, first. The owner's
+feel check with real photos and home movies is still to come, and can happen in the app.
 
 ## Done
 
@@ -34,12 +35,13 @@ the rules of the sport (1c.13). After it: the owner's feel check with real photo
 | 1c.8 Diving, men's gymnastics, volleyball and hockey; 1c.9 team colors, skin color and a diver's suit (Decided #26) | `main`, PR #10 (merge `a107eb0`) | Merged 2026-12-22; CI passed. Locally: 225 unit tests and 39 browser tests pass |
 | 1c.10 Track, golf, tennis and wrestling; 1c.11 polish: openings, photos that stand out, the runner going by between photos, each sport's colors under its own name | `main`, PR #11 (merge `5dbcc48`) | Merged 2026-12-22; CI passed. Locally: 257 unit tests and 39 browser tests pass |
 | 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | `main`, PR #12 (merge `a378fe7`) | Merged 2026-12-22; CI passed. Locally: 281 unit tests and 41 browser tests pass |
-| 1c.13 Suits by the rules of the sport: the suit goes with the figure (Decided #28) | Branch `phase-1c-real-uniforms`, PR #13 | In review. Locally: 281 unit tests pass |
-| The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
+| 1c.13 Suits by the rules of the sport: the suit goes with the figure (Decided #28) | `main`, PR #13 (merge `a1a8360`) | Merged 2026-12-22; CI passed |
+| The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-Nothing. Phase 2 needs the owner's yes.
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. 2.0 is on branch `phase-2.0-window`. The libraries for
+2.1 (`crates/boxes`) and 2.3 (`crates/indexer`) are being written beside it, on branches of their own.
 
 ## Waiting on the owner
 
@@ -57,25 +59,24 @@ Nothing. Phase 2 needs the owner's yes.
      are turned away until Phase 2.
 2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
-3. **Approving the Phase 2 plan** (`docs/phases/phase-2.md`). No Tauri, Rust or FFmpeg work before that.
-   Two things in it are the owner's: whether to read iPhone photos and movies (HEVC patents, a gray area
-   that costs nothing), and a few iPhone test files of things, not people, to keep in the repo under CC0.
+3. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
+   for 2.4.
 
 ## The plan, in order
 
-1. Merge 1c.13.
-2. Look through the keepsake on a plain laptop, and the line's lettering for 200 common names (1c.1).
+1. Phase 2 in order: 2.0, 2.1, and so on.
+2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
-4. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
-   build it, milestone 2.0 first, with a new prompt in `docs/prompts/next-session.md`.
-5. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
+4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
    before Phase 4. It fits right after milestone 2.2, when we have our own FFmpeg to make the test videos.
-6. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
+5. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
    the longest.
 
 ## Rough edges we know about
 
+- The browser tests' stand-in movies are recorded in the page. Once, on a PC also busy with two Rust builds,
+  that recording never finished and `movies.spec.ts` gave up waiting; it passed on its own twice after.
 - A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what
   makes the finish the slowest part, are in `phase-1c.md`, "The hard parts". Try it on a plain laptop.
 - Photos are left out one at a time. In a real folder with a hundred screenshots that is slow; see how it

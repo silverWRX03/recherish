@@ -7,7 +7,7 @@
 .boxes-screen {
   position: relative;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   /* The room beyond the far edge of the table. */
   background: #1a110a;
   --ink-board: #2b2016;
