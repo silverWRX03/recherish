@@ -82,6 +82,33 @@ test('a favorite is chosen in the menu, and the keepsake is drawn by it', async 
   expect(problems).toEqual([]);
 });
 
+test('jumping away while the runner goes by leaves nothing of it behind', async ({ page }) => {
+  await openStandInBox(page, 24);
+  await choose(page, 'Hockey');
+  const duration = await watch(page);
+  const near = page.locator('.show-close .show-runner');
+  const gaps = await page.evaluate(() => {
+    const holds = window.__recherishWatch?.holds ?? [];
+    return holds.slice(1).map((b, i) => {
+      const a = holds[i] as (typeof holds)[number];
+      return (a.start + a.dur + b.start) / 2;
+    });
+  });
+  const seen = () =>
+    near.evaluateAll(
+      (all) => all.filter((e) => getComputedStyle(e).visibility === 'visible').length,
+    );
+  let by = 0;
+  for (const t of gaps) {
+    await seek(page, t);
+    if (!(await seen())) continue;
+    by++;
+    await seek(page, duration - 1);
+    expect(await seen(), `after ${t.toFixed(1)} s`).toBe(0);
+  }
+  expect(by).toBeGreaterThan(1);
+});
+
 test('each part of the life can have its own, and it can all be undone', async ({ page }) => {
   await openStandInBox(page, 40);
   await choose(page, 'Soccer');
