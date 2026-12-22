@@ -110,18 +110,29 @@ function amongTheOthers(prints: Node[], taken: (n: Node) => string | undefined):
 /**
  * The years written with the name, only where people write them so: on an anniversary, and on a
  * memorial. Under a graduate's name, two years and a dash read like a headstone. For the same
- * reason a memorial has them only when the birthday is known: the year of someone's first photo
- * would be read as the year they were born.
+ * reason a memorial has them only when the family wrote both days on the lid: the year of someone's
+ * first photo would be read as the year they were born, and that of the newest as the year they died.
  */
 export function yearsOf(project: Project): string | undefined {
-  const { occasion, birthday } = project.meta;
-  if (occasion !== 'anniversary' && !(occasion === 'memorial' && birthday)) return undefined;
+  const { occasion, birthday, until } = project.meta;
+  if (occasion !== 'anniversary' && occasion !== 'memorial') return undefined;
   const span = yearSpan(project);
-  return span ? `${span[0]} – ${span[1]}` : undefined;
+  if (span) return `${span[0]} – ${span[1]}`;
+  // A life within one year.
+  return occasion === 'memorial' && birthday && until && until >= birthday
+    ? sameYear(birthday, until)
+    : undefined;
 }
 
-/** The first and last year of the story, when it spans more than one. */
+const sameYear = (a: string, b: string) =>
+  a.slice(0, 4) === b.slice(0, 4) ? a.slice(0, 4) : undefined;
+
+/**
+ * The first and last year of the story, when it spans more than one: from the day it is told from, when that
+ * is on the lid, to its newest photo. A life that has ended has only the years the family wrote.
+ */
 export function yearSpan(project: Project): [string, string] | undefined {
+  const { occasion, birthday, since, until } = project.meta;
   // Only what is in the story counts: a photo left out has no say in its years.
   const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
   const years = project.assets
@@ -129,7 +140,16 @@ export function yearSpan(project: Project): [string, string] | undefined {
     .map((a) => takenAt(a)?.slice(0, 4))
     .filter((y): y is string => Boolean(y))
     .sort();
-  const first = project.meta.birthday?.slice(0, 4) ?? years[0];
-  const last = years[years.length - 1];
-  return first && last && first !== last ? [first, last] : undefined;
+  const [oldest, newest] = [years[0], years[years.length - 1]];
+  const [from, to] = {
+    memorial: [birthday, until],
+    anniversary: [since ?? oldest, newest],
+    retirement: [since ?? birthday ?? oldest, newest],
+    family_trip: [oldest, newest],
+    graduation: [birthday ?? oldest, newest],
+    birthday: [birthday ?? oldest, newest],
+    custom: [birthday ?? oldest, newest],
+  }[occasion];
+  const [first, last] = [from?.slice(0, 4), to?.slice(0, 4)];
+  return first && last && first < last ? [first, last] : undefined;
 }

@@ -366,9 +366,22 @@ describe('a keepsake drawn as one line', () => {
         expect(foot?.when).toMatch(/^\d{4}$/);
       } else {
         expect(foot?.name).toBe('Emma');
-        expect(foot?.when).toMatch(/^Age \d+$/);
+        expect(foot?.when).toMatch(/^(Newborn|1 month|([2-9]|1[01]) months|Age [1-9]\d*)$/);
       }
     }
     expect(before).toBeGreaterThan(0);
+  });
+
+  it('counts nobody older than they became, and nobody’s age among a couple’s photos', () => {
+    const box = lineBox(['Emma'], 60, { favorite: 'soccer' });
+    const under = (meta: Partial<Project['meta']>) => {
+      const { line } = lay({ ...box, meta: { ...box.meta, ...meta } });
+      return line.feet.map(([, foot]) => foot);
+    };
+    const after = under({ occasion: 'memorial', until: '2020-05-13' });
+    expect(after).toContainEqual({ name: '', when: '2023' });
+    expect(after.map((f) => f.when)).toContain('Age 11');
+    expect(after.map((f) => f.when)).not.toContain('Age 13');
+    for (const f of under({ occasion: 'anniversary' })) expect(f.when).toMatch(/^(\d{4})?$/);
   });
 });

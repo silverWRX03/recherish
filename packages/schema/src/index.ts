@@ -43,6 +43,10 @@ export interface NewBoxInput {
   subjects: string[];
   occasion: Occasion;
   birthday?: string;
+  /** Their wedding day, or their first day at work. */
+  since?: string;
+  /** On a memorial, the day they died. */
+  until?: string;
   /** The keepsake's look; the Family Table when not given. */
   theme?: { themeId: string; themeVersion: string };
   /** ISO time; passed in so creating a box stays deterministic in tests. */
@@ -60,6 +64,8 @@ export function createProject(input: NewBoxInput): Project {
       title: titleFor(names),
       subjects: names,
       ...(input.birthday ? { birthday: input.birthday } : {}),
+      ...(input.since ? { since: input.since } : {}),
+      ...(input.until ? { until: input.until } : {}),
       occasion: input.occasion,
       createdAt: input.now,
       updatedAt: input.now,

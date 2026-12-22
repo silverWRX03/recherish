@@ -1,6 +1,7 @@
 /**
- * The lid of a box: who it is for, what the day is, and their birthday. A new box starts here, and
- * clicking the name on the table opens the lid again.
+ * The lid of a box: who it is for, what the day is, and the one date the story is told from: a birthday, a
+ * wedding day, a first day at work. A new box starts here, and clicking the name on the table opens the lid
+ * again.
  */
 import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
@@ -18,6 +19,25 @@ const OCCASIONS: { id: Occasion; label: string }[] = [
   { id: 'family_trip', label: 'Family trip' },
   { id: 'custom', label: 'Something else' },
 ];
+
+/**
+ * The day the lid asks for. For a trip it asks for none: the photos know which days it was.
+ */
+type Asked = 'birthday' | 'wedding' | 'work';
+const ASKS: Record<Occasion, Asked | undefined> = {
+  graduation: 'birthday',
+  birthday: 'birthday',
+  anniversary: 'wedding',
+  retirement: 'work',
+  memorial: 'birthday',
+  family_trip: undefined,
+  custom: 'birthday',
+};
+const DAYS: Record<Asked, { label: string; hint: string }> = {
+  birthday: { label: 'Their birthday', hint: 'if you like' },
+  wedding: { label: 'Their wedding day', hint: 'if you like' },
+  work: { label: 'Their first day', hint: 'at work, if you like' },
+};
 
 /** What the person is being asked about throwing the box away, and what becomes of it. */
 type Throwing = 'to the bin' | 'past the bin' | 'for good';
@@ -49,8 +69,19 @@ export function Lid({
   onThrowAway?: (forGood: boolean) => Promise<boolean>;
 }) {
   const [who, setWho] = useState(written ? joinNames(written.subjects) : '');
-  const [birthday, setBirthday] = useState(written?.birthday ?? '');
   const [occasion, setOccasion] = useState<Occasion>(written?.occasion ?? 'graduation');
+  // Each day keeps to its own words: choosing another occasion never makes a wedding day of a birthday, and
+  // one that isn't asked for just now is still there when they come back to it.
+  const [days, setDays] = useState<Record<Asked | 'died', string>>(() => {
+    const since = written?.since ?? '';
+    return {
+      birthday: written?.birthday ?? '',
+      wedding: written?.occasion === 'retirement' ? '' : since,
+      work: written?.occasion === 'anniversary' ? '' : since,
+      died: written?.until ?? '',
+    };
+  });
+  const asked = ASKS[occasion];
   const [busy, setBusy] = useState(false);
   // In the app a box goes to the Recycle Bin, where it can be had back. A browser has none.
   const first: Throwing = keptOnPC ? 'to the bin' : 'for good';
@@ -65,7 +96,15 @@ export function Lid({
     if (!names.length || busy) return;
     setBusy(true);
     try {
-      await onDone({ subjects: names, occasion, ...(birthday ? { birthday } : {}) });
+      const { birthday, wedding, work, died } = days;
+      const since = asked === 'wedding' ? wedding : asked === 'work' ? work : wedding || work;
+      await onDone({
+        subjects: names,
+        occasion,
+        ...(birthday ? { birthday } : {}),
+        ...(since ? { since } : {}),
+        ...(died ? { until: died } : {}),
+      });
     } catch (err) {
       // They have been told, and the lid is still in their hands.
       console.error(err);
@@ -178,19 +217,27 @@ export function Lid({
             ))}
           </fieldset>
         </div>
-        <div className="lid-row">
-          <label className="lid-label" htmlFor="lid-birthday">
-            Their birthday
-          </label>
-          <input
-            id="lid-birthday"
-            className="lid-date"
-            type="date"
-            value={birthday}
-            max={localDay(new Date())}
-            onChange={(e) => setBirthday(e.target.value)}
-          />
-          <span className="lid-hint">if you like</span>
+        <div className="lid-days">
+          {asked ? (
+            <DayLine
+              key={asked}
+              id={`lid-${asked}`}
+              {...DAYS[asked]}
+              day={days[asked]}
+              onDay={(day) => setDays({ ...days, [asked]: day })}
+            />
+          ) : null}
+          {occasion === 'memorial' ? (
+            <DayLine
+              id="lid-died"
+              label="The day they died"
+              hint={
+                days.died && days.died < days.birthday ? 'before their birthday' : 'if you like'
+              }
+              day={days.died}
+              onDay={(died) => setDays({ ...days, died })}
+            />
+          ) : null}
         </div>
         <div className="lid-actions">
           {onThrowAway ? (
@@ -210,6 +257,35 @@ export function Lid({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** One date on the lid, with a word beside it. */
+function DayLine(line: {
+  id: string;
+  label: string;
+  hint: string;
+  day: string;
+  onDay: (day: string) => void;
+}) {
+  return (
+    <div className="lid-row">
+      <label className="lid-label" htmlFor={line.id}>
+        {line.label}
+      </label>
+      <input
+        id={line.id}
+        className="lid-date"
+        type="date"
+        value={line.day}
+        max={localDay(new Date())}
+        aria-describedby={`${line.id}-hint`}
+        onChange={(e) => line.onDay(e.target.value)}
+      />
+      <span id={`${line.id}-hint`} className="lid-hint">
+        {line.hint}
+      </span>
     </div>
   );
 }

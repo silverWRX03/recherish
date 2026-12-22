@@ -34,6 +34,7 @@ import {
   type Transform,
   takenAt,
 } from '@recherish/schema';
+import { ageUnder } from './ages.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import type { Keepsake } from './layout.ts';
@@ -268,7 +269,8 @@ function subtitleOf(chapter: Chapter, story: Project, fav: Favorite, index: numb
   const years = [chapter.startDate?.slice(0, 4), chapter.endDate?.slice(0, 4)].filter(Boolean);
   const span = years.length === 2 && years[0] !== years[1] ? years.join(' – ') : (years[0] ?? '');
   const told = story.chapters.length > 1 ? fav.titles.lead.replace('{n}', String(index + 1)) : '';
-  const under = own || span;
+  // "The 1980s" has said it already.
+  const under = own || (/\d{4}/.test(chapter.title) ? '' : span);
   return under ? `${told}${under}` : told.replace(/[\s·]+$/, '');
 }
 
@@ -1591,18 +1593,11 @@ function drawingsFor(
 function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const name = revealWord(story);
-  const born = story.meta.birthday;
   return nodes.flatMap((n): LinePlan['feet'] => {
     if (n.kind === 'note') return [];
     const when = takenAt(assets.get(n.assetId) ?? { dateSource: 'unknown' })?.slice(0, 10);
     if (!when) return [[n.id, { name, when: '' }]];
-    let age = -1;
-    if (born) {
-      age = Number(when.slice(0, 4)) - Number(born.slice(0, 4));
-      if (when.slice(5) < born.slice(5)) age -= 1;
-    }
-    // A photo from before they were born isn't of them: only its year goes under it.
-    if (born && age < 0) return [[n.id, { name: '', when: when.slice(0, 4) }]];
-    return [[n.id, { name, when: age >= 0 && age < 110 ? `Age ${age}` : when.slice(0, 4) }]];
+    const under = ageUnder(story.meta, when);
+    return [[n.id, { name: under.of ? name : '', when: under.when }]];
   });
 }
