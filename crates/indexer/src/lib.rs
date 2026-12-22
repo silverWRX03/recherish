@@ -29,7 +29,7 @@ mod windows;
 
 pub use add::{
     Adding, Asset, AssetType, Ended, Helper, ImportResult, NoHelper, Places, Progress, Step, Still,
-    TurnedAway, Why,
+    TurnedAway, Why, copies_again,
 };
 pub use dates::{Clock, DateSource, Taken, date_from_name};
 pub use kinds::Kind;

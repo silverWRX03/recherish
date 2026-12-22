@@ -62,7 +62,7 @@ export async function makeAgain(boxId: string, asset: Asset): Promise<Map<ThumbS
 }
 
 export interface Still {
-  picture: CanvasImageSource;
+  picture: OffscreenCanvas;
   width: number;
   height: number;
   durationSec: number;

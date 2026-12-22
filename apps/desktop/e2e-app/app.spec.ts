@@ -14,7 +14,7 @@ test('it opens on the boxes, in plain words, with nothing wrong inside', async (
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
-  await newBox(page, 'Emma', 6);
+  await newBox(page, pc, 'Emma', 6);
   await expect(page.locator('.topbar > *')).toHaveCount(2);
   expect(await page.locator('.topbar-bar').evaluate((e) => e.children.length)).toBeLessThan(6);
   expect(await surfaceText(page)).not.toMatch(BANNED);
@@ -23,7 +23,7 @@ test('it opens on the boxes, in plain words, with nothing wrong inside', async (
 
 test('a box is there again the next time, and plays', async ({ pc }) => {
   let page = await pc.open();
-  await newBox(page, 'Emma', 9);
+  await newBox(page, pc, 'Emma', 9);
   await expect.poll(() => drawn(page)).toBe(9);
   await pc.close();
 
@@ -83,7 +83,7 @@ test.describe('in sight', () => {
       page.evaluate(
         () => [innerWidth, innerHeight].join() === [screen.width, screen.height].join(),
       );
-    await newBox(page, 'Emma', 6);
+    await newBox(page, pc, 'Emma', 6);
     expect(await room()).toBe(false);
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();

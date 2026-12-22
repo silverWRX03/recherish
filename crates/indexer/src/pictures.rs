@@ -55,6 +55,17 @@ pub struct Picture {
     pub profile: Option<Vec<u8>>,
 }
 
+impl Picture {
+    /// One that comes as a JPEG in ordinary colors.
+    pub fn from_jpeg(bytes: &[u8]) -> Option<Self> {
+        let image = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg).ok()?;
+        Some(Picture {
+            image,
+            profile: None,
+        })
+    }
+}
+
 /// An open photo: 8 bits, in color or gray, and not yet turned upright.
 pub(crate) struct Open<'g> {
     image: DynamicImage,

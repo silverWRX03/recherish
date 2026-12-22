@@ -2,32 +2,12 @@
  * Boxes as folders on the PC (Phase 2, milestone 2.1): what a family makes is in a folder of its own,
  * saved safely, and still there whatever happens to the rest.
  */
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText, visiblePoint } from '../e2e/helpers.ts';
-import { drawn, newBox, openBox, test } from './app.ts';
+import { drawn, files, newBox, openBox, read, test } from './app.ts';
 import { madeUpMovie } from './photos.ts';
-
-interface BoxFile {
-  projectId: string;
-  meta: { subjects: string[]; updatedAt: string };
-  assets: { id: string; path: string; contentHash: string }[];
-  nodes: { back?: { note?: string } }[];
-}
-
-const read = (folder: string) =>
-  JSON.parse(readFileSync(join(folder, 'project.json'), 'utf8')) as BoxFile;
-const files = (...path: string[]) => (existsSync(join(...path)) ? readdirSync(join(...path)) : []);
 
 /** Turns the photo in front over and writes on its back. */
 async function writeOnABack(page: Page, words: string): Promise<void> {
@@ -38,7 +18,7 @@ async function writeOnABack(page: Page, words: string): Promise<void> {
 
 test('a box is a folder with everything in it, saved before the window closes', async ({ pc }) => {
   const page = await pc.open();
-  await newBox(page, 'Emma', 6);
+  await newBox(page, pc, 'Emma', 6);
   await writeOnABack(page, 'The lake, that first summer.');
   // Closed at once: the last words must be there all the same.
   await pc.close();
@@ -60,7 +40,7 @@ test('a box is a folder with everything in it, saved before the window closes', 
 test('a damaged box opens as it was a little while ago, and nothing is thrown out', async ({
   pc,
 }) => {
-  await newBox(await pc.open(), 'Emma', 3);
+  await newBox(await pc.open(), pc, 'Emma', 3);
   await pc.close();
   const folder = join(pc.home, 'Recherish', 'Emma');
   const good = readFileSync(join(folder, 'project.json'), 'utf8');
@@ -81,7 +61,7 @@ test('a damaged box opens as it was a little while ago, and nothing is thrown ou
 
 test('small copies that are gone are made again, for photos and movies', async ({ pc }) => {
   let page = await pc.open();
-  await newBox(page, 'Emma', 4, [await madeUpMovie()]);
+  await newBox(page, pc, 'Emma', 4, [await madeUpMovie()]);
   await expect(page.locator('.print--video')).toHaveCount(1);
   const { projectId } = read(join(pc.home, 'Recherish', 'Emma'));
   const cache = join(pc.home, 'cache', projectId);
@@ -98,7 +78,7 @@ test('small copies that are gone are made again, for photos and movies', async (
 test('a home movie plays from its folder, and can be jumped far into', async ({ pc }) => {
   const page = await pc.open();
   const movie = await madeUpMovie();
-  await newBox(page, 'Emma', 2, [movie]);
+  await newBox(page, pc, 'Emma', 2, [movie]);
   const { id, x, y } = await visiblePoint(page, page.locator('.print--video'));
   await page.mouse.click(x, y);
   const video = page.locator(`[data-node-id="${id}"] video`);
@@ -123,7 +103,7 @@ test('a home movie plays from its folder, and can be jumped far into', async ({ 
 
 test('the page gets files from the boxes and from nowhere else', async ({ pc }) => {
   const page = await pc.open();
-  await newBox(page, 'Emma', 1);
+  await newBox(page, pc, 'Emma', 1);
   const { projectId, assets } = read(join(pc.home, 'Recherish', 'Emma'));
   const photo = assets[0]?.path.split('/').at(-1);
   const answers = await page.evaluate(
@@ -136,14 +116,16 @@ test('the page gets files from the boxes and from nowhere else', async ({ pc }) 
       `${projectId}/original/C:%5CWindows%5Cwin.ini`,
       `../../Windows/win.ini`,
       `${projectId}/backups/${photo}`,
+      'arriving/0',
+      'arriving/..%2f..%2fproject.json',
     ],
   );
-  expect(answers).toEqual([200, 404, 404, 404, 404, 404]);
+  expect(answers).toEqual([200, 404, 404, 404, 404, 404, 404, 404]);
 });
 
 test('a box thrown away goes to the bin, whole', async ({ pc }) => {
   const page = await pc.open();
-  await newBox(page, 'Emma', 2);
+  await newBox(page, pc, 'Emma', 2);
   await page.getByRole('button', { name: 'For Emma' }).click();
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('It goes to the Recycle Bin. Your own files stay.')).toBeVisible();
@@ -157,7 +139,7 @@ test('a box thrown away goes to the bin, whole', async ({ pc }) => {
 
 test('when the bin can’t take a box, it asks again before it is gone for good', async ({ pc }) => {
   const page = await pc.open();
-  await newBox(page, 'Emma', 1);
+  await newBox(page, pc, 'Emma', 1);
   // A file where the bin should be: it can take nothing.
   writeFileSync(join(pc.home, 'bin'), '');
   await page.getByRole('button', { name: 'For Emma' }).click();
@@ -173,17 +155,17 @@ test('when the bin can’t take a box, it asks again before it is gone for good'
 test('boxes can be kept in another folder, and the first ones still open', async ({ pc }) => {
   const other = join(pc.home, 'Big drive');
   mkdirSync(other, { recursive: true });
-  pc.picks(other);
   let page = await pc.open();
-  await newBox(page, 'Emma', 1);
+  await newBox(page, pc, 'Emma', 1);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.locator('.menu-path')).toHaveText(join(pc.home, 'Recherish'));
+  pc.picks(other);
   await page.getByRole('button', { name: 'Change' }).click();
   await expect(page.locator('.menu-path')).toHaveText(join(other, 'Recherish'));
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Boxes' }).click();
-  await newBox(page, 'Sam', 1);
+  await newBox(page, pc, 'Sam', 1);
   await pc.close();
   expect(files(other, 'Recherish').sort()).toEqual(['Sam', 'cache']);
   expect(files(pc.home, 'Recherish')).toEqual(['Emma']);
@@ -199,7 +181,7 @@ test('boxes can be kept in another folder, and the first ones still open', async
 test('a box renamed in Explorer still opens, and a copy of it is a box of its own', async ({
   pc,
 }) => {
-  await newBox(await pc.open(), 'Emma', 1);
+  await newBox(await pc.open(), pc, 'Emma', 1);
   await pc.close();
   const shelf = join(pc.home, 'Recherish');
   renameSync(join(shelf, 'Emma'), join(shelf, 'Emma, for June'));
@@ -217,7 +199,7 @@ test('a box renamed in Explorer still opens, and a copy of it is a box of its ow
 
 test('boxes from before they were folders move into folders by themselves', async ({ pc }) => {
   const first = await pc.open();
-  await newBox(first, 'Emma', 2);
+  await newBox(first, pc, 'Emma', 2);
   const folder = join(pc.home, 'Recherish', 'Emma');
   const { projectId, assets } = read(folder);
   // Put back as milestone 2.0 kept them: in the window's own storage, with no folder.

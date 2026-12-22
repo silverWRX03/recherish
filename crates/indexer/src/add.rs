@@ -25,6 +25,8 @@ use crate::movie::{MovieRecord, playable_now, read_movie};
 use crate::pictures::{Open, Picture, open};
 use crate::room::Disk;
 
+/// How much memory open pictures may take between them.
+const MEMORY: u64 = 1 << 30;
 /// What a movie's still is taken to need.
 const STILL_NEEDS: u64 = 64 * 1024 * 1024;
 
@@ -252,7 +254,7 @@ impl<'a> Adding<'a> {
             clock: Clock::here(),
             // One is left for the table, so prints can be moved while more land.
             threads: cores.saturating_sub(1).max(1),
-            memory: 1 << 30,
+            memory: MEMORY,
             leave_out_live_movies: false,
         }
     }
@@ -488,6 +490,26 @@ impl<'a> Adding<'a> {
             working_copy,
         })
     }
+}
+
+/// Makes the small copies of a photo in the box again, when they are gone (S2). `name` is its file in
+/// `originals`, and its small copies are named after it.
+pub fn copies_again(
+    places: &Places,
+    name: &str,
+    helper: &dyn Helper,
+    disk: &dyn Disk,
+) -> io::Result<()> {
+    let cant = |why: Why| io::Error::other(format!("{name}: {why:?}"));
+    let id = Path::new(name).file_stem().unwrap_or_default();
+    let gate = Gate::new(MEMORY);
+    let photo = open(&places.originals.join(name), &gate, helper).map_err(cant)?;
+    let copies = photo.copies(&id.to_string_lossy()).map_err(cant)?;
+    std::fs::create_dir_all(&places.cache)?;
+    for (name, bytes) in &copies.files {
+        write_whole(bytes, &places.cache.join(name), disk)?;
+    }
+    Ok(())
 }
 
 /// Small copies whose photo isn't in the box yet. Dropped before it is, they go too.

@@ -1,8 +1,9 @@
 import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { letGo, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
-import { type BoxSummary, smallCopy } from '../app/storage.ts';
+import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
@@ -89,7 +90,7 @@ function useViewport() {
 const NEW = '\u0000new';
 
 export function BoxesScreen() {
-  const { boxes, refreshBoxes, openBox, newBox, light } = useApp();
+  const { boxes, refreshBoxes, openBox, newBox, bringing, bringIn, light } = useApp();
   const [lidOpen, setLidOpen] = useState(false);
   const closeLid = useCallback(() => setLidOpen(false), []);
   const [opening, setOpening] = useState<string | null>(null);
@@ -102,6 +103,17 @@ export function BoxesScreen() {
     void refreshBoxes();
   }, [refreshBoxes]);
   useEffect(() => () => clearTimeout(openTimer.current), []);
+
+  // A box folder from a stick or another PC, dropped on the shelf (S8).
+  const [dropping, setDropping] = useState(false);
+  const away = lidOpen || bringing || opening !== null;
+  useEffect(() => {
+    if (!keptOnPC) return;
+    return onDrag(({ over, held }) => {
+      setDropping(over && !away);
+      if (held !== undefined) void (away ? letGo(held) : bringIn(held));
+    });
+  }, [away, bringIn]);
 
   const layout = useMemo(() => arrange([...boxes.map((b) => b.id), NEW]), [boxes]);
   // As large as the window allows, smaller when there are more boxes than fit.
@@ -200,6 +212,12 @@ export function BoxesScreen() {
       <div className="desk-far" />
       <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       <h1 className="boxes-heading">Your boxes</h1>
+      {dropping ? <div className="drop-glow">Drop a box here</div> : null}
+      {bringing ? (
+        <div className="incoming" role="status">
+          <p className="incoming-line">Copying the box…</p>
+        </div>
+      ) : null}
       {lidOpen ? (
         <Lid color={NEW_BOX_COLOR.lid} done="Open box" onDone={newBox} onCancel={closeLid} />
       ) : null}

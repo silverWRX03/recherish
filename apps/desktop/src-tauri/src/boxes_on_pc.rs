@@ -14,12 +14,9 @@ use boxes::{Bin, BoxId, BoxSummary, Error, Incoming, Library, OffsetDateTime, Re
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
 
+use crate::choosing::{Pick, pick};
 use crate::places::{Places, TEST_HOME};
-
-/// Set by the desktop tests, which can't click in Windows' own folder chooser: the folder it gives.
-const TEST_FOLDER: &str = "RECHERISH_TEST_FOLDER";
 
 pub struct Boxes {
     places: Places,
@@ -59,8 +56,8 @@ fn library_in(places: &Places) -> Arc<Library> {
 /// Why something didn't work: a word the page can act on, and the whole story for the log.
 #[derive(Debug, Serialize)]
 pub struct Why {
-    kind: &'static str,
-    more: String,
+    pub kind: &'static str,
+    pub more: String,
 }
 
 impl From<Error> for Why {
@@ -78,8 +75,19 @@ impl From<Error> for Why {
     }
 }
 
+impl From<io::Error> for Why {
+    fn from(e: io::Error) -> Self {
+        let kind = match e.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "no room",
+            _ => "failed",
+        };
+        let more = e.to_string();
+        Self { kind, more }
+    }
+}
+
 impl Why {
-    fn asked_wrong(more: &str) -> Self {
+    pub fn asked_wrong(more: &str) -> Self {
         Self {
             kind: "failed",
             more: more.to_owned(),
@@ -87,7 +95,7 @@ impl Why {
     }
 }
 
-type Answer<T> = Result<T, Why>;
+pub type Answer<T> = Result<T, Why>;
 
 /// The family's own clock, so that a day is their day.
 fn now() -> OffsetDateTime {
@@ -203,13 +211,7 @@ pub fn add_to_original(request: Request<'_>, state: State<'_, Boxes>) -> Answer<
     let Some(mut incoming) = state.arriving().remove(&ticket) else {
         return Err(Why::asked_wrong("no such ticket"));
     };
-    incoming.write_all(piece(&request)?).map_err(|e| Why {
-        kind: match e.kind() {
-            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "no room",
-            _ => "failed",
-        },
-        more: e.to_string(),
-    })?;
+    incoming.write_all(piece(&request)?)?;
     state.arriving().insert(ticket, incoming);
     Ok(())
 }
@@ -239,12 +241,12 @@ pub fn has_small_copy(id: &str, name: &str, state: State<'_, Boxes>) -> Answer<b
     Ok(small.is_some())
 }
 
-fn header<'a>(request: &'a Request<'_>, name: &str) -> Answer<&'a str> {
+pub fn header<'a>(request: &'a Request<'_>, name: &str) -> Answer<&'a str> {
     let value = request.headers().get(name).and_then(|v| v.to_str().ok());
     value.ok_or_else(|| Why::asked_wrong("something is missing"))
 }
 
-fn piece<'a>(request: &'a Request<'_>) -> Answer<&'a [u8]> {
+pub fn piece<'a>(request: &'a Request<'_>) -> Answer<&'a [u8]> {
     match request.body() {
         InvokeBody::Raw(bytes) => Ok(bytes),
         InvokeBody::Json(_) => Err(Why::asked_wrong("not a file")),
@@ -265,21 +267,10 @@ pub fn keep_elsewhere(
     window: WebviewWindow,
     state: State<'_, Boxes>,
 ) -> Answer<Option<PathBuf>> {
-    let picked = if crate::window::testing() {
-        std::env::var_os(TEST_FOLDER).map(PathBuf::from)
-    } else {
-        let chooser = app.dialog().file().set_parent(&window);
-        chooser
-            .blocking_pick_folder()
-            .and_then(|f| f.into_path().ok())
-    };
-    let Some(picked) = picked else {
+    let Some(picked) = pick(&app, &window, Pick::Folder).pop() else {
         return Ok(None);
     };
-    state.places.choose(&picked).map_err(|e| Why {
-        kind: "failed",
-        more: e.to_string(),
-    })?;
+    state.places.choose(&picked)?;
     let mut library = state
         .library
         .write()

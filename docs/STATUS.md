@@ -15,8 +15,8 @@ color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, w
 (1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). So were suits by
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
-#14), and so is 2.1, each box a folder on the PC. The owner's
-feel check with real photos and home movies is still to come, and can happen in the app.
+#14), and so are 2.1, each box a folder on the PC (PR #15), and 2.3, adding photos straight from the PC.
+The owner's feel check with real photos and home movies is still to come, and can happen in the app.
 
 ## Done
 
@@ -41,9 +41,10 @@ feel check with real photos and home movies is still to come, and can happen in 
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. 2.0 is on branch `phase-2.0-window` (PR #14) and 2.1 on
-`phase-2.1-boxes`, which sits on top of it. The library for 2.3 (`crates/indexer`) is written, on branch
-`phase-2.3-adding`; the app doesn't use it yet.
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Three are built and in review, each on top of the
+one before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15) and 2.3 on
+`phase-2.3-adding`. 2.3 came before 2.2 (our own FFmpeg) because it doesn't need it: until then Edge makes the
+stills of home movies.
 
 ## Waiting on the owner
 
@@ -77,6 +78,8 @@ Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. 2.0 is on branch `ph
 
 ## Rough edges we know about
 
+- Adding from the PC has been tried with made-up files only. Real OneDrive and Google Drive folders, and a
+  folder dragged from Explorer on this PC, are part of the feel check.
 - The browser tests' stand-in movies are recorded in the page. Once, on a PC also busy with two Rust builds,
   that recording never finished and `movies.spec.ts` gave up waiting; it passed on its own twice after.
 - A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what

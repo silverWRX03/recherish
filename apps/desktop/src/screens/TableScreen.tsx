@@ -22,19 +22,22 @@ import {
   type Size,
   unionBounds,
 } from '@recherish/engine';
-import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
+import type { Asset, Back, Dress, Node, Pose, Project } from '@recherish/schema';
 import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
 import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { filesFromDrop, importFiles } from '../app/importer.ts';
+import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
+import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { TopBar } from '../ui/TopBar.tsx';
+import { Incoming } from './Incoming.tsx';
 import { Lid } from './Lid.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
+import { useAdding } from './useAdding.ts';
 import { Watch } from './Watch.tsx';
 
 /** What they love, as the menu shows it: each name with the drawing that stands for it. */
@@ -54,7 +57,7 @@ function filledIn(dress: Dress): Dress {
 }
 
 export function TableScreen({ project }: { project: Project }) {
-  const { light, commit, undo, redo, closeBox, throwAwayBox, setProblem } = useApp();
+  const { light, commit, undo, redo, closeBox, throwAwayBox } = useApp();
   const media = useMemo(() => new MediaCache(project.projectId), [project.projectId]);
   const [mediaVersion, setMediaVersion] = useState(0);
   const [viewport, setViewport] = useState<Size | null>(null);
@@ -67,9 +70,6 @@ export function TableScreen({ project }: { project: Project }) {
   const [lidOpen, setLidOpen] = useState(false);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [arrivals, setArrivals] = useState<ReadonlyMap<string, Arrival>>(new Map());
-  const [incoming, setIncoming] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [dropping, setDropping] = useState(false);
   const [watching, setWatching] = useState(false);
   const flight = useRef(0);
   const photosInput = useRef<HTMLInputElement>(null);
@@ -322,61 +322,36 @@ export function TableScreen({ project }: { project: Project }) {
   );
 
   // ---- Adding photos ----------------------------------------------------------------------------
-  const addFiles = useCallback(
-    async (files: File[]) => {
-      if (busy || !files.length) return;
-      setBusy(true);
-      setIncoming([]);
-      try {
-        const base = useApp.getState().project ?? project;
-        const known = new Set(
-          base.assets.map((a) => a.contentHash).filter((h): h is string => Boolean(h)),
-        );
-        const result = await importFiles(base.projectId, files, known, media, (url) =>
-          setIncoming((prev) => [...prev.slice(-36), url]),
-        );
-        if (result.assets.length) {
-          const fresh = useApp.getState().project ?? base;
-          const before = new Set(fresh.nodes.map((n) => n.id));
-          const built = arrangeStory({ ...fresh, assets: [...fresh.assets, ...result.assets] });
-          // The new prints fly out of the open box at the bottom of the screen.
-          const vp = viewportNow.current;
-          const cam = cameraNow.current;
-          const from =
-            cam && vp
-              ? screenToWorld(vp.width / 2, vp.height - 90, cam, vp, cam.zoom)
-              : { x: 0, y: 0 };
-          const fresh2 = built.nodes.filter((n) => !before.has(n.id));
-          const step = Math.min(14, 1500 / Math.max(fresh2.length, 1));
-          setArrivals(
-            new Map(
-              fresh2.map((n, i) => [n.id, { x: from.x, y: from.y, delayMs: Math.round(i * step) }]),
-            ),
-          );
-          if (before.size) slide('all');
-          commit('Add photos', () => built);
-          setTimeout(() => {
-            const now = viewportNow.current;
-            if (now) flyTo(wholeTable(placeAll(built), now), 1400);
-          }, 250);
-          setTimeout(() => setArrivals(new Map()), 3200);
-        }
-        if (result.notYet && result.moviesNotYet)
-          setProblem('Some photos and movies couldn’t be added yet.');
-        else if (result.notYet) setProblem('Some photos couldn’t be opened yet.');
-        else if (result.moviesNotYet) setProblem('Some movies can’t be played yet.');
-        else if (!result.assets.length && result.duplicates)
-          setProblem('These are already in the box.');
-      } catch (err) {
-        console.error(err);
-        setProblem('Those photos couldn’t be added. Try again?');
-      } finally {
-        setBusy(false);
-        setTimeout(() => setIncoming([]), 900);
-      }
+  /** The new prints fly out of the open box at the bottom of the screen. */
+  const onArrived = useCallback(
+    (assets: Asset[]) => {
+      const base = useApp.getState().project;
+      if (!base) return;
+      const before = new Set(base.nodes.map((n) => n.id));
+      const built = arrangeStory({ ...base, assets: [...base.assets, ...assets] });
+      const vp = viewportNow.current;
+      const cam = cameraNow.current;
+      const from =
+        cam && vp ? screenToWorld(vp.width / 2, vp.height - 90, cam, vp, cam.zoom) : { x: 0, y: 0 };
+      const fresh = built.nodes.filter((n) => !before.has(n.id));
+      const step = Math.min(14, 1500 / Math.max(fresh.length, 1));
+      setArrivals(
+        new Map(
+          fresh.map((n, i) => [n.id, { x: from.x, y: from.y, delayMs: Math.round(i * step) }]),
+        ),
+      );
+      if (before.size) slide('all');
+      commit('Add photos', () => built);
+      setTimeout(() => {
+        const now = viewportNow.current;
+        if (now) flyTo(wholeTable(placeAll(built), now), 1400);
+      }, 250);
+      setTimeout(() => setArrivals(new Map()), 3200);
     },
-    [busy, project, media, commit, flyTo, slide, setProblem],
+    [commit, flyTo, slide],
   );
+  const adding = useAdding(media, watching || lidOpen, onArrived);
+  const { busy, addFiles } = adding;
 
   useStandIns(project, addFiles, busy);
 
@@ -536,14 +511,14 @@ export function TableScreen({ project }: { project: Project }) {
       className={`screen table-screen table-screen--${light}`}
       onDragOver={(e) => {
         e.preventDefault();
-        setDropping(true);
+        adding.setDropping(true);
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setDropping(false);
+        if (e.currentTarget === e.target) adding.setDropping(false);
       }}
       onDrop={(e) => {
         e.preventDefault();
-        setDropping(false);
+        adding.setDropping(false);
         void filesFromDrop(e.dataTransfer.items).then(addFiles);
       }}
     >
@@ -576,9 +551,9 @@ export function TableScreen({ project }: { project: Project }) {
       )}
 
       <TopBar
-        onBoxes={closeBox}
-        onChoosePhotos={() => photosInput.current?.click()}
-        onChooseFolder={() => folderInput.current?.click()}
+        onBoxes={() => void closeBox()}
+        onChoosePhotos={() => (keptOnPC ? adding.chooseOnPC(false) : photosInput.current?.click())}
+        onChooseFolder={() => (keptOnPC ? adding.chooseOnPC(true) : folderInput.current?.click())}
         onWatch={watch}
         canWatch={storyReady && !busy}
         spell={
@@ -668,27 +643,9 @@ export function TableScreen({ project }: { project: Project }) {
         </nav>
       ) : null}
 
-      {busy || incoming.length ? (
-        <div className={`incoming ${busy ? '' : 'incoming--done'}`} aria-live="polite">
-          <div className="incoming-pile">
-            {incoming.map((url, i) => (
-              <img
-                key={url}
-                src={url}
-                alt=""
-                className="incoming-photo"
-                style={{
-                  ['--r' as string]: `${((i * 47) % 23) - 11}deg`,
-                  ['--x' as string]: `${((i * 31) % 41) - 20}px`,
-                }}
-              />
-            ))}
-          </div>
-          {busy ? <p className="incoming-line">Adding photos…</p> : null}
-        </div>
-      ) : null}
+      <Incoming adding={adding} />
 
-      {dropping ? <div className="drop-glow">Let go to add them</div> : null}
+      {adding.dropping ? <div className="drop-glow">Let go to add them</div> : null}
 
       <input
         ref={photosInput}

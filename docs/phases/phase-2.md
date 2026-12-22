@@ -373,6 +373,22 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   after. The space check and the cloud-file check are tested with a pretend disk and pretend files;
   real OneDrive and Google Drive folders are part of your check.
 - **Measured:** photos per minute on this PC; how soon the first print lands.
+- **As built (2026-12-22):** Windows hands what was dropped or chosen to Rust, which holds it under a
+  number; the page asks about that number and never learns or names a path. A question is a slip of paper
+  at the edge of the table, not a pop-up: "38 photos are still online. Download them?" (*Download*, *Skip*),
+  "These need about 12 GB of space." (*Add them*, *Not now*), "There's only room for the photos." (*Add
+  photos*, *Not now*). From 20 files on, the line under the pile counts ("312 of 2,040") and has a *Stop*.
+  Stopping, leaving the box or closing the window keeps what has landed, and leaves nothing half copied.
+- **Until 2.2:** there is no FFmpeg yet, so Rust asks the page for a movie's still, and for AVIF photos,
+  which only Edge can open. FFmpeg takes that job over in the same place (`Helper` in `crates/indexer`).
+- **Evening photos:** a photo taken at 9 pm used to land on the next day, as its time was kept in UTC. Times
+  are now kept as the clock on the wall read, with how far that is from UTC. A box made before keeps its old
+  times (only development boxes).
+- **Tested as built:** the app is given a real folder on the disk, with the drop itself pretended; one test
+  drags a folder in with the mouse, and runs only on GitHub, as it takes over the mouse.
+- **As measured:** about 2,400 photos of 12 megapixels a minute on the owner's PC (8 cores, fast drive), the
+  first after a fifth of a second. A busy drive made one run a quarter of that.
+- **To decide later:** a scan whose only date is the day it was scanned lands in this year's chapter.
 
 ### 2.4 iPhone photos
 - First, the test that decides O7: real iPhone photos (your samples) made into working copies by FFmpeg,
