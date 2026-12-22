@@ -67,6 +67,32 @@ export function madeUpMovie(): Promise<MadeUpFile> {
   return movie;
 }
 
+/** A photo as a phone saves it: a JPEG, with words of the phone's own beside the picture. */
+export async function phonePhoto(name: string, words: string): Promise<MadeUpFile> {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  try {
+    const page = await browser.newPage();
+    const bytes = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(640, 480);
+      const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      ctx.fillStyle = '#d9a35c';
+      ctx.fillRect(0, 0, 640, 480);
+      ctx.fillStyle = '#3c5a48';
+      ctx.fillRect(0, 300, 640, 180);
+      const jpeg = await canvas.convertToBlob({ type: 'image/jpeg' });
+      return [...new Uint8Array(await jpeg.arrayBuffer())];
+    });
+    const jpeg = Buffer.from(bytes);
+    const said = Buffer.from(`http://ns.adobe.com/xap/1.0/\0${words}`, 'latin1');
+    const mark = Buffer.from([0xff, 0xe1, 0, 0]);
+    mark.writeUInt16BE(said.length + 2, 2);
+    const buffer = Buffer.concat([jpeg.subarray(0, 2), mark, said, jpeg.subarray(2)]);
+    return { name, mimeType: 'image/jpeg', buffer };
+  } finally {
+    await browser.close();
+  }
+}
+
 /** Many big photos at once, no two the same to a computer: enough work to be stopped in the middle. */
 export function manyBigPhotos(count: number): MadeUpFile[] {
   const one = png(3200, 2400, 1);

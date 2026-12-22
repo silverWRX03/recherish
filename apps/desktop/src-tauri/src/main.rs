@@ -11,6 +11,7 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod files;
+mod keepsakes;
 mod movies;
 mod places;
 mod window;
@@ -77,6 +78,7 @@ fn main() {
             adding::pretend_to_drop,
             movies::movie_to_play,
             movies::movies_soon,
+            keepsakes::save_keepsake,
             window::all_saved,
         ])
         .run(tauri::generate_context!());

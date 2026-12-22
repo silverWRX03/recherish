@@ -23,11 +23,12 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use disk::patiently;
 pub use error::{Error, Result};
 pub use library::{
     Arrived, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
 };
-pub use names::BoxId;
+pub use names::{BoxId, safe_name};
 pub use originals::{Incoming, Original};
 pub use recycle::{Bin, RecycleBin};
 /// The time a caller passes in: `now_local()`, so that a day is the family's day.

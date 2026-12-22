@@ -15,6 +15,7 @@
 #![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::cast_sign_loss))]
 
 mod add;
+mod bare;
 mod camera;
 mod claims;
 mod copy;
@@ -31,6 +32,7 @@ pub use add::{
     Adding, Asset, AssetType, Ended, Helper, ImportResult, NoHelper, Places, Progress, Seen, Step,
     TurnedAway, Why, copies_again,
 };
+pub use bare::bare_jpeg;
 pub use dates::{Clock, DateSource, Taken, date_from_name};
 pub use kinds::Kind;
 pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look};

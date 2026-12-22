@@ -456,15 +456,23 @@ pub fn make_copies_again(
     boxes: State<'_, Boxes>,
     hands: State<'_, Hands>,
 ) -> Answer<()> {
-    let library = boxes.library();
+    copies_of(&boxes.library(), &hands, BoxId::parse(id)?, name)
+}
+
+/// The same, for the app itself.
+pub fn copies_in_box(app: &AppHandle, library: &Library, id: BoxId, name: &str) -> Answer<()> {
+    copies_of(library, &app.state::<Hands>(), id, name)
+}
+
+fn copies_of(library: &Library, hands: &Hands, id: BoxId, name: &str) -> Answer<()> {
     // Asked for first, as it trusts no name.
-    library.original(BoxId::parse(id)?, name)?;
+    library.original(id, name)?;
     let helpers = Helpers {
         ffmpeg: hands.ffmpeg.as_ref(),
         page: None,
         stop: &Stop::default(),
     };
-    copies_again(&places(&library, id)?, name, &helpers, &Pc)?;
+    copies_again(&places(library, &id.to_string())?, name, &helpers, &Pc)?;
     Ok(())
 }
 
