@@ -209,6 +209,7 @@ export function TableScreen({ project }: { project: Project }) {
     (nodeId: string, dx: number, dy: number, done: boolean) => {
       const d = dragNow.current;
       if (!done) {
+        flight.current += 1; // the view holds still, or the photo would slide out of the hand
         const next =
           d && d.id === nodeId
             ? { id: nodeId, dx: d.dx + dx, dy: d.dy + dy }
