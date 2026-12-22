@@ -312,6 +312,48 @@
           "fill": "#fff6d8"
         }
       ]
+    },
+    "springboard": {
+      "box": [-420, -250, 560, 500],
+      "blends": {
+        "top": {
+          "kind": "across",
+          "stops": [[0, "#e7b98a"], [0.7, "#f2d2ab"], [1, "#f9e3c6"]]
+        }
+      },
+      "shapes": [
+        {
+          "d": "M-372,-186 L84,-172 C112,-166 112,190 84,196 L-372,214 Z",
+          "fill": "#0c1f44",
+          "opacity": 0.4,
+          "blur": 16
+        },
+        {
+          "d": "M-380,-190 L60,-176 C96,-170 96,170 60,176 L-380,190 Z",
+          "fill": "top",
+          "stroke": "#a87547",
+          "width": 10
+        },
+        {
+          "d": "M-300,-186 L-300,186 M-240,-184 L-240,184",
+          "stroke": "#b52a55",
+          "width": 0.1
+        },
+        {
+          "d": "M-352,-168 L-210,-164 L-210,164 L-352,168 Z",
+          "fill": "#d63c6c"
+        },
+        {
+          "d": "M-196,-163 L-172,-162 L-172,162 L-196,163 Z",
+          "fill": "#ffd75c"
+        },
+        {
+          "d": "M-140,-150 L30,-145 M-140,-75 L40,-72 M-140,0 L44,0 M-140,75 L40,72 M-140,150 L30,145",
+          "stroke": "#a87547",
+          "width": 4,
+          "opacity": 0.45
+        }
+      ]
     }
   },
   "drawings": {
@@ -417,7 +459,8 @@
   "opening": {
     "words": ["{Years} years", "of landings"],
     "plain": ["Every", "landing"],
-    "heading": 0
+    "heading": 0,
+    "picture": "springboard"
   },
   "finish": {
     "kind": "picture",

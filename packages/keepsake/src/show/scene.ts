@@ -5,6 +5,7 @@
  */
 import {
   clamp,
+  hopsIn,
   type Leg,
   type Lens,
   type LineTrack,
@@ -43,6 +44,7 @@ import {
   style,
   svg,
 } from './draw.ts';
+import { Passes } from './passes.ts';
 import { drawPicture, Runner } from './runner.ts';
 import { boards, chalk, clay, clear, crowd, grass, mottle, paper, water } from './textures.ts';
 
@@ -96,6 +98,9 @@ interface Piece {
   g: SVGElement;
   strokes: Stroke[];
 }
+
+/** The last stretch, flown over by a runner that is thrown at the finish. */
+const THROWN = 1500;
 
 interface Bead {
   e: SVGGElement;
@@ -161,6 +166,7 @@ export class Scene {
     kind: TitlePlan['kind'];
   }[] = [];
   private readonly runners: Runner[] = [];
+  private readonly passes: Passes;
   private readonly lights: { e: HTMLElement; act: number }[] = [];
   private finishDraw: (t: number) => void = () => undefined;
   private readonly endAt: number;
@@ -168,7 +174,13 @@ export class Scene {
   private readonly revealAt: number;
 
   constructor(
-    parts: { under: HTMLElement; over: HTMLElement; light: HTMLElement; air: SVGSVGElement },
+    parts: {
+      under: HTMLElement;
+      over: HTMLElement;
+      light: HTMLElement;
+      close: HTMLElement;
+      air: SVGSVGElement;
+    },
     keepsake: Keepsake,
     timeline: Timeline,
     placed: readonly { x: number; y: number; r: number }[],
@@ -210,6 +222,7 @@ export class Scene {
       const e = box(`show-light show-light--${this.fav(a).ground.light}`, parts.light);
       this.lights.push({ e, act });
     }
+    this.passes = new Passes(parts.close, plan, timeline);
     this.air = new Air(parts.air, this.airPlan(keepsake.project.seed, timeline));
   }
 
@@ -351,7 +364,7 @@ export class Scene {
     const k = Math.max(3, whole.w / 6000);
     const stand = (x: number, y: number, w: number, h: number, side: string) =>
       big(this.under, '', { x, y, w, h }, k, {
-        background: `linear-gradient(to ${side}, rgba(6,9,18,.86), rgba(6,9,18,0)), url(${image}) 0 0/${480 / k}px ${480 / k}px`,
+        background: `linear-gradient(to ${side}, rgba(6,9,18,.86), rgba(6,9,18,0)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
       });
     stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
     stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
@@ -609,7 +622,8 @@ export class Scene {
             })),
         });
       }
-      if (fav.line.beads) this.buildBeads(fav, from, to, placed);
+      if (fav.line.beads?.at === 'leaps') this.buildLeaps(fav, index, placed);
+      else if (fav.line.beads) this.buildBeads(fav, from, to, placed);
     });
 
     // Dots, crossbars and accents, in the hand of whoever was drawing there.
@@ -687,6 +701,49 @@ export class Scene {
         base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
       });
+    }
+  }
+
+  /** What it leaps over: across the line under each leap, wherever nothing else is in the way. */
+  private buildLeaps(
+    fav: Favorite,
+    act: number,
+    placed: readonly { x: number; y: number; r: number }[],
+  ) {
+    const beads = fav.line.beads as NonNullable<Favorite['line']['beads']>;
+    const { course, acts } = this.track;
+    const { feel } = acts[act] as (typeof acts)[number];
+    const picture = fav.pictures[beads.picture] as FavoritePicture;
+    const size = beads.size * this.weight;
+    const last = act === acts.length - 1 && fav.finish.thrown ? THROWN * this.weight : 0;
+    for (const leg of this.legs) {
+      const way = Math.min(leg.to, course.length - last) - leg.from;
+      if (leg.act !== act || way <= 0) continue;
+      const hops = hopsIn(feel, way);
+      for (let k = 0; k < hops; k++) {
+        const s = leg.from + ((k + 0.5) * way) / hops;
+        const p = course.at(s);
+        const h = course.heading(s);
+        if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
+        let clash = false;
+        for (let j = 0; j < this.count && !clash; j += 4) {
+          if (Math.abs(j * course.step - s) < size * 1.6) continue;
+          const dx = (course.points[j * 2] as number) - p.x;
+          const dy = (course.points[j * 2 + 1] as number) - p.y;
+          clash = dx * dx + dy * dy < (size * 0.5 + 60 * this.weight) ** 2;
+        }
+        if (clash) continue;
+        const g = this.ink();
+        drawPicture(g, picture, `bead${this.beads.length}`);
+        const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
+        this.beads.push({
+          e: g,
+          // There well before the runner is.
+          i: Math.max(0, (s - 620 * this.weight) / course.step),
+          base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
+          size: size / Math.max(picture.box[2], picture.box[3]),
+        });
+      }
     }
   }
 
@@ -966,6 +1023,7 @@ export class Scene {
     this.drawNear(camera);
     this.drawLine(s, t, runner);
     this.drawRunners(t, camera, lens, runner);
+    this.passes.draw(t);
     for (const p of this.pools) {
       style(p.e, 'opacity', lerp(smoothstep(p.at, p.at + 1.4, t), 0.75, reveal).toFixed(3));
     }
@@ -1160,7 +1218,7 @@ export class Scene {
       const final = i === plan.acts.length - 1;
       const kind = fav.finish.kind;
       const sinceEnd = t - this.lastArrival();
-      const throws = final && fav.finish.thrown ? 1500 * this.weight : 0;
+      const throws = final && fav.finish.thrown ? THROWN * this.weight : 0;
       const shot = throws ? clamp((s - (course.length - throws)) / throws, 0, 1) : 0;
       if (final && kind === 'goal' && done) s = course.length;
       const firstWait = i === 0 && runner ? runner.leg < 0 : false;

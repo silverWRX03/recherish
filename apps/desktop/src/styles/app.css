@@ -309,9 +309,14 @@ textarea:focus-visible {
 /* What they love: its drawing, with its name under it. */
 .menu-loves {
   display: grid;
-  grid-template-columns: repeat(6, 88px);
+  grid-template-columns: repeat(8, 88px);
   gap: 4px;
   padding: 6px 8px 4px;
+}
+@media (max-width: 900px) {
+  .menu-loves {
+    grid-template-columns: repeat(6, 88px);
+  }
 }
 .menu-love {
   display: flex;
@@ -396,6 +401,9 @@ textarea:focus-visible {
   margin: 0;
   padding: 0;
   border: none;
+}
+.theirs-skin {
+  padding: 4px 14px 10px 122px;
 }
 .theirs-label {
   width: 92px;
@@ -522,6 +530,14 @@ textarea:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   z-index: 21;
+}
+/* A narrow window: the name goes under the bar, never over Watch. */
+@media (max-width: 1040px) {
+  .box-name {
+    top: 74px;
+    right: 18px;
+    z-index: 14;
+  }
 }
 .box-name:disabled {
   cursor: default;

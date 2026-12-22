@@ -329,7 +329,7 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   await page.goto(pathToFileURL(index).href);
   const show = page.locator('.show');
   await expect(show).toHaveAttribute('data-surface', 'paper');
-  const runner = page.locator('.show-runner');
+  const runner = page.locator('.show-world .show-runner');
   await expect(runner).toHaveCount(1);
   // In the team's colors and with the skin they chose.
   for (const color of ['#14532d', '#f4b92e', '#8a4f2c']) {

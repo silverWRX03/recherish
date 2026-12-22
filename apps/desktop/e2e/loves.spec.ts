@@ -96,7 +96,7 @@ test('each part of the life can have its own, and it can all be undone', async (
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'grass');
   await seek(page, duration - 0.5);
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'boards');
-  await expect(page.locator('.show-runner')).toHaveCount(2);
+  await expect(page.locator('.show-world .show-runner')).toHaveCount(2);
   await page.keyboard.press('Escape');
 
   // Two parts and the first choice: three steps back, and there is none again.
@@ -117,6 +117,8 @@ test('they can look like themselves: team colors, suit and skin', async ({ page 
   await loves.getByRole('menuitemradio', { name: 'Diving' }).click();
   await expect(theirs).toBeVisible();
 
+  // The colors are this sport's own, and say so.
+  await expect(theirs.locator('.theirs-name')).toHaveText('Diving');
   const blue = '#5aa9e6';
   const preview = theirs.locator('.theirs-preview');
   await theirs.getByRole('button', { name: 'First color' }).click();
@@ -137,7 +139,7 @@ test('they can look like themselves: team colors, suit and skin', async ({ page 
   // Watch draws them just so.
   await watch(page);
   await seek(page, 6);
-  const drawn = page.locator('.show-runner');
+  const drawn = page.locator('.show-world .show-runner');
   await expect(drawn.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
   await expect(page.locator('.show')).toHaveCount(1);
   await page.keyboard.press('Escape');

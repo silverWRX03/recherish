@@ -131,9 +131,10 @@ export interface MoveFeel {
   sway: number;
   /**
    * Leaving the ground: how high, in its own heights; how far each hop carries, in world units; and
-   * how much lower each hop is than the one before (0 keeps bouncing, 1 stops after one).
+   * how much lower each hop is than the one before (0 keeps bouncing, 1 stops after one). `air` is
+   * how much of each hop is off the ground: 1 is all of it.
    */
-  hop: { height: number; length: number; fade: number };
+  hop: { height: number; length: number; fade: number; air?: number };
   /** How high the camera rises going from photo to photo: 1 skims, 2 climbs. */
   rise: number;
 }
@@ -263,15 +264,28 @@ export function runnerAt(
   };
 }
 
+/**
+ * How many whole hops one that steps through each hop makes on a leg this long. It always makes one,
+ * and is always back on its feet at the end.
+ */
+export function hopsIn(feel: MoveFeel, way: number): number {
+  return Math.max(1, Math.round(way / Math.max(feel.hop.length, 1)));
+}
+
+/** How high it is, 0..1, a share `p` of the way through one hop: up only in the middle of it. */
+export function leapAt(p: number, air = 1): number {
+  const q = (p - 0.5) / air + 0.5;
+  return q <= 0 || q >= 1 ? 0 : Math.sin(Math.PI * q);
+}
+
 /** How high off the ground it is after going `gone` along a leg, 0..1 of its first hop. */
 export function hopAt(feel: MoveFeel, gone: number, left: number): number {
-  const { height, length, fade } = feel.hop;
+  const { height, length, fade, air = 1 } = feel.hop;
   if (height <= 0 || length <= 0 || gone <= 0) return 0;
   const n = Math.floor(gone / length);
-  const p = gone / length - n;
   // It is down again before it comes to rest.
   const calm = smoothstep(0, length * 1.2, left);
-  return Math.abs(Math.sin(Math.PI * p)) * (1 - fade) ** n * calm;
+  return leapAt(gone / length - n, air) * (1 - fade) ** n * calm;
 }
 
 /** The camera going with the runner, laid over the plain flight from one view to the next. */

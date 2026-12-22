@@ -118,6 +118,10 @@ describe('dressing a favorite', () => {
       'football',
       'volleyball',
       'hockey',
+      'wrestling',
+      'tennis',
+      'golf',
+      'track',
       'running',
       'swimming',
       'diving',
@@ -126,6 +130,8 @@ describe('dressing a favorite', () => {
     ]);
     expect(people).toEqual([
       'hockey',
+      'wrestling',
+      'track',
       'running',
       'swimming',
       'diving',

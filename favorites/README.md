@@ -8,9 +8,11 @@ turned away in plain words. The built-in ones get no special treatment.
 
 | Sheet | On screen |
 |---|---|
-| `soccer`, `basketball`, `baseball`, `football` | Balls that roll, bounce, hop over their stitches, and spiral |
+| `soccer`, `basketball`, `baseball`, `football`, `tennis`, `golf` | Balls that roll, bounce, hop over their stitches, spiral, rally, and drop in the cup |
 | `volleyball` | A ball that goes up and over along a net |
 | `running`, `swimming`, `diving`, `hockey`, `dance`, `horses` | Someone, or a horse, going along the line |
+| `track` | Hurdles, from the blocks to the tape. Running is a trail in the park, for anyone who runs |
+| `wrestling` | A wrestler who shuffles and shoots, again and again, and has a hand raised at the end |
 | `mens-gymnastics`, `gymnastics` | Two sports, two sheets: parallel bars, and the beam. The second is "Women's gymnastics" on screen |
 | `guitar`, `piano`, `art` | What they play or paint with |
 | `pencil` | Just their name: for anyone, whatever they love |
@@ -25,22 +27,27 @@ turned away in plain words. The built-in ones get no special treatment.
 | `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn; `outfits`, each with an `id` and a `name`. A shape marked `only` belongs to one outfit. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step |
 | `chapterTurn` | `confetti` throws some as each part of the life begins; `none` is the default |
 | `ground` | Where it happens: the `surface` (`grass`, `boards`, `paper`, `clay` or `water`) and its two colors, mown `bands`, what lies `around` it (`stands`, `dark`, `open`), the `light`, and what is painted on it (`marks`): shapes at the ends, the middle or the corners, `lines` across it, `lanes` along it |
-| `line` | What it leaves behind: strokes side by side, each of them whole or broken up (`dash`, as stitches, keys or a fringe), how much they `hum` like plucked strings, and small `beads` that spring up beside it |
+| `line` | What it leaves behind: strokes side by side, each of them whole or broken up (`dash`, as stitches, keys or a fringe), how much they `hum` like plucked strings, and small `beads` that spring up beside it, or across it under each leap (`at`: `aside` or `leaps`, as hurdles do) |
 | `runner` | What draws the line: a `ball` with its own markings (`long` for one that flies nose first), or a `thing` drawn as a picture. A thing `turns` in one way: `upright`, `leans`, `points`, `twirls`, `faces` the way it goes, `tumbles` (over and over in the air, `flips` times), `swings` about its hands, or `rolls`. `steps` are pictures it goes through as it moves (`every` so far, or once in each `hop`; `thrown` are the ones for the last flight), and `ends` is the one it finishes in. `scuff` is what flies up as it sets off |
 | `move` | How it moves, all in numbers: see below |
 | `prints` | How photos look (`card`, `instant`, `album` with photo corners, `plain`) and how they come down (`dealt`, `dropped`, `set`) |
 | `titles` | The lettering (`block`, `serif`, `hand`), its colors, and a word before the ages, such as "Track {n}" |
 | `pictures`, `drawings` | Every drawing, as path data: `pictures` in several colors, `drawings` in one line. `big` ones stand beside each part of the life, `small` ones fill the gaps. A drawing can `rock`, `float` or `throb`. `sign` names the one shown in the gear menu |
-| `opening` | The first words, the picture the line comes out of, which `side` of it the words go, and what the runner does while it `waits` (`still`, `strums`, `hops`) |
+| `opening` | The first words, the picture the line comes out of or that someone stands on (it lies on the ground, and the way the line leaves is up), which `side` of it the words go, and what the runner does while it `waits` (`still`, `strums`, `hops`) |
 | `finish` | Where the line ends (`goal`, `hoop`, `bars`, a `picture` of its own, `none`), whether the runner is `thrown` into it and how many times it `turns` over on the way, how far before it the line stops (`gap`) and what stands there (`post`), what is only there after the landing (`hit`), whether it all lies `inside` the ground, and what fills the air (paper or petals) |
 
 `move` is what gives each one its own way from memory to memory:
 
 - `pace`: how fast it goes along the line.
 - `strike`: 0 eases away like a boat, 1 is off at once and slowing, like a struck ball.
-- `hop`: how high it leaves the ground, how far each hop carries, and how soon the hops die away.
+- `hop`: how high it leaves the ground, how far each hop carries, how soon the hops die away, and how much of
+  each one is in the air (`air`): a hurdler runs most of the way and leaps in the middle.
 - `beat` and `sway`: the time it keeps, and how far the camera rocks with it.
 - `rise`: how high the camera climbs between photos.
+
+Two things every favorite gets without asking. While a photo is up close, everything behind it dims. And once
+in each part, between two photos, the runner goes by close to the camera, low in the picture. Remembrance has
+no going by.
 
 ## Rules
 

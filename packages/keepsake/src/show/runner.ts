@@ -1,5 +1,13 @@
 /** The thing they love, as it draws the line: a ball that truly rolls, or a pick or pencil. */
-import { clamp, hopAt, type LineCourse, type MoveFeel, type RunnerState } from '@recherish/engine';
+import {
+  clamp,
+  hopAt,
+  hopsIn,
+  type LineCourse,
+  leapAt,
+  type MoveFeel,
+  type RunnerState,
+} from '@recherish/engine';
 import type { Favorite, FavoritePicture } from '@recherish/themes';
 import { box, layer, put, show, style, svg } from './draw.ts';
 
@@ -155,6 +163,8 @@ export interface RunnerPlace {
   dropped: number;
   /** 0..1 along the last throw at the finish. */
   shot: number;
+  /** Going by close to the camera: the way it goes is its flight, and it turns over once at most. */
+  pass?: boolean;
   seen: boolean;
 }
 
@@ -298,24 +308,27 @@ export class Runner {
     // Head over heels in each hop, or right round by the hands, and the right way up again before it
     // stops.
     const turns = shape.kind === 'thing' ? shape.turns : 'none';
-    const rounds =
-      (turns === 'tumbles' || turns === 'swings') && moving && place.shot === 0
-        ? Math.max(1, Math.round(way / Math.max(feel.hop.length, 1)))
-        : 0;
+    const whole =
+      turns === 'tumbles' ||
+      turns === 'swings' ||
+      (shape.kind === 'thing' && shape.steps?.every === 'hop');
+    const rounds = whole && moving && place.shot === 0 ? (place.pass ? 1 : hopsIn(feel, way)) : 0;
     const over = rounds ? (place.gone / way) * rounds : place.shot;
-    const hop =
-      (rounds && turns === 'tumbles'
-        ? Math.abs(Math.sin(over * Math.PI))
-        : moving
-          ? hopAt(feel, place.gone, place.left)
-          : place.bounce) * feel.hop.height;
-    const up = Math.max(
-      hop,
-      Math.sin(Math.PI * place.shot) * (shape.kind === 'ball' ? 3.4 : 560 / size),
-    );
+    const hop = place.pass
+      ? 0
+      : (rounds && turns !== 'swings'
+          ? leapAt(over - Math.floor(over), feel.hop.air)
+          : moving
+            ? hopAt(feel, place.gone, place.left)
+            : place.bounce) * feel.hop.height;
+    const up = place.pass
+      ? 0
+      : Math.max(hop, Math.sin(Math.PI * place.shot) * (shape.kind === 'ball' ? 3.4 : 560 / size));
     // It flattens a little as it lands.
     const squash =
-      moving && feel.hop.fade < 0.1 && feel.hop.height > 0 ? Math.max(0, 1 - up * 6) * 0.09 : 0;
+      moving && !place.pass && feel.hop.fade < 0.1 && feel.hop.height > 0
+        ? Math.max(0, 1 - up * 6) * 0.09
+        : 0;
     const upright = `rotate(${look.rotationDeg.toFixed(2)}deg) scaleY(${(1 / Math.cos((look.tiltDeg * Math.PI) / 180)).toFixed(4)})`;
     const grow = (1 + up * 0.17) * (1 - place.dropped * 0.24);
     if (shape.kind === 'ball') {
@@ -408,7 +421,8 @@ export class Runner {
           const picture = fav.pictures[shape.picture] as FavoritePicture;
           const middle =
             ((shape.tip[1] - picture.box[1]) * size) / Math.max(picture.box[2], picture.box[3]) / 2;
-          const turned = swung * (rounds ? shape.flips : (fav.finish.turns ?? 0));
+          const flips = turns === 'tumbles' ? shape.flips : 0;
+          const turned = swung * (rounds ? flips : (fav.finish.turns ?? 0));
           mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(turned * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
         }
       }

@@ -634,7 +634,7 @@ function place(
     );
   }
 
-  const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground);
+  const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(opened.box);
 
   // Sets in order from left to right, above and below by turns.
@@ -885,13 +885,14 @@ export function numberWord(n: number): string {
   return w[0]?.toUpperCase() + w.slice(1);
 }
 
-/** How far the runner reaches from the line: up, for one drawn standing, or behind it. */
-function standsTall(fav: Favorite): number {
+/** How far the runner reaches from the line: up, for one drawn standing, or behind it. A big story is
+ * drawn heavier, and the runner grows with it. */
+function standsTall(fav: Favorite, scale: number): number {
   const { shape, size } = fav.runner;
   if (shape.kind !== 'thing' || shape.turns === 'leans') return 0;
   const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
   const reach = shape.turns === 'points' ? shape.tip[0] - left : shape.tip[1] - top;
-  return (reach * size * 1.12) / Math.max(w, h);
+  return (reach * size * scale ** 0.6 * 1.15) / Math.max(w, h);
 }
 
 function openingView(
@@ -899,8 +900,9 @@ function openingView(
   fav: Favorite,
   leaves: { x: number; y: number },
   start: readonly [number, number],
-  picture: boolean,
+  pictured: boolean,
   ground: Ground,
+  scale: number,
 ): { pose: Pose; title: Placed['openTitle']; box: Box } {
   const span = yearSpan(story);
   const years = span ? Number(span[1]) - Number(span[0]) : 0;
@@ -912,12 +914,15 @@ function openingView(
             .replace('{years}', numberWord(years).toLowerCase()),
         )
       : [...fav.opening.plain];
-  // With a picture the view lies along it, close on the strings; without one, the runner waits alone.
+  const reach = standsTall(fav, scale);
+  // With a picture the view lies along it, close on the strings; without one, or with one that someone
+  // only stands on, it is the runner that is framed.
   // Leaning a little, it leaves the corner where the words go open.
+  const picture = pictured && (fav.opening.ready > 0 || reach === 0);
   const over = fav.opening.side === 'over';
   const deg = picture ? fav.opening.heading + (over ? -13 : 13) : -6;
   // Someone who stands tall is seen whole, so the view opens out and sits higher.
-  const tall = picture ? 0 : standsTall(fav);
+  const tall = picture ? 0 : reach;
   const wide = picture ? 2050 : 1760 + Math.max(0, tall - 280) * 1.7;
   const half = (wide * STAGE.height) / STAGE.width / 2;
   const a = (deg * Math.PI) / 180;
@@ -933,7 +938,14 @@ function openingView(
       }
     : { x: leaves.x, y: leaves.y };
   const longest = Math.max(...lines.map((l) => l.length));
-  const size = Math.min(picture ? 180 : 205, 1040 / (longest * ADVANCE[fav.titles.face]));
+  // The words grow with the view, as far as the room under the runner lets them.
+  const grow = picture ? 1 : wide / 1760;
+  const room = 2 * half - Math.max(half - 215, tall + 60);
+  const size = Math.min(
+    picture ? 180 : 205 * grow,
+    (1040 * grow) / (longest * ADVANCE[fav.titles.face]),
+    picture ? 180 : (room - 190) / lines.length,
+  );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
   // The words go under the line, or over it when it runs down that way.
@@ -942,7 +954,9 @@ function openingView(
     const middle = picture ? at(616, -34 * side, hold) : at((430 * wide) / 1760, -low, hold);
     // Short words are written large, so they sit nearer the middle to stay on the picture whole.
     const down = Math.min(330, half - 110 - h / 2);
-    const spot = picture ? at(330, down * side, middle) : at(150, low + 385 * side, middle);
+    const spot = picture
+      ? at(330, down * side, middle)
+      : at(205 * grow, low + (room / 2 + 30) * side, middle);
     return { middle, spot, box: { x: spot.x, y: spot.y, w, h, deg } };
   });
   const { middle, spot, box } = (views.find((v) => ground.free([v.box], 20)) ??
@@ -1148,7 +1162,7 @@ function finish(
     holdLast.holdSec += 0.8;
   }
   // One who stands tall is seen whole, right up to the arms in the air.
-  const tallest = standsTall(favs[favs.length - 1] as Favorite);
+  const tallest = standsTall(lastFav, p.scale);
   stop(
     'k-end',
     {
@@ -1232,9 +1246,12 @@ function finish(
   // How far a finish that lies on the ground reaches past the end of the line.
   const lies = lastFav.finish.inside ? lastFav.pictures[lastFav.finish.picture ?? ''] : undefined;
   const past = lies ? (lies.box[0] + lies.box[2]) * p.scale ** 0.6 : 0;
+  // Someone who runs on through it has ground to stop on.
+  const { shape } = lastFav.runner;
+  const on = shape.kind === 'thing' && shape.turns === 'faces' ? tallest * 0.55 : 0;
   const field: Bounds = {
     minX: Math.min(content.minX - 420, p.leaves.x - 620),
-    maxX: endX + (past > 0 ? past + 180 : -250),
+    maxX: endX + (past > 0 ? past + 180 : on - 250),
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };

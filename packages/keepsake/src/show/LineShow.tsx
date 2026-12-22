@@ -56,6 +56,7 @@ export function LineShow({
   const under = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLDivElement>(null);
   const air = useRef<SVGSVGElement>(null);
   const scene = useRef<Scene | null>(null);
   const [size, setSize] = useState({ width: STAGE.width, height: STAGE.height });
@@ -111,6 +112,7 @@ export function LineShow({
         under: under.current as HTMLDivElement,
         over: over.current as HTMLDivElement,
         light: light.current as HTMLDivElement,
+        close: close.current as HTMLDivElement,
         air: air.current as SVGSVGElement,
       },
       keepsake,
@@ -121,6 +123,7 @@ export function LineShow({
     return () => {
       made.dispose();
       (light.current as HTMLDivElement | null)?.replaceChildren();
+      (close.current as HTMLDivElement | null)?.replaceChildren();
       (air.current as SVGSVGElement | null)?.replaceChildren();
       scene.current = null;
     };
@@ -156,6 +159,10 @@ export function LineShow({
     }),
   );
 
+  /** How far a photo has come up to the camera, and the rest of the world has dimmed behind it. */
+  const resting = Math.max(0, ...Object.values(frame.nodes).map((n) => n.lift));
+  const middle = fromPicture(camera, zoom, seen, 0, 0);
+
   useLayoutEffect(() => {
     scene.current?.draw({
       t,
@@ -163,7 +170,7 @@ export function LineShow({
       lens,
       runner: frame.runner,
       size: zoom * nearest,
-      resting: Math.max(0, ...Object.values(frame.nodes).map((n) => n.lift)),
+      resting,
     });
   });
 
@@ -204,6 +211,15 @@ export function LineShow({
       >
         <div ref={under} />
         <div className="show-prints">
+          {resting > 0.01 && (
+            <div
+              className="show-dim"
+              style={{
+                opacity: resting,
+                transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
+              }}
+            />
+          )}
           {shown.map((q) => {
             const { place, node } = q;
             const inView =
@@ -247,6 +263,13 @@ export function LineShow({
         <div ref={over} />
       </div>
       <div ref={light} className="show-lights" />
+      <div
+        ref={close}
+        className="show-close"
+        style={{
+          transform: `translate(${hw}px,${hh}px) scale(${fit.toFixed(5)}) translate(${-STAGE.width / 2}px,${-STAGE.height / 2}px)`,
+        }}
+      />
       <svg
         ref={air}
         className="show-air"
