@@ -45,9 +45,11 @@ fn photos_per_minute() {
     });
     let mut bytes = 0;
     for i in 0..PHOTOS {
-        // The same picture with a comment of its own is another photo, and as much work.
+        // The same picture with a comment of its own is another photo, and as much work. Each comment
+        // is a letter longer, as no two real photos are likely to be the same size.
         let kind = &kinds[i % kinds.len()];
-        let comment = [&[0xff, 0xfe, 0, 6][..], &(i as u32).to_be_bytes()].concat();
+        let length = (i as u16 + 2).to_be_bytes();
+        let comment = [&[0xff, 0xfe][..], &length, &vec![b'x'; i]].concat();
         let photo = [&kind[..2], &comment, &kind[2..]].concat();
         bytes += photo.len();
         put(&root, format!("{}/{i}.jpg", i % 10), &photo);
