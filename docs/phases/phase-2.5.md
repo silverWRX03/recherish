@@ -92,6 +92,24 @@ keeps it, and Esc leaves it as it was. A long name is written smaller, so it alw
 
 The lid keeps its one date line; only the words change. A memorial may get a second one (owner question 1).
 
+*Built 2026-12-22.*
+- How long the photos span comes first: one evening goes by its pauses, up to two months by days, anything longer by
+  the day on the lid. One or two stray dates (a camera whose clock had stopped) don't make a trip twenty years long.
+- The lid asks for no day for a trip, because the photos know which days it was. A birthday already written stays.
+- A date of death before the birthday is kept as written, with a quiet "before their birthday" beside it, and
+  nothing is made of it.
+- A first year goes by seasons with the months under them: "Spring 2025", "2 to 5 months old". A couple's story goes
+  before the wedding, the wedding, the first years, then decades. A working life goes the same way from its first day.
+- In a life of more than twenty years a part with over half of the story is cut in two, at a round age if it can be.
+  A day counts for ten photos at most, so one busy wedding isn't half a life.
+- A part someone named, gave a favorite or put a photo in keeps its stretch of time when photos are added, unless it
+  has grown to 2.5 times its share.
+- **How many years.** "Fifty years" is counted from the day on the lid to the day the keepsake is for, not to its
+  newest photo: made in February for a wedding day in June, a golden wedding still says fifty. A round year counts
+  from eight months ahead, any other from three. With no day on the lid no number is said. A memorial counts whole
+  years between the two written days.
+- Stand-in lives to look at in development: `?standins=90&life=baby|work|couple|long|trip|day`.
+
 ### 2.5c Looking at the photos
 
 *You'd see:* screenshots waiting in "Left out", and the camera stopping on the sharp photo of the three.

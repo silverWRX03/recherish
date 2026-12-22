@@ -8,7 +8,7 @@ import { BANNED, openStandInBox, seek, settle, surfaceText, visiblePoint } from 
 
 /** Every box saved in the browser's private storage, and the folders of small copies beside them. */
 async function shelf(page: Page) {
-  // Read while it is being written, a file is refused, or isn't there, for a moment: ask again.
+  // Read while it is being written, a file is refused, or not there at all, for a moment: ask again.
   for (let tries = 0; ; tries++) {
     try {
       return await readShelf(page);

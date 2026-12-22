@@ -246,6 +246,7 @@ year at a memorial is worse than none. Recommendation: when the lid says Memoria
 they died, if the family likes, and the years are shown only when both are written. This needs one new
 optional field in the schema, so it waits for the next schema change.
 *Decided 2026-12-22 (#30): yes.* The field is `meta.until`, added in 2.5a; the lid asks from 2.5b on.
+*Built in 2.5b.* With only one of the two days written, no years are shown.
 
 ## Open — reveals (Decided #15)
 
