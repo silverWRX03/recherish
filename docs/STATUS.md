@@ -17,7 +17,7 @@ the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, w
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
 #14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
 the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2.6, the keepsake
-folder's movies (PR #19), 2.7, zip downloads (PR #20), and 2.8, measuring for the TV video (PR @@PR@@).
+folder's movies (PR #19), 2.7, zip downloads (PR #20), and 2.8, measuring for the TV video (PR #21).
 Only 2.4, iPhone photos, is left. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
@@ -49,7 +49,7 @@ before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR 
 `phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), 2.5, every home movie, on
 `phase-2.5-movies` (PR #18), 2.6, the keepsake folder's movies, on
 `phase-2.6-keepsake-folder` (PR #19), 2.7, zip downloads, on `phase-2.7-zips` (PR #20), and 2.8, measuring for the
-TV video, on `phase-2.8-measuring` (PR @@PR@@). 2.4 waits for the owner's iPhone photos (below).
+TV video, on `phase-2.8-measuring` (PR #21). 2.4 waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
