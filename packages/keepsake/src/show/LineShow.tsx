@@ -9,7 +9,7 @@ import {
 } from '@recherish/engine';
 import type { Node } from '@recherish/schema';
 import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
-import { type Favorite, footOf } from '@recherish/themes';
+import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { builtSmaller, overshoot } from './draw.ts';
@@ -293,9 +293,11 @@ const ShownPrint = memo(function ShownPrint({
         visibility: opacity > 0 ? 'visible' : 'hidden',
         zIndex: raised ? 2 : undefined,
         ['--card' as string]: paper.paper,
-        ['--card-ink' as string]: paper.ink,
+        ['--card-ink' as string]:
+          paper.frame === 'card' && paper.strip ? written(paper.ink, paper.strip[0]) : paper.ink,
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
+        ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1]),
       }}
     >
       <div className="show-built" style={{ zoom: 1 / smaller }}>

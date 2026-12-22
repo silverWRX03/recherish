@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/store.ts';
+import { Theirs, type TheirsProps } from './Theirs.tsx';
 
 interface TopBarProps {
   onBoxes: () => void;
@@ -13,6 +14,8 @@ interface TopBarProps {
   look?: Look | undefined;
   /** What they love: the keepsake is drawn by it, all of it or part by part. */
   loves?: Loves | undefined;
+  /** How what they love is dressed: team colors, outfit and skin. */
+  theirs?: TheirsProps | undefined;
 }
 
 interface Loves {
@@ -109,12 +112,17 @@ export function TopBar(props: TopBarProps) {
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
       </nav>
-      <Gear spell={props.spell} look={props.look} loves={props.loves} />
+      <Gear spell={props.spell} look={props.look} loves={props.loves} theirs={props.theirs} />
     </header>
   );
 }
 
-function Gear({ spell, look, loves }: Pick<TopBarProps, 'spell' | 'look' | 'loves'>) {
+function Gear({
+  spell,
+  look,
+  loves,
+  theirs,
+}: Pick<TopBarProps, 'spell' | 'look' | 'loves' | 'theirs'>) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -163,7 +171,8 @@ function Gear({ spell, look, loves }: Pick<TopBarProps, 'spell' | 'look' | 'love
             {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
           </button>
         ) : null}
-        {loves ? <LovesChoice loves={loves} onDone={() => setOpen(false)} /> : null}
+        {loves ? <LovesChoice loves={loves} /> : null}
+        {theirs ? <Theirs {...theirs} /> : null}
         {look ? (
           <fieldset className="menu-group">
             <legend className="menu-heading">Look</legend>
@@ -190,7 +199,7 @@ function Gear({ spell, look, loves }: Pick<TopBarProps, 'spell' | 'look' | 'love
 }
 
 /** What the keepsake is built around: one favorite for the whole story, or one for each part. */
-function LovesChoice({ loves, onDone }: { loves: Loves; onDone: () => void }) {
+function LovesChoice({ loves }: { loves: Loves }) {
   const [byPart, setByPart] = useState(loves.parts.some((p) => p.own !== undefined));
   const choices = [{ id: undefined, name: 'None', sign: undefined }, ...loves.options];
   return (
@@ -204,10 +213,8 @@ function LovesChoice({ loves, onDone }: { loves: Loves; onDone: () => void }) {
             role="menuitemradio"
             aria-checked={o.id === loves.current}
             className="menu-love"
-            onClick={() => {
-              onDone();
-              loves.choose(o.id);
-            }}
+            // The menu stays open: what they love may have a team, or someone to make look like them.
+            onClick={() => loves.choose(o.id)}
           >
             {o.sign ? (
               <svg className="menu-sign" viewBox="0 0 400 400" aria-hidden="true">

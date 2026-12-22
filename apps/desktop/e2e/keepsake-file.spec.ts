@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
-import { type Asset, createProject, type Project } from '@recherish/schema';
+import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 
@@ -61,14 +61,14 @@ function png(width: number, height: number, hue: number): Buffer {
 
 /**
  * A box of 36 photos for Emma, laid out in the given look, saved as a keepsake folder. With a movie,
- * a home movie from her first summer too; with a favorite, built around what she loves. Gives the
- * page, and where the movie plays in the story.
+ * a home movie from her first summer too; with a favorite, built around what she loves, in her own
+ * colors. Gives the page, and where the movie plays in the story.
  */
 function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: string,
+  loves?: { favoriteId: string; dress: Dress },
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, favoriteId: loves } : built.theme,
+    theme: loves ? { ...built.theme, ...loves } : built.theme,
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -318,15 +318,23 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   });
   const asked: string[] = [];
   page.on('request', (q) => asked.push(q.url()));
-  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, 'soccer');
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'hockey',
+    dress: { skin: '#8a4f2c', teams: { hockey: ['#14532d', '#f4b92e'] } },
+  });
   const source = readFileSync(index, 'utf8');
   expect(source.toLowerCase()).not.toContain('recherish');
   expect(source).not.toContain(KEPT);
 
   await page.goto(pathToFileURL(index).href);
   const show = page.locator('.show');
-  await expect(show).toHaveAttribute('data-surface', 'grass');
-  await expect(page.locator('.show-runner')).toHaveCount(1);
+  await expect(show).toHaveAttribute('data-surface', 'paper');
+  const runner = page.locator('.show-runner');
+  await expect(runner).toHaveCount(1);
+  // In the team's colors and with the skin they chose.
+  for (const color of ['#14532d', '#f4b92e', '#8a4f2c']) {
+    await expect(runner.locator(`[fill="${color}"], [stop-color="${color}"]`)).not.toHaveCount(0);
+  }
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await page.keyboard.press(' ');
   await expect

@@ -104,10 +104,24 @@ function writeSampleNotes() {
   // The notes are in the story now: rebuild stops so each one gets its moment.
   const p = useApp.getState().project;
   if (p) useApp.getState().commit('Arrange the story', () => arrangeStory(p));
-  const loves = new URLSearchParams(location.search).get('loves')?.split(',') ?? [];
+  const asked = new URLSearchParams(location.search);
+  const loves = asked.get('loves')?.split(',') ?? [];
   if (!loves.length) return;
   commit('What they love', (draft) => {
     draft.theme.favoriteId = loves[0] as string;
+    // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&outfit=briefs
+    const [first, second] = asked.get('team')?.split(',') ?? [];
+    const skin = asked.get('skin');
+    const outfit = asked.get('outfit');
+    if (first || skin || outfit) {
+      draft.theme.dress = {
+        ...(skin ? { skin: `#${skin}` } : {}),
+        ...(first && second
+          ? { teams: Object.fromEntries(loves.map((l) => [l, [`#${first}`, `#${second}`]])) }
+          : {}),
+        ...(outfit ? { outfits: Object.fromEntries(loves.map((l) => [l, outfit])) } : {}),
+      };
+    }
     if (loves.length < 2) return;
     for (const c of draft.chapters)
       c.favoriteId = loves[c.order] ?? (loves[loves.length - 1] as string);

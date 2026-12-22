@@ -18,6 +18,8 @@ async function choose(page: Page, name: string) {
     .getByRole('group', { name: 'What they love' })
     .getByRole('menuitemradio', { name })
     .click();
+  // It stays open, for the choices that go with it.
+  await page.keyboard.press('Escape');
 }
 
 async function watch(page: Page): Promise<number> {
@@ -100,6 +102,55 @@ test('each part of the life can have its own, and it can all be undone', async (
   // Two parts and the first choice: three steps back, and there is none again.
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
   expect(await chosen(page)).toBe('None');
+});
+
+test('they can look like themselves: team colors, suit and skin', async ({ page }) => {
+  await openStandInBox(page, 24);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const loves = page.getByRole('group', { name: 'What they love' });
+  const theirs = page.getByRole('group', { name: 'Make it theirs' });
+
+  // Only for a favorite with a team, or with someone drawn.
+  await expect(theirs).toHaveCount(0);
+  await loves.getByRole('menuitemradio', { name: 'Guitar' }).click();
+  await expect(theirs).toHaveCount(0);
+  await loves.getByRole('menuitemradio', { name: 'Diving' }).click();
+  await expect(theirs).toBeVisible();
+
+  const blue = '#5aa9e6';
+  const preview = theirs.locator('.theirs-preview');
+  await theirs.getByRole('button', { name: 'First color' }).click();
+  await theirs.getByRole('button', { name: 'Light blue' }).click();
+  await expect(preview.locator(`stop[stop-color="${blue}"], path[fill="${blue}"]`)).not.toHaveCount(
+    0,
+  );
+  const skin = theirs.getByRole('group', { name: 'Skin' });
+  await skin.getByRole('menuitemradio', { name: 'Light brown' }).click();
+  await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
+    'Light brown',
+  );
+  await expect(preview.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
+  await theirs.getByRole('menuitemradio', { name: 'Briefs' }).click();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await page.keyboard.press('Escape');
+
+  // Watch draws them just so.
+  await watch(page);
+  await seek(page, 6);
+  const drawn = page.locator('.show-runner');
+  await expect(drawn.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
+  await expect(page.locator('.show')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // Each choice is one step back.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(
+    theirs.getByRole('group', { name: 'Suit' }).getByRole('menuitemradio', { checked: true }),
+  ).toHaveText('One-piece');
+  await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
+    'Light brown',
+  );
 });
 
 test('a home movie plays in its place on the line, with its own sound', async ({ page }) => {

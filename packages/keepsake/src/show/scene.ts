@@ -115,6 +115,8 @@ export class Scene {
   private readonly leaves: Map<string, number>;
   /** Bigger writing is drawn with a bigger piece of chalk. */
   private readonly weight: number;
+  /** How far before its end the line stops. */
+  private readonly gap: number;
   private readonly count: number;
   private readonly inks: Ink[] = [];
   private readonly pieces: Piece[] = [];
@@ -179,6 +181,7 @@ export class Scene {
     this.under = parts.under;
     this.over = parts.over;
     this.weight = plan.scale ** 0.6;
+    this.gap = this.fav(plan.acts[plan.acts.length - 1] as ActPlan).finish.gap * this.weight;
     this.count = this.track.course.points.length / 2;
     const { arrives, leaves } = stopMoments(keepsake, timeline);
     this.arrives = arrives;
@@ -343,7 +346,8 @@ export class Scene {
     const R = act.right ?? field.maxX + 460;
     const T = field.minY - 260;
     const D = field.maxY + 260;
-    const image = crowd();
+    // In the stands they wear the team's colors, when it has some.
+    const image = crowd((this.fav(act).wears.team ?? []).map((shades) => shades[0] as string));
     const k = Math.max(3, whole.w / 6000);
     const stand = (x: number, y: number, w: number, h: number, side: string) =>
       big(this.under, '', { x, y, w, h }, k, {
@@ -771,7 +775,7 @@ export class Scene {
   private buildFinish() {
     const { finish } = this.plan;
     const fav = this.fav(this.plan.acts[this.plan.acts.length - 1] as ActPlan);
-    const { kind, color } = fav.finish;
+    const { kind, color, hit } = fav.finish;
     const w = this.weight;
     const g = this.ink();
     const at = `translate(${finish.x} ${finish.y}) scale(${w})`;
@@ -833,12 +837,24 @@ export class Scene {
         put(rim, 'stroke-width', (22 + Math.max(0, swish) * 7).toFixed(1));
       };
     } else if (kind === 'picture') {
-      const { picture, over } = fav.finish;
+      const { picture, over, post } = fav.finish;
       const place = (e: SVGGElement, name: string | undefined, id: string) => {
         if (name) drawPicture(e, fav.pictures[name] as FavoritePicture, id);
         return e;
       };
       const parts = [place(g, picture, 'finish')];
+      if (post) {
+        const { points, step, length } = this.track.course;
+        const stops = Math.round((length - this.gap) / step) * 2;
+        const [x0 = 0, y0 = 0, x = 0, y = 0] = [
+          ...points.slice(stops - 2, stops),
+          ...points.slice(stops, stops + 2),
+        ];
+        const turn = (Math.atan2(y - y0, x - x0) * 180) / Math.PI;
+        const e = place(this.ink(), post, 'finish-post');
+        put(e, 'transform', `translate(${x} ${y}) rotate(${turn.toFixed(2)}) scale(${w})`);
+      }
+      const struck = hit ? place(g, hit, 'finish-hit') : null;
       if (over) parts.push(place(layer(this.over), over, 'finish-over'));
       // It gives a little as the runner lands in it.
       this.finishDraw = (t) => {
@@ -851,6 +867,15 @@ export class Scene {
             `translate(${finish.x} ${finish.y}) scale(${(w * (1 + give)).toFixed(4)} ${(w * (1 - give)).toFixed(4)})`,
           );
         }
+        if (!struck) return;
+        // It opens out from where the runner came down.
+        const k = 1 - (1 - clamp((t - arrives - 0.1) / 0.7, 0, 1)) ** 3;
+        put(struck, 'opacity', Math.min(1, k * 2.5).toFixed(3));
+        put(
+          struck,
+          'transform',
+          `translate(${finish.x} ${finish.y}) scale(${(w * (0.35 + 0.65 * k)).toFixed(4)})`,
+        );
       };
     } else if (kind === 'bars') {
       const bars = svg(
@@ -993,7 +1018,9 @@ export class Scene {
   private drawLine(s: number, t: number, runner: RunnerState | undefined) {
     const { step } = this.track.course;
     const { plan } = this;
-    const i = Math.max(s, plan.ready) / step;
+    // A line can stop short of the finish, as a diving board stops short of the water.
+    const stops = this.track.course.length - this.gap;
+    const i = Math.min(Math.max(s, plan.ready), stops) / step;
     const waiting = s < plan.ready;
     const humming = new Map<number, [number, number]>();
     for (const h of this.hums) {
@@ -1133,10 +1160,8 @@ export class Scene {
       const final = i === plan.acts.length - 1;
       const kind = fav.finish.kind;
       const sinceEnd = t - this.lastArrival();
-      const shot =
-        final && fav.finish.thrown
-          ? clamp((s - (course.length - 1500 * this.weight)) / (1500 * this.weight), 0, 1)
-          : 0;
+      const throws = final && fav.finish.thrown ? 1500 * this.weight : 0;
+      const shot = throws ? clamp((s - (course.length - throws)) / throws, 0, 1) : 0;
       if (final && kind === 'goal' && done) s = course.length;
       const firstWait = i === 0 && runner ? runner.leg < 0 : false;
       const strum =
@@ -1149,7 +1174,7 @@ export class Scene {
           aside,
           state: mine ? (runner as RunnerState) : null,
           gone: mine && leg ? s - leg.from : 0,
-          left: mine && leg ? (shot > 0 ? 0 : leg.to - s) : 0,
+          left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
           strum,
           bounce:
             firstWait && fav.opening.waits === 'hops'

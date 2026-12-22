@@ -8,6 +8,13 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "wears": {
+    "team": [
+      ["#ff7a4d", "#ff8a5c", "#d94f2b", "#b03a1f", "#e2483a", "#ffe264"],
+      ["#164a83", "#1c4f8f", "#2b63b8"]
+    ],
+    "skin": ["#1b5488", "#164a78", "#20609a"]
+  },
   "colors": ["#ff7a4d", "#ffffff", "#ffd84f", "#1c4f8f"],
   "ground": {
     "surface": "water",
@@ -118,7 +125,7 @@
     "frame": "card",
     "paper": "#fdfdfb",
     "ink": "#ffffff",
-    "strip": ["#164a83", "#ffd84f"],
+    "strip": ["#164a83", "#ff7a4d"],
     "lands": "set"
   },
   "titles": {

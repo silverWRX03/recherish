@@ -279,7 +279,7 @@
   text-transform: uppercase;
 }
 .print--card .print-when {
-  color: var(--strip);
+  color: var(--strip-ink);
 }
 .show .print--instant .print-face {
   border-radius: 2px;

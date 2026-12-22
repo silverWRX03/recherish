@@ -22,9 +22,9 @@ import {
   type Size,
   unionBounds,
 } from '@recherish/engine';
-import type { Back, Node, Pose, Project } from '@recherish/schema';
+import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
 import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
-import { FAVORITES, type Favorite, lookFor, THEMES, themeFor } from '@recherish/themes';
+import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -412,6 +412,30 @@ export function TableScreen({ project }: { project: Project }) {
     [commit],
   );
 
+  /** Changes how what they love is dressed; what is left empty isn't kept. */
+  const dressUp = useCallback(
+    (label: string, change: (dress: Dress) => Dress) => {
+      commit(label, (draft) => {
+        const { dress, ...theme } = draft.theme;
+        const next = Object.fromEntries(
+          Object.entries(change({ ...dress })).filter(
+            ([, v]) => v !== undefined && (typeof v !== 'object' || Object.keys(v).length > 0),
+          ),
+        );
+        draft.theme = Object.keys(next).length ? { ...theme, dress: next } : theme;
+      });
+    },
+    [commit],
+  );
+  /** Each favorite in this box that has a team, an outfit or someone drawn, dressed as it is now. */
+  const { dress } = project.theme;
+  const theirs = [
+    ...new Set([project.theme.favoriteId, ...project.chapters.map((c) => c.favoriteId)]),
+  ]
+    .flatMap((id) => FAVORITES.find((f) => f.id === id) ?? [])
+    .filter((f) => f.wears.team || f.wears.skin || f.wears.outfits)
+    .map((f) => ({ sheet: wearing(f, dress), outfit: dress?.outfits?.[f.id] }));
+
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(false), []);
   const writeLid = useCallback(
@@ -572,6 +596,25 @@ export function TableScreen({ project }: { project: Project }) {
                   .map((c) => ({ id: c.id, title: c.title, own: c.favoriteId })),
                 choosePart: choosePartFavorite,
               }
+        }
+        theirs={
+          theirs.length
+            ? {
+                items: theirs,
+                skin: dress?.skin,
+                onTeam: (id, colors) =>
+                  dressUp('Choose team colors', (d) => ({
+                    ...d,
+                    teams: { ...d.teams, [id]: colors },
+                  })),
+                onOutfit: (id, outfit) =>
+                  dressUp('Choose a suit', (d) => ({
+                    ...d,
+                    outfits: { ...d.outfits, [id]: outfit },
+                  })),
+                onSkin: (skin) => dressUp('Choose skin', (d) => ({ ...d, skin })),
+              }
+            : undefined
         }
       />
       <button

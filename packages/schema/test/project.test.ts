@@ -86,6 +86,18 @@ describe('parseProject', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('keeps how what they love is dressed', () => {
+    const p = withPrint(box());
+    p.theme.favoriteId = 'diving';
+    p.theme.dress = {
+      skin: '#a9693f',
+      teams: { diving: ['#14284a', '#ffffff'] },
+      outfits: { diving: 'briefs' },
+    };
+    const read = parseProject(JSON.parse(JSON.stringify(p)));
+    expect(read.ok && read.project.theme.dress).toEqual(p.theme.dress);
+  });
+
   it('survives a round trip through JSON text', () => {
     const p = withPrint(box());
     const result = parseProject(JSON.parse(JSON.stringify(p)));
@@ -127,6 +139,14 @@ describe('parseProject', () => {
     [
       'a NaN position',
       (p) => setNode(p, { transform: { x: Number.NaN, y: 0, scale: 1, rotationDeg: 0 } }),
+    ],
+    [
+      'a team with one color',
+      (p) => ({ ...p, theme: { ...p.theme, dress: { teams: { soccer: ['#c8202f'] } } } }),
+    ],
+    [
+      'a skin color that is not a color',
+      (p) => ({ ...p, theme: { ...p.theme, dress: { skin: 'url(https://example.com/x)' } } }),
     ],
     ['schemaVersion 2', (p) => ({ ...p, schemaVersion: 2 })],
     ['no names on the lid', (p) => ({ ...p, meta: { ...p.meta, subjects: [] } })],

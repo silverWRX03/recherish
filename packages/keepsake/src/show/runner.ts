@@ -164,8 +164,8 @@ export class Runner {
   private readonly glow: HTMLDivElement | null = null;
   private readonly body: HTMLDivElement;
   private readonly turns: Turn[] | null = null;
-  /** For one that is drawn step by step: each step, then how it stands still, then how it ends. */
-  private readonly steps: SVGGElement[] = [];
+  /** For one that is drawn step by step: each picture it goes through, by name. */
+  private readonly poses = new Map<string, SVGGElement>();
   /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
   private readonly faces: Float32Array | null = null;
   private readonly lines: SVGPathElement | null = null;
@@ -262,13 +262,15 @@ export class Runner {
       const k = this.size / Math.max(picture.box[2], picture.box[3]);
       g.setAttribute('transform', `scale(${k}) translate(${-shape.tip[0]} ${-shape.tip[1]})`);
       if (shape.steps) {
-        [...shape.steps.pictures, shape.picture, shape.ends ?? shape.picture].forEach((name, i) => {
-          const step = svg('g', {}, g) as SVGGElement;
-          drawPicture(step, fav.pictures[name] as FavoritePicture, `${id}-${i}`);
-          this.steps.push(step);
-        });
+        const { pictures, thrown = [] } = shape.steps;
+        for (const name of [...pictures, ...thrown, shape.picture, shape.ends ?? shape.picture]) {
+          if (this.poses.has(name)) continue;
+          const pose = svg('g', {}, g) as SVGGElement;
+          drawPicture(pose, fav.pictures[name] as FavoritePicture, `${id}-${this.poses.size}`);
+          this.poses.set(name, pose);
+        }
       } else drawPicture(g, picture, id);
-      if (shape.turns === 'faces' || shape.turns === 'tumbles') this.faces = facesOf(course);
+      if (['faces', 'tumbles', 'swings'].includes(shape.turns)) this.faces = facesOf(course);
     }
   }
 
@@ -292,14 +294,17 @@ export class Runner {
     // Off the ground: hopping along, or thrown at the finish.
     const shape = fav.runner.shape;
     const way = place.gone + place.left;
-    // Head over heels once for each hop, and on its feet again before it stops.
-    const tumbles =
-      shape.kind === 'thing' && shape.turns === 'tumbles' && moving && place.shot === 0
+    const ended = place.s > course.length - 1;
+    // Head over heels in each hop, or right round by the hands, and the right way up again before it
+    // stops.
+    const turns = shape.kind === 'thing' ? shape.turns : 'none';
+    const rounds =
+      (turns === 'tumbles' || turns === 'swings') && moving && place.shot === 0
         ? Math.max(1, Math.round(way / Math.max(feel.hop.length, 1)))
         : 0;
-    const over = tumbles ? (place.gone / way) * tumbles : place.shot;
+    const over = rounds ? (place.gone / way) * rounds : place.shot;
     const hop =
-      (tumbles
+      (rounds && turns === 'tumbles'
         ? Math.abs(Math.sin(over * Math.PI))
         : moving
           ? hopAt(feel, place.gone, place.left)
@@ -361,7 +366,7 @@ export class Runner {
       const ang = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       const wobble = moving ? Math.sin(look.t * 24) * 5 : Math.sin(look.t * 2) * 3;
       const turn =
-        shape.turns === 'upright' || shape.turns === 'faces' || shape.turns === 'tumbles'
+        shape.turns === 'upright' || this.faces
           ? shape.steps
             ? 0
             : wobble * 0.4
@@ -374,25 +379,37 @@ export class Runner {
                   ? 0
                   : (place.s / (size / 2)) * (180 / Math.PI)
                 : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
-      const { steps, faces } = this;
-      if (steps.length) {
-        const every = shape.steps?.every ?? 100;
-        const n = steps.length - 2;
-        const ended = place.s > course.length - 1;
-        const on = moving ? Math.floor(place.gone / every) % n : ended ? n + 1 : n;
-        steps.forEach((e, i) => {
-          put(e, 'display', i === on ? 'inline' : 'none');
-        });
+      const { poses, faces } = this;
+      const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
+      if (shape.steps) {
+        const { pictures, every, thrown } = shape.steps;
+        const part = (names: string[], k: number) =>
+          names[Math.min(names.length - 1, Math.floor(k * names.length))];
+        const once = turns === 'swings' ? swung : over;
+        const now = ended
+          ? (shape.ends ?? shape.picture)
+          : !moving
+            ? shape.picture
+            : place.shot > 0 && thrown
+              ? part(thrown, place.shot)
+              : every === 'hop'
+                ? part(pictures, once - Math.floor(once))
+                : pictures[Math.floor(place.gone / every) % pictures.length];
+        for (const [name, e] of poses) put(e, 'display', name === now ? 'inline' : 'none');
       }
       let mirror = '';
       if (faces) {
         const f = faces[Math.round(clamp(place.s / course.step, 0, faces.length - 1))] as number;
         mirror = ` scaleX(${(Math.sign(f || 1) * Math.max(Math.abs(f), 0.1)).toFixed(3)})`;
-        if (shape.turns === 'tumbles') {
+        if (rounds && turns === 'swings') {
+          mirror += ` rotate(${(swung * 360).toFixed(1)}deg)`;
+        } else if (!ended && (rounds || place.shot > 0)) {
+          // In the air it turns about its own middle.
           const picture = fav.pictures[shape.picture] as FavoritePicture;
           const middle =
             ((shape.tip[1] - picture.box[1]) * size) / Math.max(picture.box[2], picture.box[3]) / 2;
-          mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(over * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
+          const turned = swung * (rounds ? shape.flips : (fav.finish.turns ?? 0));
+          mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(turned * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
         }
       }
       // Whole twirls between one rest and the next, so it always comes to rest facing the camera.
@@ -422,6 +439,11 @@ export class Runner {
     );
     style(shadow, 'opacity', (clamp(dark - up * 0.17, 0.12, 1) * (1 - gone)).toFixed(3));
   }
+}
+
+/** Turns gone round after `over` hops: slow as each one starts and ends, and fast in between. */
+function turnedOver(over: number, slow: number): number {
+  return over - (slow * Math.sin(over * Math.PI * 2)) / (Math.PI * 2);
 }
 
 /** Which way it looks at each step of the course: it turns round only once the line really has. */

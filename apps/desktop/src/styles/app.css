@@ -309,7 +309,7 @@ textarea:focus-visible {
 /* What they love: its drawing, with its name under it. */
 .menu-loves {
   display: grid;
-  grid-template-columns: repeat(4, 88px);
+  grid-template-columns: repeat(6, 88px);
   gap: 4px;
   padding: 6px 8px 4px;
 }
@@ -352,6 +352,111 @@ textarea:focus-visible {
 .menu-sign-fill {
   fill: currentColor;
   stroke: none;
+}
+
+/* Making it theirs: who or what is drawn, on its own ground, beside the colors it can have. */
+.theirs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 14px 8px;
+}
+.theirs-preview {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 108px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.theirs-preview svg {
+  width: 84px;
+  height: 100px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theirs-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.theirs-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.theirs-line,
+.theirs-palette {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.theirs-label {
+  width: 92px;
+  font-size: 14px;
+}
+.theirs-palette {
+  flex-wrap: wrap;
+  width: 420px;
+  padding-left: 100px;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid rgba(35, 31, 27, 0.22);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.swatch--big {
+  width: 34px;
+  height: 34px;
+}
+.swatch:hover {
+  border-color: rgba(35, 31, 27, 0.55);
+}
+.swatch[aria-checked="true"],
+.swatch[aria-pressed="true"],
+.swatch[aria-expanded="true"] {
+  outline: 2.5px solid var(--sage);
+  outline-offset: 2px;
+}
+.theirs-word {
+  padding: 5px 12px;
+  border: 1.5px solid rgba(35, 31, 27, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+.theirs-word[aria-checked="true"] {
+  border-color: var(--sage);
+  background: color-mix(in srgb, var(--sage) 14%, transparent);
+}
+.theirs-other {
+  position: relative;
+  padding: 4px 10px;
+  border: 1.5px solid rgba(35, 31, 27, 0.22);
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.theirs-other:focus-within {
+  outline: 2px solid var(--sage);
+}
+.theirs-other input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* One row for each part of the life, when each has its own favorite. */

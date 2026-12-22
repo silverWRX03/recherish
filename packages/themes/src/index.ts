@@ -1,26 +1,32 @@
-import type { Chapter, Occasion, Project } from '@recherish/schema';
+import type { Chapter, Dress, Occasion, Project } from '@recherish/schema';
 import art from '../../../favorites/art/favorite.json' with { type: 'json' };
 import baseball from '../../../favorites/baseball/favorite.json' with { type: 'json' };
 import basketball from '../../../favorites/basketball/favorite.json' with { type: 'json' };
 import dance from '../../../favorites/dance/favorite.json' with { type: 'json' };
+import diving from '../../../favorites/diving/favorite.json' with { type: 'json' };
 import football from '../../../favorites/football/favorite.json' with { type: 'json' };
 import guitar from '../../../favorites/guitar/favorite.json' with { type: 'json' };
 import gymnastics from '../../../favorites/gymnastics/favorite.json' with { type: 'json' };
+import hockey from '../../../favorites/hockey/favorite.json' with { type: 'json' };
 import horses from '../../../favorites/horses/favorite.json' with { type: 'json' };
+import mensGymnastics from '../../../favorites/mens-gymnastics/favorite.json' with { type: 'json' };
 import pencil from '../../../favorites/pencil/favorite.json' with { type: 'json' };
 import piano from '../../../favorites/piano/favorite.json' with { type: 'json' };
 import running from '../../../favorites/running/favorite.json' with { type: 'json' };
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import swimming from '../../../favorites/swimming/favorite.json' with { type: 'json' };
+import volleyball from '../../../favorites/volleyball/favorite.json' with { type: 'json' };
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
+import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
 import { canSpell } from './name.ts';
 
 export * from './burst.ts';
+export * from './dress.ts';
 export * from './favorite.ts';
 export * from './format.ts';
 export * from './layout.ts';
@@ -69,8 +75,12 @@ export const FAVORITES: readonly Favorite[] = [
   basketball,
   baseball,
   football,
+  volleyball,
+  hockey,
   running,
   swimming,
+  diving,
+  mensGymnastics,
   gymnastics,
   dance,
   horses,
@@ -86,6 +96,26 @@ export const FAVORITES: readonly Favorite[] = [
  */
 const LINES: Readonly<Record<string, Favorite>> = { celebration: builtInFavorite(streamer) };
 
+/** Sheets already dressed, so asking twice for the same one gives the very same one. */
+const wardrobe = new Map<string, Favorite>();
+
+/** A favorite in the colors this family chose for it (Decided #26). */
+export function wearing(sheet: Favorite, dress: Dress | undefined): Favorite {
+  const key = JSON.stringify([
+    sheet.id,
+    sheet.version,
+    dress?.skin,
+    dress?.teams?.[sheet.id],
+    dress?.outfits?.[sheet.id],
+  ]);
+  const had = wardrobe.get(key);
+  if (had) return had;
+  if (wardrobe.size > 60) wardrobe.clear();
+  const made = dressed(sheet, dress);
+  wardrobe.set(key, made);
+  return made;
+}
+
 /**
  * What draws each part of the life: the part's own favorite, else the story's, else the look's own
  * line. Undefined when there is none of these, or when the photos themselves spell the name.
@@ -93,7 +123,11 @@ const LINES: Readonly<Record<string, Favorite>> = { celebration: builtInFavorite
 export function favoritesOf(
   project: Project,
 ): ((chapter: Chapter) => Favorite | undefined) | undefined {
-  const byId = (id: string | undefined) => FAVORITES.find((f) => f.id === id);
+  const { dress } = project.theme;
+  const byId = (id: string | undefined) => {
+    const sheet = FAVORITES.find((f) => f.id === id);
+    return sheet && wearing(sheet, dress);
+  };
   const story = byId(project.theme.favoriteId);
   const look = LINES[themeFor(project.theme.themeId).id];
   if (!story && !project.chapters.some((c) => byId(c.favoriteId))) {

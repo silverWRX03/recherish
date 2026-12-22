@@ -8,6 +8,9 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "wears": {
+    "team": [["#7a1f2b"], ["#f0b23c"]]
+  },
   "colors": ["#7a1f2b", "#f0b23c", "#ffffff", "#c98a4b"],
   "ground": {
     "surface": "grass",
@@ -613,7 +616,8 @@
           "about": [200, 60],
           "amount": 3,
           "beats": 6
-        }
+        },
+        "color": "#f0b23c"
       },
       "posts": {
         "strokes": [
