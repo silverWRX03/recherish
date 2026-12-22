@@ -9,6 +9,7 @@ export {
   type PrintProps,
   SAVE_NOW,
 } from './Print.tsx';
+export type { Slip } from './Slip.tsx';
 export {
   type Light,
   type Surface,
@@ -23,6 +24,7 @@ export {
 } from './surface.ts';
 export {
   effectiveZoom,
+  type Hand,
   type HandTool,
   screenToWorld,
   Table,

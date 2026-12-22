@@ -3,7 +3,9 @@
  * `src-tauri/src/adding.rs`. What was dropped or chosen is held there under a number. The page asks
  * the person what they want and says so; it never learns or names a path.
  */
+import type { Asset } from '@recherish/schema';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type { Came } from './bundles.ts';
 import type { Importing, ImportResult } from './importer.ts';
 import { ask, onPC } from './onPC.ts';
 import { type Still, stillOf, thumbName } from './smallCopies.ts';
@@ -46,6 +48,9 @@ interface Looked {
   bytes: number;
 }
 
+/** What came of it, as the app says it: the photos, and where each of them came from, in the same order. */
+type Added = Omit<ImportResult, 'came'> & { assets: Asset[]; came: Omit<Came, 'asset'>[] };
+
 type Told =
   | { kind: 'done'; id?: string; done: number; total: number }
   | { kind: 'show'; number: number; movie: boolean; seconds?: number };
@@ -58,7 +63,7 @@ export async function addFromPC(
   how: Importing,
 ): Promise<ImportResult> {
   const stop = () => void letGo(held);
-  const none = { assets: [], notYet: 0, moviesNotYet: 0, duplicates: 0 };
+  const none = { came: [], notYet: 0, moviesNotYet: 0, duplicates: 0 };
   how.stop.addEventListener('abort', stop);
   try {
     const look = (download: boolean) => ask<Looked>('look_through', { held, id: boxId, download });
@@ -132,9 +137,14 @@ export async function addFromPC(
       }
     });
     const adding = { held, id: boxId, known: [...known], tell };
-    const result = await ask<ImportResult>('add_held', adding);
+    const { assets, came, ...result } = await ask<Added>('add_held', adding);
     const { closedFolders, closedZips } = found;
-    return { ...result, closedFolders, closedZips };
+    return {
+      ...result,
+      came: assets.map((asset, i) => ({ asset, ...came[i] })),
+      closedFolders,
+      closedZips,
+    };
   } catch (err) {
     // Stopped between two steps: what was held is let go of already.
     if (how.stop.aborted) return { ...none, ended: 'stopped' };

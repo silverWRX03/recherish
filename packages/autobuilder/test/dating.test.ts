@@ -107,10 +107,17 @@ describe('a date written on the back', () => {
     expect(partOf(write(p, wrong, ''), wrong)).toBe(partOf(life, wrong));
   });
 
-  it('makes the part it needs when there is none yet', () => {
-    const p = write(life, u1, '1999');
-    expect(partOf(p, u1)).toMatch(/^Before/);
-    good(p);
+  it('makes room for it when no part takes it in yet', () => {
+    // One from before they were born goes in with the first years, which begin earlier from then on.
+    const one = write(life, u1, '1999');
+    expect(partOf(one, u1)).toBe('The early years');
+    expect(pileOf(one, u1)).toBe(pileOf(one, photos[0] as Asset));
+    expect(one.chapters.map((c) => c.title)).toEqual(life.chapters.map((c) => c.title));
+    // The next one finds it there, and nothing else moves.
+    const two = write(one, u2, '1998');
+    expect(pileOf(two, u2)).toBe(pileOf(one, u1));
+    expect(lies(two, u2)).toEqual(lies(one, u2));
+    good(two);
   });
 
   it('leaves a print that was left out where it is', () => {
@@ -147,6 +154,19 @@ describe('a box where no photo has a date', () => {
     p = write(p, none.at(-1) as Asset, '2016');
     expect(p.chapters.every((c) => c.startDate)).toBe(true);
     good(p);
+  });
+
+  it('stays so when more photos are added after the first date is written', () => {
+    const p = write(plain, none[2] as Asset, '1994');
+    const more = [...p.assets, undated('g'), undated('h')];
+    const next = buildStory({ ...p, assets: more });
+    expect(next.groups.some((g) => g.id === UNSURE)).toBe(false);
+    expect(next.chapters.some((c) => c.startDate)).toBe(false);
+    good(next);
+    // Once most of them are dated, or a camera dates one, the story goes by the dates.
+    const dates = buildStory({ ...p, assets: [...more, dated('i', '2015-03-01')] });
+    expect(dates.chapters.every((c) => c.startDate)).toBe(true);
+    good(dates);
   });
 });
 

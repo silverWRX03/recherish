@@ -14,4 +14,6 @@ The Phase 2 exit test needs a deliberately messy folder:
 license-clear sample files listed in `fixtures/SOURCES.md` (to be added).
 
 `shared/` holds small lists that both the TypeScript and the Rust tests read, so the browser and the
-app always agree: dates found in file names, and fingerprints. They are made up, and are committed.
+app always agree: dates found in file names, fingerprints, how sharp a picture is and what it looks like
+(`seeing.json`: pictures drawn from a recipe), and what gives away a screenshot or a scan (`tells.json`).
+They are made up, and are committed.

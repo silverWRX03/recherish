@@ -15,20 +15,26 @@ export const thumbName = (assetId: string, size: number) => `${assetId}-${size}.
 /** How long to give a movie to show its first picture before deciding it can't be played here. */
 const MOVIE_PATIENCE_MS = 20_000;
 
-/** Makes the small copies, largest first: each is drawn from the one before, which is quicker. */
+/**
+ * Makes the small copies, largest first: each is drawn from the one before, which is quicker. `look` is
+ * shown the largest, upright, before it is put away.
+ */
 export async function makeSmallCopies(
   boxId: string,
   assetId: string,
   picture: CanvasImageSource,
   width: number,
   height: number,
+  look?: (picture: ImageData) => void,
 ): Promise<Map<ThumbSize, Blob>> {
   const made = new Map<ThumbSize, Blob>();
   let source = picture;
   let sw = width;
   let sh = height;
   for (const size of [...THUMB_SIZES].reverse()) {
-    const canvas = shrink(source, sw, sh, size);
+    const looking = source === picture ? look : undefined;
+    const canvas = shrink(source, sw, sh, size, Boolean(looking));
+    looking?.(pixels(canvas));
     const thumb = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
     await putSmallCopy(boxId, thumbName(assetId, size), thumb);
     made.set(size, thumb);
@@ -122,14 +128,26 @@ function shrink(
   sw: number,
   sh: number,
   longEdge: number,
+  /** Its pixels are about to be read. */
+  toRead: boolean,
 ): OffscreenCanvas {
   const k = Math.min(1, longEdge / Math.max(sw, sh));
   const w = Math.max(1, Math.round(sw * k));
   const h = Math.max(1, Math.round(sh * k));
   const canvas = new OffscreenCanvas(w, h);
-  const ctx = canvas.getContext('2d');
+  // Clear parts turn black here, as they do in the JPEG.
+  const ctx = canvas.getContext('2d', {
+    alpha: false,
+    ...(toRead ? { willReadFrequently: true } : {}),
+  });
   if (!ctx) throw new Error('no 2d context');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, w, h);
   return canvas;
+}
+
+function pixels(canvas: OffscreenCanvas): ImageData {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no 2d context');
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }

@@ -2,8 +2,12 @@
  * Ready for real photos (Phase 1.9): what a real folder needs that a tidy one doesn't. A photo left
  * out, a sideways one turned, a lid written again, a box thrown away, and Watch on the whole screen.
  */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
+import { grayPhoto, type MadeUpFile } from '../e2e-app/photos.ts';
+import { draw, type Recipe } from '../src/dev/madeUp.ts';
 import { BANNED, openStandInBox, seek, settle, surfaceText, visiblePoint } from './helpers.ts';
 
 /** Every box saved in the browser's private storage, and the folders of small copies beside them. */
@@ -124,6 +128,82 @@ test('a photo left out is in no part of Watch, stays out when more are added, an
   // One step each: Undo leaves it out again.
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await nodeOf(page, id)).groupId).toBe('g-out');
+});
+
+test('each photo is looked at, and a picture of a screen starts in "Left out"', async ({
+  page,
+}, info) => {
+  await openStandInBox(page, 40);
+  // The same pictures the app is tried with: what is seen in them has to be the same.
+  const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
+  const { pictures } = JSON.parse(readFileSync(file, 'utf8'));
+  const known = pictures.slice(0, 3);
+  const folder = info.outputPath('Aunt June');
+  mkdirSync(folder, { recursive: true });
+  const put = ({ name, buffer }: MadeUpFile) => writeFileSync(join(folder, name), buffer);
+  known.forEach((p: Recipe, i: number) => {
+    put(grayPhoto(`drawing ${i}.png`, draw(p)));
+  });
+  const screen = { boxes: 60, seed: 5, from: 20, to: 240 };
+  const phone = draw({ width: 1170, height: 2532, steps: [screen] });
+  put(grayPhoto('IMG_0412.PNG', phone));
+
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect(page.locator('.gentle')).toHaveText('Screenshots are in Left out.');
+  await expect(page.getByText('Left out', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(44);
+  const box = await saved(page);
+  const of = (name: string) => box.assets.find((a) => a.originalName === name);
+  known.forEach(({ sharp, mark }: { sharp: number; mark: string }, i: number) => {
+    expect(of(`drawing ${i}.png`)).toMatchObject({ look: { sharp, mark }, bundle: 1 });
+  });
+  const shot = of('IMG_0412.PNG');
+  expect(shot?.look?.screenshot).toBe(true);
+  expect(shot?.bundle).toBeUndefined();
+  expect((await nodeOf(page, `n-${shot?.id}`)).groupId).toBe('g-out');
+  // What the folder is called is nowhere in the box.
+  expect(JSON.stringify(box)).not.toMatch(/June/);
+  await settle(page);
+
+  // Put back, it is a photo like any other, and is said nothing about when more are added.
+  const lying = await visiblePoint(page, page.locator(`[data-node-id="n-${shot?.id}"]`));
+  await page.mouse.click(lying.x, lying.y);
+  await tool(page, 'Put back').click();
+  await expect.poll(async () => (await nodeOf(page, lying.id)).groupId).not.toBe('g-out');
+  await expect(page.locator('.gentle')).toBeHidden();
+  await page
+    .locator('input[type="file"]:not([webkitdirectory])')
+    .setInputFiles([grayPhoto('IMG_20150704_120000.png', draw({ ...known[0], width: 320 }))]);
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(45);
+  expect((await nodeOf(page, lying.id)).groupId).not.toBe('g-out');
+  await expect(page.locator('.gentle')).toBeHidden();
+});
+
+test('photos with no date go by the year on their folder', async ({ page }, info) => {
+  await openStandInBox(page, 40);
+  const folder = info.outputPath('Summer 2015, at the lake');
+  mkdirSync(folder, { recursive: true });
+  for (const seed of [1, 2]) {
+    const steps = [{ boxes: 40, seed, from: 20, to: 240 }];
+    const { name, buffer } = grayPhoto(
+      `lake ${seed}.png`,
+      draw({ width: 640, height: 480, steps }),
+    );
+    writeFileSync(join(folder, name), buffer);
+  }
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(42);
+  const box = await saved(page);
+  const lake = box.assets.filter((a) => a.originalName?.startsWith('lake'));
+  expect(lake.map((a) => a.when)).toEqual(
+    Array(2).fill({ days: { from: '2015-06-01', to: '2015-08-31' } }),
+  );
+  const parts = new Map(box.chapters.map((c) => [c.groupId, c.title]));
+  for (const { id } of lake) {
+    expect(parts.get((await nodeOf(page, `n-${id}`)).groupId)).toBe('School days');
+  }
+  // What else the folder is called is nowhere in the box.
+  expect(JSON.stringify(box)).not.toMatch(/lake house|at the lake/);
 });
 
 test('a photo is dragged onto the pile of photos left out, and back by its card', async ({
@@ -252,11 +332,33 @@ test('a sideways photo is turned, and is turned the same way in Watch', async ({
   expect(turned).toContain('rotate(90deg)');
 });
 
+test('a photo they love is shown longer', async ({ page }) => {
+  await openStandInBox(page, 40);
+  const id = await pickUp(page, 4);
+  const longer = tool(page, 'Show longer');
+  await expect(longer).toHaveAttribute('aria-pressed', 'false');
+  await longer.click();
+  await expect(longer).toHaveAttribute('aria-pressed', 'true');
+  const stops = async () =>
+    (await saved(page)).camera.stops.filter(
+      (s) => s.target.kind === 'node' && s.target.nodeId === id,
+    );
+  await expect.poll(async () => (await stops())[0]?.holdSec).toBeGreaterThan(5);
+  // Once more, and it is like the others again. It never leaves the hand.
+  await longer.click();
+  await expect(longer).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => 'picked' in (await nodeOf(page, id))).toBe(false);
+});
+
 test('a movie can be turned and left out too', async ({ page }) => {
   await openStandInBox(page, 20, { movies: 1 });
   const at = await visiblePoint(page, page.locator('.print--video'));
   await page.mouse.click(at.x, at.y);
-  await expect(page.locator('.print-tools button')).toHaveText(['Rotate', 'Leave out']);
+  await expect(page.locator('.print-tools button')).toHaveText([
+    'Rotate',
+    'Show longer',
+    'Leave out',
+  ]);
   await tool(page, 'Rotate').click();
   await expect.poll(async () => (await nodeOf(page, at.id)).quarterTurns).toBe(1);
   await tool(page, 'Leave out').click();
@@ -292,13 +394,15 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByLabel('Their birthday').fill('2003-05-12');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emmy and Jo');
-  // Nobody was taken before that birthday, so there is no such part any more.
+  // Nobody was taken before that birthday, so there is no such part any more; and they are 23 by now.
   await expect(page.locator('.pills button')).toHaveText([
     'Whole table',
     'The early years',
     'School days',
     'Growing up',
-    'These last years',
+    'The teenage years',
+    'Starting out',
+    'Not sure when',
   ]);
   await expect.poll(async () => (await saved(page)).meta.subjects).toEqual(['Emmy', 'Jo']);
   const after = await saved(page);
@@ -310,6 +414,81 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
+});
+
+test('the lid asks for the day that belongs to the occasion, and never mixes them up', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  const lid = page.locator('.lid');
+  const dates = lid.locator('input[type="date"]');
+  const choose = (occasion: string) =>
+    lid.getByRole('button', { name: occasion, exact: true }).click();
+  const done = () => page.getByRole('button', { name: 'Done' }).click();
+  const meta = async () => (await saved(page)).meta;
+
+  await page.locator('.box-name').click();
+  await settle(page);
+  const top = (await lid.boundingBox())?.y as number;
+  const asks: [string, string[]][] = [
+    ['Birthday', ['Their birthday']],
+    ['Anniversary', ['Their wedding day']],
+    ['Retirement', ['Their first day']],
+    ['Memorial', ['Their birthday', 'The day they died']],
+    ['Family trip', []],
+    ['Something else', ['Their birthday']],
+  ];
+  for (const [occasion, labels] of asks) {
+    await choose(occasion);
+    await expect(dates).toHaveCount(labels.length);
+    for (const label of labels) await expect(page.getByLabel(label)).toBeVisible();
+    // The lid keeps still under the hand.
+    expect(Math.abs(((await lid.boundingBox())?.y as number) - top)).toBeLessThan(2);
+    expect(await surfaceText(page)).not.toMatch(BANNED);
+  }
+
+  // A birthday isn't a wedding day. It stays in the box, and the parts go by the wedding.
+  await choose('Anniversary');
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('');
+  await page.getByLabel('Their wedding day').fill('2012-06-16');
+  await done();
+  const pills = page.locator('.pills button');
+  await expect(pills.nth(1)).toHaveText('Before the wedding');
+  await expect.poll(async () => (await meta()).since).toBe('2012-06-16');
+  expect((await meta()).birthday).toBe('2008-05-12');
+
+  // Nor is a wedding day a first day at work.
+  await page.locator('.box-name').click();
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('2012-06-16');
+  await choose('Retirement');
+  await expect(page.getByLabel('Their first day')).toHaveValue('');
+
+  // A day that can't be right is told gently, kept as it was written, and makes nothing of it.
+  await choose('Memorial');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await page.getByLabel('The day they died').fill('2001-03-04');
+  await expect(lid.getByText('before their birthday')).toBeVisible();
+  await page.getByLabel('The day they died').fill('2026-06-20');
+  await expect(lid.getByText('before their birthday')).toHaveCount(0);
+  await done();
+  await expect(pills).toHaveText([
+    'Whole table',
+    'Before Emma',
+    'The first years',
+    'School days',
+    'Ten to thirteen',
+    'The teenage years',
+    'Not sure when',
+  ]);
+  await expect.poll(async () => (await meta()).until).toBe('2026-06-20');
+
+  // And back to where it began: the birthday was there all along.
+  await page.locator('.box-name').click();
+  await choose('Graduation');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await done();
+  await expect(pills.nth(2)).toHaveText('The early years');
+  await expect(pills.nth(5)).toHaveText('These last years');
 });
 
 test('another occasion brings its own look, unless one was chosen by hand', async ({ page }) => {

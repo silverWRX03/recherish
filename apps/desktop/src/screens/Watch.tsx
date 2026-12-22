@@ -1,11 +1,14 @@
 import type { MovieWindow } from '@recherish/engine';
-import { type Playback, Player, prepare } from '@recherish/keepsake';
+import { type KeepPlaying, type Playback, Player, prepare } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
 import { themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lettersFor } from '../app/letters.ts';
 import type { MediaCache } from '../app/media.ts';
+import { stayAwakeOnPC } from '../app/onPC.ts';
+import { keptOnPC } from '../app/storage.ts';
+import { fillScreen } from '../app/wholeScreen.ts';
 
 declare global {
   interface Window {
@@ -30,9 +33,16 @@ declare global {
       movies: MovieWindow[];
       /** Plays on from wherever it is held. */
       play: () => void;
+      /** Runs the clock this many times as fast: an evening of rounds in a minute. */
+      hurry: (times: number) => void;
     };
   }
 }
+
+/** Windows itself is asked to stay awake; a browser has its own way. */
+const stayAwake = keptOnPC
+  ? (on: boolean) => void stayAwakeOnPC(on).catch(() => undefined)
+  : undefined;
 
 /**
  * Watch plays the keepsake, not the table (Decided #19): the box laid out afresh by its look, in
@@ -58,14 +68,29 @@ export function Watch({
   const [mediaVersion, setMediaVersion] = useState(media.version);
   const seek = useRef<(t: number) => void>(() => undefined);
   const playOn = useRef<() => void>(() => undefined);
+  const hurry = useRef<(times: number) => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
   useEffect(() => media.readyMovies(timeline.movies.map((m) => m.assetId)), [media, timeline]);
 
-  // Esc gives the screen back before any key reaches the page: that means back to the table too.
+  // In a browser, Esc gives the screen back before any key reaches the page: that means back to the
+  // table too. Not when it keeps playing: it goes on in the window, and the next press fills the screen.
+  const keeping = useRef(false);
+  const { idleReturnSeconds } = project.partyMode;
+  const keepPlaying = useMemo(
+    (): KeepPlaying => ({
+      idleSeconds: idleReturnSeconds,
+      takeScreen: () => {
+        keeping.current = true;
+        void fillScreen(true);
+      },
+      onStop: onClose,
+    }),
+    [idleReturnSeconds, onClose],
+  );
   useEffect(() => {
     const onChange = () => {
-      if (!document.fullscreenElement) onClose();
+      if (!document.fullscreenElement && !keeping.current) onClose();
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
@@ -74,6 +99,7 @@ export function Watch({
   const onPlayback = useCallback((p: Playback) => {
     seek.current = p.seek;
     playOn.current = p.play;
+    hurry.current = p.hurry;
   }, []);
 
   useEffect(() => {
@@ -99,6 +125,7 @@ export function Watch({
       movies: [...timeline.movies],
       seek: (t) => seek.current(t),
       play: () => playOn.current(),
+      hurry: (times) => hurry.current(times),
     };
     return () => {
       delete window.__recherishWatch;
@@ -115,6 +142,8 @@ export function Watch({
       onMovieFail={media.movieFailed}
       mediaVersion={mediaVersion}
       close={{ label: 'Back to the table', onClose }}
+      keepPlaying={keepPlaying}
+      stayAwake={stayAwake}
       onPlayback={onPlayback}
     />
   );

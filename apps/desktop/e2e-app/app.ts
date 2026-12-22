@@ -197,8 +197,10 @@ export interface BoxFile {
     width?: number;
     height?: number;
     durationSec?: number;
+    look?: { sharp: number; mark?: string; screenshot?: boolean };
+    bundle?: number;
   }[];
-  nodes: { back?: { note?: string } }[];
+  nodes: { id: string; groupId?: string; back?: { note?: string } }[];
 }
 
 export const read = (folder: string) =>

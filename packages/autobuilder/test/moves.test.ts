@@ -17,6 +17,7 @@ import {
   putBack,
   putIn,
   renamePart,
+  showLonger,
   turnPrint,
   UNSURE,
 } from '../src/index.ts';
@@ -210,9 +211,14 @@ describe('leaving out the edges of a story', () => {
     const mine = prints(before).filter((n) => n.chapterId === first?.id);
     const out = buildStory(mine.reduce((p, n) => leaveOut(p, n.id), before));
     expect(out.chapters.some((c) => c.id === first?.id)).toBe(false);
+    // One photo alone makes no chapter: it opens the one after it. With them all back there are two again.
     const back = putBack(out, mine[0]?.id as string);
     assertProject(back);
-    expect(node(back, mine[0]?.id as string).chapterId).toBe(first?.id);
+    const [opens] = [...back.chapters].sort((a, b) => a.order - b.order);
+    expect(node(back, mine[0]?.id as string).chapterId).toBe(opens?.id);
+    expect(opens?.title).toBe('The early years');
+    const all = buildStory(mine.slice(1).reduce((p, n) => putBack(p, n.id), back));
+    for (const n of mine) expect(node(all, n.id).chapterId).toBe(first?.id);
   });
 
   it('has nothing to watch once everything is left out, and no print is lost', () => {
@@ -312,6 +318,47 @@ describe('dropping a print on a pile’s card', () => {
     const after = putIn(before, from.id, 'g-age-14');
     const more = buildStory({ ...after, assets: [...after.assets, ...photos(9, 0, 'b')] });
     expect(node(more, from.id).chapterId).toBe('c-age-14');
+  });
+});
+
+describe('showing a photo longer', () => {
+  const p = box(120, { birthday: '2008-05-12' });
+  const holdsOn = (q: Project, id: string) =>
+    q.camera.stops.filter((s) => s.target.kind === 'node' && s.target.nodeId === id);
+  const quiet = prints(p).find((n) => n.chapterId && !holdsOn(p, n.id).length) as Node;
+
+  it('stops at it, longer than at the others of its part, and moves nothing', () => {
+    const next = showLonger(p, quiet.id);
+    expect(node(next, quiet.id)).toMatchObject({ picked: true });
+    const [stop] = holdsOn(next, quiet.id);
+    const beside = next.camera.stops.filter(
+      (s) =>
+        s.target.kind === 'node' &&
+        s.target.nodeId !== quiet.id &&
+        node(next, s.target.nodeId).chapterId === quiet.chapterId &&
+        !node(next, s.target.nodeId).back,
+    );
+    expect(stop?.holdSec).toBeGreaterThan(Math.max(...beside.map((s) => s.holdSec)));
+    expect(next.nodes.map((n) => n.transform)).toEqual(p.nodes.map((n) => n.transform));
+    expect(() => assertProject(next)).not.toThrow();
+    // The others the camera stopped at are still among its stops.
+    const kept = p.camera.stops.filter((s) => s.target.kind === 'node');
+    const gone = kept.filter(
+      (s) => s.target.kind === 'node' && !holdsOn(next, s.target.nodeId).length,
+    );
+    expect(gone.length).toBeLessThanOrEqual(1);
+  });
+
+  it('is chosen like the others when it is pressed once more', () => {
+    const back = showLonger(showLonger(p, quiet.id), quiet.id);
+    expect(node(back, quiet.id)).not.toHaveProperty('picked');
+  });
+
+  it('stays so when more photos are added', () => {
+    const next = showLonger(p, quiet.id);
+    const more = buildStory({ ...next, assets: [...next.assets, ...photos(60, 0, 'b')] });
+    expect(node(more, quiet.id)).toMatchObject({ picked: true });
+    expect(holdsOn(more, quiet.id)).toHaveLength(1);
   });
 });
 
