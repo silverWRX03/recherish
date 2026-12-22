@@ -292,13 +292,14 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByLabel('Their birthday').fill('2003-05-12');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emmy and Jo');
-  // Nobody was taken before that birthday, so there is no such part any more.
+  // Nobody was taken before that birthday, so there is no such part any more; and they are 23 by now.
   await expect(page.locator('.pills button')).toHaveText([
     'Whole table',
     'The early years',
     'School days',
     'Growing up',
-    'These last years',
+    'The teenage years',
+    'Starting out',
   ]);
   await expect.poll(async () => (await saved(page)).meta.subjects).toEqual(['Emmy', 'Jo']);
   const after = await saved(page);
@@ -310,6 +311,80 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
+});
+
+test('the lid asks for the day that belongs to the occasion, and never mixes them up', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  const lid = page.locator('.lid');
+  const dates = lid.locator('input[type="date"]');
+  const choose = (occasion: string) =>
+    lid.getByRole('button', { name: occasion, exact: true }).click();
+  const done = () => page.getByRole('button', { name: 'Done' }).click();
+  const meta = async () => (await saved(page)).meta;
+
+  await page.locator('.box-name').click();
+  await settle(page);
+  const top = (await lid.boundingBox())?.y as number;
+  const asks: [string, string[]][] = [
+    ['Birthday', ['Their birthday']],
+    ['Anniversary', ['Their wedding day']],
+    ['Retirement', ['Their first day']],
+    ['Memorial', ['Their birthday', 'The day they died']],
+    ['Family trip', []],
+    ['Something else', ['Their birthday']],
+  ];
+  for (const [occasion, labels] of asks) {
+    await choose(occasion);
+    await expect(dates).toHaveCount(labels.length);
+    for (const label of labels) await expect(page.getByLabel(label)).toBeVisible();
+    // The lid keeps still under the hand.
+    expect(Math.abs(((await lid.boundingBox())?.y as number) - top)).toBeLessThan(2);
+    expect(await surfaceText(page)).not.toMatch(BANNED);
+  }
+
+  // A birthday isn't a wedding day. It stays in the box, and the parts go by the wedding.
+  await choose('Anniversary');
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('');
+  await page.getByLabel('Their wedding day').fill('2012-06-16');
+  await done();
+  const pills = page.locator('.pills button');
+  await expect(pills.nth(1)).toHaveText('Before the wedding');
+  await expect.poll(async () => (await meta()).since).toBe('2012-06-16');
+  expect((await meta()).birthday).toBe('2008-05-12');
+
+  // Nor is a wedding day a first day at work.
+  await page.locator('.box-name').click();
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('2012-06-16');
+  await choose('Retirement');
+  await expect(page.getByLabel('Their first day')).toHaveValue('');
+
+  // A day that can't be right is told gently, kept as it was written, and makes nothing of it.
+  await choose('Memorial');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await page.getByLabel('The day they died').fill('2001-03-04');
+  await expect(lid.getByText('before their birthday')).toBeVisible();
+  await page.getByLabel('The day they died').fill('2026-06-20');
+  await expect(lid.getByText('before their birthday')).toHaveCount(0);
+  await done();
+  await expect(pills).toHaveText([
+    'Whole table',
+    'Before Emma',
+    'The first years',
+    'School days',
+    'Ten to thirteen',
+    'The teenage years',
+  ]);
+  await expect.poll(async () => (await meta()).until).toBe('2026-06-20');
+
+  // And back to where it began: the birthday was there all along.
+  await page.locator('.box-name').click();
+  await choose('Graduation');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await done();
+  await expect(pills.nth(2)).toHaveText('The early years');
+  await expect(pills.last()).toHaveText('These last years');
 });
 
 test('another occasion brings its own look, unless one was chosen by hand', async ({ page }) => {

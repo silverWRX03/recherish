@@ -2,9 +2,11 @@
  * The story told again from the piles as they lie. Nothing on the table moves: it reads what is in
  * each pile, and from that its dates, its ages, its mood and where the camera stops.
  */
-import type { Asset, Chapter, Mood, Node, Project, Stop } from '@recherish/schema';
+import type { Asset, Chapter, Mood, Node, Occasion, Project, Stop } from '@recherish/schema';
 import { takenAt } from '@recherish/schema';
-import { AGE_BANDS, ageAt, agesOf, belongs, span } from './piles.ts';
+import { livedAt, type Meta, whenOf } from './dates.ts';
+import { agesIn, belongs, daysLived, span } from './parts.ts';
+import { writtenAgain } from './words.ts';
 
 const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
   playful: { hold: 3.2, transition: 1.7, rate: 0.18 },
@@ -25,7 +27,7 @@ export function retell(project: Project): Project {
   const inOrder = [...project.chapters].sort((a, b) => a.order - b.order);
   // A chapter with nothing left in it isn't told: the arc runs over the others.
   const told = inOrder.filter((c) => piles.has(c.groupId));
-  const moods = arc(told.length);
+  const moods = arc(told.length, project.meta.occasion);
 
   const chapters = project.chapters.map((c): Chapter => {
     const at = told.indexOf(c);
@@ -34,7 +36,7 @@ export function retell(project: Project): Project {
       { ...c, mood: moods[at] as Mood },
       piles.get(c.groupId) ?? [],
       assets,
-      project.meta.birthday,
+      project.meta,
     );
   });
 
@@ -86,27 +88,33 @@ function tells(n: Node): boolean {
 }
 
 /**
- * A chapter's dates and ages, from the prints in its pile. One put there by hand from another time
- * (its first haircut, found in the wrong year) joins the pile without stretching its years.
+ * A chapter's dates, and the ages or the days under its title, from the prints in its pile. One put there by
+ * hand from another time (its first haircut, found in the wrong year) joins the pile without stretching its
+ * years.
  */
 function withDates(
   chapter: Chapter,
   prints: readonly Node[],
   assets: ReadonlyMap<string, Asset>,
-  birthday: string | undefined,
+  meta: Meta,
 ): Chapter {
   const own = prints.flatMap((n) => {
     const asset = n.kind === 'note' ? undefined : assets.get(n.assetId);
-    const day = asset && takenAt(asset)?.slice(0, 10);
-    return asset && day && belongs(chapter, day, birthday) ? [asset] : [];
+    const when = asset && takenAt(asset);
+    return asset && when && belongs(chapter, when, meta) ? [asset] : [];
   });
   if (!own.length) return chapter;
   const next = { ...chapter, ...span(own) };
-  const band = AGE_BANDS.find((b) => chapter.id === `c-${b.key}`);
-  // The ages are ours to keep right, unless someone wrote other words there.
-  if (!band || !birthday || !/^Ages? \d+( to \d+)?$/.test(chapter.subtitle ?? '')) return next;
-  const oldest = Math.max(...own.map((a) => ageAt(birthday, takenAt(a) as string)));
-  return { ...next, subtitle: agesOf(band, oldest) };
+  if (!chapter.subtitle) return next;
+  const { birthday } = meta;
+  // Ours to keep right, unless someone wrote other words there.
+  const subtitle = writtenAgain(chapter.subtitle, {
+    days: daysLived(own, meta),
+    ages: birthday ? agesIn(chapter) : undefined,
+    oldest: birthday ? Math.max(...own.map((a) => livedAt(meta, birthday, whenOf(a)))) : 0,
+    birthday,
+  });
+  return { ...next, subtitle };
 }
 
 /**
@@ -128,11 +136,15 @@ function featured(pile: Node[], rate: number): Node[] {
   return [...picked].sort((a, b) => a - b).map((i) => pile[i] as Node);
 }
 
-/** The story's shape: playful early, building, quiet near the end (ST1). */
-export function arc(count: number): Mood[] {
+/**
+ * The story's shape: playful early, building, quiet near the end (ST1). A memorial is quiet at both ends, and
+ * never playful.
+ */
+export function arc(count: number, occasion?: Occasion): Mood[] {
+  const memorial = occasion === 'memorial';
   if (count <= 0) return [];
-  if (count === 1) return ['building'];
+  if (count === 1) return [memorial ? 'quiet' : 'building'];
   return Array.from({ length: count }, (_, i) =>
-    i === 0 ? 'playful' : i === count - 1 ? 'quiet' : 'building',
+    i === 0 ? (memorial ? 'quiet' : 'playful') : i === count - 1 ? 'quiet' : 'building',
   );
 }

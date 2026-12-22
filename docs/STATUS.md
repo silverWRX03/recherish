@@ -14,15 +14,16 @@ merged: 1.9 "Ready for real photos" (`docs/phases/phase-1.md`, PR #9); four more
 color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, wrestling and a round of polish
 (1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). So were suits by
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
-(Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
-#14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
+(Decided #29, `docs/phases/phase-2.md`), and all but one of its parts are built and were merged that day: 2.0, the
+app in its own window (PR #14), 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
 the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2.6, the keepsake
 folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV video (PR #21), 2.9, a clear picture
 (PR #22): the owner saw heavy film grain over everything, and was right; and 2.10, big boxes and a round of polish
 (PR #24 and PR #25). The TV test (Phase 0) is PR #23.
 Only 2.4, iPhone photos, is left. **Phase 2.5, the story it finds by itself and the party, was approved the same
-day** (Decided #30, `docs/phases/phase-2.5.md`) and is being built on top of PR #25: 2.5a, a name of your own on a
-part's card and room in the box's file for the rest, is in review. The owner's feel check with real
+day** (Decided #30, `docs/phases/phase-2.5.md`) and is being built. In review: 2.5a, a name of your own on a part's
+card and room in the box's file for the rest (PR #26); 2.5b, parts that fit a long life, a baby, a couple, a
+working life, a trip or a single day (PR #27); and 2.5g, "When was this?" on the back of a photo. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -44,20 +45,15 @@ photos and home movies is still to come, and can happen in the app.
 | 1c.10 Track, golf, tennis and wrestling; 1c.11 polish: openings, photos that stand out, the runner going by between photos, each sport's colors under its own name | `main`, PR #11 (merge `5dbcc48`) | Merged 2026-12-22; CI passed. Locally: 257 unit tests and 39 browser tests pass |
 | 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | `main`, PR #12 (merge `a378fe7`) | Merged 2026-12-22; CI passed. Locally: 281 unit tests and 41 browser tests pass |
 | 1c.13 Suits by the rules of the sport: the suit goes with the figure (Decided #28) | `main`, PR #13 (merge `a1a8360`) | Merged 2026-12-22; CI passed |
+| Phase 2 but for iPhone photos: Recherish as a Windows app. 2.0 the window, 2.1 boxes are folders, 2.2 our own FFmpeg, 2.3 adding from the PC, 2.5 every home movie, 2.6 the keepsake folder's movies, 2.7 zips, 2.8 measuring, 2.9 a clear picture, 2.10 big boxes and polish; and the TV test's videos (Phase 0) | `main`, PR #14 to #25 (merge `30fb428`) | Merged 2026-12-22; CI passed |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Ten are built and in review, each on top of the one
-before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
-`phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), 2.5, every home movie, on
-`phase-2.5-movies` (PR #18), 2.6, the keepsake folder's movies, on
-`phase-2.6-keepsake-folder` (PR #19), 2.7, zip downloads, on `phase-2.7-zips` (PR #20), 2.8, measuring for the
-TV video, on `phase-2.8-measuring` (PR #21), 2.9, a clear picture, on `phase-2.9-clear-picture` (PR #22), and 2.10, big boxes and
-polish, on `fix-hand-sorting` (PR #24) and `phase-2.10-polish` (PR #25). 2.4 waits for the owner's iPhone photos (below).
+Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
-Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, each on top of the one before, starting
-from `phase-2.10-polish`: 2.5a on `phase-2.5a-getting-ready`.
+Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, each on top of the one before:
+2.5a on `phase-2.5a-getting-ready` (PR #26), 2.5b on `phase-2.5b-parts` (PR #27), 2.5g on `phase-2.5g-when`.
 
 ## Waiting on the owner
 

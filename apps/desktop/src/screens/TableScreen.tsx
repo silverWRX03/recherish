@@ -528,7 +528,7 @@ export function TableScreen({ project }: { project: Project }) {
         const look = lookFor(lid.occasion);
         next = { ...next, theme: { ...next.theme, themeId: look.id, themeVersion: look.version } };
       }
-      const sorted = p.meta.birthday !== lid.birthday && next.nodes.length > 0;
+      const sorted = next.groups !== p.groups && next.nodes.length > 0;
       if (sorted) slide('all');
       commit('Write on the lid', () => next);
       const vp = viewportNow.current;
@@ -871,11 +871,13 @@ function samePose(a: Pose, b: Pose): boolean {
 }
 
 function sameLid(p: Project, lid: LidWords): boolean {
-  const { subjects, occasion, birthday } = p.meta;
+  const { subjects, occasion, birthday, since, until } = p.meta;
   return (
     subjects.join('\n') === lid.subjects.join('\n') &&
     occasion === lid.occasion &&
-    birthday === lid.birthday
+    birthday === lid.birthday &&
+    since === lid.since &&
+    until === lid.until
   );
 }
 

@@ -107,9 +107,7 @@ export const useApp = create<AppState>((set, get) => ({
     const project = createProject({
       projectId: crypto.randomUUID(),
       seed: crypto.getRandomValues(new Uint32Array(1))[0] as number,
-      subjects: lid.subjects,
-      occasion: lid.occasion,
-      ...(lid.birthday ? { birthday: lid.birthday } : {}),
+      ...lid,
       theme: (() => {
         const look = lookFor(lid.occasion);
         return { themeId: look.id, themeVersion: look.version };

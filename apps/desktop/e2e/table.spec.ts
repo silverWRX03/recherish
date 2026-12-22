@@ -144,7 +144,7 @@ test('a photo the camera dated shows that date, faintly, until another is writte
 }) => {
   await openStandInBox(page, 24);
   const box = await savedBox(page);
-  const node = box?.nodes.find((n) => n.kind === 'photo' && n.groupId === 'g-age-5-9');
+  const node = box?.nodes.find((n) => n.kind === 'photo' && n.groupId.startsWith('g-age-'));
   const id = node?.id as string;
   const print = page.locator(`[data-node-id="${id}"]`);
   const at = await visiblePoint(page, print);
@@ -193,11 +193,11 @@ test('a part takes another name, written on its card', async ({ page }) => {
 
 test('the picture is clean: no grain over the photos and cards', async ({ page }) => {
   await openStandInBox(page, 24);
-  await page.getByRole('button', { name: 'Growing up' }).click();
+  await page.getByRole('button', { name: 'The early years' }).click();
   await settle(page);
   // Plain paper at the top of a chapter's card: what is over the whole picture shows here first.
   const card = await page
-    .locator('.print:has(.card-title)', { hasText: 'Growing up' })
+    .locator('.print:has(.card-title)', { hasText: 'The early years' })
     .boundingBox();
   if (!card) throw new Error('the card is out of sight');
   const shot = await page.screenshot({
