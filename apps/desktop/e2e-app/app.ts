@@ -70,9 +70,7 @@ export const test = base.extend<{ pc: HomePC }>({
           WEBVIEW2_USER_DATA_FOLDER: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
           RECHERISH_TEST_FOLDER: picked,
-          ...(inSight
-            ? { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
-            : { RECHERISH_TEST_WINDOW: String(port) }),
+          [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),
         };
         app = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
         inside = await attach(port, app);
