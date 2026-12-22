@@ -209,6 +209,20 @@ A scan whose date is only the day it was scanned counts as undated (left open in
   a forgotten PIN at a party is worse than a curious guest.
 - **One box.** Playing every box in turn could show guests a surprise meant for someone else, or a memorial.
 
+*Built 2026-12-22.*
+- The rest between two rounds is 7 seconds, in the dark. Which moment is shown is worked out from the time alone
+  (`packages/engine/src/rounds.ts`), so every round is the same as the first.
+- A tap on Esc says how to stop. A pause nobody ends goes on by itself after a minute.
+- A home movie that isn't ready within 10 seconds shows its still for that round, so one bad file can't stop the
+  evening. After the PC has slept, the story goes on from where it was.
+- The app looks every 2 seconds whether the TV is still there. With its cable pulled, the window comes back to
+  the PC's own screen and plays on.
+- F5, printing and the browser's other keys do nothing in the built app.
+- "Keep playing" is on a keepsake folder's own page too, for a party without the app. There the browser may still
+  want one press before it gives sound.
+- Twenty rounds take no more memory than two.
+- Not tried yet: a real TV cable pulled out and put back, and a second screen that is scaled differently.
+
 ## The hard parts
 
 **1. Judging sharpness fairly.** The usual measure (how much each pixel differs from its neighbors) calls a

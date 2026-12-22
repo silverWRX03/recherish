@@ -504,6 +504,7 @@ required. Proposed for Phase 4, with what is still unknown, in `docs/measurement
 **O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
 
 **O13. Autoplay.** Browsers block sound until the first tap, so the keepsake needs a "tap to open" moment (a design opportunity: lifting the lid of a photo box). Desktop Party Mode can allow autoplay through WebView2 settings.
+*Built for the app in 2.5h: there sound needs no press. A keepsake folder in a browser still may.*
 
 **O14. Relatives on iPads.** The iOS Files app doesn't run a multi-file local website well. Options: single-file HTML (media inlined, large), or positioning the keepsake as "open on a computer" and the MP4 for everything else.
 
