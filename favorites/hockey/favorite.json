@@ -2614,6 +2614,23 @@
           "opacity": 0.8
         }
       ]
+    },
+    "faceoff": {
+      "box": [-460, -460, 920, 920],
+      "blends": {},
+      "shapes": [
+        {
+          "d": "M-420,0 a420,420 0 1 1 840,0 a420,420 0 1 1 -840,0 Z",
+          "stroke": "#c8202f",
+          "width": 20,
+          "opacity": 0.75
+        },
+        {
+          "d": "M-70,0 a70,70 0 1 1 140,0 a70,70 0 1 1 -140,0 Z",
+          "fill": "#c8202f",
+          "opacity": 0.8
+        }
+      ]
     }
   },
   "drawings": {
@@ -2729,7 +2746,8 @@
   "opening": {
     "words": ["{Years} years", "on the ice"],
     "plain": ["Always", "on the ice"],
-    "heading": 0
+    "heading": 0,
+    "picture": "faceoff"
   },
   "finish": {
     "kind": "picture",

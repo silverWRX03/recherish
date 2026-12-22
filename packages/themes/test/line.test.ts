@@ -59,6 +59,10 @@ describe('favorites', () => {
       'football',
       'volleyball',
       'hockey',
+      'wrestling',
+      'tennis',
+      'golf',
+      'track',
       'running',
       'swimming',
       'diving',
@@ -96,21 +100,21 @@ describe('favorites', () => {
     expect(layoutKeepsake(lineBox(['Emma'], 12), celebration).line).toBeUndefined();
   });
 
-  it('each lay out a whole box, no photo lost and nothing on top of anything else', () => {
-    for (const { id } of FAVORITES) {
+  it.each(FAVORITES.map((f) => f.id))(
+    '%s lays out a whole box, no photo lost and nothing on top of anything else',
+    (id) => {
       const box = lineBox(['Emma'], 30, { movies: 1, favorite: id });
       const laid = lay(box);
       expect(laid.line.favorites[0]?.id).toBe(id);
-      expect(laid.keepsake.project.nodes.filter((n) => n.kind !== 'note').length, id).toBe(
+      expect(laid.keepsake.project.nodes.filter((n) => n.kind !== 'note').length).toBe(
         storyOnly(box).nodes.filter((n) => n.kind === 'photo' || n.kind === 'video').length,
       );
       const boxes = printBoxes(laid);
       boxes.forEach((a, i) => {
-        for (const b of boxes.slice(i + 1))
-          expect(boxesTouch(a, b), `${id} ${a.id} ${b.id}`).toBe(false);
+        for (const b of boxes.slice(i + 1)) expect(boxesTouch(a, b), `${a.id} ${b.id}`).toBe(false);
       });
-    }
-  });
+    },
+  );
 });
 
 describe("Celebration's own line", () => {
@@ -160,6 +164,37 @@ describe("Celebration's own line", () => {
       expect(low + title.lines.length * title.size * 0.5 * pose.zoom).toBeLessThan(540 - 40);
     }
   });
+});
+
+describe('the first view', () => {
+  const standing = FAVORITES.filter(
+    ({ runner: { shape } }) =>
+      shape.kind === 'thing' && !['leans', 'points', 'upright'].includes(shape.turns),
+  );
+  it.each(standing.map((f) => f.id))(
+    '%s is seen from head to foot, however big the story is drawn',
+    (id) => {
+      const { runner, pictures } = standing.find((f) => f.id === id) as (typeof standing)[number];
+      const { shape, size } = runner;
+      if (shape.kind !== 'thing') return;
+      for (const photos of [3, 60]) {
+        const { line, keepsake } = lay(lineBox(['Eli'], photos, { favorite: id }));
+        const { target } = keepsake.project.camera.stops[0] as Project['camera']['stops'][number];
+        if (target.kind !== 'pose') throw new Error('the opening is a view');
+        const { pose } = target;
+        const [, top, w, h] = (pictures[shape.picture] as { box: number[] }).box as number[];
+        const tall =
+          ((shape.tip[1] - (top as number)) * size * line.scale ** 0.6) /
+          Math.max(w as number, h as number);
+        // Where the feet are in the picture; the head is straight above them.
+        const a = (-pose.rotationDeg * Math.PI) / 180;
+        const [dx, dy] = [line.opening.x - pose.x, line.opening.y - pose.y];
+        const feet = (dx * Math.sin(a) + dy * Math.cos(a)) * pose.zoom;
+        expect(feet - tall * pose.zoom, `${id} with ${photos}`).toBeGreaterThan(-540);
+        expect(feet, `${id} with ${photos}`).toBeLessThan(540);
+      }
+    },
+  );
 });
 
 describe('writing a name in one line', () => {

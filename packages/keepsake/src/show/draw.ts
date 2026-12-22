@@ -127,7 +127,8 @@ export function style(e: HTMLElement | SVGElement, name: string, value: string):
 
 /** Shows or hides a layer; a hidden one isn't drawn at all. */
 export const show = (e: HTMLElement | SVGElement, on: boolean) =>
-  style(e, 'visibility', on ? 'visible' : 'hidden');
+  // Not 'visible': that would show it inside something that is itself hidden.
+  style(e, 'visibility', on ? 'inherit' : 'hidden');
 
 export const poly = (pts: readonly (readonly [number, number])[]): string =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');

@@ -42,7 +42,6 @@ const SKIN: readonly (readonly [string, string])[] = [
 ];
 
 export function Theirs({ items, skin, onTeam, onOutfit, onSkin }: TheirsProps) {
-  const people = items.find((i) => i.sheet.wears.skin);
   if (!items.length) return null;
   return (
     <fieldset className="menu-group">
@@ -53,7 +52,8 @@ export function Theirs({ items, skin, onTeam, onOutfit, onSkin }: TheirsProps) {
           <div key={sheet.id} className="theirs">
             <Preview sheet={sheet} />
             <div className="theirs-choices">
-              {items.length > 1 ? <p className="theirs-name">{sheet.name}</p> : null}
+              {/* Always named: these colors are this sport's, and no other's. */}
+              <p className="theirs-name">{sheet.name}</p>
               {team ? (
                 <TeamColors
                   colors={[team[0][0] as string, team[1][0] as string]}
@@ -77,28 +77,29 @@ export function Theirs({ items, skin, onTeam, onOutfit, onSkin }: TheirsProps) {
                   ))}
                 </fieldset>
               ) : null}
-              {sheet === people?.sheet ? (
-                <fieldset className="theirs-line" aria-label="Skin">
-                  <span className="theirs-label">Skin</span>
-                  {[['Paper', undefined] as const, ...SKIN].map(([name, hex]) => (
-                    <button
-                      key={name}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={skin === hex}
-                      aria-label={name}
-                      title={name}
-                      className="swatch"
-                      style={{ background: hex ?? '#33284d' }}
-                      onClick={() => onSkin(hex)}
-                    />
-                  ))}
-                </fieldset>
-              ) : null}
             </div>
           </div>
         );
       })}
+      {/* It is one child, whatever they play, so their skin is chosen once for everything. */}
+      {items.some((i) => i.sheet.wears.skin) ? (
+        <fieldset className="theirs-line theirs-skin" aria-label="Skin">
+          <span className="theirs-label">Skin</span>
+          {[['Paper', undefined] as const, ...SKIN].map(([name, hex]) => (
+            <button
+              key={name}
+              type="button"
+              role="menuitemradio"
+              aria-checked={skin === hex}
+              aria-label={name}
+              title={name}
+              className="swatch"
+              style={{ background: hex ?? '#33284d' }}
+              onClick={() => onSkin(hex)}
+            />
+          ))}
+        </fieldset>
+      ) : null}
     </fieldset>
   );
 }
@@ -173,14 +174,19 @@ function OtherColor({ value, onPick }: { value: string; onPick: (hex: string) =>
   );
 }
 
-/** Them, on their own ground, as the keepsake will draw them; a jersey when nobody is drawn. */
+/** Them, on their own ground, as the keepsake will draw them; a jersey, or what they
+ * play for, when nobody is drawn. */
 function Preview({ sheet }: { sheet: Favorite }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const { shape } = sheet.runner;
   const name =
     shape.kind === 'thing' ? (shape.turns === 'swings' && shape.ends) || shape.picture : '';
-  const picture = sheet.wears.skin ? sheet.pictures[name] : undefined;
   const jersey = sheet.drawings.set.jersey;
+  const picture = sheet.wears.skin
+    ? sheet.pictures[name]
+    : jersey
+      ? undefined
+      : sheet.pictures[sheet.finish.picture ?? ''];
   const [first, second] = sheet.wears.team ?? [];
   return (
     <div className="theirs-preview" style={{ background: sheet.ground.colors[0] }}>

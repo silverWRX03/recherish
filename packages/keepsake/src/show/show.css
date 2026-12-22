@@ -232,6 +232,22 @@
   height: 0;
   transform-origin: 0 0;
 }
+/* While a photo is up close, everything behind it steps back into the shade. */
+.show-dim {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 200px;
+  height: 200px;
+  z-index: 1;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    closest-side,
+    rgba(14, 11, 20, 0.2),
+    rgba(14, 11, 20, 0.42) 45%,
+    rgba(14, 11, 20, 0.62)
+  );
+}
 .show .print-face {
   background: var(--card);
 }
@@ -374,6 +390,27 @@
   overflow: visible;
   pointer-events: none;
 }
+/* What goes by between two photos is nearer than anything: a little soft, with its shadow far below. */
+.show-close {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.show-pass,
+.show-close .show-runner {
+  position: absolute;
+}
+.show-pass {
+  filter: blur(1.6px);
+}
+.show-pass .show-shadow,
+.show-pass .show-glow {
+  display: none;
+}
 .air-shade {
   filter: brightness(0.8);
 }
@@ -382,7 +419,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .show-air {
+  .show-air,
+  .show-close {
     display: none;
   }
 }

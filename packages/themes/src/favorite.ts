@@ -107,7 +107,7 @@ const Ball = z.strictObject({
             .min(3)
             .max(24),
         )
-        .max(40),
+        .max(90),
     })
     .optional(),
 });
@@ -132,7 +132,7 @@ const Thing = z.strictObject({
    */
   steps: z
     .strictObject({
-      pictures: z.array(Name).min(1).max(12),
+      pictures: z.array(Name).min(1).max(40),
       every: z.union([z.number().min(10).max(2000), z.literal('hop')]),
       /** What it goes through instead when it is thrown at the finish. */
       thrown: z.array(Name).min(1).max(12).optional(),
@@ -155,6 +155,8 @@ const Move = z.strictObject({
     height: z.number().min(0).max(6),
     length: z.number().min(0).max(6000),
     fade: z.number().min(0).max(1),
+    /** How much of each hop is in the air: 1 is all of it; less, and it runs in between. */
+    air: z.number().min(0.1).max(1).default(1),
   }),
   rise: z.number().min(0.8).max(2.4),
 });
@@ -267,14 +269,18 @@ export const FavoriteFile = z
         .max(16),
       /** How far the strokes shiver behind the runner, as plucked strings do. */
       hum: z.number().min(0).max(40).default(0),
-      /** A small drawing that springs up beside the line every so often. */
+      /**
+       * A small drawing that springs up beside the line every so often; or, with `leaps`, one that
+       * stands across the line under each leap, facing the way it goes, there before the runner is.
+       */
       beads: z
         .strictObject({
           picture: Name,
-          every: z.number().min(200).max(6000),
+          at: z.enum(['aside', 'leaps']).default('aside'),
+          every: z.number().min(200).max(6000).default(2000),
           size: z.number().positive().max(400),
           /** How far from the line. */
-          off: z.number().min(0).max(600),
+          off: z.number().min(0).max(600).default(0),
         })
         .optional(),
     }),

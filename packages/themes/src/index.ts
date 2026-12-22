@@ -5,6 +5,7 @@ import basketball from '../../../favorites/basketball/favorite.json' with { type
 import dance from '../../../favorites/dance/favorite.json' with { type: 'json' };
 import diving from '../../../favorites/diving/favorite.json' with { type: 'json' };
 import football from '../../../favorites/football/favorite.json' with { type: 'json' };
+import golf from '../../../favorites/golf/favorite.json' with { type: 'json' };
 import guitar from '../../../favorites/guitar/favorite.json' with { type: 'json' };
 import gymnastics from '../../../favorites/gymnastics/favorite.json' with { type: 'json' };
 import hockey from '../../../favorites/hockey/favorite.json' with { type: 'json' };
@@ -15,7 +16,10 @@ import piano from '../../../favorites/piano/favorite.json' with { type: 'json' }
 import running from '../../../favorites/running/favorite.json' with { type: 'json' };
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import swimming from '../../../favorites/swimming/favorite.json' with { type: 'json' };
+import tennis from '../../../favorites/tennis/favorite.json' with { type: 'json' };
+import track from '../../../favorites/track/favorite.json' with { type: 'json' };
 import volleyball from '../../../favorites/volleyball/favorite.json' with { type: 'json' };
+import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 'json' };
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
@@ -77,6 +81,10 @@ export const FAVORITES: readonly Favorite[] = [
   football,
   volleyball,
   hockey,
+  wrestling,
+  tennis,
+  golf,
+  track,
   running,
   swimming,
   diving,

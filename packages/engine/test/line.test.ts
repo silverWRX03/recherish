@@ -3,8 +3,10 @@ import {
   actAt,
   fitPoints,
   hopAt,
+  hopsIn,
   type LineTrack,
   layLine,
+  leapAt,
   lensFor,
   type MoveFeel,
   planLegs,
@@ -115,6 +117,19 @@ describe('the line', () => {
     expect(high).toBeGreaterThan(0.5);
     expect(hopAt(hops, 0, 1500)).toBeCloseTo(0, 5);
     expect(hopAt(hops, 1500, 0)).toBeCloseTo(0, 5);
+  });
+
+  it('makes whole hops, and can keep its feet on the ground for most of each one', () => {
+    for (const way of [80, 700, 1500, 5210]) {
+      expect(Number.isInteger(hopsIn(hops, way))).toBe(true);
+      expect(hopsIn(hops, way)).toBeGreaterThan(0);
+    }
+    // Up all the way, and up only in the middle third, as over a hurdle.
+    expect(leapAt(0.5)).toBe(1);
+    expect(leapAt(0.2)).toBeGreaterThan(0);
+    expect(leapAt(0.2, 1 / 3)).toBe(0);
+    expect(leapAt(0.5, 1 / 3)).toBe(1);
+    expect(leapAt(0.8, 1 / 3)).toBe(0);
   });
 });
 

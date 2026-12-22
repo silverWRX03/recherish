@@ -215,7 +215,19 @@ the work itself:
 sample: [`one-line.html`](../design/concepts/one-line.html).
 - The look says how it feels; the favorite says whose it is. One doesn't replace the other.
 - Drawn by us. No stock clip-art, and no team, league or brand marks.
-- Still open: which favorites come next, and the child's own jersey number and colors.
+- Still open: which favorites come next, and the child's own jersey number.
+
+**TH9. How it is made: clay, cut paper, chalk, watercolor.** The owner's idea (2026-12-21), for later and not
+before: "if it is getting in the way of progress say, we can always do this work and stylization later". It
+would be a third choice beside the look (how it feels) and the favorite (whose it is): what the whole thing is
+made of. Recommendation: later, with its own plan and the owner's yes.
+- Today's drawings are cut paper. Every style touches every drawing, so starting now would mean doing each
+  one again for each style. Better once the favorites have settled and Phase 2 is under way.
+- Build it as one layer over any sheet (edges, light, grain, how many pictures a second), never as sheets of
+  its own. Clay, for one, is soft light, fingerprints and twelve pictures a second.
+- Try two on three favorites first. If a style needs its own drawings to look right, it isn't a layer, and
+  it goes back to the owner before any more is made.
+- It must play as smoothly as today, and still follow `seekTo(t)`.
 
 **ST4. The last year of a memorial.** The years under the name on a memorial run from the birthday to the
 newest photo (Decided #25). The newest photo may be from years before they died, or from after, and a wrong
