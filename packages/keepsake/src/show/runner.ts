@@ -186,12 +186,29 @@ export class Runner {
   private readonly size: number;
   private readonly fav: Favorite;
   private readonly course: LineCourse;
+  /** Where it is now, and how far it reaches from there as it stands. */
+  private at = { x: 0, y: 0 };
+  private readonly reach: { left: number; right: number; top: number; bottom: number };
 
   constructor(parent: Element, fav: Favorite, course: LineCourse, scale: number, id: string) {
     this.fav = fav;
     this.course = course;
     this.size = fav.runner.size * scale;
     const shape = fav.runner.shape;
+    const half = this.size / 2;
+    this.reach = { left: -half, right: half, top: -half, bottom: half };
+    if (shape.kind === 'thing') {
+      const [left, top, w, h] = (fav.pictures[shape.picture] as FavoritePicture).box;
+      const k = this.size / Math.max(w, h);
+      // It may look either way.
+      const side = Math.max(shape.tip[0] - left, left + w - shape.tip[0]) * k;
+      this.reach = {
+        left: -side,
+        right: side,
+        top: (top - shape.tip[1]) * k,
+        bottom: (top + h - shape.tip[1]) * k,
+      };
+    }
     this.root = box('show-runner', parent);
     if (shape.kind === 'thing' && shape.glow) {
       this.glow = box('show-glow', this.root, { '--glow': shape.glow });
@@ -299,6 +316,7 @@ export class Runner {
       x -= h.y * across;
       y += h.x * across;
     }
+    this.at = { x, y };
     style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
 
     // Off the ground: hopping along, or thrown at the finish.
@@ -437,6 +455,39 @@ export class Runner {
       );
       if (this.glow) style(this.glow, 'opacity', moving || place.strum > 0 ? '1' : '0.55');
     }
+  }
+
+  /**
+   * While a photo is held up close, whoever draws the line waits in the shade with everything else;
+   * and one who would stand in front of that photo isn't seen at all.
+   */
+  stepBack(
+    resting: number,
+    held: { x: number; y: number; w: number; h: number; deg: number } | undefined,
+    cameraDeg: number,
+  ): void {
+    style(
+      this.root,
+      'filter',
+      resting > 0.01 ? `brightness(${(1 - resting * 0.42).toFixed(2)})` : 'none',
+    );
+    let hidden = 0;
+    if (held && resting > 0) {
+      // As the camera sees it: people stand upright on the picture, whichever way it is turned.
+      const a = (cameraDeg * Math.PI) / 180;
+      const dx = this.at.x - held.x;
+      const dy = this.at.y - held.y;
+      const x = dx * Math.cos(a) + dy * Math.sin(a);
+      const y = dy * Math.cos(a) - dx * Math.sin(a);
+      const { left, right, top, bottom } = this.reach;
+      const inFront =
+        x + right > -held.w / 2 &&
+        x + left < held.w / 2 &&
+        y + bottom > -held.h / 2 &&
+        y + top < held.h / 2;
+      if (inFront) hidden = resting;
+    }
+    style(this.root, 'opacity', (1 - hidden).toFixed(3));
   }
 
   /** The shadow on the ground: it slides away and softens as the runner leaves it. */

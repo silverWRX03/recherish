@@ -124,7 +124,7 @@
     "color": "#ffffff",
     "accent": "#f4b731",
     "shadow": "#0f1117aa",
-    "lead": "Period {n} · "
+    "lead": "Match {n} · "
   },
   "pictures": {
     "stance": {

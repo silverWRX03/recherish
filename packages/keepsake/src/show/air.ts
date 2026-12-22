@@ -131,7 +131,8 @@ export class Air {
         'transform',
         `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(4.5 + f3 * (near ? 57 : 13)).toFixed(1)})`,
       );
-      put(e, 'opacity', (a * this.stage).toFixed(3));
+      // None of it lies over a photo that is up close: on a face it looks like dirt.
+      put(e, 'opacity', (a * this.stage * (1 - v.resting)).toFixed(3));
     });
   }
 
