@@ -457,22 +457,60 @@ class Ground {
   readonly points: [number, number][] = [];
   readonly boxes: Box[] = [];
   readonly clear: number;
+  /** The same, by the square of ground it lies on, so that only what is near is ever looked at. */
+  private readonly pointsIn = new Map<number, [number, number][]>();
+  private readonly boxesIn = new Map<number, Box[]>();
+  private sorted = { points: 0, boxes: 0 };
   constructor(clear: number) {
     this.clear = clear;
   }
   free(boxes: readonly Box[], gap = GAP * 0.7): boolean {
-    const around = unionBounds(boxes.map(boundsOf)) as Bounds;
+    this.sort();
     const c = this.clear;
-    const pts = this.points.filter(
-      ([x, y]) =>
-        x > around.minX - c && x < around.maxX + c && y > around.minY - c && y < around.maxY + c,
-    );
     for (const b of boxes) {
-      for (const [x, y] of pts) if (boxNearPoint(b, x, y, c)) return false;
-      for (const o of this.boxes) if (boxesTouch(b, o, gap)) return false;
+      const around = boundsOf(b);
+      for (const square of squares(around, c)) {
+        for (const [x, y] of this.pointsIn.get(square) ?? [])
+          if (boxNearPoint(b, x, y, c)) return false;
+      }
+      // Both boxes grow by half the gap, and a turned one's corners reach further out than its sides.
+      for (const square of squares(around, gap * 1.5)) {
+        for (const o of this.boxesIn.get(square) ?? []) if (boxesTouch(b, o, gap)) return false;
+      }
     }
     return true;
   }
+  /** Puts what was set down since the last look into its squares. */
+  private sort() {
+    for (; this.sorted.points < this.points.length; this.sorted.points++) {
+      const p = this.points[this.sorted.points] as [number, number];
+      const here = { minX: p[0], maxX: p[0], minY: p[1], maxY: p[1] };
+      for (const square of squares(here, 0)) add(this.pointsIn, square, p);
+    }
+    for (; this.sorted.boxes < this.boxes.length; this.sorted.boxes++) {
+      const b = this.boxes[this.sorted.boxes] as Box;
+      for (const square of squares(boundsOf(b), 0)) add(this.boxesIn, square, b);
+    }
+  }
+}
+
+/** One square of ground: a little more than a big photo. */
+const SQUARE = 900;
+
+/** The squares that a piece of ground lies on, each as one number. */
+function squares(b: Bounds, grow: number): number[] {
+  const out: number[] = [];
+  const right = Math.floor((b.maxX + grow) / SQUARE);
+  const bottom = Math.floor((b.maxY + grow) / SQUARE);
+  for (let x = Math.floor((b.minX - grow) / SQUARE); x <= right; x++)
+    for (let y = Math.floor((b.minY - grow) / SQUARE); y <= bottom; y++) out.push(x * 65536 + y);
+  return out;
+}
+
+function add<T>(to: Map<number, T[]>, square: number, item: T) {
+  const there = to.get(square);
+  if (there) there.push(item);
+  else to.set(square, [item]);
 }
 
 /** A box given about a set's middle, put where the set lies. */
