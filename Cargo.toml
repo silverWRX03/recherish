@@ -1,12 +1,14 @@
-# The Rust side of Recherish: the libraries in crates/, and later the app's window.
+# The Rust side of Recherish: the app's window and the libraries it leans on.
 [workspace]
 resolver = "3"
-members = ["crates/boxes"]
+members = ["apps/desktop/src-tauri", "crates/boxes"]
 
 [workspace.package]
+version = "0.0.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.92"
 license = "GPL-3.0-or-later"
+repository = "https://github.com/silverWRX03/recherish"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -22,3 +24,8 @@ redundant_closure_for_method_calls = "warn"
 semicolon_if_nothing_returned = "warn"
 undocumented_unsafe_blocks = "warn"
 uninlined_format_args = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

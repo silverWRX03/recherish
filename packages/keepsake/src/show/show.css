@@ -2,7 +2,7 @@
    these rules only say what things are made of. */
 
 .show {
-  overflow: hidden;
+  overflow: clip;
   background: #0a0e16;
   contain: strict;
 }

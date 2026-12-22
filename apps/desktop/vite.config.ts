@@ -4,5 +4,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true },
-  build: { target: 'es2023', sourcemap: true },
+  // The maps are for a browser's own tools; inside the app they would only take room.
+  build: { target: 'es2023', sourcemap: !process.env.TAURI_ENV_PLATFORM },
 });

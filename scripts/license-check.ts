@@ -1,5 +1,7 @@
-// Fails if any installed package has a license that isn't GPLv3-compatible (AGENTS.md invariant 6).
-// Reads every package.json under node_modules, including nested ones.
+// Fails if anything Recherish is built with has a license that isn't GPLv3-compatible (AGENTS.md
+// invariant 6): every package.json under node_modules, nested ones too, and every Rust library that
+// goes into the Windows app.
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -24,6 +26,8 @@ const ALLOWED = new Set([
   'BlueOak-1.0.0',
   'Python-2.0',
   'Zlib',
+  // Rust's tables of letters; the FSF lists the Unicode license as GPLv3-compatible.
+  'Unicode-3.0',
   // Data only (browser support tables); the FSF lists CC BY 4.0 as GPLv3-compatible.
   'CC-BY-4.0',
   // Fonts.
@@ -43,14 +47,32 @@ function licenseOf(pkg: Record<string, unknown>): string {
   return 'UNKNOWN';
 }
 
-/** Accepts "MIT", "(MIT OR Apache-2.0)", "MIT AND BSD-3-Clause". */
+/** Reads "MIT", "(MIT OR Apache-2.0) AND Unicode-3.0", and the older "MIT/Apache-2.0". */
 function allowed(expr: string): boolean {
-  const clean = expr.replace(/[()]/g, ' ').trim();
-  return clean
-    .split(/\s+OR\s+/i)
-    .some((alt) =>
-      alt.split(/\s+AND\s+/i).every((id) => ALLOWED.has(id.trim().replace(/\+$/, ''))),
-    );
+  const words = expr.replaceAll('/', ' OR ').match(/[()]|[^\s()]+/g) ?? [];
+  const either = (): boolean => {
+    let ok = both();
+    while (words[0]?.toUpperCase() === 'OR') {
+      words.shift();
+      ok = both() || ok;
+    }
+    return ok;
+  };
+  const both = (): boolean => {
+    let ok = one();
+    while (words[0]?.toUpperCase() === 'AND') {
+      words.shift();
+      ok = one() && ok;
+    }
+    return ok;
+  };
+  const one = (): boolean => {
+    const word = words.shift() ?? '';
+    if (word !== '(') return ALLOWED.has(word.replace(/\+$/, ''));
+    const ok = either();
+    return words.shift() === ')' && ok;
+  };
+  return either() && words.length === 0;
 }
 
 const seen = new Map<string, string>();
@@ -90,6 +112,22 @@ function walk(dir: string, depth = 0): void {
 }
 
 walk(root.pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+
+const rust = JSON.parse(
+  execFileSync(
+    'cargo',
+    ['metadata', '--format-version=1', '--locked', '--filter-platform=x86_64-pc-windows-msvc'],
+    {
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  ),
+) as { packages: { name: string; version: string; license: string | null }[] };
+for (const { name, version, license } of rust.packages) {
+  seen.set(`${name} (Rust)@${version}`, license ?? 'UNKNOWN');
+}
 
 const bad = [...seen].filter(([id, lic]) => !allowed(lic) && !REVIEWED[id.replace(/@[^@]*$/, '')]);
 if (bad.length) {

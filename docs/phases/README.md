@@ -9,8 +9,8 @@ One file per phase, written and approved **before** coding that phase.
 | 0 | TV test kit — which video files play on real TVs from USB (proposed) | not written yet | Not started |
 | 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 home movie prints merged (PR #5). 1.9 "Ready for real photos" built 2026-12-21, in review; then the feel check |
 | 1b | The keepsake in its own world: theme layouts, keepsake player, 3 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; 1b.0 merged (PR #2); 1b.1–1b.5 merged (PR #3); 1b.6 Remembrance merged (PR #4); feel check pending |
-| 1c | A keepsake built around what they love: a line that writes their name, drawings of their favorites (browser) | [`phase-1c.md`](phase-1c.md) | Approved 2026-12-21; merged (PR #7 and PR #8), and so are eight more sports, team colors, skin, hair and figure, and a round of polish (1c.8 to 1c.12; PR #10 to PR #12); suits by the rules (1c.13) in review; feel check pending; playable sample in `docs/design/concepts/` |
-| 2 | Tauri shell, Rust indexer, FFmpeg sidecar | [`phase-2.md`](phase-2.md) | Plan written 2026-12-21, awaiting approval |
+| 1c | A keepsake built around what they love: a line that writes their name, drawings of their favorites (browser) | [`phase-1c.md`](phase-1c.md) | Approved 2026-12-21; merged (PR #7 and PR #8), and so are eight more sports, team colors, skin, hair and figure, and a round of polish (1c.8 to 1c.12; PR #10 to PR #12); suits by the rules (1c.13, PR #13); feel check pending; playable sample in `docs/design/concepts/` |
+| 2 | Tauri shell, Rust indexer, FFmpeg sidecar | [`phase-2.md`](phase-2.md) | Approved 2026-12-22; 2.0, the app in its own window, being built |
 | 2.5 | 1-click auto-builder, date tray, Party Mode | — | — |
 | 3 | Manual editor, back-of-photo studio, voice recording, and the themes' music (it had no phase until 2026-12-21) | — | Finding CC0 songs starts alongside Phase 2 (TH5) |
 | 4 | Dual export (HTML keepsake + TV MP4) | — | — |

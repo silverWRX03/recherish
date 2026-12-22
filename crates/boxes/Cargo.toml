@@ -1,6 +1,6 @@
 [package]
 name = "recherish-boxes"
-version = "0.0.0"
+version.workspace = true
 description = "Keeps each box as a folder on the PC: safe saves, backups, copying in"
 publish = false
 edition.workspace = true
