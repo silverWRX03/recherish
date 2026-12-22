@@ -14,6 +14,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { builtSmaller, overshoot } from './draw.ts';
 import { Scene, stopMoments } from './scene.ts';
+import { shadeOver } from './shade.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -164,6 +165,11 @@ export function LineShow({
   /** How far a photo has come up to the camera, and the rest of the world has dimmed behind it. */
   const resting = Math.max(0, ...Object.values(frame.nodes).map((n) => n.lift));
   const middle = fromPicture(camera, zoom, seen, 0, 0);
+  const heldId = Object.keys(frame.nodes).reduce<string | undefined>(
+    (a, b) => ((frame.nodes[b]?.lift ?? 0) > (a ? (frame.nodes[a]?.lift ?? 0) : 0) ? b : a),
+    undefined,
+  );
+  const held = shown.find((q) => q.node.id === heldId);
 
   useLayoutEffect(() => {
     scene.current?.draw({
@@ -173,6 +179,13 @@ export function LineShow({
       runner: frame.runner,
       size: zoom * nearest,
       resting,
+      held: held && {
+        x: held.place.x,
+        y: held.place.y,
+        w: held.place.base.width * held.place.scale,
+        h: (held.place.base.height + (held.foot?.height ?? 0)) * held.place.scale,
+        deg: held.place.rotationDeg,
+      },
     });
   });
 
@@ -223,6 +236,7 @@ export function LineShow({
               className="show-dim"
               style={{
                 opacity: resting,
+                background: ground && shadeOver(ground),
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />
@@ -327,7 +341,7 @@ const ShownPrint = memo(function ShownPrint({
           paper.frame === 'card' && paper.strip ? written(paper.ink, paper.strip[0]) : paper.ink,
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
-        ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1]),
+        ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1], 3.3),
       }}
     >
       <div className="show-built" style={{ zoom: 1 / smaller }}>

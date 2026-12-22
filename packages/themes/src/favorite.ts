@@ -263,6 +263,10 @@ export const FavoriteFile = z
                 fill: z.boolean().default(false),
                 /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`. */
                 every: z.number().min(200).max(6000).optional(),
+                /** For one shape that is painted differently from the others. */
+                color: Color.optional(),
+                width: z.number().positive().max(120).optional(),
+                opacity: z.number().min(0).max(1).optional(),
               }),
             )
             .max(24),

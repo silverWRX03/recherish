@@ -232,7 +232,8 @@
   height: 0;
   transform-origin: 0 0;
 }
-/* While a photo is up close, everything behind it steps back into the shade. */
+/* While a photo is up close, everything behind it steps back into the shade: its color is the
+   ground's own (shade.ts). */
 .show-dim {
   position: absolute;
   left: -100px;
@@ -241,21 +242,6 @@
   height: 200px;
   z-index: 1;
   will-change: transform, opacity;
-  background: radial-gradient(
-    closest-side,
-    rgba(14, 11, 20, 0.2),
-    rgba(14, 11, 20, 0.42) 45%,
-    rgba(14, 11, 20, 0.62)
-  );
-}
-/* On paper the shade is warm, like lamp light turned down: grey makes the page look dirty. */
-.show[data-surface="paper"] .show-dim {
-  background: radial-gradient(
-    closest-side,
-    rgba(104, 66, 34, 0.16),
-    rgba(94, 58, 30, 0.34) 45%,
-    rgba(70, 40, 20, 0.56)
-  );
 }
 .show .print-face {
   background: var(--card);
@@ -305,6 +291,14 @@
 }
 .print--card .print-when {
   color: var(--strip-ink);
+}
+/* From before they were born: no name goes on it, so the year has the whole strip. */
+.print--card .print-name:empty {
+  display: none;
+}
+.show .print--card .print-foot:has(.print-name:empty) {
+  justify-content: center;
+  background: var(--strip-end);
 }
 .show .print--instant .print-face {
   border-radius: 2px;

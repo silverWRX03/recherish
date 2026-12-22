@@ -389,6 +389,27 @@ function photoBox(i: Item, fav: Favorite): Box {
   };
 }
 
+/** How a photo rises off the page while it is held: a little bigger, and up (as `.print-lift` does). */
+const RAISED = { grow: 1.035, up: 6 };
+/** What holds a photo down reaches past its edge: above it, and all round, in the photo's own units. */
+const HELD_BY = { card: [0, 0], instant: [26, 0], album: [0, 6], plain: [0, 0] } as const;
+
+/** What is seen of a photo while it is held, with everything on it, so that none of it is cut off. */
+function heldBox(b: Box, item: Item, fav: Favorite): Box {
+  const k = item.scale;
+  const [above, round] = item.node.kind === 'note' ? [0, 0] : HELD_BY[fav.prints.frame];
+  // It grows about the photo's own middle, which is above the middle of photo and strip together.
+  const down = (footOf(fav, item.base) / 2) * (RAISED.grow - 1) - RAISED.up - above / 2;
+  const a = (b.deg * Math.PI) / 180;
+  return {
+    x: b.x - Math.sin(a) * down * k,
+    y: b.y + Math.cos(a) * down * k,
+    w: b.w * RAISED.grow + round * 2 * k,
+    h: b.h * RAISED.grow + (above + round * 2) * k,
+    deg: b.deg,
+  };
+}
+
 // ---- Boxes that may not touch ------------------------------------------------------------------------
 
 function corners(b: Box, grow = 0): [number, number][] {
@@ -885,6 +906,28 @@ export function numberWord(n: number): string {
   return w[0]?.toUpperCase() + w.slice(1);
 }
 
+/** How far one that leans, such as a pencil, reaches from its tip: to the right, and up. */
+function leansOut(fav: Favorite, scale: number): { right: number; up: number } {
+  const { shape, size } = fav.runner;
+  if (shape.kind !== 'thing' || shape.turns !== 'leans') return { right: 0, up: 0 };
+  const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
+  const k = (size * scale ** 0.6) / Math.max(w, h);
+  const a = (shape.lean * Math.PI) / 180;
+  const far = [
+    [left, top],
+    [left + w, top],
+    [left + w, top + h],
+    [left, top + h],
+  ].map(([x, y]) => {
+    const [dx, dy] = [(x as number) - shape.tip[0], (y as number) - shape.tip[1]];
+    return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)] as const;
+  });
+  return {
+    right: Math.max(0, ...far.map((q) => q[0])) * k,
+    up: Math.max(0, ...far.map((q) => -q[1])) * k,
+  };
+}
+
 /** How far the runner reaches from the line: up, for one drawn standing, or behind it. A big story is
  * drawn heavier, and the runner grows with it. */
 function standsTall(fav: Favorite, scale: number): number {
@@ -948,22 +991,62 @@ function openingView(
   );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
+  // What stands or lies there already, from where the runner waits: words never run over it.
+  const taken: Bounds[] = [];
+  const stoodOn = pictured && !picture && fav.opening.picture;
+  if (stoodOn) {
+    const [bx, by, bw, bh] = (fav.pictures[stoodOn] as Favorite['pictures'][string]).box;
+    taken.push(
+      boundsOf(
+        turned(
+          { x: bx + bw / 2, y: by + bh / 2, w: bw, h: bh, deg: 0 },
+          0,
+          0,
+          fav.opening.heading + 90 - deg,
+        ),
+      ),
+    );
+  }
+  const leaning = leansOut(fav, scale);
+  if (!picture && leaning.right > 0) {
+    taken.push({ minX: 0, maxX: leaning.right, minY: -leaning.up, maxY: 0 });
+  }
   // The words go under the line, or over it when it runs down that way.
   const views = (picture ? [over ? -1 : 1] : [1, -1]).map((side) => {
     const low = Math.max(-215 * side, tall + 60 - half);
     const middle = picture ? at(616, -34 * side, hold) : at((430 * wide) / 1760, -low, hold);
     // Short words are written large, so they sit nearer the middle to stay on the picture whole.
     const down = Math.min(330, half - 110 - h / 2);
-    const spot = picture
-      ? at(330, down * side, middle)
-      : at(205 * grow, low + (room / 2 + 30) * side, middle);
-    return { middle, spot, box: { x: spot.x, y: spot.y, w, h, deg } };
+    if (picture) {
+      const spot = at(330, down * side, middle);
+      return { middle, spot, size, box: { x: spot.x, y: spot.y, w, h, deg } };
+    }
+    // Beside what is there, and no wider than the picture has room for.
+    const x = (430 * wide) / 1760;
+    // Beside a circle or a mat they go low in the corner, clear of the line as it leaves.
+    const y = stoodOn && side > 0 ? half - low - 80 * grow - h / 2 : (room / 2 + 30) * side;
+    // Capitals side by side run a little narrower than the room allowed for them.
+    const across = fav.titles.face === 'block' ? w * 0.87 : w;
+    let left = x + 205 * grow - across / 2;
+    for (const o of taken) {
+      if (y - h / 2 < o.maxY + 30 && y + h / 2 > o.minY - 30 && left < o.maxX) left = o.maxX + 55;
+    }
+    const fits = Math.min(1, (x + wide / 2 - 70 * grow - left) / across);
+    const spot = at(left + (across * fits) / 2, y, hold);
+    return {
+      middle,
+      spot,
+      size: size * fits,
+      box: { x: spot.x, y: spot.y, w: w * fits, h: h * fits, deg },
+    };
   });
-  const { middle, spot, box } = (views.find((v) => ground.free([v.box], 20)) ??
+  // On the picture they stand on, they are always seen whole: that view looks down, not up.
+  const chosen = ((stoodOn ? undefined : views.find((v) => ground.free([v.box], 20))) ??
     views[0]) as (typeof views)[number];
+  const { middle, spot, box } = chosen;
   return {
     pose: { x: middle.x, y: middle.y, zoom: STAGE.width / wide, rotationDeg: deg },
-    title: { lines, x: spot.x, y: spot.y, size, deg },
+    title: { lines, x: spot.x, y: spot.y, size: chosen.size, deg },
     box,
   };
 }
@@ -1029,12 +1112,12 @@ function finish(
   const photoStop = (item: Item, box: Box, s: number, n: number, fav: Favorite) => {
     const own = visited.get(item.node.id);
     // The whole photo, never cropped: now close, now with room around it.
-    const close = [0.9, 0.8, 0.94, 0.84][n % 4] as number;
-    const zoom = Math.min((STAGE.height * close) / box.h, (STAGE.width * close) / box.w);
-    void fav;
+    const close = [0.92, 0.83, 0.945, 0.87][n % 4] as number;
+    const seen = heldBox(box, item, fav);
+    const zoom = Math.min((STAGE.height * close) / seen.h, (STAGE.width * close) / seen.w);
     stop(
       `k-${item.node.id}`,
-      { x: box.x, y: box.y, zoom, rotationDeg: box.deg },
+      { x: seen.x, y: seen.y, zoom, rotationDeg: box.deg },
       s,
       hold(own?.holdSec ?? 3.4),
       flight(Math.max((own?.transitionSec ?? 1.6) * 0.86, 1.25)),
@@ -1185,6 +1268,9 @@ function finish(
     h: X_HEIGHT * p.scale,
     deg: 0,
   });
+  // They keep off the finish too, and off whoever stands there with their arms in the air.
+  const kept = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
+  p.ground.boxes.push(...kept);
   const drawings: DrawingPlan[] = [];
   sets.forEach((set, i) => {
     const fav = favs[i] as Favorite;
@@ -1201,6 +1287,8 @@ function finish(
       ),
     );
   });
+  // How far the page reaches past the finish has a rule of its own, below.
+  for (const b of kept) p.ground.boxes.splice(p.ground.boxes.indexOf(b), 1);
 
   // The years under the finished name, and the name itself when the line couldn't write it.
   const soFar = unionBounds([
@@ -1289,7 +1377,7 @@ function finish(
       }),
     ),
   ];
-  const kept = new Set(told.map((q) => q.chapter.id));
+  const chapters = new Set(told.map((q) => q.chapter.id));
   const nodes: Node[] = told.flatMap((part) =>
     part.prints.flatMap((n): Node[] => {
       const transform = places.get(n.id);
@@ -1314,7 +1402,7 @@ function finish(
   const laid: Project = {
     ...story,
     groups,
-    chapters: story.chapters.filter((c) => kept.has(c.id)),
+    chapters: story.chapters.filter((c) => chapters.has(c.id)),
     nodes,
     camera: { stops, ending: 'gentle_settle', endingSec: 0 },
   };
@@ -1352,6 +1440,25 @@ function finish(
     spelled: false,
     line: plan,
   };
+}
+
+/** The room the finish takes, and whoever stands there: `size` is how big things are drawn. */
+function finishBoxes(fav: Favorite, x: number, y: number, size: number, tall: number): Box[] {
+  const { kind, picture } = fav.finish;
+  const around = (left: number, top: number, w: number, h: number): Box => ({
+    x: x + (left + w / 2) * size,
+    y: y + (top + h / 2) * size,
+    w: w * size,
+    h: h * size,
+    deg: 0,
+  });
+  const out: Box[] = [];
+  const drawn = kind === 'picture' && picture ? fav.pictures[picture] : undefined;
+  if (drawn) out.push(around(...drawn.box));
+  else if (kind === 'goal') out.push(around(-280, -450, 640, 900));
+  else if (kind === 'hoop') out.push(around(-160, -270, 340, 540));
+  if (tall > 0) out.push({ x, y: y - tall / 2, w: tall * 0.8, h: tall, deg: 0 });
+  return out;
 }
 
 /** A view of a set, turned with it. */

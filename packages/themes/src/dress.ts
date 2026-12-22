@@ -84,8 +84,8 @@ export function shadeLike(shade: string, main: string, to: string): string {
 }
 
 /** Something written on this color: the ink meant for it if that can be read, else white or black. */
-export function written(ink: string, on: string): string {
-  if (contrast(ink, on) >= 3) return ink;
+export function written(ink: string, on: string, least = 3): string {
+  if (contrast(ink, on) >= least) return ink;
   return contrast('#ffffff', on) >= contrast('#14141a', on) ? '#ffffff' : '#14141a';
 }
 
