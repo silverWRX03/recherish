@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/indexer"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.89"
+
+# Pictures are opened and shrunk by other people's libraries: without this, a test run would spend
+# minutes on work that takes seconds.
+[profile.dev.package."*"]
+opt-level = 3
+
+# Never set `panic = "abort"`: a damaged photo that makes a decoder panic must cost only that photo.
