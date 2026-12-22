@@ -1,5 +1,5 @@
 import { holdForMovie } from '@recherish/engine';
-import type { Light } from '@recherish/table';
+import type { Light, MovieFile, OnMovieElement } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
@@ -11,10 +11,12 @@ export interface PlayerProps {
   light: Light;
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
   /**
-   * A home movie's file: its URL, undefined while it is on its way (Watch waits for it), or null
-   * when it can't be had (its print keeps its still, and the story goes on).
+   * A home movie's file: undefined while it is on its way (Watch waits for it), or null when it
+   * can't be had (its print keeps its still, and the story goes on).
    */
-  movieFor?: (assetId: string) => string | null | undefined;
+  movieFor?: (assetId: string) => MovieFile | null | undefined;
+  /** The window couldn't play the file it was given for a movie. It may be given another. */
+  onMovieFail?: (assetId: string) => void;
   mediaVersion: number;
   /** Starts playing at once (Watch), or waits on the opening for Play (a keepsake folder). */
   autoplay?: boolean;
@@ -35,6 +37,7 @@ export function Player({
   light,
   srcFor,
   movieFor,
+  onMovieFail,
   mediaVersion,
   autoplay = true,
   close,
@@ -42,16 +45,16 @@ export function Player({
   onPlayback,
 }: PlayerProps) {
   // The home movies being shown, by print. The clock waits for one whose part is on (V3).
-  const movies = useRef(new Map<string, HTMLVideoElement>());
-  const onMovieElement = useCallback((nodeId: string, el: HTMLVideoElement | null) => {
-    if (el) movies.current.set(nodeId, el);
+  const movies = useRef(new Map<string, { el: HTMLVideoElement; startSec: number }>());
+  const onMovieElement: OnMovieElement = useCallback((nodeId, el, startSec) => {
+    if (el) movies.current.set(nodeId, { el, startSec });
     else movies.current.delete(nodeId);
   }, []);
   const holdAt = useCallback(
     (from: number, to: number) =>
       holdForMovie(played.timeline.movies, from, to, (nodeId, time) => {
-        const el = movies.current.get(nodeId);
-        return el !== undefined && movieWaits(el, time);
+        const movie = movies.current.get(nodeId);
+        return movie !== undefined && movieWaits(movie.el, time - movie.startSec);
       }),
     [played.timeline],
   );
@@ -101,6 +104,7 @@ export function Player({
         light={light}
         srcFor={srcFor}
         movieFor={movieFor}
+        onMovieFail={onMovieFail}
         onMovieElement={onMovieElement}
         mediaVersion={mediaVersion}
       />
@@ -129,6 +133,7 @@ export function Player({
 /**
  * Whether a movie due to play isn't ready yet: its file still on its way, still loading, or still
  * finding its moment. A movie that can't play at all, or is at its very end, is not waited for.
+ * `time` is in the file.
  */
 function movieWaits(el: HTMLVideoElement, time: number): boolean {
   if (el.error) return false;

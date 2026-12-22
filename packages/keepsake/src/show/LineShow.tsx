@@ -47,6 +47,7 @@ export function LineShow({
   running = false,
   srcFor,
   movieFor,
+  onMovieFail,
   onMovieElement,
   mediaVersion,
 }: KeepsakeViewProps) {
@@ -183,10 +184,11 @@ export function LineShow({
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
     if (n.kind !== 'video' || !want || !movieFor) return undefined;
-    const src = movieFor(n.assetId);
-    if (src === null) return undefined;
+    const file = movieFor(n.assetId);
+    if (file === null) return undefined;
     return {
-      src,
+      file,
+      onFail: onMovieFail,
       follow: { time: want.time, playing: want.playing && running },
       onElement: onMovieElement,
     };

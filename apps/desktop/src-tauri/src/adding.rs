@@ -13,9 +13,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use boxes::{BoxId, Library};
+use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{
-    Adding, Found, Helper, ImportResult, MovieRecord, NoHelper, Pc, Picture, Places, Progress,
-    Room, Step, Still, Stop, check_room, copies_again, look,
+    Adding, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places, Progress, Room, Seen,
+    Step, Stop, check_room, copies_again, look, playable_now, still_moment,
 };
 use serde::Serialize;
 use tauri::ipc::{Channel, Request};
@@ -30,6 +31,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 /// Everything on its way in.
 #[derive(Default)]
 pub struct Hands {
+    ffmpeg: Option<Ffmpeg>,
     next: AtomicU32,
     held: Mutex<HashMap<u32, Held>>,
     /// Files the page has been asked for a picture of, while they are on their way in.
@@ -56,6 +58,13 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Hands {
+    pub fn new(ffmpeg: Option<Ffmpeg>) -> Self {
+        Self {
+            ffmpeg,
+            ..Self::default()
+        }
+    }
+
     fn number(&self) -> u32 {
         self.next.fetch_add(1, Ordering::Relaxed)
     }
@@ -90,7 +99,7 @@ fn gone() -> Why {
 
 /// Runs what may take long on a thread of its own. Tauri has one worker for each core, and on a small
 /// laptop a chooser left open and a long import would leave none for the page's other questions.
-async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
+pub async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
     let done = tauri::async_runtime::spawn_blocking(work).await;
     done.map_err(|e| Why {
         kind: "failed",
@@ -308,13 +317,16 @@ fn add(
     let _one_at_a_time = lock(&hands.adding);
     let (_, stop) = hands.paths(held)?;
     let found = take_found(hands, held)?;
-    let page = Page {
-        hands,
-        tell: tell.clone(),
+    let helpers = Helpers {
+        ffmpeg: hands.ffmpeg.as_ref(),
+        page: Some(Page {
+            hands,
+            tell: tell.clone(),
+        }),
         stop: &stop,
     };
     let mut adding = Adding::new(places, known);
-    adding.helper = &page;
+    adding.helper = &helpers;
     let result = adding.add(&found, &stop, &|Progress { done, total, step }| {
         let id = match step {
             Step::Added { asset, .. } => Some(asset.id.clone()),
@@ -329,16 +341,69 @@ fn add(
     Ok(result)
 }
 
-/// The page itself, for what only it can open: until there is a helper program (2.2), Edge shows a
-/// movie's still.
-struct Page<'a> {
-    hands: &'a Hands,
-    tell: Channel<Told>,
+/// Who opens what `crates/indexer` can't: FFmpeg every movie, and the page the few newer kinds of
+/// photo that Edge can. Where FFmpeg is missing, as before it has been built, the page shows movies too.
+struct Helpers<'a> {
+    ffmpeg: Option<&'a Ffmpeg>,
+    page: Option<Page<'a>>,
     stop: &'a Stop,
 }
 
+impl Helper for Helpers<'_> {
+    fn photo(&self, file: &Path) -> Option<Picture> {
+        let (picture, _) = self.page.as_ref()?.ask(file, false, None, self.stop)?;
+        Some(picture)
+    }
+
+    fn opens(&self, record: Option<&MovieRecord>) -> bool {
+        self.ffmpeg.is_some() || record.is_some_and(playable_now)
+    }
+
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen> {
+        let Some(ffmpeg) = self.ffmpeg else {
+            let page = self.page.as_ref()?;
+            let (still, seconds) = page.ask(movie, true, record?.duration_sec, self.stop)?;
+            return Some(Seen {
+                still,
+                duration_sec: (seconds > 0.0).then_some(seconds),
+                filmed_at: None,
+            });
+        };
+        let seen = see(ffmpeg, movie, &|| self.stop.asked());
+        seen.inspect_err(|why| eprintln!("{}: {why:?}", movie.display()))
+            .ok()
+    }
+}
+
+fn see(ffmpeg: &Ffmpeg, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Seen, Failed> {
+    let movie = ffmpeg.look(movie, stopped)?;
+    let at = still_moment(movie.record.duration_sec);
+    let still = match ffmpeg.still(&movie, at, stopped) {
+        // A movie that is shorter than it says still has a first picture.
+        Err(Failed::Refused(_)) if at > 0.0 => ffmpeg.still(&movie, 0.0, stopped),
+        still => still,
+    }?;
+    let still = Picture::from_bmp(&still);
+    Ok(Seen {
+        still: still.ok_or_else(|| Failed::Refused("no still".to_owned()))?,
+        duration_sec: movie.record.duration_sec,
+        filmed_at: movie.record.filmed_at,
+    })
+}
+
+struct Page<'a> {
+    hands: &'a Hands,
+    tell: Channel<Told>,
+}
+
 impl Page<'_> {
-    fn ask(&self, file: &Path, movie: bool, seconds: Option<f64>) -> Option<(Picture, f64)> {
+    fn ask(
+        &self,
+        file: &Path,
+        movie: bool,
+        seconds: Option<f64>,
+        stop: &Stop,
+    ) -> Option<(Picture, f64)> {
         let _one_at_a_time = lock(&self.hands.asking);
         let number = self.hands.number();
         let (give, get) = sync_channel(1);
@@ -352,7 +417,7 @@ impl Page<'_> {
             seconds,
         };
         if self.tell.send(show).is_ok() {
-            while asked.elapsed() < PATIENCE && !self.stop.asked() {
+            while asked.elapsed() < PATIENCE && !stop.asked() {
                 match get.recv_timeout(Duration::from_millis(200)) {
                     Err(RecvTimeoutError::Timeout) => {}
                     given => {
@@ -364,20 +429,6 @@ impl Page<'_> {
         }
         lock(&self.hands.shown).remove(&number);
         answer
-    }
-}
-
-impl Helper for Page<'_> {
-    fn photo(&self, file: &Path) -> Option<Picture> {
-        self.ask(file, false, None).map(|(picture, _)| picture)
-    }
-
-    fn still(&self, movie: &Path, record: &MovieRecord) -> Option<Still> {
-        let (picture, seconds) = self.ask(movie, true, record.duration_sec)?;
-        Some(Still {
-            picture,
-            duration_sec: (seconds > 0.0).then_some(seconds),
-        })
     }
 }
 
@@ -396,13 +447,24 @@ pub fn give_picture(request: Request<'_>, hands: State<'_, Hands>) -> Answer<()>
     Ok(())
 }
 
-/// A photo's small copies are gone from the cache: they are made again from the photo in the box.
+/// A photo's or movie's small copies are gone from the cache: they are made again from what is in the
+/// box.
 #[tauri::command(async)]
-pub fn make_copies_again(id: &str, name: &str, boxes: State<'_, Boxes>) -> Answer<()> {
+pub fn make_copies_again(
+    id: &str,
+    name: &str,
+    boxes: State<'_, Boxes>,
+    hands: State<'_, Hands>,
+) -> Answer<()> {
     let library = boxes.library();
     // Asked for first, as it trusts no name.
     library.original(BoxId::parse(id)?, name)?;
-    copies_again(&places(&library, id)?, name, &NoHelper, &Pc)?;
+    let helpers = Helpers {
+        ffmpeg: hands.ffmpeg.as_ref(),
+        page: None,
+        stop: &Stop::default(),
+    };
+    copies_again(&places(&library, id)?, name, &helpers, &Pc)?;
     Ok(())
 }
 

@@ -172,14 +172,30 @@ impl Helper for Pretend {
         })
     }
 
-    fn still(&self, movie: &Path, record: &MovieRecord) -> Option<Still> {
-        assert!(movie.is_file());
-        (still_moment(record.duration_sec) <= 1.0).then(|| Still {
-            picture: Picture {
+    fn opens(&self, _: Option<&MovieRecord>) -> bool {
+        true
+    }
+
+    /// A movie of an old kind is here only words: what it is, how long, and when it was filmed.
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen> {
+        let bytes = fs::read(movie).ok()?;
+        let mut words = bytes.split(|b| *b == b'|').map(String::from_utf8_lossy);
+        let (duration_sec, filmed_at) = match record {
+            Some(record) => (record.duration_sec, None),
+            None if words.next()? == "old movie" => {
+                let seconds = words.next()?.parse().ok();
+                (seconds, words.next().map(String::from))
+            }
+            None => return None,
+        };
+        assert!(still_moment(duration_sec) <= 1.0);
+        Some(Seen {
+            still: Picture {
                 image: picture(2, 1920, 1080).into(),
                 profile: None,
             },
-            duration_sec: None,
+            duration_sec,
+            filmed_at,
         })
     }
 }

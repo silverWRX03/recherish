@@ -6,14 +6,18 @@
 //! [`file`] writes them, so that none can be taken for an instruction.
 
 mod job;
+mod movie;
 mod record;
 mod run;
 
 use std::ffi::OsString;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use record::{Picture, Record, Sound};
+use movie::Combs;
+pub use movie::{Lines, Movie};
+pub use record::{Picture, Rate, Record, Sound};
 pub use run::Failed;
 
 /// The helper, in the folder it was put in.
@@ -24,6 +28,13 @@ pub struct Ffmpeg {
 
 /// Longer than any still or record takes, even from a slow stick.
 const SHORT_WORK: Duration = Duration::from_secs(60);
+
+/// Longer than anything done with the whole of a movie takes, even on a slow laptop. A strange file
+/// that would keep it busy for ever is given up on after this.
+fn long_work(movie: &Record) -> Duration {
+    let minutes = movie.duration_sec.unwrap_or(0.0).min(1e6) / 60.0;
+    Duration::from_secs(20 * 60) + Duration::from_secs_f64(minutes * 30.0 * 60.0)
+}
 
 impl Ffmpeg {
     /// None when it isn't there.
@@ -55,25 +66,164 @@ impl Ffmpeg {
         record::read(&said).ok_or_else(|| Failed::Refused("no record of it".to_owned()))
     }
 
+    /// Looks a movie through: its record, and whether its pictures are really halves.
+    pub fn look(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Movie, Failed> {
+        let mut record = self.record(movie, stopped)?;
+        let no_picture = || Failed::Refused("no picture in it".to_owned());
+        let picture = record.picture.clone().ok_or_else(no_picture)?;
+        let mut restarts = false;
+        if record.kind == "mpeg"
+            && let Some(counted) = self.count(movie, &record, &picture, stopped)?
+        {
+            // A disc starts its clock again at every recording, so its last moment says nothing.
+            let said = record.duration_sec.replace(counted);
+            restarts = said.is_none_or(|said| (said - counted).abs() > 1.0);
+        }
+        let lines = if picture.is_modern() || record.plays_as_it_is() {
+            Lines::AsSaid
+        } else {
+            self.combs(movie, &record, &picture, stopped)?.lines()
+        };
+        let mut movie = Movie::new(movie, record, picture, lines);
+        movie.restarts = restarts;
+        Ok(movie)
+    }
+
+    /// How long a movie is, by counting its pictures. It has to be read to its end for that.
+    fn count(
+        &self,
+        movie: &Path,
+        record: &Record,
+        picture: &Picture,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<f64>, Failed> {
+        let mut how: Vec<OsString> = words(&format!(
+            "-v error -count_packets -select_streams {} -show_entries stream=nb_read_packets \
+             -of csv=p=0",
+            picture.track
+        ))
+        .collect();
+        how.push(file(movie));
+        let said = run::run(
+            &self.folder.join("ffprobe.exe"),
+            how,
+            long_work(record),
+            stopped,
+        )?;
+        let said = String::from_utf8_lossy(&said);
+        let pictures = said.lines().find_map(|l| l.trim().parse::<f64>().ok());
+        Ok(pictures
+            .filter(|&n| n > 0.0)
+            .map(|n| n / picture.own_rate().per_second()))
+    }
+
+    /// Looks for combs in a few places, in light and dark alone: how colors are kept can look like
+    /// combs to it. Tapes copied to a PC often don't say what they are.
+    fn combs(
+        &self,
+        movie: &Path,
+        record: &Record,
+        picture: &Picture,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Combs, Failed> {
+        let long = record.duration_sec.unwrap_or(0.0);
+        let mut all = Combs::default();
+        for part in [0.1, 0.5, 0.8] {
+            let mut how: Vec<OsString> =
+                words(&format!("-ss {:.3} -t 2 -i", long * part)).collect();
+            how.push(file(movie));
+            how.extend(words(&format!(
+                "-map 0:{} -vf extractplanes=y,idet,metadata=mode=print:file=- -f null -",
+                picture.track
+            )));
+            match self.run(how, SHORT_WORK, stopped) {
+                Ok(said) => all.add(&String::from_utf8_lossy(&said)),
+                // It may not open just there; the other places tell.
+                Err(Failed::Refused(_)) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(all)
+    }
+
     /// The picture a movie shows at a moment, as a BMP file: whole, upright, and its own shape.
     pub fn still(
         &self,
-        movie: &Path,
+        movie: &Movie,
         at_sec: f64,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Vec<u8>, Failed> {
+        let track = movie.picture.track;
         let how = [
             words(&format!("-ss {at_sec:.3} -i")).collect(),
-            vec![file(movie)],
-            // Old tapes have dots that aren't square: they are drawn square before anything else.
-            words("-map 0:v:0 -frames:v 1 -vf scale=trunc(iw*sar/2)*2:ih,setsar=1").collect(),
-            words("-c:v bmp -f image2pipe pipe:1").collect(),
+            vec![file(&movie.path)],
+            words(&format!("-map 0:{track} -frames:v 1 -vf")).collect(),
+            vec![OsString::from(movie.put_right(false))],
+            words("-pix_fmt bgr24 -c:v bmp -f image2pipe pipe:1").collect(),
         ];
         let bmp = self.run(how.concat(), SHORT_WORK, stopped)?;
         if bmp.is_empty() {
             return Err(Failed::Refused("no picture there".to_owned()));
         }
         Ok(bmp)
+    }
+
+    /// Makes a movie's working copy (V2): one the app's window plays, and can set to an exact moment
+    /// quickly. With a `part`, in seconds, it holds only that, and begins there. `to` must not be there
+    /// yet. If it fails, what there is of it is left behind.
+    pub fn copy(
+        &self,
+        movie: &Movie,
+        part: Option<&Range<f64>>,
+        to: &Path,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<(), Failed> {
+        let picture = &movie.picture;
+        let mut how: Vec<OsString> = Vec::new();
+        let (mut cut, mut cut_sound) = (String::new(), String::new());
+        if let Some(Range { start, end }) = part {
+            if movie.restarts {
+                cut = format!("trim={start:.3}:{end:.3},setpts=PTS-{start:.3}/TB,");
+                cut_sound = format!("atrim={start:.3}:{end:.3},asetpts=PTS-{start:.3}/TB,");
+            } else {
+                how.extend(words(&format!("-ss {start:.3} -t {:.3}", end - start)));
+            }
+        }
+        how.extend(["-i".into(), file(&movie.path)]);
+        how.extend(words(&format!("-map 0:{}", picture.track)));
+        if let Some(sound) = &movie.record.sound {
+            how.extend(words(&format!("-map 0:{}", sound.track)));
+            // Silence where the sound has a hole, so that what comes after it stays in step. And the
+            // older way of finding what can be left out: 9.1's new one never ends on some sounds.
+            how.extend(words(&format!(
+                "-af {cut_sound}aresample=async=1:min_hard_comp=0.04:first_pts=0 \
+                 -c:a aac -aac_coder twoloop -b:a 160k -ac 2 -ar 48000",
+            )));
+        }
+        how.extend(["-vf".into(), (cut + &movie.put_right(true)).into()]);
+        // A whole picture twice a second: Watch can then set it to any moment at once.
+        let rate = picture.own_rate();
+        let whole = (rate.per_second() / 2.0).round();
+        let bits = movie.most_bits();
+        how.extend(words(&format!(
+            "-c:v libx264 -preset veryfast -crf 20 -maxrate {bits} -bufsize {} -profile:v high \
+             -g {whole} -fps_mode cfr -r {}/{}",
+            bits * 2,
+            rate.pictures,
+            rate.seconds
+        )));
+        // Nothing of the original's own words goes along, and some old kinds mix their tracks badly.
+        how.extend(words(
+            "-map_metadata -1 -map_chapters -1 -max_muxing_queue_size 9999 -f mp4",
+        ));
+        how.push(file(to));
+        // Straight to the part, it takes seconds, however long the movie is.
+        let patience = if part.is_some() && !movie.restarts {
+            SHORT_WORK * 5
+        } else {
+            long_work(&movie.record)
+        };
+        self.run(how, patience, stopped).map(drop)
     }
 }
 

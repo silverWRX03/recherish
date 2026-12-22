@@ -87,6 +87,12 @@ export const inBrowser: Keeper = {
   },
   original: async (id, name) => URL.createObjectURL(await fileIn(originals(id), name)),
   wholePhoto: (id, name) => inBrowser.original(id, name),
+  // The browser has only the movie itself: one that didn't play never will.
+  async movie(id, part, anyway) {
+    const src = anyway ? null : await inBrowser.original(id, part.name);
+    return src ? { src, startSec: 0, endSec: Number.POSITIVE_INFINITY } : null;
+  },
+  moviesSoon: () => undefined,
   makeCopiesAgain: async () => false,
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);

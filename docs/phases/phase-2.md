@@ -176,6 +176,7 @@ is ready its print shows its still, and Watch waits for it, as it waits for any 
 *Instead of:* working copies of every movie, as the spec planned. *Why:* phone movies that already play
 don't need one, which saves time and space. Whether large 4K phone movies also need a lighter copy to
 stay smooth in Watch is measured in 2.5.
+*Changed while building it (2.5):* only the part of a movie that plays is copied, not the whole of it.
 
 **V6. Disk space.** *Recommended:* before copying, Recherish adds up the files and the working copies
 they will need, and compares that with the free room on the box's drive and the cache's drive, keeping 2
@@ -277,7 +278,7 @@ FFmpeg). One Cargo workspace at the top of the repo. `crates/beats` waits for mu
   way the camera's tag says (the browser did this on its own), with the photo's color profile kept so
   colors match the original. Scanned prints saved as TIFF get a full-size JPEG working copy too.
 - Prints start landing as soon as their small copies exist; working copies for movies follow in the
-  background.
+  background, of the part that plays (2.5).
 
 ### FFmpeg, the helper
 - Run as a separate program with no window (a console window must never flash on a parent's screen), at
@@ -426,6 +427,31 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 - **Measured** on this PC and, if one is at hand, an ordinary laptop: how long a working copy takes per
   minute of movie, and how big it is, for a tape capture, a 1080p iPhone movie and a 4K HDR one; whether
   a 4K movie plays smoothly in Watch as it is.
+- **As built (2026-12-22):** every movie is let in, and FFmpeg says whether it is one. It gives each its
+  still, its length and the day it was filmed; the page makes them only where FFmpeg is missing. A disc's
+  pieces are copied into the box as one movie, joined end to end.
+- **Only the part that plays is copied**, with half a second to spare. V2 meant whole copies, but the table
+  and Watch both show the same few seconds of a movie, and an hour of tape would take gigabytes and
+  minutes to copy for nothing anyone sees. The copies for a box are started when it is opened or added to,
+  in the order of the story once Watch is, so nothing has to be remembered after the app is closed. The
+  one being looked at goes first. The picker (V1), when it comes, needs a way to look through a whole old
+  movie: small still pictures of it, or a copy made then.
+- **Which movies play as they are:** H.264 pictures in ordinary colors, not made of halves, with AAC or MP3
+  sound or none, in an `.mp4` or `.mov`. If the window turns out not to play one after all, it asks again
+  and gets a copy, once.
+- **Tapes** often don't say that their pictures are made of halves, or say their dots are square. The
+  picture itself is looked at for combs, and the sizes only tapes have are shown 4:3.
+- **Discs** start their clock again at every recording, so a jump into the second one finds nothing there:
+  such a movie is read from its start to the part, and measured by counting its pictures.
+- **FFmpeg 9.1's new way of making AAC sound** never ends on some sounds (silence, then a tone). The older
+  way is used, and every run has a time limit.
+- **As measured** on this PC, on clips full of noise, which are the hardest: the part that plays is ready in
+  0.7 s for a tape, 1.6 s for an iPhone's 1080p movie, 4.8 s with HDR, 5.7 s for 4K with HDR and 4.9 s for a
+  camcorder's, and takes 6 to 18 MB. A minute of movie, were it all copied, takes 4 s for a tape and 12 to
+  43 s for the rest, and 40 to 121 MB. Six seconds of 4K at 30 and at 60 pictures
+  a second played in a page of its own without one dropped, also with the video chip switched off, so 4K gets
+  no lighter copy for now. Not measured: 4K inside a moving keepsake, and an ordinary laptop.
+- **Not tried yet:** a movie from a real iPhone or a real tape. The stand-ins are made by FFmpeg.
 
 ### 2.6 The keepsake folder's movies
 - Cutting each movie's part, and the keepsake data that goes with it; iPhone photos as JPEG.

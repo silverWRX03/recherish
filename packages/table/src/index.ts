@@ -1,6 +1,8 @@
 export { grainTexture } from './grain.ts';
 export {
   type Arrival,
+  type MovieFile,
+  type OnMovieElement,
   Print,
   type PrintFoot,
   type PrintMovie,

@@ -125,7 +125,8 @@ fn kind_of(path: &Path) -> &'static str {
         "gif" => "image/gif",
         "avif" => "image/avif",
         "bmp" => "image/bmp",
-        "mp4" | "m4v" => "video/mp4",
+        // Older phones' movies are the same kind inside.
+        "mp4" | "m4v" | "3gp" | "3g2" | "3gp2" | "3gpp" => "video/mp4",
         "mov" => "video/quicktime",
         // On its way into the box still. Only a movie's kind has to be said: Edge looks inside a photo.
         "part" => "video/mp4",

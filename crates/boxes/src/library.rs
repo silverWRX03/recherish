@@ -356,6 +356,12 @@ impl Library {
         Ok((originals::make_folder(&home.folder)?, home.cache))
     }
 
+    /// The same, only to read from: nothing is made.
+    pub fn where_kept(&self, id: BoxId) -> Result<(PathBuf, PathBuf)> {
+        let home = self.place_of(id)?;
+        Ok((originals_in(&home.folder)?, home.cache))
+    }
+
     /// Begins copying a photo or movie into a box, for a caller that has it in pieces.
     pub fn begin_original(&self, id: BoxId) -> Result<Incoming> {
         let home = self.place_of(id)?;

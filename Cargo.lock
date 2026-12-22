@@ -2873,6 +2873,7 @@ name = "recherish"
 version = "0.0.0"
 dependencies = [
  "recherish-boxes",
+ "recherish-ffmpeg",
  "recherish-indexer",
  "serde",
  "serde_json",

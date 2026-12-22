@@ -235,6 +235,35 @@ fn a_messy_folder_lands_on_the_table() {
         "mov",
     );
     f.want.last_mut().unwrap().seconds = Some(7.0);
+    // And movies the helper has to open: an iPhone's, a tape that says when, a camcorder's that doesn't.
+    let iphone = movie("hvc1", 30, Some("2021-05-01T17:00:00Z"), 100);
+    f.add(
+        "iphone.mov",
+        iphone,
+        (1920, 1080),
+        "2021-05-01T12:00:00.000-05:00",
+        Exif,
+        "mov",
+    );
+    f.want.last_mut().unwrap().seconds = Some(30.0);
+    f.add(
+        "tapes/Tape 3.AVI",
+        b"old movie|3600.5|1998-12-25 18:30:00".to_vec(),
+        (1920, 1080),
+        "1998-12-25T18:30:00.000-06:00",
+        Exif,
+        "avi",
+    );
+    f.want.last_mut().unwrap().seconds = Some(3600.5);
+    f.add(
+        "AVCHD/BDMV/STREAM/00001.MTS",
+        b"old movie|12.0004".to_vec(),
+        (1920, 1080),
+        COPIED,
+        FileDate,
+        "mts",
+    );
+    f.want.last_mut().unwrap().seconds = Some(12.0);
 
     let want = f.want;
     // The same photo again, in another folder and under another name.
@@ -242,7 +271,7 @@ fn a_messy_folder_lands_on_the_table() {
     put(
         &root,
         "zz copies/Copy of beach.mp4",
-        &want[want.len() - 2].bytes,
+        &want[want.len() - 5].bytes,
     );
     // Not photos at all, or not whole ones.
     put(&root, "empty.jpg", b"");
@@ -251,12 +280,11 @@ fn a_messy_folder_lands_on_the_table() {
     put(&root, "cut off.jpg", &whole[..whole.len() / 2]);
     let whole = as_kind(41, ImageFormat::Png);
     put(&root, "cut off.png", &whole[..whole.len() / 2]);
-    // For later: an iPhone's photos and movies, and a camcorder's.
+    // For later: an iPhone's photos, and a camera's own kind.
     put(&root, "IMG_0001.HEIC", b"later");
     put(&root, "IMG_0002.dng", b"later");
-    put(&root, "00001.MTS", b"later");
-    put(&root, "iphone.mov", &movie("hvc1", 30, None, 100));
     put(&root, "broken.mp4", b"not a movie either");
+    put(&root, "program.ts", b"let mom = 'not a movie';");
     // None of our business.
     for other in ["letter.docx", "song.mp3", "Thumbs.db", "no ending"] {
         put(&root, other, b"something else");
@@ -264,7 +292,7 @@ fn a_messy_folder_lands_on_the_table() {
 
     let before = snapshot(&root);
     let found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
-    assert_eq!((found.not_yet, found.movies_not_yet), (2, 1));
+    assert_eq!((found.not_yet, found.movies_not_yet), (2, 0));
     assert_eq!(found.closed_folders, 0);
     assert_eq!(found.in_cloud(), InCloud::default());
     let places = places(&temp);
@@ -285,11 +313,11 @@ fn a_messy_folder_lands_on_the_table() {
         ("words.jpg", Why::NotYet),
         ("cut off.jpg", Why::Damaged),
         ("cut off.png", Why::Damaged),
-        ("iphone.mov", Why::NotYet),
-        ("broken.mp4", Why::Damaged),
+        ("broken.mp4", Why::NotYet),
+        ("program.ts", Why::NotYet),
     ];
     assert_eq!(away, expected.map(|(n, w)| (n.to_string(), w)).into());
-    assert_eq!((result.not_yet, result.movies_not_yet), (2 + 4, 1 + 2));
+    assert_eq!((result.not_yet, result.movies_not_yet), (2 + 4, 2));
 
     let by_name: HashMap<&str, &Asset> = result
         .assets
@@ -532,4 +560,83 @@ fn a_photos_color_profile_goes_with_its_copies() {
         let mut copy = JpegDecoder::new(std::io::Cursor::new(copy)).unwrap();
         assert_eq!(copy.icc_profile().unwrap().as_ref(), Some(&profile));
     }
+}
+
+/// A home-burned disc: its movies cut into pieces, with menus and lists of its own between them.
+#[test]
+fn a_disc_in_pieces_is_one_movie_for_each_recording() {
+    let temp = temp();
+    let disc = temp.path().join("in/Christmas 1998/VIDEO_TS");
+    let first = [
+        &b"old movie|90|"[..],
+        b"1998-12-25 18:30:00",
+        b"|more|and more",
+    ];
+    for (n, piece) in first.iter().enumerate() {
+        put(&disc, format!("VTS_01_{}.VOB", n + 1), piece);
+    }
+    let second = b"old movie|20|1998-12-26 09:00:00";
+    put(&disc, "VTS_02_1.VOB", second);
+    for menu in [
+        "VIDEO_TS.VOB",
+        "VIDEO_TS.IFO",
+        "VTS_01_0.VOB",
+        "VTS_01_0.IFO",
+        "VTS_01_0.BUP",
+    ] {
+        put(&disc, menu, b"a menu");
+    }
+    let before = snapshot(&disc);
+    let found = look(&[temp.path().join("in")], &Pc, &Stop::default());
+    assert_eq!((found.files.len(), found.movies_not_yet), (2, 0));
+    let whole = first.concat();
+    assert_eq!(found.files[0].bytes, whole.len() as u64);
+
+    let places = places(&temp);
+    let result = adding(&places, &HashSet::new()).add(&found, &Stop::default(), &|_| {});
+    assert_unchanged(&disc, &before);
+    let [one, two] = &result.assets[..] else {
+        panic!("{result:?}");
+    };
+    assert_eq!(
+        (one.duration_sec, two.duration_sec),
+        (Some(90.0), Some(20.0))
+    );
+    assert!(one.path.ends_with(".vob"));
+    let copied = fs::read(places.originals.join(format!("{}.vob", one.id))).unwrap();
+    assert_eq!(copied, whole);
+    let hash: String = Sha256::digest(&whole)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(one.content_hash, hash);
+
+    // The same disc again, or one copied by hand into a single file, is known.
+    put(temp.path(), "in 2/whole disc.vob", &whole);
+    let known = result
+        .assets
+        .iter()
+        .map(|a| a.content_hash.clone())
+        .collect();
+    let again = look(
+        &[temp.path().join("in"), temp.path().join("in 2")],
+        &Pc,
+        &Stop::default(),
+    );
+    let result = adding(&places, &known).add(&again, &Stop::default(), &|_| {});
+    assert_eq!((result.assets.len(), result.duplicates), (0, 3));
+}
+
+/// The small copies of a movie can be made again, like a photo's.
+#[test]
+fn a_movies_small_copies_are_made_again() {
+    let temp = temp();
+    let places = places(&temp);
+    put(&places.originals, "a1.avi", b"old movie|5");
+    copies_again(&places, "a1.avi", &Pretend, &Pc).unwrap();
+    for size in THUMB_SIZES {
+        assert!(places.cache.join(thumb_name("a1", size)).is_file());
+    }
+    put(&places.originals, "a2.avi", b"torn");
+    assert!(copies_again(&places, "a2.avi", &Pretend, &Pc).is_err());
 }

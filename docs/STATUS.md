@@ -16,7 +16,8 @@ color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, w
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
 #14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
-the PC (PR #16), and 2.2, our own FFmpeg. The owner's feel check with real photos and home movies is still to come, and can happen in the app.
+the PC (PR #16), 2.2, our own FFmpeg (PR #17), and 2.5, every home movie. The owner's feel check with real
+photos and home movies is still to come, and can happen in the app.
 
 ## Done
 
@@ -41,10 +42,10 @@ the PC (PR #16), and 2.2, our own FFmpeg. The owner's feel check with real photo
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Four are built and in review, each on top of the one
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Five are built and in review, each on top of the one
 before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
-`phase-2.3-adding` (PR #16) and 2.2, our own FFmpeg, on `phase-2.2-ffmpeg`. Nothing on screen uses FFmpeg
-until 2.5.
+`phase-2.3-adding` (PR #16), 2.2, our own FFmpeg, on `phase-2.2-ffmpeg` (PR #17), and 2.5, every home movie, on
+`phase-2.5-movies`. 2.4 waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
@@ -58,8 +59,8 @@ until 2.5.
    - Hair and figure (1c.12): does it look like them? Are the words Female and Male right?
    - Home movies (Decided #22): the "Movie" label on the print, how long a part plays (8 seconds, 12 in
      Remembrance), and how the camera holds on one in Watch (stills `movie-*.jpg` in
-     `docs/design/look-check/`). Try it with a few real phone movies; older camcorder or tape files
-     are turned away until Phase 2.
+     `docs/design/look-check/`). Try it with a few real phone movies, and with old camcorder or tape
+     files in the app (2.5).
 2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
 3. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed

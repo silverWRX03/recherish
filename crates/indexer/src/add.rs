@@ -15,13 +15,13 @@ use serde::Serialize;
 
 use crate::claims::{Claims, Turn};
 use crate::copy::{
-    NotCopied, Part, asset_id, copy, fingerprint, open_source, sizes_in, sweep, write_whole,
+    Joined, NotCopied, Part, asset_id, copy, fingerprint, open_source, sizes_in, sweep, write_whole,
 };
-use crate::dates::{Clock, Taken, camera_moment, when};
+use crate::dates::{Clock, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
-use crate::kinds::Kind;
+use crate::kinds::{Kind, is_movie};
 use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
-use crate::movie::{MovieRecord, playable_now, read_movie};
+use crate::movie::{MovieRecord, read_movie};
 use crate::pictures::{Open, Picture, open};
 use crate::room::Disk;
 
@@ -44,15 +44,22 @@ pub trait Helper: Sync {
     /// A whole photo of a kind this crate can't read, upright. None if it isn't a photo at all: a
     /// movie named `.jpg` comes here too.
     fn photo(&self, file: &Path) -> Option<Picture>;
-    /// A still from a movie, upright, taken at [`crate::still_moment`]. None if it won't open or never
-    /// shows a picture: then the movie waits, so that no print is ever blank.
-    fn still(&self, movie: &Path, record: &MovieRecord) -> Option<Still>;
+    /// Whether it is worth copying a movie to show it to the helper. `record` is what an MP4 or a
+    /// QuickTime movie says about itself; other kinds have none that this crate can read.
+    fn opens(&self, record: Option<&MovieRecord>) -> bool;
+    /// A movie looked through, with a still taken at [`crate::still_moment`]. None if it won't open or
+    /// never shows a picture: then it isn't added, so that no print is ever blank.
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen>;
 }
 
-pub struct Still {
-    pub picture: Picture,
-    /// How long the movie turned out to be, if that is better known than from its own record.
+/// What the helper saw of a movie.
+pub struct Seen {
+    /// Upright, and the shape it is meant to have.
+    pub still: Picture,
+    /// How long it is, if that is better known than from its own record.
     pub duration_sec: Option<f64>,
+    /// When it says it was filmed, word for word.
+    pub filmed_at: Option<String>,
 }
 
 /// No helper yet: movies, and photos this crate can't open, wait.
@@ -62,7 +69,10 @@ impl Helper for NoHelper {
     fn photo(&self, _: &Path) -> Option<Picture> {
         None
     }
-    fn still(&self, _: &Path, _: &MovieRecord) -> Option<Still> {
+    fn opens(&self, _: Option<&MovieRecord>) -> bool {
+        false
+    }
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Option<Seen> {
         None
     }
 }
@@ -395,36 +405,40 @@ impl<'a> Adding<'a> {
     }
 
     fn movie(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Added, NotAdded> {
-        // What the movie says about itself: if it isn't a kind the app plays, it waits.
+        // What it says about itself, if it is a kind that says so at the front door.
         let source = open_source(&file.path).map_err(|_| Why::Unreadable)?;
-        let record = read_movie(BufReader::new(source), file.bytes, &self.clock)
-            .map_err(|_| Why::Unreadable)?
-            .ok_or(Why::Damaged)?;
-        if let Some(pair) = live_pair(file, &record) {
+        let record = read_movie(BufReader::new(source), file.bytes, &self.clock);
+        let record = record.map_err(|_| Why::Unreadable)?;
+        if let Some(pair) = record.as_ref().and_then(|r| live_pair(file, r)) {
             if self.leave_out_live_movies {
                 return Err(NotAdded::LiveMovie(pair));
             }
             run.tally().live.push((turn.place, pair));
         }
-        if !playable_now(&record) {
+        if !self.helper.opens(record.as_ref()) {
             return Err(Why::NotYet.into());
         }
         let (hash, part) = self.copy_in(turn, file, run)?;
         // Then the proof: it opens, and shows a picture.
         let room = run.gate.enter(STILL_NEEDS);
-        let still = self.helper.still(part.path(), &record).ok_or(Why::NotYet)?;
-        let seconds = still.duration_sec.or(record.duration_sec);
-        let seconds = seconds.filter(|s| *s > 0.0).ok_or(Why::NotYet)?;
-        let open = Open::upright(still.picture, room)?;
-        let seconds = (seconds * 1000.0).round() / 1000.0;
-        self.finish(file, hash, part, open, record.filmed_at, Some(seconds))
+        let seen = self.helper.movie(part.path(), record.as_ref());
+        let seen = seen.ok_or(Why::NotYet)?;
+        let said = record.as_ref().and_then(|r| r.duration_sec);
+        let seconds = seen.duration_sec.or(said).filter(|s| *s > 0.0);
+        let seconds = (seconds.ok_or(Why::NotYet)? * 1000.0).round() / 1000.0;
+        let filmed_at = match &record {
+            Some(record) => record.filmed_at,
+            None => seen.filmed_at.and_then(|t| said_moment(&t, &self.clock)),
+        };
+        let open = Open::upright(seen.still, room)?;
+        self.finish(file, hash, part, open, filmed_at, Some(seconds))
     }
 
     /// Copies a file in under a passing name, unless the box has it already. It is read only once,
     /// but for one that may well be there: that is looked at before it is copied, so dropping the
     /// same folder again writes nothing.
     fn copy_in(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<(String, Part), NotAdded> {
-        let source = || open_source(&file.path).map_err(|_| Why::Unreadable);
+        let source = || Joined::open(&file.path, &file.more).map_err(|_| Why::Unreadable);
         let over = || run.over();
         let part = Part::in_folder(&self.places.originals);
         let copied = |from| copy(from, &part, self.disk, &over);
@@ -492,8 +506,8 @@ impl<'a> Adding<'a> {
     }
 }
 
-/// Makes the small copies of a photo in the box again, when they are gone (S2). `name` is its file in
-/// `originals`, and its small copies are named after it.
+/// Makes the small copies of a photo or movie in the box again, when they are gone (S2). `name` is
+/// its file in `originals`, and its small copies are named after it.
 pub fn copies_again(
     places: &Places,
     name: &str,
@@ -501,10 +515,17 @@ pub fn copies_again(
     disk: &dyn Disk,
 ) -> io::Result<()> {
     let cant = |why: Why| io::Error::other(format!("{name}: {why:?}"));
-    let id = Path::new(name).file_stem().unwrap_or_default();
+    let path = places.originals.join(name);
+    let id = path.file_stem().unwrap_or_default().to_string_lossy();
+    let ending = path.extension().unwrap_or_default().to_string_lossy();
     let gate = Gate::new(MEMORY);
-    let photo = open(&places.originals.join(name), &gate, helper).map_err(cant)?;
-    let copies = photo.copies(&id.to_string_lossy()).map_err(cant)?;
+    let open = if is_movie(&ending) {
+        let seen = helper.movie(&path, None).ok_or_else(|| cant(Why::NotYet))?;
+        Open::upright(seen.still, gate.enter(STILL_NEEDS))
+    } else {
+        open(&path, &gate, helper)
+    };
+    let copies = open.and_then(|o| o.copies(&id)).map_err(cant)?;
     std::fs::create_dir_all(&places.cache)?;
     for (name, bytes) in &copies.files {
         write_whole(bytes, &places.cache.join(name), disk)?;

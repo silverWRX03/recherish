@@ -6,6 +6,7 @@
  */
 import type { Bounds } from '@recherish/engine';
 import { type Asset, type Node, parseProject } from '@recherish/schema';
+import type { MovieFile } from '@recherish/table';
 import {
   type Favorite,
   type Keepsake,
@@ -97,7 +98,7 @@ export interface KeepsakeMedia {
   /** A photo, or a home movie's still, to show on its print. */
   picture: (assetId: string) => string | undefined;
   /** A home movie itself; null for anything that isn't one. */
-  movie: (assetId: string) => string | null;
+  movie: (assetId: string) => MovieFile | null;
 }
 
 /** Reads a keepsake back, checking it the same way the app checks everything it reads. */
@@ -135,7 +136,7 @@ export function openFile(data: unknown): Opened {
     },
     movie: (id) => {
       const a = assets.get(id);
-      return a?.type === 'video' ? a.path : null;
+      return a?.type === 'video' ? { src: a.path, startSec: 0 } : null;
     },
   };
   return { ok: true, played: play(keepsake), media };

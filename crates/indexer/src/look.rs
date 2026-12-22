@@ -16,7 +16,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use crate::dates::{Clock, js_milliseconds};
-use crate::kinds::{Kind, Sorted, sort};
+use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
 use crate::windows::{Listed, listed};
 
@@ -73,6 +73,8 @@ pub struct Incoming {
     pub(crate) beside: Option<PathBuf>,
     /// What the copy in the box ends with.
     pub(crate) ending: &'static str,
+    /// The rest of a disc's recording, in order, when it lies there in pieces. They are one movie.
+    pub(crate) more: Vec<PathBuf>,
 }
 
 /// An iPhone Live Photo: a photo, and the two or three seconds around it as a movie.
@@ -236,12 +238,20 @@ impl Walk<'_> {
 
 fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
     let mut found = Found::default();
+    // Where in `files` each disc's recordings are.
+    let mut discs: HashMap<(usize, PathBuf, u32), usize> = HashMap::new();
     let mut photos: HashMap<(PathBuf, OsString), PathBuf> = HashMap::new();
     let same_name = |path: &Path| {
         let folder = path.parent()?.to_path_buf();
         Some((folder, path.file_stem()?.to_ascii_lowercase()))
     };
-    for Seen { path, listed, .. } in seen {
+    // They come by name within each folder, so a disc's pieces are in order.
+    for Seen {
+        dropped,
+        path,
+        listed,
+    } in seen
+    {
         let name = path
             .file_name()
             .unwrap_or_default()
@@ -254,16 +264,31 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
             photos.entry(key).or_insert_with(|| path.clone());
         }
         match sorted {
-            Sorted::Add(kind, ending) => found.files.push(Incoming {
-                in_cloud: attributes.of(&path, listed.attributes) & ONLINE != 0,
-                path,
-                name,
-                kind,
-                bytes: listed.bytes,
-                modified: js_milliseconds(listed.modified),
-                beside: None,
-                ending,
-            }),
+            Sorted::Add(kind, ending) => {
+                let in_cloud = attributes.of(&path, listed.attributes) & ONLINE != 0;
+                if let (Some((recording, _)), Some(folder)) = (disc_piece(&name), path.parent()) {
+                    let disc = (dropped, folder.to_path_buf(), recording);
+                    if let Some(&first) = discs.get(&disc) {
+                        let first: &mut Incoming = &mut found.files[first];
+                        first.bytes += listed.bytes;
+                        first.in_cloud |= in_cloud;
+                        first.more.push(path);
+                        continue;
+                    }
+                    discs.insert(disc, found.files.len());
+                }
+                found.files.push(Incoming {
+                    in_cloud,
+                    path,
+                    name,
+                    kind,
+                    bytes: listed.bytes,
+                    modified: js_milliseconds(listed.modified),
+                    beside: None,
+                    ending,
+                    more: Vec::new(),
+                });
+            }
             Sorted::NotYet(Kind::Photo) => found.not_yet += 1,
             Sorted::NotYet(Kind::Movie) => found.movies_not_yet += 1,
             Sorted::Other => {}

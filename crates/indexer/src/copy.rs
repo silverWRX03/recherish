@@ -95,6 +95,36 @@ pub(crate) fn open_source(path: &Path) -> io::Result<fs::File> {
         .open(path)
 }
 
+/// Several files read as one, each opened only when the one before it has ended.
+pub(crate) struct Joined<'a> {
+    now: fs::File,
+    rest: std::slice::Iter<'a, PathBuf>,
+}
+
+impl<'a> Joined<'a> {
+    pub fn open(first: &Path, more: &'a [PathBuf]) -> io::Result<Self> {
+        Ok(Self {
+            now: open_source(first)?,
+            rest: more.iter(),
+        })
+    }
+}
+
+impl Read for Joined<'_> {
+    fn read(&mut self, piece: &mut [u8]) -> io::Result<usize> {
+        loop {
+            let n = self.now.read(piece)?;
+            if n > 0 || piece.is_empty() {
+                return Ok(n);
+            }
+            let Some(next) = self.rest.next() else {
+                return Ok(0);
+            };
+            self.now = open_source(next)?;
+        }
+    }
+}
+
 /// Copies a file and gives its fingerprint, in one read.
 pub(crate) fn copy(
     from: impl Read,

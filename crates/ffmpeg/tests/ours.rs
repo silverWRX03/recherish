@@ -5,73 +5,15 @@
 //! built these tests pass over it, except on GitHub, where it must be there.
 
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
+use common::{FOR_TV, PATIENCE, color_of_bmp, go, movie, ours, says, size_of_bmp};
+use recherish_ffmpeg::{Failed, file, words};
 
-const PATIENCE: Duration = Duration::from_secs(60);
-
-fn ours() -> Option<Ffmpeg> {
-    let folder = std::env::var_os("RECHERISH_FFMPEG").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ffmpeg/built"),
-        PathBuf::from,
-    );
-    let ours = Ffmpeg::in_folder(&folder);
-    assert!(
-        ours.is_some() || std::env::var_os("CI").is_none(),
-        "no FFmpeg in {}",
-        folder.display()
-    );
-    if ours.is_none() {
-        println!("passed over: no FFmpeg in {}", folder.display());
-    }
-    ours
-}
-
-/// Runs it to the end; it must go well.
-fn go(ffmpeg: &Ffmpeg, how: Vec<OsString>) -> Vec<u8> {
-    let shown = format!("{how:?}");
-    ffmpeg
-        .run(how, PATIENCE, &|| false)
-        .unwrap_or_else(|e| panic!("{shown}\n{e:?}"))
-}
-
-fn says(ffmpeg: &Ffmpeg, what: &str) -> String {
-    String::from_utf8(go(ffmpeg, words(what).collect())).unwrap()
-}
-
-/// Makes a movie of a moving test picture with a tone, two seconds long.
-fn movie(ffmpeg: &Ffmpeg, to: &Path, size: &str, how: &str) {
-    let picture = format!("-f lavfi -i testsrc2=size={size}:rate=25:duration=2");
-    let sound = "-f lavfi -i sine=frequency=440:sample_rate=48000:duration=2";
-    let mut all: Vec<OsString> = words(&picture).chain(words(sound)).collect();
-    all.extend(words(how));
-    all.push(file(to));
-    go(ffmpeg, all);
-}
-
-const FOR_TV: &str = "-c:v libx264 -pix_fmt yuv420p -c:a aac";
-
-/// How wide and high a BMP is.
-fn size_of_bmp(bmp: &[u8]) -> (i32, i32) {
-    assert_eq!(&bmp[..2], b"BM");
-    let number = |at: usize| i32::from_le_bytes(bmp[at..at + 4].try_into().unwrap());
-    (number(18), number(22).abs())
-}
-
-/// The average color of a BMP with 24 bits to a dot: red, green, blue.
-fn color_of_bmp(bmp: &[u8]) -> [f64; 3] {
-    let start = u32::from_le_bytes(bmp[10..14].try_into().unwrap()) as usize;
-    let dots = &bmp[start..];
-    let mean = |k: usize| {
-        let all = dots.iter().skip(k).step_by(3);
-        all.map(|&c| f64::from(c)).sum::<f64>() / (dots.len() / 3) as f64
-    };
-    [mean(2), mean(1), mean(0)]
-}
+mod common;
 
 #[test]
 fn it_is_built_as_decided() {
@@ -244,6 +186,7 @@ fn a_still_is_upright_and_its_own_shape() {
         "720x576",
         "-vf setsar=16/15 -c:v dvvideo -pix_fmt yuv420p -c:a pcm_s16le",
     );
+    let tape = ffmpeg.look(&tape, &|| false).unwrap();
     let still = ffmpeg.still(&tape, 0.5, &|| false).unwrap();
     assert_eq!(size_of_bmp(&still), (768, 576));
 
@@ -256,10 +199,12 @@ fn a_still_is_upright_and_its_own_shape() {
     turn.extend(words("-c copy"));
     turn.push(file(&turned));
     go(&ffmpeg, turn);
+    let turned = ffmpeg.look(&turned, &|| false).unwrap();
     let still = ffmpeg.still(&turned, 0.5, &|| false).unwrap();
     assert_eq!(size_of_bmp(&still), (360, 640));
 
     // Past the end there is no picture, and that is said.
+    let flat = ffmpeg.look(&flat, &|| false).unwrap();
     assert!(matches!(
         ffmpeg.still(&flat, 90.0, &|| false),
         Err(Failed::Refused(_))
@@ -282,9 +227,8 @@ fn a_file_name_is_never_an_instruction() {
     ] {
         let odd = folder.path().join(name);
         std::fs::copy(&plain, &odd).unwrap();
-        let record = ffmpeg.record(&odd, &|| false).unwrap();
-        assert!(record.picture.is_some(), "{name}");
-        assert!(ffmpeg.still(&odd, 0.5, &|| false).is_ok(), "{name}");
+        let looked = ffmpeg.look(&odd, &|| false).unwrap();
+        assert!(ffmpeg.still(&looked, 0.5, &|| false).is_ok(), "{name}");
     }
     // Longer than Windows' old limit for a path.
     let mut deep = folder.path().to_owned();
