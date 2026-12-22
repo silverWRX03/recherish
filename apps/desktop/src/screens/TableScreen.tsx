@@ -40,6 +40,9 @@ import { lidToWriteOn } from './ShoeBox.tsx';
 import { useAdding } from './useAdding.ts';
 import { Watch } from './Watch.tsx';
 
+/** About how many prints fly out of the box when photos are added. */
+const FLYING = 110;
+
 /** What they love, as the menu shows it: each name with the drawing that stands for it. */
 const LOVES = FAVORITES.map(({ id, name, drawings }) => {
   const { strokes, fills } = drawings.set[drawings.sign] as Favorite['drawings']['set'][string];
@@ -353,10 +356,12 @@ export function TableScreen({ project }: { project: Project }) {
       const from =
         cam && vp ? screenToWorld(vp.width / 2, vp.height - 90, cam, vp, cam.zoom) : { x: 0, y: 0 };
       const fresh = built.nodes.filter((n) => !before.has(n.id));
-      const step = Math.min(14, 1500 / Math.max(fresh.length, 1));
+      // A handful flies out; with a whole life in the box, some of every pile do and the rest lie there.
+      const flying = fresh.filter((_, i) => i % Math.ceil(fresh.length / FLYING) === 0);
+      const step = Math.min(14, 1500 / Math.max(flying.length, 1));
       setArrivals(
         new Map(
-          fresh.map((n, i) => [n.id, { x: from.x, y: from.y, delayMs: Math.round(i * step) }]),
+          flying.map((n, i) => [n.id, { x: from.x, y: from.y, delayMs: Math.round(i * step) }]),
         ),
       );
       if (before.size) slide('all');

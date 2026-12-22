@@ -117,6 +117,22 @@ describe('favorites', () => {
   );
 });
 
+describe('a box with a whole life in it', () => {
+  // It took most of a minute when every photo was held against every other. Nobody waits that long for Watch.
+  it('is laid out in a few seconds, with nothing on top of anything else', () => {
+    const box = lineBox(['Emma'], 1500, { movies: 20, favorite: 'soccer' });
+    const from = performance.now();
+    const laid = lay(box);
+    expect(performance.now() - from).toBeLessThan(6000);
+    const boxes = printBoxes(laid);
+    expect(boxes.length).toBe(1520);
+    const over = boxes.flatMap((a, i) =>
+      boxes.slice(i + 1).flatMap((b) => (boxesTouch(a, b) ? [`${a.id} ${b.id}`] : [])),
+    );
+    expect(over).toEqual([]);
+  }, 30_000);
+});
+
 describe("Celebration's own line", () => {
   const box = (name = 'Emma', photos = 24) => {
     const b = lineBox([name], photos);

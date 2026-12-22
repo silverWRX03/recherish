@@ -92,9 +92,12 @@ export function putIn(project: Project, nodeId: string, groupId: string): Projec
     ? freeSlot(project, groupId, nodeId)
     : emptiest(project, groupId, nodeId);
   const print = into(project, node, groupId, spot);
-  // Put in another pile than its date would have, it stays there.
-  const strayed = groupId !== LEFT_OUT && homeFor(project, node) !== groupId;
-  return settled(project, strayed ? { ...print, pinned: true } : print);
+  // Put in another pile than its date would have, it stays there. With no dates in the whole box the piles
+  // are only the order of the files' names, so going from one to another is always someone's own choice.
+  const undated = !project.chapters.some((c) => c.startDate);
+  const chosen = undated && !isAside(node.groupId) && node.groupId !== groupId;
+  const strayed = chosen || homeFor(project, node) !== groupId;
+  return settled(project, groupId !== LEFT_OUT && strayed ? { ...print, pinned: true } : print);
 }
 
 /** A quarter turn, for a picture that lies on its side. The file itself is never changed. */

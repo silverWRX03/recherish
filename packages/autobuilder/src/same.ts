@@ -1,0 +1,151 @@
+/**
+ * Which part of the story is the same part as before. Parts are named by their years, so "2008 to 2015"
+ * becomes "2008 to 2018" when more photos come in: another id for the same pile. What a person did with the
+ * pile goes with it: the prints put in it by hand, its own favorite, a title they wrote.
+ */
+import { type Asset, type Chapter, type Node, type Project, takenAt } from '@recherish/schema';
+import type { Bucket } from './build.ts';
+import { AGE_BANDS, belongs, byName, isAside, nodeId } from './piles.ts';
+
+export interface Home {
+  groupId: string;
+  chapterId?: string;
+}
+
+/** What a new part has from the one it came from. */
+export interface Came {
+  title?: string;
+  subtitle?: string;
+  favoriteId?: string;
+}
+
+export function follow(
+  project: Project,
+  buckets: readonly Bucket[],
+): { homes: Map<string, Home>; came: Map<string, Came> } {
+  const homes = new Map<string, Home>();
+  const came = new Map<string, Came>();
+  const partOf = new Map(buckets.flatMap((b) => b.assets.map((a) => [nodeId(a), b.key])));
+  const keys = new Set(buckets.map((b) => b.key));
+  const old = [...project.chapters].sort((a, b) => a.order - b.order);
+
+  // How many of each old pile's prints each new part has now. A print from another time, put there by
+  // hand, says nothing about where the pile's own time has gone.
+  const strays = straysOf(project);
+  const shared = new Map(old.map((c) => [c.groupId, new Map<string, number>()]));
+  for (const n of project.nodes) {
+    const key = n.kind === 'note' || strays.has(n.id) ? undefined : partOf.get(n.id);
+    const counts = key === undefined ? undefined : shared.get(n.groupId);
+    if (key !== undefined && counts) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const share = (c: Chapter, key: string) => shared.get(c.groupId)?.get(key) ?? 0;
+
+  const heirs = new Map<string, Chapter[]>();
+  for (const c of old) {
+    const own = keyOf(c);
+    const heir = keys.has(own) ? own : most([...keys], (key) => share(c, key));
+    if (heir === undefined) continue;
+    homes.set(c.groupId, { groupId: `g-${heir}`, chapterId: `c-${heir}` });
+    heirs.set(heir, [...(heirs.get(heir) ?? []), c]);
+  }
+  for (const { key } of buckets) {
+    // Prints may be put into a part nobody has touched yet, too.
+    if (!homes.has(`g-${key}`))
+      homes.set(`g-${key}`, { groupId: `g-${key}`, chapterId: `c-${key}` });
+    if (old.some((c) => keyOf(c) === key)) continue;
+    // The words go to one part only; a favorite to every part its photos went to.
+    const named = most(heirs.get(key) ?? [], (c) => share(c, key));
+    const loved = most(old, (c) => share(c, key));
+    came.set(key, {
+      ...(named && !ours(named) ? { title: named.title } : {}),
+      ...(named?.subtitle && !AGES.test(named.subtitle) ? { subtitle: named.subtitle } : {}),
+      ...(loved?.favoriteId ? { favoriteId: loved.favoriteId } : {}),
+    });
+  }
+  return { homes, came };
+}
+
+/**
+ * Parts that no photo's date would make any more, but that a person put prints in: they stay, with those
+ * prints. In a box with no dates at all, someone who has begun to sort keeps all of their piles when the
+ * first dated photos arrive.
+ */
+export function keptParts(
+  project: Project,
+  buckets: readonly Bucket[],
+  media: readonly Asset[],
+): Bucket[] {
+  const { homes } = follow(project, buckets);
+  const strays = straysOf(project);
+  const gone = project.chapters.filter((c) => !homes.has(c.groupId));
+  if (!gone.length) return [];
+  const assets = new Map(media.map((a) => [nodeId(a), a]));
+  const piles = new Map<string, { asset: Asset; byHand: boolean }[]>();
+  for (const n of project.nodes) {
+    const asset = assets.get(n.id);
+    if (!asset || isAside(n.groupId)) continue;
+    piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), { asset, byHand: strays.has(n.id) }]);
+  }
+  const begun = gone.some(
+    (c) => PART.test(c.id) && piles.get(c.groupId)?.some((p) => p.byHand && !takenAt(p.asset)),
+  );
+  return gone
+    .sort((a, b) => a.order - b.order)
+    .flatMap((c): Bucket[] => {
+      const stay = (piles.get(c.groupId) ?? [])
+        .filter((p) => p.byHand || (begun && PART.test(c.id) && !takenAt(p.asset)))
+        .map((p) => p.asset)
+        .sort(byName);
+      if (!stay.length) return [];
+      return [
+        {
+          key: keyOf(c),
+          title: c.title,
+          ...(c.subtitle ? { subtitle: c.subtitle } : {}),
+          ...(c.startDate ? { startDate: c.startDate } : {}),
+          ...(c.endDate ? { endDate: c.endDate } : {}),
+          assets: stay,
+        },
+      ];
+    });
+}
+
+/**
+ * Prints that a person put in another pile than their date would have. One that was only moved about in its
+ * own pile isn't among them: if that pile splits, it goes where its date goes.
+ */
+export function straysOf(project: Project): Set<string> {
+  const chapters = new Map(project.chapters.map((c) => [c.groupId, c]));
+  const assets = new Map(project.assets.map((a) => [a.id, a]));
+  const strayed = (n: Node) => {
+    const asset = n.kind === 'note' || !n.pinned ? undefined : assets.get(n.assetId);
+    const chapter = chapters.get(n.groupId);
+    const day = asset && takenAt(asset)?.slice(0, 10);
+    return Boolean(asset && chapter && !(day && belongs(chapter, day, project.meta.birthday)));
+  };
+  return new Set(project.nodes.filter(strayed).map((n) => n.id));
+}
+
+const PART = /^c-part-\d+$/;
+const AGES = /^Ages? \d+( to \d+)?$/;
+const keyOf = (c: Chapter) => c.id.replace(/^c-/, '');
+
+/** Whether a title is one the builder gave, not a person. */
+function ours(c: Chapter): boolean {
+  const years = /^c-years-(\d+)-(\d+)$/.exec(c.id);
+  if (years) return c.title === (years[1] === years[2] ? years[1] : `${years[1]} to ${years[2]}`);
+  if (PART.test(c.id)) return /^(The photos|Part \w+)$/.test(c.title);
+  if (c.id === 'c-before') return /^Before\b/.test(c.title);
+  return AGE_BANDS.some((b) => c.id === `c-${b.key}` && c.title === b.title);
+}
+
+/** The one with the most, the first of them when it is a tie, and none when nobody has any. */
+function most<T>(all: readonly T[], count: (x: T) => number): T | undefined {
+  let best: T | undefined;
+  let top = 0;
+  for (const x of all) {
+    const n = count(x);
+    if (n > top) [best, top] = [x, n];
+  }
+  return best;
+}
