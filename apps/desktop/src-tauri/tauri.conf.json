@@ -50,7 +50,10 @@
     "targets": ["nsis"],
     "category": "Photography",
     "license": "GPL-3.0-or-later",
-    "resources": { "../../../LICENSE": "LICENSE.txt" },
+    "resources": {
+      "../../../LICENSE": "LICENSE.txt",
+      "../../../ffmpeg/built/*": "ffmpeg/"
+    },
     "icon": ["icons/icon.ico"],
     "shortDescription": "Photo and voice keepsakes for your family",
     "windows": {

@@ -42,8 +42,33 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  ffmpeg:
+    # Our own FFmpeg (ffmpeg/README.md): built when its recipe changes, and kept for the next run. It is
+    # handed to the app's job and to nobody else. Publishing it means publishing its sources beside it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+      - id: before
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ steps.recipe.outputs.kept }}
+          enableCrossOsArchive: true
+      - name: Build it from its sources
+        if: steps.before.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends $(cat ffmpeg/tools.txt)
+          ffmpeg/build.sh "$RUNNER_TEMP/ffmpeg" ffmpeg/built
+
   app:
     # The app itself: built, put in its installer, and driven in its own window.
+    needs: ffmpeg
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -61,8 +86,15 @@ jobs:
             target
           key: rust-${{ hashFiles('Cargo.lock') }}
           restore-keys: rust-
+      - name: Our own FFmpeg
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
       - run: npm ci
-      - name: Licenses are GPLv3-compatible, npm's and Rust's
+      - name: Licenses are GPLv3-compatible, npm's, Rust's and FFmpeg's
         run: npm run license-check
       - name: Rust style
         run: cargo fmt --all --check
@@ -76,7 +108,7 @@ jobs:
         run: npm run test:app
       - name: How big it is
         shell: bash
-        run: ls -l target/release/recherish.exe target/release/bundle/nsis/*.exe
+        run: ls -l target/release/recherish.exe target/release/ffmpeg target/release/bundle/nsis/*.exe
       - name: Keep the test report
         if: failure()
         uses: actions/upload-artifact@v4

@@ -358,6 +358,20 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 - **Tested:** the checks in L4, on every pull request that changes it; the Rust side can start it with
   no window and stop it.
 - **Measured:** its size, and the installer's size with it.
+- **As built (2026-12-22):** FFmpeg 9.1 with x264, zimg and dav1d, built on Ubuntu 24.04 by `ffmpeg/build.sh`
+  from four packages pinned by fingerprint, FFmpeg's own signature checked. Built twice in different folders,
+  it came out the same to the last byte; `ffmpeg/fingerprints.txt` says what to expect, so anyone can check
+  ours. It opens every kind of movie FFmpeg knows, except the kinds that are only a list of other files, and
+  it can't reach the network. `crates/ffmpeg` runs it: no window, low priority, ended when it is told to or
+  when the app is gone, even after a crash.
+- **Not published yet.** GitHub builds it, keeps it for its own later runs and hands it to the app's job, where
+  nobody else can download it. The Releases part of L4 waits for the owner's word, and goes together with the
+  first installer.
+- **Nothing on screen uses it yet.** 2.5 does. Until then the page makes the stills, because that also tells
+  whether the window can play the movie at all.
+- **As measured:** 32 MB on the disk; the installer is 15.6 MB with it. It takes five minutes to build.
+- **To decide later:** QuickTime movies from around 2000 whose record is packed (zlib) don't open. zlib would be
+  a fifth package.
 
 ### 2.3 Adding from the PC
 - Dropping a box folder on the Boxes screen copies it in and opens it (S8, from 2.1).

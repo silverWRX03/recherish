@@ -5,6 +5,7 @@ Added in **Phase 2+**. The Tauri app itself lives at `apps/desktop/src-tauri/`.
 | Crate | Phase | Job |
 |---|---|---|
 | `boxes` | 2 | Box folders: listing, safe saves, rolling backups, copying in, the box file's check, the cache of small copies |
+| `ffmpeg` | 2 | Runs our own FFmpeg (`ffmpeg/` at the top of the repo): no window, low priority, stopped when asked or when the app ends |
 | `indexer` | 2 | Adding from the PC: walks folders, copies originals in, dates them, makes small copies; working copies of movies and iPhone photos (FFmpeg) come with 2.4 and 2.5 |
 | `voice` | 3 | Microphone recording (cpal) → WAV into `<project>/media/voiceovers/` |
 | `beats` | with the music (Phase 3) | Offline beat detection → `beatTimestampsSec`, once per bundled song (O8) |

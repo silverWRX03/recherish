@@ -15,8 +15,8 @@ color, which the owner asked for (1c.8 and 1c.9, PR #10); track, golf, tennis, w
 (1c.10 and 1c.11, PR #11); and hair, hair color and a female or male figure (1c.12, PR #12). So were suits by
 the rules of the sport (1c.13, PR #13). **Phase 2, Recherish as a Windows app, was approved the same day**
 (Decided #29, `docs/phases/phase-2.md`) and is being built: 2.0, the app in its own window, is in review (PR
-#14), and so are 2.1, each box a folder on the PC (PR #15), and 2.3, adding photos straight from the PC.
-The owner's feel check with real photos and home movies is still to come, and can happen in the app.
+#14), and so are 2.1, each box a folder on the PC (PR #15), 2.3, adding photos straight from
+the PC (PR #16), and 2.2, our own FFmpeg. The owner's feel check with real photos and home movies is still to come, and can happen in the app.
 
 ## Done
 
@@ -41,10 +41,10 @@ The owner's feel check with real photos and home movies is still to come, and ca
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Three are built and in review, each on top of the
-one before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15) and 2.3 on
-`phase-2.3-adding`. 2.3 came before 2.2 (our own FFmpeg) because it doesn't need it: until then Edge makes the
-stills of home movies.
+Phase 2 (`docs/phases/phase-2.md`), milestone by milestone. Four are built and in review, each on top of the one
+before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR #15), 2.3 on
+`phase-2.3-adding` (PR #16) and 2.2, our own FFmpeg, on `phase-2.2-ffmpeg`. Nothing on screen uses FFmpeg
+until 2.5.
 
 ## Waiting on the owner
 
@@ -72,7 +72,7 @@ stills of home movies.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
-   before Phase 4. It fits right after milestone 2.2, when we have our own FFmpeg to make the test videos.
+   before Phase 4. It fits now: with 2.2 we have our own FFmpeg to make the test videos.
 5. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
    the longest.
 

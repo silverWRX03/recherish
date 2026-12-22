@@ -1,0 +1,2 @@
+gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix nasm meson ninja-build pkg-config make
+autoconf automake libtool curl gpg gpgv ca-certificates xz-utils bzip2 diffutils

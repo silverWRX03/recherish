@@ -371,7 +371,7 @@ give you that. Decide before accepting the first outside pull request.
 installer, must come with the source of FFmpeg and every library built into it (GPLv3, section 6).
 *Decided 2026-12-22 (#29), as proposed in phase-2.md:* build our own FFmpeg on GitHub from pinned, checked sources with
 only the libraries Recherish needs (x264, zimg, dav1d), and publish it in the repo's Releases with those
-sources and the build script beside it.
+sources and the build script beside it. Built 2026-12-22 (`ffmpeg/`); publishing waits for the owner's word.
 
 ## Open — blocks Phase 1
 
