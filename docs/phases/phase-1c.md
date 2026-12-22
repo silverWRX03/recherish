@@ -84,13 +84,17 @@ one builds the whole keepsake around it. Below it, one plain row for each part o
 wants a different one there. Nothing is placed by hand (Decided #19). Choosing nothing is fine: the look
 works without it, exactly as before (Celebration has a line of its own since 1c.7).
 
-The box gains two optional entries: `theme.favoriteId`, and `favoriteId` on a chapter. Boxes made before them
-open unchanged.
+Under it, **Make it theirs** (1c.9): the team's two colors for a sport, a skin color where someone is drawn, a
+suit for a diver, with a small picture that shows each choice at once.
+
+The box gains three optional entries: `theme.favoriteId`, `favoriteId` on a chapter, and `theme.dress` for how
+they are dressed. Boxes made before them open unchanged.
 
 ## Rules
 
 - Drawn by us, in one hand per style. No stock clip-art and no emoji.
-- No team, league or brand names or logos. A jersey can carry the child's own number and colors.
+- No team, league or brand names or logos. A jersey carries the child's own colors (1c.9), and
+  can carry their number.
 - The photos stay the hero. When the camera is on a photo, nothing moves over it, and faces are never drawn
   over. Photos never lie on the line, on each other's faces, or on a title.
 - **Home movies are equals here too** (Decided #16). A movie gets one of the big places, the runner waits, and
@@ -110,6 +114,8 @@ open unchanged.
 | 1c.5 | Basketball | Built 2026-12-21, but not as a sheet only: leaving the ground, the hoop, and photos that drop and bounce were added to the engine first, as choices any sheet can use. "Just their name" (a pencil) came along as the one for everyone else. The real test is the next favorite |
 | 1c.6 | More favorites, up to about twelve: baseball, football, dance, piano, swimming, gymnastics, art, running, horses | Built 2026-12-21: all nine, so there are thirteen with Soccer, Basketball, Guitar and Just their name. Each is a sheet; the engine gained choices any sheet can use (broken lines, clay and water, a long ball, twirling, tumbling, steps, a drawn finish, petals). Every opening, middle, ending and hand-off was looked at |
 | 1c.7 | Celebration raised to the same level | Built 2026-12-21 (Decided #24): with no favorite, a roll of party streamer comes out of a popper, writes the name and ends as a bow on a bunch of balloons. Looked at side by side with the pencil and the art brush. The owner's eye is still the real test |
+| 1c.8 | Four more the owner asked for: diving, men's gymnastics, volleyball, hockey | Built 2026-12-21, so there are seventeen. Men's gymnastics is its own favorite (swings and handstands along parallel bars, and a dismount), because the men's and women's sports are different; the one before it is now called Women's gymnastics, on the beam, without the still rings and the ribbon, which didn't belong to it. The runner was drawn again. The engine gained somersaults, swinging about the hands, a line that stops short of the finish, and things that only happen on landing |
+| 1c.9 | Team colors, skin color, and a diver's suit | Built 2026-12-21 (Decided #26): "Make it theirs" in the gear menu, for all eleven sports and for everyone who is drawn. It can be undone, and it is in the saved keepsake: tested. Six sports were looked at from start to finish in other colors; hard teams (all black, all white, the color of the grass) are tested for being seen |
 
 ## The hard parts
 

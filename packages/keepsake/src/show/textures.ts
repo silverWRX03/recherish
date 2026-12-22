@@ -166,11 +166,13 @@ export const chalk = (color: string) =>
   });
 
 /** People in the stands, far away and out of focus. */
-export const crowd = () =>
-  tile('crowd', 480, 480, (g, r) => {
+export const crowd = (team: string[] = []) =>
+  tile(`crowd|${team.join('|')}`, 480, 480, (g, r) => {
     g.fillStyle = '#1d2430';
     g.fillRect(0, 0, 480, 480);
-    const shirts = ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
+    const shirts = team.length
+      ? [...team, ...team, '#e8e2d4', '#8a93a0', '#2b3a63']
+      : ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
     const heads = ['#7a5038', '#e2ad86', '#3a261c', '#c78a5e'];
     for (let y = 0; y < 8; y++) {
       g.fillStyle = 'rgba(255,255,255,.045)';

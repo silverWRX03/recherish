@@ -61,11 +61,24 @@ export const Meta = z.strictObject({
   updatedAt: z.iso.datetime({ offset: true }),
 });
 
+const Color = z.string().regex(/^#[0-9a-f]{6}$/, 'use a color such as #1f3f73');
+
+/** How whoever is drawn looks: theirs to choose, and nothing here is ever guessed (Decided #26). */
+export const Dress = z.strictObject({
+  /** The skin of the people drawn. Without it they are cut from one dark paper. */
+  skin: Color.optional(),
+  /** For a favorite with a team: the team's two colors. */
+  teams: z.record(Id, z.tuple([Color, Color])).optional(),
+  /** For a favorite with more than one outfit: which one. */
+  outfits: z.record(Id, Id).optional(),
+});
+
 export const ThemeRef = z.strictObject({
   themeId: Id,
   themeVersion: Text(32).min(1),
   /** What they love: the favorite the keepsake is built around (Decided #23). */
   favoriteId: Id.optional(),
+  dress: Dress.optional(),
 });
 
 export const Reveal = z.strictObject({
@@ -308,6 +321,7 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
 export const Project = ProjectShape.superRefine(crossCheck);
 
 export type Project = z.infer<typeof Project>;
+export type Dress = z.infer<typeof Dress>;
 export type Transform = z.infer<typeof Transform>;
 export type Asset = z.infer<typeof Asset>;
 export type Group = z.infer<typeof Group>;

@@ -50,6 +50,8 @@ export const Picture = z.strictObject({
         dash: z.array(z.number().positive()).max(6).optional(),
         /** Softened, for a shadow. */
         blur: z.number().min(0).max(80).optional(),
+        /** Drawn only in this one of the sheet's outfits. */
+        only: Name.optional(),
       }),
     )
     .min(1)
@@ -115,17 +117,25 @@ const Thing = z.strictObject({
   picture: Name,
   /**
    * How it turns as it goes: it keeps upright, leans into the line, points along it, twirls like a
-   * dancer, faces the way it goes, tumbles head over heels, once for each hop, or rolls along like a
-   * wheel. One that faces or tumbles is drawn going right; one that rolls, round its (0, 0).
+   * dancer, faces the way it goes, tumbles head over heels in each hop, swings right round by its
+   * hands, once for each hop's length, slow at the top and fast underneath, or rolls along like a
+   * wheel. One that faces, tumbles or swings is drawn going right; one that rolls, round its (0, 0).
    */
-  turns: z.enum(['upright', 'leans', 'points', 'twirls', 'faces', 'tumbles', 'rolls']),
+  turns: z.enum(['upright', 'leans', 'points', 'twirls', 'faces', 'tumbles', 'swings', 'rolls']),
+  /** How many times one that tumbles turns over in each hop. */
+  flips: z.number().int().min(1).max(4).default(1),
   /** The picture it ends in, at rest at the very end of the line, such as arms in the air. */
   ends: Name.optional(),
-  /** While it goes, these take turns, each for `every` units of the way, as legs do. */
+  /**
+   * While it goes, these take turns: each for `every` units of the way, as legs do, or, with `hop`,
+   * all of them once in each hop or swing.
+   */
   steps: z
     .strictObject({
       pictures: z.array(Name).min(1).max(12),
-      every: z.number().min(10).max(2000),
+      every: z.union([z.number().min(10).max(2000), z.literal('hop')]),
+      /** What it goes through instead when it is thrown at the finish. */
+      thrown: z.array(Name).min(1).max(12).optional(),
     })
     .optional(),
   /** The point of the picture that touches the line, in its own units. */
@@ -149,6 +159,7 @@ const Move = z.strictObject({
   rise: z.number().min(0.8).max(2.4),
 });
 
+const Shades = z.array(Color).min(1).max(12);
 const Words = z.array(z.string().min(1).max(40)).min(1).max(3);
 
 export const FavoriteFile = z
@@ -163,6 +174,24 @@ export const FavoriteFile = z
       name: z.string().min(1).max(40),
       credits: z.array(z.string().max(200)).max(50),
     }),
+    /**
+     * What people can change to make it theirs. Every color named here is one this sheet uses: the
+     * first of each list is the color itself, the rest are shades of it.
+     */
+    wears: z
+      .strictObject({
+        /** The team's two colors. */
+        team: z.tuple([Shades, Shades]).optional(),
+        /** The skin of anyone drawn. As the sheet has it, one dark paper, for anyone's child. */
+        skin: Shades.optional(),
+        /** What the people drawn can wear; the first is what they wear until someone chooses. */
+        outfits: z
+          .array(z.strictObject({ id: Name, name: z.string().min(1).max(24) }))
+          .min(2)
+          .max(4)
+          .optional(),
+      })
+      .default({}),
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
@@ -311,8 +340,18 @@ export const FavoriteFile = z
       picture: Name.optional(),
       /** The part of it that lies over the runner, such as a glove's fingers. */
       over: Name.optional(),
+      /** What is only there once the runner has landed: ripples, a puck in the net. */
+      hit: Name.optional(),
+      /** What stands where the line stops, facing the way it was going: the post a net hangs from. */
+      post: Name.optional(),
       /** The runner is thrown over the last stretch, instead of going along the ground. */
       thrown: z.boolean().default(false),
+      /** How many times it turns over in that throw; a half more, and it comes down on its hands. */
+      turns: z.number().min(0).max(5).multipleOf(0.5).optional(),
+      /** The whole finish lies on the ground, clear of its edge, as a landing mat does. */
+      inside: z.boolean().default(false),
+      /** How far before the finish the line itself stops, as a diving board does. */
+      gap: z.number().min(0).max(1400).default(0),
       /** What fills the air as the name is shown. */
       air: z.enum(['flashes', 'beams', 'none']),
       confetti: z.boolean(),
@@ -330,6 +369,7 @@ export const FavoriteFile = z
       need(f.runner.shape.picture, f.pictures, ['runner']);
       need(f.runner.shape.ends, f.pictures, ['runner', 'ends']);
       for (const p of f.runner.shape.steps?.pictures ?? []) need(p, f.pictures, ['runner']);
+      for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
     need(f.opening.picture, f.pictures, ['opening', 'picture']);
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
@@ -337,6 +377,8 @@ export const FavoriteFile = z
       need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
     }
     need(f.finish.over, f.pictures, ['finish', 'over']);
+    need(f.finish.hit, f.pictures, ['finish', 'hit']);
+    need(f.finish.post, f.pictures, ['finish', 'post']);
     for (const d of [f.drawings.sign, ...f.drawings.big, ...f.drawings.small]) {
       need(d, f.drawings.set, ['drawings']);
     }

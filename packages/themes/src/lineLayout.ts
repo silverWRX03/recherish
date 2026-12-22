@@ -1229,9 +1229,12 @@ function finish(
   }
 
   const content: Bounds = { ...soFar, maxY: foot };
+  // How far a finish that lies on the ground reaches past the end of the line.
+  const lies = lastFav.finish.inside ? lastFav.pictures[lastFav.finish.picture ?? ''] : undefined;
+  const past = lies ? (lies.box[0] + lies.box[2]) * p.scale ** 0.6 : 0;
   const field: Bounds = {
     minX: Math.min(content.minX - 420, p.leaves.x - 620),
-    maxX: endX - 250,
+    maxX: endX + (past > 0 ? past + 180 : -250),
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };
@@ -1239,8 +1242,8 @@ function finish(
   // Everything there is, by its own corners: the last view comes as close as it can.
   const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(1).flatMap((b) => corners(b)),
-    [endX + 260, endY - 300 * p.scale],
-    [endX + 260, endY + 300 * p.scale],
+    [endX + Math.max(260, past), endY - 300 * p.scale],
+    [endX + Math.max(260, past), endY + 300 * p.scale],
     [p.leaves.x - 160, p.leaves.y],
     [last.x - 1500, foot],
     [last.x + 1500, foot],

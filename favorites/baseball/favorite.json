@@ -8,6 +8,9 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "wears": {
+    "team": [["#1f3157"], ["#c43b36"]]
+  },
   "colors": ["#c43b36", "#ffffff", "#1f3157", "#f2c14e"],
   "ground": {
     "surface": "clay",
@@ -268,7 +271,7 @@
     "frame": "card",
     "paper": "#fdfaf2",
     "ink": "#ffffff",
-    "strip": ["#1f3157", "#f1dcb8"],
+    "strip": ["#1f3157", "#c43b36"],
     "lands": "dealt"
   },
   "titles": {

@@ -10,8 +10,9 @@ Phase 1 (to 1.8) and all of Phase 1b are merged. The owner watched the keepsake 
 look production-level to them. Phase 1c (`docs/phases/phase-1c.md`, approved the same day) answers that: one
 line, drawn by what they love, that turns out to have written their name. 1c.1 to 1c.5 are merged (PR #7).
 1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are merged too (PR #8). 1.9 "Ready for real photos"
-(`docs/phases/phase-1.md`) is built and in review. After it: Diving and men's gymnastics, which the owner asked for, then the owner's
-feel check with real photos and home movies. The Phase 2 plan is merged as a document and waits for the owner's approval
+(`docs/phases/phase-1.md`) is built and in review (PR #9), and so are four more sports, team colors and skin
+color, which the owner asked for (1c.8 and 1c.9), on top of it. After them: the owner's feel check with real
+photos and home movies. The Phase 2 plan is merged as a document and waits for the owner's approval
 (`docs/phases/phase-2.md`).
 
 ## Done
@@ -28,12 +29,13 @@ feel check with real photos and home movies. The Phase 2 plan is merged as a doc
 | Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
 | 1c.1 to 1c.5: the line that writes any name, places for photos and home movies, a way of moving for each favorite, hand-offs between parts, and "What they love" in the gear menu; Soccer, Basketball, Guitar and Just their name | `main`, PR #7 (merge `2e47b0a`) | Merged 2026-12-21; CI passed |
 | 1c.6 nine more favorites, and a menu that shows each one's drawing; 1c.7 Celebration's own line (Decided #24) | `main`, PR #8 (merge `b98cb48`) | Merged 2026-12-21; CI passed |
-| 1.9 Ready for real photos: leave a photo out and put it back, rotate it, write the lid again, throw a box away, Watch on the whole screen, no years under a graduate's name (Decided #25) | Branch `phase-1-ready-for-real-photos` | In review. Locally: 207 unit tests and 38 browser tests pass |
+| 1.9 Ready for real photos: leave a photo out and put it back, rotate it, write the lid again, throw a box away, Watch on the whole screen, no years under a graduate's name (Decided #25) | Branch `phase-1-ready-for-real-photos`, PR #9 | In review. Locally: 207 unit tests and 38 browser tests pass |
+| 1c.8 Diving, men's gymnastics, volleyball and hockey; 1c.9 team colors, skin color and a diver's suit (Decided #26) | Branch `phase-1c-more-sports`, on top of 1.9 | In review. Locally: 225 unit tests and 39 browser tests pass |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-Diving and men's gymnastics, two favorites the owner asked for on 2026-12-21. Phase 2 needs the owner's yes.
+Nothing. Phase 2 needs the owner's yes.
 
 ## Waiting on the owner
 
@@ -55,16 +57,15 @@ Diving and men's gymnastics, two favorites the owner asked for on 2026-12-21. Ph
 
 ## The plan, in order
 
-1. Merge 1.9, "Ready for real photos".
+1. Merge 1.9, "Ready for real photos", then 1c.8 and 1c.9 on top of it.
 2. Look through the keepsake on a plain laptop, and the line's lettering for 200 common names (1c.1).
-3. Draw Diving and men's gymnastics: the owner asked for both.
-4. Owner's feel check with real photos and home movies; fix what it finds.
-5. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
+3. Owner's feel check with real photos and home movies; fix what it finds.
+4. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
    build it, milestone 2.0 first, with a new prompt in `docs/prompts/next-session.md`.
-6. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
+5. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
    before Phase 4. It fits right after milestone 2.2, when we have our own FFmpeg to make the test videos.
-7. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
+6. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
    the longest.
 
 ## Rough edges we know about
@@ -91,7 +92,8 @@ Diving and men's gymnastics, two favorites the owner asked for on 2026-12-21. Ph
 ## Gotchas found while building
 
 - **To try a favorite quickly**, on the dev server: `?standins=60&movies=3&loves=soccer`, one for each part with
-  `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`.
+  `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`. Dressed:
+  `&team=14532d,f4b92e&skin=8a4f2c&outfit=briefs`.
 - **In a tilted world the browser keeps every layer at its full built size, however far away it is**, and past
   about 512 MB it silently drops pieces: photos, titles and parts of the line go missing from the last view.
   An inner `scale()` does not help. Photos are built smaller with CSS `zoom` and drawings with `sized()`

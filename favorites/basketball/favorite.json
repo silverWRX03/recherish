@@ -8,6 +8,9 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "wears": {
+    "team": [["#27406e"], ["#e8762b", "#ffc46b"]]
+  },
   "colors": ["#e8762b", "#ffffff", "#27406e", "#ffc46b", "#c23b2e"],
   "ground": {
     "surface": "boards",
@@ -352,7 +355,8 @@
           "about": [200, 60],
           "amount": 3,
           "beats": 6
-        }
+        },
+        "color": "#e8762b"
       },
       "shoe": {
         "strokes": [

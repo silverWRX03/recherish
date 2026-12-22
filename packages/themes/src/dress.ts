@@ -1,0 +1,187 @@
+/**
+ * Dressing a favorite: the team's own colors, the skin of whoever is drawn, and what they wear
+ * (Decided #26). A sheet lists which of its colors are the team's and which are skin; everything else
+ * about it stays as it was drawn. Pure: the same sheet and the same choices give the same colors.
+ */
+import type { Dress } from '@recherish/schema';
+import type { Favorite } from './favorite.ts';
+
+/** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
+type Lab = readonly [number, number, number];
+
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const gamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+function rgbOf(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1, 7), 16);
+  return [linear((n >> 16) / 255), linear(((n >> 8) & 255) / 255), linear((n & 255) / 255)];
+}
+
+function labOf(hex: string): Lab {
+  const [r, g, b] = rgbOf(hex);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.8086757658 * s,
+  ];
+}
+
+function rgbOfLab([L, a, b]: Lab): [number, number, number] {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+/** The nearest color a screen can show, giving up strength of color before lightness. */
+function hexOf([L, a, b]: Lab): string {
+  let k = 1;
+  let rgb = rgbOfLab([L, a, b]);
+  while (k > 0 && rgb.some((c) => c < -0.0005 || c > 1.0005)) {
+    k = Math.max(0, k - 0.04);
+    rgb = rgbOfLab([L, a * k, b * k]);
+  }
+  const part = (c: number) =>
+    Math.round(Math.min(1, Math.max(0, gamma(Math.max(0, c)))) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${rgb.map(part).join('')}`;
+}
+
+/** How far apart two colors are in brightness, 1 to 21, as reading needs it. */
+export function contrast(one: string, other: string): number {
+  const bright = (hex: string) => {
+    const [r, g, b] = rgbOf(hex);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const a = bright(one);
+  const b = bright(other);
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+/** `shade` was drawn as a lighter or darker `main`; the same step away from another color. */
+export function shadeLike(shade: string, main: string, to: string): string {
+  if (shade.slice(0, 7).toLowerCase() === main.toLowerCase()) return to.toLowerCase();
+  const s = labOf(shade);
+  const m = labOf(main);
+  const t = labOf(to);
+  let step = s[0] - m[0];
+  // Black has no darker shade and white no lighter one, so the fold goes the other way.
+  if (t[0] + step < 0.12 || t[0] + step > 0.995) step = -step * 0.7;
+  const strength = Math.hypot(m[1], m[2]);
+  const k = strength > 0.02 ? Math.min(1.25, Math.hypot(s[1], s[2]) / strength) : 1;
+  return hexOf([Math.min(1, Math.max(0, t[0] + step)), t[1] * k, t[2] * k]);
+}
+
+/** Something written on this color: the ink meant for it if that can be read, else white or black. */
+export function written(ink: string, on: string): string {
+  if (contrast(ink, on) >= 3) return ink;
+  return contrast('#ffffff', on) >= contrast('#14141a', on) ? '#ffffff' : '#14141a';
+}
+
+/** The color itself, or the nearest lighter or darker one that stands out against `ground`. */
+export function apart(color: string, ground: string, least: number): string {
+  const c = color.slice(0, 7);
+  if (contrast(c, ground) >= least) return color;
+  const [L, a, b] = labOf(c);
+  for (let step = 0.02; step <= 1; step += 0.02) {
+    for (const way of [L + step, L - step]) {
+      if (way < 0 || way > 1) continue;
+      const next = hexOf([way, a, b]);
+      if (contrast(next, ground) >= least) return next + color.slice(7);
+    }
+  }
+  return contrast('#ffffff', ground) > contrast('#000000', ground) ? '#ffffff' : '#14141a';
+}
+
+const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+
+/** Every color in a sheet, wherever it is, put through `change`. */
+function repaint<T>(value: T, change: (hex: string) => string): T {
+  if (typeof value === 'string') return (HEX.test(value) ? change(value) : value) as T;
+  if (Array.isArray(value)) return value.map((v) => repaint(v, change)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, repaint(v, change)])) as T;
+  }
+  return value;
+}
+
+/**
+ * The sheet as this family dressed it. Its own `wears` then lists the colors it has now, so whoever
+ * asks can show them. With nothing chosen it is the sheet as drawn, in its first outfit.
+ */
+export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
+  const { team, skin, outfits } = fav.wears;
+  const colors = team ? dress?.teams?.[fav.id] : undefined;
+  const tone = skin ? dress?.skin : undefined;
+  const wanted = dress?.outfits?.[fav.id];
+  const outfit = (outfits?.find((o) => o.id === wanted) ?? outfits?.[0])?.id;
+
+  const now = new Map<string, string>();
+  const list = (shades: readonly string[], to: string) => {
+    for (const s of shades) now.set(s.toLowerCase(), shadeLike(s, shades[0] as string, to));
+  };
+  if (skin && tone) list(skin, tone);
+  if (team && colors) {
+    list(team[0], colors[0]);
+    list(team[1], colors[1]);
+  }
+
+  let out = fav;
+  if (outfit) {
+    const pictures = Object.entries(fav.pictures).map(([name, p]) => [
+      name,
+      { ...p, shapes: p.shapes.filter((s) => s.only === undefined || s.only === outfit) },
+    ]);
+    out = { ...out, pictures: Object.fromEntries(pictures) };
+  }
+  if (!now.size) return out;
+  const change = (hex: string) => {
+    const to = now.get(hex.slice(0, 7).toLowerCase());
+    return to ? to + hex.slice(7) : hex;
+  };
+  out = repaint(out, change);
+  return colors ? readable(out, fav) : out;
+}
+
+/** A team in the color of the grass still has to be seen on it: what matters is moved apart. */
+function readable(fav: Favorite, was: Favorite): Favorite {
+  const ground = fav.ground.colors[0].slice(0, 7);
+  const [first, second] = (fav.wears.team ?? []).map((shades) => shades[0] as string);
+  const see = (now: string, before: string, least: number) =>
+    now === before ? now : apart(now, ground, least);
+  return {
+    ...fav,
+    // Only the team's colors come down as confetti, with a little white between them.
+    colors: first && second ? [first, second, '#ffffff'] : fav.colors,
+    line: {
+      ...fav.line,
+      strokes: fav.line.strokes.map((s, i) => ({
+        ...s,
+        color: see(s.color, was.line.strokes[i]?.color ?? s.color, 1.7),
+      })),
+    },
+    titles: {
+      ...fav.titles,
+      color: see(fav.titles.color, was.titles.color, 3),
+      accent: see(fav.titles.accent, was.titles.accent, 2.6),
+    },
+    drawings: {
+      ...fav.drawings,
+      color: see(fav.drawings.color, was.drawings.color, 2.2),
+      set: Object.fromEntries(
+        Object.entries(fav.drawings.set).map(([name, d]) => {
+          const before = was.drawings.set[name]?.color;
+          return [name, d.color && before ? { ...d, color: see(d.color, before, 2.2) } : d];
+        }),
+      ),
+    },
+  };
+}
