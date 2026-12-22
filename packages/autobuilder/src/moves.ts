@@ -22,15 +22,14 @@ import {
   takenAt,
   titleFor,
 } from '@recherish/schema';
-import { buildStory } from './build.ts';
+import { buildStory, partsByDate } from './build.ts';
+import { belongs } from './parts.ts';
 import {
   ASIDE_GAP,
   ASIDE_INSET,
   type Aside,
   asideCard,
   asideSlot,
-  beforeTitle,
-  belongs,
   byName,
   CELL_H,
   CELL_W,
@@ -41,6 +40,8 @@ import {
   UNSURE,
 } from './piles.ts';
 import { retell } from './retell.ts';
+import { keyOf } from './same.ts';
+import { beforeTitle, isOurs } from './words.ts';
 
 /** Puts a print into a pile, at a place on the table. */
 export function moveTo(project: Project, nodeId: string, groupId: string, at: Transform): Project {
@@ -129,14 +130,19 @@ export interface Lid {
   subjects: string[];
   occasion: Occasion;
   birthday?: string;
+  /** Their wedding day, or their first day at work. */
+  since?: string;
+  /** On a memorial, the day they died. */
+  until?: string;
 }
 
 /**
- * The lid written again. Another birthday sorts the chapters afresh; every note, turn and print put
- * somewhere by hand is kept. Otherwise the table stays exactly as it is.
+ * The lid written again. Where another day or another occasion makes other parts, the table is sorted afresh;
+ * every note, turn and print put somewhere by hand is kept. Otherwise it stays exactly as it is, and only the
+ * words on the cards change.
  */
 export function changeLid(project: Project, lid: Lid): Project {
-  const { birthday: was, ...meta } = project.meta;
+  const { birthday, since, until, ...meta } = project.meta;
   const [oldName = '', newName = ''] = [meta.subjects[0], lid.subjects[0]];
   const next: Project = {
     ...project,
@@ -146,13 +152,34 @@ export function changeLid(project: Project, lid: Lid): Project {
       subjects: lid.subjects,
       occasion: lid.occasion,
       ...(lid.birthday ? { birthday: lid.birthday } : {}),
+      ...(lid.since ? { since: lid.since } : {}),
+      ...(lid.until ? { until: lid.until } : {}),
     },
     // The chapter before they were born has the name in it.
     chapters: project.chapters.map((c) =>
       !c.named && c.title === beforeTitle(oldName) ? { ...c, title: beforeTitle(newName) } : c,
     ),
   };
-  return was === lid.birthday ? retell(next) : buildStory(next);
+  const sameDays = birthday === lid.birthday && since === lid.since && until === lid.until;
+  if (sameDays && meta.occasion === lid.occasion) return retell(next);
+
+  const parts = new Map(partsByDate(next, project.meta).map((b) => [b.key, b]));
+  const inOrder = (all: Iterable<{ key: string; assets: Asset[] }>) =>
+    [...all].map((b) => [b.key, ...b.assets.map((a) => a.id)].join(' ')).join('\n');
+  const alike = inOrder(parts.values()) === inOrder(partsByDate(project));
+  const here = new Set(project.chapters.map(keyOf));
+  if (!alike || [...parts.keys()].some((key) => !here.has(key))) {
+    return buildStory(next, { was: project.meta });
+  }
+  // The same parts, told of another occasion: "These last years" isn't said at a memorial.
+  const chapters = next.chapters.map((c) => {
+    const part = parts.get(keyOf(c));
+    if (!part) return c;
+    const { subtitle: under, ...rest } = c;
+    const subtitle = under && !isOurs(under) ? under : part.subtitle;
+    return { ...rest, title: c.named ? c.title : part.title, ...(subtitle ? { subtitle } : {}) };
+  });
+  return retell({ ...next, chapters });
 }
 
 // ---- Where things go -------------------------------------------------------------------------------
@@ -239,11 +266,9 @@ function freeSlot(project: Project, pile: Aside, nodeId: string): Transform {
 function homeFor(project: Project, node: Print): string | undefined {
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   const asset = assets.get(node.assetId) as Asset;
-  const day = takenAt(asset)?.slice(0, 10);
+  const when = takenAt(asset);
   const sorted = project.chapters.some((c) => c.startDate);
-  if (day) {
-    return project.chapters.find((c) => belongs(c, day, project.meta.birthday))?.groupId;
-  }
+  if (when) return project.chapters.find((c) => belongs(c, when, project.meta))?.groupId;
   if (sorted) return UNSURE;
   // No dates anywhere: the chapters are in the order of the files' names.
   const before = project.nodes

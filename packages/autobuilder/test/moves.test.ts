@@ -210,9 +210,14 @@ describe('leaving out the edges of a story', () => {
     const mine = prints(before).filter((n) => n.chapterId === first?.id);
     const out = buildStory(mine.reduce((p, n) => leaveOut(p, n.id), before));
     expect(out.chapters.some((c) => c.id === first?.id)).toBe(false);
+    // One photo alone makes no chapter: it opens the one after it. With them all back there are two again.
     const back = putBack(out, mine[0]?.id as string);
     assertProject(back);
-    expect(node(back, mine[0]?.id as string).chapterId).toBe(first?.id);
+    const [opens] = [...back.chapters].sort((a, b) => a.order - b.order);
+    expect(node(back, mine[0]?.id as string).chapterId).toBe(opens?.id);
+    expect(opens?.title).toBe('The early years');
+    const all = buildStory(mine.slice(1).reduce((p, n) => putBack(p, n.id), back));
+    for (const n of mine) expect(node(all, n.id).chapterId).toBe(first?.id);
   });
 
   it('has nothing to watch once everything is left out, and no print is lost', () => {
