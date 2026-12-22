@@ -149,6 +149,35 @@ test('the whole table stays in view when the window changes size', async ({ page
     await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 });
 
+test('photos held over an empty table: one thing is said, not two at once', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New box' }).click();
+  await page.getByLabel('Who is it for?').fill('Sam');
+  await page.getByRole('button', { name: 'Open box' }).click();
+  const first = page.getByText('Tip your photos onto the table.');
+  await expect(first).toBeVisible();
+  await page.locator('.table-screen').dispatchEvent('dragover');
+  await expect(page.getByText('Let go to add them')).toBeVisible();
+  await expect(first).toBeHidden();
+  await page.locator('.table-screen').dispatchEvent('dragleave');
+  await expect(first).toBeVisible();
+});
+
+test('the part of the table being looked at is marked, until a hand moves the table', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  const here = page.locator('.pills [aria-current]');
+  await expect(here).toHaveText('Whole table');
+  await page.getByRole('button', { name: 'Growing up' }).click();
+  await expect(here).toHaveText('Growing up');
+  await settle(page);
+  await expect(here).toHaveText('Growing up');
+  await page.mouse.move(700, 480);
+  await page.mouse.wheel(0, -600);
+  await expect(here).toHaveCount(0);
+});
+
 test('moving a photo by hand keeps it where it was put', async ({ page }) => {
   await openStandInBox(page, 40);
   const at = await page.locator('.print--photo').nth(5).boundingBox();

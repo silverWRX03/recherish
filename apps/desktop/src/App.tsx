@@ -28,7 +28,7 @@ function Gentle() {
     return () => clearTimeout(id);
   }, [problem, setProblem]);
   return problem ? (
-    <div className="gentle" role="status">
+    <div key={problem} className="gentle" role="status">
       {problem}
     </div>
   ) : null;
