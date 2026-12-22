@@ -139,10 +139,20 @@ const SHINE = 48;
  * very slightly crowned, and the seams between boards are fine grooves with eased edges.
  *
  * Grain finer than a pixel fades to its average instead of shimmering.
+ *
+ * It can paint only some of the rows, `from` up to `to`: the same pixels the whole picture has there,
+ * so several workers can each paint a band of it.
  */
-export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray {
-  const n = widthPx * heightPx;
-  const out = new Uint8ClampedArray(n * 4);
+export function paintWood(
+  widthPx: number,
+  heightPx: number,
+  from = 0,
+  to = heightPx,
+): Uint8ClampedArray {
+  // The light needs to know the row above and the row below as well.
+  const rows = to - from + 2;
+  const n = widthPx * rows;
+  const out = new Uint8ClampedArray(widthPx * (to - from) * 4);
   const albedo = new Float32Array(n * 3);
   const height = new Float32Array(n);
   const perPx = WOOD_TILE.width / widthPx; // world units per pixel
@@ -159,11 +169,11 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
   const spacing = noise1('spacing');
 
   // 1. What the wood is: its color and its surface, pixel by pixel.
-  let b = 0;
-  for (let py = 0; py < heightPx; py++) {
+  for (let line = 0; line < rows; line++) {
+    // The first row and the last are neighbors: the tile repeats.
+    const py = (from + line - 1 + heightPx) % heightPx;
     const y = (py + 0.5) * perPx;
-    while (b < list.length - 1 && y >= (list[b] as Board).bottom) b++;
-    const board = list[b] as Board;
+    const board = (list.find((b) => y < b.bottom) ?? list[list.length - 1]) as Board;
     const toEdge = Math.min(y - board.top, board.bottom - y);
     const across01 = (y - board.top) / (board.bottom - board.top);
     // A glued seam: a fine groove, its edges eased round. The board itself is very slightly crowned.
@@ -214,7 +224,7 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
       const pore = perPx < 1.6 ? smooth(0.86, 0.96, pores(x, across)) * (1 - late) : 0;
       const m = (mottle(x, y) - 0.5) * 0.1 + (streak(x, across) - 0.5) * 0.16;
 
-      const k = py * widthPx + px;
+      const k = line * widthPx + px;
       height[k] = 0.03 * late * clarity + 0.08 * fb + 0.05 * ff - 0.12 * pore + groove + crown;
 
       const lift = (1 + board.value + m + fib) * (1 - pore * 0.13) * glue;
@@ -227,10 +237,10 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
 
   // 2. The light falling across that surface. Neighbours wrap, so the tile still repeats cleanly.
   const flatShine = HALF[2] ** SHINE;
-  for (let py = 0; py < heightPx; py++) {
-    const up = ((py - 1 + heightPx) % heightPx) * widthPx;
-    const row = py * widthPx;
-    const down = ((py + 1) % heightPx) * widthPx;
+  for (let line = 1; line < rows - 1; line++) {
+    const up = (line - 1) * widthPx;
+    const row = line * widthPx;
+    const down = (line + 1) * widthPx;
     for (let px = 0; px < widthPx; px++) {
       const left = (px - 1 + widthPx) % widthPx;
       const right = (px + 1) % widthPx;
@@ -245,10 +255,11 @@ export function paintWood(widthPx: number, heightPx: number): Uint8ClampedArray 
       const nh = Math.max(nx * HALF[0] + ny * HALF[1] + nz * HALF[2], 0);
       const shine = Math.max(nh ** SHINE - flatShine, 0) * 70;
       const k = row + px;
-      out[k * 4] = (albedo[k * 3] as number) * shade + shine * 1.0;
-      out[k * 4 + 1] = (albedo[k * 3 + 1] as number) * shade + shine * 0.92;
-      out[k * 4 + 2] = (albedo[k * 3 + 2] as number) * shade + shine * 0.8;
-      out[k * 4 + 3] = 255;
+      const o = (up + px) * 4;
+      out[o] = (albedo[k * 3] as number) * shade + shine * 1.0;
+      out[o + 1] = (albedo[k * 3 + 1] as number) * shade + shine * 0.92;
+      out[o + 2] = (albedo[k * 3 + 2] as number) * shade + shine * 0.8;
+      out[o + 3] = 255;
     }
   }
   return out;
