@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For Emma</title>
+<!--
+  Recherish: a look sample, not app code. One box in two styles, to show where the keepsake should go.
+  The photos are drawn stand-ins; nobody real. Fonts: Plus Jakarta Sans, Fraunces, Newsreader (SIL OFL).
+  Built from docs/design/concepts/one-line/ by build.py.
+-->
+<style>
+{{FONTS}}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #0c0f14; }
+#stage { position: fixed; inset: 0; overflow: hidden; perspective-origin: 50% 50%; }
+#world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+#world > * { position: absolute; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#light { position: fixed; inset: 0; pointer-events: none; }
+.ink { left: 0; top: 0; overflow: visible; pointer-events: none; transform-origin: 0 0; transform: translateZ(0); }
+.ink path:not([fill]) { fill: none; }
+.ink path { stroke-linecap: round; stroke-linejoin: round; }
+.piece path { stroke-linecap: butt; }
+
+/* The big surfaces: built small, enlarged by --k. */
+.big { transform-origin: 0 0; transform: scale(var(--k)); will-change: transform; }
+
+/* Soccer */
+[data-style='soccer'] #stage { background: #0a0e16; }
+[data-style='soccer'] #light {
+  background:
+    radial-gradient(60% 55% at 12% -8%, rgba(255, 250, 220, 0.3), transparent 70%),
+    radial-gradient(60% 55% at 88% -8%, rgba(255, 250, 220, 0.24), transparent 70%),
+    radial-gradient(85% 85% at 50% 48%, transparent 52%, rgba(3, 12, 20, 0.62));
+}
+.board { box-shadow: 0 0 0 9px #1b2233, 0 0 0 12px #f1b833, 0 0 84px 32px rgba(0, 0, 0, 0.7), inset 0 0 180px rgba(0, 24, 20, 0.55); }
+.marks { opacity: 0.34; }
+.marks path { stroke: url(#chalk); stroke-width: 34; }
+.line { stroke: url(#chalk); stroke-width: 112; }
+.line-under { stroke: rgba(10, 48, 18, 0.5); stroke-width: 138; }
+.net { stroke: rgba(255, 255, 255, 0.62); stroke-width: 5; }
+.post { stroke: #fff; stroke-width: 40; filter: drop-shadow(12px 18px 10px rgba(0, 0, 0, 0.5)); }
+[data-style='soccer'] .doodle path { stroke: url(#chalk); stroke-width: 25; }
+[data-style='soccer'] .doodle--ex path, [data-style='soccer'] .doodle--oh path { stroke-width: 40; }
+.runner { width: 0; height: 0; }
+.ball { position: absolute; width: 172px; height: 172px; overflow: visible; }
+.ball-shadow { position: absolute; width: 176px; height: 150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 20, 8, 0.95), rgba(0, 20, 8, 0.6) 55%, transparent); }
+
+/* Guitar */
+[data-style='guitar'] #stage { background: #0d0810; }
+[data-style='guitar'] #light {
+  background:
+    radial-gradient(70% 60% at 50% -14%, rgba(255, 176, 110, 0.22), transparent 70%),
+    radial-gradient(82% 82% at 50% 50%, transparent 40%, rgba(7, 2, 12, 0.8));
+}
+.pool { border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 170, 100, 0.36), rgba(236, 118, 74, 0.15) 52%, rgba(236, 118, 74, 0)); }
+.string { stroke: #ffdc9c; }
+.string-glow { stroke: #ff9d4d; stroke-opacity: 0.24; }
+.bars { stroke: #ffe3ae; stroke-width: 17; }
+.bead path { fill: #ffc870; stroke: #ffc870; stroke-width: 9; }
+[data-style='guitar'] .doodle path { stroke: #ffd798; stroke-width: 15; }
+[data-style='guitar'] .doodle--star path { stroke: #ff8a66; }
+.head { fill: #ffd798; }
+.label { fill: #2a0f0c; font: 800 19px 'Plus Jakarta Sans Variable', sans-serif; text-anchor: middle; letter-spacing: 1.5px; }
+.pick { position: absolute; width: 132px; height: 146px; overflow: visible; filter: drop-shadow(8px 16px 9px rgba(0, 0, 0, 0.6)); }
+.pick-glow { position: absolute; left: -430px; top: -430px; width: 860px; height: 860px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 196, 120, 0.42), rgba(255, 130, 70, 0.14) 50%, rgba(255, 130, 70, 0)); }
+
+/* Words */
+.title { transform: translate(-50%, -50%) translateZ(0); transform-origin: 0 0; text-align: center; white-space: nowrap; }
+.title b { display: block; }
+.title i { display: inline-block; font-style: inherit; }
+.title span { display: block; }
+[data-style='soccer'] .title b {
+  font: 800 172px/1 'Plus Jakarta Sans Variable', sans-serif; font-style: italic; text-transform: uppercase; letter-spacing: -0.025em;
+  color: #fffdf2; text-shadow: 0 5px 0 rgba(8, 48, 18, 0.55);
+}
+[data-style='soccer'] .title span {
+  display: inline-block; margin-top: 16px; padding: 8px 30px 11px; transform: skewX(-10deg); background: #f1b833; color: #17301a;
+  font: 800 50px/1.1 'Plus Jakarta Sans Variable', sans-serif;
+}
+[data-style='soccer'] .title--open { text-align: left; }
+[data-style='soccer'] .title--open b { font-size: 205px; line-height: 0.92; }
+[data-style='soccer'] .title--open b + b { color: #ffd24a; }
+[data-style='soccer'] .title--last b { font-size: 600px; color: #ffd24a; text-shadow: 0 14px 0 rgba(8, 48, 18, 0.6); letter-spacing: 0.02em; }
+[data-style='guitar'] .title b { font: italic 560 176px/1.05 'Fraunces Variable', Georgia, serif; letter-spacing: -0.02em; color: #ffe6bb; text-shadow: 0 0 60px rgba(255, 150, 70, 0.55); }
+[data-style='guitar'] .title span { margin-top: 14px; font: 650 46px/1.2 'Plus Jakarta Sans Variable', sans-serif; letter-spacing: 0.02em; color: #ff9f78; }
+[data-style='guitar'] .title--open b { font-size: 150px; }
+[data-style='guitar'] .title--open b + b { color: #ff9f78; }
+[data-style='guitar'] .title--last b { font-size: 680px; }
+
+/* Photos */
+.print { --lift: 0.3; perspective: 1500px; }
+.card { position: relative; transform-style: preserve-3d; }
+.face { position: relative; backface-visibility: hidden; background: #fdfaf2; }
+.back { position: absolute; inset: 0; transform: rotateY(180deg); display: flex; flex-direction: column; justify-content: center; padding: calc(var(--u) * 40); background: #f7efdf; }
+.back p { font: italic 430 calc(var(--u) * 40)/1.24 'Newsreader Variable', Georgia, serif; color: #3a2f28; text-wrap: balance; }
+.back small { margin-top: calc(var(--u) * 16); font: italic 430 calc(var(--u) * 25)/1 'Newsreader Variable', Georgia, serif; color: #86705d; text-align: right; }
+.pic { overflow: hidden; aspect-ratio: 4 / 3; background: #222; }
+.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.foot { display: flex; align-items: center; justify-content: space-between; }
+.face { box-shadow: calc(var(--lift) * 22px) calc(var(--lift) * 34px) calc(var(--lift) * 52px) rgba(0, 0, 0, 0.42), 0 2px 5px rgba(0, 0, 0, 0.35); }
+[data-style='soccer'] .face { padding: calc(var(--u) * 12) calc(var(--u) * 12) 0; border-radius: calc(var(--u) * 7); }
+[data-style='soccer'] .back { padding: calc(var(--u) * 40); }
+[data-style='soccer'] .foot { height: calc(var(--u) * 46); margin: 0 calc(var(--u) * -12); padding: 0 calc(var(--u) * 20); border-radius: 0 0 calc(var(--u) * 7) calc(var(--u) * 7); background: linear-gradient(100deg, #22305c 0 56%, #f1b833 56.4%); font: 800 calc(var(--u) * 21)/1 'Plus Jakarta Sans Variable', sans-serif; color: #fff; }
+[data-style='soccer'] .foot em { font-style: italic; letter-spacing: 0.06em; }
+[data-style='soccer'] .foot span { color: #22305c; }
+[data-style='guitar'] .face { padding: calc(var(--u) * 15) calc(var(--u) * 15) 0; border-radius: calc(var(--u) * 3); background: #f8f1e3; }
+[data-style='guitar'] .back { padding: calc(var(--u) * 40); }
+[data-style='guitar'] .foot { height: calc(var(--u) * 62); justify-content: center; font: italic 460 calc(var(--u) * 27)/1 'Newsreader Variable', Georgia, serif; color: #4a3a34; }
+[data-style='guitar'] .foot em { display: none; }
+.tape { display: none; }
+[data-style='guitar'] .tape { display: block; position: absolute; left: 50%; top: calc(var(--u) * -20); width: calc(var(--u) * 128); height: calc(var(--u) * 40); transform: translateX(-50%) rotate(-3deg); background: linear-gradient(#26212a, #1b171f); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); }
+
+/* The few controls */
+#ui { position: fixed; left: 50%; bottom: 22px; display: flex; gap: 8px; transform: translateX(-50%); opacity: 0; transition: opacity 0.35s; }
+.awake #ui, .still #ui, #ui:focus-within { opacity: 1; }
+#ui button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(18, 16, 20, 0.72); color: #fff8ec; font: 600 16px/1 'Plus Jakarta Sans Variable', sans-serif; cursor: pointer; white-space: nowrap; }
+#ui button[aria-pressed='true'] { background: #fff8ec; color: #221a16; }
+#ui button:focus-visible { outline: 3px solid #ffd24a; outline-offset: 2px; }
+#wait { position: fixed; inset: 0; display: none; place-items: center; color: #fff8ec; font: 600 18px 'Plus Jakarta Sans Variable', sans-serif; }
+.loading #wait { display: grid; }
+</style>
+</head>
+<body class="loading">
+<div id="stage"><div id="world"></div></div>
+<div id="light"></div>
+<canvas id="fx"></canvas>
+<div id="wait">Setting it out…</div>
+<div id="ui">
+  <button type="button" data-pick="soccer">Soccer</button>
+  <button type="button" data-pick="guitar">Guitar</button>
+  <button type="button" id="play">Pause</button>
+</div>
+<script>
+{{PHOTOS}}
+{{PLAY}}
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 20 | Celebration's first look (2026-12-21), from the look-check stills: black photo corners; chapter titles lettered straight onto the paper; a few handfuls of paper confetti lying on the page and a fresh throw falling as each chapter begins; photos with words on their back, and birthdays, shown about twice the size. Both looks built in plan order. A new box starts in the look its occasion suggests (TH3): Celebration for a graduation, birthday or anniversary (until Golden Hour exists), the Family Table for everything else. The look can be changed any time from the gear menu | Pasted paper labels for titles; white or gold corners; confetti on every print | The owner asked Claude to choose ("just go"). Lettering on the paper reads as made by hand and keeps the page open; black corners are the classic album. Any of it can change after the owner's feel check with real photos |
 | 21 | Remembrance's first look (2026-12-21, milestone 1b.6): the hand-made paper as a quiet album, in soft, low light from one side, with the edges in warm shade; pale photo corners; the name and the years lettered above, and chapter titles lettered onto the paper in quieter ink; prints laid down neatly; no confetti; every hold 1.6 times the Family Table's and every flight 1.4 times. It always ends by settling back over the whole page, the name and the years, as the light slowly goes down, whatever the box's occasion. A memorial box now starts in Remembrance. Format 0 gained two optional fields for it, `world.light` and `motion.ending`, whose defaults leave the other looks as they were | Dark album pages with white ink; the wood in lamp light; drifting on into the open horizon | The brief asks for slow, soft, gentle light and a calm ending (AGENTS.md, O16). Dark pages would read as heavy, and the lamp-lit wood as too close to the Family Table; the same paper in a different light stays made by hand and reads as a different room. Drifting into empty space while the light goes down looked unfinished, and a parent who picks the quiet look picks its ending. Claude chose (the owner asked not to be asked about each design choice); any of it can change after the feel check |
 | 22 | Home movies in Phase 1 (2026-12-21, milestone 1.8, settles V3 for Watch): a home movie is a print showing a still from it, marked "Movie"; picked up, it plays in place with its sound and stays face up. In Watch the clock leads and the movie follows: `seekTo(t)` gives each movie's moment, a paused or held moment sets the movie exactly there, and while playing a drift of more than 0.06 s is caught up by playing 8% faster or slower, more than 0.35 s by a jump. When a movie due to play isn't ready, the clock holds its moment and carries on from it, never skipping. The part that plays, until a person picks one (V1), is the first 8 seconds from 1 second in (less on a short movie, the whole of a very short one), worked out afresh from the movie's length and never written into the box; a theme can set its length (`motion.moviePart`, Remembrance 12). The camera holds on a movie for its part, never less than on a photo. Every movie is in the story, picked out like a photo with words on its back. Only movies every browser plays are added for now (MP4, MOV and M4V with H.264 pictures and AAC sound, or none); the rest are turned away with "Some movies can't be played yet." A movie's date is its own record inside the file, then its name, then the file's date, kept as `dateSource: exif` so schema v1 is unchanged. The keepsake folder carries the whole movie, and its still | Video on its own clock; a part chosen and saved by the auto-builder; a timeline or part picker now | Invariant 1: the same `t` must always show the same thing, so the movie can only follow. A part worked out fresh can change with the look, and leaves `videoPart` meaning "a person chose this". Waiting, not skipping, keeps every family's voices whole. Other formats need Phase 2's working copies (V2), and trimming the folder's copy needs them too (V6). Claude chose the lengths and the catch-up (the owner asked not to be asked about each design choice); any of it can change after the feel check |
+| 23 | A keepsake can be built around what they love (2026-12-21, Phase 1c): one line runs through the whole keepsake, drawn by the favorite (a rolling ball, a guitar pick), the camera follows it from memory to memory, and the last pull-back shows it has written their name. Each favorite moves on in its own way, and each part of a life can have its own, handing the line over between two letters. It is made of one engine, about ten ways of moving tuned by numbers, and a sheet of data per favorite, never a template per sport and never code in a sheet. Something not on the list gets a plain ribbon. Schema v1 gains two optional fields for it, `theme.favoriteId` and `chapters[].favoriteId`; boxes made before them open unchanged | Thousands of ready-made templates; stock clip-art; a layout people arrange themselves; bringing your own AI first | The owner watched the keepsake and said it wasn't production level, then watched the sample and approved it. Templates per sport would never be finished and would all look alike; sheets let one polished engine carry any favorite, and are what an AI helper can later fill in safely (Phase 5). The base comes first |
 
 ## Open — TV playback (start here)
 
@@ -144,6 +145,8 @@ stream music, own no files, and streamed songs can't be put into a video. Rules:
   even though the music is free.
 - Good CC0 music is scarcer than CC BY. Worth asking a musician to write a small set for Recherish and
   release it CC0.
+- *Proposed (2026-12-21):* music arrives in Phase 3 with voices (no phase had it before); finding the songs
+  starts alongside Phase 2, because it takes the longest.
 
 **TH6. A theme per export.** Since the theme is separate from the layout, one project could save a Party
 version for the TV at the open house and a gentler version as the keepsake for the graduate. Decide
@@ -205,7 +208,14 @@ the work itself:
 - One optional line on the box lid, their birthday, lets the auto-builder find each year's birthday
   photos for a flip-through and name chapters by age ("Age 5").
 
+**TH8. What they love.** Decided (#23, 2026-12-21). Plan: [`phase-1c.md`](../phases/phase-1c.md); playable
+sample: [`one-line.html`](../design/concepts/one-line.html).
+- The look says how it feels; the favorite says whose it is. One doesn't replace the other.
+- Drawn by us. No stock clip-art, and no team, league or brand marks.
+- Still open: which favorites come next, and the child's own jersey number and colors.
+
 ## Open — reveals (Decided #15)
+
 
 **R1. Which reveals in v1.** Proposal: a name made of photos (opening or ending) and the dot of the i
 (ending). Hearts, numbers and phrases come later.
@@ -222,6 +232,9 @@ reveal, and it can be changed or turned off from the gear menu or in Save & Shar
 **R4. Filling the letters.** The auto-builder fills each letter's outline (from the theme's font) with
 photos, seeded so it's the same every time. Chapters go to letters in reading order. Photos are cropped,
 never tinted. Needs a rule for too few photos (first name only, or suggest the dot of the i).
+
+**R6. The line that writes the name.** Decided (#23): the ending whenever a favorite is chosen. The lettering
+is our own alphabet, one stroke per letter. Names it can't write are lettered over a line that runs on.
 
 **R5. Reveals on a TV.** A pull-back over hundreds of tiny photos is the hardest picture to encode:
 fine detail moving everywhere can shimmer or break into blocks at 10 Mbps. It's in the TV test kit (T6);
@@ -400,14 +413,16 @@ Rebuildable: thumbnails, video proxies, beat maps. Proposal: rebuildable files l
 backed up and can be deleted to free space.
 
 *Proposed in phase-2.md (2026-12-21):* as proposed: the box folder holds `project.json`, its backups and
-the originals; everything else goes in the cache.
+the originals; everything else goes in the cache, which sits in the app's own data folder
+(`%LOCALAPPDATA%\<the app's id>\cache`), because `%LOCALAPPDATA%\Recherish` is where the installer puts
+the app.
 
 **S3. Default project location.** On many Windows 11 PCs, Documents and Pictures are quietly backed up by
 OneDrive. A project there means `project.json` syncing while it's being edited, and possible conflict
 copies. Options: default to `%USERPROFILE%\Recherish`, or allow OneDrive with safe saves (S7).
 
 *Proposed in phase-2.md (2026-12-21):* `%USERPROFILE%\Recherish\<name>`, one folder per box, named from
-the lid when made and never renamed.
+the lid when made and never renamed. Another drive can be chosen in Settings → Advanced (milestone 2.1).
 
 **S4. Cloud-only files.** In OneDrive-backed folders, many files are placeholders; reading them (even just
 the date) downloads them. Adding a large folder could pull tens of GB. The importer must detect

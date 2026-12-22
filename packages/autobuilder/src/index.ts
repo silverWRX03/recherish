@@ -4,7 +4,16 @@
  * notes, captions, turns, and prints they placed themselves (`pinned`).
  */
 import { CARD_SIZE, PRINT_LONG_EDGE, rng } from '@recherish/engine';
-import type { Asset, Chapter, Group, Mood, Node, Project, Stop } from '@recherish/schema';
+import {
+  type Asset,
+  type Chapter,
+  type Group,
+  type Mood,
+  type Node,
+  type Project,
+  type Stop,
+  takenAt,
+} from '@recherish/schema';
 
 interface Bucket {
   key: string;
@@ -52,8 +61,9 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
   const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
 
-  const dated = media.filter((a) => a.capturedAt).sort(byDate);
-  const undated = media.filter((a) => !a.capturedAt).sort(byName);
+  // A date that is only the file's own counts as none: those prints wait in "Not sure when".
+  const dated = media.filter((a) => takenAt(a)).sort(byDate);
+  const undated = media.filter((a) => !takenAt(a)).sort(byName);
   const name = project.meta.subjects[0] ?? '';
 
   let buckets: Bucket[];
@@ -112,6 +122,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       ...(b.startDate ? { startDate: b.startDate } : {}),
       ...(b.endDate ? { endDate: b.endDate } : {}),
       mood,
+      ...(old?.favoriteId ? { favoriteId: old.favoriteId } : {}),
     });
 
     const cardId = `card-${b.key}`;

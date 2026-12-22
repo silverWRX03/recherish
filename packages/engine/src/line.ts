@@ -1,0 +1,305 @@
+/**
+ * One line running through a keepsake (Decided #23): where it goes, who draws each stretch of it, and
+ * where the runner is along it at any moment. The engine knows nothing about soccer or guitars: a
+ * favorite hands in numbers that say how it moves (`MoveFeel`). Pure, like everything here
+ * (invariant 1): the same line and the same `t` give the same place, whatever was shown before.
+ */
+import type { Pose } from '@recherish/schema';
+import { clamp, lerp, smoothstep } from './math.ts';
+import type { Cubic } from './spline.ts';
+import type { Size } from './world.ts';
+
+/** A line as evenly spaced points, so a place on it is simply how far along it is. */
+export interface LineCourse {
+  /** World units between points. */
+  step: number;
+  length: number;
+  /** x, y of every point, one after the other. */
+  points: Float64Array;
+  /** How far along each curve ends. */
+  ends: number[];
+  at(s: number): { x: number; y: number };
+  /** Which way the line is heading there (unit length). */
+  heading(s: number): { x: number; y: number };
+  /** The same journey with the letters' wiggles smoothed away: what a camera follows. */
+  calm(s: number): { x: number; y: number };
+}
+
+/**
+ * Lays the curves end to end. `calmReach` is how much of the line, either side, the calm course
+ * averages over: about the height of a letter.
+ */
+export function layLine(
+  start: readonly [number, number],
+  curves: readonly Cubic[],
+  step = 12,
+  calmReach = 1260,
+): LineCourse {
+  const xs: number[] = [start[0]];
+  const ys: number[] = [start[1]];
+  const ends: number[] = [];
+  let px = start[0];
+  let py = start[1];
+  let from = start;
+  let total = 0;
+  let next = step;
+  for (const c of curves) {
+    const rough =
+      Math.hypot(c[0] - from[0], c[1] - from[1]) +
+      Math.hypot(c[2] - c[0], c[3] - c[1]) +
+      Math.hypot(c[4] - c[2], c[5] - c[3]);
+    const n = Math.max(8, Math.ceil(rough / (step / 3)));
+    for (let i = 1; i <= n; i++) {
+      const u = i / n;
+      const q = 1 - u;
+      const x =
+        q * q * q * from[0] + 3 * q * q * u * c[0] + 3 * q * u * u * c[2] + u * u * u * c[4];
+      const y =
+        q * q * q * from[1] + 3 * q * q * u * c[1] + 3 * q * u * u * c[3] + u * u * u * c[5];
+      const d = Math.hypot(x - px, y - py);
+      while (d > 0 && total + d >= next) {
+        const k = (next - total) / d;
+        xs.push(px + (x - px) * k);
+        ys.push(py + (y - py) * k);
+        next += step;
+      }
+      total += d;
+      px = x;
+      py = y;
+    }
+    ends.push(total);
+    from = [c[4], c[5]];
+  }
+  const count = xs.length;
+  const points = new Float64Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    points[i * 2] = xs[i] as number;
+    points[i * 2 + 1] = ys[i] as number;
+  }
+  // The calm course: each point is the middle of the stretch around it.
+  const sumX = new Float64Array(count + 1);
+  const sumY = new Float64Array(count + 1);
+  for (let i = 0; i < count; i++) {
+    sumX[i + 1] = (sumX[i] as number) + (points[i * 2] as number);
+    sumY[i + 1] = (sumY[i] as number) + (points[i * 2 + 1] as number);
+  }
+  const reach = Math.max(1, Math.round(calmReach / step));
+  const calmAt = (i: number) => {
+    const w = Math.min(reach, i, count - 1 - i);
+    const n = 2 * w + 1;
+    return {
+      x: ((sumX[i + w + 1] as number) - (sumX[i - w] as number)) / n,
+      y: ((sumY[i + w + 1] as number) - (sumY[i - w] as number)) / n,
+    };
+  };
+  const length = (count - 1) * step;
+  const between = <T>(s: number, pick: (i: number) => T): [T, T, number] => {
+    const at = clamp(s / step, 0, count - 1);
+    const i = Math.min(Math.floor(at), count - 1);
+    return [pick(i), pick(Math.min(i + 1, count - 1)), at - i];
+  };
+  const point = (i: number) => ({ x: points[i * 2] as number, y: points[i * 2 + 1] as number });
+  const blend = (s: number, pick: (i: number) => { x: number; y: number }) => {
+    const [a, b, k] = between(s, pick);
+    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) };
+  };
+  return {
+    step,
+    length,
+    points,
+    ends: ends.map((e) => Math.min(e, length)),
+    at: (s) => blend(s, point),
+    heading: (s) => {
+      const a = blend(s - step * 2, point);
+      const b = blend(s + step * 2, point);
+      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      return { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+    },
+    calm: (s) => blend(s, calmAt),
+  };
+}
+
+/** How a favorite moves, in numbers. Every way of moving is these, tuned (`phase-1c.md`). */
+export interface MoveFeel {
+  /** How fast it goes along the line, in world units a second. */
+  pace: number;
+  /** 0 eases away like a boat; 1 is off at once and slowing, like a struck ball. */
+  strike: number;
+  /** Seconds between beats: what the sway, the bounces and the drawings keep time with. */
+  beat: number;
+  /** How far the camera rocks with the beat, in degrees. */
+  sway: number;
+  /**
+   * Leaving the ground: how high, in its own heights; how far each hop carries, in world units; and
+   * how much lower each hop is than the one before (0 keeps bouncing, 1 stops after one).
+   */
+  hop: { height: number; length: number; fade: number };
+  /** How high the camera rises going from photo to photo: 1 skims, 2 climbs. */
+  rise: number;
+}
+
+/** A stretch of the line drawn by one favorite. */
+export interface LineAct {
+  from: number;
+  to: number;
+  feel: MoveFeel;
+}
+
+/** What `compile` needs to send the camera along a line. */
+export interface LineTrack {
+  course: LineCourse;
+  acts: readonly LineAct[];
+  /** How far along the line the runner waits at each stop, by stop. */
+  rests: ReadonlyMap<string, number>;
+  /** World units across the picture while the camera goes with the runner. */
+  follow: number;
+}
+
+/** The runner going from one resting place to the next, or to where another takes over. */
+export interface Leg {
+  start: number;
+  dur: number;
+  from: number;
+  to: number;
+  act: number;
+  /** It hands the line over at its end, or takes it over at its start. */
+  handsOver: boolean;
+  takesOver: boolean;
+}
+
+/** Seconds the camera has to leave the photo before the runner sets off. */
+const LEAD_SEC = 0.5;
+/** Seconds the runner lies still before the camera is all the way there. */
+const SETTLE_SEC = 0.3;
+/** The breath as the line changes hands. */
+export const HANDOVER_SEC = 0.7;
+const LEG_SEC = { min: 1.5, max: 11 };
+
+/** The legs of one journey along the line, timed from 0, and how long the whole of it takes. */
+export function planLegs(track: LineTrack, from: number, to: number): { legs: Leg[]; dur: number } {
+  const legs: Leg[] = [];
+  let at = from;
+  let t = LEAD_SEC;
+  for (let guard = 0; guard < 64 && at < to - 1; guard++) {
+    const act = actAt(track.acts, at);
+    const a = track.acts[act] as LineAct;
+    const end = act === track.acts.length - 1 ? to : Math.min(to, a.to);
+    const handsOver = end < to - 1;
+    const dur = clamp((end - at) / a.feel.pace, LEG_SEC.min, LEG_SEC.max);
+    legs.push({ start: t, dur, from: at, to: end, act, handsOver, takesOver: legs.length > 0 });
+    t += dur + (handsOver ? HANDOVER_SEC : 0);
+    at = end;
+  }
+  return { legs, dur: t + SETTLE_SEC };
+}
+
+/** Who is drawing at a place on the line; where two meet, the one that goes on. */
+export function actAt(acts: readonly LineAct[], s: number): number {
+  for (let i = acts.length - 1; i > 0; i--) if (s >= (acts[i] as LineAct).from - 0.5) return i;
+  return 0;
+}
+
+/** Share of a leg covered by a share of its time. */
+export function stride(strike: number, v: number): number {
+  const p = clamp(v, 0, 1);
+  const eased = p * p * p * (p * (p * 6 - 15) + 10) * 0.45 + p * p * (3 - 2 * p) * 0.55;
+  const struck = 1 - (1 - p) ** 2.2;
+  return lerp(eased, struck, strike);
+}
+
+export interface RunnerState {
+  /** How far along the line it is. */
+  s: number;
+  /** Who is drawing: an index into the acts. */
+  act: number;
+  /** The leg it is on or last finished; -1 before the first. */
+  leg: number;
+  moving: boolean;
+  /** Seconds since it last set off, and since it last came to rest (Infinity before). */
+  sinceOff: number;
+  sinceRest: number;
+  /** How fast it goes, as a share of its usual pace. */
+  speed: number;
+}
+
+/** Where the runner is at `t`, from the legs of the whole story in order. */
+export function runnerAt(
+  legs: readonly Leg[],
+  acts: readonly LineAct[],
+  t: number,
+  home: number,
+): RunnerState {
+  let k = -1;
+  for (let i = 0; i < legs.length && t >= (legs[i] as Leg).start; i++) k = i;
+  if (k < 0) {
+    return {
+      s: home,
+      act: actAt(acts, home),
+      leg: -1,
+      moving: false,
+      sinceOff: Number.POSITIVE_INFINITY,
+      sinceRest: Number.POSITIVE_INFINITY,
+      speed: 0,
+    };
+  }
+  const leg = legs[k] as Leg;
+  const feel = (acts[leg.act] as LineAct).feel;
+  const v = (t - leg.start) / leg.dur;
+  const s = lerp(leg.from, leg.to, stride(feel.strike, v));
+  const moving = v < 1;
+  const dv = 0.004;
+  const speed = moving
+    ? ((stride(feel.strike, v + dv) - stride(feel.strike, v)) / dv / leg.dur) *
+      ((leg.to - leg.from) / feel.pace)
+    : 0;
+  return {
+    s,
+    act: leg.act,
+    leg: k,
+    moving,
+    sinceOff: t - leg.start,
+    sinceRest: moving ? Number.POSITIVE_INFINITY : t - leg.start - leg.dur,
+    speed,
+  };
+}
+
+/** How high off the ground it is after going `gone` along a leg, 0..1 of its first hop. */
+export function hopAt(feel: MoveFeel, gone: number, left: number): number {
+  const { height, length, fade } = feel.hop;
+  if (height <= 0 || length <= 0 || gone <= 0) return 0;
+  const n = Math.floor(gone / length);
+  const p = gone / length - n;
+  // It is down again before it comes to rest.
+  const calm = smoothstep(0, length * 1.2, left);
+  return Math.abs(Math.sin(Math.PI * p)) * (1 - fade) ** n * calm;
+}
+
+/** The camera going with the runner, laid over the plain flight from one view to the next. */
+export function withRunner(
+  plain: Pose,
+  track: LineTrack,
+  runner: RunnerState,
+  t: number,
+  since: number,
+  left: number,
+  stage: Size,
+): Pose {
+  const w = smoothstep(0, 1.35, since) * (1 - smoothstep(0.1, 1.9, 1.9 - left));
+  if (w <= 0) return plain;
+  const { course } = track;
+  const feel = (track.acts[runner.act] as LineAct).feel;
+  const ahead = track.follow * 0.03;
+  const at = course.calm(runner.s + ahead);
+  const near = course.at(runner.s);
+  const far = course.calm(runner.s + track.follow * 0.24);
+  // It leans into a climb, as a kite does, and rocks with the beat.
+  const climb = clamp((at.y - far.y) / (track.follow * 0.24), -1, 1);
+  const rock = Math.sin((t * Math.PI) / feel.beat) * feel.sway;
+  const zoom = stage.width / track.follow;
+  return {
+    x: lerp(plain.x, lerp(at.x, near.x, 0.16), w),
+    y: lerp(plain.y, lerp(at.y, near.y, 0.16), w),
+    zoom: Math.exp(lerp(Math.log(plain.zoom), Math.log(zoom), w)),
+    rotationDeg: plain.rotationDeg + w * (climb * 7 + rock),
+  };
+}

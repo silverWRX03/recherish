@@ -1,3 +1,4 @@
+import '@fontsource-variable/caveat';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/newsreader/standard.css';
 import '@fontsource-variable/newsreader/standard-italic.css';

@@ -1,0 +1,1421 @@
+/**
+ * The keepsake as one line (Decided #23): the line comes out of the opening, writes their name and
+ * runs to the finish, and each part of the life is set down beside the stretch of it that was drawn
+ * in its time. Photos never lie on the line, on each other or on a title. Pure and seeded, like every
+ * layout: the same box always gives the same keepsake (invariant 1).
+ */
+import {
+  type Bounds,
+  baseSize,
+  type Cubic,
+  clamp,
+  fitPoints,
+  fitPose,
+  type Lean,
+  type LineCourse,
+  layLine,
+  moviePart,
+  placementBounds,
+  placements,
+  type Rng,
+  rng,
+  type Size,
+  STAGE,
+  splineThrough,
+  unionBounds,
+} from '@recherish/engine';
+import {
+  type Chapter,
+  type Group,
+  type Node,
+  type Pose,
+  type Project,
+  type Stop,
+  type Transform,
+  takenAt,
+} from '@recherish/schema';
+import type { Favorite } from './favorite.ts';
+import type { Theme } from './format.ts';
+import type { Keepsake } from './layout.ts';
+import { revealWord } from './name.ts';
+import { type Part, yearSpan, yearsOf } from './parts.ts';
+import { type PenWord, writeWord } from './script.ts';
+
+/** A stretch of the line, and of the ground, that one favorite draws. */
+export interface ActPlan {
+  /** Which of the plan's favorites. */
+  favorite: number;
+  /** Its stretch of the line, in world units along it. */
+  from: number;
+  to: number;
+  /** Where its ground begins and ends; null at the outer edges. */
+  left: number | null;
+  right: number | null;
+}
+
+export interface TitlePlan {
+  id: string;
+  act: number;
+  kind: 'opening' | 'part' | 'years' | 'name';
+  lines: string[];
+  sub?: string;
+  /** Its middle. */
+  x: number;
+  y: number;
+  /** Letter height, in world units. */
+  size: number;
+  rotationDeg: number;
+  /** It is written as the camera comes to this stop. */
+  stop: string;
+}
+
+export interface DrawingPlan {
+  act: number;
+  name: string;
+  x: number;
+  y: number;
+  size: number;
+  rotationDeg: number;
+  stop: string;
+  /** Seconds after the first drawing at that stop. */
+  after: number;
+}
+
+/** Everything the player needs besides the photos, as plain data: it goes into the keepsake folder. */
+export interface LinePlan {
+  favorites: Favorite[];
+  start: readonly [number, number];
+  curves: Cubic[];
+  /** Dots, crossbars and accents, each drawn once the line has reached `at`. */
+  marks: { start: readonly [number, number]; curves: Cubic[]; at: number }[];
+  /** How big the writing is: 1 is a small letter 980 high. */
+  scale: number;
+  /** How much of the line is there before anything moves. */
+  ready: number;
+  /** Where along the line the runner waits at the start. */
+  home: number;
+  acts: ActPlan[];
+  /** World units across the picture while the camera goes with the runner. */
+  follow: number;
+  lean: { deg: number; far: number; near: number };
+  /** Where along the line the runner waits at each stop. */
+  rests: [string, number][];
+  /** The view at each stop, framed here. */
+  framing: [string, Pose][];
+  /** When each photo comes down: seconds from the camera's arrival at a stop. */
+  lands: [string, { stop: string; after: number }][];
+  /** What is written under a photo: the name, and the age or year. */
+  feet: [string, { name: string; when: string }][];
+  titles: TitlePlan[];
+  drawings: DrawingPlan[];
+  /** Where the line leaves the opening picture, and which way that picture stands. */
+  opening: { x: number; y: number; rotationDeg: number };
+  finish: { x: number; y: number };
+  /** The edge of the ground's own markings. */
+  field: Bounds;
+  /** The last stop before everything is seen, and the one where it is. */
+  endStop: string;
+  revealStop: string;
+  /** A quiet look: no crowd, no confetti. */
+  quiet: boolean;
+}
+
+/** Height of a small letter at scale 1, in world units. */
+const X_HEIGHT = 980;
+/** Room kept clear either side of the line's middle, at scale 1. */
+const CLEAR = 135;
+/** How far apart photos lie. */
+const GAP = 64;
+/** Room under a framed photo for its strip, as a share of its width. */
+export const FOOT = 0.115;
+/** How high the line ends, at scale 1. */
+const END_Y = -640;
+const LEAN: LinePlan['lean'] = { deg: 29, far: 0.17, near: 0.5 };
+/** Letter height of a part's title. */
+const TITLE = 172;
+/** How wide a title's letters run, as a share of their height. */
+const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43 } as const;
+
+/** A box turned about its middle. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  deg: number;
+}
+
+export function lineLayout(
+  story: Project,
+  theme: Theme,
+  parts: readonly Part[],
+  favoriteFor: (chapter: Chapter) => Favorite | undefined,
+): Keepsake | null {
+  const told = parts.filter((p) => p.prints.length > 0);
+  if (!told.length) return null;
+  const chosen = told.map((p) => favoriteFor(p.chapter));
+  const first = chosen.find((f) => f !== undefined);
+  if (!first) return null;
+  const favs = chosen.map((f) => f ?? first);
+
+  const visited = new Map<string, Stop>();
+  const groupStop = new Map<string, Stop>();
+  for (const s of story.camera.stops) {
+    if (s.target.kind === 'node') visited.set(s.target.nodeId, s);
+    if (s.target.kind === 'group') groupStop.set(s.target.groupId, s);
+  }
+  const sizes = sizesOf(story);
+  const sets = told.map((part, i) => setOf(part, i, favs[i] as Favorite, visited, sizes, story));
+  // The story ends on its last photo, on its own beside the finish.
+  const lastSet = sets[sets.length - 1] as PhotoSet;
+  const closing = lastSet.heroes.length > 1 ? (lastSet.heroes.pop() as Item) : undefined;
+  if (closing) relay(lastSet, favs[favs.length - 1] as Favorite, told.length - 1);
+
+  // The writing grows with the box, so a tall pile of photos never makes the name small in the last
+  // view; but no more than it has to, or the photos would look lost beside it.
+  const worth = (q: Placed) => (q.share / q.scale ** 0.5) * (1 - q.tight * 0.6);
+  let best: Placed | null = null;
+  for (const scale of [1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
+    const placed = place(story, sets, favs, scale);
+    if (!placed) return null;
+    if (!best || worth(placed) > worth(best)) best = placed;
+  }
+  // Lay the sets out again as the chosen size had them.
+  if (best) best = place(story, sets, favs, best.scale);
+  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes);
+}
+
+// ---- One part of the life, laid out by itself ------------------------------------------------------
+
+interface Item {
+  node: Node;
+  base: Size;
+  scale: number;
+  /** Its middle, from the middle of its set; filled in by `relay`. */
+  x: number;
+  y: number;
+  deg: number;
+}
+
+/** A part's title, its big photos and movies, and the rest of its photos, about (0, 0). */
+interface PhotoSet {
+  part: Part;
+  /** Photos and movies the camera goes to. */
+  heroes: Item[];
+  /** Shown beside them so a part with one or two big photos doesn't look bare. */
+  company: Item[];
+  others: Item[];
+  title: { text: string; sub: string; size: number; x: number; y: number; w: number; h: number };
+  /** The box around everything, and around what the camera shows first. */
+  all: Bounds;
+  front: Bounds;
+  /** Above the line or under it. */
+  up: boolean;
+  turn: number;
+}
+
+function sizesOf(story: Project): (n: Node) => Size {
+  const assets = new Map(story.assets.map((a) => [a.id, a]));
+  return (n) => baseSize(n, n.kind === 'note' ? undefined : assets.get(n.assetId));
+}
+
+const HERO = 1.56;
+const COMPANY = 1.2;
+
+function setOf(
+  part: Part,
+  index: number,
+  fav: Favorite,
+  visited: ReadonlyMap<string, Stop>,
+  sizes: (n: Node) => Size,
+  story: Project,
+): PhotoSet {
+  const item = (node: Node, scale: number): Item => ({
+    node,
+    base: sizes(node),
+    scale,
+    x: 0,
+    y: 0,
+    deg: 0,
+  });
+  const heroes = part.prints.filter((n) => visited.has(n.id));
+  const rest = part.prints.filter((n) => !visited.has(n.id));
+  const wanted = Math.max(0, 3 - heroes.length);
+  const step = rest.length / Math.max(wanted, 1);
+  const company = rest.filter((_, i) =>
+    Array.from({ length: wanted }, (_v, k) => Math.floor((k + 0.5) * step)).includes(i),
+  );
+  const others = rest.filter((n) => !company.includes(n));
+  const small = others.length > 48 ? 0.58 : others.length > 24 ? 0.7 : 0.84;
+  const set: PhotoSet = {
+    part,
+    heroes: heroes.map((n) => item(n, HERO)),
+    company: company.map((n) => item(n, COMPANY)),
+    others: others.map((n) => item(n, small)),
+    title: { text: part.chapter.title, sub: '', size: TITLE, x: 0, y: 0, w: 0, h: 0 },
+    all: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+    front: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+    up: true,
+    turn: 0,
+  };
+  set.title.sub = subtitleOf(part.chapter, story, fav, index);
+  relay(set, fav, index);
+  return set;
+}
+
+function subtitleOf(chapter: Chapter, story: Project, fav: Favorite, index: number): string {
+  const own = chapter.subtitle?.trim();
+  const years = [chapter.startDate?.slice(0, 4), chapter.endDate?.slice(0, 4)].filter(Boolean);
+  const span = years.length === 2 && years[0] !== years[1] ? years.join(' – ') : (years[0] ?? '');
+  const told = story.chapters.length > 1 ? fav.titles.lead.replace('{n}', String(index + 1)) : '';
+  const under = own || span;
+  return under ? `${told}${under}` : told.replace(/[\s·]+$/, '');
+}
+
+/** The strip under a framed photo takes room too. */
+export function footOf(fav: Favorite, base: Size): number {
+  return fav.prints.frame === 'plain' ? 0 : Math.round(Math.max(base.width, 240) * FOOT);
+}
+
+/** Lays a set out in rows: its title, the big photos under it, and the others on the outside. */
+function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
+  const r = rng(0x5e7, `set:${set.part.key}:${index}`);
+  const byDate = new Map(set.part.prints.map((n, i) => [n.id, i]));
+  const front = [...set.heroes, ...set.company].sort(
+    (a, b) => (byDate.get(a.node.id) ?? 0) - (byDate.get(b.node.id) ?? 0),
+  );
+  const across = Math.min(Math.max(Math.floor(room / 640), room < 1800 ? 2 : 3), 6);
+  const each = Math.ceil(front.length / Math.max(1, Math.ceil(front.length / across)));
+  const rows = rowsOf(front, each);
+  const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), 1300);
+  // The title, no wider than its photos.
+  const t = set.title;
+  const advance = ADVANCE[fav.titles.face];
+  t.size = Math.min(TITLE, (width * 0.94) / Math.max(t.text.length * advance, 1));
+  t.w = Math.max(t.text.length * advance * t.size, t.sub.length * 30 + 60);
+  t.h = t.size * 1.02 + (t.sub ? 92 : 0);
+
+  let y = 0;
+  t.x = 0;
+  t.y = t.h / 2;
+  y = t.h + 70;
+  const top = -10;
+  let frontBottom = y;
+  for (const row of rows) {
+    const h = Math.max(...row.map((i) => i.base.height * i.scale + footOf(fav, i.base) * i.scale));
+    let x = -rowWidth(row, GAP) / 2;
+    for (const i of row) {
+      const w = i.base.width * i.scale;
+      const foot = footOf(fav, i.base) * i.scale;
+      i.x = x + w / 2;
+      i.y = y + h / 2 - foot / 2 + r.range(-22, 22);
+      i.deg = r.range(2, 5) * (r.next() < 0.5 ? -1 : 1);
+      x += w + GAP;
+    }
+    y += h + GAP;
+    frontBottom = y - GAP;
+  }
+  // The rest of its photos: rows on the side away from the line.
+  const area = set.others.reduce(
+    (sum, i) =>
+      sum + (i.base.width * i.scale + 40) * ((i.base.height + footOf(fav, i.base)) * i.scale + 40),
+    0,
+  );
+  const outside = rowsBy(set.others, Math.min(Math.max(Math.sqrt(area) * 1.9, width), room));
+  let away = set.up ? top - 90 : frontBottom + GAP;
+  for (const row of outside) {
+    const h = Math.max(...row.map((i) => (i.base.height + footOf(fav, i.base)) * i.scale));
+    let x = -rowWidth(row, 40) / 2;
+    const middle = set.up ? away - h / 2 : away + h / 2;
+    for (const i of row) {
+      const w = i.base.width * i.scale;
+      i.x = x + w / 2;
+      i.y = middle - (footOf(fav, i.base) * i.scale) / 2 + r.range(-10, 10);
+      i.deg = r.range(-3.2, 3.2);
+      x += w + 40;
+    }
+    away += set.up ? -(h + 40) : h + 40;
+  }
+  // Settle it all about its own middle.
+  const boxes = (items: Item[]) => items.map((i) => boundsOf(photoBox(i, fav)));
+  const title: Bounds = { minX: -t.w / 2, maxX: t.w / 2, minY: 0, maxY: t.h };
+  const all = unionBounds([title, ...boxes(front), ...boxes(set.others)]) as Bounds;
+  const cx = (all.minX + all.maxX) / 2;
+  const cy = (all.minY + all.maxY) / 2;
+  for (const i of [...front, ...set.others]) {
+    i.x -= cx;
+    i.y -= cy;
+  }
+  t.x -= cx;
+  t.y -= cy;
+  set.all = moved(all, -cx, -cy);
+  set.front = unionBounds([moved(title, -cx, -cy), ...boxes(front)]) as Bounds;
+}
+
+function rowsOf(items: Item[], each: number): Item[][] {
+  const rows: Item[][] = [];
+  for (let i = 0; i < items.length; i += each) rows.push(items.slice(i, i + each));
+  return rows.length ? rows : [[]];
+}
+
+function rowsBy(items: Item[], width: number): Item[][] {
+  const rows: Item[][] = [];
+  let row: Item[] = [];
+  for (const i of items) {
+    if (row.length && rowWidth([...row, i], 40) > width) {
+      rows.push(row);
+      row = [];
+    }
+    row.push(i);
+  }
+  if (row.length) rows.push(row);
+  return rows;
+}
+
+function rowWidth(row: readonly Item[], gap: number): number {
+  return row.reduce((s, i) => s + i.base.width * i.scale, 0) + gap * Math.max(0, row.length - 1);
+}
+
+/** A photo with its strip, as a turned box in its set. */
+function photoBox(i: Item, fav: Favorite): Box {
+  const foot = footOf(fav, i.base) * i.scale;
+  const a = (i.deg * Math.PI) / 180;
+  return {
+    x: i.x - (Math.sin(a) * foot) / 2,
+    y: i.y + (Math.cos(a) * foot) / 2,
+    w: i.base.width * i.scale,
+    h: i.base.height * i.scale + foot,
+    deg: i.deg,
+  };
+}
+
+// ---- Boxes that may not touch ------------------------------------------------------------------------
+
+function corners(b: Box, grow = 0): [number, number][] {
+  const a = (b.deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const hw = b.w / 2 + grow;
+  const hh = b.h / 2 + grow;
+  return [
+    [-hw, -hh],
+    [hw, -hh],
+    [hw, hh],
+    [-hw, hh],
+  ].map(([x, y]) => [
+    b.x + (x as number) * c - (y as number) * s,
+    b.y + (x as number) * s + (y as number) * c,
+  ]);
+}
+
+export function boundsOf(b: Box): Bounds {
+  const pts = corners(b);
+  return {
+    minX: Math.min(...pts.map((p) => p[0])),
+    maxX: Math.max(...pts.map((p) => p[0])),
+    minY: Math.min(...pts.map((p) => p[1])),
+    maxY: Math.max(...pts.map((p) => p[1])),
+  };
+}
+
+const moved = (b: Bounds, dx: number, dy: number): Bounds => ({
+  minX: b.minX + dx,
+  maxX: b.maxX + dx,
+  minY: b.minY + dy,
+  maxY: b.maxY + dy,
+});
+
+/** Whether two turned boxes come within `gap` of each other. */
+export function boxesTouch(a: Box, b: Box, gap = 0): boolean {
+  const reach = Math.hypot(a.w, a.h) / 2 + Math.hypot(b.w, b.h) / 2 + gap;
+  if (Math.hypot(a.x - b.x, a.y - b.y) > reach) return false;
+  const pa = corners(a, gap / 2);
+  const pb = corners(b, gap / 2);
+  for (const deg of [a.deg, a.deg + 90, b.deg, b.deg + 90]) {
+    const t = (deg * Math.PI) / 180;
+    const ux = Math.cos(t);
+    const uy = Math.sin(t);
+    const along = (pts: [number, number][]) => pts.map(([x, y]) => x * ux + y * uy);
+    const qa = along(pa);
+    const qb = along(pb);
+    if (Math.max(...qa) <= Math.min(...qb) || Math.max(...qb) <= Math.min(...qa)) return false;
+  }
+  return true;
+}
+
+function boxNearPoint(b: Box, x: number, y: number, gap: number): boolean {
+  const a = (-b.deg * Math.PI) / 180;
+  const dx = x - b.x;
+  const dy = y - b.y;
+  const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) - b.w / 2;
+  const v = Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) - b.h / 2;
+  return Math.hypot(Math.max(u, 0), Math.max(v, 0)) < gap;
+}
+
+/** Everything already set down: the line as points, and boxes. */
+class Ground {
+  readonly points: [number, number][] = [];
+  readonly boxes: Box[] = [];
+  readonly clear: number;
+  constructor(clear: number) {
+    this.clear = clear;
+  }
+  free(boxes: readonly Box[], gap = GAP * 0.7): boolean {
+    const around = unionBounds(boxes.map(boundsOf)) as Bounds;
+    const c = this.clear;
+    const pts = this.points.filter(
+      ([x, y]) =>
+        x > around.minX - c && x < around.maxX + c && y > around.minY - c && y < around.maxY + c,
+    );
+    for (const b of boxes) {
+      for (const [x, y] of pts) if (boxNearPoint(b, x, y, c)) return false;
+      for (const o of this.boxes) if (boxesTouch(b, o, gap)) return false;
+    }
+    return true;
+  }
+}
+
+/** A box given about a set's middle, put where the set lies. */
+function turned(b: Box, x: number, y: number, deg: number): Box {
+  const a = (deg * Math.PI) / 180;
+  return {
+    x: x + b.x * Math.cos(a) - b.y * Math.sin(a),
+    y: y + b.x * Math.sin(a) + b.y * Math.cos(a),
+    w: b.w,
+    h: b.h,
+    deg: b.deg + deg,
+  };
+}
+
+// ---- The line, and the sets beside it ----------------------------------------------------------------
+
+interface Placed {
+  /** How much of the last view the name fills, 0..1. */
+  share: number;
+  /** How far the tightest ground falls short of the room its photos need, 0..1. */
+  tight: number;
+  scale: number;
+  word: PenWord;
+  written: boolean;
+  start: readonly [number, number];
+  curves: Cubic[];
+  course: LineCourse;
+  marks: LinePlan['marks'];
+  ready: number;
+  home: number;
+  leaves: { x: number; y: number; deg: number };
+  acts: ActPlan[];
+  /** The favorite that draws each act. */
+  drawnBy: Favorite[];
+  /** Which act each set is in. */
+  actOf: number[];
+  /** Where each set lies. */
+  spots: { x: number; y: number }[];
+  rests: number[];
+  ground: Ground;
+  open: Pose;
+  openTitle: { lines: string[]; x: number; y: number; size: number; deg: number };
+  end: { x: number; y: number };
+  wordEnd: number;
+}
+
+function place(
+  story: Project,
+  sets: PhotoSet[],
+  favs: readonly Favorite[],
+  scale: number,
+): Placed | null {
+  const name = revealWord(story).trim();
+  const own = [...name].length <= 16 ? writeWord(name, X_HEIGHT * scale) : null;
+  // A name we can't write in one stroke: the line runs on in waves, and the name is lettered under it.
+  const word = own ?? waves(sets.length, scale);
+  const firstFav = favs[0] as Favorite;
+
+  // Out of the opening and into the first letter.
+  const picture = firstFav.opening.picture
+    ? firstFav.pictures[firstFav.opening.picture]
+    : undefined;
+  const heading = firstFav.opening.heading;
+  const leaves = picture
+    ? { x: -1600, y: -1550 * scale, deg: heading }
+    : { x: -2430, y: -760 * scale, deg: heading };
+  const a = (heading * Math.PI) / 180;
+  const ready = firstFav.opening.ready;
+  const start: [number, number] = [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
+  const lead = splineThrough([
+    { x: leaves.x, y: leaves.y, ...(picture ? { dir: heading } : {}) },
+    { x: word.start[0], y: word.start[1], dir: word.startDir },
+  ]);
+  const before: Cubic[] = [...(ready > 0 ? [straight(start, [leaves.x, leaves.y])] : []), ...lead];
+
+  // Sharing the letters out: each act, a run of parts with the same favorite, gets a few in a row.
+  const runs: { favorite: Favorite; sets: number[] }[] = [];
+  sets.forEach((_, i) => {
+    const f = favs[i] as Favorite;
+    const last = runs[runs.length - 1];
+    if (last && last.favorite.id === f.id) last.sets.push(i);
+    else runs.push({ favorite: f, sets: [i] });
+  });
+  const letters = word.letters.filter((l) => l.char.trim());
+  // More favorites than letters: the part with the fewest photos goes in with the one beside it.
+  const photosOf = (r: (typeof runs)[number]) =>
+    r.sets.reduce((s, i) => s + (sets[i] as PhotoSet).part.prints.length, 0);
+  while (runs.length > Math.max(letters.length, 1)) {
+    const few = runs.reduce((a, b) => (photosOf(b) < photosOf(a) ? b : a));
+    const at = runs.indexOf(few);
+    const into = runs[at === 0 ? 1 : at - 1] as (typeof runs)[number];
+    into.sets = [...into.sets, ...few.sets].sort((a, b) => a - b);
+    runs.splice(at, 1);
+    const [before, after] = [runs[at - 1], runs[at]];
+    if (before && after && before.favorite.id === after.favorite.id) {
+      before.sets.push(...after.sets);
+      runs.splice(at, 1);
+    }
+  }
+  const { shares, tight } = shareOut(
+    letters.map((l) => l.right),
+    // Parts lie above and below by turns, so a ground needs the room of its fuller side.
+    runs.map((r) =>
+      Math.max(
+        ...[0, 1].map((side) =>
+          r.sets
+            .filter((i) => i % 2 === side)
+            .reduce((s, i) => s + widthOf(sets[i] as PhotoSet) + 220, 0),
+        ),
+      ),
+    ),
+    leaves.x + 340,
+    word.width + 1500,
+  );
+
+  const upTo = [...before, ...word.curves];
+  const rough = layLine(start, upTo, 12, 1260 * scale);
+  const endOf = (curve: number) => rough.ends[before.length + curve] as number;
+  const right = word.width;
+  const acts: ActPlan[] = [];
+  let used = 0;
+  runs.forEach((run, i) => {
+    used += shares[i] as number;
+    const last = letters[used - 1];
+    const to = i === runs.length - 1 || !last ? Number.POSITIVE_INFINITY : endOf(last.to);
+    const prev = acts[acts.length - 1];
+    acts.push({
+      favorite: i,
+      from: prev ? prev.to : 0,
+      to,
+      left: prev ? prev.right : null,
+      right: to === Number.POSITIVE_INFINITY ? null : rough.at(to).x,
+    });
+    void run;
+  });
+
+  const ground = new Ground(CLEAR * scale);
+  for (let i = 0; i < rough.points.length; i += 8) {
+    ground.points.push([rough.points[i] as number, rough.points[i + 1] as number]);
+  }
+  for (const m of word.marks) {
+    ground.points.push([m.start[0], m.start[1]]);
+    for (const c of m.curves) ground.points.push([c[4], c[5]]);
+  }
+  // The way out to the finish is kept free, and so is the opening picture.
+  const out = word.curves[word.curves.length - 1] as Cubic;
+  const high = Math.min(out[5], END_Y * scale) - 170 * scale;
+  const low = Math.max(out[5], END_Y * scale) + (word.endDir > 8 ? 330 : 190) * scale;
+  ground.boxes.push({ x: right + 4120, y: (high + low) / 2, w: 8000, h: low - high, deg: 0 });
+  if (picture) {
+    const [bx, by, bw, bh] = picture.box;
+    ground.boxes.push(
+      turned(
+        { x: bx + bw / 2, y: by + bh / 2, w: bw * 0.86, h: bh, deg: 0 },
+        leaves.x,
+        leaves.y,
+        heading + 90,
+      ),
+    );
+  }
+
+  const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground);
+  ground.boxes.push(opened.box);
+
+  // Sets in order from left to right, above and below by turns.
+  const spots: { x: number; y: number }[] = [];
+  runs.forEach((run, k) => {
+    const act = acts[k] as ActPlan;
+    const lo = act.left ?? leaves.x + (picture ? 260 : 420);
+    const hi = act.right ?? right + 1500;
+    // Parts lie above and below by turns, so each has the room of its own side.
+    const sideOf = (i: number) => run.sets.filter((q) => q % 2 === i % 2).length;
+    run.sets.forEach((i, j) => {
+      const set = sets[i] as PhotoSet;
+      const up = i % 2 === 0;
+      set.up = up;
+      const room = Math.min(Math.max((hi - lo) / sideOf(i) - 160, 1300), 6000);
+      relay(set, run.favorite, i, room);
+      const n = run.sets.length;
+      const w = widthOf(set);
+      const usual = lo + ((j + 0.5) / n) * (hi - lo);
+      const ideal = n === 1 ? usual : Math.min(Math.max(usual, lo + w / 2), hi - w / 2);
+      set.turn = (up ? -1 : 1) * (4.5 + ((i * 37) % 4)) * (j % 3 === 2 ? -1 : 1);
+      spots.push(settle(set, run.favorite, ideal, ground, scale, act));
+    });
+  });
+
+  // The runner waits for each part at the end of a stroke close by.
+  const rests: number[] = [];
+  runs.forEach((run, k) => {
+    const act = acts[k] as ActPlan;
+    const from = Math.max(act.from, k === 0 ? (rough.ends[before.length - 1] as number) * 0.55 : 0);
+    const to = Math.min(act.to, rough.length);
+    const last = to - (act.right === null ? 0 : 900);
+    const strokes = rough.ends.filter((e) => e > from + 700 && e < last);
+    run.sets.forEach((i, j) => {
+      const spot = spots[i] as { x: number; y: number };
+      const floor = rests[rests.length - 1] ?? from;
+      const share =
+        from + ((j + 1) / (run.sets.length + (act.right === null ? 0 : 0.35))) * (to - from);
+      let choice = share;
+      let score = Number.POSITIVE_INFINITY;
+      for (let e = floor + 1300; e < last; e += 90) {
+        // As near the photos as the line comes, at the end of a stroke if there is one.
+        const end = strokes.find((q) => Math.abs(q - e) <= 45);
+        const p = rough.at(end ?? e);
+        const near = Math.hypot(p.x - (spot.x + 420), (p.y - spot.y) * 0.8);
+        const cost = near + Math.abs(e - share) * 0.13 + (end === undefined ? 170 : 0);
+        if (cost < score) {
+          score = cost;
+          choice = end ?? e;
+        }
+      }
+      rests.push(Math.max(choice, floor + 300));
+    });
+  });
+
+  const everything = unionBounds([
+    { minX: leaves.x, maxX: right + 2600, minY: -2350 * scale, maxY: 400 },
+    ...ground.boxes.slice(1).map(boundsOf),
+  ]) as Bounds;
+  const view = Math.max(
+    everything.maxX - everything.minX,
+    ((everything.maxY - everything.minY + 700) * STAGE.width) / STAGE.height,
+  );
+
+  return {
+    share: right / view,
+    tight,
+    scale,
+    word,
+    written: own !== null,
+    start,
+    curves: upTo,
+    course: rough,
+    marks: word.marks.map((m) => ({ start: m.start, curves: m.curves, at: endOf(m.after) })),
+    ready,
+    home: ready * 0.2,
+    leaves,
+    acts,
+    drawnBy: runs.map((r) => r.favorite),
+    actOf: sets.map((_, i) => runs.findIndex((r) => r.sets.includes(i))),
+    spots,
+    rests,
+    ground,
+    open: opened.pose,
+    openTitle: opened.title,
+    end: { x: word.start[0], y: 0 },
+    wordEnd: right,
+  };
+}
+
+const widthOf = (s: PhotoSet) => s.all.maxX - s.all.minX;
+
+const straight = (a: readonly [number, number], b: readonly [number, number]): Cubic => [
+  a[0] + (b[0] - a[0]) / 3,
+  a[1] + (b[1] - a[1]) / 3,
+  a[0] + ((b[0] - a[0]) * 2) / 3,
+  a[1] + ((b[1] - a[1]) * 2) / 3,
+  b[0],
+  b[1],
+];
+
+/**
+ * Shares the letters out in order, at least one each, so that every ground has the room its photos
+ * need and none has far more than its share. `rights` is where each letter ends.
+ */
+function shareOut(
+  rights: readonly number[],
+  needs: readonly number[],
+  leftEdge: number,
+  rightEdge: number,
+): { shares: number[]; tight: number } {
+  const all = needs.reduce((s, n) => s + n, 0) || 1;
+  let best: number[] = [];
+  let least = Number.POSITIVE_INFINITY;
+  let tight = 0;
+  const go = (
+    run: number,
+    given: number,
+    from: number,
+    cost: number,
+    short: number,
+    out: number[],
+  ) => {
+    if (cost >= least) return;
+    if (run === needs.length) {
+      least = cost;
+      best = out;
+      tight = short;
+      return;
+    }
+    const need = needs[run] as number;
+    const last = run === needs.length - 1;
+    const most = rights.length - (needs.length - 1 - run);
+    for (
+      let upTo = last ? Math.max(rights.length, given) : given + 1;
+      upTo <= Math.max(most, given);
+      upTo++
+    ) {
+      const to = last ? rightEdge : (rights[upTo - 1] as number);
+      const lacks = Math.max(0, 1 - (to - from) / Math.max(need, 1));
+      const even = (to - from) / (rightEdge - leftEdge) - need / all;
+      const more = lacks ** 2 * 8 + even ** 2;
+      go(run + 1, upTo, to, cost + more, Math.max(short, lacks), [...out, upTo - given]);
+    }
+  };
+  go(0, 0, leftEdge, 0, 0, []);
+  return { shares: best, tight };
+}
+
+/** The nearest free place for a set: close to the line, near where it belongs. */
+function settle(
+  set: PhotoSet,
+  fav: Favorite,
+  ideal: number,
+  ground: Ground,
+  scale: number,
+  act: ActPlan,
+): { x: number; y: number } {
+  const t = set.title;
+  const boxes: Box[] = [
+    { x: t.x, y: t.y, w: t.w, h: t.h, deg: 0 },
+    ...[...set.heroes, ...set.company, ...set.others].map((i) => photoBox(i, fav)),
+  ];
+  const half = widthOf(set) / 2;
+  let best = { x: ideal, y: set.up ? -9000 : 9000 };
+  let score = Number.POSITIVE_INFINITY;
+  for (const dx of [0, -180, 180, -360, 360, -560, 560, -800, 800, -1100, 1100, -1600, 1600]) {
+    const x = ideal + dx;
+    // It keeps to its own ground as well as it can.
+    const over =
+      Math.max(0, (act.left ?? Number.NEGATIVE_INFINITY) + 60 - (x - half)) +
+      Math.max(0, x + half - ((act.right ?? Number.POSITIVE_INFINITY) - 60));
+    // From close to the letters outwards, until nothing is in the way.
+    const h = set.all.maxY - set.all.minY;
+    const from = set.up ? -X_HEIGHT * 0.9 * scale - h / 2 : 200 * scale + h / 2;
+    for (let k = 0; k < 160; k++) {
+      const y = from + (set.up ? -1 : 1) * k * 45;
+      const cost = k * 45 + Math.abs(dx) * 0.55 + over * 3;
+      if (cost >= score) break;
+      if (!ground.free(boxes.map((b) => turned(b, x, y, set.turn)))) continue;
+      best = { x, y };
+      score = cost;
+      break;
+    }
+  }
+  ground.boxes.push(...boxes.map((b) => turned(b, best.x, best.y, set.turn)));
+  return best;
+}
+
+/** Long easy waves, for a name that can't be written in one stroke. */
+function waves(count: number, scale: number): PenWord {
+  const n = Math.max(4, count * 2);
+  const k = X_HEIGHT * scale;
+  const pts = Array.from({ length: n + 1 }, (_, i) => ({
+    x: i * 1150 * scale,
+    y: i % 2 ? -k * 0.15 : -k * 1.15,
+    dir: 0,
+  }));
+  const curves = splineThrough(pts);
+  return {
+    start: [pts[0]?.x ?? 0, pts[0]?.y ?? 0],
+    startDir: 0,
+    endDir: 0,
+    curves,
+    marks: [],
+    letters: curves.map((_, i) => ({
+      char: '~',
+      from: i,
+      to: i,
+      left: i * 1150 * scale,
+      right: (i + 1) * 1150 * scale,
+    })),
+    width: n * 1150 * scale,
+  };
+}
+
+// ---- The first view ------------------------------------------------------------------------------------
+
+const ONES = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+/** 18 is "Eighteen", 42 "Forty-two". */
+export function numberWord(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n > 99) return String(n);
+  const w =
+    n < 20 ? (ONES[n] as string) : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ''}`;
+  return w[0]?.toUpperCase() + w.slice(1);
+}
+
+function openingView(
+  story: Project,
+  fav: Favorite,
+  leaves: { x: number; y: number },
+  start: readonly [number, number],
+  picture: boolean,
+  ground: Ground,
+): { pose: Pose; title: Placed['openTitle']; box: Box } {
+  const span = yearSpan(story);
+  const years = span ? Number(span[1]) - Number(span[0]) : 0;
+  const lines =
+    years > 1
+      ? fav.opening.words.map((w) =>
+          w
+            .replace('{Years}', numberWord(years))
+            .replace('{years}', numberWord(years).toLowerCase()),
+        )
+      : [...fav.opening.plain];
+  // With a picture the view lies along it, close on the strings; without one, the runner waits alone.
+  const deg = picture ? fav.opening.heading + 13 : -6;
+  const wide = picture ? 2050 : 1760;
+  const a = (deg * Math.PI) / 180;
+  const at = (x: number, y: number, from: { x: number; y: number }) => ({
+    x: from.x + x * Math.cos(a) - y * Math.sin(a),
+    y: from.y + x * Math.sin(a) + y * Math.cos(a),
+  });
+  const up = (fav.opening.heading * Math.PI) / 180;
+  const hold = picture
+    ? {
+        x: start[0] + Math.cos(up) * fav.opening.ready * 0.2,
+        y: start[1] + Math.sin(up) * fav.opening.ready * 0.2,
+      }
+    : { x: leaves.x, y: leaves.y };
+  const longest = Math.max(...lines.map((l) => l.length));
+  const size = Math.min(205, 1040 / (longest * ADVANCE[fav.titles.face]));
+  const w = longest * ADVANCE[fav.titles.face] * size;
+  const h = lines.length * size;
+  // The words go under the line, or over it when it runs down that way.
+  const views = (picture ? [1] : [1, -1]).map((side) => {
+    const middle = picture ? at(616, -34, hold) : at(430, 215 * side, hold);
+    const spot = picture ? at(400, 330, middle) : at(150, 170 * side, middle);
+    return { middle, spot, box: { x: spot.x, y: spot.y, w, h, deg } };
+  });
+  const { middle, spot, box } = (views.find((v) => ground.free([v.box], 20)) ??
+    views[0]) as (typeof views)[number];
+  return {
+    pose: { x: middle.x, y: middle.y, zoom: STAGE.width / wide, rotationDeg: deg },
+    title: { lines, x: spot.x, y: spot.y, size, deg },
+    box,
+  };
+}
+
+// ---- Putting it all together ----------------------------------------------------------------------------
+
+function finish(
+  story: Project,
+  theme: Theme,
+  told: readonly Part[],
+  sets: readonly PhotoSet[],
+  p: Placed,
+  closing: Item | undefined,
+  visited: ReadonlyMap<string, Stop>,
+  groupStop: ReadonlyMap<string, Stop>,
+  sizes: (n: Node) => Size,
+): Keepsake {
+  const assets = new Map(story.assets.map((a) => [a.id, a]));
+  const quiet = theme.world.light === 'soft';
+  const favorites = p.drawnBy;
+  const actOf = (setIndex: number) => p.actOf[setIndex] as number;
+  const favs = sets.map((_, i) => favorites[actOf(i)] as Favorite);
+  const acts = p.acts.map((a) => ({ ...a }));
+  const lastFav = favorites[favorites.length - 1] as Favorite;
+
+  // Every photo's place in the world.
+  const places = new Map<string, Transform>();
+  const lands: LinePlan['lands'] = [];
+  const titles: TitlePlan[] = [];
+  const framing: LinePlan['framing'] = [];
+  const rests: LinePlan['rests'] = [];
+  const stops: Stop[] = [];
+  const stopChapters = new Map<string, string>();
+  const hold = (sec: number) => sec * theme.motion.hold;
+  const flight = (sec: number) => sec * theme.motion.flight;
+  const stop = (
+    id: string,
+    pose: Pose,
+    s: number,
+    holdSec: number,
+    transitionSec: number,
+    target?: Stop['target'],
+    easing: Stop['easing'] = 'gentle',
+  ) => {
+    stops.push({ id, target: target ?? { kind: 'pose', pose }, holdSec, transitionSec, easing });
+    framing.push([id, pose]);
+    rests.push([id, s]);
+  };
+
+  stop('k-open', p.open, p.home, hold(3.4), 0);
+  titles.push({
+    id: 'opening',
+    act: 0,
+    kind: 'opening',
+    lines: p.openTitle.lines,
+    x: p.openTitle.x,
+    y: p.openTitle.y,
+    size: p.openTitle.size,
+    rotationDeg: p.openTitle.deg,
+    stop: 'k-open',
+  });
+
+  const photoStop = (item: Item, box: Box, s: number, n: number, fav: Favorite) => {
+    const own = visited.get(item.node.id);
+    // The whole photo, never cropped: now close, now with room around it.
+    const close = [0.9, 0.8, 0.94, 0.84][n % 4] as number;
+    const zoom = Math.min((STAGE.height * close) / box.h, (STAGE.width * close) / box.w);
+    void fav;
+    stop(
+      `k-${item.node.id}`,
+      { x: box.x, y: box.y, zoom, rotationDeg: box.deg },
+      s,
+      hold(own?.holdSec ?? 3.4),
+      flight(Math.max((own?.transitionSec ?? 1.6) * 0.86, 1.25)),
+      { kind: 'node', nodeId: item.node.id },
+      own?.easing ?? 'gentle',
+    );
+  };
+
+  sets.forEach((set, i) => {
+    const fav = favs[i] as Favorite;
+    const spot = p.spots[i] as { x: number; y: number };
+    const s = p.rests[i] as number;
+    const id = `k-${set.part.chapter.id}`;
+    stopChapters.set(id, set.part.chapter.id);
+    const shown = [...set.heroes, ...set.company];
+    const byDate = new Map(set.part.prints.map((n, k) => [n.id, k]));
+    const lay = (item: Item, after: number) => {
+      const b = turned(
+        { x: item.x, y: item.y, w: 0, h: 0, deg: item.deg },
+        spot.x,
+        spot.y,
+        set.turn,
+      );
+      places.set(item.node.id, { x: b.x, y: b.y, scale: item.scale, rotationDeg: b.deg });
+      lands.push([item.node.id, { stop: id, after }]);
+    };
+    [...shown]
+      .sort((a, b) => (byDate.get(a.node.id) ?? 0) - (byDate.get(b.node.id) ?? 0))
+      .forEach((item, k) => {
+        lay(item, -1.05 + k * 0.2);
+      });
+    set.others.forEach((item, k) => {
+      lay(item, -1.5 + (k / Math.max(set.others.length, 1)) * 1.7);
+    });
+
+    const own = groupStop.get(set.part.chapter.groupId);
+    const view = viewOf(set.front, spot, set.turn, 0.9);
+    stop(
+      id,
+      view,
+      s,
+      hold(Math.min(own?.holdSec ?? 3.2, 2.3)),
+      flight(own?.transitionSec ?? 2.6),
+      undefined,
+      'gentle',
+    );
+    const t = turned(
+      { x: set.title.x, y: set.title.y, w: 0, h: 0, deg: 0 },
+      spot.x,
+      spot.y,
+      set.turn,
+    );
+    titles.push({
+      id: `title:${set.part.chapter.id}`,
+      act: actOf(i),
+      kind: 'part',
+      lines: [set.title.text],
+      ...(set.title.sub ? { sub: set.title.sub } : {}),
+      x: t.x,
+      y: t.y,
+      size: set.title.size,
+      rotationDeg: set.turn,
+      stop: id,
+    });
+    set.heroes.forEach((item, n) => {
+      photoStop(item, turned(photoBox(item, fav), spot.x, spot.y, set.turn), s, i + n, fav);
+      stopChapters.set(`k-${item.node.id}`, set.part.chapter.id);
+    });
+    // A part with many more photos: step back and see them all.
+    if (set.others.length >= 6) {
+      const all = `k-all-${set.part.chapter.id}`;
+      stop(all, viewOf(set.all, spot, set.turn, 0.94), s, hold(1.9), flight(1.7));
+      stopChapters.set(all, set.part.chapter.id);
+    }
+  });
+
+  // The last photo, then the finish.
+  const r = rng(story.seed, 'line');
+  const lastChapter = (told[told.length - 1] as Part).chapter;
+  const farRight = Math.max(
+    p.wordEnd + 900,
+    ...p.ground.boxes.slice(1).map((b) => boundsOf(b).maxX),
+  );
+  let endX = Math.max(p.wordEnd + 2250, farRight + 760);
+  const endY = END_Y * p.scale;
+  if (closing) {
+    closing.scale = 740 / 360;
+    closing.x = 0;
+    closing.y = 0;
+    closing.deg = -2.5;
+    const box = photoBox(closing, lastFav);
+    let x = p.wordEnd + 820;
+    const y = 180 * p.scale + CLEAR * p.scale + box.h / 2 + 90;
+    while (!p.ground.free([{ ...box, x: box.x + x, y: box.y + y }]) && x < p.wordEnd + 14000)
+      x += 120;
+    const at = { ...box, x: box.x + x, y: box.y + y };
+    p.ground.boxes.push(at);
+    places.set(closing.node.id, { x, y, scale: closing.scale, rotationDeg: closing.deg });
+    endX = Math.max(endX, x + box.w / 2 + 620);
+    lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after: -1.6 }]);
+  }
+  const wordStop = p.curves[p.curves.length - 1] as Cubic;
+  const tail = splineThrough([
+    { x: wordStop[4], y: wordStop[5], dir: p.word.endDir },
+    { x: endX, y: endY, dir: 0 },
+  ]);
+  const curves = [...p.curves, ...tail];
+  const course = layLine(p.start, curves, 12, 1260 * p.scale);
+  const lastAct = acts[acts.length - 1] as ActPlan;
+  lastAct.to = course.length;
+  if (closing) {
+    const box = p.ground.boxes[p.ground.boxes.length - 1] as Box;
+    const from = p.course.length;
+    let s = from + (course.length - from) * 0.4;
+    for (let q = from; q < course.length - 700; q += 40) {
+      if (course.at(q).x >= box.x) {
+        s = q;
+        break;
+      }
+      s = q;
+    }
+    photoStop(closing, box, s, 0, lastFav);
+    stopChapters.set(`k-${closing.node.id}`, lastChapter.id);
+    const holdLast = stops[stops.length - 1] as Stop;
+    holdLast.holdSec += 0.8;
+  }
+  stop(
+    'k-end',
+    {
+      x: endX - 370,
+      y: endY,
+      zoom: STAGE.width / (1780 * Math.max(1, p.scale * 0.9)),
+      rotationDeg: 5,
+    },
+    course.length,
+    hold(1.7),
+    flight(2.2),
+  );
+  stopChapters.set('k-end', lastChapter.id);
+
+  // Small drawings in the gaps beside each part, but never inside the letters.
+  p.ground.boxes.push({
+    x: p.wordEnd / 2,
+    y: (-X_HEIGHT * p.scale) / 2,
+    w: p.wordEnd,
+    h: X_HEIGHT * p.scale,
+    deg: 0,
+  });
+  const drawings: DrawingPlan[] = [];
+  sets.forEach((set, i) => {
+    const fav = favs[i] as Favorite;
+    drawings.push(
+      ...drawingsFor(
+        set,
+        p.spots[i] as { x: number; y: number },
+        fav,
+        actOf(i),
+        acts,
+        i,
+        p.ground,
+        r,
+      ),
+    );
+  });
+
+  // The years under the finished name, and the name itself when the line couldn't write it.
+  const soFar = unionBounds([
+    ...p.ground.boxes.slice(1).map(boundsOf),
+    { minX: p.leaves.x - 300, minY: -2350 * p.scale, maxX: endX + 200, maxY: 400 },
+  ]) as Bounds;
+  const middle = (soFar.minX + soFar.maxX) / 2;
+  let foot = soFar.maxY + 240;
+  // The last words stand on one ground, never across a seam.
+  const grounds = acts.map((a, act) => {
+    const from = Math.max(a.left ?? soFar.minX, soFar.minX);
+    const to = Math.min(a.right ?? soFar.maxX, soFar.maxX);
+    return { act, from, to, off: Math.max(from + 1850 - middle, middle - (to - 1850), 0) };
+  });
+  const own = grounds.reduce((a, b) => (b.off < a.off ? b : a));
+  const wordsAt =
+    own.to - own.from < 3700
+      ? (own.from + own.to) / 2
+      : clamp(middle, own.from + 1850, own.to - 1850);
+  const last = { act: own.act, x: wordsAt, rotationDeg: 0, stop: 'k-all' };
+  if (!p.written) {
+    titles.push({
+      ...last,
+      id: 'name',
+      kind: 'name',
+      lines: [revealWord(story)],
+      y: foot + 520,
+      size: 900,
+    });
+    foot += 1240;
+  }
+  const years = yearsOf(story);
+  if (years) {
+    const letters = years.length * ADVANCE[(favorites[own.act] as Favorite).titles.face] * 1.35;
+    const size = Math.min(520, Math.max((own.to - own.from) * 0.8, 1200) / letters);
+    titles.push({ ...last, id: 'years', kind: 'years', lines: [years], y: foot + 260, size });
+    foot += 620;
+  }
+
+  const content: Bounds = { ...soFar, maxY: foot };
+  const field: Bounds = {
+    minX: Math.min(content.minX - 420, p.leaves.x - 620),
+    maxX: endX - 250,
+    minY: content.minY - 420,
+    maxY: content.maxY + 320,
+  };
+  const lean: Lean = LEAN;
+  // Everything there is, by its own corners: the last view comes as close as it can.
+  const seenAtLast: [number, number][] = [
+    ...p.ground.boxes.slice(1).flatMap((b) => corners(b)),
+    [endX + 260, endY - 300 * p.scale],
+    [endX + 260, endY + 300 * p.scale],
+    [p.leaves.x - 160, p.leaves.y],
+    [last.x - 1500, foot],
+    [last.x + 1500, foot],
+  ];
+  for (let i = 0; i < course.points.length; i += 40) {
+    seenAtLast.push([course.points[i] as number, course.points[i + 1] as number]);
+  }
+  stop(
+    'k-all',
+    fitPoints(seenAtLast, STAGE, 0.94, 0, lean),
+    course.length,
+    hold(7.5),
+    flight(5),
+    undefined,
+    'drift',
+  );
+
+  // The keepsake's own copy of the box: every photo where the line put it.
+  const groups: Group[] = [
+    { id: 'root', parentId: null, transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } },
+    ...told.map(
+      (part): Group => ({
+        id: part.chapter.groupId,
+        parentId: 'root',
+        transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 },
+      }),
+    ),
+  ];
+  const kept = new Set(told.map((q) => q.chapter.id));
+  const nodes: Node[] = told.flatMap((part) =>
+    part.prints.flatMap((n): Node[] => {
+      const transform = places.get(n.id);
+      if (!transform) return [];
+      const { pinned: _onTheTable, ...print } = n;
+      const placed: Node = {
+        ...print,
+        groupId: part.chapter.groupId,
+        chapterId: part.chapter.id,
+        transform,
+      };
+      return [
+        placed.kind === 'video'
+          ? {
+              ...placed,
+              videoPart: moviePart(placed, assets.get(placed.assetId), theme.motion.moviePart),
+            }
+          : placed,
+      ];
+    }),
+  );
+  const laid: Project = {
+    ...story,
+    groups,
+    chapters: story.chapters.filter((c) => kept.has(c.id)),
+    nodes,
+    camera: { stops, ending: 'gentle_settle', endingSec: 0 },
+  };
+  void sizes;
+  const plan: LinePlan = {
+    favorites,
+    start: p.start,
+    curves,
+    marks: p.marks,
+    scale: p.scale,
+    ready: p.ready,
+    home: p.home,
+    acts,
+    follow: 3060 * p.scale ** 0.8,
+    lean: LEAN,
+    rests,
+    framing,
+    lands,
+    feet: feetOf(story, nodes),
+    titles,
+    drawings,
+    opening: { x: p.leaves.x, y: p.leaves.y, rotationDeg: p.leaves.deg + 90 },
+    finish: { x: endX, y: endY },
+    field,
+    endStop: 'k-end',
+    revealStop: 'k-all',
+    quiet,
+  };
+  return {
+    theme,
+    project: laid,
+    words: [],
+    bounds: unionBounds([content, ...[...placements(laid).values()].map(placementBounds)]),
+    stopChapters,
+    spelled: false,
+    line: plan,
+  };
+}
+
+/** A view of a set, turned with it. */
+function viewOf(b: Bounds, spot: { x: number; y: number }, turn: number, fill: number): Pose {
+  // Never closer than this: a part is seen with the line beside it.
+  const cx = (b.minX + b.maxX) / 2;
+  const cy = (b.minY + b.maxY) / 2;
+  const w = Math.max(b.maxX - b.minX, 1900);
+  const h = Math.max(b.maxY - b.minY, 1000);
+  const local = fitPose(
+    { minX: cx - w / 2, maxX: cx + w / 2, minY: cy - h / 2, maxY: cy + h / 2 },
+    STAGE,
+    fill,
+    0,
+    LEAN,
+  );
+  const a = (turn * Math.PI) / 180;
+  return {
+    x: spot.x + local.x * Math.cos(a) - local.y * Math.sin(a),
+    y: spot.y + local.x * Math.sin(a) + local.y * Math.cos(a),
+    zoom: local.zoom,
+    rotationDeg: turn - 1.5,
+  };
+}
+
+/** Two big drawings and a few little ones, in the free room around a part. */
+function drawingsFor(
+  set: PhotoSet,
+  spot: { x: number; y: number },
+  fav: Favorite,
+  act: number,
+  acts: readonly ActPlan[],
+  index: number,
+  ground: Ground,
+  r: Rng,
+): DrawingPlan[] {
+  const { big, small } = fav.drawings;
+  const wanted = [
+    { name: big[(index * 2) % big.length] as string, size: 480 },
+    { name: big[(index * 2 + 1) % big.length] as string, size: 420 },
+    { name: small[index % small.length] as string, size: 220 },
+    { name: small[(index + 1) % small.length] as string, size: 190 },
+    { name: small[(index + 2) % small.length] as string, size: 170 },
+  ];
+  const f = set.front;
+  const own = acts[act] as ActPlan;
+  const out: DrawingPlan[] = [];
+  wanted.forEach((want, k) => {
+    let best: Box | null = null;
+    let score = Number.POSITIVE_INFINITY;
+    for (const size of [want.size, want.size * 0.8, want.size * 0.62]) {
+      for (let n = 0; n < 90; n++) {
+        const x = r.range(f.minX - 720, f.maxX + 720);
+        const y = r.range(f.minY - 420, f.maxY + 420);
+        const b = turned(
+          { x, y, w: size * 0.9, h: size * 0.92, deg: r.range(-13, 13) },
+          spot.x,
+          spot.y,
+          set.turn,
+        );
+        // On its own favorite's ground.
+        if (own.left !== null && b.x - size * 0.6 < own.left) continue;
+        if (own.right !== null && b.x + size * 0.6 > own.right) continue;
+        // Close to the photos, and level with them rather than far above or below.
+        const dx = Math.max(Math.abs(x - (f.minX + f.maxX) / 2) - (f.maxX - f.minX) / 2, 0);
+        const cost = dx + Math.abs(y - (f.minY + f.maxY) / 2) * 0.45;
+        if (cost >= score || !ground.free([b], 46)) continue;
+        best = b;
+        score = cost;
+      }
+      if (best) {
+        out.push({
+          act,
+          name: want.name,
+          x: best.x,
+          y: best.y,
+          size,
+          rotationDeg: best.deg,
+          stop: `k-${set.part.chapter.id}`,
+          after: -0.75 + k * 0.22,
+        });
+        ground.boxes.push(best);
+        break;
+      }
+    }
+  });
+  return out;
+}
+
+/** The name and the age (or the year) under each photo. */
+function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
+  const assets = new Map(story.assets.map((a) => [a.id, a]));
+  const name = revealWord(story);
+  const born = story.meta.birthday;
+  return nodes.flatMap((n): LinePlan['feet'] => {
+    if (n.kind === 'note') return [];
+    const when = takenAt(assets.get(n.assetId) ?? { dateSource: 'unknown' })?.slice(0, 10);
+    if (!when) return [[n.id, { name, when: '' }]];
+    let age = -1;
+    if (born) {
+      age = Number(when.slice(0, 4)) - Number(born.slice(0, 4));
+      if (when.slice(5) < born.slice(5)) age -= 1;
+    }
+    // A photo from before they were born isn't of them: only its year goes under it.
+    if (born && age < 0) return [[n.id, { name: '', when: when.slice(0, 4) }]];
+    return [[n.id, { name, when: age >= 0 && age < 110 ? `Age ${age}` : when.slice(0, 4) }]];
+  });
+}

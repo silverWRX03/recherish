@@ -8,8 +8,12 @@ fix this page.
 
 Phase 1 (to 1.7) and all of Phase 1b, including its stretch milestone 1b.6 Remembrance (PR #4), are
 merged. 1.8 home movie prints, Phase 1's last milestone, is built and in review (PR #5). The Phase 2
-plan is written and waits for the owner's approval (`docs/phases/phase-2.md`). Next: the owner's feel
-check, with real photos and home movies, and the plan's approval.
+plan is written, was checked against the code and the running app on 2026-12-21, and waits for the owner's
+approval (`docs/phases/phase-2.md`). The owner watched the keepsake on 2026-12-21 and it did not look
+production-level to them. Phase 1c (`docs/phases/phase-1c.md`, approved the same day) answers that: one line,
+drawn by what they love, that turns out to have written their name. Its engine is built (1c.1 to 1c.5) and
+plays in the app; it is in review. After it: 1.9 "Ready for real photos" (proposed in
+`docs/phases/phase-1.md`), then the owner's feel check with real photos and home movies.
 
 ## Done
 
@@ -23,11 +27,13 @@ check, with real photos and home movies, and the plan's approval.
 | Look decisions for Remembrance | Decided #21 in `docs/decisions/README.md`; stills in `docs/design/look-check/` | Recorded |
 | 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | Branch `phase-1-home-movies`, PR #5 | In review. Locally: 147 unit tests and 24 browser tests pass |
 | Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
+| 1c.1 to 1c.5: the line that writes any name, places for photos and home movies, a way of moving for each favorite, hand-offs between parts, and "What they love" in the gear menu; Soccer, Basketball, Guitar and Just their name | Branch `phase-1c-favorites`, stacked on PR #6 | In review. Locally: 173 unit tests and 29 browser tests pass |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, branch `phase-2-plan` (stacked on PR #5) | Written 2026-12-21; awaiting approval. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 needs its plan approved.
+1c.6 (more favorites, up to about twelve) and 1c.7 (Celebration without a favorite raised to the same level).
+Phase 2 needs its plan approved.
 
 ## Waiting on the owner
 
@@ -49,16 +55,29 @@ Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 need
 
 ## The plan, in order
 
-1. Merge PR #5 (1.8 home movie prints) once CI passes.
-2. Owner's feel check with real photos and home movies; fix what it finds.
-3. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
+1. Merge PR #5 (1.8 home movie prints); its checks pass. Then PR #6, the Phase 2 plan.
+2. Phase 1c, a keepsake built around what they love (`docs/phases/phase-1c.md`): 1c.6 and 1c.7 are left.
+3. 1.9 "Ready for real photos" (`docs/phases/phase-1.md`), once the owner says yes: leave a photo out, turn
+   it, change the lid, throw a box away, Watch on the whole screen.
+4. Owner's feel check with real photos and home movies; fix what it finds.
+5. The owner approves `docs/phases/phase-2.md` (written 2026-12-21), or says what to change. Then
    build it, milestone 2.0 first, with a new prompt in `docs/prompts/next-session.md`.
-4. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
+6. Write `docs/phases/phase-0.md`, the TV test kit. `docs/phases/README.md` lists it as proposed, but the
    file doesn't exist yet. It settles T1 and T2 (which video files play on real TVs from a USB stick)
-   before Phase 4.
+   before Phase 4. It fits right after milestone 2.2, when we have our own FFmpeg to make the test videos.
+7. Start looking for CC0 songs alongside Phase 2 (TH5). Music arrives in Phase 3, and finding it takes
+   the longest.
 
 ## Rough edges we know about
 
+- Celebration with no favorite chosen does not look finished: photos in level rows on a mostly empty page,
+  small titles, and nothing about the person (the owner, 2026-12-21). 1c.7.
+- A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what
+  makes the finish the slowest part, are in `phase-1c.md`, "The hard parts". Try it on a plain laptop.
+- On the table nothing can be taken out or turned, the lid can't be changed after the box is made, and a
+  box can't be thrown away. Proposed as 1.9.
+- Photos and movies dated only by their file wait in "Not sure when" (fixed 2026-12-21; they used to land
+  in the newest chapter). A box made before the fix sorts itself again the next time photos are added.
 - A box saved before Phase 1b, with its table arranged into the spelled name, keeps that arrangement
   until it is rearranged. Only development boxes have this.
 - The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 1.5 MB, mostly the fonts written
@@ -71,6 +90,16 @@ Nothing: every approved milestone of Phase 1 and Phase 1b is built. Phase 2 need
   warning; splitting it can wait.
 
 ## Gotchas found while building
+
+- **To try a favorite quickly**, on the dev server: `?standins=60&movies=3&loves=soccer`, one for each part with
+  `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`.
+- **In a tilted world the browser keeps every layer at its full built size, however far away it is**, and past
+  about 512 MB it silently drops pieces: photos, titles and parts of the line go missing from the last view.
+  An inner `scale()` does not help. Photos are built smaller with CSS `zoom` and drawings with `sized()`
+  (`packages/keepsake/src/show/draw.ts`). `loves.spec.ts` fails if the last view of a big box grows past
+  80 megapixels.
+- **A `perspective` or `rotateY(0deg)` left on a still print makes extra full-size layers.** `Print.tsx` sets
+  them only while a print turns over.
 
 - **The dev server can cache a file it read halfway through being rewritten** and serve an empty module.
   The app then loads blank with "does not provide an export named …" in the console. Fix: touch the file

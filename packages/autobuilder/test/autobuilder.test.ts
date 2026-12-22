@@ -86,6 +86,38 @@ describe('buildStory', () => {
     expect(unsure.some((n) => inStops.has(n.id))).toBe(false);
   });
 
+  it('never sorts a print by the date of its file: an old scan waits with the undated', () => {
+    const p = boxWith(50, { birthday: '2008-05-12' });
+    // A baby photo scanned this week, and a tape converted last year: only their files are dated.
+    const scan: Asset = {
+      id: 'scan',
+      type: 'image',
+      path: 'media/originals/scan.jpg',
+      originalName: 'childhood scan.jpg',
+      width: 1200,
+      height: 900,
+      capturedAt: '2026-12-19T20:00:00.000Z',
+      dateSource: 'file_date',
+    };
+    const tape: Asset = {
+      ...scan,
+      id: 'tape',
+      type: 'video',
+      path: 'media/originals/tape.mp4',
+      originalName: 'tape 3.mp4',
+      durationSec: 40,
+      capturedAt: '2025-02-01T12:00:00.000Z',
+    };
+    const built = buildStory({ ...p, assets: [...p.assets, scan, tape] });
+    const unsure = built.nodes.filter((n) => n.groupId === 'g-unsure' && n.kind !== 'note');
+    expect(unsure.map((n) => n.id).sort()).toEqual([nodeId(scan), nodeId(tape)].sort());
+    expect(unsure.every((n) => n.chapterId === undefined)).toBe(true);
+    // Everything else is where it would be without them.
+    const alone = buildStory(p);
+    expect(built.chapters).toEqual(alone.chapters);
+    expect(storyOnly(built).nodes).toEqual(alone.nodes);
+  });
+
   it('keeps hand work: notes, turns, and prints placed by hand', () => {
     const p = buildStory(boxWith(60, { birthday: '2008-05-12' }));
     const target = p.nodes.find((n) => n.kind === 'photo');
@@ -292,6 +324,20 @@ describe('home movies', () => {
       built.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
     );
     for (const n of prints) expect(stopped.has(n.id)).toBe(true);
+  });
+
+  it('keeps the favorite chosen for a part of the life', () => {
+    const built = buildStory(withMovies());
+    const chosen = {
+      ...built,
+      theme: { ...built.theme, favoriteId: 'soccer' },
+      chapters: built.chapters.map((c, i) => (i === 1 ? { ...c, favoriteId: 'guitar' } : c)),
+    };
+    const again = buildStory(chosen);
+    expect(again.theme.favoriteId).toBe('soccer');
+    expect(again.chapters.map((c) => c.favoriteId)).toEqual(
+      chosen.chapters.map((c) => c.favoriteId),
+    );
   });
 
   it('keeps a part a person chose, and never chooses one itself', () => {

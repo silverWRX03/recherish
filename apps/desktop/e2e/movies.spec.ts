@@ -129,11 +129,15 @@ test('in Watch, a home movie keeps time with the story, with its own sound', asy
 test('Watch waits for a movie that is slow to arrive, then plays on', async ({ page }) => {
   const w = await watchWithMovies(page, true);
   await seek(page, w.start - 1);
+  // As on a slow PC, where one picture to the next takes long enough to step past the moment.
+  const cpu = await page.context().newCDPSession(page);
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 12 });
   await page.evaluate(() => window.__recherishWatch?.play());
   // The story reaches the movie and waits there, on the first moment of its part.
   await expect(page.locator('.watch')).toHaveAttribute('data-waiting', 'true', { timeout: 20_000 });
   const held = Number(await page.locator('.watch').getAttribute('data-t'));
-  expect(held).toBeLessThanOrEqual(w.start + 0.05);
+  expect(held).toBeCloseTo(w.start, 2);
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.waitForTimeout(1500);
   expect(Number(await page.locator('.watch').getAttribute('data-t'))).toBeCloseTo(held, 2);
 

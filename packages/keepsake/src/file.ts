@@ -6,7 +6,14 @@
  */
 import type { Bounds } from '@recherish/engine';
 import { type Asset, type Node, parseProject } from '@recherish/schema';
-import { type Keepsake, loadTheme, type Word } from '@recherish/themes';
+import {
+  type Favorite,
+  type Keepsake,
+  type LinePlan,
+  loadFavorite,
+  loadTheme,
+  type Word,
+} from '@recherish/themes';
 import { type Played, play } from './keepsake.ts';
 
 export const FILE_FORMAT = 1;
@@ -20,6 +27,8 @@ export interface KeepsakeFile {
     bounds: Bounds | null;
     stopChapters: [string, string][];
     spelled: boolean;
+    /** Drawn as one line by what they love: the whole plan of it, its sheets included. */
+    line?: LinePlan;
   };
   /**
    * A still picture for each home movie, by asset, shown on its print while the movie isn't shown.
@@ -68,6 +77,7 @@ export function toFile(
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
+      ...(keepsake.line ? { line: keepsake.line } : {}),
     },
     ...(stills.length ? { stills } : {}),
   };
@@ -101,6 +111,12 @@ export function openFile(data: unknown): Opened {
   if (!theme.ok) return { ok: false, problem: "This keepsake's look can't be used." };
   const project = parseProject(k.project);
   if (!project.ok) return { ok: false, problem: "This keepsake can't be opened." };
+  const favorites: Favorite[] = [];
+  for (const sheet of k.line?.favorites ?? []) {
+    const loaded = loadFavorite(sheet);
+    if (!loaded.ok) return { ok: false, problem: "This keepsake can't be opened." };
+    favorites.push(loaded.favorite);
+  }
   const keepsake: Keepsake = {
     theme: theme.theme,
     project: project.project,
@@ -108,6 +124,7 @@ export function openFile(data: unknown): Opened {
     bounds: k.bounds ?? null,
     stopChapters: new Map(k.stopChapters ?? []),
     spelled: Boolean(k.spelled),
+    ...(k.line ? { line: { ...k.line, favorites } } : {}),
   };
   const assets = new Map(keepsake.project.assets.map((a) => [a.id, a]));
   const stills = new Map(Array.isArray(file.stills) ? file.stills : []);

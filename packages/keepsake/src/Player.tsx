@@ -1,4 +1,4 @@
-import { moviesAt } from '@recherish/engine';
+import { holdForMovie } from '@recherish/engine';
 import type { Light } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
@@ -46,19 +46,16 @@ export function Player({
     if (el) movies.current.set(nodeId, el);
     else movies.current.delete(nodeId);
   }, []);
-  const ready = useCallback(
-    (at: number) => {
-      for (const [nodeId, want] of Object.entries(moviesAt(played.timeline.movies, at))) {
+  const holdAt = useCallback(
+    (from: number, to: number) =>
+      holdForMovie(played.timeline.movies, from, to, (nodeId, time) => {
         const el = movies.current.get(nodeId);
-        if (!want.playing || !el || !movieWaits(el, want.time)) continue;
-        return false;
-      }
-      return true;
-    },
+        return el !== undefined && movieWaits(el, time);
+      }),
     [played.timeline],
   );
 
-  const playback = usePlayback(played.timeline.duration, autoplay, ready);
+  const playback = usePlayback(played.timeline.duration, autoplay, holdAt);
   const { t, playing, waiting, ended, toggle, restart } = playback;
   const [chromeVisible, setChromeVisible] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

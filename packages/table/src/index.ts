@@ -1,5 +1,11 @@
 export { grainTexture } from './grain.ts';
-export { type Arrival, Print, type PrintMovie, type PrintProps } from './Print.tsx';
+export {
+  type Arrival,
+  Print,
+  type PrintFoot,
+  type PrintMovie,
+  type PrintProps,
+} from './Print.tsx';
 export {
   type Light,
   type Surface,

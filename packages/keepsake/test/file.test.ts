@@ -61,6 +61,26 @@ describe('the keepsake as a file', () => {
     expect(seekTo(again.timeline, 12.5)).toEqual(seekTo(watched.timeline, 12.5));
   });
 
+  it('carries what they love, and checks it again when it is opened', () => {
+    const b = box();
+    const loved: Project = { ...b, theme: { ...b.theme, favoriteId: 'soccer' } };
+    const { keepsake: drawn, timeline } = prepare(loved, theme);
+    expect(drawn.line?.favorites.map((f) => f.id)).toEqual(['soccer']);
+    const saved = JSON.parse(JSON.stringify(toFile(drawn, (a) => `media/${a.id}.jpg`)));
+    const opened = openFile(saved);
+    if (!opened.ok) throw new Error(opened.problem);
+    expect(opened.played.timeline.duration).toBe(timeline.duration);
+    for (const t of [0, 4.4, 30, timeline.duration * 0.7, timeline.duration]) {
+      expect(seekTo(opened.played.timeline, t)).toEqual(seekTo(timeline, t));
+    }
+    // Never our name, and nothing that isn't in the story.
+    expect(JSON.stringify(saved).toLowerCase()).not.toContain('recherish');
+    expect(JSON.stringify(saved)).not.toContain('Kept between us.');
+
+    saved.keepsake.line.favorites[0].colors = ['javascript:alert(1)'];
+    expect(openFile(saved).ok).toBe(false);
+  });
+
   it('carries only what the story shows', () => {
     const text = JSON.stringify(file);
     expect(text).toContain('Said out loud.');

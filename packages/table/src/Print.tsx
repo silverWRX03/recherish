@@ -27,6 +27,14 @@ export interface PrintMovie {
   onElement?: ((nodeId: string, el: HTMLVideoElement | null) => void) | undefined;
 }
 
+export interface PrintFoot {
+  frame: 'card' | 'instant';
+  height: number;
+  name: string;
+  /** The age or the year; empty when nobody knows. */
+  when: string;
+}
+
 export interface PrintProps {
   node: Node;
   placement: Placement;
@@ -43,6 +51,8 @@ export interface PrintProps {
   arrival: Arrival | undefined;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
+  /** In a keepsake built around a favorite: the strip under the picture, such as a player card's. */
+  foot?: PrintFoot | undefined;
   onBackChange?: (nodeId: string, back: Back) => void;
   onTurn?: (nodeId: string) => void;
 }
@@ -78,6 +88,7 @@ function PrintImpl(props: PrintProps) {
     // Lifted prints come up; chapter cards are never buried under a pile.
     zIndex: dragging || lift > 0.01 ? 10 : node.kind === 'note' ? 4 : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
+    ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
   };
 
   const cls = [
@@ -87,6 +98,7 @@ function PrintImpl(props: PrintProps) {
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
     props.movie ? 'print--playing' : '',
+    props.foot ? `print--framed print--${props.foot.frame}` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -94,7 +106,14 @@ function PrintImpl(props: PrintProps) {
   return (
     <div className={cls} style={style} data-node-id={node.id}>
       <div className="print-lift">
-        <div className="print-card" style={{ transform: `rotateY(${flip * 180}deg)` }}>
+        <div
+          className="print-card"
+          style={
+            animate || flip > 0
+              ? { transform: `perspective(1800px) rotateY(${flip * 180}deg)` }
+              : undefined
+          }
+        >
           <div className="print-face print-front" style={flip < 0.5 ? undefined : HIDDEN_FACE}>
             {node.kind === 'note' ? (
               <NoteFace node={node} title={props.title} subtitle={props.subtitle} />
@@ -113,6 +132,12 @@ function PrintImpl(props: PrintProps) {
                 ) : null}
               </PhotoFace>
             )}
+            {props.foot ? (
+              <div className="print-foot">
+                <span className="print-name">{props.foot.name}</span>
+                <span className="print-when">{props.foot.when}</span>
+              </div>
+            ) : null}
           </div>
           {/* A home movie stays face up: it has its own sound to tell. */}
           {node.kind === 'photo' && (

@@ -1,7 +1,8 @@
 /**
  * When was a photo taken, or a home movie filmed? The cascade (spec, Stage 2): the camera's own
- * record, then the file name, then the file's date. Phase 2 adds the date tray for those that still
- * have none.
+ * record, then the file name. Failing both, the file's own date is noted but never sorts anything
+ * (`takenAt` in the schema package): the print waits in "Not sure when". The date tray for those comes
+ * in Phase 2.5.
  */
 
 import type { DateSource } from '@recherish/schema';

@@ -158,7 +158,6 @@
   inset: 0;
   transform: translateY(calc(var(--lift) * -6px)) scale(calc(1 + var(--lift) * 0.035));
   transform-origin: 50% 50%;
-  perspective: 1800px;
 }
 
 .print--animate .print-lift {

@@ -1,0 +1,350 @@
+import {
+  fromPicture,
+  lensFor,
+  type Placement,
+  placements as placeAll,
+  STAGE,
+  seekTo,
+  toPicture,
+} from '@recherish/engine';
+import type { Node } from '@recherish/schema';
+import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
+import { type Favorite, footOf } from '@recherish/themes';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
+import { builtSmaller, overshoot } from './draw.ts';
+import { Scene, stopMoments } from './scene.ts';
+import './show.css';
+
+/** One photo, home movie or note, and when and how it comes down. */
+interface Shown {
+  node: Node;
+  place: Placement;
+  /** The same print at the middle of its own layer: it never changes, so React never redraws it. */
+  still: Placement;
+  land: number;
+  how: Favorite['prints']['lands'];
+  /** Which side it comes in from. */
+  side: number;
+  foot: PrintFoot | undefined;
+  /** Half its corner-to-corner length, strip and shadow included. */
+  reach: number;
+  act: number;
+}
+
+/** Seconds a photo takes to come to rest. */
+const LAND_SEC = { dealt: 0.62, dropped: 0.8, set: 0.9 } as const;
+/** Photos are fetched this long before they are seen. */
+const AHEAD_SEC = 4;
+
+/**
+ * A keepsake drawn as one line by what they love (Decided #23): the scene draws the world and React
+ * draws the photos and home movies on it, both from the same `t`.
+ */
+export function LineShow({
+  played,
+  t,
+  running = false,
+  srcFor,
+  movieFor,
+  onMovieElement,
+  mediaVersion,
+}: KeepsakeViewProps) {
+  const { keepsake, timeline } = played;
+  const plan = keepsake.line as NonNullable<typeof keepsake.line>;
+  const root = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  const over = useRef<HTMLDivElement>(null);
+  const light = useRef<HTMLDivElement>(null);
+  const air = useRef<SVGSVGElement>(null);
+  const scene = useRef<Scene | null>(null);
+  const [size, setSize] = useState({ width: STAGE.width, height: STAGE.height });
+
+  useLayoutEffect(() => {
+    const el = root.current as HTMLDivElement;
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
+  const shown = useMemo((): Shown[] => {
+    const places = placeAll(keepsake.project);
+    const { arrives } = stopMoments(keepsake, timeline);
+    const lands = new Map(plan.lands);
+    const feet = new Map(plan.feet);
+    return keepsake.project.nodes.flatMap((node, i): Shown[] => {
+      const place = places.get(node.id);
+      if (!place) return [];
+      const land = lands.get(node.id);
+      let act = 0;
+      plan.acts.forEach((a, k) => {
+        if (a.left !== null && place.x >= a.left) act = k;
+      });
+      const fav = plan.favorites[
+        (plan.acts[act] as (typeof plan.acts)[number]).favorite
+      ] as Favorite;
+      const words = feet.get(node.id);
+      const { frame } = fav.prints;
+      const height = node.kind === 'note' ? 0 : footOf(fav, place.base);
+      return [
+        {
+          node,
+          place,
+          still: { ...place, x: 0, y: 0, scale: 1, rotationDeg: 0 },
+          land: land ? (arrives.get(land.stop) ?? 0) + land.after : 0,
+          how: fav.prints.lands,
+          side: i % 2 ? 1 : -1,
+          foot: words && frame !== 'plain' && height > 0 ? { frame, height, ...words } : undefined,
+          reach:
+            (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
+          act,
+        },
+      ];
+    });
+  }, [keepsake, timeline, plan]);
+
+  useLayoutEffect(() => {
+    const made = new Scene(
+      {
+        under: under.current as HTMLDivElement,
+        over: over.current as HTMLDivElement,
+        light: light.current as HTMLDivElement,
+        air: air.current as SVGSVGElement,
+      },
+      keepsake,
+      timeline,
+      shown.map((q) => ({ x: q.place.x, y: q.place.y, r: q.reach })),
+    );
+    scene.current = made;
+    return () => {
+      made.dispose();
+      (light.current as HTMLDivElement | null)?.replaceChildren();
+      (air.current as SVGSVGElement | null)?.replaceChildren();
+      scene.current = null;
+    };
+  }, [keepsake, timeline, shown]);
+
+  // The picture is framed for a TV and fills whatever window it is given.
+  const fit = Math.min(size.width / STAGE.width, size.height / STAGE.height);
+  const frame = seekTo(timeline, t);
+  const { camera } = frame;
+  const zoom = camera.zoom * fit;
+  const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
+  const seen = { ...lens, distance: lens.distance * fit };
+
+  // What the window can see of the world, and a little more.
+  const hw = size.width / 2;
+  const hh = size.height / 2;
+  const edge = [
+    [-hw, -hh],
+    [hw, -hh],
+    [-hw, hh],
+    [hw, hh],
+  ].map(([x, y]) => fromPicture(camera, zoom, seen, x as number, y as number));
+  const view = {
+    minX: Math.min(...edge.map((q) => q.x)),
+    maxX: Math.max(...edge.map((q) => q.x)),
+    minY: Math.min(...edge.map((q) => q.y)),
+    maxY: Math.max(...edge.map((q) => q.y)),
+  };
+  const nearest = Math.max(
+    ...[-hw, hw].map((x) => {
+      const p = fromPicture(camera, zoom, seen, x, hh);
+      return toPicture(camera, zoom, seen, p.x, p.y).scale;
+    }),
+  );
+
+  useLayoutEffect(() => {
+    scene.current?.draw({ t, camera, lens, runner: frame.runner, size: zoom * nearest });
+  });
+
+  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
+  /** The photo the camera is on its way to: fetched sharp before it gets there. */
+  const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
+  const coming =
+    next?.kind === 'hold' && next.start - t < AHEAD_SEC && next.nodeId ? next.nodeId : undefined;
+
+  const movieOf = (n: Node): PrintMovie | undefined => {
+    const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
+    if (n.kind !== 'video' || !want || !movieFor) return undefined;
+    const src = movieFor(n.assetId);
+    if (src === null) return undefined;
+    return {
+      src,
+      follow: { time: want.time, playing: want.playing && running },
+      onElement: onMovieElement,
+    };
+  };
+
+  return (
+    <div
+      ref={root}
+      className="keepsake show"
+      data-look={keepsake.theme.id}
+      data-chapter={frame.chapter}
+      data-act={frame.runner?.act ?? 0}
+      data-surface={plan.favorites[frame.runner?.act ?? 0]?.ground.surface}
+      data-zoom={zoom.toFixed(4)}
+      style={{ perspective: `${seen.distance}px` }}
+    >
+      <div
+        className="show-world"
+        style={{
+          transform: `translate(${hw}px,${hh}px) rotateX(${lens.tiltDeg.toFixed(3)}deg) rotate(${(-camera.rotationDeg).toFixed(3)}deg) scale(${zoom.toFixed(5)}) translate(${(-camera.x).toFixed(2)}px,${(-camera.y).toFixed(2)}px)`,
+        }}
+      >
+        <div ref={under} />
+        <div className="show-prints">
+          {shown.map((q) => {
+            const { place, node } = q;
+            const inView =
+              place.x + q.reach > view.minX &&
+              place.x - q.reach < view.maxX &&
+              place.y + q.reach > view.minY &&
+              place.y - q.reach < view.maxY;
+            if (t < q.land - AHEAD_SEC || (!inView && node.id !== coming)) return null;
+            const near = toPicture(camera, zoom, seen, place.x, place.y).scale;
+            const long = Math.max(place.base.width, place.base.height) * place.scale;
+            const onScreen = long * zoom * near * dpr;
+            const wanted =
+              node.id === coming ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
+            const state = frame.nodes[node.id];
+            const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
+            const landing = comeDown(q, k);
+            // Built at the size it is seen: sharp up close, small when the whole world is in view.
+            const smaller = builtSmaller(place.scale * zoom * near, 0.5);
+            const fav = plan.favorites[
+              (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
+            ] as Favorite;
+            const lift = state?.lift ?? 0;
+            const movie = movieOf(node);
+            return (
+              <ShownPrint
+                key={node.id}
+                q={q}
+                paper={fav.prints}
+                transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
+                opacity={landing.opacity}
+                raised={lift > 0.01}
+                smaller={smaller}
+                src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}
+                lift={Math.max(lift, landing.lift)}
+                flip={state?.flip ?? 0}
+                movie={movie}
+              />
+            );
+          })}
+        </div>
+        <div ref={over} />
+      </div>
+      <div ref={light} className="show-lights" />
+      <svg
+        ref={air}
+        className="show-air"
+        viewBox={`0 0 ${STAGE.width} ${STAGE.height}`}
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+      />
+      <div className="show-horizon" style={{ opacity: frame.light }} />
+      <span hidden data-media-version={mediaVersion} />
+    </div>
+  );
+}
+
+/** One print on the world. While nothing about it changes, it isn't built again. */
+const ShownPrint = memo(function ShownPrint({
+  q,
+  paper,
+  transform,
+  opacity,
+  raised,
+  smaller,
+  src,
+  lift,
+  flip,
+  movie,
+}: {
+  q: Shown;
+  paper: Favorite['prints'];
+  transform: string;
+  opacity: number;
+  raised: boolean;
+  smaller: number;
+  src: string | undefined;
+  lift: number;
+  flip: number;
+  movie: PrintMovie | undefined;
+}) {
+  return (
+    <div
+      className="show-print"
+      style={{
+        transform,
+        opacity,
+        visibility: opacity > 0 ? 'visible' : 'hidden',
+        zIndex: raised ? 2 : undefined,
+        ['--card' as string]: paper.paper,
+        ['--card-ink' as string]: paper.ink,
+        ['--strip' as string]: paper.strip?.[0],
+        ['--strip-end' as string]: paper.strip?.[1],
+      }}
+    >
+      <div className="show-built" style={{ zoom: 1 / smaller }}>
+        <Print
+          node={q.node}
+          placement={q.still}
+          src={src}
+          lift={lift}
+          flip={flip}
+          animate={false}
+          editable={false}
+          dragging={false}
+          arrival={undefined}
+          movie={movie}
+          foot={q.foot}
+        />
+      </div>
+    </div>
+  );
+});
+
+/** How far a photo still is from its place, `k` of the way through coming down. */
+function comeDown(q: Shown, k: number) {
+  if (k <= 0) return { x: 0, y: 0, turn: 0, scale: 1, opacity: 0, lift: 0 };
+  if (k >= 1) return { x: 0, y: 0, turn: 0, scale: 1, opacity: 1, lift: 0 };
+  const ease = 1 - (1 - k) ** 3;
+  const left = 1 - ease;
+  const opacity = Math.min(1, k * 3.2);
+  if (q.how === 'dealt') {
+    return {
+      x: q.side * left * 430,
+      y: -left * 260,
+      turn: q.side * left * 26,
+      scale: 1 + left * 0.42,
+      opacity,
+      lift: left,
+    };
+  }
+  if (q.how === 'dropped') {
+    // It lands, bounces once, and lies still.
+    const fall = k < 0.45 ? 1 - (k / 0.45) ** 2 : Math.sin(((k - 0.45) / 0.55) * Math.PI) * 0.16;
+    return {
+      x: 0,
+      y: -fall * 210,
+      turn: q.side * fall * 11,
+      scale: 1 + fall * 0.6,
+      opacity,
+      lift: Math.min(1, fall * 1.4),
+    };
+  }
+  return {
+    x: 0,
+    y: -left * 60,
+    turn: q.side * left * 5,
+    scale: 1 + (1 - overshoot(k) * 0.4 - ease * 0.6) * 0.3,
+    opacity: Math.min(1, k * 2),
+    lift: left,
+  };
+}

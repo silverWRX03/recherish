@@ -1,0 +1,230 @@
+{
+  "format": 0,
+  "id": "pencil",
+  "name": "Just their name",
+  "version": "1",
+  "description": "A pencil writes their name in one line across a big sheet of paper, with little drawings along the way. For anyone, whatever they love.",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  },
+  "colors": ["#d9694a", "#f1b833", "#3f7f8c", "#f7ead2", "#86a35b"],
+  "ground": {
+    "surface": "paper",
+    "colors": ["#f6efe1", "#e9dfcb"],
+    "around": "open",
+    "light": "day"
+  },
+  "line": {
+    "strokes": [
+      {
+        "color": "#2b3a5e1f",
+        "width": 92
+      },
+      {
+        "color": "#33497c",
+        "width": 74,
+        "texture": "chalk"
+      }
+    ]
+  },
+  "runner": {
+    "size": 520,
+    "scuff": [],
+    "shape": {
+      "kind": "thing",
+      "picture": "pencil",
+      "turns": "leans",
+      "tip": [0, 0],
+      "lean": 34
+    }
+  },
+  "move": {
+    "pace": 1950,
+    "strike": 0.1,
+    "beat": 2.4,
+    "sway": 0.6,
+    "hop": {
+      "height": 0,
+      "length": 0,
+      "fade": 0
+    },
+    "rise": 1.4
+  },
+  "prints": {
+    "frame": "plain",
+    "paper": "#fdfaf3",
+    "ink": "#5a4636",
+    "lands": "set"
+  },
+  "titles": {
+    "face": "hand",
+    "color": "#2b2622",
+    "accent": "#b85d3b",
+    "shadow": "#00000000"
+  },
+  "pictures": {
+    "pencil": {
+      "box": [-40, -520, 80, 526],
+      "blends": {
+        "side": {
+          "kind": "across",
+          "stops": [
+            [0, "#c8892a"],
+            [0.32, "#f4bd4f"],
+            [0.36, "#ffd36e"],
+            [0.66, "#f0b440"],
+            [1, "#b87820"]
+          ]
+        },
+        "wood": {
+          "kind": "across",
+          "stops": [[0, "#d9b083"], [0.5, "#f3d6ae"], [1, "#c89a6a"]]
+        },
+        "tin": {
+          "kind": "across",
+          "stops": [[0, "#8d8a86"], [0.4, "#eceae6"], [1, "#7f7b77"]]
+        },
+        "rubber": {
+          "kind": "across",
+          "stops": [[0, "#c56a63"], [0.4, "#ef9c92"], [1, "#b85a55"]]
+        }
+      },
+      "shapes": [
+        {
+          "d": "M-24,-92 L-24,-430 L24,-430 L24,-92 L0,0 Z",
+          "fill": "wood"
+        },
+        {
+          "d": "M-24,-94 L-24,-430 L24,-430 L24,-94 C16,-84 10,-84 8,-94 C4,-84 -4,-84 -8,-94 C-12,-84 -18,-84 -24,-94 Z",
+          "fill": "side"
+        },
+        {
+          "d": "M-8,-30 L0,0 L8,-30 C4,-34 -4,-34 -8,-30 Z",
+          "fill": "#2b2b33"
+        },
+        {
+          "d": "M-24,-430 L24,-430 L24,-472 L-24,-472 Z",
+          "fill": "tin"
+        },
+        {
+          "d": "M-24,-440 L24,-440 M-24,-452 L24,-452",
+          "stroke": "#6f6b67",
+          "width": 3
+        },
+        {
+          "d": "M-23,-472 L23,-472 L23,-500 C20,-514 -20,-514 -23,-500 Z",
+          "fill": "rubber"
+        }
+      ]
+    }
+  },
+  "drawings": {
+    "big": ["house", "kite", "sun", "cake", "plane"],
+    "small": ["heart", "star", "spiral"],
+    "color": "#c0674a",
+    "weight": 13,
+    "set": {
+      "house": {
+        "strokes": [
+          "M52,196 L200,66 L348,196",
+          "M88,168 L88,342 L312,342 L312,168",
+          "M170,342 L170,246 L230,246 L230,342",
+          "M250,96 L250,62 L286,62 L286,128",
+          "M118,214 L150,214 L150,250 L118,250 Z M250,214 L282,214 L282,250 L250,250 Z"
+        ]
+      },
+      "kite": {
+        "strokes": [
+          "M196,40 L312,164 L186,292 L96,150 Z",
+          "M196,40 L186,292 M96,150 L312,164",
+          "M186,292 C230,312 150,336 196,356 C236,372 180,384 210,396"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [200, 390],
+          "amount": 6,
+          "beats": 4
+        },
+        "color": "#3f7f8c"
+      },
+      "sun": {
+        "strokes": [
+          "M200,126 a74,74 0 1 1 -1,0",
+          "M200,40 L200,86 M200,314 L200,360 M40,200 L86,200 M314,200 L360,200 M87,87 L119,119 M281,281 L313,313 M313,87 L281,119 M119,281 L87,313"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [200, 200],
+          "amount": 10,
+          "beats": 8
+        },
+        "color": "#d99a2b"
+      },
+      "cake": {
+        "strokes": [
+          "M78,220 L322,220 L322,340 L78,340 Z",
+          "M78,252 C108,286 138,286 160,252 C188,286 214,286 240,252 C266,286 296,286 322,252",
+          "M126,152 L274,152 L274,220 L126,220 Z",
+          "M200,152 L200,104",
+          "M200,104 C176,84 196,60 202,44 C212,64 224,84 200,104 Z"
+        ]
+      },
+      "plane": {
+        "strokes": ["M32,206 L366,64 L252,330 L176,250 Z", "M366,64 L176,250 L180,340 L214,290"],
+        "alive": {
+          "kind": "float",
+          "about": [200, 200],
+          "amount": 14,
+          "beats": 6
+        },
+        "color": "#3f7f8c"
+      },
+      "heart": {
+        "strokes": [
+          "M200,346 C60,250 30,170 66,108 C102,52 176,66 200,136 C224,66 298,52 334,108 C370,170 340,250 200,346 Z"
+        ],
+        "alive": {
+          "kind": "throb",
+          "about": [200, 210],
+          "amount": 4,
+          "beats": 2
+        }
+      },
+      "star": {
+        "strokes": [
+          "M200,40 L243,152 L362,158 L269,233 L301,348 L200,282 L99,348 L131,233 L38,158 L157,152 Z"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [200, 200],
+          "amount": 9,
+          "beats": 6
+        },
+        "color": "#d99a2b"
+      },
+      "spiral": {
+        "strokes": [
+          "M206,206 C230,186 246,226 212,238 C166,250 142,196 176,160 C222,116 300,160 286,232 C268,320 146,320 108,240 C76,160 128,76 216,74"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [200, 200],
+          "amount": 8,
+          "beats": 6
+        }
+      }
+    }
+  },
+  "opening": {
+    "words": ["{Years} years", "of you"],
+    "plain": ["All about", "you"],
+    "heading": 0
+  },
+  "finish": {
+    "kind": "none",
+    "color": "#2f4270",
+    "air": "none",
+    "confetti": true
+  }
+}

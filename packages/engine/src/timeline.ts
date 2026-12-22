@@ -1,6 +1,24 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
-import { type FlyPath, fitPose, flyPath, MAX_TILT_DEG, printPose, STAGE } from './camera.ts';
+import {
+  type FlyPath,
+  fitPose,
+  flyPath,
+  type Lean,
+  MAX_TILT_DEG,
+  printPose,
+  STAGE,
+} from './camera.ts';
 import { type Easing, easingFor } from './easing.ts';
+import {
+  actAt,
+  type Leg,
+  type LineAct,
+  type LineTrack,
+  planLegs,
+  type RunnerState,
+  runnerAt,
+  withRunner,
+} from './line.ts';
 import { clamp, smoothstep } from './math.ts';
 import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
 import {
@@ -30,6 +48,8 @@ export interface Frame {
   light: number;
   /** Home movies shown at this moment, by print: which moment of the movie, and whether it plays. */
   movies: Readonly<Record<string, MovieState>>;
+  /** Where the line's runner is, in a keepsake drawn as one line. */
+  runner?: RunnerState;
   ended: boolean;
 }
 
@@ -62,6 +82,8 @@ type MoveSeg = {
   toNode?: string;
   chapter: number;
   light: boolean;
+  /** The camera goes with the line's runner on the way. */
+  follows?: boolean;
 };
 type Segment = HoldSeg | MoveSeg;
 
@@ -78,6 +100,8 @@ export interface Timeline {
   chapterTimes: readonly number[];
   /** When each home movie plays, and which part of it, in story order. */
   movies: readonly MovieWindow[];
+  /** One line through the story: its course, and every leg the runner travels, in order. */
+  line?: { track: LineTrack; legs: readonly Leg[]; home: number };
 }
 
 /** Sideways speed cap (T7): perceived motion per second. Faster moves judder on TVs at 30 fps. */
@@ -95,7 +119,11 @@ const OPENING_SEC = 2.5;
 
 export interface CompileOptions {
   /** How the world is seen: how far the camera leans back when far away (see `lensFor`). */
-  maxTiltDeg?: number;
+  maxTiltDeg?: Lean;
+  /** Views the layout framed itself for stops that point at a print. */
+  framing?: ReadonlyMap<string, Pose>;
+  /** One line through the story, drawn as the camera goes (Decided #23). */
+  line?: LineTrack;
   /**
    * Everything else in the world that the whole view must take in, such as words lettered on a
    * page. The prints are always taken in.
@@ -168,6 +196,8 @@ export function compile(
   };
 
   const poseFor = (s: Stop): Pose => {
+    const framed = options.framing?.get(s.id);
+    if (framed) return framed;
     const t = s.target;
     if (t.kind === 'pose') return t.pose;
     if (t.kind === 'overview') return overview;
@@ -223,10 +253,21 @@ export function compile(
     chapter = chapterOf(v.stop, chapter);
     chapters.push(chapter);
   }
+  // How far along the line the runner waits at each view, and how high the camera rises there.
+  const track = options.line;
+  const rest: number[] = [];
+  for (const v of views) {
+    const own = track?.rests.get(v.stop.id);
+    rest.push(Math.max(own ?? 0, rest[rest.length - 1] ?? 0));
+  }
   const flights: FlyPath[] = [];
   for (let i = 1; i < views.length; i++) {
-    flights.push(flyPath((views[i - 1] as View).pose, (views[i] as View).pose, stage));
+    const rho = track
+      ? (track.acts[actAt(track.acts, rest[i] as number)] as LineAct).feel.rise
+      : undefined;
+    flights.push(flyPath((views[i - 1] as View).pose, (views[i] as View).pose, stage, rho));
   }
+  const legs: Leg[] = [];
   const last = views[views.length - 1] as View;
   const endingSec = project.camera.endingSec;
   let ending: { path: FlyPath; ease: Easing; light: boolean } | null = null;
@@ -277,7 +318,21 @@ export function compile(
       const leave = outOf(i - 1) as Drift;
       const arrive = into(i) as Drift;
       const middle = Math.max(1 - leave.share - arrive.share, 1e-6);
-      const dur = Math.max(v.stop.transitionSec, (path.length * middle) / MAX_PATH_SPEED, 0.1);
+      const run =
+        track && (rest[i] as number) > (rest[i - 1] as number) + 1
+          ? planLegs(track, rest[i - 1] as number, rest[i] as number)
+          : undefined;
+      // A journey along the line takes as long as the runner needs; any other, what the stop asks.
+      const dur = Math.max(
+        run ? run.dur : v.stop.transitionSec,
+        (path.length * middle) / MAX_PATH_SPEED,
+        0.1,
+      );
+      if (run) {
+        // Whatever time is left over is spent before setting off.
+        const spare = (dur - run.dur) / 2;
+        for (const l of run.legs) legs.push({ ...l, start: t + spare + l.start });
+      }
       segments.push({
         kind: 'move',
         start: t,
@@ -294,6 +349,7 @@ export function compile(
         toNode: v.nodeId,
         chapter: chapters[i] as number,
         light: false,
+        ...(run ? { follows: true } : {}),
       });
       t += dur;
     }
@@ -362,7 +418,15 @@ export function compile(
       shownTo: after ? after.start + after.dur : seg.start + seg.dur,
     });
   });
-  return { duration: t, stage, segments, stopTimes, chapterTimes, movies };
+  return {
+    duration: t,
+    stage,
+    segments,
+    stopTimes,
+    chapterTimes,
+    movies,
+    ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
+  };
 }
 
 type View = { stop: Stop; pose: Pose; nodeId: string | undefined; hold: number };
@@ -421,6 +485,8 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     };
   }
   const movies = moviesAt(timeline.movies, t);
+  const line = timeline.line;
+  const runner = line ? { runner: runnerAt(line.legs, line.track.acts, t, line.home) } : undefined;
 
   const local = seg.dur > 0 ? clamp((t - seg.start) / seg.dur, 0, 1) : 1;
 
@@ -445,12 +511,25 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       chapter: seg.chapter,
       light: 0,
       movies,
+      ...runner,
       ended: t >= timeline.duration,
     };
   }
 
   const e = seg.from + (1 - seg.from - seg.to) * seg.ease(local);
-  const camera = seg.path.at(e);
+  let camera = seg.path.at(e);
+  if (seg.kind === 'move' && seg.follows && line && runner) {
+    const since = t - seg.start;
+    camera = withRunner(
+      camera,
+      line.track,
+      runner.runner,
+      t,
+      since,
+      seg.dur - since,
+      timeline.stage,
+    );
+  }
   if (seg.fromNode !== undefined) {
     const lift = 1 - smoothstep(0, 0.35, local);
     if (lift > 0) nodes[seg.fromNode] = { lift, flip: 0 };
@@ -467,6 +546,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     chapter: seg.chapter,
     light,
     movies,
+    ...runner,
     ended: t >= timeline.duration,
   };
 }

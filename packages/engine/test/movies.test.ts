@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compile,
   defaultPart,
+  holdForMovie,
   MOVIE_PART_SEC,
   moviePart,
   moviesAt,
@@ -201,5 +202,41 @@ describe('a home movie in Watch', () => {
     const windows = compile(withMovie({ durationSec: 60 })).movies;
     expect(moviesAt(windows, -1)).toEqual({});
     expect(moviesAt([], 5)).toEqual({});
+  });
+});
+
+describe('holdForMovie', () => {
+  const windows = [
+    { nodeId: 'a', assetId: 'a', start: 10, end: 16, from: 2, to: 8, shownFrom: 8, shownTo: 18 },
+    { nodeId: 'b', assetId: 'b', start: 30, end: 36, from: 0, to: 6, shownFrom: 28, shownTo: 38 },
+  ];
+  const slow = () => true;
+
+  it('holds on the very moment a movie begins, however long the step', () => {
+    expect(holdForMovie(windows, 9.98, 10.01, slow)).toBe(10);
+    expect(holdForMovie(windows, 9.2, 10.9, slow)).toBe(10);
+    expect(holdForMovie(windows, 10, 10.02, slow)).toBe(10);
+    expect(holdForMovie(windows, 9, 31, slow)).toBe(10);
+  });
+
+  it('lets the story go on before, between and after movies', () => {
+    expect(holdForMovie(windows, 9, 9.99, slow)).toBeNull();
+    expect(holdForMovie(windows, 16, 16.1, slow)).toBeNull();
+    expect(holdForMovie([], 0, 100, slow)).toBeNull();
+  });
+
+  it('holds only for a movie that is not ready, and asks about the moment itself', () => {
+    const asked: [string, number][] = [];
+    const ready = (nodeId: string, time: number) => {
+      asked.push([nodeId, time]);
+      return false;
+    };
+    expect(holdForMovie(windows, 9.9, 10.1, ready)).toBeNull();
+    expect(holdForMovie(windows, 13, 13.1, ready)).toBeNull();
+    expect(asked).toEqual([
+      ['a', 2],
+      ['a', 5],
+    ]);
+    expect(holdForMovie(windows, 9, 31, (id) => id === 'b')).toBe(30);
   });
 });
