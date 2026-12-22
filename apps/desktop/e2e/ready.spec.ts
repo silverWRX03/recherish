@@ -332,11 +332,33 @@ test('a sideways photo is turned, and is turned the same way in Watch', async ({
   expect(turned).toContain('rotate(90deg)');
 });
 
+test('a photo they love is shown longer', async ({ page }) => {
+  await openStandInBox(page, 40);
+  const id = await pickUp(page, 4);
+  const longer = tool(page, 'Show longer');
+  await expect(longer).toHaveAttribute('aria-pressed', 'false');
+  await longer.click();
+  await expect(longer).toHaveAttribute('aria-pressed', 'true');
+  const stops = async () =>
+    (await saved(page)).camera.stops.filter(
+      (s) => s.target.kind === 'node' && s.target.nodeId === id,
+    );
+  await expect.poll(async () => (await stops())[0]?.holdSec).toBeGreaterThan(5);
+  // Once more, and it is like the others again. It never leaves the hand.
+  await longer.click();
+  await expect(longer).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => 'picked' in (await nodeOf(page, id))).toBe(false);
+});
+
 test('a movie can be turned and left out too', async ({ page }) => {
   await openStandInBox(page, 20, { movies: 1 });
   const at = await visiblePoint(page, page.locator('.print--video'));
   await page.mouse.click(at.x, at.y);
-  await expect(page.locator('.print-tools button')).toHaveText(['Rotate', 'Leave out']);
+  await expect(page.locator('.print-tools button')).toHaveText([
+    'Rotate',
+    'Show longer',
+    'Leave out',
+  ]);
   await tool(page, 'Rotate').click();
   await expect.poll(async () => (await nodeOf(page, at.id)).quarterTurns).toBe(1);
   await tool(page, 'Leave out').click();

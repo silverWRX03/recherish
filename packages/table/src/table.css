@@ -510,6 +510,10 @@
 .print-tool:hover {
   background: rgba(35, 31, 27, 0.07);
 }
+.print-tool[aria-pressed="true"] {
+  background: #231f1b;
+  color: #fbf6ee;
+}
 .print-tool:focus-visible {
   outline: 2px solid #b85d3b;
 }

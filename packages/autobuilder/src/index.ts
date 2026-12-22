@@ -21,6 +21,7 @@ export {
   putIn,
   putPileIn,
   renamePart,
+  showLonger,
   turnPrint,
 } from './moves.ts';
 export { isLeftOut, LEFT_OUT, nodeId, UNSURE } from './piles.ts';

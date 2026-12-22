@@ -379,6 +379,8 @@ function keepHandWork(
     quarterTurns: old?.quarterTurns ?? 0,
     ...(old?.caption ? { caption: old.caption } : {}),
     ...(old?.back ? { back: old.back } : {}),
+    ...(old && old.kind !== 'note' && old.picked ? { picked: true } : {}),
+    ...(old && old.kind !== 'note' && old.under !== undefined ? { under: old.under } : {}),
     ...(pinned ? { pinned: true } : {}),
     ...(old?.seriesId ? { seriesId: old.seriesId } : {}),
     ...(old?.pairId ? { pairId: old.pairId } : {}),

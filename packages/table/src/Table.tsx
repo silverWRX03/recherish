@@ -42,6 +42,8 @@ export type TableMode = 'edit' | 'watch';
 export interface HandTool {
   label: string;
   onPress: () => void;
+  /** For one that stays pressed until it is pressed again: whether it is now. */
+  on?: boolean;
 }
 
 /** Where the hand is while it drags something: in the window, and on the table under it. */
@@ -774,7 +776,13 @@ export function Table(props: TableProps) {
           onPointerDown={(e) => e.stopPropagation()}
         >
           {handTools.map((tool) => (
-            <button key={tool.label} type="button" className="print-tool" onClick={tool.onPress}>
+            <button
+              key={tool.label}
+              type="button"
+              className="print-tool"
+              aria-pressed={tool.on}
+              onClick={tool.onPress}
+            >
               {tool.label}
             </button>
           ))}
