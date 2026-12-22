@@ -1,4 +1,5 @@
 import {
+  byFolder,
   changeLid,
   isLeftOut,
   LEFT_OUT,
@@ -7,9 +8,12 @@ import {
   moveTo,
   putBack,
   putIn,
+  readAgain,
   renamePart,
   retell,
+  toItsPlace,
   turnPrint,
+  writeWhen,
 } from '@recherish/autobuilder';
 import {
   type Bounds,
@@ -25,14 +29,23 @@ import {
   toPicture,
   unionBounds,
 } from '@recherish/engine';
-import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
-import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
+import {
+  type Asset,
+  type Back,
+  type Dress,
+  localDay,
+  type Node,
+  type Pose,
+  type Project,
+} from '@recherish/schema';
+import { type Arrival, type HandTool, SAVE_NOW, screenToWorld, Table } from '@recherish/table';
 import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
+import { readingHere } from '../app/reading.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -341,9 +354,10 @@ export function TableScreen({ project }: { project: Project }) {
 
   const onBackChange = useCallback(
     (nodeId: string, back: Back) => {
-      const p = projectNow.current;
-      const node = p.nodes.find((n) => n.id === nodeId);
-      if (!node || node.kind === 'note') return;
+      // As the box is now, not as it was last drawn: the date may have been kept a moment ago.
+      const p = useApp.getState().project;
+      const node = p?.nodes.find((n) => n.id === nodeId);
+      if (!p || !node || node.kind === 'note') return;
       const withBack: Project = {
         ...p,
         nodes: p.nodes.map((n) => (n.id === nodeId && n.kind !== 'note' ? { ...n, back } : n)),
@@ -358,6 +372,48 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [commit],
   );
+
+  // A date is kept as soon as it is written; the print goes to its place when it leaves the hand, so
+  // nothing moves under someone who is still writing. All of it is one step for Undo.
+  const dated = useRef<string | null>(null);
+  const onWhen = useCallback(
+    (nodeId: string, words: string) => {
+      const p = useApp.getState().project;
+      const node = p?.nodes.find((n) => n.id === nodeId);
+      if (!p || !node || node.kind === 'note') return;
+      const next = writeWhen(p, node.assetId, words, readingHere());
+      if (next === p) return;
+      dated.current = nodeId;
+      commit('Write on the back', () => next, `back:${nodeId}`);
+    },
+    [commit],
+  );
+  const toPlace = useCallback(() => {
+    const id = dated.current;
+    dated.current = null;
+    const p = useApp.getState().project;
+    if (!id || !p) return;
+    const next = toItsPlace(p, id);
+    if (next === p) return;
+    const lay = new Map(p.nodes.map((n) => [n.id, n.transform]));
+    const others = next.nodes.some((n) => n.id !== id && lay.get(n.id) !== n.transform);
+    slide(others ? 'all' : { id });
+    commit('Write on the back', () => next, `back:${id}`);
+    // Seen whole, the table is seen whole again, with every pile on it.
+    const vp = viewportNow.current;
+    const at = goal.current ?? cameraNow.current;
+    if (vp && at && samePose(at, wholeTable(placeAll(p), vp))) {
+      flyTo(wholeTable(placeAll(next), vp), 900);
+    }
+  }, [commit, flyTo, slide]);
+  useEffect(() => {
+    if (dated.current && !turned.has(dated.current)) toPlace();
+  }, [turned, toPlace]);
+  useEffect(() => {
+    // The back hears this first, and has handed over what is on it.
+    window.addEventListener(SAVE_NOW, toPlace);
+    return () => window.removeEventListener(SAVE_NOW, toPlace);
+  }, [toPlace]);
 
   const onName = useCallback(
     (cardId: string, words: string | undefined) => {
@@ -377,7 +433,12 @@ export function TableScreen({ project }: { project: Project }) {
     (came: Came[]) => {
       const base = useApp.getState().project;
       if (!base) return;
-      const assets = bundled(came, base.assets);
+      // "Summer 1994" on a folder says when the photos in it are from.
+      const dated = byFolder(came, localDay(new Date()));
+      const assets = bundled(
+        came.map((c, i) => ({ ...c, asset: dated[i] as Asset })),
+        base.assets,
+      );
       const before = new Set(base.nodes.map((n) => n.id));
       const built = arrangeStory({ ...base, assets: [...base.assets, ...assets] });
       const vp = viewportNow.current;
@@ -477,13 +538,13 @@ export function TableScreen({ project }: { project: Project }) {
       setLidOpen(false);
       const p = useApp.getState().project;
       if (!p || sameLid(p, lid)) return;
-      let next = changeLid(p, lid);
+      let next = changeLid(readAgain(p, lid.birthday, readingHere()), lid);
       // The look made for the old day gives way to the one made for the new; one chosen by hand stays.
       if (p.theme.themeId === lookFor(p.meta.occasion).id) {
         const look = lookFor(lid.occasion);
         next = { ...next, theme: { ...next.theme, themeId: look.id, themeVersion: look.version } };
       }
-      const sorted = p.meta.birthday !== lid.birthday && next.nodes.length > 0;
+      const sorted = next.groups !== p.groups && next.nodes.length > 0;
       if (sorted) slide('all');
       commit('Write on the lid', () => next);
       const vp = viewportNow.current;
@@ -610,6 +671,7 @@ export function TableScreen({ project }: { project: Project }) {
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
           onBackChange={onBackChange}
+          onWhen={onWhen}
           namingId={naming}
           onName={onName}
           onViewport={setViewport}
@@ -825,11 +887,13 @@ function samePose(a: Pose, b: Pose): boolean {
 }
 
 function sameLid(p: Project, lid: LidWords): boolean {
-  const { subjects, occasion, birthday } = p.meta;
+  const { subjects, occasion, birthday, since, until } = p.meta;
   return (
     subjects.join('\n') === lid.subjects.join('\n') &&
     occasion === lid.occasion &&
-    birthday === lid.birthday
+    birthday === lid.birthday &&
+    since === lid.since &&
+    until === lid.until
   );
 }
 

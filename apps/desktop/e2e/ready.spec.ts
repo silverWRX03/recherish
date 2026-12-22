@@ -12,12 +12,12 @@ import { BANNED, openStandInBox, seek, settle, surfaceText, visiblePoint } from 
 
 /** Every box saved in the browser's private storage, and the folders of small copies beside them. */
 async function shelf(page: Page) {
-  // Read while it is being written, a file is refused for a moment: ask again.
+  // Read while it is being written, a file is refused, or not there at all, for a moment: ask again.
   for (let tries = 0; ; tries++) {
     try {
       return await readShelf(page);
     } catch (err) {
-      if (tries >= 8 || !String(err).includes('NotReadable')) throw err;
+      if (tries >= 8 || !/NotReadable|NotFound/.test(String(err))) throw err;
       await page.waitForTimeout(120);
     }
   }
@@ -138,7 +138,7 @@ test('each photo is looked at, and a picture of a screen starts in "Left out"', 
   const file = new URL('../../../fixtures/shared/seeing.json', import.meta.url);
   const { pictures } = JSON.parse(readFileSync(file, 'utf8'));
   const known = pictures.slice(0, 3);
-  const folder = info.outputPath('Aunt June, 1994');
+  const folder = info.outputPath('Aunt June');
   mkdirSync(folder, { recursive: true });
   const put = ({ name, buffer }: MadeUpFile) => writeFileSync(join(folder, name), buffer);
   known.forEach((p: Recipe, i: number) => {
@@ -177,6 +177,33 @@ test('each photo is looked at, and a picture of a screen starts in "Left out"', 
   await expect.poll(async () => (await saved(page)).assets.length).toBe(45);
   expect((await nodeOf(page, lying.id)).groupId).not.toBe('g-out');
   await expect(page.locator('.gentle')).toBeHidden();
+});
+
+test('photos with no date go by the year on their folder', async ({ page }, info) => {
+  await openStandInBox(page, 40);
+  const folder = info.outputPath('Summer 2015, at the lake');
+  mkdirSync(folder, { recursive: true });
+  for (const seed of [1, 2]) {
+    const steps = [{ boxes: 40, seed, from: 20, to: 240 }];
+    const { name, buffer } = grayPhoto(
+      `lake ${seed}.png`,
+      draw({ width: 640, height: 480, steps }),
+    );
+    writeFileSync(join(folder, name), buffer);
+  }
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect.poll(async () => (await saved(page)).assets.length).toBe(42);
+  const box = await saved(page);
+  const lake = box.assets.filter((a) => a.originalName?.startsWith('lake'));
+  expect(lake.map((a) => a.when)).toEqual(
+    Array(2).fill({ days: { from: '2015-06-01', to: '2015-08-31' } }),
+  );
+  const parts = new Map(box.chapters.map((c) => [c.groupId, c.title]));
+  for (const { id } of lake) {
+    expect(parts.get((await nodeOf(page, `n-${id}`)).groupId)).toBe('School days');
+  }
+  // What else the folder is called is nowhere in the box.
+  expect(JSON.stringify(box)).not.toMatch(/lake house|at the lake/);
 });
 
 test('a photo is dragged onto the pile of photos left out, and back by its card', async ({
@@ -345,13 +372,14 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByLabel('Their birthday').fill('2003-05-12');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emmy and Jo');
-  // Nobody was taken before that birthday, so there is no such part any more.
+  // Nobody was taken before that birthday, so there is no such part any more; and they are 23 by now.
   await expect(page.locator('.pills button')).toHaveText([
     'Whole table',
     'The early years',
     'School days',
     'Growing up',
-    'These last years',
+    'The teenage years',
+    'Starting out',
   ]);
   await expect.poll(async () => (await saved(page)).meta.subjects).toEqual(['Emmy', 'Jo']);
   const after = await saved(page);
@@ -363,6 +391,80 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.box-name')).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
+});
+
+test('the lid asks for the day that belongs to the occasion, and never mixes them up', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  const lid = page.locator('.lid');
+  const dates = lid.locator('input[type="date"]');
+  const choose = (occasion: string) =>
+    lid.getByRole('button', { name: occasion, exact: true }).click();
+  const done = () => page.getByRole('button', { name: 'Done' }).click();
+  const meta = async () => (await saved(page)).meta;
+
+  await page.locator('.box-name').click();
+  await settle(page);
+  const top = (await lid.boundingBox())?.y as number;
+  const asks: [string, string[]][] = [
+    ['Birthday', ['Their birthday']],
+    ['Anniversary', ['Their wedding day']],
+    ['Retirement', ['Their first day']],
+    ['Memorial', ['Their birthday', 'The day they died']],
+    ['Family trip', []],
+    ['Something else', ['Their birthday']],
+  ];
+  for (const [occasion, labels] of asks) {
+    await choose(occasion);
+    await expect(dates).toHaveCount(labels.length);
+    for (const label of labels) await expect(page.getByLabel(label)).toBeVisible();
+    // The lid keeps still under the hand.
+    expect(Math.abs(((await lid.boundingBox())?.y as number) - top)).toBeLessThan(2);
+    expect(await surfaceText(page)).not.toMatch(BANNED);
+  }
+
+  // A birthday isn't a wedding day. It stays in the box, and the parts go by the wedding.
+  await choose('Anniversary');
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('');
+  await page.getByLabel('Their wedding day').fill('2012-06-16');
+  await done();
+  const pills = page.locator('.pills button');
+  await expect(pills.nth(1)).toHaveText('Before the wedding');
+  await expect.poll(async () => (await meta()).since).toBe('2012-06-16');
+  expect((await meta()).birthday).toBe('2008-05-12');
+
+  // Nor is a wedding day a first day at work.
+  await page.locator('.box-name').click();
+  await expect(page.getByLabel('Their wedding day')).toHaveValue('2012-06-16');
+  await choose('Retirement');
+  await expect(page.getByLabel('Their first day')).toHaveValue('');
+
+  // A day that can't be right is told gently, kept as it was written, and makes nothing of it.
+  await choose('Memorial');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await page.getByLabel('The day they died').fill('2001-03-04');
+  await expect(lid.getByText('before their birthday')).toBeVisible();
+  await page.getByLabel('The day they died').fill('2026-06-20');
+  await expect(lid.getByText('before their birthday')).toHaveCount(0);
+  await done();
+  await expect(pills).toHaveText([
+    'Whole table',
+    'Before Emma',
+    'The first years',
+    'School days',
+    'Ten to thirteen',
+    'The teenage years',
+  ]);
+  await expect.poll(async () => (await meta()).until).toBe('2026-06-20');
+
+  // And back to where it began: the birthday was there all along.
+  await page.locator('.box-name').click();
+  await choose('Graduation');
+  await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
+  await done();
+  await expect(pills.nth(2)).toHaveText('The early years');
+  await expect(pills.last()).toHaveText('These last years');
 });
 
 test('another occasion brings its own look, unless one was chosen by hand', async ({ page }) => {

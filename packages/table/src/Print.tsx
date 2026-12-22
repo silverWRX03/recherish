@@ -76,6 +76,12 @@ export interface PrintProps {
   /** A part's card, with its name being written. */
   naming?: boolean;
   onBackChange?: (nodeId: string, back: Back) => void;
+  /** What was written about when it was. */
+  when?: string | undefined;
+  /** When it was, as far as anyone knows: seen faintly on the line until something is written there. */
+  known?: string | undefined;
+  /** Without it, the back has no line for the date. */
+  onWhen?: ((nodeId: string, words: string) => void) | undefined;
   onTurn?: (nodeId: string) => void;
   /** The name as it was written, or nothing when they thought better of it. */
   onName?: ((nodeId: string, words: string | undefined) => void) | undefined;
@@ -183,6 +189,9 @@ function PrintImpl(props: PrintProps) {
               <BackFace
                 node={node}
                 editable={editable && flip > 0.5}
+                when={props.when}
+                known={props.known}
+                onWhen={props.onWhen}
                 onChange={props.onBackChange}
                 onTurn={props.onTurn}
               />
@@ -488,14 +497,73 @@ function NameLine({ was, onDone }: { was: string; onDone: (words: string | undef
  */
 export const SAVE_NOW = 'table:save-now';
 
+/** "When was this?": one line, kept when it is left, and never lost when the app closes. */
+function WhenLine({
+  was,
+  known,
+  onWrite,
+  onDone,
+}: {
+  was: string;
+  known: string | undefined;
+  onWrite: (words: string) => void;
+  onDone: () => void;
+}) {
+  const [words, setWords] = useState(was);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement !== ref.current) setWords(was);
+  }, [was]);
+
+  const keep = useRef(() => {});
+  keep.current = () => {
+    if (words !== was) onWrite(words);
+  };
+  useEffect(() => {
+    const now = () => keep.current();
+    window.addEventListener(SAVE_NOW, now);
+    return () => {
+      window.removeEventListener(SAVE_NOW, now);
+      now();
+    };
+  }, []);
+
+  return (
+    <input
+      ref={ref}
+      className="back-when"
+      aria-label="When was this?"
+      placeholder={known ?? 'When was this?'}
+      value={words}
+      maxLength={80}
+      autoComplete="off"
+      spellCheck={false}
+      onChange={(e) => setWords(e.target.value)}
+      onBlur={() => keep.current()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+        keep.current();
+        onDone();
+      }}
+    />
+  );
+}
+
 function BackFace({
   node,
   editable,
+  when,
+  known,
+  onWhen,
   onChange,
   onTurn,
 }: {
   node: Exclude<Node, { kind: 'note' }>;
   editable: boolean;
+  when: string | undefined;
+  known: string | undefined;
+  onWhen: PrintProps['onWhen'];
   onChange: ((nodeId: string, back: Back) => void) | undefined;
   onTurn: ((nodeId: string) => void) | undefined;
 }) {
@@ -555,6 +623,7 @@ function BackFace({
   if (!editable) {
     return (
       <div className="back-face">
+        {when && onWhen ? <p className="back-when">{when}</p> : null}
         {back?.note ? (
           <p className="back-note" style={{ fontSize: noteSize(back.note) }}>
             {back.note}
@@ -568,6 +637,14 @@ function BackFace({
   const inStory = back?.inStory ?? true;
   return (
     <div className="back-face back-face--editing">
+      {onWhen ? (
+        <WhenLine
+          was={when ?? ''}
+          known={known}
+          onWrite={(words) => onWhen(node.id, words)}
+          onDone={() => onTurn?.(node.id)}
+        />
+      ) : null}
       <textarea
         ref={ref}
         className="back-input"
