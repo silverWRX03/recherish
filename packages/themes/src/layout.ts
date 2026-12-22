@@ -19,9 +19,14 @@ import {
   storyOnly,
   unionBounds,
 } from '@recherish/engine';
-import type { Asset, Chapter, Group, Node, Project, Stop, Transform } from '@recherish/schema';
+import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/schema';
+import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
+import { type LinePlan, lineLayout } from './lineLayout.ts';
 import { canSpell, type Letters, NAME_CELL, planName, revealWord } from './name.ts';
+import { type Part, partsOf, yearsOf } from './parts.ts';
+
+export { yearsOf } from './parts.ts';
 
 /** A word lettered on the keepsake's surface: the name, the years, a chapter's title. */
 export interface Word {
@@ -48,21 +53,15 @@ export interface Keepsake {
   stopChapters: ReadonlyMap<string, string>;
   /** The name made of photos is showing. */
   spelled: boolean;
+  /** Drawn as one line by what they love (Decided #23). */
+  line?: LinePlan;
 }
 
 export interface KeepsakeOptions {
   /** Letter shapes for the name made of photos; without them the theme's own layout is used. */
   letters?: Letters;
-}
-
-interface Part {
-  chapter: Chapter;
-  key: string;
-  card?: Node;
-  /** Photos, home movies and notes, in the order they were taken. */
-  prints: Node[];
-  /** Picked out to show bigger and hold longer. */
-  picked: ReadonlySet<string>;
+  /** What they love, for each chapter that has something; the first draws where none is chosen. */
+  favoriteFor?: (chapter: Chapter) => Favorite | undefined;
 }
 
 interface Plan {
@@ -92,6 +91,10 @@ export function layoutKeepsake(
   }
 
   const parts = partsOf(story);
+  if (options.favoriteFor) {
+    const line = lineLayout(story, theme, parts, options.favoriteFor);
+    if (line) return line;
+  }
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);
   const plan = spelled
     ? nameLayout(parts, story, theme, options.letters as Letters)
@@ -154,77 +157,6 @@ export function layoutKeepsake(
     ...plan.words.map(wordBounds),
   ]);
   return { theme, project: laid, words: plan.words, bounds, stopChapters, spelled };
-}
-
-// ---- The story's parts ---------------------------------------------------------------------------
-
-function partsOf(story: Project): Part[] {
-  const assets = new Map(story.assets.map((a) => [a.id, a]));
-  const groups = new Map(story.groups.map((g) => [g.id, g]));
-  const byGroup = new Map(story.chapters.map((c) => [c.groupId, c]));
-  const owner = (groupId: string): Chapter | undefined => {
-    let id: string | null = groupId;
-    for (let depth = 0; id !== null && depth < 64; depth++) {
-      const c = byGroup.get(id);
-      if (c) return c;
-      id = groups.get(id)?.parentId ?? null;
-    }
-    return undefined;
-  };
-  const birthday = story.meta.birthday?.slice(5);
-  const taken = (n: Node) =>
-    n.kind === 'note' ? undefined : (assets.get(n.assetId)?.capturedAt ?? undefined);
-
-  return [...story.chapters]
-    .sort((a, b) => a.order - b.order)
-    .map((chapter) => {
-      const mine = story.nodes.filter((n) => owner(n.groupId)?.id === chapter.id);
-      const card = mine.find(
-        (n) => n.kind === 'note' && n.style === 'chapter_card' && n.chapterId === chapter.id,
-      );
-      const prints = mine
-        .filter((n) => n !== card && !(n.kind === 'note' && n.style === 'chapter_card'))
-        .sort((a, b) => order(a, b, taken, assets));
-      // Picked out: every photo with words or a voice on its back and every home movie, then
-      // birthdays, a few at most.
-      const withBack = prints.filter(
-        (n) => n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId),
-      );
-      const movies = prints.filter((n) => n.kind === 'video' && !withBack.includes(n));
-      const birthdays = prints.filter(
-        (n) =>
-          !withBack.includes(n) &&
-          !movies.includes(n) &&
-          birthday !== undefined &&
-          taken(n)?.slice(5, 10) === birthday,
-      );
-      const always = withBack.length + movies.length;
-      const room = Math.max(always, Math.round(prints.length * 0.22));
-      const picked = new Set(
-        [...withBack, ...movies, ...birthdays].slice(0, room).map((n) => n.id),
-      );
-      return {
-        chapter,
-        key: chapter.id,
-        ...(card ? { card } : {}),
-        prints,
-        picked,
-      };
-    });
-}
-
-function order(
-  a: Node,
-  b: Node,
-  taken: (n: Node) => string | undefined,
-  assets: Map<string, Asset>,
-): number {
-  const ta = taken(a) ?? '\uffff';
-  const tb = taken(b) ?? '\uffff';
-  if (ta !== tb) return ta < tb ? -1 : 1;
-  const na = a.kind === 'note' ? '' : (assets.get(a.assetId)?.originalName ?? '');
-  const nb = b.kind === 'note' ? '' : (assets.get(b.assetId)?.originalName ?? '');
-  return na.localeCompare(nb, 'en', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 function sizeOf(n: Node, story: Project): { width: number; height: number } {
@@ -568,17 +500,6 @@ function titleWords(story: Project, theme: Theme, plan: Plan): Word[] {
     });
   }
   return out;
-}
-
-/** The years the story spans: from the birthday (or the first photo) to the last photo. */
-export function yearsOf(project: Project): string | undefined {
-  const years = project.assets
-    .map((a) => a.capturedAt?.slice(0, 4))
-    .filter((y): y is string => Boolean(y))
-    .sort();
-  const first = project.meta.birthday?.slice(0, 4) ?? years[0];
-  const last = years[years.length - 1];
-  return first && last && first !== last ? `${first} – ${last}` : undefined;
 }
 
 // ---- The camera ------------------------------------------------------------------------------------

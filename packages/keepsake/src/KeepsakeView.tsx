@@ -3,6 +3,7 @@ import { type Light, Table } from '@recherish/table';
 import { useMemo } from 'react';
 import { Burst } from './Burst.tsx';
 import { type Played, worldOf } from './keepsake.ts';
+import { LineShow } from './show/LineShow.tsx';
 import './keepsake.css';
 
 export interface KeepsakeViewProps {
@@ -23,7 +24,12 @@ export interface KeepsakeViewProps {
 }
 
 /** One moment of the keepsake, drawn from seekTo(t) alone (invariant 1). */
-export function KeepsakeView({
+export function KeepsakeView(props: KeepsakeViewProps) {
+  return props.played.keepsake.line ? <LineShow {...props} /> : <TableShow {...props} />;
+}
+
+/** The keepsake as its look lays it out, on the table's own drawing. */
+function TableShow({
   played,
   t,
   running = false,

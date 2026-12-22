@@ -2,6 +2,7 @@
  * The page a keepsake folder opens: the keepsake inside it, played by the same player as Watch.
  * Everything it needs is in this one page except the photos, which sit beside it in the folder.
  */
+import '@fontsource-variable/caveat';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/newsreader/standard.css';
 import '@fontsource-variable/newsreader/standard-italic.css';

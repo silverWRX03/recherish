@@ -448,6 +448,23 @@ describe('the opening name', () => {
       expect(Math.abs(name.x - middle)).toBeLessThan((b.maxX - b.minX) * 0.02);
     }
   });
+
+  it('takes its years from real dates, never from the day a file was made', () => {
+    const p = boxWith(36);
+    const years = (q: Project) =>
+      layoutKeepsake(q, celebration).words.find((w) => w.role === 'years')?.text;
+    const scan: Asset = {
+      id: 'scan',
+      type: 'image',
+      path: 'media/originals/scan.jpg',
+      width: 1200,
+      height: 900,
+      capturedAt: '2031-03-01T12:00:00.000Z',
+      dateSource: 'file_date',
+    };
+    expect(years(p)).toMatch(/^2008/);
+    expect(years(buildStory({ ...p, assets: [...p.assets, scan] }))).toBe(years(p));
+  });
 });
 
 describe('home movies in the keepsake', () => {

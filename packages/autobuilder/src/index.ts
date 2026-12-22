@@ -122,6 +122,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       ...(b.startDate ? { startDate: b.startDate } : {}),
       ...(b.endDate ? { endDate: b.endDate } : {}),
       mood,
+      ...(old?.favoriteId ? { favoriteId: old.favoriteId } : {}),
     });
 
     const cardId = `card-${b.key}`;

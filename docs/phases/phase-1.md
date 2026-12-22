@@ -47,6 +47,27 @@ Each one ends with something to look at in the browser and a commit.
 | 1.7 | Stretch: name made of photos | The keepsake opens on their name, and the camera dives into it |
 | 1.8 | Stretch: home movie prints | MP4 prints play in place; Watch waits for them. Built 2026-12-21 (PR #5) |
 
+### 1.9 Ready for real photos (proposed 2026-12-21, awaiting the owner)
+
+Found by using the app as a parent would. The feel check needs these first: without them, a real folder
+can't be put right once it is on the table. All in the browser; schema v1 unchanged.
+
+| What's missing today | What 1.9 adds |
+|---|---|
+| Nothing takes a photo out. A screenshot or a blurry one in the folder stays in the box, and may be picked for Watch | "Leave out" on the back: the print goes to a "Left out" pile, out of the story, and can be dragged back. Nothing is deleted |
+| A sideways scan can't be turned | "Turn" on the back, a quarter turn each time |
+| The lid can't be changed after the box is made (a misspelled name, the wrong birthday), and a box can't be thrown away | Click the name to open the lid again. "Throw away" there, with a clear confirm |
+| Watch stays inside the window | Watch fills the whole screen; Esc comes back. With an HDMI cable that is already a showing on the TV (T4) |
+| "Emma, 2008 – 2026" under the name. On a memorial that is right; under a graduate's name it reads like a headstone | Those years only in a memorial or an anniversary. Every other occasion shows the name alone |
+| "In Watch" on a photo's back is about its words, but reads as if it were about the photo | Clearer words, now that "Leave out" sits beside it |
+
+**Tested:** a print left out is in no chapter and no stop, survives adding more photos, and comes back; a
+turned print is turned the same way in Watch; a changed name or birthday re-sorts the chapters and keeps
+every note; a thrown-away box is gone only after the confirm; the audit gate passes.
+
+Fixed already, ahead of 1.9: photos and movies whose only date is their file's now wait in "Not sure when"
+instead of landing in the newest chapter.
+
 ### Where it stands (2026-12-21)
 
 | Exit criterion | State |

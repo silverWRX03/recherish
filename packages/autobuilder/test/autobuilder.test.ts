@@ -326,6 +326,20 @@ describe('home movies', () => {
     for (const n of prints) expect(stopped.has(n.id)).toBe(true);
   });
 
+  it('keeps the favorite chosen for a part of the life', () => {
+    const built = buildStory(withMovies());
+    const chosen = {
+      ...built,
+      theme: { ...built.theme, favoriteId: 'soccer' },
+      chapters: built.chapters.map((c, i) => (i === 1 ? { ...c, favoriteId: 'guitar' } : c)),
+    };
+    const again = buildStory(chosen);
+    expect(again.theme.favoriteId).toBe('soccer');
+    expect(again.chapters.map((c) => c.favoriteId)).toEqual(
+      chosen.chapters.map((c) => c.favoriteId),
+    );
+  });
+
   it('keeps a part a person chose, and never chooses one itself', () => {
     const built = buildStory(withMovies());
     expect(built.nodes.some((n) => n.kind === 'video' && n.videoPart)).toBe(false);

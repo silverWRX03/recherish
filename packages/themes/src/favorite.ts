@@ -1,0 +1,298 @@
+/**
+ * Favorite format v0: what a keepsake is built around (Decided #23, `docs/phases/phase-1c.md`).
+ *
+ * A favorite is a sheet of data, never code (TH4): the ground, the thing that moves, the line it
+ * leaves, how it goes from memory to memory, the drawings, the words and the finish. The engine does
+ * the rest: it writes the name, finds places for the photos and moves the camera. Built-in ones live
+ * in `favorites/<id>/favorite.json`, in the format people (and later an AI helper) fill in.
+ */
+import * as z from 'zod';
+
+export const FAVORITE_FORMAT = 0;
+
+const Color = z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'use a color such as #f1b833');
+/** Path data only: numbers and drawing letters, so a sheet can never carry anything else. */
+const Path = z
+  .string()
+  .min(2)
+  .max(6000)
+  .regex(/^[MmLlHhVvCcSsQqTtAaZz0-9 ,.-]+$/, 'use path letters and numbers only');
+const Name = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/, 'use a short lowercase name');
+/** A color, or the name of one of the picture's own blends. */
+const Paint = z.union([Color, Name]);
+const Point = z.tuple([z.number(), z.number()]);
+
+/** A flat picture in shapes, bottom first: the guitar, a pencil. */
+export const Picture = z.strictObject({
+  /** The picture's box: left, top, width, height, in its own units. */
+  box: z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]),
+  blends: z
+    .record(
+      Name,
+      z.strictObject({
+        kind: z.enum(['across', 'down', 'round']),
+        stops: z
+          .array(z.tuple([z.number().min(0).max(1), Color]))
+          .min(2)
+          .max(8),
+      }),
+    )
+    .default({}),
+  shapes: z
+    .array(
+      z.strictObject({
+        d: Path,
+        fill: Paint.optional(),
+        stroke: Paint.optional(),
+        width: z.number().positive().max(200).optional(),
+        opacity: z.number().min(0).max(1).optional(),
+        /** Dashes and gaps, for a rosette or a row of stitches. */
+        dash: z.array(z.number().positive()).max(6).optional(),
+        /** Softened, for a shadow. */
+        blur: z.number().min(0).max(80).optional(),
+      }),
+    )
+    .min(1)
+    .max(160),
+});
+
+/** A drawing that draws itself on the ground: strokes in a 400 by 400 box, first to last. */
+export const Drawing = z.strictObject({
+  strokes: z.array(Path).min(1).max(16),
+  /** Filled in after the strokes, such as a note's head. */
+  fills: z.array(Path).max(12).default([]),
+  /** Stroke width in the same box. */
+  weight: z.number().positive().max(60).optional(),
+  color: Color.optional(),
+  /** What it does once drawn: rocks about a point, floats, throbs, or holds still. */
+  alive: z
+    .strictObject({
+      kind: z.enum(['rock', 'float', 'throb', 'still']),
+      about: Point.default([200, 200]),
+      amount: z.number().min(0).max(30),
+      /** Beats for one full move. */
+      beats: z.number().min(0.25).max(16).default(4),
+    })
+    .default({ kind: 'still', about: [200, 200], amount: 0, beats: 4 }),
+});
+
+const Ball = z.strictObject({
+  kind: z.literal('ball'),
+  color: Color,
+  shade: Color,
+  /** Lines and patches on the ball, as points on a sphere of radius 1. */
+  lines: z.strictObject({
+    color: Color,
+    width: z.number().positive().max(30),
+    paths: z
+      .array(
+        z
+          .array(z.tuple([z.number(), z.number(), z.number()]))
+          .min(2)
+          .max(200),
+      )
+      .max(80),
+  }),
+  patches: z
+    .strictObject({
+      color: Color,
+      shapes: z
+        .array(
+          z
+            .array(z.tuple([z.number(), z.number(), z.number()]))
+            .min(3)
+            .max(24),
+        )
+        .max(40),
+    })
+    .optional(),
+});
+
+const Thing = z.strictObject({
+  kind: z.literal('thing'),
+  picture: Name,
+  /** How it turns as it goes: it keeps upright, leans into the line, or points along it. */
+  turns: z.enum(['upright', 'leans', 'points']),
+  /** The point of the picture that touches the line, in its own units. */
+  tip: Point.default([0, 0]),
+  /** How far it leans over, in degrees, as a hand holds a pencil. */
+  lean: z.number().min(-80).max(80).default(0),
+  /** A pool of light that goes with it. */
+  glow: Color.optional(),
+});
+
+const Move = z.strictObject({
+  pace: z.number().min(400).max(4000),
+  strike: z.number().min(0).max(1),
+  beat: z.number().min(0.2).max(6),
+  sway: z.number().min(0).max(4),
+  hop: z.strictObject({
+    height: z.number().min(0).max(6),
+    length: z.number().min(0).max(6000),
+    fade: z.number().min(0).max(1),
+  }),
+  rise: z.number().min(0.8).max(2.4),
+});
+
+const Words = z.array(z.string().min(1).max(40)).min(1).max(3);
+
+export const FavoriteFile = z
+  .strictObject({
+    format: z.literal(FAVORITE_FORMAT),
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/, 'use lowercase letters, numbers and dashes'),
+    /** What the parent sees: one or two plain words. */
+    name: z.string().min(1).max(24),
+    version: z.string().regex(/^\d+(\.\d+){0,2}$/, 'use a version such as 1 or 1.2'),
+    description: z.string().max(240),
+    license: z.strictObject({
+      name: z.string().min(1).max(40),
+      credits: z.array(z.string().max(200)).max(50),
+    }),
+    /** The colors of confetti, and of anything thrown up at the finish. */
+    colors: z.array(Color).min(2).max(8),
+    ground: z.strictObject({
+      surface: z.enum(['grass', 'boards', 'paper']),
+      /** The surface's own colors, light then dark. */
+      colors: z.tuple([Color, Color]),
+      /** Bands of the two colors this wide, as a mown pitch has. 0 for none. */
+      bands: z.number().min(0).max(4000).default(0),
+      /** What lies beyond the edge. */
+      around: z.enum(['stands', 'dark', 'open']),
+      /** The light over it all: a floodlit evening, a dark stage with warm pools, or plain day. */
+      light: z.enum(['evening', 'stage', 'day']),
+      /** Lines painted on the ground. */
+      marks: z
+        .strictObject({
+          color: Color,
+          width: z.number().positive().max(120),
+          opacity: z.number().min(0).max(1),
+          shapes: z
+            .array(
+              z.strictObject({
+                /**
+                 * Where the path is measured from: the middle of the left or right edge (the right
+                 * is mirrored), the middle of it all, or every corner (mirrored to match). `edge`
+                 * and `half` are the line around it and the line across its middle.
+                 */
+                at: z.enum(['left', 'right', 'middle', 'corners', 'edge', 'half']),
+                d: Path.optional(),
+              }),
+            )
+            .max(24),
+        })
+        .optional(),
+    }),
+    line: z.strictObject({
+      /** Strokes laid side by side or on top of each other, bottom first. */
+      strokes: z
+        .array(
+          z.strictObject({
+            color: Color,
+            width: z.number().positive().max(240),
+            /** To the side of the line's middle, in world units. */
+            offset: z.number().min(-200).max(200).default(0),
+            texture: z.enum(['smooth', 'chalk']).default('smooth'),
+          }),
+        )
+        .min(1)
+        .max(16),
+      /** How far the strokes shiver behind the runner, as plucked strings do. */
+      hum: z.number().min(0).max(40).default(0),
+      /** A small drawing that springs up beside the line every so often. */
+      beads: z
+        .strictObject({
+          picture: Name,
+          every: z.number().min(200).max(6000),
+          size: z.number().positive().max(400),
+          /** How far from the line. */
+          off: z.number().min(0).max(600),
+        })
+        .optional(),
+    }),
+    runner: z.strictObject({
+      shape: z.discriminatedUnion('kind', [Ball, Thing]),
+      /** Its size across, in world units. A small letter is 980 high. */
+      size: z.number().min(60).max(600),
+      /** Flakes thrown up as it sets off: turf, dust. */
+      scuff: z.array(Color).max(4).default([]),
+    }),
+    move: Move,
+    prints: z.strictObject({
+      frame: z.enum(['card', 'instant', 'plain']),
+      paper: Color,
+      ink: Color,
+      /** A card's strip below the photo: its color, and the corner of the other color. */
+      strip: z.tuple([Color, Color]).optional(),
+      /** How a photo lands: dealt in from the side, dropped to bounce, or set down. */
+      lands: z.enum(['dealt', 'dropped', 'set']),
+    }),
+    titles: z.strictObject({
+      face: z.enum(['block', 'serif', 'hand']),
+      color: Color,
+      accent: Color,
+      shadow: Color,
+      /** Before the ages or years under a title; {n} counts the parts of the life. */
+      lead: z.string().max(24).default(''),
+    }),
+    pictures: z.record(Name, Picture).default({}),
+    drawings: z.strictObject({
+      /** The ones people will know it by: about two beside each part of the life. */
+      big: z.array(Name).min(1).max(12),
+      /** Little ones that fill the gaps. */
+      small: z.array(Name).min(1).max(6),
+      color: Color,
+      weight: z.number().positive().max(60),
+      texture: z.enum(['smooth', 'chalk']).default('smooth'),
+      set: z.record(Name, Drawing),
+    }),
+    opening: z.strictObject({
+      /** {Years} is how many years the story spans, in words. */
+      words: Words,
+      /** When nobody knows how many. */
+      plain: Words,
+      /** A big picture the line comes out of; its own (0, 0) is where the line leaves it, going up. */
+      picture: Name.optional(),
+      /** Which way the line leaves, in degrees; 0 is right, -90 is up. */
+      heading: z.number().min(-90).max(20),
+      /** How much of the line is there already, on the picture. */
+      ready: z.number().min(0).max(5000).default(0),
+      /** What the runner does while it waits: nothing, or strum across the strings. */
+      waits: z.enum(['still', 'strums']).default('still'),
+    }),
+    finish: z.strictObject({
+      kind: z.enum(['goal', 'hoop', 'bars', 'none']),
+      color: Color,
+      /** What fills the air as the name is shown. */
+      air: z.enum(['flashes', 'beams', 'none']),
+      confetti: z.boolean(),
+    }),
+  })
+  .superRefine((f, ctx) => {
+    const need = (name: string | undefined, where: Record<string, unknown>, path: string[]) => {
+      if (name !== undefined && !(name in where)) {
+        ctx.addIssue({ code: 'custom', message: `there is no "${name}" in this sheet`, path });
+      }
+    };
+    if (f.runner.shape.kind === 'thing') need(f.runner.shape.picture, f.pictures, ['runner']);
+    need(f.opening.picture, f.pictures, ['opening', 'picture']);
+    need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
+    for (const d of [...f.drawings.big, ...f.drawings.small]) need(d, f.drawings.set, ['drawings']);
+  });
+
+export type Favorite = z.infer<typeof FavoriteFile>;
+export type FavoritePicture = z.infer<typeof Picture>;
+export type FavoriteDrawing = z.infer<typeof Drawing>;
+
+export type FavoriteResult = { ok: true; favorite: Favorite } | { ok: false; problem: string };
+
+/** Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. */
+export function loadFavorite(input: unknown): FavoriteResult {
+  const result = FavoriteFile.safeParse(input);
+  if (result.success) return { ok: true, favorite: result.data };
+  const issue = result.error.issues[0];
+  const where = issue?.path.length ? issue.path.join(' → ') : 'the file';
+  return {
+    ok: false,
+    problem: `This favorite can't be used: ${where}: ${issue?.message ?? 'something is missing'}.`,
+  };
+}

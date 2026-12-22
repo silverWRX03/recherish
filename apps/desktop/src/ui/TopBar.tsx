@@ -11,6 +11,17 @@ interface TopBarProps {
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
+  /** What they love: the keepsake is drawn by it, all of it or part by part. */
+  loves?: Loves | undefined;
+}
+
+interface Loves {
+  current: string | undefined;
+  options: { id: string; name: string }[];
+  choose: (id: string | undefined) => void;
+  /** Each part of the life, and its own choice when it has one. */
+  parts: { id: string; title: string; own: string | undefined }[];
+  choosePart: (chapterId: string, id: string | undefined) => void;
 }
 
 interface Look {
@@ -97,12 +108,12 @@ export function TopBar(props: TopBarProps) {
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
       </nav>
-      <Gear spell={props.spell} look={props.look} />
+      <Gear spell={props.spell} look={props.look} loves={props.loves} />
     </header>
   );
 }
 
-function Gear({ spell, look }: { spell: TopBarProps['spell']; look: Look | undefined }) {
+function Gear({ spell, look, loves }: Pick<TopBarProps, 'spell' | 'look' | 'loves'>) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -151,6 +162,7 @@ function Gear({ spell, look }: { spell: TopBarProps['spell']; look: Look | undef
             {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
           </button>
         ) : null}
+        {loves ? <LovesChoice loves={loves} onDone={() => setOpen(false)} /> : null}
         {look ? (
           <fieldset className="menu-group">
             <legend className="menu-heading">Look</legend>
@@ -173,6 +185,60 @@ function Gear({ spell, look }: { spell: TopBarProps['spell']; look: Look | undef
         ) : null}
       </Popover>
     </div>
+  );
+}
+
+/** What the keepsake is built around: one favorite for the whole story, or one for each part. */
+function LovesChoice({ loves, onDone }: { loves: Loves; onDone: () => void }) {
+  const [byPart, setByPart] = useState(loves.parts.some((p) => p.own !== undefined));
+  const choices = [{ id: undefined, name: 'None' }, ...loves.options];
+  return (
+    <fieldset className="menu-group">
+      <legend className="menu-heading">What they love</legend>
+      {choices.map((o) => (
+        <button
+          key={o.id ?? 'none'}
+          type="button"
+          role="menuitemradio"
+          aria-checked={o.id === loves.current}
+          className="menu-item menu-item--radio"
+          onClick={() => {
+            onDone();
+            loves.choose(o.id);
+          }}
+        >
+          {o.name}
+        </button>
+      ))}
+      {loves.current !== undefined && loves.parts.length > 1 ? (
+        <button
+          type="button"
+          className="menu-item menu-item--more"
+          aria-expanded={byPart}
+          onClick={() => setByPart((v) => !v)}
+        >
+          Each part
+        </button>
+      ) : null}
+      {loves.current !== undefined && byPart
+        ? loves.parts.map((p) => (
+            <label key={p.id} className="menu-part">
+              <span>{p.title}</span>
+              <select
+                value={p.own ?? ''}
+                onChange={(e) => loves.choosePart(p.id, e.target.value || undefined)}
+              >
+                <option value="">Same</option>
+                {loves.options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))
+        : null}
+    </fieldset>
   );
 }
 

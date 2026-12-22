@@ -8,7 +8,8 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 Build only what `docs/phases/phase-1.md` describes: the Family Table in a browser. Every later phase
 needs its own plan in `docs/phases/`, approved by the owner, before any of its code is written. No
 `Cargo.toml`, Tauri or FFmpeg work until Phase 2 is approved. Phase 1b (the keepsake in its own world,
-`docs/phases/phase-1b.md`) was approved 2026-12-20 and may be built too.
+`docs/phases/phase-1b.md`) was approved 2026-12-20 and may be built too, and so was Phase 1c (a keepsake
+built around what they love, `docs/phases/phase-1c.md`), approved 2026-12-21.
 
 ## Who this is for
 
@@ -36,7 +37,7 @@ occasion or theme: someone going through old photos to make something for someon
 
 - **The scene, not the chrome.** The table, the prints and the words carry the idea: boxes, piles,
   turning a photo over to its back. Buttons and menus stay plain. No fake cardboard, wood-grain menus,
-  sticky notes or clip-art.
+  sticky notes or stock clip-art.
 - **The photos and voices are the hero.** The interface steps back; while watching, it disappears.
 - **Plain, warm words.** "Add a note", "Leave a message", "Watch". Projects are called **boxes** on screen. No hype, no exclamation marks, no emoji,
   no marketing voice in the app's own screens.
@@ -60,8 +61,11 @@ and each one must fit its moment (see `themes/` and "Open — themes" in the dec
 - A Party or Celebration theme can be bright and full of energy: music-synced cuts, bold titles, confetti
   at a chapter turn, a big finish.
 - A Remembrance theme is slow and soft: long holds, gentle light, quiet pauses, a calm ending.
-- Every theme feels made by hand: paper, light, texture. Never stock-template looks, clip-art or cheesy
-  transitions (3D cube spins, star wipes).
+- **Built around what they love** (Decided #23). A keepsake can be drawn by a favorite: a ball, a guitar
+  pick. It is one engine plus a data sheet per favorite (`favorites/`), never a template of its own and
+  never code in the sheet. The drawings are ours; no team, league or brand marks.
+- Every theme feels made by hand: paper, light, texture. Never stock-template looks, stock clip-art or
+  cheesy transitions (3D cube spins, star wipes).
 - In every theme, holds are long enough to recognize a face, and voices always win over music. A home
   movie's own sound counts as a voice.
 - **Never our name.** Recherish never puts its name, logo or a link anywhere in a keepsake: not on a
@@ -121,6 +125,7 @@ packages/engine   seekTo(t), camera + audio envelope math (pure TS)
 packages/table    Spatial viewport React components
 packages/themes   Theme engine: format, loader, seeded effects library
 themes/           Built-in themes (data only, same format people use for their own)
+favorites/        What they love: one data sheet each (soccer, guitar, ...)
 packages/autobuilder  Deterministic 1-click builder
 packages/keepsake HTML keepsake player
 crates/*          Rust: indexer, beats, voice, export, mcp

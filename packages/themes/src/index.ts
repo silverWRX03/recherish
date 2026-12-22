@@ -1,13 +1,21 @@
-import type { Occasion } from '@recherish/schema';
+import type { Chapter, Occasion, Project } from '@recherish/schema';
+import basketball from '../../../favorites/basketball/favorite.json' with { type: 'json' };
+import guitar from '../../../favorites/guitar/favorite.json' with { type: 'json' };
+import pencil from '../../../favorites/pencil/favorite.json' with { type: 'json' };
+import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
+import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
 
 export * from './burst.ts';
+export * from './favorite.ts';
 export * from './format.ts';
 export * from './layout.ts';
+export * from './lineLayout.ts';
 export * from './name.ts';
+export * from './script.ts';
 
 function builtIn(json: unknown): Theme {
   const loaded = loadTheme(json);
@@ -36,4 +44,28 @@ export function lookFor(occasion: Occasion): Theme {
 /** A box's look, by its id; the Family Table when the id is unknown. */
 export function themeFor(themeId: string): Theme {
   return THEMES.find((t) => t.id === themeId) ?? (THEMES[0] as Theme);
+}
+
+function builtInFavorite(json: unknown): Favorite {
+  const loaded = loadFavorite(json);
+  if (!loaded.ok) throw new Error(loaded.problem);
+  return loaded.favorite;
+}
+
+/** What they love: the sheets that come with the app, in the order they are offered. */
+export const FAVORITES: readonly Favorite[] = [soccer, basketball, guitar, pencil].map(
+  builtInFavorite,
+);
+
+/**
+ * Which favorite draws each part of the life: the part's own, else the story's. Undefined when
+ * nothing is chosen anywhere, and the look lays the keepsake out by itself.
+ */
+export function favoritesOf(
+  project: Project,
+): ((chapter: Chapter) => Favorite | undefined) | undefined {
+  const byId = (id: string | undefined) => FAVORITES.find((f) => f.id === id);
+  const story = byId(project.theme.favoriteId);
+  if (!story && !project.chapters.some((c) => byId(c.favoriteId))) return undefined;
+  return (chapter) => byId(chapter.favoriteId) ?? story;
 }

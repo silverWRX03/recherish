@@ -1,0 +1,151 @@
+import { expect, type Page, test } from '@playwright/test';
+import { BANNED, openStandInBox, seek, surfaceText, watchDuration } from './helpers.ts';
+
+/** What the menu says is chosen. */
+async function chosen(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const on = await page
+    .getByRole('group', { name: 'What they love' })
+    .getByRole('menuitemradio', { checked: true })
+    .innerText();
+  await page.keyboard.press('Escape');
+  return on;
+}
+
+async function choose(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page
+    .getByRole('group', { name: 'What they love' })
+    .getByRole('menuitemradio', { name })
+    .click();
+}
+
+async function watch(page: Page): Promise<number> {
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.watch')).toBeVisible();
+  return watchDuration(page);
+}
+
+/** Every place and turn on the keepsake's world, and how far the line is drawn, as it is seen. */
+function world(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.show-world, .show-print, .show-runner, .show-body',
+      ),
+    ]
+      .map((e) => e.style.transform)
+      .concat(
+        [...document.querySelectorAll('.show-piece path')]
+          .filter((e) => getComputedStyle(e).visibility === 'visible')
+          .map((e) => e.getAttribute('stroke-dasharray') ?? ''),
+      )
+      .join('|'),
+  );
+}
+
+test('a favorite is chosen in the menu, and the keepsake is drawn by it', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await openStandInBox(page, 40);
+  expect(await chosen(page)).toBe('None');
+  await choose(page, 'Soccer');
+  expect(await chosen(page)).toBe('Soccer');
+
+  const duration = await watch(page);
+  expect(duration).toBeGreaterThan(60);
+  await expect(page.locator('.watch .show')).toHaveCount(1);
+  await seek(page, 1);
+  await expect(page.locator('.show-title--opening')).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  expect((await page.locator('.show').innerText()).toLowerCase()).not.toContain('recherish');
+
+  // The same moment is the same picture, whatever was shown before it.
+  const t = duration * 0.31;
+  await seek(page, t);
+  const once = await world(page);
+  await seek(page, duration * 0.8);
+  expect(await world(page)).not.toBe(once);
+  await seek(page, t);
+  expect(await world(page)).toBe(once);
+
+  // The last view: the whole line is drawn, with every photo of the story round it.
+  await seek(page, duration - 0.5);
+  const undrawn = await page
+    .locator('.show-piece path')
+    .evaluateAll((all) => all.filter((e) => e.getAttribute('stroke-dasharray') !== 'none').length);
+  expect(undrawn).toBe(0);
+  const story = await page.evaluate(() => window.__recherishWatch?.holds.length ?? 0);
+  expect(await page.locator('.show-print').count()).toBeGreaterThan(Math.max(30, story));
+  expect(problems).toEqual([]);
+});
+
+test('each part of the life can have its own, and it can all be undone', async ({ page }) => {
+  await openStandInBox(page, 40);
+  await choose(page, 'Soccer');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Each part' }).click();
+  await page.getByLabel('Growing up').selectOption('Guitar');
+  await page.getByLabel('These last years').selectOption('Guitar');
+  await page.keyboard.press('Escape');
+
+  const duration = await watch(page);
+  await seek(page, 1);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'grass');
+  await seek(page, duration - 0.5);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'boards');
+  await expect(page.locator('.show-runner')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+
+  // Two parts and the first choice: three steps back, and there is none again.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
+  expect(await chosen(page)).toBe('None');
+});
+
+test('a home movie plays in its place on the line, with its own sound', async ({ page }) => {
+  await openStandInBox(page, 24, { movies: 2 });
+  await choose(page, 'Guitar');
+  await watch(page);
+  const windows = await page.evaluate(() => window.__recherishWatch?.movies ?? []);
+  expect(windows).toHaveLength(2);
+  for (const w of windows) {
+    const mid = w.start + 1.5;
+    await seek(page, mid);
+    const video = page.locator(`.show [data-node-id="${w.nodeId}"] video`);
+    await expect(video).toHaveCount(1);
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeCloseTo(w.from + 1.5, 1);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
+    // Big enough to see, and whole: inside the picture on every side.
+    const r = await video.evaluate((v) => {
+      const b = v.getBoundingClientRect();
+      return { x: b.left, y: b.top, w: b.width, h: b.height, sw: innerWidth, sh: innerHeight };
+    });
+    expect(Math.max(r.w / r.sw, r.h / r.sh)).toBeGreaterThan(0.5);
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.y).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.w).toBeLessThanOrEqual(r.sw);
+    expect(r.y + r.h).toBeLessThanOrEqual(r.sh);
+  }
+});
+
+test('a big box seen whole stays within what the browser can hold', async ({ page }) => {
+  // Past about 120 megapixels of layers, pieces of the picture go missing (docs/design/how-it-plays.md).
+  await openStandInBox(page, 200);
+  await choose(page, 'Basketball');
+  const duration = await watch(page);
+  await seek(page, duration - 1);
+  const client = await page.context().newCDPSession(page);
+  let layers: { width: number; height: number; drawsContent: boolean }[] = [];
+  client.on('LayerTree.layerTreeDidChange', (e) => {
+    if (e.layers) layers = e.layers;
+  });
+  await client.send('DOM.enable');
+  await client.send('LayerTree.enable');
+  await seek(page, duration - 0.6);
+  await expect.poll(() => layers.length).toBeGreaterThan(100);
+  const megapixels =
+    layers.filter((l) => l.drawsContent).reduce((s, l) => s + l.width * l.height, 0) / 1e6;
+  expect(megapixels).toBeLessThan(80);
+});

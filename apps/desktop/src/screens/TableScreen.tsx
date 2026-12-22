@@ -12,7 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Back, Pose, Project } from '@recherish/schema';
 import { type Arrival, screenToWorld, Table } from '@recherish/table';
-import { THEMES, themeFor } from '@recherish/themes';
+import { FAVORITES, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -299,7 +299,30 @@ export function TableScreen({ project }: { project: Project }) {
     (id: string) => {
       const next = themeFor(id);
       commit('Choose a look', (draft) => {
-        draft.theme = { themeId: next.id, themeVersion: next.version };
+        draft.theme = { ...draft.theme, themeId: next.id, themeVersion: next.version };
+      });
+    },
+    [commit],
+  );
+
+  const chooseFavorite = useCallback(
+    (id: string | undefined) => {
+      commit('Choose what they love', (draft) => {
+        const { favoriteId: _was, ...theme } = draft.theme;
+        draft.theme = id ? { ...theme, favoriteId: id } : theme;
+        // Without one for the story, no part keeps its own either.
+        if (!id) for (const c of draft.chapters) delete c.favoriteId;
+      });
+    },
+    [commit],
+  );
+  const choosePartFavorite = useCallback(
+    (chapterId: string, id: string | undefined) => {
+      commit('Choose what they love', (draft) => {
+        const c = draft.chapters.find((q) => q.id === chapterId);
+        if (!c) return;
+        if (id) c.favoriteId = id;
+        else delete c.favoriteId;
       });
     },
     [commit],
@@ -399,7 +422,7 @@ export function TableScreen({ project }: { project: Project }) {
         }}
         canWatch={storyReady && !busy}
         spell={
-          spelling || canSpell(project)
+          spelling || (canSpell(project) && !project.theme.favoriteId)
             ? { word: revealWord(project), on: spelling, toggle: toggleSpell }
             : undefined
         }
@@ -408,6 +431,19 @@ export function TableScreen({ project }: { project: Project }) {
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
           choose: chooseLook,
         }}
+        loves={
+          empty
+            ? undefined
+            : {
+                current: project.theme.favoriteId,
+                options: FAVORITES.map((f) => ({ id: f.id, name: f.name })),
+                choose: chooseFavorite,
+                parts: [...project.chapters]
+                  .sort((a, b) => a.order - b.order)
+                  .map((c) => ({ id: c.id, title: c.title, own: c.favoriteId })),
+                choosePart: choosePartFavorite,
+              }
+        }
       />
       <div className="box-name">{project.meta.title}</div>
 

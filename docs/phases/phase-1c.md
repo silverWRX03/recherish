@@ -1,0 +1,130 @@
+# Phase 1c — A keepsake built around what they love
+
+**Status:** approved by the owner 2026-12-21, after watching the sample. In progress: see "Steps".
+**The sample:** [`docs/design/concepts/one-line.html`](../design/concepts/one-line.html). Open it in a
+browser. One box in two styles, Soccer and Guitar, about a minute and a half each.
+**Comes before:** 1.9 and Phase 2. It changes what people see first, so it is settled while everything still
+runs in the browser.
+**Runs in:** a plain browser, like Phase 1b.
+
+## Why
+
+The owner watched the keepsake on 2026-12-21 and said it does not look like a production-level, Prezi-style
+presentation. They are right. The Celebration look had photos in level rows on a nearly empty page, every
+stop framed the same way, no build and no payoff, and nothing on the page about this person.
+
+What they asked for: it stays easy, but a person can pick what the show is built around, and the keepsake
+has drawings and animations of their favorite sports, events and instruments. After the sample they added
+two things: **each sport moves in its own way** from memory to memory, and **each part of a life can have its
+own favorite**. The bar is polish.
+
+## The idea
+
+**One line runs through the whole keepsake, drawn by the thing they love. The camera follows it from memory
+to memory. At the end it pulls back, and the line has written their name.**
+
+| | Soccer | Guitar |
+|---|---|---|
+| Where it happens | A pitch, with stands around it | A wooden stage under warm lights |
+| What draws the line | A rolling ball, laying chalk | A pick, pulling six strings off the neck |
+| How it moves on | Struck: off fast, turf flying, skipping, rolling to rest | On the beat: a steady sway, the strings still ringing |
+| Drawings | Jersey, trophy, whistle, boot, X's and O's | Tape, microphone, headphones, notes |
+| Photos look like | Player cards | Taped-up instant photos |
+| The finish | The ball hits the net | The last chord rings |
+
+## How this grows to every sport and hobby
+
+We don't make thousands of templates. A keepsake is put together from four parts:
+
+1. **One engine.** It writes any name, finds places for any photos, moves the camera and keeps time. It
+   doesn't know what soccer is.
+2. **About ten ways of moving**, built into the engine and tuned by numbers: rolls, bounces, glides, flies,
+   strums, steps, and so on. Basketball and tennis both bounce; ballet and skating both glide.
+3. **Favorites as fill-in sheets.** One file of data each: the ground, the thing that moves, the line it
+   leaves, how it moves on, the drawings, the words, the finish. Never code (TH4).
+4. **Their own details.** The name, the photos, the notes, the years; later a jersey number and colors.
+
+So a new favorite is a new sheet, not a new template. **The test: Basketball is added as a sheet only. If it
+needs any new code, the base isn't solid yet.** For something not on the list, a plain ribbon writes the name.
+
+Later, in this order: we fill in more sheets; an AI helper drafts sheets for us to finish; then people bring
+their own AI to fill one in (Phase 5). It is the same sheet and the same checker every time, so nothing here
+has to be rebuilt for that.
+
+## Moving from memory to memory
+
+Every change of view belongs to the favorite that is drawing the line at that moment:
+
+- **To the next part of the life:** the runner sets off in its own way (struck, strummed, bounced), draws the
+  line, and the camera goes with it. The photos of that part drop into place as it arrives.
+- **From photo to photo inside a part:** a short hop in the same spirit: a pass, a beat, a bounce.
+- **The first and last moves** are the biggest: the kick-off, and the finish.
+
+Energy comes from zooms, not fast sideways pans (T7's speed limit still holds), and every hold is still long
+enough to know a face.
+
+## A favorite for each part of a life
+
+Dance when she was small, soccer all through school, a guitar at sixteen. Each part can have its own:
+
+- The world has a stretch of ground for each. Where two meet, one page lies over the other with a torn edge.
+- **The hand-off:** the ball rolls to rest at the edge, and the pick is lying there waiting. It takes the line
+  on from that exact spot. Whatever was left behind stays there to be seen at the end.
+- The hand-off always falls between two letters, so the finished name reads as one line in several hands: an
+  E in chalk, an m in guitar strings.
+- A part with nothing chosen uses the story's own favorite.
+- Each favorite needs at least one letter to draw. A name shorter than its favorites ("Jo" with three) can't
+  show them all, so the part with the fewest photos joins its neighbor.
+
+## What the parent does
+
+One place, in the gear menu (TH7), never on the top bar: **What do they love?** Pictures with names. Picking
+one builds the whole keepsake around it. Below it, one plain row for each part of the life, for anyone who
+wants a different one there. Nothing is placed by hand (Decided #19). Choosing nothing is fine: the look
+works without it, exactly as before.
+
+The box gains two optional entries: `theme.favoriteId`, and `favoriteId` on a chapter. Boxes made before them
+open unchanged.
+
+## Rules
+
+- Drawn by us, in one hand per style. No stock clip-art and no emoji.
+- No team, league or brand names or logos. A jersey can carry the child's own number and colors.
+- The photos stay the hero. When the camera is on a photo, nothing moves over it, and faces are never drawn
+  over. Photos never lie on the line, on each other's faces, or on a title.
+- **Home movies are equals here too** (Decided #16). A movie gets one of the big places, the runner waits, and
+  the movie plays where it lies with its own sound before the line goes on.
+- Remembrance can use a favorite too, but quietly: a slow line, no confetti, no crowd.
+- Everything follows `seekTo(t)`. Any moment can be shown on its own.
+
+## Steps
+
+| Step | What | Done when |
+|---|---|---|
+| 1c.0 | The owner watches the sample | Done 2026-12-21: "way better than before" |
+| 1c.1 | A line that can write any name | Built 2026-12-21. Every letter and common accents are tested; about 15 names looked at. Still to do: look through 200 common names |
+| 1c.2 | Photos find their own places around the name | Built 2026-12-21. No overlaps with 12, 60 and 240 photos, tall and wide, with home movies: tested |
+| 1c.3 | The engine in the app, with Soccer and Guitar as sheets | Built 2026-12-21. Plays in Watch and from a keepsake folder, each moving in its own way: tested |
+| 1c.4 | A favorite for each part, with hand-offs, and the "What they love" choice | Built 2026-12-21. One choice in the gear menu, one plain row for each part under it, and it can be undone. Names only so far, no pictures beside them |
+| 1c.5 | Basketball | Built 2026-12-21, but not as a sheet only: leaving the ground, the hoop, and photos that drop and bounce were added to the engine first, as choices any sheet can use. "Just their name" (a pencil) came along as the one for everyone else. The real test is the next favorite |
+| 1c.6 | More favorites, up to about twelve: baseball, football, dance, piano, swimming, gymnastics, art, running, horses | Each is a sheet, looks drawn by one hand, and holds up next to Soccer |
+| 1c.7 | Celebration raised to the same level | Side by side with a favorite, it holds up |
+
+## The hard parts
+
+1. **Any name, in one stroke.** Ordinary fonts are outlines and can't be used, so we draw our own alphabet:
+   one stroke per letter, every turn wide enough for a ball to roll through. Dots, crossbars and accents are
+   added as the line goes by, as a hand does. Names it can't write (some alphabets, very long ones) are
+   lettered instead, over a line that simply runs on.
+2. **Real photos.** The sample's places were chosen by hand for 18 pictures. The app has to do it for any box.
+3. **Smooth on an ordinary PC.** Not tried on a plain laptop yet; it has to be. Measured here on 2026-12-21,
+   with a fast graphics card and the built player at 1920 by 1080, slowing only the processor: at half speed
+   the finish, the heaviest moment, runs at 81 to 84 frames a second (60 photos with Guitar, 240 with
+   Soccer). At a quarter speed the start runs at 73 and the finish at 23 to 38, which would show. What costs
+   the most there is the number of layers in view, sorted again whenever anything is repainted (dust,
+   confetti). If a laptop struggles, draw settled photos of the last view together as one layer first.
+   What made the difference so far: many small layers instead of one huge one, big surfaces built small and
+   enlarged, far-off photos built small, and nothing repainted unless it changed.
+4. **On a TV.** The long pull-back over grass is hard to encode (R5). It joins the TV test kit.
+5. **Sound.** The strums, kicks and the net wait for music in Phase 3; the beat each favorite keeps is
+   already in its sheet, so the two can meet there.

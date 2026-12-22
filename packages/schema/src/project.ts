@@ -64,6 +64,8 @@ export const Meta = z.strictObject({
 export const ThemeRef = z.strictObject({
   themeId: Id,
   themeVersion: Text(32).min(1),
+  /** What they love: the favorite the keepsake is built around (Decided #23). */
+  favoriteId: Id.optional(),
 });
 
 export const Reveal = z.strictObject({
@@ -110,6 +112,8 @@ export const Chapter = z.strictObject({
   startDate: z.iso.date().optional(),
   endDate: z.iso.date().optional(),
   mood: Mood,
+  /** This part of the life has a favorite of its own; without one, the story's draws it too. */
+  favoriteId: Id.optional(),
 });
 
 export const Back = z.strictObject({

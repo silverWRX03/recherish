@@ -1,0 +1,195 @@
+/**
+ * The show's surfaces, drawn once in code from a stored seed: grass, floor boards, paper, chalk and a
+ * crowd. Each is a tile that repeats without a seam, made from the colors in a favorite's sheet.
+ */
+import { type Rng, rng } from '@recherish/engine';
+
+const made = new Map<string, string>();
+
+function tile(
+  key: string,
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D, r: Rng) => void,
+): string {
+  const known = made.get(key);
+  if (known) return known;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d') as CanvasRenderingContext2D, rng(0x11e, key.split('|')[0] as string));
+  const url = c.toDataURL('image/png');
+  made.set(key, url);
+  return url;
+}
+
+/** Draws something again over each edge it crosses, so the tile repeats without a seam. */
+function wrap(w: number, h: number, x: number, y: number, fn: (x: number, y: number) => void) {
+  for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) fn(x + dx, y + dy);
+}
+
+/** A color with a see-through amount, 0..1. */
+export function clear(color: string, alpha: number): string {
+  const n = Number.parseInt(color.slice(1, 7), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha.toFixed(3)})`;
+}
+
+/** Blades of grass, laid over whatever green is under them. */
+export const grass = () =>
+  tile('grass', 512, 512, (g, r) => {
+    g.lineCap = 'round';
+    for (let i = 0; i < 9000; i++) {
+      const x = r.next() * 512;
+      const y = r.next() * 512;
+      const a = -Math.PI / 2 + (r.next() - 0.5) * 1.5;
+      const l = 6 + r.next() * 13;
+      g.strokeStyle =
+        r.next() > 0.5
+          ? `rgba(190,235,120,${0.05 + r.next() * 0.13})`
+          : `rgba(5,45,18,${0.08 + r.next() * 0.2})`;
+      g.lineWidth = 1 + r.next() * 1.5;
+      wrap(512, 512, x, y, (px, py) => {
+        if (px < -20 || py < -20 || px > 532 || py > 532) return;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l);
+        g.stroke();
+      });
+    }
+  });
+
+/** Slow patches of light and dark, so a big surface never looks printed. */
+export const mottle = (light: string, dark: string, strength = 1) =>
+  tile(`mottle|${light}|${dark}|${strength}`, 1024, 1024, (g, r) => {
+    for (let i = 0; i < 60; i++) {
+      const x = r.next() * 1024;
+      const y = r.next() * 1024;
+      const s = 190 * (0.4 + r.next());
+      const [color, alpha] = r.next() > 0.5 ? [light, 0.13] : [dark, 0.16];
+      wrap(1024, 1024, x, y, (px, py) => {
+        const f = g.createRadialGradient(px, py, 0, px, py, s);
+        f.addColorStop(0, clear(color as string, (alpha as number) * strength));
+        f.addColorStop(1, clear(color as string, 0));
+        g.fillStyle = f;
+        g.fillRect(px - s, py - s, s * 2, s * 2);
+      });
+    }
+  });
+
+/** Chalk: the color, worn through in flecks. */
+export const chalk = (color: string) =>
+  tile(`chalk|${color}`, 256, 256, (g, r) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, 256, 256);
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = `rgba(0,0,0,${0.1 + r.next() * 0.42})`;
+      const x = r.next() * 256;
+      const y = r.next() * 256;
+      const w = 1 + r.next() * 2.4;
+      const h = 2 + r.next() * 7;
+      wrap(256, 256, x, y, (px, py) => g.fillRect(px, py, w, h));
+    }
+  });
+
+/** People in the stands, far away and out of focus. */
+export const crowd = () =>
+  tile('crowd', 480, 480, (g, r) => {
+    g.fillStyle = '#1d2430';
+    g.fillRect(0, 0, 480, 480);
+    const shirts = ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
+    const heads = ['#7a5038', '#e2ad86', '#3a261c', '#c78a5e'];
+    for (let y = 0; y < 8; y++) {
+      g.fillStyle = 'rgba(255,255,255,.045)';
+      g.fillRect(0, y * 60 + 50, 480, 6);
+      for (let x = 0; x < 10; x++) {
+        if (r.next() < 0.1) continue;
+        const cx = x * 48 + 24 + (r.next() - 0.5) * 12;
+        const cy = y * 60 + 26 + (r.next() - 0.5) * 8;
+        g.fillStyle = shirts[Math.floor(r.next() * shirts.length)] as string;
+        g.beginPath();
+        g.ellipse(cx, cy + 9, 18, 13, 0, 0, 7);
+        g.fill();
+        g.fillStyle = heads[Math.floor(r.next() * heads.length)] as string;
+        g.beginPath();
+        g.arc(cx, cy - 4, 10, 0, 7);
+        g.fill();
+      }
+    }
+  });
+
+/** Floor boards in the sheet's own two woods. */
+export const boards = (light: string, dark: string) =>
+  tile(`boards|${light}|${dark}`, 1600, 1200, (g, r) => {
+    const n = Number.parseInt(dark.slice(1, 7), 16);
+    const night = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 90;
+    const rows = night ? 6 : 10;
+    const high = 1200 / rows;
+    g.fillStyle = dark;
+    g.fillRect(0, 0, 1600, 1200);
+    for (let k = 0; k < rows; k++) {
+      const y = k * high;
+      // Each row is two boards, their joints never in line with the next row's.
+      const joint = (k * 613) % 1600;
+      for (const [from, wide] of [
+        [joint, 800],
+        [joint + 800, 800],
+      ] as const) {
+        g.fillStyle = clear(light, 0.18 + r.next() * 0.55);
+        for (const dx of [-1600, 0]) g.fillRect(from + dx, y, wide, high);
+      }
+      for (let i = 0; i < 60; i++) {
+        const yy = y + 5 + r.next() * (high - 10);
+        g.strokeStyle =
+          r.next() > 0.5
+            ? `rgba(255,214,170,${r.next() * (night ? 0.05 : 0.14)})`
+            : `rgba(40,16,4,${r.next() * (night ? 0.2 : 0.13)})`;
+        g.lineWidth = 1 + r.next() * 2;
+        const a = r.next() * 7;
+        g.beginPath();
+        for (let x = 0; x <= 1600; x += 80) {
+          g.lineTo(x, yy + Math.sin((x / 1600) * Math.PI * 2 + a) * 4);
+        }
+        g.stroke();
+      }
+      g.fillStyle = `rgba(20,8,2,${night ? 0.6 : 0.34})`;
+      g.fillRect(0, y - (night ? 3 : 1.5), 1600, night ? 6 : 3);
+      g.fillStyle = `rgba(255,220,180,${night ? 0.07 : 0.16})`;
+      g.fillRect(0, y + (night ? 3 : 1.5), 1600, 2);
+      g.fillStyle = `rgba(20,8,2,${night ? 0.55 : 0.36})`;
+      const jw = night ? 5 : 3;
+      g.fillRect(joint, y, jw, high);
+      g.fillRect((joint + 800) % 1600, y, jw, high);
+    }
+  });
+
+/** Drawing paper: a soft tooth and a few long fibers. */
+export const paper = (light: string, dark: string) =>
+  tile(`paper|${light}|${dark}`, 768, 768, (g, r) => {
+    for (let i = 0; i < 26000; i++) {
+      const s = 1 + r.next() * 1.8;
+      g.fillStyle =
+        r.next() > 0.5 ? clear('#ffffff', r.next() * 0.3) : clear('#6a5230', r.next() * 0.085);
+      g.fillRect(r.next() * 768, r.next() * 768, s, s);
+    }
+    for (let i = 0; i < 260; i++) {
+      const x = r.next() * 768;
+      const y = r.next() * 768;
+      const a = r.next() * 7;
+      const l = 14 + r.next() * 34;
+      const bend = (r.next() - 0.5) * 18;
+      g.strokeStyle = r.next() > 0.45 ? clear(dark, 0.5) : clear(light, 0.7);
+      g.lineWidth = 0.8 + r.next() * 0.9;
+      wrap(768, 768, x, y, (px, py) => {
+        g.beginPath();
+        g.moveTo(px, py);
+        g.quadraticCurveTo(
+          px + Math.cos(a) * l * 0.5 + bend,
+          py + Math.sin(a) * l * 0.5 - bend,
+          px + Math.cos(a) * l,
+          py + Math.sin(a) * l,
+        );
+        g.stroke();
+      });
+    }
+  });

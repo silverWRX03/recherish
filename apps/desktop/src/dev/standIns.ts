@@ -1,7 +1,9 @@
 /**
  * Development only. Stand-in photos drawn in code, clearly marked as stand-ins, so the table can be
  * tried and tested without anyone's real family photos. Open the app with `?standins=240`, and add
- * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`).
+ * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
+ * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
+ * `&name=Jackson` another made-up name.
  *
  * They follow a made-up child, Emma, from before she was born to 18: she grows taller in each photo,
  * birthdays have a cake with the right number of candles, and a few backs carry a note.
@@ -28,7 +30,12 @@ export function useStandInBox() {
   useEffect(() => {
     if (!standInCount() || screen !== 'boxes' || sessionStorage.getItem(FLAG)) return;
     sessionStorage.setItem(FLAG, 'box');
-    void newBox({ subjects: ['Emma'], occasion: 'graduation', birthday: STAND_IN_BIRTHDAY });
+    const name = new URLSearchParams(location.search).get('name') ?? 'Emma';
+    void newBox({
+      subjects: name.split('&').map((q) => q.trim()),
+      occasion: 'graduation',
+      birthday: STAND_IN_BIRTHDAY,
+    });
   }, [screen, newBox]);
 }
 
@@ -97,6 +104,14 @@ function writeSampleNotes() {
   // The notes are in the story now: rebuild stops so each one gets its moment.
   const p = useApp.getState().project;
   if (p) useApp.getState().commit('Arrange the story', () => arrangeStory(p));
+  const loves = new URLSearchParams(location.search).get('loves')?.split(',') ?? [];
+  if (!loves.length) return;
+  commit('What they love', (draft) => {
+    draft.theme.favoriteId = loves[0] as string;
+    if (loves.length < 2) return;
+    for (const c of draft.chapters)
+      c.favoriteId = loves[c.order] ?? (loves[loves.length - 1] as string);
+  });
 }
 
 // ---- Drawing -------------------------------------------------------------------------------------

@@ -37,6 +37,11 @@ Optional, and always one plain choice for the parent, never Prezi-style frame ed
    back, and everything you just watched turns out to be the dot of the i in their name. No i? The period
    after the name, the 0 in "50", or a small heart.
 
+3. **The line that writes their name** (approved, Decided #23, `docs/phases/phase-1c.md`). One line runs through the whole
+   keepsake, drawn by something they love: a soccer ball laying chalk, a pick pulling guitar strings. The
+   camera follows it from memory to memory. The last pull-back shows that the line has written their name.
+   Playable sample: `docs/design/concepts/one-line.html`.
+
 Later: other shapes, such as a heart, a number (18, 50, a class year) or a phrase ("Thank you", "Welcome
 home").
 

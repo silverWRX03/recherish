@@ -17,6 +17,13 @@ export const MAX_TILT_DEG = 34;
 /** Viewing distance in picture heights: how much nearer things grow and farther things shrink. */
 export const PERSPECTIVE = 1.3;
 
+/**
+ * How a world is seen: how far the camera leans back when far away, in degrees. A world can also say
+ * where the lean comes and goes: a print filling `far` of the picture's height is seen fully leaned
+ * back, and one filling `near` of it squarely.
+ */
+export type Lean = number | { deg: number; far: number; near: number };
+
 export interface Lens {
   tiltDeg: number;
   /** Viewing distance, in picture pixels. */
@@ -25,12 +32,14 @@ export interface Lens {
 
 /**
  * The lens for a zoom (picture pixels per world unit) on a picture this many pixels high. A world
- * can lean less, or not at all (`maxTiltDeg`): a table is seen from a chair, a page from above.
+ * can lean less, or not at all: a table is seen from a chair, a page from above.
  */
-export function lensFor(zoomPx: number, pictureHeight: number, maxTiltDeg = MAX_TILT_DEG): Lens {
+export function lensFor(zoomPx: number, pictureHeight: number, lean: Lean = MAX_TILT_DEG): Lens {
+  const { deg, far, near } =
+    typeof lean === 'number' ? { deg: lean, far: 0.075, near: 0.42 } : lean;
   const printShare = (PRINT_LONG_EDGE * zoomPx) / Math.max(pictureHeight, 1);
-  const near = smoothstep(Math.log(0.075), Math.log(0.42), Math.log(Math.max(printShare, 1e-9)));
-  return { tiltDeg: maxTiltDeg * (1 - near), distance: PERSPECTIVE * pictureHeight };
+  const square = smoothstep(Math.log(far), Math.log(near), Math.log(Math.max(printShare, 1e-9)));
+  return { tiltDeg: deg * (1 - square), distance: PERSPECTIVE * pictureHeight };
 }
 
 /** Where a world point lands on the picture (relative to its center), and how much it is enlarged. */
@@ -76,8 +85,26 @@ export function fitPose(
   stage: Size,
   fill = 0.82,
   rotationDeg = 0,
-  maxTiltDeg = MAX_TILT_DEG,
+  lean: Lean = MAX_TILT_DEG,
 ): Pose {
+  const corners: [number, number][] = [
+    [b.minX, b.minY],
+    [b.maxX, b.minY],
+    [b.minX, b.maxY],
+    [b.maxX, b.maxY],
+  ];
+  return fitPoints(corners, stage, fill, rotationDeg, lean);
+}
+
+/** As `fitPose`, for things that don't fill their box: it comes closer when the corners are empty. */
+export function fitPoints(
+  points: readonly (readonly [number, number])[],
+  stage: Size,
+  fill = 0.82,
+  rotationDeg = 0,
+  lean: Lean = MAX_TILT_DEG,
+): Pose {
+  const b = boundsOfPoints(points);
   const w = Math.max(b.maxX - b.minX, 1);
   const h = Math.max(b.maxY - b.minY, 1);
   let pose: Pose = {
@@ -88,18 +115,14 @@ export function fitPose(
   };
   // Leaning back makes the near side bigger and the far side smaller: refit until it sits right.
   for (let i = 0; i < 6; i++) {
-    const lens = lensFor(pose.zoom, stage.height, maxTiltDeg);
+    const lens = lensFor(pose.zoom, stage.height, lean);
     if (lens.tiltDeg < 0.01) break;
-    const pts = [
-      [b.minX, b.minY],
-      [b.maxX, b.minY],
-      [b.minX, b.maxY],
-      [b.maxX, b.maxY],
-    ].map(([x, y]) => toPicture(pose, pose.zoom, lens, x as number, y as number));
-    const minX = Math.min(...pts.map((p) => p.x));
-    const maxX = Math.max(...pts.map((p) => p.x));
-    const minY = Math.min(...pts.map((p) => p.y));
-    const maxY = Math.max(...pts.map((p) => p.y));
+    const { minX, maxX, minY, maxY } = boundsOfPoints(
+      points.map(([x, y]) => {
+        const p = toPicture(pose, pose.zoom, lens, x, y);
+        return [p.x, p.y] as const;
+      }),
+    );
     const k = Math.min(
       (stage.width * fill) / Math.max(maxX - minX, 1),
       (stage.height * fill) / Math.max(maxY - minY, 1),
@@ -108,6 +131,22 @@ export function fitPose(
     pose = { ...pose, x: mid.x, y: mid.y, zoom: pose.zoom * k };
   }
   return pose;
+}
+
+function boundsOfPoints(points: readonly (readonly [number, number])[]): Bounds {
+  const b = {
+    minX: Number.POSITIVE_INFINITY,
+    maxX: Number.NEGATIVE_INFINITY,
+    minY: Number.POSITIVE_INFINITY,
+    maxY: Number.NEGATIVE_INFINITY,
+  };
+  for (const [x, y] of points) {
+    b.minX = Math.min(b.minX, x);
+    b.maxX = Math.max(b.maxX, x);
+    b.minY = Math.min(b.minY, y);
+    b.maxY = Math.max(b.maxY, y);
+  }
+  return b;
 }
 
 /** A pose looking straight at one print: the camera turns with it, so the photo reads level. */

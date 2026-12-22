@@ -11,7 +11,7 @@ import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject, type Project } from '@recherish/schema';
-import { layoutKeepsake, themeFor } from '@recherish/themes';
+import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 
 const PLAYER = fileURLToPath(
@@ -61,12 +61,14 @@ function png(width: number, height: number, hue: number): Buffer {
 
 /**
  * A box of 36 photos for Emma, laid out in the given look, saved as a keepsake folder. With a movie,
- * a home movie from her first summer too. Gives the page, and where the movie plays in the story.
+ * a home movie from her first summer too; with a favorite, built around what she loves. Gives the
+ * page, and where the movie plays in the story.
  */
 function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
+  loves?: string,
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -113,6 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
+    theme: loves ? { ...built.theme, favoriteId: loves } : built.theme,
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -133,8 +136,9 @@ function saveFolder(
       writeFileSync(join(dir, 'media', `${a.id}.png`), still);
     }
   }
+  const favoriteFor = favoritesOf(project);
   const file = toFile(
-    layoutKeepsake(project, themeFor(look)),
+    layoutKeepsake(project, themeFor(look), favoriteFor ? { favoriteFor } : {}),
     (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'png'}`,
     (a) => `media/${a.id}-still.png`,
   );
@@ -301,6 +305,52 @@ test('a keepsake folder plays a home movie from the PC itself, with its sound', 
   expect(now.paused).toBe(false);
   expect(Math.abs(now.time - (w.from + (now.t - w.start)))).toBeLessThan(0.3);
   expect(now.heard).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder built around what they love plays from the PC itself', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, 'soccer');
+  const source = readFileSync(index, 'utf8');
+  expect(source.toLowerCase()).not.toContain('recherish');
+  expect(source).not.toContain(KEPT);
+
+  await page.goto(pathToFileURL(index).href);
+  const show = page.locator('.show');
+  await expect(show).toHaveAttribute('data-surface', 'grass');
+  await expect(page.locator('.show-runner')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+    .toBeGreaterThan(5);
+  await page.keyboard.press(' ');
+  // The line has set off, the first photos have come down, and they came from beside the page.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const imgs = [...document.querySelectorAll<HTMLImageElement>('.show-print img')];
+        return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+      }),
+    )
+    .toBe(true);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  // Paused, the picture holds still to the pixel.
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  const b = await page.screenshot();
+  expect(a.equals(b)).toBe(true);
+  // Nothing was fetched from anywhere but this PC (invariant 5).
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
   expect(errors).toEqual([]);
 });
 

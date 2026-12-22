@@ -1,7 +1,14 @@
-import { compile, STAGE, type Timeline } from '@recherish/engine';
+import { compile, type LineTrack, layLine, STAGE, type Timeline } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import type { WorldSpec } from '@recherish/table';
-import { type Keepsake, type Letters, layoutKeepsake, type Theme } from '@recherish/themes';
+import {
+  favoritesOf,
+  type Keepsake,
+  type Letters,
+  type LinePlan,
+  layoutKeepsake,
+  type Theme,
+} from '@recherish/themes';
 
 export interface Played {
   keepsake: Keepsake;
@@ -10,11 +17,18 @@ export interface Played {
 
 /** The box laid out in its theme's world, and the timeline that plays it. Pure: same in, same out. */
 export function prepare(project: Project, theme: Theme, letters?: Letters): Played {
-  return play(layoutKeepsake(project, theme, letters ? { letters } : {}));
+  const favoriteFor = favoritesOf(project);
+  return play(
+    layoutKeepsake(project, theme, {
+      ...(letters ? { letters } : {}),
+      ...(favoriteFor ? { favoriteFor } : {}),
+    }),
+  );
 }
 
 /** The timeline of a keepsake already laid out: in the app, or read back from a keepsake folder. */
 export function play(keepsake: Keepsake): Played {
+  if (keepsake.line) return { keepsake, timeline: compileLine(keepsake, keepsake.line) };
   const timeline = compile(keepsake.project, STAGE, {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
@@ -23,6 +37,31 @@ export function play(keepsake: Keepsake): Played {
     lightAtEveryEnding: keepsake.theme.world.light === 'soft',
   });
   return { keepsake, timeline };
+}
+
+/** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
+function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
+  const { flight } = keepsake.theme.motion;
+  const track: LineTrack = {
+    course: layLine(plan.start, plan.curves, 12, 1260 * plan.scale),
+    // Bigger writing is seen from further away, so it is drawn faster to look the same.
+    acts: plan.acts.map((a) => {
+      const move = (plan.favorites[a.favorite] as LinePlan['favorites'][number]).move;
+      return {
+        from: a.from,
+        to: a.to,
+        feel: { ...move, pace: (move.pace * plan.scale ** 0.8) / flight },
+      };
+    }),
+    rests: new Map(plan.rests),
+    follow: plan.follow,
+  };
+  return compile(keepsake.project, STAGE, {
+    maxTiltDeg: plan.lean,
+    stopChapters: keepsake.stopChapters,
+    framing: new Map(plan.framing),
+    line: track,
+  });
 }
 
 /** The table's drawing of a theme's world. */

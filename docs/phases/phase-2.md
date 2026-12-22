@@ -2,6 +2,10 @@
 
 **Status:** plan written 2026-12-21, waiting for the owner's approval. No Phase 2 code (no `Cargo.toml`,
 Tauri or FFmpeg) until then (AGENTS.md, "Current stage").
+**Checked 2026-12-21** against the running app, the code and Tauri's installer. Changed: where the cache
+lives (S2), choosing where boxes live (S3), photos with no real date ("Adding from the PC"), and who
+brings the music ("Not in Phase 2").
+**Comes after:** Phase 1c (`phase-1c.md`, approved, in progress), 1.9, "Ready for real photos" (`phase-1.md`), and the owner's feel check.
 **Runs in:** its own window on Windows 10 and 11, installed like any other app. The browser version stays,
 for development and the tests.
 **Builds on:** Phase 1, Phase 1b, and 1.8 home movie prints (PR #5, in review).
@@ -112,16 +116,21 @@ that space is the problem.
 
 **S2. What's precious and what isn't.** *Recommended:* the box folder holds only what can't be made again:
 `project.json`, its backups and the copied originals (voices join them in Phase 3). Small copies, working
-copies and movie stills go in `%LOCALAPPDATA%\Recherish\cache\<box id>`, made again if missing. *Instead
-of:* everything in the box folder. *Why:* a box copied to a stick carries nothing it doesn't need, and
-the cache is never synced or backed up.
+copies and movie stills go in the app's own data folder, `%LOCALAPPDATA%\<the app's id>\cache\<box id>`,
+made again if missing. *Instead of:* everything in the box folder. *Why:* a box copied to a stick carries
+nothing it doesn't need, and the cache is never synced or backed up. (Not `%LOCALAPPDATA%\Recherish`:
+that is where Tauri's one-person installer puts the app itself. In the app's own data folder,
+the uninstaller's "delete app data" choice clears the cache too, and never touches the boxes.)
 
 **S3. Where boxes live.** *Recommended:* `C:\Users\<you>\Recherish\`, one folder per box, named after the
 name on its lid when it is made ("Emma", then "Emma 2" if that is taken) and never renamed after; the
 box's own id lives inside its file. *Instead of:* Documents or Pictures. *Why:* on many Windows 11 PCs
 those are quietly synced to OneDrive, which can copy a half-saved file or make conflict copies. A box
-someone moves into OneDrive themselves still works, thanks to safe saves (S7). Choosing another drive is
-a Settings → Advanced job for later.
+someone moves into OneDrive themselves still works, thanks to safe saves (S7). **Another drive** can be
+chosen in Settings → Advanced, "Where boxes are kept" (milestone 2.1): new boxes go there, and boxes
+already made stay where they are and still open. The cache then goes to that drive too, in a folder of its
+own beside the boxes. It is in Phase 2, not later, because a box with old home movies can pass 10 GB, and
+many PCs have a small main drive and a big second one.
 
 **S4. Photos still in the cloud.** (In OneDrive and iCloud for Windows, a file can be listed on the PC
 while its contents are still online; opening it downloads it.) *Recommended:* before opening anything,
@@ -258,7 +267,10 @@ FFmpeg). One Cargo workspace at the top of the repo. `crates/beats` waits for mu
 - Each file is copied and fingerprinted in one read. The fingerprint (SHA-256) gives its id as today, so
   the same photo twice is added once, from any folder.
 - Dates, in the same order as Phase 1: the camera's own record (EXIF in photos, including HEIC; the
-  movie's own record, read by `nom-exif` or FFmpeg), then the file name, then the file's date. Camera
+  movie's own record, read by `nom-exif` or FFmpeg), then the file name. **The file's own date is kept but
+  never trusted**: for a scan, a photo sent through Facebook or a converted tape it is the day the file was
+  made, so a baby photo would land in this year's chapter. Those prints go to the "Not sure when" pile, as
+  the spec asks, until someone moves them to a chapter (the date tray, Phase 2.5, makes that quicker). Camera
   times are read in the PC's own time zone, as the browser does, so chapters don't shift. The file-name
   rules of `dateFromName` move to Rust with one shared list of test names, used by both languages' tests.
 - Small copies (160, 480 and 1280 pixels, named as `thumbName` names them) are made in Rust, turned the
@@ -301,7 +313,11 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 
 ### 2.0 The app in its own window
 - Tauri around today's app, unchanged; boxes still kept inside the window's own storage for now.
-- The installer is built on every pull request.
+- The window can't be made narrower than the top bar needs: below about 600 pixels the gear slides off the
+  edge today.
+- The installer is built on every pull request. Try it from Explorer or an ordinary terminal: a program
+  installed from inside the Claude desktop app can land in a private copy of `%LOCALAPPDATA%` that Windows
+  and the Start menu don't see.
 - **Tested:** the existing browser tests, unchanged. New desktop tests start the built app and drive it
   with Playwright over WebView2's debugging connection (Playwright documents this): the box opens, Watch
   plays, the audit gate passes. On this PC the app starts off-screen and out of the taskbar, so no window
@@ -311,6 +327,7 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 ### 2.1 Boxes become folders
 - `crates/boxes`: box folders (S3), safe saves and backups (S7), the cache folder (S2), the schema check
   (O9), dropping a box folder (S8), boxes made earlier come across.
+- Settings → Advanced, new in the gear menu, with one thing in it: "Where boxes are kept" (S3).
 - The app's file server for the boxes and the cache.
 - **Tested in Rust:** a save cut off at any point leaves either the old box or the new one, never half
   (the test stops a save at every step); backups roll as described; a damaged file opens the newest good
@@ -332,7 +349,8 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   record read by FFmpeg. Other movies and HEIC are still turned away gently until 2.4 and 2.5.
 - **Tested:** a messy stand-in folder, made by a seeded script (never real photos): photos with and
   without camera records, sideways ones, odd names, deep folders, accented and emoji names, empty and
-  damaged files, the same photo in two folders. Dates match the browser's for every file both can read.
+  damaged files, the same photo in two folders. Dates match the browser's for every file both can read,
+  and nothing dated only by its file ends up in a chapter.
   Small copies match the browser's within a small difference in pixels. The source folder is unchanged
   after. The space check and the cloud-file check are tested with a pretend disk and pretend files;
   real OneDrive and Google Drive folders are part of your check.
@@ -380,7 +398,7 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
 
 ## Tests
 
-- **Everything from Phase 1 and 1b keeps running unchanged**: 147 unit tests and 24 browser tests today,
+- **Everything from Phase 1 and 1b keeps running unchanged**: 149 unit tests and 24 browser tests today,
   in headless Edge.
 - **Rust:** `cargo test`, plus Rust's own style and lint checks, on GitHub's Windows machine and here.
 - **The desktop app:** Playwright attached to the built app, with the audit gate run there too, so
@@ -417,7 +435,8 @@ Each is checked again when it's added; `cargo-deny` fails the build if a license
    Phase 1 and 1b test still passes in the browser, and the desktop tests pass against the app.
 2. A messy stand-in folder (every case in 2.3, 2.4 and 2.5) fills the table with **no blank print and no
    broken preview**; only the damaged files are turned away, with a gentle line.
-3. Every working copy passes the movie checks in 2.5, and plays on the table and in Watch.
+3. Every working copy passes the movie checks in 2.5, and plays on the table and in Watch. A photo or
+   movie with no real date waits in "Not sure when", never in a chapter it doesn't belong to.
 4. A save stopped at any point never loses the box; a damaged box file opens the newest good backup.
 5. Nothing is copied when it won't fit; files still in the cloud are never downloaded without asking;
    the source folder is unchanged after adding.
@@ -438,7 +457,7 @@ dates), a folder in OneDrive, and an old camcorder or tape file if there is one.
 
 1. Make a new box and drop the folder on the table.
 2. Look: is every photo there, the right way up, in the right colors? Do movies play with their sound?
-   Do old tapes look clean?
+   Do old tapes look clean? Is each one in the right years, with the scans waiting in "Not sure when"?
 3. Close Recherish while it is still preparing movies, then open it again: nothing lost, and it carries
    on.
 4. Press Watch.
@@ -448,14 +467,19 @@ dates), a folder in OneDrive, and an old camcorder or tape file if there is one.
 Music and beat detection (O8), the date tray, the 1-click builder's new templates and Party Mode
 (Phase 2.5), voice recording (Phase 3), Save & Share, the TV video and writing to USB sticks (Phase 4),
 choosing a movie's part (V1), Live Photos coming alive (G5), finding look-alike photos (G6), camera RAW
-photos, choosing another drive for boxes, signing the installer and quiet updates (D1, D2), macOS, and
-the AI helper (Phase 5). No change to schema v1.
+photos, moving boxes already made to another drive, signing the installer and quiet updates (D1, D2),
+macOS, and the AI helper (Phase 5). No change to schema v1.
+
+**Music had no phase of its own; now it does: Phase 3**, with voices, because the two are mixed together
+(music dips under a voice). Finding the songs starts sooner, alongside Phase 2: they must be CC0 (TH5),
+good ones are scarce, and asking a musician takes weeks. Until then every keepsake is silent apart from
+its home movies.
 
 ## Changes to other plans, once approved
 
 - **AGENTS.md, "Current stage":** Phase 2 approved; `Cargo.toml`, Tauri and FFmpeg allowed.
 - **The decision log:** each "Proposed in phase-2.md" becomes Decided, with the date. L4 joins the
   license follow-ups.
-- **The spec's Phase 2** (`phased_build_roadmap`): beat detection moves to whichever phase brings music,
-  and the exit check reads as in "Your check".
+- **The spec's Phase 2** (`phased_build_roadmap`): beat detection moves to Phase 3 with the music, and the
+  exit check reads as in "Your check".
 - **`crates/README.md`:** `boxes` joins the list; `beats` moves out of Phase 2.

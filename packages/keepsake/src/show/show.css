@@ -1,0 +1,352 @@
+/* A keepsake drawn as one line by what they love (Decided #23). The scene sets every place and turn;
+   these rules only say what things are made of. */
+
+.show {
+  overflow: hidden;
+  background: #0a0e16;
+  contain: strict;
+}
+.show[data-surface="boards"] {
+  background: #0d0810;
+}
+.show[data-surface="paper"] {
+  background: #e9dfcb;
+}
+
+.show-world,
+.show-prints {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-world > div > * {
+  position: absolute;
+}
+
+/* ---- Drawn things: each a layer of its own, so only what changes is drawn again ------------------ */
+
+.show-ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transform: translateZ(0);
+}
+.show-ink path:not([fill]) {
+  fill: none;
+}
+.show-ink path:not([stroke-linecap]) {
+  stroke-linecap: round;
+}
+.show-ink path {
+  stroke-linejoin: round;
+}
+
+.show-big {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.show-clip {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.show-rail {
+  background: #1b2233;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.show-pool {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 170, 100, 0.38),
+    rgba(236, 118, 74, 0.16) 52%,
+    rgba(236, 118, 74, 0)
+  );
+}
+
+.show-seam-shade {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5));
+}
+
+.show-net {
+  fill: none;
+}
+.show-post {
+  filter: drop-shadow(12px 18px 10px rgba(0, 0, 0, 0.5));
+}
+
+/* ---- The runner ------------------------------------------------------------------------------------ */
+
+.show-runner {
+  width: 0;
+  height: 0;
+}
+.show-runner > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.show-body {
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-shadow {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 8, 6, 0.95),
+    rgba(0, 8, 6, 0.6) 55%,
+    transparent
+  );
+}
+.show-shadow--ball {
+  width: calc(var(--size) * 1.02);
+  height: calc(var(--size) * 0.88);
+}
+/* A pick or a pencil casts its own shape. */
+.show-body--thing .show-ink {
+  filter: drop-shadow(
+    calc(var(--size) * 0.05) calc(var(--size) * 0.09) calc(var(--size) * 0.045) rgba(0, 0, 0, 0.5)
+  );
+}
+.show-glow {
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  margin-top: calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glow) 42%, transparent),
+    color-mix(in srgb, var(--glow) 14%, transparent) 50%,
+    transparent
+  );
+}
+
+/* ---- Words ------------------------------------------------------------------------------------------ */
+
+.show-title {
+  text-align: center;
+  white-space: nowrap;
+}
+.show-title b {
+  display: block;
+  color: var(--ink);
+}
+.show-title b > span,
+.show-title i {
+  display: inline-block;
+  font-style: inherit;
+}
+.show-title em {
+  font-size: 50px;
+}
+.show-title--block b {
+  font:
+    italic 800 1em / 1 "Plus Jakarta Sans Variable",
+    sans-serif;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  text-shadow: 0 0.03em 0 var(--shade);
+}
+.show-title--block em {
+  display: block;
+  width: fit-content;
+  margin: 14px auto 0;
+  padding: 9px 32px 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.1;
+  transform: skewX(-10deg);
+}
+.show-title--serif b {
+  font:
+    italic 560 1em / 1.05 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 0.34em var(--shade);
+}
+.show-title--serif em {
+  display: block;
+  margin-top: 14px;
+  color: var(--accent);
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  font-size: 46px;
+  font-style: normal;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.show-title--hand b {
+  font:
+    700 1.24em / 0.92 "Caveat Variable",
+    "Segoe Print",
+    cursive;
+}
+.show-title--hand em {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-family: "Caveat Variable", "Segoe Print", cursive;
+  font-size: 74px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+}
+.show-title--opening b + b,
+.show-title--years b {
+  color: var(--accent);
+}
+.show-title--opening.show-title--block {
+  text-align: left;
+}
+.show-title--opening.show-title--block b {
+  line-height: 0.92;
+}
+.show-title--years.show-title--block b {
+  letter-spacing: 0.01em;
+}
+
+/* ---- Photos ----------------------------------------------------------------------------------------- */
+
+.show-print,
+.show-built {
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show .print-face {
+  background: var(--card);
+}
+.show .print--framed .print-face {
+  bottom: calc(var(--foot) * -1);
+}
+.show .print-face {
+  box-shadow:
+    0 0 0 0.5px rgba(20, 14, 8, 0.25),
+    1px 2px 3px rgba(0, 0, 0, 0.36),
+    8px 13px 20px rgba(0, 0, 0, 0.36);
+}
+.show .print--framed .print-photo {
+  inset: 11px 11px calc(11px + var(--foot)) !important;
+}
+.print-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--foot) + 4px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.show .print--card .print-face {
+  border-radius: 6px;
+}
+.show .print--card .print-foot {
+  padding: 0 16px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(100deg, var(--strip) 0 58%, var(--strip-end) 58.4%);
+  color: var(--card-ink);
+  font:
+    800 calc(var(--foot) * 0.5) / 1 "Plus Jakarta Sans Variable",
+    sans-serif;
+}
+.print--card .print-name {
+  overflow: hidden;
+  max-width: 54%;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+.print--card .print-when {
+  color: var(--strip);
+}
+.show .print--instant .print-face {
+  border-radius: 2px;
+}
+.show .print--instant .print-foot {
+  justify-content: center;
+  color: var(--card-ink);
+  font:
+    italic 460 calc(var(--foot) * 0.66) / 1 "Newsreader Variable",
+    Georgia,
+    serif;
+}
+.print--instant .print-name {
+  display: none;
+}
+/* A strip of cloth tape holds each instant picture to the floor. */
+.show .print--instant .print-front::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -15px;
+  z-index: 1;
+  width: 104px;
+  height: 31px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: linear-gradient(#2c2630, #1b171f);
+  box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- The light over it all, and what is in the air ---------------------------------------------------- */
+
+.show-lights,
+.show-light,
+.show-horizon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.show-light--evening {
+  background:
+    radial-gradient(60% 55% at 12% -8%, rgba(255, 250, 220, 0.3), transparent 70%),
+    radial-gradient(60% 55% at 88% -8%, rgba(255, 250, 220, 0.24), transparent 70%),
+    radial-gradient(85% 85% at 50% 48%, transparent 52%, rgba(3, 12, 20, 0.6));
+}
+.show-light--stage {
+  background:
+    radial-gradient(70% 60% at 50% -14%, rgba(255, 176, 110, 0.22), transparent 70%),
+    radial-gradient(82% 82% at 50% 50%, transparent 40%, rgba(7, 2, 12, 0.78));
+}
+.show-light--day {
+  background:
+    radial-gradient(75% 65% at 18% -4%, rgba(255, 252, 240, 0.4), transparent 72%),
+    radial-gradient(90% 90% at 48% 46%, transparent 55%, rgba(96, 66, 30, 0.34));
+}
+.show-air {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.air-shade {
+  filter: brightness(0.8);
+}
+.show-horizon {
+  background: #fff4dc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show-air {
+    display: none;
+  }
+}
