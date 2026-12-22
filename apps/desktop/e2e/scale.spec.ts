@@ -40,6 +40,19 @@ test('500 prints pan and zoom smoothly', async ({ page }) => {
   const table = page.locator('.table');
   const box = await table.boundingBox();
   if (!box) throw new Error('no table');
+  // Every print is drawn, together: each by itself, the browser runs out of room and leaves some out.
+  const cdp = await page.context().newCDPSession(page);
+  let drawings = 0;
+  cdp.on('LayerTree.layerTreeDidChange', (e) => {
+    drawings = e.layers?.length ?? drawings;
+  });
+  await cdp.send('LayerTree.enable');
+  // It tells when something changes: a button under the pointer will do.
+  await page.getByRole('button', { name: 'Whole table' }).hover();
+  await expect.poll(() => drawings).toBeGreaterThan(0);
+  expect(drawings).toBeLessThan(60);
+  await cdp.send('LayerTree.disable');
+
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
 

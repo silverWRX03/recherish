@@ -39,6 +39,28 @@
   transform-origin: 0 0;
 }
 
+.table-prints {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.table-prints--slid {
+  will-change: transform;
+}
+
+/*
+ * What the prints are drawn on, all together, as large as the window sees of the table. Without it the
+ * browser draws every print by itself, and on a leaning table never smaller than its full size: with a
+ * thousand on the table it runs out of room and leaves hundreds of them out. It has to have some color
+ * to count, but far too little to see.
+ */
+.table-sheet {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.004);
+}
+
 .table-world {
   position: absolute;
   left: 0;
@@ -192,7 +214,9 @@
 
 /* While a turn is animated, the face changes when the print is edge-on. */
 .print--animate .print-face {
-  transition: opacity 0s linear 310ms;
+  transition:
+    opacity 0s linear 310ms,
+    visibility 0s linear 310ms;
 }
 
 /* A deeper, softer shadow, further from the print, as it lifts off the table. */
@@ -229,8 +253,6 @@
   top: 50%;
   object-fit: cover;
   display: block;
-  /* A faint paper sheen over the photo: printed, not on a screen. */
-  filter: saturate(0.96) contrast(1.02);
 }
 
 /* A home movie plays over its own still, so nothing changes until its first moment is ready. */
@@ -291,6 +313,11 @@
     ),
     #f2eadb;
   color: #2b241d;
+}
+
+/* Turned to its back, the back can be written on at once; it is seen when it comes round. */
+.print--animate.print--turned .print-back {
+  transition: opacity 0s linear 310ms;
 }
 
 .back-face {
@@ -759,4 +786,29 @@
     rgba(28, 17, 9, 0.66) 80%,
     rgba(20, 12, 6, 0.82) 100%
   );
+}
+
+/* ---- Many prints at once ----------------------------------------------------------------------- */
+
+/*
+ * With more than a hundred in view each print is small, and its soft shadow only a pixel or two. Blurring
+ * it for every one of a thousand prints is most of the work of drawing them, so from here the shadow is
+ * laid down in a few thin steps, which look the same.
+ */
+.table--many :is(.print--photo, .print--video) .print-face {
+  background: #f8f2e6;
+  box-shadow:
+    1px 2px 0 1px rgba(22, 12, 4, 0.24),
+    4px 8px 0 2px rgba(22, 12, 4, 0.14),
+    9px 17px 0 4px rgba(22, 12, 4, 0.06);
+}
+.table--many.table--world-page :is(.print--photo, .print--video) .print-face {
+  box-shadow:
+    1px 2px 0 1px rgba(70, 46, 22, 0.17),
+    3px 6px 0 3px rgba(70, 46, 22, 0.07);
+}
+.table--many
+  .print:not(.print--dragging, .print--turned, .print--gliding, :hover)
+  .print-face::after {
+  display: none;
 }

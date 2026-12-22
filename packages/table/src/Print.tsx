@@ -7,6 +7,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
  * take the cursor the moment a photo is picked up, before it has come round: no letters are lost.
  */
 const HIDDEN_FACE: React.CSSProperties = { opacity: 0, pointerEvents: 'none' };
+/** The back of a print lying face up isn't drawn at all: a big box has more than a thousand of them. */
+const HIDDEN_BACK: React.CSSProperties = { ...HIDDEN_FACE, visibility: 'hidden' };
 
 export interface Arrival {
   /** Where the print starts its trip, in world units (the box it was tipped out of). */
@@ -119,6 +121,7 @@ function PrintImpl(props: PrintProps) {
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
     props.gliding ? 'print--gliding' : '',
+    flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
   ]
@@ -131,9 +134,8 @@ function PrintImpl(props: PrintProps) {
         <div
           className="print-card"
           style={
-            animate || flip > 0
-              ? { transform: `perspective(1800px) rotateY(${flip * 180}deg)` }
-              : undefined
+            // Flat until it is turned: a card that could turn costs the browser a drawing of its own.
+            flip > 0 ? { transform: `perspective(1800px) rotateY(${flip * 180}deg)` } : undefined
           }
         >
           <div className="print-face print-front" style={flip < 0.5 ? undefined : HIDDEN_FACE}>
@@ -167,7 +169,7 @@ function PrintImpl(props: PrintProps) {
             <div
               className="print-face print-back"
               aria-hidden={flip < 0.5}
-              style={flip < 0.5 ? HIDDEN_FACE : undefined}
+              style={flip < 0.5 ? HIDDEN_BACK : undefined}
             >
               <BackFace
                 node={node}

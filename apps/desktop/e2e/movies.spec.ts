@@ -70,9 +70,9 @@ test('a movie print plays where it lies when picked up, and stops when put down'
   }));
   expect(state).toMatchObject({ paused: false, muted: false });
   expect(state.heard).toBeGreaterThan(0);
-  await expect(page.locator(`[data-node-id="${id}"] .print-card`)).toHaveAttribute(
+  await expect(page.locator(`[data-node-id="${id}"] .print-card`)).not.toHaveAttribute(
     'style',
-    /rotateY\(0deg\)/,
+    /rotateY\([1-9]/,
   );
   await expect(page.locator('.print textarea')).toHaveCount(0);
 
