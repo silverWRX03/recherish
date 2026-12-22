@@ -160,6 +160,20 @@ A scan whose date is only the day it was scanned counts as undated (left open in
 - A folder called "1994" or "Summer 1994" dates the undated photos in it, unless that year is also the year
   of the files themselves, which is probably when they were scanned. *Proposed.*
 
+*Built 2026-12-22.*
+- The words are kept as soon as the line is left. The photo goes to its place when it leaves the hand, so nothing
+  moves under someone still writing. All that was written on one back, and the move, is one step for Undo.
+- A photo whose date is known shows it faintly on the line ("July 4, 2014"), so a wrong clock can be seen and
+  written over. Rubbing the words out brings the camera's date back.
+- Also read: "6 months old", "3rd grade", "5th birthday", "Thanksgiving 2010", "1994 to 1996", "summer, age 7", and
+  "7/4/1994" the way this PC writes dates. Not read: "before 1994", "July 12" with no year, "route 66", and two dates
+  that don't fit together. About 140 phrases are in the tests.
+- In a box where no photo has a date the parts are only the order of the files' names, so there is no place to go
+  to. The photos stay where they lie until every one has a date.
+- "Age 5" and "3rd grade" are read again when the birthday on the lid changes. School is taken to start in the
+  September after they turn five.
+- The words are for the table. They are not shown when a back is turned over in Watch.
+
 ### 2.5h Keep playing
 
 *You'd see:* the keepsake on the TV, going round all evening, and nobody can break it. On screen it is called
