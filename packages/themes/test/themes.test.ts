@@ -316,7 +316,8 @@ describe('the Remembrance album', () => {
 
   it('opens on the name and the years, and letters each chapter title', () => {
     expect(k.words.find((w) => w.role === 'name')?.text).toBe('Emma');
-    const memorial = layoutKeepsake(withOccasion(box, 'memorial'), remembrance);
+    const both = { ...box, meta: { ...box.meta, until: '2026-07-01' } };
+    const memorial = layoutKeepsake(withOccasion(both, 'memorial'), remembrance);
     expect(memorial.words.find((w) => w.role === 'years')?.text).toBe('2008 – 2026');
     expect(k.words.filter((w) => w.role === 'title')).toHaveLength(box.chapters.length);
   });
@@ -545,11 +546,21 @@ describe('the opening name', () => {
     for (const o of ['graduation', 'birthday', 'retirement', 'family_trip', 'custom'] as const) {
       expect(years(withOccasion(p, o))).toBeUndefined();
     }
-    expect(years(withOccasion(p, 'memorial'))).toBe('2008 – 2026');
-    // The year of someone's first photo is not the year they were born.
-    const { birthday: _unknown, ...meta } = p.meta;
-    expect(years(withOccasion({ ...p, meta }, 'memorial'))).toBeUndefined();
-    expect(years(withOccasion({ ...p, meta }, 'anniversary'))).toBe('2008 – 2026');
+    // The year of someone's newest photo is not the year they died, nor that of the first the year they
+    // were born: a memorial has the years the family wrote, or none.
+    const { birthday, ...meta } = p.meta;
+    const at = (days: Partial<Project['meta']>) => ({ ...p, meta: { ...meta, ...days } });
+    const memorial = (days: Partial<Project['meta']>) => years(withOccasion(at(days), 'memorial'));
+    expect(memorial({ birthday: '2008-05-12' })).toBeUndefined();
+    expect(memorial({ until: '2025-03-01' })).toBeUndefined();
+    expect(memorial({ birthday: '2008-05-12', until: '2025-03-01' })).toBe('2008 – 2025');
+    expect(memorial({ birthday: '2025-01-09', until: '2025-03-01' })).toBe('2025');
+    expect(memorial({ birthday: '2008-05-12', until: '1999-03-01' })).toBeUndefined();
+    // A couple's go from the wedding, when it is written, and never from a birthday.
+    const couple = (days: Partial<Project['meta']>) => years(withOccasion(at(days), 'anniversary'));
+    expect(couple({})).toBe('2008 – 2026');
+    expect(couple({ birthday: '1984-05-12' })).toBe('2008 – 2026');
+    expect(couple({ since: '2001-06-20' })).toBe('2001 – 2026');
   });
 
   it('counts only the photos in the story, not one left out', () => {
