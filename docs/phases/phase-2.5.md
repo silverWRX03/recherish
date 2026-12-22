@@ -126,6 +126,18 @@ browser version does the same in `apps/desktop/src/app/smallCopies.ts`). Kept fo
 A scan whose date is only the day it was scanned counts as undated (left open in `phase-2.md`, 2.3).
 *Proposed:* when the file says a scanner made it, its date is not trusted.
 
+*Built 2026-12-22.*
+- Looking takes about 2 ms of the 150 ms of processor time a 12-megapixel photo needs: 1.3% on top, not 5%.
+- The app and the browser do the same sums in whole numbers and are tested with the same made-up pictures, so
+  they agree to the last digit. A picture with nothing in it to compare (a snowy field) gets no mark.
+- A good photo comes out at about 500 to 600 and a blurred one at 150 to 250. These numbers, and how alike two
+  marks must be, still have to be tried on real photos.
+- Only new photos are judged. Screenshots already in a box from before stay where they are.
+- Undated photos that came together get a number, so 2.5f can sort them all at once. The name of their folder is
+  read for its year ("Summer 1994") and is never kept.
+- A box with no dates at all stays in the order of its files' names until half of its photos have a date.
+  Otherwise the first folder with a year on it would turn the whole table around.
+
 ### 2.5d Stacks
 
 *You'd see:* a burst as one print with corners showing under it.
