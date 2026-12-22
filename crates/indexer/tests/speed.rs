@@ -9,6 +9,7 @@
 mod common;
 
 use std::collections::HashSet;
+use std::io::Write;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -46,6 +47,8 @@ fn photos_per_minute() {
         made.into_iter().map(|m| m.join().unwrap()).collect()
     });
     let mut bytes = 0;
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(temp.path().join("in.zip")).unwrap());
+    let squeezed = zip::write::SimpleFileOptions::default();
     for i in 0..PHOTOS {
         // The same picture with a comment of its own is another photo, and as much work. Each comment
         // is a letter longer, as no two real photos are likely to be the same size.
@@ -54,8 +57,13 @@ fn photos_per_minute() {
         let comment = [&[0xff, 0xfe][..], &length, &vec![b'x'; i]].concat();
         let photo = [&kind[..2], &comment, &kind[2..]].concat();
         bytes += photo.len();
-        put(&root, format!("{}/{i}.jpg", i % 10), &photo);
+        let name = format!("{}/{i}.jpg", i % 10);
+        zip.start_file(&name, squeezed).unwrap();
+        zip.write_all(&photo).unwrap();
+        put(&root, name, &photo);
     }
+    zip.finish().unwrap();
+    let zipped = temp.path().join("in.zip");
     println!(
         "{PHOTOS} photos of 12 megapixels, {} MB each",
         bytes / PHOTOS / 1_000_000
@@ -63,11 +71,20 @@ fn photos_per_minute() {
 
     let known = HashSet::new();
     let cores = std::thread::available_parallelism().unwrap().get();
-    for threads in [1, cores - 1, cores] {
+    for (threads, from) in [
+        (1, &root),
+        (cores - 1, &root),
+        (cores, &root),
+        (1, &zipped),
+        (cores - 1, &zipped),
+    ] {
+        if from == &zipped {
+            print!("Zipped, ");
+        }
         let out = tempfile::TempDir::new_in(temp.path()).unwrap();
         let places = places(&out);
         let start = Instant::now();
-        let mut found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
+        let mut found = look(std::slice::from_ref(from), &Pc, &Stop::default());
         let looked = start.elapsed();
         if threads == 1 {
             found.files.truncate(30);

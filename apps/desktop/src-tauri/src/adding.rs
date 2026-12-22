@@ -16,7 +16,7 @@ use boxes::{BoxId, Library};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{
     Adding, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places, Progress, Room, Seen,
-    Step, Stop, check_room, copies_again, look, playable_now, still_moment,
+    Step, Stop, check_room, copies_again, look, look_and_download, playable_now, still_moment,
 };
 use serde::Serialize;
 use tauri::ipc::{Channel, Request};
@@ -167,6 +167,8 @@ pub struct Looked {
     movies_not_yet: usize,
     /// Folders Windows wouldn't let us look into.
     closed_folders: usize,
+    /// Zips that couldn't be opened: most often a download that was cut off.
+    closed_zips: usize,
     /// Everything dropped is a box, not photos.
     boxes: bool,
     /// Still online: adding them would download them (S4).
@@ -177,18 +179,24 @@ pub struct Looked {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Online {
     photos: usize,
     movies: usize,
     bytes: u64,
+    /// Zipped downloads, with who knows what in them.
+    zips: usize,
+    zip_bytes: u64,
 }
 
-/// Looks through what is held, without opening or copying anything.
+/// Looks through what is held, without copying anything. `download`: the person has said that zips
+/// still online may be downloaded, which is the only way to know what is in them.
 #[tauri::command]
-pub async fn look_through(held: u32, id: String, app: AppHandle) -> Answer<Looked> {
+pub async fn look_through(held: u32, id: String, download: bool, app: AppHandle) -> Answer<Looked> {
     aside(move || {
         let hands = app.state::<Hands>();
         let (paths, stop) = hands.paths(held)?;
+        let look = if download { look_and_download } else { look };
         let found = look(&paths, &Pc, &stop);
         let mut looked = weigh(&found, &places(&app.state::<Boxes>().library(), &id)?);
         looked.boxes = paths.iter().all(|p| is_box(p));
@@ -249,11 +257,14 @@ fn weigh(found: &Found, places: &Places) -> Looked {
         not_yet: found.not_yet,
         movies_not_yet: found.movies_not_yet,
         closed_folders: found.closed_folders,
+        closed_zips: found.closed_zips,
         boxes: false,
         online: Online {
             photos: online.photos,
             movies: online.movies,
             bytes: online.bytes,
+            zips: found.zips_online,
+            zip_bytes: found.zips_online_bytes,
         },
         room,
         bytes,

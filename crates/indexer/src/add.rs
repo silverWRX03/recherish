@@ -10,20 +10,19 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::claims::{Claims, Turn};
-use crate::copy::{
-    Joined, NotCopied, Part, asset_id, copy, fingerprint, open_source, sizes_in, sweep, write_whole,
-};
+use crate::copy::{NotCopied, Part, asset_id, copy, fingerprint, sizes_in, sweep, write_whole};
 use crate::dates::{Clock, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
 use crate::kinds::{Kind, is_movie};
 use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
 use crate::movie::{MovieRecord, read_movie};
+use crate::notes::Note;
 use crate::pictures::{Open, Picture, open};
 use crate::room::Disk;
+use crate::source::open_source;
 
 /// How much memory open pictures may take between them.
 const MEMORY: u64 = 1 << 30;
@@ -177,6 +176,8 @@ pub enum Step<'a> {
     TurnedAway(&'a TurnedAway),
     /// A Live Photo's movie, when those are left out.
     LiveMovie(&'a LivePair),
+    /// It was in the bin in Google Photos, and comes with a download all the same.
+    ThrownAway(&'a Path),
 }
 
 /// Everything adding needs to know. [`Adding::new`] gives what the app uses.
@@ -205,6 +206,7 @@ enum NotAdded {
     Duplicate,
     Away(Why),
     LiveMovie(LivePair),
+    ThrownAway,
     Stopped,
     CantWrite(io::Error),
 }
@@ -335,9 +337,13 @@ impl<'a> Adding<'a> {
             // Taken before anything can go wrong with this file, as later ones may wait for it.
             let turn = run.claims.turn(place, file.bytes);
             // A decoder that panics on a strange file costs that file and nothing else.
-            let added = catch_unwind(AssertUnwindSafe(|| match file.kind {
-                Kind::Photo => self.photo(turn, file, run),
-                Kind::Movie => self.movie(turn, file, run),
+            let added = catch_unwind(AssertUnwindSafe(|| {
+                let note = file.note.as_ref().and_then(Note::read);
+                match file.kind {
+                    _ if note.is_some_and(|n| n.trashed) => Err(NotAdded::ThrownAway),
+                    Kind::Photo => self.photo(turn, file, note, run),
+                    Kind::Movie => self.movie(turn, file, note, run),
+                }
             }))
             .unwrap_or(Err(NotAdded::Away(Why::Damaged)));
             // Each is counted before it is told, and told without holding anyone else up.
@@ -386,6 +392,10 @@ impl<'a> Adding<'a> {
                     let done = count(&|t| t.live.push((place, pair.clone())));
                     say(done, Step::LiveMovie(&pair));
                 }
+                Err(NotAdded::ThrownAway) => {
+                    let done = count(&|_| {});
+                    say(done, Step::ThrownAway(&file.path));
+                }
                 Err(NotAdded::Stopped) => {}
                 Err(NotAdded::CantWrite(e)) => {
                     run.tally().failed.get_or_insert(ended_by(&e));
@@ -394,34 +404,42 @@ impl<'a> Adding<'a> {
         }
     }
 
-    fn photo(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Added, NotAdded> {
-        let (hash, part) = self.copy_in(turn, file, run)?;
-        let open = open(part.path(), &run.gate, self.helper)?;
+    fn photo(
+        &self,
+        turn: Turn,
+        file: &Incoming,
+        note: Option<Note>,
+        run: &Run,
+    ) -> Result<Added, NotAdded> {
+        let copied = self.copy_in(turn, file, run)?;
+        let open = open(copied.1.path(), &run.gate, self.helper)?;
         let camera = open
             .camera
             .as_deref()
             .and_then(|text| camera_moment(text, &self.clock));
-        self.finish(file, hash, part, open, camera, None)
+        let taken = when(camera, &file.name, file.modified, note, &self.clock);
+        self.finish(file, copied, open, taken, None)
     }
 
-    fn movie(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Added, NotAdded> {
-        // What it says about itself, if it is a kind that says so at the front door.
-        let source = open_source(&file.path).map_err(|_| Why::Unreadable)?;
-        let record = read_movie(BufReader::new(source), file.bytes, &self.clock);
-        let record = record.map_err(|_| Why::Unreadable)?;
-        if let Some(pair) = record.as_ref().and_then(|r| live_pair(file, r)) {
-            if self.leave_out_live_movies {
-                return Err(NotAdded::LiveMovie(pair));
-            }
-            run.tally().live.push((turn.place, pair));
-        }
-        if !self.helper.opens(record.as_ref()) {
-            return Err(Why::NotYet.into());
-        }
-        let (hash, part) = self.copy_in(turn, file, run)?;
+    fn movie(
+        &self,
+        turn: Turn,
+        file: &Incoming,
+        note: Option<Note>,
+        run: &Run,
+    ) -> Result<Added, NotAdded> {
+        let place = turn.place;
+        // One in a zip can only be read from its start, so it is copied in before it is asked.
+        let (record, copied) = if file.inside.is_some() {
+            let copied = self.copy_in(turn, file, run)?;
+            (self.record(copied.1.path(), file, place, run)?, copied)
+        } else {
+            let record = self.record(&file.path, file, place, run)?;
+            (record, self.copy_in(turn, file, run)?)
+        };
         // Then the proof: it opens, and shows a picture.
         let room = run.gate.enter(STILL_NEEDS);
-        let seen = self.helper.movie(part.path(), record.as_ref());
+        let seen = self.helper.movie(copied.1.path(), record.as_ref());
         let seen = seen.ok_or(Why::NotYet)?;
         let said = record.as_ref().and_then(|r| r.duration_sec);
         let seconds = seen.duration_sec.or(said).filter(|s| *s > 0.0);
@@ -431,27 +449,53 @@ impl<'a> Adding<'a> {
             None => seen.filmed_at.and_then(|t| said_moment(&t, &self.clock)),
         };
         let open = Open::upright(seen.still, room)?;
-        self.finish(file, hash, part, open, filmed_at, Some(seconds))
+        let taken = when(filmed_at, &file.name, file.modified, note, &self.clock);
+        self.finish(file, copied, open, taken, Some(seconds))
+    }
+
+    /// What a movie says about itself, if it is a kind that says so at the front door; and whether that
+    /// is reason enough not to add it.
+    fn record(
+        &self,
+        movie: &Path,
+        file: &Incoming,
+        place: usize,
+        run: &Run,
+    ) -> Result<Option<MovieRecord>, NotAdded> {
+        let source = open_source(movie).map_err(|_| Why::Unreadable)?;
+        let record = read_movie(BufReader::new(source), file.bytes, &self.clock);
+        let record = record.map_err(|_| Why::Unreadable)?;
+        if let Some(pair) = record.as_ref().and_then(|r| live_pair(file, r)) {
+            if self.leave_out_live_movies {
+                return Err(NotAdded::LiveMovie(pair));
+            }
+            run.tally().live.push((place, pair));
+        }
+        if self.helper.opens(record.as_ref()) {
+            Ok(record)
+        } else {
+            Err(Why::NotYet.into())
+        }
     }
 
     /// Copies a file in under a passing name, unless the box has it already. It is read only once,
     /// but for one that may well be there: that is looked at before it is copied, so dropping the
     /// same folder again writes nothing.
     fn copy_in(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<(String, Part), NotAdded> {
-        let source = || Joined::open(&file.path, &file.more).map_err(|_| Why::Unreadable);
+        let pieces = file.pieces();
         let over = || run.over();
         let part = Part::in_folder(&self.places.originals);
-        let copied = |from| copy(from, &part, self.disk, &over);
+        let copied = || copy(&pieces, &part, self.disk, &over);
         let (hash, is_new) = if turn.may_be_known() {
-            let hash = fingerprint(source()?, &over)?;
+            let hash = fingerprint(&pieces, &over)?;
             let is_new = turn.claim(&hash);
-            if is_new && copied(source()?)? != hash {
+            if is_new && copied()? != hash {
                 // It is being written to at this moment.
                 return Err(Why::Unreadable.into());
             }
             (hash, is_new)
         } else {
-            let hash = copied(source()?)?;
+            let hash = copied()?;
             let is_new = turn.claim(&hash);
             (hash, is_new)
         };
@@ -467,10 +511,9 @@ impl<'a> Adding<'a> {
     fn finish(
         &self,
         file: &Incoming,
-        hash: String,
-        part: Part,
+        (hash, part): (String, Part),
         open: Open,
-        camera: Option<Timestamp>,
+        taken: Taken,
         duration_sec: Option<f64>,
     ) -> Result<Added, NotAdded> {
         let id = asset_id(&hash);
@@ -498,7 +541,7 @@ impl<'a> Adding<'a> {
                 width: copies.width,
                 height: copies.height,
                 duration_sec,
-                taken: when(camera, &file.name, file.modified, &self.clock),
+                taken,
                 content_hash: hash,
             },
             working_copy,

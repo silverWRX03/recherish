@@ -39,8 +39,9 @@ interface Looked {
   notYet: number;
   moviesNotYet: number;
   closedFolders: number;
+  closedZips: number;
   boxes: boolean;
-  online: { photos: number; movies: number; bytes: number };
+  online: { photos: number; movies: number; bytes: number; zips: number; zipBytes: number };
   room: 'fits' | 'big' | 'only photos' | 'none';
   bytes: number;
 }
@@ -60,16 +61,31 @@ export async function addFromPC(
   const none = { assets: [], notYet: 0, moviesNotYet: 0, duplicates: 0 };
   how.stop.addEventListener('abort', stop);
   try {
-    let found = await ask<Looked>('look_through', { held, id: boxId });
+    const look = (download: boolean) => ask<Looked>('look_through', { held, id: boxId, download });
+    let found = await look(false);
     const nothing = (why: ImportResult['ended']): ImportResult => ({
       ...none,
       notYet: found.notYet,
       moviesNotYet: found.moviesNotYet,
       closedFolders: found.closedFolders,
+      closedZips: found.closedZips,
       ended: why,
     });
     if (found.boxes) return nothing('a box');
 
+    // Nobody can say what is in a zip before it is here.
+    let skipped = false;
+    if (found.online.zips > 0) {
+      const yes = await how.ask({
+        words: 'Some of this is still online. Download it?',
+        more: `About ${size(found.online.zipBytes)}.`,
+        yes: 'Download',
+        no: 'Skip',
+      });
+      if (how.stop.aborted) return nothing('stopped');
+      if (yes) found = await look(true);
+      else skipped = true;
+    }
     const { photos, movies } = found.online;
     if (photos + movies > 0) {
       const what = counted(photos, movies);
@@ -82,8 +98,13 @@ export async function addFromPC(
         no: 'Skip',
       });
       if (how.stop.aborted) return nothing('stopped');
-      if (!yes) found = await ask<Looked>('leave_out', { held, movies: false, id: boxId });
+      if (!yes) {
+        found = await ask<Looked>('leave_out', { held, movies: false, id: boxId });
+        skipped = true;
+      }
     }
+    // They know why there is nothing to add.
+    if (skipped && found.files === 0) return nothing('stopped');
     if (found.room === 'none') return nothing('no room');
     if (found.room === 'only photos') {
       const yes = await how.ask({
@@ -112,7 +133,8 @@ export async function addFromPC(
     });
     const adding = { held, id: boxId, known: [...known], tell };
     const result = await ask<ImportResult>('add_held', adding);
-    return { ...result, closedFolders: found.closedFolders };
+    const { closedFolders, closedZips } = found;
+    return { ...result, closedFolders, closedZips };
   } catch (err) {
     // Stopped between two steps: what was held is let go of already.
     if (how.stop.aborted) return { ...none, ended: 'stopped' };

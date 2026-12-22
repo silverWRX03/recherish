@@ -8,7 +8,15 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
 import { added, drawn, emptyBox, files, newBox, openBox, prints, read, test } from './app.ts';
-import { type MadeUpFile, madeUpMovie, madeUpPhotos, manyBigPhotos, scan } from './photos.ts';
+import {
+  googleNote,
+  type MadeUpFile,
+  madeUpMovie,
+  madeUpPhotos,
+  manyBigPhotos,
+  scan,
+  zipped,
+} from './photos.ts';
 
 const text = (name: string, words: string): MadeUpFile => ({
   name,
@@ -126,6 +134,59 @@ test('photos already in the box are not added twice, and it says so', async ({ p
   expect(await surfaceText(page)).not.toMatch(BANNED);
 });
 
+test('a download is dropped as it came, in two zips', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const [camera, grandma, gone, again] = madeUpPhotos(4) as [
+    MadeUpFile,
+    MadeUpFile,
+    MadeUpFile,
+    MadeUpFile,
+  ];
+  const movie = await madeUpMovie();
+  const year = (f: MadeUpFile) => ({
+    ...f,
+    name: `Takeout/Google Photos/Photos from 2015/${f.name}`,
+  });
+  const scanned = { ...grandma, name: 'grandma.png' };
+  const thrownAway = { ...gone, name: 'blurry.png' };
+  const folder = pc.puts('Downloads', [
+    zipped('takeout-001.zip', [camera, scanned, thrownAway, movie].map(year)),
+    // What Google knows of them is in the other one: 14 June 1987, for a scan with no date.
+    zipped(
+      'takeout-002.zip',
+      [
+        googleNote(scanned.name, 550_688_400),
+        googleNote(thrownAway.name, 1_434_276_000, { trashed: true }),
+        again,
+      ].map(year),
+    ),
+  ]);
+  const zips = files(folder).map((name) => join(folder, name));
+  await pc.drops(page, ...zips);
+  await expect(prints(page)).toHaveCount(4, { timeout: 40_000 });
+  await added(page);
+  await expect(page.locator('.print--video')).toHaveCount(1);
+  await expect.poll(() => drawn(page)).toBe(4);
+  await expect(words(page)).toBeHidden();
+  expect(files(folder)).toHaveLength(2);
+
+  // One that was cut off is said, and changes nothing.
+  const whole = readFileSync(zips[0] as string);
+  const cut = { name: 'cut.zip', mimeType: '', buffer: whole.subarray(0, whole.length / 2) };
+  await pc.drops(page, join(pc.puts('More', [cut]), 'cut.zip'));
+  await expect(words(page)).toHaveText('A download couldn’t be opened. Download it again?');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await expect(prints(page)).toHaveCount(4);
+  await pc.close();
+
+  const box = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  expect(box.assets).toHaveLength(4);
+  const old = box.assets.find((a) => a.originalName === 'grandma.png');
+  expect(old).toMatchObject({ dateSource: 'manual' });
+  expect(old?.capturedAt).toMatch(/^1987-06-14/);
+});
+
 test('choosing nothing changes nothing', async ({ pc }) => {
   const page = await pc.open();
   await emptyBox(page, 'Emma');
@@ -162,6 +223,27 @@ test('photos still online are asked about first', async ({ pc }) => {
   await pc.drops(page, folder);
   await page.getByRole('button', { name: 'Download' }).click();
   await expect(prints(page)).toHaveCount(4);
+});
+
+test('a download still online is asked about before it is opened', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const folder = pc.puts('OneDrive', [zipped('Photos.zip', madeUpPhotos(2))]);
+  const zip = join(folder, 'Photos.zip');
+  execFileSync('attrib', ['+O', zip], { windowsHide: true });
+  await pc.drops(page, zip);
+  const question = page.getByText('Some of this is still online. Download it?');
+  await expect(question).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(question).toBeHidden();
+  await added(page);
+  await expect(words(page)).toBeHidden();
+  await expect(prints(page)).toHaveCount(0);
+
+  await pc.drops(page, zip);
+  await page.getByRole('button', { name: 'Download' }).click();
+  await expect(prints(page)).toHaveCount(2);
 });
 
 test('something very big is asked about first', async ({ pc }) => {

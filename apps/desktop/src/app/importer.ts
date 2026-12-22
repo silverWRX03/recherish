@@ -27,6 +27,8 @@ export interface ImportResult {
   duplicates: number;
   /** Folders Windows wouldn't let us look into. */
   closedFolders?: number;
+  /** Zipped downloads that couldn’t be opened, most often because they were cut off. */
+  closedZips?: number;
   /** How it ended. Whatever stopped it, everything in `assets` is whole and in the box. */
   ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
 }

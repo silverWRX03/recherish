@@ -1,18 +1,15 @@
 //! Copying a file into the box and fingerprinting it, in one read.
 
 use std::collections::HashSet;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Read, Write};
-use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use sha2::{Digest, Sha256};
-use windows_sys::Win32::Storage::FileSystem::{
-    FILE_FLAG_SEQUENTIAL_SCAN, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-};
 
 use crate::room::Disk;
+use crate::source::Source;
 
 const PIECE: usize = 1024 * 1024;
 const PART: &str = ".adding-";
@@ -86,48 +83,9 @@ pub(crate) fn sizes_in(folder: &Path) -> HashSet<u64> {
         .collect()
 }
 
-/// Opens one of the person's own files: only to read, and leaving other programs free to use it.
-pub(crate) fn open_source(path: &Path) -> io::Result<fs::File> {
-    OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_SEQUENTIAL_SCAN)
-        .open(path)
-}
-
-/// Several files read as one, each opened only when the one before it has ended.
-pub(crate) struct Joined<'a> {
-    now: fs::File,
-    rest: std::slice::Iter<'a, PathBuf>,
-}
-
-impl<'a> Joined<'a> {
-    pub fn open(first: &Path, more: &'a [PathBuf]) -> io::Result<Self> {
-        Ok(Self {
-            now: open_source(first)?,
-            rest: more.iter(),
-        })
-    }
-}
-
-impl Read for Joined<'_> {
-    fn read(&mut self, piece: &mut [u8]) -> io::Result<usize> {
-        loop {
-            let n = self.now.read(piece)?;
-            if n > 0 || piece.is_empty() {
-                return Ok(n);
-            }
-            let Some(next) = self.rest.next() else {
-                return Ok(0);
-            };
-            self.now = open_source(next)?;
-        }
-    }
-}
-
-/// Copies a file and gives its fingerprint, in one read.
+/// Copies a file and gives its fingerprint, in one read. In several pieces, they become one.
 pub(crate) fn copy(
-    from: impl Read,
+    from: &[Source],
     to: &Part,
     disk: &dyn Disk,
     stopped: &dyn Fn() -> bool,
@@ -140,7 +98,7 @@ pub(crate) fn copy(
 
 /// A file's fingerprint alone.
 pub(crate) fn fingerprint(
-    from: impl Read,
+    from: &[Source],
     stopped: &dyn Fn() -> bool,
 ) -> Result<String, NotCopied> {
     read_through(from, stopped, |_| Ok(()))
@@ -149,25 +107,31 @@ pub(crate) fn fingerprint(
 /// Reads a file to its end and gives its fingerprint: the SHA-256 of all of it, in lowercase hex, as
 /// `fingerprint` in sha256.ts gives it.
 fn read_through(
-    mut from: impl Read,
+    from: &[Source],
     stopped: &dyn Fn() -> bool,
     mut each: impl FnMut(&[u8]) -> io::Result<()>,
 ) -> Result<String, NotCopied> {
     let mut sha = Sha256::new();
     let mut piece = vec![0; PIECE];
-    loop {
-        if stopped() {
-            return Err(NotCopied::Stopped);
+    let mut through = |file: &mut dyn Read| {
+        loop {
+            if stopped() {
+                return Err(NotCopied::Stopped);
+            }
+            let n = match file.read(&mut piece) {
+                Ok(0) => return Ok(()),
+                Ok(n) => n,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(_) => return Err(NotCopied::Reading),
+            };
+            sha.update(&piece[..n]);
+            each(&piece[..n]).map_err(NotCopied::Writing)?;
         }
-        let n = match from.read(&mut piece) {
-            Ok(0) => return Ok(hex(&sha.finalize())),
-            Ok(n) => n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(_) => return Err(NotCopied::Reading),
-        };
-        sha.update(&piece[..n]);
-        each(&piece[..n]).map_err(NotCopied::Writing)?;
+    };
+    for file in from {
+        file.read(&mut through).map_err(|_| NotCopied::Reading)??;
     }
+    Ok(hex(&sha.finalize()))
 }
 
 /// Writes a file that can always be made again, whole or not at all.
@@ -204,11 +168,29 @@ mod tests {
             let bytes: Vec<u8> = (0..length)
                 .map(|i| (i * 31 + (i >> 8) * 17 + seed) as u8)
                 .collect();
+            // As one file, and as a disc's recording in two pieces.
+            let half = bytes.len() / 2;
+            let from = |bytes: &[u8]| {
+                let path = folder.path().join(format!("from {}", bytes.len()));
+                fs::write(&path, bytes).unwrap();
+                Source { path, inside: None }
+            };
+            let whole = [from(&bytes)];
             let part = Part::in_folder(folder.path());
-            let hash = copy(&bytes[..], &part, &Pc, &|| false).unwrap();
+            let hash = copy(&whole, &part, &Pc, &|| false).unwrap();
             assert_eq!(file["hash"], hash, "{length} bytes");
             assert_eq!(file["id"], asset_id(&hash));
-            assert_eq!(fingerprint(&bytes[..], &|| false).unwrap(), hash);
+            assert_eq!(fingerprint(&whole, &|| false).unwrap(), hash);
+            if half > 0 {
+                let first = from(&bytes[..half]);
+                fs::rename(&first.path, folder.path().join("first")).unwrap();
+                let first = Source {
+                    path: folder.path().join("first"),
+                    inside: None,
+                };
+                let pieces = [first, from(&bytes[half..])];
+                assert_eq!(fingerprint(&pieces, &|| false).unwrap(), hash);
+            }
             let kept = folder.path().join("kept");
             part.keep(&kept).unwrap();
             assert!(fs::read(&kept).unwrap() == bytes, "{length} bytes");
@@ -224,7 +206,10 @@ mod tests {
             asked.set(asked.get() + 1);
             asked.get() > 2
         };
-        let result = copy(&vec![1; 5 * PIECE][..], &part, &Pc, &stopped);
+        let elsewhere = tempfile::tempdir().unwrap();
+        let path = elsewhere.path().join("long");
+        fs::write(&path, vec![1; 5 * PIECE]).unwrap();
+        let result = copy(&[Source { path, inside: None }], &part, &Pc, &stopped);
         assert!(matches!(result, Err(NotCopied::Stopped)));
         assert!(part.path().exists());
         drop(part);

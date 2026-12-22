@@ -481,6 +481,23 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   into the box, and nobody needs to unzip anything. A download in several zips can be dropped together.
 - **Tested:** stand-in zips laid out as Google Photos and iCloud.com make them (with a real one from you
   if you have one at hand).
+- **As built (2026-12-22):** a zip is looked into like a folder (`crates/indexer/src/source.rs`). Only the list
+  at its end is read to see what is in it; each photo goes straight from the zip into the box, and nothing is
+  unpacked beside it. Adding is about as fast as from a folder: 2,400 photos a minute on this PC, against 2,560.
+- **Google's own dates** (new, not in the plan): when someone downloads everything they have in Google Photos
+  ("Takeout"), each photo has a small file beside it that says when it was taken. The app reads those, also in
+  downloads that are unzipped already, and also when the photo is in one zip and its file in another
+  (`crates/indexer/src/notes.rs`). When they are believed is in the decision log, under G3.
+- **Photos in Google's bin stay out**, without a word: they come along in such a download.
+- **Zips in a folder** are looked into only if at least half of what is in them is photos and movies. A zip
+  dropped by itself always is. A zip in a zip is not.
+- **Still online (S4):** a dropped zip that isn't on the PC yet is asked about before it is opened. In a dropped
+  folder such a zip is left alone.
+- **A download that was cut off** can't be opened, as its list comes last. The app says so, and adds the rest.
+  A locked or damaged photo inside a zip costs only that photo, and one that unpacks to more than the zip
+  says is turned away.
+- **Not tried yet:** a real download from Google or Apple. The stand-ins follow what others have written down
+  about real ones. Google also offers `.tgz` files, which aren't opened.
 
 ### 2.8 Measuring for the TV video
 - Not part of the app: a short experiment (early spike 2, O11) asking how fast WebView2 can hand over
@@ -515,7 +532,7 @@ Each is checked again when it's added; the license check fails the build if a li
 | sha2, rayon, walkdir, serde, serde_json | fingerprints, parallel work, walking folders, reading box files | MIT or Apache-2.0 (walkdir: MIT or Unlicense) |
 | jsonschema | the box file check (O9) | MIT |
 | windows-sys | free space, files still in the cloud, low priority | MIT or Apache-2.0 |
-| zip (stretch) | Google Photos and iCloud downloads | MIT |
+| zip | Google Photos and iCloud downloads | MIT |
 | FFmpeg (our build) | movies, HEIC, stills, cutting parts | GPL-3.0-or-later as built |
 | inside it: x264, zimg, dav1d | making H.264, HDR colors, AV1 movies | GPL-2.0-or-later, WTFPL, BSD-2-Clause |
 | libheif, libde265 (only if 2.4 needs them) | HEIC, if FFmpeg can't | LGPL-3.0 |

@@ -15,9 +15,11 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_SYSTEM,
 };
 
-use crate::dates::{Clock, js_milliseconds};
+use crate::dates::{Clock, js_milliseconds, windows_time};
 use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
+use crate::notes::Notes;
+use crate::source::{InZip, Source, Zip};
 use crate::windows::{Listed, listed};
 
 /// Any of these means that opening the file downloads it (S4).
@@ -60,6 +62,7 @@ impl Attributes for Pc {
 /// A photo or movie that can be added.
 #[derive(Clone, Debug)]
 pub struct Incoming {
+    /// Where it lies. In a zip, it is the zip's own path and then the one inside it.
     pub path: PathBuf,
     /// Its name, as the person knows it.
     pub name: String,
@@ -74,7 +77,23 @@ pub struct Incoming {
     /// What the copy in the box ends with.
     pub(crate) ending: &'static str,
     /// The rest of a disc's recording, in order, when it lies there in pieces. They are one movie.
-    pub(crate) more: Vec<PathBuf>,
+    pub(crate) more: Vec<Source>,
+    pub(crate) inside: Option<InZip>,
+    /// What Google Photos wrote down about it.
+    pub(crate) note: Option<Source>,
+}
+
+impl Incoming {
+    /// What to read, one after another, to have all of it.
+    pub(crate) fn pieces(&self) -> Vec<Source> {
+        let first = Source {
+            path: self.path.clone(),
+            inside: self.inside.clone(),
+        };
+        std::iter::once(first)
+            .chain(self.more.iter().cloned())
+            .collect()
+    }
 }
 
 /// An iPhone Live Photo: a photo, and the two or three seconds around it as a movie.
@@ -101,11 +120,17 @@ pub struct Found {
     pub not_yet: usize,
     /// Movies of other kinds, by their names.
     pub movies_not_yet: usize,
-    /// Live Photos. Their movies are in `files` too. A movie still online isn't opened to see how long
-    /// it is, so its pair is only known once it has been added (`ImportResult::live`).
+    /// Live Photos. Their movies are in `files` too. A movie still online, or in a zip, isn't opened to
+    /// see how long it is, so its pair is only known once it has been added (`ImportResult::live`).
     pub live: Vec<LivePair>,
     /// Folders Windows wouldn't let us look into.
     pub closed_folders: usize,
+    /// Zips that couldn't be opened: most often a download that was cut off.
+    pub closed_zips: usize,
+    /// Zips that were dropped and are still online, so nobody can say yet what is in them. Once the
+    /// person says they may be downloaded, [`look_and_download`] looks into those too.
+    pub zips_online: usize,
+    pub zips_online_bytes: u64,
 }
 
 impl Found {
@@ -141,15 +166,35 @@ struct Seen {
     dropped: usize,
     path: PathBuf,
     listed: Listed,
+    inside: Option<InZip>,
 }
 
-/// Walks what was dropped: files, and folders to any depth. Hidden and system files are passed over,
-/// and so are links to other places, so a folder that leads back to itself is walked once. What the
-/// person dropped is always looked at, whatever it is.
+/// Walks what was dropped: files, and folders to any depth. A zip is looked into like a folder. Hidden
+/// and system files are passed over, and so are links to other places, so a folder that leads back to
+/// itself is walked once. What the person dropped is always looked at, whatever it is.
 pub fn look(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Found {
+    look_through(dropped, attributes, stop, false)
+}
+
+/// The same, and dropped zips that are still online are downloaded to look into them.
+pub fn look_and_download(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Found {
+    look_through(dropped, attributes, stop, true)
+}
+
+fn look_through(
+    dropped: &[PathBuf],
+    attributes: &dyn Attributes,
+    stop: &Stop,
+    download: bool,
+) -> Found {
     let walk = Walk {
+        attributes,
+        download,
+        zips_online: Mutex::default(),
         seen: Mutex::new(Vec::new()),
         closed: AtomicUsize::new(0),
+        closed_zips: AtomicUsize::new(0),
+        clock: Clock::here(),
         stop,
     };
     rayon::scope(|s| {
@@ -161,7 +206,14 @@ pub fn look(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Fo
                 _ => path,
             };
             match listed(&path) {
-                Ok(l) if l.attributes & FILE_ATTRIBUTE_DIRECTORY == 0 => walk.keep(at, path, l),
+                Ok(l) if l.attributes & FILE_ATTRIBUTE_DIRECTORY == 0 => {
+                    if is_zip(&path) {
+                        let walk = &walk;
+                        s.spawn(move |_| walk.zip(at, &path, l, true));
+                    } else {
+                        walk.keep(at, path, l, None);
+                    }
+                }
                 // A folder, or a whole drive, which is in no folder's listing.
                 _ => {
                     let walk = &walk;
@@ -177,24 +229,83 @@ pub fn look(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Fo
     seen.par_sort_by(|a, b| (a.dropped, &a.path).cmp(&(b.dropped, &b.path)));
     let mut found = sort_out(seen, attributes);
     found.closed_folders = walk.closed.into_inner();
+    found.closed_zips = walk.closed_zips.into_inner();
+    let online = walk.zips_online.into_inner();
+    let online = online.unwrap_or_else(PoisonError::into_inner);
+    found.zips_online = online.len();
+    found.zips_online_bytes = online.iter().sum();
     found.live = live_pairs(&found.files, stop);
     found
 }
 
 struct Walk<'a> {
+    attributes: &'a dyn Attributes,
+    /// Zips still online may be downloaded.
+    download: bool,
+    /// How big each of those is that may not.
+    zips_online: Mutex<Vec<u64>>,
     seen: Mutex<Vec<Seen>>,
     closed: AtomicUsize,
+    closed_zips: AtomicUsize,
+    clock: Clock,
     stop: &'a Stop,
 }
 
+fn is_zip(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+}
+
 impl Walk<'_> {
-    fn keep(&self, dropped: usize, path: PathBuf, listed: Listed) {
+    fn keep(&self, dropped: usize, path: PathBuf, listed: Listed, inside: Option<InZip>) {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.push(Seen {
             dropped,
             path,
             listed,
+            inside,
         });
+    }
+
+    /// `itself`: this zip was dropped, not a folder with it in. In a folder there may be all sorts of
+    /// zips, so it has to look like photos; and one still online is left alone, as nobody could say
+    /// whether it is worth downloading.
+    fn zip(&self, dropped: usize, path: &Path, listed: Listed, itself: bool) {
+        let online = self.attributes.of(path, listed.attributes) & ONLINE != 0;
+        if online && !(itself && self.download) {
+            if itself {
+                let online = self.zips_online.lock();
+                let mut online = online.unwrap_or_else(PoisonError::into_inner);
+                online.push(listed.bytes);
+            }
+            return;
+        }
+        let Ok(zip) = Zip::open(path) else {
+            self.closed_zips.fetch_add(1, Relaxed);
+            return;
+        };
+        let files = zip.files(&self.clock);
+        let is_photo = |path: &str| {
+            let name = path.rsplit('\\').next().unwrap_or(path);
+            sort(name) != Sorted::Other
+        };
+        let (photos, others): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| is_photo(&f.path));
+        let not_notes = others.iter().filter(|f| !f.path.ends_with(".json"));
+        if !itself && not_notes.count() > photos.len() {
+            return;
+        }
+        for file in photos.into_iter().chain(others) {
+            let listed = Listed {
+                attributes: 0,
+                bytes: file.bytes,
+                modified: windows_time(file.modified),
+                link: false,
+            };
+            let mut whole = path.as_os_str().to_owned();
+            whole.push("\\");
+            whole.push(file.path);
+            self.keep(dropped, whole.into(), listed, Some(file.inside));
+        }
     }
 
     #[allow(clippy::needless_pass_by_value)] // Each folder is walked by a job of its own, which has it.
@@ -230,7 +341,12 @@ impl Walk<'_> {
                     modified: about.last_write_time(),
                     link: false,
                 };
-                self.keep(dropped, entry.path(), listed);
+                let path = entry.path();
+                if is_zip(&path) {
+                    s.spawn(move |_| self.zip(dropped, &path, listed, false));
+                } else {
+                    self.keep(dropped, path, listed, None);
+                }
             }
         }
     }
@@ -241,6 +357,7 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
     // Where in `files` each disc's recordings are.
     let mut discs: HashMap<(usize, PathBuf, u32), usize> = HashMap::new();
     let mut photos: HashMap<(PathBuf, OsString), PathBuf> = HashMap::new();
+    let mut notes = Notes::default();
     let same_name = |path: &Path| {
         let folder = path.parent()?.to_path_buf();
         Some((folder, path.file_stem()?.to_ascii_lowercase()))
@@ -250,6 +367,7 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
         dropped,
         path,
         listed,
+        inside,
     } in seen
     {
         let name = path
@@ -265,14 +383,16 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
         }
         match sorted {
             Sorted::Add(kind, ending) => {
-                let in_cloud = attributes.of(&path, listed.attributes) & ONLINE != 0;
+                // A zip that was opened is all here.
+                let in_cloud =
+                    inside.is_none() && attributes.of(&path, listed.attributes) & ONLINE != 0;
                 if let (Some((recording, _)), Some(folder)) = (disc_piece(&name), path.parent()) {
                     let disc = (dropped, folder.to_path_buf(), recording);
                     if let Some(&first) = discs.get(&disc) {
                         let first: &mut Incoming = &mut found.files[first];
                         first.bytes += listed.bytes;
                         first.in_cloud |= in_cloud;
-                        first.more.push(path);
+                        first.more.push(Source { path, inside });
                         continue;
                     }
                     discs.insert(disc, found.files.len());
@@ -287,12 +407,21 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
                     beside: None,
                     ending,
                     more: Vec::new(),
+                    inside,
+                    note: None,
                 });
             }
             Sorted::NotYet(Kind::Photo) => found.not_yet += 1,
             Sorted::NotYet(Kind::Movie) => found.movies_not_yet += 1,
-            Sorted::Other => {}
+            Sorted::Other => {
+                if listed.attributes & ONLINE == 0 {
+                    notes.keep(&Source { path, inside });
+                }
+            }
         }
+    }
+    for file in &mut found.files {
+        file.note = notes.about(&file.path, file.kind).cloned();
     }
     for movie in found.files.iter_mut().filter(|f| f.kind == Kind::Movie) {
         movie.beside = same_name(&movie.path).and_then(|key| photos.get(&key).cloned());
@@ -304,7 +433,8 @@ fn live_pairs(files: &[Incoming], stop: &Stop) -> Vec<LivePair> {
     let clock = Clock::here();
     files
         .par_iter()
-        .filter(|f| f.beside.is_some() && !f.in_cloud && !stop.asked())
+        // One in a zip is read when it is copied out.
+        .filter(|f| f.beside.is_some() && !f.in_cloud && f.inside.is_none() && !stop.asked())
         .filter_map(|f| {
             let movie = fs::File::open(&f.path).ok()?;
             let record = read_movie(BufReader::new(movie), f.bytes, &clock).ok()??;

@@ -15,6 +15,9 @@ let result = Adding::new(&places, &known).add(&found, &stop, &|progress| { /* a 
 
 - **What the app can't open here** (a movie's still, AVIF, later HEIC) goes to the `Helper`, which is
   where FFmpeg plugs in. Without one, those files wait and are counted, as in the browser.
+- **A zip is looked into like a folder** (`source.rs`), and what Google Photos writes beside each photo is
+  read for its date (`notes.rs`). A dropped zip still online is only counted (`found.zips_online`); once the
+  person says yes, `look_and_download` looks into it.
 - **One import at a time** per box. When it starts, it clears away what a crash left half made.
 - **The person's own files** are only ever opened for reading (invariant 3).
 - **Shared with TypeScript:** `fixtures/shared/file-name-dates.json` and `fingerprints.json` are used by
