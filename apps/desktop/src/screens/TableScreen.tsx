@@ -7,6 +7,7 @@ import {
   moveTo,
   putBack,
   putIn,
+  renamePart,
   retell,
   turnPrint,
 } from '@recherish/autobuilder';
@@ -73,6 +74,8 @@ export function TableScreen({ project }: { project: Project }) {
   /** Prints sliding to new places: one of them, or the whole table. */
   const [glide, setGlide] = useState<{ id: string } | 'all' | null>(null);
   const [lidOpen, setLidOpen] = useState(false);
+  /** The part's card whose name is being written. */
+  const [naming, setNaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [arrivals, setArrivals] = useState<ReadonlyMap<string, Arrival>>(new Map());
   const [watching, setWatching] = useState(false);
@@ -193,9 +196,18 @@ export function TableScreen({ project }: { project: Project }) {
     if (back) flyTo(back, 900);
   }, [flyTo]);
 
+  /** The camera comes to a print, and `putDown` takes it back to where it was, or was going. */
+  const comeTo = useCallback(
+    (p: Placement, vp: Size) => {
+      if (!turnedNow.current.size) beforeTurn.current = goal.current ?? cameraNow.current;
+      flyTo(inHand(p, vp), 900);
+    },
+    [flyTo],
+  );
+
   /**
    * Click a print: pick it up, close enough to see. A photo turns over to be written on; a home
-   * movie plays in place, with its sound. Again: put it down.
+   * movie plays in place, with its sound. Again: put it down. A part's card takes another name.
    */
   const onToggleTurn = useCallback(
     (nodeId: string) => {
@@ -206,13 +218,14 @@ export function TableScreen({ project }: { project: Project }) {
       const p = placementsNow.current.get(nodeId);
       const vp = viewportNow.current;
       const node = projectNow.current.nodes.find((n) => n.id === nodeId);
-      if (!p || !vp || !node || node.kind === 'note') return;
-      if (!turnedNow.current.size) beforeTurn.current = cameraNow.current;
-      setTurned(new Set([nodeId]));
+      const card = node?.kind === 'note' && node.style === 'chapter_card';
+      if (!p || !vp || !node || (node.kind === 'note' && !card)) return;
+      comeTo(p, vp);
+      setNaming(card ? nodeId : null);
+      setTurned(new Set(card ? [] : [nodeId]));
       setFaceUp(false);
-      flyTo(inHand(p, vp), 900);
     },
-    [flyTo, putDown],
+    [comeTo, putDown],
   );
   const turnedNow = useRef(turned);
   turnedNow.current = turned;
@@ -343,6 +356,18 @@ export function TableScreen({ project }: { project: Project }) {
       );
     },
     [commit],
+  );
+
+  const onName = useCallback(
+    (cardId: string, words: string | undefined) => {
+      setNaming(null);
+      putDown();
+      const p = projectNow.current;
+      const chapterId = p.nodes.find((n) => n.id === cardId)?.chapterId;
+      const next = chapterId && words ? renamePart(p, chapterId, words) : p;
+      if (next !== p) commit('Name a part', () => next);
+    },
+    [commit, putDown],
   );
 
   // ---- Adding photos ----------------------------------------------------------------------------
@@ -583,6 +608,8 @@ export function TableScreen({ project }: { project: Project }) {
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
           onBackChange={onBackChange}
+          namingId={naming}
+          onName={onName}
           onViewport={setViewport}
         />
       ) : (
@@ -658,7 +685,10 @@ export function TableScreen({ project }: { project: Project }) {
 
       {chapters.length > 0 && !empty ? (
         // With a photo in the hand they step back: there is only the photo, and what to do with it.
-        <nav className={`pills${turned.size ? ' pills--away' : ''}`} aria-label="Chapters">
+        <nav
+          className={`pills${turned.size || naming ? ' pills--away' : ''}`}
+          aria-label="Chapters"
+        >
           {views.map((v) => (
             <button
               key={v.id}

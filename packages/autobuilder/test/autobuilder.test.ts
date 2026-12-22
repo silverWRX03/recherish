@@ -1,7 +1,7 @@
 import { compile, placementBounds, placements, rng, storyOnly } from '@recherish/engine';
 import { type Asset, createProject, type Project, parseProject } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { ageAt, arc, arrange, buildStory, nodeId } from '../src/index.ts';
+import { ageAt, arc, arrange, buildStory, nodeId, renamePart } from '../src/index.ts';
 
 function boxWith(count: number, opts: { birthday?: string; undated?: number } = {}): Project {
   const p = createProject({
@@ -150,12 +150,7 @@ describe('buildStory', () => {
 
   it('keeps chapter titles the person changed', () => {
     const p = buildStory(boxWith(80, { birthday: '2008-05-12' }));
-    const renamed: Project = {
-      ...p,
-      chapters: p.chapters.map((c) =>
-        c.id === 'c-age-5-9' ? { ...c, title: 'The soccer years' } : c,
-      ),
-    };
+    const renamed = renamePart(p, 'c-age-5-9', 'The soccer years');
     expect(buildStory(renamed).chapters.find((c) => c.id === 'c-age-5-9')?.title).toBe(
       'The soccer years',
     );

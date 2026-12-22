@@ -5,7 +5,8 @@
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use jsonschema::Validator;
+use jsonschema::error::ValidationErrorKind;
+use jsonschema::{ValidationError, Validator};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -81,14 +82,20 @@ pub(crate) fn check(text: &str) -> Result<Checked> {
         return Err(Error::Newer(version));
     }
     let validator = VALIDATOR.as_ref().map_err(|e| wrong(e.clone()))?;
+    let mut newer = true;
     // Masked, so a family's words never end up in a log.
     let mut problems: Vec<String> = validator
         .iter_errors(&project)
+        .inspect(|e| newer &= only_unknown_keys(e))
         .take(MOST_PROBLEMS)
         .map(|e| format!("{}: {}", e.instance_path(), e.masked()))
         .collect();
     if !problems.is_empty() {
-        return Err(Error::Invalid(problems));
+        return Err(if newer {
+            Error::Newer(VERSION)
+        } else {
+            Error::Invalid(problems)
+        });
     }
 
     let peek = Peek::deserialize(&project).map_err(|e| wrong(e.to_string()))?;
@@ -118,6 +125,21 @@ pub(crate) fn check(text: &str) -> Result<Checked> {
         id,
         peek,
     })
+}
+
+/// Nothing wrong but a key we don't know. Damage doesn't look like that: a later Recherish wrote it, and
+/// calling the box damaged would swap it for an earlier copy.
+fn only_unknown_keys(e: &ValidationError) -> bool {
+    match e.kind() {
+        ValidationErrorKind::AdditionalProperties { .. } => true,
+        // One of several kinds of thing (a photo, a movie, a card): it is one of them, but for its keys.
+        ValidationErrorKind::AnyOf { context } | ValidationErrorKind::OneOfNotValid { context } => {
+            context
+                .iter()
+                .any(|kind| !kind.is_empty() && kind.iter().all(only_unknown_keys))
+        }
+        _ => false,
+    }
 }
 
 /// `BoxPath` in packages/schema: under `media/`, and never out of the box.
@@ -235,6 +257,19 @@ mod tests {
     fn knows_a_box_from_a_newer_recherish() {
         let text = a_box("Emma").replace("\"schemaVersion\":1", "\"schemaVersion\":2");
         assert!(matches!(check(&text), Err(Error::Newer(2))));
+        // New fields come without a new version. Wherever they are, they are the only thing wrong.
+        for (old, new) in [
+            ("\"seed\":", "\"weather\":\"sunny\",\"seed\":"),
+            ("\"quarterTurns\":", "\"sparkle\":true,\"quarterTurns\":"),
+            ("\"dateSource\":", "\"smell\":\"roses\",\"dateSource\":"),
+        ] {
+            let later = a_box("Emma").replace(old, new);
+            assert!(matches!(check(&later), Err(Error::Newer(1))), "{new}");
+            let broken = later.replace("\"occasion\":\"graduation\"", "\"occasion\":7");
+            assert!(matches!(check(&broken), Err(Error::Invalid(_))), "{new}");
+        }
+        let balloon = a_box("Emma").replace("\"kind\":\"photo\"", "\"kind\":\"balloon\"");
+        assert!(matches!(check(&balloon), Err(Error::Invalid(_))));
     }
 
     #[test]

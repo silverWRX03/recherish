@@ -539,12 +539,180 @@
           "endingSec": 12
         }
       }
+    },
+    {
+      "what": "a stack, a part someone named and dates in words",
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "memorial",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z",
+          "since": "1994-06-18",
+          "until": "2025-11-02"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "look": {
+              "sharp": 41.5,
+              "mark": "00ff3c7e81a5c3e7",
+              "screenshot": false
+            }
+          },
+          {
+            "id": "a2",
+            "type": "image",
+            "path": "media/originals/a2.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "look": {
+              "sharp": 12.25
+            },
+            "when": {
+              "words": "summer 1994",
+              "days": {
+                "from": "1994-06-01",
+                "to": "1994-08-31"
+              }
+            }
+          },
+          {
+            "id": "a3",
+            "type": "image",
+            "path": "media/originals/a3.jpg",
+            "dateSource": "unknown",
+            "when": {
+              "words": "when we lived by the lake"
+            },
+            "bundle": 3
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "The lake",
+            "mood": "building",
+            "named": true
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            },
+            "picked": true
+          },
+          {
+            "id": "n2",
+            "kind": "photo",
+            "assetId": "a2",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "under": "n1"
+          },
+          {
+            "id": "n3",
+            "kind": "photo",
+            "assetId": "a3",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "under": null
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
     }
   ],
   "broken": [
     {
       "what": "an unknown key (a typo)",
       "onlyLinks": false,
+      "newer": true,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -646,6 +814,7 @@
     {
       "what": "a path outside the box",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -746,6 +915,7 @@
     {
       "what": "an absolute path",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -846,6 +1016,7 @@
     {
       "what": "a backslash path",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -946,6 +1117,7 @@
     {
       "what": "a print pointing at a missing photo",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1046,6 +1218,7 @@
     {
       "what": "a print in a missing group",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1146,6 +1319,7 @@
     {
       "what": "a stop pointing at a missing print",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1246,6 +1420,7 @@
     {
       "what": "duplicate print ids",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1365,6 +1540,7 @@
     {
       "what": "a group inside itself",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1485,6 +1661,7 @@
     {
       "what": "a negative hold",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1585,6 +1762,7 @@
     {
       "what": "a zero scale",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1685,6 +1863,7 @@
     {
       "what": "a quarter turn of 4",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1785,6 +1964,7 @@
     {
       "what": "a NaN position",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1885,6 +2065,7 @@
     {
       "what": "a team with one color",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -1992,6 +2173,7 @@
     {
       "what": "a skin color that is not a color",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2095,6 +2277,7 @@
     {
       "what": "schemaVersion 2",
       "onlyLinks": false,
+      "newer": true,
       "box": {
         "schemaVersion": 2,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2195,6 +2378,7 @@
     {
       "what": "no names on the lid",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2293,6 +2477,7 @@
     {
       "what": "a made-up birthday",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2393,6 +2578,7 @@
     {
       "what": "a movie part that ends as it starts",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2533,6 +2719,7 @@
     {
       "what": "a movie part before the beginning",
       "onlyLinks": false,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2673,6 +2860,7 @@
     {
       "what": "a movie print showing a photo",
       "onlyLinks": true,
+      "newer": false,
       "box": {
         "schemaVersion": 1,
         "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
@@ -2797,6 +2985,633 @@
                 "nodeId": "m1"
               },
               "holdSec": 3,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a print under a missing print",
+      "onlyLinks": true,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif"
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            },
+            "under": "nope"
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a print under itself",
+      "onlyLinks": true,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif"
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            },
+            "under": "n1"
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a mark that is too short",
+      "onlyLinks": false,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "look": {
+              "sharp": 1,
+              "mark": "ff"
+            }
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            }
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a when that ends before it starts",
+      "onlyLinks": true,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "when": {
+              "words": "then",
+              "days": {
+                "from": "1994-08-31",
+                "to": "1994-06-01"
+              }
+            }
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            }
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a when on a made-up day",
+      "onlyLinks": false,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "when": {
+              "words": "then",
+              "days": {
+                "from": "1994-02-30",
+                "to": "1994-06-01"
+              }
+            }
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            }
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a key we do not know in a print",
+      "onlyLinks": false,
+      "newer": true,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif"
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            },
+            "sparkle": true
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
               "transitionSec": 2,
               "easing": "gentle"
             }

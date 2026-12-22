@@ -6,7 +6,13 @@ export * from './project.ts';
 export const SCHEMA_VERSION = 1 as const;
 export const DEFAULT_THEME = { themeId: 'family-table', themeVersion: '1' } as const;
 
-export type ParseResult = { ok: true; project: Project } | { ok: false; problems: string[] };
+/** The longest name a person can give a part: what its card and the keepsake's lettering have room for. */
+export const LONGEST_NAME = 60;
+
+export type ParseResult =
+  | { ok: true; project: Project }
+  /** `newer`: nothing is wrong with it but keys we don't know, so a later Recherish wrote it. */
+  | { ok: false; problems: string[]; newer: boolean };
 
 /** Validates anything that claims to be a project. Every write goes through this (invariant 4). */
 export function parseProject(input: unknown): ParseResult {
@@ -15,7 +21,13 @@ export function parseProject(input: unknown): ParseResult {
   return {
     ok: false,
     problems: result.error.issues.map((i) => `${i.path.join('.') || '(project)'}: ${i.message}`),
+    newer: isLater(input) || result.error.issues.every((i) => i.code === 'unrecognized_keys'),
   };
+}
+
+function isLater(input: unknown): boolean {
+  const version = (input as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return typeof version === 'number' && version > SCHEMA_VERSION;
 }
 
 /** Throws with every problem listed. For code paths where a bad project is a bug. */
@@ -68,9 +80,21 @@ export function createProject(input: NewBoxInput): Project {
  * When a photo was taken or a movie filmed, if anything really says so. The file's own date doesn't:
  * for a scan, a photo sent through a chat or a converted tape it is the day the file was made, and a
  * baby photo would land in this year's chapter.
+ *
+ * What a person wrote on the back wins over the camera, unless both can be true: "summer 1994" with a camera
+ * that says July 14 is July 14. The name of a folder only dates what has no date of its own. Of several
+ * days it is the middle one, so "the 90s" lies among them and not at their start.
  */
-export function takenAt(asset: Pick<Asset, 'capturedAt' | 'dateSource'>): string | undefined {
-  return asset.dateSource === 'file_date' ? undefined : asset.capturedAt;
+export function takenAt(
+  asset: Pick<Asset, 'capturedAt' | 'dateSource' | 'when'>,
+): string | undefined {
+  const camera = asset.dateSource === 'file_date' ? undefined : asset.capturedAt;
+  const { words, days } = asset.when ?? {};
+  if (!days || (camera && !words)) return camera;
+  const day = camera?.slice(0, 10);
+  if (day && day >= days.from && day <= days.to) return camera;
+  const middle = (Date.parse(days.from) + Date.parse(days.to)) / 2;
+  return `${new Date(middle).toISOString().slice(0, 10)}T12:00:00.000Z`;
 }
 
 /**

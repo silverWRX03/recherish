@@ -474,7 +474,7 @@
 
 .card-title {
   font-family: "Fraunces Variable", Georgia, serif;
-  font-size: 44px;
+  font-size: min(44px, var(--most, 44px) * 0.88);
   line-height: 1.1;
   font-weight: 420;
   font-variation-settings:
@@ -496,12 +496,50 @@
  * still be read with every pile in view. It is back to its own size as the camera comes near.
  */
 .table--edit .card-title {
-  font-size: clamp(44px, calc(109px - 155px * var(--zoom, 1)), 78px);
+  font-size: min(
+    clamp(44px, calc(109px - 155px * var(--zoom, 1)), 78px),
+    var(--most, 78px) *
+    clamp(0.88, calc(1.2 - var(--zoom, 1)), 1)
+  );
   line-height: 1.02;
   text-wrap: balance;
 }
 .table--edit .card-face {
   padding: 12px 16px;
+}
+/* The words on a card can be written again. */
+.table--edit .card-title {
+  cursor: text;
+}
+.table--edit .card-title:hover {
+  text-decoration: underline;
+  text-decoration-color: rgba(138, 90, 63, 0.4);
+  text-decoration-thickness: 0.04em;
+  text-underline-offset: 0.16em;
+}
+.card-title--writing {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  user-select: text;
+  /* A pen's line under the words, instead of a box around them. */
+  background-image: linear-gradient(rgba(184, 93, 59, 0.55), rgba(184, 93, 59, 0.55));
+  background-repeat: no-repeat;
+  background-position: 50% 100%;
+  background-size: 72% 2px;
+}
+.card-title--writing:focus-visible {
+  outline: none;
+}
+.table--edit .card-title--writing:hover {
+  text-decoration: none;
 }
 .table--edit .card-subtitle {
   opacity: clamp(0, calc((var(--zoom, 1) - 0.3) * 8), 1);

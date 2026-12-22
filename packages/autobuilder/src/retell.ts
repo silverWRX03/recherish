@@ -105,7 +105,7 @@ function withDates(
   const band = AGE_BANDS.find((b) => chapter.id === `c-${b.key}`);
   // The ages are ours to keep right, unless someone wrote other words there.
   if (!band || !birthday || !/^Ages? \d+( to \d+)?$/.test(chapter.subtitle ?? '')) return next;
-  const oldest = Math.max(...own.map((a) => ageAt(birthday, a.capturedAt as string)));
+  const oldest = Math.max(...own.map((a) => ageAt(birthday, takenAt(a) as string)));
   return { ...next, subtitle: agesOf(band, oldest) };
 }
 

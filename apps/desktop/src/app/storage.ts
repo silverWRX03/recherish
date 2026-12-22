@@ -35,7 +35,10 @@ export async function loadBox(id: string): Promise<{ project: Project; earlier: 
   await saved();
   const { text, earlier } = await keeper.open(id);
   const result = parseProject(JSON.parse(text));
-  if (!result.ok) throw new Error(`box ${id} is not valid:\n${result.problems.join('\n')}`);
+  if (!result.ok) {
+    const why = `box ${id} is not valid:\n${result.problems.join('\n')}`;
+    throw result.newer ? new KeepError('newer', why) : new Error(why);
+  }
   return { project: result.project, earlier };
 }
 

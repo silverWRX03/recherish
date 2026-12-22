@@ -2,7 +2,7 @@
  * Boxes that pass the check and boxes that don't, shared by the tests here and the Rust side's
  * (crates/boxes). `npm run gen:schema` writes them beside the JSON Schema for Rust to read.
  */
-import { createProject, type Project, ProjectForJsonSchema } from '../src/index.ts';
+import { createProject, type Project, ProjectForJsonSchema, parseProject } from '../src/index.ts';
 
 const NOW = '2026-12-20T21:00:00.000Z';
 const ID = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -129,6 +129,42 @@ export function withMovie(p: Project, part?: { startSec: number; endSec: number 
   };
 }
 
+/** The box with everything Phase 2.5 can write in it (docs/phases/phase-2.5.md, "The box's file"). */
+export function withStack(p: Project): Project {
+  const q = withPrint(p);
+  const [asset, chapter, node] = [q.assets[0], q.chapters[0], q.nodes[0]];
+  if (!asset || !chapter || node?.kind !== 'photo') throw new Error('a print wanted');
+  const { back: _words, ...bare } = node;
+  return {
+    ...q,
+    meta: { ...q.meta, occasion: 'memorial', since: '1994-06-18', until: '2025-11-02' },
+    assets: [
+      { ...asset, look: { sharp: 41.5, mark: '00ff3c7e81a5c3e7', screenshot: false } },
+      {
+        ...asset,
+        id: 'a2',
+        path: 'media/originals/a2.jpg',
+        look: { sharp: 12.25 },
+        when: { words: 'summer 1994', days: { from: '1994-06-01', to: '1994-08-31' } },
+      },
+      {
+        id: 'a3',
+        type: 'image',
+        path: 'media/originals/a3.jpg',
+        dateSource: 'unknown',
+        when: { words: 'when we lived by the lake' },
+        bundle: 3,
+      },
+    ],
+    chapters: [{ ...chapter, title: 'The lake', named: true }],
+    nodes: [
+      { ...node, picked: true },
+      { ...bare, id: 'n2', assetId: 'a2', under: 'n1' },
+      { ...bare, id: 'n3', assetId: 'a3', under: null },
+    ],
+  };
+}
+
 export const broken: [string, (p: Project) => unknown][] = [
   ['an unknown key (a typo)', (p) => ({ ...p, meta: { ...p.meta, titel: 'x' } })],
   ['a path outside the box', (p) => setAssetPath(p, 'media/../../secret.txt')],
@@ -179,10 +215,16 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['a movie part that ends as it starts', (p) => withMovie(p, { startSec: 8, endSec: 8 })],
   ['a movie part before the beginning', (p) => withMovie(p, { startSec: -1, endSec: 4 })],
   ['a movie print showing a photo', (p) => movieShowing(withMovie(p), 'a1')],
+  ['a print under a missing print', (p) => setNode(p, { under: 'nope' })],
+  ['a print under itself', (p) => setNode(p, { under: 'n1' })],
+  ['a mark that is too short', (p) => setAsset(p, { look: { sharp: 1, mark: 'ff' } })],
+  ['a when that ends before it starts', (p) => setWhen(p, '1994-08-31', '1994-06-01')],
+  ['a when on a made-up day', (p) => setWhen(p, '1994-02-30', '1994-06-01')],
+  ['a key we do not know in a print', (p) => setNode(p, { sparkle: true })],
 ];
 
 /** The same boxes as plain data. A broken one says whether only its links are wrong: those are
- * checked in TypeScript alone (O9). */
+ * checked in TypeScript alone (O9). And whether it is not broken at all, but from a newer Recherish. */
 export function samples() {
   return {
     good: [
@@ -194,17 +236,27 @@ export function samples() {
         what: 'a home movie with a chosen part',
         box: withMovie(box(), { startSec: 3, endSec: 11.5 }),
       },
+      { what: 'a stack, a part someone named and dates in words', box: withStack(box()) },
     ],
     broken: broken.map(([what, breakIt]) => {
       const bad = JSON.parse(JSON.stringify(breakIt(withPrint(box()))));
-      return { what, onlyLinks: ProjectForJsonSchema.safeParse(bad).success, box: bad };
+      const read = parseProject(bad);
+      return {
+        what,
+        onlyLinks: ProjectForJsonSchema.safeParse(bad).success,
+        newer: !read.ok && read.newer,
+        box: bad,
+      };
     }),
   };
 }
 
-function setAssetPath(p: Project, path: string): unknown {
-  return { ...p, assets: [{ ...p.assets[0], path }] };
+function setAsset(p: Project, patch: Record<string, unknown>): unknown {
+  return { ...p, assets: [{ ...p.assets[0], ...patch }] };
 }
+const setAssetPath = (p: Project, path: string) => setAsset(p, { path });
+const setWhen = (p: Project, from: string, to: string) =>
+  setAsset(p, { when: { words: 'then', days: { from, to } } });
 function setNode(p: Project, patch: Record<string, unknown>): unknown {
   return { ...p, nodes: [{ ...p.nodes[0], ...patch }] };
 }

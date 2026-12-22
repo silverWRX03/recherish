@@ -27,6 +27,9 @@ pub struct Sample {
     pub what: String,
     #[serde(default, rename = "onlyLinks")]
     pub only_links: bool,
+    /// Not broken at all: a later Recherish made it.
+    #[serde(default)]
+    pub newer: bool,
     #[serde(rename = "box")]
     contents: Value,
 }

@@ -24,7 +24,8 @@ pub enum Error {
     /// Neither the box's file nor any of its backups can be read.
     #[error("nothing in this box can be read: {}", .0.join("; "))]
     Damaged(Vec<String>),
-    /// Made by a later Recherish. Left exactly as it is, so going back a version loses nothing.
+    /// Made by a later Recherish: by its version, or by keys we have never heard of. Left exactly as it
+    /// is, so going back a version loses nothing.
     #[error("made with a newer Recherish (schema version {0})")]
     Newer(u64),
     /// A save for one box was sent to another.

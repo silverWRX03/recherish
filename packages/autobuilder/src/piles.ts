@@ -1,6 +1,6 @@
 /** What the builder and a person's own changes both need to know about the piles on the table. */
 import { PRINT_LONG_EDGE, type Rng } from '@recherish/engine';
-import type { Asset, Chapter, Node, Transform } from '@recherish/schema';
+import { type Asset, type Chapter, type Node, type Transform, takenAt } from '@recherish/schema';
 
 export const nodeId = (asset: Asset) => `n-${asset.id}`;
 
@@ -123,7 +123,7 @@ export function beforeTitle(name: string): string {
 /** The first and last day of these photos. */
 export function span(assets: readonly Asset[]): { startDate?: string; endDate?: string } {
   const dates = assets
-    .map((a) => a.capturedAt?.slice(0, 10))
+    .map((a) => takenAt(a)?.slice(0, 10))
     .filter((d): d is string => Boolean(d))
     .sort();
   const first = dates[0];

@@ -6,6 +6,8 @@
  * - Every link points one way (a print's back owns its voice; stops point at nodes).
  * - World units: 1 unit = 1 CSS pixel at zoom 1 in the root group; origin at the table's center; +y down.
  * - Unknown keys are rejected, so a typo from a person or an agent never slips through.
+ * - A new optional field needs no new `schemaVersion`: an older app that meets one knows the box is from a
+ *   newer Recherish (`parseProject`, and `check.rs` in crates/boxes). Anything else that changes needs one.
  */
 import * as z from 'zod';
 
@@ -56,6 +58,10 @@ export const Meta = z.strictObject({
   subjects: z.array(Text(80).min(1)).min(1).max(8),
   /** Optional; lets the builder name chapters by age and find birthdays. */
   birthday: z.iso.date().optional(),
+  /** Their wedding day, or their first day at work: what the lid asks for instead of a birthday. */
+  since: z.iso.date().optional(),
+  /** On a memorial, the day they died, if the family wrote it (ST4). */
+  until: z.iso.date().optional(),
   occasion: Occasion,
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -101,6 +107,30 @@ export const PartyMode = z.strictObject({
   loop: z.boolean(),
 });
 
+/**
+ * When it was, as a person wrote it on the back ("summer 1994"). The camera's own date stays beside it, in
+ * `capturedAt`. `takenAt` says which of them counts.
+ */
+export const When = z.strictObject({
+  /** Their words, kept as written. Without any, the days are from the name of the folder it was in. */
+  words: Text(80).min(1).optional(),
+  /** The first and last day the words could mean. None when they couldn't be read as a date. */
+  days: z.strictObject({ from: z.iso.date(), to: z.iso.date() }).optional(),
+});
+
+/** What was found by looking at the picture, once, as it was added. Never worked out again. */
+export const Look = z.strictObject({
+  /** How sharp its sharpest places are. Only ever compared with photos taken near it. */
+  sharp: z.number().nonnegative().max(1_000_000),
+  /** What it looks like, in 64 bits, to find the same picture again. None when it is too plain to say. */
+  mark: z
+    .string()
+    .regex(/^[0-9a-f]{16}$/)
+    .optional(),
+  /** A picture of a screen, not of a moment. */
+  screenshot: z.boolean().optional(),
+});
+
 export const Asset = z.strictObject({
   id: Id,
   type: z.enum(['image', 'video', 'audio']),
@@ -112,6 +142,10 @@ export const Asset = z.strictObject({
   durationSec: z.number().nonnegative().optional(),
   capturedAt: z.iso.datetime({ offset: true }).optional(),
   dateSource: DateSource,
+  when: When.optional(),
+  look: Look.optional(),
+  /** Undated photos with the same number came together. Never the name of the folder they were in. */
+  bundle: z.number().int().nonnegative().max(1_000_000).optional(),
   /** SHA-256 of the original file, lowercase hex. Finds duplicates (G6). */
   contentHash: z
     .string()
@@ -130,6 +164,8 @@ export const Chapter = z.strictObject({
   groupId: Id,
   order: z.number().int().nonnegative(),
   title: Text(120),
+  /** The title is a person's own words: the builder never writes over it. */
+  named: z.boolean().optional(),
   subtitle: Text(120).optional(),
   startDate: z.iso.date().optional(),
   endDate: z.iso.date().optional(),
@@ -164,17 +200,28 @@ const NodeBase = {
   pairId: Id.optional(),
 };
 
+const PrintBase = {
+  ...NodeBase,
+  /**
+   * The print it lies under, in a stack that is one photo in the story. `null` when a person took it out of
+   * a stack: it is a print of its own, for good.
+   */
+  under: Id.nullable().optional(),
+  /** Picked by a person to be shown longer. */
+  picked: z.boolean().optional(),
+};
+
 const Focal = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
 
 export const PhotoNode = z.strictObject({
-  ...NodeBase,
+  ...PrintBase,
   kind: z.literal('photo'),
   assetId: Id,
   focal: Focal.optional(),
 });
 
 export const VideoNode = z.strictObject({
-  ...NodeBase,
+  ...PrintBase,
   kind: z.literal('video'),
   assetId: Id,
   videoPart: z
@@ -267,6 +314,12 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
 
   const assetType = new Map(p.assets.map((a) => [a.id, a.type]));
 
+  p.assets.forEach((a, i) => {
+    const days = a.when?.days;
+    if (days && days.to < days.from)
+      issue(`asset "${a.id}" ends before it starts`, ['assets', i, 'when', 'days', 'to']);
+  });
+
   // Groups: parents exist and there are no loops.
   const parent = new Map(p.groups.map((g) => [g.id, g.parentId]));
   p.groups.forEach((g, i) => {
@@ -293,7 +346,13 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
     }
   });
 
+  // Stacks are one print deep: what lies under a print has nothing under it.
+  const onTop = new Set(p.nodes.flatMap((n) => (n.kind !== 'note' && !n.under ? [n.id] : [])));
+
   p.nodes.forEach((n, i) => {
+    if (n.kind !== 'note' && n.under && !onTop.has(n.under)) {
+      issue(`node "${n.id}" lies under no print on top`, ['nodes', i, 'under']);
+    }
     if (!groupIds.has(n.groupId))
       issue(`node "${n.id}" has unknown group`, ['nodes', i, 'groupId']);
     if (n.chapterId !== undefined && !chapterIds.has(n.chapterId)) {
@@ -333,6 +392,8 @@ export type Project = z.infer<typeof Project>;
 export type Dress = z.infer<typeof Dress>;
 export type Transform = z.infer<typeof Transform>;
 export type Asset = z.infer<typeof Asset>;
+export type When = z.infer<typeof When>;
+export type Look = z.infer<typeof Look>;
 export type Group = z.infer<typeof Group>;
 export type Chapter = z.infer<typeof Chapter>;
 export type Back = z.infer<typeof Back>;
