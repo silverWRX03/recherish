@@ -306,6 +306,54 @@ textarea:focus-visible {
   background: radial-gradient(circle, var(--sage) 0 3.5px, transparent 4px);
 }
 
+/* What they love: its drawing, with its name under it. */
+.menu-loves {
+  display: grid;
+  grid-template-columns: repeat(4, 88px);
+  gap: 4px;
+  padding: 6px 8px 4px;
+}
+.menu-love {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 82px;
+  padding: 8px 4px 9px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+}
+.menu-love:not(:has(svg)) {
+  justify-content: center;
+}
+.menu-love:hover {
+  background: rgba(35, 31, 27, 0.06);
+}
+.menu-love[aria-checked="true"] {
+  border-color: var(--sage);
+  background: color-mix(in srgb, var(--sage) 14%, transparent);
+}
+.menu-sign {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 21;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.menu-sign-fill {
+  fill: currentColor;
+  stroke: none;
+}
+
 /* One row for each part of the life, when each has its own favorite. */
 .menu-item--more {
   display: flex;

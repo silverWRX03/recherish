@@ -76,6 +76,79 @@ export const mottle = (light: string, dark: string, strength = 1) =>
     }
   });
 
+/** Light through the ripples of a pool: a net of bright lines, laid over whatever blue is under it. */
+export const water = () =>
+  tile('water', 512, 512, (g, r) => {
+    const cells = 7;
+    const dots = Array.from({ length: cells * cells }, () => [r.next(), r.next()] as const);
+    const wave = [r.next() * 7, r.next() * 7, r.next() * 7, r.next() * 7] as const;
+    const image = g.createImageData(512, 512);
+    const turn = (Math.PI * 2) / 512;
+    for (let y = 0; y < 512; y++) {
+      for (let x = 0; x < 512; x++) {
+        // Bent a little, by waves that meet again at the tile's edge.
+        const u =
+          ((x + 13 * Math.sin(y * turn * 2 + wave[0]) + 7 * Math.sin(y * turn * 5 + wave[1])) /
+            512) *
+          cells;
+        const v =
+          ((y + 13 * Math.sin(x * turn * 2 + wave[2]) + 7 * Math.sin(x * turn * 5 + wave[3])) /
+            512) *
+          cells;
+        const cu = Math.floor(u);
+        const cv = Math.floor(v);
+        let near = 9;
+        let next = 9;
+        for (let j = cv - 1; j <= cv + 1; j++) {
+          for (let i = cu - 1; i <= cu + 1; i++) {
+            const at = (((j % cells) + cells) % cells) * cells + (((i % cells) + cells) % cells);
+            const dot = dots[at] as readonly [number, number];
+            const d = Math.hypot(i + dot[0] - u, j + dot[1] - v);
+            if (d < near) {
+              next = near;
+              near = d;
+            } else if (d < next) next = d;
+          }
+        }
+        // Brightest where two ripples meet, and soft on both sides.
+        const line = Math.max(0, 1 - (next - near) * 2.6) ** 4;
+        const o = (y * 512 + x) * 4;
+        image.data[o] = image.data[o + 1] = image.data[o + 2] = 255;
+        image.data[o + 3] = Math.round((line * 0.3 + near * 0.07) * 255);
+      }
+    }
+    g.putImageData(image, 0, 0);
+  });
+
+/** Raked clay: fine grit, with the faint long marks of the rake. */
+export const clay = (light: string, dark: string) =>
+  tile(`clay|${light}|${dark}`, 768, 768, (g, r) => {
+    for (let i = 0; i < 64; i++) {
+      const y = (i + 0.5) * 12 + (r.next() - 0.5) * 5;
+      g.strokeStyle = clear(r.next() > 0.5 ? light : dark, 0.05 + r.next() * 0.13);
+      g.lineWidth = 2 + r.next() * 4;
+      const a = r.next() * 7;
+      g.beginPath();
+      for (let x = 0; x <= 768; x += 32) {
+        g.lineTo(x, y + Math.sin((x / 768) * Math.PI * 2 + a) * 5);
+      }
+      g.stroke();
+    }
+    for (let i = 0; i < 15000; i++) {
+      const s = 0.8 + r.next() ** 6 * 3;
+      g.fillStyle =
+        r.next() > 0.52 ? clear(light, 0.1 + r.next() * 0.4) : clear(dark, 0.1 + r.next() * 0.42);
+      const x = r.next() * 768;
+      const y = r.next() * 768;
+      wrap(768, 768, x, y, (px, py) => {
+        if (px < -6 || py < -6 || px > 774 || py > 774) return;
+        g.beginPath();
+        g.ellipse(px, py, s, s * 0.75, 0, 0, 7);
+        g.fill();
+      });
+    }
+  });
+
 /** Chalk: the color, worn through in flecks. */
 export const chalk = (color: string) =>
   tile(`chalk|${color}`, 256, 256, (g, r) => {

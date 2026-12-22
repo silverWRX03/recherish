@@ -885,6 +885,15 @@ export function numberWord(n: number): string {
   return w[0]?.toUpperCase() + w.slice(1);
 }
 
+/** How far the runner reaches from the line: up, for one drawn standing, or behind it. */
+function standsTall(fav: Favorite): number {
+  const { shape, size } = fav.runner;
+  if (shape.kind !== 'thing' || shape.turns === 'leans') return 0;
+  const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
+  const reach = shape.turns === 'points' ? shape.tip[0] - left : shape.tip[1] - top;
+  return (reach * size * 1.12) / Math.max(w, h);
+}
+
 function openingView(
   story: Project,
   fav: Favorite,
@@ -904,8 +913,13 @@ function openingView(
         )
       : [...fav.opening.plain];
   // With a picture the view lies along it, close on the strings; without one, the runner waits alone.
-  const deg = picture ? fav.opening.heading + 13 : -6;
-  const wide = picture ? 2050 : 1760;
+  // Leaning a little, it leaves the corner where the words go open.
+  const over = fav.opening.side === 'over';
+  const deg = picture ? fav.opening.heading + (over ? -13 : 13) : -6;
+  // Someone who stands tall is seen whole, so the view opens out and sits higher.
+  const tall = picture ? 0 : standsTall(fav);
+  const wide = picture ? 2050 : 1760 + Math.max(0, tall - 280) * 1.7;
+  const half = (wide * STAGE.height) / STAGE.width / 2;
   const a = (deg * Math.PI) / 180;
   const at = (x: number, y: number, from: { x: number; y: number }) => ({
     x: from.x + x * Math.cos(a) - y * Math.sin(a),
@@ -919,13 +933,16 @@ function openingView(
       }
     : { x: leaves.x, y: leaves.y };
   const longest = Math.max(...lines.map((l) => l.length));
-  const size = Math.min(205, 1040 / (longest * ADVANCE[fav.titles.face]));
+  const size = Math.min(picture ? 180 : 205, 1040 / (longest * ADVANCE[fav.titles.face]));
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
   // The words go under the line, or over it when it runs down that way.
-  const views = (picture ? [1] : [1, -1]).map((side) => {
-    const middle = picture ? at(616, -34, hold) : at(430, 215 * side, hold);
-    const spot = picture ? at(400, 330, middle) : at(150, 170 * side, middle);
+  const views = (picture ? [over ? -1 : 1] : [1, -1]).map((side) => {
+    const low = Math.max(-215 * side, tall + 60 - half);
+    const middle = picture ? at(616, -34 * side, hold) : at((430 * wide) / 1760, -low, hold);
+    // Short words are written large, so they sit nearer the middle to stay on the picture whole.
+    const down = Math.min(330, half - 110 - h / 2);
+    const spot = picture ? at(330, down * side, middle) : at(150, low + 385 * side, middle);
     return { middle, spot, box: { x: spot.x, y: spot.y, w, h, deg } };
   });
   const { middle, spot, box } = (views.find((v) => ground.free([v.box], 20)) ??
@@ -1130,11 +1147,13 @@ function finish(
     const holdLast = stops[stops.length - 1] as Stop;
     holdLast.holdSec += 0.8;
   }
+  // One who stands tall is seen whole, right up to the arms in the air.
+  const tallest = standsTall(favs[favs.length - 1] as Favorite);
   stop(
     'k-end',
     {
       x: endX - 370,
-      y: endY,
+      y: endY - Math.max(0, tallest - 330) * 0.6,
       zoom: STAGE.width / (1780 * Math.max(1, p.scale * 0.9)),
       rotationDeg: 5,
     },
@@ -1199,9 +1218,11 @@ function finish(
     });
     foot += 1240;
   }
-  const years = yearsOf(story);
+  const { face } = (favorites[own.act] as Favorite).titles;
+  // A bookish dash is a hair's breadth, and is lost across a room.
+  const years = face === 'serif' ? yearsOf(story)?.replace('–', 'to') : yearsOf(story);
   if (years) {
-    const letters = years.length * ADVANCE[(favorites[own.act] as Favorite).titles.face] * 1.35;
+    const letters = years.length * ADVANCE[face] * 1.35;
     const size = Math.min(520, Math.max((own.to - own.from) * 0.8, 1200) / letters);
     titles.push({ ...last, id: 'years', kind: 'years', lines: [years], y: foot + 260, size });
     foot += 620;

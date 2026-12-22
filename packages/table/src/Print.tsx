@@ -28,7 +28,7 @@ export interface PrintMovie {
 }
 
 export interface PrintFoot {
-  frame: 'card' | 'instant';
+  frame: 'card' | 'instant' | 'album';
   height: number;
   name: string;
   /** The age or the year; empty when nobody knows. */
@@ -227,11 +227,24 @@ function Movie({
     return () => onElement?.(nodeId, null);
   }, [nodeId, onElement]);
 
-  // Watch: every moment, set the movie to where the clock says it is, or nudge it back.
+  // Watch: every moment, set the movie to where the clock says it is, or nudge it back. A movie still
+  // finding its last moment can't be sent to another, so what it missed waits until it is there: with
+  // the clock held, nothing else would ever tell it.
+  const missed = useRef<MovieState | null>(null);
   useEffect(() => {
     const v = ref.current;
-    if (v && follow && src) steer(v, follow);
+    if (v && follow && src) missed.current = steer(v, follow) ? null : follow;
   });
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !src) return;
+    const there = () => {
+      const want = missed.current;
+      if (want) missed.current = steer(v, want) ? null : want;
+    };
+    v.addEventListener('seeked', there);
+    return () => v.removeEventListener('seeked', there);
+  }, [src]);
 
   // The table: play the part, and start it again at its end.
   const from = loop?.startSec;
@@ -274,19 +287,26 @@ function Movie({
   );
 }
 
-/** Puts a movie where the clock wants it: paused at an exact moment, or playing alongside it. */
-function steer(v: HTMLVideoElement, want: MovieState) {
+/**
+ * Puts a movie where the clock wants it: paused at an exact moment, or playing alongside it. False when
+ * it needs to go to another moment but is still on its way to the last one.
+ */
+function steer(v: HTMLVideoElement, want: MovieState): boolean {
   const end = Number.isFinite(v.duration) ? v.duration : Number.POSITIVE_INFINITY;
   const target = Math.min(want.time, end);
   if (!want.playing || target >= end - 0.05) {
     if (!v.paused) v.pause();
     v.playbackRate = 1;
-    if (!v.seeking && Math.abs(v.currentTime - target) > 0.02) v.currentTime = target;
-    return;
+    if (Math.abs(v.currentTime - target) <= 0.02) return true;
+    if (v.seeking) return false;
+    v.currentTime = target;
+    return true;
   }
   const drift = v.currentTime - target;
+  let sent = true;
   if (Math.abs(drift) > JUMP_SEC) {
-    if (!v.seeking) v.currentTime = target;
+    if (v.seeking) sent = false;
+    else v.currentTime = target;
     v.playbackRate = 1;
   } else if (Math.abs(drift) > NUDGE_SEC) {
     v.playbackRate = drift > 0 ? 0.92 : 1.08;
@@ -294,6 +314,7 @@ function steer(v: HTMLVideoElement, want: MovieState) {
     v.playbackRate = 1;
   }
   if (v.paused) playWithSound(v);
+  return sent;
 }
 
 /** Plays with its sound; if the browser won't allow sound yet, the picture still moves. */

@@ -81,7 +81,7 @@ Dance when she was small, soccer all through school, a guitar at sixteen. Each p
 One place, in the gear menu (TH7), never on the top bar: **What do they love?** Pictures with names. Picking
 one builds the whole keepsake around it. Below it, one plain row for each part of the life, for anyone who
 wants a different one there. Nothing is placed by hand (Decided #19). Choosing nothing is fine: the look
-works without it, exactly as before.
+works without it, exactly as before (Celebration has a line of its own since 1c.7).
 
 The box gains two optional entries: `theme.favoriteId`, and `favoriteId` on a chapter. Boxes made before them
 open unchanged.
@@ -105,10 +105,10 @@ open unchanged.
 | 1c.1 | A line that can write any name | Built 2026-12-21. Every letter and common accents are tested; about 15 names looked at. Still to do: look through 200 common names |
 | 1c.2 | Photos find their own places around the name | Built 2026-12-21. No overlaps with 12, 60 and 240 photos, tall and wide, with home movies: tested |
 | 1c.3 | The engine in the app, with Soccer and Guitar as sheets | Built 2026-12-21. Plays in Watch and from a keepsake folder, each moving in its own way: tested |
-| 1c.4 | A favorite for each part, with hand-offs, and the "What they love" choice | Built 2026-12-21. One choice in the gear menu, one plain row for each part under it, and it can be undone. Names only so far, no pictures beside them |
+| 1c.4 | A favorite for each part, with hand-offs, and the "What they love" choice | Built 2026-12-21. One choice in the gear menu, one plain row for each part under it, and it can be undone. Since 1c.6 each one shows its own drawing above its name |
 | 1c.5 | Basketball | Built 2026-12-21, but not as a sheet only: leaving the ground, the hoop, and photos that drop and bounce were added to the engine first, as choices any sheet can use. "Just their name" (a pencil) came along as the one for everyone else. The real test is the next favorite |
-| 1c.6 | More favorites, up to about twelve: baseball, football, dance, piano, swimming, gymnastics, art, running, horses | Each is a sheet, looks drawn by one hand, and holds up next to Soccer |
-| 1c.7 | Celebration raised to the same level | Side by side with a favorite, it holds up |
+| 1c.6 | More favorites, up to about twelve: baseball, football, dance, piano, swimming, gymnastics, art, running, horses | Built 2026-12-21: all nine, so there are thirteen with Soccer, Basketball, Guitar and Just their name. Each is a sheet; the engine gained choices any sheet can use (broken lines, clay and water, a long ball, twirling, tumbling, steps, a drawn finish, petals). Every opening, middle, ending and hand-off was looked at |
+| 1c.7 | Celebration raised to the same level | Built 2026-12-21 (Decided #24): with no favorite, a roll of party streamer comes out of a popper, writes the name and ends as a bow on a bunch of balloons. Looked at side by side with the pencil and the art brush. The owner's eye is still the real test |
 
 ## The hard parts
 
@@ -123,6 +123,8 @@ open unchanged.
    Soccer). At a quarter speed the start runs at 73 and the finish at 23 to 38, which would show. What costs
    the most there is the number of layers in view, sorted again whenever anything is repainted (dust,
    confetti). If a laptop struggles, draw settled photos of the last view together as one layer first.
+   With the favorites of 1c.6 and Celebration's own line, at half speed with 60 photos: the finish runs at
+   139 to 202 frames a second, and a part beginning, confetti and all, at 249.
    What made the difference so far: many small layers instead of one huge one, big surfaces built small and
    enlarged, far-off photos built small, and nothing repainted unless it changed.
 4. **On a TV.** The long pull-back over grass is hard to encode (R5). It joins the TV test kit.

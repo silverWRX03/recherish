@@ -7,9 +7,9 @@ One file per phase, written and approved **before** coding that phase.
 | Phase | Title | Plan | Status |
 |---|---|---|---|
 | 0 | TV test kit — which video files play on real TVs from USB (proposed) | not written yet | Not started |
-| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 home movie prints built (PR #5). 1.9 "Ready for real photos" proposed, then the feel check |
+| 1 | Schema contract + Family Table prototype (browser) | [`phase-1.md`](phase-1.md) | Approved 2026-12-20; merged (PR #1). 1.8 home movie prints merged (PR #5). 1.9 "Ready for real photos" proposed, then the feel check |
 | 1b | The keepsake in its own world: theme layouts, keepsake player, 3 themes (browser) | [`phase-1b.md`](phase-1b.md) | Approved 2026-12-20; 1b.0 merged (PR #2); 1b.1–1b.5 merged (PR #3); 1b.6 Remembrance merged (PR #4); feel check pending |
-| 1c | A keepsake built around what they love: a line that writes their name, drawings of their favorites (browser) | [`phase-1c.md`](phase-1c.md) | Approved 2026-12-21; 1c.1 to 1c.5 built, 1c.6 and 1c.7 left; playable sample in `docs/design/concepts/` |
+| 1c | A keepsake built around what they love: a line that writes their name, drawings of their favorites (browser) | [`phase-1c.md`](phase-1c.md) | Approved 2026-12-21; 1c.1 to 1c.5 merged (PR #7); 1c.6 and 1c.7 built, in review; playable sample in `docs/design/concepts/` |
 | 2 | Tauri shell, Rust indexer, FFmpeg sidecar | [`phase-2.md`](phase-2.md) | Plan written 2026-12-21, awaiting approval |
 | 2.5 | 1-click auto-builder, date tray, Party Mode | — | — |
 | 3 | Manual editor, back-of-photo studio, voice recording, and the themes' music (it had no phase until 2026-12-21) | — | Finding CC0 songs starts alongside Phase 2 (TH5) |

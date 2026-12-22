@@ -6,6 +6,7 @@ themes get no special treatment, so themes people add are first-class.
 ```
 themes/<theme-id>/
   theme.json     the look: world, layout, prints, titles, opening, motion, license
+  line.json      optional: the line it draws the keepsake with when no favorite is chosen
 ```
 
 Later formats add `preview.jpg`, `textures/`, `fonts/` (SIL Open Font License only), `overlays/` and
@@ -41,8 +42,12 @@ Three fields came after the first looks. A theme can leave them out, and then lo
   (3 to 30; 8 is the default). The part starts a second in, and a shorter movie plays whole. The camera
   holds on a movie for its part, never less than it would on a photo. Remembrance uses 12.
 
+`line.json` is a sheet in the favorites' format (`favorites/README.md`), so a look with one plays as a line
+that writes their name (Decided #24). Its `theme.json` layout is still used when the photos themselves spell
+the name. Celebration has one; a favorite, when chosen, takes its place.
+
 The built-in looks: `family-table/` (the shoebox's own table), `celebration/` (a big paper page in bright
-light) and `remembrance/` (the same paper as a quiet album, in soft light).
+light, and a roll of party streamer that writes the name) and `remembrance/` (the same paper as a quiet album, in soft light).
 The starter set still to come is TH3 in `docs/decisions/README.md`.
 
 Rules:

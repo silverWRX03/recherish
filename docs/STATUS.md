@@ -6,14 +6,13 @@ fix this page.
 
 ## In one line
 
-Phase 1 (to 1.7) and all of Phase 1b, including its stretch milestone 1b.6 Remembrance (PR #4), are
-merged. 1.8 home movie prints, Phase 1's last milestone, is built and in review (PR #5). The Phase 2
-plan is written, was checked against the code and the running app on 2026-12-21, and waits for the owner's
-approval (`docs/phases/phase-2.md`). The owner watched the keepsake on 2026-12-21 and it did not look
-production-level to them. Phase 1c (`docs/phases/phase-1c.md`, approved the same day) answers that: one line,
-drawn by what they love, that turns out to have written their name. Its engine is built (1c.1 to 1c.5) and
-plays in the app; it is in review. After it: 1.9 "Ready for real photos" (proposed in
-`docs/phases/phase-1.md`), then the owner's feel check with real photos and home movies.
+Phase 1 (to 1.8) and all of Phase 1b are merged. The owner watched the keepsake on 2026-12-21 and it did not
+look production-level to them. Phase 1c (`docs/phases/phase-1c.md`, approved the same day) answers that: one
+line, drawn by what they love, that turns out to have written their name. 1c.1 to 1c.5 are merged (PR #7).
+1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are built and in review. After it: 1.9 "Ready for
+real photos" (proposed in `docs/phases/phase-1.md`), then the owner's feel check with real photos and home
+movies. The Phase 2 plan is merged as a document and waits for the owner's approval
+(`docs/phases/phase-2.md`).
 
 ## Done
 
@@ -25,22 +24,22 @@ plays in the app; it is in review. After it: 1.9 "Ready for real photos" (propos
 | Look decisions for Celebration | Decided #20 in `docs/decisions/README.md` | Recorded |
 | 1b.6 Remembrance: the third look, and two optional theme fields (`world.light`, `motion.ending`) | `main`, PR #4 | Merged 2026-12-21; CI passed. Locally: 118 unit tests and 19 browser tests |
 | Look decisions for Remembrance | Decided #21 in `docs/decisions/README.md`; stills in `docs/design/look-check/` | Recorded |
-| 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | Branch `phase-1-home-movies`, PR #5 | In review. Locally: 147 unit tests and 24 browser tests pass |
+| 1.8 Home movie prints: movies on the table, in Watch and in the keepsake folder; one optional theme field (`motion.moviePart`) | `main`, PR #5 | Merged 2026-12-21; CI passed |
 | Home movie decisions | Decided #22 in `docs/decisions/README.md`; stills in `docs/design/look-check/` (`movie-*.jpg`) | Recorded |
-| 1c.1 to 1c.5: the line that writes any name, places for photos and home movies, a way of moving for each favorite, hand-offs between parts, and "What they love" in the gear menu; Soccer, Basketball, Guitar and Just their name | Branch `phase-1c-favorites`, stacked on PR #6 | In review. Locally: 173 unit tests and 29 browser tests pass |
-| The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, branch `phase-2-plan` (stacked on PR #5) | Written 2026-12-21; awaiting approval. Its answers are marked "Proposed in phase-2.md" in the decision log |
+| 1c.1 to 1c.5: the line that writes any name, places for photos and home movies, a way of moving for each favorite, hand-offs between parts, and "What they love" in the gear menu; Soccer, Basketball, Guitar and Just their name | `main`, PR #7 (merge `2e47b0a`) | Merged 2026-12-21; CI passed |
+| 1c.6 nine more favorites, and a menu that shows each one's drawing; 1c.7 Celebration's own line (Decided #24) | Branch `phase-1c-more-favorites` | In review. Locally: 181 unit tests and 30 browser tests pass |
+| The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-1c.6 (more favorites, up to about twelve) and 1c.7 (Celebration without a favorite raised to the same level).
-Phase 2 needs its plan approved.
+Nothing: every approved milestone is built. 1.9 and Phase 2 each need the owner's yes.
 
 ## Waiting on the owner
 
 1. **The feel check with real photos**, for Phase 1 and Phase 1b: does it look finished, and right for the
    room it's made for? Nothing in the tests can stand in for this.
-   - One thing to judge: a graduation ends by drifting into warm light (the "open horizon" ending). On
-     the Celebration paper it fades out more than it does on the wood.
+   - Two endings to judge: on the Family Table a graduation drifts into warm light (the "open horizon"
+     ending); in Celebration, and with any favorite, it ends on the finished name.
    - Remembrance: the soft light, the pale corners, how long it holds, and the ending, where the light
      goes down over the whole page (stills in `docs/design/look-check/`).
    - Home movies (Decided #22): the "Movie" label on the print, how long a part plays (8 seconds, 12 in
@@ -55,8 +54,8 @@ Phase 2 needs its plan approved.
 
 ## The plan, in order
 
-1. Merge PR #5 (1.8 home movie prints); its checks pass. Then PR #6, the Phase 2 plan.
-2. Phase 1c, a keepsake built around what they love (`docs/phases/phase-1c.md`): 1c.6 and 1c.7 are left.
+1. Merge 1c.6 and 1c.7, the last of Phase 1c.
+2. Look through the keepsake on a plain laptop, and the line's lettering for 200 common names (1c.1).
 3. 1.9 "Ready for real photos" (`docs/phases/phase-1.md`), once the owner says yes: leave a photo out, turn
    it, change the lid, throw a box away, Watch on the whole screen.
 4. Owner's feel check with real photos and home movies; fix what it finds.
@@ -70,8 +69,6 @@ Phase 2 needs its plan approved.
 
 ## Rough edges we know about
 
-- Celebration with no favorite chosen does not look finished: photos in level rows on a mostly empty page,
-  small titles, and nothing about the person (the owner, 2026-12-21). 1c.7.
 - A keepsake with a favorite has been measured only on a PC with a fast graphics card. The numbers, and what
   makes the finish the slowest part, are in `phase-1c.md`, "The hard parts". Try it on a plain laptop.
 - On the table nothing can be taken out or turned, the lid can't be changed after the box is made, and a
@@ -98,6 +95,13 @@ Phase 2 needs its plan approved.
   An inner `scale()` does not help. Photos are built smaller with CSS `zoom` and drawings with `sized()`
   (`packages/keepsake/src/show/draw.ts`). `loves.spec.ts` fails if the last view of a big box grows past
   80 megapixels.
+- **Anything that falls or flies over a keepsake is drawn as a few shapes** (`packages/keepsake/src/show/air.ts`),
+  never as an element per piece. 110 separate pieces of confetti took one moment from 249 frames a second
+  to 36.
+- **A movie still finding one moment can't be sent to another.** `Print.tsx` keeps what it missed and sends it
+  on `seeked`. Before 2026-12-21 a paused story could leave a movie on the wrong picture.
+- **A Playwright run piped into `tail` reports success even when tests fail.** Use `set -o pipefail`, or read
+  the last lines.
 - **A `perspective` or `rotateY(0deg)` left on a still print makes extra full-size layers.** `Print.tsx` sets
   them only while a print turns over.
 

@@ -327,6 +327,7 @@
     "shadow": "#ffffff73"
   },
   "drawings": {
+    "sign": "ball",
     "big": ["hoop", "jersey", "shoe", "trophy", "board"],
     "small": ["ex", "oh", "run"],
     "color": "#27406e",
@@ -405,6 +406,19 @@
       "run": {
         "strokes": ["M30,330 C90,110 240,60 350,130", "M292,72 L356,133 L284,172"],
         "weight": 32
+      },
+      "ball": {
+        "strokes": [
+          "M200,54 a146,146 0 1 1 -1,0",
+          "M200,54 L200,346 M54,200 L346,200",
+          "M98,96 C160,150 160,250 98,304 M302,96 C240,150 240,250 302,304"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [200, 200],
+          "amount": 16,
+          "beats": 4
+        }
       }
     }
   },
@@ -415,6 +429,7 @@
   },
   "finish": {
     "kind": "hoop",
+    "thrown": true,
     "color": "#e2521f",
     "air": "flashes",
     "confetti": true

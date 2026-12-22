@@ -130,6 +130,40 @@ test('a home movie plays in its place on the line, with its own sound', async ({
   }
 });
 
+test('with nothing chosen, Celebration draws the name with its own line', async ({ page }) => {
+  await openStandInBox(page, 40);
+  expect(await chosen(page)).toBe('None');
+  const duration = await watch(page);
+  await expect(page.locator('.watch .show')).toHaveCount(1);
+
+  // Confetti falls as a part of the life begins, and is gone before the camera rests on a face.
+  const plan = await page.evaluate(() => {
+    const w = window.__recherishWatch;
+    return { chapters: w?.chapterTimes ?? [], holds: (w?.holds ?? []).filter((h) => h.nodeId) };
+  });
+  expect(plan.chapters.length).toBeGreaterThan(1);
+  const pieces = () =>
+    page.locator('.air-throw').evaluateAll(
+      (all) =>
+        all
+          .map((e) => e.getAttribute('d') ?? '')
+          .join('')
+          .split('M').length - 1,
+    );
+  for (const at of plan.chapters.slice(0, 2)) {
+    await seek(page, at + 0.3);
+    expect(await pieces()).toBeGreaterThan(20);
+    const face = plan.holds.find((h) => h.start > at);
+    await seek(page, (face?.start ?? 0) + 0.1);
+    expect(await pieces()).toBe(0);
+  }
+
+  // It ends on the finished name, with the years under it, then offers to watch again.
+  await seek(page, duration);
+  await expect(page.locator('.show-title--years')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Watch again' })).toBeVisible();
+});
+
 test('a big box seen whole stays within what the browser can hold', async ({ page }) => {
   // Past about 120 megapixels of layers, pieces of the picture go missing (docs/design/how-it-plays.md).
   await openStandInBox(page, 200);
