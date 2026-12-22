@@ -49,14 +49,15 @@ export function hairOf(
         p ** 3 * from[i] + 3 * p * p * q * via[i] + 3 * p * q * q * c2[i] + q ** 3 * to[i];
       return [mix(0), mix(1)];
     };
-    const edge = (offset: number, steps = 12): Pt[] =>
+    const edge = (offset: number, steps = 14): Pt[] =>
       Array.from({ length: steps + 1 }, (_, i) => {
         const q = i / steps;
         const a = at(Math.max(0, q - 0.02));
         const b = at(Math.min(1, q + 0.02));
         const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        // Narrower as it goes, and round at the end.
-        const round = q > 0.82 ? Math.sqrt(Math.max(0, 1 - ((q - 0.82) / 0.18) ** 2)) : 1;
+        // Narrower as it goes, and round at both ends.
+        const end = Math.max((0.14 - q) / 0.14, (q - 0.82) / 0.18, 0);
+        const round = Math.sqrt(Math.max(0, 1 - end * end));
         const wide = (thick + (thin - thick) * q ** 1.3) * r * 0.5 * offset * round;
         const p = at(q);
         return [p[0] - ((b[1] - a[1]) / d) * wide, p[1] + ((b[0] - a[0]) / d) * wide];
@@ -135,8 +136,8 @@ export function hairOf(
       // Behind the neck too, so nothing shows between the hair and the neck.
       fall: [disc(on(0, 0.02), 1.2), disc(on(0, -0.55), 0.95)],
       top: [
-        ...lock(on(-0.86, 0.35), on(-1.2, -0.1), reach, 0.55, thin),
-        ...lock(on(0.86, 0.35), on(1.2, -0.1), reach, 0.55, thin),
+        ...lock(on(-0.95, 0.3), on(-1.27, -0.15), reach, 0.55, thin),
+        ...lock(on(0.95, 0.3), on(1.27, -0.15), reach, 0.55, thin),
         ...top,
       ],
     };

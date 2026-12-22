@@ -378,6 +378,7 @@ textarea:focus-visible {
 .theirs-preview svg {
   width: 84px;
   height: 100px;
+  overflow: visible;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -402,8 +403,11 @@ textarea:focus-visible {
   padding: 0;
   border: none;
 }
-.theirs-skin {
-  padding: 4px 14px 10px 122px;
+.theirs-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 14px 12px 122px;
 }
 .theirs-label {
   width: 92px;

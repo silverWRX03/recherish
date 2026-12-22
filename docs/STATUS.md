@@ -12,7 +12,8 @@ line, drawn by what they love, that turns out to have written their name. 1c.1 t
 1c.6 (thirteen favorites) and 1c.7 (Celebration's own line) are merged too (PR #8). 1.9 "Ready for real photos"
 (`docs/phases/phase-1.md`) is built and in review (PR #9), and so are four more sports, team colors and skin
 color, which the owner asked for (1c.8 and 1c.9, PR #10), on top of it. On top of that are track, golf,
-tennis, wrestling and a round of polish (1c.10 and 1c.11). After them: the owner's feel check with real
+tennis, wrestling and a round of polish (1c.10 and 1c.11, PR #11), and then hair, hair color and a female or male
+figure (1c.12). After them: the owner's feel check with real
 photos and home movies. The Phase 2 plan is merged as a document and waits for the owner's approval
 (`docs/phases/phase-2.md`).
 
@@ -32,7 +33,8 @@ photos and home movies. The Phase 2 plan is merged as a document and waits for t
 | 1c.6 nine more favorites, and a menu that shows each one's drawing; 1c.7 Celebration's own line (Decided #24) | `main`, PR #8 (merge `b98cb48`) | Merged 2026-12-21; CI passed |
 | 1.9 Ready for real photos: leave a photo out and put it back, rotate it, write the lid again, throw a box away, Watch on the whole screen, no years under a graduate's name (Decided #25) | Branch `phase-1-ready-for-real-photos`, PR #9 | In review. Locally: 207 unit tests and 38 browser tests pass |
 | 1c.8 Diving, men's gymnastics, volleyball and hockey; 1c.9 team colors, skin color and a diver's suit (Decided #26) | Branch `phase-1c-more-sports`, PR #10, on top of 1.9 | In review. Locally: 225 unit tests and 39 browser tests pass |
-| 1c.10 Track, golf, tennis and wrestling; 1c.11 polish: openings, photos that stand out, the runner going by between photos, each sport's colors under its own name | Branch `phase-1c-polish`, on top of 1c.9 | In review. Locally: 257 unit tests and 39 browser tests pass |
+| 1c.10 Track, golf, tennis and wrestling; 1c.11 polish: openings, photos that stand out, the runner going by between photos, each sport's colors under its own name | Branch `phase-1c-polish`, PR #11, on top of 1c.9 | In review. Locally: 257 unit tests and 39 browser tests pass |
+| 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | Branch `phase-1c-hair-and-figure`, on top of 1c.11 | In review. Locally: @@RESULT@@ |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; awaiting approval to build. Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
@@ -48,6 +50,7 @@ Nothing. Phase 2 needs the owner's yes.
    - Remembrance: the soft light, the pale corners, how long it holds, and the ending, where the light
      goes down over the whole page (stills in `docs/design/look-check/`).
    - The runner going by between photos (1c.11): is it a delight, or once too often?
+   - Hair and figure (1c.12): does it look like them? Are the words Female and Male right?
    - Home movies (Decided #22): the "Movie" label on the print, how long a part plays (8 seconds, 12 in
      Remembrance), and how the camera holds on one in Watch (stills `movie-*.jpg` in
      `docs/design/look-check/`). Try it with a few real phone movies; older camcorder or tape files
@@ -96,7 +99,7 @@ Nothing. Phase 2 needs the owner's yes.
 
 - **To try a favorite quickly**, on the dev server: `?standins=60&movies=3&loves=soccer`, one for each part with
   `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`. Dressed:
-  `&team=14532d,f4b92e&skin=8a4f2c&outfit=briefs`.
+  `&team=14532d,f4b92e&skin=8a4f2c&outfit=briefs&hair=long,dcb76c&figure=male`.
 - **In a tilted world the browser keeps every layer at its full built size, however far away it is**, and past
   about 512 MB it silently drops pieces: photos, titles and parts of the line go missing from the last view.
   An inner `scale()` does not help. Photos are built smaller with CSS `zoom` and drawings with `sized()`

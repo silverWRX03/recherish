@@ -9,7 +9,7 @@
  * birthdays have a cake with the right number of candles, and a few backs carry a note.
  */
 import { rng } from '@recherish/engine';
-import type { Project } from '@recherish/schema';
+import type { Dress, Project } from '@recherish/schema';
 import { useEffect, useRef } from 'react';
 import { arrangeStory } from '../app/letters.ts';
 import { useApp } from '../app/store.ts';
@@ -109,13 +109,24 @@ function writeSampleNotes() {
   if (!loves.length) return;
   commit('What they love', (draft) => {
     draft.theme.favoriteId = loves[0] as string;
-    // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&outfit=briefs
+    // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&outfit=briefs&hair=long,8a4b2a&figure=male
     const [first, second] = asked.get('team')?.split(',') ?? [];
     const skin = asked.get('skin');
     const outfit = asked.get('outfit');
-    if (first || skin || outfit) {
+    const [worn, hairColor] = asked.get('hair')?.split(',') ?? [];
+    const figure = asked.get('figure');
+    if (first || skin || outfit || worn || hairColor || figure) {
       draft.theme.dress = {
         ...(skin ? { skin: `#${skin}` } : {}),
+        ...(worn || hairColor
+          ? {
+              hair: {
+                ...(worn ? { worn: worn as NonNullable<Dress['hair']>['worn'] } : {}),
+                ...(hairColor ? { color: `#${hairColor}` } : {}),
+              },
+            }
+          : {}),
+        ...(figure === 'female' || figure === 'male' ? { figure } : {}),
         ...(first && second
           ? { teams: Object.fromEntries(loves.map((l) => [l, [`#${first}`, `#${second}`]])) }
           : {}),

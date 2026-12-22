@@ -114,22 +114,31 @@ function repaint<T>(value: T, change: (hex: string) => string): T {
   return value;
 }
 
+/** Whose figure is drawn; undefined for a sheet that can't draw either. */
+function figureOf(fav: Favorite, dress: Dress | undefined) {
+  return fav.wears.figure && (dress?.figure ?? fav.wears.figure);
+}
+
+/** What they wear: the outfit chosen, else the one meant for the figure drawn, else the first. */
+export function outfitOf(fav: Favorite, dress: Dress | undefined): string | undefined {
+  const { outfits } = fav.wears;
+  const wanted = dress?.outfits?.[fav.id];
+  const figure = figureOf(fav, dress);
+  const theirs = (o: { figure?: string | undefined }) =>
+    figure !== undefined && o.figure === figure;
+  return (outfits?.find((o) => o.id === wanted) ?? outfits?.find(theirs) ?? outfits?.[0])?.id;
+}
+
 /**
  * The sheet as this family dressed it. Its own `wears` then lists the colors it has now, so whoever
  * asks can show them. With nothing chosen it is the sheet as drawn, in its first outfit.
  */
 export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
-  const { team, skin, outfits, hair } = fav.wears;
+  const { team, skin, hair } = fav.wears;
   const colors = team ? dress?.teams?.[fav.id] : undefined;
   const tone = skin ? dress?.skin : undefined;
-  const wanted = dress?.outfits?.[fav.id];
-  // The figure only matters where the sheet can draw either.
-  const figure = fav.wears.figure && (dress?.figure ?? fav.wears.figure);
-  const outfit = (
-    outfits?.find((o) => o.id === wanted) ??
-    outfits?.find((o) => figure !== undefined && o.figure === figure) ??
-    outfits?.[0]
-  )?.id;
+  const figure = figureOf(fav, dress);
+  const outfit = outfitOf(fav, dress);
 
   const now = new Map<string, string>();
   const list = (shades: readonly string[], to: string) => {

@@ -1,14 +1,22 @@
+import type { Dress } from '@recherish/schema';
 import type { Favorite, FavoritePicture } from '@recherish/themes';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-/** What they love, made to look like them: the team's colors, what they wear, and their skin. */
+type Hair = NonNullable<Dress['hair']>;
+
+/** How the one drawn looks. It is one child, whatever they play, so this is chosen once for all. */
+export type Looks = Pick<Dress, 'skin' | 'hair' | 'figure'>;
+
+/** What they love, made to look like them: the team's colors, what they wear, and how they look. */
 export interface TheirsProps {
   /** Each favorite in the box that has something to choose, already dressed as it is now. */
   items: { sheet: Favorite; outfit: string | undefined }[];
-  skin: string | undefined;
+  looks: Looks;
   onTeam: (id: string, colors: [string, string]) => void;
   onOutfit: (id: string, outfit: string) => void;
   onSkin: (skin: string | undefined) => void;
+  onHair: (change: Hair) => void;
+  onFigure: (figure: 'female' | 'male') => void;
 }
 
 const TEAM: readonly (readonly [string, string])[] = [
@@ -41,8 +49,36 @@ const SKIN: readonly (readonly [string, string])[] = [
   ['Very dark', '#42251a'],
 ];
 
-export function Theirs({ items, skin, onTeam, onOutfit, onSkin }: TheirsProps) {
+const HAIR: readonly (readonly [string, string])[] = [
+  ['Black', '#1d1a1c'],
+  ['Dark brown', '#3f281b'],
+  ['Brown', '#6a4326'],
+  ['Light brown', '#96683c'],
+  ['Dark blonde', '#b98d4f'],
+  ['Blonde', '#dcb76c'],
+  ['Red', '#a8431f'],
+  ['Gray', '#a5a8ad'],
+];
+
+const WORN = [
+  ['short', 'Short'],
+  ['medium', 'Medium'],
+  ['long', 'Long'],
+  ['up', 'Up'],
+] as const;
+
+const FIGURES = [
+  ['female', 'Female'],
+  ['male', 'Male'],
+] as const;
+
+export function Theirs(props: TheirsProps) {
+  const { items, looks, onTeam, onOutfit, onSkin, onHair, onFigure } = props;
   if (!items.length) return null;
+  const { skin, hair } = looks;
+  // What it is now, chosen or not, is what the first of them shows.
+  const worn = items.find((i) => i.sheet.wears.hair)?.sheet.wears.hair?.worn;
+  const figure = items.find((i) => i.sheet.wears.figure)?.sheet.wears.figure;
   return (
     <fieldset className="menu-group">
       <legend className="menu-heading">Make it theirs</legend>
@@ -61,45 +97,111 @@ export function Theirs({ items, skin, onTeam, onOutfit, onSkin }: TheirsProps) {
                 />
               ) : null}
               {outfits ? (
-                <fieldset className="theirs-line" aria-label="Suit">
-                  <span className="theirs-label">Suit</span>
-                  {outfits.map((o, i) => (
-                    <button
-                      key={o.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={outfit ? o.id === outfit : i === 0}
-                      className="theirs-word"
-                      onClick={() => onOutfit(sheet.id, o.id)}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-                </fieldset>
+                <Words
+                  label="Suit"
+                  options={outfits.map((o) => [o.id, o.name] as const)}
+                  now={outfit}
+                  onPick={(id) => onOutfit(sheet.id, id)}
+                />
               ) : null}
             </div>
           </div>
         );
       })}
-      {/* It is one child, whatever they play, so their skin is chosen once for everything. */}
-      {items.some((i) => i.sheet.wears.skin) ? (
-        <fieldset className="theirs-line theirs-skin" aria-label="Skin">
-          <span className="theirs-label">Skin</span>
-          {[['Paper', undefined] as const, ...SKIN].map(([name, hex]) => (
-            <button
-              key={name}
-              type="button"
-              role="menuitemradio"
-              aria-checked={skin === hex}
-              aria-label={name}
-              title={name}
-              className="swatch"
-              style={{ background: hex ?? '#33284d' }}
-              onClick={() => onSkin(hex)}
-            />
-          ))}
-        </fieldset>
-      ) : null}
+      <div className="theirs-looks">
+        {figure ? <Words label="Figure" options={FIGURES} now={figure} onPick={onFigure} /> : null}
+        {worn ? (
+          <>
+            <Words label="Hair" options={WORN} now={worn} onPick={(w) => onHair({ worn: w })} />
+            <Swatches
+              label="Hair color"
+              options={[['Paper', undefined], ...HAIR]}
+              paper="#19122a"
+              now={hair?.color}
+              onPick={(color) => onHair({ color })}
+            >
+              <OtherColor value={hair?.color ?? '#19122a'} onPick={(color) => onHair({ color })} />
+            </Swatches>
+          </>
+        ) : null}
+        {items.some((i) => i.sheet.wears.skin) ? (
+          <Swatches
+            label="Skin"
+            options={[['Paper', undefined], ...SKIN]}
+            paper="#33284d"
+            now={skin}
+            onPick={onSkin}
+          />
+        ) : null}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A line of words, one of them chosen. */
+function Words<T extends string>({
+  label,
+  options,
+  now,
+  onPick,
+}: {
+  label: string;
+  options: readonly (readonly [T, string])[];
+  now: T | undefined;
+  onPick: (value: T) => void;
+}) {
+  return (
+    <fieldset className="theirs-line" aria-label={label}>
+      <span className="theirs-label">{label}</span>
+      {options.map(([value, name]) => (
+        <button
+          key={value}
+          type="button"
+          role="menuitemradio"
+          aria-checked={value === now}
+          className="theirs-word"
+          onClick={() => onPick(value)}
+        >
+          {name}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+/** A line of colors, one of them chosen; the one without a color is as it was cut from paper. */
+function Swatches({
+  label,
+  options,
+  paper,
+  now,
+  onPick,
+  children,
+}: {
+  label: string;
+  options: readonly (readonly [string, string | undefined])[];
+  paper: string;
+  now: string | undefined;
+  onPick: (hex: string | undefined) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <fieldset className="theirs-line" aria-label={label}>
+      <span className="theirs-label">{label}</span>
+      {options.map(([name, hex]) => (
+        <button
+          key={name}
+          type="button"
+          role="menuitemradio"
+          aria-checked={now === hex}
+          aria-label={name}
+          title={name}
+          className="swatch"
+          style={{ background: hex ?? paper }}
+          onClick={() => onPick(hex)}
+        />
+      ))}
+      {children}
     </fieldset>
   );
 }

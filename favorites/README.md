@@ -24,7 +24,7 @@ turned away in plain words. The built-in ones get no special treatment.
 | `id`, `name`, `version`, `description` | Who it is; `name` is what the gear menu shows, in one to three words |
 | `license` | Its license and credits. Never shown in a keepsake (Decided #18) |
 | `colors` | Confetti, and the colors of the stage lights |
-| `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn; `outfits`, each with an `id` and a `name`. A shape marked `only` belongs to one outfit. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step |
+| `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn; `outfits`, each with an `id`, a `name` and the `figure` it is meant for, if any. A shape marked `only` belongs to one outfit. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step. For people also (Decided #27): `hair`, its color, one lighter shade and how it is `worn` at first; and `figure`, the one drawn until someone chooses, in a sheet that can draw both. A shape marked with a `figure` is drawn only for that one |
 | `chapterTurn` | `confetti` throws some as each part of the life begins; `none` is the default |
 | `ground` | Where it happens: the `surface` (`grass`, `boards`, `paper`, `clay` or `water`) and its two colors, mown `bands`, what lies `around` it (`stands`, `dark`, `open`), the `light`, and what is painted on it (`marks`): shapes at the ends, the middle or the corners, `lines` across it, `lanes` along it |
 | `line` | What it leaves behind: strokes side by side, each of them whole or broken up (`dash`, as stitches, keys or a fringe), how much they `hum` like plucked strings, and small `beads` that spring up beside it, or across it under each leap (`at`: `aside` or `leaps`, as hurdles do) |
@@ -32,7 +32,7 @@ turned away in plain words. The built-in ones get no special treatment.
 | `move` | How it moves, all in numbers: see below |
 | `prints` | How photos look (`card`, `instant`, `album` with photo corners, `plain`) and how they come down (`dealt`, `dropped`, `set`) |
 | `titles` | The lettering (`block`, `serif`, `hand`), its colors, and a word before the ages, such as "Track {n}" |
-| `pictures`, `drawings` | Every drawing, as path data: `pictures` in several colors, `drawings` in one line. `big` ones stand beside each part of the life, `small` ones fill the gaps. A drawing can `rock`, `float` or `throb`. `sign` names the one shown in the gear menu |
+| `pictures`, `drawings` | Every drawing, as path data: `pictures` in several colors, `drawings` in one line. `big` ones stand beside each part of the life, `small` ones fill the gaps. A drawing can `rock`, `float` or `throb`. `sign` names the one shown in the gear menu. A picture of someone has a `head`: where it is (`at`, `size`), which way its `crown` points, how it is `seen` (`side`, `front`, `back`, or `covered` by a helmet) and which way loose hair falls just then (`flow`) |
 | `opening` | The first words, the picture the line comes out of or that someone stands on (it lies on the ground, and the way the line leaves is up), which `side` of it the words go, and what the runner does while it `waits` (`still`, `strums`, `hops`) |
 | `finish` | Where the line ends (`goal`, `hoop`, `bars`, a `picture` of its own, `none`), whether the runner is `thrown` into it and how many times it `turns` over on the way, how far before it the line stops (`gap`) and what stands there (`post`), what is only there after the landing (`hit`), whether it all lies `inside` the ground, and what fills the air (paper or petals) |
 
@@ -54,7 +54,12 @@ no going by.
 - Drawn by us, by one hand. No stock clip-art, no emoji.
 - No team, league, brand or maker's names or marks.
 - People are cut-paper figures, drawn in one dark paper color until someone chooses their skin color, so
-  they can be anyone's child. Every color of skin, and only skin, goes in `wears.skin`; hair has its own.
+  they can be anyone's child. Every color of skin, and only skin, goes in `wears.skin`.
+- Hair is never drawn in a sheet. Mark the shape that is the head `"hair": "over"`; the hair they chose is drawn
+  on it, and what falls loose goes under it, or under the shape marked `"hair": "under"`, such as the neck of
+  someone seen from the front. Someone in a swimming cap has no `head`.
+- Two figures share every joint, and nearly every shape. The difference is small: the shoulders, the waist and
+  the cut of what they wear. The one drawn may be a small child, so nothing more than that, ever.
 - Every sport has team colors in `wears.team`.
 - Nothing in a sheet can place a photo, load a file or run code.
 
@@ -66,7 +71,8 @@ A look can have a line of its own in the same format, for when nobody has said w
 1. Copy the nearest sheet and fill it in.
 2. Add it to `FAVORITES` in `packages/themes/src/index.ts`; the order there is the order in the menu.
 3. Watch it on the dev server with `?standins=60&movies=3&loves=<id>`, start to finish. Then dressed
-   differently, with a dark and a light skin: `&team=14532d,f4b92e&skin=8a4f2c&outfit=<id>`.
+   differently, with a dark and a light skin: `&team=14532d,f4b92e&skin=8a4f2c&outfit=<id>`. Someone drawn also needs every
+   length of hair, and both figures: `&hair=long,dcb76c&figure=male`.
 4. `npm test` checks that it loads, and that every color in `wears` is really used.
 
 If it needs something the engine can't do yet, add that to the engine as a choice any sheet can use, with a

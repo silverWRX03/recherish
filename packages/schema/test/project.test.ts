@@ -93,6 +93,8 @@ describe('parseProject', () => {
       skin: '#a9693f',
       teams: { diving: ['#14284a', '#ffffff'] },
       outfits: { diving: 'briefs' },
+      hair: { worn: 'long', color: '#8a4b2a' },
+      figure: 'male',
     };
     const read = parseProject(JSON.parse(JSON.stringify(p)));
     expect(read.ok && read.project.theme.dress).toEqual(p.theme.dress);
