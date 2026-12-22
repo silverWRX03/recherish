@@ -43,7 +43,7 @@ import {
   svg,
 } from './draw.ts';
 import { drawPicture, Runner } from './runner.ts';
-import { boards, chalk, clear, crowd, grass, mottle, paper } from './textures.ts';
+import { boards, chalk, clay, clear, crowd, grass, mottle, paper, water } from './textures.ts';
 
 /** Points in one piece of the line: each piece is a layer of its own. */
 const PIECE = 72;
@@ -66,6 +66,8 @@ interface Stroke {
   at: (i: number) => number;
   /** Points left to the shivering strings. */
   back: number;
+  /** For a broken line: its dashes as far as a point, and all of them. */
+  dash: { upTo: (i: number) => string; whole: string } | null;
 }
 
 /** The rounded end of the line where it is being drawn, one for each solid stroke. */
@@ -114,8 +116,12 @@ export class Scene {
   private readonly inks: Ink[] = [];
   private readonly pieces: Piece[] = [];
   private readonly beads: Bead[] = [];
-  private readonly penMarks: { e: SVGPathElement[]; g: SVGElement; at: number; length: number }[] =
-    [];
+  private readonly penMarks: {
+    e: { path: SVGPathElement; dash: ((k: number) => string) | null }[];
+    g: SVGElement;
+    at: number;
+    length: number;
+  }[] = [];
   /** By act; strings end in the shivering stretch, and need none. */
   private readonly caps = new Map<number, Cap[]>();
   private readonly hums: { act: number; paths: { e: SVGPathElement; k: number }[] }[] = [];
@@ -265,13 +271,23 @@ export class Scene {
       const w = 2400 * u;
       const h = 1800 * u;
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${mottle('#ffffff', '#000000', 0.28)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-x0 / k}px ${-y0 / k}px/${w / k}px ${h / k}px`,
+        background: `url(${mottle('#ffffff', ground.light === 'day' ? dark : '#000000', 0.28)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-x0 / k}px ${-y0 / k}px/${w / k}px ${h / k}px`,
       });
       this.detail(image, w, h, 3, 4, 1.5 * u, x0, x1, act);
+    } else if (ground.surface === 'clay') {
+      big(this.under, 'show-ground', whole, k, {
+        background: `url(${mottle('#ffe2bd', dark, 1.5)}) 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
+      });
+      this.detail(clay(light, dark), 1000 * u, 1000 * u, 6, 5, 1.3 * u, x0, x1, act);
+    } else if (ground.surface === 'water') {
+      const image = water();
+      big(this.under, 'show-ground', whole, k, {
+        background: `url(${image}) 0 0/${1500 / k}px ${1500 / k}px, url(${mottle('#ffffff', dark, 1.6)}) 0 0/${2900 / k}px ${2900 / k}px, linear-gradient(${light}, ${dark})`,
+      });
     } else {
       const image = paper(light, dark);
       big(this.under, 'show-ground', whole, k, {
-        background: `url(${mottle('#ffffff', dark, 1.7)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
+        background: `url(${mottle('#ffffff', dark, ground.light === 'day' ? 1.7 : 0.5)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
       });
       this.detail(image, 900 * u, 900 * u, 7, 6, 1.18 * u, x0, x1, act);
     }
@@ -351,17 +367,41 @@ export class Scene {
     const T = field.minY;
     const D = field.maxY;
     const midY = clamp(-330 * this.plan.scale, T + 1700, D - 1700);
+    let fill = false;
     const add = (d: string, transform?: string) => {
       const g = this.ink('show-marks', 2);
       svg(
         'path',
-        { d, transform, stroke: marks.color, 'stroke-width': marks.width, opacity: marks.opacity },
+        fill
+          ? { d, transform, fill: marks.color, stroke: 'none', opacity: marks.opacity }
+          : {
+              d,
+              transform,
+              stroke: marks.color,
+              'stroke-width': marks.width,
+              opacity: marks.opacity,
+            },
         g,
       );
     };
     const u = this.weight;
+    /** Places along the ground, from its middle outwards, clear of its ends. */
+    const along = (every: number | undefined): number[] => {
+      const middle = (L + R) / 2;
+      if (!every) return [middle];
+      const gap = every * u;
+      const n = Math.min(24, Math.floor(((R - L) / 2 - gap * 0.4) / gap));
+      return Array.from({ length: n * 2 + 1 }, (_, i) => middle + (i - n) * gap);
+    };
     for (const s of marks.shapes) {
-      if (s.at === 'edge') {
+      fill = s.fill;
+      if (s.at === 'lines') {
+        for (const x of along(s.every)) add(`M${x},${T} L${x},${D}`);
+      } else if (s.at === 'lanes') {
+        const gap = (s.every ?? 900) * u;
+        const n = Math.floor((D - T) / 2 / gap - 0.3);
+        for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+      } else if (s.at === 'edge') {
         add(`M${L},${T} L${R},${T}`);
         add(`M${L},${D} L${R},${D}`);
         if (act.left === null) add(`M${L},${T} L${L},${D}`);
@@ -369,7 +409,7 @@ export class Scene {
       } else if (s.at === 'half') {
         add(`M${(L + R) / 2},${T} L${(L + R) / 2},${D}`);
       } else if (s.at === 'middle' && s.d) {
-        add(s.d, `translate(${(L + R) / 2} ${midY}) scale(${u})`);
+        for (const x of along(s.every)) add(s.d, `translate(${x} ${midY}) scale(${u})`);
       } else if (s.at === 'left' && s.d && act.left === null) {
         add(s.d, `translate(${L} ${midY}) scale(${u})`);
       } else if (s.at === 'right' && s.d && act.right === null) {
@@ -505,6 +545,20 @@ export class Scene {
           }
           const total = lens[lens.length - 1] as number;
           const see = s.color.length > 7;
+          const along = (i: number) => {
+            const f = clamp(i - a, 0, b - a);
+            const n = Math.floor(f);
+            return lerp(lens[n] as number, lens[Math.min(n + 1, b - a)] as number, f - n);
+          };
+          // Dashes are measured along the middle of the line, so strokes side by side keep in step.
+          const upTo = (i: number) =>
+            dashes(
+              s.dash as number[],
+              s.start,
+              ((a - from) * course.step) / w,
+              ((i - from) * course.step) / w,
+              (d) => along(from + (d * w) / course.step),
+            );
           out.push({
             e: svg(
               'path',
@@ -517,11 +571,8 @@ export class Scene {
               g,
             ),
             length: total,
-            at: (i) => {
-              const f = clamp(i - a, 0, b - a);
-              const n = Math.floor(f);
-              return lerp(lens[n] as number, lens[Math.min(n + 1, b - a)] as number, f - n);
-            },
+            at: along,
+            dash: s.dash ? { upTo, whole: upTo(b) } : null,
             back: hum && !see ? HUM : 0,
           });
         }
@@ -531,7 +582,7 @@ export class Scene {
         this.caps.set(
           index,
           strokes
-            .filter((s) => s.color.length <= 7)
+            .filter((s) => s.color.length <= 7 && !s.dash)
             .map((s) => ({
               e: svg('path', { fill: paintOf(s.color, s.texture) }),
               offset: s.offset * w,
@@ -568,19 +619,23 @@ export class Scene {
         length += Math.hypot(c[4] - p[0], c[5] - p[1]);
         p = [c[4], c[5]];
       }
-      const e = fav.line.strokes.map((s) =>
-        svg(
+      const e = fav.line.strokes.map((s) => ({
+        dash: s.dash
+          ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
+          : null,
+        path: svg(
           'path',
           {
             d,
-            pathLength: 1,
+            pathLength: s.dash ? length / w : 1,
             stroke: paintOf(s.color, s.texture),
             'stroke-width': s.width * w,
             transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
+            'stroke-linecap': s.dash ? 'butt' : undefined,
           },
           g,
         ),
-      );
+      }));
       this.penMarks.push({ e, g: g.ownerSVGElement as SVGElement, at: m.at, length });
     }
   }
@@ -774,6 +829,26 @@ export class Scene {
         put(net, 'd', hoopNet(0.62 + swish * 0.24));
         put(rim, 'stroke-width', (22 + Math.max(0, swish) * 7).toFixed(1));
       };
+    } else if (kind === 'picture') {
+      const { picture, over } = fav.finish;
+      const place = (e: SVGGElement, name: string | undefined, id: string) => {
+        if (name) drawPicture(e, fav.pictures[name] as FavoritePicture, id);
+        return e;
+      };
+      const parts = [place(g, picture, 'finish')];
+      if (over) parts.push(place(layer(this.over), over, 'finish-over'));
+      // It gives a little as the runner lands in it.
+      this.finishDraw = (t) => {
+        const d = t - arrives;
+        const give = d > 0 ? Math.exp(-d * 3.2) * Math.sin(d * 13) * 0.07 : 0;
+        for (const e of parts) {
+          put(
+            e,
+            'transform',
+            `translate(${finish.x} ${finish.y}) scale(${(w * (1 + give)).toFixed(4)} ${(w * (1 - give)).toFixed(4)})`,
+          );
+        }
+      };
     } else if (kind === 'bars') {
       const bars = svg(
         'path',
@@ -807,6 +882,7 @@ export class Scene {
               x: plan.finish.x - 120,
               y: plan.finish.y,
               fallsFrom: this.revealFrom + 1.2,
+              petals: lastFav.finish.falls === 'petals',
             }
           : null,
       flashes: lastFav.finish.air === 'flashes' && !quiet ? plan.field : null,
@@ -925,6 +1001,10 @@ export class Scene {
       for (const q of p.strokes) {
         const end = clamp(q.back && hum ? Math.min(i, hum[0] + 1) : i, p.a, p.b);
         put(q.e, 'visibility', end > p.a ? 'inherit' : 'hidden');
+        if (q.dash) {
+          put(q.e, 'stroke-dasharray', end >= p.b ? q.dash.whole : q.dash.upTo(end));
+          continue;
+        }
         put(
           q.e,
           'stroke-dasharray',
@@ -936,7 +1016,9 @@ export class Scene {
     for (const m of this.penMarks) {
       const k = clamp((s - m.at) / Math.max(m.length * 1.1, 260), 0, 1);
       show(m.g, k > 0);
-      for (const e of m.e) put(e, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
+      for (const { path, dash } of m.e) {
+        put(path, 'stroke-dasharray', dash ? dash(k) : k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
+      }
     }
     for (const h of this.hums) {
       const span = humming.get(h.act);
@@ -1039,7 +1121,7 @@ export class Scene {
       const kind = fav.finish.kind;
       const sinceEnd = t - this.lastArrival();
       const shot =
-        final && kind === 'hoop'
+        final && fav.finish.thrown
           ? clamp((s - (course.length - 1500 * this.weight)) / (1500 * this.weight), 0, 1)
           : 0;
       if (final && kind === 'goal' && done) s = course.length;
@@ -1056,6 +1138,11 @@ export class Scene {
           gone: mine && leg ? s - leg.from : 0,
           left: mine && leg ? (shot > 0 ? 0 : leg.to - s) : 0,
           strum,
+          bounce:
+            firstWait && fav.opening.waits === 'hops'
+              ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
+                (1 - smoothstep(3, 3.4, t))
+              : 0,
           dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
           shot,
           seen: true,
@@ -1139,6 +1226,37 @@ export function stopMoments(
 function actIndex(acts: readonly ActPlan[], s: number): number {
   for (let i = acts.length - 1; i > 0; i--) if (s >= (acts[i] as ActPlan).from) return i;
   return 0;
+}
+
+/**
+ * A broken line's dashes between two places along it, as the lengths an SVG path takes: drawn, left
+ * out, and so on. `at` says how far along the path itself a place is.
+ */
+function dashes(
+  pattern: readonly number[],
+  start: number,
+  from: number,
+  to: number,
+  at: (d: number) => number,
+): string {
+  const period = pattern.reduce((sum, d) => sum + d, 0);
+  const out: string[] = [];
+  let last = 0;
+  let d = start + Math.floor((from - start) / period) * period;
+  while (d < to) {
+    for (let i = 0; i < pattern.length && d < to; i += 2) {
+      const a = Math.max(d, from);
+      const b = Math.min(d + (pattern[i] as number), to);
+      if (b > a) {
+        const [p, q] = [at(a), at(b)];
+        // The first length is always a drawn one, so a line that starts with a gap starts with none.
+        out.push(out.length ? (p - last).toFixed(1) : `0 ${p.toFixed(1)}`, (q - p).toFixed(1));
+        last = q;
+      }
+      d += (pattern[i] as number) + (pattern[i + 1] as number);
+    }
+  }
+  return out.length ? `${out.join(' ')} 99999` : '0 99999';
 }
 
 function goalNet(push: number): string {

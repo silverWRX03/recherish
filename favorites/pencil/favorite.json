@@ -120,6 +120,7 @@
     }
   },
   "drawings": {
+    "sign": "pencil",
     "big": ["house", "kite", "sun", "cake", "plane"],
     "small": ["heart", "star", "spiral"],
     "color": "#c0674a",
@@ -212,6 +213,19 @@
           "about": [200, 200],
           "amount": 8,
           "beats": 6
+        }
+      },
+      "pencil": {
+        "strokes": [
+          "M72,328 L92,250 L268,74 C284,58 306,60 320,74 L326,80 C340,94 342,116 326,132 L150,308 Z",
+          "M92,250 L150,308 M238,104 L296,162",
+          "M72,328 L84,284 L116,316 Z"
+        ],
+        "alive": {
+          "kind": "rock",
+          "about": [72, 328],
+          "amount": 6,
+          "beats": 3
         }
       }
     }

@@ -80,6 +80,8 @@ const Ball = z.strictObject({
   kind: z.literal('ball'),
   color: Color,
   shade: Color,
+  /** Longer than it is wide, and pointed: it flies nose first, turning about its length. */
+  long: z.number().min(1).max(2).default(1),
   /** Lines and patches on the ball, as points on a sphere of radius 1. */
   lines: z.strictObject({
     color: Color,
@@ -111,8 +113,21 @@ const Ball = z.strictObject({
 const Thing = z.strictObject({
   kind: z.literal('thing'),
   picture: Name,
-  /** How it turns as it goes: it keeps upright, leans into the line, or points along it. */
-  turns: z.enum(['upright', 'leans', 'points']),
+  /**
+   * How it turns as it goes: it keeps upright, leans into the line, points along it, twirls like a
+   * dancer, faces the way it goes, or tumbles head over heels, once for each hop. One that faces or
+   * tumbles is drawn going right.
+   */
+  turns: z.enum(['upright', 'leans', 'points', 'twirls', 'faces', 'tumbles']),
+  /** The picture it ends in, at rest at the very end of the line, such as arms in the air. */
+  ends: Name.optional(),
+  /** While it goes, these take turns, each for `every` units of the way, as legs do. */
+  steps: z
+    .strictObject({
+      pictures: z.array(Name).min(1).max(12),
+      every: z.number().min(10).max(2000),
+    })
+    .optional(),
   /** The point of the picture that touches the line, in its own units. */
   tip: Point.default([0, 0]),
   /** How far it leans over, in degrees, as a hand holds a pencil. */
@@ -151,7 +166,7 @@ export const FavoriteFile = z
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
     ground: z.strictObject({
-      surface: z.enum(['grass', 'boards', 'paper']),
+      surface: z.enum(['grass', 'boards', 'paper', 'clay', 'water']),
       /** The surface's own colors, light then dark. */
       colors: z.tuple([Color, Color]),
       /** Bands of the two colors this wide, as a mown pitch has. 0 for none. */
@@ -172,10 +187,24 @@ export const FavoriteFile = z
                 /**
                  * Where the path is measured from: the middle of the left or right edge (the right
                  * is mirrored), the middle of it all, or every corner (mirrored to match). `edge`
-                 * and `half` are the line around it and the line across its middle.
+                 * and `half` are the line around it and the line across its middle; `lines` are
+                 * lines right across it, one every so often, and `lanes` are lines along it.
                  */
-                at: z.enum(['left', 'right', 'middle', 'corners', 'edge', 'half']),
+                at: z.enum([
+                  'left',
+                  'right',
+                  'middle',
+                  'corners',
+                  'edge',
+                  'half',
+                  'lines',
+                  'lanes',
+                ]),
                 d: Path.optional(),
+                /** Painted in, instead of only outlined. */
+                fill: z.boolean().default(false),
+                /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`. */
+                every: z.number().min(200).max(6000).optional(),
               }),
             )
             .max(24),
@@ -192,6 +221,15 @@ export const FavoriteFile = z
             /** To the side of the line's middle, in world units. */
             offset: z.number().min(-200).max(200).default(0),
             texture: z.enum(['smooth', 'chalk']).default('smooth'),
+            /** Broken up: a length drawn, a length left out, and so on, as stitches or keys are. */
+            dash: z
+              .array(z.number().positive().max(2000))
+              .min(2)
+              .max(24)
+              .refine((d) => d.length % 2 === 0, 'use pairs: drawn, then left out')
+              .optional(),
+            /** How far along the first one is. */
+            start: z.number().min(0).max(2000).default(0),
           }),
         )
         .min(1)
@@ -236,6 +274,8 @@ export const FavoriteFile = z
     }),
     pictures: z.record(Name, Picture).default({}),
     drawings: z.strictObject({
+      /** The one that stands for it in the menu, beside its name. */
+      sign: Name,
       /** The ones people will know it by: about two beside each part of the life. */
       big: z.array(Name).min(1).max(12),
       /** Little ones that fill the gaps. */
@@ -256,15 +296,25 @@ export const FavoriteFile = z
       heading: z.number().min(-90).max(20),
       /** How much of the line is there already, on the picture. */
       ready: z.number().min(0).max(5000).default(0),
-      /** What the runner does while it waits: nothing, or strum across the strings. */
-      waits: z.enum(['still', 'strums']).default('still'),
+      /** Which side of the picture's line the words go, where they can be read. */
+      side: z.enum(['under', 'over']).default('under'),
+      /** What the runner does while it waits: nothing, strum across the strings, or hop on the beat. */
+      waits: z.enum(['still', 'strums', 'hops']).default('still'),
     }),
     finish: z.strictObject({
-      kind: z.enum(['goal', 'hoop', 'bars', 'none']),
+      kind: z.enum(['goal', 'hoop', 'bars', 'picture', 'none']),
       color: Color,
+      /** For `picture`: what the line ends in; its own (0, 0) is where the runner comes to rest. */
+      picture: Name.optional(),
+      /** The part of it that lies over the runner, such as a glove's fingers. */
+      over: Name.optional(),
+      /** The runner is thrown over the last stretch, instead of going along the ground. */
+      thrown: z.boolean().default(false),
       /** What fills the air as the name is shown. */
       air: z.enum(['flashes', 'beams', 'none']),
       confetti: z.boolean(),
+      /** What the confetti is. */
+      falls: z.enum(['paper', 'petals']).default('paper'),
     }),
   })
   .superRefine((f, ctx) => {
@@ -273,10 +323,20 @@ export const FavoriteFile = z
         ctx.addIssue({ code: 'custom', message: `there is no "${name}" in this sheet`, path });
       }
     };
-    if (f.runner.shape.kind === 'thing') need(f.runner.shape.picture, f.pictures, ['runner']);
+    if (f.runner.shape.kind === 'thing') {
+      need(f.runner.shape.picture, f.pictures, ['runner']);
+      need(f.runner.shape.ends, f.pictures, ['runner', 'ends']);
+      for (const p of f.runner.shape.steps?.pictures ?? []) need(p, f.pictures, ['runner']);
+    }
     need(f.opening.picture, f.pictures, ['opening', 'picture']);
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
-    for (const d of [...f.drawings.big, ...f.drawings.small]) need(d, f.drawings.set, ['drawings']);
+    if (f.finish.kind === 'picture') {
+      need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
+    }
+    need(f.finish.over, f.pictures, ['finish', 'over']);
+    for (const d of [f.drawings.sign, ...f.drawings.big, ...f.drawings.small]) {
+      need(d, f.drawings.set, ['drawings']);
+    }
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;

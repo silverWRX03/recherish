@@ -1,8 +1,17 @@
 import type { Chapter, Occasion, Project } from '@recherish/schema';
+import art from '../../../favorites/art/favorite.json' with { type: 'json' };
+import baseball from '../../../favorites/baseball/favorite.json' with { type: 'json' };
 import basketball from '../../../favorites/basketball/favorite.json' with { type: 'json' };
+import dance from '../../../favorites/dance/favorite.json' with { type: 'json' };
+import football from '../../../favorites/football/favorite.json' with { type: 'json' };
 import guitar from '../../../favorites/guitar/favorite.json' with { type: 'json' };
+import gymnastics from '../../../favorites/gymnastics/favorite.json' with { type: 'json' };
+import horses from '../../../favorites/horses/favorite.json' with { type: 'json' };
 import pencil from '../../../favorites/pencil/favorite.json' with { type: 'json' };
+import piano from '../../../favorites/piano/favorite.json' with { type: 'json' };
+import running from '../../../favorites/running/favorite.json' with { type: 'json' };
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
+import swimming from '../../../favorites/swimming/favorite.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
@@ -53,9 +62,21 @@ function builtInFavorite(json: unknown): Favorite {
 }
 
 /** What they love: the sheets that come with the app, in the order they are offered. */
-export const FAVORITES: readonly Favorite[] = [soccer, basketball, guitar, pencil].map(
-  builtInFavorite,
-);
+export const FAVORITES: readonly Favorite[] = [
+  soccer,
+  basketball,
+  baseball,
+  football,
+  running,
+  swimming,
+  gymnastics,
+  dance,
+  horses,
+  guitar,
+  piano,
+  art,
+  pencil,
+].map(builtInFavorite);
 
 /**
  * Which favorite draws each part of the life: the part's own, else the story's. Undefined when

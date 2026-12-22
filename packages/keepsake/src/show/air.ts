@@ -18,7 +18,14 @@ export interface AirView {
 
 export interface AirPlan {
   seed: number;
-  confetti: { colors: string[]; at: number; x: number; y: number; fallsFrom: number } | null;
+  confetti: {
+    colors: string[];
+    at: number;
+    x: number;
+    y: number;
+    fallsFrom: number;
+    petals: boolean;
+  } | null;
   flashes: { minX: number; maxX: number; minY: number; maxY: number } | null;
   beams: string[] | null;
   /** Dust hanging in the light, for each act that has a stage. */
@@ -218,11 +225,11 @@ export class Air {
         const w = (first ? 16 + f[3] * 18 : 12 + f[3] * 13) * k;
         const turn = Math.cos(e * (3 + f[7] * 5) + f[8] * 6);
         const n = (i % c.colors.length) * 2 + (turn < 0 ? 1 : 0);
-        paths[n] += quad(
+        paths[n] += (c.petals ? petal : quad)(
           x,
           y,
-          w,
-          w * 0.62 * Math.max(Math.abs(turn), 0.1),
+          w * (c.petals ? 1.5 : 1),
+          w * (c.petals ? 1 : 0.62) * Math.max(Math.abs(turn), 0.1),
           f[4] * 6 + e * (f[5] - 0.5) * 7,
         );
       });
@@ -243,6 +250,15 @@ function quad(x: number, y: number, w: number, h: number, a: number): string {
   const dy = (Math.cos(a) * h) / 2;
   const p = (ux: number, uy: number) => `${(x + ux).toFixed(1)},${(y + uy).toFixed(1)}`;
   return `M${p(-cx - dx, -cy - dy)}L${p(cx - dx, cy - dy)}L${p(cx + dx, cy + dy)}L${p(dx - cx, dy - cy)}Z`;
+}
+
+/** A small turned petal: round at one end, drawn in at the other. */
+function petal(x: number, y: number, w: number, h: number, a: number): string {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const p = (u: number, v: number) =>
+    `${(x + c * u * w - s * v * h).toFixed(1)},${(y + s * u * w + c * v * h).toFixed(1)}`;
+  return `M${p(-0.5, 0)}C${p(-0.1, -0.55)} ${p(0.5, -0.6)} ${p(0.5, 0)}C${p(0.5, 0.6)} ${p(-0.1, 0.55)} ${p(-0.5, 0)}Z`;
 }
 
 /** The colors stage lights throw, from the confetti's own. */

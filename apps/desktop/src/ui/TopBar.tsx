@@ -17,7 +17,8 @@ interface TopBarProps {
 
 interface Loves {
   current: string | undefined;
-  options: { id: string; name: string }[];
+  /** Each favorite, with the drawing that stands for it: outlines in a 400 by 400 box. */
+  options: { id: string; name: string; sign: { strokes: string[]; fills: string[] } }[];
   choose: (id: string | undefined) => void;
   /** Each part of the life, and its own choice when it has one. */
   parts: { id: string; title: string; own: string | undefined }[];
@@ -191,25 +192,37 @@ function Gear({ spell, look, loves }: Pick<TopBarProps, 'spell' | 'look' | 'love
 /** What the keepsake is built around: one favorite for the whole story, or one for each part. */
 function LovesChoice({ loves, onDone }: { loves: Loves; onDone: () => void }) {
   const [byPart, setByPart] = useState(loves.parts.some((p) => p.own !== undefined));
-  const choices = [{ id: undefined, name: 'None' }, ...loves.options];
+  const choices = [{ id: undefined, name: 'None', sign: undefined }, ...loves.options];
   return (
     <fieldset className="menu-group">
       <legend className="menu-heading">What they love</legend>
-      {choices.map((o) => (
-        <button
-          key={o.id ?? 'none'}
-          type="button"
-          role="menuitemradio"
-          aria-checked={o.id === loves.current}
-          className="menu-item menu-item--radio"
-          onClick={() => {
-            onDone();
-            loves.choose(o.id);
-          }}
-        >
-          {o.name}
-        </button>
-      ))}
+      <div className="menu-loves">
+        {choices.map((o) => (
+          <button
+            key={o.id ?? 'none'}
+            type="button"
+            role="menuitemradio"
+            aria-checked={o.id === loves.current}
+            className="menu-love"
+            onClick={() => {
+              onDone();
+              loves.choose(o.id);
+            }}
+          >
+            {o.sign ? (
+              <svg className="menu-sign" viewBox="0 0 400 400" aria-hidden="true">
+                {o.sign.strokes.map((d) => (
+                  <path key={d} d={d} />
+                ))}
+                {o.sign.fills.map((d) => (
+                  <path key={d} d={d} className="menu-sign-fill" />
+                ))}
+              </svg>
+            ) : null}
+            {o.name}
+          </button>
+        ))}
+      </div>
       {loves.current !== undefined && loves.parts.length > 1 ? (
         <button
           type="button"

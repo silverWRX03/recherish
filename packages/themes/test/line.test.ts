@@ -51,7 +51,21 @@ function printBoxes({ keepsake, line }: { keepsake: Keepsake; line: LinePlan }) 
 
 describe('favorites', () => {
   it('all come as sheets that load', () => {
-    expect(FAVORITES.map((f) => f.id)).toEqual(['soccer', 'basketball', 'guitar', 'pencil']);
+    expect(FAVORITES.map((f) => f.id)).toEqual([
+      'soccer',
+      'basketball',
+      'baseball',
+      'football',
+      'running',
+      'swimming',
+      'gymnastics',
+      'dance',
+      'horses',
+      'guitar',
+      'piano',
+      'art',
+      'pencil',
+    ]);
     for (const f of FAVORITES) expect(f.name.split(' ').length).toBeLessThanOrEqual(3);
   });
 

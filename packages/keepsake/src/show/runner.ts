@@ -80,8 +80,30 @@ const turnPoint = (p: Vec, R: Turn): Vec => [
   p[0] * R[0][2] + p[1] * R[1][2] + p[2] * R[2][2],
 ];
 
+/** Where a place on a ball is on the page, in hundredths of its radius. */
+type Flat = (x: number, y: number) => string;
+const round: Flat = (x, y) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`;
+
+/** A long ball's sides draw in towards its two points. */
+const taper = (x: number) => Math.max(1 - x * x, 0) ** 0.24;
+const longer =
+  (long: number): Flat =>
+  (x, y) =>
+    `${(x * long * 100).toFixed(1)},${(y * taper(x) * 100).toFixed(1)}`;
+
+/** A long ball turned about its own length. */
+function spun(a: number): Turn {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [
+    [1, 0, 0],
+    [0, c, s],
+    [0, -s, c],
+  ];
+}
+
 /** The half of a line on the ball that faces the camera. */
-function facing(path: readonly Vec[], R: Turn): string {
+function facing(path: readonly Vec[], R: Turn, flat: Flat): string {
   let d = '';
   let pen = false;
   let was: Vec | null = null;
@@ -93,14 +115,14 @@ function facing(path: readonly Vec[], R: Turn): string {
         const k = was[2] / (was[2] - p[2]);
         const x = was[0] + (p[0] - was[0]) * k;
         const y = was[1] + (p[1] - was[1]) * k;
-        d += `M${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`;
+        d += `M${flat(x, y)}`;
         pen = true;
       }
-      d += `${pen ? 'L' : 'M'}${(p[0] * 100).toFixed(1)},${(p[1] * 100).toFixed(1)}`;
+      d += `${pen ? 'L' : 'M'}${flat(p[0], p[1])}`;
       pen = true;
     } else if (pen && was) {
       const k = was[2] / (was[2] - p[2]);
-      d += `L${((was[0] + (p[0] - was[0]) * k) * 100).toFixed(1)},${((was[1] + (p[1] - was[1]) * k) * 100).toFixed(1)}`;
+      d += `L${flat(was[0] + (p[0] - was[0]) * k, was[1] + (p[1] - was[1]) * k)}`;
       pen = false;
     }
     was = p;
@@ -127,6 +149,8 @@ export interface RunnerPlace {
   left: number;
   /** Strumming to and fro while it waits, 0..1. */
   strum: number;
+  /** Hopping in place while it waits, 0..1 of its own hop. */
+  bounce: number;
   /** It has gone in: through the hoop, or into the net. */
   dropped: number;
   /** 0..1 along the last throw at the finish. */
@@ -140,8 +164,15 @@ export class Runner {
   private readonly glow: HTMLDivElement | null = null;
   private readonly body: HTMLDivElement;
   private readonly turns: Turn[] | null = null;
+  /** For one that is drawn step by step: each step, then how it stands still, then how it ends. */
+  private readonly steps: SVGGElement[] = [];
+  /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
+  private readonly faces: Float32Array | null = null;
   private readonly lines: SVGPathElement | null = null;
   private readonly patches: SVGPathElement | null = null;
+  /** For a long ball: what turns with it, and the light that doesn't. */
+  private readonly nose: { g: SVGGElement; lit: SVGElement[]; shine: SVGElement } | null = null;
+  private readonly flat: Flat = round;
   private readonly size: number;
   private readonly fav: Favorite;
   private readonly course: LineCourse;
@@ -156,20 +187,27 @@ export class Runner {
       this.glow = box('show-glow', this.root, { '--glow': shape.glow });
       this.glow.style.setProperty('--size', `${this.size * 6.4}px`);
     }
-    if (shape.kind === 'ball') {
-      this.shadow = box('show-shadow show-shadow--ball', this.root);
+    if (shape.kind === 'ball' || fav.move.hop.height > 0) {
+      this.shadow = box(`show-shadow show-shadow--${shape.kind}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
     }
-    this.body = box(`show-body show-body--${shape.kind}`, this.root);
+    // Something that leaves the ground has its shadow there; anything else casts its own shape.
+    this.body = box(`show-body${this.shadow ? '' : ' show-body--lies'}`, this.root);
     this.body.style.setProperty('--size', `${this.size}px`);
     const g = layer(this.body, 'show-body-ink');
     if (shape.kind === 'ball') {
-      this.turns = rolling(course, this.size / 2);
+      const long = shape.long > 1;
+      if (long) this.flat = longer(shape.long);
+      else this.turns = rolling(course, this.size / 2);
       g.setAttribute('transform', `scale(${this.size / 200})`);
+      // The light on a round ball never moves; a long one turns under it.
+      const lay = long ? { gradientUnits: 'userSpaceOnUse', r: 150 } : {};
+      const body = (fill: string) =>
+        long ? svg('path', { d: outline(this.flat), fill }, g) : svg('circle', { r: 100, fill }, g);
       const defs = svg('defs', {}, g);
       const base = svg(
         'radialGradient',
-        { id: `${id}-ball`, cx: '36%', cy: '30%', r: '78%' },
+        { id: `${id}-ball`, cx: '36%', cy: '30%', r: '78%', ...lay },
         defs,
       );
       svg('stop', { offset: 0, 'stop-color': shape.color }, base);
@@ -177,12 +215,12 @@ export class Runner {
       svg('stop', { offset: 1, 'stop-color': shape.shade }, base);
       const dark = svg(
         'radialGradient',
-        { id: `${id}-dark`, cx: '34%', cy: '28%', r: '82%' },
+        { id: `${id}-dark`, cx: '34%', cy: '28%', r: '82%', ...lay },
         defs,
       );
       svg('stop', { offset: 0.45, 'stop-color': '#000000', 'stop-opacity': 0 }, dark);
       svg('stop', { offset: 1, 'stop-color': '#0a0a1c', 'stop-opacity': 0.55 }, dark);
-      svg('circle', { r: 100, fill: `url(#${id}-ball)` }, g);
+      body(`url(#${id}-ball)`);
       this.lines = svg(
         'path',
         {
@@ -204,8 +242,8 @@ export class Runner {
         },
         g,
       );
-      svg('circle', { r: 100, fill: `url(#${id}-dark)` }, g);
-      svg(
+      body(`url(#${id}-dark)`);
+      const shine = svg(
         'ellipse',
         {
           cx: -36,
@@ -218,11 +256,19 @@ export class Runner {
         },
         g,
       );
+      if (long) this.nose = { g, lit: [base, dark], shine };
     } else {
       const picture = fav.pictures[shape.picture] as FavoritePicture;
       const k = this.size / Math.max(picture.box[2], picture.box[3]);
       g.setAttribute('transform', `scale(${k}) translate(${-shape.tip[0]} ${-shape.tip[1]})`);
-      drawPicture(g, picture, id);
+      if (shape.steps) {
+        [...shape.steps.pictures, shape.picture, shape.ends ?? shape.picture].forEach((name, i) => {
+          const step = svg('g', {}, g) as SVGGElement;
+          drawPicture(step, fav.pictures[name] as FavoritePicture, `${id}-${i}`);
+          this.steps.push(step);
+        });
+      } else drawPicture(g, picture, id);
+      if (shape.turns === 'faces' || shape.turns === 'tumbles') this.faces = facesOf(course);
     }
   }
 
@@ -244,56 +290,169 @@ export class Runner {
     style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
 
     // Off the ground: hopping along, or thrown at the finish.
-    const hop = moving ? hopAt(feel, place.gone, place.left) * feel.hop.height : 0;
-    const up = Math.max(hop, Math.sin(Math.PI * place.shot) * 3.4);
+    const shape = fav.runner.shape;
+    const way = place.gone + place.left;
+    // Head over heels once for each hop, and on its feet again before it stops.
+    const tumbles =
+      shape.kind === 'thing' && shape.turns === 'tumbles' && moving && place.shot === 0
+        ? Math.max(1, Math.round(way / Math.max(feel.hop.length, 1)))
+        : 0;
+    const over = tumbles ? (place.gone / way) * tumbles : place.shot;
+    const hop =
+      (tumbles
+        ? Math.abs(Math.sin(over * Math.PI))
+        : moving
+          ? hopAt(feel, place.gone, place.left)
+          : place.bounce) * feel.hop.height;
+    const up = Math.max(
+      hop,
+      Math.sin(Math.PI * place.shot) * (shape.kind === 'ball' ? 3.4 : 560 / size),
+    );
     // It flattens a little as it lands.
     const squash =
       moving && feel.hop.fade < 0.1 && feel.hop.height > 0 ? Math.max(0, 1 - up * 6) * 0.09 : 0;
     const upright = `rotate(${look.rotationDeg.toFixed(2)}deg) scaleY(${(1 / Math.cos((look.tiltDeg * Math.PI) / 180)).toFixed(4)})`;
     const grow = (1 + up * 0.17) * (1 - place.dropped * 0.24);
-    const shape = fav.runner.shape;
     if (shape.kind === 'ball') {
       style(
         this.body,
         'transform',
         `${upright} translate(0,${(-up * size * 0.62).toFixed(1)}px) scale(${(grow * (1 + squash)).toFixed(3)},${(grow * (1 - squash)).toFixed(3)}) rotate(${(-look.rotationDeg).toFixed(2)}deg)`,
       );
-      const shadow = this.shadow as HTMLDivElement;
-      style(
-        shadow,
-        'transform',
-        `translate(-50%,-50%) translate(${(size * (0.15 + up * 0.34)).toFixed(1)}px,${(size * (0.18 + up * 0.24)).toFixed(1)}px) scale(${(1 + up * 0.16).toFixed(3)})`,
+      const ang = Math.atan2(h.y, h.x);
+      const deg = ((ang * 180) / Math.PI).toFixed(1);
+      this.dropShadow(
+        up,
+        place.dropped,
+        this.nose ? ` rotate(${deg}deg) scaleX(${shape.long})` : '',
       );
-      style(shadow, 'opacity', (clamp(0.64 - up * 0.17, 0.12, 1) * (1 - place.dropped)).toFixed(3));
-      const turns = this.turns as Turn[];
-      const R = turns[Math.round(clamp(place.s / course.step, 0, turns.length - 1))] as Turn;
-      put(this.lines as SVGPathElement, 'd', shape.lines.paths.map((p) => facing(p, R)).join(''));
+      let R: Turn;
+      if (this.nose) {
+        R = spun(-place.s / (size * 0.62));
+        put(this.nose.g, 'transform', `scale(${size / 200}) rotate(${deg})`);
+        // The light stays where it is as the ball turns under it.
+        const x = -40 * Math.cos(ang) - 46 * Math.sin(ang);
+        const y = 40 * Math.sin(ang) - 46 * Math.cos(ang);
+        for (const e of this.nose.lit) {
+          put(e, 'cx', (x * 0.8).toFixed(0));
+          put(e, 'cy', (y * 0.8).toFixed(0));
+        }
+        put(
+          this.nose.shine,
+          'transform',
+          `translate(${(x * 1.1 + 36).toFixed(0)} ${(y * 0.9 + 46).toFixed(0)})`,
+        );
+      } else {
+        const turns = this.turns as Turn[];
+        R = turns[Math.round(clamp(place.s / course.step, 0, turns.length - 1))] as Turn;
+      }
+      const { flat } = this;
+      put(
+        this.lines as SVGPathElement,
+        'd',
+        shape.lines.paths.map((p) => facing(p, R, flat)).join(''),
+      );
       put(
         this.patches as SVGPathElement,
         'd',
-        (shape.patches?.shapes ?? []).map((p) => patch(p, R)).join(''),
+        (shape.patches?.shapes ?? []).map((p) => patch(p, R, flat)).join(''),
       );
     } else {
       const ang = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       const wobble = moving ? Math.sin(look.t * 24) * 5 : Math.sin(look.t * 2) * 3;
       const turn =
-        shape.turns === 'upright'
-          ? wobble * 0.4
-          : shape.turns === 'points'
-            ? ang + look.rotationDeg * -1
-            : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
+        shape.turns === 'upright' || shape.turns === 'faces' || shape.turns === 'tumbles'
+          ? shape.steps
+            ? 0
+            : wobble * 0.4
+          : shape.turns === 'twirls'
+            ? h.x * 5 + wobble * 0.3
+            : shape.turns === 'points'
+              ? ang + look.rotationDeg * -1
+              : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
+      const { steps, faces } = this;
+      if (steps.length) {
+        const every = shape.steps?.every ?? 100;
+        const n = steps.length - 2;
+        const ended = place.s > course.length - 1;
+        const on = moving ? Math.floor(place.gone / every) % n : ended ? n + 1 : n;
+        steps.forEach((e, i) => {
+          put(e, 'display', i === on ? 'inline' : 'none');
+        });
+      }
+      let mirror = '';
+      if (faces) {
+        const f = faces[Math.round(clamp(place.s / course.step, 0, faces.length - 1))] as number;
+        mirror = ` scaleX(${(Math.sign(f || 1) * Math.max(Math.abs(f), 0.1)).toFixed(3)})`;
+        if (shape.turns === 'tumbles') {
+          const picture = fav.pictures[shape.picture] as FavoritePicture;
+          const middle =
+            ((shape.tip[1] - picture.box[1]) * size) / Math.max(picture.box[2], picture.box[3]) / 2;
+          mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(over * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
+        }
+      }
+      // Whole twirls between one rest and the next, so it always comes to rest facing the camera.
+      const twirls = shape.turns === 'twirls' ? Math.max(1, Math.round(way / (size * 4.4))) : 0;
+      const spin = twirls && moving ? Math.cos((place.gone / way) * twirls * Math.PI * 2) : 1;
+      this.dropShadow(up, 0, '');
       style(
         this.body,
         'transform',
-        `${upright} translate(0,${(-up * size * 0.62).toFixed(1)}px) rotate(${(shape.lean + turn).toFixed(2)}deg)`,
+        `${upright} translate(0,${(-up * size * 0.62).toFixed(1)}px) rotate(${(shape.lean + turn).toFixed(2)}deg)${twirls ? ` scaleX(${(Math.sign(spin) * Math.max(Math.abs(spin), 0.08)).toFixed(3)})` : ''}${mirror}`,
       );
       if (this.glow) style(this.glow, 'opacity', moving || place.strum > 0 ? '1' : '0.55');
     }
   }
+
+  /** The shadow on the ground: it slides away and softens as the runner leaves it. */
+  private dropShadow(up: number, gone: number, turn: string) {
+    const { shadow, size } = this;
+    if (!shadow) return;
+    // Under a ball it peeks out to the side; whatever stands on a point has it round its foot.
+    const [x, y, dark] =
+      this.fav.runner.shape.kind === 'ball' ? [0.15, 0.18, 0.64] : [0.03, 0.012, 0.42];
+    style(
+      shadow,
+      'transform',
+      `translate(-50%,-50%) translate(${(size * (x + up * 0.34)).toFixed(1)}px,${(size * (y + up * 0.24)).toFixed(1)}px)${turn} scale(${(1 + up * 0.16).toFixed(3)})`,
+    );
+    style(shadow, 'opacity', (clamp(dark - up * 0.17, 0.12, 1) * (1 - gone)).toFixed(3));
+  }
+}
+
+/** Which way it looks at each step of the course: it turns round only once the line really has. */
+function facesOf(course: LineCourse): Float32Array {
+  const n = Math.floor(course.length / course.step) + 1;
+  const way = new Float32Array(n);
+  let now = 1;
+  for (let i = 0; i < n; i++) {
+    const { x } = course.heading(i * course.step);
+    if (Math.abs(x) > 0.45) now = Math.sign(x);
+    way[i] = now;
+  }
+  // It turns over a few steps, not at once.
+  const wide = 9;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let j = i - wide; j <= i + wide; j++) sum += way[clamp(j, 0, n - 1)] as number;
+    out[i] = sum / (wide * 2 + 1);
+  }
+  return out;
+}
+
+/** A long ball's outline, point to point and back. */
+function outline(flat: Flat): string {
+  const side = (k: number) =>
+    Array.from({ length: 25 }, (_, i) => {
+      const a = Math.PI * (k > 0 ? 1 - i / 24 : i / 24);
+      return flat(Math.cos(a), k * -Math.sin(a));
+    });
+  return `M${[...side(1), ...side(-1)].join('L')}Z`;
 }
 
 /** A patch on the ball, flattened to its edge where it goes round the back. */
-function patch(shape: readonly Vec[], R: Turn): string {
+function patch(shape: readonly Vec[], R: Turn, flat: Flat): string {
   let some = false;
   let far = false;
   const pts = shape.map((raw) => {
@@ -301,7 +460,7 @@ function patch(shape: readonly Vec[], R: Turn): string {
     if (p[2] > 0) some = true;
     if (p[2] < -0.75) far = true;
     const l = p[2] < 0 ? 1 / Math.hypot(p[0], p[1]) : 1;
-    return `${(p[0] * l * 100).toFixed(1)},${(p[1] * l * 100).toFixed(1)}`;
+    return flat(p[0] * l, p[1] * l);
   });
   return some && !far ? `M${pts.join('L')}Z` : '';
 }

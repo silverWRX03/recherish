@@ -12,7 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Back, Pose, Project } from '@recherish/schema';
 import { type Arrival, screenToWorld, Table } from '@recherish/table';
-import { FAVORITES, THEMES, themeFor } from '@recherish/themes';
+import { FAVORITES, type Favorite, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -21,6 +21,12 @@ import { useApp } from '../app/store.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { TopBar } from '../ui/TopBar.tsx';
 import { Watch } from './Watch.tsx';
+
+/** What they love, as the menu shows it: each name with the drawing that stands for it. */
+const LOVES = FAVORITES.map(({ id, name, drawings }) => {
+  const { strokes, fills } = drawings.set[drawings.sign] as Favorite['drawings']['set'][string];
+  return { id, name, sign: { strokes, fills } };
+});
 
 export function TableScreen({ project }: { project: Project }) {
   const { light, commit, undo, redo, closeBox, setProblem } = useApp();
@@ -436,7 +442,7 @@ export function TableScreen({ project }: { project: Project }) {
             ? undefined
             : {
                 current: project.theme.favoriteId,
-                options: FAVORITES.map((f) => ({ id: f.id, name: f.name })),
+                options: LOVES,
                 choose: chooseFavorite,
                 parts: [...project.chapters]
                   .sort((a, b) => a.order - b.order)

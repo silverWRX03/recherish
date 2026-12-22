@@ -112,8 +112,12 @@
   width: calc(var(--size) * 1.02);
   height: calc(var(--size) * 0.88);
 }
+.show-shadow--thing {
+  width: calc(var(--size) * 0.44);
+  height: calc(var(--size) * 0.19);
+}
 /* A pick or a pencil casts its own shape. */
-.show-body--thing .show-ink {
+.show-body--lies .show-ink {
   filter: drop-shadow(
     calc(var(--size) * 0.05) calc(var(--size) * 0.09) calc(var(--size) * 0.045) rgba(0, 0, 0, 0.5)
   );
@@ -301,7 +305,7 @@
   width: 104px;
   height: 31px;
   transform: translateX(-50%) rotate(-3deg);
-  background: linear-gradient(#2c2630, #1b171f);
+  background: linear-gradient(var(--strip, #2c2630), var(--strip-end, #1b171f));
   box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
 }
 
