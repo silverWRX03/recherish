@@ -20,3 +20,4 @@ export {
 } from './moves.ts';
 export { ageAt, isLeftOut, LEFT_OUT, nodeId, UNSURE } from './piles.ts';
 export { arc, retell } from './retell.ts';
+export { onTop, othersOf, outOfStack, under } from './stacks.ts';

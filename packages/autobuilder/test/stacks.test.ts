@@ -1,3 +1,4 @@
+import { storyOnly } from '@recherish/engine';
 import {
   type Asset,
   assertProject,
@@ -6,6 +7,7 @@ import {
   type Project,
 } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
+import { buildStory, leaveOut, moveTo, putBack, retell } from '../src/index.ts';
 import { nodeId } from '../src/piles.ts';
 import { newStacks, onTop, othersOf, outOfStack, tuck, under } from '../src/stacks.ts';
 
@@ -232,4 +234,51 @@ it('2,000 photos are gone through in a moment', () => {
   const start = performance.now();
   expect(newStacks(table(many), many).size).toBeLessThan(5);
   expect(performance.now() - start).toBeLessThan(500);
+});
+
+describe('moving a stack', () => {
+  const all = ['a', 'b', 'c', 'd', 'e'].map((x, i) =>
+    shot(x, `1${i}:00:00`, { mark: mark(i), sharp: 100 }),
+  );
+  const [a, b, c] = all as [Asset, Asset, Asset];
+  const base = buildStory(table(all));
+  const stacked = tuck({
+    ...base,
+    nodes: base.nodes.map((n) =>
+      n.id === nodeId(b) || n.id === nodeId(c) ? ({ ...n, under: nodeId(a) } as Node) : n,
+    ),
+  });
+  const at = (p: Project, x: Asset) => p.nodes.find((n) => n.id === nodeId(x)) as Print;
+
+  it('takes what lies under it along, to the photos left out and back', () => {
+    const out = leaveOut(stacked, nodeId(a));
+    expect([a, b, c].map((x) => at(out, x).groupId)).toEqual(['g-out', 'g-out', 'g-out']);
+    const back = putBack(out, nodeId(a));
+    expect(new Set([a, b, c].map((x) => at(back, x).groupId))).toEqual(
+      new Set([at(base, a).groupId]),
+    );
+    expect(back.groups.some((g) => g.id === 'g-out')).toBe(false);
+    expect(() => assertProject(back)).not.toThrow();
+  });
+
+  it('is one photo in the story', () => {
+    const told = storyOnly(stacked).nodes.map((n) => n.id);
+    expect(told).toContain(nodeId(a));
+    expect(told).not.toContain(nodeId(b));
+    const stops = retell(stacked, { afresh: true }).camera.stops;
+    expect(stops.some((s) => s.target.kind === 'node' && s.target.nodeId === nodeId(b))).toBe(
+      false,
+    );
+  });
+
+  it('one dragged out of it is a print of its own', () => {
+    const p = moveTo(stacked, nodeId(b), at(stacked, a).groupId, {
+      x: 900,
+      y: 900,
+      scale: 1,
+      rotationDeg: 0,
+    });
+    expect(at(p, b).under).toBeNull();
+    expect(at(p, c).under).toBe(nodeId(a));
+  });
 });

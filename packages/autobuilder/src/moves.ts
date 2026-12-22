@@ -41,10 +41,11 @@ import {
   UNSURE,
 } from './piles.ts';
 import { retell } from './retell.ts';
+import { tuck, under } from './stacks.ts';
 
 /** Puts a print into a pile, at a place on the table. */
 export function moveTo(project: Project, nodeId: string, groupId: string, at: Transform): Project {
-  const node = printOf(project, nodeId);
+  const node = alone(printOf(project, nodeId));
   if (!node || !project.groups.some((g) => g.id === groupId)) return project;
   const g = groupTransforms(project.groups).get(groupId) as Transform;
   const r = (g.rotationDeg * Math.PI) / 180;
@@ -92,7 +93,7 @@ export function sendHome(project: Project, node: Print): Project {
 
 /** Into a pile, wherever there is room for it: what dropping a print on the pile's card does. */
 export function putIn(project: Project, nodeId: string, groupId: string): Project {
-  const node = printOf(project, nodeId);
+  const node = alone(printOf(project, nodeId));
   if (!node || !project.groups.some((g) => g.id === groupId)) return project;
   const spot = isAside(groupId)
     ? freeSlot(project, groupId, nodeId)
@@ -169,6 +170,11 @@ function printOf(project: Project, nodeId: string): Print | undefined {
   return n && n.kind !== 'note' ? n : undefined;
 }
 
+/** One moved out from under another is a print of its own from then on. */
+function alone(node: Print | undefined): Print | undefined {
+  return under(node) === undefined ? node : ({ ...node, under: null } as Print);
+}
+
 /** The print, in this pile and its chapter (if the pile has one). */
 function into(project: Project, node: Print, groupId: string, transform: Transform): Print {
   const { chapterId: _was, pinned: _byHand, ...rest } = node;
@@ -178,7 +184,11 @@ function into(project: Project, node: Print, groupId: string, transform: Transfo
 
 /** The print put down, the empty piles beside the story cleared away, and the story told again. */
 function settled(project: Project, print: Print): Project {
-  const nodes = project.nodes.map((n) => (n.id === print.id ? print : n));
+  // What lies under it goes along.
+  const { nodes } = tuck({
+    ...project,
+    nodes: project.nodes.map((n) => (n.id === print.id ? print : n)),
+  });
   const used = new Set(nodes.filter((n) => n.kind !== 'note').map((n) => n.groupId));
   const stays = (groupId: string) => !isAside(groupId) || used.has(groupId);
   return retell({
