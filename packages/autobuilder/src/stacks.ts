@@ -268,12 +268,3 @@ export function onTop(project: Project, id: string): Project {
     }),
   });
 }
-
-/** Out of its stack, to be a print of its own for good. Where it goes from there is for a move to say. */
-export function outOfStack(project: Project, id: string): Project {
-  if (under(project.nodes.find((n) => n.id === id)) === undefined) return project;
-  return tuck({
-    ...project,
-    nodes: project.nodes.map((n) => (n.id === id && n.kind !== 'note' ? { ...n, under: null } : n)),
-  });
-}

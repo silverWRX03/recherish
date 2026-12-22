@@ -643,6 +643,23 @@ textarea:focus-visible {
   opacity: 0;
   visibility: hidden;
 }
+/* With a stack fanned out, what a press does is said where the names were. */
+.which-one {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.9);
+  box-shadow: 0 2px 8px rgba(20, 10, 2, 0.25);
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 15;
+  animation: print-tools-in 240ms ease-out 480ms backwards;
+}
 /*
  * Something to sort is in the hand: only the parts it can be put in are left, just where they were, and
  * what pressing one does is said before the first.

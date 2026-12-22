@@ -241,7 +241,7 @@ export async function makeStandIns(n: number): Promise<File[]> {
   for (let i = 0; i < (asked > 0 ? Math.min(asked, 500) : Math.min(6, n)); i++) {
     const age = 2 + (i % 16);
     const scene = choose({ date: new Date(2010, 0, 1), age, kind: 'home' });
-    const blob = await drawPhoto(scene, { age, year: 2010 }, 9000 + i, false);
+    const blob = await drawPhoto(scene, { age, year: 2010 }, SCANS + i, false);
     files.push(
       new File([blob], `scan_${String(i + 41).padStart(4, '0')}.jpg`, {
         type: 'image/jpeg',
@@ -315,6 +315,9 @@ function chooser() {
   };
 }
 
+/** From this number on they are old scans. */
+const SCANS = 9000;
+
 /** One stand-in photo: a scene, the light of its hour, and the camera of its day. */
 export async function drawPhoto(
   name: SceneName,
@@ -325,7 +328,9 @@ export async function drawPhoto(
   const child = standInChild();
   const scene: Scene = SCENES[name];
   const tallOne = portrait && !scene.wide;
-  const w = tallOne ? 900 : 1200;
+  // Old scans are each cut a little differently, or two of one scene would be taken for copies.
+  const cut = index >= SCANS ? 26 * (1 + (index % 12)) : 0;
+  const w = (tallOne ? 900 : 1200) - cut;
   const h = tallOne ? 1200 : 900;
   const c = new OffscreenCanvas(w, h);
   const g = c.getContext('2d') as OffscreenCanvasRenderingContext2D;
@@ -335,6 +340,12 @@ export async function drawPhoto(
   const across = w / scale;
   const left = Math.min(Math.max((scene.middle ?? PW / 2) - across / 2, 0), PW - across);
   g.save();
+  if (index >= SCANS) {
+    // And each shows more or less of the picture.
+    const near = 1.05 + 0.4 * rng(index, 'scan').next();
+    g.translate(-(near - 1) * w * r.next(), -(near - 1) * h * r.next());
+    g.scale(near, near);
+  }
   if (name !== 'team' && r.next() < 0.5) {
     g.translate(w, 0);
     g.scale(-1, 1);

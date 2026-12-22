@@ -3,7 +3,7 @@
  * "Not sure when". A slip of paper lies on each bundle: take hold of it and they all come along.
  * Nothing about it is kept in the box but which photos came together.
  */
-import { UNSURE } from '@recherish/autobuilder';
+import { UNSURE, under } from '@recherish/autobuilder';
 import { type Bounds, type Placement, PRINT_LONG_EDGE, placements, rng } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import type { Slip } from '@recherish/table';
@@ -28,7 +28,8 @@ export function bundlesOf(project: Project): Bundle[] {
   const came = new Map(project.assets.map((a) => [a.id, a.bundle]));
   const waiting = new Map<number, string[]>();
   for (const n of project.nodes) {
-    const bundle = n.kind === 'note' || n.groupId !== UNSURE ? undefined : came.get(n.assetId);
+    if (n.kind === 'note' || n.groupId !== UNSURE || under(n) !== undefined) continue;
+    const bundle = came.get(n.assetId);
     if (bundle !== undefined) waiting.set(bundle, [...(waiting.get(bundle) ?? []), n.id]);
   }
   if (!waiting.size) return [];

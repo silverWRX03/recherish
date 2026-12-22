@@ -17,6 +17,7 @@ import {
   type Node,
   type Occasion,
   type Project,
+  type Stop,
   type Transform,
   takenAt,
   titleFor,
@@ -38,7 +39,7 @@ import {
 import { retell } from './retell.ts';
 import { roomIn } from './room.ts';
 import { keyOf } from './same.ts';
-import { tuck, under } from './stacks.ts';
+import { onTop, othersOf, tuck, under } from './stacks.ts';
 import { withoutParts } from './whole.ts';
 import { beforeTitle, isOurs } from './words.ts';
 
@@ -51,6 +52,61 @@ export function moveTo(project: Project, nodeId: string, groupId: string, at: Tr
     withPrint(project, { ...into(project, node, groupId, seenFrom(pile, at)), pinned: true }),
   );
 }
+
+/**
+ * Another photo of a stack on top of it. The story stops at it wherever it stopped at the one before, and
+ * what was said about that one is said about this one: a pick, and the words on the back, unless it has
+ * words of its own.
+ */
+export function putOnTop(project: Project, nodeId: string): Project {
+  const now = printOf(project, nodeId);
+  const was = printOf(project, under(now) ?? '');
+  if (!now || !was) return project;
+  const p = insteadOf(onTop(project, nodeId), was.id, nodeId);
+  const words = hasWords(was) && !hasWords(now);
+  return retell({
+    ...p,
+    nodes: p.nodes.map((n): Node => {
+      if (n.kind === 'note' || (n.id !== nodeId && n.id !== was.id)) return n;
+      const { picked: _picked, back, ...rest } = n;
+      const said = words ? (n.id === nodeId ? was.back : now.back) : back;
+      const picked = n.id === nodeId && (was.picked || now.picked);
+      return { ...rest, ...(said ? { back: said } : {}), ...(picked ? { picked: true } : {}) };
+    }),
+  });
+}
+const hasWords = ({ back }: Print) => Boolean(back?.note?.trim() || back?.voiceAssetId);
+
+/**
+ * One photo of a stack taken out, to lie where it was put, and a print of its own from then on, with its
+ * own moment in the story. When it was the one on top, the next one is.
+ */
+export function takeOut(project: Project, nodeId: string, groupId: string, at: Transform): Project {
+  const next = othersOf(project, nodeId).at(-1)?.id;
+  const rest = next ? insteadOf(onTop(project, next), nodeId, next) : project;
+  const stop: Stop = {
+    id: `s-${nodeId}`,
+    target: { kind: 'node', nodeId },
+    holdSec: 3,
+    transitionSec: 1.5,
+    easing: 'gentle',
+  };
+  // How long, and between which others, is for `retell` to say.
+  const camera = { ...rest.camera, stops: [...rest.camera.stops, stop] };
+  return moveTo({ ...rest, camera }, nodeId, groupId, at);
+}
+
+const insteadOf = (project: Project, was: string, now: string): Project => ({
+  ...project,
+  camera: {
+    ...project.camera,
+    stops: project.camera.stops.map((s) =>
+      s.target.kind === 'node' && s.target.nodeId === was
+        ? { ...s, target: { ...s.target, nodeId: now } }
+        : s,
+    ),
+  },
+});
 
 /** Out of the story, into its own pile beside it. Nothing is deleted. */
 export function leaveOut(project: Project, nodeId: string): Project {

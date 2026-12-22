@@ -70,6 +70,8 @@ export interface PrintProps {
   gliding?: boolean;
   /** Following the hand with the others of its bundle. */
   carried?: boolean;
+  /** One of a stack that is fanned out, or that is dragged along: over the others. */
+  above?: boolean;
   /** A pile's card, when the pile would take what is in the hand. */
   taking?: boolean;
   arrival: Arrival | undefined;
@@ -125,7 +127,12 @@ function PrintImpl(props: PrintProps) {
         ? `transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1) ${arrival.delayMs}ms, opacity 300ms ease ${arrival.delayMs}ms`
         : undefined,
     // Lifted prints come up; chapter cards are never buried under a pile.
-    zIndex: dragging || props.gliding || lift > 0.01 ? 10 : node.kind === 'note' ? 4 : undefined,
+    zIndex:
+      dragging || props.gliding || props.above || lift > 0.01
+        ? 10
+        : node.kind === 'note'
+          ? 4
+          : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
     ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
   };

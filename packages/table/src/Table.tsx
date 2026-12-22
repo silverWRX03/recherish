@@ -108,9 +108,15 @@ export interface TableProps {
   held?: ReadonlySet<string> | undefined;
   /** Prints following the hand, a little behind it. */
   carried?: ReadonlySet<string> | undefined;
+  /** Prints lying above all the others, such as a stack fanned out. Each of them is its own. */
+  above?: ReadonlySet<string> | undefined;
+  /** Only those above are to be chosen from: the light goes down over the rest of the table. */
+  dimmed?: boolean;
   /** The card of the pile that would take what is in the hand. */
   takerId?: string | undefined;
   onCameraChange?: (pose: Pose) => void;
+  /** A press on the table itself, beside everything. */
+  onBeside?: () => void;
   /** World-space movement of a print being dragged. `done` on release. */
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean, hand?: Hand) => void;
   onToggleTurn?: (nodeId: string) => void;
@@ -160,6 +166,9 @@ function lowerEdge(p: Placement): { x: number; y: number } {
   const half = (p.base.height * p.scale) / 2;
   return { x: p.x - Math.sin(r) * half, y: p.y + Math.cos(r) * half };
 }
+
+/** How many of the prints under another are seen: their corners show, and those of any more would not. */
+const SEEN_UNDER = 2;
 
 const MARGIN = 0.35;
 const DRAG_THRESHOLD = 5;
@@ -250,10 +259,26 @@ export function Table(props: TableProps) {
     return { file, onFail, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
   };
 
-  const { glideIds, carried } = props;
+  const { glideIds, carried, above, dimmed } = props;
+  /** For each print under another, the one on top; and those too far down in a stack to be seen. */
+  const [topOf, buried] = useMemo(() => {
+    const tops = new Map<string, string>();
+    const deep = new Set<string>();
+    const lying = new Map<string, number>();
+    // From the top down: what lies on another is drawn after it.
+    for (const n of [...project.nodes].reverse()) {
+      if (n.kind === 'note' || typeof n.under !== 'string') continue;
+      const down = (lying.get(n.under) ?? 0) + 1;
+      lying.set(n.under, down);
+      tops.set(n.id, n.under);
+      if (down > SEEN_UNDER) deep.add(n.id);
+    }
+    return [tops, deep];
+  }, [project.nodes]);
   const visible = project.nodes.filter((n) => {
     // On its way to a pile out of sight, a print is still seen to go.
     if (glideIds?.has(n.id) || carried?.has(n.id)) return placements.has(n.id);
+    if (buried.has(n.id) && !above?.has(n.id)) return false;
     const b = bounds.get(n.id);
     return (
       b && b.maxX >= view.minX && b.minX <= view.maxX && b.maxY >= view.minY && b.minY <= view.maxY
@@ -261,7 +286,7 @@ export function Table(props: TableProps) {
   });
 
   const editing = mode === 'edit';
-  const { onCameraChange, onDragNode, onToggleTurn } = props;
+  const { onCameraChange, onDragNode, onToggleTurn, onBeside } = props;
 
   // The print in the hand, and where the middle of its lower edge is on screen.
   const inHand =
@@ -427,7 +452,10 @@ export function Table(props: TableProps) {
     (e: React.PointerEvent) => {
       if (!editing || e.button !== 0) return;
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-node-id]');
-      const nodeId = target?.dataset.nodeId;
+      const touched = target?.dataset.nodeId;
+      // A corner that sticks out from under a print belongs to its stack, and that goes as one.
+      const stands = touched && !above?.has(touched) ? (topOf.get(touched) ?? touched) : touched;
+      const nodeId = dimmed && touched && !above?.has(touched) ? undefined : stands;
       const isTurned = nodeId ? props.turned?.has(nodeId) : false;
       if (isTurned && (e.target as HTMLElement).closest('.print-back')) return;
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -453,7 +481,7 @@ export function Table(props: TableProps) {
         camera,
       };
     },
-    [editing, camera, props.turned, viewport, zoom, stage, stopMotion],
+    [editing, camera, props.turned, viewport, zoom, stage, stopMotion, topOf, above, dimmed],
   );
 
   const onPointerMove = useCallback(
@@ -502,7 +530,7 @@ export function Table(props: TableProps) {
     if (g.kind === 'print' && g.nodeId) {
       if (g.moved) onDragNode?.(g.nodeId, 0, 0, true);
       else onToggleTurn?.(g.nodeId);
-    }
+    } else if (!g.moved) onBeside?.();
     // A table let go while moving coasts on, slowing, as if slid across the room.
     let coasting = false;
     if (g.kind === 'pan' && g.moved && g.trail.length >= 2) {
@@ -515,7 +543,7 @@ export function Table(props: TableProps) {
       }
     }
     if (!coasting && !motion.current) setMoving(false);
-  }, [onDragNode, onToggleTurn, startMotion]);
+  }, [onDragNode, onToggleTurn, onBeside, startMotion]);
 
   // Wheel zooms around the pointer (non-passive, so the page itself never scrolls).
   useEffect(() => {
@@ -718,6 +746,17 @@ export function Table(props: TableProps) {
                 onReach={setReached}
               />
             ))}
+            {editing ? (
+              <div
+                className={`table-dim${dimmed ? ' table-dim--on' : ''}`}
+                style={{
+                  left: view.minX,
+                  top: view.minY,
+                  width: view.maxX - view.minX,
+                  height: view.maxY - view.minY,
+                }}
+              />
+            ) : null}
             {visible.map((n) => {
               const p = placements.get(n.id) as Placement;
               const state = frameNodes?.[n.id];
@@ -745,6 +784,7 @@ export function Table(props: TableProps) {
                   dragging={props.draggingId === n.id}
                   gliding={glideIds?.has(n.id) ?? false}
                   carried={carried?.has(n.id) ?? false}
+                  above={above?.has(n.id) ?? false}
                   taking={props.takerId === n.id}
                   arrival={props.arrivals?.get(n.id)}
                   movie={movieOf(n, turnedByHand)}

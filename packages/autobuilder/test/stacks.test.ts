@@ -7,9 +7,18 @@ import {
   type Project,
 } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { buildStory, leaveOut, moveTo, putBack, retell } from '../src/index.ts';
+import {
+  buildStory,
+  leaveOut,
+  moveTo,
+  putBack,
+  putOnTop,
+  retell,
+  showLonger,
+  takeOut,
+} from '../src/index.ts';
 import { nodeId } from '../src/piles.ts';
-import { newStacks, onTop, othersOf, outOfStack, tuck, under } from '../src/stacks.ts';
+import { newStacks, onTop, othersOf, tuck, under } from '../src/stacks.ts';
 
 /** A mark with this many answers other than the plain one's. */
 const mark = (differs = 0, base = 0x5a3c_96e1_0f78_b4d2n) =>
@@ -213,13 +222,6 @@ describe('a stack on the table', () => {
     ).toEqual([id(a), id(b)]);
     expect(onTop(p, id(c))).toBe(p);
   });
-
-  it('lets one go for good', () => {
-    const p = outOfStack(stacked, id(b));
-    expect(at(p, b).under).toBeNull();
-    expect(othersOf(p, id(a)).map((n) => n.id)).toEqual([id(c)]);
-    expect(newStacks(p, p.assets).size).toBe(0);
-  });
 });
 
 it('2,000 photos are gone through in a moment', () => {
@@ -238,17 +240,17 @@ it('2,000 photos are gone through in a moment', () => {
 
 describe('moving a stack', () => {
   const all = ['a', 'b', 'c', 'd', 'e'].map((x, i) =>
-    shot(x, `1${i}:00:00`, { mark: mark(i), sharp: 100 }),
+    shot(x, `1${i}:00:00`, { mark: i < 3 ? mark(i) : mark(i, OTHER << BigInt(i)), sharp: 100 }),
   );
   const [a, b, c] = all as [Asset, Asset, Asset];
   const base = buildStory(table(all));
-  const stacked = tuck({
-    ...base,
-    nodes: base.nodes.map((n) =>
-      n.id === nodeId(b) || n.id === nodeId(c) ? ({ ...n, under: nodeId(a) } as Node) : n,
-    ),
-  });
+  const stacked = tuck(base);
   const at = (p: Project, x: Asset) => p.nodes.find((n) => n.id === nodeId(x)) as Print;
+
+  it('was made as the box was', () => {
+    expect(othersOf(stacked, nodeId(a)).map((n) => n.id)).toEqual([nodeId(b), nodeId(c)]);
+    expect(stacked.nodes.filter((n) => under(n)).length).toBe(2);
+  });
 
   it('takes what lies under it along, to the photos left out and back', () => {
     const out = leaveOut(stacked, nodeId(a));
@@ -279,6 +281,64 @@ describe('moving a stack', () => {
       rotationDeg: 0,
     });
     expect(at(p, b).under).toBeNull();
-    expect(at(p, c).under).toBe(nodeId(a));
+    expect(othersOf(p, nodeId(a)).map((n) => n.id)).toEqual([nodeId(c)]);
+    // For good.
+    expect(newStacks(p, p.assets).size).toBe(0);
+  });
+
+  const stopsAt = (p: Project) =>
+    p.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : []));
+
+  it('another put on top is what the story shows, with all that was said about the one before', () => {
+    const told = showLonger(retell(stacked), nodeId(a));
+    const back = {
+      note: 'The day at the lake',
+      author: 'Mom',
+      writtenAt: '2026-12-22',
+      inStory: true,
+    };
+    const written: Project = {
+      ...told,
+      nodes: told.nodes.map((n) => (n.id === nodeId(a) ? ({ ...n, back } as Node) : n)),
+    };
+    const p = putOnTop(written, nodeId(b));
+    expect(at(p, b)).toMatchObject({ picked: true, back });
+    expect(at(p, a).picked).toBeUndefined();
+    expect(at(p, a).back).toBeUndefined();
+    expect([a, b, c].map((x) => at(p, x).under)).toEqual([nodeId(b), undefined, nodeId(b)]);
+    expect(stopsAt(p)).toContain(nodeId(b));
+    expect(stopsAt(p)).not.toContain(nodeId(a));
+    expect(() => assertProject(p)).not.toThrow();
+    // Put back as it was, everything is where it was.
+    const again = putOnTop(p, nodeId(a));
+    expect(at(again, a)).toMatchObject({ picked: true, back });
+    expect(at(again, b).back).toBeUndefined();
+    expect(putOnTop(again, nodeId(a))).toBe(again);
+
+    // Words of its own are never written over, and nobody's are lost.
+    const own = { ...back, note: 'He let go here' };
+    const both: Project = {
+      ...written,
+      nodes: written.nodes.map((n) => (n.id === nodeId(b) ? ({ ...n, back: own } as Node) : n)),
+    };
+    const q = putOnTop(both, nodeId(b));
+    expect([at(q, a).back?.note, at(q, b).back?.note]).toEqual([back.note, own.note]);
+  });
+
+  it('the one on top taken out leaves the next one on top', () => {
+    const { groupId } = at(stacked, a);
+    const there = { x: 900, y: 900, scale: 1, rotationDeg: 0 };
+    const p = takeOut(retell(stacked), nodeId(a), groupId, there);
+    expect(at(p, a).under).toBeNull();
+    const [top] = [b, c].filter((x) => under(at(p, x)) === undefined) as [Asset];
+    const [low] = [b, c].filter((x) => x !== top) as [Asset];
+    expect(under(at(p, low))).toBe(nodeId(top));
+    // Beside them, and told as well: the one taken out is a photo of its own.
+    const [mine, theirs] = [at(p, a).transform, at(p, top).transform];
+    expect(Math.hypot(mine.x - theirs.x, mine.y - theirs.y)).toBeGreaterThan(200);
+    for (const x of [a, top]) expect(stopsAt(p)).toContain(nodeId(x));
+    expect(stopsAt(p)).not.toContain(nodeId(low));
+    expect(newStacks(p, p.assets).size).toBe(0);
+    expect(() => assertProject(p)).not.toThrow();
   });
 });

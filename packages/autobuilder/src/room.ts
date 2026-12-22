@@ -12,6 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Node, Project, Transform } from '@recherish/schema';
 import { type Aside, CELL_H, CELL_W, inTheWay, isAside, slotIn } from './piles.ts';
+import { under } from './stacks.ts';
 
 /** A place for this print; asked for one print after another, each time with the others laid down. */
 export type Room = (nodeId: string) => Transform;
@@ -24,7 +25,7 @@ export function roomIn(project: Project, groupId: string): Room {
   const others = around(project, groupId);
   const lying = new Map(
     project.nodes
-      .filter((n) => n.groupId === groupId && n.kind !== 'note')
+      .filter((n) => n.groupId === groupId && n.kind !== 'note' && under(n) === undefined)
       .map((n) => [n.id, n.transform]),
   );
   const find = isAside(groupId)
