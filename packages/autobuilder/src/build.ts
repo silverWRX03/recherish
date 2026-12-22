@@ -29,12 +29,13 @@ import {
   LEFT_OUT,
   nodeId,
   ROW_GAP,
-  SLOT_W,
   span,
+  spread,
   UNSURE,
 } from './piles.ts';
 import { retell } from './retell.ts';
 import { follow, type Home, keptParts, straysOf } from './same.ts';
+import { withoutGhosts } from './whole.ts';
 
 /** One part of the story, before it is laid out. */
 export interface Bucket {
@@ -180,6 +181,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     nodes.push(keepHandWork(existing.get(nodeId(asset)), asset, fresh, home));
     return false;
   });
+  let unsureRight = 0;
   if (waiting.length) {
     const r = rng(project.seed, 'loose');
     groups.push({
@@ -193,16 +195,17 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       },
     });
     nodes.push(asideCard(UNSURE));
-    waiting.forEach((asset, k) => {
-      const fresh = { groupId: UNSURE, transform: asideSlot(k, r) };
+    for (const { asset, transform } of spread(waiting, r)) {
+      const fresh = { groupId: UNSURE, transform };
       nodes.push(keepHandWork(existing.get(nodeId(asset)), asset, fresh, homeOf(asset, fresh)));
-    });
+      unsureRight = Math.max(unsureRight, transform.x);
+    }
   }
 
   // What was left out lies beside them, just as it was put there.
   if (leftOut.length) {
     const r = rng(project.seed, 'out');
-    const beside = waiting.length ? (Math.min(waiting.length, 10) - 1) * SLOT_W + ASIDE_GAP : 0;
+    const beside = waiting.length ? unsureRight + ASIDE_GAP : 0;
     groups.push({
       id: LEFT_OUT,
       parentId: 'root',
@@ -221,7 +224,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     });
   }
 
-  return retell({ ...project, groups, chapters, nodes });
+  return retell(withoutGhosts({ ...project, groups, chapters, nodes }, oldChapters));
 }
 
 interface Layout {

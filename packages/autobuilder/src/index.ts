@@ -4,9 +4,13 @@ export {
   changeLid,
   type Lid,
   leaveOut,
+  moveAbout,
   moveTo,
+  printsIn,
+  putAllIn,
   putBack,
   putIn,
+  putPileIn,
   renamePart,
   turnPrint,
 } from './moves.ts';

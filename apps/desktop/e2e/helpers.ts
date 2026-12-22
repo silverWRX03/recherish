@@ -2,14 +2,21 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
- * `movies`, a few stand-in home movies too, recorded in the page (as long as they last).
+ * `movies`, a few stand-in home movies too, recorded in the page (as long as they last). `undated` is
+ * how many old scans nobody dated, and `bundles` how many of them came together ('12,8').
  */
 export async function openStandInBox(
   page: Page,
   count: number,
-  { movies = 0 }: { movies?: number } = {},
+  { movies = 0, undated = 0, bundles = '' } = {},
 ): Promise<void> {
-  await page.goto(`/?standins=${count}${movies ? `&movies=${movies}` : ''}`);
+  const asked = [
+    `standins=${count}`,
+    movies ? `movies=${movies}` : '',
+    undated ? `undated=${undated}` : '',
+    bundles ? `bundles=${bundles}` : '',
+  ];
+  await page.goto(`/?${asked.filter(Boolean).join('&')}`);
   await expect(page.locator('.table')).toBeVisible();
   // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
   // takes a while. The sample notes are written once every one has been added, so they mark the end.

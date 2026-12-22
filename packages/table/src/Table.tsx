@@ -22,6 +22,7 @@ import {
   Print,
   type PrintMovie,
 } from './Print.tsx';
+import { type Slip, SlipOfPaper } from './Slip.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
 import { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
@@ -40,6 +41,13 @@ export type TableMode = 'edit' | 'watch';
 export interface HandTool {
   label: string;
   onPress: () => void;
+}
+
+/** Where the hand is while it drags something: in the window, and on the table under it. */
+export interface Hand {
+  x: number;
+  y: number;
+  table: { x: number; y: number };
 }
 
 export interface TableProps {
@@ -89,11 +97,19 @@ export interface TableProps {
   arrivals?: ReadonlyMap<string, Arrival>;
   /** Prints glide to new places instead of jumping (when the whole table is rearranged). */
   glide?: boolean;
-  /** One print sliding over to another pile, above the others. */
-  glideId?: string | null;
+  /** Prints sliding over to another pile, above the others. */
+  glideIds?: ReadonlySet<string> | undefined;
+  /** Slips of paper on prints that came together. Dragged and pressed as prints are, by their own id. */
+  slips?: readonly Slip[];
+  /** Prints lifted a little: they would all come along. */
+  held?: ReadonlySet<string> | undefined;
+  /** Prints following the hand, a little behind it. */
+  carried?: ReadonlySet<string> | undefined;
+  /** The card of the pile that would take what is in the hand. */
+  takerId?: string | undefined;
   onCameraChange?: (pose: Pose) => void;
   /** World-space movement of a print being dragged. `done` on release. */
-  onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean) => void;
+  onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean, hand?: Hand) => void;
   onToggleTurn?: (nodeId: string) => void;
   onBackChange?: (nodeId: string, back: Back) => void;
   /** The part's card whose name is being written, and what was written. */
@@ -227,7 +243,10 @@ export function Table(props: TableProps) {
     return { file, onFail, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
   };
 
+  const { glideIds, carried } = props;
   const visible = project.nodes.filter((n) => {
+    // On its way to a pile out of sight, a print is still seen to go.
+    if (glideIds?.has(n.id) || carried?.has(n.id)) return placements.has(n.id);
     const b = bounds.get(n.id);
     return (
       b && b.maxX >= view.minX && b.minX <= view.maxX && b.maxY >= view.minY && b.minY <= view.maxY
@@ -268,6 +287,8 @@ export function Table(props: TableProps) {
    * is stretched from its last drawing instead of drawn afresh each frame (see "Drawing").
    */
   const [moving, setMoving] = useState(false);
+  const movingNow = useRef(moving);
+  movingNow.current = moving;
 
   const stopMotion = useCallback(() => {
     if (motion.current) cancelAnimationFrame(motion.current.raf);
@@ -379,7 +400,7 @@ export function Table(props: TableProps) {
     if (!editing || camera === wasAt.current) return;
     wasAt.current = camera;
     if (motion.current || gesture.current) return;
-    setMoving(true);
+    if (!movingNow.current) setMoving(true); // asked for on every frame, React takes it for a loop
     let frame = 0;
     const settle = () => {
       if (!motion.current && !gesture.current) setMoving(false);
@@ -458,7 +479,8 @@ export function Table(props: TableProps) {
           stage,
         );
         const to = screenToWorld(sx, sy, camera, viewport, zoom, stage);
-        onDragNode?.(g.nodeId, to.x - from.x, to.y - from.y, false);
+        const hand = { x: e.clientX, y: e.clientY, table: to };
+        onDragNode?.(g.nodeId, to.x - from.x, to.y - from.y, false, hand);
       }
       g.lastX = e.clientX;
       g.lastY = e.clientY;
@@ -515,6 +537,12 @@ export function Table(props: TableProps) {
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [editing, onCameraChange, startMotion, stopMotion]);
+
+  // The hand near a slip of paper: the prints it lies on stir.
+  const [reached, setReached] = useState<string | null>(null);
+  const stirred = props.slips?.find((s) => s.id === reached)?.nodeIds;
+  const lifted = (id: string) =>
+    carried?.has(id) || props.held?.has(id) || stirred?.includes(id) ? 1 : 0;
 
   // ---- Drawing -------------------------------------------------------------------------------
   // The table is a plane, leaned back by the lens; the wood and the prints lie on it.
@@ -673,6 +701,16 @@ export function Table(props: TableProps) {
                 {w.text}
               </div>
             ))}
+            {props.slips?.map((s) => (
+              <SlipOfPaper
+                key={s.id}
+                slip={s}
+                away={(props.turned?.size ?? 0) > 0}
+                dragging={props.draggingId === s.id}
+                onTake={onToggleTurn}
+                onReach={setReached}
+              />
+            ))}
             {visible.map((n) => {
               const p = placements.get(n.id) as Placement;
               const state = frameNodes?.[n.id];
@@ -689,7 +727,7 @@ export function Table(props: TableProps) {
                   src={n.kind === 'note' ? undefined : props.srcFor(n.assetId, onScreen)}
                   title={chapter?.title}
                   subtitle={chapter?.subtitle}
-                  lift={state?.lift ?? (turnedByHand ? 1 : 0)}
+                  lift={state?.lift ?? (turnedByHand ? 1 : lifted(n.id))}
                   // A home movie picked up stays face up and plays.
                   flip={
                     state?.flip ?? (turnedByHand && n.kind === 'photo' && !props.faceUp ? 1 : 0)
@@ -697,7 +735,9 @@ export function Table(props: TableProps) {
                   animate={editing}
                   editable={editing}
                   dragging={props.draggingId === n.id}
-                  gliding={props.glideId === n.id}
+                  gliding={glideIds?.has(n.id) ?? false}
+                  carried={carried?.has(n.id) ?? false}
+                  taking={props.takerId === n.id}
                   arrival={props.arrivals?.get(n.id)}
                   movie={movieOf(n, turnedByHand)}
                   naming={props.namingId === n.id}

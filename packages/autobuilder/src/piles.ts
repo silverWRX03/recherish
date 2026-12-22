@@ -22,7 +22,7 @@ const ASIDE: Record<Aside, { card: string; text: string }> = {
   [LEFT_OUT]: { card: 'card-out', text: 'Left out' },
 };
 
-/** Prints in these piles overlap, ten to a row. */
+/** Prints left out overlap, ten to a row. */
 export const SLOT_W = PRINT_LONG_EDGE * 0.55;
 const SLOT_H = PRINT_LONG_EDGE * 0.5;
 const PER_ROW = 10;
@@ -53,7 +53,7 @@ export function asideCard(pile: Aside): Node {
   };
 }
 
-/** Where the nth print of the pile lies. */
+/** Where the nth print left out lies. */
 export function asideSlot(k: number, r: Rng): Transform {
   return {
     x: (k % PER_ROW) * SLOT_W + r.range(-20, 20),
@@ -61,6 +61,93 @@ export function asideSlot(k: number, r: Rng): Transform {
     scale: 0.85,
     rotationDeg: r.range(-6, 6),
   };
+}
+
+// ---- Not sure when ---------------------------------------------------------------------------------
+
+/** Room for one print in "Not sure when": they lie spread out, so each can be seen and sorted. */
+const SPREAD_W = PRINT_LONG_EDGE * 0.92;
+const SPREAD_H = PRINT_LONG_EDGE * 0.8;
+/** Around prints that came together, with room above them for the slip of paper on them. */
+const BUNDLE_GAP_X = PRINT_LONG_EDGE * 0.34;
+const BUNDLE_GAP_Y = PRINT_LONG_EDGE * 0.46;
+
+/** The whole pile is never narrower than this many: a few undated photos are one short row. */
+const LEAST_ACROSS = 8;
+/** Seen whole, with its card beside it, the pile is about the shape of the window. */
+const PILE_ASPECT = 1.8;
+
+const spreadAt = (x: number, y: number, r: Rng): Transform => ({
+  x: x + r.range(-12, 12),
+  y: y + r.range(-12, 12),
+  scale: 0.85,
+  rotationDeg: r.range(-4, 4),
+});
+
+/**
+ * The photos nobody is sure about, spread out. Those that came together lie together, a little apart
+ * from the others; then all the rest. In the order they lie, which is the order they are sorted in.
+ */
+export function spread(
+  waiting: readonly Asset[],
+  r: Rng,
+): { asset: Asset; transform: Transform }[] {
+  const came = new Map<number, Asset[]>();
+  for (const a of waiting) {
+    if (a.bundle !== undefined) came.set(a.bundle, [...(came.get(a.bundle) ?? []), a]);
+  }
+  // One by itself came with nobody.
+  const bundles = [...came.values()].filter((b) => b.length > 1);
+  const together = new Set(bundles.flat());
+  const rest = waiting.filter((a) => !together.has(a));
+
+  const shape = { cols: LEAST_ACROSS, off: Number.POSITIVE_INFINITY };
+  const widest = LEAST_ACROSS + Math.sqrt(waiting.length) * 4;
+  for (let cols = LEAST_ACROSS; cols <= widest; cols++) {
+    const { wide, high } = rowsOf(bundles, rest, cols);
+    const off = Math.abs(Math.log((wide + ASIDE_INSET) / high / PILE_ASPECT));
+    if (off < shape.off - 1e-9) Object.assign(shape, { cols, off });
+  }
+  return rowsOf(bundles, rest, shape.cols).at.map(({ asset, x, y }) => ({
+    asset,
+    transform: spreadAt(x, y, r),
+  }));
+}
+
+/** Bundles side by side in rows no wider than this many prints, and the rest in full rows under them. */
+function rowsOf(bundles: readonly Asset[][], rest: readonly Asset[], cols: number) {
+  const at: { asset: Asset; x: number; y: number }[] = [];
+  let [left, top, tall, wide] = [0, 0, 0, 0];
+  const lay = (block: readonly Asset[], across: number) => {
+    if (left > 0 && left + across * SPREAD_W > cols * SPREAD_W + BUNDLE_GAP_X) {
+      [left, top, tall] = [0, top + tall + BUNDLE_GAP_Y, 0];
+    }
+    block.forEach((asset, k) => {
+      const y = top + Math.floor(k / across) * SPREAD_H;
+      at.push({ asset, x: left + (k % across) * SPREAD_W, y });
+    });
+    left += across * SPREAD_W;
+    wide = Math.max(wide, left);
+    left += BUNDLE_GAP_X;
+    tall = Math.max(tall, Math.ceil(block.length / across) * SPREAD_H);
+  };
+  for (const b of bundles) lay(b, Math.min(cols, Math.ceil(Math.sqrt(b.length * 1.7))));
+  if (rest.length) lay(rest, bundles.length ? Math.min(cols, rest.length) : cols);
+  return { at, wide, high: top + tall };
+}
+
+/** The kth place to look for room in a pile beside the story, with this many prints in it. */
+export function slotIn(pile: Aside, k: number, count: number, r: Rng): Transform {
+  if (pile === LEFT_OUT) return asideSlot(k, r);
+  const cols = Math.max(LEAST_ACROSS, Math.ceil(Math.sqrt(count * 1.5)));
+  return spreadAt((k % cols) * SPREAD_W, Math.floor(k / cols) * SPREAD_H, r);
+}
+
+/** Whether a print lying here leaves no room for another one there, in a pile beside the story. */
+export function inTheWay(pile: Aside, lying: Transform, slot: Transform): boolean {
+  const [dx, dy] = [Math.abs(lying.x - slot.x), Math.abs(lying.y - slot.y)];
+  if (pile === LEFT_OUT) return Math.hypot(dx, dy) <= PRINT_LONG_EDGE * 0.28;
+  return dx < SPREAD_W * 0.75 && dy < SPREAD_H * 0.75;
 }
 
 // ---- Ages and dates --------------------------------------------------------------------------------

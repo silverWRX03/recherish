@@ -68,6 +68,10 @@ export interface PrintProps {
   dragging: boolean;
   /** Sliding over to another pile. */
   gliding?: boolean;
+  /** Following the hand with the others of its bundle. */
+  carried?: boolean;
+  /** A pile's card, when the pile would take what is in the hand. */
+  taking?: boolean;
   arrival: Arrival | undefined;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
@@ -125,6 +129,8 @@ function PrintImpl(props: PrintProps) {
     editable ? 'print--editable' : '',
     dragging ? 'print--dragging' : '',
     props.gliding ? 'print--gliding' : '',
+    props.carried ? 'print--carried' : '',
+    props.taking ? 'print--taking' : '',
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',

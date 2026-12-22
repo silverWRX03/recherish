@@ -299,6 +299,7 @@ test('the lid is written again: the name put right, the chapters sorted, every n
     'School days',
     'Growing up',
     'These last years',
+    'Not sure when',
   ]);
   await expect.poll(async () => (await saved(page)).meta.subjects).toEqual(['Emmy', 'Jo']);
   const after = await saved(page);
