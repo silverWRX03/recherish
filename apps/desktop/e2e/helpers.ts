@@ -49,7 +49,9 @@ export async function settle(page: Page): Promise<void> {
           const snap = () =>
             [...document.querySelectorAll<HTMLImageElement>('.print img')]
               .map((i) => `${i.src}:${i.complete && i.naturalWidth > 0}`)
-              .join('|');
+              .join('|') +
+            // The view may still be gliding somewhere.
+            (document.querySelector<HTMLElement>('.table-world')?.style.transform ?? '');
           const images = [...document.querySelectorAll<HTMLImageElement>('.print img')];
           await Promise.all(images.map((i) => i.decode().catch(() => undefined)));
           const photos = document.querySelectorAll('.print--photo').length;

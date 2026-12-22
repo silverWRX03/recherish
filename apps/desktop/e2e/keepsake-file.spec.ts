@@ -320,7 +320,11 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   page.on('request', (q) => asked.push(q.url()));
   const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
     favoriteId: 'hockey',
-    dress: { skin: '#8a4f2c', teams: { hockey: ['#14532d', '#f4b92e'] } },
+    dress: {
+      skin: '#8a4f2c',
+      hair: { worn: 'long', color: '#dcb76c' },
+      teams: { hockey: ['#14532d', '#f4b92e'] },
+    },
   });
   const source = readFileSync(index, 'utf8');
   expect(source.toLowerCase()).not.toContain('recherish');
@@ -331,8 +335,8 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   await expect(show).toHaveAttribute('data-surface', 'paper');
   const runner = page.locator('.show-world .show-runner');
   await expect(runner).toHaveCount(1);
-  // In the team's colors and with the skin they chose.
-  for (const color of ['#14532d', '#f4b92e', '#8a4f2c']) {
+  // In the team's colors, with the skin and the hair they chose.
+  for (const color of ['#14532d', '#f4b92e', '#8a4f2c', '#dcb76c']) {
     await expect(runner.locator(`[fill="${color}"], [stop-color="${color}"]`)).not.toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();

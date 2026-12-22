@@ -153,6 +153,29 @@ test('a photo is dragged onto the pile of photos left out, and back by its card'
   await expect.poll(async () => (await nodeOf(page, print.id)).chapterId).toBe(home);
 });
 
+test('a photo picked up while the view is still moving stays under the hand', async ({ page }) => {
+  await openStandInBox(page, 40);
+  await pickUp(page, 4);
+  await settle(page);
+  // Put down again, the view goes back to the whole table for a second or so.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(350);
+  const print = await photoOnTop(page, 0);
+  const off = async (x: number, y: number) => {
+    const b = await page.locator(`[data-node-id="${print.id}"]`).boundingBox();
+    if (!b) throw new Error('the photo is gone');
+    return { x: b.x + b.width / 2 - x, y: b.y + b.height / 2 - y };
+  };
+  await page.mouse.move(print.x, print.y);
+  await page.mouse.down();
+  await page.mouse.move(print.x + 12, print.y + 8, { steps: 3 });
+  const held = await off(print.x + 12, print.y + 8);
+  await page.waitForTimeout(1500);
+  const still = await off(print.x + 12, print.y + 8);
+  await page.mouse.up();
+  expect(Math.hypot(still.x - held.x, still.y - held.y)).toBeLessThan(12);
+});
+
 test('a sideways photo is turned, and is turned the same way in Watch', async ({ page }) => {
   await openStandInBox(page, 40);
   // One that Watch stops at.

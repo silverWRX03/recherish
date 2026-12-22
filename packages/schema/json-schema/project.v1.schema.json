@@ -93,6 +93,32 @@
               "type": "string",
               "pattern": "^#[0-9a-f]{6}$"
             },
+            "hair": {
+              "type": "object",
+              "properties": {
+                "worn": {
+                  "type": "string",
+                  "enum": [
+                    "short",
+                    "medium",
+                    "long",
+                    "up"
+                  ]
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "figure": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ]
+            },
             "teams": {
               "type": "object",
               "propertyNames": {

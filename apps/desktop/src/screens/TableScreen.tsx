@@ -24,7 +24,15 @@ import {
 } from '@recherish/engine';
 import type { Back, Dress, Node, Pose, Project } from '@recherish/schema';
 import { type Arrival, type HandTool, screenToWorld, Table } from '@recherish/table';
-import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
+import {
+  FAVORITES,
+  type Favorite,
+  lookFor,
+  outfitOf,
+  THEMES,
+  themeFor,
+  wearing,
+} from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filesFromDrop, importFiles } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -42,6 +50,16 @@ const LOVES = FAVORITES.map(({ id, name, drawings }) => {
   const { strokes, fills } = drawings.set[drawings.sign] as Favorite['drawings']['set'][string];
   return { id, name, sign: { strokes, fills } };
 });
+
+/** Only what was chosen: what is left empty isn't kept in the box. */
+function filledIn(dress: Dress): Dress {
+  const full = (o: object) => Object.entries(o).filter(([, v]) => v !== undefined);
+  return Object.fromEntries(
+    full(dress)
+      .map(([k, v]) => [k, v && typeof v === 'object' ? Object.fromEntries(full(v)) : v] as const)
+      .filter(([, v]) => typeof v !== 'object' || Object.keys(v).length > 0),
+  );
+}
 
 export function TableScreen({ project }: { project: Project }) {
   const { light, commit, undo, redo, closeBox, throwAwayBox, setProblem } = useApp();
@@ -191,6 +209,7 @@ export function TableScreen({ project }: { project: Project }) {
     (nodeId: string, dx: number, dy: number, done: boolean) => {
       const d = dragNow.current;
       if (!done) {
+        flight.current += 1; // the view holds still, or the photo would slide out of the hand
         const next =
           d && d.id === nodeId
             ? { id: nodeId, dx: d.dx + dx, dy: d.dy + dy }
@@ -417,24 +436,20 @@ export function TableScreen({ project }: { project: Project }) {
     (label: string, change: (dress: Dress) => Dress) => {
       commit(label, (draft) => {
         const { dress, ...theme } = draft.theme;
-        const next = Object.fromEntries(
-          Object.entries(change({ ...dress })).filter(
-            ([, v]) => v !== undefined && (typeof v !== 'object' || Object.keys(v).length > 0),
-          ),
-        );
+        const next = filledIn(change({ ...dress }));
         draft.theme = Object.keys(next).length ? { ...theme, dress: next } : theme;
       });
     },
     [commit],
   );
-  /** Each favorite in this box that has a team, an outfit or someone drawn, dressed as it is now. */
+  /** Each favorite in this box that has a team or someone drawn, dressed as it is now. */
   const { dress } = project.theme;
   const theirs = [
     ...new Set([project.theme.favoriteId, ...project.chapters.map((c) => c.favoriteId)]),
   ]
     .flatMap((id) => FAVORITES.find((f) => f.id === id) ?? [])
     .filter((f) => f.wears.team || f.wears.skin || f.wears.outfits)
-    .map((f) => ({ sheet: wearing(f, dress), outfit: dress?.outfits?.[f.id] }));
+    .map((f) => ({ sheet: wearing(f, dress), outfit: outfitOf(f, dress) }));
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(false), []);
@@ -601,7 +616,7 @@ export function TableScreen({ project }: { project: Project }) {
           theirs.length
             ? {
                 items: theirs,
-                skin: dress?.skin,
+                looks: { skin: dress?.skin, hair: dress?.hair, figure: dress?.figure },
                 onTeam: (id, colors) =>
                   dressUp('Choose team colors', (d) => ({
                     ...d,
@@ -613,6 +628,9 @@ export function TableScreen({ project }: { project: Project }) {
                     outfits: { ...d.outfits, [id]: outfit },
                   })),
                 onSkin: (skin) => dressUp('Choose skin', (d) => ({ ...d, skin })),
+                onHair: (change) =>
+                  dressUp('Choose hair', (d) => ({ ...d, hair: { ...d.hair, ...change } })),
+                onFigure: (figure) => dressUp('Choose a figure', (d) => ({ ...d, figure })),
               }
             : undefined
         }

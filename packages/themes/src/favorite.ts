@@ -22,6 +22,21 @@ const Name = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/, 'use a short lowercase n
 const Paint = z.union([Color, Name]);
 const Point = z.tuple([z.number(), z.number()]);
 
+const Figure = z.enum(['female', 'male']);
+
+/** Someone's head, for the hair the family chose to be drawn on (Decided #27). */
+const Head = z.strictObject({
+  at: Point,
+  /** From the middle to the edge. */
+  size: z.number().min(5).max(200),
+  /** The way the top of the head points. The face is a quarter turn clockwise from there. */
+  crown: Point.default([0, -1]),
+  /** From the side, the front or the back; or under a helmet, where only long hair shows. */
+  seen: z.enum(['side', 'front', 'back', 'covered']).default('side'),
+  /** The way loose hair falls just then: down when they stand, out behind them when they run. */
+  flow: Point.default([0, 1]),
+});
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -52,10 +67,19 @@ export const Picture = z.strictObject({
         blur: z.number().min(0).max(80).optional(),
         /** Drawn only in this one of the sheet's outfits. */
         only: Name.optional(),
+        /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
+        figure: Figure.optional(),
+        /**
+         * Where the hair goes: the hair on the head right over the shape marked `over`, which is the
+         * head, and loose hair right under the one marked `under`, or else under the head.
+         */
+        hair: z.enum(['over', 'under']).optional(),
       }),
     )
     .min(1)
     .max(160),
+  /** For a picture of someone. A swimmer in a cap has none. */
+  head: Head.optional(),
 });
 
 /** A drawing that draws itself on the ground: strokes in a 400 by 400 box, first to last. */
@@ -186,9 +210,27 @@ export const FavoriteFile = z
         team: z.tuple([Shades, Shades]).optional(),
         /** The skin of anyone drawn. As the sheet has it, one dark paper, for anyone's child. */
         skin: Shades.optional(),
-        /** What the people drawn can wear; the first is what they wear until someone chooses. */
+        /** The hair of anyone drawn: its color, a lighter shade of it, and how it is worn at first. */
+        hair: z
+          .strictObject({
+            colors: z.tuple([Color, Color]),
+            worn: z.enum(['short', 'medium', 'long', 'up']).default('short'),
+          })
+          .optional(),
+        /** For a sheet that can draw either figure: the one it draws until someone chooses. */
+        figure: Figure.optional(),
+        /**
+         * What the people drawn can wear. Until someone chooses, they wear the first that is meant for
+         * their figure, or else the first.
+         */
         outfits: z
-          .array(z.strictObject({ id: Name, name: z.string().min(1).max(24) }))
+          .array(
+            z.strictObject({
+              id: Name,
+              name: z.string().min(1).max(24),
+              figure: Figure.optional(),
+            }),
+          )
           .min(2)
           .max(4)
           .optional(),
@@ -388,10 +430,27 @@ export const FavoriteFile = z
     for (const d of [f.drawings.sign, ...f.drawings.big, ...f.drawings.small]) {
       need(d, f.drawings.set, ['drawings']);
     }
+    // Whichever figure and outfit is chosen, there is one head for the hair to go on.
+    const say = (message: string, name: string) =>
+      ctx.addIssue({ code: 'custom', message, path: ['pictures', name] });
+    for (const [name, p] of Object.entries(f.pictures)) {
+      if (!f.wears.figure && p.shapes.some((s) => s.figure)) {
+        say('say in "wears" which figure is drawn at first', name);
+      }
+      if (!p.head) continue;
+      if (!f.wears.hair) say('say in "wears" what color the hair is', name);
+      for (const figure of Figure.options) {
+        const heads = p.shapes.filter(
+          (s) => s.hair === 'over' && (s.figure === undefined || s.figure === figure),
+        );
+        if (heads.length !== 1) say('mark one shape, the head, with "hair": "over"', name);
+      }
+    }
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;
 export type FavoritePicture = z.infer<typeof Picture>;
+export type FavoriteHead = z.infer<typeof Head>;
 export type FavoriteDrawing = z.infer<typeof Drawing>;
 
 export type FavoriteResult = { ok: true; favorite: Favorite } | { ok: false; problem: string };

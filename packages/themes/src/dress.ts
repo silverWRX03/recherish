@@ -1,10 +1,11 @@
 /**
  * Dressing a favorite: the team's own colors, the skin of whoever is drawn, and what they wear
- * (Decided #26). A sheet lists which of its colors are the team's and which are skin; everything else
- * about it stays as it was drawn. Pure: the same sheet and the same choices give the same colors.
+ * (Decided #26), their hair and their figure (Decided #27). A sheet lists which of its colors are the
+ * team's and which are skin, and where each head is; everything else about it stays as it was drawn. Pure: the same sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
-import type { Favorite } from './favorite.ts';
+import type { Favorite, FavoritePicture } from './favorite.ts';
+import { hairOf, type Worn } from './hair.ts';
 
 /** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
 type Lab = readonly [number, number, number];
@@ -113,16 +114,31 @@ function repaint<T>(value: T, change: (hex: string) => string): T {
   return value;
 }
 
+/** Whose figure is drawn; undefined for a sheet that can't draw either. */
+function figureOf(fav: Favorite, dress: Dress | undefined) {
+  return fav.wears.figure && (dress?.figure ?? fav.wears.figure);
+}
+
+/** What they wear: the outfit chosen, else the one meant for the figure drawn, else the first. */
+export function outfitOf(fav: Favorite, dress: Dress | undefined): string | undefined {
+  const { outfits } = fav.wears;
+  const wanted = dress?.outfits?.[fav.id];
+  const figure = figureOf(fav, dress);
+  const theirs = (o: { figure?: string | undefined }) =>
+    figure !== undefined && o.figure === figure;
+  return (outfits?.find((o) => o.id === wanted) ?? outfits?.find(theirs) ?? outfits?.[0])?.id;
+}
+
 /**
  * The sheet as this family dressed it. Its own `wears` then lists the colors it has now, so whoever
  * asks can show them. With nothing chosen it is the sheet as drawn, in its first outfit.
  */
 export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
-  const { team, skin, outfits } = fav.wears;
+  const { team, skin, hair } = fav.wears;
   const colors = team ? dress?.teams?.[fav.id] : undefined;
   const tone = skin ? dress?.skin : undefined;
-  const wanted = dress?.outfits?.[fav.id];
-  const outfit = (outfits?.find((o) => o.id === wanted) ?? outfits?.[0])?.id;
+  const figure = figureOf(fav, dress);
+  const outfit = outfitOf(fav, dress);
 
   const now = new Map<string, string>();
   const list = (shades: readonly string[], to: string) => {
@@ -135,20 +151,52 @@ export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
   }
 
   let out = fav;
-  if (outfit) {
-    const pictures = Object.entries(fav.pictures).map(([name, p]) => [
-      name,
-      { ...p, shapes: p.shapes.filter((s) => s.only === undefined || s.only === outfit) },
-    ]);
-    out = { ...out, pictures: Object.fromEntries(pictures) };
+  if (outfit || figure) {
+    const drawn = (s: FavoritePicture['shapes'][number]) =>
+      (s.only === undefined || s.only === outfit) &&
+      (s.figure === undefined || s.figure === figure);
+    out = everyPicture(out, (p) => ({ ...p, shapes: p.shapes.filter(drawn) }));
   }
-  if (!now.size) return out;
-  const change = (hex: string) => {
-    const to = now.get(hex.slice(0, 7).toLowerCase());
-    return to ? to + hex.slice(7) : hex;
+  if (now.size) {
+    const change = (hex: string) => {
+      const to = now.get(hex.slice(0, 7).toLowerCase());
+      return to ? to + hex.slice(7) : hex;
+    };
+    out = repaint(out, change);
+    if (colors) out = readable(out, fav);
+  }
+  if (!hair) return figure ? { ...out, wears: { ...out.wears, figure } } : out;
+
+  const [main, light] = hair.colors;
+  const to = dress?.hair?.color?.slice(0, 7).toLowerCase();
+  const shades: [string, string] = to ? [to, shadeLike(light, main, to)] : [main, light];
+  // Someone who chose the other figure and said nothing of hair gets hair that goes with it.
+  const other = figure !== undefined && figure !== fav.wears.figure;
+  const worn = dress?.hair?.worn ?? (other ? (figure === 'female' ? 'long' : 'short') : hair.worn);
+  return {
+    ...everyPicture(out, (p) => combed(p, worn, shades)),
+    wears: { ...out.wears, hair: { colors: shades, worn }, ...(figure ? { figure } : {}) },
   };
-  out = repaint(out, change);
-  return colors ? readable(out, fav) : out;
+}
+
+function everyPicture(fav: Favorite, change: (p: FavoritePicture) => FavoritePicture): Favorite {
+  const pictures = Object.entries(fav.pictures).map(([name, p]) => [name, change(p)]);
+  return { ...fav, pictures: Object.fromEntries(pictures) };
+}
+
+/** The picture with hair on whoever is in it. */
+function combed(p: FavoritePicture, worn: Worn, shades: readonly [string, string]) {
+  if (!p.head) return p;
+  const { fall, top } = hairOf(p.head, worn, shades);
+  const under = p.shapes.find((s) => s.hair === 'under') ?? p.shapes.find((s) => s.hair === 'over');
+  return {
+    ...p,
+    shapes: p.shapes.flatMap((s) => [
+      ...(s === under ? fall : []),
+      s,
+      ...(s.hair === 'over' ? top : []),
+    ]),
+  };
 }
 
 /** A team in the color of the grass still has to be seen on it: what matters is moved apart. */

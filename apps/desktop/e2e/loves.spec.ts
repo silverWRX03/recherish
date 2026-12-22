@@ -131,7 +131,9 @@ test('each part of the life can have its own, and it can all be undone', async (
   expect(await chosen(page)).toBe('None');
 });
 
-test('they can look like themselves: team colors, suit and skin', async ({ page }) => {
+test('they can look like themselves: team colors, suit, figure, hair and skin', async ({
+  page,
+}) => {
   await openStandInBox(page, 24);
   await page.getByRole('button', { name: 'Settings' }).click();
   const loves = page.getByRole('group', { name: 'What they love' });
@@ -159,7 +161,21 @@ test('they can look like themselves: team colors, suit and skin', async ({ page 
     'Light brown',
   );
   await expect(preview.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
-  await theirs.getByRole('menuitemradio', { name: 'Briefs' }).click();
+  // Another figure brings the suit and the hair that go with it, until those are chosen too.
+  const now = (group: string) =>
+    theirs.getByRole('group', { name: group, exact: true }).getByRole('menuitemradio', {
+      checked: true,
+    });
+  await expect(now('Figure')).toHaveText('Female');
+  await theirs.getByRole('menuitemradio', { name: 'Male', exact: true }).click();
+  await expect(now('Figure')).toHaveText('Male');
+  await expect(now('Suit')).toHaveText('Briefs');
+  await expect(now('Hair')).toHaveText('Short');
+  await theirs.getByRole('menuitemradio', { name: 'Long' }).click();
+  await expect(now('Hair')).toHaveText('Long');
+  await theirs.getByRole('menuitemradio', { name: 'Red', exact: true }).click();
+  await expect(preview.locator('path[fill="#a8431f"]')).not.toHaveCount(0);
+  await theirs.getByRole('menuitemradio', { name: 'One-piece' }).click();
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await page.keyboard.press('Escape');
 
@@ -168,15 +184,15 @@ test('they can look like themselves: team colors, suit and skin', async ({ page 
   await seek(page, 6);
   const drawn = page.locator('.show-world .show-runner');
   await expect(drawn.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
+  await expect(drawn.locator('path[fill="#a8431f"]')).not.toHaveCount(0);
   await expect(page.locator('.show')).toHaveCount(1);
   await page.keyboard.press('Escape');
 
   // Each choice is one step back.
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(
-    theirs.getByRole('group', { name: 'Suit' }).getByRole('menuitemradio', { checked: true }),
-  ).toHaveText('One-piece');
+  await expect(now('Suit')).toHaveText('Briefs');
+  await expect(now('Hair')).toHaveText('Long');
   await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
     'Light brown',
   );
