@@ -1,8 +1,8 @@
 import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { thumbName } from '../app/media.ts';
-import { type BoxSummary, getThumb } from '../app/storage.ts';
+import { thumbName } from '../app/smallCopies.ts';
+import { type BoxSummary, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
@@ -59,11 +59,10 @@ function useCovers(boxes: BoxSummary[]): ReadonlyMap<string, string> {
       const found = new Map<string, string>();
       for (const b of boxes) {
         if (!b.coverAssetId) continue;
-        const file =
-          (await getThumb(b.id, thumbName(b.coverAssetId, 480)).catch(() => null)) ??
-          (await getThumb(b.id, thumbName(b.coverAssetId, 160)).catch(() => null));
-        if (!file) continue;
-        const url = URL.createObjectURL(file);
+        const url =
+          (await smallCopy(b.id, thumbName(b.coverAssetId, 480)).catch(() => null)) ??
+          (await smallCopy(b.id, thumbName(b.coverAssetId, 160)).catch(() => null));
+        if (!url) continue;
         urls.push(url);
         found.set(b.id, url);
       }

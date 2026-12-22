@@ -2,31 +2,9 @@
  * Recherish in its own window (Phase 2, milestone 2.0): it opens, a box is made and filled, Watch
  * plays, and everything is still there the next time.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
-import { test } from './app.ts';
-import { madeUpPhotos } from './photos.ts';
-
-async function newBox(page: Page, name: string, photos: number): Promise<void> {
-  await page.getByRole('button', { name: 'New box' }).click();
-  await page.getByLabel('Who is it for?').fill(name);
-  await page.getByLabel('Their birthday').fill('2008-03-02');
-  await page.getByRole('button', { name: 'Open box' }).click();
-  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
-  await page
-    .locator('input[type="file"]:not([webkitdirectory])')
-    .setInputFiles(madeUpPhotos(photos));
-  await expect(page.locator('.print--photo')).toHaveCount(photos, { timeout: 40_000 });
-  await expect(page.getByText('Adding photos…')).toBeHidden();
-}
-
-/** How many photos on screen show their picture. */
-const drawn = (page: Page) =>
-  page
-    .locator('.print--photo img')
-    .evaluateAll(
-      (all) => all.filter((i) => (i as HTMLImageElement).complete && i.clientWidth > 0).length,
-    );
+import { drawn, newBox, openBox, test } from './app.ts';
 
 test('it opens on the boxes, in plain words, with nothing wrong inside', async ({ pc }) => {
   const page = await pc.open();
@@ -47,12 +25,10 @@ test('a box is there again the next time, and plays', async ({ pc }) => {
   let page = await pc.open();
   await newBox(page, 'Emma', 9);
   await expect.poll(() => drawn(page)).toBe(9);
-  // It is saved a moment after the last change.
-  await page.waitForTimeout(1_500);
   await pc.close();
 
   page = await pc.open();
-  await page.getByRole('button', { name: /For Emma/ }).click();
+  await openBox(page, 'Emma');
   await expect(page.locator('.print--photo')).toHaveCount(9);
   await expect.poll(() => drawn(page)).toBe(9);
 

@@ -491,6 +491,17 @@ textarea:focus-visible {
 .menu-item--more[aria-expanded="true"]::before {
   transform: translateY(-2px) rotate(45deg);
 }
+/* Settings → Advanced: where boxes are kept. */
+.menu-kept {
+  display: flex;
+  flex-direction: column;
+}
+.menu-path {
+  max-width: 300px;
+  padding: 2px 14px 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 .menu-part {
   display: flex;
   align-items: center;

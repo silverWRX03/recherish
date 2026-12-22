@@ -1,0 +1,32 @@
+[package]
+name = "recherish-boxes"
+version.workspace = true
+description = "Keeps each box as a folder on the PC: safe saves, backups, copying in"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "boxes"
+
+[dependencies]
+# No default features: nothing in a box is ever fetched from the internet or another file.
+jsonschema = { version = "0.67", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+sha2 = "0.11"
+thiserror = "2.0"
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
+uuid = { version = "1.29", features = ["v4"] }
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_UI_Shell",
+] }
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[lints]
+workspace = true

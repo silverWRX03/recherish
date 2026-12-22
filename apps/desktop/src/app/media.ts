@@ -4,11 +4,11 @@
  * movie's print shows a still from it, kept with the photos' small copies; the movie itself is
  * fetched only when it is about to play.
  */
-import type { Project } from '@recherish/schema';
-import { getOriginal, getThumb } from './storage.ts';
+import type { Asset, Project } from '@recherish/schema';
+import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
+import { original, smallCopy } from './storage.ts';
 
-export const THUMB_SIZES = [160, 480, 1280] as const;
-export type Bucket = (typeof THUMB_SIZES)[number] | 0; // 0 = the original file
+export type Bucket = ThumbSize | 0; // 0 = the original file
 
 export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
@@ -21,15 +21,14 @@ declare global {
   }
 }
 
-export const thumbName = (assetId: string, size: number) => `${assetId}-${size}.jpg`;
-
 export class MediaCache {
   private urls = new Map<string, string>();
   private loading = new Set<string>();
   private listeners = new Set<() => void>();
   private scheduled = false;
-  private paths = new Map<string, string>();
-  private movies = new Set<string>();
+  private assets = new Map<string, Asset>();
+  /** Photos whose small copies are being made again. */
+  private remaking = new Map<string, Promise<void>>();
   /** Movies that can't be had (the file is gone): their prints keep their stills. */
   private missing = new Set<string>();
   /** Development only: movies held back, as a slow disk would, to test that Watch waits. */
@@ -48,10 +47,7 @@ export class MediaCache {
   }
 
   setProject(project: Project) {
-    for (const a of project.assets) {
-      this.paths.set(a.id, a.path.split('/').at(-1) as string);
-      if (a.type === 'video') this.movies.add(a.id);
-    }
+    for (const a of project.assets) this.assets.set(a.id, a);
   }
 
   /** Loads the smallest copy of every photo in the background, so no print starts out blank. */
@@ -78,7 +74,7 @@ export class MediaCache {
   srcFor = (assetId: string, longEdgePx: number): string | undefined => {
     const fit = bucketFor(longEdgePx);
     // A movie's print shows its still, which comes no larger than the largest small copy.
-    const want: Bucket = fit === 0 && this.movies.has(assetId) ? 1280 : fit;
+    const want: Bucket = fit === 0 && this.assets.get(assetId)?.type === 'video' ? 1280 : fit;
     const exact = this.urls.get(`${assetId}:${want}`);
     if (exact) return exact;
     void this.load(assetId, want);
@@ -118,9 +114,8 @@ export class MediaCache {
     if (this.urls.has(key) || this.loading.has(key)) return;
     this.loading.add(key);
     try {
-      const name = this.paths.get(assetId);
-      const file = name ? await getOriginal(this.boxId, name) : null;
-      if (file) this.urls.set(key, URL.createObjectURL(file));
+      const url = await this.fetchOriginal(assetId);
+      if (url) this.urls.set(key, url);
       else this.missing.add(assetId);
     } catch (err) {
       console.warn('movie could not be loaded', assetId, err);
@@ -136,22 +131,40 @@ export class MediaCache {
     if (this.urls.has(key) || this.loading.has(key)) return;
     this.loading.add(key);
     try {
-      let file: File | null;
-      if (size === 0) {
-        const name = this.paths.get(assetId);
-        file = name ? await getOriginal(this.boxId, name) : null;
-      } else {
-        file = await getThumb(this.boxId, thumbName(assetId, size));
-      }
-      if (file) {
-        this.urls.set(key, URL.createObjectURL(file));
+      const url =
+        size === 0
+          ? await this.fetchOriginal(assetId)
+          : await smallCopy(this.boxId, thumbName(assetId, size));
+      if (url) {
+        this.urls.set(key, url);
         this.bump();
+      } else if (size !== 0) {
+        await this.remake(assetId);
       }
     } catch (err) {
       console.warn('photo could not be loaded', assetId, size, err);
     } finally {
       this.loading.delete(key);
     }
+  }
+
+  private async fetchOriginal(assetId: string): Promise<string | null> {
+    const name = this.assets.get(assetId)?.path.split('/').at(-1);
+    return name ? original(this.boxId, name) : null;
+  }
+
+  /** The box came without its small copies, or they were cleared: they are made again, once. */
+  private remake(assetId: string): Promise<void> {
+    const asset = this.assets.get(assetId);
+    if (!asset || asset.type === 'audio') return Promise.resolve();
+    let making = this.remaking.get(assetId);
+    if (!making) {
+      making = makeAgain(this.boxId, asset).then((made) => {
+        for (const [size, thumb] of made) this.prime(assetId, size, thumb);
+      });
+      this.remaking.set(assetId, making);
+    }
+    return making;
   }
 
   private bump() {

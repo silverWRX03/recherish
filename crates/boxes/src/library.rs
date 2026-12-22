@@ -1,0 +1,754 @@
+//! The boxes themselves: listing, making, opening, saving, copying in and throwing away.
+
+use std::cmp::Reverse;
+use std::collections::HashMap;
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde::Serialize;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::backups;
+use crate::check::{Checked, check, with_id};
+use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently};
+use crate::error::{Doing, Error, Result};
+use crate::names::{BoxId, file_name, folder_name};
+use crate::originals::{self, Incoming, Original};
+use crate::recycle::Bin;
+
+const FILE: &str = "project.json";
+/// Far more than any box has (the rules stop at 100,000 prints), and not enough to fill the memory.
+const LARGEST_FILE: u64 = 256 << 20;
+/// Folders on their way in or out. They are never listed, and [`Library::sweep`] clears them.
+const ARRIVING: &str = ".arriving-";
+const LEAVING: &str = ".leaving-";
+/// The pile of prints left out by hand (`LEFT_OUT` in packages/autobuilder): never on the lid.
+const LEFT_OUT: &str = "g-out";
+
+/// A folder of boxes and the folder for their small copies.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub boxes: PathBuf,
+    pub cache: PathBuf,
+}
+
+/// Every box on this PC. One of these is kept for as long as the app runs; it can be shared between
+/// threads, and does one thing to the boxes at a time.
+pub struct Library {
+    home: Place,
+    others: Vec<Place>,
+    index: Mutex<Index>,
+    disk: Disk,
+}
+
+/// Where each box was last seen.
+type Index = HashMap<BoxId, Home>;
+
+#[derive(Clone)]
+struct Home {
+    folder: PathBuf,
+    /// This box's own small copies.
+    cache: PathBuf,
+}
+
+/// What the Boxes screen shows (`BoxSummary` in the app's storage.ts), and the folder's name.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoxSummary {
+    pub id: String,
+    pub title: String,
+    pub subjects: Vec<String>,
+    pub updated_at: String,
+    pub photo_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_asset_id: Option<String>,
+    /// Quarter turns the person gave that photo.
+    pub cover_turns: u8,
+    /// "Emma (copy)": tells two boxes with the same lid apart.
+    pub folder: String,
+}
+
+/// The boxes, the last one changed first, and the folders that look like boxes but can't be read.
+#[derive(Debug, Default)]
+pub struct Shelf {
+    pub boxes: Vec<BoxSummary>,
+    pub unreadable: Vec<Unreadable>,
+}
+
+#[derive(Debug)]
+pub struct Unreadable {
+    pub folder: PathBuf,
+    pub why: Error,
+}
+
+#[derive(Debug)]
+pub struct Opened {
+    pub project_json: String,
+    /// Set when the box's own file was missing or damaged, and an earlier copy was opened.
+    pub earlier: Option<Earlier>,
+}
+
+#[derive(Debug)]
+pub struct Earlier {
+    pub saved_at: OffsetDateTime,
+    /// What was wrong with the box's file. Empty when it was missing.
+    pub problems: Vec<String>,
+    /// The damaged file's new name in the box's folder.
+    pub kept_aside: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct Saved {
+    pub backup: Backup,
+}
+
+/// The save itself is safe in every case.
+#[derive(Debug)]
+pub enum Backup {
+    Made,
+    /// The last one is less than ten minutes old.
+    NotDue,
+    Failed(io::Error),
+}
+
+#[derive(Debug)]
+pub struct Arrived {
+    pub id: BoxId,
+    pub folder: PathBuf,
+    /// This box was here already, so it came as a second one with an id of its own.
+    pub second: bool,
+    /// Links and junctions that were not followed.
+    pub links_left_out: usize,
+}
+
+struct Reading {
+    checked: Checked,
+    earlier: Option<Earlier>,
+}
+
+enum FileState {
+    Good(Checked),
+    Missing,
+    Damaged(Vec<String>),
+}
+
+impl Library {
+    /// `home` is where new boxes go. `others` are places boxes were kept before: those stay where
+    /// they are and still open (S3). A place that is missing, such as an unplugged drive, is empty.
+    pub fn new(home: Place, others: Vec<Place>) -> Self {
+        Self::on(Disk::default(), home, others)
+    }
+
+    pub(crate) fn on(disk: Disk, home: Place, others: Vec<Place>) -> Self {
+        Self {
+            home,
+            others,
+            index: Mutex::default(),
+            disk,
+        }
+    }
+
+    /// Clears what a crash or a power cut left half done: boxes half copied in, boxes half thrown
+    /// away, photos half added. Call it once, when the app starts and nothing else is going on.
+    pub fn sweep(&self) {
+        for place in self.places() {
+            for (name, folder) in folders_in(&place.boxes).unwrap_or_default() {
+                if is_passing(&name) {
+                    let _ = fs::remove_dir_all(&folder);
+                    continue;
+                }
+                let _ = fs::remove_file(beside(&folder.join(FILE), NEW));
+                backups::sweep(&folder);
+                if let Ok(originals) = originals_in(&folder) {
+                    originals::sweep(&originals);
+                }
+            }
+        }
+    }
+
+    // ---- The shelf ---------------------------------------------------------------------------------
+
+    /// Every box. One that can't be read is set apart and never stops the others.
+    ///
+    /// A box folder someone copied by hand in Explorer has the same id as the first; it is given its
+    /// own here, so that saving one never writes over the other.
+    pub fn list(&self) -> Shelf {
+        let (found, unreadable) = self.scan(&mut self.lock());
+        let mut boxes: Vec<BoxSummary> = found.iter().map(|(h, r)| summary(h, r)).collect();
+        boxes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        Shelf { boxes, unreadable }
+    }
+
+    /// Makes a new box from its first file, in a folder named after its lid: "Emma", then "Emma 2".
+    pub fn create(&self, project_json: &str, now: OffsetDateTime) -> Result<BoxId> {
+        let new = check(project_json)?;
+        let mut index = self.lock();
+        self.scan(&mut index);
+        if index.contains_key(&new.id) {
+            return Err(Error::AlreadyHere);
+        }
+        let arriving = self.passing_folder(ARRIVING)?;
+        let made = self
+            .disk
+            .write_whole(&arriving.join(FILE), new.text.as_bytes())
+            .and_then(|()| backups::keep(&self.disk, &arriving, &new.text, now))
+            .doing("making the box")
+            .and_then(|_| self.give_name(&arriving, &folder_name(&new.peek.meta.subjects)));
+        let folder = made.inspect_err(|_| {
+            let _ = fs::remove_dir_all(&arriving);
+        })?;
+        index.insert(new.id, self.home.home_of(new.id, folder));
+        Ok(new.id)
+    }
+
+    /// Opens a box. If its file is missing or fails its check, the newest good backup takes its
+    /// place, and a damaged file is kept aside in the box's folder.
+    pub fn open(&self, id: BoxId, now: OffsetDateTime) -> Result<Opened> {
+        // Held to the end, so a save can't land in between and be taken for the damaged file.
+        let mut index = self.lock();
+        let (home, mut reading) = self.find(&mut index, id)?;
+        if let Some(earlier) = &mut reading.earlier {
+            // If this can't be done now (a full disk), the box still opens, and the next save tries
+            // again.
+            if let Ok(name) = self.set_aside(&home.folder, now) {
+                earlier.kept_aside = name;
+                let text = reading.checked.text.as_bytes();
+                let _ = self.disk.write_whole(&home.folder.join(FILE), text);
+            }
+        }
+        Ok(Opened {
+            project_json: reading.checked.text,
+            earlier: reading.earlier,
+        })
+    }
+
+    /// Saves a box. After a crash or a power cut at any moment, the box is as it was or as it was
+    /// meant to be. The text is written as it comes, `updatedAt` and all.
+    pub fn save(&self, id: BoxId, project_json: &str, now: OffsetDateTime) -> Result<Saved> {
+        let new = check(project_json)?;
+        if new.id != id {
+            return Err(Error::AnotherBox);
+        }
+        let mut index = self.lock();
+        let (home, whole) = match self.find(&mut index, id) {
+            Ok((home, reading)) => (home, reading.earlier.is_none()),
+            // Nothing good is left on the disk, but the app holds a good box: this is what saves it.
+            Err(Error::Damaged(problems)) => {
+                let home = index.get(&id).cloned();
+                (home.ok_or(Error::Damaged(problems))?, false)
+            }
+            Err(e) => return Err(e),
+        };
+        if !whole {
+            self.set_aside(&home.folder, now)
+                .doing("keeping the damaged file aside")?;
+        }
+        self.disk
+            .write_whole(&home.folder.join(FILE), new.text.as_bytes())
+            .doing("saving the box")?;
+        let backup = match backups::keep(&self.disk, &home.folder, &new.text, now) {
+            Ok(true) => Backup::Made,
+            Ok(false) => Backup::NotDue,
+            Err(e) => Backup::Failed(e),
+        };
+        Ok(Saved { backup })
+    }
+
+    // ---- Coming and going --------------------------------------------------------------------------
+
+    /// Copies a box folder in from anywhere, such as a USB stick (S8). Nothing here is overwritten,
+    /// and until all of it is on the disk it isn't a box. Files the family put in the folder
+    /// themselves come too.
+    pub fn copy_in(&self, from: &Path) -> Result<Arrived> {
+        // Nothing is copied unless it is a box that opens.
+        read_box(from)?;
+        let (folders, files, links_left_out) = everything_in(from).doing("reading the box")?;
+        let arriving = self.passing_folder(ARRIVING)?;
+        let copied = || -> io::Result<()> {
+            for folder in folders {
+                fs::create_dir(arriving.join(folder))?;
+            }
+            for file in files {
+                self.disk
+                    .copy_file(&from.join(&file), &arriving.join(&file))?;
+            }
+            Ok(())
+        };
+        let arrived = copied()
+            .doing("copying the box in")
+            .and_then(|()| self.take_in(&arriving))
+            .inspect_err(|_| {
+                let _ = fs::remove_dir_all(&arriving);
+            })?;
+        Ok(Arrived {
+            links_left_out,
+            ..arrived
+        })
+    }
+
+    /// Gives a box that has been copied whole its name, and its own id if this one is taken.
+    fn take_in(&self, arriving: &Path) -> Result<Arrived> {
+        let mut index = self.lock();
+        self.scan(&mut index);
+        let checked = read_box(arriving)?.checked;
+        let second = index.contains_key(&checked.id);
+        let mut name = folder_name(&checked.peek.meta.subjects);
+        let mut id = checked.id;
+        if second {
+            id = BoxId::fresh();
+            self.give_id(arriving, id)?;
+            name.push_str(" (copy)");
+        }
+        let folder = self.give_name(arriving, &name)?;
+        index.insert(id, self.home.home_of(id, folder.clone()));
+        Ok(Arrived {
+            id,
+            folder,
+            second,
+            links_left_out: 0,
+        })
+    }
+
+    /// Throws a box away, whole, into `bin`. If the bin doesn't take it, the box stays, and the app
+    /// can ask whether to [remove it for good](Self::remove_for_good).
+    pub fn throw_away(&self, id: BoxId, bin: &dyn Bin) -> Result<()> {
+        let mut index = self.lock();
+        let (home, _) = self.find(&mut index, id)?;
+        bin.take(&home.folder).map_err(Error::NotRecycled)?;
+        if fs::symlink_metadata(&home.folder).is_ok() {
+            return Err(Error::NotRecycled(io::Error::other(
+                "the folder is still there",
+            )));
+        }
+        index.remove(&id);
+        clear_cache(&home);
+        Ok(())
+    }
+
+    /// Removes a box and everything in it, with no way back. A link in it is removed; what it leads
+    /// to is not touched.
+    pub fn remove_for_good(&self, id: BoxId) -> Result<()> {
+        let mut index = self.lock();
+        let (home, _) = self.find(&mut index, id)?;
+        // Off the shelf in one move, so half a box is never left on it.
+        let leaving = home
+            .folder
+            .with_file_name(format!("{LEAVING}{}", Uuid::new_v4()));
+        self.disk
+            .move_new(&home.folder, &leaving)
+            .doing("throwing the box away")?;
+        index.remove(&id);
+        // What can't be removed now (a movie still playing) goes at the next start.
+        let _ = fs::remove_dir_all(&leaving);
+        clear_cache(&home);
+        Ok(())
+    }
+
+    // ---- Photos and movies -------------------------------------------------------------------------
+
+    /// Begins copying a photo or movie into a box, for a caller that has it in pieces.
+    pub fn begin_original(&self, id: BoxId) -> Result<Incoming> {
+        let home = self.place_of(id)?;
+        Incoming::begin(&self.disk, &home.folder)
+    }
+
+    /// Copies a photo or movie into a box, once. `name` must be the one its contents give it, as
+    /// importer.ts names them: `a`, the first 20 digits of its SHA-256, and the ending.
+    pub fn put_original(&self, id: BoxId, name: &str, data: &mut dyn Read) -> Result<Original> {
+        file_name(name)?;
+        let mut incoming = self.begin_original(id)?;
+        io::copy(data, &mut incoming).doing("copying into the box")?;
+        incoming.finish_as(name)
+    }
+
+    /// Where a photo or movie lies, to read it from.
+    pub fn original(&self, id: BoxId, name: &str) -> Result<PathBuf> {
+        let name = file_name(name)?;
+        let path = originals_in(&self.place_of(id)?.folder)?.join(name);
+        if is_real_file(&path) {
+            Ok(path)
+        } else {
+            Err(Error::NoSuchFile)
+        }
+    }
+
+    /// Keeps a small copy. It can always be made again, so nothing waits for it to reach the disk.
+    pub fn put_small_copy(&self, id: BoxId, name: &str, bytes: &[u8]) -> Result<()> {
+        let name = file_name(name)?;
+        let cache = self.place_of(id)?.cache;
+        fs::create_dir_all(&cache).doing("making the cache")?;
+        if !is_real_folder(&cache) {
+            return Err(Error::Link);
+        }
+        let path = cache.join(name);
+        let part = beside(&path, &format!("{}.part", Uuid::new_v4()));
+        let done = fs::write(&part, bytes).and_then(|()| fs::rename(&part, &path));
+        if done.is_err() {
+            let _ = fs::remove_file(&part);
+        }
+        done.doing("keeping a small copy")
+    }
+
+    /// Where a small copy lies. `None` means it has to be made again: that is never an error.
+    pub fn small_copy(&self, id: BoxId, name: &str) -> Result<Option<PathBuf>> {
+        let name = file_name(name)?;
+        let cache = self.place_of(id)?.cache;
+        let path = cache.join(name);
+        Ok((is_real_folder(&cache) && is_real_file(&path)).then_some(path))
+    }
+
+    // ---- Finding boxes -----------------------------------------------------------------------------
+
+    fn places(&self) -> impl Iterator<Item = &Place> {
+        std::iter::once(&self.home).chain(&self.others)
+    }
+
+    /// Nothing is left half changed in the index if a thread stops, so it stays good to use.
+    fn lock(&self) -> MutexGuard<'_, Index> {
+        self.index.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Reads every box there is, and remembers where each one lies.
+    fn scan(&self, index: &mut Index) -> (Vec<(Home, Reading)>, Vec<Unreadable>) {
+        let mut found = Vec::new();
+        let mut unreadable = Vec::new();
+        for place in self.places() {
+            let folders = match folders_in(&place.boxes) {
+                Ok(folders) => folders,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(source) => {
+                    let why = Error::Io {
+                        doing: "listing the boxes",
+                        source,
+                    };
+                    unreadable.push(Unreadable {
+                        folder: place.boxes.clone(),
+                        why,
+                    });
+                    continue;
+                }
+            };
+            for (name, folder) in folders {
+                if is_passing(&name) {
+                    continue;
+                }
+                match read_box(&folder) {
+                    Ok(reading) => found.push((place.home_of(reading.checked.id, folder), reading)),
+                    Err(Error::NotABox) => {}
+                    Err(why) => unreadable.push(Unreadable { folder, why }),
+                }
+            }
+        }
+
+        // A box we know whose file can't be read just now (a sync program holds it) is still there,
+        // and still has its id.
+        let known = std::mem::take(index);
+        for (id, home) in &known {
+            let held = |u: &Unreadable| {
+                u.folder == home.folder && matches!(u.why, Error::Io { .. } | Error::Newer(_))
+            };
+            if unreadable.iter().any(held) {
+                index.insert(*id, home.clone());
+            }
+        }
+        // Two folders with one id: the box we already know keeps it, or else the one made first.
+        found.sort_by_cached_key(|(home, reading)| {
+            let id = &reading.checked.id;
+            let known = known.get(id).is_some_and(|k| k.folder == home.folder);
+            let made = fs::metadata(&home.folder).and_then(|m| m.created()).ok();
+            (Reverse(known), made, home.folder.clone())
+        });
+        let mut boxes = Vec::new();
+        for (mut home, mut reading) in found {
+            if index.contains_key(&reading.checked.id) {
+                let id = BoxId::fresh();
+                match self
+                    .give_id(&home.folder, id)
+                    .and_then(|()| read_box(&home.folder))
+                {
+                    Ok(again) => reading = again,
+                    Err(why) => {
+                        unreadable.push(Unreadable {
+                            folder: home.folder,
+                            why,
+                        });
+                        continue;
+                    }
+                }
+                home.cache.set_file_name(id.to_string());
+            }
+            index.insert(reading.checked.id, home.clone());
+            boxes.push((home, reading));
+        }
+        // One damaged past reading keeps its place too: if it is open in the app, the next save is
+        // what brings it back.
+        for (id, home) in known {
+            if !index.contains_key(&id) && unreadable.iter().any(|u| u.folder == home.folder) {
+                index.insert(id, home);
+            }
+        }
+        (boxes, unreadable)
+    }
+
+    /// Finds a box and reads it. Always looks inside: folders can be renamed or swapped in Explorer
+    /// while the app is open, and one box must never be saved over another.
+    fn find(&self, index: &mut Index, id: BoxId) -> Result<(Home, Reading)> {
+        let mut why = Error::NoSuchBox;
+        if let Some(home) = index.get(&id) {
+            match read_box(&home.folder) {
+                Ok(reading) if reading.checked.id == id => return Ok((home.clone(), reading)),
+                Ok(_) | Err(Error::NotABox) => {}
+                Err(e) => why = e,
+            }
+        }
+        let (found, _) = self.scan(index);
+        found
+            .into_iter()
+            .find(|(_, reading)| reading.checked.id == id)
+            .ok_or(why)
+    }
+
+    /// Where a box lies, for its photos: asked for hundreds of times in a row, so it only makes sure
+    /// that the folder is still there. Photos are named after what is in them, so the wrong one can't
+    /// be shown.
+    fn place_of(&self, id: BoxId) -> Result<Home> {
+        let mut index = self.lock();
+        if let Some(home) = index.get(&id)
+            && is_real_folder(&home.folder)
+        {
+            return Ok(home.clone());
+        }
+        self.scan(&mut index);
+        index.get(&id).cloned().ok_or(Error::NoSuchBox)
+    }
+
+    // ---- Folders and files -------------------------------------------------------------------------
+
+    /// A new folder beside the boxes that isn't one yet.
+    fn passing_folder(&self, prefix: &str) -> Result<PathBuf> {
+        let folder = self.home.boxes.join(format!("{prefix}{}", Uuid::new_v4()));
+        fs::create_dir_all(&folder).doing("making a folder for the box")?;
+        Ok(folder)
+    }
+
+    /// Turns a finished folder into a box: "Emma", or "Emma 2" if there is anything by that name.
+    fn give_name(&self, arriving: &Path, name: &str) -> Result<PathBuf> {
+        for n in 1u32.. {
+            let folder = self.home.boxes.join(match n {
+                1 => name.to_owned(),
+                _ => format!("{name} {n}"),
+            });
+            // The cache may be a folder beside the boxes that hasn't been made yet.
+            if folder.as_os_str().eq_ignore_ascii_case(&self.home.cache) {
+                continue;
+            }
+            match self.disk.move_new(arriving, &folder) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                done => return done.map(|()| folder).doing("naming the box's folder"),
+            }
+        }
+        Err(Error::AlreadyHere)
+    }
+
+    /// Gives every readable copy of a box's file another id. Damaged ones stay as they are.
+    fn give_id(&self, folder: &Path, id: BoxId) -> Result<()> {
+        let backups = folder.join(backups::FOLDER);
+        let earlier = backups::kept(folder)
+            .into_iter()
+            .map(|b| backups.join(b.name));
+        for path in std::iter::once(folder.join(FILE)).chain(earlier) {
+            if let Ok(FileState::Good(checked)) = read_file(&path)
+                && let Some(text) = with_id(&checked.text, id)
+            {
+                check(&text)?;
+                self.disk
+                    .write_whole(&path, text.as_bytes())
+                    .doing("giving the copy its own id")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves a damaged file out of the way, still in the box's folder. Nothing deletes it.
+    fn set_aside(&self, folder: &Path, now: OffsetDateTime) -> io::Result<Option<String>> {
+        let file = folder.join(FILE);
+        if matches!(fs::symlink_metadata(&file), Err(e) if e.kind() == io::ErrorKind::NotFound) {
+            return Ok(None);
+        }
+        let stamp = backups::stamp(now)?;
+        for n in 1u32.. {
+            let name = match n {
+                1 => format!("project damaged {stamp}.json"),
+                _ => format!("project damaged {stamp} {n}.json"),
+            };
+            match self.disk.move_new(&file, &folder.join(&name)) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                done => return done.map(|()| Some(name)),
+            }
+        }
+        Err(io::ErrorKind::AlreadyExists.into())
+    }
+}
+
+impl Place {
+    fn home_of(&self, id: BoxId, folder: PathBuf) -> Home {
+        Home {
+            folder,
+            cache: self.cache.join(id.to_string()),
+        }
+    }
+}
+
+fn summary(home: &Home, reading: &Reading) -> BoxSummary {
+    let peek = &reading.checked.peek;
+    let mut photos = peek.nodes.iter().filter(|n| n.kind == "photo");
+    let cover = photos
+        .clone()
+        .find(|n| n.group_id != LEFT_OUT)
+        .or_else(|| photos.next());
+    let folder = home.folder.file_name().unwrap_or_default();
+    BoxSummary {
+        id: peek.project_id.clone(),
+        title: peek.meta.title.clone(),
+        subjects: peek.meta.subjects.clone(),
+        updated_at: peek.meta.updated_at.clone(),
+        photo_count: peek.assets.iter().filter(|a| a.kind == "image").count(),
+        cover_asset_id: cover.and_then(|n| n.asset_id.clone()),
+        cover_turns: cover.map_or(0, |n| n.quarter_turns),
+        folder: folder.to_string_lossy().into_owned(),
+    }
+}
+
+/// Reads a box: its file, or else its newest good backup. Changes nothing.
+fn read_box(folder: &Path) -> Result<Reading> {
+    let problems = match read_file(&folder.join(FILE))? {
+        FileState::Good(checked) => {
+            return Ok(Reading {
+                checked,
+                earlier: None,
+            });
+        }
+        FileState::Missing => Vec::new(),
+        FileState::Damaged(problems) => problems,
+    };
+    let backups = backups::kept(folder);
+    if problems.is_empty() && backups.is_empty() {
+        return Err(Error::NotABox);
+    }
+    for backup in backups.into_iter().rev() {
+        let path = folder.join(backups::FOLDER).join(&backup.name);
+        if let Ok(FileState::Good(checked)) = read_file(&path) {
+            let earlier = Earlier {
+                saved_at: backup.at,
+                problems,
+                kept_aside: None,
+            };
+            return Ok(Reading {
+                checked,
+                earlier: Some(earlier),
+            });
+        }
+    }
+    Err(Error::Damaged(problems))
+}
+
+/// A file that is only in use, or not ours to read, is an error and not damage: nothing may be put in
+/// its place.
+fn read_file(path: &Path) -> Result<FileState> {
+    let damaged = |why: &str| Ok(FileState::Damaged(vec![why.to_owned()]));
+    let size = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => meta.len(),
+        Ok(_) => return damaged("not a file"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(FileState::Missing),
+        Err(e) => return Err(e).doing("reading the box"),
+    };
+    if size > LARGEST_FILE {
+        return damaged("too large to be a box");
+    }
+    let bytes = match patiently(|| fs::read(path)) {
+        Ok(bytes) => bytes,
+        Err(e) if is_worn(&e) => return damaged("the disk could not read it back"),
+        Err(e) => return Err(e).doing("reading the box"),
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return damaged("not text");
+    };
+    match check(&text) {
+        Ok(checked) => Ok(FileState::Good(checked)),
+        Err(Error::Invalid(problems)) => Ok(FileState::Damaged(problems)),
+        Err(e) => Err(e),
+    }
+}
+
+/// The folders in a folder, by name. Links and junctions are not among them.
+fn folders_in(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut folders = Vec::new();
+    for entry in fs::read_dir(folder)?.flatten() {
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            folders.push((
+                entry.file_name().to_string_lossy().into_owned(),
+                entry.path(),
+            ));
+        }
+    }
+    folders.sort();
+    Ok(folders)
+}
+
+/// Whether a folder is on its way in or out, by the exact name we give those.
+fn is_passing(name: &str) -> bool {
+    [ARRIVING, LEAVING]
+        .iter()
+        .filter_map(|prefix| name.strip_prefix(prefix))
+        .any(|id| Uuid::try_parse(id).is_ok())
+}
+
+/// A box's originals folder, if it is really in the box.
+fn originals_in(home: &Path) -> Result<PathBuf> {
+    let mut folder = home.to_owned();
+    for part in originals::FOLDER {
+        folder.push(part);
+        if !is_real_folder(&folder) {
+            return Err(Error::NoSuchFile);
+        }
+    }
+    Ok(folder)
+}
+
+/// Every folder (outer ones first) and file below a folder, relative to it, and how many links there
+/// were. Links are never followed, and files a crash left half written stay behind.
+fn everything_in(top: &Path) -> io::Result<(Vec<PathBuf>, Vec<PathBuf>, usize)> {
+    let mut folders = Vec::new();
+    let mut files = Vec::new();
+    let mut links = 0;
+    let mut to_read = vec![PathBuf::new()];
+    while let Some(folder) = to_read.pop() {
+        for entry in fs::read_dir(top.join(&folder))? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            let path = folder.join(entry.file_name());
+            if kind.is_dir() {
+                folders.push(path.clone());
+                to_read.push(path);
+            } else if kind.is_symlink() {
+                links += 1;
+            } else if !entry.file_name().to_str().is_some_and(is_half_written) {
+                files.push(path);
+            }
+        }
+    }
+    Ok((folders, files, links))
+}
+
+fn is_half_written(name: &str) -> bool {
+    name.ends_with(".json.new") || originals::is_leftover(name)
+}
+
+fn clear_cache(home: &Home) {
+    if is_real_folder(&home.cache) {
+        let _ = fs::remove_dir_all(&home.cache);
+    }
+}

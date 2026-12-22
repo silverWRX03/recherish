@@ -1,17 +1,24 @@
 //! Recherish on the PC: the same Family Table as in the browser, in a window of its own.
 //!
-//! The page has no way to the disk or to Windows: no Tauri permissions are given to it (see
-//! `tauri.conf.json`), and there are no commands of our own yet.
+//! The page can only ask for what is listed in `invoke_handler`, and see the files `files.rs` hands it.
+//! It has no other way to the disk or to Windows: no Tauri permissions are given to it (see
+//! `tauri.conf.json`).
 
 // Never a console window beside the app, not even from a development build.
 #![windows_subsystem = "windows"]
 
+mod boxes_on_pc;
+mod files;
+mod places;
 mod window;
 
 use tauri::Manager;
+use tauri::http::StatusCode;
+
+use boxes_on_pc::Boxes;
 
 fn main() {
-    let mut app = tauri::Builder::default();
+    let mut app = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // Two windows must never write the same box. Opening Recherish again shows the one already open.
     if !window::out_of_sight() {
         app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -22,7 +29,36 @@ fn main() {
         }));
     }
     let run = app
-        .setup(|app| Ok(window::open(app.handle())?))
+        .register_asynchronous_uri_scheme_protocol(files::SCHEME, |asker, request, done| {
+            let app = asker.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                done.respond(match app.try_state::<Boxes>() {
+                    Some(boxes) => files::answer(&boxes.library(), &request),
+                    None => files::empty(StatusCode::SERVICE_UNAVAILABLE),
+                });
+            });
+        })
+        .setup(|app| {
+            app.manage(Boxes::new(places::Places::of(app.handle())?));
+            window::open(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(window::on_event)
+        .invoke_handler(tauri::generate_handler![
+            boxes_on_pc::list_boxes,
+            boxes_on_pc::make_box,
+            boxes_on_pc::open_box,
+            boxes_on_pc::save_box,
+            boxes_on_pc::throw_away,
+            boxes_on_pc::begin_original,
+            boxes_on_pc::add_to_original,
+            boxes_on_pc::finish_original,
+            boxes_on_pc::put_small_copy,
+            boxes_on_pc::has_small_copy,
+            boxes_on_pc::where_kept,
+            boxes_on_pc::keep_elsewhere,
+            window::all_saved,
+        ])
         .run(tauri::generate_context!());
     // Nothing on screen yet to say it in, so the reason goes where a developer will find it.
     if let Err(err) = run {
