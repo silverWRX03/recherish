@@ -39,7 +39,7 @@ import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import type { Keepsake } from './layout.ts';
 import { revealWord } from './name.ts';
-import { type Part, yearSpan, yearsOf } from './parts.ts';
+import { type Part, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
 
 /** A stretch of the line, and of the ground, that one favorite draws. */
@@ -987,8 +987,7 @@ function openingView(
   ground: Ground,
   scale: number,
 ): { pose: Pose; title: Placed['openTitle']; box: Box } {
-  const span = yearSpan(story);
-  const years = span ? Number(span[1]) - Number(span[0]) : 0;
+  const years = yearsTold(story) ?? 0;
   const lines =
     years > 1
       ? fav.opening.words.map((w) =>

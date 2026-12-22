@@ -133,17 +133,13 @@ const sameYear = (a: string, b: string) =>
  */
 export function yearSpan(project: Project): [string, string] | undefined {
   const { occasion, birthday, since, until } = project.meta;
-  // Only what is in the story counts: a photo left out has no say in its years.
-  const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
-  const years = project.assets
-    .filter((a) => shown.has(a.id))
-    .map((a) => takenAt(a)?.slice(0, 4))
-    .filter((y): y is string => Boolean(y))
-    .sort();
-  const [oldest, newest] = [years[0], years[years.length - 1]];
+  const days = daysShown(project);
+  const [oldest, newest] = [days[0], days[days.length - 1]];
+  // The years of the anniversary itself, also when nobody has a photo of this year yet.
+  const kept = since && String(Number(since.slice(0, 4)) + (yearsTold(project) ?? 0));
   const [from, to] = {
     memorial: [birthday, until],
-    anniversary: [since ?? oldest, newest],
+    anniversary: [since ?? oldest, [kept, newest?.slice(0, 4)].filter(Boolean).sort().at(-1)],
     retirement: [since ?? birthday ?? oldest, newest],
     family_trip: [oldest, newest],
     graduation: [birthday ?? oldest, newest],
@@ -152,4 +148,49 @@ export function yearSpan(project: Project): [string, string] | undefined {
   }[occasion];
   const [first, last] = [from?.slice(0, 4), to?.slice(0, 4)];
   return first && last && first < last ? [first, last] : undefined;
+}
+
+/** The days of the photos in the story: one left out has no say in its years. */
+function daysShown(project: Project): string[] {
+  const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
+  return project.assets
+    .filter((a) => shown.has(a.id))
+    .map((a) => takenAt(a)?.slice(0, 10))
+    .filter((d): d is string => Boolean(d))
+    .sort();
+}
+
+/**
+ * Most keepsakes are made before the day they are for: this many months early, the coming birthday or
+ * anniversary is the one that counts. A big one is begun earlier.
+ */
+const EARLY = 3;
+const EARLY_FOR_BIG = 8;
+const isBig = (years: number) => years % 5 === 0 || [1, 18, 21].includes(years);
+
+/**
+ * How many years the story is about, for words such as "Fifty years". Only from a day that is on the lid,
+ * and counted as people count them: nobody should read forty-nine at a golden wedding. For the day it is
+ * made for we have the day the box was made, which is kept in it, or its newest photo if that is later.
+ */
+export function yearsTold(project: Project): number | undefined {
+  const { occasion, birthday, since, until, createdAt } = project.meta;
+  if (occasion === 'family_trip') return undefined;
+  const from =
+    occasion === 'anniversary' ? since : occasion === 'retirement' ? (since ?? birthday) : birthday;
+  const newest = daysShown(project).at(-1);
+  const to =
+    occasion === 'memorial'
+      ? until
+      : occasion === 'custom'
+        ? newest
+        : [createdAt.slice(0, 10), newest ?? ''].sort().at(-1);
+  if (!from || !to || to < from) return undefined;
+  const [y, m, d] = from.split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = to.split('-').map(Number) as [number, number, number];
+  const months = (ty - y) * 12 + tm - m - (td < d ? 1 : 0);
+  if (occasion === 'memorial' || occasion === 'custom') return Math.floor(months / 12);
+  const big = Math.floor((months + EARLY_FOR_BIG) / 12);
+  const yearly = occasion === 'anniversary' || occasion === 'birthday';
+  return yearly && isBig(big) ? big : Math.floor((months + EARLY) / 12);
 }
