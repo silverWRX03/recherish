@@ -29,6 +29,31 @@ export function dateFromName(name: string, now = Date.now()): Date | null {
   return date;
 }
 
+/** More than a day ahead: a clock set wrong. */
+export const isAhead = (at: Date, now: number): boolean => at.getTime() > now + 86_400_000;
+
+/**
+ * Whether this is the day a clock begins that was never set, or whose battery ran out. A family's own
+ * photo of the first of January 2000 can't be told from those: it waits in "Not sure when", which is true
+ * of it too. (`is_where_clocks_begin` in dates.rs.)
+ */
+export const isWhereClocksBegin = (year: number, month: number, day: number): boolean =>
+  [1970, 1980, 2000].includes(year) && month === 0 && day === 1;
+
+const wasSet = (at: Date, now: number): boolean =>
+  !isAhead(at, now) && !isWhereClocksBegin(at.getFullYear(), at.getMonth(), at.getDate());
+
+/**
+ * The date in the file's name. Cameras name their files by the same clock, to the second; a person writes
+ * only the day, which is read as noon, and is believed.
+ */
+function named(file: File, now: number): Date | undefined {
+  const at = dateFromName(file.name, now);
+  if (!at) return undefined;
+  const aPersons = at.getHours() === 12 && at.getMinutes() === 0 && at.getSeconds() === 0;
+  return aPersons || wasSet(at, now) ? at : undefined;
+}
+
 const WANTED = ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'Software'];
 
 /** What the camera wrote in a photo. Undefined when this kind of file can't be asked. */
@@ -50,35 +75,44 @@ export async function readWritten(file: File): Promise<Written | undefined> {
   }
 }
 
-export function whenTaken(written: Written | undefined, file: File): Taken {
+export function whenTaken(
+  written: Written | undefined,
+  file: File,
+  now: number = Date.now(),
+): Taken {
   const taken = written?.taken;
+  const known = taken && wasSet(taken, now) ? taken : undefined;
   if (!written || !isScan(written)) {
-    return taken ? { capturedAt: localTime(taken), dateSource: 'exif' } : fromNameOrFile(file);
+    return known ? { capturedAt: localTime(known), dateSource: 'exif' } : fromNameOrFile(file, now);
   }
   const own = file.lastModified > 0 ? new Date(file.lastModified) : undefined;
-  const scanned = taken ?? own;
-  const named = dateFromName(file.name);
+  const scanned = known ?? own;
+  const byName = named(file, now);
   // A scanner names its files by the day as well ("Scan_20240115"). Another day in the name of a scan is
   // one that a person wrote there.
-  const ofTheScan = [taken, own].some((d) => d && named && localDay(d) === localDay(named));
-  if (scanned && (!named || ofTheScan)) {
+  const ofTheScan = [taken, own].some((d) => d && byName && localDay(d) === localDay(byName));
+  if (scanned && (!byName || ofTheScan)) {
     return { capturedAt: localTime(scanned), dateSource: 'file_date' };
   }
-  return fromNameOrFile(file);
+  return fromNameOrFile(file, now);
 }
 
 /**
  * When a movie was filmed: the camera's own record inside the movie (`readMovie`), then the name,
  * then the file's date, as for photos. (`exif` means "the camera's own record" for movies too.)
  */
-export function whenFilmed(filmedAt: Date | undefined, file: File): Taken {
+export function whenFilmed(
+  filmedAt: Date | undefined,
+  file: File,
+  now: number = Date.now(),
+): Taken {
   if (filmedAt) return { capturedAt: localTime(filmedAt), dateSource: 'exif' };
-  return fromNameOrFile(file);
+  return fromNameOrFile(file, now);
 }
 
 /** With no record from the camera: the date in the file's name, else the file's own date. */
-function fromNameOrFile(file: File): Taken {
-  const fromName = dateFromName(file.name);
+function fromNameOrFile(file: File, now: number): Taken {
+  const fromName = named(file, now);
   if (fromName) return { capturedAt: localTime(fromName), dateSource: 'filename' };
   if (file.lastModified > 0) {
     return { capturedAt: localTime(new Date(file.lastModified)), dateSource: 'file_date' };

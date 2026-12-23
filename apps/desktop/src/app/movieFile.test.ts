@@ -89,7 +89,9 @@ describe('what a movie says about itself', () => {
   });
 
   it('drops a date from a camera whose clock was never set', () => {
-    for (const created of [0, 1000, MAC_EPOCH, MAC_EPOCH + 86_400 * 365 * 5]) {
+    const first = (year: number) => Date.UTC(year, 0, 1, 0, 3, 20) / 1000 + MAC_EPOCH;
+    const never = [0, 1000, MAC_EPOCH, MAC_EPOCH + 86_400 * 365 * 5, first(1980), first(2000)];
+    for (const created of never) {
       const m = Uint8Array.from(box('moov', mvhd(created, 600, 6000), track('vide', 'avc1')));
       expect(inside(m).filmedAt, `created ${created}`).toBeUndefined();
     }
