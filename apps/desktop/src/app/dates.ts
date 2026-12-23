@@ -54,6 +54,16 @@ function named(file: File, now: number): Date | undefined {
   return aPersons || wasSet(at, now) ? at : undefined;
 }
 
+/**
+ * A day whose year was written in two figures, as people do: a date line takes "08" for the year 8. It is
+ * the last such day that has been, so "62" is 1962.
+ */
+export function wholeYear(day: string, today: string = localDay(new Date())): string {
+  if (!/^00\d\d-/.test(day)) return day;
+  const lately = `20${day.slice(2)}`;
+  return lately <= today ? lately : `19${day.slice(2)}`;
+}
+
 const WANTED = ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'Software'];
 
 /** What the camera wrote in a photo. Undefined when this kind of file can't be asked. */

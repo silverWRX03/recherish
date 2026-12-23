@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dateFromName, whenFilmed, whenTaken } from './dates.ts';
+import { dateFromName, whenFilmed, whenTaken, wholeYear } from './dates.ts';
 
 /** The same list the Rust side is tested with (`crates/indexer/tests/shared.rs`). */
 const shared: { now: string; names: { name: string; date: string | null }[] } = JSON.parse(
@@ -60,5 +60,19 @@ describe('the clock of a camera', () => {
     expect(got(undefined, '2000-01-01 Grandma.jpg')).toEqual(['filename', '2000-01-01']);
     const movie = whenFilmed(undefined, file('VID_19800101_000300.mp4'), now);
     expect(movie.dateSource).toBe('file_date');
+  });
+});
+
+describe('a year written in two figures', () => {
+  it.each([
+    ['0008-05-12', '2008-05-12'],
+    ['0062-06-30', '1962-06-30'],
+    ['0026-12-23', '2026-12-23'],
+    ['0026-12-24', '1926-12-24'],
+    ['2008-05-12', '2008-05-12'],
+    ['1908-05-12', '1908-05-12'],
+    ['', ''],
+  ])('%s is %s', (written, day) => {
+    expect(wholeYear(written, '2026-12-23')).toBe(day);
   });
 });

@@ -6,6 +6,7 @@
 import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
 import { useEffect, useMemo, useState } from 'react';
+import { wholeYear } from '../app/dates.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
 import '../styles/boxes.css';
@@ -96,7 +97,13 @@ export function Lid({
     if (!names.length || busy) return;
     setBusy(true);
     try {
-      const { birthday, wedding, work, died } = days;
+      // Enter was pressed with the cursor still in the date.
+      const [birthday, wedding, work, died] = [
+        days.birthday,
+        days.wedding,
+        days.work,
+        days.died,
+      ].map((day) => wholeYear(day)) as [string, string, string, string];
       const since = asked === 'wedding' ? wedding : asked === 'work' ? work : wedding || work;
       await onDone({
         subjects: names,
@@ -282,6 +289,7 @@ function DayLine(line: {
         max={localDay(new Date())}
         aria-describedby={`${line.id}-hint`}
         onChange={(e) => line.onDay(e.target.value)}
+        onBlur={(e) => line.onDay(wholeYear(e.target.value))}
       />
       <span id={`${line.id}-hint`} className="lid-hint">
         {line.hint}

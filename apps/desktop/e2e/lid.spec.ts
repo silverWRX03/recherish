@@ -25,3 +25,24 @@ for (const [width, height] of [
     }
   });
 }
+
+test('a year written in two figures is the one they mean', async ({ page }) => {
+  await lid(page);
+  await page.keyboard.type('Emma');
+  const birthday = page.getByLabel('Their birthday');
+  const write = async () => {
+    await birthday.click({ position: { x: 14, y: 18 } });
+    await page.keyboard.type('051208');
+  };
+  await write();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(birthday).toHaveValue('2008-05-12');
+  await birthday.fill('');
+  // Straight on, with the cursor still in it.
+  await write();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
+  await page.locator('.box-name').click();
+  await expect(birthday).toHaveValue('2008-05-12');
+});
