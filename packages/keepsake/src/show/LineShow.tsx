@@ -1,5 +1,6 @@
 import {
   fromPicture,
+  growingOn,
   lensFor,
   type Placement,
   placements as placeAll,
@@ -228,6 +229,10 @@ export function LineShow({
   const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
   const coming =
     next?.kind === 'hold' && next.start - t < AHEAD_SEC && next.nodeId ? next.nodeId : undefined;
+  // And the birthdays: once the first lies there, the next is a second away.
+  const { growing } = timeline;
+  const growingSoon =
+    growing !== undefined && t > growing.when.start - AHEAD_SEC * 2 && t < growing.when.end;
 
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
@@ -281,21 +286,25 @@ export function LineShow({
               place.x - q.reach < view.maxX &&
               place.y + q.reach > view.minY &&
               place.y - q.reach < view.maxY;
-            if (t < q.land - AHEAD_SEC || (!inView && node.id !== coming)) return null;
+            const state = frame.nodes[node.id];
+            const moved = state?.moved;
+            const soon = node.id === coming || (moved !== undefined && growingSoon);
+            if (t < q.land - AHEAD_SEC || (!inView && !soon)) return null;
+            // One of the birthdays, with none of them on their way: only then and now are left to see.
+            if (moved && !growingSoon && moved.shown <= 0) return null;
             const near = toPicture(camera, zoom, seen, place.x, place.y).scale;
             const long = Math.max(place.base.width, place.base.height) * place.scale;
             const onScreen = long * zoom * near * dpr;
-            const wanted =
-              node.id === coming ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
-            const state = frame.nodes[node.id];
+            const wanted = soon ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
-            const landing = comeDown(q, k);
+            const landing = moved ? { ...moved, opacity: moved.shown } : comeDown(q, k);
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
             const smaller = builtSmaller(place.scale * zoom * near, 0.5);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
             const lift = state?.lift ?? 0;
+            const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const movie = movieOf(node);
             return (
               <ShownPrint
@@ -304,7 +313,7 @@ export function LineShow({
                 paper={fav.prints}
                 transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
                 opacity={landing.opacity}
-                raised={lift > 0.01}
+                raised={lift > 0.01 || piled}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}
                 lift={Math.max(lift, landing.lift)}

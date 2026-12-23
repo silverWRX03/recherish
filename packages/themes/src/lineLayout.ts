@@ -29,6 +29,7 @@ import { ageUnder } from './ages.ts';
 import { classYear } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
+import { GROWING, GROWN, type Growing, growingUpIn } from './growing.ts';
 import type { Keepsake } from './layout.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
@@ -237,6 +238,8 @@ export function lineLayout(
   theme: Theme,
   parts: readonly Part[],
   favoriteFor: (chapter: Chapter) => Favorite | undefined,
+  /** The box as it is, with the birthdays that the story may show no other time. */
+  box: Project = story,
 ): Keepsake | null {
   const told = parts.filter((p) => p.prints.length > 0);
   if (!told.length) return null;
@@ -269,7 +272,7 @@ export function lineLayout(
   }
   // Lay the sets out again as the chosen size had them.
   if (best) best = place(story, theme, sets, favs, best.scale);
-  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes);
+  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes, box);
 }
 
 // ---- One part of the life, laid out by itself ------------------------------------------------------
@@ -1491,6 +1494,7 @@ function finish(
   visited: ReadonlyMap<string, Stop>,
   groupStop: ReadonlyMap<string, Stop>,
   sizes: (n: Node) => Size,
+  box: Project,
 ): Keepsake {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const quiet = theme.world.light === 'soft';
@@ -1558,7 +1562,26 @@ function finish(
     );
   };
 
+  // Growing up in seconds, just before the quiet last part; in a story of one part, at its end.
+  let growing: ReturnType<Growing['at']> | undefined;
+  const growUp = (after: number) => {
+    const fav = favs[after] as Favorite;
+    const scale = GROWN * p.scale ** 0.4;
+    const grown = growingUpIn(box, scale, (base) => footOf(fav, base));
+    if (!grown) return;
+    const from = p.rests[after] as number;
+    const to = p.rests[after + 1] ?? p.course.length;
+    const place = roomFor(grown, p, after, fav, from, to);
+    growing = grown.at(place);
+    const seen = { minX: -grown.width / 2, maxX: grown.width / 2 };
+    const front = { ...seen, minY: -grown.height / 2, maxY: grown.height / 2 };
+    const view = viewOf(front, place, place.rotationDeg, 0.9);
+    stop(growing.plan.stop, view, place.rest, 3, flight(2.4), undefined, 'drift');
+    stopChapters.set(growing.plan.stop, (sets[after] as PhotoSet).part.chapter.id);
+  };
+
   sets.forEach((set, i) => {
+    if (i > 0 && i === sets.length - 1) growUp(i - 1);
     const fav = favs[i] as Favorite;
     const spot = p.spots[i] as { x: number; y: number };
     const s = p.rests[i] as number;
@@ -1625,6 +1648,8 @@ function finish(
       stopChapters.set(all, set.part.chapter.id);
     }
   });
+
+  if (sets.length === 1) growUp(0);
 
   // The last photo, then the finish.
   const r = rng(story.seed, 'line');
@@ -1849,6 +1874,9 @@ function finish(
         transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 },
       }),
     ),
+    ...(growing
+      ? [{ id: GROWING, parentId: 'root', transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } }]
+      : []),
   ];
   const chapters = new Set(told.map((q) => q.chapter.id));
   const nodes: Node[] = told.flatMap((part) =>
@@ -1872,6 +1900,7 @@ function finish(
       ];
     }),
   );
+  if (growing) nodes.push(...growing.nodes);
   const laid: Project = {
     ...story,
     groups,
@@ -1922,8 +1951,73 @@ function finish(
     bounds: unionBounds([content, ...[...placements(laid).values()].map(placementBounds)]),
     stopChapters,
     spelled: false,
+    ...(growing ? { growing: growing.plan } : {}),
     line: plan,
   };
+}
+
+/**
+ * Free ground for the birthdays, close to the line between two parts, above it or under it, and where along
+ * the line the runner waits meanwhile: never in front of them.
+ */
+function roomFor(
+  grown: Growing,
+  p: Placed,
+  after: number,
+  fav: Favorite,
+  from: number,
+  to: number,
+): { x: number; y: number; rotationDeg: number; rest: number } {
+  const [a, b] = [p.spots[after], p.spots[after + 1] ?? { x: p.wordEnd, y: 0 }] as {
+    x: number;
+    y: number;
+  }[];
+  const ideal = ((a as { x: number }).x + (b as { x: number }).x) / 2;
+  const act = p.stretches[p.stretchOf[after] as number] as Stretch;
+  const half = grown.width / 2;
+  const box = (x: number, y: number, deg: number): Box => ({
+    x,
+    y,
+    w: grown.width + 60,
+    h: grown.height + 60,
+    deg,
+  });
+  let best = { x: ideal, y: 9000, rotationDeg: 3 };
+  let least = Number.POSITIVE_INFINITY;
+  for (const up of [true, false]) {
+    const deg = up ? -3 : 3;
+    const near = up
+      ? -X_HEIGHT * 0.9 * p.scale - grown.height / 2
+      : 200 * p.scale + grown.height / 2;
+    for (let dx = 0; dx <= 3000; dx += 200) {
+      for (const x of dx ? [ideal - dx, ideal + dx] : [ideal]) {
+        const over =
+          Math.max(0, (act.left ?? Number.NEGATIVE_INFINITY) + 60 - (x - half)) +
+          Math.max(0, x + half - ((act.right ?? Number.POSITIVE_INFINITY) - 60));
+        for (let k = 0; k < 160; k++) {
+          const cost = k * 45 + dx * 0.55 + over * 3;
+          if (cost >= least) break;
+          const y = near + (up ? -1 : 1) * k * 45;
+          if (!p.ground.free([box(x, y, deg)])) continue;
+          best = { x, y, rotationDeg: deg };
+          least = cost;
+          break;
+        }
+      }
+    }
+  }
+  const taken = box(best.x, best.y, best.rotationDeg);
+  p.ground.boxes.push(taken);
+  // Between where the runner waited for the part before and where it waits for the next.
+  let rest = Math.min(from + 300, (from + to) / 2);
+  let score = Number.POSITIVE_INFINITY;
+  for (let s = rest; s <= to - 300; s += 90) {
+    const at = p.course.at(s);
+    const hides = covered(standingAt(fav, p.scale, at, best.rotationDeg), [taken]);
+    const cost = Math.hypot(at.x - best.x, at.y - best.y) + (hides > 0 ? 600 + hides * 6000 : 0);
+    if (cost < score) [rest, score] = [s, cost];
+  }
+  return { ...best, rest };
 }
 
 /** The room the finish takes, and whoever stands there: `size` is how big things are drawn. */

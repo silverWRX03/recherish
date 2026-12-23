@@ -34,6 +34,7 @@ export * from './classYear.ts';
 export * from './dress.ts';
 export * from './favorite.ts';
 export * from './format.ts';
+export * from './growing.ts';
 export * from './hair.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
