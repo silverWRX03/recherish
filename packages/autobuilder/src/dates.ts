@@ -23,6 +23,16 @@ export function daysApart(from: string, to: string): number {
   return Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY);
 }
 
+/** The year of the birthday this moment is within three days of: the party is often at the weekend. */
+export function birthdayNear(birthday: string, when: string): number | undefined {
+  const day = Date.parse(when.slice(0, 10));
+  const year = Number(when.slice(0, 4));
+  return [year - 1, year, year + 1].find((y) => {
+    const then = Date.parse(`${y}-${birthday.slice(5) === '02-29' ? '03-01' : birthday.slice(5)}`);
+    return Math.abs(day - then) <= 3 * DAY;
+  });
+}
+
 /**
  * The day the story is told from: the one the lid asks for on this occasion. A birthday written before the
  * box became an anniversary or a trip stays in the box, but it isn't what these photos are sorted by.

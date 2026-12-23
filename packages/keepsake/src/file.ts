@@ -5,7 +5,7 @@
  * no photo left out of the story, no note kept private, no day and no word that only the box knows,
  * nothing that names the app (Decided #18).
  */
-import { type Bounds, type MoviePart, moviePart } from '@recherish/engine';
+import { type Bounds, type GrowingPlan, type MoviePart, moviePart } from '@recherish/engine';
 import { type Asset, type Node, type Project, parseProject } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 import {
@@ -29,6 +29,8 @@ export interface KeepsakeFile {
     bounds: Bounds | null;
     stopChapters: [string, string][];
     spelled: boolean;
+    /** The birthdays, one landing on the other. */
+    growing?: GrowingPlan;
     /** Drawn as one line by what they love: the whole plan of it, its sheets included. */
     line?: LinePlan;
   };
@@ -162,6 +164,7 @@ export function toFile(
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
+      ...(keepsake.growing ? { growing: keepsake.growing } : {}),
       ...(keepsake.line ? { line: keepsake.line } : {}),
     },
     ...(stills.length ? { stills } : {}),
@@ -209,6 +212,7 @@ export function openFile(data: unknown): Opened {
     bounds: k.bounds ?? null,
     stopChapters: new Map(k.stopChapters ?? []),
     spelled: Boolean(k.spelled),
+    ...(k.growing ? { growing: k.growing } : {}),
     ...(k.line ? { line: { ...k.line, favorites } } : {}),
   };
   const assets = new Map(keepsake.project.assets.map((a) => [a.id, a]));
