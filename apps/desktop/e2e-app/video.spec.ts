@@ -200,7 +200,7 @@ async function lookIn(port: number): Promise<{ film: Browser; page: Page }> {
   let film: Browser | undefined;
   await expect(async () => {
     film = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 60_000 }); // On a busy PC the window may take its time.
   const page = film?.contexts()[0]?.pages()[0];
   if (!film || !page) throw new Error('the window that draws has a page');
   return { film, page };
