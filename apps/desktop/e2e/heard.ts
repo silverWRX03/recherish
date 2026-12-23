@@ -141,9 +141,15 @@ export const heardSoFar = (page: Page): Promise<Ear[]> =>
 
 /**
  * Where what was heard and what the list says differ, in words. Only while the story goes steadily: not while
- * it waits or stands. As a sound begins or ends it has a moment to do so.
+ * it waits or stands. As a sound begins or ends it has a moment to do so. A `slow` browser says only now and
+ * then where a sound is, and may bring one in late.
  */
-export function faultsHeard(ears: readonly Ear[], list: readonly Heard[], duration: number) {
+export function faultsHeard(
+  ears: readonly Ear[],
+  list: readonly Heard[],
+  duration: number,
+  { slow = false } = {},
+) {
   const faults: string[] = [];
   let looked = 0;
   ears.forEach((ear, i) => {
@@ -159,15 +165,23 @@ export function faultsHeard(ears: readonly Ear[], list: readonly Heard[], durati
       const own = ear.sounds.filter((s) => s.id === h.id && s.round === ear.round);
       if (own.length > 1) say(`${h.id} is there ${own.length} times`);
       const [s] = own;
-      const loud = loudnessOf(h, at);
       if (at > h.start + 0.8 && at < h.end - 0.3) {
         if (!s || s.paused) {
           say(`${h.id} isn't playing`);
           continue;
         }
-        if (Math.abs(s.volume - loud) > 0.12) say(`${h.id} is ${s.volume}, not ${loud}`);
+        // As it is now, or was a few pictures ago. Where it is quiet anyway it may be put right, and is
+        // silent for that.
+        const loud = [0, 0.1, 0.2, 0.3].map((ago) => loudnessOf(h, at - ago));
+        const righted = Math.min(...loud) < 0.3 || (slow && at < h.start + 2);
+        if (
+          s.volume > Math.max(...loud) + 0.05 ||
+          (s.volume < Math.min(...loud) - 0.05 && !righted)
+        )
+          say(`${h.id} is ${s.volume}, not ${loud[0]}`);
         const off = s.time - (h.from + at - h.start);
-        if (Math.abs(off) > 0.3) say(`${h.id} is ${off.toFixed(2)} s from its place`);
+        if (Math.abs(off) > (slow ? 0.8 : 0.3))
+          say(`${h.id} is ${off.toFixed(2)} s from its place`);
       } else if (s && !s.paused && !s.ended && s.volume > 0.005) {
         if (at < h.start - 0.2 || at > h.end + 0.5) say(`${h.id} is heard`);
       }
