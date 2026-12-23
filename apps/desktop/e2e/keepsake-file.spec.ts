@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, ...loves } : built.theme,
+    theme: { ...built.theme, themeId: look, ...loves },
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
