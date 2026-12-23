@@ -2,6 +2,14 @@
 export { arrange, type BuildOptions, buildStory, type PileSize } from './build.ts';
 export { ageAt } from './dates.ts';
 export {
+  byFolder,
+  LONGEST_WHEN,
+  type Reading,
+  readAgain,
+  toItsPlace,
+  writeWhen,
+} from './dating.ts';
+export {
   changeLid,
   type Lid,
   leaveOut,

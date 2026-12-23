@@ -2,7 +2,7 @@
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, settle } from './helpers.ts';
+import { openStandInBox, settle, visiblePoint } from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
 async function savedBox(page: Page) {
@@ -92,6 +92,66 @@ test('turning a photo over, writing on its back, and finding it there again', as
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator(`[data-node-id="${id}"] .back-note`)).toHaveText(note);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
+test('a date written on the back takes the photo to its place', async ({ page }) => {
+  await openStandInBox(page, 60);
+  const box = await savedBox(page);
+  const undated = box?.nodes.find((n) => n.kind === 'photo' && n.groupId === 'g-unsure');
+  const id = undated?.id as string;
+  const pileOf = async () => (await savedBox(page))?.nodes.find((n) => n.id === id)?.groupId;
+  const print = page.locator(`[data-node-id="${id}"]`);
+  const pickUp = async () => {
+    const at = await visiblePoint(page, print);
+    await page.mouse.click(at.x, at.y);
+    await expect(print).toHaveClass(/print--turned/);
+  };
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const before = (await undo.getAttribute('title')) ?? '';
+
+  // Words with no date in them are kept as they are, and the photo stays where it is.
+  await pickUp();
+  const line = print.getByRole('textbox', { name: 'When was this?' });
+  await expect(line).toHaveAttribute('placeholder', 'When was this?');
+  await line.fill('ask Aunt May');
+  await page.keyboard.press('Enter');
+  await expect(print).not.toHaveClass(/print--turned/);
+  await settle(page);
+  expect(await pileOf()).toBe('g-unsure');
+
+  // A date is kept while the note is still being written; the photo goes when it leaves the hand.
+  await pickUp();
+  await expect(line).toHaveValue('ask Aunt May');
+  await line.fill('age 7');
+  await print.getByRole('textbox').nth(1).fill('First day of second grade');
+  await expect(line).toHaveValue('age 7');
+  await expect(print).toHaveClass(/print--turned/);
+  await page.keyboard.press('Escape');
+  await expect.poll(pileOf).toBe('g-age-5-9');
+  await settle(page);
+  const kept = (await savedBox(page))?.nodes.find((n) => n.id === id);
+  expect(kept && kept.kind !== 'note' && kept.back?.note).toBe('First day of second grade');
+
+  // All that was written on this back is one step.
+  await expect(undo).toHaveAttribute('title', 'Write on the back');
+  await undo.click();
+  await expect.poll(pileOf).toBe('g-unsure');
+  await expect(undo).toHaveAttribute('title', before);
+});
+
+test('a photo the camera dated shows that date, faintly, until another is written', async ({
+  page,
+}) => {
+  await openStandInBox(page, 24);
+  const box = await savedBox(page);
+  const node = box?.nodes.find((n) => n.kind === 'photo' && n.groupId?.startsWith('g-age-'));
+  const id = node?.id as string;
+  const print = page.locator(`[data-node-id="${id}"]`);
+  const at = await visiblePoint(page, print);
+  await page.mouse.click(at.x, at.y);
+  const line = print.getByRole('textbox', { name: 'When was this?' });
+  await expect(line).toHaveValue('');
+  await expect(line).toHaveAttribute('placeholder', /^[A-Z][a-z]+ \d+, 20\d\d$/);
 });
 
 test('a part takes another name, written on its card', async ({ page }) => {

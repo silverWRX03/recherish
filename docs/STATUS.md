@@ -22,8 +22,8 @@ folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV
 (PR #24 and PR #25). The TV test (Phase 0) is PR #23.
 Only 2.4, iPhone photos, is left. **Phase 2.5, the story it finds by itself and the party, was approved the same
 day** (Decided #30, `docs/phases/phase-2.5.md`) and is being built. In review: 2.5a, a name of your own on a part's
-card and room in the box's file for the rest (PR #26), and 2.5b, parts that fit a long life, a baby, a couple, a
-working life, a trip or a single day. The owner's feel check with real
+card and room in the box's file for the rest (PR #26); 2.5b, parts that fit a long life, a baby, a couple, a
+working life, a trip or a single day (PR #27); and 2.5g, "When was this?" on the back of a photo. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -53,7 +53,7 @@ photos and home movies is still to come, and can happen in the app.
 Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, each on top of the one before:
-2.5a on `phase-2.5a-getting-ready` (PR #26), 2.5b on `phase-2.5b-parts`.
+2.5a on `phase-2.5a-getting-ready` (PR #26), 2.5b on `phase-2.5b-parts` (PR #27), 2.5g on `phase-2.5g-when`.
 
 ## Waiting on the owner
 

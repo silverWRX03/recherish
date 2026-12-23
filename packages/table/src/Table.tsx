@@ -14,6 +14,7 @@ import {
 import type { Back, Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
+import { knownDate } from './days.ts';
 import { grainTexture } from './grain.ts';
 import {
   type Arrival,
@@ -96,6 +97,8 @@ export interface TableProps {
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean) => void;
   onToggleTurn?: (nodeId: string) => void;
   onBackChange?: (nodeId: string, back: Back) => void;
+  /** "When was this?", answered on the back of a photo. */
+  onWhen?: (nodeId: string, words: string) => void;
   /** The part's card whose name is being written, and what was written. */
   namingId?: string | null;
   onName?: (nodeId: string, words: string | undefined) => void;
@@ -679,6 +682,7 @@ export function Table(props: TableProps) {
               const turnedByHand = props.turned?.has(n.id) ?? false;
               const near = tilt > 0.01 ? toPicture(camera, zoom, lens, p.x, p.y).scale : 1;
               const onScreen = PRINT_LONG_EDGE * p.scale * zoom * near * dpr;
+              const asset = n.kind === 'note' ? undefined : assetInfo.get(n.assetId);
               const chapter =
                 n.kind === 'note' && n.chapterId ? chapterInfo.get(n.chapterId) : undefined;
               return (
@@ -702,6 +706,9 @@ export function Table(props: TableProps) {
                   movie={movieOf(n, turnedByHand)}
                   naming={props.namingId === n.id}
                   onBackChange={props.onBackChange}
+                  when={asset?.when?.words}
+                  known={turnedByHand && asset ? knownDate(asset) : undefined}
+                  onWhen={props.onWhen}
                   onTurn={onToggleTurn}
                   onName={props.onName}
                 />

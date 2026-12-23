@@ -73,17 +73,22 @@ export function leaveOut(project: Project, nodeId: string): Project {
  */
 export function putBack(project: Project, nodeId: string): Project {
   const node = printOf(project, nodeId);
-  if (!node || !isLeftOut(node)) return project;
+  return node && isLeftOut(node) ? sendHome(project, node) : project;
+}
+
+/** To the pile its date puts it in, wherever it was. */
+export function sendHome(project: Project, node: Print): Project {
   const home = homeFor(project, node);
+  if (home === node.groupId) return project;
   if (!home) {
     // Anywhere outside the pile will do: the builder puts it where it belongs.
     const { pinned: _was, ...loose } = node;
     return buildStory({
       ...project,
-      nodes: project.nodes.map((n) => (n.id === nodeId ? { ...loose, groupId: 'root' } : n)),
+      nodes: project.nodes.map((n) => (n.id === node.id ? { ...loose, groupId: 'root' } : n)),
     });
   }
-  return putIn(home === UNSURE ? withAside(project, UNSURE) : project, nodeId, home);
+  return putIn(home === UNSURE ? withAside(project, UNSURE) : project, node.id, home);
 }
 
 /** Into a pile, wherever there is room for it: what dropping a print on the pile's card does. */
