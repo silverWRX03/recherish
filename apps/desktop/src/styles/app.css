@@ -874,6 +874,9 @@ textarea:focus-visible {
   bottom: 70px;
   transform: translateX(-50%);
   z-index: 17;
+  /* On one line, in a narrow window too. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
 }
 .saving-next {
   display: flex;
@@ -914,6 +917,31 @@ textarea:focus-visible {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* About a video that isn't finished. The line that says it is being made stays under it. */
+.asking {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  z-index: 18;
+  width: max-content;
+}
+.app:has(.saving) .asking {
+  bottom: 122px;
+}
+/* They have just pressed the X, whatever they were looking at. */
+.asking--closing {
+  z-index: 70;
+}
+.app:has(.incoming):has(.saving) .asking--closing {
+  top: 138px;
+  bottom: auto;
+}
+/* One thing at a time, and photos coming in go first. */
+.app:has(.incoming) .asking--unfinished {
+  display: none;
 }
 
 /* Something held over the table: the room steps back, and the light waits where it will land. */

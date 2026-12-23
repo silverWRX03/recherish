@@ -99,6 +99,16 @@ export const onPC: Keeper = {
 
 /** Stops the keepsake being saved, and leaves nothing of it. */
 export const stopSavingOnPC = () => ask<void>('stop_saving');
+/**
+ * Whether a TV video of this box was begun and not finished. With `story` (`fingerprintOf`), only if it is
+ * of that very story; if not, what there is of it is let go.
+ */
+export const unfinishedVideo = (id: string, story?: string) =>
+  ask<boolean>('unfinished_video', { id, story: story ?? null });
+/** Lets go of what there is of it. */
+export const forgetVideo = (id: string) => ask<void>('forget_video', { id });
+/** They want to close although the video isn't finished. What there is of it is kept. */
+export const closeAnyway = () => ask<void>('close_anyway');
 /** Opens the keepsake folder that was saved last. A test hears which one instead. */
 export const showSaved = () => ask<string | null>('show_saved');
 

@@ -46,6 +46,33 @@ export function toVideo(keepsake: Keepsake): Video {
   };
 }
 
+/**
+ * The same letters for the same story, and only for that: a video that was broken off is gone on with only
+ * if nothing it shows has changed. Left out is what changes by itself and is never seen or heard, such as
+ * when the box was last saved. A box reads the same from the disk as it was on the table, whatever order
+ * its parts are written in.
+ */
+export async function fingerprintOf(video: Video): Promise<string> {
+  const { keepsake: file } = video;
+  const { project } = file.keepsake;
+  const { partyMode: _loop, ...told } = project;
+  const { createdAt: _made, updatedAt: _saved, ...meta } = project.meta;
+  const assets = project.assets.map(({ look: _seen, bundle: _together, ...asset }) => asset);
+  const keepsake = { ...file.keepsake, project: { ...told, meta, assets } };
+  const text = inOrder({ ...video, keepsake: { ...file, keepsake } });
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** As JSON, with every object's names in order. */
+function inOrder(what: unknown): string {
+  return JSON.stringify(what, (_, part: unknown) =>
+    part && typeof part === 'object' && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
+}
+
 /** The first picture of the video at which a movie has begun. */
 const firstOf = (movie: MovieWindow) => Math.ceil(movie.start * PICTURES_A_SECOND - 1e-6);
 

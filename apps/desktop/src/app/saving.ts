@@ -5,15 +5,32 @@
  */
 
 import keepsakePage from 'virtual:keepsake-page';
-import { toFolder, toVideo } from '@recherish/keepsake';
+import { fingerprintOf, toFolder, toVideo } from '@recherish/keepsake';
 import { type Project, together } from '@recherish/schema';
+import { SAVE_NOW } from '@recherish/table';
 import { Channel } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import { showPicture, type Told } from './fromPC.ts';
-import { ask, showSaved, stopSavingOnPC } from './onPC.ts';
-import { troubleOf } from './storage.ts';
+import { steady } from './howLong.ts';
+import { loadLetters } from './letters.ts';
+import {
+  ask,
+  closeAnyway,
+  forgetVideo,
+  showSaved,
+  stopSavingOnPC,
+  unfinishedVideo,
+} from './onPC.ts';
+import { keptOnPC, troubleOf } from './storage.ts';
 import { useApp, whileSaving } from './store.ts';
 import { storyOf } from './story.ts';
+
+declare global {
+  interface Window {
+    /** The window's X was pressed while a video is being made. False when there is nothing to ask. */
+    __recherishAskClose?: () => boolean;
+  }
+}
 
 export type SavedAs = 'folder' | 'video';
 
@@ -24,22 +41,35 @@ export interface Saving {
   boxId: string;
   done: number;
   total: number;
+  /** About how long a video still takes, once that is known (`howLong.ts`). */
+  minutes: number | null;
 }
 
-export const useSaving = create<{ now: Saving | null }>(() => ({ now: null }));
+interface Asking {
+  now: Saving | null;
+  /** The open box has a video that was begun and not finished. */
+  unfinished: boolean;
+  /** Since when they are asked whether to close although the video isn't finished. */
+  closing: number | null;
+}
+
+export const useSaving = create<Asking>(() => ({ now: null, unfinished: false, closing: null }));
 
 const set = (change: Partial<Saving>) =>
   useSaving.setState(({ now }) => (now ? { now: { ...now, ...change } } : {}));
-const letGo = () => useSaving.setState({ now: null });
+const letGo = () => useSaving.setState({ now: null, closing: null });
 const say = (words: string) => useApp.getState().setProblem(words);
 
-/** Asks where, and saves the keepsake there. */
-export function saveKeepsake(project: Project, as: SavedAs): void {
+/** Asks where, and saves the keepsake there. `again`: a video goes where it was to go the last time. */
+export function saveKeepsake(project: Project, as: SavedAs, again = false): void {
   const { now } = useSaving.getState();
   if (now && now.step !== 'saved') return;
   const boxId = project.projectId;
-  useSaving.setState({ now: { as, step: 'choosing', boxId, done: 0, total: 0 } });
-  const ended = save(project, as);
+  useSaving.setState({
+    now: { as, step: 'choosing', boxId, done: 0, total: 0, minutes: null },
+  });
+  if (as === 'video') dontAsk();
+  const ended = save(project, as, again);
   whileSaving((of) => {
     if (of && of !== boxId) return Promise.resolve();
     void stopSaving();
@@ -47,7 +77,7 @@ export function saveKeepsake(project: Project, as: SavedAs): void {
   });
 }
 
-async function save(project: Project, as: SavedAs): Promise<void> {
+async function save(project: Project, as: SavedAs, again: boolean): Promise<void> {
   try {
     const { keepsake } = storyOf(project);
     const { title, subjects } = project.meta;
@@ -58,21 +88,31 @@ async function save(project: Project, as: SavedAs): Promise<void> {
       }
       const { now } = useSaving.getState();
       if (now?.step === 'choosing') set({ step: 'saving' });
+      if (told.kind === 'left') {
+        set({ minutes: steady(now?.minutes ?? null, told.seconds) });
+        return;
+      }
       // Several are made at once, and may be told of out of turn.
       set({ done: Math.max(now?.done ?? 0, told.done), total: told.total });
     });
     // A TV shows the name of a video in small letters, often cut short: "Emma", not "For Emma".
     const name = as === 'video' ? together(subjects) : title;
     const what = { id: project.projectId, name, tell };
-    const saved =
-      as === 'video'
-        ? await ask<boolean>('make_video', { ...what, video: toVideo(keepsake) })
-        : await ask<boolean>('save_keepsake', {
-            ...what,
-            ...toFolder(keepsake, await (await fetch(keepsakePage)).text(), title),
-          });
-    if (saved) set({ step: 'saved' });
-    else letGo();
+    let saved: boolean;
+    if (as === 'video') {
+      const video = toVideo(keepsake);
+      const story = await fingerprintOf(video);
+      saved = await ask<boolean>('make_video', { ...what, story, video, again });
+    } else {
+      const page = await (await fetch(keepsakePage)).text();
+      saved = await ask<boolean>('save_keepsake', { ...what, ...toFolder(keepsake, page, title) });
+    }
+    if (!saved) letGo();
+    else {
+      set({ step: 'saved' });
+      // It was finished while they were asked.
+      useSaving.setState({ closing: null });
+    }
   } catch (err) {
     console.error(err);
     letGo();
@@ -103,8 +143,86 @@ export function doneSaving(): void {
   if (useSaving.getState().now?.step === 'saved') letGo();
 }
 
+// ---- A video that isn't finished --------------------------------------------------------------------
+
+/** Two presses of the X this near each other are one: some people press everything twice. */
+const ONE_PRESS_MS = 1000;
+
+/** "Keep going": the window stays, and the video goes on. */
+export function keepGoing(): void {
+  useSaving.setState({ closing: null });
+}
+
+/** "Close": the window closes. What there is of the video is kept for the next time. */
+export function closeAllTheSame(): void {
+  void closeAnyway().catch((err) => console.error(err));
+}
+
+/** Goes on with the video that was broken off. The story is the box as it is now. */
+export function finishVideo(): void {
+  window.dispatchEvent(new Event(SAVE_NOW));
+  const { project } = useApp.getState();
+  if (project) saveKeepsake(project, 'video', true);
+}
+
+/** They don't want it any more. */
+export function leaveVideo(): void {
+  dontAsk();
+  const { project } = useApp.getState();
+  if (project) void forgetVideo(project.projectId).catch((err) => console.error(err));
+}
+
+/** Counts up whenever what is being looked for no longer matters. */
+let looking = 0;
+
+/** Until a box is opened again. */
+function dontAsk(): void {
+  looking++;
+  useSaving.setState({ unfinished: false });
+}
+
+/** Looks once, when a box is opened, whether a video of it was broken off. The box doesn't wait for it. */
+async function lookForUnfinished(project: Project): Promise<void> {
+  const mine = looking;
+  const { projectId } = project;
+  try {
+    if (!(await unfinishedVideo(projectId))) return;
+    // A name spelled in stand-in letters would look like another story.
+    await loadLetters();
+    // Laying out the story of a large box takes a moment: the photos come first.
+    await new Promise((rested) => requestIdleCallback(rested, { timeout: 3000 }));
+    if (mine !== looking) return;
+    const story = await fingerprintOf(toVideo(storyOf(project).keepsake));
+    if (mine !== looking) return;
+    const unfinished = await unfinishedVideo(projectId, story);
+    if (mine === looking) useSaving.setState({ unfinished });
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+if (keptOnPC) {
+  useApp.subscribe(({ project }, before) => {
+    if (project?.projectId === before.project?.projectId) return;
+    dontAsk();
+    if (project) void lookForUnfinished(project);
+  });
+
+  // The window asks the page before it closes (window.rs).
+  window.__recherishAskClose = () => {
+    const { now, closing } = useSaving.getState();
+    const making = now?.as === 'video' && (now.step === 'choosing' || now.step === 'saving');
+    if (!making) return false;
+    if (closing === null) useSaving.setState({ closing: performance.now() });
+    // Asked once: they have seen it, and press the X again.
+    else if (performance.now() - closing > ONE_PRESS_MS) closeAllTheSame();
+    return true;
+  };
+}
+
 function whatWentWrong(why: ReturnType<typeof troubleOf>, as: SavedAs): string {
   if (why === 'no room') return 'There isn’t enough room there.';
+  if (why === 'pc full') return 'This PC is too full for the video.';
   if (why === 'gone') return 'A photo in the story couldn’t be found.';
   if (as === 'video') return 'The video couldn’t be made. Try again?';
   return 'The keepsake couldn’t be saved. Try again?';
