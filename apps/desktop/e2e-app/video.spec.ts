@@ -102,7 +102,7 @@ function boxOf(pc: HomePC) {
 async function measured(pc: HomePC, many: number): Promise<Loud[]> {
   const heard = () => boxOf(pc).assets.filter((a) => a.type !== 'image');
   const loud = () => heard().flatMap((a) => (a.loud ? [a.loud] : []));
-  await expect.poll(() => loud().length, { timeout: PATIENCE / 2 }).toBe(many);
+  await expect.poll(() => loud().length, { timeout: PATIENCE }).toBe(many);
   return loud();
 }
 
@@ -307,8 +307,8 @@ function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string
 }
 
 test('movies, messages and music are heard when and as loud as the list says', async ({ pc }) => {
-  // It makes two videos.
-  test.setTimeout(4 * PATIENCE);
+  // It makes two videos, and on a busy PC measuring waits until there is nothing else to do.
+  test.setTimeout(6 * PATIENCE);
   const songs = join(pc.home, '..', 'songs');
   process.env.RECHERISH_TEST_SONGS = songs;
   const app = await pc.open();
@@ -349,12 +349,10 @@ test('movies, messages and music are heard when and as loud as the list says', a
   const louder = gainOf(loudOf(said)).copy;
   expect(louder).toBeGreaterThan(8);
 
-  const sheet = { length: 40, lastNote: 36, beats: [] };
-  const both: SongSheet[] = [
-    { ...sheet, id: 'warm/porch', doors: [0, 8, 16, 24], lufs: -14 },
-    { ...sheet, id: own, doors: [0, 8, 16, 24], lufs: loudOf(own)?.lufs ?? -14, own: true },
-  ];
-  const asked = videoOf(pc, undefined, undefined, both);
+  // So short a story has one song: here their own, and one of ours in the evening below.
+  const sheet = { length: 40, lastNote: 36, doors: [0, 8, 16, 24], beats: [] };
+  const theirs: SongSheet = { ...sheet, id: own, lufs: loudOf(own)?.lufs ?? -14, own: true };
+  const asked = videoOf(pc, undefined, undefined, [theirs]);
   const { video } = asked;
   // A machine without a graphics card takes half a second for a picture.
   if (process.env.CI) video.first = Math.max(0, video.pictures - 300);
@@ -363,34 +361,31 @@ test('movies, messages and music are heard when and as loud as the list says', a
   pc.picks(place);
   const began = Date.now();
   expect(await makeVideo(again, asked)).toBe(true);
-  const { first, pictures, stands, rest } = video;
+  const { first, pictures, stands } = video;
   console.log(`${pictures + stands - first} pictures in ${(Date.now() - began) / 1000} s`);
   const made = join(place, 'Emma.mp4');
   runsEvenly(made, pictures + stands - first);
 
-  /** What each tone is to be at a moment of the story: that of every sound made of it, added up. */
-  const toneOf = ({ file }: Sounding): keyof typeof TONES => {
-    if (file.endsWith('.mp4')) return 'movie';
-    if (file.startsWith(said)) return 'message';
-    const beside = video.beside.find((b) => 'file' in b && b.file === file);
-    return beside?.kind === 'song' ? 'ours' : 'own';
-  };
-  expect(new Set(video.sounds.map(toneOf))).toEqual(new Set(Object.keys(TONES)));
-  const should = (tone: keyof typeof TONES, at: number) => {
-    let all = 0;
-    for (const s of video.sounds) {
-      if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
-      const into = at - s.start + s.from;
-      if (tone === 'message' && into % 1 >= 0.7) continue;
-      const beside = video.beside.find((b) => 'file' in b && b.file === s.file);
-      const more = beside && 'louder' in beside ? (beside.louder ?? 0) : 0;
-      all += TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);
-    }
-    return all;
-  };
-
-  /** Fifty moments from `from` to `to`, which lie `into` seconds into the video. */
-  const holds = (path: string, from: number, to: number, into: number) => {
+  /** Fifty moments of a video from `from` to `to`, which lie `into` seconds into its file. */
+  const holds = (path: string, { sounds, beside }: Video, from: number, to: number, into = 0) => {
+    const itsFile = (s: Sounding) => beside.find((b) => 'file' in b && b.file === s.file);
+    const toneOf = (s: Sounding): keyof typeof TONES => {
+      if (s.file.endsWith('.mp4')) return 'movie';
+      if (s.file.startsWith(said)) return 'message';
+      return itsFile(s)?.kind === 'song' ? 'ours' : 'own';
+    };
+    /** How loud a tone is to be then: that of every sound made of it, added up. */
+    const should = (tone: keyof typeof TONES, at: number) => {
+      let all = 0;
+      for (const s of sounds) {
+        if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
+        if (tone === 'message' && (at - s.start + s.from) % 1 >= 0.7) continue;
+        const its = itsFile(s);
+        const more = its && 'louder' in its ? (its.louder ?? 0) : 0;
+        all += TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);
+      }
+      return all;
+    };
     const ears = heardIn(path);
     const wrong: string[] = [];
     let held = 0;
@@ -412,26 +407,31 @@ test('movies, messages and music are heard when and as loud as the list says', a
     }
     expect(wrong).toEqual([]);
     expect(held).toBeGreaterThan(120);
+    return new Set(sounds.map(toneOf));
   };
-  const [begin, end] = [first / 30, (pictures + stands) / 30];
   // The last note rings on after the last picture.
   expect(stands).toBeGreaterThan(0);
-  holds(made, begin, end, 0);
+  const heard = holds(made, video, first / 30, (pictures + stands) / 30);
+  expect(heard).toEqual(new Set(['movie', 'message', 'own']));
   if (process.env.CI) return;
 
   // Round and round: in the second round just the same, and at the very end the last note isn't cut off.
-  const last = Math.max(0, pictures - 300);
-  const round = pictures - last + rest;
+  const ours: SongSheet = { ...sheet, id: 'warm/porch', lufs: -14 };
+  const evening = videoOf(pc, undefined, undefined, [ours]);
+  const story = evening.video;
+  story.first = Math.max(0, story.pictures - 300);
+  const round = story.pictures - story.first + story.rest;
   process.env.RECHERISH_TEST_HOUR = String(2 * round);
-  const evening = await pc.open();
+  const later = await pc.open();
   const name = 'Emma (about an hour)';
-  const twice = { ...asked, name, plays: 'hour' as const, video: { ...video, first: last } };
-  expect(await makeVideo(evening, twice)).toBe(true);
+  const twice = { ...evening, name, story: 'with a song of ours', plays: 'hour' as const };
+  expect(await makeVideo(later, twice)).toBe(true);
   const hour = join(place, `${name}.mp4`);
-  const rings = Math.ceil(Math.max(...video.sounds.map((s) => s.start + s.lasts)) * 30 - 0.01);
-  runsEvenly(hour, round + rings - last);
-  holds(hour, last / 30, rings / 30, 0);
-  holds(hour, last / 30, rings / 30, round / 30);
+  const rings = Math.ceil(Math.max(...story.sounds.map((s) => s.start + s.lasts)) * 30 - 0.01);
+  runsEvenly(hour, round + rings - story.first);
+  const [begin, end] = [story.first / 30, rings / 30];
+  holds(hour, story, begin, end);
+  expect(holds(hour, story, begin, end, round / 30)).toContain('ours');
 });
 
 test('every look comes out right the faster way', async ({ pc }) => {
