@@ -39,6 +39,10 @@ const LIGHT: u32 = 500_000;
 /// And up to so many thousandths.
 const SHORT: u32 = 10 * 60 * 1000;
 const ONE_PICTURE: Duration = Duration::from_secs(60);
+/// One of many in a strip, and somebody sits in front of it.
+const ONE_OF_MANY: Duration = Duration::from_secs(15);
+/// So many of them in a row that take too long, and the rest would be no better.
+const TOO_SLOW: usize = 3;
 const WHOLE_MOVIE: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Default)]
@@ -243,15 +247,7 @@ impl Pictures<'_> {
             lines: Lines::AsSaid,
             restarts: false,
         };
-        for ms in missing {
-            match self.one(&movie, ms, SMALL) {
-                Ok(name) => tell(ms, name),
-                // It may be torn just there, or be over a little sooner than it says.
-                Err(Failed::Refused(_)) => {}
-                Err(why) => return Err(why),
-            }
-        }
-        Ok(())
+        one_by_one(&missing, &mut |ms| self.one(&movie, ms, SMALL), tell)
     }
 
     /// The movie's picture at a moment, upright and in its own shape.
@@ -263,7 +259,12 @@ impl Pictures<'_> {
             let find = format!("select=gte(t\\,{at:.3}),");
             ("-skip_frame nokey -i".to_owned(), find, WHOLE_MOVIE)
         } else {
-            (format!("-ss {at:.3} -i"), String::new(), ONE_PICTURE)
+            let patience = if tall == SMALL {
+                ONE_OF_MANY
+            } else {
+                ONE_PICTURE
+            };
+            (format!("-ss {at:.3} -i"), String::new(), patience)
         };
         let mut how: Vec<OsString> = words(&skip).collect();
         how.push(file(&movie.path));
@@ -403,6 +404,28 @@ impl Pictures<'_> {
         look.borrow_mut()(true);
         made.map(drop)
     }
+}
+
+/// Makes one after the other. One that can't be had, or that hangs, doesn't keep the others from coming.
+fn one_by_one(
+    moments: &[u32],
+    make: &mut dyn FnMut(u32) -> Result<String, Failed>,
+    tell: &mut dyn FnMut(u32, String),
+) -> Result<(), Failed> {
+    let mut slow = 0;
+    for &ms in moments {
+        match make(ms) {
+            Ok(name) => {
+                slow = 0;
+                tell(ms, name);
+            }
+            // It may be torn just there, or be over a little sooner than it says.
+            Err(Failed::Refused(_)) => {}
+            Err(Failed::TooLong) if slow + 1 < TOO_SLOW => slow += 1,
+            Err(why) => return Err(why),
+        }
+    }
+    Ok(())
 }
 
 /// What the still of a movie's scene that begins at this moment is called, among the box's small copies.
@@ -657,28 +680,37 @@ mod tests {
             self.pictures(&|| false)
                 .small(moments, &mut |at, name| told.push((at, name)))
                 .unwrap();
-            let second = |(at, name): (u32, String)| (at, self.second(&name));
-            told.into_iter().map(second).collect()
+            let (moments, names): (Vec<u32>, Vec<String>) = told.into_iter().unzip();
+            moments.into_iter().zip(self.seconds(&names)).collect()
         }
 
-        fn said(&self, name: &str, how: &str) -> Vec<u8> {
-            let how = words("-pattern_type none -i")
-                .chain([file(&self.cache.join(name))])
+        /// All of them in one go: on a busy PC, starting FFmpeg for each would take minutes.
+        fn said(&self, names: &[String], how: &str) -> Vec<u8> {
+            let all: Vec<String> = names
+                .iter()
+                .map(|name| format!("file:{}", self.cache.join(name).display()))
+                .collect();
+            let how = words("-f image2pipe -c:v mjpeg -i")
+                .chain([format!("concat:{}", all.join("|")).into()])
                 .chain(words(how))
-                .chain(["pipe:1".into()]);
+                .chain(words("-fps_mode passthrough -f rawvideo pipe:1"));
             self.ffmpeg.run(how, ONE_PICTURE, &|| false).unwrap()
         }
 
-        fn second(&self, name: &str) -> u32 {
-            let light = self.said(
-                name,
-                "-vf scale=1:1:in_range=pc:out_range=tv,format=yuv420p -f rawvideo",
-            );
-            (u32::from(light[0]).saturating_sub(17)) / 5
+        fn seconds(&self, names: &[String]) -> Vec<u32> {
+            if names.is_empty() {
+                return Vec::new();
+            }
+            let how = "-vf scale=1:1:in_range=pc:out_range=tv,format=yuv420p";
+            // One dot of each: its light, and two for its color.
+            let light = self.said(names, how);
+            assert_eq!(light.len(), names.len() * 3);
+            let second = |dot: &[u8]| u32::from(dot[0]).saturating_sub(17) / 5;
+            light.chunks(3).map(second).collect()
         }
 
         fn is_shaped(&self, name: &str, width: usize, height: usize) {
-            let dots = self.said(name, "-pix_fmt gray -f rawvideo");
+            let dots = self.said(&[name.to_owned()], "-pix_fmt gray");
             assert_eq!(dots.len(), width * height, "{name}");
         }
     }
@@ -729,6 +761,26 @@ mod tests {
     }
 
     #[test]
+    fn one_that_hangs_does_not_hold_up_the_others() {
+        let strip = |slow: &[u32]| {
+            let (mut asked, mut told) = (0, Vec::new());
+            let mut make = |ms| {
+                asked += 1;
+                if slow.contains(&ms) {
+                    Err(Failed::TooLong)
+                } else {
+                    Ok(String::new())
+                }
+            };
+            let made = one_by_one(&[1, 2, 3, 4, 5, 6], &mut make, &mut |ms, _| told.push(ms));
+            (made.is_ok(), asked, told)
+        };
+        assert_eq!(strip(&[1, 2, 4, 5]), (true, 6, vec![3, 6]));
+        // A stick that was pulled out, or fell asleep for good.
+        assert_eq!(strip(&[2, 3, 4, 5, 6]), (false, 4, vec![1]));
+    }
+
+    #[test]
     fn a_disc_is_found_by_going_through_it() {
         let Some(tape) = Tape::of(12, "352x288", "a.mpg", DISC) else {
             return;
@@ -763,7 +815,8 @@ mod tests {
         sharp(&strips, &tape.pictures(&|| false), &[2500], &tell).unwrap();
         let sharp = told.into_inner().unwrap();
         assert_eq!(sharp.len(), 1);
-        assert_eq!((sharp[0].at, tape.second(&sharp[0].name)), (2500, 2));
+        assert_eq!(sharp[0].at, 2500);
+        assert_eq!(tape.seconds(&[sharp[0].name.clone()]), [2]);
         tape.is_shaped(&sharp[0].name, 960, 720);
         tape.small(&[1000]);
         let small = tape.pictures(&|| false).name(1000, SMALL);
@@ -782,7 +835,7 @@ mod tests {
             let pictures = tape.pictures(&|| false);
             let still = pictures.of_scene(&movie, 7000).unwrap();
             assert_eq!(still, tape.cache.join("a-scene-7000.jpg"));
-            assert_eq!(tape.second("a-scene-7000.jpg"), 7);
+            assert_eq!(tape.seconds(&["a-scene-7000.jpg".to_owned()]), [7]);
             // It stays when the strips make room.
             make_room(&tape.cache, 0).unwrap();
             fs::write(&tape.movie, "").unwrap();

@@ -34,8 +34,10 @@ export function bundlesOf(project: Project): Bundle[] {
   }
   if (!waiting.size) return [];
   const placed = placements(project);
+  const shows = new Map(project.nodes.map((n) => [n.id, n.kind === 'note' ? n.id : n.assetId]));
   return [...waiting].flatMap(([bundle, nodeIds]) => {
-    if (nodeIds.length < 2) return [];
+    // Two scenes of one movie are one thing that came.
+    if (new Set(nodeIds.map((id) => shows.get(id))).size < 2) return [];
     // The first as a page is read: from the top left.
     const first = nodeIds
       .map((id) => placed.get(id) as Placement)

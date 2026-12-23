@@ -140,11 +140,51 @@ test('an end is dragged, the scene plays once, and one Undo takes it back', asyn
   await expect(strip(page)).toBeVisible();
 });
 
+test('as short as it can be, a scene still has two ends to take hold of', async ({ page }) => {
+  await withTape(page);
+  const id = await chooseScene(page);
+  const { x, y } = await at(page, 0.5);
+  await page.mouse.click(x, y);
+  await expect(end(page, 'End')).toBeVisible();
+  await settle(page);
+  const lasts = async () => {
+    const p = await partOf(page, id);
+    return Math.round(((p?.endSec ?? 0) - (p?.startSec ?? 0)) * 100) / 100;
+  };
+  // Its end is brought to its start, and past it: a second is left.
+  await drag(page, 'End', 0.02);
+  await expect.poll(lasts).toBe(1);
+  await settle(page);
+  const [a, b] = [await end(page, 'Start').boundingBox(), await end(page, 'End').boundingBox()];
+  if (!a || !b) throw new Error('no ends');
+  // Neither lies on the other, and a press on the middle of each takes that one.
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 0.5);
+  for (const box of [a, b]) expect(box.width).toBeGreaterThanOrEqual(20);
+  const taken = (box: typeof a) =>
+    page.evaluate(
+      ([px, py]) =>
+        document.elementFromPoint(px, py)?.closest<HTMLElement>('[data-end]')?.dataset.end,
+      [box.x + box.width / 2, box.y + box.height / 2] as const,
+    );
+  expect(await taken(a)).toBe('start');
+  expect(await taken(b)).toBe('end');
+  const film = await page.locator('.strip-film').boundingBox();
+  const place = (px: number) => (px - (film?.x ?? 0)) / (film?.width ?? 1);
+  await drag(page, 'Start', place(a.x) - 0.1);
+  await expect.poll(lasts).toBeGreaterThan(5);
+  await button(page, 'Undo').click();
+  await expect.poll(lasts).toBe(1);
+  await settle(page);
+  await drag(page, 'End', place(b.x) + 0.1);
+  await expect.poll(lasts).toBeGreaterThan(5);
+});
+
 test('the arrows move the end that has the focus, and all of it is one step', async ({ page }) => {
   await openStandInBox(page, 12, { movies: 1 });
   const id = await chooseScene(page);
   const before = await partOf(page, id);
   await drag(page, 'End', 0.6);
+  await expect.poll(() => partOf(page, id)).toBeDefined();
   const dragged = await partOf(page, id);
   await end(page, 'Start').focus();
   const said = await end(page, 'Start').getAttribute('aria-valuetext');
@@ -184,13 +224,22 @@ test('"Sound off", and another scene of the same movie beside the first', async 
 
   await button(page, 'Another scene').click();
   await expect(page.locator('.print--video')).toHaveCount(2);
-  // The second one is in the hand now, with a strip of its own, and is heard.
+  // The second one is in the hand now, with a strip of its own. What nobody is to hear may go on in it, so
+  // it is silent too, until they say otherwise.
   const second = `${id}-2`;
-  await expect.poll(async () => (await playing(page, second))?.muted).toBe(false);
+  await expect.poll(async () => (await playing(page, second))?.muted).toBe(true);
   await expect(strip(page)).toBeVisible();
+  await expect(button(page, 'Sound off')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Sound off').click();
+  await expect.poll(async () => (await playing(page, second))?.muted).toBe(false);
+  const its = await end(page, 'End').getAttribute('aria-valuenow');
   await drag(page, 'End', 0.95);
+  await expect(end(page, 'End')).not.toHaveAttribute('aria-valuenow', its as string);
+  await expect
+    .poll(async () => Math.round((await partOf(page, second))?.endSec ?? 0))
+    .toBe(Number(await end(page, 'End').getAttribute('aria-valuenow')));
   const parts = await saved(page);
-  expect(parts).toHaveLength(2);
+  expect(parts.map((n) => n.silent ?? false)).toEqual([true, false]);
   expect(parts.find((n) => n.id === id)?.videoPart).toEqual(first);
   const other = parts.find((n) => n.id === second)?.videoPart;
   expect(other?.startSec).toBeGreaterThanOrEqual(first?.endSec ?? Number.NaN);
