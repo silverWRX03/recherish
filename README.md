@@ -88,5 +88,5 @@ change must pass.
 
 ## License
 
-[GNU General Public License v3.0 or later](LICENSE). Keepsakes you make with Recherish are yours;
-the exact wording for exported keepsakes is being settled in [`docs/decisions/`](docs/decisions/) (L1).
+[GNU General Public License v3.0 or later](LICENSE). Keepsakes you make with Recherish are yours, to
+share on any terms: [the exception for keepsakes](LICENSE-KEEPSAKES.md).

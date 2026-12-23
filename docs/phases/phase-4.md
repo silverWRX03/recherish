@@ -1,7 +1,7 @@
 # Phase 4 — Sharing a keepsake
 
-**Status:** Plan written 2026-12-22, waiting for the owner's yes. No code until then. Choices marked *Proposed* are
-what gets built on a yes; any can change after the feel check.
+**Status:** Approved by the owner 2026-12-22 (Decided #32), with yes to the license exception. Being built, milestone by
+milestone. Choices marked *Proposed* are what is built; any can change after the feel check.
 **Comes after:** Phase 2.5 (Decided #30), and before Phase 3 (music and voices).
 **Runs in:** the Windows app. The browser version, which is for development, gets no Save & Share.
 
@@ -143,7 +143,7 @@ because the app times itself and can carry on later; only the waiting differs.
 
 ## What this settles in the decision log
 
-All *Proposed*, until the owner approves the plan.
+All approved with the plan (Decided #32).
 
 | Open item | Proposed |
 |---|---|
@@ -210,6 +210,8 @@ All *Proposed*, until the owner approves the plan.
 | An installer to download, signing, updates (D1 to D3) | A plan of its own, after this. With Phase 4 done, this is the smallest version a family could use (O18) |
 
 ## Only the owner can decide
+
+Answered 2026-12-22: yes to both (Decided #32). The exception is [`LICENSE-KEEPSAKES.md`](../../LICENSE-KEEPSAKES.md).
 
 1. **Do you approve this plan?**
 2. **May keepsakes be free of our license?** (L1) The page inside every keepsake folder contains some of our code, and
