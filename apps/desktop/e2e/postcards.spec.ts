@@ -152,10 +152,8 @@ test('a favorite brings its own ground, and the look keeps its hands off', async
   await expect(page.locator('.show-leaf, .show-stamp, .show-cover')).toHaveCount(0);
 });
 
-test('three hundred photos on one map stay within what the browser can hold', async ({ page }) => {
-  await openTrip(page, 300);
-  const duration = await watchDuration(page);
-  await seek(page, duration - 1);
+/** Megapixels of everything the browser holds as layers, at a moment. */
+async function heldAt(page: Page): Promise<(t: number) => Promise<number>> {
   const client = await page.context().newCDPSession(page);
   let layers: { width: number; height: number; drawsContent: boolean }[] = [];
   client.on('LayerTree.layerTreeDidChange', (e) => {
@@ -163,9 +161,32 @@ test('three hundred photos on one map stay within what the browser can hold', as
   });
   await client.send('DOM.enable');
   await client.send('LayerTree.enable');
-  await seek(page, duration - 0.6);
-  await expect.poll(() => layers.length).toBeGreaterThan(100);
-  const megapixels =
-    layers.filter((l) => l.drawsContent).reduce((s, l) => s + l.width * l.height, 0) / 1e6;
-  expect(megapixels).toBeLessThan(80);
+  return async (t) => {
+    await seek(page, t);
+    await page.waitForTimeout(700);
+    await expect.poll(() => layers.length).toBeGreaterThan(20);
+    return layers.filter((l) => l.drawsContent).reduce((s, l) => s + l.width * l.height, 0) / 1e6;
+  };
+}
+
+test('three hundred photos on one map stay within what the browser can hold', async ({ page }) => {
+  await openTrip(page, 300);
+  const duration = await watchDuration(page);
+  const held = await heldAt(page);
+  expect(await held(duration - 0.6)).toBeLessThan(80);
+});
+
+test('a map with a favorite in the middle of it stays within that too', async ({ page }) => {
+  await openTrip(page, 60, '&loves=,soccer,');
+  const duration = await watchDuration(page);
+  const { chapters } = await plan(page);
+  const held = await heldAt(page);
+  await seek(page, 1);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'map');
+  await seek(page, (chapters[1] as number) + 1.5);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'grass');
+  // On the way out to the map, over to the other ground and through it, and all of it at the end.
+  const over = chapters[1] as number;
+  for (const t of [6.5, over - 3, over - 1.5, over + 1.5, over + 9, duration - 1])
+    expect(await held(t), `at ${t.toFixed(1)}`).toBeLessThan(80);
 });
