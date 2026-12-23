@@ -1158,7 +1158,7 @@ function openingView(
   const size = Math.min(
     picture ? 180 : 205 * grow,
     (1040 * grow) / (longest * ADVANCE[fav.titles.face]),
-    picture ? 180 : (room - 190) / lines.length,
+    picture ? 180 : (room - 235) / lines.length,
   );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
@@ -1195,7 +1195,9 @@ function openingView(
     // Beside what is there, and no wider than the picture has room for.
     const x = (430 * wide) / 1760;
     // Beside a circle or a mat they go low in the corner, clear of the line as it leaves.
-    const y = stoodOn && side > 0 ? half - low - 80 * grow - h / 2 : (room / 2 + 30) * side;
+    // Not at the very foot of it, where the tail of a "g" would touch the edge.
+    const middling = Math.min(room / 2 + 30, room - 115 - h / 2);
+    const y = stoodOn && side > 0 ? half - low - 80 * grow - h / 2 : middling * side;
     // Capitals side by side run a little narrower than the room allowed for them.
     const across = fav.titles.face === 'block' ? w * 0.87 : w;
     let left = x + 205 * grow - across / 2;

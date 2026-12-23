@@ -1,8 +1,31 @@
 import { layLine, placements } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
-import { FAVORITES, footOf } from '../src/index.ts';
-import { lay } from './lay.ts';
+import { FAVORITES, footOf, type LinePlan } from '../src/index.ts';
+import { HALF, lay, seenAt } from './lay.ts';
 import { lineBox } from './lineBox.ts';
+
+describe('the opening words', () => {
+  it.each(FAVORITES.map((f) => f.id))('are clear of the edge of the picture: %s', (id) => {
+    for (const [name, photos, birthday] of [
+      ['Emma', 12, '2008-05-12'],
+      ['Emma', 60, '2008-05-12'],
+      ['Emma', 12, null],
+    ] as const) {
+      const laid = lay(lineBox([name], photos, { favorite: id, birthday }));
+      const title = laid.line.titles.find(
+        (t) => t.kind === 'opening',
+      ) as LinePlan['titles'][number];
+      const seen = seenAt(laid, 'k-open');
+      const a = (title.rotationDeg * Math.PI) / 180;
+      // To the foot of a "g" under the last line.
+      const low = (title.lines.length * title.size) / 2 + title.size * 0.12;
+      for (const down of [-low, low]) {
+        const p = seen(title.x - Math.sin(a) * down, title.y + Math.cos(a) * down);
+        expect(Math.abs(p.y), `${id}, ${photos} photos`).toBeLessThan(HALF.y - 24);
+      }
+    }
+  });
+});
 
 /** Everyone who stands on the line, and is seen from head to foot. */
 const standing = FAVORITES.flatMap((f) => {
