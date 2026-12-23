@@ -123,10 +123,16 @@ export async function whenSaved<T>(page: Page, read: () => Promise<T>): Promise<
   }
 }
 
-/** Compares two screenshots inside the page: how many pixels changed, and by how much at most. */
+/** The browser may round a soft shade one step up or down (of 255) when it joins its layers. */
+const ROUNDING = 2;
+
+/**
+ * Compares two screenshots inside the page: how many pixels changed at all, how many by more than
+ * rounding (`apart`), and by how much at most.
+ */
 export function pixelDiff(page: Page, a: Buffer, b: Buffer) {
   return page.evaluate(
-    async ([one, two]) => {
+    async ({ one, two, rounding }) => {
       const read = async (b64: string) => {
         const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
         const bmp = await createImageBitmap(blob);
@@ -135,8 +141,9 @@ export function pixelDiff(page: Page, a: Buffer, b: Buffer) {
         ctx.drawImage(bmp, 0, 0);
         return ctx.getImageData(0, 0, bmp.width, bmp.height).data;
       };
-      const [x, y] = await Promise.all([read(one as string), read(two as string)]);
+      const [x, y] = await Promise.all([read(one), read(two)]);
       let changed = 0;
+      let apart = 0;
       let largest = 0;
       for (let i = 0; i < x.length; i += 4) {
         const d = Math.max(
@@ -145,11 +152,12 @@ export function pixelDiff(page: Page, a: Buffer, b: Buffer) {
           Math.abs((x[i + 2] as number) - (y[i + 2] as number)),
         );
         if (d > 0) changed++;
+        if (d > rounding) apart++;
         if (d > largest) largest = d;
       }
-      return { changed, largest, total: x.length / 4 };
+      return { changed, apart, largest, total: x.length / 4 };
     },
-    [a.toString('base64'), b.toString('base64')],
+    { one: a.toString('base64'), two: b.toString('base64'), rounding: ROUNDING },
   );
 }
 

@@ -172,9 +172,10 @@ for (const look of ['Celebration', 'Family Table']) {
         const where = `round ${n} at ${moment.toFixed(2)} s`;
         expect(now.state, where).toEqual(first.state);
         // The browser sharpens a few hundred dots a little differently each time it draws a photo,
-        // in one and the same round too. Nobody can see it, and nothing else may differ.
+        // in one and the same round too, and may round the soft shade along the edge one step up or down.
+        // Nobody can see either, and nothing else may differ.
         const diff = await pixelDiff(page, first.shot, now.shot);
-        expect(diff.changed / diff.total, where).toBeLessThan(0.002);
+        expect(diff.apart / diff.total, where).toBeLessThan(0.002);
         expect(diff.largest, where).toBeLessThan(40);
       }
     }
