@@ -5,7 +5,7 @@
 import { rng, smoothstep } from '@recherish/engine';
 import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
 import { big, box, show, style } from './draw.ts';
-import { canvas, paintMap, TALL } from './mapPaint.ts';
+import { canvas, paintMap, TALL, type Words } from './mapPaint.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
 import './postcards.css';
@@ -79,7 +79,21 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
 
   const unit = sheet.h / TALL;
   const share = alone(act) ? 1 : 0.55;
-  const { image, q, closer } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land, share);
+  const words = lettering(plan).map((o) => ({
+    x: (o.x - sheet.x) / unit,
+    y: (o.y - sheet.y) / unit,
+    w: o.w / unit,
+    h: o.h / unit,
+  }));
+  const { image, q, closer } = paintMap(
+    sheet.w / unit,
+    sheet.cols,
+    sheet.rows,
+    seed,
+    land,
+    words,
+    share,
+  );
   const k = unit / q;
   const shadow = canvas(120, 120, (g) => {
     g.filter = 'blur(6px)';
@@ -164,6 +178,21 @@ function looks({ plan, keepsake }: Stage): { x: number; y: number; w: number; h:
   for (const s of stops) if (s.target.kind === 'node' || s.id === plan.endStop) add(s.id, 1.7);
   if (keepsake.growing) add(keepsake.growing.stop, 1.2);
   return out;
+}
+
+/** Everything that is lettered or stamped on it: its middle, and how far it reaches to each side. */
+function lettering({ titles, stamps = [] }: LinePlan): Words[] {
+  return [
+    ...titles
+      .filter((t) => t.kind !== 'opening')
+      .map(({ x, y, size, lines, sub }) => ({
+        x,
+        y,
+        w: Math.max(...lines.map((l) => l.length)) * size * 0.48,
+        h: lines.length * size * 0.62 + (sub ? 50 : 0),
+      })),
+    ...stamps.map(({ x, y, r }) => ({ x, y, w: r, h: r })),
+  ];
 }
 
 const alone = (act: GroundSpec['act']) => act.left === null && act.right === null;

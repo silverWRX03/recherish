@@ -74,7 +74,17 @@ interface Country {
   wide: number;
   /** Where the sea ends at a height. */
   shore: (y: number) => number;
+  /** Where something is lettered, so that no town and no peak is drawn among the letters. */
+  words: readonly Words[];
   r: Rng;
+}
+
+/** Its middle, and how far it reaches to each side. */
+export interface Words {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 /**
@@ -88,6 +98,7 @@ export function paintMap(
   rows: number,
   seed: number,
   land: string,
+  words: readonly Words[],
   share = 1,
 ): Painted {
   const q = Math.min(0.55, Math.sqrt((MOST * share) / (wide * TALL)));
@@ -96,6 +107,7 @@ export function paintMap(
   // Made anew for every painting, so that each one has the same things in the same places.
   const country = (): Country => ({
     wide,
+    words,
     shore: (y) =>
       1300 +
       (slow(y / 900 + 4, 4) - 0.5) * 1100 +
@@ -414,7 +426,9 @@ function paintWater(g: G, { wide, shore, r }: Country, seed: number) {
 }
 
 /** Small roads from town to town, and the main ones with an edge to them. */
-function paintRoads(g: G, { wide, shore, r }: Country, seed: number) {
+function paintRoads(g: G, { wide, shore, words, r }: Country, seed: number) {
+  const lettered = ([x, y]: P) =>
+    words.some((o) => Math.abs(x - o.x) < o.w + 45 && Math.abs(y - o.y) < o.h + 45);
   const road = (a: P, b: P, name: string): P[] => {
     const n = bumps(rng(seed, `map:road:${name}`));
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -440,7 +454,7 @@ function paintRoads(g: G, { wide, shore, r }: Country, seed: number) {
       const from = shore(y) + 160;
       return [r.range(from, Math.max(wide - 300, from)), y];
     });
-    const room = (p: P) => Math.min(...towns.map((t) => apart(t.at, p)), 1e6);
+    const room = (p: P) => (lettered(p) ? -1 : Math.min(...towns.map((t) => apart(t.at, p)), 1e6));
     towns.push({
       at: places.reduce((a, b) => (room(b) > room(a) ? b : a)),
       size: r.next(),
@@ -485,6 +499,7 @@ function paintRoads(g: G, { wide, shore, r }: Country, seed: number) {
   for (const p of main) trace(g, p, 19, '#f6dc8e');
 
   for (const { at, size } of towns) {
+    if (lettered(at)) continue;
     g.fillStyle = '#fbf7e8';
     g.strokeStyle = INK;
     g.lineWidth = 6;
@@ -503,6 +518,7 @@ function paintRoads(g: G, { wide, shore, r }: Country, seed: number) {
   for (let i = 0; i < wide / 460; i++) {
     const x = r.range(wide * 0.66, wide - 300);
     const y = r.range(300, TALL - 300);
+    if (lettered([x, y])) continue;
     g.beginPath();
     g.moveTo(x, y - 24);
     g.lineTo(x + 21, y + 14);
