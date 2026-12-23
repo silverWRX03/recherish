@@ -1,0 +1,324 @@
+/**
+ * Evening sun through a window: its panes lie on the wall, and the tree outside moves in them. The
+ * light goes with the story. It drifts as the sun does, and each part of the life finds it lower and
+ * redder than the one before. Dust turns in the air.
+ */
+import { clamp, lerp, type Rng, rng, smoothstep } from '@recherish/engine';
+import type { Pose } from '@recherish/schema';
+import { blend, type Paint, painted, sheet } from './brush.ts';
+import { box, show, style } from './draw.ts';
+
+/** A stretch of the story that has the light to itself. */
+export interface Lit {
+  /** The view it is seen in first, and how wide that is. */
+  x: number;
+  y: number;
+  w: number;
+  /** When it begins to come, and when it has gone. */
+  from: number;
+  till: number;
+  /** The other views of that stretch, for the light to reach. */
+  also: readonly { x: number; y: number }[];
+}
+
+export interface WindowPlan {
+  lit: readonly Lit[];
+  seed: number;
+  /** The shade of the leaves on the wall. */
+  shade: string;
+  /** The panes themselves, or only sun through leaves, where there is no wall. */
+  panes: boolean;
+  /** How strong it all is, 0..1. */
+  strong: number;
+  /** When the first light comes in. */
+  opens: number;
+}
+
+const W = 780;
+const H = 650;
+/** Where the patch lies about the middle of a view, and how large it is, in shares of the view. */
+const PATCH = { x: -0.13, y: 0.03, w: 1.03 } as const;
+/** How far the light travels while a part lasts, in shares of the view. */
+const DRIFT = { x: 0.1, y: -0.075 } as const;
+/** How long a change of light takes. */
+const CHANGE = 1.5;
+
+/** The light of an hour, 0 when the sun first comes in and 1 when it is about to go. */
+const panes = (hour: number) =>
+  painted(W, H, (g) => {
+    const warm = blend('#fff1c2', '#ffc27a', hour);
+    const deep = blend('#ffe3a0', '#ff9a58', hour);
+    g.transform(1, 0.1, -0.24 - hour * 0.08, 1, 130 + hour * 26, 0);
+    const pane = (grow: number) => {
+      for (let i = 0; i < 3; i++)
+        for (let j = 0; j < 3; j++)
+          g.fillRect(50 + i * 190 - grow, 40 + j * 172 - grow, 168 + grow * 2, 150 + grow * 2);
+    };
+    // A sun is not a point: a soft edge, and inside it a harder one.
+    g.filter = 'blur(17px)';
+    g.globalAlpha = 0.42;
+    g.fillStyle = deep;
+    pane(8);
+    g.filter = 'blur(6px)';
+    g.globalAlpha = 0.86;
+    const fall = g.createLinearGradient(40, 20, 520, 600);
+    fall.addColorStop(0, warm);
+    fall.addColorStop(1, deep);
+    g.fillStyle = fall;
+    pane(0);
+  }).toDataURL('image/png');
+
+/** One bough: it droops, forks now and then, and its leaves hang every way. */
+function spray(g: Paint, r: Rng, x0: number, y0: number, turn: number, long: number, size: number) {
+  let [x, y, d] = [x0, y0, turn];
+  for (let k = 0; k < long; k++) {
+    const step = size * (0.5 + r.next() * 0.6);
+    d += (r.next() - 0.5) * 0.36 + (Math.PI * 0.62 - d) * 0.03;
+    const x1 = x + Math.cos(d) * step;
+    const y1 = y + Math.sin(d) * step;
+    g.lineWidth = Math.max(1.5, size * 0.13 * (1 - k / long));
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x1, y1);
+    g.stroke();
+    x = x1;
+    y = y1;
+    for (let m = 0; m < 1 + r.next() * 2; m++) {
+      const l = size * (0.7 + r.next() * 0.9);
+      g.save();
+      g.translate(x + (r.next() - 0.5) * size * 0.4, y + (r.next() - 0.5) * size * 0.4);
+      g.rotate(d + (r.next() - 0.5) * 2.7);
+      g.scale(1, 0.55 + r.next() * 0.5);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(l * 0.3, -l * 0.5, l * 0.85, -l * 0.36, l * 1.25, 0);
+      g.bezierCurveTo(l * 0.85, l * 0.36, l * 0.3, l * 0.5, 0, 0);
+      g.fill();
+      g.restore();
+    }
+    if (long > 8 && r.next() > 0.72)
+      spray(g, r, x, y, d + (r.next() > 0.5 ? 0.8 : -0.8), long * 0.45, size * 0.86);
+  }
+}
+
+/** Boughs in the light: the near ones sharp, the far ones soft. */
+const boughs = (seed: number, shade: string, far: boolean) =>
+  painted(W, H - 10, (g, w, h) => {
+    const r = rng(seed, 'golden-hour:leaves');
+    const lots = far
+      ? ([
+          [1, 15, 46, 0.6],
+          [1, 11, 38, 0.6],
+        ] as const)
+      : ([[2, 5, 30, 0.8]] as const);
+    for (const [n, blur, size, a] of lots) {
+      g.filter = `blur(${blur}px)`;
+      g.strokeStyle = blend(shade, shade, 0, a);
+      g.fillStyle = blend(shade, shade, 0, a);
+      for (let b = 0; b < n; b++)
+        spray(
+          g,
+          r,
+          w * (0.93 - r.next() * 0.2),
+          h * (0.02 + b * 0.3 + r.next() * 0.1),
+          Math.PI * (0.78 + r.next() * 0.16),
+          11,
+          size,
+        );
+    }
+    // Nothing may end in a straight edge.
+    g.filter = 'none';
+    g.globalCompositeOperation = 'destination-in';
+    for (const [x1, y1] of [
+      [w, 0],
+      [0, h],
+    ] as const) {
+      const s = g.createLinearGradient(0, 0, x1, y1);
+      for (const [k, v] of [
+        [0, 0],
+        [0.14, 1],
+        [0.86, 1],
+        [1, 0],
+      ] as const)
+        s.addColorStop(k, `rgba(0,0,0,${v})`);
+      g.fillStyle = s;
+      g.fillRect(0, 0, w, h);
+    }
+  }).toDataURL('image/png');
+
+interface Patch {
+  lit: Lit;
+  x: number;
+  y: number;
+  /** World units to a pixel of the pictures. */
+  k: number;
+  hour: number;
+  e: { e: HTMLElement; far: number; much: number; dx: number; dy: number; over: boolean }[];
+}
+
+export class WindowLight {
+  private readonly plan: WindowPlan;
+  private readonly patches: Patch[] = [];
+
+  constructor(plan: WindowPlan, under: HTMLElement, over: HTMLElement) {
+    this.plan = plan;
+    const far = boughs(3, plan.shade, true);
+    const near = [boughs(11, plan.shade, false), boughs(21, plan.shade, false)];
+    const lights = new Map<number, string>();
+    plan.lit.forEach((lit, n) => {
+      const hour = plan.lit.length > 1 ? n / (plan.lit.length - 1) : 0;
+      const tone = Math.round(hour * 4) / 4;
+      if (plan.panes && !lights.has(tone)) lights.set(tone, panes(tone));
+      const w = lit.w * PATCH.w;
+      const cell = { w: w * 1.2, h: (w * 1.15 * H) / W };
+      const taken = new Set<string>();
+      for (const v of [lit, ...lit.also]) {
+        // A window every so often along the wall, wherever a part goes further than one reaches.
+        const i = Math.round((v.x - lit.x) / cell.w);
+        const j = Math.round((v.y - lit.y) / cell.h);
+        if (taken.has(`${i},${j}`)) continue;
+        taken.add(`${i},${j}`);
+        const k = w / W;
+        const x = lit.x + i * cell.w + PATCH.x * lit.w - w / 2;
+        const y = lit.y + j * cell.h + PATCH.y * lit.w - (k * H) / 2;
+        const leaves = near[(n + i + 64) % 2] as string;
+        const add = (
+          image: string,
+          depth: number,
+          much: number,
+          dx: number,
+          dy: number,
+          top = false,
+        ) => {
+          const e = sheet(top ? over : under, 'show-sunlight', image, W, H);
+          return { e, far: depth, much, dx: dx * w, dy: dy * w, over: top };
+        };
+        this.patches.push({
+          lit,
+          x,
+          y,
+          k,
+          hour,
+          e: [
+            ...(plan.panes ? [add(lights.get(tone) as string, 0, 1, 0, 0)] : []),
+            add(far, 1, 0.95, -0.08, 0.05),
+            add(leaves, 2, 0.95, 0.02, 0.01),
+            // The same leaves again, faintly, over the photos on the wall.
+            add(leaves, 2, 0.26, 0.02, 0.01, true),
+          ],
+        });
+      }
+    });
+  }
+
+  /** `gone` is how far the sun has set, `resting` how close a photo is held up to the eye. */
+  draw(t: number, camera: Pose, gone: number, resting: number): void {
+    const { strong, opens } = this.plan;
+    const come = smoothstep(opens, opens + 2.6, t);
+    for (const p of this.patches) {
+      const { lit } = p;
+      const first = lit === this.plan.lit[0];
+      const last = lit === this.plan.lit[this.plan.lit.length - 1];
+      const here =
+        (first ? 1 : smoothstep(lit.from - CHANGE / 2, lit.from + CHANGE / 2, t)) *
+        (last ? 1 : 1 - smoothstep(lit.till - CHANGE / 2, lit.till + CHANGE / 2, t));
+      const a = here * come * (1 - gone) * lerp(0.95, 0.78, p.hour) * strong;
+      const reach = 1200 / camera.zoom + p.k * W * 0.7;
+      const seen =
+        a > 0.002 &&
+        Math.abs(camera.x - p.x - (p.k * W) / 2) < reach &&
+        Math.abs(camera.y - p.y - (p.k * H) / 2) < reach;
+      // Never faster than the sun seems to go, however short the part.
+      const k = (t - (lit.from + lit.till) / 2) / Math.max(22, lit.till - lit.from);
+      const x = p.x + clamp(k, -0.8, 0.8) * DRIFT.x * lit.w;
+      const y =
+        p.y + clamp(k, -0.8, 0.8) * DRIFT.y * lit.w + (first ? (1 - come) * 0.15 * lit.w : 0);
+      for (const q of p.e) {
+        const much = a * q.much * (q.over ? 1 - resting : 1);
+        show(q.e, seen && much > 0.002);
+        if (!seen || much <= 0.002) continue;
+        const w = q.far
+          ? Math.sin(t * (0.45 + q.far * 0.17) + q.far * 2) + 0.5 * Math.sin(t * 1.37 + q.far)
+          : 0;
+        const sway = 0.0074 * lit.w;
+        style(
+          q.e,
+          'transform',
+          `translate(${(x + q.dx + w * sway).toFixed(1)}px,${(y + q.dy + w * sway * 0.47).toFixed(1)}px) scale(${p.k.toFixed(4)}) rotate(${(w * 0.7).toFixed(3)}deg)`,
+        );
+        style(q.e, 'opacity', much.toFixed(3));
+      }
+    }
+  }
+}
+
+const MOTES = 44;
+
+/** Dust in the light: what is near drifts past faster than what is far. In a picture 1920 by 1080. */
+export class Dust {
+  private readonly motes: {
+    e: HTMLElement;
+    x: number;
+    y: number;
+    size: number;
+    speed: number;
+    phase: number;
+    pulse: number;
+    near: number;
+  }[];
+
+  constructor(parent: HTMLElement, seed: number, color = '#ffe9b0') {
+    const image = painted(64, 64, (g) => {
+      const s = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      s.addColorStop(0, blend(color, '#ffffff', 0.55, 0.98));
+      s.addColorStop(0.28, blend(color, color, 0, 0.62));
+      s.addColorStop(0.62, blend(color, color, 0, 0.16));
+      s.addColorStop(1, blend(color, color, 0, 0));
+      g.fillStyle = s;
+      g.fillRect(0, 0, 64, 64);
+    }).toDataURL('image/png');
+    const r = rng(seed, 'golden-hour:dust');
+    this.motes = Array.from({ length: MOTES }, () => {
+      const near = r.next() ** 2.6;
+      const e = box('show-big', parent, {
+        width: '64px',
+        height: '64px',
+        background: `url(${image}) 0 0/64px 64px`,
+      });
+      return {
+        e,
+        x: r.next(),
+        y: r.next(),
+        size: 9 + near * 62,
+        speed: 0.004 + r.next() * 0.01,
+        phase: r.next() * 7,
+        pulse: 0.3 + r.next() * 0.8,
+        near,
+      };
+    });
+  }
+
+  draw(t: number, camera: Pose, much: number): void {
+    for (const m of this.motes) {
+      // Around the whole picture and back in at the other side, a little way outside it.
+      const wide = 2100;
+      const high = 1500;
+      const px = camera.x * (0.02 + m.near * 0.1);
+      const py = camera.y * (0.02 + m.near * 0.1);
+      const x = wrapped(m.x * wide + t * m.speed * 1300 - px, wide) - 90;
+      const y = wrapped(m.y * high - t * m.speed * 1100 - py, high) - 210;
+      const a = (0.24 + 0.5 * Math.sin(t * m.pulse + m.phase) ** 2) * much * (1 - m.near * 0.45);
+      show(m.e, a > 0.004);
+      if (a <= 0.004) continue;
+      const s = m.size / 64;
+      style(
+        m.e,
+        'transform',
+        `translate(${(x - m.size / 2).toFixed(1)}px,${(y - m.size / 2).toFixed(1)}px) scale(${s.toFixed(3)})`,
+      );
+      style(m.e, 'opacity', a.toFixed(3));
+    }
+  }
+}
+
+const wrapped = (v: number, n: number) => ((v % n) + n) % n;
