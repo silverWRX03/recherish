@@ -1,7 +1,7 @@
 # Phase 2 — Recherish on the PC
 
-**Status:** plan written 2026-12-21, approved by the owner 2026-12-22 (Decided #29). Being built, milestone by
-milestone. Nothing is published until the owner says so.
+**Status:** plan written 2026-12-21, approved by the owner 2026-12-22 (Decided #29). Built and
+merged but for 2.4 (iPhone photos), which waits for sample files. Nothing is published until the owner says so.
 **Checked 2026-12-21** against the running app, the code and Tauri's installer. Changed: where the cache
 lives (S2), choosing where boxes live (S3), photos with no real date ("Adding from the PC"), and who
 brings the music ("Not in Phase 2").

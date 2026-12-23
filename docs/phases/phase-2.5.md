@@ -1,7 +1,7 @@
 # Phase 2.5 — The story it finds by itself, and the party
 
-**Status:** Approved by the owner 2026-12-22 (Decided #30), with yes to all three questions at the end. Being built,
-milestone by milestone. Choices marked *Proposed* are what is built; any can change after the feel check.
+**Status:** Approved by the owner 2026-12-22 (Decided #30), with yes to all three questions at the end. Built,
+and merged the same day (PR #26 to #33). Choices marked *Proposed* are what is built; any can change after the feel check.
 **Comes after:** Phase 2 (`phase-2.md`). Nothing here waits for its milestone 2.4 (iPhone photos).
 **Runs in:** the Windows app. The browser version gets everything except the TV parts of "Keep playing".
 **A note on names:** Phase 2 has a milestone called 2.5 ("Every home movie"). The milestones here have
