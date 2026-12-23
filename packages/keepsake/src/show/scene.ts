@@ -648,7 +648,7 @@ export class Scene {
           strokes
             .filter((s) => s.color.length <= 7 && !s.dash)
             .map((s) => ({
-              e: svg('path', { fill: paintOf(s.color, s.texture) }),
+              e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
               offset: s.offset * w,
               r: (s.width * w) / 2,
             })),
