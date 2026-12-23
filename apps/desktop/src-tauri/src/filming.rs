@@ -222,7 +222,7 @@ pub async fn make_video(
 }
 
 fn work_of(app: &AppHandle, id: BoxId) -> Answer<Work> {
-    let (_, cache) = app.state::<Boxes>().library().where_kept(id)?;
+    let cache = app.state::<Boxes>().library().cache_of(id)?;
     Ok(Work::of(&cache))
 }
 

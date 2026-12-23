@@ -362,6 +362,12 @@ impl Library {
         Ok((originals_in(&home.folder)?, home.cache))
     }
 
+    /// Where what the app makes for a box goes, such as its small copies. It may not be made yet, and nor may
+    /// anything have been put in the box.
+    pub fn cache_of(&self, id: BoxId) -> Result<PathBuf> {
+        Ok(self.place_of(id)?.cache)
+    }
+
     /// Begins copying a photo or movie into a box, for a caller that has it in pieces.
     pub fn begin_original(&self, id: BoxId) -> Result<Incoming> {
         let home = self.place_of(id)?;

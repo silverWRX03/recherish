@@ -414,6 +414,8 @@ test('stopped it goes on where it was, and a story that has changed begins anew'
   await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
   pc.pressesX();
   await expect(slip(app, CLOSING)).toBeVisible();
+  // Two presses within a second are one: some people press everything twice.
+  await app.waitForTimeout(1500);
   pc.pressesX();
   await pc.ended();
   expect(there.has(0)).toBe(true);
