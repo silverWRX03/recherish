@@ -1,5 +1,13 @@
+import type { Cubic } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
-import { asHandwritten, type LinePlan, penName, shortName, writeWord } from '../src/index.ts';
+import {
+  asHandwritten,
+  type LinePlan,
+  type PenLetter,
+  penName,
+  shortName,
+  writeWord,
+} from '../src/index.ts';
 import { HALF, lay, seenAt } from './lay.ts';
 import { lineBox } from './lineBox.ts';
 
@@ -102,6 +110,79 @@ describe('a capital P', () => {
     const right = Math.max(...ends.map((q) => q.x));
     const low = ends.filter((q) => q.y > -20 && q.x > right * 0.35);
     expect(low).toEqual([]);
+  });
+});
+
+describe('letters beside each other', () => {
+  /** Points along some of a word's curves, and along the marks that belong to them. */
+  const along = (start: readonly [number, number], curves: readonly Cubic[]) => {
+    const out: { x: number; y: number }[] = [];
+    let [x, y] = start;
+    for (const [ax, ay, bx, by, ex, ey] of curves) {
+      for (let i = 0; i < 12; i++) {
+        const [u, v] = [i / 12, 1 - i / 12];
+        out.push({
+          x: v ** 3 * x + 3 * v * v * u * ax + 3 * v * u * u * bx + u ** 3 * ex,
+          y: v ** 3 * y + 3 * v * v * u * ay + 3 * v * u * u * by + u ** 3 * ey,
+        });
+      }
+      [x, y] = [ex, ey];
+    }
+    return [...out, { x, y }];
+  };
+  const nearest = (a: { x: number; y: number }[], b: { x: number; y: number }[]) =>
+    Math.min(...a.flatMap((p) => b.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+  const written = (text: string) => {
+    const word = writeWord(text, 100);
+    if (!word) throw new Error(`${text} can be written`);
+    return word;
+  };
+
+  it('leaves the dot of an i free after every capital, as in William and Victor', () => {
+    for (const capital of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      const word = written(`${capital}i`);
+      const dot = word.marks[word.marks.length - 1] as (typeof word.marks)[number];
+      const free = nearest(along(dot.start, dot.curves), along(word.start, word.curves));
+      expect(free, `${capital}i`).toBeGreaterThan(30);
+    }
+  });
+
+  it('stands a tall letter clear of the arm before it, as in Ella and Flora', () => {
+    for (const pair of ['El', 'Eb', 'Et', 'Ek', 'Fl', 'Th']) {
+      const word = written(pair);
+      const [first, second] = word.letters as [PenLetter, PenLetter];
+      const arms = [
+        ...along(word.start, word.curves.slice(first.from, first.to)),
+        ...word.marks
+          .filter((m) => m.after <= first.to + 1)
+          .flatMap((m) => along(m.start, m.curves)),
+      ].filter((p) => p.y < -150);
+      const own = word.curves.slice(second.from, second.to + 1);
+      const before = word.curves[second.from - 1] as Cubic;
+      const tall = along([before[4], before[5]], own).filter((p) => p.y < -150);
+      expect(nearest(arms, tall), pair).toBeGreaterThan(8);
+    }
+  });
+
+  it('writes an ampersand in one stroke, with two bowls and an arm', () => {
+    const word = written('&');
+    expect(word.marks).toEqual([]);
+    const line = along(word.start, word.curves);
+    // It crosses itself between the bowls: that is what is seen of it from afar.
+    const waist = line.filter((p) => p.y < -80 && p.y > -160).map((p) => p.x);
+    const head = line.filter((p) => p.y < -160).map((p) => p.x);
+    const wide = (xs: number[]) => Math.max(...xs) - Math.min(...xs);
+    expect(wide(head)).toBeGreaterThan(55);
+    expect(wide(line.filter((p) => p.y > -80 && p.x < 140).map((p) => p.x))).toBeGreaterThan(110);
+    expect(waist.length).toBeGreaterThan(0);
+  });
+
+  it('puts a full stop on the line, not under it', () => {
+    const word = written('Jr.');
+    const dot = word.marks[word.marks.length - 1] as (typeof word.marks)[number];
+    const ys = along(dot.start, dot.curves).map((p) => p.y);
+    expect(Math.max(...ys)).toBeLessThan(6);
+    expect(Math.min(...ys)).toBeLessThan(-12);
   });
 });
 
