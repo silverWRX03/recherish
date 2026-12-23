@@ -25,14 +25,18 @@ const IN_SIGHT: &str = "RECHERISH_TEST_WINDOW_IN_SIGHT";
 /// Where Edge keeps its own things during a test, passed on for the same reason.
 const EDGE_KEEPS: &str = "WEBVIEW2_USER_DATA_FOLDER";
 
-/// What Tauri always tells Edge. Telling it anything more replaces these, so they are said again.
-const AS_ALWAYS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+/// What Tauri always tells Edge, and that a movie may be heard before anyone has pressed anything (O13):
+/// after a night's sleep a keepsake that keeps playing goes on by itself. Telling Edge anything at all
+/// replaces what Tauri says, so both are said here.
+const AS_ALWAYS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --autoplay-policy=no-user-gesture-required";
 /// Edge stops drawing a window nobody can see. The tests need it to go on.
 const DRAW_ANYWAY: &str = "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --autoplay-policy=no-user-gesture-required \
      --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
 
-/// Watch asks for the whole screen, and Tauri would give it the nearest one. A test has to do without:
-/// the story then plays in the window, as it does whenever the screen isn't given.
+/// The page itself never asks for the whole screen in the app (`showing.rs` fills it). If it did, Tauri
+/// would give it the nearest one, and a test would be seen.
 const NO_WHOLE_SCREEN: &str =
     "Element.prototype.requestFullscreen = () => Promise.reject(new Error('out of sight'));";
 
@@ -57,10 +61,15 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         return Err(tauri::Error::WindowNotFound);
     };
     let mut config = config.clone();
+    // Only for whoever works on the app: a parent who bumps F5 mustn't load the page again, and lose
+    // their place in the story, or print it.
+    config.browser_accelerator_keys = cfg!(debug_assertions);
     if !out_of_sight() {
-        config.additional_browser_args = driven(AS_ALWAYS, IN_SIGHT);
+        let driven = driven(AS_ALWAYS, IN_SIGHT);
+        let test = driven.is_some();
+        config.additional_browser_args = driven.or_else(|| Some(AS_ALWAYS.into()));
         let mut window = WebviewWindowBuilder::from_config(app, &config)?;
-        if config.additional_browser_args.is_some() {
+        if test {
             window = kept_apart(window);
         }
         window.build()?;
@@ -91,15 +100,19 @@ fn kept_apart(window: Builder<'_>) -> Builder<'_> {
     }
 }
 
+/// Where the screen furthest to the right ends.
+pub fn beyond_every_screen(window: &WebviewWindow) -> tauri::Result<i32> {
+    let screens = window.available_monitors()?;
+    let ends = screens
+        .iter()
+        .map(|m| m.position().x.saturating_add_unsigned(m.size().width));
+    Ok(ends.max().unwrap_or(0))
+}
+
 /// Shows the window to the right of every screen there is, or not at all. It is moved while still
 /// hidden, and by Windows itself: Tauri lets Windows choose when a place is on no screen.
 fn show_out_of_sight(window: &WebviewWindow) -> tauri::Result<()> {
-    let edge = window
-        .available_monitors()?
-        .iter()
-        .map(|m| m.position().x.saturating_add_unsigned(m.size().width))
-        .max()
-        .unwrap_or(0);
+    let edge = beyond_every_screen(window)?;
     let hwnd = window.hwnd()?.0.cast();
     let keep = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
     // SAFETY: the window was made just now, on this thread, and is still open.

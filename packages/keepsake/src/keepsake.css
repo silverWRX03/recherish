@@ -45,6 +45,23 @@
   inset: 0;
   background: #1c120a;
 }
+.player--keeping {
+  user-select: none;
+}
+/* Nobody is at the PC: not even the pointer is left lying on the story. */
+.player--alone {
+  cursor: none;
+}
+.player--keeping:not(.player--alone) .table--watch {
+  cursor: default;
+}
+/* Between two rounds the light goes down, and comes up on the opening. */
+.player-dark {
+  position: absolute;
+  inset: 0;
+  background: #140c06;
+  pointer-events: none;
+}
 .player-chrome {
   position: absolute;
   left: 0;
@@ -69,13 +86,58 @@
   font-size: 16px;
   font-weight: 600;
   color: #fbf6ee;
-  background: rgba(30, 20, 12, 0.55);
+  background: rgba(30, 20, 12, 0.66);
   cursor: pointer;
 }
 .player-button:hover {
-  background: rgba(30, 20, 12, 0.72);
+  background: rgba(30, 20, 12, 0.82);
 }
 .player-button:focus-visible {
   outline: 2px solid #b85d3b;
   outline-offset: 2px;
+}
+
+/* On the TV the buttons are read from across the room, and many TVs cut off the edge of the picture. */
+.player.player--keeping .player-chrome {
+  bottom: 5vh;
+  gap: 0.6vw;
+  padding: 0 3.5vw;
+}
+.player--keeping .player-button {
+  padding: 0.75em 1.5em;
+  font-size: clamp(16px, 2.3vh, 44px);
+}
+/* While Esc is held: a ring that fills up in the time it takes. */
+.player-hold {
+  pointer-events: none;
+  transition-duration: 0.5s;
+}
+.player-hold.player-chrome--on {
+  pointer-events: none;
+  transition-duration: 0.12s;
+}
+.player-hold .player-button {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding-left: 1em;
+  cursor: inherit;
+}
+.player-hold svg {
+  width: 1.35em;
+  height: 1.35em;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: rgba(251, 246, 238, 0.28);
+  stroke-width: 3;
+}
+.player-ring {
+  stroke: #fbf6ee;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.4s ease-out;
+}
+.player-hold--held .player-ring {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--hold) linear;
 }

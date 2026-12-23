@@ -1,9 +1,11 @@
-import { holdForMovie } from '@recherish/engine';
-import type { Light, MovieFile, OnMovieElement } from '@recherish/table';
+import { REST, roundAt } from '@recherish/engine';
+import type { Light, MovieFile } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
-import { useAwake } from './useAwake.ts';
+import { type StayAwake, useAwake } from './useAwake.ts';
+import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
+import { useMovies, useQuietEnds } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
 
 export interface PlayerProps {
@@ -22,15 +24,24 @@ export interface PlayerProps {
   autoplay?: boolean;
   /** In the app: back to the table. A keepsake folder has nowhere to go back to. */
   close?: { label: string; onClose: () => void };
+  /** Offers "Keep playing": round and round all evening, on the TV if there is one. */
+  keepPlaying?: KeepPlaying;
+  /** The app's own way to keep the PC awake. Without it the browser is asked. */
+  stayAwake?: StayAwake;
   /** Extra class names for the player's root. */
   className?: string;
   /** Hands the clock out, for the app's own browser tests. */
   onPlayback?: (playback: Playback) => void;
 }
 
+const NOBODY = { idleSeconds: 60, takeScreen: () => undefined };
+
 /**
  * The keepsake player: Watch in the app, and the page the keepsake folder opens. The keepsake fills
  * the screen; a few plain buttons show when the pointer moves, while paused, and at the end.
+ *
+ * When it keeps playing, the same clock runs on past the end and `roundAt` says which moment of the
+ * story is shown (`useKeepPlaying.ts` has the rest of that evening).
  */
 export function Player({
   played,
@@ -41,31 +52,28 @@ export function Player({
   mediaVersion,
   autoplay = true,
   close,
+  keepPlaying,
+  stayAwake,
   className,
   onPlayback,
 }: PlayerProps) {
-  // The home movies being shown, by print. The clock waits for one whose part is on (V3).
-  const movies = useRef(new Map<string, { el: HTMLVideoElement; startSec: number }>());
-  const onMovieElement: OnMovieElement = useCallback((nodeId, el, startSec) => {
-    if (el) movies.current.set(nodeId, { el, startSec });
-    else movies.current.delete(nodeId);
-  }, []);
-  const holdAt = useCallback(
-    (from: number, to: number) =>
-      holdForMovie(played.timeline.movies, from, to, (nodeId, time) => {
-        const movie = movies.current.get(nodeId);
-        return movie !== undefined && movieWaits(movie.el, time - movie.startSec);
-      }),
-    [played.timeline],
-  );
-
-  const playback = usePlayback(played.timeline.duration, autoplay, holdAt);
-  const { t, playing, waiting, ended, toggle, restart } = playback;
+  const { timeline } = played;
+  const [keeping, setKeeping] = useState(false);
+  const movies = useMovies(timeline, keeping, movieFor);
+  const playback = usePlayback(timeline.duration, autoplay, movies.holdAt, keeping);
+  const { t, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } = playback;
+  const { round, at, dark } = keeping
+    ? roundAt(timeline.duration, t)
+    : { round: 0, at: t, dark: 0 };
   const [chromeVisible, setChromeVisible] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onClose = close?.onClose;
+  // With the window out of sight the clock stands still, and a movie would talk on by itself.
+  const hidden = useHidden();
+  const running = playing && !(keeping && hidden);
 
-  useAwake(playing);
+  useQuietEnds(movies.shown, timeline, keeping, at);
+  useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
   const showChrome = useCallback(() => {
@@ -76,6 +84,7 @@ export function Player({
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
   useEffect(() => {
+    if (keeping) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose?.();
       if (e.key === ' ') {
@@ -87,57 +96,129 @@ export function Player({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, showChrome, toggle, restart, ended]);
+  }, [keeping, onClose, showChrome, toggle, restart, ended]);
 
+  const keepOn = () => {
+    keepPlaying?.takeScreen();
+    setKeeping(true);
+    setChromeVisible(false);
+    // From the end, the light goes down on the last picture at once; from anywhere else it plays on.
+    if (ended) playFrom(timeline.duration + REST.still);
+    else play();
+  };
+  const stop = () => {
+    setKeeping(false);
+    // Where there is a table to go back to, that happens now; a page stands on its opening again.
+    seek(0);
+    keepPlaying?.onStop();
+  };
+  const { holding } = useKeepPlaying(keeping, playing, keepPlaying ?? NOBODY, {
+    play,
+    pause,
+    stop,
+  });
+
+  const chromeOn = keeping ? !playing && !holding : chromeVisible || ended || !playing;
+  const root = [
+    'player',
+    className,
+    keeping ? 'player--keeping' : '',
+    keeping && playing ? 'player--alone' : '',
+  ];
   return (
     <div
-      className={`player ${className ?? ''}`}
-      onPointerMove={showChrome}
+      className={root.filter(Boolean).join(' ')}
+      onPointerMove={keeping ? undefined : showChrome}
       data-t={t.toFixed(3)}
-      data-duration={played.timeline.duration.toFixed(3)}
+      data-round={keeping ? round : undefined}
+      data-duration={timeline.duration.toFixed(3)}
       data-waiting={waiting ? 'true' : undefined}
     >
       <KeepsakeView
         played={played}
-        t={t}
-        running={playing}
+        t={at}
+        running={running}
         light={light}
         srcFor={srcFor}
-        movieFor={movieFor}
+        movieFor={movies.movieIn(round)}
         onMovieFail={onMovieFail}
-        onMovieElement={onMovieElement}
+        onMovieElement={movies.onMovieElement}
         mediaVersion={mediaVersion}
       />
-      <div
-        className={`player-chrome ${chromeVisible || ended || !playing ? 'player-chrome--on' : ''}`}
-      >
-        {close ? (
-          <button type="button" className="player-button" onClick={close.onClose}>
-            {close.label}
-          </button>
-        ) : null}
-        {ended ? (
-          <button type="button" className="player-button" onClick={restart}>
-            Watch again
-          </button>
-        ) : (
-          <button type="button" className="player-button" onClick={toggle}>
-            {playing ? 'Pause' : 'Play'}
-          </button>
-        )}
-      </div>
+      {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
+      {keeping ? (
+        <>
+          <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>
+            {/* Out of reach of a bumped key while nothing is asked of anybody. */}
+            <button type="button" className="player-button" inert={!chromeOn} onClick={stop}>
+              Stop
+            </button>
+            <button type="button" className="player-button" inert={!chromeOn} onClick={play}>
+              Play
+            </button>
+          </div>
+          <HoldToStop holding={holding} lingers={playing} />
+        </>
+      ) : (
+        <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>
+          {close ? (
+            <button type="button" className="player-button" onClick={close.onClose}>
+              {close.label}
+            </button>
+          ) : null}
+          {ended ? (
+            <button type="button" className="player-button" onClick={restart}>
+              Watch again
+            </button>
+          ) : (
+            <button type="button" className="player-button" onClick={toggle}>
+              {playing ? 'Pause' : 'Play'}
+            </button>
+          )}
+          {/* A keepsake just opened from its folder asks one thing only: Play. */}
+          {keepPlaying && t > 0 ? (
+            <button type="button" className="player-button" onClick={keepOn}>
+              Keep playing
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
 
+/** After no more than a tap on Esc the words stay this long, to be read. */
+const READ_MS = 1500;
+
 /**
- * Whether a movie due to play isn't ready yet: its file still on its way, still loading, or still
- * finding its moment. A movie that can't play at all, or is at its very end, is not waited for.
- * `time` is in the file.
+ * While Esc is held: that it is working, and how long there is still to go. Paused it goes as soon as Esc
+ * is let go of: the buttons come back in its place.
  */
-function movieWaits(el: HTMLVideoElement, time: number): boolean {
-  if (el.error) return false;
-  const end = el.duration;
-  if (Number.isFinite(end) && (el.ended || time >= end - 0.1)) return false;
-  return el.seeking || el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+function HoldToStop({ holding, lingers }: { holding: boolean; lingers: boolean }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (holding || !lingers) {
+      setShown(holding);
+      return;
+    }
+    const id = setTimeout(() => setShown(false), READ_MS);
+    return () => clearTimeout(id);
+  }, [holding, lingers]);
+  const on = shown ? 'player-chrome--on' : '';
+  const held = holding ? 'player-hold--held' : '';
+  return (
+    <div
+      className={`player-chrome player-hold ${on} ${held}`}
+      aria-hidden={!shown}
+      style={{ ['--hold' as string]: `${HOLD_ESC_SEC}s` }}
+    >
+      <div className="player-button">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.5" />
+          <circle cx="10" cy="10" r="7.5" pathLength="1" className="player-ring" />
+        </svg>
+        Hold to stop
+      </div>
+    </div>
+  );
 }
