@@ -13,7 +13,7 @@ import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keeps
 import { type Asset, type Loud, parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
-import { BEEP, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
+import { BEEP, brokenOff, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
 
 // GitHub's machines have no graphics card, and take ten times as long for a picture. A PC that has more to do than
@@ -676,6 +676,29 @@ test('stopped it goes on where it was, and a story that has changed begins anew'
   await pc.ended();
   expect(there.has(0)).toBe(true);
   expect(files(place)).toEqual([]);
+});
+
+test('a movie that broke off is told of, also when the video is finished later', async ({ pc }) => {
+  test.skip(Boolean(process.env.CI), 'the whole story would take ten minutes there');
+  pieceOf(60);
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(
+    app,
+    pc.puts('Pictures', [...madeUpPhotos(1), brokenOff('VID_20090704_150000.mp4')]),
+  );
+  await expect(prints(app)).toHaveCount(2, { timeout: 90_000 });
+  await added(app);
+  pc.picks(join(pc.home, '..'));
+  const there = unfinished(pc, videoOf(pc).id);
+  await presses(app);
+  await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
+  await button(app, 'Stop').click();
+  await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
+
+  await presses(app);
+  const words = 'Saved. One movie went along as a photo.';
+  await expect(line(app)).toContainText(words, { timeout: PATIENCE / 2 });
 });
 
 const freePort = () =>

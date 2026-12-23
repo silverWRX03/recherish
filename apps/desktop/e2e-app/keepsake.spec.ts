@@ -23,7 +23,7 @@ import { type Asset, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
-import { ffmpeg, film, tape } from './films.ts';
+import { brokenOff, ffmpeg, film, tape } from './films.ts';
 import { madeUpPhotos, manyBigPhotos, onlyTheWindowOpens, phonePhoto, scan } from './photos.ts';
 
 test.describe.configure({ timeout: 240_000 });
@@ -379,6 +379,7 @@ test('a movie that is all but a song goes along as its still', async ({ pc }) =>
   const stick = stickIn(pc);
   await saves(app);
   await isSaved(app);
+  await expect(app.locator('.saving')).not.toContainText('photo');
   await pc.close();
 
   const folder = join(stick, 'For Emma');
@@ -389,6 +390,20 @@ test('a movie that is all but a song goes along as its still', async ({ pc }) =>
   const { movies } = inside(readFileSync(join(folder, 'For Emma.html'), 'utf8')).played.timeline;
   expect(movies).toHaveLength(1);
   await playedByAGuest(join(folder, 'For Emma.html'), names, movies);
+});
+
+test('a movie that broke off goes along as a photo, and they are told', async ({ pc }) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  const movie = brokenOff('VID_20160704_150000.mp4');
+  await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(4), movie]));
+  await expect(prints(app)).toHaveCount(5, { timeout: 60_000 });
+  await added(app);
+  const stick = stickIn(pc);
+  await saves(app);
+  await isSaved(app);
+  await expect(app.locator('.saving')).toContainText('One movie went along as a photo.');
+  expect(files(join(stick, 'For Emma'), 'media')).toHaveLength(4 + 2);
 });
 
 test('a program that reads the files as they come only makes it wait', async ({ pc }) => {
