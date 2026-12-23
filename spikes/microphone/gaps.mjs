@@ -1,0 +1,100 @@
+/**
+ * Whether every bit of what the microphone hears reaches the page, by several ways at once. The microphone is
+ * Edge's pretend one, fed with a noise that is nowhere the same, so each moment that arrives says where in the
+ * file it is from. Most telling on a PC that is busy with other things.
+ *
+ *   node spikes/microphone/gaps.mjs <noise below 2,500 Hz.wav> [seconds]
+ */
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { jumpsIn, THIN, thinOf } from './jumps.mjs';
+
+const noise = resolve(process.argv[2]);
+const seconds = Number(process.argv[3] ?? 55);
+const browser = await chromium.launch({
+  channel: 'msedge',
+  headless: true,
+  args: [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${noise}%noloop`,
+    '--mute-audio',
+  ],
+});
+const page = await browser.newPage();
+await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<p>here' }));
+await page.goto('http://localhost:5207/');
+const got = await page.evaluate(
+  async ({ seconds, thin }) => {
+    const plain = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const audio = { channelCount: 1, ...plain, noiseSuppression: true };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio });
+    const [track] = stream.getAudioTracks();
+    const file = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const worklet = file(`registerProcessor('takes', class extends AudioWorkletProcessor {
+      process([input]) {
+        if (input[0]) this.port.postMessage(input[0].slice());
+        return true;
+      }
+    });`);
+    const reads = `async (track, say) => {
+      const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 500 }).readable.getReader();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        const piece = new Float32Array(value.numberOfFrames);
+        value.copyTo(piece, { planeIndex: 0, format: 'f32-planar' });
+        say({ piece, rate: value.sampleRate });
+        value.close();
+      }
+    }`;
+    const ways = {};
+    for (const [name, how] of [
+      ['worklet, no speakers', { sinkId: { type: 'none' } }],
+      ['worklet, no speakers, half a second', { sinkId: { type: 'none' }, latencyHint: 0.5 }],
+      ['worklet, speakers', {}],
+      ['worklet, speakers, roomy', { latencyHint: 'playback' }],
+    ]) {
+      const context = new AudioContext({ sampleRate: 48000, ...how });
+      await context.audioWorklet.addModule(worklet);
+      const takes = new AudioWorkletNode(context, 'takes', { numberOfOutputs: 0 });
+      const way = { pieces: [], rate: 48000, wait: context.baseLatency };
+      takes.port.onmessage = ({ data }) => way.pieces.push(data);
+      context.createMediaStreamSource(stream).connect(takes);
+      ways[name] = way;
+    }
+    const here = { pieces: [], rate: 0, wait: 0 };
+    ways['the track itself'] = here;
+    // biome-ignore lint/security/noGlobalEval: the same few lines here and in the worker below.
+    void eval(reads)(track.clone(), ({ piece, rate }) => {
+      here.pieces.push(piece);
+      here.rate = rate;
+    });
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    const said = {};
+    for (const [name, { pieces, rate, wait }] of Object.entries(ways)) {
+      const all = new Float32Array(await new Blob(pieces).arrayBuffer());
+      const few = Array.from({ length: Math.floor((all.length * thin) / rate) }, (_, i) => {
+        const at = (i * rate) / thin;
+        const a = Math.floor(at);
+        return Math.round((all[a] + ((all[a + 1] ?? 0) - all[a]) * (at - a)) * 9999);
+      });
+      said[name] = { rate, wait, few, lasts: all.length / rate };
+    }
+    return said;
+  },
+  { seconds, thin: THIN },
+);
+await browser.close();
+
+const file = thinOf(noise);
+for (const [name, { rate, wait, few, lasts }] of Object.entries(got)) {
+  const jumps = jumpsIn(few, file);
+  const lost = jumps.reduce((sum, [, ms]) => sum + ms, 0);
+  console.log(
+    `${name}: ${lasts.toFixed(2)} s at ${rate}, waits ${wait.toFixed(3)} s, ${jumps.length} jumps, ${lost.toFixed(0)} ms lost  ${jumps
+      .slice(0, 10)
+      .map(([at, ms]) => `${at.toFixed(1)}s:${ms.toFixed(0)}`)
+      .join(' ')}`,
+  );
+}

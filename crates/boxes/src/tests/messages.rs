@@ -173,7 +173,8 @@ fn a_box_can_be_thrown_away_once_the_voice_is_let_go() {
 /// What a power cut can leave: the WAV says what is good, and more or less of it is there.
 #[test]
 fn a_wav_that_was_broken_off_is_believed() {
-    let cases: [(&str, fn(&mut Vec<u8>), Option<Vec<u8>>); 6] = [
+    type Break = fn(&mut Vec<u8>);
+    let cases: [(&str, Break, Option<Vec<u8>>); 6] = [
         ("as it was", |_| {}, Some(spoken(0..4))),
         (
             "more behind it, never said to be good",
