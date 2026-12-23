@@ -4,10 +4,17 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  WITHOUT_CARD,
+  watchDuration,
+} from './helpers.ts';
 
-// Without the graphics card, which may round a dot differently each time it draws (same-moment.spec.ts).
-test.use({ launchOptions: { args: ['--use-angle=d3d11-warp'] } });
+test.use(WITHOUT_CARD);
 
 type Which = keyof typeof MADE_UP;
 

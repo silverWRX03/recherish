@@ -4,7 +4,17 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  WITHOUT_CARD,
+  watchDuration,
+} from './helpers.ts';
+
+test.use(WITHOUT_CARD);
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 

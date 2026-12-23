@@ -123,6 +123,13 @@ export async function whenSaved<T>(page: Page, read: () => Promise<T>): Promise<
   }
 }
 
+/**
+ * For tests in which not one dot may differ: `test.use(WITHOUT_CARD)`. The page is the same each time, but a
+ * graphics card may round a few dots one step (of 255) up or down each time it lays tilted, half-clear layers
+ * over each other. Windows' own drawing doesn't: docs/measurements/same-moment.md.
+ */
+export const WITHOUT_CARD = { launchOptions: { args: ['--use-angle=d3d11-warp'] } };
+
 /** The browser may round a soft shade one step up or down (of 255) when it joins its layers. */
 const ROUNDING = 2;
 

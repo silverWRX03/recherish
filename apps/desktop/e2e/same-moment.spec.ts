@@ -1,17 +1,21 @@
 /**
  * Watch is a pure function of time: the same moment always looks the same, to the pixel, however
  * you got there. That is what lets the TV video (Phase 4) match what the family saw on screen.
- *
- * Drawn without the graphics card. The page is the same each time, but a card may round a few dots one step
- * (of 255) up or down each time it lays tilted, half-clear layers over each other, as in the pile of
- * birthdays: docs/measurements/same-moment.md. Windows' own drawing doesn't, so here not one dot may differ.
  */
 
 import { expect, test } from '@playwright/test';
 import { rng } from '@recherish/engine';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  WITHOUT_CARD,
+  watchDuration,
+} from './helpers.ts';
 
-test.use({ launchOptions: { args: ['--use-angle=d3d11-warp'] } });
+test.use(WITHOUT_CARD);
 
 for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
   test(`the same moment looks the same, to the pixel: ${look}`, async ({ page }) => {

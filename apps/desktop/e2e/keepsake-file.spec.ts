@@ -13,6 +13,9 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
+import { WITHOUT_CARD } from './helpers.ts';
+
+test.use(WITHOUT_CARD);
 
 const PLAYER = fileURLToPath(
   new URL('../../../packages/keepsake/dist/keepsake.html', import.meta.url),

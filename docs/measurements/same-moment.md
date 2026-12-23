@@ -11,6 +11,8 @@ pixel" began to fail here, and never on GitHub, once a story had its birthdays i
   of 1.3 million went one step (of 255) up or down from one picture to the next. Nobody can see it.
 - **Windows' own drawing never does.** So the test runs there, and still allows not one dot. It passed ten times in a
   row, in Celebration, Family Table and Remembrance.
+  The looks' own tests that compare to the dot run there too (`WITHOUT_CARD` in
+  `apps/desktop/e2e/helpers.ts`).
 
 ## With the card and without
 

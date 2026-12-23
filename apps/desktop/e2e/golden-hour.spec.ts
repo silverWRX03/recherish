@@ -3,7 +3,17 @@
  * story, a thread for each of the two goes along it, and at the end their names glow in the dusk.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, frameState, pixelDiff, seek, settle, surfaceText } from './helpers.ts';
+import {
+  BANNED,
+  frameState,
+  pixelDiff,
+  seek,
+  settle,
+  surfaceText,
+  WITHOUT_CARD,
+} from './helpers.ts';
+
+test.use(WITHOUT_CARD);
 
 /** A made-up life on the table (apps/desktop/src/dev/standInLives.ts), and Watch on its first moment. */
 async function watchLife(page: Page, asked: string, photos: number, pick?: string) {

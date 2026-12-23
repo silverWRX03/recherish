@@ -1,6 +1,8 @@
 /** The look Postcards: a road map that unfolds, a marker driven over it, and what the box knows of its days. */
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, pixelDiff, seek, surfaceText, watchDuration } from './helpers.ts';
+import { BANNED, pixelDiff, seek, surfaceText, WITHOUT_CARD, watchDuration } from './helpers.ts';
+
+test.use(WITHOUT_CARD);
 
 /** Opens the made-up family trip: ten days in June, in the look a trip begins with. */
 async function openTrip(page: Page, photos: number, asked = ''): Promise<string[]> {
