@@ -10,6 +10,8 @@ export interface KeepsakeViewProps {
   played: Played;
   /** The moment to show, in seconds. */
   t: number;
+  /** How far a round has closed at its end, 0..1: the picture goes dark, or the look closes it its own way. */
+  dark?: number;
   /** The clock is running: a home movie whose part is on plays, with its sound. */
   running?: boolean;
   light: Light;
@@ -28,8 +30,19 @@ export interface KeepsakeViewProps {
 
 /** One moment of the keepsake, drawn from seekTo(t) alone (invariant 1). */
 export function KeepsakeView(props: KeepsakeViewProps) {
-  return props.played.keepsake.line ? <LineShow {...props} /> : <TableShow {...props} />;
+  const { dark = 0, played } = props;
+  if (closesItself(played.keepsake)) return <LineShow {...props} />;
+  return (
+    <>
+      {played.keepsake.line ? <LineShow {...props} /> : <TableShow {...props} />}
+      {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
+    </>
+  );
 }
+
+/** Whether the look has something of its own between two rounds, instead of the dark. */
+const closesItself = ({ line, theme }: Played['keepsake']): boolean =>
+  line !== undefined && theme.motion.ending === 'lights-down';
 
 /** The keepsake as its look lays it out, on the table's own drawing. */
 function TableShow({

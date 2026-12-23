@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, ...loves } : built.theme,
+    theme: { ...built.theme, themeId: look, ...loves },
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -236,23 +236,31 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     // It waits on the opening for someone to press Play.
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
     await expect(page.getByRole('button', { name: /table/i })).toHaveCount(0);
-    // The paper or the wood is painted on the page itself, with no worker to help.
-    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(1, { timeout: 30_000 });
+    // The paper or the wood is painted on the page itself, with no worker to help. A look with a line has its own ground.
+    const table = look === 'family-table' || look === 'remembrance';
+    await expect(page.locator('.show')).toHaveCount(table ? 0 : 1);
+    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(table ? 1 : 0, {
+      timeout: 30_000,
+    });
     // Every photo comes from beside the page.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
-          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
-        }),
-      )
-      .toBe(true);
+    const photos = () =>
+      expect
+        .poll(() =>
+          page.evaluate(() => {
+            const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
+            return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+          }),
+        )
+        .toBe(true);
+    if (table) await photos();
 
     await page.keyboard.press(' ');
     await expect
       .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
-      .toBeGreaterThan(1);
+      .toBeGreaterThan(table ? 1 : 5);
     await page.keyboard.press(' ');
+    // A look with a line opens on its words: its first photos have only come down by now.
+    if (!table) await photos();
     await page.mouse.move(5, 5);
     await page.waitForTimeout(3000);
     // Paused, the picture holds still to the pixel.
@@ -263,6 +271,32 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Party plays from the PC itself, foil and all', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'party');
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.keepsake')).toHaveAttribute('data-look', 'party');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(7);
+  await page.keyboard.press(' ');
+  expect(await page.locator('.show-foil-part').count()).toBeGreaterThan(0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
   const errors: string[] = [];

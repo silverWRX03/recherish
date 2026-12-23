@@ -1,0 +1,22 @@
+{
+  "format": 0,
+  "id": "party",
+  "name": "Party",
+  "version": "1",
+  "description": "Huge sheets of bright paper, one for each part of the life, in hard light: a foil balloon blows itself up into the name, photos pop in on the beat, and at the end the lights go down and the balloons fall.",
+  "suits": ["graduation", "birthday"],
+  "license": { "name": "CC0-1.0", "credits": [] },
+  "world": { "surface": "paper", "lean": 10, "grain": 0.3, "confetti": true, "light": "bright" },
+  "layout": { "kind": "spreads", "rows": 4, "pickedScale": 2.05, "tiltDeg": 3.2 },
+  "prints": { "corners": "black" },
+  "titles": { "style": "lettered" },
+  "opening": { "name": true, "years": true },
+  "motion": {
+    "hold": 1.15,
+    "flight": 0.9,
+    "between": "cut",
+    "beat": 0.5,
+    "chapterTurn": "race",
+    "ending": "lights-down"
+  }
+}
