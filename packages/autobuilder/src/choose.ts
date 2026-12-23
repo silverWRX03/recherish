@@ -48,14 +48,19 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
     prints.filter((p) => asked(p.node) || playing.has(p.node.id)),
   );
   const counts = shares(
-    parts.map(({ pile, prints }, i) => ({
-      prints: prints.length,
-      wants: Math.max(
-        Math.min(prints.length, FEWEST),
-        Math.round(prints.length * pile.rate),
-        (always[i] as Placed[]).length,
-      ),
-    })),
+    parts.map(({ pile, prints }, i) => {
+      const least = (always[i] as Placed[]).length;
+      return {
+        prints: prints.length,
+        room: prints.filter((p) => !isMovie(p) || playing.has(p.node.id)).length,
+        least,
+        wants: Math.max(
+          Math.min(prints.length, FEWEST),
+          Math.round(prints.length * pile.rate),
+          least,
+        ),
+      };
+    }),
   );
   return new Map(
     parts.map(({ pile, prints }, i) => {
@@ -90,32 +95,76 @@ export function tells(n: Node): boolean {
 
 // ---- How many --------------------------------------------------------------------------------------
 
+interface Share {
+  prints: number;
+  /** Those that can have a stop: every photo, and the movies that play. */
+  room: number;
+  /** Those that have one whatever the others have. */
+  least: number;
+  wants: number;
+}
+
 /** The stops shared out: by how full a part is, but half of them evenly, so a quiet year has its place. */
-function shares(parts: readonly { prints: number; wants: number }[]): number[] {
-  const total = parts.reduce((n, p) => n + p.wants, 0);
-  const all = parts.reduce((n, p) => n + p.prints, 0);
-  if (total <= HOLDS) {
-    const more = Math.max(1, leastFor(all) / total);
-    return parts.map((p) => Math.min(p.prints, Math.round(p.wants * more)));
-  }
-  const most = parts.length > 2 ? MOST : 1;
-  const counts = parts.map((p) => Math.min(p.wants, FEWEST));
+function shares(parts: readonly Share[]): number[] {
+  const total = sum(parts.map((p) => p.wants));
+  const all = sum(parts.map((p) => p.prints));
   const weight = parts.map((p) => (1 / parts.length + p.prints / all) / 2);
-  // One at a time, to whichever is furthest behind its share.
-  for (let given = counts.reduce((a, b) => a + b, 0); given < HOLDS; given++) {
+  const most = parts.length > 2 ? MOST : 1;
+  if (total <= HOLDS) {
+    const whole = Math.max(total, leastFor(all));
+    const counts = parts.map((p) => Math.min(p.room, Math.round((p.wants * whole) / total)));
+    const room = parts.map((p) => p.room);
+    return level(parts, give(counts, whole, weight, room), weight, most);
+  }
+  const counts = parts.map((p) => Math.min(p.wants, FEWEST));
+  const room = parts.map((p) => Math.min(p.wants, Math.floor(HOLDS * most)));
+  return level(parts, give(counts, HOLDS, weight, room), weight, most);
+}
+
+/** More of them until there are `whole`, one at a time, to whichever is furthest behind its share. */
+function give(
+  counts: readonly number[],
+  whole: number,
+  weight: readonly number[],
+  room: readonly number[],
+): number[] {
+  const out = [...counts];
+  for (let given = sum(out); given < whole; given++) {
     let next = -1;
     let behind = Number.NEGATIVE_INFINITY;
-    for (const [i, p] of parts.entries()) {
-      const has = counts[i] as number;
-      if (has >= p.wants || has >= HOLDS * most) continue;
-      const by = (weight[i] as number) * HOLDS - has;
-      if (by > behind) [next, behind] = [i, by];
+    for (const [i, has] of out.entries()) {
+      const by = (weight[i] as number) * whole - has;
+      if (has < (room[i] as number) && by > behind) [next, behind] = [i, by];
     }
     if (next < 0) break;
-    counts[next] = (counts[next] as number) + 1;
+    out[next] = (out[next] as number) + 1;
   }
-  return counts;
+  return out;
 }
+
+/**
+ * Where one part has more than its most of the stops there turned out to be, the ones over go to the other
+ * parts, as long as those have photos for them. The story stays as long as it was.
+ */
+function level(
+  parts: readonly Share[],
+  shared: readonly number[],
+  weight: readonly number[],
+  most: number,
+): number[] {
+  const counts = shared.map((n, i) => Math.max(n, (parts[i] as Share).least));
+  const whole = sum(counts);
+  const top = Math.ceil(whole * most);
+  const fair = counts.map((n, i) => Math.min(n, Math.max(top, (parts[i] as Share).least)));
+  const room = parts.map((p, i) => Math.max(fair[i] as number, Math.min(p.room, top)));
+  const given = give(fair, whole, weight, room);
+  // With nobody to give them to, the fullest part keeps them.
+  const left = whole - sum(given);
+  const fullest = counts.indexOf(Math.max(...counts));
+  return given.map((n, i) => (i === fullest ? n + left : n));
+}
+
+const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
 /** The movies that play: the ones asked for, and others spread evenly through all there are. */
 function moviesOf(parts: readonly (readonly Placed[])[], how: Choosing): Set<string> {

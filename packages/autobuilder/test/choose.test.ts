@@ -69,6 +69,18 @@ describe('how many stops', () => {
     expect(count(pick([pile('a', 2, '2008-01-01', 5)]))).toEqual([2]);
   });
 
+  it('no part takes over a smaller box either, as long as the others have photos to show', () => {
+    const got = count(
+      pick([
+        pile('a', 200, '2008-01-01', 5),
+        pile('b', 25, '2013-01-01', 5),
+        pile('c', 25, '2018-01-01', 4),
+      ]),
+    );
+    expect(sum(got)).toBe(38);
+    expect(got[0]).toBeLessThanOrEqual(Math.ceil(38 * 0.45));
+  });
+
   it('everything written on or picked has its moment, even past sixty', () => {
     const many = pile('a', 90, '2008-01-01', 5, { back: note });
     expect(count(pick([many, pile('b', 100, '2013-01-01', 5)]))[0]).toBe(90);
