@@ -1,5 +1,6 @@
 /** The torn edge of an old print: the paper's own color, a little past its straight edge all round. */
 import { rng } from '@recherish/engine';
+import { painted } from './brush.ts';
 
 /** One side's length and the corner's, in the photo's own units. */
 const SIDE = 380;
@@ -40,4 +41,38 @@ export function deckled(paper: string): string {
   const image = `url("data:image/svg+xml,${encodeURIComponent(picture)}")`;
   made.set(paper, image);
   return image;
+}
+
+let pin = '';
+
+/**
+ * A brass pin and its long shadow, 40 by 32 in the photo's own units. Painted once, as a picture: three
+ * hundred drawings of it coming into sight together stop the show for a quarter of a second.
+ */
+export function brassPin(): string {
+  if (pin) return pin;
+  const fine = 5;
+  const c = painted(40 * fine, 32 * fine, (g) => {
+    g.scale(fine, fine);
+    g.save();
+    g.filter = `blur(${1.5 * fine}px)`;
+    g.strokeStyle = 'rgba(84,32,26,.62)';
+    g.lineWidth = 5.4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(9, 9);
+    g.lineTo(27, 21);
+    g.stroke();
+    g.restore();
+    const brass = g.createRadialGradient(5.9, 5.2, 0, 5.9, 5.2, 7.5);
+    brass.addColorStop(0, '#fffbe0');
+    brass.addColorStop(0.36, '#f0c25e');
+    brass.addColorStop(1, '#855016');
+    g.fillStyle = brass;
+    g.beginPath();
+    g.arc(7, 7, 5.7, 0, Math.PI * 2);
+    g.fill();
+  });
+  pin = `url("${c.toDataURL('image/png')}")`;
+  return pin;
 }

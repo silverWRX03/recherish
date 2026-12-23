@@ -16,7 +16,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
-import { deckled } from './edges.ts';
+import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
@@ -154,6 +154,13 @@ export function LineShow({
   const frame = seekTo(timeline, t);
   const { camera } = frame;
   const zoom = camera.zoom * fit;
+  const pin = useMemo(
+    () =>
+      plan.favorites.some((q) => q.prints.frame === 'pinned')
+        ? { ['--pin' as string]: brassPin() }
+        : undefined,
+    [plan],
+  );
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
   const act = frame.runner?.act ?? 0;
@@ -272,7 +279,7 @@ export function LineShow({
         }}
       >
         <div ref={under} />
-        <div className="show-prints">
+        <div className="show-prints" style={pin}>
           {resting > 0.01 && (
             <div
               className="show-dim"
