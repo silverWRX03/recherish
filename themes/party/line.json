@@ -43,7 +43,7 @@
     "color": "#fff3e0",
     "accent": "#fff3e0",
     "shadow": "#00000000",
-    "parts": [["#fff3e0", "#5c1020"], ["#ffc53a", "#fff3e0"], ["#d8261c", "#5a2a00"]],
+    "parts": [["#fff3e0", "#120004"], ["#ffc53a", "#fff3e0"], ["#d8261c", "#5a2a00"]],
     "enters": "lines",
     "size": 2.4,
     "beside": true

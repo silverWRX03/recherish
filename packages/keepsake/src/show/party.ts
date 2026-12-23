@@ -24,6 +24,7 @@ import {
   type Drawn,
   type GroundBuild,
   type OpeningBuild,
+  partOver,
   type SceneBuild,
   type Stage,
   stretchAt,
@@ -224,9 +225,6 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   const id = [...chapters].sort((a, b) => a.order - b.order)[chapter]?.id;
   const pose = poseAt(stage, `k-${id}`);
   if (!pose || stage.plan.quiet) return NOTHING;
-  const next = stage.timeline.chapterTimes
-    .filter((v) => Number.isFinite(v) && v > at + 0.01)
-    .sort((a, b) => a - b)[0];
   const beat = stage.keepsake.theme.motion.beat ?? 0.5;
   // On the ground, so that they never hang in front of the name.
   const it = new Bunch(
@@ -234,7 +232,7 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
     {
       ...seenFrom(stage, pose),
       at,
-      until: leaves(stage, Math.min(next ?? stage.endAt, stage.endAt)),
+      until: partOver(stage, at),
     },
     colorsOn(stage, stretchAt(stage.stretches, pose.x)),
     takenOnGround(stage),
@@ -244,14 +242,6 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   );
   return { draw: ({ t }) => it.draw(t) };
 };
-
-/** When the camera sets off on the flight that gets there at `at`. */
-function leaves(stage: Stage, at: number): number {
-  const move = stage.timeline.segments.find(
-    (s) => s.kind !== 'hold' && Math.abs(s.start + s.dur - at) < 0.01,
-  );
-  return move ? move.start : at;
-}
 
 // ---- The lights go down ----------------------------------------------------------------------------
 

@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, ...loves } : built.theme,
+    theme: { ...built.theme, themeId: look, ...loves },
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -263,6 +263,32 @@ for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']
     expect(errors).toEqual([]);
   });
 }
+
+test('Party plays from the PC itself, foil and all', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'party');
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.keepsake')).toHaveAttribute('data-look', 'party');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(7);
+  await page.keyboard.press(' ');
+  expect(await page.locator('.show-foil-part').count()).toBeGreaterThan(0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
   const errors: string[] = [];
