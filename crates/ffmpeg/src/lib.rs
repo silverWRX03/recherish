@@ -6,6 +6,7 @@
 //! [`file`] writes them, so that none can be taken for an instruction.
 
 mod job;
+mod loud;
 mod movie;
 mod record;
 mod run;
@@ -15,6 +16,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use loud::{Loud, in_both_ears, louder_by};
 use movie::Combs;
 pub use movie::{Lines, Movie};
 pub use record::{Picture, Rate, Record, Sound};
@@ -52,10 +54,34 @@ impl Ffmpeg {
         patience: Duration,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Vec<u8>, Failed> {
-        // Never a question, never a file written over, and only what went wrong is said.
-        let first = ["-nostdin", "-hide_banner", "-v", "error", "-n"];
-        let all = first.into_iter().map(OsString::from).chain(how);
-        run::run(&self.folder.join("ffmpeg.exe"), all, patience, stopped)
+        run::run(
+            &self.folder.join("ffmpeg.exe"),
+            quietly(how),
+            patience,
+            stopped,
+        )
+    }
+
+    /// The same for something it says a great deal about: each line is heard as it comes, and none is kept.
+    pub fn run_and_hear(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+        hear: &mut (dyn FnMut(&str) + Send),
+    ) -> Result<(), Failed> {
+        let mut half = Vec::new();
+        let program = self.folder.join("ffmpeg.exe");
+        run::run_and_take(&program, quietly(how), patience, stopped, &mut |bit| {
+            half.extend_from_slice(bit);
+            let Some(end) = half.iter().rposition(|&b| b == b'\n') else {
+                return;
+            };
+            String::from_utf8_lossy(&half[..end])
+                .lines()
+                .for_each(&mut *hear);
+            half.drain(..=end);
+        })
     }
 
     /// Starts FFmpeg on something it is to be fed through `pipe:0`.
@@ -273,6 +299,12 @@ impl Ffmpeg {
         };
         self.run(how, patience, stopped).map(drop)
     }
+}
+
+/// Never a question, never a file written over, and only what went wrong is said.
+fn quietly(how: impl IntoIterator<Item = OsString>) -> impl Iterator<Item = OsString> {
+    let first = ["-nostdin", "-hide_banner", "-v", "error", "-n"];
+    first.into_iter().map(OsString::from).chain(how)
 }
 
 /// Our own words to it, split at the spaces.
