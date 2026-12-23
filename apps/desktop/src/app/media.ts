@@ -47,6 +47,12 @@ const holds = (file: MovieCopy, part: MoviePart) =>
 /** What an original is called in the box. */
 const fileOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
 
+/** By how many dB its copy is louder, when it is far too quiet. */
+function louderOf(asset: Asset): { louder?: number } {
+  const { copy } = gainOf(asset.loud);
+  return copy > 0 ? { louder: copy } : {};
+}
+
 declare global {
   interface Window {
     __recherishMedia?: MediaCache;
@@ -89,7 +95,15 @@ export class MediaCache {
 
   /** The box as it is now, and how long a movie plays in its look. */
   setProject(project: Project, partSec: number) {
-    for (const a of project.assets) this.assets.set(a.id, a);
+    for (const a of project.assets) {
+      const before = this.assets.get(a.id);
+      this.assets.set(a.id, a);
+      // Now that it is known how quiet it is, another copy plays.
+      if (before && before !== a && louderOf(before).louder !== louderOf(a).louder) {
+        this.movies.delete(a.id);
+        this.sounds.delete(a.id);
+      }
+    }
     if (this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec) return;
     this.scenesOf = { nodes: project.nodes, partSec };
     this.scenes.clear();
@@ -218,8 +232,7 @@ export class MediaCache {
     try {
       const asset = this.assets.get(source);
       if (asset) {
-        const { copy } = gainOf(asset.loud);
-        const what = { name: fileOf(asset), ...(copy > 0 ? { louder: copy } : {}) };
+        const what = { name: fileOf(asset), ...louderOf(asset) };
         this.sounds.set(source, await sound(this.boxId, what, anyway));
       } else this.sounds.set(source, anyway ? null : songAddress(source));
     } catch (err) {
@@ -248,7 +261,7 @@ export class MediaCache {
 
   private partOf({ assetId, part }: Scene): PartOfMovie | null {
     const asset = this.assets.get(assetId);
-    return asset ? { name: fileOf(asset), ...part } : null;
+    return asset ? { name: fileOf(asset), ...part, ...louderOf(asset) } : null;
   }
 
   /** Development only: hold movies back, or let them through (browser tests). */

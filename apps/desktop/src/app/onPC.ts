@@ -35,7 +35,10 @@ const inThousandths = (part: PartOfMovie) => ({
   name: part.name,
   from: Math.floor(part.startSec * 1000),
   to: Math.ceil(part.endSec * 1000),
+  louder: part.louder,
 });
+
+type ToPlay = { kind: 'original' | 'small'; name: string };
 
 export const onPC: Keeper = {
   async list() {
@@ -72,7 +75,6 @@ export const onPC: Keeper = {
   },
   async movie(id, part, anyway) {
     const shown = inThousandths(part);
-    type ToPlay = { kind: 'original' | 'small'; name: string };
     const file = await ask<ToPlay | null>('movie_to_play', { id, shown, anyway });
     if (!file) return null;
     // Made again under the same name, it is another movie to Edge only at another address.
@@ -83,7 +85,10 @@ export const onPC: Keeper = {
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
-  sound: async (id, { name }, anyway) => (anyway ? null : address(id, 'original', name)),
+  async sound(id, shown, anyway) {
+    const file = await ask<ToPlay | null>('sound_to_play', { id, shown, anyway });
+    return file && `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
+  },
   strip(id, name, { moments, sharp }, tell, stop) {
     const wanted = { moments: moments.map((sec) => Math.round(sec * 1000)), sharp };
     return new Promise((resolve, reject) => {

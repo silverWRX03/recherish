@@ -6,9 +6,10 @@
 import type { MoviePart } from '@recherish/engine';
 import type { MovieFile } from '@recherish/table';
 
-/** A home movie in the box, by its file's name, and the part of it that plays. */
+/** A home movie in the box, by its file's name, and the part of it that plays; its copy as `SoundOf`. */
 export interface PartOfMovie extends MoviePart {
   name: string;
+  louder?: number;
 }
 
 /** A message, or a song of the family's own, by its file's name; its copy is `louder` by so many dB. */

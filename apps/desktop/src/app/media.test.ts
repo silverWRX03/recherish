@@ -7,8 +7,10 @@ let asked: string[] = [];
 let soon: string[] = [];
 /** The window plays the tape as it is, or needs copies of its scenes. */
 let plays = false;
-const said = (p: PartOfMovie) => `${p.name} ${p.startSec}-${p.endSec}`;
+const said = ({ name, startSec, endSec, louder }: PartOfMovie) =>
+  `${name} ${startSec}-${endSec}${louder ? ` ${louder} dB louder` : ''}`;
 
+vi.mock('./songs.ts', () => ({ songAddress: () => null }));
 vi.mock('./storage.ts', () => ({
   movie: async (_: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy> => {
     asked.push(`${said(part)}${anyway ? ' again' : ''}`);
@@ -134,4 +136,25 @@ it('shows a chosen scene by its own still, and any other movie by the one it cam
   expect(media.srcFor('tape', 400, 'n-tape')).toBe('tape-480.jpg');
   expect(media.srcFor('tape', 400, 'n-tape-2')).toBe('still of tape.avi at 3600');
   expect(media.srcFor('tape', 400)).toBe('tape-480.jpg');
+});
+
+it('plays a louder copy once a movie is found to be too quiet', async () => {
+  const before = box(FIRST);
+  const media = await cacheOf(before);
+  media.movieFor('tape', 'n-tape');
+  await settled();
+  const [tape] = before.assets;
+  if (!tape) throw new Error('there is a tape');
+  media.setProject({ ...before, assets: [{ ...tape, loud: { lufs: -26, peak: -9 } }] }, 8);
+  expect(media.movieFor('tape', 'n-tape')).toBeUndefined();
+  await settled();
+  media.readyMovies();
+  expect(asked).toEqual(['tape.avi 60-70', 'tape.avi 60-70 6 dB louder']);
+  expect(soon).toEqual(['tape.avi 60-70 6 dB louder']);
+  // One that is loud enough keeps the copy it has.
+  const again = await cacheOf(before);
+  again.movieFor('tape', 'n-tape');
+  await settled();
+  again.setProject({ ...before, assets: [{ ...tape, loud: { lufs: -15, peak: -1 } }] }, 8);
+  expect(again.movieFor('tape', 'n-tape')).toMatchObject({ startSec: 60 });
 });
