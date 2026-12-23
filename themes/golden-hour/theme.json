@@ -12,7 +12,7 @@
   "titles": { "style": "lettered" },
   "opening": { "name": true, "years": true },
   "motion": {
-    "hold": 1.25,
+    "hold": 1.35,
     "flight": 1.3,
     "between": "glide",
     "chapterTurn": "sun",
