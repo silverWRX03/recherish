@@ -149,19 +149,25 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
       home.append(c);
       return { c, ...p };
     });
-  // Photos that write the name lie on a pale edge, as names on a map do: the land would read into them.
-  if (!plan.curves.length) {
-    const pale = shine(behindPhotos(stage, '#f7f1dd'), home, [
-      [14, 2.7, 0.5, 0],
-      [5, 2.15, 0.62, 0],
-    ]);
-    show(pale, true);
-  }
+  // Photos that write the name lie in a shade of their own, or from afar the land would read into them.
+  const shade = plan.curves.length
+    ? undefined
+    : shine(behindPhotos(stage, cloth, false), home, [
+        [16, 2.6, 0.42, 0],
+        [6, 2, 0.62, 0],
+      ]);
+  const far = plan.framing.find(([id]) => id === plan.revealStop)?.[1].zoom ?? 0;
   const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
   return {
     draw(frame) {
       sky?.draw(frame);
       const { x, y, zoom } = frame.camera;
+      if (shade) {
+        // Up close they need none.
+        const much = 1 - 0.75 * smoothstep(far * 1.2, far * 3.5, zoom);
+        show(shade, true);
+        style(shade, 'opacity', much.toFixed(3));
+      }
       if (!alone(act)) {
         // While all of the picture is the other ground, this one is put away.
         const reach = 1500 / zoom;

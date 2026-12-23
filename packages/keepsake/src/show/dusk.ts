@@ -69,13 +69,12 @@ export class Dusk {
   }
 }
 
-/** A dot behind every photo, for a name that is made of them. */
-export function behindPhotos({ keepsake }: Stage, color: string): Glow {
-  const courses = [...placements(keepsake.project).values()].map(({ x, y }) => ({
-    course: layLine([x, y], []),
-    from: 0,
-    to: 0,
-  }));
+/** A dot behind every photo of a name that is made of them. Without `later`, only what is there from the start. */
+export function behindPhotos({ keepsake }: Stage, color: string, later = true): Glow {
+  const comes = new Set(later ? [] : keepsake.growing?.prints.map(([id]) => id));
+  const courses = [...placements(keepsake.project).values()]
+    .filter(({ id }) => !comes.has(id))
+    .map(({ x, y }) => ({ course: layLine([x, y], []), from: 0, to: 0 }));
   return { color, courses, width: NAME_CELL * 0.6 };
 }
 
