@@ -236,8 +236,12 @@ for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']
     // It waits on the opening for someone to press Play.
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
     await expect(page.getByRole('button', { name: /table/i })).toHaveCount(0);
-    // The paper or the wood is painted on the page itself, with no worker to help.
-    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(1, { timeout: 30_000 });
+    // The paper or the wood is painted on the page itself, with no worker to help. A look with a line has its own ground.
+    const table = look === 'family-table' || look === 'remembrance';
+    await expect(page.locator('.show')).toHaveCount(table ? 0 : 1);
+    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(table ? 1 : 0, {
+      timeout: 30_000,
+    });
     // Every photo comes from beside the page.
     await expect
       .poll(() =>
