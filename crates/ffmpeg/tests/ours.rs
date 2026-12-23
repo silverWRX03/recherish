@@ -260,6 +260,42 @@ fn a_file_is_never_written_over_and_a_damaged_one_is_refused() {
     ));
 }
 
+#[test]
+fn a_movie_that_never_says_how_long_it_is_is_measured() {
+    let Some(ffmpeg) = ours() else { return };
+    let folder = tempfile::tempdir().unwrap();
+    let make = |name: &str, how: &str| {
+        let to = folder.path().join(name);
+        movie(&ffmpeg, &to, "320x240", how);
+        to
+    };
+    let long = |movie: &Path| {
+        let said = ffmpeg.record(movie, &|| false).unwrap().duration_sec;
+        assert_eq!(said, None, "{}", movie.display());
+        ffmpeg.look(movie, &|| false).unwrap().record.duration_sec
+    };
+    // As a browser records, or a program that was ended in the middle; and pictures with nothing around
+    // them.
+    let going = make("going.mkv", &format!("{FOR_TV} -live 1"));
+    let bare = make("bare.m2v", "-c:v mpeg2video -an -f image2pipe");
+    for movie in [going, bare] {
+        let long = long(&movie).unwrap();
+        assert!((long - 2.0).abs() < 0.05, "{}: {long}", movie.display());
+    }
+    // Half of it came.
+    let torn = make("torn.wmv", "-c:v wmv2 -c:a wmav2");
+    let bytes = std::fs::read(&torn).unwrap();
+    std::fs::write(&torn, &bytes[..bytes.len() / 2]).unwrap();
+    let half = long(&torn).unwrap();
+    assert!((0.5..1.5).contains(&half), "{half}");
+    // One picture is a photo, whatever it is called.
+    let photo = make(
+        "photo.mp4",
+        "-c:v mjpeg -pix_fmt yuvj420p -frames:v 1 -an -f image2pipe",
+    );
+    assert_eq!(long(&photo), None);
+}
+
 /// Work without an end, at the pace of a clock, that holds `to` open.
 fn endless(to: &Path) -> Vec<OsString> {
     let how =
@@ -303,6 +339,20 @@ fn it_stops_when_it_is_asked_to() {
         ffmpeg.run(endless(&again), short, &|| false),
         Err(Failed::TooLong)
     ));
+}
+
+#[test]
+fn a_busy_pc_costs_no_movie() {
+    let Some(ffmpeg) = ours() else { return };
+    let patience = Duration::from_secs(3);
+    let work = |how: &str| ffmpeg.run(words(how), patience, &|| false);
+    // It takes its time and does next to nothing, as when everything else on the PC comes first.
+    let waits = "-re -f lavfi -i testsrc2=size=64x64:duration=5 -f null -";
+    let done = work(waits);
+    assert!(done.is_ok(), "{done:?}");
+    // This one is hard at work, and would be for ever.
+    let endless = "-f lavfi -i testsrc2=size=640x480 -f null -";
+    assert!(matches!(work(endless), Err(Failed::TooLong)));
 }
 
 /// Set for the program that the test below starts and then ends.

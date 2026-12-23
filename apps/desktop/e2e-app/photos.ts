@@ -223,6 +223,29 @@ export function scan(name: string): MadeUpFile {
   return { name, mimeType: 'image/tiff', buffer: Buffer.concat([head, picture]) };
 }
 
+/** The same photo with a camera's record in it, which says when: `2014:09:02 08:15:00`. */
+export function takenAt(when: string, photo: MadeUpFile): MadeUpFile {
+  const record = Buffer.alloc(64);
+  record.write('II*\0', 'latin1');
+  // One list, which only says where the camera's own is; and that one, which only says when.
+  const lists: [at: number, tag: number, kind: number, count: number, value: number][] = [
+    [8, 0x8769, 4, 1, 26],
+    [26, 0x9003, 2, 20, 44],
+  ];
+  record.writeUInt32LE(8, 4);
+  for (const [at, tag, kind, count, value] of lists) {
+    record.writeUInt16LE(1, at);
+    record.writeUInt16LE(tag, at + 2);
+    record.writeUInt16LE(kind, at + 4);
+    record.writeUInt32LE(count, at + 6);
+    record.writeUInt32LE(value, at + 10);
+  }
+  record.write(when, 44, 'latin1');
+  // Right after what a PNG begins with: its mark and its size.
+  const [start, rest] = [photo.buffer.subarray(0, 33), photo.buffer.subarray(33)];
+  return { ...photo, buffer: Buffer.concat([start, chunk('eXIf', record), rest]) };
+}
+
 /** What Google Photos keeps beside each photo in a download. Moments are in seconds since 1970. */
 export function googleNote(name: string, taken: number, more: object = {}): MadeUpFile {
   const says = (at: number) => ({ timestamp: String(at), formatted: 'x' });

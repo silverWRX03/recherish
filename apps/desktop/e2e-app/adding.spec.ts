@@ -17,6 +17,7 @@ import {
   madeUpPhotos,
   manyBigPhotos,
   scan,
+  takenAt,
   zipped,
 } from './photos.ts';
 
@@ -73,6 +74,69 @@ test('a folder full of everything is dropped, and what can be added is', async (
   expect(grandma?.capturedAt).toMatch(/^1985-06-12/);
   // The family's own files are as they were (invariant 3).
   expect(new Map(files(folder).map((f) => [f, statSync(join(folder, f)).mtimeMs]))).toEqual(before);
+});
+
+test('eighteen years of folders: the good ones come in, and one line says the rest', async ({
+  pc,
+}) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  const photos = madeUpPhotos(9);
+  const called = (nth: number, name: string) => ({ ...(photos[nth] as MadeUpFile), name });
+  const torn = called(5, 'Old PC/IMG_20090704_101500.png');
+  const movie = await madeUpMovie();
+  const folder = pc.puts('Everything', [
+    takenAt('2014:09:02 08:15:00', called(0, 'Camera/DSC00001.png')),
+    // Its clock was never set, and the next one's is years ahead.
+    takenAt('2000:01:01 00:03:00', called(1, 'Camera/DSC00002.png')),
+    takenAt('2098:07:04 10:00:00', called(2, 'Camera/DSC00003.png')),
+    // Named on a Mac or a phone. Windows can only be asked for these to the letter.
+    called(3, 'Christmas etc./IMG_20101225_090000.png'),
+    called(4, 'From Grandma \u{1f382} 100% #1/caf\u00e9.png'),
+    { ...movie, name: `Movies/${movie.name}` },
+    // Thrown away on the NAS, years ago.
+    called(6, '#recycle/blurry.png'),
+    { ...torn, buffer: torn.buffer.subarray(0, torn.buffer.length / 2) },
+    text('Old PC/empty.jpg', ''),
+    text('Old PC/photo.jpg', '<!DOCTYPE html><title>Not found</title>'),
+    text('Old PC/song.mp4', 'not a movie'),
+    text('Old PC/Thumbs.db', 'x'),
+    text('Old PC/._IMG_0001.jpg', 'x'),
+    text('Camera/DSC00001.CR3', 'not yet'),
+    zipped('Downloads/both.zip', [
+      called(7, 'IMG_20110704_120000.png'),
+      zipped('more.zip', [called(8, 'IMG_20110705_120000.png')]),
+    ]),
+  ]);
+  const about = (name: string) => {
+    const { size, mtimeMs } = statSync(join(folder, name));
+    return [name, size, mtimeMs];
+  };
+  const before = files(folder).map(about);
+
+  await pc.drops(page, folder);
+  await expect(words(page)).toHaveText('Some photos and movies couldn\u2019t be opened.', {
+    timeout: 60_000,
+  });
+  await expect(prints(page)).toHaveCount(7);
+  await expect.poll(() => drawn(page)).toBe(7);
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await added(page);
+  await pc.close();
+
+  const { assets } = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  const when = (a: (typeof assets)[number]) => [a.dateSource, a.capturedAt?.slice(0, 10)];
+  // The movie was really made just now, and says so.
+  const known = assets.filter((a) => a.dateSource !== 'file_date' && !a.durationSec);
+  expect(Object.fromEntries(known.map((a) => [a.originalName, when(a)]))).toEqual({
+    'DSC00001.png': ['exif', '2014-09-02'],
+    'IMG_20101225_090000.png': ['filename', '2010-12-25'],
+    'IMG_20110704_120000.png': ['filename', '2011-07-04'],
+  });
+  // "Not sure when", rather than the first thing in the story, or the last.
+  const unsure = assets.filter((a) => a.dateSource === 'file_date').map((a) => a.originalName);
+  expect(unsure.sort()).toEqual(['DSC00002.png', 'DSC00003.png', 'caf\u00e9.png']);
+  expect(files(folder).map(about)).toEqual(before);
 });
 
 test('a scan is shown whole, though the window can’t open one', async ({ pc }) => {

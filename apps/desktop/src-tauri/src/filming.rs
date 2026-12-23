@@ -379,7 +379,7 @@ impl Making<'_> {
             });
             return Ok(());
         }
-        self.work.whole(&media, |half| {
+        self.work.whole(&media, self.stop, |half| {
             self.fill(half, total)
                 .map_err(|why| film_room::or_full(why, &self.work.folder, &Pc))
         })
@@ -423,18 +423,19 @@ impl Making<'_> {
         let mut window = Drawing::begin(self, begin.start, say)?;
         while let Some(pictures) = self.pieces.get(*whole) {
             self.has_room(*whole)?;
-            self.work.whole(&self.work.piece(*whole), |half| {
-                let begins = pictures.start - self.video.first;
-                let mut press = self.ffmpeg.press(pressing::piece(begins, half))?;
-                for number in pictures.clone() {
-                    press.feed(&window.next(&said)?)?;
-                    if sleeps.slept() {
-                        return Err(Broke::Slept);
+            self.work
+                .whole(&self.work.piece(*whole), self.stop, |half| {
+                    let begins = pictures.start - self.video.first;
+                    let mut press = self.ffmpeg.press(pressing::piece(begins, half))?;
+                    for number in pictures.clone() {
+                        press.feed(&window.next(&said)?)?;
+                        if sleeps.slept() {
+                            return Err(Broke::Slept);
+                        }
+                        window.tell_left(number + 1);
                     }
-                    window.tell_left(number + 1);
-                }
-                Ok(press.finish(LAST_WORK, &|| self.stop.asked())?)
-            })?;
+                    Ok(press.finish(LAST_WORK, &|| self.stop.asked())?)
+                })?;
             *whole += 1;
         }
         Ok(())
@@ -453,7 +454,7 @@ impl Making<'_> {
         }
         let count = self.pieces.len();
         let pieces: Vec<_> = (0..count).map(|n| self.work.piece(n)).collect();
-        self.work.whole(&self.work.joined(), |half| {
+        self.work.whole(&self.work.joined(), self.stop, |half| {
             let pictures = if self.video.rest == 0 {
                 let how = pressing::joined(&self.all(), &sounds, &pieces, half);
                 self.ffmpeg.run(how, LAST_WORK, &stopped)?;

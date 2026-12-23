@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use boxes::patiently;
+use boxes::{A_MINUTE, patiently, patiently_for};
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
 
@@ -209,10 +209,12 @@ impl Work {
     }
 
     /// Makes one of those under another name, and gives it its own once `make` is through and all of it has
-    /// truly reached the disk.
+    /// truly reached the disk. A virus checker may still be reading it: it took minutes to make, so that is
+    /// waited for.
     pub fn whole<E: From<io::Error>>(
         &self,
         to: &Path,
+        stop: &Stop,
         make: impl FnOnce(&Path) -> Result<(), E>,
     ) -> Result<(), E> {
         let mut half = to.as_os_str().to_owned();
@@ -228,7 +230,8 @@ impl Work {
         if half.is_file() {
             File::options().write(true).open(&half)?.sync_all()?;
         }
-        Ok(patiently(|| fs::rename(&half, to))?)
+        let named = patiently_for(A_MINUTE, &|| stop.asked(), || fs::rename(&half, to));
+        Ok(named?)
     }
 
     /// The pieces from `n` on are to be made again.
@@ -252,10 +255,13 @@ impl Work {
             .and_then(|()| copy_all(&mut from, &mut copy, stop, left))
             .and_then(|whole| {
                 drop(copy);
-                if whole {
-                    patiently(|| fs::rename(&half, &to))?;
+                if !whole {
+                    return Ok(false);
                 }
-                Ok(whole)
+                match patiently_for(A_MINUTE, &|| stop.asked(), || fs::rename(&half, &to)) {
+                    Err(_) if stop.asked() => Ok(false),
+                    named => named.map(|()| true),
+                }
             });
         if !matches!(done, Ok(true)) {
             let _ = patiently(|| fs::remove_file(&half));
@@ -477,7 +483,7 @@ mod tests {
         let pc = pc();
         pc.work.begin(&asked(&pc, "a")).unwrap();
         let piece = pc.work.piece(0);
-        let cut_off = pc.work.whole(&piece, |half| {
+        let cut_off = pc.work.whole(&piece, &Stop::default(), |half| {
             fs::write(half, "half a")?;
             Err(io::Error::other("the power went"))
         });
@@ -485,7 +491,9 @@ mod tests {
         assert_eq!(names(&pc.work.folder), ["asked.json"]);
         // A power cut leaves half of it, and that is in nobody's way.
         fs::write(pc.work.folder.join("piece-000.ts.part"), "half a").unwrap();
-        let made = pc.work.whole(&piece, |half| fs::write(half, "a minute"));
+        let made = pc
+            .work
+            .whole(&piece, &Stop::default(), |half| fs::write(half, "a minute"));
         made.unwrap();
         assert_eq!(fs::read(&piece).unwrap(), b"a minute");
         assert_eq!(names(&pc.work.folder), ["asked.json", "piece-000.ts"]);
@@ -505,6 +513,28 @@ mod tests {
         assert_eq!(to, pc.place.join("Emma 2.mp4"));
         assert_eq!(fs::read(to).unwrap(), b"her story");
         assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
+    }
+
+    #[test]
+    fn a_video_somebody_still_reads_is_given_its_name_when_they_are_done() {
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::write(pc.work.joined(), "her story").unwrap();
+        // A virus checker opens it as soon as it is there, and lets nobody rename it for longer than a moment.
+        let half = pc.place.join("Emma.mp4.part");
+        let reads = std::thread::spawn(move || {
+            use std::os::windows::fs::OpenOptionsExt;
+            let mut how = File::options();
+            // Others may read it and write to it.
+            let how = how.read(true).share_mode(3);
+            let open = std::iter::repeat_with(|| how.open(&half)).find_map(Result::ok);
+            std::thread::sleep(Duration::from_millis(1500));
+            drop(open);
+        });
+        let to = pc.work.give("Emma", &Stop::default(), &|_| ());
+        assert_eq!(to.unwrap(), Some(pc.place.join("Emma.mp4")));
+        assert_eq!(names(&pc.place), ["Emma.mp4"]);
+        reads.join().unwrap();
     }
 
     #[test]

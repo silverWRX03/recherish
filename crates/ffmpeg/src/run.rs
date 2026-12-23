@@ -14,6 +14,8 @@ use crate::job;
 
 /// How often it is asked whether it is done, and whoever wants it whether they still do.
 const LOOK_AGAIN: Duration = Duration::from_millis(15);
+/// How much longer it gets, at most, while everything else on the PC comes first.
+const FOR_THE_OTHERS: Duration = Duration::from_secs(4 * 60);
 const A_MOMENT: Duration = Duration::from_secs(1);
 /// As much of its complaints as is worth keeping.
 const COMPLAINTS: usize = 4096;
@@ -139,6 +141,14 @@ impl Drop for Pressing {
     }
 }
 
+/// It is given up on when it has been hard at work for longer than `patience`. When everything else on the
+/// PC comes first, it only gets a little done in that time, and that is no fault of the movie's: then it
+/// gets five times as long, but never more than a few minutes on top.
+fn too_long(waited: Duration, patience: Duration, worked: impl FnOnce() -> Duration) -> bool {
+    let more = (patience * 4).min(FOR_THE_OTHERS);
+    waited > patience + more || (waited > patience && worked() > patience)
+}
+
 /// Whether it says it went well.
 fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
     let mut waited = Duration::ZERO;
@@ -152,7 +162,9 @@ fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Re
         looked = Instant::now();
         match child.try_wait() {
             Ok(Some(status)) => return Ok(status.success()),
-            Ok(None) if waited > patience => return Err(Failed::TooLong),
+            Ok(None) if too_long(waited, patience, || job::worked(child)) => {
+                return Err(Failed::TooLong);
+            }
             Ok(None) => thread::sleep(LOOK_AGAIN),
             Err(e) => return Err(Failed::NotStarted(e)),
         }
@@ -178,4 +190,24 @@ fn last_of(from: Option<impl Read>) -> String {
         }
     }
     String::from_utf8_lossy(&last).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_is_given_up_on_for_its_own_slowness_and_not_for_the_pcs() {
+        let gives_up = |waited, worked| {
+            let long = Duration::from_secs;
+            too_long(long(waited), long(60), || long(worked))
+        };
+        // Eight cores together do more in a minute than a minute's work.
+        assert!(!gives_up(59, 400));
+        assert!(gives_up(61, 61));
+        assert!(!gives_up(61, 5));
+        assert!(!gives_up(299, 60));
+        // Something that hangs isn't waited for.
+        assert!(gives_up(301, 0));
+    }
 }
