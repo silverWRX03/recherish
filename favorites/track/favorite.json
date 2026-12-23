@@ -63,6 +63,21 @@
         "texture": "chalk"
       }
     ],
+    "afar": [
+      {
+        "color": "#2d0d06a0",
+        "width": 200,
+        "offset": 8
+      },
+      {
+        "color": "#fffaf2",
+        "width": 180
+      },
+      {
+        "color": "#2a62cf",
+        "width": 28
+      }
+    ],
     "beads": {
       "picture": "hurdle",
       "at": "leaps",
