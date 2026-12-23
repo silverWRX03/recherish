@@ -2,12 +2,13 @@
  * The end of the day: the sun goes, the wall turns to the color of evening, and the names give off a
  * light of their own.
  */
-import { clamp, type LineCourse, layLine, smoothstep } from '@recherish/engine';
+import { clamp, type LineCourse, layLine, placements, smoothstep } from '@recherish/engine';
+import { NAME_CELL } from '@recherish/themes';
 import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
 import { evening } from './evening.ts';
 import type { Whole } from './plaster.ts';
-import type { SceneBuild } from './stage.ts';
+import type { SceneBuild, Stage } from './stage.ts';
 
 /** The names light up as the camera comes to rest. */
 export function glowAt(t: number, arrives: number): number {
@@ -23,26 +24,33 @@ export interface Shining {
 
 export interface DuskPlan {
   whole: Whole;
-  /** What gives off light: every stretch of the line there is to see, and how wide it is. */
-  glow?: { color: string; courses: readonly Shining[]; width: number } | undefined;
+  /** What gives off light: every stretch of the line there is to see, or the photos that write the name. */
+  glow: Glow & { behind?: boolean };
+}
+
+export interface Glow {
+  color: string;
+  courses: readonly Shining[];
+  width: number;
 }
 
 const NIGHT = '#2c1030';
 
 export class Dusk {
   private readonly veil: HTMLElement;
-  private readonly halo: HTMLElement | null = null;
+  private readonly halo: HTMLElement;
   private readonly core: HTMLElement | null = null;
 
   /** `grounds` lies under the line and the photos, `over` above them. */
   constructor(plan: DuskPlan, grounds: HTMLElement, over: HTMLElement) {
     const { whole, glow } = plan;
-    this.veil = big(over, '', whole, 100, { background: NIGHT });
-    if (!glow) return;
+    // Photos that write the name themselves keep their colors: the evening is only round them.
+    this.veil = big(glow.behind ? grounds : over, '', whole, 100, { background: NIGHT });
     this.halo = shine(glow, grounds, [
       [30, 6.4, 0.42, 0.34],
       [13, 3.1, 0.55, 0.12],
     ]);
+    if (glow.behind) return;
     this.core = shine(glow, over, [
       [5, 1.9, 0.34, 0.35],
       [1.6, 0.9, 0.46, 0.75],
@@ -61,9 +69,19 @@ export class Dusk {
   }
 }
 
+/** A dot behind every photo, for a name that is made of them. */
+export function behindPhotos({ keepsake }: Stage, color: string): Glow {
+  const courses = [...placements(keepsake.project).values()].map(({ x, y }) => ({
+    course: layLine([x, y], []),
+    from: 0,
+    to: 0,
+  }));
+  return { color, courses, width: NAME_CELL * 0.6 };
+}
+
 /** The line as light: blurred strokes over one another, each as [blur, width, strength, how pale]. */
-function shine(
-  glow: NonNullable<DuskPlan['glow']>,
+export function shine(
+  glow: Glow,
   parent: HTMLElement,
   strokes: readonly (readonly [number, number, number, number])[],
 ): HTMLElement {
@@ -130,17 +148,19 @@ export const dusk: SceneBuild = (stage) => {
         w: field.maxX - field.minX + margin * 2,
         h: field.maxY - field.minY + margin * 2,
       },
-      glow: {
-        color: glows ?? '#ffb866',
-        width: Math.max(...strokes.map((q) => q.width)) * weight,
-        courses: [
-          { course, from: at(from), to: at(to) },
-          ...plan.marks.map((m) => {
-            const mark = layLine([...m.start], m.curves);
-            return { course: mark, from: 0, to: mark.points.length / 2 - 1 };
-          }),
-        ],
-      },
+      glow: plan.curves.length
+        ? {
+            color: glows ?? '#ffb866',
+            width: Math.max(...strokes.map((q) => q.width)) * weight,
+            courses: [
+              { course, from: at(from), to: at(to) },
+              ...plan.marks.map((m) => {
+                const mark = layLine([...m.start], m.curves);
+                return { course: mark, from: 0, to: mark.points.length / 2 - 1 };
+              }),
+            ],
+          }
+        : { ...behindPhotos(stage, glows ?? '#ffb866'), behind: true },
     },
     stage.grounds,
     stage.over,

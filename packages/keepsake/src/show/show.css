@@ -465,6 +465,46 @@
   display: none;
 }
 
+/*
+ * A part's card, among the photos where they spell the name: the look's own paper, with the part's name
+ * in the lettering its titles have along a line.
+ */
+.show .print--chapter_card .print-face {
+  border-radius: 2px;
+}
+.show .print--chapter_card .card-face {
+  color: var(--card-ink);
+}
+.show .print--chapter_card .card-title {
+  font:
+    italic 560 min(66px, var(--most, 66px) * 0.96) / 1.02 "Fraunces Variable",
+    Georgia,
+    serif;
+  text-wrap: balance;
+}
+.show .print--chapter_card .card-subtitle {
+  color: inherit;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.show[data-face="block"] .print--chapter_card .card-title {
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  font-weight: 800;
+  font-size: min(58px, var(--most, 58px) * 0.84);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+.show[data-face="round"] .print--chapter_card .card-title {
+  font-style: normal;
+  font-weight: 900;
+}
+.show[data-face="fine"] .print--chapter_card .card-title {
+  font-weight: 340;
+  font-size: min(72px, var(--most, 72px));
+}
+
 /* ---- The light over it all, and what is in the air ---------------------------------------------------- */
 
 .show-lights,

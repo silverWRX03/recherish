@@ -275,7 +275,7 @@ export class WindowLight {
 export function litBy(stage: Stage): Lit[] {
   const { plan, keepsake } = stage;
   const pose = new Map(plan.framing);
-  const begins = new Set(plan.titles.filter((q) => q.kind === 'part').map((q) => q.stop));
+  const begins = new Set(keepsake.project.chapters.map((c) => `k-${c.id}`));
   const groups: string[][] = [];
   for (const { id } of keepsake.project.camera.stops) {
     if (id === plan.revealStop) break;

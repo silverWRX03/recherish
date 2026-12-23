@@ -5,6 +5,7 @@
 import { rng, smoothstep } from '@recherish/engine';
 import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
 import { box, show, style } from './draw.ts';
+import { behindPhotos, shine } from './dusk.ts';
 import { canvas, paintMap, TALL, type Words } from './mapPaint.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
@@ -148,6 +149,14 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
       home.append(c);
       return { c, ...p };
     });
+  // Photos that write the name lie on a pale edge, as names on a map do: the land would read into them.
+  if (!plan.curves.length) {
+    const pale = shine(behindPhotos(stage, '#f7f1dd'), home, [
+      [14, 2.7, 0.5, 0],
+      [5, 2.15, 0.62, 0],
+    ]);
+    show(pale, true);
+  }
   const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
   return {
     draw(frame) {

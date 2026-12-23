@@ -40,7 +40,7 @@ interface Passer {
  * crosses a photo at rest, and a quiet keepsake has none.
  */
 export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
-  if (plan.quiet) return [];
+  if (plan.quiet || !plan.curves.length) return [];
   const nobody = plan.acts.map((a) => plan.favorites[a.favorite]?.runner.shape.kind === 'none');
   const holds = timeline.segments.filter((s) => s.kind === 'hold');
   const parts: Pass[][] = [];
