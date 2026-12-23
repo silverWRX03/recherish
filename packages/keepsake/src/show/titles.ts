@@ -65,9 +65,11 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   // Set apart and bent is for what is lettered beside a part; the other words are read as they are.
   const enters = titles.enters === 'spaced' && title.kind !== 'part' ? 'letters' : titles.enters;
   const spaced = enters === 'spaced';
+  // The last words are read when the sun has gone: they stand in front of the dark, like the name's light.
+  const last = title.kind === 'years' || title.kind === 'name';
   const e = box(
     `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}`,
-    stage.under,
+    last && stage.keepsake.theme.motion.ending === 'dusk' ? stage.over : stage.under,
     {
       left: `${title.x}px`,
       top: `${title.y}px`,

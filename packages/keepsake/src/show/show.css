@@ -227,12 +227,25 @@
     "opsz" 144;
   text-shadow: 0 0 0.34em var(--shade);
 }
+/* The last words have to be read from the sofa: hairlines are lost that far away. */
+.show-title--fine.show-title--years,
+.show-title--fine.show-title--name {
+  z-index: 1;
+}
+.show-title--fine.show-title--years b,
+.show-title--fine.show-title--name b {
+  font-weight: 380;
+  font-variation-settings:
+    "SOFT" 0,
+    "WONK" 1,
+    "opsz" 84;
+}
 .show-title--fine em {
   display: block;
   margin-top: 14px;
   color: var(--accent);
   font:
-    italic 300 58px / 1.2 "Fraunces Variable",
+    italic 380 62px / 1.2 "Fraunces Variable",
     Georgia,
     serif;
 }
