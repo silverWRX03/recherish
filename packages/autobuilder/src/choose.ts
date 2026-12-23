@@ -88,9 +88,11 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
   );
 }
 
-/** Words or a voice for everyone on its back, or picked: it always has its moment. */
+/** Words or a voice for everyone on its back, picked, or a movie's chosen scene: it always has its moment. */
 export function asked(n: Node): boolean {
-  return Boolean(tells(n) || (n.kind !== 'note' && n.picked));
+  return Boolean(
+    tells(n) || (n.kind !== 'note' && n.picked) || (n.kind === 'video' && n.videoPart),
+  );
 }
 
 /** Whether a photo's back is turned over for everyone during Watch. */
