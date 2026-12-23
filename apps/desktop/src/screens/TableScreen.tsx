@@ -54,6 +54,7 @@ import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
+import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
@@ -140,9 +141,11 @@ export function TableScreen({ project }: { project: Project }) {
   }, [media]);
   // Home movies on the table are made ready to play: those here already, and any that are added.
   const movieCount = project.nodes.filter((n) => n.kind === 'video').length;
+  const measuredCount = project.assets.filter((a) => a.type === 'video' && a.loud).length;
   const moviePart = look.motion.moviePart;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, or they play longer.
-  useEffect(() => media.readyMovies(), [media, movieCount, moviePart]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, is found to be quiet, or they play longer.
+  useEffect(() => media.readyMovies(), [media, movieCount, measuredCount, moviePart]);
+  useLoudness(project.projectId, watching);
 
   /** Undated photos that came together, each lot with a slip of paper on it. */
   const bundles = useMemo(() => bundlesOf(project), [project]);

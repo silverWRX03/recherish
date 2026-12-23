@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use common::{color_of_bmp, go, ours, size_of_bmp};
-use recherish_ffmpeg::{Failed, Ffmpeg, Lines, Movie, file, words};
+use recherish_ffmpeg::{Failed, Ffmpeg, Lines, Movie, Sounding, file, words};
 
 mod common;
 
@@ -111,7 +111,9 @@ fn copied(ffmpeg: &Ffmpeg, from: &Path, want: &Want) -> std::path::PathBuf {
     let movie = look(ffmpeg, from);
     assert!(!movie.record.plays_as_it_is(), "{name}: {movie:?}");
     let to = from.with_extension("copy.mp4");
-    ffmpeg.copy(&movie, None, &to, &|| false).unwrap();
+    ffmpeg
+        .copy(&movie, None, Sounding::AsItIs, &to, &|| false)
+        .unwrap();
 
     let copy = ffmpeg.record(&to, &|| false).unwrap();
     assert!(copy.plays_as_it_is(), "{name}: {copy:?}");
@@ -352,7 +354,9 @@ fn a_disc_in_pieces_is_as_long_as_all_of_them() {
     let movie = look(&ffmpeg, &both);
     assert!(movie.restarts && !look(&ffmpeg, &one).restarts);
     ffmpeg
-        .copy(&movie, Some(&(3.6..5.1)), &part, &|| false)
+        .copy(&movie, Some(&(3.6..5.1)), Sounding::AsItIs, &part, &|| {
+            false
+        })
         .unwrap();
     let (seen, heard) = (flashes(&ffmpeg, &part), beeps(&ffmpeg, &part));
     assert!((seen[0] - 0.4).abs() < 0.15, "{seen:?}");
@@ -462,7 +466,9 @@ fn colors_come_out_as_they_were_filmed() {
         bright(&ffmpeg, &from, color_of, "2560x1440");
         let to = from.with_extension("copy.mp4");
         let movie = look(&ffmpeg, &from);
-        ffmpeg.copy(&movie, None, &to, &|| false).unwrap();
+        ffmpeg
+            .copy(&movie, None, Sounding::AsItIs, &to, &|| false)
+            .unwrap();
         let picture = ffmpeg.record(&to, &|| false).unwrap().picture.unwrap();
         assert_eq!((picture.width, picture.height), (1920, 1080));
         assert_eq!(picture.transfer.as_deref(), Some("bt709"));
@@ -495,7 +501,9 @@ fn colors_come_out_as_they_were_filmed() {
         go(&ffmpeg, how.collect());
         let movie = look(&ffmpeg, &from);
         let to = from.with_extension("copy.mp4");
-        ffmpeg.copy(&movie, None, &to, &|| false).unwrap();
+        ffmpeg
+            .copy(&movie, None, Sounding::AsItIs, &to, &|| false)
+            .unwrap();
         for got in [
             color(&ffmpeg, &to),
             color_of_bmp(&ffmpeg.still(&movie, 1.0, &|| false).unwrap()),
@@ -573,7 +581,7 @@ fn a_part_begins_where_it_should() {
         let to = from.with_extension("part.mp4");
         let movie = look(&ffmpeg, &from);
         ffmpeg
-            .copy(&movie, Some(&(0.6..2.1)), &to, &|| false)
+            .copy(&movie, Some(&(0.6..2.1)), Sounding::AsItIs, &to, &|| false)
             .unwrap();
         let part = ffmpeg.record(&to, &|| false).unwrap();
         assert!(part.plays_as_it_is());

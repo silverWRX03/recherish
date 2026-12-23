@@ -13,9 +13,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use boxes::{Bin, BoxId, BoxSummary, Error, Incoming, Library, OffsetDateTime, RecycleBin};
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::choosing::{Pick, pick};
+use crate::loudness::Listening;
 use crate::messages::Messages;
 use crate::movies::Movies;
 use crate::places::{Places, TEST_HOME};
@@ -180,6 +181,7 @@ pub fn throw_away(
     strips.leave(id);
     let id = BoxId::parse(id)?;
     movies.leave(&state.library(), id);
+    window.state::<Listening>().leave(id);
     messages.leave(id);
     if for_good {
         state.library().remove_for_good(id)?;

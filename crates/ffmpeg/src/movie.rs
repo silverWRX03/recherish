@@ -86,6 +86,24 @@ impl Record {
     }
 }
 
+impl Record {
+    /// Whether the app's window plays a message or a song as it is.
+    pub fn sounds_as_it_is(&self) -> bool {
+        let Some(sound) = &self.sound else {
+            return false;
+        };
+        let is = |kind: &str| self.kind.split(',').any(|k| k == kind);
+        match sound.coding.as_str() {
+            "aac" => is("mp4") || is("aac"),
+            "mp3" => is("mp3") || is("mp4"),
+            "flac" => is("flac") || is("ogg"),
+            "opus" | "vorbis" => is("ogg"),
+            "pcm_s16le" | "pcm_u8" | "pcm_s24le" | "pcm_f32le" => is("wav"),
+            _ => false,
+        }
+    }
+}
+
 impl Picture {
     /// Newer phones film brighter and in more colors than an ordinary screen shows.
     fn is_bright(&self) -> bool {

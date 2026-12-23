@@ -49,12 +49,14 @@ export interface Recorder {
 }
 
 /**
- * What Edge does to a voice before we get it; measured in docs/measurements/microphone.md.
+ * What Edge may do to a voice before we get it, as measured in docs/measurements/microphone.md. It brings a soft
+ * voice up. It doesn't take the hiss away: a tenth of the weak syllables went with it, and what isn't recorded
+ * can't be brought back. Nothing is played meanwhile, so there is no echo.
  */
 const HOW: MediaTrackConstraints = {
   channelCount: 1,
   echoCancellation: false,
-  noiseSuppression: true,
+  noiseSuppression: false,
   autoGainControl: true,
 };
 const RATE = 48_000;
@@ -62,12 +64,10 @@ const RATE = 48_000;
 const PIECE = RATE / 4;
 /** With nobody to hear for so long, they are told. */
 const SILENT_SEC = 4;
-/** Whoever has spoken already may have to think, or swallow. */
-const PAUSE_SEC = 15;
 /** A voice is louder than this, however soft (-50 dB). Hiss isn't. */
 const VOICE = 0.003;
-/** The last few words are on their way still when they press "Done". Longer than this they never take. */
-const LAST_MS = 500;
+/** The last word is on its way still when they press "Done". Longer than this it never takes. */
+const LAST_MS = 1000;
 
 // ---- The microphone ----------------------------------------------------------------------------------
 
@@ -82,8 +82,8 @@ async function switchOn(
   gone: () => void,
 ): Promise<Microphone> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: HOW });
-  // No speakers are opened, and with half a second to spare nothing is lost on a busy PC (spikes/microphone).
-  const quietly = { sampleRate: RATE, latencyHint: 0.5, sinkId: { type: 'none' } };
+  // No speakers are opened, and with a little time to spare nothing is lost on a busy PC (spikes/microphone).
+  const quietly = { sampleRate: RATE, latencyHint: 0.2, sinkId: { type: 'none' } };
   const context = new AudioContext(quietly as AudioContextOptions);
   const off = () => {
     for (const track of stream.getTracks()) track.stop();
@@ -97,7 +97,9 @@ async function switchOn(
     takes.port.onmessage = ({ data }: MessageEvent<Int16Array<ArrayBuffer> | null>) =>
       data ? hear(data) : all();
     context.createMediaStreamSource(stream).connect(takes);
-    await context.resume();
+    // Edge may hold it back without a word. Nobody is to wait for that.
+    const held = new Promise<never>((_, no) => setTimeout(no, 5000, new Error('no sound comes')));
+    await Promise.race([context.resume(), held]);
     return {
       last: () =>
         new Promise((done) => {
@@ -189,6 +191,8 @@ let turn = 0;
 /** Whoever switched it on. */
 let owner: object | null = null;
 
+/** How loud each fiftieth of a second was, and when to show it: eight of them come at once. */
+let coming: { at: number; loud: number }[] = [];
 let loud = 0;
 let shown = 0;
 let shownAt = 0;
@@ -204,12 +208,21 @@ function say(state: RecorderState, silent = false): void {
 
 const isOn = () => now.state === 'hearing' || now.state === 'recording';
 
+/** The PC doesn't go to sleep while they speak. Whoever else keeps it awake isn't meddled with. */
+let awake = false;
+function keepAwake(on: boolean): void {
+  if (!keptOnPC || awake === on) return;
+  awake = on;
+  void stayAwakeOnPC(on).catch(() => undefined);
+}
+
 function letGo(): void {
   turn += 1;
   microphone?.off();
   microphone = null;
+  coming = [];
   loud = 0;
-  if (keptOnPC) void stayAwakeOnPC(false).catch(() => undefined);
+  keepAwake(false);
 }
 
 function hear(piece: Int16Array<ArrayBuffer>): void {
@@ -217,10 +230,17 @@ function hear(piece: Int16Array<ArrayBuffer>): void {
     message.waiting.push(piece);
     if (longOf(message.waiting) >= PIECE) void send(message);
   }
-  loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
+  const loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
+  const next = (coming.at(-1)?.at ?? 0) + (piece.length / RATE) * 1000;
+  // Nobody has looked for a while, or it was held up: from now on again.
+  if (coming.length > 25) coming = [];
+  coming.push({ at: Math.max(performance.now(), coming.length ? next : 0), loud });
   heardOne ||= loud > VOICE;
-  quiet = loud > VOICE ? 0 : quiet + piece.length;
-  if (isOn()) say(now.state, quiet > (heardOne ? PAUSE_SEC : SILENT_SEC) * RATE);
+  // Whoever has spoken already may have to think, or swallow, and the room is heard all the same. Nothing at
+  // all is heard only by a microphone that was switched off, on its cable or its headset.
+  const something = loud > VOICE || (heardOne && piece.some((n) => n !== 0));
+  quiet = something ? 0 : quiet + piece.length;
+  if (isOn()) say(now.state, quiet > SILENT_SEC * RATE);
 }
 
 /** The microphone was pulled out. What was said until then is kept. */
@@ -252,7 +272,7 @@ async function listen(who: object): Promise<void> {
     // They closed it again before it was on.
     if (mine !== turn) return on.off();
     microphone = on;
-    if (keptOnPC) void stayAwakeOnPC(true).catch(() => undefined);
+    keepAwake(true);
     say('hearing');
   } catch (err) {
     if (mine === turn) say(whyNot(err));
@@ -324,6 +344,9 @@ function level(): number {
   const at = performance.now();
   const sec = Math.min(0.25, (at - shownAt) / 1000);
   shownAt = at;
+  const due = coming.filter((c) => c.at <= at);
+  if (due.length) loud = Math.max(...due.map((c) => c.loud));
+  coming = coming.slice(due.length);
   const dB = 20 * Math.log10(loud + 1e-6);
   const to = Math.max(0, Math.min(1, (dB + 55) / 45));
   // Up with the voice, and down again more slowly, as a needle does.
