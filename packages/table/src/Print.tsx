@@ -1,4 +1,10 @@
-import type { MoviePart, MovieState, Placement } from '@recherish/engine';
+import {
+  lettersIn,
+  type MoviePart,
+  type MovieState,
+  type Placement,
+  type Size,
+} from '@recherish/engine';
 import { type Back, LONGEST_NAME, localDay, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -203,6 +209,7 @@ function PrintImpl(props: PrintProps) {
             >
               <BackFace
                 node={node}
+                paper={p.base}
                 editable={editable && flip > 0.5}
                 when={props.when}
                 known={props.known}
@@ -568,6 +575,7 @@ function WhenLine({
 
 function BackFace({
   node,
+  paper,
   editable,
   when,
   known,
@@ -577,6 +585,7 @@ function BackFace({
   onTurn,
 }: {
   node: Exclude<Node, { kind: 'note' }>;
+  paper: Size;
   editable: boolean;
   when: string | undefined;
   known: string | undefined;
@@ -645,11 +654,12 @@ function BackFace({
   }, []);
 
   if (!editable) {
+    const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
     return (
       <div className="back-face">
         {when && onWhen ? <p className="back-when">{when}</p> : null}
         {back?.note ? (
-          <p className="back-note" style={{ fontSize: noteSize(back.note) }}>
+          <p className="back-note" style={{ fontSize: noteSize(back.note, paper, taken) }}>
             {back.note}
           </p>
         ) : null}
@@ -707,9 +717,33 @@ function BackFace({
   );
 }
 
-/** Short notes are written larger, as people do; long ones smaller, so they still fit. */
-export function noteSize(note: string): number {
-  return Math.round(Math.min(Math.max(34 - note.length / 7, 17), 30));
+/** What the paper leaves free: the margins of the back (`.back-face`). */
+const BACK_MARGIN = { x: 26 * 2, y: 22 * 2 };
+/** How much of it the date over the words takes (`.back-when`), and the name under them (`.back-author`). */
+const DATE_HEIGHT = 27;
+const NAME_HEIGHT = 34;
+/** A letter of the handwriting, on the wide side, as a share of its size: small ones are drawn wider. */
+const letterWidth = (size: number) => (size < 12 ? 0.54 : 0.46);
+/** A line of it. */
+const LINE = 1.4;
+
+/**
+ * Short notes are written larger, as people do; long ones smaller, until all of it is on the paper, however
+ * long it is and whatever shape the photo has. `taken` is the height of the date and the name beside it.
+ */
+export function noteSize(note: string, paper: Size, taken = 0): number {
+  const width = paper.width - BACK_MARGIN.x;
+  const height = Math.max(paper.height - BACK_MARGIN.y - taken, 24);
+  const paragraphs = note.split('\n').map((p) => Math.max(lettersIn(p), 1));
+  const fits = (size: number) => {
+    // The end of every line stays open, by half a word.
+    const inLine = Math.max(width / (size * letterWidth(size)) - 3, 1);
+    const lines = paragraphs.reduce((n, p) => n + Math.ceil(p / inLine), 0);
+    return lines * size * LINE <= height;
+  };
+  let size = Math.round(Math.min(Math.max(34 - note.length / 7, 17), 30));
+  while (size > 2 && !fits(size)) size -= 0.5;
+  return size;
 }
 
 export const Print = memo(PrintImpl);
