@@ -7,7 +7,11 @@ import { expect, type Page } from '@playwright/test';
 import { visiblePoint } from '../e2e/helpers.ts';
 import { files, type HomePC, newBox, openBox, prints, read, test } from './app.ts';
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** Two presses at one spot within half a second would be one press of someone who presses twice. */
+async function press(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name, exact: true }).click();
+}
 const presses = (page: Page) => page.locator('.message-press');
 const AFTER = ['Listen', 'Again', 'Remove'];
 
@@ -57,15 +61,15 @@ test('a message is left on a photo and heard, and lies there the next time', asy
   const id = (await prints(page).first().getAttribute('data-node-id')) as string;
   await pickUp(page, id);
 
-  await button(page, 'Leave a message').click();
+  await press(page, 'Leave a message');
   await expect(page.locator('.message-words')).toHaveText(/Say something/);
-  await button(page, 'Start').click();
+  await press(page, 'Start');
   await expect(presses(page)).toHaveText(['Done']);
   await page.waitForTimeout(2500);
-  await button(page, 'Done').click();
+  await press(page, 'Done');
   await expect(presses(page)).toHaveText(AFTER);
   // It is heard to its end, and then there is "Listen" again.
-  await button(page, 'Listen').click();
+  await press(page, 'Listen');
   await expect(presses(page).first()).toHaveText('Stop');
   await expect(presses(page).first()).toHaveText('Listen');
   await expect(page.locator('.gentle')).toBeHidden();
@@ -79,13 +83,13 @@ test('a message is left on a photo and heard, and lies there the next time', asy
   await expect(again.locator('.print-voice')).toHaveCount(1);
   await pickUp(again, id);
   await expect(presses(again)).toHaveText(AFTER);
-  await button(again, 'Listen').click();
+  await press(again, 'Listen');
   await expect(presses(again).first()).toHaveText('Stop');
 
   // Removed, it is gone when the box is closed, and doesn't come back.
-  await button(again, 'Remove').click();
+  await press(again, 'Remove');
   await expect(presses(again)).toHaveText(['Leave a message']);
-  await button(again, 'Boxes').click();
+  await press(again, 'Boxes');
   await expect(again.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   await expect.poll(() => originals(pc).filter((f) => f.endsWith('.wav'))).toEqual([]);
   await openBox(again, 'Emma');
@@ -101,8 +105,8 @@ test('the window is closed while somebody talks, and what they said is on the ph
   await newBox(page, pc, 'Emma', 2);
   const id = (await prints(page).first().getAttribute('data-node-id')) as string;
   await pickUp(page, id);
-  await button(page, 'Leave a message').click();
-  await button(page, 'Start').click();
+  await press(page, 'Leave a message');
+  await press(page, 'Start');
   await expect(presses(page)).toHaveText(['Done']);
   await page.waitForTimeout(2000);
   pc.pressesX();
@@ -126,6 +130,6 @@ test('a recording let go of on a photo is its message', async ({ pc }) => {
   await expect
     .poll(() => messages(pc).map((m) => [m.on, m.originalName]))
     .toEqual([[id, 'Grandpa 1987.wav']]);
-  await button(page, 'Listen').click();
+  await press(page, 'Listen');
   await expect(presses(page).first()).toHaveText('Stop');
 });
