@@ -66,7 +66,7 @@ const microphones = (page: Page) =>
 const heard = (page: Page, path: string) =>
   page.evaluate(
     async ([id, name]) => {
-      const url = (await window.here.storage.sound(id, name)) as string;
+      const url = (await window.here.storage.sound(id, { name }, false)) as string;
       const bytes = await (await fetch(url)).arrayBuffer();
       const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
       const loudest = sound.getChannelData(0).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
@@ -295,7 +295,7 @@ test('a recording they already have comes in as it is', async ({ page }) => {
   expect(asset).toMatchObject({ originalName: 'Voicemail from Grandma.wav', durationSec: 1 });
   const size = await page.evaluate(
     async ([id, name]) => {
-      const url = (await window.here.storage.sound(id, name)) as string;
+      const url = (await window.here.storage.sound(id, { name }, false)) as string;
       return (await (await fetch(url)).blob()).size;
     },
     [BOX, asset.path.split('/').at(-1) as string] as const,

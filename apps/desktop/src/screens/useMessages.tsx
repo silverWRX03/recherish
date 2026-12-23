@@ -80,7 +80,7 @@ export function useMessages(
         setProblem('That message couldn’t be played.');
       };
       try {
-        const url = await soundOf(boxId, nameOf(asset));
+        const url = await soundOf(boxId, { name: nameOf(asset) }, false);
         if (url === null) return failed();
         if (mine !== asked.current) return URL.revokeObjectURL(url);
         const sound = new Audio(url);

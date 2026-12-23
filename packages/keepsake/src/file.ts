@@ -5,8 +5,20 @@
  * no photo left out of the story, no note kept private, no day and no word that only the box knows,
  * nothing that names the app (Decided #18).
  */
-import { type Bounds, type GrowingPlan, type MoviePart, moviePart } from '@recherish/engine';
-import { type Asset, type Node, type Project, parseProject } from '@recherish/schema';
+import {
+  type Bounds,
+  type GrowingPlan,
+  type MoviePart,
+  moviePart,
+  type SongSheet,
+} from '@recherish/engine';
+import {
+  type Asset,
+  type Node,
+  type Project,
+  parseProject,
+  type VideoNode,
+} from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 import {
   type Favorite,
@@ -33,6 +45,7 @@ export interface KeepsakeFile {
     growing?: GrowingPlan;
     /** Drawn as one line by what they love: the whole plan of it, its sheets included. */
     line?: LinePlan;
+    songs?: SongSheet[];
   };
   /**
    * A still picture for each home movie, by asset, shown on its print while the movie isn't shown.
@@ -40,14 +53,18 @@ export interface KeepsakeFile {
    * plain paper until its movie is shown.
    */
   stills?: [string, string][];
+  /** Where each song that is heard lies beside the page, by its sheet's id. */
+  songs?: [string, string][];
 }
 
 /** Where the player page keeps its keepsake. */
 export const DATA_ID = 'keepsake';
 
 /**
- * The same keepsake, for a folder that holds only the part of each home movie that plays: every movie
- * begins at 0 there. `parts` says which part of each to cut, in seconds, whole thousandths of one.
+ * The same keepsake, for a folder that holds only the parts of the home movies that play: every movie begins
+ * at 0 there. `parts` says which part of each to cut, in seconds, whole thousandths of one. A movie that is
+ * in the story more than once is a movie for each scene, unless they overlap: what lies between two scenes
+ * nobody has chosen, so it stays at home.
  */
 export function cutMovies(keepsake: Keepsake): {
   keepsake: Keepsake;
@@ -56,31 +73,48 @@ export function cutMovies(keepsake: Keepsake): {
   const { project } = keepsake;
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   const partSec = keepsake.theme.motion.moviePart;
+  const scenes = project.nodes.flatMap((n) =>
+    n.kind === 'video'
+      ? [{ node: n.id, assetId: n.assetId, ...moviePart(n, assets.get(n.assetId), partSec) }]
+      : [],
+  );
   const parts = new Map<string, MoviePart>();
-  for (const n of project.nodes) {
-    if (n.kind !== 'video') continue;
-    const part = moviePart(n, assets.get(n.assetId), partSec);
-    // A movie that is in the story twice, a part each time, is one file that holds both.
-    const was = parts.get(n.assetId) ?? part;
-    parts.set(n.assetId, {
-      startSec: Math.floor(Math.min(was.startSec, part.startSec) * 1000) / 1000,
-      endSec: Math.ceil(Math.max(was.endSec, part.endSec) * 1000) / 1000,
-    });
+  const cuts: { of: Asset; id: string }[] = [];
+  const nodes = new Map<string, Pick<VideoNode, 'assetId' | 'videoPart'>>();
+  for (const of of project.assets) {
+    const own = scenes.filter((s) => s.assetId === of.id).sort((a, b) => a.startSec - b.startSec);
+    let id = of.id;
+    let cut: MoviePart | undefined;
+    for (const { node, startSec, endSec } of own) {
+      const end = Math.ceil(endSec * 1000) / 1000;
+      if (cut && startSec < cut.endSec) cut.endSec = Math.max(cut.endSec, end);
+      else {
+        for (let n = 2; parts.has(id) || (id !== of.id && assets.has(id)); n++)
+          id = `${of.id.slice(0, 60)}-${n}`;
+        cut = { startSec: Math.floor(startSec * 1000) / 1000, endSec: end };
+        parts.set(id, cut);
+        cuts.push({ of, id });
+      }
+      const videoPart = { startSec: startSec - cut.startSec, endSec: endSec - cut.startSec };
+      nodes.set(node, { assetId: id, videoPart });
+    }
   }
-  const nodes = project.nodes.map((n): Node => {
-    const cut = n.kind === 'video' ? parts.get(n.assetId) : undefined;
-    if (n.kind !== 'video' || !cut) return n;
-    const { startSec, endSec } = moviePart(n, assets.get(n.assetId), partSec);
-    return {
-      ...n,
-      videoPart: { startSec: startSec - cut.startSec, endSec: endSec - cut.startSec },
-    };
+  const shorter = project.assets.flatMap((a): Asset[] => {
+    const own = cuts.filter((c) => c.of === a);
+    if (!own.length) return [a];
+    return own.map(({ id }) => {
+      const { startSec, endSec } = parts.get(id) as MoviePart;
+      return { ...a, id, durationSec: endSec - startSec };
+    });
   });
-  const shorter = project.assets.map((a) => {
-    const cut = parts.get(a.id);
-    return cut ? { ...a, durationSec: cut.endSec - cut.startSec } : a;
-  });
-  return { keepsake: { ...keepsake, project: { ...project, nodes, assets: shorter } }, parts };
+  const cut: Project = {
+    ...project,
+    nodes: project.nodes.map(
+      (n): Node => (n.kind === 'video' && nodes.has(n.id) ? { ...n, ...nodes.get(n.id) } : n),
+    ),
+    assets: shorter,
+  };
+  return { keepsake: { ...keepsake, project: cut }, parts };
 }
 
 /** The named parts of a thing, where it has them. */
@@ -102,6 +136,7 @@ function toldOnly(
   project: Project,
   shown: readonly Asset[],
   mediaFor: (asset: Asset) => string,
+  heard: ReadonlySet<string>,
 ): Project {
   return {
     ...only(project, 'schemaVersion', 'projectId', 'seed', 'partyMode'),
@@ -115,6 +150,7 @@ function toldOnly(
     reveal: only(project.reveal, 'kind', 'at'),
     assets: shown.map((asset) => ({
       ...only(asset, 'id', 'type', 'width', 'height', 'durationSec'),
+      ...(asset.loud ? { loud: only(asset.loud, 'lufs') } : {}),
       path: mediaFor(asset),
       dateSource: 'unknown',
     })),
@@ -122,70 +158,96 @@ function toldOnly(
     chapters: project.chapters.map((c) =>
       only(c, 'id', 'groupId', 'order', 'title', 'subtitle', 'mood'),
     ),
-    nodes: project.nodes.map(toldNode),
+    nodes: project.nodes.map((n) => toldNode(n, heard.has(n.id))),
     camera: only(project.camera, 'stops', 'ending', 'endingSec'),
   };
 }
 
-function toldNode(n: Node): Node {
+function toldNode(n: Node, heard: boolean): Node {
   const base = {
     ...only(n, 'id', 'groupId', 'chapterId', 'transform', 'quarterTurns'),
-    // A note kept private is not in the story, and neither is who wrote it.
-    ...(n.back?.inStory ? { back: only(n.back, 'note', 'author', 'inStory') } : {}),
+    // What is kept private is not in the story: no note, no message, and not whose they are.
+    ...(n.back?.inStory
+      ? {
+          back: {
+            ...only(n.back, 'note', 'author', 'inStory'),
+            ...(heard ? only(n.back, 'voiceAssetId') : {}),
+          },
+        }
+      : {}),
   };
   if (n.kind === 'note') return { ...base, ...only(n, 'kind', 'text', 'style') };
-  if (n.kind === 'video') return { ...base, ...only(n, 'kind', 'assetId', 'videoPart') };
+  if (n.kind === 'video') return { ...base, ...only(n, 'kind', 'assetId', 'videoPart', 'silent') };
   return { ...base, ...only(n, 'kind', 'assetId') };
 }
 
 /**
- * The keepsake as data for the folder. `mediaFor` gives each photo's or movie's path in the folder,
- * relative to the player page and under `media/`, as in a box; `stillFor` gives the path of a still
- * picture for each home movie.
+ * The keepsake as data for the folder. `mediaFor` gives the path of each photo, movie and message in the
+ * folder, relative to the player page and under `media/`, as in a box; `stillFor` gives the path of a still
+ * picture for each home movie, and `songFor` of each song, by its sheet's id.
  */
 export function toFile(
   keepsake: Keepsake,
   mediaFor: (asset: Asset) => string,
   stillFor?: (asset: Asset) => string | undefined,
+  songFor?: (song: string) => string | undefined,
 ): KeepsakeFile {
   const { project } = keepsake;
-  const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
+  // Only what is heard goes along.
+  const { messages, sounds } = play(keepsake).timeline;
+  const shown = new Set([
+    ...project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])),
+    ...messages.map((m) => m.assetId),
+  ]);
   const kept = project.assets.filter((a) => shown.has(a.id));
   const stills = kept.flatMap((a): [string, string][] => {
     const still = a.type === 'video' ? stillFor?.(a) : undefined;
     return still ? [[a.id, still]] : [];
   });
+  const sung = new Set(sounds.flatMap((s) => (s.kind === 'song' ? [s.source] : [])));
+  const songs = [...sung].flatMap((id): [string, string][] => {
+    const song = songFor?.(id);
+    return song ? [[id, song]] : [];
+  });
   return {
     format: FILE_FORMAT,
     keepsake: {
       theme: keepsake.theme,
-      project: toldOnly(project, kept, mediaFor),
+      project: toldOnly(project, kept, mediaFor, new Set(messages.map((m) => m.nodeId))),
       words: keepsake.words,
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
       ...(keepsake.growing ? { growing: keepsake.growing } : {}),
       ...(keepsake.line ? { line: keepsake.line } : {}),
+      ...(keepsake.songs?.length ? { songs: keepsake.songs.map(toldSong) } : {}),
     },
     ...(stills.length ? { stills } : {}),
+    ...(songs.length ? { songs } : {}),
   };
 }
+
+/** What the player needs to fit a song: never who made it, or where it came from. */
+const toldSong = (song: SongSheet): SongSheet =>
+  only(song, 'id', 'length', 'lastNote', 'doors', 'beats', 'lufs', 'suits', 'own');
 
 export type Opened =
   | {
       ok: true;
       played: Played;
-      /** Where to find each photo's picture, a movie print's still, and each movie. */
+      /** Where to find each photo's picture, a movie print's still, and each movie and sound. */
       media: KeepsakeMedia;
     }
   | { ok: false; problem: string };
 
-/** The pictures and movies beside the player page, by asset. */
+/** The pictures, movies and sounds beside the player page, by asset. */
 export interface KeepsakeMedia {
   /** A photo, or a home movie's still, to show on its print. */
   picture: (assetId: string) => string | undefined;
   /** A home movie itself; null for anything that isn't one. */
   movie: (assetId: string) => MovieFile | null;
+  /** A message, or a song by its sheet's id; null for anything else. */
+  sound: (source: string) => string | null;
 }
 
 /** Reads a keepsake back, checking it the same way the app checks everything it reads. */
@@ -214,9 +276,11 @@ export function openFile(data: unknown): Opened {
     spelled: Boolean(k.spelled),
     ...(k.growing ? { growing: k.growing } : {}),
     ...(k.line ? { line: { ...k.line, favorites } } : {}),
+    ...(Array.isArray(k.songs) ? { songs: k.songs } : {}),
   };
   const assets = new Map(keepsake.project.assets.map((a) => [a.id, a]));
   const stills = new Map(Array.isArray(file.stills) ? file.stills : []);
+  const songs = new Map(Array.isArray(file.songs) ? file.songs : []);
   const media: KeepsakeMedia = {
     picture: (id) => {
       const a = assets.get(id);
@@ -225,6 +289,10 @@ export function openFile(data: unknown): Opened {
     movie: (id) => {
       const a = assets.get(id);
       return a?.type === 'video' ? { src: a.path, startSec: 0 } : null;
+    },
+    sound: (source) => {
+      const a = assets.get(source);
+      return a?.type === 'audio' ? a.path : (songs.get(source) ?? null);
     },
   };
   return { ok: true, played: play(keepsake), media };

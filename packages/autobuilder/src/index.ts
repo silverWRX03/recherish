@@ -28,4 +28,13 @@ export {
 } from './moves.ts';
 export { isLeftOut, LEFT_OUT, nodeId, UNSURE } from './piles.ts';
 export { arc, retell } from './retell.ts';
+export {
+  anotherScene,
+  chooseScene,
+  hasAnother,
+  LONGEST_SCENE_SEC,
+  SHORTEST_SCENE_SEC,
+  sceneIn,
+  soundOff,
+} from './scenes.ts';
 export { othersOf, under } from './stacks.ts';
