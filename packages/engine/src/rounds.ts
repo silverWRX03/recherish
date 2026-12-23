@@ -4,8 +4,7 @@
  * story, and this says which time through it is and which moment of the story belongs there, the same
  * way every time (invariant 1). `seekTo` never hears of rounds: it is given `at`.
  */
-import { clamp, smoothstep } from './math.ts';
-import type { MovieWindow } from './movies.ts';
+import { smoothstep } from './math.ts';
 
 /**
  * Between two rounds, in seconds: the last picture stays a while in the quiet, the light goes down, and
@@ -76,15 +75,4 @@ export function holdInRounds(
     return at > lo ? Math.min(begins + at + TICK, to) : from;
   }
   return null;
-}
-
-/** How long a movie's sound takes to die away at the end of its part. */
-const FADE_SEC = 0.25;
-
-/**
- * How loud a movie's own sound is at a moment of the story, 0..1. It dies away over the last quarter of
- * a second of its part, so its end is never heard as a click.
- */
-export function loudnessAt(movie: MovieWindow, at: number): number {
-  return clamp((movie.end - at) / FADE_SEC, 0, 1);
 }

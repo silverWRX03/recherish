@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   holdForMovie,
   holdInRounds,
-  loudnessAt,
   type MovieWindow,
   REST,
   REST_SEC,
@@ -111,15 +110,5 @@ describe('waiting for a movie, round after round', () => {
     };
     expect(holdInRounds(STORY, STORY + 1, STORY + 2, ask)).toBeNull();
     expect(asked).toEqual([]);
-  });
-});
-
-describe('the sound of a movie', () => {
-  it('dies away at the end of its part, and is whole until then', () => {
-    expect(loudnessAt(movie, movie.start)).toBe(1);
-    expect(loudnessAt(movie, movie.end - 1)).toBe(1);
-    expect(loudnessAt(movie, movie.end - 0.1)).toBeCloseTo(0.4);
-    expect(loudnessAt(movie, movie.end)).toBe(0);
-    expect(loudnessAt(movie, movie.end + 2)).toBe(0);
   });
 });
