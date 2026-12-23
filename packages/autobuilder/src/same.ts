@@ -3,11 +3,14 @@
  * becomes "2008 to 2018" when more photos come in: another id for the same pile. What a person did with the
  * pile goes with it: the prints put in it by hand, its own favorite, a title they wrote.
  */
-import { type Asset, type Chapter, type Node, type Project, takenAt } from '@recherish/schema';
+import { type Chapter, type Node, type Project, takenAt } from '@recherish/schema';
 import type { Meta } from './dates.ts';
 import { type Bucket, belongs } from './parts.ts';
-import { byName, isAside, nodeId } from './piles.ts';
+import { byName, isAside, type Print } from './piles.ts';
 import { isOurs } from './words.ts';
+
+/** A part of the story with its prints: every photo in it, and every scene of its movies. */
+export type Pile = Omit<Bucket, 'assets'> & { prints: Print[] };
 
 export interface Home {
   groupId: string;
@@ -24,12 +27,12 @@ export interface Came {
 
 export function follow(
   project: Project,
-  buckets: readonly Bucket[],
+  buckets: readonly Pile[],
   was: Meta = project.meta,
 ): { homes: Map<string, Home>; came: Map<string, Came> } {
   const homes = new Map<string, Home>();
   const came = new Map<string, Came>();
-  const partOf = new Map(buckets.flatMap((b) => b.assets.map((a) => [nodeId(a), b.key])));
+  const partOf = new Map(buckets.flatMap((b) => b.prints.map((p) => [p.id, b.key])));
   const keys = new Set(buckets.map((b) => b.key));
   const old = [...project.chapters].sort((a, b) => a.order - b.order);
 
@@ -37,10 +40,16 @@ export function follow(
   // hand, says nothing about where the pile's own time has gone.
   const strays = straysOf(project, was);
   const shared = new Map(old.map((c) => [c.groupId, new Map<string, number>()]));
+  const counted = new Set<string>();
   for (const n of project.nodes) {
     const key = n.kind === 'note' || strays.has(n.id) ? undefined : partOf.get(n.id);
     const counts = key === undefined ? undefined : shared.get(n.groupId);
-    if (key !== undefined && counts) counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (n.kind === 'note' || key === undefined || !counts) continue;
+    // Two scenes of one movie are one movie.
+    const movie = `${n.groupId} ${n.assetId}`;
+    if (counted.has(movie)) continue;
+    counted.add(movie);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const share = (c: Chapter, key: string) => shared.get(c.groupId)?.get(key) ?? 0;
 
@@ -78,31 +87,32 @@ export function follow(
  */
 export function keptParts(
   project: Project,
-  buckets: readonly Bucket[],
-  media: readonly Asset[],
+  buckets: readonly Pile[],
+  media: readonly Print[],
   was: Meta = project.meta,
-): Bucket[] {
+): Pile[] {
   const { homes } = follow(project, buckets, was);
   const strays = straysOf(project, was);
   const gone = project.chapters.filter((c) => !homes.has(c.groupId));
   if (!gone.length) return [];
-  const assets = new Map(media.map((a) => [nodeId(a), a]));
-  const piles = new Map<string, { asset: Asset; byHand: boolean }[]>();
+  const prints = new Map(media.map((p) => [p.id, p]));
+  const piles = new Map<string, { print: Print; byHand: boolean }[]>();
   for (const n of project.nodes) {
-    const asset = assets.get(n.id);
-    if (!asset || isAside(n.groupId)) continue;
-    piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), { asset, byHand: strays.has(n.id) }]);
+    const print = prints.get(n.id);
+    if (!print || isAside(n.groupId)) continue;
+    piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), { print, byHand: strays.has(n.id) }]);
   }
   const begun = gone.some(
-    (c) => PART.test(c.id) && piles.get(c.groupId)?.some((p) => p.byHand && !takenAt(p.asset)),
+    (c) =>
+      PART.test(c.id) && piles.get(c.groupId)?.some((p) => p.byHand && !takenAt(p.print.asset)),
   );
   return gone
     .sort((a, b) => a.order - b.order)
-    .flatMap((c): Bucket[] => {
+    .flatMap((c): Pile[] => {
       const stay = (piles.get(c.groupId) ?? [])
-        .filter((p) => p.byHand || (begun && PART.test(c.id) && !takenAt(p.asset)))
-        .map((p) => p.asset)
-        .sort(byName);
+        .filter((p) => p.byHand || (begun && PART.test(c.id) && !takenAt(p.print.asset)))
+        .map((p) => p.print)
+        .sort((a, b) => byName(a.asset, b.asset));
       if (!stay.length) return [];
       return [
         {
@@ -111,7 +121,7 @@ export function keptParts(
           ...(c.subtitle ? { subtitle: c.subtitle } : {}),
           ...(c.startDate ? { startDate: c.startDate } : {}),
           ...(c.endDate ? { endDate: c.endDate } : {}),
-          assets: stay,
+          prints: stay,
         },
       ];
     });
