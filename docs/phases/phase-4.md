@@ -1,0 +1,224 @@
+# Phase 4 — Sharing a keepsake
+
+**Status:** Plan written 2026-12-22, waiting for the owner's yes. No code until then. Choices marked *Proposed* are
+what gets built on a yes; any can change after the feel check.
+**Comes after:** Phase 2.5 (Decided #30), and before Phase 3 (music and voices).
+**Runs in:** the Windows app. The browser version, which is for development, gets no Save & Share.
+
+## Words used here
+
+- **TV video**: the keepsake as one ordinary video file (`.mp4`), for a TV, a phone, a tablet or a computer.
+- **Keepsake folder**: a folder with a page in it that plays the keepsake in a browser, on any computer, without us.
+- **Stick**: a USB stick. **Piece**: about a minute of the TV video, made by itself.
+
+## What you'll see at the end of Phase 4
+
+- **One new button, "Save & Share"**, the fifth and last on the top bar. It asks one thing, on two cards:
+
+  | Card | What it says under it | Who it is for |
+  |---|---|---|
+  | **TV video** | Plays on a TV, phone or computer. | The party, and relatives far away |
+  | **Keepsake folder** | Opens on a computer. The sharpest. | The person it is about, to keep |
+
+- **Put in a stick, press "TV video", go and make coffee.** The app says about how long it takes, lets you go on
+  working, writes the video on the stick, checks it, and says "Safe to unplug."
+- **"Try 20 seconds"** puts a short piece on the stick first, so you can test the TV days before the party.
+- **"About an hour"** makes one long video that goes round and round, for a TV that can't repeat by itself.
+- **Nothing in it says Recherish** (Decided #18), and nothing private goes along: no note kept private, no photo
+  left out, no place where a photo was taken.
+
+**What you won't get yet: music.** It comes in Phase 3. Until then a keepsake is quiet except for the home movies'
+own sound. A video made now can be made again, with music, later.
+
+## What is already there
+
+| Already built | Where |
+|---|---|
+| Writing a keepsake folder: the page, the photos, the part of each movie that plays; whole or not at all. **No button asks for it** | `apps/desktop/src-tauri/src/keepsakes.rs`, `packages/keepsake/src/folder.ts` |
+| The page such a folder opens, which waits for "Play" and also has "Keep playing" | `packages/keepsake/player/` |
+| Every moment drawn from `t` alone, a photo turning over to its note included | `packages/engine/src/timeline.ts`, `packages/keepsake/src/KeepsakeView.tsx` |
+| Going round and round, worked out from `t` alone | `packages/engine/src/rounds.ts` |
+| Our own FFmpeg, which can make the TV's kind of video | `ffmpeg/`, `crates/ffmpeg` |
+| A window that draws while nobody sees it (for the tests), and keeping the PC awake | `window.rs`, `showing.rs` in `apps/desktop/src-tauri/src/` |
+| How fast pictures can be made, measured | [`docs/measurements/tv-video.md`](../measurements/tv-video.md) |
+
+## The milestones
+
+In build order. Each is one pull request, and the app is whole after each one.
+
+### 4a Save & Share, and the keepsake folder
+
+*You'd see:* the button, the two cards ("TV video" says "Not yet"), and a folder you can open on another computer.
+
+- The player page goes along inside the app and is read only when needed (it is 2.4 MB).
+- **Photos go in at most 2560 dots long**, pressed afresh. *Proposed.* That is as sharp as a 4K screen can show one,
+  and makes a folder of 240 photos a few hundred MB instead of a gigabyte or more (an estimate; measured here). The
+  box keeps every photo as it was.
+- That also closes a gap: today only JPEGs leave behind where they were taken. PNG, WebP, GIF and AVIF go as they
+  are, with whatever they say. Pressed afresh, none of them says anything.
+- While it is written, one quiet line at the bottom, as when adding photos: "Saving the keepsake…" and "Stop". Then
+  "Saved." and "Show me", which opens the folder.
+- The licenses of the free code and fonts in the page go into the page, where nobody sees them. Today's page leaves
+  them out, and MIT asks for them.
+
+### 4b The TV video
+
+*You'd see:* press "TV video", choose "This PC", and get `Emma.mp4`, with the home movies' sound.
+
+- The whole chain, as measured in 2.8: home movies first copied to exact pictures, then each moment drawn in a window
+  of its own that is never seen, handed to FFmpeg through shared memory, and pressed.
+- **First thing built: the chain by itself, in the app.** Its parts were measured one by one, never together. If it
+  can't be made to work, the slower way (screenshots, about 11 pictures a second here) takes its place, and the owner
+  hears about it before anything else is built on it.
+- Before starting, one picture is taken both ways and compared, as 2.8 advises, so that a change in Edge can never
+  quietly spoil a family's video.
+- **It is the box as it was when you pressed.** You can go on sorting; it changes nothing in the video.
+
+### 4c Leave it alone
+
+*You'd see:* "About 9 minutes", and a video that gets finished whatever happens to the PC.
+
+- **An honest time**, from timing a few pictures all over the story first, the slow last one included. It is put
+  right as it goes. In words, never a percentage or a bar (AGENTS.md: no percent-complete meters).
+- **Made in pieces.** Stop, a crash, a flat battery or a Windows update costs one piece at most.
+- Closing Recherish asks once: "The video isn't finished." **"Keep going"** or **"Close"**. The next time the box
+  is opened: "Finish the video?" *Proposed.*
+- The PC doesn't go to sleep meanwhile. The screen may. FFmpeg already runs behind everything else.
+- Room on the disk is checked before starting: about twice the size of the video.
+
+### 4d Onto the stick
+
+*You'd see:* "On the stick" as the first choice when one is in, and at the end "Safe to unplug."
+
+- One stick in: it is offered by its name. Several, or a drive Windows doesn't call removable: choose the place.
+- **Written, then read back from the stick itself and compared**, then ejected. If something else is using it:
+  "Something is still using the stick."
+- The file lies at the top, with a plain name: `Emma.mp4`, then `Emma 2.mp4`. Nothing already there is touched.
+- **Recherish never erases or formats a stick.** *Proposed.* If it is full, locked, or of a kind many TVs can't read,
+  it says so in a few words, and offers "This PC".
+- **"Try 20 seconds"**: the opening, a home movie with sound, and the last view. It is made of two pieces joined, on
+  purpose, so that a seam gets tried on a real TV too.
+- **Waits for the TV test** (below), which decides what kind of video this is.
+
+### 4e For the whole evening
+
+*You'd see:* "Once" or "About an hour" on the TV card.
+
+- As many whole rounds as fit in an hour and in one file, with the same rest between them as "Keep playing". The
+  pieces are used again, not made again, so it takes hardly any longer.
+- **If the TV test shows that older TVs need a lighter video**, both go on the stick, "Emma" and "Emma (older TVs)",
+  and nobody has to choose. That one is also the easier one to send to someone.
+
+## The hard parts
+
+**1. Joining pieces without a seam.** *Tried while writing this plan, 2026-12-22,* with our own FFmpeg: 9 seconds
+made as one piece, and as three joined. Joined the plain way, the first piece slips by two pictures and two of them land
+on one moment. With every piece's clock starting from the same later moment (`-output_ts_offset 10`, and 10 plus where
+it begins for the rest), written as `mpegts` and joined with `concat:`, all 270 pictures come out evenly spaced and as
+good as in one piece. *Not known:* whether a TV minds a seam. The 20-second try finds out.
+
+**2. A window nobody sees.** Edge stops drawing a window that is hidden, so ours stands beyond the edge of every
+screen, as in the tests. It needs settings of its own (the older way of drawing), and Edge allows those only with a data
+folder of its own. *To find out in 4b:* whether it goes on drawing while the PC is locked, and whether a laptop set to
+150% still gives exactly 1920 x 1080.
+
+**3. Photos the canvas may take.** From another address, a photo is left out of the drawing without a word unless the
+page asks for it in a certain way (`crossorigin`). The app already allows it; the page doesn't ask yet. It must ask
+**only in this window**: in a keepsake folder the same word keeps every photo from loading (tried in Edge).
+
+**4. Every photo sharp.** Watch shows a smaller copy until the right one is there. The video waits for the right one,
+every time.
+
+**5. Sound.** One list says what is heard, when and how loud, worked out from the story alone like the pictures.
+FFmpeg mixes from that list. In this phase it holds only home movies, each dying away at its end (`loudnessAt`).
+Phase 3 adds music and voices to the same list, and the video needs no second way of mixing.
+
+**6. The 4 GB limit.** Older kinds of stick (FAT32) hold no file over 4 GB. The videos made in 2.8 came to 69 to 89 MB
+a minute, and T1's ceiling of 12 Mbps would reach 4 GB at about 47 minutes. Stories are 5 to 8 minutes, so only "About
+an hour" comes near: it stops at the last whole round that fits. Splitting into numbered parts (T2) isn't needed.
+
+**7. An ordinary laptop.** On this PC, which has a fast graphics card, a story of 5 to 8 minutes should take about 5 to 10.
+On a laptop nobody knows. With no graphics help at all, 8 minutes would take 2 hours. The design is the same either way,
+because the app times itself and can carry on later; only the waiting differs.
+
+## What this settles in the decision log
+
+All *Proposed*, until the owner approves the plan.
+
+| Open item | Proposed |
+|---|---|
+| T1, the recipe | 1080p, 30 a second, H.264 High 4.0, quality 20 with a ceiling of 12 Mbps, a whole picture every 2 seconds, BT.709 labels put in with `setparams`, AAC stereo. It is test video 2. **The TV test has the last word** |
+| T2, the stick | As in 4d. No formatting, no splitting |
+| T3, looping | "About an hour" (4e), from `roundAt` |
+| T5, notes in the video | Already so: a note marked for the story turns over in the video as in Watch. One kept private is in neither |
+| T7, 60 a second | No, unless test video 4 is clearly better: it doubles the making |
+| T8 and T9, time and trying | 4c and "Try 20 seconds" (4d) |
+| TH6, another look for each copy | No question about it. Change the look, save again |
+| V4, exact pictures of movies | FFmpeg's own copy first, as measured |
+| V5, evening out loudness | Phase 3, with the music, so that Watch and the video always sound the same |
+| O11, getting pictures out | The canvas, with screenshots as the fallback |
+| O12, sound in the folder | Nothing to solve until there is music. Moves to Phase 3 |
+| O13, sound needs a press | Built: a keepsake folder waits for "Play" |
+| O14, iPads and phones | They get the TV video. An iPad can't be counted on to open a folder like ours, and the card says "computer" |
+
+**The box's file doesn't change.** Nothing about a saved video or folder is kept in it.
+
+**New dependencies:** none new to us. Shared memory needs `webview2-com` and `windows`, which Tauri already brings along
+(MIT, or MIT and Apache-2.0); the stick needs more of `windows-sys` switched on. The code goes in `crates/export`.
+
+## Tests
+
+- **Same picture:** twelve moments of the video, in each of the three looks and with a favorite, against the page.
+- **Pieces:** a video stopped and carried on is the same length, evenly spaced, with every movie's sound within one
+  picture of its place.
+- **Movies:** stand-ins with a number in each picture, uneven phone movies and old tapes among them. Every number right.
+- **The file:** `ffprobe` reads back exactly T1's recipe. Nothing in it or in the folder says Recherish, a file's
+  name or a place, for every kind of photo.
+- **The stick:** full, locked, pulled out halfway, already holding an `Emma.mp4`. A made-up drive in the tests; a real
+  stick by hand.
+- **The folder:** opened from the disk in Edge, Chrome and Firefox, and in Playwright's WebKit in place of Safari (O5).
+- **GitHub's machines have no graphics card**, so there the videos are a few seconds long.
+- The audit test stays as it is: at most five on the top bar. No test opens a window on screen.
+
+## Done when
+
+1. A story of 5 to 8 minutes becomes a video on this PC in no more than twice the time it plays.
+2. The time it says at the start is right to within a quarter.
+3. The video plays from a stick, whole and with sound, on at least three TVs, one of them older than about eight years.
+4. Ended in Task Manager halfway, it is finished after opening Recherish again, with at most one piece made twice.
+5. Everyday work at the table stays smooth while a video is being made.
+6. A keepsake folder opens with a double-click on a computer that has never seen Recherish.
+7. No original is changed, and nothing on a stick or in a folder is ever written over.
+8. The UI Audit Gate in `AGENTS.md` passes for every milestone.
+
+## Your check
+
+1. Save a TV video of a real box. Was the time about right? Could you go on working?
+2. Put it on a stick and play it on the TV in the living room. Then on the oldest TV you can find.
+3. Give someone the keepsake folder on a stick and say nothing. Do they get it open?
+4. Send the video to someone far away, the way you'd send any large file. Did it arrive, and play on their phone?
+
+## Not in Phase 4
+
+| What | Where it goes |
+|---|---|
+| Music, recorded voices, evening out loudness | Phase 3 |
+| Sending it for you: links, email, uploads, accounts | Never in v1 (local-first). You send the file yourself |
+| Discs, 4K, 60 a second | Only if the TV test or people ask |
+| Guests exploring the folder by hand | Only if people ask, as in Phase 2.5 |
+| iPhone photos (2.4) | Waits for sample files. They go into both by themselves once they can be added |
+| An installer to download, signing, updates (D1 to D3) | A plan of its own, after this. With Phase 4 done, this is the smallest version a family could use (O18) |
+
+## Only the owner can decide
+
+1. **Do you approve this plan?**
+2. **May keepsakes be free of our license?** (L1) The page inside every keepsake folder contains some of our code, and
+   the GPL would, on paper, put duties on a family that passes it on. Recommended: yes, by adding a short exception to
+   the license: a saved keepsake, with the player inside it, may be shared on any terms. The app itself stays GPL. Needed
+   before the first real folder is given away.
+
+**And two things only you can do.** Neither holds up 4a to 4c:
+
+- **The TV test**, about six minutes a TV, with the stick you already have ([`phase-0.md`](phase-0.md)). 4d waits for it.
+- **An ordinary laptop** to try 4b on, for the real making time. This plan no longer waits for that, as
+  `docs/measurements/tv-video.md` first said, because the answer changes the wait and not the design.

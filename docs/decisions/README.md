@@ -53,6 +53,7 @@ Most guests will only ever see the TV version, so this is where a keepsake succe
 - Container: `.mp4` with the index at the front of the file (`+faststart`).
 - Bitrate around 10 Mbps (about 75 MB per minute). Alternative to test: quality-based encoding with a
   ceiling of about 12 Mbps, which spends far less on calm photo stretches and more on home movies.
+*Proposed in phase-4.md (2026-12-22):* test video 2's settings, one list in one place, so that the TV test's answers change numbers and not code. The TV test has the last word.
 
 **T2. The USB stick.** Many TVs only read FAT32 reliably; exFAT and NTFS support varies by brand and age.
 FAT32 caps each file at 4 GB. That limit depends on length, not on whether movies are included: the TV
@@ -69,10 +70,13 @@ hour" loop (T3), and any 4K version.
   words, writes a short plain filename at the top level, reads the file back to check it, then ejects the
   stick and says "Safe to unplug". Formatting erases a stick, so if Recherish ever offers it, it needs a
   clear confirm.
+*Proposed in phase-4.md (2026-12-22):* Recherish writes the stick, reads it back, and ejects it, as above. It never formats one, and splitting isn't needed: a
+story is 5 to 8 minutes, and "About an hour" stops at the last whole round that fits.
 
 **T3. Looping.** TVs differ: some repeat one file, some repeat a folder, some can't repeat at all.
 Options: an ending that flows back into the opening, plus an optional "about an hour" export that
 repeats the keepsake inside one file (staying under the FAT32 limit).
+*Proposed in phase-4.md (2026-12-22):* "About an hour" on the TV card, going round as "Keep playing" does (`roundAt`), from pieces already made.
 
 **T4. Laptop + HDMI.** For a party, plugging the laptop into the TV and pressing Watch → Party Mode avoids
 file formats entirely and keeps voices and flips. Worth presenting as an equal option next to the USB stick.
@@ -80,6 +84,7 @@ file formats entirely and keeps voices and flips. Worth presenting as an equal o
 **T5. The back-of-photo moment belongs in the TV version.** The spec says the MP4 doesn't keep flips; that
 should mean *interactive* flips. Notes marked for playback should appear as a scripted flip — the photo
 turns over, the note shows, the voice plays, the music dips.
+*Proposed in phase-4.md (2026-12-22):* nothing left to do. The video is drawn from the same story as Watch, where a note marked for it turns over.
 
 **T6. TV test kit (proposed Phase 0).** Before any app code: about eight short test videos, each with
 different settings and its own settings printed on screen. Two of them test the hardest content: a slow
@@ -94,6 +99,7 @@ This settles T1 and T2 with real data.
 **T7. Smooth motion at 30 fps.** Fast camera pans judder on TVs at 30 fps. Lively themes should get their
 energy from music-synced cuts, color, effects and zooms instead; the engine caps sideways camera speed
 in every theme. Zooming is the main camera move (Decided #15).
+*Proposed in phase-4.md (2026-12-22):* 30 pictures a second, unless test video 4 is clearly better.
 
 **T8. Time to make the TV video.** Long keepsakes with home movies take a while to make: at 10 frames a
 second, a 20-minute keepsake (36,000 frames) takes an hour. Needs an honest time estimate before
@@ -101,9 +107,12 @@ starting, keeping the PC awake, picking up where it left off after an interrupti
 usable meanwhile. Early spike 2 (O11) gives the real speed.
 *Measured 2026-12-22:* about as long as the keepsake plays, on a PC with a fast graphics card: 20 minutes would
 take 20 to 25. An ordinary laptop is still to be measured (`docs/measurements/tv-video.md`).
+*Proposed in phase-4.md (2026-12-22):* timed on a few pictures from all over the story first, said in words, and made in pieces of about a minute, so
+that a break costs one piece at most.
 
 **T9. Try the TV first.** Save & Share can put a 20-second sample on the stick, so a family can check their
 TV days before the party instead of in front of the guests.
+*Proposed in phase-4.md (2026-12-22):* "Try 20 seconds", made of two pieces on purpose, so that a seam is tried on the TV too.
 
 ## Open — themes
 
@@ -166,6 +175,7 @@ stream music, own no files, and streamed songs can't be put into a video. Rules:
 **TH6. A theme per export.** Since the theme is separate from the layout, one project could save a Party
 version for the TV at the open house and a gentler version as the keepsake for the graduate. Decide
 whether Save & Share offers this.
+*Proposed in phase-4.md (2026-12-22):* no question about it in Save & Share. Change the look, and save again.
 
 **TH7. Where the theme picker lives.** Chosen at the start (the occasion suggests one), changed later from
 the gear menu, and possibly in Save & Share (TH6). Never a new top-bar button (no chrome creep).
@@ -309,9 +319,11 @@ places those frames. Test together with O11.
 *Measured 2026-12-22:* browsers do miss, above all on phones' uneven movies; FFmpeg never did. Proposed for
 Phase 4: FFmpeg first copies the part that plays, one full picture for each thirtieth of a second, and the page
 steps through that copy (`docs/measurements/tv-video.md`).
+*Proposed in phase-4.md (2026-12-22):* as measured: FFmpeg's own copy first.
 
 **V5. Movie sound.** A movie's own sound counts as a voice: music dips under it. Old tapes have hiss and
 uneven volume; even out loudness gently and automatically, and never cut voices.
+*Proposed in phase-4.md (2026-12-22):* waits for Phase 3, with the music, so that Watch and the video always sound the same.
 
 **V6. Disk space.** With copy-in (Decided #10), a box with an hour of camcorder video can pass 10 GB.
 Before copying, say how much space it needs in plain words; hard links (S1) help on the same drive.
@@ -386,6 +398,8 @@ offer). Fix: a short written exception saying exported keepsakes, including the 
 shared under any terms (like GCC's runtime exception), or license only `packages/keepsake` under MIT. As
 copyright holder this is your call. Leaning: the exception. Decided #18 makes this more pressing: no
 license notice may ever show on screen in a keepsake; any license text stays inside the player's files.
+*Proposed in phase-4.md (2026-12-22):* the exception. It is one of the plan's two questions to the owner. Whatever is chosen, the licenses of the
+free code and fonts inside the page go along unseen; today's page leaves them out.
 
 **L2. The name.** GPL covers code, not names. Anyone may sell copies of GPL software, but a trademark policy
 (forks must use a different name and logo) stops someone selling it *as Recherish*. Start with a short
@@ -501,13 +515,16 @@ already there arrives as a second box, never overwritten.
 *Measured 2026-12-22:* no second browser is needed. The page is drawn into a canvas in a window of the app's own
 (25 to 30 pictures a second), with screenshots as the slower fallback (11 a second), so the canvas is never
 required. Proposed for Phase 4, with what is still unknown, in `docs/measurements/tv-video.md`.
+*Proposed in phase-4.md (2026-12-22):* the canvas, with screenshots as the fallback, checked against each other before every video.
 
 **O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
+*Proposed in phase-4.md (2026-12-22):* nothing to solve until there is music. Moves to Phase 3.
 
 **O13. Autoplay.** Browsers block sound until the first tap, so the keepsake needs a "tap to open" moment (a design opportunity: lifting the lid of a photo box). Desktop Party Mode can allow autoplay through WebView2 settings.
 *Built for the app in 2.5h: there sound needs no press. A keepsake folder in a browser still may.*
 
 **O14. Relatives on iPads.** The iOS Files app doesn't run a multi-file local website well. Options: single-file HTML (media inlined, large), or positioning the keepsake as "open on a computer" and the MP4 for everything else.
+*Proposed in phase-4.md (2026-12-22):* iPads and phones get the TV video; the folder's card says "computer".
 
 ## Open — getting it onto a parent's PC (blocks the first release)
 
