@@ -427,7 +427,9 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   const beside = width * 0.94 - inked.w;
   const largest = set.stamp ? STAMPED : TITLE;
   const one = lettered(t.text, face, beside, largest, 1);
-  const best = one.size < largest * 0.55 ? lettered(t.text, face, beside, largest, 3) : one;
+  const more = (lines: number) => lettered(t.text, face, beside, largest, lines);
+  const two = set.stamp && one.size < largest * 0.55 ? more(2) : one;
+  const best = two.size < largest * 0.55 ? more(3) : two;
   t.lines = best.lines;
   t.size = best.size;
   t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60) + inked.w;
