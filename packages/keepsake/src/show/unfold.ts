@@ -6,23 +6,23 @@ import { clamp, rng, smoothstep } from '@recherish/engine';
 import { box, show, style } from './draw.ts';
 import { type Fold, foldOf, pinned, spread, weave } from './map.ts';
 import { bumps, canvas } from './mapPaint.ts';
-import type { Drawn, Stage } from './stage.ts';
+import type { OpeningBuild, Stage } from './stage.ts';
 import { clear } from './textures.ts';
 
 /** Off and on again softly: nought at both ends. */
 const eased = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 
-export function buildUnfold(stage: Stage, { until }: { until: number }): Drawn {
+export const unfolds: OpeningBuild = (stage) => {
   const fold = foldOf(stage.plan);
   if (!fold?.sheet.folded) return { draw: () => undefined };
   const { sheet, k, panel, cols } = fold;
   const middle = Math.floor(sheet.rows / 2);
   const leaves = stage.leaving('k-open');
-  const long = until - leaves;
+  const long = stage.arrival('k-spread') - leaves;
   // Three moves, each begun before the last is over.
   const up = [leaves - 0.9, leaves + long * 0.05] as const;
   const down = [leaves - 0.2, leaves + long * 0.26] as const;
-  const out = [leaves + long * 0.18, until - long * 0.12] as const;
+  const out = [leaves + long * 0.18, leaves + long * 0.86] as const;
 
   // What is seen of the two flaps while they are closed: they lie over the car, which waits inside.
   const flaps = pinned(stage.over, sheet, k);
@@ -114,7 +114,7 @@ export function buildUnfold(stage: Stage, { until }: { until: number }): Drawn {
       style(cloth, 'opacity', close.toFixed(3));
     },
   };
-}
+};
 
 /** The outside of the folded map: hills, one road over them, and the first words of the story. */
 function front(stage: Stage, { sheet, panel }: Fold): HTMLElement {

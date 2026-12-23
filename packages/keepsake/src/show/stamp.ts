@@ -6,7 +6,7 @@ import { clamp, rng } from '@recherish/engine';
 import type { StampPlan } from '@recherish/themes';
 import { big, show, style, svg } from './draw.ts';
 import { canvas } from './mapPaint.ts';
-import type { Drawn, Stage } from './stage.ts';
+import type { Drawn, SceneBuild, Stage, TurnBuild } from './stage.ts';
 
 const INK = '#27354e';
 const FACE = '"Plus Jakarta Sans Variable", sans-serif';
@@ -16,50 +16,67 @@ const DOWN = 0.13;
 const LEFT = 2.42;
 const ROUND = 1.14;
 
-/** Every stamp of the story. Each comes down a moment after the camera has got there. */
-export function buildStamps(stage: Stage): Drawn {
-  const worn = speckle(stage.seed);
-  const all = (stage.plan.stamps ?? []).map((plan) => {
-    const { r } = plan;
-    const left = plan.last ? ROUND : LEFT;
-    const at = {
-      x: plan.x - left * r,
-      y: plan.y - ROUND * r,
-      w: (left + ROUND) * r,
-      h: 2 * ROUND * r,
-    };
-    // The big one is only ever seen from far away.
-    const k = plan.last ? 3 : 1;
-    const e = big(stage.under, 'show-stamp', at, k, {
-      transform: 'none',
-      'transform-origin': `${((left * r) / k).toFixed(1)}px ${((ROUND * r) / k).toFixed(1)}px`,
-      'mask-image': `url(${worn})`,
-      'mask-size': `${((r * 3.1) / k).toFixed(0)}px`,
-      'mask-position': `${Math.round(rng(stage.seed, plan.id).range(0, r * 3))}px 0`,
-    });
-    const s = svg(
-      'svg',
-      { width: '100%', height: '100%', viewBox: `${-left} ${-ROUND} ${left + ROUND} ${2 * ROUND}` },
-      e,
-    );
-    paint(s, plan);
-    // From its middle, wherever it is built from.
-    const move = `translate(${((left * r * (k - 1)) / k).toFixed(1)}px,${((ROUND * r * (k - 1)) / k).toFixed(1)}px)`;
-    return { e, k, move, deg: plan.deg, at: stage.arrival(plan.stop) + (plan.last ? 0.9 : 0.35) };
+/** Worn ink is painted once, for all the stamps of a story. */
+const worn = new WeakMap<Stage, string>();
+function inkOf(stage: Stage): string {
+  const had = worn.get(stage);
+  if (had) return had;
+  const made = speckle(stage.seed);
+  worn.set(stage, made);
+  return made;
+}
+
+/** A part's date, a moment after the camera has got there. */
+export const partStamp: TurnBuild = (stage, { chapter }) => {
+  const id = `k-${stage.keepsake.project.chapters[chapter]?.id}`;
+  const plan = stage.plan.stamps?.find((s) => s.stop === id && !s.last);
+  return plan ? press(stage, plan, 0.35) : { draw: () => undefined };
+};
+
+/** The one big stamp, once all of the map is seen. */
+export const lastStamp: SceneBuild = (stage) => {
+  const plan = stage.plan.stamps?.find((s) => s.last);
+  return plan ? press(stage, plan, 0.9) : { draw: () => undefined };
+};
+
+function press(stage: Stage, plan: StampPlan, after: number): Drawn {
+  const { r } = plan;
+  const left = plan.last ? ROUND : LEFT;
+  const at = {
+    x: plan.x - left * r,
+    y: plan.y - ROUND * r,
+    w: (left + ROUND) * r,
+    h: 2 * ROUND * r,
+  };
+  // The big one is only ever seen from far away.
+  const k = plan.last ? 3 : 1;
+  const e = big(stage.under, 'show-stamp', at, k, {
+    'transform-origin': `${((left * r) / k).toFixed(1)}px ${((ROUND * r) / k).toFixed(1)}px`,
+    'mask-image': `url(${inkOf(stage)})`,
+    'mask-size': `${((r * 3.1) / k).toFixed(0)}px`,
+    'mask-position': `${Math.round(rng(stage.seed, `stamp:${plan.id}`).range(0, r * 3))}px 0`,
   });
+  const s = svg(
+    'svg',
+    {
+      width: '100%',
+      height: '100%',
+      viewBox: `${-left} ${-ROUND} ${left + ROUND} ${2 * ROUND}`,
+    },
+    e,
+  );
+  paint(s, plan);
+  // It is built small, and grows about its own middle.
+  const grown = (1 - 1 / k) * r;
+  const move = `translate(${(left * grown).toFixed(1)}px,${(ROUND * grown).toFixed(1)}px)`;
+  const falls = stage.arrival(plan.stop) + after;
   return {
     draw({ t }) {
-      for (const s of all) {
-        const down = clamp((t - s.at) / DOWN, 0, 1);
-        show(s.e, down > 0);
-        style(s.e, 'opacity', (down * 0.84).toFixed(3));
-        const size = s.k * (1 + 0.55 * (1 - down) ** 2);
-        style(
-          s.e,
-          'transform',
-          `${s.move} rotate(${s.deg.toFixed(2)}deg) scale(${size.toFixed(4)})`,
-        );
-      }
+      const down = clamp((t - falls) / DOWN, 0, 1);
+      show(e, down > 0);
+      style(e, 'opacity', (down * 0.84).toFixed(3));
+      const size = k * (1 + 0.55 * (1 - down) ** 2);
+      style(e, 'transform', `${move} rotate(${plan.deg.toFixed(2)}deg) scale(${size.toFixed(4)})`);
     },
   };
 }
