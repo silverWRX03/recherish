@@ -67,6 +67,8 @@ export interface PrintProps {
   title?: string;
   subtitle?: string;
   lift: number;
+  /** How much of it can be seen, 0..1. All of it, when nothing is said. */
+  shown?: number | undefined;
   flip: number;
   /** Ease lift and flip with CSS (editing). Off in Watch, where every frame is computed. */
   animate: boolean;
@@ -106,6 +108,7 @@ const BORDER = 11;
 function PrintImpl(props: PrintProps) {
   const { node, placement: p, lift, flip, animate, editable, dragging, arrival } = props;
   const { width: bw, height: bh } = p.base;
+  const { shown = 1 } = props;
   const [arrived, setArrived] = useState(arrival === undefined);
 
   useEffect(() => {
@@ -127,7 +130,8 @@ function PrintImpl(props: PrintProps) {
     width: bw,
     height: bh,
     transform: start ?? place,
-    opacity: start ? 0 : 1,
+    opacity: start ? 0 : shown,
+    visibility: shown > 0 ? undefined : 'hidden',
     transition:
       arrival && arrived
         ? `transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1) ${arrival.delayMs}ms, opacity 300ms ease ${arrival.delayMs}ms`

@@ -1,5 +1,5 @@
 /** A box with a whole life in it still makes a story of a few minutes, in every look. */
-import { THEMES } from '@recherish/themes';
+import { GROWING, THEMES } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../../autobuilder/test/lives.ts';
 import { lineBox } from '../../themes/test/lineBox.ts';
@@ -14,10 +14,14 @@ describe('2,000 photos and 60 movies', () => {
       const from = performance.now();
       const { keepsake, timeline } = prepare(box, theme);
       const took = performance.now() - from;
-      const prints = keepsake.project.nodes.filter((n) => n.kind !== 'note').length;
+      // The birthdays are there a second time, for growing up in seconds.
+      const prints = keepsake.project.nodes.filter(
+        (n) => n.kind !== 'note' && n.groupId !== GROWING,
+      ).length;
       expect(prints).toBe(240);
       expect(timeline.duration / 60).toBeGreaterThan(5);
-      expect(timeline.duration / 60).toBeLessThan(8.2);
+      // Growing up in seconds, with eighteen birthdays, is close to half a minute of it.
+      expect(timeline.duration / 60).toBeLessThan(8.5);
       expect(took).toBeLessThan(3000);
     },
   );
