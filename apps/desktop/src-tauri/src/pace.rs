@@ -142,10 +142,13 @@ mod tests {
         let takes = |n: u32| (0.04 + HANDED_OVER) * if n < 6000 { 1.0 } else { 2.0 };
         let said = made(&mut pace, 12_000, takes);
         assert!(near(said[0], 0.51) && said[0].0 < said[0].1);
-        // 2 minutes after it got slower, whatever a picture takes.
-        let later = 6000 + (120.0 / takes(6000)) as usize;
-        for &said in &said[later.div_ceil(100)..] {
-            assert!(near(said, 0.15), "{said:?}");
+        let slow = (0u32..)
+            .step_by(100)
+            .zip(said)
+            .skip_while(|(n, _)| *n < 6000);
+        for (n, said) in slow {
+            let since = f64::from(n - 6000) * takes(n);
+            assert!(since < 120.0 || near(said, 0.15), "{n}: {said:?}");
         }
     }
 
