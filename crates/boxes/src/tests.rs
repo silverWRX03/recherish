@@ -4,6 +4,7 @@ mod arriving;
 mod damage;
 mod keeping;
 mod leaving;
+mod messages;
 mod photos;
 mod shelf;
 mod stops;

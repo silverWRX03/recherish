@@ -143,6 +143,12 @@ fn kind_of(path: &Path) -> &'static str {
         // Older phones' movies are the same kind inside.
         "mp4" | "m4v" | "3gp" | "3g2" | "3gp2" | "3gpp" => "video/mp4",
         "mov" => "video/quicktime",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "m4a" | "m4b" => "audio/mp4",
+        "ogg" | "oga" | "opus" => "audio/ogg",
+        "flac" => "audio/flac",
+        "aac" => "audio/aac",
         // On its way into the box still. Only a movie's kind has to be said: Edge looks inside a photo.
         "part" => "video/mp4",
         _ => "application/octet-stream",
