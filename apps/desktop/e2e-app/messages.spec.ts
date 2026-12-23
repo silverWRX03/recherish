@@ -212,20 +212,15 @@ test('when the PC is full it says so, and what was said until then is kept', asy
   const { page, folder, id, print } = await emmasBox(pc);
   await speak(page, id, print, 2);
   // Only the answer is made up. What a full disk does to the files is tested in crates/boxes.
-  await page.route('**/message_more', (r) =>
-    r.request().method() === 'OPTIONS'
-      ? r.continue()
-      : r.fulfill({
-          status: 200,
-          headers: {
-            'access-control-allow-origin': '*',
-            'access-control-expose-headers': 'Tauri-Response',
-            'tauri-response': 'error',
-          },
-          contentType: 'application/json',
-          body: JSON.stringify({ kind: 'no room', more: 'made up' }),
-        }),
-  );
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (what, how) =>
+      String(what).endsWith('/message_more')
+        ? new Response(JSON.stringify({ kind: 'no room', more: 'made up' }), {
+            headers: { 'content-type': 'application/json', 'tauri-response': 'error' },
+          })
+        : real(what, how);
+  });
   await expect.poll(() => state(page)).toBe('full');
   const asset = (await done(page)) as Asset;
   expect(asset.durationSec).toBeGreaterThan(1);
@@ -300,6 +295,7 @@ test('recordings they already have come in as they are, and all of them play', a
     expect(asset.durationSec, name).toBeLessThan(2.65);
     const kept = readFileSync(join(folder, asset.path));
     expect(kept.equals(readFileSync(join(KINDS, name))), name).toBe(true);
+    const before = Date.now();
     said[name] = await page.evaluate(
       async ([id, file]) => {
         const late = (what: string) =>
@@ -320,6 +316,7 @@ test('recordings they already have come in as they are, and all of them play', a
       },
       [id, asset.path.split('/').at(-1) as string] as const,
     );
+    console.log(`${name}: ${said[name]}, ${Date.now() - before} ms`);
   }
   expect(said).toEqual({
     'adpcm.wav': 'a copy',

@@ -135,7 +135,8 @@ test('the last word is there, however soon after it they are done', async ({ pag
       says.gain.value = 0;
       const long = performance.now() - from;
       const asset = await recorder.done();
-      const url = await storage.sound(box, asset?.path.split('/').at(-1) as string);
+      const name = asset?.path.split('/').at(-1) as string;
+      const url = await storage.sound(box, { name }, false);
       const bytes = await (await fetch(url as string)).arrayBuffer();
       const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
       const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
