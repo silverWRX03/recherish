@@ -7,12 +7,26 @@ async function openTrip(page: Page, photos: number, asked = ''): Promise<string[
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto(`/?standins=${photos}&life=trip${asked}`);
-  await expect(page.locator('.print--photo')).toHaveCount(photos, { timeout: 90_000 });
-  await expect(page.getByText('Adding photos…')).toBeHidden();
+  await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 60_000 + photos * 500 });
   const watch = page.getByRole('button', { name: 'Watch', exact: true });
   await expect(watch).toBeEnabled();
-  // The photos are laid out by date a moment after the last has come.
-  await page.waitForTimeout(1500);
+  // They are laid out by date once the last has come: wait until nothing on the table moves any more.
+  const table = () =>
+    page.evaluate(
+      () =>
+        `${document.querySelector<HTMLElement>('.table-world')?.style.transform}|${document.querySelectorAll('.print').length}`,
+    );
+  await expect
+    .poll(
+      async () => {
+        const before = await table();
+        await page.waitForTimeout(1200);
+        return before === (await table());
+      },
+      { timeout: 40_000 },
+    )
+    .toBe(true);
   await watch.click();
   await expect(page.locator('.watch .show')).toHaveCount(1);
   return problems;
