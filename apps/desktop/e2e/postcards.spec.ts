@@ -1,8 +1,6 @@
 /** The look Postcards: a road map that unfolds, a marker driven over it, and what the box knows of its days. */
-import { expect, type Page, test } from '@playwright/test';
-import { BANNED, pixelDiff, seek, surfaceText, WITHOUT_CARD, watchDuration } from './helpers.ts';
-
-test.use(WITHOUT_CARD);
+import { expect, type Page } from '@playwright/test';
+import { BANNED, pixelDiff, seek, surfaceText, test, watchDuration } from './helpers.ts';
 
 /** Opens the made-up family trip: ten days in June, in the look a trip begins with. */
 async function openTrip(page: Page, photos: number, asked = ''): Promise<string[]> {
@@ -124,7 +122,9 @@ test('each part has its name and its day, and the end says how long it was', asy
   expect((await page.locator('.show').innerText()).toLowerCase()).not.toContain('recherish');
 });
 
-test('the same moment is the same picture, and a held one stands still', async ({ page }) => {
+test('the same moment is the same picture, and a held one stands still', async ({
+  still: page,
+}) => {
   await openTrip(page, 20);
   const duration = await watchDuration(page);
   const { chapters } = await plan(page);

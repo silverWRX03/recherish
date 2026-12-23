@@ -3,7 +3,7 @@
  * you got there. That is what lets the TV video (Phase 4) match what the family saw on screen.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { rng } from '@recherish/engine';
 import {
   frameState,
@@ -11,14 +11,12 @@ import {
   pixelDiff,
   seek,
   settle,
-  WITHOUT_CARD,
+  test,
   watchDuration,
 } from './helpers.ts';
 
-test.use(WITHOUT_CARD);
-
 for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
-  test(`the same moment looks the same, to the pixel: ${look}`, async ({ page }) => {
+  test(`the same moment looks the same, to the pixel: ${look}`, async ({ still: page }) => {
     // Home movies in the box too: the photos around them still hold to the pixel.
     await openStandInBox(page, 80, { movies: 2 });
     if (look !== 'Celebration') {

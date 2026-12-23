@@ -2,7 +2,7 @@
  * The new choices of the three looks, in made-up looks that stand in for Celebration: each loads, plays
  * from its first moment to its last, and shows the same moment the same way.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
 import {
   frameState,
@@ -10,11 +10,9 @@ import {
   pixelDiff,
   seek,
   settle,
-  WITHOUT_CARD,
+  test,
   watchDuration,
 } from './helpers.ts';
-
-test.use(WITHOUT_CARD);
 
 type Which = keyof typeof MADE_UP;
 
@@ -55,7 +53,9 @@ async function layers(page: Page, look: () => Promise<void>): Promise<number> {
 }
 
 for (const which of Object.keys(MADE_UP) as Which[]) {
-  test(`every new choice plays, and a moment always looks the same: ${which}`, async ({ page }) => {
+  test(`every new choice plays, and a moment always looks the same: ${which}`, async ({
+    still: page,
+  }) => {
     const wrong = await dressed(page, which);
     const duration = await watch(page);
     for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5]) {
