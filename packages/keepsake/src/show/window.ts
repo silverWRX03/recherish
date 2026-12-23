@@ -35,8 +35,9 @@ export interface WindowPlan {
   opens: number;
 }
 
-/** The shade of leaves on a sunlit wall. */
+/** The shade of leaves on a sunlit wall, and on what hangs there. */
 const LEAVES = '#cb7b48';
+const SHADE = '#5a2114';
 
 const W = 780;
 const H = 650;
@@ -111,10 +112,13 @@ const boughs = (seed: number, shade: string, far: boolean) =>
     const r = rng(seed, 'golden-hour:leaves');
     const lots = far
       ? ([
-          [1, 15, 46, 0.6],
-          [1, 11, 38, 0.6],
+          [1, 11, 36, 0.5],
+          [2, 7, 30, 0.55],
         ] as const)
-      : ([[2, 5, 30, 0.8]] as const);
+      : ([
+          [2, 4, 25, 0.72],
+          [1, 2.6, 22, 0.86],
+        ] as const);
     for (const [n, blur, size, a] of lots) {
       g.filter = `blur(${blur}px)`;
       g.strokeStyle = blend(shade, shade, 0, a);
@@ -124,7 +128,7 @@ const boughs = (seed: number, shade: string, far: boolean) =>
           g,
           r,
           w * (0.93 - r.next() * 0.2),
-          h * (0.02 + b * 0.3 + r.next() * 0.1),
+          h * (0.02 + b * 0.32 + r.next() * 0.14),
           Math.PI * (0.78 + r.next() * 0.16),
           11,
           size,
@@ -167,7 +171,9 @@ export class WindowLight {
   constructor(plan: WindowPlan, under: HTMLElement, over: HTMLElement) {
     this.plan = plan;
     const far = boughs(3, plan.shade, true);
-    const near = [boughs(11, plan.shade, false), boughs(21, plan.shade, false)];
+    const near = [11, 21].map((s) => boughs(s, plan.shade, false));
+    // On photos and words it is shade, and never lighter than what it falls on.
+    const shade = [11, 21].map((s) => boughs(s, SHADE, false));
     const lights = new Map<number, string>();
     plan.lit.forEach((lit, n) => {
       const hour = plan.lit.length > 1 ? n / (plan.lit.length - 1) : 0;
@@ -185,7 +191,8 @@ export class WindowLight {
         const k = w / W;
         const x = lit.x + i * cell.w + PATCH.x * lit.w - w / 2;
         const y = lit.y + j * cell.h + PATCH.y * lit.w - (k * H) / 2;
-        const leaves = near[(n + i + 64) % 2] as string;
+        const which = (n + i + 64) % 2;
+        const leaves = near[which] as string;
         const add = (
           image: string,
           depth: number,
@@ -208,7 +215,7 @@ export class WindowLight {
             add(far, 1, 0.95, -0.08, 0.05),
             add(leaves, 2, 0.95, 0.02, 0.01),
             // The same leaves again, faintly, over the photos on the wall.
-            add(leaves, 2, 0.26, 0.02, 0.01, true),
+            add(shade[which] as string, 2, 0.24, 0.02, 0.01, true),
           ],
         });
       }

@@ -31,10 +31,9 @@
     "rise": 1.3
   },
   "prints": {
-    "frame": "album",
+    "frame": "pinned",
     "paper": "#fdf3df",
-    "ink": "#7a4a35",
-    "strip": ["#d9a24a", "#b87a2c"],
+    "ink": "#6d3b2c",
     "lands": "set"
   },
   "titles": {
@@ -43,7 +42,8 @@
     "accent": "#7c3427",
     "shadow": "#ffe9b866",
     "enters": "slowly",
-    "size": 1.8
+    "size": 1.8,
+    "beside": true
   },
   "drawings": {
     "sign": "thread",
