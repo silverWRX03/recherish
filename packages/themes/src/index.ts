@@ -60,10 +60,10 @@ function builtIn(json: unknown): Theme {
 export const THEMES: readonly Theme[] = [
   builtIn(familyTable),
   builtIn(celebration),
-  builtIn(remembrance),
-  builtIn(goldenHour),
   builtIn(party),
+  builtIn(goldenHour),
   builtIn(postcards),
+  builtIn(remembrance),
 ];
 
 /**

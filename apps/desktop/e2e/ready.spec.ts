@@ -509,8 +509,16 @@ test('another occasion brings its own look, unless one was chosen by hand', asyn
     await page.getByRole('button', { name: occasion }).click();
     await page.getByRole('button', { name: 'Done' }).click();
   };
-  await lid('Memorial');
-  await expect.poll(async () => (await saved(page)).theme.themeId).toBe('remembrance');
+  for (const [occasion, look] of [
+    ['Birthday', 'party'],
+    ['Anniversary', 'golden-hour'],
+    ['Family trip', 'postcards'],
+    ['Retirement', 'family-table'],
+    ['Memorial', 'remembrance'],
+  ] as const) {
+    await lid(occasion);
+    await expect.poll(async () => (await saved(page)).theme.themeId).toBe(look);
+  }
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
   await lid('Birthday');
