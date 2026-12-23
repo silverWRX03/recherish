@@ -16,6 +16,7 @@ import {
   takeOut,
 } from '../src/index.ts';
 import { belongs, weigh } from '../src/parts.ts';
+import { smallTitle } from '../src/words.ts';
 import { BOXES, box, couple, DAY, photos, undated } from './lives.ts';
 
 const inOrder = (p: Project) => [...p.chapters].sort((a, b) => a.order - b.order);
@@ -476,4 +477,21 @@ it('sorts ten thousand photos in no time', () => {
   const at = performance.now();
   box({ occasion: 'memorial', birthday: '1940-03-04' }, some);
   expect(performance.now() - at).toBeLessThan(3000);
+});
+
+it('has words for someone past a hundred', () => {
+  expect(smallTitle(95, 101)).toBe('Ninety-five to a hundred and one');
+  expect(smallTitle(100, 100)).toBe('A hundred years old');
+  const p = box(
+    { occasion: 'memorial', birthday: '1923-12-05' },
+    photos(
+      'old',
+      ['1958-01-01', '1993-11-01', 35],
+      ['1994-01-01', '2013-11-01', 140],
+      ['2013-12-10', '2023-11-30', 220],
+      ['2023-12-06', '2026-11-20', 100],
+    ),
+  );
+  assertProject(p);
+  expect(titles(p).at(-1)).toBe('Past a hundred');
 });
