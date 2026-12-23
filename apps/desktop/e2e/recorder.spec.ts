@@ -277,9 +277,9 @@ for (const [way, so] of WAYS) {
       console.log(what);
       // Whatever was said before they pressed is in there.
       expect(last, what).toBeGreaterThanOrEqual(said);
-      // It is as long as it was, and the first way has all of it.
+      // The first way has all of it. The second is as long as it was, to what Edge hands on at a time.
       const long = kept.length - kept.findIndex((n) => n !== 0);
-      expect(Math.abs(long - (last - first)) / 48, what).toBeLessThan(150);
+      expect(Math.abs(long - (last - first)) / 48, what).toBeLessThan(250);
       if (way === 'the track itself')
         expect({ jumps, missing }, what).toEqual({ jumps: [], missing: 0 });
     }

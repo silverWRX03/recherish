@@ -52,10 +52,10 @@ const got = await page.evaluate(
     const ways = {};
     for (const [name, how] of [
       ['worklet, no speakers', { sinkId: { type: 'none' } }],
-      ['worklet, no speakers, 0.1 s', { sinkId: { type: 'none' }, latencyHint: 0.1 }],
       ['worklet, no speakers, 0.2 s', { sinkId: { type: 'none' }, latencyHint: 0.2 }],
       ['worklet, no speakers, 0.5 s', { sinkId: { type: 'none' }, latencyHint: 0.5 }],
       ['worklet, speakers', {}],
+      ['worklet, speakers, 0.2 s', { latencyHint: 0.2 }],
       ['worklet, speakers, roomy', { latencyHint: 'playback' }],
     ]) {
       const context = new AudioContext({ sampleRate: 48000, ...how });
