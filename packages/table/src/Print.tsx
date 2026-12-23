@@ -655,6 +655,7 @@ function BackFace({
   }, []);
 
   useStayOn(all, editable);
+  useSmallerHand(ref, draft, editable);
 
   if (!editable) {
     const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
@@ -728,18 +729,54 @@ function BackFace({
   );
 }
 
-/** Tab goes around on the back for as long as it is open, and comes to it from nowhere else. */
+/** The smallest the handwriting gets while it is being written, in pixels of the screen. */
+const SMALLEST = 17;
+/**
+ * Someone who has a lot to say writes smaller as the paper fills up, so that they see all of it. Past the
+ * smallest that reads well, the words move along instead.
+ */
+function useSmallerHand(
+  ref: React.RefObject<HTMLTextAreaElement | null>,
+  words: string,
+  on: boolean,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every letter may be the one that doesn't fit.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !on) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      const css = getComputedStyle(el);
+      let size = Number.parseFloat(css.fontSize);
+      const least = SMALLEST / (Number(css.getPropertyValue('--zoom')) || 1);
+      while (size > least && el.scrollHeight > el.clientHeight + 1) {
+        size = Math.max(least, size - 0.5);
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [ref, words, on]);
+}
+
+/**
+ * Tab goes around on the back, and through what can be done with the print, for as long as the back is
+ * open. It doesn't wander off to what lies in the dark behind it.
+ */
 function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
   useEffect(() => {
     if (!open) return;
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
       const at = document.activeElement;
+      const parts = [ref.current, ...document.querySelectorAll('.print-tools')];
       const nowhere = !at || at === document.body;
-      if (!nowhere && !ref.current?.contains(at)) return;
-      const all = [
-        ...(ref.current?.querySelectorAll<HTMLElement>('input, textarea, button') ?? []),
-      ];
+      if (!nowhere && !parts.some((part) => part?.contains(at))) return;
+      const all = parts
+        .flatMap((p) => [...(p?.querySelectorAll<HTMLElement>('input, textarea, button') ?? [])])
+        .filter((el) => el.getClientRects().length > 0);
       const here = all.indexOf(at as HTMLElement);
       const next = e.shiftKey ? (here > 0 ? here : all.length) - 1 : (here + 1) % all.length;
       if (!all[next]) return;

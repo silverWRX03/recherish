@@ -523,6 +523,7 @@
   background: rgba(60, 45, 30, 0.08);
 }
 .back-choice input {
+  font: inherit;
   width: 1.15em;
   height: 1.15em;
   margin: 0;

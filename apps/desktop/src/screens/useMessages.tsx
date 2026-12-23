@@ -6,13 +6,14 @@ import type { Asset, Node } from '@recherish/schema';
 import { Message, type MessageTrouble } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { layMessage, messageOn, removeMessage } from '../app/backs.ts';
+import { stayAwakeOnPC } from '../app/onPC.ts';
 import {
   messageFromFile,
   messagesFound,
   openMicrophoneSettings,
   useRecorder,
 } from '../app/recorder.ts';
-import { original } from '../app/storage.ts';
+import { keptOnPC, original } from '../app/storage.ts';
 import { useApp, whileTalking } from '../app/store.ts';
 
 export interface Messages {
@@ -163,6 +164,13 @@ export function useMessages(
     return () => whileTalking(null);
   }, [talking, keeping, finish]);
   useEffect(() => stop, [stop]);
+  // Nobody touches anything while they talk, and the PC would go to sleep in the middle of it.
+  useEffect(() => {
+    if (!talking || !keptOnPC) return;
+    const awake = (on: boolean) => void stayAwakeOnPC(on).catch(() => undefined);
+    awake(true);
+    return () => awake(false);
+  }, [talking]);
 
   // Back from Windows' settings, or with a microphone plugged in: it is tried again by itself.
   useEffect(() => {

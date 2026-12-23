@@ -74,7 +74,7 @@ every note; a thrown-away box is gone only after the confirm; the audit gate pas
   date puts it in, into the emptiest place there. Dropping a print on a pile's card puts it in that pile.
 - A print left out has no say in its chapter's years and ages, in the years a keepsake counts, or in what a
   keepsake folder carries.
-- The words on a back are shown in Watch by a box to tick, "Show words". It is there only when there are words.
+- The words on a back are shown in Watch by a box to tick, "In the story" (it was "Show words" until messages came, 3b). It is there only when there are words or a message.
 - A new occasion on the lid brings its own look, unless another look was chosen by hand.
 - The years under the name are shown for an anniversary, and for a memorial when the birthday is known.
 - The screen is kept awake while the story plays.

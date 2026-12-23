@@ -194,7 +194,7 @@ function InkLine({
     if (!level && !played) return;
     let frame = 0;
     const draw = (ms: number) => {
-      if (level) live.current?.setAttribute('d', drawn(Math.min(1, level()), ms / 1000));
+      if (level) live.current?.setAttribute('d', drawn(Math.min(1, level()) ** 0.7, ms / 1000));
       if (played) over.current?.setAttribute('stroke-dashoffset', String(1 - played()));
       frame = requestAnimationFrame(draw);
     };

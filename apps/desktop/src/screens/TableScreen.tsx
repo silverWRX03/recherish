@@ -1042,9 +1042,13 @@ export function TableScreen({ project }: { project: Project }) {
         <Pills
           views={views}
           here={here}
-          away={!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0)}
+          away={
+            talking || (!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0))
+          }
           sorting={sorting.sorting}
-          tools={[...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]}
+          tools={
+            talking ? [] : [...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]
+          }
           taker={sorting.taker}
           onPress={sorting.onPill}
         />
