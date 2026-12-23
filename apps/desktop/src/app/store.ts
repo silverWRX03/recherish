@@ -182,6 +182,8 @@ export const useApp = create<AppState>((set, get) => ({
 
   async closeBox() {
     await stopAdding();
+    // A photo dated a moment ago goes to its place first, or it would be left in "Not sure when".
+    window.dispatchEvent(new Event(SAVE_NOW));
     const p = get().project;
     set({ project: null, screen: 'boxes', past: [], future: [] });
     if (!p) return void get().refreshBoxes();

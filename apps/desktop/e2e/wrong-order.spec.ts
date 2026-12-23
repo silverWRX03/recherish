@@ -1,0 +1,46 @@
+/** Things done in the wrong order, or half done: nothing is lost by it, and nothing jumps. */
+import { expect, type Page, test } from '@playwright/test';
+import { openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
+
+interface Saved {
+  nodes: { id: string; kind: string; groupId?: string }[];
+}
+
+const saved = (page: Page) =>
+  whenSaved(page, () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const boxes = await root.getDirectoryHandle('boxes');
+      for await (const [, box] of boxes.entries()) {
+        if (box.kind !== 'directory') continue;
+        const file = await (box as FileSystemDirectoryHandle).getFileHandle('project.json');
+        return JSON.parse(await (await file.getFile()).text()) as Saved;
+      }
+      throw new Error('no box');
+    }),
+  );
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function pickUp(page: Page, id: string): Promise<void> {
+  const { x, y } = await visiblePoint(page, page.locator(`[data-node-id="${id}"]`));
+  await page.mouse.click(x, y);
+  await expect(page.locator('.print-tools')).toBeVisible();
+  await settle(page);
+}
+
+test('a date written just before leaving the box takes the photo to its place', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  const id = (await saved(page)).nodes.find((n) => n.kind === 'photo' && n.groupId === 'g-unsure')
+    ?.id as string;
+  await pickUp(page, id);
+  await button(page, 'Turn over').click();
+  await page.locator(`[data-node-id="${id}"] .back-when`).fill('Summer 2015');
+  await button(page, 'Boxes').click();
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  await expect
+    .poll(async () => (await saved(page)).nodes.find((n) => n.id === id)?.groupId)
+    .toBe('g-age-5-9');
+});
