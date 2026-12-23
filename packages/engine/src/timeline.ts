@@ -1,4 +1,5 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
+import { flipAt, holdToRead } from './backs.ts';
 import {
   type FlyPath,
   fitPose,
@@ -169,6 +170,12 @@ export function compile(
         : [],
     ),
   );
+  // And on the words on a back, for as long as they take to read.
+  const notes = new Map(
+    project.nodes.flatMap((n) =>
+      hasStoryBack.has(n.id) && !movieParts.has(n.id) ? [[n.id, n.back?.note ?? ''] as const] : [],
+    ),
+  );
   const partLength = (nodeId: string | undefined) => {
     const m = nodeId === undefined ? undefined : movieParts.get(nodeId);
     return m ? m.part.endSec - m.part.startSec : 0;
@@ -244,7 +251,14 @@ export function compile(
       stop: s,
       pose: poseFor(s),
       nodeId,
-      hold: Math.max(s.holdSec, i === 0 ? OPENING_SEC : 0, partLength(nodeId)),
+      hold: Math.max(
+        s.holdSec,
+        i === 0 ? OPENING_SEC : 0,
+        partLength(nodeId),
+        holdToRead(notes.get(nodeId ?? '') ?? ''),
+      ),
+      // Whoever is reading isn't carried off: the camera drifts no further than in any other hold.
+      drifts: notes.has(nodeId ?? '') ? s.holdSec : undefined,
     };
   });
   const chapters: number[] = [];
@@ -299,16 +313,17 @@ export function compile(
   // How much of each flight is drifted through in the holds either side of it.
   const share = (path: FlyPath, holdSec: number) =>
     path.length > 1e-6 ? Math.min((DRIFT_SPEED * holdSec) / 4 / path.length, MAX_DRIFT_SHARE) : 0;
+  const drifting = (i: number) => (views[i] as View).drifts ?? (views[i] as View).hold;
   const outOf = (i: number): Drift | undefined => {
     const path = i < flights.length ? flights[i] : (ending?.path ?? undefined);
     if (!path) return undefined;
     // The opening view holds still for the name to be seen whole, then leans away.
-    return { path, share: share(path, (views[i] as View).hold) };
+    return { path, share: share(path, drifting(i)) };
   };
   const into = (i: number): Drift | undefined => {
     if (i === 0) return undefined;
     const path = flights[i - 1] as FlyPath;
-    return { path, share: share(path, (views[i] as View).hold) };
+    return { path, share: share(path, drifting(i)) };
   };
 
   let t = 0;
@@ -365,7 +380,7 @@ export function compile(
       ...(leave ? { leave } : {}),
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
       // A home movie stays face up: it is playing.
-      flip: v.nodeId !== undefined && hasStoryBack.has(v.nodeId) && !movieParts.has(v.nodeId),
+      flip: notes.has(v.nodeId ?? ''),
       chapter: chapters[i] as number,
     });
     t += v.hold;
@@ -429,7 +444,14 @@ export function compile(
   };
 }
 
-type View = { stop: Stop; pose: Pose; nodeId: string | undefined; hold: number };
+type View = {
+  stop: Stop;
+  pose: Pose;
+  nodeId: string | undefined;
+  hold: number;
+  /** For how much of the hold the camera drifts on, when that isn't all of it, in seconds. */
+  drifts: number | undefined;
+};
 
 /**
  * The speed a hold's drift reaches where it meets a flight, as a slope of the flight's own easing
@@ -457,11 +479,6 @@ function joined(base: Easing, startSlope: number, endSlope: number): Easing {
 
 function isPlacement(p: Placement | undefined): p is Placement {
   return p !== undefined;
-}
-
-/** The turn-over during a hold: show the back a little after arriving, turn back before leaving. */
-export function flipCurve(p: number): number {
-  return smoothstep(0.16, 0.3, p) - smoothstep(0.84, 0.97, p);
 }
 
 /**
@@ -492,7 +509,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
 
   if (seg.kind === 'hold') {
     if (seg.nodeId !== undefined) {
-      nodes[seg.nodeId] = { lift: 1, flip: seg.flip ? flipCurve(local) : 0 };
+      nodes[seg.nodeId] = { lift: 1, flip: seg.flip ? flipAt(t - seg.start, seg.dur) : 0 };
     }
     // Easing in along the flight that arrived, at rest for an instant at the middle, then leaning
     // away along the next.

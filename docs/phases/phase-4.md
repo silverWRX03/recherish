@@ -74,6 +74,8 @@ In build order. Each is one pull request, and the app is whole after each one.
   the app says "A photo in the story couldn't be found."
 - Stop, closing the window and throwing the box away each leave nothing half made. Going back to the boxes or
   watching doesn't stop it. One keepsake is saved at a time.
+- Closing the window asks once, as it does for a video: "The keepsake isn't saved yet." **"Keep going"** or **"Close"**.
+  With many home movies a folder takes minutes, and it used to be gone without a word (2026-12-23).
 - From 20 pieces up, the line also counts them ("12 of 240"), as it does when adding photos.
 - The five buttons and the gear still fit the smallest window (640 dots wide).
 

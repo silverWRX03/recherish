@@ -1035,6 +1035,18 @@ textarea:focus-visible {
 .app:has(.saving) .gentle {
   bottom: 122px;
 }
+/* A photo in the hand has its buttons down there. What there is to say is said over it, line by line. */
+.app:has(.print-tools) :is(.incoming, .saving, .asking, .gentle) {
+  top: 84px;
+  bottom: auto;
+}
+.app:has(.print-tools) .incoming-pile {
+  display: none;
+}
+.app:has(.print-tools):has(.incoming) .saving,
+.app:has(.print-tools):has(.saving) :is(.asking, .gentle) {
+  top: 130px;
+}
 /* Nothing lies over the story. What there was to say is said when they are back at the table. */
 .app:has(.watch) .gentle {
   visibility: hidden;

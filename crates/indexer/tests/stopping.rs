@@ -219,7 +219,6 @@ fn crc(bytes: &[u8]) -> u32 {
     })
 }
 
-/// Files spoiled in every way: each is added or turned away, and it always comes to an end.
 #[test]
 fn what_is_taken_away_while_it_is_added_costs_only_itself() {
     let temp = temp();
@@ -254,6 +253,7 @@ fn what_is_taken_away_while_it_is_added_costs_only_itself() {
     assert_whole(&places, &result.assets, 0);
 }
 
+/// Files spoiled in every way: each is added or turned away, and it always comes to an end.
 #[test]
 fn spoiled_files_never_stop_the_rest() {
     let temp = temp();
