@@ -249,6 +249,21 @@ test('the picture is clean: no grain over the photos and cards', async ({ page }
   expect(step).toBeLessThan(2.5);
 });
 
+test('the cards of the piles that wait are on paper that is as good as solid', async ({ page }) => {
+  await openStandInBox(page, 40, { undated: 12 });
+  // Quite solid, the program draws each of them by itself, large, and shrinks it raggedly to its place.
+  // (Only with the letters of a real window, which a test's browser doesn't have: see `.note-face`.)
+  const papers = await page
+    .locator('.note-face')
+    .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  expect(papers.length).toBeGreaterThan(0);
+  for (const paper of papers) {
+    const solid = Number(/^rgba\(.*, ([\d.]+)\)$/.exec(paper)?.[1] ?? 1);
+    expect(solid).toBeLessThan(1);
+    expect(solid).toBeGreaterThan(0.99);
+  }
+});
+
 test('the whole table stays in view when the window changes size', async ({ page }) => {
   await openStandInBox(page, 24);
   await page.setViewportSize({ width: 700, height: 860 });

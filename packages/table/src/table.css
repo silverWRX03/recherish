@@ -642,7 +642,11 @@
   font-style: italic;
   font-size: 30px;
   color: #3a3028;
-  background: #f4ecdc;
+  /*
+   * As good as solid. Words on a paper that is quite solid are drawn by themselves, for the sharpest letters,
+   * and not with all the other prints (`.table-sheet`): from far away both the card and its words are ragged.
+   */
+  background: rgba(244, 236, 220, 0.996);
 }
 .table--edit .note-face {
   padding: 14px;
