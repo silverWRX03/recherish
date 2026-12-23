@@ -4,7 +4,7 @@
  * (`src-tauri/src/files.rs`).
  */
 import type { Plays } from '@recherish/keepsake';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
 import {
   KeepError,
@@ -83,6 +83,25 @@ export const onPC: Keeper = {
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
+  strip(id, name, { moments, sharp }, tell, stop) {
+    const wanted = { moments: moments.map((sec) => Math.round(sec * 1000)), sharp };
+    return new Promise((resolve, reject) => {
+      const told = new Channel<{ at: number; name: string } | null>((still) => {
+        if (!still) resolve();
+        else if (!stop.aborted) tell(still.at / 1000, address(id, 'small', still.name));
+      });
+      ask('strip', { id, asset: name, wanted, tell: told }).catch(reject);
+    });
+  },
+  async sceneStill(id, name, sec) {
+    const still = await ask<string | null>('scene_still', {
+      id,
+      asset: name,
+      at: Math.floor(sec * 1000),
+    });
+    return still && address(id, 'small', still);
+  },
+  leaveStrip: () => void ask('strip_left').catch(() => undefined),
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });

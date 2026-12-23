@@ -16,6 +16,13 @@ export interface MovieCopy extends MovieFile {
   endSec: number;
 }
 
+/** Pictures of a movie, in this order: small ones for its strip, or sharp ones for its print. */
+export interface StillsWanted {
+  /** In seconds. */
+  moments: readonly number[];
+  sharp: boolean;
+}
+
 export interface BoxSummary {
   id: string;
   title: string;
@@ -56,6 +63,21 @@ export interface Keeper {
   movie(id: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy | null>;
   /** The movies that will be needed, in order, so that they can be made ready. */
   moviesSoon(id: string, parts: PartOfMovie[]): void;
+  /**
+   * Has these pictures of a movie made, and tells of each when it is there. It is over after the last
+   * one. Others asked for later, small or sharp, take the place of these.
+   */
+  strip(
+    id: string,
+    name: string,
+    wanted: StillsWanted,
+    tell: (sec: number, src: string) => void,
+    stop: AbortSignal,
+  ): Promise<void>;
+  /** The still of a movie's scene that begins at this moment, for its print. Null when there is none. */
+  sceneStill(id: string, name: string, sec: number): Promise<string | null>;
+  /** The movie was put down: whatever is still being made of it is let go of. */
+  leaveStrip(): void;
   /** Makes a photo's or movie's small copies again. False when the page has to do it. */
   makeCopiesAgain(id: string, name: string): Promise<boolean>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
