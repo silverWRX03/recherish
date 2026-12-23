@@ -104,24 +104,35 @@ impl Ffmpeg {
         picture: &Picture,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
+        let track = picture.track.to_string();
+        let pictures = self.packets(movie, &track, long_work(record), stopped)?;
+        Ok(pictures.map(|n| f64::from(n) / picture.own_rate().per_second()))
+    }
+
+    /// How many pictures there are in a video we made: whether all of it is there.
+    pub fn pictures(&self, video: &Path, stopped: &dyn Fn() -> bool) -> Result<u32, Failed> {
+        let counted = self.packets(video, "v:0", SHORT_WORK * 5, stopped)?;
+        Ok(counted.unwrap_or(0))
+    }
+
+    /// How many pictures a track has. None when there are none, or it can't be said.
+    fn packets(
+        &self,
+        movie: &Path,
+        track: &str,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<u32>, Failed> {
         let mut how: Vec<OsString> = words(&format!(
-            "-v error -count_packets -select_streams {} -show_entries stream=nb_read_packets \
-             -of csv=p=0",
-            picture.track
+            "-v error -count_packets -select_streams {track} -show_entries stream=nb_read_packets \
+             -of csv=p=0"
         ))
         .collect();
         how.push(file(movie));
-        let said = run::run(
-            &self.folder.join("ffprobe.exe"),
-            how,
-            long_work(record),
-            stopped,
-        )?;
+        let said = run::run(&self.folder.join("ffprobe.exe"), how, patience, stopped)?;
         let said = String::from_utf8_lossy(&said);
-        let pictures = said.lines().find_map(|l| l.trim().parse::<f64>().ok());
-        Ok(pictures
-            .filter(|&n| n > 0.0)
-            .map(|n| n / picture.own_rate().per_second()))
+        let counted = said.lines().find_map(|l| l.trim().parse().ok());
+        Ok(counted.filter(|&n| n > 0))
     }
 
     /// Looks for combs in a few places, in light and dark alone: how colors are kept can look like

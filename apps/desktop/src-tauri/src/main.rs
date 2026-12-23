@@ -16,6 +16,7 @@ mod filming;
 mod keepsakes;
 mod movies;
 mod pace;
+mod pieces;
 mod places;
 mod resting;
 mod showing;

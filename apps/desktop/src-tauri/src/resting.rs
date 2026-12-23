@@ -45,3 +45,7 @@ impl Patience {
         Duration::ZERO
     }
 }
+
+pub fn locked() -> bool {
+    false
+}
