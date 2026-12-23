@@ -20,7 +20,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use boxes::{BoxId, Library, patiently};
+use boxes::{A_MINUTE, BoxId, Library, patiently, patiently_for};
 use recherish_ffmpeg::{AS_AAC, Failed, Ffmpeg, Sound, Sounding, copied, file, words};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Receiver, Sender, channel};
@@ -199,7 +199,7 @@ impl Movies {
     ) -> Answer<()> {
         let part = part(library, id, shown)?;
         if part.copy().exists() {
-            fs::copy(part.copy(), to)?;
+            patiently(|| fs::copy(part.copy(), to))?;
             return Ok(());
         }
         let Some(ffmpeg) = &self.ffmpeg else {
@@ -222,7 +222,7 @@ impl Movies {
     ) -> Answer<()> {
         let part = all_of(library, id, said)?;
         if part.copy().exists() {
-            fs::copy(part.copy(), to)?;
+            patiently(|| fs::copy(part.copy(), to))?;
             return Ok(());
         }
         let Some(ffmpeg) = &self.ffmpeg else {
@@ -315,7 +315,7 @@ impl Line {
             let _ = fs::create_dir_all(&part.cache);
             let _ = fs::write(part.doesnt_play(), "");
             for old in [part.plays(), part.copy()] {
-                let _ = fs::remove_file(old);
+                let _ = patiently(|| fs::remove_file(&old));
             }
         } else if let Some(plays) = self.maker.look(&part, &|| false) {
             return Asked::Now(plays);
@@ -478,13 +478,20 @@ fn copy(
     // Only one app is open at a time, and it makes each copy once: nobody else has this. It may have
     // been left by a crash, or by the app being closed.
     let unfinished = part.copy().with_extension("part");
-    let _ = fs::remove_file(&unfinished);
+    let _ = patiently(|| fs::remove_file(&unfinished));
     let made = cut(ffmpeg, part, &unfinished, stopped).and_then(|()| {
         clear_others(part, wanted);
-        fs::rename(&unfinished, part.copy()).map_err(Failed::NotStarted)
+        let named = patiently_for(A_MINUTE, stopped, || fs::rename(&unfinished, part.copy()));
+        named.map_err(|why| {
+            if stopped() {
+                Failed::Stopped
+            } else {
+                Failed::NotStarted(why)
+            }
+        })
     });
     if made.is_err() {
-        let _ = fs::remove_file(&unfinished);
+        let _ = patiently(|| fs::remove_file(&unfinished));
     }
     made
 }
@@ -503,6 +510,8 @@ fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> R
 }
 
 fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+    // A virus checker may have it all to itself for a moment, and FFmpeg wouldn't wait.
+    let _ = patiently(|| File::open(made));
     let made = ffmpeg.record(made, stopped)?;
     if made.plays_as_it_is() && made.duration_sec.is_some() {
         Ok(())
@@ -1191,6 +1200,27 @@ mod tests {
             "-map 0:v -frames:v 1 -vf scale=1:1 -pix_fmt rgb24 -f rawvideo",
         );
         assert!(first[1] > 40, "{first:?}");
+    }
+
+    #[test]
+    fn a_copy_gets_its_name_when_the_one_before_it_is_let_go_of() {
+        let Some(home) = Home::with("a.mp4", 3.0, 3.0) else {
+            return;
+        };
+        let to = home.part.copy();
+        fs::write(&to, "one that didn't play").unwrap();
+        let begun = Instant::now();
+        // A virus checker reads it. It lets go long after the new one is made.
+        let held = File::options().read(true).share_mode(3).open(&to).unwrap();
+        let reads = thread::spawn(move || {
+            thread::sleep(Duration::from_secs(5));
+            drop(held);
+        });
+        copy(&home.ffmpeg, &home.part, &|_| true, &|| false).unwrap();
+        assert!(begun.elapsed() >= Duration::from_secs(5));
+        reads.join().unwrap();
+        assert!(home.ffmpeg.record(&to, &|| false).unwrap().plays_as_it_is());
+        assert!(!to.with_extension("part").exists());
     }
 
     #[test]

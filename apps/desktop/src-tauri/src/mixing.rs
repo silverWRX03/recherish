@@ -11,6 +11,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::time::Duration;
 
+use boxes::patiently;
 use recherish_ffmpeg::{Failed, Ffmpeg, file, in_both_ears, words};
 use serde::Deserialize;
 
@@ -144,7 +145,9 @@ impl Mix {
             left.drain(..whole);
         })?;
         went.map_err(Failed::NotStarted)?;
-        std::fs::remove_file(track).map_err(Failed::NotStarted)
+        // The next one waits until it is gone, and the last one goes with the rest.
+        let _ = patiently(|| std::fs::remove_file(track));
+        Ok(())
     }
 
     /// Adds these numbers to what there is, so many bytes into the file. Nothing is heard after its end.

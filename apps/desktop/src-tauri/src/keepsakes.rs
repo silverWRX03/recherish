@@ -16,7 +16,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use boxes::{BoxId, Library, patiently, patiently_for, safe_name};
+use boxes::{BoxId, Library, patiently, patiently_for, safe_name, safely_there};
 use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
@@ -305,9 +305,11 @@ impl Filling<'_> {
                 let still = scene
                     .and_then(|ms| strips.scene_still(self.library, self.id, name, ms, &stopped));
                 let still = match still {
-                    Some(still) => fs::read(still)?,
-                    None => fs::read(self.small_copy(name)?)?,
+                    Some(still) => still,
+                    None => self.small_copy(name)?,
                 };
+                // It may have been made only just now.
+                let still = patiently(|| fs::read(&still))?;
                 self.has_room(still.len() as u64)?;
                 write(&to, &still)?;
             }
@@ -326,7 +328,7 @@ impl Filling<'_> {
                 };
                 let movies = self.app.state::<Movies>();
                 movies.give(self.library, self.id, shown, &to, &giver)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                safely_there(&to, &|| self.stop.asked())?;
             }
             Beside::Sound { said, file } => {
                 let to = self.media.join(plain(file)?);
@@ -336,7 +338,7 @@ impl Filling<'_> {
                 let movies = self.app.state::<Movies>();
                 let stopped = || self.stop.asked();
                 movies.give_sound(self.library, self.id, said, &to, &stopped)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                safely_there(&to, &stopped)?;
             }
             Beside::Song { set, song, file } => {
                 let to = self.media.join(plain(file)?);
@@ -345,7 +347,7 @@ impl Filling<'_> {
                 let from = from.ok_or_else(gone)?;
                 self.has_room(fs::metadata(&from)?.len())?;
                 fs::copy(from, &to)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                safely_there(&to, &|| self.stop.asked())?;
             }
         }
         self.say(self.done.fetch_add(1, Relaxed) + 1);
@@ -508,7 +510,7 @@ fn put_too(from: &Path, to: &Path, stopped: &dyn Fn() -> bool) -> io::Result<()>
             let to = to.join(part).join(file.file_name());
             if fs::hard_link(file.path(), &to).is_err() {
                 fs::copy(file.path(), &to)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                safely_there(&to, stopped)?;
             }
         }
     }

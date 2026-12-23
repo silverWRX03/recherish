@@ -17,7 +17,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use boxes::{BoxId, Library};
+use boxes::{BoxId, Library, is_held, patiently};
 use recherish_ffmpeg::{Failed, Ffmpeg, Lines, Movie, Record, file, words};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -201,9 +201,14 @@ impl Pictures<'_> {
     /// The name of this one, if it is there. It has been wanted just now.
     fn there(&self, ms: u32, tall: u32) -> Option<String> {
         let name = self.name(ms, tall);
-        let kept = File::options().write(true).open(self.cache.join(&name));
-        // If that can't be noted, it only goes sooner.
-        let _ = kept.ok()?.set_modified(SystemTime::now());
+        match File::options().write(true).open(self.cache.join(&name)) {
+            Ok(kept) => {
+                let _ = kept.set_modified(SystemTime::now());
+            }
+            // Another program reads it. If that can't be noted, it only goes sooner.
+            Err(why) if is_held(&why) => {}
+            Err(_) => return None,
+        }
         Some(name)
     }
 
@@ -288,8 +293,8 @@ impl Pictures<'_> {
         }
         let name = self.name(ms, tall);
         let half = self.cache.join(format!("{name}.tmp"));
-        fs::write(&half, jpeg)
-            .and_then(|()| fs::rename(&half, self.cache.join(&name)))
+        patiently(|| fs::write(&half, &jpeg))
+            .and_then(|()| patiently(|| fs::rename(&half, self.cache.join(&name))))
             .map_err(Failed::NotStarted)?;
         Ok(name)
     }
@@ -306,7 +311,7 @@ impl Pictures<'_> {
             Some(name) => name,
             None => self.one(movie, ms, SHARP)?,
         };
-        fs::copy(self.cache.join(made), &kept).map_err(Failed::NotStarted)?;
+        patiently(|| fs::copy(self.cache.join(&made), &kept)).map_err(Failed::NotStarted)?;
         Ok(kept)
     }
 
@@ -622,6 +627,7 @@ fn sharp(
 #[cfg(test)]
 mod tests {
     use std::fs::FileTimes;
+    use std::os::windows::fs::OpenOptionsExt;
     use std::time::Instant;
 
     use super::*;
@@ -757,6 +763,12 @@ mod tests {
         // Nothing can be made of it now.
         fs::write(&tape.movie, "").unwrap();
         assert_eq!(tape.small(&[9000, 3000]), [(9000, 9), (3000, 3)]);
+        // Nor while another program reads one of them.
+        let one = tape.pictures(&|| false).name(3000, SMALL);
+        let one = tape.cache.join(one);
+        let held = File::options().read(true).share_mode(1).open(one).unwrap();
+        assert_eq!(tape.small(&[9000, 3000]), [(9000, 9), (3000, 3)]);
+        drop(held);
         let mut told = 0;
         let more = tape
             .pictures(&|| false)
