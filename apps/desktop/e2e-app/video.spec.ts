@@ -298,6 +298,9 @@ const TONES = {
   own: { hertz: 3400, loud: 0.2 },
 };
 
+/** The same in both ears. `-ac 2` would make it 3 dB quieter. */
+const BOTH_EARS = '-af pan=stereo|c0=c0|c1=c0';
+
 /** A file with a tone in it. A voice stops for a moment every second, as people do. */
 function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string) {
   const { hertz, loud } = TONES[tone];
@@ -331,15 +334,17 @@ test('movies, messages and music are heard when and as loud as the list says', a
     return id;
   };
   const said = put('message', 'wav', 6, '-ac 1 -c:a pcm_s16le');
-  const own = put('own', 'wav', 40, '-ac 2 -c:a pcm_s16le');
-  const photo = box.nodes.find((n) => n.kind === 'photo');
-  if (photo?.kind !== 'photo') throw new Error('there is a photo');
+  const own = put('own', 'wav', 40, `${BOTH_EARS} -c:a pcm_s16le`);
+  // Written in from outside, it is only heard on a photo the story stops at already.
+  const stops = box.camera.stops.map(({ target }) => target.kind === 'node' && target.nodeId);
+  const photo = box.nodes.find((n) => n.kind === 'photo' && stops.includes(n.id));
+  if (photo?.kind !== 'photo') throw new Error('the story stops at a photo');
   photo.back = { voiceAssetId: said, inStory: true };
   box.assets.push(...sounds);
   box.theme.songs = [own];
   writeFileSync(boxFile(pc), JSON.stringify(box));
   mkdirSync(join(songs, 'warm'), { recursive: true });
-  toneFile(join(songs, 'warm', 'porch.m4a'), 'ours', 40, '-ac 2 -c:a aac -b:a 160k -f mp4');
+  toneFile(join(songs, 'warm', 'porch.m4a'), 'ours', 40, `${BOTH_EARS} -c:a aac -b:a 160k -f mp4`);
 
   const again = await pc.open();
   await openBox(again, 'Emma');
@@ -354,6 +359,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
   const theirs: SongSheet = { ...sheet, id: own, lufs: loudOf(own)?.lufs ?? -14, own: true };
   const asked = videoOf(pc, undefined, undefined, [theirs]);
   const { video } = asked;
+  expect(new Set(video.sounds.map((s) => s.file)).size).toBe(3);
   // A machine without a graphics card takes half a second for a picture.
   if (process.env.CI) video.first = Math.max(0, video.pictures - 300);
   const place = join(pc.home, '..', 'videos');
