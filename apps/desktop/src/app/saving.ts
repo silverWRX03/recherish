@@ -22,7 +22,7 @@ import {
   unfinishedVideo,
 } from './onPC.ts';
 import { keptOnPC, troubleOf } from './storage.ts';
-import { useApp, whileSaving } from './store.ts';
+import { ONE_PRESS_MS, useApp, whileSaving } from './store.ts';
 import { storyOf } from './story.ts';
 
 declare global {
@@ -157,9 +157,6 @@ export function doneSaving(): void {
 
 // ---- A video that isn't finished --------------------------------------------------------------------
 
-/** Two presses of the X this near each other are one: some people press everything twice. */
-const ONE_PRESS_MS = 1000;
-
 /** "Keep going": the window stays, and the video goes on. */
 export function keepGoing(): void {
   useSaving.setState({ closing: null });
@@ -215,6 +212,10 @@ async function lookForUnfinished(project: Project): Promise<void> {
 }
 
 if (keptOnPC) {
+  // They have answered this one, and are asked about their last change instead.
+  useApp.subscribe(({ notSaved }) => {
+    if (notSaved && useSaving.getState().closing !== null) keepGoing();
+  });
   useApp.subscribe(({ project }, before) => {
     if (project?.projectId === before.project?.projectId) return;
     dontAsk();
@@ -223,6 +224,8 @@ if (keptOnPC) {
 
   // The window asks the page before it closes (window.rs).
   window.__recherishAskClose = () => {
+    // They are asked about their last change already, and press the X again.
+    if (useApp.getState().notSaved) return false;
     const { now, closing } = useSaving.getState();
     const making = now?.as === 'video' && (now.step === 'choosing' || now.step === 'saving');
     if (!making) return false;
