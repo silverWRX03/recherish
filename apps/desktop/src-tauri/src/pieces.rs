@@ -256,17 +256,26 @@ impl Work {
             .and_then(|whole| {
                 drop(copy);
                 if !whole {
-                    return Ok(false);
+                    return Ok(None);
                 }
-                match patiently_for(A_MINUTE, &|| stop.asked(), || fs::rename(&half, &to)) {
-                    Err(_) if stop.asked() => Ok(false),
-                    named => named.map(|()| true),
+                let named = patiently_for(A_MINUTE, &|| stop.asked(), || {
+                    // Copying takes minutes. What has come there meanwhile under that name is theirs.
+                    let to = if to.exists() {
+                        free_name(&asked.place, name)?
+                    } else {
+                        to.clone()
+                    };
+                    fs::rename(&half, &to).map(|()| to)
+                });
+                match named {
+                    Err(_) if stop.asked() => Ok(None),
+                    named => named.map(Some),
                 }
             });
-        if !matches!(done, Ok(true)) {
+        if !matches!(done, Ok(Some(_))) {
             let _ = patiently(|| fs::remove_file(&half));
         }
-        Ok(done?.then_some(to))
+        done
     }
 }
 
@@ -561,6 +570,25 @@ mod tests {
         assert_eq!(to.unwrap(), Some(pc.place.join("Emma.mp4")));
         assert_eq!(names(&pc.place), ["Emma.mp4"]);
         reads.join().unwrap();
+    }
+
+    #[test]
+    fn what_came_there_while_it_was_copied_stays_theirs() {
+        let pc = pc();
+        a_long_story(&pc);
+        let theirs = pc.place.join("Emma.mp4");
+        let comes = {
+            let theirs = theirs.clone();
+            read_by_another(pc.place.join("Emma.mp4.part"), move || {
+                fs::write(theirs, "theirs").unwrap();
+                std::thread::sleep(Duration::from_millis(500));
+            })
+        };
+        let to = pc.work.give("Emma", &Stop::default(), &|_| ());
+        comes.join().unwrap();
+        assert_eq!(to.unwrap(), Some(pc.place.join("Emma 2.mp4")));
+        assert_eq!(fs::read(theirs).unwrap(), b"theirs");
+        assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
     }
 
     #[test]
