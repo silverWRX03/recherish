@@ -1,0 +1,81 @@
+{
+  "format": 0,
+  "id": "party-line",
+  "name": "Foil balloon",
+  "version": "1",
+  "description": "A long foil balloon blows itself up into the name, in the color of each part of the life, over sheets of bright paper.",
+  "license": { "name": "CC0-1.0", "credits": [] },
+  "colors": ["#f04a3c", "#2c4ed6", "#ffba24", "#16aa94", "#ff84b2", "#fff6ec"],
+  "ground": {
+    "surface": "paper",
+    "colors": ["#f04e3a", "#d93c2b"],
+    "parts": [["#f04e3a", "#d93c2b"], ["#243ebe", "#1a2f9c"], ["#ffb820", "#f0a30c"]],
+    "dusk": { "colors": ["#480834", "#0a0c4c"], "words": "#fff3e0" },
+    "around": "open",
+    "light": "day"
+  },
+  "line": {
+    "material": "foil",
+    "strokes": [{ "color": "#d3132c", "width": 290 }],
+    "parts": ["#d3132c", "#1f45e0", "#ffb820"],
+    "free": true
+  },
+  "chapterTurn": "none",
+  "runner": { "size": 150, "shape": { "kind": "none" } },
+  "move": {
+    "pace": 2600,
+    "strike": 0.2,
+    "beat": 1,
+    "sway": 0.2,
+    "hop": { "height": 0, "length": 0, "fade": 0 },
+    "rise": 1.2,
+    "lean": 7
+  },
+  "prints": {
+    "frame": "plain",
+    "paper": "#fffdf7",
+    "ink": "#23308f",
+    "strip": ["#ffb820", "#ffb820"],
+    "lands": "popped"
+  },
+  "titles": {
+    "face": "round",
+    "color": "#fff3e0",
+    "accent": "#fff3e0",
+    "shadow": "#00000000",
+    "parts": [["#fff3e0", "#5c1020"], ["#ffc53a", "#fff3e0"], ["#d8261c", "#5a2a00"]],
+    "enters": "lines",
+    "size": 2.4,
+    "beside": true
+  },
+  "drawings": {
+    "sign": "balloon",
+    "big": [],
+    "small": [],
+    "color": "#fff3e0",
+    "weight": 14,
+    "set": {
+      "balloon": {
+        "strokes": [
+          "M200,50 C282,50 306,126 288,188 C270,248 226,280 200,284 C174,280 130,248 112,188 C94,126 118,50 200,50 Z",
+          "M186,302 L200,284 L214,302 Z",
+          "M200,302 C222,330 178,350 200,384"
+        ]
+      }
+    }
+  },
+  "opening": {
+    "kind": "numbers",
+    "words": ["Come", "on in."],
+    "plain": ["Come", "on in."],
+    "heading": 8,
+    "ready": 0
+  },
+  "finish": {
+    "kind": "none",
+    "color": "#fff3e0",
+    "air": "mirror",
+    "confetti": true,
+    "falls": "balloons"
+  }
+}

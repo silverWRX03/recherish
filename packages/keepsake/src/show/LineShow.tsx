@@ -6,6 +6,7 @@ import {
   placements as placeAll,
   STAGE,
   seekTo,
+  smoothstep,
   toPicture,
 } from '@recherish/engine';
 import type { Node } from '@recherish/schema';
@@ -52,6 +53,7 @@ const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
 export function LineShow({
   played,
   t,
+  dark = 0,
   running = false,
   srcFor,
   movieFor,
@@ -210,6 +212,7 @@ export function LineShow({
   useLayoutEffect(() => {
     scene.current?.draw({
       t,
+      dark,
       camera,
       lens,
       runner: frame.runner,
@@ -305,6 +308,9 @@ export function LineShow({
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
             const lift = state?.lift ?? 0;
+            // Where only the name is seen at last, the photos are gone before the picture's edge cuts one.
+            const lit = plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1;
+            if (lit <= 0) return null;
             const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const movie = movieOf(node);
             return (
@@ -313,7 +319,7 @@ export function LineShow({
                 q={q}
                 paper={fav.prints}
                 transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
-                opacity={landing.opacity}
+                opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}

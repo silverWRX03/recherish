@@ -137,6 +137,7 @@ export function Player({
       <KeepsakeView
         played={played}
         t={at}
+        dark={dark}
         running={running}
         light={light}
         srcFor={srcFor}
@@ -145,7 +146,6 @@ export function Player({
         onMovieElement={movies.onMovieElement}
         mediaVersion={mediaVersion}
       />
-      {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
       {keeping ? (
         <>
           <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>

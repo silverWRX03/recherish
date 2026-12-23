@@ -91,7 +91,12 @@ function withNode(p: Project, id: string, change: (n: Node) => Node): Project {
 
 describe('theme files', () => {
   it('loads every built-in look', () => {
-    expect(THEMES.map((t) => t.id)).toEqual(['family-table', 'celebration', 'remembrance']);
+    expect(THEMES.map((t) => t.id)).toEqual([
+      'family-table',
+      'celebration',
+      'remembrance',
+      'party',
+    ]);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);
   });
 

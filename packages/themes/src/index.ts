@@ -25,6 +25,8 @@ import celebration from '../../../themes/celebration/theme.json' with { type: 'j
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import goldThread from '../../../themes/golden-hour/line.json' with { type: 'json' };
 import goldenHour from '../../../themes/golden-hour/theme.json' with { type: 'json' };
+import balloon from '../../../themes/party/line.json' with { type: 'json' };
+import party from '../../../themes/party/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
@@ -57,6 +59,7 @@ export const THEMES: readonly Theme[] = [
   builtIn(celebration),
   builtIn(remembrance),
   builtIn(goldenHour),
+  builtIn(party),
 ];
 
 /**
@@ -113,6 +116,7 @@ export const FAVORITES: readonly Favorite[] = [
 const LINES: Readonly<Record<string, Favorite>> = {
   celebration: builtInFavorite(streamer),
   'golden-hour': builtInFavorite(goldThread),
+  party: builtInFavorite(balloon),
 };
 
 /** Sheets already dressed, so asking twice for the same one gives the very same one. */

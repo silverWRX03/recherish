@@ -202,19 +202,30 @@
     900 1em / 0.98 "Fraunces Variable",
     Georgia,
     serif;
-  font-variation-settings: "SOFT" 100;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1,
+    "opsz" 144;
   letter-spacing: -0.015em;
   word-spacing: 0.08em;
   text-shadow: 0 0 0.2em var(--shade);
 }
 .show-title--round em {
   display: block;
-  margin-top: 14px;
+  margin-top: 0.8em;
   color: var(--accent);
+  font-size: max(50px, 0.24em);
   font-family: "Plus Jakarta Sans Variable", sans-serif;
   font-style: normal;
   font-weight: 750;
   line-height: 1.2;
+}
+/* Beside its photos it is set from the left, its lines one under another. */
+.show-title--beside {
+  text-align: left;
+}
+.show-title--beside b {
+  transform-origin: 0 60%;
 }
 .show-title--fine b {
   font:
@@ -521,4 +532,78 @@
   .show-close {
     display: none;
   }
+}
+
+/* The foil balloon: its pieces lie over each other in the order they were blown up. */
+.show-foil {
+  position: absolute;
+  z-index: 0;
+}
+.show-foil-part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Huge sheets of paper: each turned about the foot of its own edge. */
+.show-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Rubber balloons, the shadow each one throws, and the color the last one fills the picture with. */
+.show-balloon,
+.show-balloon-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.show-balloon-shade {
+  width: 100px;
+  height: 110px;
+  background: radial-gradient(
+    closest-side,
+    rgba(40, 0, 30, 0.42),
+    rgba(40, 0, 30, 0.2) 45%,
+    rgba(40, 0, 30, 0)
+  );
+}
+.show-balloon--last {
+  z-index: 2;
+}
+.show-balloon-all {
+  position: absolute;
+  z-index: 3;
+  /* A window that is wider or higher than a TV is filled too. */
+  inset: -100%;
+  visibility: hidden;
+}
+
+/* The light of the mirror ball, laid on the ground as the last view shows it. */
+.show-mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-painted,
+.show-mirror-spots,
+.show-mirror-beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }
