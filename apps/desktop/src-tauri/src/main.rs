@@ -104,6 +104,7 @@ fn main() {
             adding::pretend_to_drop,
             movies::movie_to_play,
             movies::movies_soon,
+            movies::sound_to_play,
             loudness::loudness,
             loudness::loudness_left,
             keepsakes::save_keepsake,

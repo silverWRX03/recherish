@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::{Failed, Ffmpeg, file, long_work, words};
+use crate::{Failed, Ffmpeg, Record, file, long_work, words};
 
 /// How loud something is, as `Loud` in `packages/schema/src/project.ts` has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -133,8 +133,81 @@ pub fn in_both_ears(channels: u32) -> &'static str {
     }
 }
 
-/// The filter that makes a sound louder by so many dB. What would become too loud to be kept, such as a door
-/// that bangs, is held down for just that moment.
-pub fn louder_by(db: f64) -> String {
-    format!("volume={db:.1}dB,alimiter=limit=0.891:attack=5:release=50:level=0:latency=1")
+/// How a copy of something is to sound.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Sounding {
+    /// As loud as it is.
+    #[default]
+    AsItIs,
+    /// Louder, by so many tenths of a dB. What would then be too loud to be kept, such as a door that bangs, is
+    /// held down for just that moment.
+    Louder(u32),
+    /// Nothing of it may be heard, whoever opens the copy.
+    Silent,
+}
+
+impl Sounding {
+    /// What has to be put after the other filters, if anything.
+    fn filter(self) -> String {
+        match self {
+            Self::Louder(tenths) => format!(
+                ",volume={:.1}dB,alimiter=limit=0.891:attack=5:release=50:level=0:latency=1",
+                f64::from(tenths) / 10.0
+            ),
+            Self::AsItIs | Self::Silent => String::new(),
+        }
+    }
+}
+
+/// The filters for the sound of a movie's copy, which has so many channels. Silence is put where it has a hole, so
+/// that what comes after it stays in step.
+pub fn copied(channels: u32, sounding: Sounding) -> String {
+    format!(
+        "aresample=async=1:min_hard_comp=0.04:first_pts=0,{}{}",
+        in_both_ears(channels),
+        sounding.filter()
+    )
+}
+
+/// How a copy's sound is kept: what every browser plays. The older way of finding what can be left out, as
+/// 9.1's new one never ends on some sounds.
+pub const AS_AAC: &str = "-c:a aac -aac_coder twoloop -ar 48000";
+
+impl Ffmpeg {
+    /// Makes a copy of a message or a song, in one or two channels as it was: one that every browser plays, and
+    /// small. `to` must not be there yet. If it fails, what there is of it is left behind.
+    pub fn sound(
+        &self,
+        of: &Path,
+        sounding: Sounding,
+        to: &Path,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<(), Failed> {
+        let no_sound = || Failed::Refused("no sound in it".to_owned());
+        let record = self.record(of, stopped)?;
+        let sound = record.sound.as_ref().ok_or_else(no_sound)?;
+        let channels = sound.channels.min(2);
+        let how = format!(
+            "-map 0:{} -vn -af aresample=async=1:min_hard_comp=0.04:first_pts=0{} {AS_AAC} -b:a {}k \
+             -ac {channels} -map_metadata -1 -map_chapters -1 -movflags +faststart -f mp4",
+            sound.track,
+            sounding.filter(),
+            channels * 96
+        );
+        let how = words("-i").chain([file(of)]).chain(words(&how));
+        self.run(how.chain([file(to)]), long_work(&record), stopped)?;
+        let made = self.record(to, stopped)?;
+        let long = |record: &Record| record.duration_sec;
+        // Not a word of a message may be missing. Where it doesn't say how long it is, nobody can tell.
+        let whole = match (long(&record), long(&made)) {
+            (Some(was), Some(is)) => is > was - 0.1,
+            (None, Some(_)) => true,
+            (_, None) => false,
+        };
+        if whole && made.sound.is_some_and(|s| s.coding == "aac") {
+            Ok(())
+        } else {
+            Err(Failed::Refused("its copy isn't whole".to_owned()))
+        }
+    }
 }

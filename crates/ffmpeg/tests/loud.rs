@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use common::{go, ours};
-use recherish_ffmpeg::{Ffmpeg, Loud, file, words};
+use recherish_ffmpeg::{Ffmpeg, Loud, Sounding, file, words};
 
 mod common;
 
@@ -131,4 +131,155 @@ fn where_nothing_can_be_heard_the_answer_is_empty() {
     std::fs::write(&torn, "not a movie").unwrap();
     assert!(ffmpeg.loudness(&torn, &|| false).is_err());
     assert!(ffmpeg.loudness(&silence, &|| true).is_err());
+}
+
+/// A movie of six seconds with that sound.
+fn movie(ffmpeg: &Ffmpeg, to: &Path, graph: &str, how: &str) -> PathBuf {
+    let how = format!("-map 0:v -t 6 -pix_fmt yuv420p {how}");
+    let mut all: Vec<_> = words("-f lavfi -i testsrc2=size=64x64:rate=30:duration=6").collect();
+    all.extend(["-filter_complex".into(), format!("{graph}[a]").into()]);
+    all.extend(words(&format!("-map [a] {how}")));
+    all.push(file(to));
+    go(ffmpeg, all);
+    to.to_owned()
+}
+
+fn copied(ffmpeg: &Ffmpeg, of: &Path, sounding: Sounding, name: &str) -> PathBuf {
+    let to = of.with_file_name(name);
+    let seen = ffmpeg.look(of, &|| false).unwrap();
+    ffmpeg
+        .copy(&seen, Some(&(1.0..5.0)), sounding, &to, &|| false)
+        .unwrap();
+    to
+}
+
+#[test]
+fn the_copy_of_an_older_cameras_movie_is_as_loud_as_it_was() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    for (name, how) in [
+        ("one.avi", "-ac 1 -c:v mpeg4 -c:a pcm_s16le"),
+        ("two.avi", "-ac 2 -c:v mpeg4 -c:a pcm_s16le"),
+        // A disc, whose parts are cut in another way.
+        ("disc.mpg", "-ac 2 -c:v mpeg2video -c:a mp2 -f vob"),
+    ] {
+        // Given to one channel it is as loud, given to two 3 dB quieter in each: only the copy is judged.
+        let tone = "aevalsrc='0.1*sin(2*PI*1000*t)':s=48000:d=6";
+        let film = movie(&ffmpeg, &temp.path().join(name), tone, how);
+        let was = measured(&ffmpeg, &film);
+        let copy = copied(&ffmpeg, &film, Sounding::AsItIs, &format!("{name}.mp4"));
+        let is = measured(&ffmpeg, &copy);
+        near(is.lufs, was.lufs.unwrap(), 0.2);
+        let record = ffmpeg.record(&copy, &|| false).unwrap();
+        assert_eq!(record.sound.unwrap().channels, 2, "{name}");
+    }
+}
+
+/// All of a sound, 48,000 numbers a second.
+fn heard(ffmpeg: &Ffmpeg, of: &Path) -> Vec<f32> {
+    let how = words("-i").chain([file(of)]);
+    let how = how.chain(words("-map 0:a -ac 1 -ar 48000 -f f32le pipe:1"));
+    let all = go(ffmpeg, how.collect());
+    let all = all.as_chunks::<4>().0.iter();
+    all.map(|b| f32::from_le_bytes(*b).abs()).collect()
+}
+
+/// The loudest number in one stretch of it, in thousandths of a second.
+fn loudest(heard: &[f32], from: usize, to: usize) -> f32 {
+    heard[from * 48..to * 48]
+        .iter()
+        .copied()
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn a_copy_is_louder_by_what_was_asked_and_a_bang_is_held_down() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    // A quiet voice for three seconds, a door, and the voice again from 4 on.
+    let quiet = "aevalsrc='0.02*sin(2*PI*1000*t)*(lt(t,3)+gt(t,4))\
+                 +0.8*sin(2*PI*300*t)*between(t,3,3.05)':s=48000:d=6";
+    let film = movie(
+        &ffmpeg,
+        &temp.path().join("a.avi"),
+        quiet,
+        "-c:v mpeg4 -c:a pcm_s16le",
+    );
+    let was = heard(
+        &ffmpeg,
+        &copied(&ffmpeg, &film, Sounding::AsItIs, "was.mp4"),
+    );
+    let louder = copied(&ffmpeg, &film, Sounding::Louder(115), "louder.mp4");
+    let louder = heard(&ffmpeg, &louder);
+    // The part begins at 1, so the door is at 2 and the voice is back at 3.
+    for (from, to) in [(200, 1800), (3300, 3800)] {
+        let by = 20.0 * (loudest(&louder, from, to) / loudest(&was, from, to)).log10();
+        assert!((by - 11.5).abs() < 0.3, "{by} dB");
+    }
+    let bang = loudest(&louder, 1900, 2200);
+    assert!((0.7..1.0).contains(&bang), "{bang}");
+    // Nothing moved: the voice begins again when it did.
+    let begins =
+        |heard: &[f32], least: f32| (2800..3200).find(|&t| loudest(heard, t, t + 1) > least);
+    let (first, then) = (
+        begins(&was, 0.007).unwrap(),
+        begins(&louder, 0.007 * 3.76).unwrap(),
+    );
+    assert!(first.abs_diff(then) <= 1, "{first} {then}");
+}
+
+#[test]
+fn a_copy_that_is_to_be_silent_holds_no_sound() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    let tone = "aevalsrc='0.1*sin(2*PI*1000*t)':s=48000:d=6";
+    let film = movie(
+        &ffmpeg,
+        &temp.path().join("a.avi"),
+        tone,
+        "-c:v mpeg4 -c:a pcm_s16le",
+    );
+    let copy = copied(&ffmpeg, &film, Sounding::Silent, "silent.mp4");
+    let record = ffmpeg.record(&copy, &|| false).unwrap();
+    assert!(
+        record.plays_as_it_is() && record.sound.is_none(),
+        "{record:?}"
+    );
+}
+
+#[test]
+fn a_message_goes_along_small_and_whole() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    let said = temp.path().join("said.wav");
+    sound(
+        &ffmpeg,
+        &said,
+        &talk(0.05, 0.0005, 20),
+        "-ac 1 -c:a pcm_s16le",
+    );
+    let was = measured(&ffmpeg, &said);
+    for (sounding, by) in [(Sounding::AsItIs, 0.0), (Sounding::Louder(80), 8.0)] {
+        let to = temp.path().join(format!("{by}.m4a"));
+        ffmpeg.sound(&said, sounding, &to, &|| false).unwrap();
+        near(measured(&ffmpeg, &to).lufs, was.lufs.unwrap() + by, 0.2);
+        let record = ffmpeg.record(&to, &|| false).unwrap();
+        assert!(
+            (record.duration_sec.unwrap() - 20.0).abs() < 0.05,
+            "{record:?}"
+        );
+        let sound = record.sound.unwrap();
+        assert_eq!((sound.coding.as_str(), sound.channels), ("aac", 1));
+        let size = |path: &Path| std::fs::metadata(path).unwrap().len();
+        assert!(size(&to) * 5 < size(&said));
+    }
+    let film = temp.path().join("silent.avi");
+    let how = "-f lavfi -i testsrc2=size=64x64:rate=30:duration=1 -c:v mpeg4";
+    go(&ffmpeg, words(how).chain([file(&film)]).collect());
+    let to = temp.path().join("none.m4a");
+    assert!(
+        ffmpeg
+            .sound(&film, Sounding::AsItIs, &to, &|| false)
+            .is_err()
+    );
 }

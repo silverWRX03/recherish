@@ -86,6 +86,23 @@ impl Record {
     }
 }
 
+impl Record {
+    /// Whether the app's window plays a message or a song as it is.
+    pub fn sounds_as_it_is(&self) -> bool {
+        let Some(sound) = &self.sound else {
+            return false;
+        };
+        let is = |kind: &str| self.kind.split(',').any(|k| k == kind);
+        match sound.coding.as_str() {
+            "aac" => is("mp4"),
+            "mp3" => is("mp3") || is("mp4"),
+            "flac" => is("flac"),
+            "pcm_s16le" | "pcm_u8" => is("wav"),
+            _ => false,
+        }
+    }
+}
+
 impl Picture {
     /// Newer phones film brighter and in more colors than an ordinary screen shows.
     fn is_bright(&self) -> bool {
@@ -179,7 +196,7 @@ impl Movie {
 
     /// The filters that make its pictures right. FFmpeg has turned them upright by then, going by the
     /// tag the phone wrote. For a working copy they also come steadily, and no larger than 1080p.
-    pub(crate) fn put_right(&self, for_copy: bool) -> String {
+    pub fn put_right(&self, for_copy: bool) -> String {
         let p = &self.picture;
         let mut all = self.name_colors();
         if !p.is_modern() {

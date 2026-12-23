@@ -16,7 +16,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use loud::{Loud, in_both_ears, louder_by};
+pub use loud::{AS_AAC, Loud, Sounding, copied, in_both_ears};
 use movie::Combs;
 pub use movie::{Lines, Movie};
 pub use record::{Picture, Rate, Record, Sound};
@@ -62,6 +62,18 @@ impl Ffmpeg {
         )
     }
 
+    /// The same for something it writes a great deal of: it is taken bit by bit as it comes, and none is kept.
+    pub fn run_and_take(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+        take: &mut (dyn FnMut(&[u8]) + Send),
+    ) -> Result<(), Failed> {
+        let program = self.folder.join("ffmpeg.exe");
+        run::run_and_take(&program, quietly(how), patience, stopped, take)
+    }
+
     /// The same for something it says a great deal about: each line is heard as it comes, and none is kept.
     pub fn run_and_hear(
         &self,
@@ -71,8 +83,7 @@ impl Ffmpeg {
         hear: &mut (dyn FnMut(&str) + Send),
     ) -> Result<(), Failed> {
         let mut half = Vec::new();
-        let program = self.folder.join("ffmpeg.exe");
-        run::run_and_take(&program, quietly(how), patience, stopped, &mut |bit| {
+        self.run_and_take(how, patience, stopped, &mut |bit| {
             half.extend_from_slice(bit);
             let Some(end) = half.iter().rposition(|&b| b == b'\n') else {
                 return;
@@ -249,6 +260,7 @@ impl Ffmpeg {
         &self,
         movie: &Movie,
         part: Option<&Range<f64>>,
+        sounding: Sounding,
         to: &Path,
         stopped: &dyn Fn() -> bool,
     ) -> Result<(), Failed> {
@@ -265,13 +277,12 @@ impl Ffmpeg {
         }
         how.extend(["-i".into(), file(&movie.path)]);
         how.extend(words(&format!("-map 0:{}", picture.track)));
-        if let Some(sound) = &movie.record.sound {
-            how.extend(words(&format!("-map 0:{}", sound.track)));
-            // Silence where the sound has a hole, so that what comes after it stays in step. And the
-            // older way of finding what can be left out: 9.1's new one never ends on some sounds.
+        let sound = movie.record.sound.as_ref();
+        if let Some(sound) = sound.filter(|_| sounding != Sounding::Silent) {
             how.extend(words(&format!(
-                "-af {cut_sound}aresample=async=1:min_hard_comp=0.04:first_pts=0 \
-                 -c:a aac -aac_coder twoloop -b:a 160k -ac 2 -ar 48000",
+                "-map 0:{} -af {cut_sound}{} {AS_AAC} -b:a 160k",
+                sound.track,
+                copied(sound.channels, sounding)
             )));
         }
         how.extend(["-vf".into(), (cut + &movie.put_right(true)).into()]);
