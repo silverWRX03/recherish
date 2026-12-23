@@ -80,7 +80,9 @@ test('500 prints pan and zoom smoothly', async ({ page }) => {
   // Only prints near the view are drawn.
   const drawn = await page.locator('.watch .print').count();
   expect(drawn).toBeLessThan(200);
+  // At most three turns of a 60 Hz screen. That is 50 ms, which the clock gives as 49.9 or as 50.0; a
+  // fourth would make it 67.
   for (const r of Object.values(report)) {
-    expect(r.median).toBeLessThan(50);
+    expect(r.median).toBeLessThan(51);
   }
 });
