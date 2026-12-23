@@ -131,6 +131,28 @@ fn names_windows_itself_trips_over_are_found_and_added() {
 }
 
 #[test]
+fn what_a_nas_keeps_for_itself_stays_out() {
+    let temp = temp();
+    let root = temp.path();
+    for name in [
+        "a.jpg",
+        "#recycle/thrown away.jpg",
+        "@Recycle/thrown away.jpg",
+        "2014/@eaDir/b.jpg/SYNOPHOTO_THUMB_XL.jpg",
+        "2014/b.jpg",
+        "$RECYCLE.BIN/S-1-5-21/$RAB12CD.jpg",
+        "RECYCLER/S-1-5-21/Dc1.jpg",
+        "#1 dad/c.jpg",
+    ] {
+        put(root, name, b"x");
+    }
+    assert_eq!(found_names(&look_at(&[root])), ["c.jpg", "b.jpg", "a.jpg"]);
+    // Dropped by hand, it counts.
+    let found = look_at(&[&root.join("#recycle")]);
+    assert_eq!(found_names(&found), ["thrown away.jpg"]);
+}
+
+#[test]
 fn they_come_in_the_order_they_were_dropped() {
     let temp = temp();
     let root = temp.path();

@@ -29,6 +29,10 @@ const ONLINE: u32 =
 /// A Live Photo's movie lasts two or three seconds; a home movie is hardly ever this short.
 const LIVE_SECONDS: f64 = 4.0;
 
+/// Folders where a NAS or Windows keeps what was thrown away, and a NAS its own small copies of every
+/// photo. On the PC itself they are hidden; on a NAS or another PC's drive they lie among the others.
+const NOT_THE_PERSONS: [&str; 5] = ["#recycle", "@Recycle", "@eaDir", "$RECYCLE.BIN", "RECYCLER"];
+
 /// Asks for the work to stop. Hand a clone to whoever may want to.
 #[derive(Clone, Debug, Default)]
 pub struct Stop(Arc<AtomicBool>);
@@ -170,8 +174,9 @@ struct Seen {
 }
 
 /// Walks what was dropped: files, and folders to any depth. A zip is looked into like a folder. Hidden
-/// and system files are passed over, and so are links to other places, so a folder that leads back to
-/// itself is walked once. What the person dropped is always looked at, whatever it is.
+/// and system files are passed over, what was thrown away too, and so are links to other places, so a
+/// folder that leads back to itself is walked once. What the person dropped is always looked at,
+/// whatever it is.
 pub fn look(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Found {
     look_through(dropped, attributes, stop, false)
 }
@@ -332,6 +337,10 @@ impl Walk<'_> {
                 continue;
             }
             if about.is_dir() {
+                let name = entry.file_name();
+                if NOT_THE_PERSONS.iter().any(|n| name.eq_ignore_ascii_case(n)) {
+                    continue;
+                }
                 // A folder with a picture of its own (Pictures, OneDrive) may be marked "system".
                 let path = to_the_letter(entry.path());
                 s.spawn(move |s| self.folder(s, dropped, path));
