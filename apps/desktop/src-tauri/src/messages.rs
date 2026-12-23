@@ -288,13 +288,20 @@ pub struct ToPlay {
     name: String,
 }
 
-/// What to play for a message or a song of their own. Nothing if it can't be played at all.
+/// What to play for a message or a song of their own. Nothing if it can't be played at all. `anyway`: the file
+/// itself didn't play after all.
 #[tauri::command]
-pub async fn sound_to_play(id: String, name: String, app: AppHandle) -> Answer<Option<ToPlay>> {
+pub async fn sound_to_play(
+    id: String,
+    name: String,
+    anyway: Option<bool>,
+    app: AppHandle,
+) -> Answer<Option<ToPlay>> {
     aside(move || {
         let library = app.state::<Boxes>().library();
         let messages = app.state::<Messages>();
-        to_play(&messages, &library, BoxId::parse(&id)?, name)
+        let id = BoxId::parse(&id)?;
+        to_play(&messages, &library, id, name, anyway == Some(true))
     })
     .await?
 }
@@ -304,6 +311,7 @@ fn to_play(
     library: &Library,
     id: BoxId,
     name: String,
+    anyway: bool,
 ) -> Answer<Option<ToPlay>> {
     let path = library.original(id, &name)?;
     let as_it_is = |name| {
@@ -312,7 +320,7 @@ fn to_play(
             name,
         }))
     };
-    if recorded_here(&path) {
+    if !anyway && recorded_here(&path) {
         return as_it_is(name);
     }
     let _one_at_a_time = lock(&messages.copying);
@@ -328,7 +336,7 @@ fn to_play(
         return as_it_is(name);
     };
     let record = match ffmpeg.record(&path, &|| false) {
-        Ok(record) if plays_as_it_is(&record) => return as_it_is(name),
+        Ok(record) if !anyway && plays_as_it_is(&record) => return as_it_is(name),
         Ok(record) => record,
         Err(why) => {
             eprintln!("{}: {why:?}", path.display());

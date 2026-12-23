@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-/** The recorder as it is built into the app, for a page that doesn't show it yet. */
+/** The recorder once more, for the tests to hold in their hands. */
 let recorder: Promise<Rollup.RollupOutput> | undefined;
 const built = () => {
   recorder ??= build({
@@ -37,14 +37,20 @@ const built = () => {
 
 async function withRecorder(page: Page): Promise<void> {
   const { output } = await built();
-  for (const file of output) {
-    if (file.type !== 'asset') continue;
-    const body = Buffer.from(file.source);
-    await page.route(`**/${file.fileName}`, (r) =>
-      r.fulfill({ contentType: 'text/javascript', body }),
-    );
-  }
-  await page.evaluate(output[0].code);
+  const own = output.find((f) => f.type === 'asset')?.fileName as string;
+  // What runs beside the page has to be the app's own file: its rules let in no other.
+  const theirs = await page.evaluate(async () => {
+    const scripts = [...document.querySelectorAll('script[src], link[rel=modulepreload]')];
+    for (const s of scripts) {
+      const text = await (
+        await fetch(s.getAttribute('src') ?? s.getAttribute('href') ?? '')
+      ).text();
+      const found = /assets\/microphone-[\w-]+\.js/.exec(text);
+      if (found) return found[0];
+    }
+  });
+  if (!theirs) throw new Error('the app has no microphone');
+  await page.evaluate(output[0].code.replaceAll(own, theirs));
 }
 
 const state = (page: Page) => page.evaluate(() => window.talking.recorder.now().state);
@@ -296,11 +302,13 @@ test('recordings they already have come in as they are, and all of them play', a
     expect(kept.equals(readFileSync(join(KINDS, name))), name).toBe(true);
     said[name] = await page.evaluate(
       async ([id, file]) => {
-        const src = await window.talking.sound(id, file);
-        if (!src) return 'nothing to play';
-        const sound = new Audio(src);
+        const late = (what: string) =>
+          new Promise<never>((_, no) => setTimeout(no, 20_000, `${what} takes too long`));
         try {
-          await sound.play();
+          const src = await Promise.race([window.talking.sound(id, file), late('the copy')]);
+          if (!src) return 'nothing to play';
+          const sound = new Audio(src);
+          await Promise.race([sound.play(), late(`playing ${src}`)]);
           await new Promise((r) => setTimeout(r, 400));
           const off = Math.abs(sound.duration - 2.5);
           const plays = sound.currentTime > 0.1 && off < 0.2;
