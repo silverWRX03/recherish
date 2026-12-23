@@ -326,6 +326,12 @@ struct Making<'a> {
 impl Making<'_> {
     /// Makes what is still missing of it.
     fn make(&self) -> Answer<()> {
+        // The page hears that it has begun. Looking through what there is already takes its time on a busy PC.
+        let _ = self.tell.send(Told::Done {
+            id: None,
+            done: 0,
+            total: self.video.beside.len(),
+        });
         let mut whole = 0;
         if !self.work.joined().exists() {
             whole = self.there()?;
@@ -392,15 +398,10 @@ impl Making<'_> {
         self.video.first..pictures + rest + self.video.stands
     }
 
-    /// Makes the photos and movies ready, unless they are. The page hears that it has begun.
+    /// Makes the photos and movies ready, unless they are.
     fn make_ready(&self) -> Answer<()> {
         let (media, total) = (self.work.media(), self.video.beside.len());
         if media.exists() || self.work.joined().exists() {
-            let _ = self.tell.send(Told::Done {
-                id: None,
-                done: total,
-                total,
-            });
             return Ok(());
         }
         self.work.whole(&media, self.stop, |half| {
