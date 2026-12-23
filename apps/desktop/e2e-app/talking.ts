@@ -1,4 +1,6 @@
 /** What a test of the recorder needs of the page, put into the app's own window (`messages.spec.ts`). */
+import './noCode.ts';
+
 import {
   messageFromFile,
   messagesFound,
@@ -16,7 +18,7 @@ const talking = {
   boxClosed,
   loadBox,
   saveBox,
-  sound,
+  sound: (id: string, name: string) => sound(id, { name }, false),
   speak,
   throwAway,
 };

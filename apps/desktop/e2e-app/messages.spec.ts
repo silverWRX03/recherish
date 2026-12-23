@@ -115,8 +115,10 @@ function lookInto(path: string) {
 const originals = (folder: string) => join(folder, 'media', 'originals');
 const sounds = (folder: string) => files(originals(folder)).filter((f) => f.endsWith('.wav'));
 
+// They speak in real time, and wait for the last word to be on the disk.
+test.describe.configure({ timeout: 240_000 });
+
 test('a minute is spoken, and lies in the box as a sound every player opens', async ({ pc }) => {
-  test.setTimeout(240_000);
   const { page, folder, id, print } = await emmasBox(pc);
   await speak(page, id, print, 60);
   const asset = (await done(page)) as Asset;
@@ -212,20 +214,15 @@ test('when the PC is full it says so, and what was said until then is kept', asy
   const { page, folder, id, print } = await emmasBox(pc);
   await speak(page, id, print, 2);
   // Only the answer is made up. What a full disk does to the files is tested in crates/boxes.
-  await page.route('**/message_more', (r) =>
-    r.request().method() === 'OPTIONS'
-      ? r.continue()
-      : r.fulfill({
-          status: 200,
-          headers: {
-            'access-control-allow-origin': '*',
-            'access-control-expose-headers': 'Tauri-Response',
-            'tauri-response': 'error',
-          },
-          contentType: 'application/json',
-          body: JSON.stringify({ kind: 'no room', more: 'made up' }),
-        }),
-  );
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (what, how) =>
+      String(what).endsWith('/message_more')
+        ? new Response(JSON.stringify({ kind: 'no room', more: 'made up' }), {
+            headers: { 'content-type': 'application/json', 'tauri-response': 'error' },
+          })
+        : real(what, how);
+  });
   await expect.poll(() => state(page)).toBe('full');
   const asset = (await done(page)) as Asset;
   expect(asset.durationSec).toBeGreaterThan(1);
@@ -274,7 +271,8 @@ test('only the app’s own page gets the microphone', async ({ pc }) => {
 const KINDS = join(import.meta.dirname, 'sounds');
 
 test('recordings they already have come in as they are, and all of them play', async ({ pc }) => {
-  test.setTimeout(240_000);
+  // Each goes through FFmpeg twice, which takes its time on a full PC.
+  test.setTimeout(900_000);
   const { page, folder, id, print } = await emmasBox(pc);
   const drop = async (path: string) => {
     const dropped = page.evaluate(
@@ -300,10 +298,11 @@ test('recordings they already have come in as they are, and all of them play', a
     expect(asset.durationSec, name).toBeLessThan(2.65);
     const kept = readFileSync(join(folder, asset.path));
     expect(kept.equals(readFileSync(join(KINDS, name))), name).toBe(true);
+    const before = Date.now();
     said[name] = await page.evaluate(
       async ([id, file]) => {
         const late = (what: string) =>
-          new Promise<never>((_, no) => setTimeout(no, 20_000, `${what} takes too long`));
+          new Promise<never>((_, no) => setTimeout(no, 60_000, `${what} takes too long`));
         try {
           const src = await Promise.race([window.talking.sound(id, file), late('the copy')]);
           if (!src) return 'nothing to play';
@@ -320,6 +319,7 @@ test('recordings they already have come in as they are, and all of them play', a
       },
       [id, asset.path.split('/').at(-1) as string] as const,
     );
+    console.log(`${name}: ${said[name]}, ${Date.now() - before} ms`);
   }
   expect(said).toEqual({
     'adpcm.wav': 'a copy',
@@ -362,7 +362,7 @@ test('an hour is spoken, and the memory stays as it was', async ({ pc }) => {
   test.setTimeout(600_000);
   const { page, folder, id, print } = await emmasBox(pc);
   const memory = () => {
-    const ask = `(Get-Process -Id ${pc.pid()}).PrivateMemorySize64`;
+    const ask = `(Get-Process -Id ${pc.pid()}).PeakPagedMemorySize64`;
     const how = { windowsHide: true, encoding: 'utf8' } as const;
     return Number(execFileSync('powershell', ['-NoProfile', '-Command', ask], how)) / 2 ** 20;
   };
@@ -379,17 +379,17 @@ test('an hour is spoken, and the memory stays as it was', async ({ pc }) => {
     },
     [id, print] as const,
   );
-  const most = memory();
   const asset = await page.evaluate(() =>
     (window as unknown as { speaking: { done(): Promise<Asset> } }).speaking.done(),
   );
+  const most = memory();
   expect(asset.durationSec).toBe(3600);
   const bytes = readFileSync(join(folder, asset.path));
   expect(bytes.length).toBe(44 + 3600 * 96_000);
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(asset.contentHash);
   // The last of it is the last that was said.
   expect(bytes.readInt16LE(bytes.length - 2)).toBe(3599);
-  console.log(`memory before ${before.toFixed(0)} MB, after an hour ${most.toFixed(0)} MB`);
+  console.log(`most memory before ${before.toFixed(0)} MB, with the hour ${most.toFixed(0)} MB`);
   expect(most - before).toBeLessThan(100);
 });
 

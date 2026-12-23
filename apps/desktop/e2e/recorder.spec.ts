@@ -125,6 +125,8 @@ test('the last word is there, however soon after it they are done', async ({ pag
     tone.connect(says).connect(heard);
     tone.start();
     navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    // On a busy PC the tone itself takes a while to begin.
+    while (voice.currentTime === 0) await wait(20);
     const all: number[] = [];
     for (let n = 0; n < 6; n++) {
       await recorder.start(box, 'n1', me);
@@ -135,7 +137,8 @@ test('the last word is there, however soon after it they are done', async ({ pag
       says.gain.value = 0;
       const long = performance.now() - from;
       const asset = await recorder.done();
-      const url = await storage.sound(box, asset?.path.split('/').at(-1) as string);
+      const name = asset?.path.split('/').at(-1) as string;
+      const url = await storage.sound(box, { name }, false);
       const bytes = await (await fetch(url as string)).arrayBuffer();
       const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
       const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
