@@ -4,7 +4,7 @@
  * where Playwright's own are there, which nothing here downloads (`PLAYWRIGHT` may name the copy of Playwright
  * that has them).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type BrowserType, expect, type Page, test } from '@playwright/test';
@@ -16,12 +16,17 @@ import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 import { faultsHeard, heardSoFar, listen, tone } from './heard.ts';
 
-const at = (path: string) =>
-  fileURLToPath(new URL(`../../../packages/keepsake/${path}`, import.meta.url));
+const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const KEPT_SEC = 7.75;
 
+let player = '';
 test.beforeAll(async () => {
-  await build({ configFile: at('vite.config.ts'), logLevel: 'silent' });
+  // Kept to itself: another test may be writing the same page to the disk just now.
+  const built = await build({ configFile: CONFIG, logLevel: 'silent', build: { write: false } });
+  const files = [built].flat().flatMap((b) => ('output' in b ? b.output : []));
+  const page = files.find((f) => f.fileName.endsWith('.html'));
+  if (page?.type !== 'asset') throw new Error('the keepsake page was not built');
+  player = String(page.source);
 });
 
 /** One gray dot: what is seen is tested elsewhere. */
@@ -89,11 +94,12 @@ function saveFolder(dir: string): { index: string; timeline: Timeline } {
   for (const a of file.keepsake.project.assets)
     put(a.path, a.type === 'audio' ? tone(a.durationSec ?? 0, 330) : DOT);
   for (const [, path] of file.songs ?? []) put(path, tone(song.length, 110));
+  const written = JSON.stringify(file);
+  expect(written).toContain('said');
+  for (const secret of ['kept', String(KEPT_SEC)]) expect(written).not.toContain(secret);
   const index = join(dir, 'index.html');
-  const page = fillPlayer(readFileSync(at('dist/keepsake.html'), 'utf8'), file, 'For Emma');
+  const page = fillPlayer(player, file, 'For Emma');
   writeFileSync(index, page);
-  expect(page).not.toContain('kept');
-  expect(page).not.toContain(String(KEPT_SEC));
   const opened = openFile(JSON.parse(JSON.stringify(file)));
   if (!opened.ok) throw new Error(opened.problem);
   return { index, timeline: opened.played.timeline };
