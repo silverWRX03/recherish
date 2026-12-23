@@ -99,3 +99,38 @@ test('a photo that was only turned over is nothing to undo', async ({ page }) =>
   await button(page, 'Undo').click();
   await expect.poll(pile).toBe(was);
 });
+
+test('undoing "Add photos" with one of them in the hand shows the table again', async ({
+  page,
+}) => {
+  await openStandInBox(page, 12);
+  const prints = page.locator('.print--photo');
+  const before = await prints.count();
+  // Four more, of a year of their own.
+  await page.evaluate(async () => {
+    const more = new DataTransfer();
+    for (let i = 0; i < 4; i++) {
+      const canvas = new OffscreenCanvas(400, 300);
+      const pen = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      pen.fillStyle = `hsl(${i * 80} 60% 50%)`;
+      pen.fillRect(0, 0, 400, 300);
+      pen.clearRect(40 + i * 70, 60, 60, 60);
+      const photo = await canvas.convertToBlob({ type: 'image/jpeg' });
+      more.items.add(new File([photo], `IMG_2025060${i + 1}_1${i}0000.jpg`, { type: photo.type }));
+    }
+    const input = document.querySelector('input[type=file]') as HTMLInputElement;
+    input.files = more.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(prints).toHaveCount(before + 4);
+  await settle(page);
+  const added = (await saved(page)).nodes.filter((n) => n.kind === 'photo').at(-1)?.id as string;
+  await pickUp(page, added);
+  await button(page, 'Undo').click();
+  await expect(prints).toHaveCount(before);
+  await settle(page);
+  await expect(prints.first()).toBeInViewport();
+  await expect(button(page, 'Whole table')).toBeVisible();
+  await button(page, 'Redo').click();
+  await expect(prints).toHaveCount(before + 4);
+});

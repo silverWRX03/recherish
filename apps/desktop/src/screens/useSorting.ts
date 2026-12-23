@@ -361,8 +361,14 @@ export function useSorting(table: TableHands) {
       const camera = cameraNow.current;
       const old = new Map(was.nodes.map((n) => [n.id, n]));
       const prints = is.nodes.filter((n) => n.kind !== 'note');
-      if (!vp || !camera || prints.length !== was.nodes.filter((n) => n.kind !== 'note').length)
+      if (!vp || !camera) return;
+      if (prints.length !== was.nodes.filter((n) => n.kind !== 'note').length) {
+        // Photos have gone from the table, or are back on it. What was in the hand may be one of them.
+        setTaken(null);
+        emptyHand();
+        flyTo(wholeTable(placeAll(is), vp), 900);
         return;
+      }
       const moved = prints.filter((n) => {
         const o = old.get(n.id);
         return o && (o.groupId !== n.groupId || !sameSpot(o, n));
