@@ -5,7 +5,7 @@
   "version": "1",
   "description": "A long foil balloon blows itself up into the name, in the color of each part of the life, over sheets of bright paper.",
   "license": { "name": "CC0-1.0", "credits": [] },
-  "colors": ["#e02a1e", "#2440d8", "#ffb820", "#ef6aa8", "#17a99a"],
+  "colors": ["#f04a3c", "#2c4ed6", "#ffba24", "#16aa94", "#ff84b2", "#fff6ec"],
   "ground": {
     "surface": "paper",
     "colors": ["#f04e3a", "#d93c2b"],
@@ -28,7 +28,8 @@
     "beat": 1,
     "sway": 0.2,
     "hop": { "height": 0, "length": 0, "fade": 0 },
-    "rise": 1.2
+    "rise": 1.2,
+    "lean": 7
   },
   "prints": {
     "frame": "plain",
@@ -42,6 +43,7 @@
     "color": "#fff3e0",
     "accent": "#fff3e0",
     "shadow": "#00000000",
+    "parts": [["#fff3e0", "#5c1020"], ["#ffc53a", "#fff3e0"], ["#d8261c", "#5a2a00"]],
     "enters": "lines",
     "size": 2.4,
     "beside": true

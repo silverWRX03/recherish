@@ -67,6 +67,10 @@ export interface TitlePlan {
   rotationDeg: number;
   /** It is written as the camera comes to this stop. */
   stop: string;
+  /** Which part of the life it is, for whose turn it is among the colors. */
+  part?: number;
+  /** It stands beside its photos, set from the left. */
+  beside?: true;
 }
 
 export interface DrawingPlan {
@@ -132,11 +136,13 @@ const GAP = 64;
 export const FOOT = 0.115;
 /** How high the line ends, at scale 1. */
 const END_Y = -640;
-const LEAN: LinePlan['lean'] = { deg: 29, far: 0.17, near: 0.5 };
+const leanOf = (fav: Favorite): LinePlan['lean'] => ({ deg: fav.move.lean, far: 0.17, near: 0.5 });
 /** Letter height of a part's title. */
 const TITLE = 172;
+/** What stands under a title, as a share of it, once that is more than its usual size. */
+const SUB = 0.24;
 /** How wide a title's letters run, as a share of their height. */
-const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.64, fine: 0.46 } as const;
+const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.52, fine: 0.46 } as const;
 
 /**
  * How wide words run, as a share of their height. Chinese, Japanese, Korean and little pictures are
@@ -266,6 +272,7 @@ interface PhotoSet {
     y: number;
     w: number;
     h: number;
+    beside: boolean;
   };
   /** The box around everything, and around what the camera shows first. */
   all: Bounds;
@@ -313,7 +320,17 @@ function setOf(
     heroes: heroes.map((n) => item(n, HERO)),
     company: company.map((n) => item(n, COMPANY)),
     others: others.map((n) => item(n, small)),
-    title: { text: part.chapter.title, lines: [], sub: '', size: TITLE, x: 0, y: 0, w: 0, h: 0 },
+    title: {
+      text: part.chapter.title,
+      lines: [],
+      sub: '',
+      size: TITLE,
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+      beside: false,
+    },
     all: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     front: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     up: true,
@@ -348,22 +365,23 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   );
   const across = Math.min(Math.max(Math.floor(room / 640), room < 1800 ? 2 : 3), 6);
   const each = Math.ceil(front.length / Math.max(1, Math.ceil(front.length / across)));
-  const rows = rowsOf(front, each);
-  const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), 1300);
-  // The title, no wider than its photos. One too long to be read across a room goes on more lines.
   const t = set.title;
-  const { face } = fav.titles;
-  const one = lettered(t.text, face, width * 0.94, TITLE, 1);
-  const best = one.size < TITLE * 0.55 ? lettered(t.text, face, width * 0.94, TITLE, 3) : one;
-  t.lines = best.lines;
-  t.size = best.size;
-  t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60);
-  t.h = t.lines.length * t.size * 1.02 + (t.sub ? 92 : 0);
+  const aside = fav.titles.beside ? besideThem(t, front, fav, room) : null;
+  t.beside = aside !== null;
+  const rows = aside?.rows ?? rowsOf(front, each);
+  const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), aside ? 0 : 1300);
+  if (!aside) {
+    // The title, no wider than its photos. One too long to be read across a room goes on more lines.
+    const { face } = fav.titles;
+    const one = lettered(t.text, face, width * 0.94, TITLE, 1);
+    const best = one.size < TITLE * 0.55 ? lettered(t.text, face, width * 0.94, TITLE, 3) : one;
+    Object.assign(t, sizeOf(t, face, best));
+  }
 
   let y = 0;
-  t.x = 0;
-  t.y = t.h / 2;
-  y = t.h + 70;
+  t.x = aside ? -(width + ASIDE + t.w) / 2 : 0;
+  t.y = aside ? Math.max(t.h, aside.high) / 2 : t.h / 2;
+  y = aside ? Math.max(0, (t.h - aside.high) / 2) : t.h + 70;
   const top = -10;
   let frontBottom = y;
   for (const row of rows) {
@@ -378,7 +396,7 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
       x += w + GAP;
     }
     y += h + GAP;
-    frontBottom = y - GAP;
+    frontBottom = Math.max(y - GAP, aside ? t.h : 0);
   }
   // The rest of its photos: rows on the side away from the line.
   const area = set.others.reduce(
@@ -403,7 +421,12 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   }
   // Settle it all about its own middle.
   const boxes = (items: Item[]) => items.map((i) => boundsOf(photoBox(i, fav)));
-  const title: Bounds = { minX: -t.w / 2, maxX: t.w / 2, minY: 0, maxY: t.h };
+  const title: Bounds = {
+    minX: t.x - t.w / 2,
+    maxX: t.x + t.w / 2,
+    minY: t.y - t.h / 2,
+    maxY: t.y + t.h / 2,
+  };
   const all = unionBounds([title, ...boxes(front), ...boxes(set.others)]) as Bounds;
   const cx = (all.minX + all.maxX) / 2;
   const cy = (all.minY + all.maxY) / 2;
@@ -415,6 +438,66 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   t.y -= cy;
   set.all = moved(all, -cx, -cy);
   set.front = unionBounds([moved(title, -cx, -cy), ...boxes(front)]) as Bounds;
+}
+
+/** Between a title and the photos it stands beside. */
+const ASIDE = 130;
+
+/** Its lines, and the room they and the years under them take. */
+function sizeOf(
+  t: PhotoSet['title'],
+  face: keyof typeof ADVANCE,
+  { lines, size }: { lines: string[]; size: number },
+): { lines: string[]; size: number; w: number; h: number } {
+  // What is under a big title is bigger too (show.css).
+  const under = Math.max(1, (size * SUB) / 50);
+  return {
+    lines,
+    size,
+    w: Math.max(...lines.map((l) => runs(l, face) * size), (t.sub.length * 30 + 60) * under),
+    h: lines.length * size * 1.02 + (t.sub ? (face === 'round' ? 112 : 92) * under : 0),
+  };
+}
+
+/**
+ * A title large beside its photos, one word under another. However the photos lie, some way of breaking
+ * them into rows fills the picture best with both. Null when there is no room for it.
+ */
+function besideThem(
+  t: PhotoSet['title'],
+  front: Item[],
+  fav: Favorite,
+  room: number,
+): { rows: Item[][]; high: number } | null {
+  const { face, size } = fav.titles;
+  let best: { rows: Item[][]; high: number; title: ReturnType<typeof sizeOf> } | null = null;
+  let score = 0;
+  for (let each = 1; each <= Math.max(front.length, 1); each++) {
+    const rows = rowsOf(front, each);
+    const wide = Math.max(...rows.map((row) => rowWidth(row, GAP)));
+    const high = rows.reduce(
+      (sum, row) =>
+        sum + Math.max(...row.map((i) => (i.base.height + footOf(fav, i.base)) * i.scale)) + GAP,
+      -GAP,
+    );
+    const column = Math.min(room - wide - ASIDE, Math.max(wide * 0.95, 900), 1500);
+    if (column < 520) continue;
+    // No higher than the photos, or they would look lost beside it.
+    let title = sizeOf(t, face, lettered(t.text, face, column, TITLE * size, 4));
+    const most = Math.max(high, 620);
+    if (title.h > most) {
+      title = sizeOf(t, face, { lines: title.lines, size: title.size * (most / title.h) });
+    }
+    const fits = Math.min(1920 / (wide + ASIDE + title.w), 1080 / Math.max(high, title.h));
+    // Photos as large as they can be, and words that can be read from the other end of the room.
+    const worth = fits * Math.min(title.size / TITLE, size) ** 0.6;
+    if (worth <= score || title.size < TITLE * 0.8) continue;
+    score = worth;
+    best = { rows, high, title };
+  }
+  if (!best) return null;
+  Object.assign(t, best.title);
+  return best;
 }
 
 function rowsOf(items: Item[], each: number): Item[][] {
@@ -1263,6 +1346,7 @@ function finish(
   const acts = p.acts.map((a) => ({ ...a }));
   const lastFav = favorites[favorites.length - 1] as Favorite;
 
+  const lean = leanOf(favs[0] as Favorite);
   // Every photo's place in the world.
   const places = new Map<string, Transform>();
   const lands: LinePlan['lands'] = [];
@@ -1345,7 +1429,7 @@ function finish(
     });
 
     const own = groupStop.get(set.part.chapter.groupId);
-    const view = viewOf(set.front, spot, set.turn, 0.9);
+    const view = viewOf(set.front, spot, set.turn, 0.9, lean);
     stop(
       id,
       view,
@@ -1372,6 +1456,8 @@ function finish(
       size: set.title.size,
       rotationDeg: set.turn,
       stop: id,
+      part: i,
+      ...(set.title.beside ? { beside: true } : {}),
     });
     set.heroes.forEach((item, n) => {
       photoStop(item, turned(photoBox(item, fav), spot.x, spot.y, set.turn), s, i + n, fav);
@@ -1380,7 +1466,7 @@ function finish(
     // A part with many more photos: step back and see them all.
     if (set.others.length >= 6) {
       const all = `k-all-${set.part.chapter.id}`;
-      stop(all, viewOf(set.all, spot, set.turn, 0.94), s, hold(1.9), flight(1.7));
+      stop(all, viewOf(set.all, spot, set.turn, 0.94, lean), s, hold(1.9), flight(1.7));
       stopChapters.set(all, set.part.chapter.id);
     }
   });
@@ -1547,7 +1633,6 @@ function finish(
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };
-  const lean: Lean = LEAN;
   // Everything there is, by its own corners: the last view comes as close as it can.
   const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(1).flatMap((b) => corners(b)),
@@ -1621,7 +1706,7 @@ function finish(
     home: p.home,
     acts,
     follow: 3060 * p.scale ** 0.8,
-    lean: LEAN,
+    lean,
     rests,
     framing,
     lands,
@@ -1671,7 +1756,13 @@ function finishBoxes(fav: Favorite, x: number, y: number, size: number, tall: nu
 }
 
 /** A view of a set, turned with it. */
-function viewOf(b: Bounds, spot: { x: number; y: number }, turn: number, fill: number): Pose {
+function viewOf(
+  b: Bounds,
+  spot: { x: number; y: number },
+  turn: number,
+  fill: number,
+  lean: Lean,
+): Pose {
   // Never closer than this: a part is seen with the line beside it.
   const cx = (b.minX + b.maxX) / 2;
   const cy = (b.minY + b.maxY) / 2;
@@ -1682,7 +1773,7 @@ function viewOf(b: Bounds, spot: { x: number; y: number }, turn: number, fill: n
     STAGE,
     fill,
     0,
-    LEAN,
+    lean,
   );
   const a = (turn * Math.PI) / 180;
   return {

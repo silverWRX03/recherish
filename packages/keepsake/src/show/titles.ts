@@ -10,7 +10,7 @@ export const WIDE = {
   block: 0.71,
   serif: 0.53,
   hand: 0.43,
-  round: 0.64,
+  round: 0.52,
   fine: 0.46,
 } as const;
 
@@ -64,16 +64,18 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   // Set apart and bent is for what is lettered beside a part; the other words are read as they are.
   const enters = titles.enters === 'spaced' && title.kind !== 'part' ? 'letters' : titles.enters;
   const spaced = enters === 'spaced';
+  const own = title.part === undefined ? undefined : titles.parts;
+  const [ink, accent] = own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent];
   const e = box(
-    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}`,
+    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}${title.beside ? ' show-title--beside' : ''}`,
     stage.under,
     {
       left: `${title.x}px`,
       top: `${title.y}px`,
       'font-size': `${title.size}px`,
-      '--ink': titles.color,
-      '--accent': titles.accent,
-      '--on-accent': inkOn(titles.accent),
+      '--ink': ink,
+      '--accent': accent,
+      '--on-accent': inkOn(accent),
       '--shade': titles.shadow,
     },
   );
@@ -126,7 +128,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         : stage.revealAt - 1.3;
   const goes = title.kind === 'opening' ? stage.leaving(title.stop) : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words;
-  const inks = words ? { ink: titles.color, accent: titles.accent, dusk: words } : null;
+  const inks = words ? { ink, accent, dusk: words } : null;
   return { e, inks, lines, letters, stands, sub, at, goes, enters };
 }
 
