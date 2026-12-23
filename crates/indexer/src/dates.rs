@@ -79,6 +79,13 @@ impl Clock {
     }
 }
 
+/// Whether this is the day a clock begins that was never set, or whose battery ran out. A camera is still
+/// on that day when it is next used, however long that is after. A family's own photo of the first of
+/// January 2000 can't be told from those: it waits in "Not sure when", which is true of it too.
+pub(crate) fn is_where_clocks_begin(day: civil::Date) -> bool {
+    matches!(day.year(), 1970 | 1980 | 2000) && day.month() == 1 && day.day() == 1
+}
+
 /// The cascade, from what is known of a file. `modified` is in milliseconds since 1970, and `note` is
 /// what Google Photos knew of it, if it came from there. `scanned`: a scanner made it, so `camera` is
 /// only the day of the scan, which says no more than the file's own date.
@@ -99,14 +106,22 @@ pub(crate) fn when(
     let same_day = |a: Timestamp, b: Timestamp| clock.written(a)[..10] == clock.written(b)[..10];
     let of_the_scan =
         |at: Timestamp| scanned && [scan, own].into_iter().flatten().any(|b| same_day(at, b));
-    let named = || date_from_name(name, clock).filter(|at| !of_the_scan(*at));
+    let wall = |at: Timestamp| at.to_zoned_datetime(clock.zone.clone()).datetime();
+    let was_set = |at: &Timestamp| !is_where_clocks_begin(wall(*at).date()) && !clock.is_ahead(*at);
+    // Cameras name their files by the same clock, to the second. A person writes only the day, which is
+    // read as noon.
+    let is_a_persons = |at: &Timestamp| wall(*at).time() == civil::time(12, 0, 0, 0);
+    let named = || {
+        let at = date_from_name(name, clock).filter(|at| !of_the_scan(*at))?;
+        (was_set(&at) || is_a_persons(&at)).then_some(at)
+    };
     let (at, date_source) = if let Some(at) = known.filter(|at| was_put_right(*at, camera, &note)) {
         (Some(at), DateSource::Manual)
-    } else if let Some(at) = camera.filter(|_| !scanned) {
+    } else if let Some(at) = camera.filter(|at| !scanned && was_set(at)) {
         (Some(at), DateSource::Exif)
     } else if let Some(at) = named() {
         (Some(at), DateSource::Filename)
-    } else if let Some(at) = scan.or(known).or(own) {
+    } else if let Some(at) = scan.filter(was_set).or(known).or(own) {
         (Some(at), DateSource::FileDate)
     } else {
         (None, DateSource::Unknown)
@@ -246,8 +261,10 @@ pub(crate) fn camera_moment(text: &str, clock: &Clock) -> Option<Timestamp> {
 pub(crate) fn said_moment(text: &str, clock: &Clock) -> Option<Timestamp> {
     let wall = || clock.moment(text.trim().parse::<civil::DateTime>().ok()?);
     let at = text.trim().parse::<Timestamp>().ok().or_else(wall)?;
-    let year = at.to_zoned_datetime(clock.zone.clone()).year();
-    (year >= 1980 && !clock.is_ahead(at)).then_some(at)
+    let day = |zone| at.to_zoned_datetime(zone).date();
+    let (here, in_utc) = (day(clock.zone.clone()), day(TimeZone::UTC));
+    let was_set = here.year() >= 1980 && ![here, in_utc].into_iter().any(is_where_clocks_begin);
+    (was_set && !clock.is_ahead(at)).then_some(at)
 }
 
 /// Windows counts tenths of a microsecond since 1601; JavaScript, milliseconds since 1970.
@@ -283,6 +300,9 @@ mod tests {
         for nonsense in [
             "1904-01-01T00:00:00Z",
             "1970-01-01 00:00:00",
+            "1980-01-01T00:00:20.000000Z",
+            "2000-01-01T00:03:20.000000Z",
+            "2000-01-01 09:03:20",
             "2031-01-01T00:00:00Z",
             "",
             "June",
@@ -396,6 +416,64 @@ mod tests {
             got(None, "birthday.jpg", 0),
             (DateSource::Unknown, String::new())
         );
+    }
+
+    #[test]
+    fn a_camera_whose_clock_was_never_set_or_is_ahead_is_not_believed() {
+        let clock = chicago();
+        let got = |taken: &str, name| {
+            let camera = camera_moment(taken, &clock);
+            when(camera, false, name, 1_577_836_800_000, None, &clock)
+        };
+        for wrong in [
+            "1970:01:01 00:00:12",
+            "1980:01:01 00:03:00",
+            "2000:01:01 00:00:00",
+            "2000:01:01 21:12:00",
+            "2031:05:06 10:00:00",
+            "2098:07:04 10:00:00",
+        ] {
+            // "Not sure when", and never the first or the last thing in the story.
+            let taken = got(wrong, "DSC00012.JPG");
+            assert_eq!(taken.date_source, DateSource::FileDate, "{wrong}");
+            assert_eq!(&taken.captured_at.unwrap()[..10], "2019-12-31");
+            // The name may know better.
+            let taken = got(wrong, "IMG_20140902_081500.jpg");
+            assert_eq!(taken.date_source, DateSource::Filename, "{wrong}");
+            assert_eq!(&taken.captured_at.unwrap()[..10], "2014-09-02");
+        }
+        for right in [
+            "1979:12:31 23:59:00",
+            "1980:01:02 00:03:00",
+            "1999:12:31 23:59:00",
+            "2000:01:02 10:00:00",
+            "2009:01:01 00:03:00",
+            "2026:12:22 23:00:00",
+        ] {
+            let taken = got(right, "DSC00012.JPG");
+            assert_eq!(taken.date_source, DateSource::Exif, "{right}");
+        }
+        // Nor is a scanner's, even for the day of the scan.
+        let scan = camera_moment("2098:07:04 10:00:00", &clock);
+        let taken = when(scan, true, "a.jpg", 1_577_836_800_000, None, &clock);
+        assert_eq!(&taken.captured_at.unwrap()[..10], "2019-12-31");
+    }
+
+    #[test]
+    fn a_name_given_by_such_a_clock_is_not_believed_either() {
+        let clock = chicago();
+        let got = |name| when(None, false, name, 1_577_836_800_000, None, &clock).date_source;
+        for name in [
+            "IMG_19700101_000012.jpg",
+            "VID_19800101_000300.mp4",
+            "2000-01-01 05.12.00.jpg",
+        ] {
+            assert_eq!(got(name), DateSource::FileDate, "{name}");
+        }
+        // Only a person writes the day and no time.
+        for name in ["1980-01-01 Grandma.jpg", "New Year 2000-01-01.jpg"] {
+            assert_eq!(got(name), DateSource::Filename, "{name}");
+        }
     }
 
     #[test]
