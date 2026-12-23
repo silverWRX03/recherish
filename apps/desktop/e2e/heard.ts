@@ -141,8 +141,9 @@ export const heardSoFar = (page: Page): Promise<Ear[]> =>
 
 /**
  * Where what was heard and what the list says differ, in words. Only while the story goes steadily: not while
- * it waits or stands. As a sound begins or ends it has a moment to do so. A `slow` browser says only now and
- * then where a sound is, and may bring one in late.
+ * it waits or stands. As a sound begins or ends it has a moment to do so. A song that was held up is left
+ * where it is while it is loud, up to half a second out; once a voice has turned it down it is in its place
+ * again. A `slow` browser says only now and then where a sound is, and may bring one in late.
  */
 export function faultsHeard(
   ears: readonly Ear[],
@@ -151,6 +152,9 @@ export function faultsHeard(
   { slow = false } = {},
 ) {
   const faults: string[] = [];
+  const voices = list.filter((h) => h.kind === 'message');
+  /** When each song was last too far out to be left alone, by `now`. */
+  const farOut = new Map<string, number>();
   let looked = 0;
   ears.forEach((ear, i) => {
     const lately = ears.slice(Math.max(0, i - 5), i + 1);
@@ -172,15 +176,23 @@ export function faultsHeard(
         }
         // As it is now, or was a few pictures ago. Where it is quiet anyway it may be put right, and is
         // silent for that.
-        const loud = [0, 0.1, 0.2, 0.3].map((ago) => loudnessOf(h, at - ago));
-        const righted = Math.min(...loud) < 0.3 || (slow && at < h.start + 2);
+        const lags = slow ? [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6] : [0, 0.1, 0.2, 0.3];
+        const loud = lags.map((ago) => loudnessOf(h, at - ago));
+        const off = s.time - (h.from + at - h.start);
+        const song = h.kind === 'song';
+        if (song && Math.abs(off) > 0.45) farOut.set(h.id, ear.now);
+        const righted =
+          Math.min(...loud) < 0.3 ||
+          (slow && at < h.start + 2) ||
+          ear.now - (farOut.get(h.id) ?? Number.NEGATIVE_INFINITY) < 1500;
         if (
           s.volume > Math.max(...loud) + 0.05 ||
           (s.volume < Math.min(...loud) - 0.05 && !righted)
         )
           say(`${h.id} is ${s.volume}, not ${loud[0]}`);
-        const off = s.time - (h.from + at - h.start);
-        if (Math.abs(off) > (slow ? 0.8 : 0.3))
+        const under = voices.some((v) => at > v.start + 1.5 && at < v.end);
+        const most = song && !under ? 0.6 : 0.3;
+        if (Math.abs(off) > (slow ? 0.8 : most))
           say(`${h.id} is ${off.toFixed(2)} s from its place`);
       } else if (s && !s.paused && !s.ended && s.volume > 0.005) {
         if (at < h.start - 0.2 || at > h.end + 0.5) say(`${h.id} is heard`);

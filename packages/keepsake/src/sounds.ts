@@ -366,7 +366,8 @@ export class Sounds {
     }
     if (s.moving === 'down') {
       if (s.share > 0) return;
-      s.tries = 0;
+      // Where it is missed it is looked for once: a hole in the music is worse than a song a little late.
+      s.tries = quiet ? 0 : TRIES - 1;
       this.find(s, want);
       return;
     }
