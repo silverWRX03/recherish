@@ -11,6 +11,12 @@ export interface PartOfMovie extends MoviePart {
   name: string;
 }
 
+/** A message, or a song of the family's own, by its file's name; its copy is `louder` by so many dB. */
+export interface SoundOf {
+  name: string;
+  louder?: number;
+}
+
 /** A file to play for a home movie, and how far into the movie it goes. */
 export interface MovieCopy extends MovieFile {
   endSec: number;
@@ -56,6 +62,8 @@ export interface Keeper {
   movie(id: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy | null>;
   /** The movies that will be needed, in order, so that they can be made ready. */
   moviesSoon(id: string, parts: PartOfMovie[]): void;
+  /** The address of a message or a song of their own, to play: as `movie`. */
+  sound(id: string, sound: SoundOf, anyway: boolean): Promise<string | null>;
   /** Makes a photo's or movie's small copies again. False when the page has to do it. */
   makeCopiesAgain(id: string, name: string): Promise<boolean>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
