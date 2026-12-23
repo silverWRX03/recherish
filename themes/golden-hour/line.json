@@ -11,7 +11,7 @@
     "colors": ["#eebf80", "#cf7e50"],
     "around": "open",
     "light": "day",
-    "dusk": { "colors": ["#6a2f4c", "#331530"], "words": "#f3c98f" }
+    "dusk": { "colors": ["#6a2f4c", "#331530"], "words": "#ffdf9e" }
   },
   "line": {
     "material": "strands",

@@ -99,8 +99,20 @@ export function layWall(
   return laid(c, parent, whole.x, whole.y, whole.w / c.width);
 }
 
+/** A wall is never seen to end: where nothing lies beside it, it goes on past what the last view leans over. */
+function goingOn(whole: Whole, left: boolean, right: boolean): Whole {
+  const [out, up, down] = [whole.w * 0.45, whole.h * 0.9, whole.h * 0.4];
+  return {
+    x: whole.x - (left ? out : 0),
+    y: whole.y - up,
+    w: whole.w + (left ? out : 0) + (right ? out : 0),
+    h: whole.h + up + down,
+  };
+}
+
 /** The wall for a look or a sheet that asks for one. */
-export const plaster: GroundBuild = (stage, { into, act, whole, u, colors }) => {
+export const plaster: GroundBuild = (stage, { into, act, whole: part, u, colors }) => {
+  const whole = goingOn(part, act.left === null, act.right === null);
   if (into !== stage.under) {
     // Dusk: the same marks in other colors. By then the camera is too far away for the relief.
     layWall(into, whole, colors, stage.seed, u);
