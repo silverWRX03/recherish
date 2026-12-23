@@ -170,7 +170,7 @@ function front(stage: Stage, { sheet, panel }: Fold): HTMLElement {
   const words = box('show-cover-words', face);
   const longest = Math.max(...sheet.words.map((w) => w.length), 1);
   // As large as the cover has room for, over the sun.
-  const size = Math.min(206, 1240 / (longest * 0.58), 640 / sheet.words.length);
+  const size = Math.min(206, 1180 / (longest * 0.6), 640 / sheet.words.length);
   style(words, 'font-size', `${((size * panel.w) / W).toFixed(2)}px`);
   for (const line of sheet.words) {
     const b = document.createElement('b');

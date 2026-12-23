@@ -4,6 +4,7 @@
  * there. Then the summer it had: rubbed pale along its folds, and bleached a little by the sun.
  */
 import { clamp, lerp, type Rng, rng, smoothstep } from '@recherish/engine';
+import { COMPASS, RULER } from '@recherish/themes';
 import { clear } from './textures.ts';
 
 /** The map is drawn in units of its own, this many from top to bottom, however large it lies. */
@@ -325,7 +326,7 @@ function paintSea(g: G, { shore, r }: Country) {
     g.fill();
     g.stroke();
   }
-  compass(g, 520, TALL * 0.845, 210);
+  compass(g, COMPASS.x * TALL, COMPASS.y * TALL, COMPASS.r * TALL);
 }
 
 /** A rose for the winds, out at sea. */
@@ -539,10 +540,12 @@ function paintGrid(g: G, { wide }: Country) {
   g.lineWidth = 6;
   g.lineJoin = 'miter';
   for (let k = 0; k < 4; k++) {
-    const x = wide - 1820 + k * 300;
+    const long = (RULER.w * TALL) / 4;
+    const x = wide - RULER.right * TALL + k * long;
+    const y = RULER.y * TALL;
     g.fillStyle = k % 2 ? '#f7f1de' : INK;
-    g.fillRect(x, TALL - 350, 300, 34);
-    g.strokeRect(x, TALL - 350, 300, 34);
+    g.fillRect(x, y, long, 34);
+    g.strokeRect(x, y, long, 34);
   }
 }
 

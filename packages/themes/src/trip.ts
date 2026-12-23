@@ -142,8 +142,8 @@ export function daysOf(story: Project, nodes: readonly Node[]): string {
 }
 
 /**
- * The stamp beside a part's name. None when nobody knows even the year. It never counts the days when the
- * name does so already.
+ * The stamp beside a part's name. None when nobody knows even the year, and it never says again what the
+ * name says already.
  */
 export function dateStamp(
   story: Project,
@@ -168,6 +168,7 @@ export function dateStamp(
       foot: from,
     };
   }
+  if (name.includes(from)) return undefined;
   const to = yearOf(last);
   return to && to > from ? { ...nothing, under: `TO ${to}` } : nothing;
 }
@@ -320,6 +321,10 @@ export function sheetViews(sheet: SheetPlan, lean: Lean): { folded: Pose; open: 
   };
 }
 
+/** What is printed near its edge, from the left and the right, as shares of its height: no stamp covers it. */
+export const COMPASS = { x: 0.077, y: 0.845, r: 0.031 } as const;
+export const RULER = { right: 0.27, y: 0.948, w: 0.178 } as const;
+
 // ---- Where the stamps go -----------------------------------------------------------------------------
 
 /** A part's stamp, in world units: half its ring, and the room it needs with its waves. */
@@ -416,7 +421,13 @@ export function ontoMap(
       minY: sheet.y + edge,
       maxY: sheet.y + sheet.h - edge,
     },
-    free,
+    (box) => {
+      const [x, y] = [(box.x - sheet.x) / sheet.h, (box.y - sheet.y) / sheet.h];
+      const r = box.w / 2 / sheet.h;
+      const rose = Math.hypot(x - COMPASS.x, y - COMPASS.y) < r + COMPASS.r * 1.2;
+      const ruler = y + r > RULER.y && x + r > sheet.w / sheet.h - RULER.right;
+      return !rose && !ruler && free(box);
+    },
   );
   if (!at) return;
   plan.titles = plan.titles.filter((t) => t.kind !== 'years');
