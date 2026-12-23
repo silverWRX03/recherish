@@ -126,6 +126,10 @@ test('the same moment is the same picture, and a held one stands still', async (
   await openTrip(page, 20);
   const duration = await watchDuration(page);
   const { chapters } = await plan(page);
+  // The buttons are gone once the mouse has been still for a while.
+  await page.mouse.move(5, 5);
+  await expect(page.locator('.player-chrome--on')).toHaveCount(0, { timeout: 20_000 });
+  await page.waitForTimeout(600);
   for (const t of [1, 5.2, (chapters[0] as number) + 1.2, duration - 0.5]) {
     await seek(page, t);
     await drawn(page);
@@ -138,7 +142,7 @@ test('the same moment is the same picture, and a held one stands still', async (
     await seek(page, t);
     await drawn(page);
     const again = await pixelDiff(page, once, await page.locator('.show').screenshot());
-    expect(again.apart / again.total, `back at ${t}`).toBeLessThan(0.0005);
+    expect(again.apart, `back at ${t}`).toBe(0);
   }
 });
 
