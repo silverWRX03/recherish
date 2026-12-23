@@ -95,7 +95,9 @@ for (const { look, id, surface, frame } of OWN) {
     if (frame) await expect(page.locator(`.watch .${frame}`).first()).toBeVisible();
     // The parts are named on cards among the photos, and no line writes anything.
     await expect(page.locator('.watch .print--chapter_card').first()).toContainText('Before Emma');
-    await expect(page.locator('.watch .show-title--name, .watch .show-ink')).toHaveCount(0);
+    await expect(
+      page.locator('.watch .show-title--name, .watch .show-runner, .watch .show-ink path'),
+    ).toHaveCount(0);
     expect(await surfaceText(page)).not.toMatch(BANNED);
     expect((await show.innerText()).toLowerCase()).not.toContain('recherish');
 
@@ -130,15 +132,13 @@ for (const { look, id, surface, frame } of OWN) {
   }
 }
 
-test('Celebration, Remembrance and Family Table keep their name on paper and wood', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
+for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
+  test(`${look} keeps its name on paper or wood`, async ({ page }) => {
+    test.setTimeout(240_000);
     const { wrong } = await spelled(page, look, 60);
     await seek(page, 2);
     await expect(page.locator('.watch .table')).toBeVisible();
     await expect(page.locator('.watch .show')).toHaveCount(0);
     expect(wrong).toEqual([]);
-  }
-});
+  });
+}
