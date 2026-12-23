@@ -12,11 +12,12 @@ import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
 import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
+import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
-import { stopMoments } from './stage.ts';
+import { pulledBack, stopMoments, stretchAt } from './stage.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -76,9 +77,10 @@ export function LineShow({
     return () => watch.disconnect();
   }, []);
 
+  const { arrives, leaves } = useMemo(() => stopMoments(keepsake, timeline), [keepsake, timeline]);
+
   const shown = useMemo((): Shown[] => {
     const places = placeAll(keepsake.project);
-    const { arrives } = stopMoments(keepsake, timeline);
     const lands = new Map(plan.lands);
     const feet = new Map(plan.feet);
     return keepsake.project.nodes.flatMap((node, i): Shown[] => {
@@ -118,7 +120,7 @@ export function LineShow({
         },
       ];
     });
-  }, [keepsake, timeline, plan]);
+  }, [keepsake, arrives, plan]);
 
   useLayoutEffect(() => {
     const made = new Scene(
@@ -150,7 +152,14 @@ export function LineShow({
   const zoom = camera.zoom * fit;
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
-  const ground = plan.favorites[frame.runner?.act ?? 0]?.ground;
+  const act = frame.runner?.act ?? 0;
+  const ground = plan.favorites[act]?.ground;
+  /** The ground's light color at a place: a part's own, when parts have them. */
+  const colorAt = (x: number): string | undefined => {
+    const own = plan.stretches && stretchAt(plan.stretches, x);
+    const lies = own ? plan.favorites[own.favorite]?.ground : ground;
+    return lies && groundColors(lies, own?.part ?? act)[0];
+  };
 
   // What the window can see of the world, and a little more.
   const hw = size.width / 2;
@@ -182,6 +191,19 @@ export function LineShow({
     undefined,
   );
   const held = shown.find((q) => q.node.id === heldId);
+  const shade = colorAt(held?.place.x ?? camera.x);
+
+  // Behind an endless ground lies its own color, by day and at dusk.
+  const day = ground && ENDLESS.has(ground.surface) ? colorAt(camera.x) : undefined;
+  const reveal = pulledBack(
+    t,
+    leaves.get(plan.endStop) ?? timeline.duration,
+    arrives.get(plan.revealStop) ?? timeline.duration,
+  );
+  const behind =
+    day && ground?.dusk && reveal > 0
+      ? `color-mix(in srgb, ${ground.dusk.colors[0]} ${(reveal * 100).toFixed(1)}%, ${day})`
+      : day;
 
   useLayoutEffect(() => {
     scene.current?.draw({
@@ -231,7 +253,7 @@ export function LineShow({
       data-zoom={zoom.toFixed(4)}
       style={{
         perspective: `${seen.distance}px`,
-        backgroundColor: ground && ENDLESS.has(ground.surface) ? ground.colors[0] : undefined,
+        backgroundColor: behind,
       }}
     >
       <div
@@ -247,7 +269,7 @@ export function LineShow({
               className="show-dim"
               style={{
                 opacity: resting,
-                background: ground && shadeOver(ground),
+                background: shade && shadeOver(shade),
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />

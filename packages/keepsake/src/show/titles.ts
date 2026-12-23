@@ -2,8 +2,9 @@
 import { clamp, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
+import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
-import type { Drawn, Stage } from './stage.ts';
+import type { Drawn, OpeningBuild, Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
 export const WIDE = {
@@ -125,10 +126,35 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;
   const goes = title.kind === 'opening' ? stage.leaving(title.stop) : Number.POSITIVE_INFINITY;
-  const words = ground.dusk?.words;
+  const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
   const inks = words ? { ink: titles.color, accent: titles.accent, dusk: words } : null;
   return { e, inks, lines, letters, stands, sub, at, goes, enters };
 }
+
+/** Their age in the first picture, in the letters of the titles: a stand-in for figures that are drawn. */
+export const plainNumber: OpeningBuild = (stage, { until }) => {
+  const { number } = stage.plan.opening;
+  if (!number) return { draw() {} };
+  const { titles } = stage.fav(stage.plan.acts[0] as ActPlan);
+  const e = box(`show-title show-title--${titles.face} show-title--opening`, stage.under, {
+    left: `${number.x}px`,
+    top: `${number.y}px`,
+    'font-size': `${number.height * 1.25}px`,
+    '--ink': titles.accent,
+    '--accent': titles.accent,
+    '--shade': titles.shadow,
+  });
+  e.style.transform = `translate(-50%,-50%) rotate(${number.rotationDeg}deg) translateZ(0)`;
+  const b = document.createElement('b');
+  b.textContent = number.text;
+  e.append(b);
+  return {
+    draw({ t }) {
+      show(e, t < until + 1.4);
+      style(e, 'opacity', (1 - smoothstep(until, until + 1.3, t)).toFixed(3));
+    },
+  };
+};
 
 function drawTitle(q: Title, t: number, beat: number) {
   const on = t > q.at && t < q.goes + 1.4;

@@ -686,8 +686,8 @@ interface Placed {
   wordEnd: number;
   /** Where along the line the name begins. */
   wordFrom: number;
-  /** For a name that ends the story standing by itself: what is written close under it, and its view. */
-  alone: { captions: Caption[]; view: Bounds } | undefined;
+  /** For a name that ends the story standing by itself: the words close under it, and how far it reaches. */
+  alone: { captions: Caption[]; name: Bounds; all: Bounds } | undefined;
 }
 
 /** Words close under the name, by their middle. */
@@ -978,8 +978,8 @@ function place(
 const ALONE = { across: 0.7, high: 0.6 };
 
 /**
- * The name standing by itself at the end, whatever lies round it: the view it fills, and what is written
- * close under its right side, where the last letters leave room. `ground` has the name on it as points.
+ * The name standing by itself at the end, whatever lies round it, and what is written close under its
+ * right side, where the last letters leave room. `ground` has the name on it as points.
  */
 function byItself(
   story: Project,
@@ -987,7 +987,7 @@ function byItself(
   whole: boolean,
   ground: Ground,
   at: { from: number; to: number; scale: number },
-): { captions: Caption[]; view: Bounds; boxes: Box[] } {
+): { captions: Caption[]; name: Bounds; all: Bounds; boxes: Box[] } {
   const edge = CLEAR * at.scale;
   const points = ground.points.filter(([x]) => x >= at.from - edge * 4 && x <= at.to);
   const ys = points.map((p) => p[1]);
@@ -1022,21 +1022,24 @@ function byItself(
     const mine = { minX: x - w / 2, maxX: x + w / 2, minY: top, maxY: y + size * 0.6 };
     all = unionBounds([all, mine]) as Bounds;
   }
-  const across = Math.max(
-    wide,
-    (all.maxX - all.minX) / 0.9,
-    ((all.maxY - all.minY) / 0.88) * (STAGE.width / STAGE.height),
-  );
-  const high = (across * STAGE.height) / STAGE.width;
-  const x = (all.minX + all.maxX) / 2;
-  const y = (all.minY + all.maxY) / 2;
-  const view = {
-    minX: x - across / 2,
-    maxX: x + across / 2,
-    minY: y - high / 2,
-    maxY: y + high / 2,
-  };
-  return { captions, view, boxes };
+  return { captions, name: box, all, boxes };
+}
+
+/** The view of a name by itself, with all that goes with it, such as the words under it. */
+function aloneView(name: Bounds, all: Bounds): Pose {
+  const points = (b: Bounds): [number, number][] => [
+    [b.minX, b.minY],
+    [b.maxX, b.minY],
+    [b.minX, b.maxY],
+    [b.maxX, b.maxY],
+  ];
+  // Taller by so much, it may fill as much of the picture from top to bottom as it does across.
+  const more = ((ALONE.across / ALONE.high - 1) * (name.maxY - name.minY)) / 2;
+  const tall = { ...name, minY: name.minY - more, maxY: name.maxY + more };
+  const near = fitPoints(points(tall), STAGE, ALONE.across, 0, LEAN);
+  const whole = fitPoints(points(all), STAGE, 0.9, 0, LEAN);
+  const back = Math.min(1, near.zoom / whole.zoom);
+  return back < 1 ? fitPoints(points(all), STAGE, 0.9 * back, 0, LEAN) : whole;
 }
 
 const widthOf = (s: PhotoSet) => s.all.maxX - s.all.minX;
@@ -1804,7 +1807,7 @@ function finish(
   };
   const lean: Lean = LEAN;
   // Everything there is, by its own corners: the last view comes as close as it can.
-  let seenAtLast: [number, number][] = [
+  const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(free ? p.photosFrom : 1).flatMap((b) => corners(b)),
     [last.x - reach, foot],
     [last.x + reach, foot],
@@ -1824,34 +1827,17 @@ function finish(
   }
   // When the lights go down on the name, the last view is of the name: written, or else lettered.
   const lettering = titles.find((q) => q.id === 'name');
-  if (alone) {
-    const { minX, maxX, minY, maxY } = alone.view;
-    seenAtLast = [
-      [minX, minY],
-      [maxX, minY],
-      [minX, maxY],
-      [maxX, maxY],
-    ];
-  } else if (theme.motion.ending === 'lights-down' && lettering) {
+  let lastView = fitPoints(seenAtLast, STAGE, 0.94, 0, lean);
+  if (alone) lastView = aloneView(alone.name, alone.all);
+  else if (theme.motion.ending === 'lights-down' && lettering) {
     const { x, y, size, lines } = lettering;
-    const w = Math.max(...lines.map((l) => runs(l, face) * size)) / ALONE.across;
-    const h = (foot - (y - (lines.length * size) / 2)) / 0.66;
-    seenAtLast = [
-      [x - w / 2, foot - h * 0.88],
-      [x + w / 2, foot - h * 0.88],
-      [x - w / 2, foot + h * 0.12],
-      [x + w / 2, foot + h * 0.12],
-    ];
+    // A short one still has some of its photos round it.
+    const half = Math.max(...lines.map((l) => runs(l, face) * size), 3600) / 2;
+    const high = (lines.length * size) / 2;
+    const name = { minX: x - half, maxX: x + half, minY: y - high, maxY: y + high };
+    lastView = aloneView(name, { ...name, maxY: foot });
   }
-  stop(
-    'k-all',
-    fitPoints(seenAtLast, STAGE, theme.motion.ending === 'lights-down' ? 1 : 0.94, 0, lean),
-    course.length,
-    hold(7.5),
-    flight(5),
-    undefined,
-    'drift',
-  );
+  stop('k-all', lastView, course.length, hold(7.5), flight(5), undefined, 'drift');
 
   // The keepsake's own copy of the box: every photo where the line put it.
   const groups: Group[] = [
