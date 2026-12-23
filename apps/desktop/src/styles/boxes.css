@@ -464,6 +464,8 @@
   display: grid;
   place-items: center;
   padding: 24px;
+  /* In a window too low for it, the rest of the lid can be scrolled to. */
+  overflow-y: auto;
   background: radial-gradient(
     ellipse 70% 70% at 50% 54%,
     rgba(14, 8, 3, 0.42),
@@ -675,6 +677,38 @@
 }
 .button--ink:not(:disabled):hover {
   background: #1a120b;
+}
+
+/* A low window, as on a small laptop: less air, so that the buttons are in it. */
+@media (max-height: 560px) {
+  .lid-scrim {
+    padding: 14px 24px;
+  }
+  .lid {
+    padding: 18px 40px 16px;
+    gap: 12px;
+  }
+  .lid:has(.lid-days > :nth-child(2)) {
+    margin-bottom: 0;
+  }
+  .lid-question {
+    font-size: 26px;
+  }
+  .lid-tape {
+    height: 58px;
+  }
+  .lid-name {
+    font-size: 34px;
+  }
+  .lid-occasions {
+    gap: 6px;
+  }
+  .lid-days {
+    gap: 8px;
+  }
+  .lid-actions {
+    margin-top: 0;
+  }
 }
 
 /* Asked before a box is thrown away. */
