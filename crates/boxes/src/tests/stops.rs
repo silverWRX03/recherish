@@ -16,7 +16,14 @@ use crate::disk::Disk;
 use crate::testing::{
     EMMA, NOW, a_box, a_box_with, id, library_in, names_in, on_a_stick, place_in,
 };
-use crate::{Error, Library};
+use crate::{Error, Library, Note};
+
+/// How long somebody speaks, in quarters of a second.
+const PIECES: u8 = 5;
+
+fn piece(n: u8) -> Vec<u8> {
+    [n, 1].repeat(12_000)
+}
 
 const STOPPED: i32 = 77;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -37,6 +44,19 @@ fn work(name: &str, library: &Library, dir: &Path) -> Result<(), Error> {
         "open" => library.open(id(EMMA), later).map(drop),
         "create" => library.create(&new(), later).map(drop),
         "copy in" => library.copy_in(&dir.join("stick/Emma")).map(drop),
+        "speak" => {
+            let note = Note {
+                node_id: "n1".to_owned(),
+                original_name: None,
+            };
+            let mut voice = library.begin_message(id(EMMA), &note)?;
+            for n in 0..PIECES {
+                voice.add(&piece(n))?;
+                // How far they were told that it is safe.
+                fs::write(dir.join("safe.txt"), (n + 1).to_string()).unwrap();
+            }
+            voice.finish().map(drop)
+        }
         _ => unreachable!("{name}"),
     }
 }
@@ -290,4 +310,34 @@ fn a_box_half_copied_in_is_never_a_box() {
             assert_eq!(names_in(&copy.join("backups")).len(), 1, "{at}");
         });
     }
+}
+
+#[test]
+fn what_was_said_before_a_power_cut_is_found_on_its_photo() {
+    let set = |dir: &Path| {
+        library_in(dir).create(&old(), NOW).unwrap();
+    };
+    stopped_everywhere("speak", set, |dir, finished, at| {
+        let safe = fs::read_to_string(dir.join("safe.txt")).map_or(0, |n| n.parse().unwrap());
+        assert!(safe == PIECES || !finished, "{at}");
+        let library = library_in(dir);
+        library.sweep();
+        let found = library.messages_found(id(EMMA)).unwrap();
+        assert_eq!(library.messages_found(id(EMMA)).unwrap(), found, "{at}");
+        let Some(said) = found.first() else {
+            // Stopped before the first piece was safe.
+            assert_eq!(safe, 0, "{at}");
+            return;
+        };
+        assert_eq!((found.len(), said.note.node_id.as_str()), (1, "n1"), "{at}");
+        let path = library.original(id(EMMA), &said.original.file_name);
+        let wav = fs::read(path.unwrap()).unwrap();
+        // Nothing that was safe is missing, and what comes after it is what was said next.
+        let all: Vec<u8> = (0..PIECES).flat_map(piece).collect();
+        let sound = &wav[44..];
+        assert!(sound.len() >= usize::from(safe) * 24_000, "{at}");
+        assert!(all.starts_with(sound), "{at}");
+        let left = names_in(&dir.join("boxes/Emma/media/originals"));
+        assert_eq!(left, [said.original.file_name.as_str()], "{at}");
+    });
 }
