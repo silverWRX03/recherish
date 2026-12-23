@@ -14,8 +14,9 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { builtSmaller, overshoot } from './draw.ts';
 import { inCapitals } from './letters.ts';
-import { Scene, stopMoments } from './scene.ts';
+import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
+import { stopMoments } from './stage.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */

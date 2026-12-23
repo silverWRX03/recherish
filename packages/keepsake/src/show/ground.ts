@@ -1,0 +1,333 @@
+/**
+ * The ground for each part of the life: the surface, what stands round it, the lines painted on it, the
+ * pools of light over a stage, and the torn edge where one favorite's ground meets the next.
+ */
+import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
+import type { ActPlan, Favorite } from '@recherish/themes';
+import { groundColors } from './colors.ts';
+import { big, box, poly, show, style, svg } from './draw.ts';
+import { GROUNDS } from './looks.ts';
+import type { Drawn, Stage } from './stage.ts';
+import { crowd } from './textures.ts';
+import { WIDE } from './titles.ts';
+
+/** How far a part's ground goes, and how much smaller it is built. */
+function extent(stage: Stage, act: ActPlan) {
+  const { field, follow } = stage.plan;
+  const wide = field.maxX - field.minX;
+  const margin = Math.max(3300, wide * 0.3);
+  const x = act.left ?? field.minX - margin;
+  const y = field.minY - margin * 0.9;
+  return {
+    whole: {
+      x,
+      y,
+      w: (act.right ?? field.maxX + margin) - x,
+      h: field.maxY + margin * 0.9 - y,
+    },
+    k: Math.max(5, (wide + margin * 2) / 3800),
+    u: follow / 3060,
+    margin,
+  };
+}
+
+export function buildGrounds(stage: Stage): Drawn {
+  const { plan, stretches } = stage;
+  const all: Drawn[] = [];
+  plan.acts.forEach((act, i) => {
+    const { ground } = stage.fav(act);
+    const build = GROUNDS[ground.surface];
+    stretches.forEach((own, index) => {
+      if (own.act !== i) return;
+      const { whole, k, u } = extent(stage, own);
+      const colors = groundColors(ground, own.part);
+      all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
+    });
+    const { whole, k, margin } = extent(stage, act);
+    if (ground.around === 'stands' && !plan.quiet) all.push(buildStands(stage, whole, act));
+    if (ground.around === 'dark') {
+      const fade = (at: { x: number; y: number; w: number; h: number }, side: string) =>
+        big(stage.under, '', at, k, {
+          background: `linear-gradient(to ${side}, rgba(8,4,12,.94), rgba(8,4,12,.62) 45%, rgba(8,4,12,0))`,
+        });
+      const reach = margin * 1.05;
+      const { x, y, w, h } = whole;
+      fade({ x, y, w, h: reach }, 'bottom');
+      fade({ x, y: y + h - reach, w, h: reach }, 'top');
+      if (act.left === null) fade({ x, y, w: reach, h }, 'right');
+      if (act.right === null) fade({ x: x + w - reach, y, w: reach, h }, 'left');
+    }
+    if (ground.marks) buildMarks(stage, act, ground.marks);
+    if (ground.light === 'stage') all.push(buildPools(stage, act, i));
+  });
+  plan.acts.forEach((act, i) => {
+    if (i > 0) buildSeam(stage, act, i);
+  });
+  stage.grounds = box('show-grounds', stage.under);
+  all.push(buildDusk(stage));
+  return {
+    draw(frame) {
+      for (const d of all) d.draw(frame);
+    },
+    dispose() {
+      for (const d of all) d.dispose?.();
+    },
+  };
+}
+
+/** The same ground in the evening's colors, coming up over the other as the camera pulls back. */
+function buildDusk(stage: Stage): Drawn {
+  const all: Drawn[] = [];
+  const holds: HTMLElement[] = [];
+  stage.stretches.forEach((act, index) => {
+    const { surface, dusk } = stage.fav(act).ground;
+    if (!dusk) return;
+    const into = box('show-dusk-ground', stage.grounds);
+    const { whole, k, u } = extent(stage, act);
+    all.push(GROUNDS[surface](stage, { into, act, index, whole, k, u, colors: dusk.colors }));
+    holds.push(into);
+  });
+  return {
+    draw(frame) {
+      for (const e of holds) {
+        show(e, frame.reveal > 0);
+        style(e, 'opacity', frame.reveal.toFixed(3));
+      }
+      if (frame.reveal > 0) for (const d of all) d.draw(frame);
+    },
+    dispose() {
+      for (const d of all) d.dispose?.();
+    },
+  };
+}
+
+// ---- Round it, and on it ---------------------------------------------------------------------------
+
+function buildStands(
+  stage: Stage,
+  whole: { x: number; y: number; w: number; h: number },
+  act: ActPlan,
+): Drawn {
+  const { field, follow } = stage.plan;
+  const fav = stage.fav(act);
+  const L = act.left ?? field.minX - 260;
+  const R = act.right ?? field.maxX + 460;
+  const T = field.minY - 260;
+  const D = field.maxY + 260;
+  // In the stands they wear the team's colors, when it has some.
+  const image = crowd((fav.wears.team ?? []).map((shades) => shades[0] as string));
+  const k = Math.max(3, whole.w / 6000);
+  const stands: HTMLElement[] = [];
+  const stand = (x: number, y: number, w: number, h: number, side: string) =>
+    stands.push(
+      big(stage.under, 'show-stand', { x, y, w, h }, k, {
+        background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
+      }),
+    );
+  stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
+  stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
+  if (act.left === null) stand(whole.x, T, L - whole.x, D - T, 'right');
+  if (act.right === null) stand(R, T, whole.x + whole.w - R, D - T, 'left');
+  // The boards round the edge, with a line of the favorite's own color.
+  const accent = fav.titles.accent;
+  const rail = (x: number, y: number, w: number, h: number) =>
+    big(stage.under, 'show-rail', { x, y, w, h }, 5, { '--accent': accent });
+  rail(L, T - 60, R - L, 60);
+  rail(L, D, R - L, 60);
+  if (act.left === null) rail(L - 60, T - 60, 60, D - T + 120);
+  if (act.right === null) rail(R, T - 60, 60, D - T + 120);
+  return {
+    draw({ camera }) {
+      // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
+      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
+      for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
+    },
+  };
+}
+
+function buildMarks(
+  stage: Stage,
+  act: ActPlan,
+  marks: NonNullable<Favorite['ground']['marks']>,
+): void {
+  const { field, scale } = stage.plan;
+  const L = act.left ?? field.minX;
+  const R = act.right ?? field.maxX;
+  const T = field.minY;
+  const D = field.maxY;
+  const midY = clamp(-330 * scale, T + 1700, D - 1700);
+  const words = wordBoxes(stage);
+  let shape = marks.shapes[0] as (typeof marks.shapes)[number];
+  const add = (d: string, x = 0, y = 0, sx = 1, sy = sx) => {
+    const g = stage.ink('show-marks', 2);
+    const color = shape.color ?? marks.color;
+    const opacity = shape.opacity ?? marks.opacity;
+    const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
+    const e = svg(
+      'path',
+      shape.fill
+        ? { d, transform, fill: color, stroke: 'none', opacity }
+        : { d, transform, stroke: color, 'stroke-width': shape.width ?? marks.width, opacity },
+      g,
+    );
+    if (shape.fill) return;
+    const broken = around(e, words, (p) => ({ x: x + p.x * sx, y: y + p.y * sy }));
+    if (!broken) return;
+    e.setAttribute('stroke-dasharray', broken);
+    e.setAttribute('stroke-linecap', 'butt');
+  };
+  const u = stage.weight;
+  /** Places along the ground, from its middle outwards, clear of its ends. */
+  const along = (every: number | undefined): number[] => {
+    const middle = (L + R) / 2;
+    if (!every) return [middle];
+    const gap = every * u;
+    const n = Math.min(24, Math.floor(((R - L) / 2 - gap * 0.4) / gap));
+    return Array.from({ length: n * 2 + 1 }, (_, i) => middle + (i - n) * gap);
+  };
+  for (const s of marks.shapes) {
+    shape = s;
+    if (s.at === 'lines') {
+      for (const x of along(s.every)) add(`M${x},${T} L${x},${D}`);
+    } else if (s.at === 'lanes') {
+      const gap = (s.every ?? 900) * u;
+      const n = Math.floor((D - T) / 2 / gap - 0.3);
+      for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+    } else if (s.at === 'edge') {
+      add(`M${L},${T} L${R},${T}`);
+      add(`M${L},${D} L${R},${D}`);
+      if (act.left === null) add(`M${L},${T} L${L},${D}`);
+      if (act.right === null) add(`M${R},${T} L${R},${D}`);
+    } else if (s.at === 'half') {
+      add(`M${(L + R) / 2},${T} L${(L + R) / 2},${D}`);
+    } else if (s.at === 'middle' && s.d) {
+      for (const x of along(s.every)) add(s.d, x, midY, u);
+    } else if (s.at === 'left' && s.d && act.left === null) {
+      add(s.d, L, midY, u);
+    } else if (s.at === 'right' && s.d && act.right === null) {
+      add(s.d, R, midY, -u, u);
+    } else if (s.at === 'corners' && s.d) {
+      for (const [x, sx, own] of [
+        [L, 1, act.left === null],
+        [R, -1, act.right === null],
+      ] as const) {
+        if (!own) continue;
+        add(s.d, x, T, sx, 1);
+        add(s.d, x, D, sx, -1);
+      }
+    }
+  }
+}
+
+/** Words on the ground: their middle, which way they are turned, and half their size. */
+interface WordBox {
+  x: number;
+  y: number;
+  c: number;
+  s: number;
+  hw: number;
+  hh: number;
+}
+
+/** Where words are written on the ground: painted lines stop short of them. */
+function wordBoxes(stage: Stage): WordBox[] {
+  return stage.plan.titles.map((t) => {
+    const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
+    const longest = Math.max(...t.lines.map((l) => l.length));
+    const wide = Math.max(longest * WIDE[face] * t.size, t.sub ? t.sub.length * 30 + 70 : 0);
+    const high = t.lines.length * t.size + (t.sub ? 92 : 0);
+    const a = (t.rotationDeg * Math.PI) / 180;
+    const room = 34 + t.size * 0.16;
+    return { ...t, c: Math.cos(a), s: Math.sin(a), hw: wide / 2 + room, hh: high / 2 + room };
+  });
+}
+
+/** The dashes that leave out whatever part of a painted line lies under words; null for none. */
+function around(
+  e: SVGPathElement,
+  words: readonly WordBox[],
+  place: (p: { x: number; y: number }) => { x: number; y: number },
+): string | null {
+  const length = e.getTotalLength();
+  const n = Math.min(2400, Math.ceil(length / 12));
+  const out: number[] = [];
+  let from = 0;
+  let clearOfWords = true;
+  for (let i = 0; i <= n; i++) {
+    const at = (length * i) / n;
+    const p = place(e.getPointAtLength(at));
+    const free = !words.some((w) => {
+      const dx = p.x - w.x;
+      const dy = p.y - w.y;
+      return Math.abs(dx * w.c + dy * w.s) < w.hw && Math.abs(dy * w.c - dx * w.s) < w.hh;
+    });
+    if (free === clearOfWords) continue;
+    out.push(at - from);
+    from = at;
+    clearOfWords = free;
+  }
+  if (!out.length) return null;
+  // Drawn, left out, and so on; the last one runs to the end.
+  return `${[...out, length - from + 10].map((d) => d.toFixed(0)).join(' ')} ${clearOfWords ? length.toFixed(0) : 0}`;
+}
+
+/** Pools of warm light that come up over each part as the camera reaches it. */
+function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
+  const { plan } = stage;
+  const pools: { e: HTMLElement; at: number }[] = [];
+  const pool = (x: number, y: number, r: number, at: number) => {
+    const e = big(stage.under, 'show-pool', { x: x - r, y: y - r * 0.8, w: r * 2, h: r * 1.6 }, 8);
+    pools.push({ e, at });
+  };
+  const framing = new Map(plan.framing);
+  if (index === 0) {
+    const open = framing.get('k-open');
+    if (open) pool(open.x, open.y, 1150 / open.zoom, -9);
+  }
+  for (const title of plan.titles) {
+    if (title.kind !== 'part' || plan.acts[title.act] !== act) continue;
+    const f = framing.get(title.stop);
+    if (f) pool(f.x, f.y, 1300 / f.zoom, stage.arrival(title.stop) - 1.1);
+  }
+  if (act.right === null) {
+    const f = plan.finish;
+    pool(f.x - 500, f.y + 300, 1700, stage.endAt - 2.2);
+  }
+  return {
+    draw({ t, reveal }) {
+      for (const p of pools) {
+        style(p.e, 'opacity', lerp(smoothstep(p.at, p.at + 1.4, t), 0.75, reveal).toFixed(3));
+      }
+    },
+  };
+}
+
+/** Where one ground ends and the next begins: a torn edge, as if one sheet lay over the other. */
+function buildSeam(stage: Stage, act: ActPlan, index: number): void {
+  const { field } = stage.plan;
+  const x = act.left as number;
+  const top = field.minY - 6000;
+  const bottom = field.maxY + 6000;
+  const r = rng(0x7ea2, `seam:${index}`);
+  const edge = (rough: number, off: number) => {
+    const pts: [number, number][] = [];
+    let drift = 0;
+    for (let y = top; y <= bottom; y += 46) {
+      drift = drift * 0.86 + r.range(-1, 1) * rough;
+      pts.push([x + off + drift + r.range(-6, 6), y]);
+    }
+    return pts;
+  };
+  big(stage.under, 'show-seam-shade', { x: x - 420, y: top, w: 420, h: bottom - top }, 6);
+  const left = edge(15, -52);
+  const right = edge(11, 46);
+  for (let i = 0; i < left.length - 1; i += 40) {
+    const a = left.slice(i, i + 41);
+    const b = right.slice(i, i + 41).reverse();
+    svg(
+      'path',
+      { d: `${poly([...a, ...b])}Z`, fill: '#f3ebdb', stroke: '#503a2259', 'stroke-width': 3 },
+      stage.ink('', 2),
+    );
+  }
+}
