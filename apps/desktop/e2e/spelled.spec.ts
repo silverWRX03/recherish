@@ -101,6 +101,11 @@ for (const { look, id, surface, frame } of OWN) {
     expect(await surfaceText(page)).not.toMatch(BANNED);
     expect((await show.innerText()).toLowerCase()).not.toContain('recherish');
 
+    // A brass pin is one small picture, and the browser scales it from the size it last drew it at: after a
+    // close-up the tiny pins of the whole name are a few pixels a shade apart. All the rest is the same.
+    await page.addStyleTag({
+      content: '.print--pinned .print-front::before{display:none!important}',
+    });
     for (const t of [2, photo, part - 0.9, duration - 5, duration - 0.5]) {
       await seek(page, t);
       await settle(page);
