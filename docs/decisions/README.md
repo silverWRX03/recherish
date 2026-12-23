@@ -77,7 +77,7 @@ story is 5 to 8 minutes, and "About an hour" stops at the last whole round that 
 **T3. Looping.** TVs differ: some repeat one file, some repeat a folder, some can't repeat at all.
 Options: an ending that flows back into the opening, plus an optional "about an hour" export that
 repeats the keepsake inside one file (staying under the FAT32 limit).
-*Decided 2026-12-22 (#32), as proposed in phase-4.md:* "About an hour" on the TV card, going round as "Keep playing" does (`roundAt`), from pieces already made.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* "About an hour" on the TV card, going round as "Keep playing" does (`roundAt`), from pieces already made. *Built in 4e (2026-12-23).*
 
 **T4. Laptop + HDMI.** For a party, plugging the laptop into the TV and pressing Watch → Party Mode avoids
 file formats entirely and keeps voices and flips. Worth presenting as an equal option next to the USB stick.

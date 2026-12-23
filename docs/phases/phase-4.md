@@ -161,6 +161,19 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **If the TV test shows that older TVs need a lighter video**, both go on the stick, "Emma" and "Emma (older TVs)",
   and nobody has to choose. That one is also the easier one to send to someone.
 
+*Built 2026-12-23*, before 4d, which waits for the TV test. So does the lighter video for older TVs.
+
+- **Two small buttons on the TV card, "Once" and "About an hour".** The card itself still makes it once, so that nobody
+  has to choose. The long one is called `Emma (about an hour).mp4`.
+- **One more piece is made for it, the rest**: seven seconds in which the finished name stays up, the light goes down
+  and the story begins again, as in "Keep playing". The last round has none, so the video ends as the story does.
+- At least one round, and as many whole ones as fit in an hour and in 4 GB. The joined round's real size decides that.
+- **A video begun as one kind goes on as the other.** Stop "Once" halfway, press "About an hour", and the pieces there
+  are get used. "Finish the video?" finishes the kind it was begun as.
+- A made-up box of 90 photos and one movie: a story of 1 min 54 s became 29 rounds, 58 minutes and 1.7 GB, in just under
+  three minutes. Every one of its 104,973 pictures is as long after the one before as all the others.
+- **Not known yet:** whether a real TV plays an hour of it without a hitch. That is for the TV test.
+
 ## The hard parts
 
 **1. Joining pieces without a seam.** *Tried while writing this plan, 2026-12-22,* with our own FFmpeg: 9 seconds

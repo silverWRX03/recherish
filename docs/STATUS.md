@@ -1,6 +1,6 @@
 # Where Recherish stands
 
-Checked against the repo, GitHub and test runs on **2026-12-22**. This page goes stale: before relying on
+Checked against the repo, GitHub and test runs on **2026-12-23**. This page goes stale: before relying on
 any line, check it again with the commands at the end. If this page and the repo disagree, the repo wins;
 fix this page.
 
@@ -58,8 +58,8 @@ still to come, and can happen in the app.
 ## Approved but not built yet
 
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c are
-  merged. Still to come: 4d, onto a stick, which waits for the TV test, and 4e, for the whole evening, which comes first
-  for that reason.
+  merged, and 4e, for the whole evening, is built. Still to come: 4d, onto a stick, and a lighter video for older TVs
+  if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
@@ -82,12 +82,13 @@ still to come, and can happen in the app.
 2. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
    for 2.4.
 3. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
-   each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers.
+   each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers. Try "About an hour" on one
+   of them too, for as long as you like.
 
 ## The plan, in order
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
-   ([`phase-4.md`](phases/phase-4.md)); 4a to 4c are built. 4e comes next, as 4d, onto a stick, waits for the TV test.
+   ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are built. 4d, onto a stick, waits for the TV test.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
