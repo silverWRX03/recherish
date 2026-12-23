@@ -32,6 +32,7 @@ import type { Keepsake } from './layout.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
+import type { SheetPlan, StampPlan } from './trip.ts';
 
 /** A stretch of the line, and of the ground, that one favorite draws. */
 export interface ActPlan {
@@ -110,6 +111,10 @@ export interface LinePlan {
   revealStop: string;
   /** A quiet look: no crowd, no confetti. */
   quiet: boolean;
+  /** The map it all lies on. */
+  sheet?: SheetPlan;
+  /** Dates, stamped by hand. */
+  stamps?: StampPlan[];
 }
 
 /** Height of a small letter at scale 1, in world units. */
