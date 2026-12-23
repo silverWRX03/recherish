@@ -346,6 +346,9 @@ fn free_name(place: &Path, name: &str) -> io::Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::thread::JoinHandle;
+    use std::time::Instant;
+
     use super::*;
 
     struct Pc {
@@ -515,21 +518,44 @@ mod tests {
         assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
     }
 
-    #[test]
-    fn a_video_somebody_still_reads_is_given_its_name_when_they_are_done() {
-        let pc = pc();
-        pc.work.begin(&asked(&pc, "a")).unwrap();
-        fs::write(pc.work.joined(), "her story").unwrap();
-        // A virus checker opens it as soon as it is there, and lets nobody rename it for longer than a moment.
-        let half = pc.place.join("Emma.mp4.part");
+    /// Holds `half` as a virus checker does that opens it as soon as it is there: nobody can rename it until
+    /// `then` is through.
+    fn read_by_another(half: PathBuf, then: impl FnOnce() + Send + 'static) -> JoinHandle<()> {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (ready, begun) = std::sync::mpsc::channel();
         let reads = std::thread::spawn(move || {
-            use std::os::windows::fs::OpenOptionsExt;
             let mut how = File::options();
             // Others may read it and write to it.
             let how = how.read(true).share_mode(3);
-            let open = std::iter::repeat_with(|| how.open(&half)).find_map(Result::ok);
-            std::thread::sleep(Duration::from_millis(1500));
+            let _ = ready.send(());
+            let late = Instant::now() + Duration::from_secs(20);
+            let open = loop {
+                match how.open(&half) {
+                    Ok(open) => break open,
+                    // Never for good: it may have been there and gone again unseen.
+                    Err(why) => assert!(Instant::now() < late, "it was never there: {why}"),
+                }
+            };
+            then();
             drop(open);
+        });
+        begun.recv().unwrap();
+        reads
+    }
+
+    /// Enough of it that copying it takes a moment, and somebody can open it meanwhile.
+    fn a_long_story(pc: &Pc) {
+        pc.work.begin(&asked(pc, "a")).unwrap();
+        fs::write(pc.work.joined(), vec![7; 48 << 20]).unwrap();
+    }
+
+    #[test]
+    fn a_video_somebody_still_reads_is_given_its_name_when_they_are_done() {
+        let pc = pc();
+        a_long_story(&pc);
+        // Longer than a moment.
+        let reads = read_by_another(pc.place.join("Emma.mp4.part"), || {
+            std::thread::sleep(Duration::from_millis(1500));
         });
         let to = pc.work.give("Emma", &Stop::default(), &|_| ());
         assert_eq!(to.unwrap(), Some(pc.place.join("Emma.mp4")));
