@@ -1837,6 +1837,8 @@ function finish(
   );
   const wordStop = p.curves[p.curves.length - 1] as Cubic;
   const free = endsFree(lastFav);
+  // With nothing there to look at, the line runs out while the camera pulls back.
+  const bare = lastFav.finish.kind === 'none' && lastFav.runner.shape.kind === 'none';
   let endX = Math.max(p.wordEnd + 2250, farRight + 760);
   let closed: Box | undefined;
   const endY = free ? wordStop[5] + FREE_END.y * p.scale : END_Y * p.scale;
@@ -1855,7 +1857,9 @@ function finish(
     closed = at;
     places.set(closing.node.id, { x, y, scale: closing.scale, rotationDeg: closing.deg });
     endX = Math.max(endX, x + box.w / 2 + 620);
-    lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after: -1.6 }]);
+    // Where the camera flies straight to it, it is there before the camera sets off.
+    const after = bare && theme.motion.ending === 'lights-down' ? -3 : -1.6;
+    lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after }]);
   }
   if (free) endX = p.wordEnd + FREE_END.x * p.scale;
   const tail = splineThrough([
@@ -1887,8 +1891,6 @@ function finish(
   const [, top, , high] = lastFav.pictures[lastFav.finish.picture ?? '']?.box ?? [0, 0, 0, 0];
   const flag = -top > (top + high) * 1.2 ? -top * p.scale ** 0.6 : 0;
   const zoom = STAGE.width / (1780 * Math.max(1, p.scale * 0.9));
-  // With nothing there to look at, the line runs out while the camera pulls back.
-  const bare = lastFav.finish.kind === 'none' && lastFav.runner.shape.kind === 'none';
   if (!bare) {
     stop(
       'k-end',
