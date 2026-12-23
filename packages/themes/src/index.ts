@@ -32,6 +32,7 @@ import { loadTheme, type Theme } from './format.ts';
 import { canSpell } from './name.ts';
 
 export * from './burst.ts';
+export * from './classYear.ts';
 export * from './dress.ts';
 export * from './favorite.ts';
 export * from './format.ts';
@@ -39,6 +40,7 @@ export * from './hair.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
 export * from './name.ts';
+export * from './numerals.ts';
 export * from './script.ts';
 
 function builtIn(json: unknown): Theme {
