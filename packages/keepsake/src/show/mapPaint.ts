@@ -11,12 +11,14 @@ export const TALL = 6750;
 /** Its white edge, with the letters of the grid. */
 export const EDGE = 150;
 /** Pixels it is painted with, at most: the last view shows all of it, and has to fit in memory. */
-const MOST = 17e6;
+const MOST = 22e6;
 
 const INK = '#2f3a3d';
 /** A step finer, and a good third of a right angle round. */
 const TURN = [2.05 * Math.cos(0.65), 2.05 * Math.sin(0.65)] as const;
 const TAU = Math.PI * 2;
+/** Never a font of ours: it may not have come yet when this is painted. */
+const LETTERS = 'Arial, sans-serif';
 
 type G = CanvasRenderingContext2D;
 type P = readonly [number, number];
@@ -84,11 +86,12 @@ export function paintMap(
   rows: number,
   seed: number,
   land: string,
-): { image: HTMLCanvasElement; q: number } {
+): Painted {
   const q = Math.min(0.55, Math.sqrt(MOST / (wide * TALL)));
   const slow = bumps(rng(seed, 'map:shore'));
   const quick = bumps(rng(seed, 'map:coves'));
-  const country: Country = {
+  // Made anew for every painting, so that each one has the same things in the same places.
+  const country = (): Country => ({
     wide,
     shore: (y) =>
       1300 +
@@ -96,21 +99,87 @@ export function paintMap(
       (quick(y / 160 + 9, 3) - 0.5) * 190 +
       110 * Math.sin(y / 1500 + (seed % 7)),
     r: rng(seed, 'map:things'),
-  };
-  const ground = relief(country, seed, land);
-  const image = canvas(wide * q, TALL * q, (g) => {
+  });
+  const ground = relief(country(), seed, land);
+  const paint = (g: G) => {
     g.imageSmoothingQuality = 'high';
-    g.drawImage(ground, 0, 0, wide * q, TALL * q);
-    g.scale(q, q);
+    g.drawImage(ground, 0, 0, wide, TALL);
     g.lineJoin = 'round';
     g.lineCap = 'round';
-    paintSea(g, country);
-    paintWater(g, country, seed);
-    paintRoads(g, country, seed);
-    paintGrid(g, country);
+    const c = country();
+    paintSea(g, c);
+    paintWater(g, c, seed);
+    paintRoads(g, c, seed);
+    paintGrid(g, c);
     paintWear(g, wide, cols, rows, rng(seed, 'map:worn'));
+  };
+  let paper: HTMLCanvasElement | undefined;
+  return {
+    q,
+    image: canvas(wide * q, TALL * q, (g) => {
+      g.scale(q, q);
+      paint(g);
+    }),
+    closer(at, sharp) {
+      const [w, h] = [at.w * sharp, at.h * sharp];
+      return canvas(w, h, (g) => {
+        g.save();
+        g.scale(sharp, sharp);
+        g.translate(-at.x, -at.y);
+        paint(g);
+        g.restore();
+        paper ??= grain(rng(seed, 'map:grain'));
+        g.fillStyle = g.createPattern(paper, 'repeat') as CanvasPattern;
+        g.fillRect(0, 0, w, h);
+        // Its edges go over into the rest of the map.
+        g.globalCompositeOperation = 'destination-out';
+        const soft = Math.min(w, h) * 0.14;
+        for (const [x, y] of [
+          [soft, 0],
+          [-soft, 0],
+          [0, soft],
+          [0, -soft],
+        ] as const) {
+          const [x0, y0] = [x < 0 ? w : 0, y < 0 ? h : 0];
+          const s = g.createLinearGradient(x0, y0, x0 + x, y0 + y);
+          s.addColorStop(0, '#000');
+          s.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = s;
+          g.fillRect(0, 0, w, h);
+        }
+      });
+    },
+  };
+}
+
+export interface Painted {
+  image: HTMLCanvasElement;
+  /** Its pixels to one unit of the map. */
+  q: number;
+  /** A piece of the same map with more pixels to a unit, soft at its edges, for where it is seen up close. */
+  closer(at: { x: number; y: number; w: number; h: number }, sharp: number): HTMLCanvasElement;
+}
+
+/** Paper from close by: short fibers, light and dark, on a tile that repeats without a seam. */
+function grain(r: Rng): HTMLCanvasElement {
+  const n = 420;
+  return canvas(n, n, (g) => {
+    g.lineWidth = 1;
+    for (let i = 0; i < 5200; i++) {
+      const [x, y, a] = [r.next() * n, r.next() * n, r.next() * TAU];
+      const long = 2 + r.next() ** 2 * 11;
+      g.strokeStyle =
+        r.next() > 0.5 ? clear('#fffef4', r.next() * 0.2) : clear('#463c28', r.next() * 0.13);
+      for (const dx of [0, -n]) {
+        for (const dy of [0, -n]) {
+          g.beginPath();
+          g.moveTo(x + dx, y + dy);
+          g.lineTo(x + dx + Math.cos(a) * long, y + dy + Math.sin(a) * long);
+          g.stroke();
+        }
+      }
+    }
   });
-  return { image, q };
 }
 
 /** The lie of the land, lit from the upper left, as printed maps have it. */
@@ -284,7 +353,7 @@ function compass(g: G, x: number, y: number, size: number) {
     g.restore();
   }
   g.fillStyle = '#3f6f78';
-  g.font = `800 ${size * 0.36}px "Plus Jakarta Sans Variable", sans-serif`;
+  g.font = `800 ${size * 0.36}px ${LETTERS}`;
   g.textAlign = 'center';
   g.fillText('N', 0, -size * 1.12);
   g.restore();
@@ -443,7 +512,7 @@ function paintGrid(g: G, { wide }: Country) {
   g.lineWidth = 3;
   g.strokeRect(EDGE - 22, EDGE - 22, wide - EDGE * 2 + 44, TALL - EDGE * 2 + 44);
   g.fillStyle = INK;
-  g.font = '700 76px "Plus Jakarta Sans Variable", sans-serif';
+  g.font = `700 76px ${LETTERS}`;
   g.textAlign = 'center';
   // No I and no O, which look like numbers.
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

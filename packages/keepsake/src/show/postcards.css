@@ -72,14 +72,37 @@
 .show-twice {
   fill: rgba(122, 23, 16, 0.36);
 }
-/* A name on the map: a pale edge keeps it clear of roads and hills. */
-.show-title--spaced {
+/* A name on the map, set apart as the names of ranges and coasts are. A pale edge keeps it clear of the roads. */
+.show-title--spaced b {
+  font-style: normal;
+  letter-spacing: 0.17em;
+  word-spacing: 0;
+  line-height: 1.24;
   text-shadow:
     0 0 0.05em var(--shade),
     0.03em 0 0.04em var(--shade),
     -0.03em 0 0.04em var(--shade),
     0 0.03em 0.04em var(--shade),
     0 -0.03em 0.04em var(--shade);
+}
+.show-title--spaced em {
+  margin: 4px auto 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font:
+    italic 520 66px / 1.2 "Newsreader Variable",
+    Georgia,
+    serif;
+  transform: none;
+  text-shadow:
+    0 0 4px var(--shade),
+    2px 0 4px var(--shade),
+    -2px 0 4px var(--shade);
+}
+/* The threads up close are only there round the folded map. */
+.show-weave {
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
 }
 
 /* The back of a postcard: words on the left, a line down the middle, and on the right where it goes. */

@@ -48,7 +48,7 @@ export const unfolds: OpeningBuild = (stage) => {
   }
 
   // The blanket up close, for as long as the picture is close to it.
-  const around = sheet.h * 1.25;
+  const around = sheet.h * 0.66;
   const near = weave(stage.seed);
   const cloth = box('show-big show-weave', stage.under, {
     left: `${sheet.x + (sheet.cover + 0.5) * panel.w * k - around}px`,

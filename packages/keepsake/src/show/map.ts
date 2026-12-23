@@ -78,7 +78,7 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
   const at = alone(act) ? sheet : { ...sheet, y: sheet.y - whole.y };
 
   const unit = sheet.h / TALL;
-  const { image, q } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land);
+  const { image, q, closer } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land);
   const k = unit / q;
   const shadow = canvas(120, 120, (g) => {
     g.filter = 'blur(6px)';
@@ -114,9 +114,54 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
   const made: Fold = { sheet: at, k, panel, cols, shadow };
   spread(made, 0, sheet.w, 0, sheet.h);
   if (index === 0) folds.set(plan, made);
+  const near = looks(stage)
+    .filter((p) => p.x > whole.x && p.x < whole.x + whole.w)
+    .map((p) => {
+      const piece = { x: p.x - p.w / 2 - at.x, y: p.y - p.h / 2 - sheet.y, w: p.w, h: p.h };
+      const sharp = Math.min(NEAR / p.w, 4 / k);
+      const c = closer(
+        { x: piece.x / unit, y: piece.y / unit, w: p.w / unit, h: p.h / unit },
+        sharp * unit,
+      );
+      c.className = 'show-big show-closer';
+      c.style.transform = `translate(${(at.x + piece.x).toFixed(1)}px,${(at.y + piece.y).toFixed(1)}px) scale(${(1 / sharp).toFixed(5)})`;
+      home.append(c);
+      return { c, ...p };
+    });
   const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
-  return { draw: (frame) => sky?.draw(frame) };
+  return {
+    draw(frame) {
+      sky?.draw(frame);
+      const { x, y, zoom } = frame.camera;
+      // Only where the map itself has too few pixels for so close a look.
+      const seen = smoothstep(0.85, 1.25, zoom * k);
+      for (const p of near) {
+        const here =
+          Math.abs(p.x - x) < p.w / 2 + 1250 / zoom && Math.abs(p.y - y) < p.h / 2 + 800 / zoom;
+        show(p.c, seen > 0.001 && here);
+        style(p.c, 'opacity', seen.toFixed(3));
+      }
+    },
+  };
 };
+
+/** Pixels from side to side of a piece painted for a close look. */
+const NEAR = 1950;
+
+/** Where the camera rests close to the map: one piece for each part, and for whatever lies apart from them. */
+function looks({ plan, keepsake }: Stage): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  const poses = new Map(plan.framing);
+  const add = (id: string, grow: number) => {
+    const p = poses.get(id);
+    if (!p || out.some((o) => Math.hypot((o.x - p.x) / o.w, (o.y - p.y) / o.h) < 0.4)) return;
+    out.push({ x: p.x, y: p.y, w: (1920 / p.zoom) * grow, h: (1080 / p.zoom) * grow });
+  };
+  const { stops } = keepsake.project.camera;
+  for (const c of keepsake.project.chapters) add(`k-${c.id}`, 1.16);
+  for (const s of stops) if (s.target.kind === 'node' || s.id === plan.endStop) add(s.id, 1.7);
+  return out;
+}
 
 const alone = (act: GroundSpec['act']) => act.left === null && act.right === null;
 
