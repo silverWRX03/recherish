@@ -35,6 +35,29 @@ const PART_SEC = 1.6;
 /** Then and now, side by side. */
 const PAIR_SEC = 4.2;
 
+/** Seconds in which the first birthday comes up to the camera, and the last two go down again. */
+export const COME_UP_SEC = 0.7;
+
+/** What the layout says of it: at which stop, and how far from the pile each print lies at the end. */
+export interface GrowingPlan {
+  stop: string;
+  /** From the first to the last. All of them are laid out on the pile, one on the other. */
+  prints: readonly (readonly [nodeId: string, x: number, y: number])[];
+}
+
+/** How far a print is from the place it is laid out at, for as long as it is on the move. */
+export interface Moved {
+  x: number;
+  y: number;
+  turn: number;
+  /** Times its own size. */
+  scale: number;
+  /** 0..1: how much of it can be seen. */
+  shown: number;
+  /** 0..1: how high it lies. Only what is on top does, or a pile would cast a shadow for every print in it. */
+  lift: number;
+}
+
 /** The birthdays during Watch: which prints, and when. The camera holds still for all of it. */
 export interface GrowingUp {
   /** When the camera is there, with the first print already lying. */
@@ -97,4 +120,39 @@ export function growingAt(g: GrowingUp, t: number): Map<string, GrowingState> {
     });
   });
   return seen;
+}
+
+/** So far above the pile, in world units, and so much larger, a print comes into sight. */
+const ABOVE = { y: 190, scale: 0.42, turn: 9 };
+
+/** Every print of the plan at a moment: also those not in sight, before and after. */
+export function growingMoved(plan: GrowingPlan, g: GrowingUp, t: number): Map<string, Moved> {
+  const seen = growingAt(g, t);
+  const last = seen.get(g.prints[g.prints.length - 1]?.nodeId ?? '');
+  return new Map(
+    plan.prints.map(([id, x, y], i) => {
+      const s = seen.get(id);
+      if (!s) return [id, { x: 0, y: 0, turn: 0, scale: 1, shown: 0, lift: 0 }];
+      const over = seen.get(plan.prints[i + 1]?.[0] ?? '');
+      const up = 1 - s.down;
+      const aside = Math.abs(s.aside);
+      return [
+        id,
+        {
+          x: x * aside,
+          y: y * aside - up * ABOVE.y,
+          turn: up * ABOVE.turn * (i % 2 ? 1 : -1),
+          scale: 1 + up * ABOVE.scale,
+          shown: s.shown * Math.min(1, s.down * 2.2),
+          // The first comes up again as the pile slides off it.
+          lift: Math.max(1 - (over?.down ?? 0), i === 0 ? Math.abs(last?.aside ?? 0) : 0),
+        },
+      ];
+    }),
+  );
+}
+
+/** Whether they are up by the camera: then they lie over everything else, all in one pile. */
+export function growingOn({ when }: { when: GrowingUp }, t: number): boolean {
+  return t > when.start - COME_UP_SEC && t < when.end + COME_UP_SEC;
 }
