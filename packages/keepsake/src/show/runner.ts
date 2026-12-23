@@ -248,6 +248,11 @@ export class Runner {
       svg('stop', { offset: 0.45, 'stop-color': '#000000', 'stop-opacity': 0 }, dark);
       svg('stop', { offset: 1, 'stop-color': '#0a0a1c', 'stop-opacity': 0.55 }, dark);
       body(`url(#${id}-ball)`);
+      // Its lines and patches lie on the ball: at its edge none of them stands out from it.
+      const edge = svg('clipPath', { id: `${id}-edge` }, defs);
+      if (long) svg('path', { d: outline(this.flat) }, edge);
+      else svg('circle', { r: 100 }, edge);
+      const skin = svg('g', { 'clip-path': `url(#${id}-edge)` }, g);
       this.lines = svg(
         'path',
         {
@@ -257,7 +262,7 @@ export class Runner {
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
         },
-        g,
+        skin,
       );
       this.patches = svg(
         'path',
@@ -267,7 +272,7 @@ export class Runner {
           'stroke-width': 3,
           'stroke-linejoin': 'round',
         },
-        g,
+        skin,
       );
       body(`url(#${id}-dark)`);
       const shine = svg(

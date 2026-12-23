@@ -542,7 +542,7 @@ export class Scene {
     const g = this.ink(
       '',
       1,
-      `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg)`,
+      `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`,
     );
     drawPicture(g, picture, 'opening');
   }
@@ -586,6 +586,10 @@ export class Scene {
         const h = course.heading(i * course.step);
         return [p[0] - h.y * off * w, p[1] + h.x * off * w];
       };
+      const base = Math.max(
+        0,
+        ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf),
+      );
       for (let a = from; a < to; a += PIECE) {
         const b = Math.min(to, a + PIECE);
         const g = this.ink('show-piece', 2);
@@ -600,6 +604,11 @@ export class Scene {
           }
           const total = lens[lens.length - 1] as number;
           const see = s.color.length > 7;
+          // A hair further, under the piece that comes next: cut edge to edge, the ground shines through.
+          if (b < to && !s.dash && reachOf(s) <= base) {
+            const [p, q] = [aside(b, s.offset), aside(b + 1, s.offset)];
+            pts.push([lerp(p[0], q[0], 0.25), lerp(p[1], q[1], 0.25)]);
+          }
           const along = (i: number) => {
             const f = clamp(i - a, 0, b - a);
             const n = Math.floor(f);
@@ -639,7 +648,7 @@ export class Scene {
           strokes
             .filter((s) => s.color.length <= 7 && !s.dash)
             .map((s) => ({
-              e: svg('path', { fill: paintOf(s.color, s.texture) }),
+              e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
               offset: s.offset * w,
               r: (s.width * w) / 2,
             })),
@@ -1171,12 +1180,12 @@ export class Scene {
   }
 
   /**
-   * Pieces are cut square, so they join unseen. The end being drawn is rounded by half a disc for
+   * Pieces are cut square, so they join unseen. The end of what is drawn is rounded by half a disc for
    * each stroke, facing the way the line is going.
    */
   private drawCaps(i: number) {
     const { course } = this.track;
-    const at = this.pieces.find((p) => i > p.a && i < p.b);
+    const at = this.pieces.find((p) => i > p.a && i <= p.b);
     const act = at ? actIndex(this.plan.acts, (at.a + 1) * course.step) : -1;
     for (const [index, caps] of this.caps) {
       if (!at || index !== act) {
@@ -1281,7 +1290,9 @@ export class Scene {
           bounce:
             firstWait && fav.opening.waits === 'hops'
               ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
-                (1 - smoothstep(3, 3.4, t))
+                (1 - smoothstep(3, 3.4, t)) *
+                // One that goes high on its way is only tapped here, or it would leave the picture.
+                Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
               : 0,
           dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
           shot,
@@ -1346,6 +1357,9 @@ export class Scene {
     }
   }
 }
+
+/** How far a stroke's edge is from the middle of the line. */
+const reachOf = (s: { offset: number; width: number }) => Math.abs(s.offset) + s.width / 2;
 
 /** When the camera reaches each stop, and when it sets off from it again. */
 export function stopMoments(

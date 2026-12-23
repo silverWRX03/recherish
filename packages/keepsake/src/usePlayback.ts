@@ -18,11 +18,17 @@ export interface Playback {
   hurry: (times: number) => void;
 }
 
+/** The most one picture moves the story on: after a longer gap the PC has slept, or was very busy. */
+const LONGEST_MS = 1000;
+
 /**
- * With nobody at the PC, a longer gap than this between two pictures is no slow moment: the PC slept, or
- * the window was out of sight.
+ * How far the clock moves on for a gap between two pictures. While nobody can see the page: not at
+ * all. In sight never further than a second, so that a PC waking up skips nothing, and one that is slow at
+ * every single picture still gets on.
  */
-const AWAY_MS = 1000;
+export function stepFor(gapMs: number, unseen: boolean): number {
+  return unseen ? 0 : Math.min(Math.max(gapMs, 0), LONGEST_MS);
+}
 
 /**
  * The player's clock. It only ever feeds `t` into seekTo: every picture comes from the engine, so
@@ -34,8 +40,11 @@ const AWAY_MS = 1000;
  * skipped. Waiting only holds `t` back: it never changes what any `t` looks like. It is told for how
  * many seconds the clock has stood at `from` already.
  *
+ * While the window is out of sight or the PC sleeps, the clock stands still, and the story goes on from
+ * where it was (`stepFor`).
+ *
  * `endless` is for a keepsake that keeps playing: `t` runs on past the end (`roundAt` in the engine
- * says what is shown then), and after the PC has slept the story goes on from where it was.
+ * says what is shown then).
  */
 export function usePlayback(
   duration: number,
@@ -67,16 +76,27 @@ export function usePlayback(
     let held = false;
     let waited = 0;
     let last = clock.current.startedAt;
+    /** Whether the page was out of sight at any time since the last picture. */
+    let unseen = document.visibilityState === 'hidden';
+    const look = () => {
+      if (document.visibilityState === 'hidden') unseen = true;
+    };
+    document.addEventListener('visibilitychange', look);
     const tick = (now: number) => {
       if (!running.current) return;
       const gap = Math.max(now - last, 0);
+      const step = stepFor(gap, unseen);
       last = now;
-      if (endless && gap > AWAY_MS) clock.current.startedAt += gap;
+      unseen = document.visibilityState === 'hidden';
+      // What doesn't count is as if it had never been; but it never puts off a start made meanwhile.
+      if (gap > step) {
+        clock.current.startedAt = Math.min(clock.current.startedAt + gap - step, now);
+      }
       const next = clock.current.from + ((now - clock.current.startedAt) / 1000) * pace.current;
       const at = Math.min(Math.max(next, tNow.current), end);
       const hold = holds.current?.(tNow.current, at, waited) ?? null;
       if (hold !== null) {
-        waited = held && hold === tNow.current ? waited + Math.min(gap, AWAY_MS) / 1000 : 0;
+        waited = held && hold === tNow.current ? waited + step / 1000 : 0;
         // Hold that moment; carry on from it, not from where the clock would have got to.
         clock.current = { startedAt: now, from: hold };
         tNow.current = hold;
@@ -99,8 +119,11 @@ export function usePlayback(
       else setPlaying(false);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing, end, endless]);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [playing, end]);
 
   const play = useCallback(() => {
     if (tNow.current >= end) setT(0);

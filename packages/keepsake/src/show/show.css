@@ -159,6 +159,8 @@
     italic 800 1em / 1 "Plus Jakarta Sans Variable",
     sans-serif;
   letter-spacing: -0.025em;
+  /* Every letter stands in a box of its own, so nothing evens out the gap between two words. */
+  word-spacing: 0.13em;
   text-transform: uppercase;
   text-shadow: 0 0.03em 0 var(--shade);
 }
@@ -181,6 +183,7 @@
     Georgia,
     serif;
   letter-spacing: -0.02em;
+  word-spacing: 0.08em;
   text-shadow: 0 0 0.34em var(--shade);
 }
 .show-title--serif em {
@@ -332,7 +335,7 @@
 .show .print--album .print-front::before {
   content: "";
   position: absolute;
-  inset: -5px -5px calc(var(--foot) * -1 - 5px);
+  inset: -5px;
   z-index: 1;
   --size: 46px;
   background:
