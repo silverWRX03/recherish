@@ -23,6 +23,13 @@ test('it opens on the boxes, in plain words, with nothing wrong inside', async (
   expect(wrong).toEqual([]);
 });
 
+test('no test is ever heard, at whatever hour it runs', async ({ pc }) => {
+  const page = await pc.open();
+  const edge = await page.context().browser()?.newBrowserCDPSession();
+  const info = await edge?.send('SystemInfo.getInfo');
+  expect(info?.commandLine).toContain('--mute-audio');
+});
+
 test('a box is there again the next time, and plays', async ({ pc }) => {
   let page = await pc.open();
   await newBox(page, pc, 'Emma', 9);
