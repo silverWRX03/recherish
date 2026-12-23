@@ -72,6 +72,8 @@ async function draw(
   tell: (sec: number, src: string) => void,
   stop: AbortSignal,
 ) {
+  // It may have been closed while this waited for its turn.
+  if (!v.videoHeight) return;
   const high = Math.min(tall, v.videoHeight);
   const canvas = new OffscreenCanvas(
     Math.max(1, Math.round((v.videoWidth * high) / v.videoHeight)),
@@ -90,10 +92,10 @@ async function draw(
   }
 }
 
-/** Closes the movies that were opened for a strip, or for this one picture. */
-export function leaveFilms(key?: string) {
+/** Closes the movies whose key begins with these words: those of a strip, or the one of a single picture. */
+export function leaveFilms(key: string) {
   for (const [name, film] of films) {
-    if (key !== undefined && !name.startsWith(`${key} `)) continue;
+    if (!name.startsWith(`${key} `)) continue;
     films.delete(name);
     void film.opened.then((v) => {
       if (!v) return;

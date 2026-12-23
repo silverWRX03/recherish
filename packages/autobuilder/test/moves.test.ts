@@ -493,6 +493,23 @@ describe('a part somebody named', () => {
     expect(inPart(after, 'The lake house')).toBe(2);
   });
 
+  it('that is a season stays one when a few photos from long ago come in', () => {
+    const p = lifeOf({}, some('year', ['2025-01-02', '2026-04-14', 200]));
+    const [winter, spring] = p.chapters.map((c) => c.id) as [string, string];
+    expect(winter).toMatch(/^c-days-/);
+    const named = renamePart(renamePart(p, winter, 'The first house'), spring, 'The second house');
+    const old = some('old', ['1994-12-30', '1994-12-31', 2], ['2012-07-15', '2012-07-16', 2]);
+    const after = buildStory({ ...named, assets: [...named.assets, ...old] });
+    assertProject(after);
+    expect(inPart(after, 'The first house')).toBeGreaterThan(0);
+    expect(inPart(after, 'The second house')).toBe(inPart(named, 'The second house'));
+    // Nobody's own yet, or mostly from other years: then the years tell it better.
+    const byYears = (q: Project) => q.chapters.every((c) => c.id.startsWith('c-years-'));
+    expect(byYears(buildStory({ ...p, assets: [...p.assets, ...old] }))).toBe(true);
+    const life = some('life', ['1994-12-30', '2024-07-16', 300]);
+    expect(byYears(buildStory({ ...named, assets: [...named.assets, ...life] }))).toBe(true);
+  });
+
   it('keeps its photos when the first one with a date comes in', () => {
     const p = lifeOf({}, noDates('old', 30));
     const [first] = p.chapters;

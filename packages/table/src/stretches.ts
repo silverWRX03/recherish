@@ -58,7 +58,7 @@ export function around(long: number, scene: MoviePart, was?: MoviePart): MoviePa
 
 /** An end is held against the strip's edge: more of the movie comes in there, the longer the more. */
 export function widened(view: MoviePart, long: number, end: 'start' | 'end', sec: number) {
-  const more = lasts(view) * 0.5 * sec;
+  const more = lasts(view) * 0.35 * sec;
   return end === 'start'
     ? { ...view, startSec: Math.max(0, view.startSec - more) }
     : { ...view, endSec: Math.min(long, view.endSec + more) };
@@ -126,15 +126,19 @@ export function stepFor(view: MoviePart, across: number): number {
   return LEAST_STEP * 2 ** Math.max(0, doubled);
 }
 
-export function tilesOf(view: MoviePart, across: number): Tile[] {
+export function tilesOf(view: MoviePart, across: number, long = Number.POSITIVE_INFINITY): Tile[] {
   const step = stepFor(view, across);
   const first = Math.floor(view.startSec / step + 1e-9);
   const last = Math.ceil(view.endSec / step - 1e-9);
-  return Array.from({ length: Math.max(1, last - first) }, (_, i) => {
+  const tiles = Array.from({ length: Math.max(1, last - first) }, (_, i): Tile => {
     const from = (first + i) * step;
     const left = placeOf(from, view);
     return { key: `${step}:${first + i}`, at: from + step / 2, left, width: step / lasts(view) };
   });
+  // What little is left at the movie's end is no picture of its own: the one before it is wider.
+  const [before, end] = tiles.slice(-2);
+  if (!before || !end || end.at < long) return tiles;
+  return [...tiles.slice(0, -2), { ...before, width: placeOf(long, view) - before.left }];
 }
 
 /** The middle first, then both ends, then whatever lies halfway: soon there is something everywhere. */

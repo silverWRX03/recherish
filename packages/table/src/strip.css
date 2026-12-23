@@ -52,11 +52,17 @@
   top: 0;
   bottom: 0;
   overflow: hidden;
-  box-shadow: inset -1.5px 0 0 #fbf6ea;
+}
+/* The thin line of paper between two pictures. */
+.strip-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1.5px;
+  background: #fbf6ea;
 }
 .strip-tile img {
   position: absolute;
-  z-index: -1;
   left: 50%;
   top: 50%;
   max-width: none;

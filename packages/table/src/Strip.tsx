@@ -36,6 +36,8 @@ const CUT = 0.86;
 const OPENS_MS = 420;
 /** This near the edge of the strip, an end that is held there lets more of the movie in. */
 const EDGE = 0.004;
+/** So long after the last key the scene is what they wanted. */
+const RESTS_MS = 700;
 /** A press that moves less than this, in dots, isn't a drag. */
 const STILL = 4;
 
@@ -159,8 +161,8 @@ export function Strip(props: StripProps) {
     const h = hold.current;
     if (!h || h.what === 'place') return;
     cancelAnimationFrame(h.raf);
-    let last = performance.now();
-    const step = (at: number) => {
+    let last: number | undefined;
+    const step = (at?: number) => {
       const held = hold.current;
       if (held !== h || h.what === 'place') return;
       const place = placeUnder(h.x) - h.off;
@@ -169,16 +171,18 @@ export function Strip(props: StripProps) {
       const next = bring(h.what, momentAt(shown, now.current.view));
       const end = place >= 1 - EDGE ? 'end' : place <= EDGE ? 'start' : undefined;
       if (!isLong || !end || h.what !== end) return;
-      const more = widened(now.current.view, long, end, Math.min(at - last, 60) / 1000);
-      last = at;
       // Ten minutes are the most: then nothing more has to come in.
-      const full = lasts(next) >= limits.most - 0.01 && lasts(was) >= limits.most - 0.01;
-      if (full || lasts(more) - lasts(now.current.view) < 1e-6) return;
-      now.current.view = more;
-      settle(more);
+      if (lasts(next) >= limits.most - 0.01 && lasts(was) >= limits.most - 0.01) return;
+      if (at !== undefined && last !== undefined && at > last) {
+        const more = widened(now.current.view, long, end, Math.min(at - last, 60) / 1000);
+        if (lasts(more) - lasts(now.current.view) < 1e-6) return;
+        now.current.view = more;
+        settle(more);
+      }
+      last = at;
       h.raf = requestAnimationFrame(step);
     };
-    step(last);
+    step();
   }, [bring, isLong, limits.most, long, placeUnder, settle]);
 
   const open = useCallback(
@@ -188,9 +192,10 @@ export function Strip(props: StripProps) {
       const here = Math.abs(placeOf((was.startSec + was.endSec) / 2, whole) - place) < 0.012;
       const next = here && props.chosen ? was : movedTo(was, sec, long);
       setOpened(here && props.chosen ? around(long, was) : openedAt(long, next.startSec, place));
-      if (next !== was) onScene(next, false);
+      if (next === was) onAgain();
+      else onScene(next, false);
     },
-    [long, onScene, props.chosen, whole],
+    [long, onAgain, onScene, props.chosen, whole],
   );
 
   const down = (e: Pointer) => {
@@ -200,17 +205,17 @@ export function Strip(props: StripProps) {
     const grip = (e.target as HTMLElement).closest<HTMLElement>('[data-end]');
     let what: Held | 'place' = 'place';
     let off = 0;
+    let beside = false;
     if (opened) {
       const [a, b] = [placeOf(scene.startSec, view), placeOf(scene.endSec, view)];
       if (grip) {
         what = grip.dataset.end as Held;
         off = place - (what === 'start' ? a : b);
-      } else if (place >= a && place <= b) {
-        what = 'scene';
-        off = place - a;
       } else {
-        // Beside the scene, the end that is nearer comes to the finger.
-        what = place < a ? 'start' : 'end';
+        // Beside the scene, it comes to the finger, as it does on all of a long movie.
+        what = 'scene';
+        off = place >= a && place <= b ? place - a : 0;
+        beside = off === 0;
       }
     }
     film.current?.setPointerCapture(e.pointerId);
@@ -228,7 +233,7 @@ export function Strip(props: StripProps) {
       const at = Math.min(Math.max(place, 0), 1);
       setMark(at);
       onShow(momentAt(at, view));
-    } else if (!grip && what !== 'scene') {
+    } else if (beside) {
       hold.current.moved = true;
       follow();
     }
@@ -287,6 +292,8 @@ export function Strip(props: StripProps) {
     if (side) return side * (e.shiftKey ? 5 : 0.5);
     return { PageDown: -5, PageUp: 5 }[e.key];
   };
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resting.current), []);
   const onEndKey = (end: 'start' | 'end') => (e: Key) => {
     const by = steps(e);
     if (by === undefined || hold.current) return;
@@ -296,6 +303,10 @@ export function Strip(props: StripProps) {
     const next = brought(scene, end, was + by, long, limits);
     setOpened(around(long, next, opened ?? undefined));
     onScene(next, true);
+    // The print shows where this end is now, until the keys rest: then the scene plays.
+    onShow(end === 'start' ? next.startSec : next.endSec);
+    clearTimeout(resting.current);
+    resting.current = setTimeout(() => onShow(null), RESTS_MS);
   };
   const onPlaceKey = (e: Key) => {
     if (hold.current) return;
@@ -320,7 +331,7 @@ export function Strip(props: StripProps) {
   const percent = (n: number) => `${n * 100}%`;
   const back = () => setOpened(null);
   const tools: readonly HandTool[] =
-    isLong && opened ? [...props.tools, { label: 'Whole movie', onPress: back }] : props.tools;
+    isLong && opened ? [{ label: 'Whole movie', onPress: back }, ...props.tools] : props.tools;
   const end = (which: 'start' | 'end', sec: number) => (
     <div
       className={`strip-end strip-end--${which}`}
@@ -340,11 +351,12 @@ export function Strip(props: StripProps) {
   return (
     <div className="strip" onPointerDown={(e) => e.stopPropagation()}>
       {isLong ? (
-        // Where the opened piece lies in all of the movie. Pressed, all of it lies there again.
+        // Where the opened piece lies in all of the movie. Pressed, all of it lies there again, as with
+        // the words below.
         <button
           type="button"
           className={`strip-whole${opened ? '' : ' strip-whole--away'}`}
-          aria-label="Whole movie"
+          aria-hidden
           tabIndex={-1}
           disabled={!opened}
           onClick={back}
@@ -381,7 +393,7 @@ export function Strip(props: StripProps) {
               })}
         >
           <div className="strip-pictures">
-            {tilesOf(view, across).map((t) => (
+            {tilesOf(view, across, long).map((t) => (
               <span
                 key={t.key}
                 className="strip-tile"
