@@ -176,8 +176,10 @@ const CAPS: Record<string, Glyph> = {
     mid: 78,
   },
   O: { pen: `-14,6:-8 66,0:0 134,118:90 66,236:180 0,118:270 66,0:0 156,7:16`, mid: 66 },
+  // Its stem ends where it stands and the next letter hangs from the bowl: with a foot it read as an L.
   P: {
-    pen: `-6,104:4 56,112:2 116,176:90 64,236:180 20,196:270 18,40:270 48,1:0 118,6:18`,
+    pen: `2,6:20 16,40:89 18,192:90 62,236:0 116,174:270 62,108:180 26,99:270 46,90:0 134,99:3`,
+    high: true,
     mid: 66,
   },
   Q: {

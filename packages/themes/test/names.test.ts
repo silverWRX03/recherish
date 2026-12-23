@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asHandwritten, type LinePlan, penName, shortName } from '../src/index.ts';
+import { asHandwritten, type LinePlan, penName, shortName, writeWord } from '../src/index.ts';
 import { HALF, lay, seenAt } from './lay.ts';
 import { lineBox } from './lineBox.ts';
 
@@ -89,5 +89,18 @@ describe('the name at the end', () => {
     const { line } = lay(box('Emma Louise Hathaway'));
     // No name at all beside a photo that has no age.
     expect(new Set(line.feet.map(([, f]) => f.name || 'Emma'))).toEqual(new Set(['Emma']));
+  });
+});
+
+describe('a capital P', () => {
+  it('ends in its bowl, with nothing along the ground: with a foot it read as an L', () => {
+    const word = writeWord('P', 100);
+    if (!word) throw new Error('P can be written');
+    // Where each of its strokes ends; the ground is y 0 and up is less.
+    const ends = word.curves.map((c) => ({ x: c[4], y: c[5] }));
+    expect(ends[ends.length - 1]?.y).toBeLessThan(-60);
+    const right = Math.max(...ends.map((q) => q.x));
+    const low = ends.filter((q) => q.y > -20 && q.x > right * 0.35);
+    expect(low).toEqual([]);
   });
 });
