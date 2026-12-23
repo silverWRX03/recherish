@@ -37,6 +37,7 @@ import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
 import {
+  coverWords,
   dateStamp,
   daysOf,
   ontoMap,
@@ -1529,8 +1530,9 @@ function stoodOnSize(fav: Favorite, scale: number): number {
   return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
 }
 
-/** What it opens with: their years told, or the plain words when the box doesn't know them. */
+/** What it opens with: their years or the trip's days told, or the plain words when the box doesn't know them. */
 function openingWords(story: Project, fav: Favorite): string[] {
+  if (fav.opening.words.some((w) => /\{days\}/i.test(w))) return coverWords(story, fav).words;
   const years = yearsTold(story) ?? 0;
   if (years <= 1) return [...fav.opening.plain];
   return fav.opening.words.map((w) =>
