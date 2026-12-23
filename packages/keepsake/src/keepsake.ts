@@ -71,6 +71,6 @@ export function worldOf(theme: Theme): WorldSpec {
     maxTiltDeg: theme.world.lean,
     confetti: theme.world.confetti,
     grain: theme.world.grain,
-    light: theme.world.light,
+    light: theme.world.light === 'soft' ? 'soft' : 'clear',
   };
 }

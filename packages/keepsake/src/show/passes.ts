@@ -41,6 +41,7 @@ interface Passer {
  */
 export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
   if (plan.quiet) return [];
+  const nobody = plan.acts.map((a) => plan.favorites[a.favorite]?.runner.shape.kind === 'none');
   const holds = timeline.segments.filter((s) => s.kind === 'hold');
   const parts: Pass[][] = [];
   let open = false;
@@ -62,6 +63,7 @@ export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
     plan.acts.forEach((q, n) => {
       if (q.left !== null && a.pose.x >= q.left) act = n;
     });
+    if (nobody[act]) return;
     const dur = Math.min(PASS_SEC, free * 0.96);
     parts.at(-1)?.push({ act, dir: across < 0 ? -1 : 1, from: from + (free - dur) / 2, dur });
   });
@@ -134,7 +136,7 @@ function going(
   size: number,
 ): { wanted: number; low: number; rise: number } {
   const { height } = STAGE;
-  if (shape.kind === 'ball') return { wanted: 400, low: height * 0.98, rise: 330 };
+  if (shape.kind !== 'thing') return { wanted: 400, low: height * 0.98, rise: 330 };
   switch (shape.turns) {
     // On foot, straight by along the bottom edge.
     case 'faces':

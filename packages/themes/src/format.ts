@@ -29,9 +29,10 @@ export const ThemeWorld = z.strictObject({
    * The light over it. `clear` is the surface's own: window light on the wood, a bright high window
    * over the paper. `soft` is low, gentle light from one side: the edges fall into warm shade, the
    * inks look quieter, and at the end the light goes down, as it does in the evening. Added after
-   * the first themes, so it can be left out.
+   * the first themes, so it can be left out. `window` is the evening sun through a window, which
+   * moves as the story goes; `bright` is hard light from high up.
    */
-  light: z.enum(['clear', 'soft']).default('clear'),
+  light: z.enum(['clear', 'soft', 'window', 'bright']).default('clear'),
 });
 
 /** Chapters as piles on a table, each with its card on the left. */
@@ -58,6 +59,49 @@ export const SpreadsLayout = z.strictObject({
 });
 
 export const ThemeLayout = z.discriminatedUnion('kind', [PilesLayout, SpreadsLayout]);
+
+const Motion = z
+  .strictObject({
+    /** Holds, times this. Never short: a face needs time to be recognized. */
+    hold: z.number().min(0.8).max(2),
+    /** Flights between views, times this. The sideways speed cap (T7) still holds. */
+    flight: z.number().min(0.6).max(2),
+    /**
+     * From photo to photo inside a part: the camera glides, or `cut`s, one change on a beat. From
+     * part to part it always flies.
+     */
+    between: z.enum(['glide', 'cut']).default('glide'),
+    /** Seconds from beat to beat, for the cuts to fall on. */
+    beat: z.number().min(0.3).max(2).optional(),
+    /**
+     * What happens as each chapter begins: nothing, a throw of confetti, the sun straight into the
+     * lens, a stamp with the date, or the line racing on.
+     */
+    chapterTurn: z.enum(['none', 'confetti', 'sun', 'stamp', 'race']),
+    /**
+     * How it ends. `story` is the ending the box's occasion gives: the camera drifting on into the
+     * open horizon after a graduation, or settling back over everything after a memorial. `settle`
+     * always settles back over the whole keepsake, for a look that ends calmly whatever the
+     * occasion. Added after the first themes, so it can be left out. The others settle back too:
+     * `dusk` as the sun goes, `lights-down` onto the name alone, `whole` over all of it, in full light.
+     */
+    ending: z.enum(['story', 'settle', 'dusk', 'lights-down', 'whole']).default('story'),
+    /**
+     * How long a home movie plays when nobody has picked its part, in seconds. The camera holds on
+     * the movie that long, and never less than on a photo. Added after the first themes, so it can
+     * be left out.
+     */
+    moviePart: z.number().min(3).max(30).default(MOVIE_PART_SEC),
+  })
+  .superRefine((m, ctx) => {
+    if (m.between === 'cut' && m.beat === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'say how many seconds a beat lasts, for the cuts to fall on',
+        path: ['beat'],
+      });
+    }
+  });
 
 export const ThemeFile = z.strictObject({
   format: z.literal(THEME_FORMAT),
@@ -89,27 +133,7 @@ export const ThemeFile = z.strictObject({
     /** The years the story spans, lettered under the name. */
     years: z.boolean(),
   }),
-  motion: z.strictObject({
-    /** Holds, times this. Never short: a face needs time to be recognized. */
-    hold: z.number().min(0.8).max(2),
-    /** Flights between views, times this. The sideways speed cap (T7) still holds. */
-    flight: z.number().min(0.6).max(2),
-    /** What happens as each chapter begins. */
-    chapterTurn: z.enum(['none', 'confetti']),
-    /**
-     * How it ends. `story` is the ending the box's occasion gives: the camera drifting on into the
-     * open horizon after a graduation, or settling back over everything after a memorial. `settle`
-     * always settles back over the whole keepsake, for a look that ends calmly whatever the
-     * occasion. Added after the first themes, so it can be left out.
-     */
-    ending: z.enum(['story', 'settle']).default('story'),
-    /**
-     * How long a home movie plays when nobody has picked its part, in seconds. The camera holds on
-     * the movie that long, and never less than on a photo. Added after the first themes, so it can
-     * be left out.
-     */
-    moviePart: z.number().min(3).max(30).default(MOVIE_PART_SEC),
-  }),
+  motion: Motion,
 });
 
 export type Theme = z.infer<typeof ThemeFile>;

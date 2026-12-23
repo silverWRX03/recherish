@@ -35,9 +35,11 @@ interface Shown {
 }
 
 /** Seconds a photo takes to come to rest. */
-const LAND_SEC = { dealt: 0.62, dropped: 0.8, set: 0.9 } as const;
+const LAND_SEC = { dealt: 0.62, dropped: 0.8, set: 0.9, popped: 0.5 } as const;
 /** Photos are fetched this long before they are seen. */
 const AHEAD_SEC = 4;
+/** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
+const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
 
 /**
  * A keepsake drawn as one line by what they love (Decided #23): the scene draws the world and React
@@ -228,8 +230,7 @@ export function LineShow({
       data-zoom={zoom.toFixed(4)}
       style={{
         perspective: `${seen.distance}px`,
-        // A tall window sees past the end of the page: it goes on in the same color, with no edge.
-        backgroundColor: ground?.surface === 'paper' ? ground.colors[0] : undefined,
+        backgroundColor: ground && ENDLESS.has(ground.surface) ? ground.colors[0] : undefined,
       }}
     >
       <div
@@ -339,7 +340,7 @@ const ShownPrint = memo(function ShownPrint({
 }) {
   return (
     <div
-      className="show-print"
+      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}`}
       style={{
         transform,
         opacity,
@@ -399,6 +400,17 @@ function comeDown(q: Shown, k: number) {
       scale: 1 + fall * 0.6,
       opacity,
       lift: Math.min(1, fall * 1.4),
+    };
+  }
+  if (q.how === 'popped') {
+    const big = overshoot(k);
+    return {
+      x: 0,
+      y: 0,
+      turn: 0,
+      scale: Math.max(0.01, big),
+      opacity: Math.min(1, k * 6),
+      lift: 0,
     };
   }
   return {

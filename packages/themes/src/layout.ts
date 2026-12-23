@@ -153,7 +153,7 @@ export function layoutKeepsake(
     camera: {
       ...story.camera,
       stops,
-      ...(theme.motion.ending === 'settle' ? { ending: 'gentle_settle' as const } : {}),
+      ...(theme.motion.ending === 'story' ? {} : { ending: 'gentle_settle' as const }),
     },
   };
   const bounds = unionBounds([

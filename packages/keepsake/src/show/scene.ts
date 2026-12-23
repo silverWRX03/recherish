@@ -86,7 +86,7 @@ interface Cap {
 }
 
 /** How wide a title's letters run, as a share of their height. */
-const WIDE = { block: 0.71, serif: 0.53, hand: 0.43 } as const;
+const WIDE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.64, fine: 0.46 } as const;
 
 /** Words on the ground: their middle, which way they are turned, and half their size. */
 interface WordBox {
