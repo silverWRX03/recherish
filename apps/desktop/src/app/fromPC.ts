@@ -51,7 +51,8 @@ interface Looked {
 /** What came of it, as the app says it: the photos, and where each of them came from, in the same order. */
 type Added = Omit<ImportResult, 'came'> & { assets: Asset[]; came: Omit<Came, 'asset'>[] };
 
-type Told =
+/** What the app says while it adds photos, or saves a keepsake (`Told` in adding.rs). */
+export type Told =
   | { kind: 'done'; id?: string; done: number; total: number }
   | { kind: 'show'; number: number; movie: boolean; seconds?: number };
 
@@ -165,7 +166,7 @@ async function landed(boxId: string, assetId: string, how: Importing) {
  * Edge can open a few things the app itself can't yet: a movie, to take a still from, and some newer
  * photos. The picture goes back as a JPEG; an empty one means it won't open here either.
  */
-async function showPicture(number: number, movie: boolean, recorded: number | undefined) {
+export async function showPicture(number: number, movie: boolean, recorded: number | undefined) {
   const url = `${convertFileSrc('', 'box')}arriving/${number}`;
   let picture = new ArrayBuffer(0);
   let seconds = 0;

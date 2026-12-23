@@ -1,7 +1,7 @@
 # packages/keepsake — the keepsake player
 
-**Phase 1b.** The one player for the keepsake: Watch in the app, and the page a keepsake folder opens
-(saved from Save & Share in Phase 4), so what you watch is what you save.
+The one player for the keepsake: Watch in the app, and the page a keepsake folder opens (saved from Save &
+Share, Phase 4), so what you watch is what you save.
 
 - `Player.tsx`: the keepsake on the whole screen, with Play, Pause and Watch again. Watch adds
   "Back to the table"; a keepsake folder has nowhere to go back to. Home movies follow its clock, and
@@ -25,12 +25,14 @@
   A home movie has a still for its print too (the third argument to `toFile`); `openFile` gives the
   player both, as `media.picture` and `media.movie`. `cutMovies` rewrites a keepsake for a folder that
   holds only the part of each movie that plays.
-- `folder.ts`: what a keepsake folder is made of: its page, and every file beside it. The app does the
-  copying and cutting (`apps/desktop/src-tauri/src/keepsakes.rs`).
+- `folder.ts`: what a keepsake folder is made of: its page, and every file beside it. The app presses the
+  photos and cuts the movies (`apps/desktop/src-tauri/src/keepsakes.rs`).
 - `player/`: the page itself. `npm run build -w @recherish/keepsake` builds `dist/keepsake.html`, one
   file with its code, styles and fonts inside, which plays from `file://` with the photos and home
   movies beside it under `media/` (invariant 5). Opened from a folder it paints the paper or wood on
-  the page, since a page there can't start a worker.
+  the page, since a page there can't start a worker. The licenses of the free code and fonts inside it are
+  written into its own code, unseen; a package without one stops the build. The app builds this page along
+  with itself and carries it (`apps/desktop/vite.config.ts`).
 
 Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and opens it from the PC, and in
 `apps/desktop/e2e-app/keepsake.spec.ts`, where the app itself writes one. Keep playing has its own, both

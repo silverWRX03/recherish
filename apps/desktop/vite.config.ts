@@ -1,8 +1,70 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
+
+/**
+ * The page a keepsake folder opens (`packages/keepsake/player`), built along with the app. It lies beside
+ * the app's own page and is read only when a folder is saved: it holds fonts, and is large. Its name
+ * doesn't end in `.html`, or Tauri would write its own rules into it.
+ */
+function keepsakePage(): Plugin {
+  const asked = 'virtual:keepsake-page';
+  const configFile = fileURLToPath(
+    new URL('../../packages/keepsake/vite.config.ts', import.meta.url),
+  );
+  const page = async () => {
+    const built = await build({ configFile, logLevel: 'warn', build: { write: false } });
+    const files = [built].flat().flatMap((b) => ('output' in b ? b.output : []));
+    const html = files.find((f) => f.fileName.endsWith('.html'));
+    if (html?.type !== 'asset') throw new Error('the keepsake page was not built');
+    return html.source;
+  };
+  /**
+   * The same page while developing, built by a process of its own: in this one everything is made for
+   * developing, React too, and a saved page must hold what families get.
+   */
+  const pageApart = async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'keepsake-page-'));
+    try {
+      const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url));
+      const asked = ['build', '--config', configFile, '--outDir', outDir, '--logLevel', 'warn'];
+      await promisify(execFile)(process.execPath, [vite, ...asked], {
+        env: { ...process.env, NODE_ENV: 'production' },
+        windowsHide: true,
+      });
+      return await readFile(join(outDir, 'keepsake.html'));
+    } finally {
+      await rm(outDir, { recursive: true, force: true });
+    }
+  };
+  let serving = false;
+  return {
+    name: 'keepsake-page',
+    configResolved(config) {
+      serving = config.command === 'serve';
+    },
+    configureServer(server) {
+      server.middlewares.use('/@keepsake-page', (_, answer, next) => {
+        pageApart().then((html) => answer.end(html), next);
+      });
+    },
+    resolveId: (id) => (id === asked ? `\0${asked}` : undefined),
+    async load(id) {
+      if (id !== `\0${asked}`) return undefined;
+      if (serving) return "export default '/@keepsake-page';";
+      const file = this.emitFile({ type: 'asset', name: 'keepsake.txt', source: await page() });
+      return `export default import.meta.ROLLUP_FILE_URL_${file};`;
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), keepsakePage()],
   server: { port: Number(process.env.RECHERISH_PORT ?? 5173), strictPort: true },
   // The maps are for a browser's own tools; inside the app they would only take room.
   build: { target: 'es2023', sourcemap: !process.env.TAURI_ENV_PLATFORM },

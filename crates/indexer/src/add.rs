@@ -27,7 +27,7 @@ use crate::source::open_source;
 use crate::tells::{is_scan, is_screenshot};
 
 /// How much memory open pictures may take between them.
-const MEMORY: u64 = 1 << 30;
+pub(crate) const MEMORY: u64 = 1 << 30;
 /// What a movie's still is taken to need.
 const STILL_NEEDS: u64 = 64 * 1024 * 1024;
 

@@ -282,11 +282,11 @@ fn is_box(folder: &Path) -> bool {
 
 // ---- Adding -----------------------------------------------------------------------------------------
 
-/// What the page hears while photos are being added.
+/// What the page hears while photos are being added, or a keepsake is saved.
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Told {
-    /// One more is dealt with; with an id, it is in the box.
+    /// One more is dealt with; with an id, it is in the box. None yet: it has begun.
     Done {
         #[serde(skip_serializing_if = "Option::is_none")]
         id: Option<String>,
@@ -400,6 +400,20 @@ fn see(ffmpeg: &Ffmpeg, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Seen
         duration_sec: movie.record.duration_sec,
         filmed_at: movie.record.filmed_at,
     })
+}
+
+/// The page alone, for the few kinds of photo that only Edge opens.
+pub fn by_the_page<'a>(
+    hands: &'a Hands,
+    tell: &Channel<Told>,
+    stop: &'a Stop,
+) -> impl Helper + use<'a> {
+    let tell = tell.clone();
+    Helpers {
+        ffmpeg: None,
+        page: Some(Page { hands, tell }),
+        stop,
+    }
 }
 
 struct Page<'a> {

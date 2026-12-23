@@ -1,60 +1,98 @@
 /**
- * A keepsake folder written by the app itself (Phase 2, milestone 2.6): the page, the photos in the
- * story, and of each home movie only the part that plays. It must play from the disk what Watch plays,
- * and say nothing the family didn't choose to say. Save & Share asks for it in Phase 4; until then the
- * test does.
+ * Save & Share and the keepsake folder (Phase 4, milestone 4a): the page, the photos in the story, and of
+ * each home movie only the part that plays. It must play from the disk what Watch plays, and say nothing
+ * the family didn't choose to say.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page } from '@playwright/test';
 import type { MovieWindow } from '@recherish/engine';
 import { openFile } from '@recherish/keepsake/file';
-import { type Beside, toFolder } from '@recherish/keepsake/folder';
+import type { Beside } from '@recherish/keepsake/folder';
 import { parseProject } from '@recherish/schema';
-import { layoutKeepsake, themeFor } from '@recherish/themes';
-import { build } from 'vite';
-import { added, emptyBox, files, prints, test } from './app.ts';
+import { BANNED, surfaceText } from '../e2e/helpers.ts';
+import { added, emptyBox, files, type HomePC, prints, test } from './app.ts';
 import { film, tape } from './films.ts';
-import { madeUpPhotos, phonePhoto, scan } from './photos.ts';
+import { madeUpPhotos, manyBigPhotos, onlyTheWindowOpens, phonePhoto, scan } from './photos.ts';
 
 test.describe.configure({ timeout: 240_000 });
 
-const keepsakes = new URL('../../../packages/keepsake/', import.meta.url);
-const PLAYER = fileURLToPath(new URL('dist/keepsake.html', keepsakes));
 const HOME = '44.9778 N, 93.2650 W';
 
-test.beforeAll(async () => {
-  await build({
-    configFile: fileURLToPath(new URL('vite.config.ts', keepsakes)),
-    logLevel: 'silent',
-  });
-});
+type Asking = {
+  __TAURI_INTERNALS__: {
+    invoke<T>(command: string, what?: unknown): Promise<T>;
+    transformCallback(hear: () => void): number;
+  };
+};
 
-/** What the app is asked, as Save & Share will ask it. */
-interface Saving {
+/** What the app is asked, as Save & Share asks it. */
+interface Asked {
   id: string;
   name: string;
   page: string;
   beside: Beside[];
 }
 
-/** Gives the folder; null when no place was chosen; or the kind of trouble there was. */
-const save = (page: Page, saving: Saving) =>
+/** Asks the app itself, past the button. False when no place was chosen; or the kind of trouble. */
+const save = (page: Page, asked: Asked) =>
   page.evaluate(async (what) => {
-    type Asking = {
-      __TAURI_INTERNALS__: { invoke(c: string, a: unknown): Promise<string | null> };
-    };
-    const { invoke } = (window as unknown as Asking).__TAURI_INTERNALS__;
-    return invoke('save_keepsake', what).catch((e: { kind: string }) => ({ trouble: e.kind }));
-  }, saving);
+    const { invoke, transformCallback } = (window as unknown as Asking).__TAURI_INTERNALS__;
+    const tell = `__CHANNEL__:${transformCallback(() => undefined)}`;
+    const answer = invoke<boolean>('save_keepsake', { ...what, tell });
+    return answer.catch((e: { kind: string }) => ({ trouble: e.kind }));
+  }, asked);
+
+/** The folder "Show me" would open. A test never opens a window. */
+const shown = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as Asking).__TAURI_INTERNALS__.invoke<string | null>('show_saved'),
+  );
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const share = (page: Page) => button(page, 'Save & Share');
+
+/** Presses Save & Share, and the card for the folder. */
+async function saves(page: Page) {
+  await share(page).click();
+  await page.getByRole('button', { name: /^Keepsake folder/ }).click();
+}
+
+/** A stick with nothing on it. */
+function stickIn(pc: HomePC): string {
+  const stick = join(pc.home, '..', 'stick');
+  mkdirSync(stick);
+  pc.picks(stick);
+  return stick;
+}
 
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
-test('a keepsake folder holds each movie’s part, and plays it from the disk', async ({ pc }) => {
+function theBox(pc: HomePC) {
+  const folder = join(pc.home, 'Recherish', 'Emma');
+  const read = parseProject(JSON.parse(readFileSync(join(folder, 'project.json'), 'utf8')));
+  if (!read.ok) throw new Error('the box can be read');
+  const { project } = read;
+  const cache = join(pc.home, 'cache', project.projectId);
+  return { project, originals: join(folder, 'media', 'originals'), cache };
+}
+
+/** The keepsake inside a page. */
+function inside(page: string) {
+  const data = page.slice(page.indexOf('id="keepsake">') + 'id="keepsake">'.length);
+  const opened = openFile(JSON.parse(data.slice(0, data.indexOf('</script>'))));
+  if (!opened.ok) throw new Error(opened.problem);
+  return opened;
+}
+
+test('a keepsake folder holds each movie’s part, and plays it from the disk', async ({
+  pc,
+}, info) => {
   const app = await pc.open();
   await emptyBox(app, 'Emma');
+  await expect(share(app)).toBeDisabled();
   const phone = film(
     'VID_20160704_150000.mp4',
     20,
@@ -65,81 +103,155 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
     ...madeUpPhotos(6),
     await phonePhoto('IMG_20120615_120000.jpg', HOME),
     scan('20100301_090000.tif'),
+    await onlyTheWindowOpens('20130704_090000.avif', HOME),
     phone,
     tape('20090704_183000.avi', 14),
   ]);
   await pc.drops(app, pictures);
-  await expect(prints(app)).toHaveCount(10, { timeout: 90_000 });
+  await expect(prints(app)).toHaveCount(11, { timeout: 90_000 });
   await added(app);
 
-  const box = join(pc.home, 'Recherish', 'Emma');
-  const read = parseProject(JSON.parse(readFileSync(join(box, 'project.json'), 'utf8')));
-  if (!read.ok) throw new Error('the box can be read');
-  const { project } = read;
-  const originals = join(box, 'media', 'originals');
+  const { project, originals, cache } = theBox(pc);
   const before = files(originals).map((f) => hash(join(originals, f)));
   // Watch's own copy of the tape's part. The phone's movie needs none: the window plays it.
-  const cache = join(pc.home, 'cache', project.projectId);
   const copies = () => files(cache).filter((f) => f.endsWith('.mp4'));
   await expect.poll(() => copies().length, { timeout: 90_000 }).toBe(1);
 
-  const keepsake = layoutKeepsake(project, themeFor(project.theme.themeId));
-  const { page, beside } = toFolder(keepsake, readFileSync(PLAYER, 'utf8'), project.meta.title);
-  const saving: Saving = { id: project.projectId, name: project.meta.title, page, beside };
-  const stick = join(pc.home, '..', 'stick');
-  mkdirSync(stick);
+  // Five controls on the bar, and this is the fifth (AGENTS.md). It asks one thing, on two cards.
+  expect(await app.locator('.topbar-bar').evaluate((el) => el.children.length)).toBe(5);
+  await share(app).click();
+  await expect(app.locator('.share-card')).toHaveCount(2);
+  await expect(app.getByRole('button', { name: /^TV video.*Not yet$/ })).toBeDisabled();
+  expect(await surfaceText(app)).not.toMatch(BANNED);
+  await app.screenshot({ path: info.outputPath('cards.png'), animations: 'disabled' });
+  await app.keyboard.press('Escape');
+  await expect(app.locator('.share-card')).toHaveCount(0);
+  // The smallest the window can be: all five and the gear still fit.
+  const { width, height } = await app.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await app.setViewportSize({ width: 640, height: 480 });
+  const gear = await button(app, 'Settings').boundingBox();
+  expect((gear?.x ?? 640) + (gear?.width ?? 0)).toBeLessThanOrEqual(640 - 8);
+  await app.setViewportSize({ width, height });
 
-  // Nothing chosen, nothing written.
+  // Nothing chosen, nothing written, and nothing said.
+  const stick = stickIn(pc);
   pc.picks();
-  expect(await save(app, saving)).toBeNull();
-  // Something in the story that isn't in the box: no half a keepsake is left behind.
-  pc.picks(stick);
-  const missing: Beside = { kind: 'photo', name: 'a0.jpg', to: 'a0.jpg' };
-  expect(await save(app, { ...saving, beside: [...beside, missing] })).toEqual({ trouble: 'gone' });
-  // Nothing can be put anywhere but in the folder.
-  const photo = project.assets[0]?.path.split('/').at(-1) ?? '';
-  const outside: Beside = { kind: 'photo', name: photo, to: '../a.png' };
-  expect(await save(app, { ...saving, beside: [outside] })).toEqual({ trouble: 'failed' });
+  await saves(app);
+  await expect(share(app)).toBeEnabled();
+  await expect(app.locator('.saving, .gentle')).toHaveCount(0);
   expect(files(stick)).toEqual([]);
 
+  pc.picks(stick);
+  await saves(app);
+  await expect(app.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+  await app.screenshot({ path: info.outputPath('saved.png') });
   const folder = join(stick, 'For Emma');
-  expect(await save(app, saving)).toBe(folder);
-  expect(files(folder).sort()).toEqual(['index.html', 'media']);
-  const names = beside.map((b) => (b.kind === 'movie' ? b.file : b.to));
-  expect(files(folder, 'media').sort()).toEqual([...names].sort());
-  expect(names.filter((n) => n.endsWith('.mp4'))).toHaveLength(2);
-  expect(names.filter((n) => /\.(tiff?|avi)$/.test(n))).toEqual([]);
+  expect(await shown(app)).toBe(folder);
+  await button(app, 'Show me').click();
+  await expect(app.locator('.saving, .gentle')).toHaveCount(0);
 
-  // A second one stands beside the first.
-  const small = { ...saving, beside: beside.filter((b) => b.kind === 'still') };
-  expect(await save(app, small)).toBe(join(stick, 'For Emma 2'));
+  expect(files(folder).sort()).toEqual(['For Emma.html', 'media']);
+  const page = readFileSync(join(folder, 'For Emma.html'), 'utf8');
+  const names = files(folder, 'media').sort();
+  const { played, media: there } = inside(page);
+  const { assets } = played.keepsake.project;
+  const needed = assets.flatMap((a) =>
+    a.type === 'video' ? [a.path, there.picture(a.id)] : a.path,
+  );
+  expect(names.map((n) => `media/${n}`)).toEqual(needed.sort());
+  expect(names.filter((n) => n.endsWith('.mp4'))).toHaveLength(2);
+  expect(names.filter((n) => !/\.(jpg|mp4)$/.test(n))).toEqual([]);
 
   // The tape's part is the very file Watch plays, so each moment of it is the same picture.
   const media = (name: string) => join(folder, 'media', name);
   const whole = project.assets.find((a) => a.path.endsWith('.avi'));
   expect(hash(media(`${whole?.id}.mp4`))).toBe(hash(join(cache, copies()[0] ?? '')));
   // Nothing says where a photo was taken, what a file was called, or who we are.
-  for (const file of ['index.html', ...names.map((n) => join('media', n))]) {
+  for (const file of ['For Emma.html', ...names.map((n) => join('media', n))]) {
     const bytes = readFileSync(join(folder, file));
     for (const words of [HOME, 'ns.adobe.com', 'VID_2016', 'IMG_2012']) {
       expect(bytes.includes(words), `${file} says ${words}`).toBe(false);
     }
     expect(bytes.toString('latin1').toLowerCase().includes('recherish'), file).toBe(false);
   }
+
+  const { projectId: id, meta } = project;
+  const photo = project.assets[0]?.path.split('/').at(-1) ?? '';
+  const asked = { id, name: meta.title, page: '' };
+  // Something in the story that isn't in the box: no half a keepsake is left behind.
+  const missing: Beside = { kind: 'photo', name: 'a0.jpg', to: 'a0.jpg' };
+  expect(await save(app, { ...asked, beside: [missing] })).toEqual({ trouble: 'gone' });
+  // Nothing can be put anywhere but in the folder.
+  const outside: Beside = { kind: 'photo', name: photo, to: '../a.jpg' };
+  expect(await save(app, { ...asked, beside: [outside] })).toEqual({ trouble: 'failed' });
+  expect(files(stick)).toEqual(['For Emma']);
+  // A second one stands beside the first.
+  expect(await save(app, { ...asked, beside: [] })).toBe(true);
+  expect(files(stick).sort()).toEqual(['For Emma', 'For Emma 2']);
   // The box is as it was.
   expect(files(originals).map((f) => hash(join(originals, f)))).toEqual(before);
   await pc.close();
 
-  const inside = page.slice(page.indexOf('id="keepsake">') + 'id="keepsake">'.length);
-  const opened = openFile(JSON.parse(inside.slice(0, inside.indexOf('</script>'))));
-  if (!opened.ok) throw new Error(opened.problem);
-  const { movies } = opened.played.timeline;
+  const { movies } = played.timeline;
   expect(movies).toHaveLength(2);
-  await playedByAGuest(folder, names, movies);
+  await playedByAGuest(join(folder, 'For Emma.html'), names, movies);
+});
+
+test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(32)));
+  await expect(prints(app)).toHaveCount(32, { timeout: 120_000 });
+  await added(app);
+  const stick = stickIn(pc);
+
+  await saves(app);
+  const line = app.locator('.saving');
+  await expect(line).toContainText(/Saving the keepsake….* of 32/);
+  await expect(share(app)).toBeDisabled();
+  await app.screenshot({ path: info.outputPath('saving.png') });
+  expect(files(stick)).toEqual(['For Emma (saving)']);
+  // It goes on while they look at something else.
+  await button(app, 'Boxes').click();
+  await expect(app.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  await button(app, 'Stop').click();
+  await expect(line).toHaveCount(0);
+  expect(files(stick)).toEqual([]);
+  await expect(app.locator('.gentle')).toHaveCount(0);
+
+  // Closing the window stops it too.
+  await app.getByRole('button', { name: /For Emma/ }).click();
+  await saves(app);
+  await expect(line).toBeVisible();
+  await pc.close();
+  expect(files(stick)).toEqual([]);
+});
+
+test('a photo gone from the box goes along as the table still shows it', async ({ pc }) => {
+  let app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(4)));
+  await expect(prints(app)).toHaveCount(4, { timeout: 60_000 });
+  await added(app);
+  await pc.close();
+  const stick = stickIn(pc);
+  const { project, originals } = theBox(pc);
+  const [lost, kept] = project.assets.map((a) => a.path.split('/').at(-1) ?? '');
+  renameSync(join(originals, lost ?? ''), join(pc.home, 'lost.png'));
+  app = await pc.open();
+  await app.getByRole('button', { name: /For Emma/ }).click();
+  await saves(app);
+  await expect(app.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+  await button(app, 'Done').click();
+  await expect(app.locator('.saving')).toHaveCount(0);
+  const media = join(stick, 'For Emma', 'media');
+  expect(files(media)).toHaveLength(4);
+  const size = (name = '') => statSync(join(media, name.replace('.png', '.jpg'))).size;
+  expect(size(kept)).toBeGreaterThan(size(lost) * 1.5);
 });
 
 /** Opens the folder as someone it was given to would, in a browser and with no app. */
-async function playedByAGuest(folder: string, names: string[], movies: readonly MovieWindow[]) {
+async function playedByAGuest(page: string, names: string[], movies: readonly MovieWindow[]) {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
     const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -150,7 +262,7 @@ async function playedByAGuest(folder: string, names: string[], movies: readonly 
     });
     const asked: string[] = [];
     guest.on('request', (q) => asked.push(q.url()));
-    await guest.goto(pathToFileURL(join(folder, 'index.html')).href);
+    await guest.goto(pathToFileURL(page).href);
     await expect(guest).toHaveTitle('For Emma');
     const pictures = names.filter((n) => !n.endsWith('.mp4')).map((n) => `media/${n}`);
     const widths = await guest.evaluate(async (all) => {

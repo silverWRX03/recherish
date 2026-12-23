@@ -23,6 +23,7 @@ mod claims;
 mod copy;
 mod dates;
 mod gate;
+mod give;
 mod kinds;
 mod look;
 mod movie;
@@ -40,8 +41,9 @@ pub use add::{
 };
 pub use bare::bare_jpeg;
 pub use dates::{Clock, DateSource, Taken, date_from_name};
+pub use give::Giving;
 pub use kinds::Kind;
 pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look, look_and_download};
 pub use movie::{MovieRecord, playable_now, read_movie, still_moment};
-pub use pictures::{Picture, THUMB_SIZES, small_size, thumb_name, working_name};
+pub use pictures::{GIVEN_EDGE, Picture, THUMB_SIZES, small_size, thumb_name, working_name};
 pub use room::{Disk, DriveRoom, NewFile, Room, check_room};

@@ -1,13 +1,13 @@
 import type { MovieWindow } from '@recherish/engine';
-import { type KeepPlaying, type Playback, Player, prepare } from '@recherish/keepsake';
+import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
 import { themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { lettersFor } from '../app/letters.ts';
 import type { MediaCache } from '../app/media.ts';
 import { stayAwakeOnPC } from '../app/onPC.ts';
 import { keptOnPC } from '../app/storage.ts';
+import { storyOf } from '../app/story.ts';
 import { fillScreen } from '../app/wholeScreen.ts';
 
 declare global {
@@ -60,10 +60,7 @@ export function Watch({
   onClose: () => void;
 }) {
   const theme = themeFor(project.theme.themeId);
-  const played = useMemo(
-    () => prepare(project, theme, project.reveal.kind === 'name' ? lettersFor(project) : undefined),
-    [project, theme],
-  );
+  const played = useMemo(() => storyOf(project), [project]);
   const { timeline } = played;
   const [mediaVersion, setMediaVersion] = useState(media.version);
   const seek = useRef<(t: number) => void>(() => undefined);

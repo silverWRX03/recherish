@@ -106,3 +106,39 @@ fn photos_per_minute() {
         );
     }
 }
+
+/// How long a keepsake folder of 240 photos takes to press, with half the PC as the app does it, and how
+/// large it is.
+#[test]
+#[ignore = "measures this PC"]
+fn a_folder_to_give_away() {
+    let temp = temp();
+    let files: Vec<_> = std::thread::scope(|s| {
+        let made: Vec<_> = (0..8).map(|i| s.spawn(move || stand_in(i))).collect();
+        let photos = made.into_iter().map(|m| m.join().unwrap()).enumerate();
+        photos
+            .map(|(i, photo)| (put(temp.path(), format!("{i}.jpg"), &photo), photo.len()))
+            .collect()
+    });
+    let threads = std::thread::available_parallelism().unwrap().get() / 2;
+    let giving = Giving::default();
+    let (next, given) = (Mutex::new(0..240), Mutex::new(0));
+    let start = Instant::now();
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(i) = { next.lock().unwrap().next() } {
+                    let photo = giving.photo(&files[i % files.len()].0, &NoHelper).unwrap();
+                    *given.lock().unwrap() += photo.len();
+                }
+            });
+        }
+    });
+    let took = start.elapsed();
+    let whole: usize = files.iter().map(|(_, bytes)| bytes * 30).sum();
+    println!(
+        "240 photos of 12 megapixels, {} MB, given as {} MB in {took:.1?}, {threads} at once",
+        whole / 1_000_000,
+        *given.lock().unwrap() / 1_000_000,
+    );
+}

@@ -7,8 +7,8 @@ The main app. React + TypeScript + Vite, in two forms:
 - **In its own window** (`src-tauri/`, Tauri 2): the same page in Edge's WebView2, with a little Rust around
   it. `npm run build:app` makes `target/release/recherish.exe`; `npm run test:app` drives it (`e2e-app/`),
   beyond the edge of the screen, so no window is seen. The page has no Tauri
-  permissions beyond our own few commands (`src-tauri/src/boxes_on_pc.rs` and `adding.rs`) and can't reach
-  the internet.
+  permissions beyond our own few commands (`src-tauri/src/boxes_on_pc.rs`, `adding.rs` and `keepsakes.rs`) and
+  can't reach the internet. Save & Share is only here: `src/app/saving.ts` asks, `keepsakes.rs` writes the folder.
   Each box is a folder in `%USERPROFILE%\Recherish`; the small copies are in the app's own data folder.
 
 The screens don't know which of the two they are in: `src/app/keeper.ts` says what keeping boxes means,

@@ -34,7 +34,7 @@ own sound. A video made now can be made again, with music, later.
 
 | Already built | Where |
 |---|---|
-| Writing a keepsake folder: the page, the photos, the part of each movie that plays; whole or not at all. **No button asks for it** | `apps/desktop/src-tauri/src/keepsakes.rs`, `packages/keepsake/src/folder.ts` |
+| Writing a keepsake folder: the page, the photos, the part of each movie that plays; whole or not at all. Its button came with 4a | `apps/desktop/src-tauri/src/keepsakes.rs`, `packages/keepsake/src/folder.ts` |
 | The page such a folder opens, which waits for "Play" and also has "Keep playing" | `packages/keepsake/player/` |
 | Every moment drawn from `t` alone, a photo turning over to its note included | `packages/engine/src/timeline.ts`, `packages/keepsake/src/KeepsakeView.tsx` |
 | Going round and round, worked out from `t` alone | `packages/engine/src/rounds.ts` |
@@ -60,6 +60,22 @@ In build order. Each is one pull request, and the app is whole after each one.
   "Saved." and "Show me", which opens the folder.
 - The licenses of the free code and fonts in the page go into the page, where nobody sees them. Today's page leaves
   them out, and MIT asks for them.
+
+*Built 2026-12-22.*
+- **The page is called after the keepsake**: `For Emma/For Emma.html`, with everything else in `media` beside it. The
+  spec said `index.html`, a name that tells a parent nothing.
+- 240 made-up photos of 12 megapixels went from 998 MB to 287 MB, pressed in 18 seconds on this PC with half its
+  cores, so the table stays quick. Real photos will differ.
+- A JPEG that is small enough already isn't pressed a second time, which would only make it worse. It still leaves
+  behind everything but the picture. A moving GIF becomes a still, as it already is on its print.
+- Every photo goes as a JPEG. The tests save a PNG, a JPEG, a TIFF and an AVIF through the app, and look for where they
+  were taken in every file of the folder.
+- A photo that has gone missing from the box goes along as the small copy the table still shows. If that is gone too,
+  the app says "A photo in the story couldn't be found."
+- Stop, closing the window and throwing the box away each leave nothing half made. Going back to the boxes or
+  watching doesn't stop it. One keepsake is saved at a time.
+- From 20 pieces up, the line also counts them ("12 of 240"), as it does when adding photos.
+- The five buttons and the gear still fit the smallest window (640 dots wide).
 
 ### 4b The TV video
 

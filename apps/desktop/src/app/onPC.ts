@@ -97,6 +97,11 @@ export const onPC: Keeper = {
     (await ask<boolean>('has_small_copy', { id, name })) ? address(id, 'small', name) : null,
 };
 
+/** Stops the keepsake being saved, and leaves nothing of it. */
+export const stopSavingOnPC = () => ask<void>('stop_saving');
+/** Opens the keepsake folder that was saved last. A test hears which one instead. */
+export const showSaved = () => ask<string | null>('show_saved');
+
 /** Where new boxes go. */
 export const whereKept = () => ask<string>('where_kept');
 /** Asks for another folder. Null when none was picked. */

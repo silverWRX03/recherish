@@ -32,6 +32,11 @@ pub fn working_name(asset_id: &str) -> String {
     format!("{asset_id}-full.jpg")
 }
 
+/// The long edge of a photo that is given away: as sharp as a 4K screen shows one beside others, and a
+/// folder of 240 of them is no gigabyte.
+pub const GIVEN_EDGE: u32 = 2560;
+const GIVEN_QUALITY: u8 = 90;
+
 /// 0.86 in importer.ts.
 const SMALL_QUALITY: u8 = 86;
 const WORKING_QUALITY: u8 = 92;
@@ -270,6 +275,14 @@ impl<'g> Open<'g> {
             files,
             likeness,
         })
+    }
+
+    /// The photo as it is given away: upright, no larger than [`GIVEN_EDGE`], and pressed afresh, so that
+    /// nothing but the picture and its colors is in it.
+    pub fn given(mut self) -> Result<Vec<u8>, Why> {
+        self.image = shrink(&self.image, GIVEN_EDGE)?;
+        self.image.apply_orientation(self.turn);
+        self.encode(&self.image, GIVEN_QUALITY)
     }
 
     fn encode(&self, image: &DynamicImage, quality: u8) -> Result<Vec<u8>, Why> {
