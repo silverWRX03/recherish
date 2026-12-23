@@ -207,11 +207,11 @@ export function LineShow({
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
     if (n.kind !== 'video' || !want || !movieFor) return undefined;
-    const file = movieFor(n.assetId);
+    const file = movieFor(n.assetId, n.id);
     if (file === null) return undefined;
     return {
       file,
-      onFail: onMovieFail,
+      onFail: (assetId) => onMovieFail?.(assetId, n.id),
       follow: { time: want.time, playing: want.playing && running },
       onElement: onMovieElement,
     };
