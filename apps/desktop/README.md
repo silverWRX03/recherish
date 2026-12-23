@@ -11,6 +11,9 @@ The main app. React + TypeScript + Vite, in two forms:
   can't reach the internet. Save & Share is only here: `src/app/saving.ts` asks, `keepsakes.rs` writes the folder.
   The TV video is drawn by a page of its own (`film.html`, `src/film/`), in a second window beyond every screen;
   `filming.rs` opens it, takes each picture from memory the two share, and hands it to FFmpeg.
+  It is made in pieces of a minute, kept in the box's cache under `filming/` until the video is whole (`pieces.rs`), so a
+  break costs one piece at most. `pace.rs` says how long it still takes, `film_room.rs` looks for room on the disk, and
+  `resting.rs` keeps the PC awake and notices when it slept or is locked.
   Each box is a folder in `%USERPROFILE%\Recherish`; the small copies are in the app's own data folder.
 
 The screens don't know which of the two they are in: `src/app/keeper.ts` says what keeping boxes means,
