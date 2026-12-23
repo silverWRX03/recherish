@@ -27,8 +27,8 @@ export interface WindowPlan {
   seed: number;
   /** The shade of the leaves on the wall. */
   shade: string;
-  /** The panes themselves, or only sun through leaves, where there is no wall. */
-  panes: boolean;
+  /** What the light lies on takes some of its color: the ground's own, or none on a wall made for it. */
+  tint: string | null;
   /** How strong it all is, 0..1. */
   strong: number;
   /** When the first light comes in. */
@@ -49,10 +49,14 @@ const DRIFT = { x: 0.1, y: -0.075 } as const;
 const CHANGE = 1.5;
 
 /** The light of an hour, 0 when the sun first comes in and 1 when it is about to go. */
-const panes = (hour: number) =>
+const panes = (hour: number, tint: string | null) =>
   painted(W, H, (g) => {
-    const warm = blend('#fff1c2', '#ffc27a', hour);
-    const deep = blend('#ffe3a0', '#ff9a58', hour);
+    const sunlit = (from: string, to: string) => {
+      const sun = blend(from, to, hour);
+      return tint ? blend(sun, tint, 0.4) : sun;
+    };
+    const warm = sunlit('#fff1c2', '#ffc27a');
+    const deep = sunlit('#ffe3a0', '#ff9a58');
     g.transform(1, 0.1, -0.24 - hour * 0.08, 1, 130 + hour * 26, 0);
     const pane = (grow: number) => {
       for (let i = 0; i < 3; i++)
@@ -178,7 +182,7 @@ export class WindowLight {
     plan.lit.forEach((lit, n) => {
       const hour = plan.lit.length > 1 ? n / (plan.lit.length - 1) : 0;
       const tone = Math.round(hour * 4) / 4;
-      if (plan.panes && !lights.has(tone)) lights.set(tone, panes(tone));
+      if (!lights.has(tone)) lights.set(tone, panes(tone, plan.tint));
       const w = lit.w * PATCH.w;
       const cell = { w: w * 1.2, h: (w * 1.15 * H) / W };
       const taken = new Set<string>();
@@ -211,7 +215,7 @@ export class WindowLight {
           k,
           hour,
           e: [
-            ...(plan.panes ? [add(lights.get(tone) as string, 0, 1, 0, 0)] : []),
+            add(lights.get(tone) as string, 0, 1, 0, 0),
             add(far, 1, 0.95, -0.08, 0.05),
             add(leaves, 2, 0.95, 0.02, 0.01),
             // The same leaves again, faintly, over the photos on the wall.
@@ -307,7 +311,7 @@ export function litBy(stage: Stage): Lit[] {
   });
 }
 
-/** Evening sun over a whole keepsake. On a favorite's own ground it is only sun through leaves. */
+/** Evening sun over a whole keepsake. On a favorite's own ground it is as faint as sun on a lawn is. */
 export const window: SceneBuild = (stage) => {
   const { ground } = stage.fav(stage.plan.acts[0] as Parameters<Stage['fav']>[0]);
   const wall = ground.surface === 'plaster';
@@ -315,9 +319,10 @@ export const window: SceneBuild = (stage) => {
     {
       lit: litBy(stage),
       seed: stage.seed,
-      shade: wall ? LEAVES : blend(ground.colors[1], '#2b1230', 0.45),
-      panes: wall,
-      strong: wall ? 1 : 0.5,
+      // Where a leaf keeps the sun off, the ground looks as it always does: anything darker is a stain.
+      shade: wall ? LEAVES : blend(ground.colors[0], ground.colors[1], 0.7),
+      tint: wall ? null : ground.colors[0],
+      strong: wall ? 1 : 0.55,
       opens: 0.2,
     },
     stage.grounds,

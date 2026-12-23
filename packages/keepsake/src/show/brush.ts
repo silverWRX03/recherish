@@ -59,7 +59,15 @@ export function sheet(
   });
 }
 
-const parts = (color: string): [number, number, number] => {
+type Rgb = [number, number, number];
+
+const parts = (color: string): Rgb => {
+  // What `blend` gave can be blended again.
+  if (color.startsWith('rgb'))
+    return color
+      .match(/[\d.]+/g)
+      ?.slice(0, 3)
+      .map(Number) as Rgb;
   const n = Number.parseInt(color.slice(1, 7), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 };
