@@ -36,6 +36,7 @@ export * from './format.ts';
 export * from './hair.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
+export * from './meeting.ts';
 export * from './name.ts';
 export * from './script.ts';
 
