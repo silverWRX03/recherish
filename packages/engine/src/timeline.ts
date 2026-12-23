@@ -518,7 +518,7 @@ export function compile(
     movies,
     messages,
     sounds: allHeard([...movieSounds(movies, project), ...messageSounds(messages, project)]),
-    ...growingIn(stops, stopTimes, grows),
+    ...growingIn(stops, stopTimes, segments, grows),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }
@@ -535,12 +535,18 @@ export function withSongs(timeline: Timeline, songs: readonly PlacedSong[]): Tim
 function growingIn(
   stops: readonly Stop[],
   times: readonly number[],
+  segments: readonly Segment[],
   plan: GrowingPlan | undefined,
 ): Pick<Timeline, 'growing'> {
   const at = plan && times[stops.findIndex((s) => s.id === plan.stop)];
   if (!plan || at === undefined) return {};
   const ids = plan.prints.map(([id]) => id);
-  return { growing: { plan, when: growingUp(ids, at) } };
+  // With a cut there is no way there: they come into sight with the cut.
+  const way = segments.find(
+    (s) => s.kind !== 'hold' && s.start < at && s.start + s.dur >= at - 1e-6,
+  );
+  const from = way?.start ?? at;
+  return { growing: { plan, when: growingUp(ids, at, from) } };
 }
 
 type View = {
