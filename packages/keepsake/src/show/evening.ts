@@ -11,6 +11,7 @@ const NIGHT = '#1a1030';
 const DEEP = { light: 0.62, dark: 0.24 };
 
 const LIGHT = 0.5;
+const dark = (color: string, than: number) => hsl(color)[2] < than;
 
 /** Whether the ground under this act turns dark at the end, and by a shade rather than colors of its own. */
 export function shaded(stage: Stage, act: number): { deep: number; words: string | null } | null {
@@ -18,11 +19,13 @@ export function shaded(stage: Stage, act: number): { deep: number; words: string
   if (ending !== 'dusk' && ending !== 'lights-down') return null;
   const { ground, line, titles } = stage.fav(stage.plan.acts[act] as Stage['plan']['acts'][number]);
   if (ground.dusk) return null;
-  const pale = line.strokes.some((s) => hsl(s.color)[2] > LIGHT);
+  // The first stroke is often only a dark edge under a pale line: what counts is what is seen of it.
+  const widest = Math.max(...line.strokes.map((s) => s.width));
+  const pale = line.strokes.some((s) => s.width > widest * 0.45 && hsl(s.color)[2] > LIGHT);
   return {
     deep: pale ? DEEP.light : DEEP.dark,
     // Dark words on a ground that gets dark have to turn light.
-    words: pale && hsl(titles.color)[2] < LIGHT ? '#f7ecd9' : null,
+    words: pale && (dark(titles.color, LIGHT) || dark(titles.accent, 0.36)) ? '#f7ecd9' : null,
   };
 }
 
