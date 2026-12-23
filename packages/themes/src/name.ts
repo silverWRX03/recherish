@@ -136,14 +136,18 @@ export interface NamePlan {
   letters: { left: number; right: number }[];
 }
 
+type Spot = { x: number; y: number };
+
 /**
  * Fills the letters with the chapters in order. When there are more photos than cells, the rest
  * lie on top, inside their own chapter's part of the letters, so every photo is still there to find.
+ * With `clear`, no card lies on a photo: the ones on top keep away from the cards.
  */
 export function planName(
   chapters: readonly NameChapter[],
   seed: number,
   mask: LetterMask,
+  clear = false,
 ): NamePlan {
   const cells = mask.cells.length ? mask.cells : [{ col: 0, row: 0, letter: 0 }];
   const world = (c: LetterCell) => ({
@@ -153,20 +157,31 @@ export function planName(
   const size = (ch: NameChapter) => (ch.card ? 1 : 0) + ch.prints.length;
   const total = chapters.reduce((n, ch) => n + size(ch), 0);
   const printScale = (NAME_CELL * 1.12) / PRINT_LONG_EDGE;
-  const cardScale = (NAME_CELL * 1.2) / CARD_SIZE.width;
+  const cardScale = (NAME_CELL * (clear ? 1.04 : 1.2)) / CARD_SIZE.width;
   const places = new Map<string, Transform>();
   let used = 0;
   let before = 0;
-  chapters.forEach((ch, i) => {
-    const r = rng(seed, `name:${ch.key}`);
+  const parts = chapters.map((ch, i) => {
     before += size(ch);
     const end =
       i === chapters.length - 1 ? cells.length : Math.round((cells.length * before) / total);
     const start = Math.min(used, cells.length - 1);
     const mine = cells.slice(start, Math.max(end, start + 1)).map(world);
     used = Math.max(end, start + 1);
+    return mine;
+  });
+  const cards = chapters.flatMap((ch, i) => (ch.card ? [parts[i]?.[0] as Spot] : []));
+  chapters.forEach((ch, i) => {
+    const r = rng(seed, `name:${ch.key}`);
+    const mine = parts[i] as Spot[];
+    const away = (cell: number) =>
+      mine.filter((p) => cards.every((c) => Math.hypot(p.x - c.x, p.y - c.y) > cell * NAME_CELL));
+    const open = clear ? [away(1.5), away(0.5)].find((some) => some.length) : undefined;
+    // From one to the next in strides that come past all of them.
+    const stride = open && open.length % 7 === 0 ? 11 : 7;
     const at = (slot: number, spread: number, onTop = false): Transform => {
-      const p = mine[slot % mine.length] as { x: number; y: number };
+      const among = onTop && open ? open : mine;
+      const p = among[slot % among.length] as Spot;
       return {
         x: p.x + r.range(-spread, spread) * NAME_CELL,
         y: p.y + r.range(-spread, spread) * NAME_CELL,
@@ -184,7 +199,7 @@ export function planName(
     }
     for (const id of ch.prints) {
       // Past the last cell, lie on top of an earlier one in this chapter.
-      places.set(id, slot < mine.length ? at(slot, 0.06) : at(slot * 7, 0.28, true));
+      places.set(id, slot < mine.length ? at(slot, 0.06) : at(slot * stride, 0.28, true));
       slot++;
     }
   });

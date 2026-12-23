@@ -1,5 +1,5 @@
 /** The name made of photos on a look's own ground: a plan with no line in it, for the line's own show. */
-import { lensFor, placements, STAGE } from '@recherish/engine';
+import { lensFor, type Placement, placementBounds, placements, STAGE } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
 import {
   type Favorite,
@@ -7,6 +7,7 @@ import {
   type Keepsake,
   type LinePlan,
   layoutKeepsake,
+  NAME_CELL,
   THEMES,
   themeFor,
 } from '../src/index.ts';
@@ -50,11 +51,52 @@ describe.each(OWN)('the name made of photos in %s', (look) => {
     expect(plan.titles.filter((t) => t.kind !== 'years')).toEqual([]);
   });
 
-  it('leaves every photo where the letters have it', () => {
-    const k = spell(look);
-    const without = layoutKeepsake(box(look, 90), themeFor(look), { letters: uprights(4) });
-    const at = (q: Keepsake) => Object.fromEntries(q.project.nodes.map((n) => [n.id, n.transform]));
-    expect(at(k)).toEqual(at(without));
+  it.each([
+    [40, 4],
+    [90, 4],
+    [200, 6],
+    [300, 4],
+  ])('has every photo inside its letter: %i photos, %i letters', (photos, letters) => {
+    const k = spell(look, photos, letters);
+    const wide = (letters * 5 - 2) * NAME_CELL;
+    for (const p of placements(k.project).values()) {
+      const column = (p.x + wide / 2) / NAME_CELL;
+      // Three cells of letter, then a gap of two: no photo has its middle in the gap.
+      expect(column % 5, p.id).toBeLessThan(3.3);
+    }
+  });
+
+  it.each([
+    [50, 4],
+    [90, 4],
+    [130, 4],
+    [200, 6],
+    [300, 4],
+  ])('has no card lying on a photo: %i photos, %i letters', (photos, letters) => {
+    const theme = themeFor(look);
+    const k = layoutKeepsake(box(look, photos), theme, {
+      // Fewer cells than photos, so that some photos lie on top of others.
+      letters: (wanted) => uprights(letters)(Math.round(wanted * 0.8)),
+      ground: groundOf(theme),
+    });
+    const at = placements(k.project);
+    const boxes = k.project.nodes.map((n) => {
+      const b = placementBounds(at.get(n.id) as Placement);
+      return { card: n.kind === 'note', ...b, area: (b.maxX - b.minX) * (b.maxY - b.minY) };
+    });
+    const cards = boxes.filter((b) => b.card);
+    expect(cards.length).toBeGreaterThan(1);
+    const covered = cards.flatMap((c) =>
+      boxes
+        .filter((p) => !p.card)
+        .map((p) => {
+          const w = Math.min(c.maxX, p.maxX) - Math.max(c.minX, p.minX);
+          const h = Math.min(c.maxY, p.maxY) - Math.max(c.minY, p.minY);
+          return w > 0 && h > 0 ? (w * h) / p.area : 0;
+        }),
+    );
+    // The edge of the photo beside it, no more.
+    expect(Math.max(...covered)).toBeLessThan(0.16);
   });
 
   it.each([40, 90, 300])('sees every stop, and all of it at the end, with %i photos', (n) => {
