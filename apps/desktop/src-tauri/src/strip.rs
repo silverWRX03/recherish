@@ -366,11 +366,12 @@ impl Pictures<'_> {
             how.extend(words("-skip_frame nokey"));
         }
         how.extend(["-i".into(), file(&self.movie)]);
-        // The first picture of every step. A clock may say 4.9999 for 5.
-        let nth = |t: &str| format!("floor(({t}+0.001)/{})", sec(step));
+        // The first picture of every step. A clock may say 4.9999 for 5. The names are thousandths, so the
+        // clock is set to those before a moment is put on it: a movie's own would round it to a picture.
+        let nth = |t: &str| format!("floor(({t}+0.0015)/{})", sec(step));
         how.extend(words("-map 0:v:0 -vf"));
         how.push(OsString::from(format!(
-            "select='isnan(prev_selected_t)+gt({},{})',setpts='({}*{}+{})/TB',settb=1/1000,{}",
+            "select='isnan(prev_selected_t)+gt({},{})',settb=1/1000,setpts='({}*{}+{})/TB',{}",
             nth("t"),
             nth("prev_selected_t"),
             nth("T"),
@@ -629,10 +630,11 @@ mod tests {
         }
 
         fn film(&self, to: &Path, from: u32, sec: u32, size: &str, kind: &str) {
-            // Drawn small and then made larger: dot by dot it would take a busy PC a minute.
+            // Drawn small and then made larger: dot by dot it would take a busy PC a minute. The seconds
+            // lie five shades apart, as a small copy may be off by one or two.
             let how = format!(
                 "-f lavfi -i color=black:size=16x16:rate=25:duration={sec},format=yuv420p,\
-                 geq=lum='20+4*floor(T+{from})':cb=128:cr=128,scale={}:flags=neighbor,setsar=16/15 \
+                 geq=lum='20+5*floor(T+{from}+0.02)':cb=128:cr=128,scale={}:flags=neighbor,setsar=16/15 \
                  -threads 2 {kind}",
                 size.replace('x', ":")
             );
@@ -668,8 +670,11 @@ mod tests {
         }
 
         fn second(&self, name: &str) -> u32 {
-            let light = self.said(name, "-vf scale=1:1:out_range=tv,format=gray -f rawvideo");
-            (u32::from(light[0]).saturating_sub(18)) / 4
+            let light = self.said(
+                name,
+                "-vf scale=1:1:in_range=pc:out_range=tv,format=yuv420p -f rawvideo",
+            );
+            (u32::from(light[0]).saturating_sub(17)) / 5
         }
 
         fn is_shaped(&self, name: &str, width: usize, height: usize) {
