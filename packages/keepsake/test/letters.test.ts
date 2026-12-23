@@ -1,6 +1,6 @@
 /** Titles are written letter by letter, and only where letters stand apart from each other. */
 import { describe, expect, it } from 'vitest';
-import { lettersOf } from '../src/show/letters.ts';
+import { inCapitals, lettersOf } from '../src/show/letters.ts';
 
 describe('the letters of a word', () => {
   it.each([
@@ -27,4 +27,24 @@ describe('the letters of a word', () => {
       expect(lettersOf(word)).toEqual([word]);
     },
   );
+});
+
+describe('a name in capitals', () => {
+  it.each([
+    ['Έλενα', 'ΕΛΕΝΑ'],
+    ['Ελένη & Άρης', 'ΕΛΕΝΗ & ΑΡΗΣ'],
+    // The two dots stay: without them it would be read as another sound.
+    ['Μαΐα', 'ΜΑΪΑ'],
+    ['Νεράιδα', 'ΝΕΡΑΪΔΑ'],
+    // Typed as a letter and an accent after it.
+    ['Ε\u0301λενα', 'ΕΛΕΝΑ'],
+  ])('%s in Greek has no accents', (typed, lettered) => {
+    expect(inCapitals(typed)).toBe(lettered);
+  });
+
+  it('is left alone in every other alphabet, whose accents stay', () => {
+    for (const name of ['Zoë', 'José', 'Łukasz', 'Оля', 'محمد', '小明']) {
+      expect(inCapitals(name)).toBe(name);
+    }
+  });
 });

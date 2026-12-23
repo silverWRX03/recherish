@@ -44,7 +44,7 @@ import {
   style,
   svg,
 } from './draw.ts';
-import { lettersOf } from './letters.ts';
+import { inCapitals, lettersOf } from './letters.ts';
 import { Passes } from './passes.ts';
 import { drawPicture, Runner } from './runner.ts';
 import { boards, chalk, clay, clear, crowd, grass, mottle, paper, water } from './textures.ts';
@@ -881,7 +881,7 @@ export class Scene {
       const b = document.createElement('b');
       // Hebrew and Arabic run from the right.
       b.dir = 'auto';
-      for (const word of line.split(' ')) {
+      for (const word of (titles.face === 'block' ? inCapitals(line) : line).split(' ')) {
         if (b.childNodes.length) b.append(' ');
         const w = document.createElement('span');
         for (const ch of lettersOf(word)) {
