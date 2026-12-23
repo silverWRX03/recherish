@@ -688,6 +688,7 @@ function place(
 
   const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(opened.box);
+  const photosFrom = ground.boxes.length;
 
   // Sets in order from left to right, above and below by turns.
   const spots: { x: number; y: number }[] = [];
@@ -714,6 +715,7 @@ function place(
 
   // The runner waits for each part at the end of a stroke close by.
   const rests: number[] = [];
+  const photos = ground.boxes.slice(photosFrom);
   runs.forEach((run, k) => {
     const act = acts[k] as ActPlan;
     const from = Math.max(act.from, k === 0 ? (rough.ends[before.length - 1] as number) * 0.55 : 0);
@@ -721,6 +723,7 @@ function place(
     const last = to - (act.right === null ? 0 : 900);
     const strokes = rough.ends.filter((e) => e > from + 700 && e < last);
     run.sets.forEach((i, j) => {
+      const set = sets[i] as PhotoSet;
       const spot = spots[i] as { x: number; y: number };
       const floor = rests[rests.length - 1] ?? from;
       const share =
@@ -732,7 +735,11 @@ function place(
         const end = strokes.find((q) => Math.abs(q - e) <= 45);
         const p = rough.at(end ?? e);
         const near = Math.hypot(p.x - (spot.x + 420), (p.y - spot.y) * 0.8);
-        const cost = near + Math.abs(e - share) * 0.13 + (end === undefined ? 170 : 0);
+        const plain = near + Math.abs(e - share) * 0.13 + (end === undefined ? 170 : 0);
+        if (plain >= score) continue;
+        // But never in front of a face or a word, when there is any other place to stand.
+        const hides = covered(standingAt(run.favorite, scale, p, set.turn), photos);
+        const cost = plain + (hides > 0 ? 600 + hides * 3000 : 0);
         if (cost < score) {
           score = cost;
           choice = end ?? e;
@@ -967,6 +974,74 @@ function standsTall(fav: Favorite, scale: number): number {
   const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
   const reach = shape.turns === 'points' ? shape.tip[0] - left : shape.tip[1] - top;
   return (reach * size * scale ** 0.6 * 1.15) / Math.max(w, h);
+}
+
+/**
+ * The room the runner takes as it waits at a place on the line. Whoever stands does so upright on the
+ * picture, and a part is looked at with the camera turned as the part is.
+ */
+function standingAt(fav: Favorite, scale: number, at: { x: number; y: number }, turn: number): Box {
+  const { shape, size } = fav.runner;
+  const big = size * scale ** 0.6;
+  let b: Bounds = { minX: -big / 2, maxX: big / 2, minY: -big / 2, maxY: big / 2 };
+  if (shape.kind === 'thing') {
+    const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
+    const k = big / Math.max(w, h);
+    const a = shape.turns === 'leans' ? (shape.lean * Math.PI) / 180 : 0;
+    const far = [
+      [left, top],
+      [left + w, top],
+      [left + w, top + h],
+      [left, top + h],
+    ].map(([x, y]) => {
+      const [dx, dy] = [(x as number) - shape.tip[0], (y as number) - shape.tip[1]];
+      return [
+        (dx * Math.cos(a) - dy * Math.sin(a)) * k,
+        (dx * Math.sin(a) + dy * Math.cos(a)) * k * 1.15,
+      ] as const;
+    });
+    const xs = far.map((q) => q[0]);
+    const ys = far.map((q) => q[1]);
+    // It may look either way.
+    const side = shape.turns === 'leans' ? 0 : Math.max(-Math.min(...xs), Math.max(...xs));
+    b = {
+      minX: side ? -side : Math.min(...xs),
+      maxX: side || Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    };
+  }
+  return turned(
+    {
+      x: (b.minX + b.maxX) / 2,
+      y: (b.minY + b.maxY) / 2,
+      w: b.maxX - b.minX,
+      h: b.maxY - b.minY,
+      deg: 0,
+    },
+    at.x,
+    at.y,
+    turn - 1.5,
+  );
+}
+
+/** How much of a figure lies over any of these boxes, 0..1: it is thinner than the box around it. */
+function covered(figure: Box, boxes: readonly Box[]): number {
+  const near = boxes.filter((b) => boxesTouch(figure, b, 0));
+  if (!near.length) return 0;
+  let over = 0;
+  for (const across of [-0.32, 0, 0.32]) {
+    for (let up = -0.47; up < 0.48; up += 0.094) {
+      const q = turned(
+        { x: across * figure.w, y: up * figure.h, w: 0, h: 0, deg: 0 },
+        figure.x,
+        figure.y,
+        figure.deg,
+      );
+      if (near.some((b) => boxNearPoint(b, q.x, q.y, 12))) over++;
+    }
+  }
+  return over / 33;
 }
 
 function openingView(
@@ -1301,6 +1376,10 @@ function finish(
   });
   // They keep off the finish too, and off whoever stands there with their arms in the air.
   const kept = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
+  // And off whoever waits beside a part.
+  sets.forEach((set, i) => {
+    kept.push(standingAt(favs[i] as Favorite, p.scale, course.at(p.rests[i] as number), set.turn));
+  });
   p.ground.boxes.push(...kept);
   const drawings: DrawingPlan[] = [];
   sets.forEach((set, i) => {
