@@ -243,20 +243,24 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
       timeout: 30_000,
     });
     // Every photo comes from beside the page.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
-          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
-        }),
-      )
-      .toBe(true);
+    const photos = () =>
+      expect
+        .poll(() =>
+          page.evaluate(() => {
+            const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
+            return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+          }),
+        )
+        .toBe(true);
+    if (table) await photos();
 
     await page.keyboard.press(' ');
     await expect
       .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
-      .toBeGreaterThan(1);
+      .toBeGreaterThan(table ? 1 : 5);
     await page.keyboard.press(' ');
+    // A look with a line opens on its words: its first photos have only come down by now.
+    if (!table) await photos();
     await page.mouse.move(5, 5);
     await page.waitForTimeout(3000);
     // Paused, the picture holds still to the pixel.
