@@ -175,6 +175,8 @@ fn numbers(seconds: f64) -> u64 {
 mod tests {
     use std::path::PathBuf;
 
+    use recherish_ffmpeg::Sounding;
+
     use super::*;
 
     fn ours() -> Option<Ffmpeg> {
@@ -359,50 +361,80 @@ mod tests {
         assert!(heard[50_000..].iter().all(|both| both[0].abs() < 1e-6));
     }
 
-    /// Eight minutes with ten movies, five messages and three songs, and the same without any of them. Measured by
-    /// hand, on a PC that has nothing else to do:
+    /// The sound of five minutes with eight movies, and the same with three songs and two messages as well: each
+    /// step by itself, three times by turns. Measured by hand:
     /// `cargo test --release -p recherish mixing -- --ignored --nocapture`
     #[test]
     #[ignore = "measured by hand"]
     fn how_long_the_sound_takes() {
-        const SECONDS: u32 = 8 * 60;
+        const SECONDS: u32 = 5 * 60;
         let Some(ffmpeg) = ours() else { return };
         let temp = tempfile::tempdir().unwrap();
-        let noise = |name: &str, seconds: u32, how: &str| {
+        // Hiss is harder to press than any tune.
+        let hiss = |name: &str, seconds: u32, how: &str| {
             let what = format!("anoisesrc=a=0.1:r=48000:d={seconds}");
             sound(&ffmpeg, temp.path(), name, &what, how)
         };
-        let song = noise("song.m4a", 180, "-ac 2 -c:a aac -b:a 192k -f mp4");
-        let said = noise("said.m4a", 20, "-ac 1 -c:a aac -b:a 96k -f mp4");
-        let movie = noise("movie.m4a", 9, "-ac 2 -c:a aac -b:a 160k -f mp4");
-        let shown = format!("color=s=64x36:r=30:d={SECONDS}");
-        let how = "-c:v libx264 -preset ultrafast -f mpegts";
-        let shown = sound(&ffmpeg, temp.path(), "shown.ts", &shown, how);
+        let song = hiss("song.m4a", 180, "-ac 2 -c:a aac -b:a 192k -f mp4");
+        let said = hiss("said.wav", 20, "-ac 1 -c:a pcm_s16le");
+        let movie = hiss("movie.m4a", 9, "-ac 2 -c:a aac -b:a 192k -f mp4");
+        // Pictures as large as a TV's, ten seconds of them over and over.
+        let shown = "testsrc2=s=1920x1080:r=30:d=10";
+        let how = "-c:v libx264 -preset veryfast -b:v 6M -f mpegts";
+        let ten = sound(&ffmpeg, temp.path(), "ten.ts", shown, how);
+        let shown = temp.path().join("shown.ts");
+        let how = format!("-stream_loop {} -i", SECONDS / 10 - 1);
+        let how = words(&how).chain([file(&ten)]);
+        let how = how.chain(words("-c copy -f mpegts")).chain([file(&shown)]);
+        ffmpeg.run(how, PATIENCE, &never).unwrap();
+
         let heard_at = |start: u32, lasts: u32| Sound {
             start: f64::from(start),
             lasts: f64::from(lasts),
             loud: vec![(0.0, 0.2), (f64::from(SECONDS), 0.6)],
             ..Sound::default()
         };
-        let mut all: Vec<(Sound, &Path)> = Vec::new();
-        all.extend((0..3).map(|n| (heard_at(n * 160, 160), song.as_path())));
-        all.extend((0..10).map(|n| (heard_at(n * 45, 8), movie.as_path())));
-        all.extend((0..5).map(|n| (heard_at(20 + n * 90, 20), said.as_path())));
-        for (what, sounds) in [("nothing", &all[..0]), ("everything", &all[..])] {
+        for turn in 0..6 {
+            let music = turn % 2 == 1;
+            let fresh = |name: &str| temp.path().join(format!("{turn}-{name}"));
             let begun = std::time::Instant::now();
-            let heard = temp.path().join(format!("{what}.pcm"));
+            let mut all: Vec<_> = (0..8)
+                .map(|n| (heard_at(n * 37, 8), movie.clone()))
+                .collect();
+            if music {
+                for n in 0..3 {
+                    let to = fresh(&format!("song-{n}.m4a"));
+                    std::fs::copy(&song, &to).unwrap();
+                    all.push((heard_at(n * 100, 100), to));
+                }
+                for n in 0..2 {
+                    let to = fresh(&format!("said-{n}.m4a"));
+                    let louder = Sounding::Louder(60);
+                    ffmpeg.sound(&said, louder, &to, &never).unwrap();
+                    all.push((heard_at(40 + n * 90, 20), to));
+                }
+            }
+            let ready = begun.elapsed();
+            let (heard, track) = (fresh("heard.pcm"), fresh("loud.pcm"));
             let mut mix = Mix::new(&heard, 0..SECONDS * EACH_SECOND).unwrap();
-            for (sound, from) in sounds {
-                let track = temp.path().join("loud.pcm");
+            for (sound, from) in &all {
                 mix.add(&ffmpeg, sound, from, &track, &never).unwrap();
             }
+            drop(mix);
             let mixed = begun.elapsed();
-            let to = temp.path().join(format!("{what}.mp4"));
-            let how = crate::pressing::joined(std::slice::from_ref(&shown), &heard, &to);
+            let how =
+                crate::pressing::joined(std::slice::from_ref(&shown), &heard, &fresh("video.mp4"));
             ffmpeg.run(how, PATIENCE, &never).unwrap();
+            let joined = begun.elapsed();
             println!(
-                "{what}: added up in {mixed:.1?}, joined after {:.1?}",
-                begun.elapsed()
+                "{}: made ready in {ready:.1?}, added up in {:.1?}, joined in {:.1?}, together {joined:.1?}",
+                if music {
+                    "with music and messages"
+                } else {
+                    "the movies alone"
+                },
+                mixed.saturating_sub(ready),
+                joined.saturating_sub(mixed),
             );
         }
     }
