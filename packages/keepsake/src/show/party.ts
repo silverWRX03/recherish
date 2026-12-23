@@ -127,7 +127,7 @@ export const foilBalloon: WholeLineBuild = (stage, { runs, marks }) => {
     marks: marks.map((m) => ({ course: m.course, at: m.at })),
     free:
       line.free && name && first.from * step < name[0]
-        ? { from: name[0], after: letsGo(stage) }
+        ? { from: name[0], after: stage.endAt }
         : null,
     ends: stage.lastArrival(),
     seed: stage.seed,
@@ -137,19 +137,6 @@ export const foilBalloon: WholeLineBuild = (stage, { runs, marks }) => {
     dispose: () => lines.dispose(),
   };
 };
-
-/**
- * When the way in lets go of the name: at the last cut before the end, so that nobody sees it go. With no
- * cut there it is as the camera rests on the last photo.
- */
-function letsGo(stage: Stage): number {
-  let at = 0;
-  for (const s of stage.timeline.segments) {
-    if (s.start >= stage.endAt - 0.01) break;
-    if (s.kind === 'hold') at = s.start;
-  }
-  return at;
-}
 
 // ---- What comes as it opens, and beside each part ----------------------------------------------------
 
