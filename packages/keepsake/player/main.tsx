@@ -33,6 +33,7 @@ if (opened.ok) {
         light="day"
         srcFor={opened.media.picture}
         movieFor={opened.media.movie}
+        soundFor={opened.media.sound}
         mediaVersion={0}
         autoplay={false}
         keepPlaying={{
