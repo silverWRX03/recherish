@@ -404,6 +404,43 @@
   background: linear-gradient(var(--strip, #2c2630), var(--strip-end, #1b171f));
   box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
 }
+/* An old print on a brass pin, in low sun: torn edges, and long shadows down to the right. */
+.show .print--pinned .print-face {
+  border: 0 solid;
+  border-image: var(--edge) 12 / 12px / 4px stretch;
+  border-radius: 0;
+  box-shadow:
+    1px 2px 3px rgba(84, 28, 18, 0.42),
+    calc(13px + var(--lift) * 13px) calc(14px + var(--lift) * 15px) calc(17px + var(--lift) * 22px)
+    rgba(84, 28, 18, 0.38);
+}
+/* The one above is all of its shadow: this one would lie over the torn edges. */
+.show .print--pinned .print-face::after {
+  display: none;
+}
+.show .print--pinned .print-front::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -2px;
+  z-index: 1;
+  width: 40px;
+  height: 32px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cdefs%3E%3CradialGradient id='a' cx='.4' cy='.34' r='.66'%3E%3Cstop stop-color='%23fffbe0'/%3E%3Cstop offset='.36' stop-color='%23f0c25e'/%3E%3Cstop offset='1' stop-color='%23855016'/%3E%3C/radialGradient%3E%3Cfilter id='b' x='-.5' y='-.5' width='2' height='2'%3E%3CfeGaussianBlur stdDeviation='1.5'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M9 9L27 21' stroke='%2354201a' stroke-opacity='.62' stroke-width='5.4' stroke-linecap='round' filter='url(%23b)'/%3E%3Ccircle cx='7' cy='7' r='5.7' fill='url(%23a)'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+}
+.show .print--pinned .print-foot {
+  justify-content: center;
+  color: var(--card-ink);
+  font:
+    italic 340 calc(var(--foot) * 0.62) / 1 "Fraunces Variable",
+    Georgia,
+    serif;
+}
+.print--pinned .print-name {
+  display: none;
+}
 
 /* ---- The light over it all, and what is in the air ---------------------------------------------------- */
 

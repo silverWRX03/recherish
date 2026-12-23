@@ -360,8 +360,11 @@ export const FavoriteFile = z
     }),
     move: Move,
     prints: z.strictObject({
-      /** A trading card, an instant picture taped down, one held by photo corners, or just the photo. */
-      frame: z.enum(['card', 'instant', 'album', 'plain']),
+      /**
+       * A trading card, an instant picture taped down, one held by photo corners, an old print with
+       * torn edges on a pin, or just the photo.
+       */
+      frame: z.enum(['card', 'instant', 'album', 'pinned', 'plain']),
       paper: Color,
       ink: Color,
       /** A card's strip and its other color, the tape's two shades, or the photo corners' color. */

@@ -104,7 +104,9 @@ export class Scene {
     };
     const { reveal, weights } = frame;
     // Off the photo that is held: it is seen in its own colors, and the shade behind it is enough.
-    const over = 1 - frame.resting * 0.85;
+    // And when the sun goes, the light of the day goes too.
+    const day = this.stage.keepsake.theme.motion.ending === 'dusk' ? 1 - reveal : 1;
+    const over = (1 - frame.resting * 0.85) * day;
     for (const { e, act } of this.lights) {
       style(e, 'opacity', ((weights[act] as number) * over).toFixed(3));
     }

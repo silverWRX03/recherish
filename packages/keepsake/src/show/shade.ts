@@ -27,6 +27,14 @@ const STRENGTH = {
 } as const;
 
 export function shadeOver(ground: Favorite['ground']): string {
+  // A wall in low sun goes the color of its own shadows.
+  if (ground.surface === 'plaster') {
+    const [low, deep] = hsl(ground.colors[1]);
+    const red = low > 14 && low < 60 ? 10 : low;
+    const at = (light: number, a: number) =>
+      `hsla(${red.toFixed(0)}, ${(Math.min(deep, 0.55) * 100).toFixed(0)}%, ${light}%, ${a})`;
+    return `radial-gradient(closest-side, ${at(22, 0.36)}, ${at(18, 0.55)} 45%, ${at(13, 0.72)})`;
+  }
   const [h, s, l] = hsl(ground.colors[0]);
   const light = l > 0.68;
   // Cream and pale wood go amber, like lamp light: taken as they are, they would turn olive.

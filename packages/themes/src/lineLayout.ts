@@ -492,7 +492,13 @@ function photoBox(i: Item, fav: Favorite): Box {
 /** How a photo rises off the page while it is held: a little bigger, and up (as `.print-lift` does). */
 const RAISED = { grow: 1.035, up: 6 };
 /** What holds a photo down reaches past its edge: above it, and all round, in the photo's own units. */
-const HELD_BY = { card: [0, 0], instant: [26, 0], album: [0, 6], plain: [0, 0] } as const;
+const HELD_BY = {
+  card: [0, 0],
+  instant: [26, 0],
+  album: [0, 6],
+  pinned: [0, 6],
+  plain: [0, 0],
+} as const;
 
 /** What is seen of a photo while it is held, with everything on it, so that none of it is cut off. */
 function heldBox(b: Box, item: Item, fav: Favorite): Box {

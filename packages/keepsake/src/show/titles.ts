@@ -120,7 +120,10 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   }
   const at =
     title.kind === 'opening'
-      ? -9
+      ? // Words that come slowly come with the light; others are there already.
+        enters === 'slowly'
+        ? 0.7
+        : -9
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;

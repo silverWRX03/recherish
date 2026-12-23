@@ -13,6 +13,7 @@ import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { builtSmaller, overshoot } from './draw.ts';
+import { deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
@@ -350,6 +351,7 @@ const ShownPrint = memo(function ShownPrint({
         ['--card' as string]: paper.paper,
         ['--card-ink' as string]:
           paper.frame === 'card' && paper.strip ? written(paper.ink, paper.strip[0]) : paper.ink,
+        ['--edge' as string]: paper.frame === 'pinned' ? deckled(paper.paper) : undefined,
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
         ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1], 3.3),
