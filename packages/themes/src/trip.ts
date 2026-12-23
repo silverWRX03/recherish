@@ -426,7 +426,15 @@ export function ontoMap(
       const r = box.w / 2 / sheet.h;
       const rose = Math.hypot(x - COMPASS.x, y - COMPASS.y) < r + COMPASS.r * 1.2;
       const ruler = y + r > RULER.y && x + r > sheet.w / sheet.h - RULER.right;
-      return !rose && !ruler && free(box);
+      // A name the line couldn't write is lettered under it, and keeps its room.
+      const word = plan.titles.some((t) => {
+        if (t.kind !== 'name') return false;
+        const wide = Math.max(...t.lines.map((l) => l.length)) * t.size;
+        const near = box.w / 2 + t.size * 0.4;
+        const tall = (t.lines.length * t.size) / 2;
+        return Math.abs(box.x - t.x) < wide / 2 + near && Math.abs(box.y - t.y) < tall + near;
+      });
+      return !rose && !ruler && !word && free(box);
     },
   );
   if (!at) return;
