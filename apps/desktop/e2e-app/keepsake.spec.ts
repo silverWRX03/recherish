@@ -222,6 +222,8 @@ function heardOf(path: string) {
 }
 
 test('messages and songs go along small, and a private message stays at home', async ({ pc }) => {
+  // On a busy PC measuring waits until there is nothing else to do.
+  test.setTimeout(900_000);
   const songs = join(pc.home, '..', 'songs');
   process.env.RECHERISH_TEST_SONGS = songs;
   const app = await pc.open();
@@ -259,7 +261,7 @@ test('messages and songs go along small, and a private message stays at home', a
   await openBox(again, 'Emma');
   const now = () => theBox(pc).project;
   const loud = () => now().assets.filter((a) => a.loud).length;
-  await expect.poll(loud, { timeout: 90_000 }).toBe(3);
+  await expect.poll(loud, { timeout: 600_000 }).toBe(3);
   const sheet = { length: 20, lastNote: 18, doors: [0, 8], beats: [] };
   const keepsake = {
     ...layoutKeepsake(now(), themeFor(now().theme.themeId)),

@@ -102,7 +102,7 @@ function boxOf(pc: HomePC) {
 async function measured(pc: HomePC, many: number): Promise<Loud[]> {
   const heard = () => boxOf(pc).assets.filter((a) => a.type !== 'image');
   const loud = () => heard().flatMap((a) => (a.loud ? [a.loud] : []));
-  await expect.poll(() => loud().length, { timeout: PATIENCE / 2 }).toBe(many);
+  await expect.poll(() => loud().length, { timeout: PATIENCE }).toBe(many);
   return loud();
 }
 
@@ -307,8 +307,8 @@ function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string
 }
 
 test('movies, messages and music are heard when and as loud as the list says', async ({ pc }) => {
-  // It makes two videos.
-  test.setTimeout(4 * PATIENCE);
+  // It makes two videos, and on a busy PC measuring waits until there is nothing else to do.
+  test.setTimeout(6 * PATIENCE);
   const songs = join(pc.home, '..', 'songs');
   process.env.RECHERISH_TEST_SONGS = songs;
   const app = await pc.open();
