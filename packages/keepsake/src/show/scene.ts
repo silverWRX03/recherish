@@ -129,11 +129,10 @@ interface MarkCoat {
 }
 
 /**
- * How big the line is on the picture (screen pixels to one of its own units) when it is seen from close
- * by, and when from afar. Nothing but the pull-back at the end goes as far as this.
+ * When the line takes on its look from afar, as parts of the pull-back at the end. The camera goes most
+ * of the way at once; earlier the line is still big, and it would be seen to change its colors.
  */
-const CLOSE_BY = 0.5;
-const FAR_OFF = 0.36;
+const AFAR = [0.25, 0.8] as const;
 
 /** The last stretch, flown over by a runner that is thrown at the finish. */
 const THROWN = 1500;
@@ -1114,7 +1113,8 @@ export class Scene {
 
     this.sharpen(frame.size);
     this.drawNear(camera);
-    this.drawLine(s, t, runner, 1 - smoothstep(FAR_OFF, CLOSE_BY, camera.zoom * this.weight));
+    const back = (part: number) => lerp(this.revealFrom, this.revealAt, part);
+    this.drawLine(s, t, runner, smoothstep(back(AFAR[0]), back(AFAR[1]), t));
     this.drawRunners(frame);
     this.passes.draw(t);
     for (const p of this.pools) {
