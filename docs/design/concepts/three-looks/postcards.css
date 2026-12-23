@@ -1,0 +1,14 @@
+#stage { background: #22352f; }
+#wait { color: #f3ead2; background: #22352f; }
+#light {
+  background:
+    radial-gradient(70% 80% at 16% -8%, rgba(255, 246, 214, 0.3), rgba(255, 246, 214, 0) 70%),
+    radial-gradient(92% 100% at 48% 44%, rgba(20, 34, 36, 0) 56%, rgba(20, 34, 36, 0.36));
+}
+#night { background: #14211e; opacity: 0; }
+#world > .fold { perspective: 9000px; }
+.sheet { position: absolute; transform-style: preserve-3d; transform-origin: 0 50%; }
+.panel { position: absolute; left: 0; transform-style: preserve-3d; }
+.panel > * { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
+.panel > .under { transform: rotateX(180deg); }
+.tone { position: absolute; inset: 0; background: #1d2b2c; }

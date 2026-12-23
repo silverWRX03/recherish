@@ -27,7 +27,10 @@ working life, a trip or a single day (PR #27); 2.5g, "When was this?" on the bac
 2.5h, "Keep playing" (PR #29); 2.5c, which looks at each photo for how sharp it is and whether it is a picture of
 a screen (PR #30); 2.5f, sorting "Not sure when" (PR #31); 2.5e, choosing what is shown, so that thousands of
 photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are nearly the same as one stack
-(PR #33). What was chosen while building it is Decided #31. The owner's feel check with real photos and home movies is
+(PR #33). What was chosen while building it is Decided #31. **Phase 4, sharing a keepsake, was approved the same day**
+(Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
+whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
+gone through for weak spots, and what was found is mended (PR #41 to #45). The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -52,14 +55,18 @@ still to come, and can happen in the app.
 | Phase 2 but for iPhone photos: Recherish as a Windows app. 2.0 the window, 2.1 boxes are folders, 2.2 our own FFmpeg, 2.3 adding from the PC, 2.5 every home movie, 2.6 the keepsake folder's movies, 2.7 zips, 2.8 measuring, 2.9 a clear picture, 2.10 big boxes and polish; and the TV test's videos (Phase 0) | `main`, PR #14 to #25 (merge `30fb428`) | Merged 2026-12-22; CI passed |
 | Phase 2.5: the story it finds by itself, and the party. 2.5a a name of your own on a part, 2.5b parts that fit every life, 2.5c looking at each photo, 2.5d stacks, 2.5e choosing what is shown, 2.5f sorting "Not sure when", 2.5g "When was this?", 2.5h "Keep playing" (Decided #30 and #31) | `main`, PR #26 to #33 (merge `0039a35`) | Merged 2026-12-22; CI passed on each. Locally: 1,026 unit tests pass, and 2,000 made-up photos were ready to watch in 53 seconds |
 | The Phase 4 plan, and 4a: Save & Share, and the keepsake folder (Decided #32) | `main`, PR #35 and #36 | Merged 2026-12-22; CI passed |
+| 4e, for the whole evening: "Once" or "About an hour" | `main`, PR #40 (merge `76d1955`) | Merged 2026-12-23; CI passed. Locally: a real hour, 58 minutes and 19 seconds, 1.67 GB, made in 177 seconds |
+| Weak spots mended, on the PC side: a stick pulled out halfway, a full disk, a drive that isn't there, many kinds of messy folders and old movies, a keepsake folder somebody else is reading, a movie whose picture ends early | `main`, PR #41 and #44 | Merged 2026-12-23; CI passed |
+| Nothing they made is lost: a change that can't be saved is tried again, and closing asks first; a double-click is one press; one line says all that couldn't be opened | `main`, PR #42 | Merged 2026-12-23; CI passed |
+| A good story for every family, tried on thousands of made-up lives; and a keepsake that says nothing of what only the box knows | `main`, PR #43 (merge `f5d57e5`) | Merged 2026-12-23; CI passed |
+| Names and pictures that can be read from the sofa: long names, capitals, other alphabets, a proper `&`, nobody in front of a photo | `main`, PR #45 | Merged 2026-12-23; CI passed. Locally: 1,146 unit tests |
 | 4b, the TV video, and 4c, leaving it alone: how long it takes, made in pieces, gone on with after a break | `main`, PR #37 and #38 (merge `4e7f142`) | Merged 2026-12-23; CI passed. Locally: 1,042 unit tests and 78 browser tests |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c are
-  merged, and 4e, for the whole evening, is built. Still to come: 4d, onto a stick, and a lighter video for older TVs
-  if they need one. Both wait for the TV test.
+- Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
+  merged. Still to come: 4d, onto a stick, and a lighter video for older TVs if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
@@ -85,10 +92,17 @@ still to come, and can happen in the app.
    each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers. Try "About an hour" on one
    of them too, for as long as you like.
 
+4. **Yes or no to the plan for Phase 3**, music and voices ([`phase-3.md`](phases/phase-3.md), a draft): it ends with four
+   questions. Also ten songs to listen to, in [`docs/music.md`](music.md).
+5. **The three looks still missing**: play [`party.html`](design/concepts/party.html),
+   [`golden-hour.html`](design/concepts/golden-hour.html) and [`postcards.html`](design/concepts/postcards.html), and say
+   which comes first, or what to change. The draft plan is [`phase-looks.md`](phases/phase-looks.md).
+
 ## The plan, in order
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
-   ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are built. 4d, onto a stick, waits for the TV test.
+   ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are merged. 4d, onto a stick, waits for the TV test.
+   Phase 3 has a draft plan, and so have the three missing looks; neither is started before the owner says yes.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
@@ -119,6 +133,10 @@ still to come, and can happen in the app.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
 - The TV video's speed (2.8 and 4b) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
   plain laptop when there is one; Phase 4's plan no longer waits for it.
+- Everything a messy folder can hold was tried with made-up files. Real OneDrive, a real virus checker, a real NAS, a stick
+  really pulled out and a disk really full were not.
+- A clock that starts on another day than 1970, 1980 or 2000 (some start in 2002, 2005 or 2008) is believed, and Live
+  Photos land as a photo and a short movie side by side (belongs to 2.4).
 - Sleep and a locked PC are only imitated in the tests of the TV video. Try both by hand: lock the PC while one is made,
   and close a laptop's lid.
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
@@ -129,6 +147,8 @@ still to come, and can happen in the app.
 - **One dev server for each copy of the repo**: Vite refuses a second one for the same folder. In a worktree, give it
   another port with `RECHERISH_PORT=5181`, which the browser tests follow too. Two browser runs at once have crashed a
   tab here (2026-12-22).
+- **Playwright takes whatever answers on its port**, also a server of another copy of the repo, and then tests that code
+  without a word (2026-12-23). With several copies at work, look first whether the port is free.
 - **To try a favorite quickly**, on the dev server: `?standins=60&movies=3&loves=soccer`, one for each part with
   `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`. Dressed:
   `&team=14532d,f4b92e&skin=8a4f2c&hair=long,dcb76c&figure=male`.

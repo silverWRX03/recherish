@@ -1,0 +1,216 @@
+# Music and voices: what was measured
+
+For the plan of Phase 3, on the night of 2026-12-23. It answers O12 (sound in a keepsake folder), and gives V5
+(evening out loudness) and "Sound" under the hard parts of [`phase-4.md`](../phases/phase-4.md) their facts. Nothing
+here is part of the app. The scripts are in [`spikes/keepsake-sound/`](../../spikes/keepsake-sound/README.md).
+
+## In short
+
+- **A keepsake folder can have music and voices with plain means:** a file beside the page for each, played by an
+  `<audio>` element of its own, its `volume` set with every picture. One press is enough for the whole evening.
+- **Web Audio is no way:** in Edge and Chrome a file beside the page gives only silence there.
+- **A page can turn sound down but never up.** A tape that is too quiet has to be made louder by FFmpeg, in the copy
+  we make of it anyway.
+- **While nobody sees the page, stop the song.** The page can't turn it down then, and it falls behind. It goes on
+  without another press.
+- **Each round begins the song again, in the quiet between two rounds.** Set back while it is heard, it clicks.
+- **In the video the loudness comes out as asked**, within 0.2 dB and a thousandth of a second, if it is given as a
+  small track of its own that is multiplied in. The obvious way, `volume` with a formula, is 11 to 43 ms late and goes
+  in steps.
+- **One number for each movie evens them out**, measured once. FFmpeg can do it, and so can 40 lines of ours.
+- **Not known:** real Safari, real speakers, and how any of it sounds. Nothing was listened to.
+
+## How it was tried
+
+Edge 159, Chrome 159, and the Firefox (155) and WebKit (26.6) that Playwright brings, all without a window. **WebKit
+on Windows only stands in for Safari, and poorly for sound:** it has no Web Audio at all, and plays sound with
+Windows' own means, not Apple's.
+
+It was night, so nothing could be heard: Edge, Chrome and Firefox were muted, WebKit's sounds peaked at -50 dB. The PC
+was busy with other work, so no speeds are given here. Gaps and places in the song were counted on the sound's own
+clock instead. All sounds were made up.
+
+## 1. A page opened from the disk
+
+| | Edge | Chrome | Firefox | WebKit on Windows |
+|---|---|---|---|---|
+| Song and voice at once, after one press | Yes | Yes | Yes | Yes |
+| A new voice 12 s later, without a press | Yes | Yes | Yes | Yes |
+| `volume` set with every picture | Taken exactly | Taken exactly | Taken exactly | Taken exactly |
+| `volume` over 1 | Refused | Refused | Refused | Refused |
+| Song against the page's clock, over 2 min | +0.2 ms a minute | +0.2 ms a minute | +5.6 ms a minute | Held up: 0.4 s behind in one run, 1.5 s in another |
+| Web Audio, the song a file beside the page | **Silence** | **Silence** | Works | There is none |
+| Web Audio, the song written into the page | Works | Works | Works | There is none |
+
+- **How smooth:** from full to a quarter in 0.4 s goes in steps of about 0.03 at 60 pictures a second. On an even, low
+  tone, where every step shows, the largest jump was 2.5 times the tone's own in Edge and Chrome, and 4 times in
+  Firefox, which drew only half as many pictures. A hard cut is about 60 times. Whether 2.5 can be heard in a real
+  song has to be listened to.
+- **Drift is no matter.** But a song that was held up, as WebKit's was in leaps of up to 0.2 s while the PC was very
+  busy, stays behind until somebody puts it right. Setting the volume doesn't seem to be what held it up: tried by hand
+  for 40 seconds at a time in quieter minutes, it kept time with it and without.
+- Edge and Chrome were muted and may have gone by the PC's clock, not a sound card's. Firefox also says only now and
+  then where the song is, up to 0.1 s off, so for it only the steady change counts.
+- **The silence** is a rule of Edge and Chrome, which they also say: every file on the disk counts as from elsewhere.
+
+**The song written into the page** (as a `data:` address, or as text made into a blob, in the page or in a script file
+beside it) takes a third more room: 4 minutes at 160 kbit/s are 4.7 MB as a file and 6.3 MB as text. Edge, Chrome and
+Firefox played all three, also through Web Audio. WebKit on Windows played none of them, while it played the file. How
+much later it starts can't be said from a busy PC. Nothing needs it, as long as `volume` is enough.
+
+**A hidden page** (another tab in front; only Edge and Chrome could be tried):
+
+- No pictures are drawn, and a timer comes once a second at best. So nothing turns the song down under a voice.
+- The song goes on, but on this busy PC it falls behind: Edge lost between nothing and 2.3 s in five tries of 5 to 60
+  s, Chrome at most 0.2 s in three. While the page was seen, neither lost anything in two minutes.
+- Stopped the moment the page is hidden, and played when it is back: both work, the second without a press.
+
+**Why the first go hung in Edge.** It wasn't Edge. The script worked out the volume from the moment that comes with
+each picture, and that moment is the picture's own: up to 14 ms *before* the moment the page had just asked for. So
+the way down began at 1.002 or 1.03 instead of 1, the browser refused it, the loop broke without a word, and the page
+waited for it for ever. Edge and Chrome did it 9 times out of 10, Firefox 5. Any volume must be held between 0 and 1,
+as `loudnessAt` already does.
+
+## 2. Beginning again
+
+What the song gave was written down number for number and looked up in the song itself. In Edge and Chrome that is
+only possible with the song written into the page.
+
+| | m4a | wav |
+|---|---|---|
+| Set back to 0 while it plays | 5 to 16 ms missing | No gap |
+| `loop`, over its own end | 19 ms of silence | 11 ms; none in Firefox |
+| Played again when it has `ended` | 19 ms; 35 in Firefox | 11 ms; 19 in Firefox |
+| Set back while stopped, then played | Sets in 5 to 8 ms late | At once |
+| Asked for 7.3217 s | Begins at 7.324 to 7.327 | Begins at 7.319 to 7.322 |
+
+- **The place is exact to about 5 ms**, far finer than an eye or ear could tell against a picture.
+- **There is a click.** Cut off in the middle of a wave, the tone jumped by 80 to 96% of its loudest at once. Turned
+  down to nothing first, set back, and turned up again over 0.25 s: 7 to 8% in Edge and Chrome and 18% in Firefox,
+  about what turning up that fast gives by itself (a fifteenth with each picture, or an eighth when only half are
+  drawn).
+- A song of 4 minutes from its file, set back from 200 s, was playing again at once in Edge and Chrome, and within 0.3
+  s in Firefox and WebKit on this busy PC.
+- **Nothing is seamless in every browser.** A song shorter than the story can't simply go round; it needs an end that
+  dies away and a new beginning.
+
+**The rest between two rounds solves it.** It lasts 7 seconds and is dark in the middle (`REST` in `rounds.ts`): the
+song dies away, is set back in the quiet, and begins with the opening. Running on instead would make every round
+different, and "About an hour" is made of one round's sound used over and over (`over_and_over` in `pressing.rs`). So
+the song's place must come from `at`, the moment in the story, never from `t`.
+
+## 3. The same in the video
+
+A story of 8 minutes with 20 voices. The song goes down to a quarter (-12 dB) in 0.4 s before each and comes up in 0.8
+s after it: 80 moments with a loudness each. The sound was put into a real video with the app's own recipe (AAC, 192
+kbit/s), read back, and held against song and list.
+
+| Way of asking | Off where level | Off on the way down or up | Late by |
+|---|---|---|---|
+| Nothing asked (what the recipe itself changes) | 0.17 dB | | |
+| `volume` with a formula, song from a wav | 2.6 dB | 3.6 dB | **43 ms** |
+| `volume` with a formula, song from an m4a | 0.2 dB | 1.2 dB | **11 ms** |
+| `volume`, in portions of a thousandth of a second (`asetnsamples=n=48`) | 0.14 dB | 0.2 dB | 0.5 ms |
+| `asendcmd`, once a picture | 0.3 dB | 1.5 dB | 17 ms |
+| `aeval`, each number by itself | 0.14 dB | 0.2 dB | 0 |
+| **A second track, 1,000 numbers a second, multiplied in (`amultiply`)** | 0.18 dB | 0.2 dB | 0 |
+| A second track, 48,000 numbers a second | 0.18 dB | 0.2 dB | 0 |
+| The numbers mixed by ourselves, FFmpeg only presses | 0.18 dB | 0.2 dB | 0 |
+
+The sound was as long as the song to the last number every time.
+
+**What each costs:**
+
+- **`volume` with a formula** works in whole portions, whose size depends on the file. That is why it is late, and why
+  it goes in steps (up to 0.16 of full at once from a wav). Finer portions cure both. But the formula has an end: 95
+  voices work, with 96 FFmpeg gives up, also when it reads the formula from a file.
+- **`asendcmd`** needs a file of orders (one for each picture on the way down or up). With a thousand orders a second
+  FFmpeg was still at it after minutes, so that was stopped.
+- **`aeval`** is exact, but works the whole formula out 48,000 times a second for each ear, and has the same end.
+- **A second track** at 1,000 a second is a file of 3.7 MB for 8 minutes, thrown away afterwards. It has no end and no
+  formula. At 48,000 it is 176 MB and no better.
+- **Mixing ourselves** is just as exact, and then cutting, fading, placing and adding up are ours to write too, which
+  FFmpeg does today (`mixed` in `pressing.rs`).
+
+**Best: the second track.** The page works out the list of moments, Rust draws the straight lines between them as
+numbers, and `mixed` gets one more input.
+
+**One trap:** FFmpeg makes one channel into two by making it 3 dB quieter. A loudness track for one ear took 3 dB off
+the whole song. It has to be written for both.
+
+**Too loud together:** a voice and a song that both peak at -1 dB make 3.5 dB more than fits. With the song at a
+quarter it fits (one number in 960,000 was over). So the dip also keeps the sound whole, as long as no two voices play
+at once.
+
+**What our FFmpeg has:** FFmpeg's own sound filters, about 125 of them. `build.sh` leaves out ways to write and to
+reach the network, not filters. The ones that matter here: `volume`, `amultiply`, `asetnsamples`, `aeval`, `asendcmd`,
+`amix`, `afade`, `adelay`, `aresample`, `pan`, `alimiter`, `ebur128`, `loudnorm`, `volumedetect`, `dynaudnorm`,
+`speechnorm`. It opens MP3, FLAC, Vorbis and Opus, but writes none of them: songs we ship go in as they are or as AAC,
+and that only when told `-f mp4`, as it doesn't know the ending `.m4a`.
+
+## 4. Evening out loudness
+
+Made-up movies of 40 seconds: something that talks in words and rests, with more or less hiss. **One number for
+each**, aiming at -20 LUFS (loudness as TV stations measure it), at most 12 dB louder, and never so loud that the peak
+passes -1 dB:
+
+| Movie | Loudness | Its number | Then | Hiss in the rests |
+|---|---|---|---|---|
+| Normal | -21.0 | +1.0 dB | -20.0 | -68 to -67 dB |
+| Loud phone | -7.1 | -12.9 dB | -20.0 | -56 to -69 dB |
+| Old tape, far too quiet | -38.9 | +12 dB (it would need 18.9) | -26.9 | -58 to -46 dB |
+| Quiet, with one bang | -32.3 | +0.9 dB | -31.5 | |
+| The same, with a limiter on the bang | -32.3 | +12 dB | -24.3 | |
+| Nobody talks, only hiss | -48.4 | +12 dB | -36.4 | -52 to -40 dB |
+| Silence | none | none | | |
+
+- **Measuring:** `ebur128` says it on FFmpeg's ordinary output (`ebur128=metadata=1,ametadata=print:file=-`), so the
+  app can read it as it runs FFmpeg now, with only errors allowed. 40 lines of our own (`measure` in `loud.mjs`) came
+  within 0.01 of it on every movie with sound. `loudnorm` was off by 0.1 to 0.5. `volumedetect` gives a plain average,
+  rests included: a tape where nobody talks for 20 seconds comes out 3.7 dB quieter than the same tape without that
+  rest, against 0.3 with `ebur128`.
+- **One bang** (a door, a clap) keeps a whole movie quiet, because its peak leaves no room. A limiter (`alimiter`)
+  held down the bang alone: it changed 0.13 of 40 seconds.
+- **Only hiss** can be told apart: its loud stretches lie 0.1 dB above its quiet ones, against 17 to 47 where somebody
+  talks. It should not be made louder.
+- **Leave alone:** tools that change the loudness all along. In 20 seconds without a word they turned the hiss up: the
+  voice stood 19.8 dB above it before, 13.5 after `loudnorm` and 11.1 after `dynaudnorm`. One number keeps the 19.8.
+  (`speechnorm` kept it here too.) Taking out hiss was not tried; it can take some of the voice with it.
+- **The whole movie or the part that plays?** Parts of 8 seconds came out within 1 dB of the whole, for a voice that
+  is even. A real tape may not be.
+
+**It can't be done by the page alone.** `volume` goes no higher than 1, and Web Audio is silent in a folder. So louder
+has to be in the file. The folder always gets a copy that FFmpeg makes (`cut` in `movies.rs`), and the number can go
+in there. In the app a movie that plays as it is has no copy: one that is too quiet would need one.
+
+**Found on the way:** a movie with one channel, as older cameras make them, comes out 3 dB quieter on each side in our
+working copies (`-ac 2`) and in the TV video (`amix`). `pan=stereo|c0=c0|c1=c0` keeps it as it was. How loud browsers
+play the original was not measured.
+
+## What this means for Phase 3
+
+1. **One `<audio>` element for each song and voice**, files beside the page, `volume` with every picture, in the app
+   and in the folder alike. No Web Audio, nothing written into the page.
+2. **One list, worked out from `at`:** what is heard, from where in its file, and how loud. The page sets `volume`
+   from it; for the video Rust writes it as a track of 1,000 numbers a second. Both hold it between 0 and 1.
+3. **The song is left alone while it plays.** It is only put right when it is far off, and best while it is quiet. No
+   nudging of its speed.
+4. **It dies away in the rest between rounds** and begins again with the opening. Ways up and down take 0.4 s or more.
+5. **Hidden page: song and story both stop.** "Keep playing" does that for the story already; "Play" lets its clock
+   run on and leaps ahead when it is seen again (`running` in `Player.tsx`; read there, not tried).
+6. **When the story waits for a home movie,** the song has to do something. Not tried; the plan must say what.
+7. **Loudness: one number for each movie, voice and song,** measured once with `ebur128`, written into the copy.
+   Louder by 12 dB at most, with a limiter for bangs, and not at all where there is only hiss. The songs we ship are
+   measured by us beforehand.
+
+## Not known yet
+
+- **Real Safari,** on a Mac: all of it. That iPhones and iPads take no notice of `volume` is said in O12, and was not
+  tried.
+- **How it sounds.** Whether the steps of a dip are heard, whether -12 dB is enough under a voice, whether +12 dB of
+  hiss disturbs, whether -20 LUFS is right on a TV. Somebody has to listen.
+- **Real speakers and sound cards.** Wireless speakers play late, a tenth of a second or more; nothing here shows it.
+- **Edge and Chrome with their sound on.** Muted, they may treat a hidden page more harshly than one that is heard.
+- **A hidden page in Firefox:** Playwright's own takes every page for seen, and there is no other on this PC.
+- **Real songs, tapes and phone movies.** Everything was made up, and the made-up voice is more even than a real one.
+- **Other and slower PCs,** and how long any of this takes.
