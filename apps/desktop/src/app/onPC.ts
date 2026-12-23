@@ -3,6 +3,7 @@
  * and trusts nothing it is told; photos and movies are read at an address of their own
  * (`src-tauri/src/files.rs`).
  */
+import type { Plays } from '@recherish/keepsake';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
 import {
@@ -100,11 +101,11 @@ export const onPC: Keeper = {
 /** Stops the keepsake being saved, and leaves nothing of it. */
 export const stopSavingOnPC = () => ask<void>('stop_saving');
 /**
- * Whether a TV video of this box was begun and not finished. With `story` (`fingerprintOf`), only if it is
- * of that very story; if not, what there is of it is let go.
+ * Whether a TV video of this box was begun and not finished, and how often it was to play. With `story`
+ * (`fingerprintOf`), only if it is of that very story; if not, what there is of it is let go.
  */
 export const unfinishedVideo = (id: string, story?: string) =>
-  ask<boolean>('unfinished_video', { id, story: story ?? null });
+  ask<Plays | null>('unfinished_video', { id, story: story ?? null });
 /** Lets go of what there is of it. */
 export const forgetVideo = (id: string) => ask<void>('forget_video', { id });
 /** They want to close although the video isn't finished. What there is of it is kept. */

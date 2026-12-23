@@ -31,6 +31,7 @@ import {
   type Size,
   unionBounds,
 } from '@recherish/engine';
+import type { Plays } from '@recherish/keepsake';
 import {
   type Asset,
   type Back,
@@ -740,11 +741,11 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Watch ------------------------------------------------------------------------------------
   const watchingNow = useRef(false);
   const saving = useSaving((s) => s.now !== null && s.now.step !== 'saved');
-  const share = useCallback((as: SavedAs) => {
+  const share = useCallback((as: SavedAs, plays?: Plays) => {
     // A note still being written goes along.
     window.dispatchEvent(new Event(SAVE_NOW));
     const now = useApp.getState().project;
-    if (now) saveKeepsake(now, as);
+    if (now) saveKeepsake(now, as, { plays });
   }, []);
   const watch = useCallback(() => {
     emptyHand();

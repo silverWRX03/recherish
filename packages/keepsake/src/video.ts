@@ -3,13 +3,19 @@
  * picture of each home movie belongs to which picture of the video. The app makes it
  * (`apps/desktop/src-tauri/src/filming.rs`).
  */
-import type { MovieWindow } from '@recherish/engine';
+import { type MovieWindow, REST_SEC, roundAt } from '@recherish/engine';
 import type { Keepsake } from '@recherish/themes';
 import type { KeepsakeFile } from './file.ts';
 import { type Beside, layOut } from './folder.ts';
 import { play } from './keepsake.ts';
 
 export const PICTURES_A_SECOND = 30;
+
+/** Told once, or round and round for about an hour, for a TV that can't repeat a video by itself. */
+export type Plays = 'once' | 'hour';
+
+/** So many pictures lie between two rounds: the same rest as when a keepsake keeps playing. */
+const REST_PICTURES = Math.round(REST_SEC * PICTURES_A_SECOND);
 
 /** One home movie's part in the story, in seconds. */
 export interface OnFilm {
@@ -28,9 +34,11 @@ export interface OnFilm {
 export interface Video {
   keepsake: KeepsakeFile;
   beside: Beside[];
-  /** Its pictures: from which, and up to which. */
+  /** The story's pictures: from which, and up to which. */
   first: number;
   pictures: number;
+  /** So many more are the rest between two rounds. Only for a video that goes round and round. */
+  rest: number;
   movies: OnFilm[];
 }
 
@@ -42,8 +50,20 @@ export function toVideo(keepsake: Keepsake): Video {
     beside,
     first: 0,
     pictures: Math.ceil(duration * PICTURES_A_SECOND),
+    rest: REST_PICTURES,
     movies: movies.map(onFilm),
   };
+}
+
+/**
+ * The moment of the story that picture `number` shows, and how far the light has gone down over it, 0..1.
+ * The story has so many `pictures`; those after it are the rest, and picture 0 follows the last of them.
+ */
+export function momentOf(pictures: number, number: number): { at: number; dark: number } {
+  const t = number / PICTURES_A_SECOND;
+  if (number < pictures) return { at: t, dark: 0 };
+  const { at, dark } = roundAt(pictures / PICTURES_A_SECOND, t);
+  return { at, dark };
 }
 
 /**

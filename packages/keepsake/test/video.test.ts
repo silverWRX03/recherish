@@ -1,10 +1,10 @@
 import { buildStory } from '@recherish/autobuilder';
-import type { MovieWindow } from '@recherish/engine';
+import { type MovieWindow, REST } from '@recherish/engine';
 import { createProject, type Project, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { play } from '../src/keepsake.ts';
-import { fingerprintOf, onFilm, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
+import { fingerprintOf, momentOf, onFilm, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
 
 const movie = (more: Partial<MovieWindow>): MovieWindow => ({
   nodeId: 'n',
@@ -57,10 +57,54 @@ describe('the TV video', () => {
     });
     const keepsake = layoutKeepsake(box, themeFor('celebration'));
     const { duration } = play(keepsake).timeline;
-    const { first, pictures } = toVideo(keepsake);
+    const { first, pictures, rest } = toVideo(keepsake);
     expect(first).toBe(0);
+    expect(rest).toBe(7 * PICTURES_A_SECOND);
     expect(pictures / PICTURES_A_SECOND).toBeGreaterThanOrEqual(duration);
     expect((pictures - 1) / PICTURES_A_SECOND).toBeLessThan(duration);
+  });
+});
+
+describe('a video that goes round and round', () => {
+  const PICTURES = 9001;
+  const { rest } = toVideo(
+    layoutKeepsake(
+      createProject({
+        projectId: '0b8f4c2e-1d3a-4e5f-9a6b-7c8d9e0f1a2b',
+        seed: 7,
+        subjects: ['Emma'],
+        occasion: 'graduation',
+        now: '2026-12-22T09:00:00.000Z',
+      }),
+      themeFor('celebration'),
+    ),
+  );
+  const resting = Array.from({ length: rest }, (_, n) => momentOf(PICTURES, PICTURES + n));
+
+  it('tells the story as one that plays once does', () => {
+    for (const n of [0, 1, 4321, PICTURES - 1]) {
+      expect(momentOf(PICTURES, n)).toEqual({ at: n / PICTURES_A_SECOND, dark: 0 });
+    }
+  });
+
+  it('rests on the last picture first, and changes places only in the dark', () => {
+    const still = resting.slice(0, REST.still * PICTURES_A_SECOND);
+    for (const { at, dark } of still) {
+      expect(at).toBeCloseTo(PICTURES / PICTURES_A_SECOND, 5);
+      expect(dark).toBe(0);
+    }
+    const jump = resting.findIndex(({ at }) => at === 0);
+    expect(resting[jump - 1]?.dark).toBe(1);
+    expect(resting[jump]?.dark).toBe(1);
+    expect(resting.slice(jump).every(({ at }) => at === 0)).toBe(true);
+  });
+
+  it('comes back to the opening so gently that nobody sees where the next round begins', () => {
+    const darks = [...resting.map(({ dark }) => dark), momentOf(PICTURES, 0).dark];
+    for (const [n, dark] of darks.slice(1).entries()) {
+      expect(Math.abs(dark - (darks[n] ?? 0))).toBeLessThan(0.05);
+    }
+    expect(darks.at(-2)).toBeLessThan(0.01);
   });
 });
 

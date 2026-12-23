@@ -18,6 +18,7 @@ mod movies;
 mod pace;
 mod pieces;
 mod places;
+mod pressing;
 mod resting;
 mod showing;
 mod window;

@@ -1,20 +1,37 @@
+import type { Plays } from '@recherish/keepsake';
+
+interface ShareCardsProps {
+  onVideo: (plays: Plays) => void;
+  onFolder: () => void;
+}
+
 /**
  * The one thing Save & Share asks: what to make of the keepsake. Two cards, each with what it is for in
- * a few words.
+ * a few words. The video plays once, unless they ask for about an hour of it: for a TV at a party.
  */
-export function ShareCards({ onVideo, onFolder }: { onVideo: () => void; onFolder: () => void }) {
+export function ShareCards({ onVideo, onFolder }: ShareCardsProps) {
   return (
     <div className="share">
-      <button type="button" className="share-card" onClick={onVideo}>
-        <svg viewBox="0 0 120 76" aria-hidden="true">
-          <rect x="17" y="7" width="86" height="52" rx="4" className="share-paper" />
-          <path d="M23 53 45 31l15 13 12-10 25 19z" className="share-tone" />
-          <circle cx="81" cy="22" r="5" className="share-tone" />
-          <path d="M44 69h32M60 59v10" />
-        </svg>
-        <span className="share-name">TV video</span>
-        <span className="share-words">Plays on a TV, phone or computer.</span>
-      </button>
+      <div className="share-card">
+        <button type="button" className="share-press" onClick={() => onVideo('once')}>
+          <svg viewBox="0 0 120 76" aria-hidden="true">
+            <rect x="17" y="7" width="86" height="52" rx="4" className="share-paper" />
+            <path d="M23 53 45 31l15 13 12-10 25 19z" className="share-tone" />
+            <circle cx="81" cy="22" r="5" className="share-tone" />
+            <path d="M44 69h32M60 59v10" />
+          </svg>
+          <span className="share-name">TV video</span>
+          <span className="share-words">Plays on a TV, phone or computer.</span>
+        </button>
+        <div className="share-plays">
+          <button type="button" className="chip" onClick={() => onVideo('once')}>
+            Once
+          </button>
+          <button type="button" className="chip" onClick={() => onVideo('hour')}>
+            About an hour
+          </button>
+        </div>
+      </div>
       <button type="button" className="share-card" onClick={onFolder}>
         <svg viewBox="0 0 120 76" aria-hidden="true">
           <path d="M22 65V19a4 4 0 0 1 4-4h20l7 8h41a4 4 0 0 1 4 4v38" />

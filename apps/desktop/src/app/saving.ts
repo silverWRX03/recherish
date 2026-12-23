@@ -5,7 +5,7 @@
  */
 
 import keepsakePage from 'virtual:keepsake-page';
-import { fingerprintOf, toFolder, toVideo } from '@recherish/keepsake';
+import { fingerprintOf, type Plays, toFolder, toVideo } from '@recherish/keepsake';
 import { type Project, together } from '@recherish/schema';
 import { SAVE_NOW } from '@recherish/table';
 import { Channel } from '@tauri-apps/api/core';
@@ -47,21 +47,27 @@ export interface Saving {
 
 interface Asking {
   now: Saving | null;
-  /** The open box has a video that was begun and not finished. */
-  unfinished: boolean;
+  /** The open box has a video that was begun and not finished, and it was to play so often. */
+  unfinished: Plays | null;
   /** Since when they are asked whether to close although the video isn't finished. */
   closing: number | null;
 }
 
-export const useSaving = create<Asking>(() => ({ now: null, unfinished: false, closing: null }));
+export const useSaving = create<Asking>(() => ({ now: null, unfinished: null, closing: null }));
 
 const set = (change: Partial<Saving>) =>
   useSaving.setState(({ now }) => (now ? { now: { ...now, ...change } } : {}));
 const letGo = () => useSaving.setState({ now: null, closing: null });
 const say = (words: string) => useApp.getState().setProblem(words);
 
-/** Asks where, and saves the keepsake there. `again`: a video goes where it was to go the last time. */
-export function saveKeepsake(project: Project, as: SavedAs, again = false): void {
+/** How often a video plays, and whether it goes where it was to go the last time. */
+interface How {
+  plays?: Plays;
+  again?: boolean;
+}
+
+/** Asks where, and saves the keepsake there. */
+export function saveKeepsake(project: Project, as: SavedAs, how: How = {}): void {
   const { now } = useSaving.getState();
   if (now && now.step !== 'saved') return;
   const boxId = project.projectId;
@@ -69,7 +75,7 @@ export function saveKeepsake(project: Project, as: SavedAs, again = false): void
     now: { as, step: 'choosing', boxId, done: 0, total: 0, minutes: null },
   });
   if (as === 'video') dontAsk();
-  const ended = save(project, as, again);
+  const ended = save(project, as, how);
   whileSaving((of) => {
     if (of && of !== boxId) return Promise.resolve();
     void stopSaving();
@@ -77,7 +83,11 @@ export function saveKeepsake(project: Project, as: SavedAs, again = false): void
   });
 }
 
-async function save(project: Project, as: SavedAs, again: boolean): Promise<void> {
+async function save(
+  project: Project,
+  as: SavedAs,
+  { plays = 'once', again = false }: How,
+): Promise<void> {
   try {
     const { keepsake } = storyOf(project);
     const { title, subjects } = project.meta;
@@ -96,13 +106,15 @@ async function save(project: Project, as: SavedAs, again: boolean): Promise<void
       set({ done: Math.max(now?.done ?? 0, told.done), total: told.total });
     });
     // A TV shows the name of a video in small letters, often cut short: "Emma", not "For Emma".
-    const name = as === 'video' ? together(subjects) : title;
+    // Told apart from the one that plays once, should both lie on the same stick.
+    const many = plays === 'hour' ? ' (about an hour)' : '';
+    const name = as === 'video' ? together(subjects) + many : title;
     const what = { id: project.projectId, name, tell };
     let saved: boolean;
     if (as === 'video') {
       const video = toVideo(keepsake);
       const story = await fingerprintOf(video);
-      saved = await ask<boolean>('make_video', { ...what, story, video, again });
+      saved = await ask<boolean>('make_video', { ...what, story, video, plays, again });
     } else {
       const page = await (await fetch(keepsakePage)).text();
       saved = await ask<boolean>('save_keepsake', { ...what, ...toFolder(keepsake, page, title) });
@@ -162,7 +174,8 @@ export function closeAllTheSame(): void {
 export function finishVideo(): void {
   window.dispatchEvent(new Event(SAVE_NOW));
   const { project } = useApp.getState();
-  if (project) saveKeepsake(project, 'video', true);
+  const plays = useSaving.getState().unfinished ?? 'once';
+  if (project) saveKeepsake(project, 'video', { plays, again: true });
 }
 
 /** They don't want it any more. */
@@ -178,7 +191,7 @@ let looking = 0;
 /** Until a box is opened again. */
 function dontAsk(): void {
   looking++;
-  useSaving.setState({ unfinished: false });
+  useSaving.setState({ unfinished: null });
 }
 
 /** Looks once, when a box is opened, whether a video of it was broken off. The box doesn't wait for it. */

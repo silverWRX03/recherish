@@ -1,3 +1,4 @@
+import type { Plays } from '@recherish/keepsake';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
 import { keptOnPC } from '../app/storage.ts';
@@ -13,7 +14,7 @@ interface TopBarProps {
   onWatch: () => void;
   canWatch: boolean;
   /** Makes the TV video, or saves the keepsake folder. In a browser there is nowhere to put either. */
-  onSave?: ((as: SavedAs) => void) | undefined;
+  onSave?: ((as: SavedAs, plays?: Plays) => void) | undefined;
   /** One is being saved now. */
   saving: boolean;
   /** Offered once there are enough photos to spell the name. */
@@ -52,9 +53,9 @@ export function TopBar(props: TopBarProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const closeShare = useCallback(() => setShareOpen(false), []);
   const { onSave } = props;
-  const saveAs = (as: SavedAs) => {
+  const saveAs = (as: SavedAs, plays?: Plays) => {
     setShareOpen(false);
-    onSave?.(as);
+    onSave?.(as, plays);
   };
 
   return (
@@ -143,7 +144,10 @@ export function TopBar(props: TopBarProps) {
               </button>
             }
           >
-            <ShareCards onVideo={() => saveAs('video')} onFolder={() => saveAs('folder')} />
+            <ShareCards
+              onVideo={(plays) => saveAs('video', plays)}
+              onFolder={() => saveAs('folder')}
+            />
           </Popover>
         ) : null}
       </nav>
