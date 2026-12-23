@@ -17,7 +17,8 @@ pub struct Loud {
     /// Its highest peak, in dB.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peak: Option<f64>,
-    /// Nobody talks in it, as far as can be told: only hiss or wind.
+    /// Nobody talks in it, as far as can be told: only hiss or wind. This is said of movies alone: what has no
+    /// picture somebody recorded on purpose, and "Love you, kid" is over in a second.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub even: bool,
     /// The second after which nothing is heard any more. None when it is heard to its very end.
@@ -33,6 +34,9 @@ const STANDS_OUT: f64 = 6.0;
 /// It is looked at ten times a second, 0.4 seconds at a time. One bang is seen four or five times, so this is
 /// about three bangs, or one word.
 const A_WORD: usize = 15;
+/// Nothing is said of what is shorter than those 0.4 seconds, 48,000 numbers a second. A silence after it makes
+/// it long enough, or a single word would count as nothing at all.
+const LONG_ENOUGH: usize = 19_200;
 /// A song has died away when it is this quiet, or so much quieter than all of it.
 const DIED_AWAY: f64 = -50.0;
 const FAR_BELOW: f64 = 30.0;
@@ -109,7 +113,8 @@ impl Ffmpeg {
             return Ok(Loud::default());
         };
         let measure = format!(
-            "-map 0:{} -af {},aresample=48000,ebur128=metadata=1:peak=true,ametadata=print:file=- -f null -",
+            "-map 0:{} -af {},aresample=48000,apad=whole_len={LONG_ENOUGH},ebur128=metadata=1:peak=true,\
+             ametadata=print:file=- -f null -",
             sound.track,
             in_both_ears(sound.channels)
         );
@@ -119,7 +124,9 @@ impl Ffmpeg {
         self.run_and_hear(how, long_work(&record), stopped, &mut |line| {
             told.hear(line);
         })?;
-        Ok(told.loud())
+        let mut loud = told.loud();
+        loud.even &= record.picture.is_some();
+        Ok(loud)
     }
 }
 

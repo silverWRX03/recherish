@@ -61,6 +61,7 @@ const FEWEST = 3;
 const A_FEW = 12;
 /** This many days without a photo are a real gap. */
 const A_GAP = 90;
+const TWO_YEARS = 730;
 /** Photos from within about two months are told by the day. */
 const BY_THE_DAY = 62;
 
@@ -91,9 +92,20 @@ export function partsFor(
       : from && bySince(dated, from.day, from.as === 'a couple', byHand);
   // When the day on the lid makes one part of them all, their own dates say more.
   if (told && (told.length > 1 || dated.length < A_FEW)) return told;
-  return dated.length >= A_FEW && daysApart(first, last) < 730
+  return dated.length >= A_FEW &&
+    (daysApart(first, last) < TWO_YEARS || staysBySeason(dated, byHand))
     ? bySeason(dated, undefined, meta, byHand)
     : byYears(dated, byHand);
+}
+
+/**
+ * Whether seasons that someone has made their own are still the way to tell it. A few photos from long ago
+ * would turn them all into one year, and the names on them would be gone.
+ */
+function staysBySeason(dated: readonly Asset[], byHand: ByHand): boolean {
+  if (![...byHand].some((key) => /^days-\d{8}-\d{8}$/.test(key))) return false;
+  const at = (share: number) => whenOf(dated[Math.floor((dated.length - 1) * share)] as Asset);
+  return daysApart(at(0.1), at(0.9)) < TWO_YEARS;
 }
 
 /**

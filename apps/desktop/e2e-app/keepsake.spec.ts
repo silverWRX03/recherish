@@ -16,9 +16,9 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page } from '@playwright/test';
-import type { MovieWindow } from '@recherish/engine';
+import type { MovieWindow, SongSheet } from '@recherish/engine';
 import { openFile } from '@recherish/keepsake/file';
-import { type Beside, toFolder } from '@recherish/keepsake/folder';
+import { type Beside, layOut } from '@recherish/keepsake/folder';
 import { type Asset, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
@@ -222,6 +222,8 @@ function heardOf(path: string) {
 }
 
 test('messages and songs go along small, and a private message stays at home', async ({ pc }) => {
+  // On a busy PC measuring waits until there is nothing else to do.
+  test.setTimeout(900_000);
   const songs = join(pc.home, '..', 'songs');
   process.env.RECHERISH_TEST_SONGS = songs;
   const app = await pc.open();
@@ -231,7 +233,8 @@ test('messages and songs go along small, and a private message stays at home', a
   await added(app);
   await pc.close();
 
-  // Two messages that are far too quiet, one of them only for the family, and a song of their own.
+  // Two messages that are far too quiet, one of a single second and one only for the family, and a song of
+  // their own.
   const { project: box, originals } = theBox(pc);
   const put = (n: number, sec: number, tone: string): Asset => {
     const id = `a${String(n).repeat(20)}`;
@@ -241,7 +244,7 @@ test('messages and songs go along small, and a private message stays at home', a
     return { id, type: 'audio', path, durationSec: sec, dateSource: 'unknown' };
   };
   const speaks = String.raw`*lt(mod(t\,1)\,0.7)`;
-  const told = put(1, 6, `0.03*sin(6283*t)${speaks}`);
+  const told = put(1, 1, `0.03*sin(6283*t)${speaks}`);
   const hidden = put(2, 5, `0.03*sin(9000*t)${speaks}`);
   const own = put(3, 20, '0.1*sin(3000*t)');
   const [one, other] = box.nodes.flatMap((n) => (n.kind === 'photo' ? [n] : []));
@@ -259,39 +262,35 @@ test('messages and songs go along small, and a private message stays at home', a
   await openBox(again, 'Emma');
   const now = () => theBox(pc).project;
   const loud = () => now().assets.filter((a) => a.loud).length;
-  await expect.poll(loud, { timeout: 90_000 }).toBe(3);
+  await expect.poll(loud, { timeout: 600_000 }).toBe(3);
   const sheet = { length: 20, lastNote: 18, doors: [0, 8], beats: [] };
-  const keepsake = {
-    ...layoutKeepsake(now(), themeFor(now().theme.themeId)),
-    songs: [
-      { ...sheet, id: 'warm/porch' },
-      { ...sheet, id: own.id, own: true as const },
-    ],
-  };
-  const { page, beside } = toFolder(keepsake, '<html><head></head><body></body></html>', 'Emma');
   const before = files(originals).map((f) => hash(join(originals, f)));
   const stick = stickIn(pc);
-  expect(await save(again, { id: box.projectId, name: 'Emma', page, beside })).toBe(true);
-
-  const media = join(stick, 'For Emma', 'media');
-  const names = files(media).filter((f) => f.endsWith('.m4a'));
-  expect(names.sort()).toEqual([`${told.id}.m4a`, 'song-1.m4a', 'song-2.m4a']);
-  expect(files(media).filter((f) => f.includes(hidden.id))).toEqual([]);
-  // Ours is the very file, and theirs a small copy of it, as loud and as long.
-  const songOf = (set: boolean) =>
-    beside.flatMap((b) => ('file' in b && (b.kind === 'song') === set ? [b.file] : []));
-  const [ours = ''] = songOf(true);
-  expect(hash(join(media, ours))).toBe(hash(porch));
-  for (const file of songOf(false)) {
-    const from = beside.find((b) => 'file' in b && b.file === file);
-    if (from?.kind !== 'sound') throw new Error('it is a sound');
-    const [is, was] = [heardOf(join(media, file)), heardOf(join(originals, from.name))];
-    expect(Math.abs(is.db - was.db - (from.louder ?? 0)), file).toBeLessThan(0.3);
+  /** The folder with this song in it, and what was asked to be put there. */
+  const saved = async (song: SongSheet, folder: string) => {
+    const keepsake = layoutKeepsake(now(), themeFor(now().theme.themeId));
+    const { beside } = layOut({ ...keepsake, songs: [song] });
+    expect(await save(again, { id: box.projectId, name: 'Emma', page: '', beside })).toBe(true);
+    const media = join(stick, folder, 'media');
+    // What was said only for the family is in no folder.
+    const names = files(media).filter((f) => !f.endsWith('.jpg'));
+    expect(names.sort()).toEqual([`${told.id}.m4a`, 'song-1.m4a']);
+    return { media, beside };
+  };
+  // Ours is the very file.
+  const { media: withOurs } = await saved({ ...sheet, id: 'warm/porch' }, 'For Emma');
+  expect(hash(join(withOurs, 'song-1.m4a'))).toBe(hash(porch));
+  // Theirs is a small copy of it, as long, and as loud as was asked. So is what they said.
+  const { media, beside } = await saved({ ...sheet, id: own.id, own: true }, 'For Emma 2');
+  const sounds = beside.flatMap((b) => (b.kind === 'sound' ? [b] : []));
+  expect(sounds).toHaveLength(2);
+  for (const { name, file, louder } of sounds) {
+    const [is, was] = [heardOf(join(media, file)), heardOf(join(originals, name))];
+    expect(Math.abs(is.db - was.db - (louder ?? 0)), file).toBeLessThan(0.3);
     expect(Math.abs(is.sec - was.sec), file).toBeLessThan(0.05);
-    expect(statSync(join(media, file)).size).toBeLessThan(
-      statSync(join(originals, from.name)).size,
-    );
-    if (from.name.startsWith(told.id)) expect(from.louder).toBeGreaterThan(8);
+    const size = (path: string) => statSync(path).size;
+    expect(size(join(media, file))).toBeLessThan(size(join(originals, name)));
+    if (name.startsWith(told.id)) expect(louder).toBeGreaterThan(8);
     const bytes = readFileSync(join(media, file)).toString('latin1').toLowerCase();
     expect(bytes.includes('recherish')).toBe(false);
   }

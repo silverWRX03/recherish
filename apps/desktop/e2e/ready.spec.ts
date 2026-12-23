@@ -368,6 +368,7 @@ test('a movie can be turned and left out too', async ({ page }) => {
   await expect(page.locator('.print-tools button')).toHaveText([
     'Turn over',
     'Rotate',
+    'Choose scene',
     'Show longer',
     'Leave out',
   ]);

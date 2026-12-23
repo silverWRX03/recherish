@@ -118,6 +118,19 @@ describe('the pictures of the strip', () => {
     }
   });
 
+  it('never end in a sliver where the movie ends', () => {
+    for (const long of [7201, 7200, 61, 11.3, 7300]) {
+      const tiles = tilesOf(part(0, long), 14, long);
+      const end = tiles.at(-1);
+      expect(end?.at).toBeLessThan(long);
+      expect((end?.left ?? 0) + (end?.width ?? 0)).toBeGreaterThanOrEqual(1 - 1e-9);
+      const seen = 1 - (end?.left ?? 0);
+      expect(seen).toBeGreaterThan((tiles[0]?.width ?? 1) * 0.49);
+    }
+    // One picture is all there is of a very short one.
+    expect(tilesOf(part(0, 0.1), 14, 0.1)).toHaveLength(1);
+  });
+
   it('are fetched once: opening up finds the ones that were there', () => {
     const [near, more] = momentsOf(part(0, 480), TAPE, 10) as [number[], number[]];
     const half = momentsOf(part(0, 240), TAPE, 10)[0] as number[];
