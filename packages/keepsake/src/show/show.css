@@ -479,7 +479,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .show-air,
-  .show-close {
+  .show-close > :not(.show-balloon-all) {
     display: none;
   }
 }
@@ -534,8 +534,11 @@
 .show-balloon-all {
   position: absolute;
   z-index: 3;
-  /* A window that is wider or higher than a TV is filled too. */
-  inset: -100%;
+  /* Three pictures wide and high, so that a window that is wider or higher than a TV is filled too. */
+  left: -1920px;
+  top: -1080px;
+  width: 5760px;
+  height: 3240px;
   visibility: hidden;
 }
 
