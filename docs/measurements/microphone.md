@@ -90,6 +90,9 @@ recorder knows when it has everything that was said before "Done", and whether s
   another rate than 48,000, the worklet is used, and now waits after "Done" for as long as it is behind.
 - **What never comes is silence,** as long as it was (`unbroken.ts`). Otherwise two words would run into one. The
   worklet can't tell exactly: of 0.36 s that were lost, it noticed 0.22.
+- **What the person is told:** from a quarter of a second missing, one line on the back once the message is kept: "A
+  moment is missing. Listen to it once." It goes when they have listened, when they say it again, or when the photo is
+  put down. Of less than that nothing is said, and none of it is kept in the box.
 - `recorder.spec.ts` holds both ways up, three times and six times. The recorder as it was fails there: the last half
   second before "Done" is missing.
 

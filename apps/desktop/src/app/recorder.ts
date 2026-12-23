@@ -353,6 +353,7 @@ function keepAwake(on: boolean): void {
 
 function letGo(): void {
   turn += 1;
+  if (microphone) missed = microphone.lost() / 1000;
   microphone?.off();
   microphone = null;
   coming = [];
@@ -439,9 +440,7 @@ function done(): Promise<Asset | null> {
 }
 
 async function finish(m: Message): Promise<Asset | null> {
-  const heard = microphone;
-  if (heard) await heard.last();
-  missed = (heard?.lost() ?? 0) / 1000;
+  if (microphone) await microphone.last();
   if (isOn()) {
     letGo();
     say('off');

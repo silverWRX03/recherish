@@ -70,6 +70,8 @@ declare global {
   interface Window {
     /** Where the counted sound is made. */
     voice: AudioContext;
+    /** The microphone the page was given last. */
+    track: MediaStreamTrack | undefined;
     /** How many numbers it has said by now. */
     counts(): number;
   }
@@ -91,7 +93,11 @@ const withCounted = (page: Page) =>
     const counts = new AudioBufferSourceNode(voice, { buffer, loop: true });
     counts.connect(heard);
     counts.start();
-    navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = heard.stream.clone();
+      window.track = stream.getAudioTracks()[0];
+      return stream;
+    };
     while (voice.currentTime === 0) await new Promise((r) => setTimeout(r, 20));
     window.voice = voice;
     window.counts = () => Math.floor(voice.currentTime * 48_000);
@@ -286,42 +292,51 @@ for (const [way, so] of WAYS) {
   });
 }
 
-test('what never comes is silence, as long as it was, and the recorder knows of it', async ({
-  page,
-}) => {
-  await ready(page);
-  await withCounted(page);
-  const { kept, away, missing } = await page.evaluate(async (box) => {
-    const { recorder, me, storage } = window.here;
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    await recorder.start(box, 'n1', me);
-    await wait(1000);
-    // The microphone itself is held up: for this while it hears nothing, and says nothing.
-    const from = performance.now();
-    await window.voice.suspend();
-    await wait(800);
-    await window.voice.resume();
-    const away = performance.now() - from;
-    await wait(1500);
-    const asset = await recorder.done();
-    const name = asset?.path.split('/').at(-1) as string;
-    const url = (await storage.sound(box, { name }, false)) as string;
-    const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
-    return { kept: [...all], away, missing: recorder.missing() };
-  }, BOX);
-  // It counted no further meanwhile, so all of it is there, with one silence in the middle.
-  const { jumps } = counted(kept);
-  const from = kept.findIndex((n) => n !== 0);
-  const begins = kept.indexOf(0, from);
-  const long = kept.slice(begins).findIndex((n) => n !== 0) / 48;
-  const at = (begins - from) / 48;
-  const what = JSON.stringify({ away, missing, jumps, at, long });
-  expect(jumps, what).toEqual([]);
-  expect(Math.abs(missing * 1000 - away), what).toBeLessThan(200);
-  expect(Math.abs(long - missing * 1000), what).toBeLessThan(5);
-  expect(Math.abs(at - 1000), what).toBeLessThan(400);
-  expect(kept.indexOf(0, begins + long * 48), what).toBe(-1);
-});
+for (const how of ['done', 'pulled out before that'])
+  test(`what never comes is silence, as long as it was, and the recorder knows of it: ${how}`, async ({
+    page,
+  }) => {
+    await ready(page);
+    await withCounted(page);
+    const { kept, away, missing } = await page.evaluate(
+      async ([box, how]) => {
+        const { recorder, me, storage } = window.here;
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        await recorder.start(box, 'n1', me);
+        await wait(1000);
+        // The microphone itself is held up: for this while it hears nothing, and says nothing.
+        const from = performance.now();
+        await window.voice.suspend();
+        await wait(800);
+        await window.voice.resume();
+        const away = performance.now() - from;
+        await wait(1500);
+        if (how !== 'done') {
+          window.track?.stop();
+          window.track?.dispatchEvent(new Event('ended'));
+          while (recorder.now().state !== 'gone') await wait(20);
+        }
+        const asset = await recorder.done();
+        const name = asset?.path.split('/').at(-1) as string;
+        const url = (await storage.sound(box, { name }, false)) as string;
+        const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
+        return { kept: [...all], away, missing: recorder.missing() };
+      },
+      [BOX, how] as const,
+    );
+    // It counted no further meanwhile, so all of it is there, with one silence in the middle.
+    const { jumps } = counted(kept);
+    const from = kept.findIndex((n) => n !== 0);
+    const begins = kept.indexOf(0, from);
+    const long = kept.slice(begins).findIndex((n) => n !== 0) / 48;
+    const at = (begins - from) / 48;
+    const what = JSON.stringify({ away, missing, jumps, at, long });
+    expect(jumps, what).toEqual([]);
+    expect(Math.abs(missing * 1000 - away), what).toBeLessThan(200);
+    expect(Math.abs(long - missing * 1000), what).toBeLessThan(5);
+    expect(Math.abs(at - 1000), what).toBeLessThan(400);
+    expect(kept.indexOf(0, begins + long * 48), what).toBe(-1);
+  });
 
 test('a track that can’t be read is listened to beside the page', async ({ page }) => {
   await ready(page);

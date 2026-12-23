@@ -12,11 +12,15 @@ test.use({
   },
 });
 
-/** `on`: the pretend one. The others: one that hears nothing, none, not allowed, and one that takes its time. */
-type Mic = 'on' | 'deaf' | 'none' | 'off' | 'slow';
+/**
+ * `on`: the pretend one. The others: one that hears nothing, none, not allowed, one that takes its time, and one
+ * that can be held up (`talkWithAGap`).
+ */
+type Mic = 'on' | 'deaf' | 'none' | 'off' | 'slow' | 'held up';
 declare global {
   interface Window {
     __mic?: Mic;
+    __voice?: AudioContext;
     __stream?: MediaStream;
   }
 }
@@ -26,6 +30,15 @@ test.beforeEach(async ({ page }) => {
     const { mediaDevices } = navigator;
     if (!mediaDevices) return;
     const real = mediaDevices.getUserMedia.bind(mediaDevices);
+    const tone = () => {
+      const voice = new AudioContext();
+      const heard = voice.createMediaStreamDestination();
+      const hum = new OscillatorNode(voice, { frequency: 200 });
+      hum.connect(heard);
+      hum.start();
+      window.__voice = voice;
+      return heard.stream;
+    };
     mediaDevices.getUserMedia = async (asked) => {
       if (window.__mic === 'none') throw new DOMException('none', 'NotFoundError');
       if (window.__mic === 'off') throw new DOMException('off', 'NotAllowedError');
@@ -33,7 +46,9 @@ test.beforeEach(async ({ page }) => {
       const heard =
         window.__mic === 'deaf'
           ? new AudioContext().createMediaStreamDestination().stream
-          : await real(asked);
+          : window.__mic === 'held up'
+            ? tone()
+            : await real(asked);
       window.__stream = heard;
       return heard;
     };
@@ -107,6 +122,19 @@ async function talk(page: Page, first = 'Leave a message', ms = 900): Promise<vo
   await expect(buttons(page)).toHaveText(['Done']);
   await page.waitForTimeout(ms);
 }
+
+/** While they talk, nothing comes from the microphone for so long. */
+async function talkWithAGap(page: Page, first: string, ms: number): Promise<void> {
+  await mic(page, 'held up');
+  await talk(page, first, 500);
+  await page.evaluate(async (ms) => {
+    await window.__voice?.suspend();
+    await new Promise((r) => setTimeout(r, ms));
+    await window.__voice?.resume();
+  }, ms);
+  await page.waitForTimeout(700);
+}
+const MISSING = 'A moment is missing. Listen to it once.';
 
 test('a message is left, heard, said again, removed, and Undo brings it back', async ({ page }) => {
   const id = await atTheBack(page);
@@ -379,6 +407,66 @@ test('when the microphone doesn’t work, one thing is said, and it goes on by i
   await expect(words(page)).toBeEmpty();
 });
 
+test('when a moment of it is missing that is said, until they have listened', async ({ page }) => {
+  const id = await atTheBack(page);
+  // Of an ordinary one nothing is said.
+  await talk(page);
+  await button(page, 'Done').click();
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect(words(page)).toBeEmpty();
+
+  await talkWithAGap(page, 'Again', 700);
+  await expect(words(page)).toHaveText('We’re listening. Take your time.');
+  await button(page, 'Done').click();
+  await expect(words(page)).toHaveText(MISSING);
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect.poll(() => kept(page, id)).toBeTruthy();
+  // Nothing about it is in the box.
+  expect(JSON.stringify(await saved(page))).not.toMatch(/missing/i);
+  // Stopped halfway they haven't listened yet.
+  await button(page, 'Listen').click();
+  await expect(buttons(page).first()).toHaveText('Stop');
+  await page.waitForTimeout(600);
+  await button(page, 'Stop').click();
+  await expect(words(page)).toHaveText(MISSING);
+  await page.waitForTimeout(600);
+  await button(page, 'Listen').click();
+  await expect(buttons(page).first()).toHaveText('Stop');
+  await expect(words(page)).toHaveText(MISSING);
+  await expect(buttons(page).first()).toHaveText('Listen', { timeout: 15_000 });
+  await expect(words(page)).toBeEmpty();
+
+  // Said again, it is about the new one, and there is nothing missing in that.
+  await talkWithAGap(page, 'Again', 700);
+  await button(page, 'Done').click();
+  await expect(words(page)).toHaveText(MISSING);
+  await mic(page, 'on');
+  await talk(page, 'Again');
+  await button(page, 'Done').click();
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect(words(page)).toBeEmpty();
+
+  // Pulled out as well: first the one, and when they listen the other.
+  await talkWithAGap(page, 'Again', 700);
+  await page.evaluate(() => {
+    for (const t of window.__stream?.getTracks() ?? []) {
+      t.stop();
+      t.dispatchEvent(new Event('ended'));
+    }
+  });
+  await expect(words(page)).toHaveText('The microphone is gone.');
+  await button(page, 'Listen').click();
+  await expect(words(page)).toHaveText(MISSING);
+  // Put down and picked up again, it isn't said any more.
+  await page.keyboard.press('Escape');
+  await expect(message(page)).toHaveCount(0);
+  await settle(page);
+  await pickUp(page, id);
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect(words(page)).toBeEmpty();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+});
+
 test('a home movie has a back too, and is quiet while it is turned over', async ({ page }) => {
   await openStandInBox(page, 8, { movies: 1 });
   const id = await plain(page, 'video');
@@ -620,6 +708,11 @@ for (const [width, height] of [
       await button(page, 'Done').click();
       await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
       await look('a message');
+      await talkWithAGap(page, 'Again', 500);
+      await button(page, 'Done').click();
+      await expect(words(page)).toHaveText(MISSING);
+      await look('a moment missing');
+      await page.screenshot({ path: test.info().outputPath(`missing-${name}.png`) });
       for (const [how, says] of [
         ['none', /No microphone/],
         ['off', /Windows has/],
