@@ -97,6 +97,7 @@ describe('theme files', () => {
       'remembrance',
       'golden-hour',
       'party',
+      'postcards',
     ]);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);
   });
@@ -131,7 +132,7 @@ describe('theme files', () => {
     expect(lookFor('anniversary').id).toBe('golden-hour');
     expect(lookFor('memorial').id).toBe('remembrance');
     expect(lookFor('retirement').id).toBe('family-table');
-    expect(lookFor('family_trip').id).toBe('family-table');
+    expect(lookFor('family_trip').id).toBe('postcards');
     expect(themeFor('no-such-look').id).toBe('family-table');
   });
 });

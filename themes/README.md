@@ -44,10 +44,11 @@ Three fields came after the first looks. A theme can leave them out, and then lo
 
 `line.json` is a sheet in the favorites' format (`favorites/README.md`), so a look with one plays as a line
 that writes their name (Decided #24). Its `theme.json` layout is still used when the photos themselves spell
-the name. Celebration has one; a favorite, when chosen, takes its place.
+the name. Celebration and Postcards have one; a favorite, when chosen, takes its place.
 
 The built-in looks: `family-table/` (the shoebox's own table), `celebration/` (a big paper page in bright
-light, and a roll of party streamer that writes the name) and `remembrance/` (the same paper as a quiet album, in soft light).
+light, and a roll of party streamer that writes the name), `remembrance/` (the same paper as a quiet album, in soft light)
+and `postcards/` (a trip on a road map, which unfolds; a small car writes the name with a marker).
 The starter set still to come is TH3 in `docs/decisions/README.md`.
 
 Rules:

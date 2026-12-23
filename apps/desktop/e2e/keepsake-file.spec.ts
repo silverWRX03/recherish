@@ -429,6 +429,43 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   expect(errors).toEqual([]);
 });
 
+test('a keepsake folder on a map unfolds from the PC itself', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'postcards');
+  expect(readFileSync(index, 'utf8').toLowerCase()).not.toContain('recherish');
+
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'map');
+  await expect(page.locator('.show-cover-words')).toBeVisible();
+  await page.keyboard.press(' ');
+  // Out of its cover, open, and with the first photos on it.
+  await expect(page.locator('.show-cover-words')).toBeHidden({ timeout: 60_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const imgs = [...document.querySelectorAll<HTMLImageElement>('.show-print img')];
+          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot({ path: info.outputPath('map.png') });
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('while developing, the app saves the same page as the built app', async ({ request }) => {
   const page = await request.get('/@keepsake-page');
   expect(page.ok()).toBe(true);

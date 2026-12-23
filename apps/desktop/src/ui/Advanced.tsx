@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keepElsewhere, whereKept } from '../app/onPC.ts';
 import { useApp } from '../app/store.ts';
 
@@ -11,10 +11,17 @@ export function Advanced() {
   const [open, setOpen] = useState(false);
   const [folder, setFolder] = useState('');
   const [choosing, setChoosing] = useState(false);
+  const kept = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) void whereKept().then(setFolder);
   }, [open]);
+
+  // In a small window the menu is longer than there is room for, and this is at its end: it would open unseen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the folder takes a line or two when it is known.
+  useLayoutEffect(() => {
+    kept.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, folder]);
 
   const change = async () => {
     setChoosing(true);
@@ -40,7 +47,7 @@ export function Advanced() {
         Advanced
       </button>
       {open ? (
-        <div className="menu-kept">
+        <div className="menu-kept" ref={kept}>
           <span className="menu-heading">Where boxes are kept</span>
           <span className="menu-path">{folder}</span>
           <button

@@ -132,7 +132,7 @@ function writeSampleNotes() {
   const loves = asked.get('loves')?.split(',') ?? [];
   if (!loves.length) return;
   commit('What they love', (draft) => {
-    draft.theme.favoriteId = loves[0] as string;
+    if (loves[0]) draft.theme.favoriteId = loves[0];
     // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&hair=long,8a4b2a&figure=male
     const [first, second] = asked.get('team')?.split(',') ?? [];
     const skin = asked.get('skin');
@@ -156,8 +156,11 @@ function writeSampleNotes() {
       };
     }
     if (loves.length < 2) return;
-    for (const c of draft.chapters)
-      c.favoriteId = loves[c.order] ?? (loves[loves.length - 1] as string);
+    // An empty one leaves that part to the look: ?loves=,soccer,
+    for (const c of draft.chapters) {
+      const own = loves[c.order] ?? loves[loves.length - 1];
+      if (own) c.favoriteId = own;
+    }
   });
 }
 

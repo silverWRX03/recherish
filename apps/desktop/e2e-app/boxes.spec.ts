@@ -199,12 +199,17 @@ test('boxes can be kept in another folder, and the first ones still open', async
   const other = join(pc.home, 'Big drive');
   mkdirSync(other, { recursive: true });
   let page = await pc.open();
+  // A small laptop's window: the menu is longer than there is room for, and what opens at its end is seen.
+  await page.setViewportSize({ width: 1008, height: 600 });
   await newBox(page, pc, 'Emma', 1);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.locator('.menu-path')).toHaveText(join(pc.home, 'Recherish'));
+  const change = page.getByRole('button', { name: 'Change' });
+  await expect(change).toBeInViewport({ ratio: 1 });
   pc.picks(other);
-  await page.getByRole('button', { name: 'Change' }).click();
+  // Not where “Advanced” was pressed a moment ago: there it would be the second half of a double-click.
+  await change.click({ position: { x: 24, y: 12 } });
   await expect(page.locator('.menu-path')).toHaveText(join(other, 'Recherish'));
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Boxes' }).click();
