@@ -8,6 +8,7 @@
 import { isLeftOut } from '@recherish/autobuilder';
 import { type Project, parseProject } from '@recherish/schema';
 import type { BoxSummary, Keeper } from './keeper.ts';
+import { leaveFilms, stillsFrom } from './stillsFromVideo.ts';
 
 const FILE = 'project.json';
 
@@ -94,6 +95,27 @@ export const inBrowser: Keeper = {
   },
   moviesSoon: () => undefined,
   sound: async (id, { name }, anyway) => (anyway ? null : inBrowser.original(id, name)),
+  strip: (id, name, { moments, sharp }, tell, stop) =>
+    stillsFrom(
+      () => inBrowser.original(id, name),
+      `${id} ${name}`,
+      moments,
+      sharp ? 720 : 160,
+      tell,
+      stop,
+    ),
+  leaveStrip: leaveFilms,
+  async sceneStill(id, name, sec) {
+    let still: string | null = null;
+    const movie = () => inBrowser.original(id, name);
+    const tell = (_: number, src: string) => {
+      still = src;
+    };
+    const key = `${id} ${name} ${sec}`;
+    await stillsFrom(movie, key, [sec], 720, tell, new AbortController().signal);
+    leaveFilms(key);
+    return still;
+  },
   makeCopiesAgain: async () => false,
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);

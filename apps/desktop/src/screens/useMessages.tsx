@@ -1,0 +1,282 @@
+/**
+ * Leaving a message on the back in the hand, and hearing it again. Whatever else they do while they talk
+ * ends the message as "Done" does; whatever they do while only getting ready is "Not now".
+ */
+import type { Asset, Node } from '@recherish/schema';
+import { Message, type MessageTrouble } from '@recherish/table';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { layMessage, messageOn, removeMessage } from '../app/backs.ts';
+import {
+  messageFromFile,
+  messagesFound,
+  openMicrophoneSettings,
+  useRecorder,
+} from '../app/recorder.ts';
+import { original } from '../app/storage.ts';
+import { useApp, whileTalking } from '../app/store.ts';
+
+export interface Messages {
+  /** For the back of this print. */
+  on(node: Node): React.ReactNode;
+  /** Every word is being kept at this moment. */
+  talking: boolean;
+  /** Ends what is going on. Resolves when what was said lies on its photo. */
+  end(): Promise<void>;
+  /** A key while a message is being left: true when it was for this, and for nothing else. */
+  key(e: KeyboardEvent): boolean;
+  /** A recording they already have, laid on a print. False when it can't be opened. */
+  lay(nodeId: string, from: File | number): Promise<boolean>;
+}
+
+/** A message being heard. */
+interface Heard {
+  nodeId: string;
+  sound: HTMLAudioElement;
+  lasts: number;
+  url: string;
+}
+
+const nameOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
+
+export function useMessages(
+  boxId: string,
+  /** The print whose back is before them. */
+  back: string | undefined,
+): Messages {
+  const commit = useApp((s) => s.commit);
+  const setProblem = useApp((s) => s.setProblem);
+  const project = useApp((s) => s.project);
+  const { state, silent, level, listen, start, done, stop } = useRecorder(boxId);
+
+  /** The back the microphone was asked for. */
+  const [onto, setOnto] = useState<string | null>(null);
+  /** What was said is on its way into the box. */
+  const [keeping, setKeeping] = useState(false);
+  const [came, setCame] = useState<'kept' | 'nothing' | 'failed' | null>(null);
+  const now = useRef({ state, onto });
+  now.current = { state, onto };
+
+  // ---- Hearing it --------------------------------------------------------------------------------
+  const [heard, setHeard] = useState<Heard | null>(null);
+  const asked = useRef(0);
+  const hush = useCallback(() => {
+    asked.current += 1;
+    setHeard(null);
+  }, []);
+  useEffect(() => {
+    if (!heard) return;
+    return () => {
+      heard.sound.pause();
+      URL.revokeObjectURL(heard.url);
+    };
+  }, [heard]);
+  const hear = useCallback(
+    async (nodeId: string, asset: Asset) => {
+      const mine = ++asked.current;
+      const failed = () => {
+        if (mine !== asked.current) return;
+        hush();
+        setProblem('That message couldn’t be played.');
+      };
+      try {
+        const url = await original(boxId, nameOf(asset));
+        if (mine !== asked.current) return URL.revokeObjectURL(url);
+        const sound = new Audio(url);
+        sound.onended = () => mine === asked.current && hush();
+        sound.onerror = failed;
+        setHeard({ nodeId, sound, lasts: asset.durationSec ?? 0, url });
+        await sound.play();
+      } catch (err) {
+        // Stopped before it had begun is no trouble.
+        if ((err as { name?: string }).name !== 'AbortError') failed();
+      }
+    },
+    [boxId, hush, setProblem],
+  );
+  const played = useMemo(() => {
+    if (!heard) return null;
+    const { sound, lasts } = heard;
+    return () => Math.min(1, sound.currentTime / (lasts || sound.duration || 1));
+  }, [heard]);
+
+  // ---- Leaving one -------------------------------------------------------------------------------
+  const putOn = useCallback(
+    (nodeId: string, asset: Asset) => {
+      const p = useApp.getState().project;
+      if (p?.projectId === boxId) commit('Leave a message', () => layMessage(p, nodeId, asset));
+    },
+    [boxId, commit],
+  );
+
+  const going = useRef<Promise<void> | null>(null);
+  const finish = useCallback((): Promise<void> => {
+    const nodeId = now.current.onto;
+    going.current ??= (async () => {
+      setKeeping(true);
+      try {
+        const asset = await done();
+        if (asset && nodeId) putOn(nodeId, asset);
+        setCame(asset ? 'kept' : 'nothing');
+      } catch (err) {
+        console.error(err);
+        setCame('failed');
+      } finally {
+        going.current = null;
+        setKeeping(false);
+      }
+    })();
+    return going.current;
+  }, [done, putOn]);
+
+  const leave = useCallback(() => {
+    stop();
+    setOnto(null);
+    setCame(null);
+  }, [stop]);
+
+  const end = useCallback(async () => {
+    hush();
+    if (now.current.state === 'recording') await finish();
+    await going.current;
+    if (now.current.onto !== null) leave();
+  }, [finish, hush, leave]);
+
+  // The microphone was pulled out, or the PC is full: what they said until then is kept.
+  const talked = useRef(false);
+  useEffect(() => {
+    if (state === 'recording') talked.current = true;
+    else if (state === 'asking') talked.current = false;
+    else if (talked.current && (state === 'gone' || state === 'full' || state === 'failed')) {
+      talked.current = false;
+      void finish();
+    }
+  }, [state, finish]);
+
+  // Another back before them, or none.
+  useEffect(() => {
+    if ((onto !== null && onto !== back) || (heard && heard.nodeId !== back)) void end();
+  }, [back, onto, heard, end]);
+  const talking = state === 'recording';
+  useEffect(() => {
+    if (!talking && !keeping) return;
+    whileTalking(finish);
+    return () => whileTalking(null);
+  }, [talking, keeping, finish]);
+  useEffect(() => stop, [stop]);
+
+  // Back from Windows' settings, or with a microphone plugged in: it is tried again by itself.
+  useEffect(() => {
+    if (state === 'not-allowed') {
+      window.addEventListener('focus', listen);
+      return () => window.removeEventListener('focus', listen);
+    }
+    if (state === 'none') {
+      navigator.mediaDevices.addEventListener('devicechange', listen);
+      return () => navigator.mediaDevices.removeEventListener('devicechange', listen);
+    }
+  }, [state, listen]);
+
+  // What was said just before the power went lies on its photo again.
+  useEffect(() => {
+    let here = true;
+    messagesFound(boxId).then(
+      (found) => {
+        if (here) for (const { nodeId, asset } of found) putOn(nodeId, asset);
+      },
+      (err) => console.error(err),
+    );
+    return () => {
+      here = false;
+    };
+  }, [boxId, putOn]);
+
+  const key = useCallback(
+    (e: KeyboardEvent): boolean => {
+      const { state, onto } = now.current;
+      // Escape is one step back: out of talking or getting ready, and only then does the photo go down.
+      if (e.key === 'Escape' && onto !== null) {
+        if (state === 'recording') void finish();
+        else if (state === 'off') return false;
+        else leave();
+        return true;
+      }
+      // A key bumped while they talk throws nothing away.
+      return state === 'recording' && !['Tab', 'Enter', ' '].includes(e.key);
+    },
+    [finish, leave],
+  );
+
+  const lay = useCallback(
+    async (nodeId: string, from: File | number) => {
+      await end();
+      try {
+        putOn(nodeId, await messageFromFile(boxId, nodeId, from));
+        return true;
+      } catch (err) {
+        console.error(err);
+        setProblem('That recording couldn’t be opened.');
+        return false;
+      }
+    },
+    [boxId, end, putOn, setProblem],
+  );
+
+  const on = (node: Node): React.ReactNode => {
+    const message = project ? messageOn(project, node.id) : undefined;
+    const here = onto === node.id;
+    const ready = () => {
+      hush();
+      setCame(null);
+      setOnto(node.id);
+      listen();
+    };
+    return (
+      <Message
+        now={!here ? 'still' : keeping ? 'keeping' : (LIVE[state] ?? 'still')}
+        has={message !== undefined}
+        trouble={here && !keeping ? troubleOf(state, came) : undefined}
+        silent={silent}
+        level={level}
+        played={heard?.nodeId === node.id ? played : null}
+        onReady={ready}
+        onStart={() => start(node.id)}
+        onDone={() => void finish()}
+        onNotNow={leave}
+        onListen={() => {
+          const was = heard;
+          if (here) leave();
+          hush();
+          if (!was && message) void hear(node.id, message);
+        }}
+        onRemove={() => {
+          void end();
+          const p = useApp.getState().project;
+          if (p) commit('Remove a message', () => removeMessage(p, node.id));
+        }}
+        onSettings={() => void openMicrophoneSettings()}
+      />
+    );
+  };
+
+  return { on, talking, key, end, lay };
+}
+
+const LIVE: Partial<Record<string, 'asking' | 'ready' | 'talking'>> = {
+  asking: 'asking',
+  hearing: 'ready',
+  recording: 'talking',
+};
+
+function troubleOf(
+  state: ReturnType<typeof useRecorder>['state'],
+  came: 'kept' | 'nothing' | 'failed' | null,
+): MessageTrouble | undefined {
+  if (state === 'none') return 'no microphone';
+  if (state === 'not-allowed') return 'not allowed';
+  if (state === 'gone' || state === 'full') return state;
+  if (came === 'failed') return 'not kept';
+  if (state === 'failed') {
+    return came === 'kept' ? 'stopped' : came === 'nothing' ? 'not kept' : 'not started';
+  }
+  return state === 'off' && came === 'nothing' ? 'nothing heard' : undefined;
+}

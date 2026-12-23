@@ -309,6 +309,36 @@
   opacity: 0;
 }
 
+/*
+ * A strip of notepaper tucked behind a print that has a message on its back, as people mark a page. It
+ * never lies on the picture. From far away it is larger, like the slips, so that it can still be read.
+ */
+.print-voice {
+  --near: clamp(1, calc(2.2 - var(--zoom, 1) * 1.9), 1.9);
+  position: absolute;
+  right: 30px;
+  top: -25px;
+  width: 62px;
+  height: 44px;
+  transform: rotate(2.5deg) scale(var(--near));
+  transform-origin: 60% 58%;
+  background: linear-gradient(178deg, #f8efd6 0%, #f1e5c4 100%);
+  box-shadow:
+    0 0 0 0.5px rgba(70, 48, 20, 0.28),
+    0.6px 1.4px 1.4px rgba(22, 12, 4, 0.34);
+  font-family: "Caveat Variable", "Segoe Print", cursive;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 26px;
+  text-align: center;
+  color: #4a4038;
+  transition: opacity 300ms ease;
+}
+/* Its message is before them now. */
+.print--turned .print-voice {
+  opacity: 0;
+}
+
 .print-photo::after {
   content: "";
   position: absolute;
@@ -346,6 +376,8 @@
 }
 
 .back-face {
+  /* A pixel of the screen on this paper, whatever the zoom, as long as the paper has room for it. */
+  --u: min(calc(1px / var(--zoom, 1)), var(--most, 2px));
   position: absolute;
   inset: 22px 26px;
   display: flex;
@@ -409,9 +441,35 @@
   justify-content: stretch;
   gap: 10px;
 }
+.back-face--narrow {
+  inset: 18px 14px;
+}
+.back-face--narrow .back-when {
+  width: 100%;
+  font-size: 16px;
+}
+/* Much wider than it is high: the date and the words on the left, the message beside them. */
+.back-face--wide {
+  inset: 10px 18px;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 20px;
+}
+.back-face--wide .back-when {
+  font-size: calc(var(--pen) * 0.86);
+}
+.back-face--wide .back-input {
+  font-size: var(--pen);
+  margin-top: 4px;
+}
+.back-face--wide .back-actions {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+}
 
 .back-input {
   flex: 1;
+  min-height: 0;
   padding: 0;
   resize: none;
   border: none;
@@ -434,24 +492,31 @@
   color: rgba(43, 36, 29, 0.38);
 }
 
+/* The message, and the tick beside it; under it when they don't fit on one line. */
 .back-actions {
+  flex: none;
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(4 * var(--u)) calc(12 * var(--u));
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   font-style: normal;
+  font-size: calc(15 * var(--u));
+  line-height: 1.3;
+  color: #4a3e33;
 }
 
-/* A box to tick: the words are shown during Watch, or stay here on the back. */
+/* A box to tick: the words and the voice are told during Watch, or stay here on the back. */
 .back-choice {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
-  margin-left: calc(-6px / var(--zoom, 1));
-  padding: calc(5px / var(--zoom, 1)) calc(8px / var(--zoom, 1));
-  border: none;
-  border-radius: calc(8px / var(--zoom, 1));
-  background: transparent;
-  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
-  font-size: calc(14px / var(--zoom, 1));
-  color: #4a3e33;
+  min-height: calc(36 * var(--u));
+  margin-inline: calc(-6 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: calc(8 * var(--u));
+  white-space: nowrap;
   cursor: pointer;
 }
 .back-choice:hover {
@@ -463,6 +528,110 @@
   margin: 0;
   accent-color: #3f7a5a;
   cursor: inherit;
+}
+.back-choice input:focus-visible {
+  outline: calc(2 * var(--u)) solid #b85d3b;
+  outline-offset: calc(2 * var(--u));
+}
+
+/* ---- A message, left and heard again ----------------------------------------------------------- */
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+}
+/* Someone is getting ready, or talking: there is nothing else to press. */
+.message--open {
+  flex: 1 0 100%;
+}
+.back-actions:has(.message--open) .back-choice {
+  display: none;
+}
+.message-line {
+  display: block;
+  width: 100%;
+  height: calc(26 * var(--u));
+  overflow: visible;
+  fill: none;
+  /* In pencil: nothing is kept yet. */
+  stroke: rgba(43, 36, 29, 0.4);
+  stroke-width: calc(1.6 * var(--u));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.message-line path {
+  vector-effect: non-scaling-stroke;
+}
+/* In ink: every word is kept. */
+.message-line--wet {
+  stroke: #2b241d;
+  stroke-width: calc(2.4 * var(--u));
+}
+.message-line--kept {
+  height: calc(16 * var(--u));
+  stroke: rgba(43, 36, 29, 0.55);
+}
+.message-line .message-line-heard {
+  stroke: #a9522f;
+  stroke-width: calc(2.4 * var(--u));
+}
+.message-words {
+  margin: 0 0 calc(4 * var(--u));
+  font-size: calc(17 * var(--u));
+}
+.message-words:empty {
+  position: absolute;
+}
+.message-presses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.message-press {
+  min-height: calc(36 * var(--u));
+  padding: calc(5 * var(--u)) calc(14 * var(--u));
+  border: calc(1 * var(--u)) solid transparent;
+  border-radius: calc(18 * var(--u));
+  background: transparent;
+  font: inherit;
+  color: #2b241d;
+  cursor: pointer;
+}
+.message-press--quiet {
+  padding-inline: calc(10 * var(--u));
+  color: #4a3e33;
+}
+.message-press--plain {
+  border-color: rgba(43, 36, 29, 0.34);
+}
+.message-press:hover {
+  background: rgba(60, 45, 30, 0.08);
+}
+.message-press--warm {
+  padding-inline: calc(24 * var(--u));
+  background: #b85d3b;
+  font-weight: 650;
+  color: #fffaf3;
+}
+.message-press--warm:hover {
+  background: #9e4c2e;
+}
+.message-press[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.message-press:focus-visible {
+  outline: calc(2 * var(--u)) solid #b85d3b;
+  outline-offset: calc(2 * var(--u));
+}
+.back-face--narrow .message-press {
+  padding-inline: calc(9 * var(--u));
+}
+.back-face--narrow .message-press--warm {
+  padding-inline: calc(18 * var(--u));
 }
 
 /*

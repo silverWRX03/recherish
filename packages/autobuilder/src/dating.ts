@@ -47,6 +47,17 @@ export function writeWhen(
  */
 export function toItsPlace(project: Project, id: string): Project {
   const node = project.nodes.find((n) => n.id === id);
+  // The date is the movie's: its other scenes go along.
+  const others = project.nodes.flatMap((n) =>
+    node?.kind === 'video' && n.kind === 'video' && n.assetId === node.assetId && n !== node
+      ? [n.id]
+      : [],
+  );
+  return [id, ...others].reduce(oneToItsPlace, project);
+}
+
+function oneToItsPlace(project: Project, id: string): Project {
+  const node = project.nodes.find((n) => n.id === id);
   if (!node || node.kind === 'note' || isLeftOut(node)) return project;
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   if (node.pinned && !assets.get(node.assetId)?.when?.days) return project;

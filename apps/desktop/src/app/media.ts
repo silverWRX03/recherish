@@ -10,7 +10,15 @@ import type { MovieFile } from '@recherish/table';
 import type { MovieCopy, PartOfMovie } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
 import { songAddress } from './songs.ts';
-import { makeCopiesAgain, movie, moviesSoon, smallCopy, sound, wholePhoto } from './storage.ts';
+import {
+  makeCopiesAgain,
+  movie,
+  moviesSoon,
+  sceneStill,
+  smallCopy,
+  sound,
+  wholePhoto,
+} from './storage.ts';
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
@@ -18,6 +26,23 @@ export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
   return 0;
 }
+
+/** A home movie's print, and the part of the movie it plays. */
+interface Scene {
+  assetId: string;
+  part: MoviePart;
+  /** Somebody chose it, so the print shows a still of its own. */
+  chosen: boolean;
+}
+
+/** One scene of one movie: two prints with the same one share what is fetched for it. */
+const keyOf = ({ assetId, part }: Scene) => `${assetId}:${part.startSec}-${part.endSec}`;
+const stillKeyOf = ({ assetId, part }: Scene) => `${assetId}@${part.startSec}`;
+const isWhole = (file: MovieCopy) => !Number.isFinite(file.endSec);
+/** Whether this is the file for a scene. The copy of a longer one is let go of on the PC, so it isn't. */
+const holds = (file: MovieCopy, part: MoviePart) =>
+  isWhole(file) ||
+  (Math.abs(file.startSec - part.startSec) < 0.002 && Math.abs(file.endSec - part.endSec) < 0.002);
 
 /** What an original is called in the box. */
 const fileOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
@@ -36,20 +61,20 @@ export class MediaCache {
   private assets = new Map<string, Asset>();
   /** Photos whose small copies are being made again. */
   private remaking = new Map<string, Promise<void>>();
-  /** Home movies that are here to play. */
-  private movies = new Map<string, MovieCopy>();
-  /** The part of each home movie that plays. */
-  private parts = new Map<string, MoviePart>();
-  private partsOf: { nodes: Project['nodes']; partSec: number } | undefined;
-  /** Movies that can't be had (the file is gone, or torn): their prints keep their stills. */
+  /** Home movies that are here to play: the movie itself, or a copy of each of its scenes. */
+  private movies = new Map<string, MovieCopy[]>();
+  /** What each home movie's print plays. */
+  private scenes = new Map<string, Scene>();
+  private scenesOf: { nodes: Project['nodes']; partSec: number } | undefined;
+  /** Scenes that can't be had (the file is gone, or torn): their prints keep their stills. */
   private missing = new Set<string>();
   /** Messages and songs that are here to play, or null for one that can't be had. */
   private sounds = new Map<string, string | null>();
-  /** Movies and sounds that didn't play, and were asked for once more. */
+  /** Scenes and sounds that didn't play, and were asked for once more. */
   private askedAgain = new Set<string>();
   /** Development only: movies held back, as a slow disk would, to test that Watch waits. */
   private heldBack = false;
-  private held = new Set<string>();
+  private held = new Map<string, Scene>();
   version = 0;
   private readonly boxId: string;
 
@@ -65,22 +90,27 @@ export class MediaCache {
   /** The box as it is now, and how long a movie plays in its look. */
   setProject(project: Project, partSec: number) {
     for (const a of project.assets) this.assets.set(a.id, a);
-    if (this.partsOf?.nodes === project.nodes && this.partsOf.partSec === partSec) return;
-    this.partsOf = { nodes: project.nodes, partSec };
-    this.parts.clear();
+    if (this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec) return;
+    this.scenesOf = { nodes: project.nodes, partSec };
+    this.scenes.clear();
     for (const n of project.nodes) {
       if (n.kind !== 'video') continue;
-      this.widen(n.assetId, moviePart(n, this.assets.get(n.assetId), partSec));
+      const part = moviePart(n, this.assets.get(n.assetId), partSec);
+      this.scenes.set(n.id, { assetId: n.assetId, part, chosen: n.videoPart !== undefined });
+    }
+    // A copy of a scene that no print shows any more is soon thrown away on the PC.
+    const all = [...this.scenes.values()];
+    for (const [assetId, files] of this.movies) {
+      const parts = all.filter((s) => s.assetId === assetId).map((s) => s.part);
+      const kept = files.filter((f) => isWhole(f) || parts.some((p) => holds(f, p)));
+      if (kept.length < files.length) this.movies.set(assetId, kept);
     }
   }
 
-  /** A movie can lie on the table twice, each with a part of its own: what is fetched has both. */
-  private widen(assetId: string, part: MoviePart) {
-    const was = this.parts.get(assetId) ?? part;
-    this.parts.set(assetId, {
-      startSec: Math.min(was.startSec, part.startSec),
-      endSec: Math.max(was.endSec, part.endSec),
-    });
+  /** What this print plays, or for a movie asked for by itself, what its first print does. */
+  private sceneOf(assetId: string, nodeId?: string): Scene | undefined {
+    const its = nodeId === undefined ? undefined : this.scenes.get(nodeId);
+    return its ?? [...this.scenes.values()].find((s) => s.assetId === assetId);
   }
 
   /** Loads the smallest copy of every photo in the background, so no print starts out blank. */
@@ -104,7 +134,13 @@ export class MediaCache {
     this.bump();
   }
 
-  srcFor = (assetId: string, longEdgePx: number): string | undefined => {
+  srcFor = (assetId: string, longEdgePx: number, nodeId?: string): string | undefined => {
+    const scene = nodeId === undefined ? undefined : this.scenes.get(nodeId);
+    if (scene?.chosen) {
+      const still = this.urls.get(stillKeyOf(scene));
+      if (still) return still;
+      void this.loadStill(scene);
+    }
     const fit = bucketFor(longEdgePx);
     // A movie's print shows its still, which comes no larger than the largest small copy.
     const want: Bucket = fit === 0 && this.assets.get(assetId)?.type === 'video' ? 1280 : fit;
@@ -122,32 +158,36 @@ export class MediaCache {
   };
 
   /** A home movie, to play: undefined while it is on its way (it is fetched now), or null when it
-   * can't be had. */
-  movieFor = (assetId: string): MovieFile | null | undefined => {
-    if (this.missing.has(assetId)) return null;
-    const file = this.movies.get(assetId);
-    const part = this.parts.get(assetId);
-    if (file && (!part || (file.startSec <= part.startSec && part.endSec <= file.endSec))) {
-      return file;
-    }
-    if (this.heldBack) this.held.add(assetId);
-    else void this.loadMovie(assetId);
+   * can't be had. Of one that lies on the table twice, `nodeId` says which print is to play. */
+  movieFor = (assetId: string, nodeId?: string): MovieFile | null | undefined => {
+    const scene = this.sceneOf(assetId, nodeId);
+    if (!scene || this.missing.has(keyOf(scene))) return null;
+    const file = this.copyOf(scene);
+    if (file) return file;
+    if (this.heldBack) this.held.set(keyOf(scene), scene);
+    else void this.loadMovie(scene);
     return undefined;
   };
+
+  private copyOf({ assetId, part }: Scene): MovieCopy | undefined {
+    return this.movies.get(assetId)?.find((f) => holds(f, part));
+  }
 
   /**
    * The window couldn't play what it was given: a PC may lack something most have. It is asked for
    * once more, and then comes as a copy that any PC plays.
    */
-  movieFailed = (assetId: string) => {
-    const file = this.movies.get(assetId);
+  movieFailed = (assetId: string, nodeId?: string) => {
+    const scene = this.sceneOf(assetId, nodeId);
+    const file = scene && this.copyOf(scene);
     if (!file) return;
     URL.revokeObjectURL(file.src);
-    this.movies.delete(assetId);
-    if (this.askedAgain.has(assetId)) this.missing.add(assetId);
+    this.movies.set(assetId, this.movies.get(assetId)?.filter((f) => f !== file) ?? []);
+    const key = keyOf(scene);
+    if (this.askedAgain.has(key)) this.missing.add(key);
     else {
-      this.askedAgain.add(assetId);
-      void this.loadMovie(assetId, true);
+      this.askedAgain.add(key);
+      void this.loadMovie(scene, true);
     }
     this.bump();
   };
@@ -193,39 +233,64 @@ export class MediaCache {
 
   /**
    * Home movies are made ready: those on the table once the box is open, and in the order of the
-   * story when it is about to be watched.
+   * story when it is about to be watched. Every scene on the table is named each time, the first ones
+   * first: the PC keeps the copies of those, and lets the others go.
    */
-  readyMovies(assetIds: Iterable<string> = this.parts.keys()) {
-    const parts = [...assetIds].map((id) => this.partOf(id)).filter((p) => p !== null);
+  readyMovies(first: Iterable<string> = []) {
+    const scenes = new Map<string, Scene>();
+    for (const nodeId of [...first, ...this.scenes.keys()]) {
+      const scene = this.scenes.get(nodeId);
+      if (scene) scenes.set(keyOf(scene), scene);
+    }
+    const parts = [...scenes.values()].map((s) => this.partOf(s)).filter((p) => p !== null);
     if (parts.length) moviesSoon(this.boxId, parts);
   }
 
-  private partOf(assetId: string): PartOfMovie | null {
+  private partOf({ assetId, part }: Scene): PartOfMovie | null {
     const asset = this.assets.get(assetId);
-    const part = this.parts.get(assetId);
-    return asset && part ? { name: fileOf(asset), ...part } : null;
+    return asset ? { name: fileOf(asset), ...part } : null;
   }
 
   /** Development only: hold movies back, or let them through (browser tests). */
   holdMovies(on: boolean) {
     this.heldBack = on;
     if (on) return;
-    for (const id of this.held) void this.loadMovie(id);
+    for (const scene of this.held.values()) void this.loadMovie(scene);
     this.held.clear();
   }
 
-  private async loadMovie(assetId: string, anyway = false) {
-    const key = `${assetId}:movie`;
+  private async loadMovie(scene: Scene, anyway = false) {
+    const { assetId } = scene;
+    const key = keyOf(scene);
     if (this.loading.has(key)) return;
     this.loading.add(key);
     try {
-      const part = this.partOf(assetId);
+      const part = this.partOf(scene);
       const file = part && (await movie(this.boxId, part, anyway));
-      if (file) this.movies.set(assetId, file);
-      else this.missing.add(assetId);
+      if (file) this.movies.set(assetId, [...(this.movies.get(assetId) ?? []), file]);
+      else this.missing.add(key);
     } catch (err) {
       console.warn('movie could not be loaded', assetId, err);
-      this.missing.add(assetId);
+      this.missing.add(key);
+    } finally {
+      this.loading.delete(key);
+      this.bump();
+    }
+  }
+
+  /** The still of a scene somebody chose. Without it the print shows the one its movie came with. */
+  private async loadStill(scene: Scene) {
+    const key = stillKeyOf(scene);
+    const asset = this.assets.get(scene.assetId);
+    if (!asset || this.loading.has(key) || this.missing.has(key)) return;
+    this.loading.add(key);
+    try {
+      const url = await sceneStill(this.boxId, fileOf(asset), scene.part.startSec);
+      if (url) this.urls.set(key, url);
+      else this.missing.add(key);
+    } catch (err) {
+      console.warn('no still of a scene', scene.assetId, err);
+      this.missing.add(key);
     } finally {
       this.loading.delete(key);
       this.bump();
@@ -294,8 +359,8 @@ export class MediaCache {
 
   dispose() {
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
-    for (const m of this.movies.values()) URL.revokeObjectURL(m.src);
     for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
+    for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);
     this.urls.clear();
     this.movies.clear();
     this.sounds.clear();

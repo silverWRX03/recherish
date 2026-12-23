@@ -72,7 +72,7 @@ export function Watch({
   const hurry = useRef<(times: number) => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
-  useEffect(() => media.readyMovies(timeline.movies.map((m) => m.assetId)), [media, timeline]);
+  useEffect(() => media.readyMovies(timeline.movies.map((m) => m.nodeId)), [media, timeline]);
 
   // In a browser, Esc gives the screen back before any key reaches the page: that means back to the
   // table too. Not when it keeps playing: it goes on in the window, and the next press fills the screen.

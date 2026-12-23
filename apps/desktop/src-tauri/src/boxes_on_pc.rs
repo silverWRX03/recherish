@@ -19,6 +19,7 @@ use crate::choosing::{Pick, pick};
 use crate::loudness::Listening;
 use crate::movies::Movies;
 use crate::places::{Places, TEST_HOME};
+use crate::strip::Strips;
 
 pub struct Boxes {
     places: Places,
@@ -174,7 +175,9 @@ pub fn throw_away(
     state: State<'_, Boxes>,
     movies: State<'_, Movies>,
     listening: State<'_, Listening>,
+    strips: State<'_, Strips>,
 ) -> Answer<()> {
+    strips.leave(id);
     let id = BoxId::parse(id)?;
     movies.leave(&state.library(), id);
     listening.leave(id);
