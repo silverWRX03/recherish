@@ -54,6 +54,7 @@ import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
+import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
@@ -72,6 +73,7 @@ import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
 import { useMessages } from './useMessages.tsx';
+import { useScenes } from './useScenes.tsx';
 import { useSorting } from './useSorting.ts';
 import { inHand, inView, lyingOn, pileUnder, samePose, toSort, wholeTable } from './views.ts';
 import { Watch } from './Watch.tsx';
@@ -139,9 +141,11 @@ export function TableScreen({ project }: { project: Project }) {
   }, [media]);
   // Home movies on the table are made ready to play: those here already, and any that are added.
   const movieCount = project.nodes.filter((n) => n.kind === 'video').length;
+  const measuredCount = project.assets.filter((a) => a.type === 'video' && a.loud).length;
   const moviePart = look.motion.moviePart;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, or they play longer.
-  useEffect(() => media.readyMovies(), [media, movieCount, moviePart]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, is found to be quiet, or they play longer.
+  useEffect(() => media.readyMovies(), [media, movieCount, measuredCount, moviePart]);
+  useLoudness(project.projectId, watching);
 
   /** Undated photos that came together, each lot with a slip of paper on it. */
   const bundles = useMemo(() => bundlesOf(project), [project]);
@@ -309,6 +313,18 @@ export function TableScreen({ project }: { project: Project }) {
   /** A message on the back that is before them. */
   const messages = useMessages(project.projectId, faceUp || watching ? undefined : [...turned][0]);
   const { talking } = messages;
+  /** The strip of the home movie that is before them. */
+  const scenes = useScenes({
+    project,
+    media,
+    inHand: faceUp && !watching ? [...turned][0] : undefined,
+    partSec: moviePart,
+    placements,
+    viewport,
+    flyTo,
+    pickUp,
+    putDown,
+  });
 
   // ---- Sorting ---------------------------------------------------------------------------------
   const sorting = useSorting({
@@ -526,10 +542,11 @@ export function TableScreen({ project }: { project: Project }) {
    */
   const handTools = useCallback(
     (node: Node): HandTool[] =>
-      talking || node.groupId === UNSURE
+      talking || scenes.open || node.groupId === UNSURE
         ? []
         : [
             ...turnTools(node),
+            ...scenes.tools(node),
             ...(isLeftOut(node) || node.kind === 'note'
               ? []
               : [
@@ -542,7 +559,7 @@ export function TableScreen({ project }: { project: Project }) {
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
-    [turnTools, setAside, commit, talking],
+    [turnTools, setAside, commit, talking, scenes.open, scenes.tools],
   );
 
   const onBackChange = useCallback(
@@ -820,7 +837,7 @@ export function TableScreen({ project }: { project: Project }) {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
-      } else if (messages.key(e)) {
+      } else if (messages.key(e) || scenes.key(e)) {
         e.preventDefault();
       } else if (onSortingKey(e)) {
         e.preventDefault();
@@ -839,6 +856,7 @@ export function TableScreen({ project }: { project: Project }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [
     messages.key,
+    scenes.key,
     watching,
     lidOpen,
     undo,
@@ -939,6 +957,7 @@ export function TableScreen({ project }: { project: Project }) {
           movieFor={media.movieFor}
           onMovieFail={media.movieFailed}
           moviePartSec={look.motion.moviePart}
+          scene={scenes.scene}
           turned={turned}
           faceUp={faceUp}
           handTools={handTools}
@@ -967,6 +986,7 @@ export function TableScreen({ project }: { project: Project }) {
       ) : (
         <Measure onSize={setViewport} />
       )}
+      {scenes.strip}
 
       <TopBar
         onBoxes={() => void closeBox()}

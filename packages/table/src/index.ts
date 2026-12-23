@@ -12,6 +12,7 @@ export {
   SAVE_NOW,
 } from './Print.tsx';
 export type { Slip } from './Slip.tsx';
+export { Strip, type StripProps } from './Strip.tsx';
 export {
   type Light,
   type Surface,

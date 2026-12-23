@@ -40,6 +40,21 @@ pub(crate) fn run(
     patience: Duration,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, Failed> {
+    let mut all = Vec::new();
+    run_and_take(program, how, patience, stopped, &mut |bit| {
+        all.extend_from_slice(bit);
+    })?;
+    Ok(all)
+}
+
+/// The same, but what it writes is taken bit by bit as it comes, and nothing of it is kept.
+pub(crate) fn run_and_take(
+    program: &Path,
+    how: impl IntoIterator<Item = OsString>,
+    patience: Duration,
+    stopped: &dyn Fn() -> bool,
+    take: &mut (dyn FnMut(&[u8]) + Send),
+) -> Result<(), Failed> {
     let mut child = Command::new(program)
         .args(how)
         // This would have it write a report into whatever folder it is in.
@@ -54,18 +69,18 @@ pub(crate) fn run(
 
     // Both are read as they come: a full pipe would hold it up for ever.
     let (out, err) = (child.stdout.take(), child.stderr.take());
-    let written = thread::spawn(move || read_all(out));
-    let complaints = thread::spawn(move || last_of(err));
-
-    let ended = wait(&mut child, patience, stopped);
-    if ended.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    let written = written.join().unwrap_or_default();
-    let complaints = complaints.join().unwrap_or_default();
+    let (ended, complaints) = thread::scope(|s| {
+        s.spawn(|| take_all(out, take));
+        let complaints = s.spawn(|| last_of(err));
+        let ended = wait(&mut child, patience, stopped);
+        if ended.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        (ended, complaints.join().unwrap_or_default())
+    });
     if ended? {
-        Ok(written)
+        Ok(())
     } else {
         Err(Failed::Refused(complaints.trim().to_owned()))
     }
@@ -171,12 +186,13 @@ fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Re
     }
 }
 
-fn read_all(from: Option<impl Read>) -> Vec<u8> {
-    let mut all = Vec::new();
+fn take_all(from: Option<impl Read>, take: &mut dyn FnMut(&[u8])) {
     if let Some(mut from) = from {
-        let _ = from.read_to_end(&mut all);
+        let mut piece = vec![0; 1 << 16];
+        while let Ok(n @ 1..) = from.read(&mut piece) {
+            take(&piece[..n]);
+        }
     }
-    all
 }
 
 /// The end of what it complained about. A badly damaged movie can make it complain for megabytes.

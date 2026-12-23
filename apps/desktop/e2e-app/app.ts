@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { type Browser, test as base, chromium, expect, type Page } from '@playwright/test';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
@@ -34,6 +34,8 @@ export interface HomePC {
   open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
+  /** The number Windows has for the program. */
+  pid(): number | undefined;
   /** Closes it, as with the window's own X. */
   close(): Promise<void>;
   /** Only presses the X. The app may have something to ask first. */
@@ -108,6 +110,7 @@ export const test = base.extend<{ pc: HomePC }>({
       },
       drops: (page, ...paths) => dropsAt(page, { x: 0, y: 0 }, ...paths),
       dropsAt,
+      pid: () => app?.pid,
       close,
       pressesX() {
         const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
@@ -147,7 +150,14 @@ export const test = base.extend<{ pc: HomePC }>({
 
     await close();
     // Windows lets go of the files a moment after the programs that used them have ended.
-    rmSync(kept, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    const tidy = () =>
+      rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+    try {
+      tidy();
+    } catch {
+      endEdge(kept);
+      tidy();
+    }
   },
 });
 
@@ -157,6 +167,18 @@ function end(pid: number, ...how: string[]): void {
   } catch {
     // It has ended already.
   }
+}
+
+/** On a full PC Edge takes a minute and more to end once the app has. Only the one with its things in here. */
+function endEdge(folder: string): void {
+  const theirs = `$_.CommandLine -like '*${basename(folder)}*'`;
+  const all = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"`;
+  const end = 'Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue';
+  const how = `${all} | Where-Object { ${theirs} } | ForEach-Object { ${end} }`;
+  execFileSync('powershell', ['-NoProfile', '-Command', how], {
+    windowsHide: true,
+    stdio: 'ignore',
+  });
 }
 
 async function attach(port: number, app: ChildProcess): Promise<Browser> {

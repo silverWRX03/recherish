@@ -5,7 +5,7 @@
  */
 import type { Plays } from '@recherish/keepsake';
 import type { Asset } from '@recherish/schema';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
 import {
   type FoundMessage,
@@ -37,7 +37,10 @@ const inThousandths = (part: PartOfMovie) => ({
   name: part.name,
   from: Math.floor(part.startSec * 1000),
   to: Math.ceil(part.endSec * 1000),
+  louder: part.louder,
 });
+
+type ToPlay = { kind: 'original' | 'small'; name: string };
 
 export const onPC: Keeper = {
   async list() {
@@ -74,7 +77,6 @@ export const onPC: Keeper = {
   },
   async movie(id, part, anyway) {
     const shown = inThousandths(part);
-    type ToPlay = { kind: 'original' | 'small'; name: string };
     const file = await ask<ToPlay | null>('movie_to_play', { id, shown, anyway });
     if (!file) return null;
     // Made again under the same name, it is another movie to Edge only at another address.
@@ -84,6 +86,29 @@ export const onPC: Keeper = {
   },
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
+  },
+  strip(id, name, { moments, sharp }, tell, stop) {
+    const wanted = { moments: moments.map((sec) => Math.round(sec * 1000)), sharp };
+    return new Promise((resolve, reject) => {
+      const told = new Channel<{ at: number; name: string } | null>((still) => {
+        if (!still) resolve();
+        else if (!stop.aborted) tell(still.at / 1000, address(id, 'small', still.name));
+      });
+      ask('strip', { id, asset: name, wanted, tell: told }).catch(reject);
+    });
+  },
+  async sceneStill(id, name, sec) {
+    const still = await ask<string | null>('scene_still', {
+      id,
+      asset: name,
+      at: Math.floor(sec * 1000),
+    });
+    return still && address(id, 'small', still);
+  },
+  leaveStrip: () => void ask('strip_left').catch(() => undefined),
+  async sound(id, shown, anyway) {
+    const file = await ask<ToPlay | null>('sound_to_play', { id, shown, anyway });
+    return file && `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
   },
   async makeCopiesAgain(id, name) {
     try {
@@ -110,12 +135,6 @@ export const onPC: Keeper = {
   messagesFound: async (id) => (await ask<FoundMessage[] | null>('messages_found', { id })) ?? [],
   bringSound: (id, held, nodeId) =>
     ask<Asset>('sound_from_file', { id, held, nodeId: nodeId ?? null }),
-  async sound(id, { name }, anyway) {
-    if (anyway) return null;
-    type ToPlay = { kind: 'original' | 'small'; name: string };
-    const file = await ask<ToPlay | null>('sound_to_play', { id, name });
-    return file && address(id, file.kind, file.name);
-  },
   closed: (id) => ask('box_closed', { id }),
 };
 

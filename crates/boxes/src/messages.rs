@@ -16,7 +16,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::os::windows::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -54,13 +54,59 @@ pub fn is_sound(ending: &str) -> bool {
     SOUNDS.contains(&ending)
 }
 
-/// The messages the page has heard of since the app was started, by their files' names. Only those can have
-/// been taken away again. Whoever brings a sound into a box or takes one out holds it meanwhile, or one that is
-/// dropped in again could go with the ones that nobody needs.
-pub(crate) type Told = Arc<Mutex<HashSet<String>>>;
+/// What is known of the sounds in the boxes since the app was started.
+#[derive(Default)]
+pub(crate) struct Known {
+    /// The messages the page has heard of, by their files' names. Only those can have been taken away again.
+    pub(crate) told: HashSet<String>,
+    /// Files on their way into the bin. Windows may ask before it takes one, and for as long as that takes, only
+    /// the very same sound has to wait before it comes into the box again ([`Sounds::once_gone`]).
+    leaving: HashSet<PathBuf>,
+}
 
-pub(crate) fn lock(told: &Told) -> MutexGuard<'_, HashSet<String>> {
-    told.lock().unwrap_or_else(PoisonError::into_inner)
+#[derive(Default)]
+pub(crate) struct Sounds {
+    known: Mutex<Known>,
+    gone: Condvar,
+}
+
+impl Sounds {
+    /// Held only for a moment: whoever says something in any box needs it at the end.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Known> {
+        self.known.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Before a sound is laid at `place`: waits if the one that lies there is just being taken away.
+    pub(crate) fn once_gone(&self, place: &Path) -> MutexGuard<'_, Known> {
+        let still = |known: &mut Known| known.leaving.contains(place);
+        self.gone
+            .wait_while(self.lock(), still)
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// These go into the bin now. Each of them is at rest again when it is let go of.
+    pub(crate) fn leave(&self, known: &mut Known, files: Vec<PathBuf>) -> Vec<Leaving<'_>> {
+        let mut leaving = Vec::new();
+        for file in files {
+            if known.leaving.insert(file.clone()) {
+                leaving.push(Leaving { sounds: self, file });
+            }
+        }
+        leaving
+    }
+}
+
+/// A file on its way into the bin.
+pub(crate) struct Leaving<'a> {
+    sounds: &'a Sounds,
+    pub(crate) file: PathBuf,
+}
+
+impl Drop for Leaving<'_> {
+    fn drop(&mut self) {
+        self.sounds.lock().leaving.remove(&self.file);
+        self.sounds.gone.notify_all();
+    }
 }
 
 /// On which photo a message lies.
@@ -111,12 +157,17 @@ pub struct Recording {
     file: File,
     /// How much of the sound is on the disk, in bytes.
     said: u32,
-    told: Told,
+    sounds: Arc<Sounds>,
 }
 
 impl Recording {
     /// `home` is the box's folder.
-    pub(crate) fn begin(disk: &Disk, home: &Path, note: &Note, told: Told) -> Result<Self> {
+    pub(crate) fn begin(
+        disk: &Disk,
+        home: &Path,
+        note: &Note,
+        sounds: Arc<Sounds>,
+    ) -> Result<Self> {
         let path = make_folder(home)?.join(format!("{}.wav", Uuid::new_v4()));
         let text = serde_json::to_vec(note).map_err(io::Error::other);
         text.and_then(|text| disk.write_whole(&note_of(&path), &text))
@@ -141,7 +192,7 @@ impl Recording {
             path,
             file,
             said: 0,
-            told,
+            sounds,
         })
     }
 
@@ -177,10 +228,11 @@ impl Recording {
 
     /// They are done: what was said is an original of the box from now on. None when nothing was.
     pub fn finish(self) -> Result<Option<Message>> {
-        let mut told = lock(&self.told);
-        let said = finish(&self.disk, &self.home, &self.path, self.file, self.said)?;
+        let (sounds, path) = (&self.sounds, &self.path);
+        let said = finish(&self.disk, &self.home, path, self.file, self.said, sounds)?;
         if let Some(said) = &said {
-            told.insert(said.original.file_name.clone());
+            let name = said.original.file_name.clone();
+            sounds.lock().told.insert(name);
         }
         Ok(said)
     }
@@ -193,7 +245,14 @@ impl Recording {
 }
 
 /// Gives a recording its name. Stopped anywhere in between, [`found`] does it again and comes out the same.
-fn finish(disk: &Disk, home: &Path, path: &Path, file: File, said: u32) -> Result<Option<Message>> {
+fn finish(
+    disk: &Disk,
+    home: &Path,
+    path: &Path,
+    file: File,
+    said: u32,
+    sounds: &Sounds,
+) -> Result<Option<Message>> {
     if said == 0 {
         drop(file);
         forget(path);
@@ -206,6 +265,7 @@ fn finish(disk: &Disk, home: &Path, path: &Path, file: File, said: u32) -> Resul
     let name = name_for(&content_hash, "wav");
     let place = originals::make_folder(home)?.join(&name);
     let laid = note_of(&path.with_file_name(&name));
+    let at_rest = sounds.once_gone(&place);
     // The note goes first: without it nobody would know on which photo the voice belongs.
     match disk.swap_in(&note_of(path), &laid) {
         Err(e) if e.kind() == io::ErrorKind::NotFound && is_real_file(&laid) => {}
@@ -218,6 +278,7 @@ fn finish(disk: &Disk, home: &Path, path: &Path, file: File, said: u32) -> Resul
         }
         done => done.map(|()| false).doing(DOING)?,
     };
+    drop(at_rest);
     if !is_real_file(&place) {
         return Err(Error::Link);
     }
@@ -275,11 +336,10 @@ fn kept_of(file: &File) -> io::Result<u32> {
 /// The messages that no save of the box holds yet, `text` being the box as it is on the disk: the ones a power cut
 /// broke off, which are finished here, and the ones that were finished just before it. Asked again, it says the
 /// same until the box is saved with them.
-pub(crate) fn found(disk: &Disk, home: &Path, text: &str, told: &Told) -> Result<Vec<Message>> {
+pub(crate) fn found(disk: &Disk, home: &Path, text: &str, sounds: &Sounds) -> Result<Vec<Message>> {
     let Some(folder) = folder_of(home) else {
         return Ok(Vec::new());
     };
-    let mut told = lock(told);
     for name in names_in(&folder) {
         let path = folder.join(&name);
         if name.ends_with(&format!(".{NOTE}.{NEW}")) {
@@ -295,7 +355,7 @@ pub(crate) fn found(disk: &Disk, home: &Path, text: &str, told: &Told) -> Result
             if let Ok(file) = opened
                 && let Ok(said) = kept_of(&file)
             {
-                let _ = finish(disk, home, &path, file, said);
+                let _ = finish(disk, home, &path, file, said, sounds);
             }
         }
     }
@@ -328,7 +388,7 @@ pub(crate) fn found(disk: &Disk, home: &Path, text: &str, told: &Told) -> Result
         let (Ok(note), Ok(original)) = (read_note(&path), read) else {
             continue;
         };
-        told.insert(of.to_owned());
+        sounds.lock().told.insert(of.to_owned());
         found.push(Message { note, original });
     }
     clear_folder(home);

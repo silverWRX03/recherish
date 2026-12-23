@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use common::ours;
+use recherish_ffmpeg::Sounding;
 
 mod common;
 
@@ -31,7 +32,9 @@ fn how_long_a_copy_takes() {
         let mb = |path: &PathBuf| std::fs::metadata(path).unwrap().len() as f64 / 1e6;
         let copied = |part: Option<&Range<f64>>| {
             let start = Instant::now();
-            ffmpeg.copy(&movie, part, &to, &|| false).unwrap();
+            ffmpeg
+                .copy(&movie, part, Sounding::AsItIs, &to, &|| false)
+                .unwrap();
             let size = mb(&to);
             std::fs::remove_file(&to).unwrap();
             (start.elapsed().as_secs_f64(), size)

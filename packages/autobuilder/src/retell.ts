@@ -9,7 +9,7 @@ import { choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
 import { under } from './stacks.ts';
-import { writtenAgain } from './words.ts';
+import { saysHowOld, writtenAgain } from './words.ts';
 
 const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
   playful: { hold: 3.2, transition: 1.7, rate: 0.18 },
@@ -127,12 +127,20 @@ function withDates(
     const when = asset && takenAt(asset);
     return asset && when && belongs(chapter, when, meta) ? [asset] : [];
   });
-  if (!own.length) return chapter;
-  const next = { ...chapter, ...span(own) };
-  if (!chapter.subtitle) return next;
   const { birthday } = meta;
+  const { subtitle: words, startDate, endDate } = chapter;
+  if (!own.length) {
+    // Only prints from other times are left in it. It keeps its words, but for an age that nobody can
+    // count any more.
+    if (!words || birthday || !startDate || !endDate || !saysHowOld(words)) return chapter;
+    const days = [startDate, endDate];
+    const subtitle = writtenAgain(words, { days, ages: undefined, oldest: 0, birthday });
+    return { ...chapter, subtitle };
+  }
+  const next = { ...chapter, ...span(own) };
+  if (!words) return next;
   // Ours to keep right, unless someone wrote other words there.
-  const subtitle = writtenAgain(chapter.subtitle, {
+  const subtitle = writtenAgain(words, {
     days: daysLived(own, meta),
     ages: birthday ? agesIn(chapter) : undefined,
     oldest: birthday ? Math.max(...own.map((a) => livedAt(meta, birthday, whenOf(a)))) : 0,

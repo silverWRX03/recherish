@@ -104,7 +104,7 @@ test('tapes, camcorders and discs are added with a still, and play', async ({ pc
     const now = await playsOnTheTable(page, i);
     expect(now?.size[0]).toBeGreaterThan(0);
     const phone = by('.mp4')?.path.endsWith(now?.from ?? '-');
-    if (!phone) expect(now?.from).toMatch(/^a[0-9a-f]{20}-part-1000-\d+\.mp4$/);
+    if (!phone) expect(now?.from).toMatch(/^a[0-9a-f]{20}-part-1000-\d+-0\.mp4$/);
   }
   // Only what the window can't play is copied, and nothing is left half made.
   const cache = cacheOf(pc.home, 'Emma');
