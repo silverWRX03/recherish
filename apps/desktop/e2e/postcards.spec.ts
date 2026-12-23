@@ -126,10 +126,8 @@ test('the same moment is the same picture, and a held one stands still', async (
   await openTrip(page, 20);
   const duration = await watchDuration(page);
   const { chapters } = await plan(page);
-  // The buttons are gone once the mouse has been still for a while.
-  await page.mouse.move(5, 5);
-  await expect(page.locator('.player-chrome--on')).toHaveCount(0, { timeout: 20_000 });
-  await page.waitForTimeout(600);
+  // Held at a moment the player shows its buttons, which come up softly over the picture.
+  await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important }' });
   for (const t of [1, 5.2, (chapters[0] as number) + 1.2, duration - 0.5]) {
     await seek(page, t);
     await drawn(page);
