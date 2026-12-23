@@ -2,6 +2,7 @@ import {
   fromPicture,
   type Lens,
   lensFor,
+  type Moved,
   type MovieState,
   moviePart,
   type NodeState,
@@ -11,13 +12,14 @@ import {
   type Size,
   toPicture,
 } from '@recherish/engine';
-import type { Back, Node, Pose, Project } from '@recherish/schema';
+import type { Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { knownDate } from './days.ts';
 import { grainTexture } from './grain.ts';
 import {
   type Arrival,
+  type BackChange,
   type MovieFile,
   type OnMovieElement,
   Print,
@@ -95,9 +97,9 @@ export interface TableProps {
   onMovieElement?: OnMovieElement;
   /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
   moviePartSec?: number;
-  /** Prints picked up by hand: a photo turned over to its back, or a movie playing. */
+  /** Prints picked up by hand: turned over to their back, or face up, where a movie plays. */
   turned?: ReadonlySet<string>;
-  /** The picked-up photo shows its picture, not its back. */
+  /** The picked-up print shows its picture, not its back. */
   faceUp?: boolean;
   /** What can be done with a picked-up print: a few plain words under it. */
   handTools?: (node: Node) => readonly HandTool[];
@@ -125,7 +127,9 @@ export interface TableProps {
   /** World-space movement of a print being dragged. `done` on release. */
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean, hand?: Hand) => void;
   onToggleTurn?: (nodeId: string) => void;
-  onBackChange?: (nodeId: string, back: Back) => void;
+  onBackChange?: (nodeId: string, change: BackChange) => void;
+  /** What lies under the words on the back in the hand: a message, and leaving one. */
+  message?: (node: Node) => React.ReactNode;
   /** "When was this?", answered on the back of a photo. */
   onWhen?: (nodeId: string, words: string) => void;
   /** While photos are sorted: Enter on the date is the end of this one. */
@@ -163,6 +167,18 @@ export function screenToWorld(
 ): { x: number; y: number } {
   const lens = lensOf(zoom, viewport, stage);
   return fromPicture(camera, zoom, lens, sx - viewport.width / 2, sy - viewport.height / 2);
+}
+
+/** Where a print on the move is at this moment. */
+function movedBy(p: Placement, m: Moved): Placement {
+  const { x, y, scale, rotationDeg } = p;
+  return {
+    ...p,
+    x: x + m.x,
+    y: y + m.y,
+    scale: scale * m.scale,
+    rotationDeg: rotationDeg + m.turn,
+  };
 }
 
 /** The middle of a print's lower edge, on the table. */
@@ -248,7 +264,8 @@ export function Table(props: TableProps) {
     if (n.kind !== 'video') return undefined;
     const want = props.frameMovies?.[n.id];
     // Only a movie about to play is fetched; the rest show their still.
-    if (!want && !(mode === 'edit' && pickedUp)) return undefined;
+    // Turned over, it is quiet: someone may be talking.
+    if (!want && !(mode === 'edit' && pickedUp && props.faceUp)) return undefined;
     // With nowhere to find movies, a movie print is only its still.
     const file = props.movieFor ? props.movieFor(n.assetId) : null;
     if (file === null) return undefined;
@@ -283,7 +300,7 @@ export function Table(props: TableProps) {
   const visible = project.nodes.filter((n) => {
     // On its way to a pile out of sight, a print is still seen to go.
     if (glideIds?.has(n.id) || carried?.has(n.id)) return placements.has(n.id);
-    if (buried.has(n.id) && !above?.has(n.id)) return false;
+    if (buried.has(n.id) && !above?.has(n.id) && !frameNodes?.[n.id]?.moved) return false;
     const b = bounds.get(n.id);
     return (
       b && b.maxX >= view.minX && b.minX <= view.maxX && b.maxY >= view.minY && b.minY <= view.maxY
@@ -763,11 +780,15 @@ export function Table(props: TableProps) {
               />
             ) : null}
             {visible.map((n) => {
-              const p = placements.get(n.id) as Placement;
+              const laid = placements.get(n.id) as Placement;
               const state = frameNodes?.[n.id];
+              const { moved } = state ?? {};
+              const p = moved ? movedBy(laid, moved) : laid;
               const turnedByHand = props.turned?.has(n.id) ?? false;
               const near = tilt > 0.01 ? toPicture(camera, zoom, lens, p.x, p.y).scale : 1;
               const onScreen = PRINT_LONG_EDGE * p.scale * zoom * near * dpr;
+              // One of the birthdays, not in sight yet: from close by it is about to be, so it is fetched.
+              if (moved && moved.shown <= 0 && onScreen < 300) return null;
               const asset = n.kind === 'note' ? undefined : assetInfo.get(n.assetId);
               const chapter =
                 n.kind === 'note' && n.chapterId ? chapterInfo.get(n.chapterId) : undefined;
@@ -780,21 +801,21 @@ export function Table(props: TableProps) {
                   title={chapter?.title}
                   subtitle={chapter?.subtitle}
                   lift={state?.lift ?? (turnedByHand ? 1 : lifted(n.id))}
-                  // A home movie picked up stays face up and plays.
-                  flip={
-                    state?.flip ?? (turnedByHand && n.kind === 'photo' && !props.faceUp ? 1 : 0)
-                  }
+                  shown={moved?.shown}
+                  flip={state?.flip ?? (turnedByHand && !props.faceUp ? 1 : 0)}
                   animate={editing}
                   editable={editing}
                   dragging={props.draggingId === n.id}
                   gliding={glideIds?.has(n.id) ?? false}
                   carried={carried?.has(n.id) ?? false}
-                  above={above?.has(n.id) ?? false}
+                  // The birthdays are one pile, whichever of them is lifted.
+                  above={moved !== undefined || (above?.has(n.id) ?? false)}
                   taking={props.takerId === n.id}
                   arrival={props.arrivals?.get(n.id)}
                   movie={movieOf(n, turnedByHand)}
                   naming={props.namingId === n.id}
                   onBackChange={props.onBackChange}
+                  message={turnedByHand && !props.faceUp ? props.message?.(n) : undefined}
                   when={asset?.when?.words}
                   known={turnedByHand && asset ? knownDate(asset) : undefined}
                   onWhen={props.onWhen}

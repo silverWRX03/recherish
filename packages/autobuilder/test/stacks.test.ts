@@ -335,6 +335,34 @@ describe('moving a stack', () => {
     expect([at(q, a).back?.note, at(q, b).back?.note]).toEqual([back.note, own.note]);
   });
 
+  it('a message without a word goes along to the one put on top, and is never thrown over another', () => {
+    const says = (p: Project, on: Asset, id: string): Project => ({
+      ...p,
+      assets: [
+        ...p.assets,
+        {
+          id,
+          type: 'audio',
+          path: `media/originals/${id}.wav`,
+          durationSec: 4,
+          dateSource: 'unknown',
+        },
+      ],
+      nodes: p.nodes.map((n) =>
+        n.id === nodeId(on) ? ({ ...n, back: { voiceAssetId: id, inStory: true } } as Node) : n,
+      ),
+    });
+    const one = says(retell(stacked), a, 'v1');
+    const p = putOnTop(one, nodeId(b));
+    expect(at(p, b).back).toEqual({ voiceAssetId: 'v1', inStory: true });
+    expect(at(p, a).back).toBeUndefined();
+    expect(stopsAt(p)).toContain(nodeId(b));
+    expect(() => assertProject(p)).not.toThrow();
+
+    const q = putOnTop(says(one, b, 'v2'), nodeId(b));
+    expect([a, b].map((x) => at(q, x).back?.voiceAssetId)).toEqual(['v1', 'v2']);
+  });
+
   it('the one on top taken out leaves the next one on top', () => {
     const { groupId } = at(stacked, a);
     const there = { x: 900, y: 900, scale: 1, rotationDeg: 0 };
@@ -350,5 +378,31 @@ describe('moving a stack', () => {
     expect(stopsAt(p)).not.toContain(nodeId(low));
     expect(newStacks(p, p.assets).size).toBe(0);
     expect(() => assertProject(p)).not.toThrow();
+  });
+});
+
+describe('a copy with no date', () => {
+  const dated = ['a', 'b', 'c'].map((x, i) => shot(x, `1${i}:00:00`, { mark: mark(i * 12) }));
+  const [a] = dated as [Asset];
+  const copy = photo('copy', { mark: mark(0) });
+  const later = shot('later', '16:00:00', { mark: mark(3, OTHER) });
+  const base = buildStory(table([...dated, copy]));
+  const at = (p: Project, x: Asset) => p.nodes.find((n) => n.id === nodeId(x)) as Print;
+  const withLater = (p: Project) => buildStory({ ...p, assets: [...p.assets, later] });
+  const told = (p: Project) => p.chapters.some((c) => c.groupId === at(p, copy).groupId);
+
+  it('lies under the one that has one', () => {
+    expect(under(at(base, copy))).toBe(nodeId(a));
+  });
+
+  it('put on top of its stack, it is still in the story when more photos come in', () => {
+    const p = withLater(putOnTop(base, nodeId(copy)));
+    expect(told(p)).toBe(true);
+    expect(under(at(p, a))).toBe(nodeId(copy));
+  });
+
+  it('left there when the one on top is taken out, it is still in the story too', () => {
+    const there = { x: 900, y: 900, scale: 1, rotationDeg: 0 };
+    expect(told(withLater(takeOut(base, nodeId(a), at(base, a).groupId, there)))).toBe(true);
   });
 });

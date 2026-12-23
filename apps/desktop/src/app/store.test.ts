@@ -210,3 +210,37 @@ it('writes nothing back into a box that was thrown away', async () => {
   await pass(60_000);
   expect(asked).toEqual(['save failed', 'throw_away']);
 });
+
+it('someone still talking is heard out before the box closes, the window closes, or Undo', async () => {
+  const { useApp, rename } = await boxOpen();
+  const { whileTalking } = await import('./store.ts');
+  /** As "Done" does: what they said is in the box a moment later. */
+  const talk = () =>
+    whileTalking(async () => {
+      await new Promise((r) => setTimeout(r, 120));
+      rename('What they said');
+      whileTalking(null);
+    });
+
+  rename('Before');
+  talk();
+  useApp.getState().undo();
+  await pass(200);
+  expect(useApp.getState().project?.meta.title).toBe('What they said');
+  // Nobody is talking now, and Undo is itself again.
+  useApp.getState().undo();
+  expect(useApp.getState().project?.meta.title).toBe('Before');
+
+  talk();
+  void closes();
+  await pass(1000);
+  expect(onDisk).toBe('What they said');
+
+  useApp.getState().undo();
+  talk();
+  const closed = useApp.getState().closeBox();
+  await pass(1000);
+  await closed;
+  expect(onDisk).toBe('What they said');
+  expect(useApp.getState().screen).toBe('boxes');
+});

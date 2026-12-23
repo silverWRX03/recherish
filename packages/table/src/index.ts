@@ -1,6 +1,8 @@
 export { grainTexture } from './grain.ts';
+export { Message, type MessageProps, type MessageTrouble } from './Message.tsx';
 export {
   type Arrival,
+  type BackChange,
   type MovieFile,
   type OnMovieElement,
   Print,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flipAt, holdToRead, lettersIn, readingSec } from '../src/index.ts';
+import { flipAt, holdToRead, lettersIn, readingSec, tell } from '../src/index.ts';
 
 const LETTER = `Dear Emma,\n\n${'We drove all night to get there, and you slept the whole way. '.repeat(30)}`;
 
@@ -53,5 +53,46 @@ describe('the turn-over', () => {
 
   it('is nothing in a hold of no length', () => {
     expect(flipAt(0, 0)).toBe(0);
+  });
+});
+
+describe('what is told on a print', () => {
+  const NOTE = 'We drove all night to get there.';
+
+  it('is what it was, for a movie alone or words alone', () => {
+    expect(tell(0, 0, '')).toEqual({ lasts: 0 });
+    expect(tell(8, 0, '')).toEqual({ lasts: 8 });
+    expect(tell(8, 0, '  ')).toEqual({ lasts: 8 });
+    expect(tell(0, 0, NOTE)).toEqual({ lasts: holdToRead(NOTE), turns: 0 });
+  });
+
+  it('leaves a voice time to begin and to end, face up', () => {
+    const photo = tell(0, 30, '');
+    expect(photo.lasts).toBeCloseTo(31.8);
+    expect(photo).toEqual({ lasts: photo.lasts, message: 0.9 });
+    expect(tell(8, 30, '')).toEqual({ lasts: 39.8, movie: 0, message: 8.9 });
+  });
+
+  it('turns to the words when all has been heard, and leaves them as long as they take to read', () => {
+    for (const note of [NOTE, LETTER]) {
+      for (const [movie, voice] of [
+        [0, 5],
+        [0, 300],
+        [8, 0],
+        [8, 40],
+      ] as const) {
+        const { lasts, turns = 0 } = tell(movie, voice, note);
+        const flip = (s: number) => flipAt(s - turns, lasts - turns);
+        const heard = movie + (voice ? 0.9 + voice : 0);
+        expect(flip(heard)).toBe(0);
+        expect(flip(heard + 0.89)).toBe(0);
+        // Nobody waits for it either.
+        expect(flip(heard + 1.5)).toBeGreaterThan(0);
+        expect(flip(lasts)).toBe(0);
+        let seen = 0;
+        for (let s = heard; s <= lasts; s += 0.01) if (flip(s) > 0.999) seen += 0.01;
+        expect(seen).toBeGreaterThan(readingSec(note) - 0.1);
+      }
+    }
   });
 });
