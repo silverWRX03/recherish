@@ -254,6 +254,31 @@ test('a photo gone from the box goes along as the table still shows it', async (
   expect(size(kept)).toBeGreaterThan(size(lost) * 1.5);
 });
 
+test('a movie that is all but a song goes along as its still', async ({ pc }) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  // A moment of picture, and then only sound.
+  const how = '-vf trim=end=0.7 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
+  const song = film('VID_20160704_150000.mp4', 20, 'size=640x360:rate=30', how);
+  await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(4), song]));
+  await expect(prints(app)).toHaveCount(5, { timeout: 60_000 });
+  await added(app);
+  const { project } = theBox(pc);
+  const stick = stickIn(pc);
+  await saves(app);
+  await isSaved(app);
+  await pc.close();
+
+  const folder = join(stick, 'For Emma');
+  const names = files(folder, 'media');
+  expect(names).toHaveLength(4 + 2);
+  expect(names).toContain(`${project.assets.find((a) => a.type === 'video')?.id}.mp4`);
+  // It plays as any other movie does: as long as its part, and heard.
+  const { movies } = inside(readFileSync(join(folder, 'For Emma.html'), 'utf8')).played.timeline;
+  expect(movies).toHaveLength(1);
+  await playedByAGuest(join(folder, 'For Emma.html'), names, movies);
+});
+
 test('a program that reads the files as they come only makes it wait', async ({ pc }) => {
   const app = await pc.open();
   await emptyBox(app, 'Emma');

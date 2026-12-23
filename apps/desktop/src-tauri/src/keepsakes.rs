@@ -27,7 +27,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
-use crate::movies::{Movies, Shown};
+use crate::movies::{Giver, Movies, Shown};
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
 /// someone who is handed the folder looks for, and nobody knows what an index is.
@@ -280,9 +280,19 @@ impl Filling<'_> {
             }
             Beside::Movie { shown, file } => {
                 let to = self.media.join(plain(file)?);
-                self.has_room(shown.at_most())?;
+                let well = || {
+                    self.has_room(shown.at_most())?;
+                    self.library.original(self.id, &shown.name)?;
+                    Ok(())
+                };
+                well()?;
+                let giver = Giver {
+                    well: &well,
+                    still: &|| self.small_copy(&shown.name),
+                    stopped: &|| self.stop.asked(),
+                };
                 let movies = self.app.state::<Movies>();
-                movies.give(self.library, self.id, shown, &to, &|| self.stop.asked())?;
+                movies.give(self.library, self.id, shown, &to, &giver)?;
                 File::options().write(true).open(&to)?.sync_all()?;
             }
         }
