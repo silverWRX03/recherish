@@ -202,19 +202,30 @@
     900 1em / 0.98 "Fraunces Variable",
     Georgia,
     serif;
-  font-variation-settings: "SOFT" 100;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1,
+    "opsz" 144;
   letter-spacing: -0.015em;
   word-spacing: 0.08em;
   text-shadow: 0 0 0.2em var(--shade);
 }
 .show-title--round em {
   display: block;
-  margin-top: 14px;
+  margin-top: 0.8em;
   color: var(--accent);
+  font-size: max(50px, 0.24em);
   font-family: "Plus Jakarta Sans Variable", sans-serif;
   font-style: normal;
   font-weight: 750;
   line-height: 1.2;
+}
+/* Beside its photos it is set from the left, its lines one under another. */
+.show-title--beside {
+  text-align: left;
+}
+.show-title--beside b {
+  transform-origin: 0 60%;
 }
 .show-title--fine b {
   font:
@@ -227,12 +238,26 @@
     "opsz" 144;
   text-shadow: 0 0 0.34em var(--shade);
 }
+/* The last words have to be read from the sofa: hairlines are lost that far away. */
+.show-title--fine.show-title--years,
+.show-title--fine.show-title--name {
+  z-index: 1;
+}
+.show-title--fine.show-title--years b,
+.show-title--fine.show-title--name b {
+  font-weight: 380;
+  font-variation-settings:
+    "SOFT" 0,
+    "WONK" 1,
+    "opsz" 84;
+}
 .show-title--fine em {
   display: block;
-  margin-top: 14px;
+  /* Clear of the tails of the letters above it. */
+  margin-top: 0.4em;
   color: var(--accent);
   font:
-    italic 300 58px / 1.2 "Fraunces Variable",
+    italic 380 max(62px, 0.24em) / 1.2 "Fraunces Variable",
     Georgia,
     serif;
 }
@@ -404,6 +429,41 @@
   background: linear-gradient(var(--strip, #2c2630), var(--strip-end, #1b171f));
   box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
 }
+/* An old print on a brass pin, in low sun: torn edges, and long shadows down to the right. */
+.show .print--pinned .print-face {
+  border: 0 solid;
+  border-image: var(--edge) 12 / 12px / 4px stretch;
+  border-radius: 0;
+  box-shadow:
+    1px 2px 3px rgba(84, 28, 18, 0.42),
+    calc(13px + var(--lift) * 13px) calc(14px + var(--lift) * 15px) calc(17px + var(--lift) * 22px)
+    rgba(84, 28, 18, 0.38);
+}
+/* The one above is all of its shadow: this one would lie over the torn edges. */
+.show .print--pinned .print-face::after {
+  display: none;
+}
+.show .print--pinned .print-front::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -2px;
+  z-index: 1;
+  width: 40px;
+  height: 32px;
+  background: var(--pin) 0 0 / 100% 100% no-repeat;
+}
+.show .print--pinned .print-foot {
+  justify-content: center;
+  color: var(--card-ink);
+  font:
+    italic 340 calc(var(--foot) * 0.62) / 1 "Fraunces Variable",
+    Georgia,
+    serif;
+}
+.print--pinned .print-name {
+  display: none;
+}
 
 /* ---- The light over it all, and what is in the air ---------------------------------------------------- */
 
@@ -468,7 +528,84 @@
 
 @media (prefers-reduced-motion: reduce) {
   .show-air,
-  .show-close {
+  .show-close > :not(.show-balloon-all) {
     display: none;
   }
+}
+
+/* The foil balloon: its pieces lie over each other in the order they were blown up. */
+.show-foil {
+  position: absolute;
+  z-index: 0;
+}
+.show-foil-part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Huge sheets of paper: each turned about the foot of its own edge. */
+.show-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Rubber balloons, the shadow each one throws, and the color the last one fills the picture with. */
+.show-balloon,
+.show-balloon-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.show-balloon-shade {
+  width: 100px;
+  height: 110px;
+  background: radial-gradient(
+    closest-side,
+    rgba(40, 0, 30, 0.42),
+    rgba(40, 0, 30, 0.2) 45%,
+    rgba(40, 0, 30, 0)
+  );
+}
+.show-balloon--last {
+  z-index: 2;
+}
+.show-balloon-all {
+  position: absolute;
+  z-index: 3;
+  /* Three pictures wide and high, so that a window that is wider or higher than a TV is filled too. */
+  left: -1920px;
+  top: -1080px;
+  width: 5760px;
+  height: 3240px;
+  visibility: hidden;
+}
+
+/* The light of the mirror ball, laid on the ground as the last view shows it. */
+.show-mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-painted,
+.show-mirror-spots,
+.show-mirror-beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }

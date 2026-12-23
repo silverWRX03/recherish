@@ -6,6 +6,7 @@ import {
   placements as placeAll,
   STAGE,
   seekTo,
+  smoothstep,
   toPicture,
 } from '@recherish/engine';
 import type { Node } from '@recherish/schema';
@@ -15,6 +16,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
+import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
@@ -51,6 +53,7 @@ const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
 export function LineShow({
   played,
   t,
+  dark = 0,
   running = false,
   srcFor,
   movieFor,
@@ -151,6 +154,13 @@ export function LineShow({
   const frame = seekTo(timeline, t);
   const { camera } = frame;
   const zoom = camera.zoom * fit;
+  const pin = useMemo(
+    () =>
+      plan.favorites.some((q) => q.prints.frame === 'pinned')
+        ? { ['--pin' as string]: brassPin() }
+        : undefined,
+    [plan],
+  );
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
   const act = frame.runner?.act ?? 0;
@@ -209,6 +219,7 @@ export function LineShow({
   useLayoutEffect(() => {
     scene.current?.draw({
       t,
+      dark,
       camera,
       lens,
       runner: frame.runner,
@@ -268,13 +279,13 @@ export function LineShow({
         }}
       >
         <div ref={under} />
-        <div className="show-prints">
+        <div className="show-prints" style={pin}>
           {resting > 0.01 && (
             <div
               className="show-dim"
               style={{
                 opacity: resting,
-                background: shade && shadeOver(shade),
+                background: shade && shadeOver(shade, ground?.surface),
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />
@@ -304,6 +315,9 @@ export function LineShow({
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
             const lift = state?.lift ?? 0;
+            // Where only the name is seen at last, the photos are gone before the picture's edge cuts one.
+            const lit = plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1;
+            if (lit <= 0) return null;
             const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const movie = movieOf(node);
             return (
@@ -312,7 +326,7 @@ export function LineShow({
                 q={q}
                 paper={fav.prints}
                 transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
-                opacity={landing.opacity}
+                opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}
@@ -381,6 +395,7 @@ const ShownPrint = memo(function ShownPrint({
         ['--card' as string]: paper.paper,
         ['--card-ink' as string]:
           paper.frame === 'card' && paper.strip ? written(paper.ink, paper.strip[0]) : paper.ink,
+        ['--edge' as string]: paper.frame === 'pinned' ? deckled(paper.paper) : undefined,
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
         ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1], 3.3),

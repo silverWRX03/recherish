@@ -1,0 +1,41 @@
+{
+  "format": 0,
+  "id": "postcards",
+  "name": "Postcards",
+  "version": "1",
+  "description": "A road map, folded and unfolded all summer, on a green blanket. A small red car draws the way with a marker, and each stop gets its name, a stamp and its photos.",
+  "suits": ["family_trip"],
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  },
+  "world": {
+    "surface": "paper",
+    "lean": 18,
+    "grain": 0.45,
+    "confetti": false
+  },
+  "layout": {
+    "kind": "spreads",
+    "rows": 4,
+    "pickedScale": 2.05,
+    "tiltDeg": 3.2
+  },
+  "prints": {
+    "corners": "none"
+  },
+  "titles": {
+    "style": "lettered"
+  },
+  "opening": {
+    "name": true,
+    "years": true
+  },
+  "motion": {
+    "hold": 1,
+    "flight": 1,
+    "between": "glide",
+    "chapterTurn": "stamp",
+    "ending": "whole"
+  }
+}

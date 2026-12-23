@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, ...loves } : built.theme,
+    theme: { ...built.theme, themeId: look, ...loves },
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -212,7 +212,7 @@ async function recordMovie(page: Page): Promise<Buffer> {
   return Buffer.from(recorded, 'base64');
 }
 
-for (const look of ['celebration', 'family-table', 'remembrance']) {
+for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']) {
   test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -236,23 +236,33 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     // It waits on the opening for someone to press Play.
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
     await expect(page.getByRole('button', { name: /table/i })).toHaveCount(0);
-    // The paper or the wood is painted on the page itself, with no worker to help.
-    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(1, { timeout: 30_000 });
+    // The paper or the wood is painted on the page itself, with no worker to help. A look with a line has its own ground.
+    const table = look === 'family-table' || look === 'remembrance';
+    await expect(page.locator('.show')).toHaveCount(table ? 0 : 1);
+    await expect(page.locator('.table[data-wood="ready"]')).toHaveCount(table ? 1 : 0, {
+      timeout: 30_000,
+    });
     // Every photo comes from beside the page.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
-          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
-        }),
-      )
-      .toBe(true);
+    const photos = () =>
+      expect
+        .poll(() =>
+          page.evaluate(() => {
+            const imgs = [...document.querySelectorAll<HTMLImageElement>('.print img')];
+            return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+          }),
+        )
+        .toBe(true);
+    if (table) await photos();
 
     await page.keyboard.press(' ');
     await expect
-      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
-      .toBeGreaterThan(1);
+      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+        timeout: 40_000,
+      })
+      .toBeGreaterThan(table ? 1 : 10);
     await page.keyboard.press(' ');
+    // A look with a line opens on its words: its first photos have only come down by now.
+    if (!table) await photos();
     await page.mouse.move(5, 5);
     await page.waitForTimeout(3000);
     // Paused, the picture holds still to the pixel.
@@ -263,6 +273,32 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Party plays from the PC itself, foil and all', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'party');
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.keepsake')).toHaveAttribute('data-look', 'party');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(7);
+  await page.keyboard.press(' ');
+  expect(await page.locator('.show-foil-part').count()).toBeGreaterThan(0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
   const errors: string[] = [];
@@ -389,6 +425,43 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   const b = await page.screenshot();
   expect(a.equals(b)).toBe(true);
   // Nothing was fetched from anywhere but this PC (invariant 5).
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder on a map unfolds from the PC itself', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'postcards');
+  expect(readFileSync(index, 'utf8').toLowerCase()).not.toContain('recherish');
+
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'map');
+  await expect(page.locator('.show-cover-words')).toBeVisible();
+  await page.keyboard.press(' ');
+  // Out of its cover, open, and with the first photos on it.
+  await expect(page.locator('.show-cover-words')).toBeHidden({ timeout: 60_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const imgs = [...document.querySelectorAll<HTMLImageElement>('.show-print img')];
+          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot({ path: info.outputPath('map.png') });
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
   expect(errors).toEqual([]);
 });

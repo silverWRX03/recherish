@@ -186,11 +186,13 @@ const Move = z.strictObject({
     air: z.number().min(0.1).max(1).default(1),
   }),
   rise: z.number().min(0.8).max(2.4),
+  /** How far the picture leans back when it is seen from far away, in degrees; 0 is straight down. */
+  lean: z.number().min(0).max(40).default(29),
 });
 
 const Stroke = z.strictObject({
   color: Color,
-  width: z.number().positive().max(240),
+  width: z.number().positive().max(320),
   /** To the side of the line's middle, in world units. */
   offset: z.number().min(-200).max(200).default(0),
   texture: z.enum(['smooth', 'chalk']).default('smooth'),
@@ -360,8 +362,11 @@ export const FavoriteFile = z
     }),
     move: Move,
     prints: z.strictObject({
-      /** A trading card, an instant picture taped down, one held by photo corners, or just the photo. */
-      frame: z.enum(['card', 'instant', 'album', 'plain']),
+      /**
+       * A trading card, an instant picture taped down, one held by photo corners, an old print with
+       * torn edges on a pin, or just the photo.
+       */
+      frame: z.enum(['card', 'instant', 'album', 'pinned', 'plain']),
       paper: Color,
       ink: Color,
       /** A card's strip and its other color, the tape's two shades, or the photo corners' color. */
@@ -379,6 +384,15 @@ export const FavoriteFile = z
       color: Color,
       accent: Color,
       shadow: Color,
+      /**
+       * A title's color and accent in each part of the life, in turn, as with `ground.parts`. Without
+       * them all titles have the two above.
+       */
+      parts: z
+        .array(z.tuple([Color, Color]))
+        .min(1)
+        .max(12)
+        .optional(),
       /** Before the ages or years under a title; {n} counts the parts of the life. */
       lead: z.string().max(24).default(''),
       /**
