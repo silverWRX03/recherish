@@ -6,9 +6,11 @@
 import type { Asset } from '@recherish/schema';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Speaking } from './keeper.ts';
+import type { Heard } from './microphone.ts';
 import worklet from './microphone.ts?worker&url';
 import { openMicrophoneSettingsOnPC, stayAwakeOnPC } from './onPC.ts';
 import { bringSound, keptOnPC, speak, troubleOf } from './storage.ts';
+import { EDGE_GIVES_MS, EDGE_KEEPS_MS, Unbroken } from './unbroken.ts';
 
 export { messagesFound } from './storage.ts';
 
@@ -46,6 +48,8 @@ export interface Recorder {
   done(): Promise<Asset | null>;
   /** They changed their mind: the microphone is off, and nothing of it is kept. */
   stop(): void;
+  /** Seconds of the last message that never came, on a PC that was too full. There is silence instead. */
+  missing(): number;
 }
 
 /**
@@ -66,53 +70,182 @@ const PIECE = RATE / 4;
 const SILENT_SEC = 4;
 /** A voice is louder than this, however soft (-50 dB). Hiss isn't. */
 const VOICE = 0.003;
-/** The last word is on its way still when they press "Done". Longer than this it never takes. */
-const LAST_MS = 1000;
+/** The last word is on its way still when they press "Done": a microphone hears it, and says so a moment later. */
+const LATE_MS = 300;
+/** How often it is looked at whether anything comes at all. */
+const LOOK_MS = 500;
+/** After so many looks without anything, nothing more comes. */
+const NOTHING = 6;
+/** For so long the first of it may be on its way. */
+const FIRST_MS = 4000;
+/** So many hundredths of a second Edge keeps for us while the page is busy: half a minute. */
+const KEEPS = 3000;
 
 // ---- The microphone ----------------------------------------------------------------------------------
 
+type Piece = Int16Array<ArrayBuffer>;
+
 interface Microphone {
-  /** Gives what it has heard until now, and then no more. */
+  /** From now on it counts: what was heard before isn't kept. */
+  begins(): void;
+  /** Everything that was said until now, however long it is on its way, and then no more. */
   last(): Promise<void>;
+  /** Gives what was held back until it is sure that nothing is missing before it. */
+  rest(): void;
   off(): void;
+  /** How much of it never came, in thousandths of a second. There is silence instead. */
+  lost(): number;
 }
 
-async function switchOn(
-  hear: (piece: Int16Array<ArrayBuffer>) => void,
-  gone: () => void,
-): Promise<Microphone> {
+/** One of two ways to listen. */
+interface Way {
+  whole: Unbroken;
+  /** They are done: `all` says when it has everything. */
+  end(): void;
+  all: Promise<void>;
+}
+
+/** What it hears just now, and what can be kept by then: the two aren't always the same. */
+type Hear = (keep: Piece[], heard?: Piece) => void;
+
+async function switchOn(hear: Hear, gone: () => void): Promise<Microphone> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: HOW });
-  // No speakers are opened, and with a little time to spare nothing is lost on a busy PC (spikes/microphone).
-  const quietly = { sampleRate: RATE, latencyHint: 0.2, sinkId: { type: 'none' } };
-  const context = new AudioContext(quietly as AudioContextOptions);
+  const [track] = stream.getAudioTracks();
+  const offs = [() => track?.stop()];
   const off = () => {
-    for (const track of stream.getTracks()) track.stop();
-    if (context.state !== 'closed') void context.close();
+    for (const each of offs.splice(0)) each();
   };
   try {
-    for (const track of stream.getTracks()) track.addEventListener('ended', gone);
-    await context.audioWorklet.addModule(worklet);
-    const takes = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0 });
-    let all: () => void = () => undefined;
-    takes.port.onmessage = ({ data }: MessageEvent<Int16Array<ArrayBuffer> | null>) =>
-      data ? hear(data) : all();
-    context.createMediaStreamSource(stream).connect(takes);
-    // Edge may hold it back without a word. Nobody is to wait for that.
-    const held = new Promise<never>((_, no) => setTimeout(no, 5000, new Error('no sound comes')));
-    await Promise.race([context.resume(), held]);
-    return {
-      last: () =>
-        new Promise((done) => {
-          all = done;
-          setTimeout(done, LAST_MS);
-          takes.port.postMessage(null);
-        }),
-      off,
+    if (!track) throw new DOMException('no sound in it', 'NotFoundError');
+    let came = 0;
+    const count: Hear = (keep, heard) => {
+      came += 1;
+      hear(keep, heard);
     };
+    const way =
+      (await straight(track, count)) ??
+      // Edge may hold it back without a word. Nobody is to wait for that.
+      (await Promise.race([beside(stream, count, offs), after(FIRST_MS)]));
+    if (!way) throw new Error('no sound comes');
+    if (track.readyState === 'ended') throw new DOMException('pulled out', 'NotFoundError');
+    // A page that was held up looks only once meanwhile, however long that was.
+    let before = came;
+    let without = 0;
+    const waiting = new Set<() => void>();
+    const looks = setInterval(() => {
+      without = came === before ? without + 1 : 0;
+      before = came;
+      // Nothing comes at all, and that is as silent as it gets.
+      if (without) hear([], new Int16Array((RATE * LOOK_MS) / 1000));
+      if (without >= NOTHING) for (const tell of waiting) tell();
+    }, LOOK_MS);
+    offs.push(() => {
+      clearInterval(looks);
+      for (const tell of waiting) tell();
+    });
+    const nothingMore = () => new Promise<void>((tell) => waiting.add(tell));
+    let last: Promise<void> | null = null;
+    const microphone: Microphone = {
+      begins: () => way.whole.begins(),
+      last() {
+        if (last) return last;
+        way.end();
+        last = Promise.race([way.all, nothingMore()]).then(microphone.rest);
+        return last;
+      },
+      rest: () => hear(way.whole.rest()),
+      off,
+      lost: () => way.whole.lost,
+    };
+    // Pulled out: what was said until then is on its way still.
+    track.addEventListener('ended', () => void microphone.last().then(gone));
+    return microphone;
   } catch (err) {
     off();
     throw err;
   }
+}
+
+const after = (ms: number) => new Promise<null>((done) => setTimeout(done, ms, null));
+
+/** Only Edge and Chrome have it, so TypeScript doesn't know it. */
+type Reads = new (how: {
+  track: MediaStreamTrack;
+  maxBufferSize: number;
+}) => { readable: ReadableStream<AudioData> };
+
+/**
+ * The microphone's own track, read as it is. A full PC makes it late, never less, and it catches up
+ * (docs/measurements/microphone.md). Null where this can't be done.
+ */
+async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null> {
+  const { MediaStreamTrackProcessor: Reads } = window as { MediaStreamTrackProcessor?: Reads };
+  if (!Reads) return null;
+  let reader: ReadableStreamDefaultReader<AudioData>;
+  let first: ReadableStreamReadResult<AudioData> | null;
+  try {
+    reader = new Reads({ track, maxBufferSize: KEEPS }).readable.getReader();
+    first = await Promise.race([reader.read(), after(FIRST_MS)]);
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+  if (!first || first.done || first.value.sampleRate !== RATE) {
+    first?.value?.close();
+    void reader.cancel();
+    return null;
+  }
+  let next: ReadableStreamReadResult<AudioData> = first;
+  const whole = new Unbroken();
+  /** What is heard after this isn't wanted any more. */
+  let until = Number.POSITIVE_INFINITY;
+  /** How long it takes to get here with nothing in its way: Edge's clock isn't the page's. */
+  let quickest = Number.POSITIVE_INFINITY;
+  const read = async () => {
+    for (; !next.done; next = await reader.read()) {
+      const at = next.value.timestamp / 1000;
+      quickest = Math.min(quickest, performance.now() - at);
+      if (at + quickest > until) return next.value.close();
+      const heard = inWhole(next.value);
+      hear(whole.takes(heard, at), heard);
+    }
+  };
+  return {
+    whole,
+    end() {
+      until = performance.now() + LATE_MS;
+    },
+    all: read().catch((err) => console.error(err)),
+  };
+}
+
+/** What Edge heard, in 16 bits, as it is kept. */
+function inWhole(heard: AudioData): Piece {
+  const loud = new Float32Array(heard.numberOfFrames);
+  heard.copyTo(loud, { planeIndex: 0, format: 'f32-planar' });
+  heard.close();
+  return Int16Array.from(loud, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+}
+
+/**
+ * For a track that can't be read, or has a rate of its own: Edge makes it ours, beside the page (microphone.ts).
+ * On a full PC it stays behind, and with more than a second on its way Edge throws some away.
+ */
+async function beside(stream: MediaStream, hear: Hear, offs: (() => void)[]): Promise<Way> {
+  // No speakers are opened, and there is a little time to spare for a busy PC.
+  const quietly = { sampleRate: RATE, latencyHint: 0.2, sinkId: { type: 'none' } };
+  const context = new AudioContext(quietly as AudioContextOptions);
+  offs.push(() => void context.close());
+  await context.audioWorklet.addModule(worklet);
+  const takes = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0 });
+  const whole = new Unbroken(EDGE_KEEPS_MS, EDGE_GIVES_MS);
+  const all = new Promise<void>((done) => {
+    takes.port.onmessage = ({ data }: MessageEvent<Heard>) =>
+      data ? hear(whole.takes(data.piece, data.at), data.piece) : done();
+  });
+  context.createMediaStreamSource(stream).connect(takes);
+  await context.resume();
+  return { whole, end: () => takes.port.postMessage(null), all };
 }
 
 /** Why it didn't come on. The app itself never says no to its own page, so a "no" is Windows'. */
@@ -130,7 +263,7 @@ function whyNot(err: unknown): RecorderState {
 interface Message {
   to: Promise<Speaking>;
   /** Heard, and not sent yet. */
-  waiting: Int16Array<ArrayBuffer>[];
+  waiting: Piece[];
   sending: Promise<void> | null;
   /** All of it is there: the rest goes over, however little. */
   over: boolean;
@@ -191,7 +324,7 @@ let turn = 0;
 /** Whoever switched it on. */
 let owner: object | null = null;
 
-/** How loud each fiftieth of a second was, and when to show it: eight of them come at once. */
+/** How loud each little piece was, and when to show it: on a busy PC several come at once. */
 let coming: { at: number; loud: number }[] = [];
 let loud = 0;
 let shown = 0;
@@ -199,6 +332,8 @@ let shownAt = 0;
 /** For how many numbers there has been nobody to hear, and whether there was anybody before. */
 let quiet = 0;
 let heardOne = false;
+/** Seconds of the last message that never came. */
+let missed = 0;
 
 function say(state: RecorderState, silent = false): void {
   if (now.state === state && now.silent === silent) return;
@@ -218,6 +353,7 @@ function keepAwake(on: boolean): void {
 
 function letGo(): void {
   turn += 1;
+  if (microphone) missed = microphone.lost() / 1000;
   microphone?.off();
   microphone = null;
   coming = [];
@@ -225,11 +361,12 @@ function letGo(): void {
   keepAwake(false);
 }
 
-function hear(piece: Int16Array<ArrayBuffer>): void {
+function hear(keep: Piece[], piece?: Piece): void {
   if (message && !message.over && !message.broken) {
-    message.waiting.push(piece);
+    message.waiting.push(...keep);
     if (longOf(message.waiting) >= PIECE) void send(message);
   }
+  if (!piece) return;
   const loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
   const next = (coming.at(-1)?.at ?? 0) + (piece.length / RATE) * 1000;
   // Nobody has looked for a while, or it was held up: from now on again.
@@ -252,6 +389,8 @@ function pulledOut(): void {
 }
 
 async function listen(who: object): Promise<void> {
+  // The last word of the message before is on its way still.
+  if (message?.done && isOn()) await microphone?.last();
   if (now.state === 'asking' || isOn()) return;
   letGo();
   const mine = turn;
@@ -262,8 +401,8 @@ async function listen(who: object): Promise<void> {
   say('asking');
   try {
     const on = await switchOn(
-      (piece) => {
-        if (mine === turn) hear(piece);
+      (keep, piece) => {
+        if (mine === turn) hear(keep, piece);
       },
       () => {
         if (mine === turn) pulledOut();
@@ -282,6 +421,8 @@ async function listen(who: object): Promise<void> {
 async function start(boxId: string, nodeId: string, who: object): Promise<void> {
   await listen(who);
   if (now.state !== 'hearing') return;
+  microphone?.begins();
+  missed = 0;
   message = { to: speak(boxId, nodeId), waiting: [], sending: null, over: false, broken: false };
   // Seen to when the first piece is sent.
   message.to.catch(() => undefined);
@@ -332,11 +473,14 @@ function stop(): void {
 function leave(who: object): void {
   if (owner !== who) return;
   owner = null;
+  // They were done already: it ends by itself, with the last word in it.
+  if (message?.done) return;
   const m = message;
+  microphone?.rest();
   message = null;
   letGo();
   say('off');
-  if (m && !m.done) void sendRest(m);
+  if (m) void sendRest(m);
 }
 
 /** How loud it is, from nothing at -55 dB to all at -10: a soft voice shows, and a loud one doesn't stick. */
@@ -354,8 +498,10 @@ function level(): number {
   return shown;
 }
 
+const missing = () => missed;
+
 /** The same without a screen, for the tests. */
-export const recorder = { now: () => now, level, listen, start, done, stop, leave };
+export const recorder = { now: () => now, level, listen, start, done, stop, leave, missing };
 
 /** The microphone for "Leave a message", in this box. */
 export function useRecorder(boxId: string): Recorder {
@@ -376,6 +522,7 @@ export function useRecorder(boxId: string): Recorder {
       start: (nodeId: string) => start(boxId, nodeId, me),
       done,
       stop,
+      missing,
     }),
     [boxId, me],
   );

@@ -13,7 +13,9 @@ export type MessageTrouble =
   /** It ended by itself, and what was said until then is kept. */
   | 'stopped'
   | 'not kept'
-  | 'nothing heard';
+  | 'nothing heard'
+  /** It is kept, and some of it never came. There is silence instead. */
+  | 'a moment missing';
 
 export interface MessageProps {
   /**
@@ -61,6 +63,7 @@ const WORDS: Record<MessageTrouble, string> = {
   stopped: 'It stopped by itself. What you said is here.',
   'not kept': 'The message couldn’t be kept.',
   'nothing heard': 'We didn’t hear anything.',
+  'a moment missing': 'A moment is missing. Listen to it once.',
 };
 
 function wordsFor({ now, has, trouble, silent }: MessageProps, spoke: boolean): string {

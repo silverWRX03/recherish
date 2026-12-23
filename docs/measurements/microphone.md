@@ -10,8 +10,8 @@ one, and hears a file: a voice made by Windows' own speech, 20 seconds, never pl
   itself, and nobody is asked.
 - **A soft voice is brought up; the hiss stays in.** Taking the hiss away took weak syllables with it, and what isn't
   recorded can't be brought back. The hiss can still be taken out of a copy later.
-- **Without care, sound is lost on a busy PC,** and the end of the last word with it. With a fifth of a second to
-  spare, and a moment more after "Done", none is.
+- **Without care, sound is lost on a busy PC,** and the last word with it. The first way did lose some, in the app
+  itself. Now the microphone's own track is read: on a full PC it comes later, and all of it comes.
 - **Not known:** how it does with a real microphone in a real room, and how any of it sounds. Nothing was listened to.
 
 ## 1. What Edge does to a soft voice
@@ -55,29 +55,50 @@ Windows' own slider for it, as it does in calls; a pretend one has no slider.
 
 ## 2. Whether all of it arrives
 
-A noise that is nowhere the same went in for 45 seconds, by seven ways at once, while the PC was busy building. Each
-moment that came out says where in the noise it is from. "On its way" is what had been heard and had not reached the
-page yet, at a hundred moments anyone might press "Done".
+A noise that is nowhere the same goes in, so each moment that comes out says where in the noise it is from. "Behind"
+is what has been heard and has not reached the page yet: whoever presses "Done" then has said it already.
 
-| | Lost | On its way |
+**The first way, given up.** The microphone went through a worklet, in a place for sound that opens no speakers, with
+0.2 s to spare. In 45 seconds on a busy PC it lost nothing and was 0.19 s behind at most, so it was chosen, with 0.3 s
+more after "Done". Then the app itself was measured, while the PC was full:
+
+- A minute of noise lost 1.0 s, all of it between second 4 and second 17. A very soft voice lost 0.07 s.
+- In another run it was up to 0.74 s behind. "Done" waited only 0.3 s, so the last word would have been cut off.
+
+The reason was found by holding up the thread the sound is made on, on purpose (`held-up.mjs`). Whenever that place
+misses its turn, the sound waits inside Edge, and **it never catches up**. Edge keeps about a second for it. When that
+is full, what comes next is thrown away.
+
+| In plain Edge, over 22 seconds | Lost | Behind at the end |
 |---|---|---|
-| Worklet, no speakers opened | **70 gaps, 1.5 s** | |
-| Worklet, no speakers, `latencyHint: 0.1` | Nothing | 0.06 s, at most 0.12 |
-| **Worklet, no speakers, `latencyHint: 0.2`** | **Nothing** | **0.11 s, at most 0.19** |
-| Worklet, no speakers, `latencyHint: 0.5` | Nothing, also in 55 s before | 0.10 s, at most 0.19 |
-| Worklet, speakers opened | Nothing, also in 55 s before | 0.05 s |
-| Worklet, speakers opened, `latencyHint: 'playback'` | 10 gaps, 0.15 s | |
-| The track itself (`MediaStreamTrackProcessor`) | Nothing in 55 s before | |
+| Worklet, no speakers, 0.2 s: not held up on purpose | Nothing | 0.34 s |
+| The same, held up once for 0.5 s | Nothing | 0.39 s |
+| The same, three times | **0.27 s** | **1.13 s** |
+| The same, once for 2 s | **1.30 s** | **0.91 s** |
+| Worklet, no speakers, nothing to spare: not held up on purpose | **4.2 s** | 0.05 s |
+| Worklet, speakers opened, 0.2 s: once for 2 s | **0.90 s** | 0.06 s |
+| **The track itself, beside all sixteen of these** | **Nothing** | |
 
-Chosen: the worklet with 0.2 s to spare. Edge gives no more than 0.17 s, whatever is asked for. It opens no speakers,
-which a PC may not have. The track itself does as well, but only Edge and Chrome have it, and not by any standard for
-sound.
+The PC was full anyway, so some were held up for longer than was asked.
 
-**So the end of the last word was cut off,** by up to 0.16 s, when they pressed "Done" right after it. Now the
-microphone stays on for 0.3 s more, and it is all there (`recorder.spec.ts`).
+**Chosen: the track itself** (`MediaStreamTrackProcessor`). In the app's own window, three times 55 seconds with the PC
+at 100%, it lost nothing. In plain Edge each piece was there after a few thousandths of a second, and when the page
+itself was held up for 8 seconds, all of it still came, and it caught up. Its times keep step with what comes, so the
+recorder knows when it has everything that was said before "Done", and whether something never came.
+
+- **Only Edge and Chrome have it,** and not by any standard for sound. Where it is missing, gives nothing, or has
+  another rate than 48,000, the worklet is used, and now waits after "Done" for as long as it is behind.
+- **What never comes is silence,** as long as it was (`unbroken.ts`). Otherwise two words would run into one. The
+  worklet can't tell exactly: of 0.36 s that were lost, it noticed 0.22.
+- **What the person is told:** from a quarter of a second missing, one line on the back once the message is kept: "A
+  moment is missing. Listen to it once." It goes when they have listened, when they say it again, or when the photo is
+  put down. Of less than that nothing is said, and none of it is kept in the box.
+- `recorder.spec.ts` holds both ways up, three times and six times. The recorder as it was fails there: the last half
+  second before "Done" is missing.
 
 A real microphone goes by a clock of its own, which may differ from the PC's by some hundredths of a second in ten
-minutes. Whether that is heard in a long recording couldn't be tried.
+minutes. That isn't taken for a gap, but it was tried only with made-up times. No real microphone was tried, nor one
+that really has another rate.
 
 ## 3. In the app itself
 

@@ -36,6 +36,9 @@ interface Heard {
   url: string;
 }
 
+/** Nobody hears that less than this is missing, in seconds. */
+const TOLD_FROM = 0.25;
+
 const nameOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
 
 export function useMessages(
@@ -46,7 +49,7 @@ export function useMessages(
   const commit = useApp((s) => s.commit);
   const setProblem = useApp((s) => s.setProblem);
   const project = useApp((s) => s.project);
-  const { state, silent, level, listen, start, done, stop } = useRecorder(boxId);
+  const { state, silent, level, listen, start, done, stop, missing } = useRecorder(boxId);
 
   /** The back the microphone was asked for. */
   const [onto, setOnto] = useState<string | null>(null);
@@ -54,6 +57,8 @@ export function useMessages(
   const [keeping, setKeeping] = useState(false);
   /** Whether anything came of the last one. */
   const [came, setCame] = useState<'kept' | 'nothing' | null>(null);
+  /** The print whose new message has a moment missing. It is said until they have listened to it. */
+  const [lacks, setLacks] = useState<string | null>(null);
   const now = useRef({ state, onto });
   now.current = { state, onto };
 
@@ -84,7 +89,11 @@ export function useMessages(
         if (url === null) return failed();
         if (mine !== asked.current) return URL.revokeObjectURL(url);
         const sound = new Audio(url);
-        sound.onended = () => mine === asked.current && hush();
+        sound.onended = () => {
+          if (mine !== asked.current) return;
+          hush();
+          setLacks(null);
+        };
         sound.onerror = failed;
         setHeard({ nodeId, sound, lasts: asset.durationSec ?? 0, url });
         await sound.play();
@@ -121,13 +130,14 @@ export function useMessages(
         const asset = await done();
         if (asset && nodeId) putOn(nodeId, asset);
         setCame(asset ? 'kept' : 'nothing');
+        setLacks(asset && missing() >= TOLD_FROM ? nodeId : null);
       } finally {
         going.current = null;
         setKeeping(false);
       }
     })();
     return going.current;
-  }, [done, putOn]);
+  }, [done, missing, putOn]);
 
   const leave = useCallback(() => {
     stop();
@@ -157,6 +167,9 @@ export function useMessages(
   useEffect(() => {
     if ((onto !== null && onto !== back) || (heard && heard.nodeId !== back)) void end();
   }, [back, onto, heard, end]);
+  useEffect(() => {
+    if (lacks !== null && lacks !== back) setLacks(null);
+  }, [back, lacks]);
   const talking = state === 'recording';
   useEffect(() => {
     if (!talking && !keeping) return;
@@ -214,6 +227,7 @@ export function useMessages(
   const lay = useCallback(
     async (nodeId: string, from: File | number) => {
       await end();
+      setLacks(null);
       try {
         putOn(nodeId, await messageFromFile(boxId, nodeId, from));
         return true;
@@ -237,6 +251,7 @@ export function useMessages(
     const ready = () => {
       hush();
       setCame(null);
+      setLacks(null);
       setOnto(node.id);
       void listen();
     };
@@ -244,7 +259,12 @@ export function useMessages(
       <Message
         now={!here ? 'still' : keeping ? 'keeping' : (LIVE[state] ?? 'still')}
         has={message !== undefined}
-        trouble={here && !keeping ? troubleOf(state, came) : undefined}
+        trouble={
+          keeping
+            ? undefined
+            : (here && troubleOf(state, came)) ||
+              (lacks === node.id && message ? 'a moment missing' : undefined)
+        }
         silent={silent}
         level={level}
         played={heard?.nodeId === node.id ? played : null}
