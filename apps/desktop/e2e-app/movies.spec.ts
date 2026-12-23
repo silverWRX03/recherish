@@ -51,8 +51,15 @@ const playing = (page: Page) =>
 
 /** Picks a movie up from the table, waits until it plays, and puts it down again. */
 async function playsOnTheTable(page: Page, nth: number) {
-  const { x, y } = await visiblePoint(page, page.locator('.print--video').nth(nth));
-  await page.mouse.click(x, y);
+  const print = page.locator('.print--video').nth(nth);
+  // The one before may still be on its way back to the table, and lie over this one.
+  let at = { x: 0, y: 0 };
+  await expect(async () => {
+    at = await visiblePoint(page, print);
+    await page.waitForTimeout(100);
+    expect(await visiblePoint(page, print)).toEqual(at);
+  }).toPass({ timeout: 15_000 });
+  await page.mouse.click(at.x, at.y);
   // From the first moment of its part, a second in.
   await expect
     .poll(async () => (await playing(page))?.at ?? 0, { timeout: 90_000 })
