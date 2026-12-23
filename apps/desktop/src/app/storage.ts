@@ -24,7 +24,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** When every save asked for so far is done, or has failed. */
-export const saved = (): Promise<unknown> => saving.catch(() => undefined);
+const saved = (): Promise<unknown> => saving.catch(() => undefined);
 
 export async function listBoxes(): Promise<Shelf> {
   await saved();

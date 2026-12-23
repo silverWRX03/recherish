@@ -117,6 +117,7 @@ fn main() {
             showing::give_screen_back,
             showing::stay_awake,
             window::close_anyway,
+            window::stay_open,
             window::all_saved,
         ])
         .run(tauri::generate_context!());
