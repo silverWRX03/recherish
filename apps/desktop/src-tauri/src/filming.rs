@@ -85,6 +85,20 @@ pub struct Video {
     sounds: Vec<Sound>,
 }
 
+impl Video {
+    /// So many pictures of the rest the last round goes without: those in which nothing is heard any more. The
+    /// light goes down with the last note.
+    fn quiet(&self) -> u32 {
+        let ends = self.sounds.iter().map(Sound::ends);
+        let ends = ends.fold(0.0, f64::max) * f64::from(EACH_SECOND);
+        // A hair more than a whole picture is no picture.
+        let rings = (ends - 0.01).ceil() - f64::from(self.pictures);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Between the two.
+        let rings = rings.clamp(0.0, f64::from(self.rest)) as u32;
+        self.rest - rings
+    }
+}
+
 /// What the page that draws is told.
 #[derive(Clone, Serialize)]
 pub struct Job {
@@ -367,7 +381,7 @@ impl Making<'_> {
         let all = self.all();
         let next = self.pieces.get(whole).map_or(all.end, |piece| piece.start);
         let round = pressing::length(&all);
-        let rounds = pressing::rounds(round, self.quiet(), film_room::at_most(round));
+        let rounds = pressing::rounds(round, self.video.quiet(), film_room::at_most(round));
         let to_make = all.end - next;
         film_room::check(&self.work.folder, self.place, to_make, round, rounds, &Pc)
     }
@@ -376,19 +390,6 @@ impl Making<'_> {
     fn all(&self) -> Range<u32> {
         let Video { pictures, rest, .. } = *self.video;
         self.video.first..pictures + rest + self.video.stands
-    }
-
-    /// So many pictures of the rest the last round goes without: those in which nothing is heard any more. The
-    /// light goes down with the last note.
-    fn quiet(&self) -> u32 {
-        let Video { pictures, rest, .. } = *self.video;
-        let ends = self.video.sounds.iter().map(Sound::ends);
-        let ends = ends.fold(0.0, f64::max) * f64::from(EACH_SECOND);
-        // A hair more than a whole picture is no picture.
-        let rings = (ends - 0.01).ceil() - f64::from(pictures);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Between the two.
-        let rings = rings.clamp(0.0, f64::from(rest)) as u32;
-        rest - rings
     }
 
     /// Makes the photos and movies ready, unless they are. The page hears that it has begun.
@@ -511,7 +512,7 @@ impl Making<'_> {
     /// into one file. Gives how many pictures there are then.
     fn go_round(&self, heard: &Path, pieces: &[PathBuf], to: &Path) -> Answer<u32> {
         let stopped = || self.stop.asked();
-        let (all, rest) = (self.all(), self.quiet());
+        let (all, rest) = (self.all(), self.video.quiet());
         let shown = self.work.fresh("round.mp4")?;
         let how = pressing::round_shown(pieces, &shown);
         self.ffmpeg.run(how, LAST_WORK, &stopped)?;
@@ -837,4 +838,35 @@ pub fn film_trouble(
         let _ = say.send(Said::Trouble(what));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_round_ends_when_the_last_note_is_over() {
+        let quiet = |sounds: &str| {
+            let video = format!(
+                r#"{{ "keepsake": null, "pictures": 300, "rest": 210, "beside": [], "movies": [],
+                    "sounds": [{sounds}] }}"#
+            );
+            let video: Video = serde_json::from_str(&video).unwrap();
+            video.quiet()
+        };
+        let until = |sec: f64| {
+            format!(
+                r#"{{ "file": "a.m4a", "from": 0, "start": 2, "lasts": {}, "loud": [[2, 1]] }}"#,
+                sec - 2.0
+            )
+        };
+        // Without music, or with a song that is over before the story is, it goes without any rest.
+        assert_eq!(quiet(""), 210);
+        assert_eq!(quiet(&until(9.5)), 210);
+        assert_eq!(quiet(&until(10.0)), 210);
+        // Two seconds more are sixty pictures, whichever sound it is that ends last.
+        assert_eq!(quiet(&until(12.0)), 150);
+        assert_eq!(quiet(&format!("{}, {}", until(12.0), until(4.0))), 150);
+        assert_eq!(quiet(&until(60.0)), 0);
+    }
 }

@@ -442,6 +442,25 @@ mod tests {
     }
 
     #[test]
+    fn what_comes_after_the_story_is_made_anew_when_it_ends_in_another_way() {
+        let pc = pc();
+        // Told once, the last picture stands until the last note is over.
+        let once = Asked::new("a".into(), 0..4000, 0, 120, pc.place.clone());
+        assert_eq!(once.pieces()[2..], [3600..4000, 4000..4120]);
+        assert_eq!(once.plays(), Plays::Once);
+        pc.work.begin(&once).unwrap();
+        for n in 0..4 {
+            fs::write(pc.work.piece(n), "a minute").unwrap();
+        }
+        pc.work.begin(&once).unwrap();
+        assert!(pc.work.piece(3).exists());
+        let hour = Asked::new("a".into(), 0..4000, 210, 0, pc.place.clone());
+        pc.work.begin(&hour).unwrap();
+        assert!(pc.work.piece(2).exists());
+        assert!(!pc.work.piece(3).exists());
+    }
+
+    #[test]
     fn how_long_the_copying_takes_comes_from_how_long_it_took() {
         let spent = Duration::from_secs(30);
         assert!((still(4000, 1000, spent) - 90.0).abs() < 1e-9);
