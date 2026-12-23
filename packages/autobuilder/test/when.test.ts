@@ -210,3 +210,9 @@ describe('what a folder is called', () => {
     expect(read('2019')).toBeDefined();
   });
 });
+
+it('goes no further than today', () => {
+  // Eighteen since May: the photo can't be from next spring.
+  expect(readWhen('age 18', { today, birthday })).toEqual({ from: '2026-05-14', to: today });
+  expect(readWhen('2026', { today })).toEqual({ from: '2026-01-01', to: today });
+});

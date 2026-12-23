@@ -347,7 +347,9 @@ function find(text: string, known: Known): { found: Found[]; left: string } {
       const at = rest.find((r) => typeof r === 'number') as number;
       const days = read(parts, known, text);
       if (!days || !possible(days, known)) return whole;
-      found.push({ at, end: at + whole.length, days, joined: false });
+      // "Age 18" of someone who turned eighteen this fall goes no further than today.
+      const to = latest(days.to, known.today) === days.to ? known.today : days.to;
+      found.push({ at, end: at + whole.length, days: { from: days.from, to }, joined: false });
       // Out of the way, without moving what comes after.
       return '#'.repeat(whole.length);
     });
