@@ -176,25 +176,38 @@ const TITLE = 172;
 const SUB = 0.24;
 /** How wide a title's letters run, as a share of their height. */
 const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.52, fine: 0.46 } as const;
+/** Figures run wider than letters in a face with many round ones. */
+const FIGURE: Partial<Record<keyof typeof ADVANCE, number>> = { round: 0.6 };
 /** And how much more when they are set wide apart. */
 const APART = 0.17;
 
+/** How wide one letter and one figure run. */
+interface Run {
+  letter: number;
+  figure: number;
+}
+const runOf = (face: keyof typeof ADVANCE, more = 0): Run => ({
+  letter: ADVANCE[face] + more,
+  figure: (FIGURE[face] ?? ADVANCE[face]) + more,
+});
+
 /** How wide a sheet's letters run beside a part. */
-const advanceOf = ({ titles }: Favorite): number =>
-  ADVANCE[titles.face] + (titles.enters === 'spaced' ? APART : 0);
+const advanceOf = ({ titles }: Favorite): Run =>
+  runOf(titles.face, titles.enters === 'spaced' ? APART : 0);
 
 /**
  * How wide words run, as a share of their height. Chinese, Japanese, Korean and little pictures are
  * square, and letters our own faces don't have come in a wider one.
  */
-function runs(text: string, face: keyof typeof ADVANCE | number): number {
+function runs(text: string, face: keyof typeof ADVANCE | Run): number {
+  const each = typeof face === 'string' ? runOf(face) : face;
   let wide = 0;
   for (const c of text) {
     if (/\p{M}|\u200d|\ufe0f/u.test(c)) continue;
     if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{Extended_Pictographic}]/u.test(c))
       wide += 1.08;
     else if (/\p{L}/u.test(c) && !/\p{sc=Latin}/u.test(c)) wide += 0.8;
-    else wide += typeof face === 'number' ? face : ADVANCE[face];
+    else wide += /[0-9]/.test(c) ? each.figure : each.letter;
   }
   return wide;
 }
@@ -204,7 +217,7 @@ const runsIn = (face: keyof typeof ADVANCE) => (text: string) => runs(text, face
 /** Words as large as they fit in `room`, on more than one line (up to `most`) if that makes them larger. */
 function lettered(
   text: string,
-  face: keyof typeof ADVANCE | number,
+  face: keyof typeof ADVANCE | Run,
   room: number,
   size: number,
   most: number,
@@ -491,7 +504,7 @@ const ASIDE = 130;
 /** Its lines, and the room they and the years under them take. */
 function sizeOf(
   t: PhotoSet['title'],
-  face: number,
+  face: Run,
   { lines, size }: { lines: string[]; size: number },
 ): { lines: string[]; size: number; w: number; h: number } {
   // What is under a big title is bigger too (show.css).
@@ -1486,8 +1499,8 @@ function openingView(
 ): { pose: Pose; title: Placed['openTitle']; boxes: Box[]; number?: NumberAt } {
   const lines = openingWords(story, fav);
   const years = yearsTold(story) ?? 0;
-  if (fav.opening.kind === 'numbers' && years > 0) {
-    return numbersView(String(years), lines, fav, leaves, ground);
+  if (fav.opening.kind === 'numbers') {
+    return numbersView(years > 0 ? String(years) : '', lines, fav, leaves, ground);
   }
   const reach = standsTall(fav, scale);
   // With a picture the view lies along it, close on the strings; without one, or with one that someone
@@ -1596,7 +1609,10 @@ function figures(text: string): number {
   return (writeNumber(text, 1 - girth * 2, apart)?.width ?? 0) + girth * 2;
 }
 
-/** The first view with their age in it: large figures, the words beside them, and the line leaving below. */
+/**
+ * The first view with their age in it: large figures, the words beside them, and the line leaving below.
+ * When nobody knows how old they are, the words fill it by themselves.
+ */
 function numbersView(
   text: string,
   lines: string[],
@@ -1607,13 +1623,13 @@ function numbersView(
   const wide = 1760;
   const high = (wide * STAGE.height) / STAGE.width;
   const room = wide * 0.84;
-  const beside = wide * 0.05;
+  const beside = text ? wide * 0.05 : 0;
   const longest = Math.max(...lines.map((l) => runs(l, fav.titles.face)), 0.1);
-  const tall = Math.min(high * 0.68, (room * 0.56) / figures(text));
-  const across = figures(text) * tall;
+  const tall = Math.min(high * 0.68, (room * 0.56) / Math.max(figures(text), 0.1));
+  const across = text ? figures(text) * tall : 0;
   const size = Math.min(
-    205,
-    (room - across - beside) / longest,
+    text ? 205 : 330,
+    (text ? room - across - beside : room * 0.8) / longest,
     (tall * 0.8) / Math.max(lines.length, 1),
   );
   const w = longest * size;
@@ -1627,14 +1643,14 @@ function numbersView(
     const words: Box = { x: at, y, w, h: lines.length * size, deg: 0 };
     return { middle, number, words };
   });
-  const chosen = (views.find((v) => ground.free([v.number, v.words], 20)) ??
+  const chosen = (views.find((v) => ground.free(text ? [v.number, v.words] : [v.words], 20)) ??
     views[views.length - 1]) as (typeof views)[number];
   const { middle, number, words } = chosen;
   return {
     pose: { ...middle, zoom: STAGE.width / wide, rotationDeg: 0 },
     title: { lines, x: words.x, y: words.y, size, deg: 0 },
-    number: { text, x: number.x, y: number.y, height: tall, rotationDeg: 0 },
-    boxes: [number, words],
+    ...(text ? { number: { text, x: number.x, y: number.y, height: tall, rotationDeg: 0 } } : {}),
+    boxes: text ? [number, words] : [words],
   };
 }
 

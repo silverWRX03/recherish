@@ -227,20 +227,11 @@ export class Bunch {
   }
 }
 
-/** From here on a color is too pale to have pale words before it. */
-const PALE = 0.36;
-
-/** How light a color looks, 0..1: yellow far more than a blue that is just as strong. */
-export function lightOf(color: string): number {
-  const at = (i: number) => (Number.parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2;
-  return 0.2126 * at(1) + 0.7152 * at(3) + 0.0722 * at(5);
-}
-
 /** The picture as it stands when the lights are down. */
 export interface LastView extends View {
   /** Photos and words, in the picture: nothing falls in front of them. */
   taken: readonly Taken[];
-  /** The words among them: they are pale, so nothing pale falls behind them either. */
+  /** The words among them: nothing falls behind them either, or they couldn't be read meanwhile. */
   words: readonly Taken[];
   /** From when they fall, and when all of them must lie still. */
   from: number;
@@ -260,11 +251,17 @@ interface Falling {
   wide: number;
   spin: number;
   near: boolean;
+  /** It comes up from below, as when the heap under it fills, instead of falling. */
+  rises: boolean;
 }
+
+/** How long one takes that comes up from below. */
+const RISE_SEC = 1.5;
 
 /**
  * The balloons that fall as the name stands there. Most fall behind the name and the photos and come to lie
- * along the bottom of the picture; a few big ones fall close by, only where there is no photo behind them.
+ * along the bottom of the picture, and where words are in the way they come up from below; a few big ones
+ * fall close by, only where there is no photo behind them.
  * By the end of the story all of them lie still, as the last picture is held.
  */
 export class Drop {
@@ -282,15 +279,12 @@ export class Drop {
     const r = rng(seed, 'drop');
     const time = view.until - view.from;
     const many = 24;
-    let last = '';
-    const deep = colors.filter((c) => lightOf(c) < PALE);
-    const pick = (q: Rng, x: number, across: number) => {
-      const behind = view.words.some((o) => Math.abs(o.x - x) < o.w + across * 0.6);
-      const from = behind && deep.length > 1 ? deep : colors;
-      let c = q.int(0, from.length - 1);
-      if (from[c] === last) c = (c + 1) % from.length;
-      last = from[c] as string;
-      return last;
+    let last = -1;
+    const pick = (q: Rng) => {
+      let c = q.int(0, colors.length - 1);
+      if (c === last) c = (c + 1) % colors.length;
+      last = c;
+      return colors[c] as string;
     };
     // In no order from side to side, but spread evenly: a place for each.
     const lanes = Array.from({ length: many }, (_, i) => i);
@@ -298,24 +292,41 @@ export class Drop {
       const j = r.int(0, i);
       [lanes[i], lanes[j]] = [lanes[j] as number, lanes[i] as number];
     }
-    for (let i = 0; i < many; i++) {
+    const wordsOver = (x: number, room: number) =>
+      view.words.filter((o) => Math.abs(o.x - x) < o.w + room);
+    const drop = (x: number, share: number): boolean => {
       const across = r.range(118, 190);
-      const x = ((lanes[i] as number) + r.range(0.15, 0.85)) * (1960 / many) - 20;
       const rest = 1080 + across * r.range(-0.16, 0.34);
       const speed = r.range(300, 420) * (across / 150) ** 0.3;
-      const falls = (rest + across) / speed;
-      const latest = Math.max(0.05, time - falls - 1.1);
-      this.add(behind, pick(r, x, across), 0, 260, {
+      const wide = r.range(8, 26);
+      const above = wordsOver(x, across * 0.55 + wide);
+      const rises = above.length > 0;
+      const color = pick(r);
+      // There may be no room between the words and the edge of the picture.
+      if (above.some((o) => o.y + o.h > rest - across * 0.8)) return true;
+      const comes = rises ? RISE_SEC : (rest + across) / speed + 0.95;
+      const latest = Math.max(0.05, time - comes - 0.15);
+      this.add(behind, color, 0, 260, {
         rest,
         x,
         across,
-        at: view.from + ((i + r.next()) / many) * latest,
+        at: view.from + (rises ? 0.35 + 0.65 * share : share) * latest,
         speed,
         sway: r.range(0, 7),
-        wide: r.range(8, 26),
+        wide,
         spin: r.range(-16, 16),
         near: false,
+        rises,
       });
+      return rises;
+    };
+    for (let i = 0; i < many; i++) {
+      const x = ((lanes[i] as number) + r.range(0.15, 0.85)) * (1960 / many) - 20;
+      if (!drop(x, (i + r.next()) / many)) continue;
+      // For one that doesn't fall another does, beside the words.
+      const beside = Array.from({ length: 12 }, () => r.range(0, 1920));
+      const free = beside.find((at) => !wordsOver(at, 150).length);
+      if (free !== undefined) drop(free, r.next());
     }
     // The near ones, out of focus: down the widest gaps between what they may not cover.
     const near = lanesFree(view.taken, 380);
@@ -325,7 +336,7 @@ export class Drop {
       const speed = r.range(520, 620);
       const falls = (1080 + across * 2) / speed;
       if (falls > time - 0.6) continue;
-      this.add(front, pick(r, gap.x, across), 7, 300, {
+      this.add(front, pick(r), 7, 300, {
         rest: null,
         x: gap.x,
         across,
@@ -335,6 +346,7 @@ export class Drop {
         wide: Math.min(14, (gap.w - across) / 3),
         spin: r.range(-10, 10),
         near: true,
+        rises: false,
       });
     }
   }
@@ -358,7 +370,12 @@ export class Drop {
       const top = -b.across * 0.8;
       let y = top + b.speed * since;
       let swing = 1;
-      if (b.rest !== null) {
+      if (b.rest !== null && b.rises) {
+        const k = clamp(since / RISE_SEC, 0, 1);
+        const low = 1080 + b.across * 0.9;
+        y = low + (b.rest - low) * overshoot(k);
+        swing = 1 - smoothstep(0.3, 1, k);
+      } else if (b.rest !== null) {
         const lands = (b.rest - top) / b.speed;
         const after = since - lands;
         if (after > 0) {
@@ -368,7 +385,7 @@ export class Drop {
           swing = 1 - smoothstep(0, 0.95, after);
         }
       }
-      const on = since > 0 && y < 1080 + b.across * 0.9;
+      const on = since > 0 && (b.rises || y < 1080 + b.across * 0.9);
       show(b.e, on);
       if (!on) continue;
       const wave = Math.sin(since * 1.5 + b.sway) * swing;
