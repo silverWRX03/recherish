@@ -106,6 +106,8 @@ export interface Ear {
     volume: number;
     paused: boolean;
     ended: boolean;
+    /** How it is with its file, for when it isn't heard. */
+    file: string;
   }[];
 }
 
@@ -130,6 +132,7 @@ export async function listen(page: Page) {
           volume: el.volume,
           paused: el.paused,
           ended: el.ended,
+          file: `ready ${el.readyState}, network ${el.networkState}, ${el.seeking ? 'seeking' : 'still'}, ${el.error ? `error ${el.error.code} ${el.error.message}` : 'no error'}`,
         })),
       });
     }, 100);
@@ -171,7 +174,7 @@ export function faultsHeard(
       const [s] = own;
       if (at > h.start + 0.8 && at < h.end - 0.3) {
         if (!s || s.paused) {
-          say(`${h.id} isn't playing`);
+          say(`${h.id} isn't playing: ${s ? `${s.file}, at ${s.time} s` : 'not on the page'}`);
           continue;
         }
         // As it is now, or was a few pictures ago. Where it is quiet anyway it may be put right, and is
