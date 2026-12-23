@@ -221,6 +221,40 @@ fn crc(bytes: &[u8]) -> u32 {
 
 /// Files spoiled in every way: each is added or turned away, and it always comes to an end.
 #[test]
+fn what_is_taken_away_while_it_is_added_costs_only_itself() {
+    let temp = temp();
+    let root = temp.path().join("stick");
+    for i in 0..30 {
+        put(
+            &root,
+            format!("{i:02}/{i}.jpg"),
+            &jpeg(&picture(i, 400, 300), None),
+        );
+        put(
+            &root,
+            format!("{i:02}/{i}.mp4"),
+            &movie("avc1", 9, None, 100 + i as usize),
+        );
+    }
+    let found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
+    assert_eq!(found.files.len(), 60);
+    let (places, known) = (places(&temp), HashSet::new());
+    // The stick is pulled out once the first few are in.
+    let pulled = |p: Progress| {
+        if p.done == 8 {
+            for i in 15..30 {
+                fs::remove_dir_all(root.join(format!("{i:02}"))).unwrap();
+            }
+        }
+    };
+    let result = adding(&places, &known).add(&found, &Stop::default(), &pulled);
+    assert_eq!(result.ended, Ended::Finished);
+    assert_eq!((result.assets.len(), result.turned_away.len()), (30, 30));
+    assert!(result.turned_away.iter().all(|a| a.why == Why::Unreadable));
+    assert_whole(&places, &result.assets, 0);
+}
+
+#[test]
 fn spoiled_files_never_stop_the_rest() {
     let temp = temp();
     let root = temp.path().join("in");
