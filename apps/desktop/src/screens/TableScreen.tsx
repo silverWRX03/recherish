@@ -12,7 +12,6 @@ import {
   putOnTop,
   readAgain,
   renamePart,
-  retell,
   showLonger,
   takeOut,
   toItsPlace,
@@ -34,7 +33,6 @@ import {
 import type { Plays } from '@recherish/keepsake';
 import {
   type Asset,
-  type Back,
   type Dress,
   localDay,
   type Node,
@@ -43,6 +41,7 @@ import {
 } from '@recherish/schema';
 import {
   type Arrival,
+  type BackChange,
   type Hand,
   type HandTool,
   SAVE_NOW,
@@ -51,6 +50,7 @@ import {
 } from '@recherish/table';
 import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
@@ -58,17 +58,19 @@ import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
 import { keptOnPC } from '../app/storage.ts';
-import { useApp } from '../app/store.ts';
+import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { TopBar } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
+import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
 import { Lid } from './Lid.tsx';
 import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
+import { useMessages } from './useMessages.tsx';
 import { useSorting } from './useSorting.ts';
 import { inHand, inView, lyingOn, pileUnder, samePose, toSort, wholeTable } from './views.ts';
 import { Watch } from './Watch.tsx';
@@ -99,7 +101,7 @@ export function TableScreen({ project }: { project: Project }) {
   const [viewport, setViewport] = useState<Size | null>(null);
   const [camera, setCamera] = useState<Pose | null>(null);
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
-  /** The photo in the hand shows its picture instead of its back. */
+  /** The print in the hand shows its picture instead of its back. */
   const [faceUp, setFaceUp] = useState(false);
   /** The photo on top of the stack that is fanned out. */
   const [fan, setFan] = useState<string | null>(null);
@@ -265,7 +267,7 @@ export function TableScreen({ project }: { project: Project }) {
 
   /**
    * Picks a print up, close enough to see. A photo turns over to be written on, but one to be sorted
-   * is looked at first; a home movie plays in place, with its sound. A part's card takes another name.
+   * is looked at first, and a home movie plays, with its sound. A part's card takes another name.
    */
   const pickUp = useCallback(
     (nodeId: string, { at, next = false }: { at?: Placement | undefined; next?: boolean } = {}) => {
@@ -284,9 +286,17 @@ export function TableScreen({ project }: { project: Project }) {
       setNaming(card ? nodeId : null);
       setFan(null);
       setTurned(new Set(card ? [] : [nodeId]));
-      setFaceUp(sort);
+      setFaceUp(sort || node.kind === 'video');
     },
     [flyTo, leaveFrom],
+  );
+  /** Picks it up with its back before them, whatever it is. */
+  const showBack = useCallback(
+    (nodeId: string) => {
+      if (!turnedNow.current.has(nodeId)) pickUp(nodeId);
+      setFaceUp(false);
+    },
+    [pickUp],
   );
   const turnedNow = useRef(turned);
   turnedNow.current = turned;
@@ -294,6 +304,10 @@ export function TableScreen({ project }: { project: Project }) {
   namingNow.current = naming;
   const projectNow = useRef(project);
   projectNow.current = project;
+
+  /** A message on the back that is before them. */
+  const messages = useMessages(project.projectId, faceUp || watching ? undefined : [...turned][0]);
+  const { talking } = messages;
 
   // ---- Sorting ---------------------------------------------------------------------------------
   const sorting = useSorting({
@@ -495,9 +509,9 @@ export function TableScreen({ project }: { project: Project }) {
 
   const turnTools = useCallback(
     (node: Node): HandTool[] => [
-      ...(node.kind === 'photo'
-        ? [{ label: 'Turn over', onPress: () => setFaceUp((up) => !up) }]
-        : []),
+      ...(node.kind === 'note'
+        ? []
+        : [{ label: 'Turn over', onPress: () => setFaceUp((up) => !up) }]),
       { label: 'Rotate', onPress: () => turnPicture(node.id) },
       ...(othersOf(project, node.id).length
         ? [{ label: 'Others', onPress: () => fanOut(node.id) }]
@@ -505,10 +519,13 @@ export function TableScreen({ project }: { project: Project }) {
     ],
     [turnPicture, fanOut, project],
   );
-  /** Under the print itself; for one to be sorted they lie above the row of parts instead. */
+  /**
+   * Under the print itself; for one to be sorted they lie above the row of parts instead. They are gone
+   * while someone talks: "Done" is all there is to press.
+   */
   const handTools = useCallback(
     (node: Node): HandTool[] =>
-      node.groupId === UNSURE
+      talking || node.groupId === UNSURE
         ? []
         : [
             ...turnTools(node),
@@ -524,26 +541,14 @@ export function TableScreen({ project }: { project: Project }) {
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
-    [turnTools, setAside, commit],
+    [turnTools, setAside, commit, talking],
   );
 
   const onBackChange = useCallback(
-    (nodeId: string, back: Back) => {
+    (nodeId: string, change: BackChange) => {
       // As the box is now, not as it was last drawn: the date may have been kept a moment ago.
       const p = useApp.getState().project;
-      const node = p?.nodes.find((n) => n.id === nodeId);
-      if (!p || !node || node.kind === 'note') return;
-      const withBack: Project = {
-        ...p,
-        nodes: p.nodes.map((n) => (n.id === nodeId && n.kind !== 'note' ? { ...n, back } : n)),
-      };
-      // A note that joins or leaves the story changes where Watch stops; re-plan the stops.
-      const changesStory = tellsInWatch(node.back) !== tellsInWatch(back);
-      commit(
-        'Write on the back',
-        () => (changesStory ? retell(withBack) : withBack),
-        `back:${nodeId}`,
-      );
+      if (p) commit('Write on the back', () => writeBack(p, nodeId, change), `back:${nodeId}`);
     },
     [commit],
   );
@@ -674,6 +679,23 @@ export function TableScreen({ project }: { project: Project }) {
 
   useStandIns(project, addFiles, busy);
 
+  /**
+   * What was dropped. A recording let go of on a photo is a message on its back, and the photo turns over
+   * to show it; on the table it is a song of their own.
+   */
+  const onFiles = useCallback(
+    async (files: File[], on: string | undefined) => {
+      const sound = files.find(isSound);
+      if (sound && on) {
+        if (await messages.lay(on, sound)) showBack(on);
+      }
+      const others = files.filter((f) => !isSound(f));
+      // Sounds alone: "music" has a song for it here. Until then nothing in there is a photo.
+      if (others.length || !(sound && on)) await addFiles(others.length ? others : files);
+    },
+    [messages.lay, showBack, addFiles],
+  );
+
   // ---- The keepsake's choices: the name made of photos, and the look ------------------------------
   // Both change only what Watch shows; the table stays as it is (Decided #19).
   const spelling = project.reveal.kind === 'name';
@@ -761,13 +783,16 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Watch ------------------------------------------------------------------------------------
   const watchingNow = useRef(false);
   const saving = useSaving((s) => s.now !== null && s.now.step !== 'saved');
-  const share = useCallback((as: SavedAs, plays?: Plays) => {
-    // A note still being written goes along.
+  const share = useCallback(async (as: SavedAs, plays?: Plays) => {
+    // A note still being written goes along, and so does what is being said.
+    await endMessage();
     window.dispatchEvent(new Event(SAVE_NOW));
     const now = useApp.getState().project;
     if (now) saveKeepsake(now, as, { plays });
   }, []);
-  const watch = useCallback(() => {
+  const watch = useCallback(async () => {
+    // What is being said goes along.
+    await messages.end();
     emptyHand();
     forget();
     watchingNow.current = true;
@@ -776,7 +801,7 @@ export function TableScreen({ project }: { project: Project }) {
       // Closed again before the screen was given: hand it straight back.
       if (!watchingNow.current) giveScreenBack();
     });
-  }, [emptyHand, forget]);
+  }, [messages.end, emptyHand, forget]);
   const endWatch = useCallback(() => {
     watchingNow.current = false;
     giveScreenBack();
@@ -797,6 +822,8 @@ export function TableScreen({ project }: { project: Project }) {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
+      } else if (messages.key(e)) {
+        e.preventDefault();
       } else if (onSortingKey(e)) {
         e.preventDefault();
       } else if (e.key === 'Escape') {
@@ -813,6 +840,7 @@ export function TableScreen({ project }: { project: Project }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
+    messages.key,
     watching,
     lidOpen,
     undo,
@@ -894,7 +922,8 @@ export function TableScreen({ project }: { project: Project }) {
       onDrop={(e) => {
         e.preventDefault();
         adding.setDropping(false);
-        void filesFromDrop(e.dataTransfer.items).then(addFiles);
+        const on = printAt(e.clientX, e.clientY);
+        void filesFromDrop(e.dataTransfer.items).then((files) => onFiles(files, on));
       }}
     >
       {camera && watching ? null : camera ? (
@@ -927,6 +956,7 @@ export function TableScreen({ project }: { project: Project }) {
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
           onBackChange={onBackChange}
+          message={messages.on}
           onWhen={onWhen}
           onDated={sorting.sorting === 'one' ? onDated : undefined}
           namingId={naming}
@@ -1074,11 +1104,6 @@ function sameLid(p: Project, lid: LidWords): boolean {
     since === lid.since &&
     until === lid.until
   );
-}
-
-/** Whether a photo's back is turned over for everyone during Watch. */
-function tellsInWatch(back: Back | undefined): boolean {
-  return Boolean(back?.inStory && (back.note?.trim() || back.voiceAssetId));
 }
 
 function samePlacement(a: Placement, b: Placement): boolean {

@@ -5,7 +5,7 @@ import {
   type Placement,
   type Size,
 } from '@recherish/engine';
-import { type Back, LONGEST_NAME, localDay, type Node } from '@recherish/schema';
+import { LONGEST_NAME, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -59,6 +59,9 @@ export interface PrintFoot {
   when: string;
 }
 
+/** What someone changed on a back; the rest of it stays as it is in the box by then. */
+export type BackChange = { note?: string | undefined; inStory?: boolean };
+
 export interface PrintProps {
   node: Node;
   placement: Placement;
@@ -87,7 +90,11 @@ export interface PrintProps {
   foot?: PrintFoot | undefined;
   /** A part's card, with its name being written. */
   naming?: boolean;
-  onBackChange?: (nodeId: string, back: Back) => void;
+  onBackChange?: (nodeId: string, change: BackChange) => void;
+  /** Under the words, while the back is written on: leaving a message, and hearing it (`Message`). */
+  message?: React.ReactNode;
+  /** More classes for the back, for a look with a paper of its own. */
+  backClass?: string | undefined;
   /** What was written about when it was. */
   when?: string | undefined;
   /** When it was, as far as anyone knows: seen faintly on the line until something is written there. */
@@ -162,6 +169,8 @@ function PrintImpl(props: PrintProps) {
   return (
     <div className={cls} style={style} data-node-id={node.id}>
       <div className="print-lift" ref={lifted}>
+        {/* A strip tucked behind it, as a page is marked: a year later it is seen which photos speak. */}
+        {node.back?.voiceAssetId && editable ? <span className="print-voice">Voice</span> : null}
         <div
           className="print-card"
           style={
@@ -200,10 +209,9 @@ function PrintImpl(props: PrintProps) {
               </div>
             ) : null}
           </div>
-          {/* A home movie stays face up: it has its own sound to tell. */}
-          {node.kind === 'photo' && (
+          {node.kind !== 'note' && (
             <div
-              className="print-face print-back"
+              className={`print-face print-back${props.backClass ? ` ${props.backClass}` : ''}`}
               aria-hidden={flip < 0.5}
               style={flip < 0.5 ? HIDDEN_BACK : undefined}
             >
@@ -217,6 +225,7 @@ function PrintImpl(props: PrintProps) {
                 onDated={props.onDated}
                 onChange={props.onBackChange}
                 onTurn={props.onTurn}
+                message={props.message}
               />
             </div>
           )}
@@ -583,6 +592,7 @@ function BackFace({
   onDated,
   onChange,
   onTurn,
+  message,
 }: {
   node: Exclude<Node, { kind: 'note' }>;
   paper: Size;
@@ -591,11 +601,11 @@ function BackFace({
   known: string | undefined;
   onWhen: PrintProps['onWhen'];
   onDated: PrintProps['onDated'];
-  onChange: ((nodeId: string, back: Back) => void) | undefined;
+  onChange: PrintProps['onBackChange'];
   onTurn: ((nodeId: string) => void) | undefined;
+  message: React.ReactNode;
 }) {
   const back = node.back;
-  const inStory = back?.inStory ?? true;
   const [draft, setDraft] = useState(back?.note ?? '');
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -611,20 +621,11 @@ function BackFace({
     (date ?? ref.current)?.focus({ preventScroll: true });
   }, [editable, dateFirst]);
 
-  const save = (patch: Partial<Back> = {}, text = draft) => {
-    const note = text.trim() ? text : undefined;
-    const next: Back = {
-      ...(note !== undefined ? { note } : {}),
-      ...(back?.author ? { author: back.author } : {}),
-      ...(back?.voiceAssetId ? { voiceAssetId: back.voiceAssetId } : {}),
-      writtenAt: back?.writtenAt ?? localDay(new Date()),
-      inStory,
-      ...patch,
-    };
-    // One that was only looked at has no back yet, and gets none.
-    const changed =
-      next.note !== back?.note || next.inStory !== inStory || next.author !== back?.author;
-    if (changed) onChange?.(node.id, next);
+  /** Only what is different is handed over: a message may have been laid here since this was drawn. */
+  const save = (change: BackChange = {}) => {
+    const note = draft.trim() ? draft : undefined;
+    const different = note === back?.note ? change : { note, ...change };
+    if (Object.keys(different).length) onChange?.(node.id, different);
   };
 
   // Save a moment after typing stops, and on the way out, so a note is never lost.
@@ -653,6 +654,8 @@ function BackFace({
     };
   }, []);
 
+  useStayOn(all, editable);
+
   if (!editable) {
     const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
     return (
@@ -669,7 +672,14 @@ function BackFace({
   }
 
   return (
-    <div ref={all} className="back-face back-face--editing">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a box and a legend of its own.
+    <div
+      ref={all}
+      role="group"
+      aria-label={node.kind === 'video' ? 'The back of this movie' : 'The back of this photo'}
+      className={`back-face back-face--editing${shapeOf(paper)}`}
+      style={roomOn(paper)}
+    >
       {onWhen ? (
         <WhenLine
           was={when ?? ''}
@@ -700,21 +710,65 @@ function BackFace({
           }
         }}
       />
-      {/* Only words can be shown: with none, there is nothing to choose. */}
-      {draft.trim() || back?.voiceAssetId ? (
-        <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
-          <label className="back-choice" title="Turn this photo over during Watch">
+      <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
+        {message}
+        {/* Only words or a voice can be told: with neither, there is nothing to choose. */}
+        {draft.trim() || back?.voiceAssetId ? (
+          <label className="back-choice" title="Told during Watch, and in what you save">
             <input
               type="checkbox"
-              checked={inStory}
+              checked={back?.inStory ?? true}
               onChange={(e) => save({ inStory: e.target.checked })}
             />
-            Show words
+            In the story
           </label>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
+}
+
+/** Tab goes around on the back for as long as it is open, and comes to it from nowhere else. */
+function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+      const at = document.activeElement;
+      const nowhere = !at || at === document.body;
+      if (!nowhere && !ref.current?.contains(at)) return;
+      const all = [
+        ...(ref.current?.querySelectorAll<HTMLElement>('input, textarea, button') ?? []),
+      ];
+      const here = all.indexOf(at as HTMLElement);
+      const next = e.shiftKey ? (here > 0 ? here : all.length) - 1 : (here + 1) % all.length;
+      if (!all[next]) return;
+      e.preventDefault();
+      all[next].focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', onTab);
+    return () => window.removeEventListener('keydown', onTab);
+  }, [ref, open]);
+}
+
+/** A paper much wider than it is high has the words on the left and the rest beside them. */
+const WIDE = 2;
+/** A narrow one, such as a picture of a phone's screen, has smaller margins. */
+const NARROW = 0.62;
+const shapeOf = ({ width, height }: Size) =>
+  width / height > WIDE ? ' back-face--wide' : width / height < NARROW ? ' back-face--narrow' : '';
+
+/**
+ * Buttons are as large on the screen whatever the zoom, but never larger than the paper has room for: this is
+ * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
+ */
+function roomOn({ width, height }: Size): React.CSSProperties {
+  const wide = width / height > WIDE;
+  const most = Math.min((width - 28) / 108, wide ? (height - 20) / 100 : (height - 101) / 86);
+  return {
+    ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
+    ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),
+  };
 }
 
 /** What the paper leaves free: the margins of the back (`.back-face`). */
