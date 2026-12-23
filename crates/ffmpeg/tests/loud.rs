@@ -175,10 +175,12 @@ fn the_copy_of_an_older_cameras_movie_is_as_loud_as_it_was() {
     }
 }
 
-/// All of a sound, 48,000 numbers a second.
+/// All that one ear hears, 48,000 numbers a second. Two ears made into one would be 3 dB louder.
 fn heard(ffmpeg: &Ffmpeg, of: &Path) -> Vec<f32> {
     let how = words("-i").chain([file(of)]);
-    let how = how.chain(words("-map 0:a -ac 1 -ar 48000 -f f32le pipe:1"));
+    let how = how.chain(words(
+        "-map 0:a -af pan=mono|c0=c0 -ar 48000 -f f32le pipe:1",
+    ));
     let all = go(ffmpeg, how.collect());
     let all = all.as_chunks::<4>().0.iter();
     all.map(|b| f32::from_le_bytes(*b).abs()).collect()
