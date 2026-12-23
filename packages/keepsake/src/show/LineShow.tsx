@@ -13,6 +13,7 @@ import type { Node } from '@recherish/schema';
 import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
 import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LAND_SEC } from '../inTime.ts';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
@@ -39,8 +40,6 @@ interface Shown {
   act: number;
 }
 
-/** Seconds a photo takes to come to rest. */
-const LAND_SEC = { dealt: 0.62, dropped: 0.8, set: 0.9, popped: 0.5 } as const;
 /** Photos are fetched this long before they are seen. */
 const AHEAD_SEC = 4;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
