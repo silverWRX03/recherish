@@ -662,10 +662,14 @@
 }
 /* The longest word goes a little into the margin sooner than over the edge. */
 .back-face--narrow .message-words {
-  margin-right: -8px;
+  margin-right: -6px;
 }
 /* A phone's picture in the smallest window: while something has to be said, there is room for that alone. */
 @media (max-height: 560px) {
+  .back-face--narrow .message-words {
+    margin-bottom: 0;
+    line-height: 1.12;
+  }
   .back-face--narrow .back-actions:has(.message-words:not(:empty)) .back-choice,
   .back-face--narrow .message:has(.message-words:not(:empty)) .message-line--kept {
     display: none;
