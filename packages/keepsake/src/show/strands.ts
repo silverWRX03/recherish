@@ -38,8 +38,13 @@ const LOOSE = 480;
  */
 const LAP = 1.5;
 const BELOW = 5;
-/** The tip narrows over this much of the thread's width. */
-const TIP = 1.25;
+/** The tip narrows over this many widths of the thread, to this share of it, and is round at the very end. */
+const TIP = 3.4;
+const FINE = 0.3;
+/** How many widths the second thread stays behind the first. */
+const LAG = 1.5;
+/** The last half turn is still to be wound: there they lie side by side, this much further apart. */
+const OPEN = 0.55;
 /** One pixel of the shadow is this much of the world. */
 const SOFT = 12;
 const SHADOW = '#5e1d1c';
@@ -63,6 +68,8 @@ interface Part {
   a: number;
   b: number;
   who: readonly number[];
+  /** Its place in the pile, from below. */
+  nth: number;
   box: Box;
   /** The same piece at several sizes, largest first. */
   all: { e: HTMLCanvasElement; q: number }[];
@@ -84,6 +91,9 @@ interface Way {
   y: Float64Array;
   far: Float64Array;
 }
+
+/** How far a thread has wound just where it ends: it lingers at the sides, and is soon across. */
+const lingering = (a: number) => a + 0.4 * Math.sin(2 * a);
 
 /**
  * A pen may go back over its own line for a moment, where one letter begins behind the end of another.
@@ -134,24 +144,38 @@ export class Strands {
   private readonly n: number;
   /** x, y and how near the eye, of each strand at each point. */
   private readonly runs: Float64Array[];
+  /** The same, with their ends unwound where they have come to now. */
+  private readonly now: Float64Array[];
+  private bent: [number, number] = [0, -1];
+  private end = Number.NaN;
+  private readonly way: Way;
   private readonly far: Float64Array;
   private readonly parts: Part[] = [];
   private readonly shades: Shade[] = [];
   private readonly tip: number;
+  private readonly lag: number;
+  /** How far behind the tip they are wound as they stay. */
+  private readonly loose: number;
   private readonly turn: number;
   private readonly unit: number;
   private readonly painted = new Map<HTMLCanvasElement, string>();
 
-  constructor(plan: StrandsPlan, line: Element, shadow: HTMLElement) {
+  constructor(plan: StrandsPlan, into: Element, shadow: HTMLElement) {
+    // Each piece lies on the one before, whether it is done or still being laid.
+    const line = box('', into, { position: 'absolute', isolation: 'isolate' });
     this.plan = plan;
     this.shadow = shadow;
     const { course, threads, weight, from, to } = plan;
     this.n = threads.length;
     this.turn = TURN / weight;
-    this.tip = (TIP * (threads[0]?.width ?? 1) * weight) / course.step;
-    const way = eased(course, weight);
-    this.far = way.far;
-    this.runs = threads.map((_, k) => this.run(k, way));
+    const wide = ((threads[0]?.width ?? 1) * weight) / course.step;
+    this.tip = TIP * wide;
+    this.lag = this.n > 1 ? LAG * wide : 0;
+    this.loose = this.n > 1 ? Math.PI / this.turn : 0;
+    this.way = eased(course, weight);
+    this.far = this.way.far;
+    this.runs = threads.map((_, k) => this.run(k));
+    this.now = this.runs.map((run) => run.slice());
     this.unit = SOFT * weight;
 
     const levels = [1, 0.5, 0.25, 0.125].map((v) => v * plan.sharp);
@@ -174,6 +198,7 @@ export class Strands {
           a,
           b,
           who,
+          nth,
           box: room,
           live: live[(nth % 2) * 2 + (j % 2)] as HTMLCanvasElement,
           all: [],
@@ -187,7 +212,9 @@ export class Strands {
       this.paint(penOf(c), p, to, plan.sharp);
       for (const q of levels) {
         if (q !== plan.sharp) c = halved(c);
-        show(laid(c, line, p.box.x, p.box.y, 1 / q), false);
+        const e = laid(c, line, p.box.x, p.box.y, 1 / q);
+        e.style.zIndex = `${p.nth}`;
+        show(e, false);
         p.all.push({ e: c, q });
       }
     }
@@ -204,9 +231,10 @@ export class Strands {
   draw(size: number, i: number): void {
     const { to, sharp } = this.plan;
     const live = new Map<HTMLCanvasElement, Part>();
+    const settled = LAP + BELOW + Math.max(this.tip + this.lag, this.loose + 2);
     for (const p of this.parts) {
       const some = i > p.a - LAP + 0.05;
-      const whole = i >= Math.min(p.b + LAP + BELOW + this.tip, to) - 1e-6;
+      const whole = i >= Math.min(p.b + settled, to) - 1e-6;
       let level = 0;
       while (level < p.all.length - 1 && (p.all[level + 1]?.q ?? 0) >= size) level++;
       p.all.forEach((c, n) => {
@@ -228,12 +256,13 @@ export class Strands {
       c.style.left = `${p.box.x}px`;
       c.style.top = `${p.box.y}px`;
       c.style.transform = `scale(${1 / q})`;
+      c.style.zIndex = `${p.nth}`;
       this.paint(penOf(c), p, i, q);
     }
     for (const s of this.shades) {
       const some = i > s.a;
       show(s.e, some);
-      if (some) this.shade(s, Math.min(i, s.b + this.tip));
+      if (some) this.shade(s, Math.min(i, s.b + settled, to));
     }
   }
 
@@ -243,27 +272,49 @@ export class Strands {
   }
 
   /** One strand, all along. */
-  private run(k: number, way: Way): Float64Array {
+  private run(k: number): Float64Array {
+    const n = this.way.x.length;
+    const out = new Float64Array(n * 3);
+    for (let p = 0; p < n; p++) this.lay(out, k, p, 0, 0);
+    return out;
+  }
+
+  /** Where a strand lies at a point; `open` is how far it is unwound there, towards the turn `ends`. */
+  private lay(out: Float64Array, k: number, p: number, open: number, ends: number): void {
+    const { way, n: count } = this;
     const { threads, weight } = this.plan;
     const n = way.x.length;
-    const out = new Float64Array(n * 3);
-    const wide = this.n > 1 ? (threads[k]?.width ?? 0) * weight * OUT : 0;
-    const side = k % 2 ? 1 : -1;
-    for (let p = 0; p < n; p++) {
-      const lone = this.apart(p);
-      const near = 1 - smoothstep(0, LOOSE * weight, lone);
-      const a = (way.far[p] as number) * this.turn + (k * Math.PI * 2) / this.n;
-      const off = side * lone + near * wide * Math.sin(a);
-      const lo = Math.max(0, p - 2);
-      const hi = Math.min(n - 1, p + 2);
-      const dx = (way.x[hi] as number) - (way.x[lo] as number);
-      const dy = (way.y[hi] as number) - (way.y[lo] as number);
-      const l = Math.hypot(dx, dy) || 1;
-      out[p * 3] = (way.x[p] as number) - (dy / l) * off;
-      out[p * 3 + 1] = (way.y[p] as number) + (dx / l) * off;
-      out[p * 3 + 2] = near > 0 && this.n > 1 ? Math.cos(a) : 1;
-    }
-    return out;
+    const wide = count > 1 ? (threads[k]?.width ?? 0) * weight * OUT : 0;
+    const lone = this.apart(p);
+    const near = 1 - smoothstep(0, LOOSE * weight, lone);
+    const wound = lerp((way.far[p] as number) * this.turn, ends, open);
+    const a = wound + (k * Math.PI * 2) / count;
+    const off = (k % 2 ? 1 : -1) * lone + near * wide * (1 + OPEN * open) * Math.sin(a);
+    const lo = Math.max(0, p - 2);
+    const hi = Math.min(n - 1, p + 2);
+    const dx = (way.x[hi] as number) - (way.x[lo] as number);
+    const dy = (way.y[hi] as number) - (way.y[lo] as number);
+    const l = Math.hypot(dx, dy) || 1;
+    out[p * 3] = (way.x[p] as number) - (dy / l) * off;
+    out[p * 3 + 1] = (way.y[p] as number) + (dx / l) * off;
+    out[p * 3 + 2] = near > 0 && count > 1 ? Math.cos(a) : 1;
+  }
+
+  /** Unwinds their ends, now that the tip has come to `i`. */
+  private bend(i: number): void {
+    if (this.end === i || this.n < 2) return;
+    this.end = i;
+    const [was, till] = this.bent;
+    const from = Math.max(0, Math.floor(i - this.loose));
+    const to = Math.min(this.way.x.length - 1, Math.ceil(i) + 2);
+    const ends = lingering(this.farAt(i) * this.turn);
+    this.now.forEach((run, k) => {
+      const laid = this.runs[k] as Float64Array;
+      run.set(laid.subarray(was * 3, (till + 1) * 3), was * 3);
+      for (let p = from; p <= to; p++)
+        this.lay(run, k, p, smoothstep(i - this.loose, i, p) ** 1.5, ends);
+    });
+    this.bent = [from, to];
   }
 
   private at(run: Float64Array, p: number): [number, number] {
@@ -281,8 +332,10 @@ export class Strands {
   /** How much of its width a strand has at a point, when the tip has come to `i`. */
   private full(p: number, i: number): number {
     const round = (d: number) => {
-      const k = 1 - clamp(d / this.tip, 0, 1);
-      return Math.sqrt(1 - k * k);
+      const k = 1 - clamp((d / this.tip) * (TIP / FINE) * 1.4, 0, 1);
+      return (
+        Math.sqrt(1 - k * k) * lerp(FINE, 1, Math.sin((clamp(d / this.tip, 0, 1) * Math.PI) / 2))
+      );
     };
     return round(i - p) * (this.plan.mark ? round(p - this.plan.from) : 1);
   }
@@ -304,9 +357,10 @@ export class Strands {
     const ps = [lo];
     for (let p = Math.floor(lo) + 1; p < hi; p++) ps.push(p);
     // The round end needs its points closer together.
-    for (const d of [0.6, 0.35, 0.18, 0.08, 0.03, 0.008]) ps.push(i - d * this.tip);
-    if (this.plan.mark)
-      for (const d of [0.6, 0.35, 0.18, 0.08, 0.03, 0.008]) ps.push(this.plan.from + d * this.tip);
+    for (const d of [0.06, 0.04, 0.024, 0.012, 0.005, 0.0015]) {
+      ps.push(i - d * this.tip);
+      if (this.plan.mark) ps.push(this.plan.from + d * this.tip);
+    }
     ps.push(hi);
     const own = ps.filter((p) => p >= lo && p <= hi).sort((x, y) => x - y);
     const right: [number, number][] = [];
@@ -332,7 +386,7 @@ export class Strands {
 
   /** Where a strand lies over the other, or under it, between two points. */
   private stretches(k: number, a: number, b: number, over: boolean): [number, number][] {
-    const run = this.runs[k] as Float64Array;
+    const run = this.now[k] as Float64Array;
     const out: [number, number][] = [];
     let since: number | null = null;
     const is = (p: number) => (run[p * 3 + 2] as number) >= 0 === over;
@@ -353,6 +407,7 @@ export class Strands {
 
   private paint(g: Paint, part: Part, i: number, q: number): void {
     const { threads, weight, course } = this.plan;
+    this.bend(i);
     g.setTransform(q, 0, 0, q, -part.box.x * q, -part.box.y * q);
     const fill = (color: string, add: () => void) => {
       g.beginPath();
@@ -366,7 +421,8 @@ export class Strands {
       const b = Math.min(part.b + LAP + late, course.points.length / 2 - 1);
       const lots = part.who.map((k) => ({
         k,
-        run: this.runs[k] as Float64Array,
+        run: this.now[k] as Float64Array,
+        end: i - k * this.lag,
         w: (threads[k]?.width ?? 0) * weight,
         color: threads[k]?.color ?? '#000000',
         list: this.stretches(k, a, b, over),
@@ -378,7 +434,7 @@ export class Strands {
       if (over && part.who.length > 1) {
         // Where one passes over the other it leaves it in its shade, darkest in the middle.
         g.globalCompositeOperation = 'source-atop';
-        for (const { run, w, list } of lots)
+        for (const { run, w, list, end } of lots)
           for (const [x, y] of list) {
             const mid = (x + y) / 2;
             const half = (Math.PI / 2 / this.turn) * 0.92;
@@ -395,7 +451,7 @@ export class Strands {
                   run,
                   Math.max(x, mid - half * share),
                   Math.min(y, mid + half * share),
-                  i,
+                  end,
                   w * wide,
                   w * 0.1,
                   w * 0.1,
@@ -404,7 +460,7 @@ export class Strands {
           }
         g.globalCompositeOperation = 'source-over';
       }
-      for (const { run, w, color, list } of lots) {
+      for (const { run, w, color, list, end } of lots) {
         for (const [wide, dx, dy, tone] of [
           [1, 0, 0, blend(color, RIM, 0.62)],
           [0.86, -0.03, -0.035, blend(color, RIM, 0.26)],
@@ -415,9 +471,9 @@ export class Strands {
         ] as const)
           fill(tone, () => {
             for (const [x, y] of within(list))
-              this.ribbon(g, run, x, y, i, w * wide, dx * w, dy * w);
+              this.ribbon(g, run, x, y, end, w * wide, dx * w, dy * w);
           });
-        this.fibres(g, run, w, within(list, w / course.step), i);
+        this.fibres(g, run, w, within(list, w / course.step), end);
       }
     }
   }
@@ -487,7 +543,8 @@ export class Strands {
   }
 
   private room(who: readonly number[], a: number, b: number, grid: number, more = 0): Box {
-    const wide = Math.max(...this.plan.threads.map((s) => s.width)) * this.plan.weight * 0.7 + more;
+    // And room for the ends, which lie further apart before they are wound.
+    const wide = Math.max(...this.plan.threads.map((s) => s.width)) * this.plan.weight * 1.3 + more;
     let [l, t, r, d] = [1e9, 1e9, -1e9, -1e9];
     for (const k of who) {
       const run = this.runs[k] as Float64Array;
@@ -544,7 +601,10 @@ export class Strands {
       show(e, false);
       const s = { a, b, box: room, e, before };
       this.shades.push(s);
-      const own = this.shade(s, b === to ? to : b + this.tip);
+      const own = this.shade(
+        s,
+        Math.min(b + this.tip + this.lag + this.loose + LAP + BELOW + 2, to),
+      );
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const at = (oy + y) * W + ox + x;
@@ -563,10 +623,11 @@ export class Strands {
     g.clearRect(0, 0, w, h);
     g.filter = 'blur(1.7px)';
     g.setTransform(1 / this.unit, 0, 0, 1 / this.unit, -s.box.x / this.unit, -s.box.y / this.unit);
+    this.bend(i);
     g.beginPath();
-    this.runs.forEach((run, k) => {
+    this.now.forEach((run, k) => {
       const wide = (this.plan.threads[k]?.width ?? 0) * this.plan.weight * 1.12;
-      this.ribbon(g, run, s.a - 8, s.b, i, wide);
+      this.ribbon(g, run, s.a - 8, s.b, i - k * this.lag, wide);
     });
     g.fillStyle = '#000';
     g.fill();
