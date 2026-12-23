@@ -8,7 +8,7 @@
 import { isLeftOut } from '@recherish/autobuilder';
 import { type Project, parseProject } from '@recherish/schema';
 import type { BoxSummary, Keeper } from './keeper.ts';
-import { spokenInBrowser } from './spokenInBrowser.ts';
+import { savedInBrowser, spokenInBrowser } from './spokenInBrowser.ts';
 
 const FILE = 'project.json';
 
@@ -77,7 +77,10 @@ export const inBrowser: Keeper = {
   },
   make: save,
   open: async (id) => ({ text: await read(id), earlier: false }),
-  save,
+  async save(id, text) {
+    await save(id, text);
+    await savedInBrowser(id, text);
+  },
   /** The browser has no bin: it is always for good. */
   async throwAway(id) {
     await (await dir(['boxes'])).removeEntry(id, { recursive: true });
