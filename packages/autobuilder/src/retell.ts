@@ -4,6 +4,7 @@
  */
 import type { Asset, Chapter, Mood, Node, Occasion, Project, Stop } from '@recherish/schema';
 import { takenAt } from '@recherish/schema';
+import { withBirthdays } from './birthdays.ts';
 import { choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
@@ -98,8 +99,9 @@ export function retell(project: Project, { afresh = false } = {}): Project {
     }
   });
 
+  const prints = told.flatMap((c) => piles.get(c.groupId) ?? []);
   return {
-    ...project,
+    ...withBirthdays(project, prints, { afresh }),
     chapters,
     camera: {
       stops,
