@@ -118,13 +118,16 @@ export interface Taken {
   h: number;
 }
 
-/** The view of a part of the life, as the camera rests on it. */
-export interface PartView {
-  x: number;
-  y: number;
-  zoom: number;
+/** A picture the camera rests on: from a place in it, 1920 by 1080, to the ground under it. */
+export interface View {
+  /** `size` is how many of its dots one of the ground's units is there. */
+  ground(x: number, y: number): { x: number; y: number; size: number };
   rotationDeg: number;
-  /** When it gets there, and when it leaves for good. */
+}
+
+/** The view of a part of the life. */
+export interface PartView extends View {
+  /** When the camera gets there, and when it leaves for good. */
   at: number;
   until: number;
 }
@@ -141,6 +144,9 @@ const PLACES: readonly (readonly [number, number])[] = [
   [-0.3, -0.98],
 ];
 
+/** By then one that was let go is far out of every picture. */
+const AWAY_SEC = 3.6;
+
 /** Balloons that come up beside a part of the life, one on each beat. */
 export class Bunch {
   private readonly all: {
@@ -151,6 +157,7 @@ export class Bunch {
     across: number;
     deg: number;
     at: number;
+    goes: number;
     slow: number;
   }[] = [];
 
@@ -165,16 +172,12 @@ export class Bunch {
     label: string,
   ) {
     const r = rng(seed, `bunch:${label}`);
-    const a = (view.rotationDeg * Math.PI) / 180;
-    const [hw, hh] = [960 / view.zoom, 540 / view.zoom];
     const from = r.int(0, 1);
     const turn = r.int(0, colors.length - 1);
     for (let i = 0; i < PLACES.length && this.all.length < 3; i++) {
       const [u, v] = PLACES[(i + from) % PLACES.length] as readonly [number, number];
-      const across = r.range(235, 330) / view.zoom;
-      const [px, py] = [u * hw, v * hh];
-      const x = view.x + px * Math.cos(a) - py * Math.sin(a);
-      const y = view.y + px * Math.sin(a) + py * Math.cos(a);
+      const { x, y, size } = view.ground(960 + u * 960, 540 + v * 540);
+      const across = r.range(235, 330) / size;
       const [w, h] = [across * 0.46, across * 0.62];
       const free = taken.every((o) => Math.abs(o.x - x) > o.w + w || Math.abs(o.y - y) > o.h + h);
       if (!free) continue;
@@ -193,6 +196,7 @@ export class Bunch {
         across,
         deg,
         at: view.at + beat * (n + 1),
+        goes: view.until + r.range(0, 0.35),
         slow: r.range(0, 6),
       });
     }
@@ -201,15 +205,19 @@ export class Bunch {
   draw(t: number): void {
     for (const b of this.all) {
       const k = clamp((t - b.at) / 0.55, 0, 1);
-      show(b.e, k > 0);
-      show(b.shade, k > 0);
-      if (k <= 0) continue;
+      // Let go once the camera has moved on: up and away, behind the photos.
+      const gone = Math.max(0, t - b.goes);
+      const on = k > 0 && gone < AWAY_SEC;
+      show(b.e, on);
+      show(b.shade, on && gone < 1);
+      if (!on) continue;
       const since = t - b.at;
+      const up = b.across * (gone ** 2 * 0.9 + gone ** 3 * 0.5);
       const across = b.across * overshoot(k);
       // It hangs on its string, and moves as slowly as the air in a room.
       const sway = Math.sin(since * 0.9 + b.slow) * smoothstep(0, 1.5, since);
-      set(b.e, b.x, b.y - sway * b.across * 0.02, across, b.deg + sway * 1.8);
-      style(b.shade, 'opacity', k.toFixed(3));
+      set(b.e, b.x, b.y - up - sway * b.across * 0.02, across, b.deg + sway * 1.8);
+      style(b.shade, 'opacity', (k * (1 - smoothstep(0, 0.9, gone))).toFixed(3));
       style(
         b.shade,
         'transform',
@@ -219,12 +227,8 @@ export class Bunch {
   }
 }
 
-/** The picture as it stands when the lights are down: where things are in it, in its own dots. */
-export interface LastView {
-  /** From a place in the picture, 1920 by 1080, to the ground under it. */
-  ground(x: number, y: number): { x: number; y: number };
-  zoom: number;
-  rotationDeg: number;
+/** The picture as it stands when the lights are down. */
+export interface LastView extends View {
   /** Photos and words, in the picture: nothing falls in front of them. */
   taken: readonly Taken[];
   /** From when they fall, and when all of them must lie still. */
@@ -334,7 +338,7 @@ export class Drop {
   }
 
   draw(t: number): void {
-    const { zoom, rotationDeg } = this.view;
+    const { rotationDeg } = this.view;
     for (const b of this.all) {
       const since = t - b.at;
       const top = -b.across * 0.8;
@@ -361,7 +365,7 @@ export class Drop {
         continue;
       }
       const p = this.view.ground(x, y);
-      set(b.e, p.x, p.y, b.across / zoom, deg + rotationDeg);
+      set(b.e, p.x, p.y, b.across / p.size, deg + rotationDeg);
     }
   }
 }

@@ -10,23 +10,23 @@ import { big, box, show, style } from './draw.ts';
 import { hsl } from './shade.ts';
 
 export interface Sheet {
-  /** Where it begins and ends, at the height the line runs. */
+  /** Where it begins, and where its edge crosses the line. */
   left: number;
   right: number;
+  y: number;
   /** Its own color, and what it falls off to away from the light. */
   colors: readonly [string, string];
-  /** What it turns into when the lights go down, if they do. */
-  night?: readonly [string, string];
 }
 
 export interface SheetsPlan {
   sheets: readonly Sheet[];
   /** All the ground there is. */
   whole: { x: number; y: number; w: number; h: number };
-  /** The height the edges turn about, and how large everything is drawn. */
-  middle: number;
+  /** How large everything is drawn. */
   scale: number;
   seed: number;
+  /** The lights are down: edges catch less of it, and the grain can hardly be seen. */
+  night: boolean;
 }
 
 /** How far one lies under the one before it, so that a slanting edge never shows what is behind. */
@@ -45,13 +45,14 @@ export function leanOf(index: number, seed: number): number {
 const GRAIN = { tile: 620, across: 9, down: 7 };
 
 export class Sheets {
-  private readonly nights: HTMLElement[] = [];
   private readonly grain: HTMLElement;
   private readonly tile: number;
+  private readonly small: number;
+  private readonly night: boolean;
 
   constructor(parent: HTMLElement, plan: SheetsPlan) {
-    const { sheets, whole, middle, scale: k } = plan;
-    const high = whole.h * 1.15;
+    const { sheets, whole, scale: k } = plan;
+    this.night = plan.night;
     const last = sheets.length - 1;
     // From the last to the first, as they were laid down.
     for (let i = last; i >= 0; i--) {
@@ -60,22 +61,17 @@ export class Sheets {
       const to = i < last ? s.right : whole.x + whole.w;
       const w = to - from;
       const lean = i < last ? leanOf(i, plan.seed) : 0;
-      // Its right edge is at 0, and it leans about that.
+      // It leans about the place where the line crosses its edge, and that is at 0, 0.
+      const y = i < last ? s.y : whole.y + whole.h / 2;
+      const high = (whole.h / 2 + Math.abs(whole.y + whole.h / 2 - y)) * 2.1;
       const home = box('show-sheet', parent, {
-        transform: `translate(${to.toFixed(1)}px,${middle.toFixed(1)}px) rotate(${lean.toFixed(2)}deg)`,
+        transform: `translate(${to.toFixed(1)}px,${y.toFixed(1)}px) rotate(${lean.toFixed(2)}deg)`,
       });
       const at = { x: -w, y: -high / 2, w, h: high };
       if (i < last) this.shadow(home, high, k);
       const small = Math.max(w, high) / 420;
       big(home, '', at, small, { background: lit(s.colors, s.left - from, w, high, k, small) });
-      if (s.night) {
-        const night = big(home, '', at, small, {
-          background: lit(s.night, s.left - from, w, high, k, small),
-          opacity: '0',
-        });
-        this.nights.push(night);
-      }
-      if (i < last) this.lip(home, high, k);
+      if (i < last) this.lip(home, high, k, plan.night ? 0.55 : 1);
     }
     this.tile = GRAIN.tile * k ** 0.5;
     const [w, h] = [this.tile * GRAIN.across, this.tile * GRAIN.down];
@@ -87,19 +83,18 @@ export class Sheets {
     });
     this.small = small;
   }
-  private readonly small: number;
 
   /** The cut edge: the paper curls up a little, and the edge itself is as bright as paper gets. */
-  private lip(home: HTMLElement, high: number, k: number): void {
+  private lip(home: HTMLElement, high: number, k: number, light: number): void {
     const w = LIP * k;
     strip(home, -w, w, high, [
       'rgba(255,255,255,0) 0%',
       'rgba(40,0,30,.1) 38%',
       'rgba(40,0,30,.05) 62%',
-      'rgba(255,250,236,.2) 88%',
-      'rgba(255,250,236,.34) 97%',
-      'rgba(255,252,244,.85) 97.6%',
-      'rgba(255,252,244,.85) 100%',
+      `rgba(255,250,236,${0.2 * light}) 88%`,
+      `rgba(255,250,236,${0.34 * light}) 97%`,
+      `rgba(255,252,244,${0.85 * light}) 97.6%`,
+      `rgba(255,252,244,${0.85 * light}) 100%`,
     ]);
   }
 
@@ -115,11 +110,9 @@ export class Sheets {
     ]);
   }
 
-  /** `reveal` is how far the lights have gone down, 0 to 1. */
-  draw({ reveal, camera }: { reveal: number; camera: Pose }): void {
-    for (const e of this.nights) style(e, 'opacity', reveal.toFixed(3));
+  draw(camera: Pose): void {
     // From further off it is too fine to see, and would only shimmer.
-    const seen = smoothstep(0.22, 0.42, camera.zoom) * (1 - 0.5 * reveal);
+    const seen = smoothstep(0.22, 0.42, camera.zoom) * (this.night ? 0.5 : 1);
     show(this.grain, seen > 0);
     if (seen <= 0) return;
     const { tile } = this;
