@@ -16,6 +16,7 @@ import {
   moveTo,
   putBack,
   putIn,
+  renamePart,
   turnPrint,
   UNSURE,
 } from '../src/index.ts';
@@ -63,6 +64,44 @@ const stopsAt = (p: Project, id: string) =>
   p.camera.stops.some((s) => s.target.kind === 'node' && s.target.nodeId === id);
 
 const birthday = '2008-05-12';
+
+describe('another name on a part', () => {
+  const before = box(120, { birthday });
+  const part = before.chapters[1]?.id as string;
+  const titleOf = (p: Project) => p.chapters.find((c) => c.id === part)?.title;
+
+  it('changes the name and nothing else', () => {
+    const p = renamePart(before, part, '  The   lake house ');
+    assertProject(p);
+    expect(titleOf(p)).toBe('The lake house');
+    expect({ ...p, chapters: [] }).toEqual({ ...before, chapters: [] });
+    expect(p.chapters.filter((c) => c.named).map((c) => c.id)).toEqual([part]);
+  });
+
+  it('keeps the one it had when nothing is written, or nothing new', () => {
+    for (const words of ['', '   ', titleOf(before) as string]) {
+      expect(renamePart(before, part, words)).toBe(before);
+    }
+    expect(renamePart(before, 'c-nowhere', 'The lake')).toBe(before);
+  });
+
+  it('is never too long for its card, and never cuts a letter in two', () => {
+    const p = renamePart(before, part, '👵🏽'.repeat(80));
+    assertProject(p);
+    expect(titleOf(p)).not.toMatch(/\p{Surrogate}/u);
+  });
+
+  it('stays when the name on the lid or the birthday changes', () => {
+    const [first] = before.chapters;
+    if (first?.id !== 'c-before') throw new Error('photos from before they were born wanted');
+    const named = renamePart(renamePart(before, part, 'The lake'), first.id, 'Before our Emma');
+    const lid = { subjects: ['Ema'], occasion: 'graduation' as const };
+    expect(changeLid(named, { ...lid, birthday }).chapters[0]?.title).toBe('Before our Emma');
+    expect(changeLid(before, { ...lid, birthday }).chapters[0]?.title).toBe('Before Ema');
+    const moved = changeLid(named, { ...lid, birthday: '2008-06-30' });
+    expect(titleOf(moved)).toBe('The lake');
+  });
+});
 
 describe('leaving a print out', () => {
   const before = box(60, { birthday, undated: 4 });

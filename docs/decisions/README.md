@@ -37,6 +37,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 27 | Their hair and their figure (2026-12-21, milestone 1c.12). "Make it theirs" also has "Figure" (Female, Male), "Hair" (Short, Medium, Long, Up), a hair color and, as before, a skin color. It is one child whatever they play, so these are chosen once for all of it, under the sports. Another figure brings the hair that goes with it until that is chosen too, and any hair can go with either; what they wear follows the figure (Decided #28). Hair is drawn by the engine: a sheet only says where each head is, which way its crown points and how loose hair falls in that picture, so every length works in every sport, and it streams, swings and hangs with the pose. Under a hockey helmet only longer hair shows; a swimmer wears a cap. The two figures differ a little in the shoulders and waist and in the cut of what they wear, and no more than that: the one drawn may be a small child. Men's and women's gymnastics stay two sports, so there the sport decides | Hair drawn into every picture (four lengths of every step of every stride); choosing hair again for each sport; "Boy" and "Girl", which don't fit a parent, a coach or a grandmother; figures drawn as grown-ups | The owner asked for hair length, hair color and the sex of the avatar. Claude chose the words, the colors to press and what changes along with a figure; they can change after the feel check |
 | 28 | What people wear is what their sport's rules say (2026-12-22, milestone 1c.13). A female diver or swimmer is always in a one-piece, and a male one is never in anything above the waist, so there is no suit to choose: it comes with the figure. A rulebook is read before anyone is drawn in a sport, and the test for diving holds it to this. `theme.dress.outfits` stays in schema v1, read but not used, so that a box made while there was a choice still opens | A "Suit" row in the menu that let any suit go with either figure; briefs with a top for her; asking the owner what is right when a rulebook says it | The owner: female divers aren't allowed anything but a one-piece. The US high school rules for swimming and diving say the same (NFHS 2024-25, rule 3-3-2: one piece for everyone, a male's not above the waist, a female's covering the chest). A family who lived that sport sees such a mistake at once |
 | 29 | Phase 2, Recherish as a Windows app, is approved (2026-12-22), with everything marked "Proposed in phase-2.md" below, and reading iPhone photos and movies (HEVC) is part of it (O7): it costs nothing, and the patent question stays a gray area that is noted, not blocked on. Nothing is published until the owner says so: no release and no installer to download, only builds on this PC and on GitHub's machines | Waiting for the feel check with real photos first; leaving iPhone photos out | Asked "Do you approve building the Windows app, including reading iPhone photos and movies?", the owner answered: "just keep going and use your two agents as needed" |
+| 30 | Phase 2.5, the story it finds by itself and the party, is approved (2026-12-22), with everything marked *Proposed* in `docs/phases/phase-2.5.md`, and yes to its three questions. (1) The lid of a memorial may ask, if the family likes, for the day they died, and the years are shown only when both dates are written (ST4). (2) When a box holds thousands of photos the keepsake shows about 240, and the rest stay on the table; whatever a person picked or wrote on is always in. (3) After this comes Phase 4 (sharing), and music and voices (Phase 3) after that. About 24 home movies play and the others are in the keepsake as stills, which changes "Every movie is in the story" in #22 | Showing every photo; guessing the last year of a memorial; music before sharing | The owner: "Phase 2.5 is approved, yes to all three owner questions." A family can use a first version sooner this way (O18) |
 
 ## Open — TV playback (start here)
 
@@ -244,6 +245,7 @@ newest photo (Decided #25). The newest photo may be from years before they died,
 year at a memorial is worse than none. Recommendation: when the lid says Memorial, it also asks for the day
 they died, if the family likes, and the years are shown only when both are written. This needs one new
 optional field in the schema, so it waits for the next schema change.
+*Decided 2026-12-22 (#30): yes.* The field is `meta.until`, added in 2.5a; the lid asks from 2.5b on.
 
 ## Open — reveals (Decided #15)
 
@@ -367,6 +369,8 @@ left out, instead of two prints.
 
 **G6. Duplicates.** Pulling from Google, iCloud and old folders brings the same photo two or three times.
 Find look-alikes and quietly put the best copy on the table; the others stay in the box, set aside.
+*Decided 2026-12-22 (#30), as proposed in phase-2.5.md:* they lie under the best one as a stack, one photo in the
+story, and can be fanned out (2.5d).
 
 **G7. Photos from relatives.** No new code needed: relatives drop photos into a shared Google Drive or
 OneDrive folder, and on the PC it's just a folder to add from (cloud placeholders, S4, apply). The help
@@ -551,6 +555,7 @@ license-clear.
 **O17. Name/folder.** The local folder is `recharish`; the repo slug is `recherish`. Rename before the first push.
 
 **O18. What is v0.1?** Define the smallest release a family could actually use (for example Phase 0 → 1 → 2 → 2.5 → 4, with notes but no voice), and push the MCP layer past it.
+*Decided 2026-12-22 (#30):* after Phase 2.5 comes Phase 4 (sharing), then Phase 3 (music and voices).
 
 ## Parked (not now)
 

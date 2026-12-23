@@ -60,11 +60,12 @@ fn nothing_that_fails_its_check_is_written() {
     for broken in samples().broken.iter().filter(|b| !b.only_links) {
         let text = broken.text();
         let refused = room.library.save(id(EMMA), &text, NOW);
-        assert!(
-            matches!(refused, Err(Error::Invalid(_) | Error::Newer(2))),
-            "{}",
-            broken.what
-        );
+        let as_it_should = match refused {
+            Err(Error::Newer(_)) => broken.newer,
+            Err(Error::Invalid(_)) => !broken.newer,
+            _ => false,
+        };
+        assert!(as_it_should, "{}", broken.what);
         assert!(room.library.create(&text, NOW).is_err());
     }
     let wrong_box = room

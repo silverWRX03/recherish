@@ -20,7 +20,9 @@ the PC (PR #16), 2.2, our own FFmpeg (PR #17), 2.5, every home movie (PR #18), 2
 folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV video (PR #21), 2.9, a clear picture
 (PR #22): the owner saw heavy film grain over everything, and was right; and 2.10, big boxes and a round of polish
 (PR #24 and PR #25). The TV test (Phase 0) is PR #23.
-Only 2.4, iPhone photos, is left. The owner's feel check with real
+Only 2.4, iPhone photos, is left. **Phase 2.5, the story it finds by itself and the party, was approved the same
+day** (Decided #30, `docs/phases/phase-2.5.md`) and is being built on top of PR #25: 2.5a, a name of your own on a
+part's card and room in the box's file for the rest, is in review. The owner's feel check with real
 photos and home movies is still to come, and can happen in the app.
 
 ## Done
@@ -54,6 +56,9 @@ before: 2.0 on branch `phase-2.0-window` (PR #14), 2.1 on `phase-2.1-boxes` (PR 
 TV video, on `phase-2.8-measuring` (PR #21), 2.9, a clear picture, on `phase-2.9-clear-picture` (PR #22), and 2.10, big boxes and
 polish, on `fix-hand-sorting` (PR #24) and `phase-2.10-polish` (PR #25). 2.4 waits for the owner's iPhone photos (below).
 
+Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, each on top of the one before, starting
+from `phase-2.10-polish`: 2.5a on `phase-2.5a-getting-ready`.
+
 ## Waiting on the owner
 
 1. **The feel check with real photos**, for Phase 1 and Phase 1b: does it look finished, and right for the
@@ -74,11 +79,11 @@ polish, on `fix-hand-sorting` (PR #24) and `phase-2.10-polish` (PR #25). 2.4 wai
    for 2.4.
 4. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
    each did. About six minutes a TV (`docs/phases/phase-0.md`).
-5. **The plan for Phase 2.5** (`docs/phases/phase-2.5.md`), a draft: yes, no or change, and its three questions at the end.
 
 ## The plan, in order
 
-1. Phase 2 in order: 2.0, 2.1, and so on.
+1. Phase 2.5 in order (`docs/phases/phase-2.5.md`), and 2.4 when the iPhone files are here. After it comes Phase 4
+   (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 needs its own plan first.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
@@ -116,6 +121,9 @@ polish, on `fix-hand-sorting` (PR #24) and `phase-2.10-polish` (PR #25). 2.4 wai
 
 ## Gotchas found while building
 
+- **One dev server for each copy of the repo**: Vite refuses a second one for the same folder. In a worktree, give it
+  another port with `RECHERISH_PORT=5181`, which the browser tests follow too. Two browser runs at once have crashed a
+  tab here (2026-12-22).
 - **To try a favorite quickly**, on the dev server: `?standins=60&movies=3&loves=soccer`, one for each part with
   `&loves=soccer,soccer,guitar`, and another made-up name with `&name=Jackson`. Dressed:
   `&team=14532d,f4b92e&skin=8a4f2c&hair=long,dcb76c&figure=male`.

@@ -1,6 +1,7 @@
 # Phase 2.5 — The story it finds by itself, and the party
 
-**Status:** Draft, waiting for the owner. No code until it is approved. Choices marked *Proposed* can all change.
+**Status:** Approved by the owner 2026-12-22 (Decided #30), with yes to all three questions at the end. Being built,
+milestone by milestone. Choices marked *Proposed* are what is built; any can change after the feel check.
 **Comes after:** Phase 2 (`phase-2.md`). Nothing here waits for its milestone 2.4 (iPhone photos).
 **Runs in:** the Windows app. The browser version gets everything except the TV parts of "Keep playing".
 **A note on names:** Phase 2 has a milestone called 2.5 ("Every home movie"). The milestones here have
@@ -66,6 +67,9 @@ In build order. Each is one pull request, and the app is whole after each one.
 ### 2.5a Getting ready
 
 *You'd see:* nothing new yet, except that a part's card can be given another name.
+
+*Built 2026-12-22.* The camera comes close, the old name is taken by the first letter, Enter or a press anywhere else
+keeps it, and Esc leaves it as it was. A long name is written smaller, so it always fits its card.
 
 - **A part can be renamed** by pressing the words on its card. The name stays with its part when more photos
   come in (that much is built, in 2.10). *Proposed.*
@@ -226,10 +230,16 @@ New fields, all optional, all added in 2.5a (`packages/schema/src/project.ts`):
 | `assets[].bundle` | which undated photos came together: a number, never the folder's name |
 | `nodes[].under` | which print it lies under in a stack, or that it was taken out by hand |
 | `nodes[].picked` | "Show longer" |
+| `chapters[].named` | the part's name is a person's own words, so the builder never writes over it (found while building 2.5a) |
+
+As built, `when` holds the words as written and, when they could be read, the days they mean; a photo dated by its
+folder's name has only the days. `look.mark` is missing when the picture is too plain to say anything, and `under` is
+empty (`null`) for a print taken out of a stack by hand.
 
 Boxes made before open unchanged. The other way round is the reason to do it once and early: an app from
 before this change would call such a box damaged, not "newer" (`crates/boxes/src/check.rs`). Nothing is
-published yet, so today that hurts nobody. 2.5a also makes that message right for next time.
+published yet, so today that hurts nobody. 2.5a also makes that message right for next time: a box with nothing wrong
+but keys the app has never heard of is from a newer Recherish, and is left exactly as it is.
 
 ## Tests
 
@@ -282,6 +292,8 @@ About half an hour, with real photos:
 | Guests exploring the keepsake by hand; several boxes in turn | Only if people ask |
 
 ## Only the owner can decide
+
+Answered 2026-12-22: yes to all three (Decided #30).
 
 1. **May the lid of a memorial ask, if the family likes, for the day they died?** Recommended: yes. The years are
    then shown only when both dates are written, never guessed from the newest photo (ST4).

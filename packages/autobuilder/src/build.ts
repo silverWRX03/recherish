@@ -134,13 +134,16 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
 
     const old = oldChapters.get(chapterId);
     const from = came.get(b.key);
+    // Words a person wrote on the card stay; ours are always the right ones for the photos in it.
+    const named = old ? (old.named ? old.title : undefined) : from?.title;
     const subtitle = old?.subtitle ?? from?.subtitle ?? b.subtitle;
     const favoriteId = old ? old.favoriteId : from?.favoriteId;
     chapters.push({
       id: chapterId,
       groupId,
       order: i,
-      title: old?.title ?? from?.title ?? b.title,
+      title: named ?? b.title,
+      ...(named === undefined ? {} : { named: true }),
       ...(subtitle ? { subtitle } : {}),
       ...(b.startDate ? { startDate: b.startDate } : {}),
       ...(b.endDate ? { endDate: b.endDate } : {}),
@@ -376,7 +379,7 @@ function ageBuckets(dated: Asset[], birthday: string, name: string): Bucket[] {
   const before: Asset[] = [];
   const bands = AGE_BANDS.map((b) => ({ ...b, assets: [] as Asset[], maxAge: b.from }));
   for (const a of dated) {
-    const age = ageAt(birthday, a.capturedAt as string);
+    const age = ageAt(birthday, takenAt(a) as string);
     if (age < 0) {
       before.push(a);
       continue;
@@ -411,7 +414,7 @@ function ageBuckets(dated: Asset[], birthday: string, name: string): Bucket[] {
 function yearBuckets(dated: Asset[]): Bucket[] {
   const byYear = new Map<number, Asset[]>();
   for (const a of dated) {
-    const y = Number((a.capturedAt as string).slice(0, 4));
+    const y = Number((takenAt(a) as string).slice(0, 4));
     byYear.set(y, [...(byYear.get(y) ?? []), a]);
   }
   const years = [...byYear.keys()].sort((a, b) => a - b);
@@ -463,7 +466,7 @@ function chunkBuckets(assets: Asset[]): Bucket[] {
 
 function byDate(a: Asset, b: Asset): number {
   // By the moment, not the letters: summer and winter are written with different offsets.
-  return Date.parse(a.capturedAt as string) - Date.parse(b.capturedAt as string) || byName(a, b);
+  return Date.parse(takenAt(a) as string) - Date.parse(takenAt(b) as string) || byName(a, b);
 }
 
 function rootGroup(): Group {

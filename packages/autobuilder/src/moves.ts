@@ -14,6 +14,7 @@ import {
 import {
   type Asset,
   type Group,
+  LONGEST_NAME,
   type Node,
   type Occasion,
   type Project,
@@ -112,6 +113,17 @@ export function turnPrint(project: Project, nodeId: string): Project {
   };
 }
 
+/** Another name on a part's card. With nothing written, it keeps the one it had. */
+export function renamePart(project: Project, chapterId: string, words: string): Project {
+  const title = [...words.replace(/\s+/g, ' ').trim()].slice(0, LONGEST_NAME).join('').trim();
+  const part = project.chapters.find((c) => c.id === chapterId);
+  if (!part || !title || part.title === title) return project;
+  return {
+    ...project,
+    chapters: project.chapters.map((c) => (c === part ? { ...c, title, named: true } : c)),
+  };
+}
+
 /** What is written on a box's lid. */
 export interface Lid {
   subjects: string[];
@@ -137,7 +149,7 @@ export function changeLid(project: Project, lid: Lid): Project {
     },
     // The chapter before they were born has the name in it.
     chapters: project.chapters.map((c) =>
-      c.title === beforeTitle(oldName) ? { ...c, title: beforeTitle(newName) } : c,
+      !c.named && c.title === beforeTitle(oldName) ? { ...c, title: beforeTitle(newName) } : c,
     ),
   };
   return was === lid.birthday ? retell(next) : buildStory(next);

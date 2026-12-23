@@ -1,5 +1,5 @@
 import type { MoviePart, MovieState, Placement } from '@recherish/engine';
-import { type Back, localDay, type Node } from '@recherish/schema';
+import { type Back, LONGEST_NAME, localDay, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -73,8 +73,12 @@ export interface PrintProps {
   movie?: PrintMovie | undefined;
   /** In a keepsake built around a favorite: the strip under the picture, such as a player card's. */
   foot?: PrintFoot | undefined;
+  /** A part's card, with its name being written. */
+  naming?: boolean;
   onBackChange?: (nodeId: string, back: Back) => void;
   onTurn?: (nodeId: string) => void;
+  /** The name as it was written, or nothing when they thought better of it. */
+  onName?: ((nodeId: string, words: string | undefined) => void) | undefined;
 }
 
 const BORDER = 11;
@@ -140,7 +144,12 @@ function PrintImpl(props: PrintProps) {
         >
           <div className="print-face print-front" style={flip < 0.5 ? undefined : HIDDEN_FACE}>
             {node.kind === 'note' ? (
-              <NoteFace node={node} title={props.title} subtitle={props.subtitle} />
+              <NoteFace
+                node={node}
+                title={props.title}
+                subtitle={props.subtitle}
+                onName={props.naming ? props.onName : undefined}
+              />
             ) : (
               <PhotoFace src={props.src} quarterTurns={node.quarterTurns} bw={bw} bh={bh}>
                 {node.kind === 'video' && props.movie ? (
@@ -397,20 +406,80 @@ function NoteFace({
   node,
   title,
   subtitle,
+  onName,
 }: {
   node: Extract<Node, { kind: 'note' }>;
   title: string | undefined;
   subtitle: string | undefined;
+  /** Given while its name is being written. */
+  onName: PrintProps['onName'];
 }) {
   if (node.style === 'chapter_card') {
     return (
       <div className="card-face">
-        <div className="card-title">{title}</div>
+        {onName ? (
+          <NameLine was={title ?? ''} onDone={(words) => onName(node.id, words)} />
+        ) : (
+          <div className="card-title" style={roomFor(title)}>
+            {title}
+          </div>
+        )}
         {subtitle ? <div className="card-subtitle">{subtitle}</div> : null}
       </div>
     );
   }
   return <div className="note-face">{node.text}</div>;
+}
+
+/** The largest letters this name fits on its card in: a long one is written smaller, as people do. */
+function mostFor(name: string): number {
+  const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length));
+  return Math.round(Math.min(Math.sqrt(82_000 / Math.max(name.length, 1)), 740 / longest));
+}
+const roomFor = (name = ''): React.CSSProperties => ({
+  ['--most' as string]: `${mostFor(name)}px`,
+});
+
+/** The name on a part's card, being written. Pressing anywhere else keeps it; Esc leaves it as it was. */
+function NameLine({ was, onDone }: { was: string; onDone: (words: string | undefined) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const finish = useRef<(keep: boolean) => void>(() => undefined);
+  const over = useRef(false);
+  finish.current = (keep) => {
+    if (over.current) return;
+    over.current = true;
+    onDone(keep ? ref.current?.value : undefined);
+  };
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.select();
+    const now = () => finish.current(true);
+    window.addEventListener(SAVE_NOW, now);
+    return () => window.removeEventListener(SAVE_NOW, now);
+  }, []);
+  return (
+    <textarea
+      ref={ref}
+      className="card-title card-title--writing"
+      style={roomFor(was)}
+      onInput={(e) =>
+        e.currentTarget.style.setProperty('--most', `${mostFor(e.currentTarget.value)}px`)
+      }
+      aria-label="Name"
+      defaultValue={was}
+      rows={1}
+      maxLength={LONGEST_NAME}
+      spellCheck={false}
+      onBlur={() => finish.current(true)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // A key that ends a word being composed (Japanese, Chinese) isn't the end of the name.
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter') e.preventDefault();
+        if (e.key === 'Enter' || e.key === 'Escape') finish.current(e.key === 'Enter');
+      }}
+    />
+  );
 }
 
 /**

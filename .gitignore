@@ -25,6 +25,7 @@ fixtures/media/
 
 # Local agent / editor state
 .claude/settings.local.json
+.claude/worktrees/
 .vscode/*
 !.vscode/extensions.json
 .idea/

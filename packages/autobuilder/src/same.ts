@@ -5,7 +5,7 @@
  */
 import { type Asset, type Chapter, type Node, type Project, takenAt } from '@recherish/schema';
 import type { Bucket } from './build.ts';
-import { AGE_BANDS, belongs, byName, isAside, nodeId } from './piles.ts';
+import { belongs, byName, isAside, nodeId } from './piles.ts';
 
 export interface Home {
   groupId: string;
@@ -14,6 +14,7 @@ export interface Home {
 
 /** What a new part has from the one it came from. */
 export interface Came {
+  /** Only a title that a person wrote. */
   title?: string;
   subtitle?: string;
   favoriteId?: string;
@@ -57,7 +58,7 @@ export function follow(
     const named = most(heirs.get(key) ?? [], (c) => share(c, key));
     const loved = most(old, (c) => share(c, key));
     came.set(key, {
-      ...(named && !ours(named) ? { title: named.title } : {}),
+      ...(named?.named ? { title: named.title } : {}),
       ...(named?.subtitle && !AGES.test(named.subtitle) ? { subtitle: named.subtitle } : {}),
       ...(loved?.favoriteId ? { favoriteId: loved.favoriteId } : {}),
     });
@@ -129,15 +130,6 @@ export function straysOf(project: Project): Set<string> {
 const PART = /^c-part-\d+$/;
 const AGES = /^Ages? \d+( to \d+)?$/;
 const keyOf = (c: Chapter) => c.id.replace(/^c-/, '');
-
-/** Whether a title is one the builder gave, not a person. */
-function ours(c: Chapter): boolean {
-  const years = /^c-years-(\d+)-(\d+)$/.exec(c.id);
-  if (years) return c.title === (years[1] === years[2] ? years[1] : `${years[1]} to ${years[2]}`);
-  if (PART.test(c.id)) return /^(The photos|Part \w+)$/.test(c.title);
-  if (c.id === 'c-before') return /^Before\b/.test(c.title);
-  return AGE_BANDS.some((b) => c.id === `c-${b.key}` && c.title === b.title);
-}
 
 /** The one with the most, the first of them when it is a tie, and none when nobody has any. */
 function most<T>(all: readonly T[], count: (x: T) => number): T | undefined {

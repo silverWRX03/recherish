@@ -1,7 +1,16 @@
 import { rng } from '@recherish/engine';
 import { type Asset, assertProject, createProject, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { buildStory, changeLid, leaveOut, moveTo, nodeId, putIn, UNSURE } from '../src/index.ts';
+import {
+  buildStory,
+  changeLid,
+  leaveOut,
+  moveTo,
+  nodeId,
+  putIn,
+  renamePart,
+  UNSURE,
+} from '../src/index.ts';
 
 /** Photos taken from one year to another, or with no date at all. */
 function photos(label: string, count: number, years?: [number, number]): Asset[] {
@@ -97,13 +106,14 @@ describe('when the parts change because photos came in', () => {
   });
 
   it('keeps a title someone wrote, on one part only, and gives the others their new years', () => {
-    const named: Project = {
-      ...start,
-      chapters: start.chapters.map((c) => (c.id === last.id ? { ...c, title: 'The lake' } : c)),
-    };
-    const titles = add(named, more).chapters.map((c) => c.title);
+    const next = add(renamePart(start, last.id, 'The lake'), more);
+    const titles = next.chapters.map((c) => c.title);
     expect(titles.filter((t) => t === 'The lake')).toHaveLength(1);
     expect(titles.filter((t) => /^\d{4}( to \d{4})?$/.test(t))).toHaveLength(titles.length - 1);
+    expect(next.chapters.filter((c) => c.named).map((c) => c.title)).toEqual(['The lake']);
+    // And again, once the part has changed under it.
+    const later = add(next, photos('d', 200, [2000, 2007]));
+    expect(later.chapters.filter((c) => c.title === 'The lake')).toHaveLength(1);
   });
 
   it('sends a dated photo that was only moved about in its own pile where its date goes', () => {

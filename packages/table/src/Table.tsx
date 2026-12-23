@@ -96,6 +96,9 @@ export interface TableProps {
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean) => void;
   onToggleTurn?: (nodeId: string) => void;
   onBackChange?: (nodeId: string, back: Back) => void;
+  /** The part's card whose name is being written, and what was written. */
+  namingId?: string | null;
+  onName?: (nodeId: string, words: string | undefined) => void;
   onViewport?: (size: Size) => void;
 }
 
@@ -697,8 +700,10 @@ export function Table(props: TableProps) {
                   gliding={props.glideId === n.id}
                   arrival={props.arrivals?.get(n.id)}
                   movie={movieOf(n, turnedByHand)}
+                  naming={props.namingId === n.id}
                   onBackChange={props.onBackChange}
                   onTurn={onToggleTurn}
+                  onName={props.onName}
                 />
               );
             })}

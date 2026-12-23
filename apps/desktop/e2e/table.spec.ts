@@ -94,6 +94,43 @@ test('turning a photo over, writing on its back, and finding it there again', as
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
+test('a part takes another name, written on its card', async ({ page }) => {
+  await openStandInBox(page, 60);
+  const card = page.locator('.print--chapter_card', { hasText: 'School days' });
+  const pill = page.locator('.pills button').nth(3);
+  await expect(pill).toHaveText('School days');
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const before = (await undo.getAttribute('title')) ?? '';
+
+  // Thought better of it: nothing has changed, and there is nothing to undo.
+  await card.locator('.card-title').click();
+  const line = page.getByRole('textbox', { name: 'Name' });
+  await expect(line).toBeFocused();
+  await expect(line).toHaveValue('School days');
+  await line.pressSequentially('Never mind');
+  await page.keyboard.press('Escape');
+  await expect(line).toBeHidden();
+  await expect(pill).toHaveText('School days');
+  await expect(undo).toHaveAttribute('title', before);
+
+  // The old name is taken by the first letter, and Enter keeps the new one.
+  await card.locator('.card-title').click();
+  await expect(line).toBeFocused();
+  await line.pressSequentially('The lake house', { delay: 10 });
+  await page.keyboard.press('Enter');
+  await expect(line).toBeHidden();
+  await expect(pill).toHaveText('The lake house');
+  await expect
+    .poll(async () => (await savedBox(page))?.chapters.map((c) => c.title))
+    .toContain('The lake house');
+
+  // One step back, and it has its own name again.
+  await expect(undo).toHaveAttribute('title', 'Name a part');
+  await undo.click();
+  await expect(pill).toHaveText('School days');
+  await expect(undo).toHaveAttribute('title', before);
+});
+
 test('the picture is clean: no grain over the photos and cards', async ({ page }) => {
   await openStandInBox(page, 24);
   await page.getByRole('button', { name: 'Growing up' }).click();

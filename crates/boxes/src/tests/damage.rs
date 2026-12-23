@@ -41,7 +41,7 @@ fn kinds_of_damage() -> Vec<(String, Vec<u8>)> {
         ),
     ];
     for broken in samples().broken {
-        if !broken.only_links && broken.what != "schemaVersion 2" {
+        if !broken.only_links && !broken.newer {
             kinds.push((broken.what.clone(), broken.text().into_bytes()));
         }
     }
@@ -155,17 +155,25 @@ fn an_open_box_is_saved_even_when_all_its_files_are_damaged() {
 /// Going back to an older Recherish must not swap a box for an earlier copy of it.
 #[test]
 fn a_box_from_a_newer_recherish_is_not_damaged() {
-    let room = three_saves();
-    let file = room.boxes().join("Emma/project.json");
-    let newer = note("three").replace("\"schemaVersion\":1", "\"schemaVersion\":2");
-    fs::write(&file, &newer).unwrap();
-    assert!(matches!(
-        room.library.list().unreadable[0].why,
-        Error::Newer(2)
-    ));
-    assert!(room.library.open(id(EMMA), NOW).is_err());
-    assert!(room.library.save(id(EMMA), &note("four"), NOW).is_err());
-    assert_eq!(fs::read_to_string(&file).unwrap(), newer);
+    for (old, new) in [
+        ("\"schemaVersion\":1", "\"schemaVersion\":2"),
+        ("\"quarterTurns\":", "\"sparkle\":true,\"quarterTurns\":"),
+    ] {
+        let room = three_saves();
+        let file = room.boxes().join("Emma/project.json");
+        let newer = note("three").replace(old, new);
+        fs::write(&file, &newer).unwrap();
+        assert!(matches!(
+            room.library.list().unreadable[0].why,
+            Error::Newer(_)
+        ));
+        assert!(matches!(
+            room.library.open(id(EMMA), NOW),
+            Err(Error::Newer(_))
+        ));
+        assert!(room.library.save(id(EMMA), &note("four"), NOW).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), newer);
+    }
 }
 
 /// A sync program holding the file is not damage.
