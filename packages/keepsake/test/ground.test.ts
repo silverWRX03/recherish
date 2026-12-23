@@ -17,6 +17,7 @@ const WINDOWS = {
   'a laptop': [16, 10],
   'a TV': [16, 9],
   'a very wide screen': [21, 9],
+  'the widest there is': [32, 9],
 } as const;
 
 function told(look: string, who: string[], photos: number, opts: Parameters<typeof lineBox>[2]) {

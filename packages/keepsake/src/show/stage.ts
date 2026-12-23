@@ -71,8 +71,8 @@ export interface Sight {
   down: number;
 }
 
-/** A TV sees the picture and no more. Past 21 to 9, or 9 to 21, no window goes. */
-const SIGHTS = { across: [960, 1290], down: [540, 720, 1100, 1710, 2250] };
+/** A TV sees the picture and no more; the widest screens there are 32 to 9, the tallest phones 9 to 21. */
+const SIGHTS = { across: [960, 1290, 1920], down: [540, 720, 1100, 1710, 2250] };
 
 /**
  * The picture is made for a TV, and in any other window more of the world is seen: beside it in a wide one,
