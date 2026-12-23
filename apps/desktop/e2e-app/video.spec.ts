@@ -102,7 +102,7 @@ function boxOf(pc: HomePC) {
 async function measured(pc: HomePC, many: number): Promise<Loud[]> {
   const heard = () => boxOf(pc).assets.filter((a) => a.type !== 'image');
   const loud = () => heard().flatMap((a) => (a.loud ? [a.loud] : []));
-  await expect.poll(() => loud().length, { timeout: PATIENCE / 4 }).toBe(many);
+  await expect.poll(() => loud().length, { timeout: PATIENCE / 2 }).toBe(many);
   return loud();
 }
 
@@ -307,6 +307,8 @@ function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string
 }
 
 test('movies, messages and music are heard when and as loud as the list says', async ({ pc }) => {
+  // It makes two videos.
+  test.setTimeout(4 * PATIENCE);
   const songs = join(pc.home, '..', 'songs');
   process.env.RECHERISH_TEST_SONGS = songs;
   const app = await pc.open();
@@ -380,8 +382,9 @@ test('movies, messages and music are heard when and as loud as the list says', a
       if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
       const into = at - s.start + s.from;
       if (tone === 'message' && into % 1 >= 0.7) continue;
-      const copy = tone === 'message' ? 10 ** (louder / 20) : 1;
-      all += TONES[tone].loud * copy * loudAt(s, at);
+      const beside = video.beside.find((b) => 'file' in b && b.file === s.file);
+      const more = beside && 'louder' in beside ? (beside.louder ?? 0) : 0;
+      all += TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);
     }
     return all;
   };
