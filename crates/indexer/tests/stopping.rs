@@ -56,6 +56,51 @@ fn a_stop_midway_leaves_what_was_added_whole() {
     assert_eq!((rest.assets.len(), rest.duplicates), (40 - added, added));
 }
 
+/// A disk that gets no further than the middle of a long movie before the stop comes, however fast the PC is.
+struct Halfway<'a>(&'a Stop);
+
+struct HalfwayFile<'a> {
+    stop: &'a Stop,
+    file: File,
+    written: usize,
+}
+
+impl Disk for Halfway<'_> {
+    fn room(&self, _: &Path) -> io::Result<DriveRoom> {
+        unreachable!("not asked while adding")
+    }
+
+    fn create(&self, path: &Path) -> io::Result<Box<dyn NewFile + '_>> {
+        Ok(Box::new(HalfwayFile {
+            stop: self.0,
+            file: File::create_new(path)?,
+            written: 0,
+        }))
+    }
+}
+
+impl io::Write for HalfwayFile<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let begun = Instant::now();
+        while self.written > 40_000_000 && !self.stop.asked() {
+            assert!(begun.elapsed() < Duration::from_secs(60), "never stopped");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let n = self.file.write(bytes)?;
+        self.written += n;
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl NewFile for HalfwayFile<'_> {
+    fn finish(self: Box<Self>, _: bool) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
 fn a_stop_in_the_middle_of_a_long_movie_leaves_nothing_of_it() {
     let temp = temp();
@@ -67,6 +112,7 @@ fn a_stop_in_the_middle_of_a_long_movie_leaves_nothing_of_it() {
     let known = HashSet::new();
     let stop = Stop::default();
     let adding = Adding {
+        disk: &Halfway(&stop),
         threads: 2,
         ..adding(&places, &known)
     };
