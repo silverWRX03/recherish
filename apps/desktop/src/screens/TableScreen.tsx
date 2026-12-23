@@ -1,4 +1,5 @@
 import {
+  byFolder,
   changeLid,
   isLeftOut,
   LEFT_OUT,
@@ -28,10 +29,19 @@ import {
   toPicture,
   unionBounds,
 } from '@recherish/engine';
-import type { Asset, Back, Dress, Node, Pose, Project } from '@recherish/schema';
+import {
+  type Asset,
+  type Back,
+  type Dress,
+  localDay,
+  type Node,
+  type Pose,
+  type Project,
+} from '@recherish/schema';
 import { type Arrival, type HandTool, SAVE_NOW, screenToWorld, Table } from '@recherish/table';
 import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
@@ -420,9 +430,15 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Adding photos ----------------------------------------------------------------------------
   /** The new prints fly out of the open box at the bottom of the screen. */
   const onArrived = useCallback(
-    (assets: Asset[]) => {
+    (came: Came[]) => {
       const base = useApp.getState().project;
       if (!base) return;
+      // "Summer 1994" on a folder says when the photos in it are from.
+      const dated = byFolder(came, localDay(new Date()));
+      const assets = bundled(
+        came.map((c, i) => ({ ...c, asset: dated[i] as Asset })),
+        base.assets,
+      );
       const before = new Set(base.nodes.map((n) => n.id));
       const built = arrangeStory({ ...base, assets: [...base.assets, ...assets] });
       const vp = viewportNow.current;

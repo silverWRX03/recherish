@@ -19,6 +19,7 @@ import {
   ASIDE_INSET,
   asideCard,
   asideSlot,
+  asideSlots,
   byName,
   CELL_H,
   CELL_W,
@@ -61,18 +62,35 @@ interface ChapterPlan {
 /** The photos and movies in the story, and the parts their dates make. */
 function sorted(project: Project, { rearrange, was }: BuildOptions) {
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
-  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies.
+  // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies. A picture
+  // of a screen starts there. Once it has a print, where that lies is the person's own business.
   const all = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
-  const media = all.filter((a) => !isLeftOut(existing.get(nodeId(a))));
-  const leftOut = all.filter((a) => isLeftOut(existing.get(nodeId(a))));
+  const isOut = (a: Asset) => {
+    const print = existing.get(nodeId(a));
+    return print ? isLeftOut(print) : a.look?.screenshot === true;
+  };
+  const media = all.filter((a) => !isOut(a));
+  const leftOut = all.filter(isOut);
 
   // A date that is only the file's own counts as none: those prints wait in "Not sure when".
-  const dated = media.filter((a) => takenAt(a)).sort(byDate);
-  const undated = media.filter((a) => !takenAt(a)).sort(byName);
+  const known = goesByNames(project, media) ? [] : media.filter((a) => takenAt(a));
+  const dated = known.sort(byDate);
+  const undated = media.filter((a) => !dated.length || !takenAt(a)).sort(byName);
   const buckets = dated.length
     ? partsFor(dated, project.meta, rearrange ? undefined : byHandIn(project, was))
     : chunkBuckets(undated);
   return { existing, media, leftOut, loose: dated.length ? undated : [], buckets };
+}
+
+/**
+ * A box told in the order of the files' names, because nothing in it had a date, stays that way until half
+ * of the photos have one. The first date written on a back mustn't send all the others to "Not sure when".
+ */
+function goesByNames(project: Project, media: readonly Asset[]): boolean {
+  if (!project.chapters.length || project.chapters.some((c) => c.startDate)) return false;
+  const known = media.filter((a) => takenAt(a));
+  const byCamera = known.some((a) => a.capturedAt && a.dateSource !== 'file_date');
+  return !byCamera && known.length * 2 < media.length;
 }
 
 /** The parts the photos in a box make by their dates, whatever lies where on the table. */
@@ -209,11 +227,17 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       },
     });
     nodes.push(asideCard(LEFT_OUT));
-    leftOut.forEach((asset, k) => {
-      const old = existing.get(nodeId(asset)) as Node;
-      const slot = asideSlot(k, r);
-      nodes.push(keepPlaces ? old : { ...old, transform: slot });
-    });
+    const lying = leftOut.flatMap((a) => existing.get(nodeId(a)) ?? []);
+    const slots = asideSlots(keepPlaces ? lying.map((n) => n.transform) : [], r);
+    for (const asset of leftOut) {
+      const old = existing.get(nodeId(asset));
+      if (old && keepPlaces) nodes.push(old);
+      else {
+        const transform = slots.next().value;
+        const fresh = { groupId: LEFT_OUT, transform };
+        nodes.push(old ? { ...old, transform } : keepHandWork(undefined, asset, fresh, undefined));
+      }
+    }
   }
 
   return retell({ ...project, groups, chapters, nodes });

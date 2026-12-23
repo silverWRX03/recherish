@@ -2,10 +2,12 @@
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, settle, visiblePoint } from './helpers.ts';
+import { openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
-async function savedBox(page: Page) {
+const savedBox = (page: Page) => whenSaved(page, () => readBox(page));
+
+async function readBox(page: Page) {
   return page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     const boxes = await root.getDirectoryHandle('boxes');

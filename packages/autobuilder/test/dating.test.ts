@@ -155,6 +155,19 @@ describe('a box where no photo has a date', () => {
     expect(p.chapters.every((c) => c.startDate)).toBe(true);
     good(p);
   });
+
+  it('stays so when more photos are added after the first date is written', () => {
+    const p = write(plain, none[2] as Asset, '1994');
+    const more = [...p.assets, undated('g'), undated('h')];
+    const next = buildStory({ ...p, assets: more });
+    expect(next.groups.some((g) => g.id === UNSURE)).toBe(false);
+    expect(next.chapters.some((c) => c.startDate)).toBe(false);
+    good(next);
+    // Once most of them are dated, or a camera dates one, the story goes by the dates.
+    const dates = buildStory({ ...p, assets: [...more, dated('i', '2015-03-01')] });
+    expect(dates.chapters.every((c) => c.startDate)).toBe(true);
+    good(dates);
+  });
 });
 
 describe('another birthday on the lid', () => {

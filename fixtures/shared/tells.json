@@ -1,0 +1,133 @@
+{
+  "about": "What gives away a picture of a screen, and a scan, and what becomes of a scan's date. Tested by apps/desktop/src/app/tells.test.ts and crates/indexer/src/tells.rs, so the browser and the app always agree. 'unasked': the file couldn't be asked which camera made it. Times are on the wall.",
+  "pictures": [
+    { "name": "Screenshot_20240115-101112_Messages.jpg", "size": [1080, 2316], "screenshot": true },
+    {
+      "name": "Screenshot 2024-01-15 at 10.11.12 AM.png",
+      "size": [2880, 1800],
+      "screenshot": true
+    },
+    { "name": "Screen Shot 2016-03-01 at 9.41.00 PM.png", "size": [800, 611], "screenshot": true },
+    { "name": "SCREENSHOT (12).PNG", "size": [1920, 1080], "screenshot": true },
+    { "name": "Bildschirmfoto 2020-04-01.png", "size": [500, 300], "screenshot": true },
+    { "name": "Capture d\u2019\u00e9cran 2020-04-01.png", "size": [500, 300], "screenshot": true },
+    { "name": "Capture d\u2019e\u0301cran 2020-04-01.png", "size": [500, 300], "screenshot": true },
+    { "name": "Sk\u00e4rmavbild 2020-04-01.png", "size": [500, 300], "screenshot": true },
+    { "name": "Screenshot_1.png", "size": [1080, 2400], "unasked": true, "screenshot": true },
+    { "name": "IMG_0412.PNG", "size": [1170, 2532], "screenshot": true },
+    { "name": "IMG_0413.PNG", "size": [2532, 1170], "screenshot": true },
+    { "name": "IMG_0414.PNG", "size": [750, 1334], "screenshot": true },
+    { "name": "IMG_0415.PNG", "size": [2048, 2732], "screenshot": true },
+    { "name": "IMG_0416.PNG", "size": [1170, 2531], "screenshot": false },
+    {
+      "name": "IMG_0417.JPG",
+      "size": [1170, 2532],
+      "make": "Apple",
+      "model": "iPhone 13",
+      "screenshot": false
+    },
+    { "name": "IMG_0418.JPG", "size": [1170, 2532], "model": "iPhone 13", "screenshot": false },
+    { "name": "IMG_0419.AVIF", "size": [1170, 2532], "unasked": true, "screenshot": false },
+    {
+      "name": "IMG_4032.JPG",
+      "size": [4032, 3024],
+      "make": "Apple",
+      "model": "iPhone 13",
+      "screenshot": false
+    },
+    { "name": "IMG-20160229-WA0003.jpg", "size": [1600, 1200], "screenshot": false },
+    { "name": "IMG-20190229-WA0004.jpg", "size": [1600, 720], "screenshot": false },
+    { "name": "12112_n.jpg", "size": [2048, 1536], "screenshot": false },
+    { "name": "12113_n.jpg", "size": [960, 640], "screenshot": false },
+    { "name": "photo from grandma.jpg", "size": [1920, 1080], "screenshot": false },
+    { "name": "photo.jpg", "size": [1280, 720], "screenshot": false },
+    { "name": "my first screenshot.jpg", "size": [1280, 720], "screenshot": false }
+  ],
+  "makers": [
+    { "make": "Canon", "model": "CanoScan 9000F Mark II", "scan": true },
+    { "make": "Canon", "model": "MG5200 series", "scan": true },
+    { "make": "Hewlett-Packard", "model": "HP Scanjet G4050", "scan": true },
+    { "make": "HP", "model": "HP Photosmart C4200 series", "scan": true },
+    { "make": "EPSON", "model": "Perfection V600", "scan": true },
+    { "make": "EPSON", "model": "FastFoto FF-680W", "software": "Epson FastFoto", "scan": true },
+    { "make": "NORITSU KOKI", "model": "QSS-32_33", "scan": true },
+    { "make": "FUJI PHOTO FILM CO., LTD.", "model": "SP-3000", "scan": true },
+    { "make": "Nikon", "model": "Nikon SUPER COOLSCAN 5000 ED", "scan": true },
+    { "software": "VueScan 9 x64 (9.7.35)", "scan": true },
+    { "software": "SilverFast 8.8.0r14", "scan": true },
+    { "make": "Brother", "model": "MFC-J4535DW", "scan": true },
+    { "scan": false },
+    {
+      "make": "Canon",
+      "model": "Canon EOS 5D Mark III",
+      "software": "Adobe Photoshop Lightroom 6.1",
+      "scan": false
+    },
+    { "make": "Canon", "model": "Canon PowerShot SD1000", "scan": false },
+    { "make": "Hewlett-Packard", "model": "HP PhotoSmart C850 (V05.27)", "scan": false },
+    { "make": "SEIKO EPSON CORP.", "model": "PhotoPC 3000Z", "scan": false },
+    { "make": "FUJIFILM", "model": "FinePix S5000", "scan": false },
+    { "make": "OLYMPUS IMAGING CORP.", "model": "SP-560UZ", "scan": false },
+    { "make": "NIKON CORPORATION", "model": "NIKON D90", "software": "Ver.1.00", "scan": false },
+    { "make": "Apple", "model": "iPhone 13", "software": "17.2.1", "scan": false }
+  ],
+  "aboutDates": "A photo's camera, a scan's scanner, the name and the file each say when. 'day' is the one that is kept, and 'source' says how far it is trusted: a file's own date never sorts anything.",
+  "dates": [
+    {
+      "name": "a.jpg",
+      "scanned": false,
+      "taken": "2024-01-15T10:20:30",
+      "modified": "2024-03-02T09:00:00",
+      "source": "exif",
+      "day": "2024-01-15"
+    },
+    {
+      "name": "a.jpg",
+      "scanned": true,
+      "taken": "2024-01-15T10:20:30",
+      "modified": "2024-03-02T09:00:00",
+      "source": "file_date",
+      "day": "2024-01-15"
+    },
+    {
+      "name": "a.jpg",
+      "scanned": true,
+      "taken": null,
+      "modified": "2024-03-02T09:00:00",
+      "source": "file_date",
+      "day": "2024-03-02"
+    },
+    {
+      "name": "Scan_20240115.jpg",
+      "scanned": true,
+      "taken": "2024-01-15T10:20:30",
+      "modified": "2024-03-02T09:00:00",
+      "source": "file_date",
+      "day": "2024-01-15"
+    },
+    {
+      "name": "Scan_20240302_085959.jpg",
+      "scanned": true,
+      "taken": null,
+      "modified": "2024-03-02T09:00:00",
+      "source": "file_date",
+      "day": "2024-03-02"
+    },
+    {
+      "name": "19850612_grandma.jpg",
+      "scanned": true,
+      "taken": "2024-01-15T10:20:30",
+      "modified": "2024-03-02T09:00:00",
+      "source": "filename",
+      "day": "1985-06-12"
+    },
+    {
+      "name": "IMG_20240115_102030.jpg",
+      "scanned": false,
+      "taken": null,
+      "modified": "2024-01-15T10:20:30",
+      "source": "filename",
+      "day": "2024-01-15"
+    }
+  ]
+}

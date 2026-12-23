@@ -7,9 +7,11 @@ import { cpSync, readFileSync, rmSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
+import { draw } from '../src/dev/madeUp.ts';
 import { added, drawn, emptyBox, files, newBox, openBox, prints, read, test } from './app.ts';
 import {
   googleNote,
+  grayPhoto,
   type MadeUpFile,
   madeUpMovie,
   madeUpPhotos,
@@ -185,6 +187,54 @@ test('a download is dropped as it came, in two zips', async ({ pc }) => {
   const old = box.assets.find((a) => a.originalName === 'grandma.png');
   expect(old).toMatchObject({ dateSource: 'manual' });
   expect(old?.capturedAt).toMatch(/^1987-06-14/);
+});
+
+test('each photo is looked at, and pictures of a screen start in "Left out"', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  // The same pictures the browser is tried with: what is seen in them has to be the same.
+  const file = join(import.meta.dirname, '../../../fixtures/shared/seeing.json');
+  const { pictures } = JSON.parse(readFileSync(file, 'utf8'));
+  const known = pictures.filter((p: { width: number }) => p.width >= 480 && p.width <= 1280);
+  const drawings = known.map((p: Parameters<typeof draw>[0], i: number) =>
+    grayPhoto(`Aunt June/drawing ${i}.png`, draw(p)),
+  );
+  const screen = { boxes: 60, seed: 5, from: 20, to: 240 };
+  const phone = draw({ width: 1170, height: 2532, steps: [screen] });
+  const folder = pc.puts('Private things', [
+    ...drawings,
+    grayPhoto('IMG_0412.PNG', phone),
+    grayPhoto('Lake, summer 1994/swimming.png', draw({ ...known[0], width: 700 })),
+    ...madeUpPhotos(2),
+  ]);
+  await pc.drops(page, folder);
+  await expect(words(page)).toHaveText('Screenshots are in Left out.', { timeout: 40_000 });
+  await expect(prints(page)).toHaveCount(known.length + 4);
+  await expect(page.getByText('Left out', { exact: true })).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await added(page);
+  await pc.close();
+
+  const home = join(pc.home, 'Recherish', 'Emma');
+  const box = wholeBox(home);
+  const of = (name: string) => box.assets.find((a) => a.originalName === name);
+  known.forEach((p: { sharp: number; mark: string | null }, i: number) => {
+    const { sharp, mark } = p;
+    expect(of(`drawing ${i}.png`)?.look, `drawing ${i}`).toEqual({ sharp, ...(mark && { mark }) });
+  });
+  expect(of('IMG_0412.PNG')?.look?.screenshot).toBe(true);
+  const out = box.nodes.filter((n) => n.groupId === 'g-out' && !n.id.startsWith('card-'));
+  expect(out.map((n) => n.id)).toEqual([`n-${of('IMG_0412.PNG')?.id}`]);
+  // The drawings came together in one folder. What it is called is nowhere in the box.
+  const bundles = new Set(known.map((_: unknown, i: number) => of(`drawing ${i}.png`)?.bundle));
+  expect([...bundles]).toEqual([1]);
+  expect(of('IMG_0412.PNG')?.bundle).toBeUndefined();
+  // One whose folder says when it was goes by that, and waits for nobody to sort it.
+  expect(of('swimming.png')).toMatchObject({
+    when: { days: { from: '1994-06-01', to: '1994-08-31' } },
+  });
+  expect(of('swimming.png')?.bundle).toBeUndefined();
+  expect(readFileSync(join(home, 'project.json'), 'utf8')).not.toMatch(/June|Private|Lake/);
 });
 
 test('choosing nothing changes nothing', async ({ pc }) => {

@@ -20,6 +20,9 @@ export async function openStandInBox(
     })
     .toBeGreaterThan(0);
   await expect(page.getByText('Adding photos…')).toBeHidden();
+  await expect(page.locator('.print--video'), 'every stand-in movie is in the box').toHaveCount(
+    movies,
+  );
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeEnabled();
   // The camera glides over to show everything; wait until it has landed.
   await expect
@@ -99,6 +102,18 @@ export function frameState(page: Page) {
       el.querySelector('img')?.getAttribute('src'),
     ]),
   }));
+}
+
+/** Reads what the app has saved. It may be writing it anew at this very moment: then once more. */
+export async function whenSaved<T>(page: Page, read: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await read();
+    } catch (err) {
+      if (tries >= 8 || !/NotReadable|NotFound/.test(String(err))) throw err;
+      await page.waitForTimeout(120);
+    }
+  }
 }
 
 /** Compares two screenshots inside the page: how many pixels changed, and by how much at most. */

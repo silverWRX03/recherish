@@ -1,0 +1,244 @@
+{
+  "about": "Pictures drawn in whole numbers, and what is seen in them. Each is made step by step: boxes of one gray thrown on it, softened, grain. Drawn and judged by apps/desktop/src/app/seeing.ts and crates/indexer/src/seeing.rs, which have to agree to the last digit. 'sharper' has pairs of names: the first is sharper than the second, by a fifth at least. 'same' has pictures that are the same to look at: at most 3 of the 64 answers differ. The first of each pair in 'other' is another picture than the second.",
+  "pictures": [
+    {
+      "name": "street",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }],
+      "sharp": 492,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, a little soft",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }, { "soften": [1, 1] }],
+      "sharp": 402,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, blurred",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }, { "soften": [3, 3] }],
+      "sharp": 174,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, very blurred",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 140, "seed": 7, "from": 30, "to": 225 },
+        { "soften": [8, 8] },
+        { "soften": [4, 4] }
+      ],
+      "sharp": 77,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, the hand shook sideways",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }, { "soften": [5, 0] }],
+      "sharp": 138,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, the hand shook a lot",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }, { "soften": [14, 0] }],
+      "sharp": 99,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, with grain",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225 }, { "grain": 4, "seed": 3 }],
+      "sharp": 496,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, blurred, with grain",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 140, "seed": 7, "from": 30, "to": 225 },
+        { "soften": [3, 3] },
+        { "grain": 4, "seed": 3 }
+      ],
+      "sharp": 202,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, saved again a little lighter",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 140, "seed": 7, "from": 30, "to": 225 },
+        { "lighter": 5 },
+        { "grain": 1, "seed": 9 }
+      ],
+      "sharp": 493,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, on a gray day",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 100, "to": 150 }],
+      "sharp": 464,
+      "mark": "65c8202120607034"
+    },
+    {
+      "name": "street, on a gray day, blurred",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 100, "to": 150 }, { "soften": [3, 3] }],
+      "sharp": 156,
+      "mark": "65c8202120607034"
+    },
+    {
+      "name": "street, twice as large",
+      "width": 1280,
+      "height": 960,
+      "steps": [{ "boxes": 140, "seed": 7, "from": 30, "to": 225, "times": 2 }],
+      "sharp": 991,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, twice as large, blurred",
+      "width": 1280,
+      "height": 960,
+      "steps": [
+        { "boxes": 140, "seed": 7, "from": 30, "to": 225, "times": 2 },
+        { "soften": [6, 6] }
+      ],
+      "sharp": 229,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "street, standing up",
+      "width": 480,
+      "height": 640,
+      "steps": [{ "boxes": 140, "seed": 8, "from": 30, "to": 225 }],
+      "sharp": 495,
+      "mark": "606058d890231999"
+    },
+    {
+      "name": "portrait before a soft garden",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 90, "seed": 21, "from": 40, "to": 200 },
+        { "soften": [12, 12] },
+        { "soften": [12, 12] },
+        {
+          "boxes": 60,
+          "seed": 22,
+          "from": 60,
+          "to": 210,
+          "inside": [230, 100, 180, 260],
+          "small": 3
+        }
+      ],
+      "sharp": 482,
+      "mark": "afe989e949cc8081"
+    },
+    {
+      "name": "portrait before a soft garden, blurred",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 90, "seed": 21, "from": 40, "to": 200 },
+        { "soften": [12, 12] },
+        { "soften": [12, 12] },
+        {
+          "boxes": 60,
+          "seed": 22,
+          "from": 60,
+          "to": 210,
+          "inside": [230, 100, 180, 260],
+          "small": 3
+        },
+        { "soften": [3, 3] }
+      ],
+      "sharp": 178,
+      "mark": "afe989e949cc8081"
+    },
+    {
+      "name": "blurred, with the date printed on it",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "boxes": 140, "seed": 7, "from": 30, "to": 225 },
+        { "soften": [6, 6] },
+        { "boxes": 40, "seed": 4, "from": 0, "to": 255, "inside": [540, 440, 70, 18], "small": 4 }
+      ],
+      "sharp": 135,
+      "mark": "098988880c546824"
+    },
+    {
+      "name": "another street",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "boxes": 140, "seed": 1234, "from": 30, "to": 225 }],
+      "sharp": 496,
+      "mark": "95306860662c5107"
+    },
+    {
+      "name": "a snowy field",
+      "width": 640,
+      "height": 480,
+      "steps": [{ "ground": 236 }, { "grain": 3, "seed": 5 }],
+      "sharp": 0,
+      "mark": null
+    },
+    {
+      "name": "a dark room",
+      "width": 640,
+      "height": 480,
+      "steps": [
+        { "ground": 10 },
+        { "boxes": 20, "seed": 6, "from": 8, "to": 13 },
+        { "soften": [8, 8] },
+        { "grain": 2, "seed": 5 }
+      ],
+      "sharp": 0,
+      "mark": null
+    },
+    {
+      "name": "a tiny one",
+      "width": 90,
+      "height": 60,
+      "steps": [{ "boxes": 30, "seed": 7, "from": 30, "to": 225 }],
+      "sharp": 83,
+      "mark": "c4c4ec6ca6a66ccc"
+    }
+  ],
+  "sharper": [
+    ["street", "street, a little soft"],
+    ["street, a little soft", "street, blurred"],
+    ["street, blurred", "street, very blurred"],
+    ["street", "street, the hand shook sideways"],
+    ["street, the hand shook sideways", "street, the hand shook a lot"],
+    ["street, with grain", "street, blurred, with grain"],
+    ["street, on a gray day", "street, on a gray day, blurred"],
+    ["street, on a gray day", "street, blurred"],
+    ["street, twice as large", "street, twice as large, blurred"],
+    ["portrait before a soft garden", "street, blurred"],
+    ["portrait before a soft garden", "portrait before a soft garden, blurred"],
+    ["portrait before a soft garden", "blurred, with the date printed on it"]
+  ],
+  "same": [
+    ["street", "street, with grain"],
+    ["street", "street, saved again a little lighter"],
+    ["street", "street, a little soft"],
+    ["street", "street, twice as large"],
+    ["street", "street, blurred"]
+  ],
+  "other": [["street", "another street"], ["street", "portrait before a soft garden"]]
+}
