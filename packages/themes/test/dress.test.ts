@@ -186,6 +186,30 @@ describe('dressing a favorite', () => {
     }
   });
 
+  it('has a line that stands out from across the room, whatever the team', () => {
+    const bold = FAVORITES.filter((f) => f.line.afar);
+    expect(bold.length).toBeGreaterThan(9);
+    for (const f of bold) {
+      const ground = f.ground.colors[0].slice(0, 7);
+      for (const team of [undefined, ...(f.wears.team ? TEAMS : [])]) {
+        const now = team ? dressed(f, { teams: { [f.id]: team } }) : f;
+        // Straight across the line: how much of it isn't the color of the ground. The top stroke is
+        // what is seen, and neither a shadow nor a dash counts.
+        const solid = (now.line.afar ?? []).filter((s) => s.color.length <= 7 && !s.dash);
+        let seen = 0;
+        for (let x = -115; x <= 115; x++) {
+          const top = solid.filter((s) => Math.abs(x - s.offset) < s.width / 2).pop();
+          if (top && contrast(top.color, ground) >= 2.2) seen++;
+        }
+        expect(seen, `${f.id} ${team}`).toBeGreaterThanOrEqual(120);
+        // Past this it would touch the photos beside it.
+        for (const s of now.line.afar ?? []) {
+          expect(Math.abs(s.offset) + s.width / 2, f.id).toBeLessThanOrEqual(115);
+        }
+      }
+    }
+  });
+
   it('writes the age where it can be read under a taped photo, whatever the team', () => {
     for (const f of FAVORITES) {
       if (!f.wears.team || f.prints.frame === 'card') continue;
