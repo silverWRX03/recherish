@@ -180,10 +180,33 @@ describe('dressing a favorite', () => {
             Math.min(least, contrast(was.slice(0, 7), ground)) - 0.01,
           );
         asWas(f.titles.color, now.titles.color, 3);
-        asWas(f.titles.accent, now.titles.accent, 2.6);
+        asWas(f.titles.accent, now.titles.accent, 3);
         asWas(f.drawings.color, now.drawings.color, 2.2);
       }
     }
+  });
+
+  it('writes the age where it can be read under a taped photo, whatever the team', () => {
+    for (const f of FAVORITES) {
+      if (!f.wears.team || f.prints.frame === 'card') continue;
+      for (const team of TEAMS) {
+        const { ink, paper } = dressed(f, { teams: { [f.id]: team } }).prints;
+        expect(contrast(ink, paper), `${f.id} ${team}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('writes the number so that it is seen on the jersey, whatever the team', () => {
+    const hockey = sheet('hockey');
+    const number = (f: Favorite) => f.pictures.won?.shapes.find((s) => s.written)?.stroke ?? '';
+    expect(number(hockey)).toBe('#ffffff');
+    for (const team of TEAMS) {
+      const now = number(dressed(hockey, { teams: { hockey: team } }));
+      expect(contrast(now, team[0]), `${team}`).toBeGreaterThanOrEqual(2.6);
+    }
+    // A white jersey has its number in the team's other color, and a dark one in white as ever.
+    expect(number(dressed(hockey, { teams: { hockey: ['#ffffff', '#c8202f'] } }))).toBe('#c8202f');
+    expect(number(dressed(hockey, { teams: { hockey: ['#14532d', '#ffe14d'] } }))).toBe('#ffffff');
   });
 
   it('dresses a diver by the rules: a one-piece for her, nothing above the waist for him', () => {
