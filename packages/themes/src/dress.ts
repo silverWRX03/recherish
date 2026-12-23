@@ -202,6 +202,8 @@ function readable(fav: Favorite, was: Favorite): Favorite {
     if (!first || !second || contrast(color, first) >= 2.6) return color;
     return written(second, first, 2.6);
   };
+  const strokes = <S extends { color: string }>(now: S[], before: S[], least: number): S[] =>
+    now.map((s, i) => ({ ...s, color: see(s.color, before[i]?.color ?? s.color, least) }));
   return {
     ...everyPicture(fav, (p) => ({
       ...p,
@@ -213,10 +215,9 @@ function readable(fav: Favorite, was: Favorite): Favorite {
     colors: first && second ? [first, second, '#ffffff'] : fav.colors,
     line: {
       ...fav.line,
-      strokes: fav.line.strokes.map((s, i) => ({
-        ...s,
-        color: see(s.color, was.line.strokes[i]?.color ?? s.color, 1.7),
-      })),
+      strokes: strokes(fav.line.strokes, was.line.strokes, 1.7),
+      // From across the room the name has to stand out more than it does up close.
+      ...(fav.line.afar ? { afar: strokes(fav.line.afar, was.line.afar ?? [], 2.2) } : {}),
     },
     titles: {
       ...fav.titles,

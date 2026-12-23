@@ -185,6 +185,23 @@ const Move = z.strictObject({
   rise: z.number().min(0.8).max(2.4),
 });
 
+const Stroke = z.strictObject({
+  color: Color,
+  width: z.number().positive().max(240),
+  /** To the side of the line's middle, in world units. */
+  offset: z.number().min(-200).max(200).default(0),
+  texture: z.enum(['smooth', 'chalk']).default('smooth'),
+  /** Broken up: a length drawn, a length left out, and so on, as stitches or keys are. */
+  dash: z
+    .array(z.number().positive().max(2000))
+    .min(2)
+    .max(24)
+    .refine((d) => d.length % 2 === 0, 'use pairs: drawn, then left out')
+    .optional(),
+  /** How far along the first one is. */
+  start: z.number().min(0).max(2000).default(0),
+});
+
 const Shades = z.array(Color).min(1).max(12);
 const Words = z.array(z.string().min(1).max(40)).min(1).max(3);
 
@@ -277,27 +294,13 @@ export const FavoriteFile = z
     }),
     line: z.strictObject({
       /** Strokes laid side by side or on top of each other, bottom first. */
-      strokes: z
-        .array(
-          z.strictObject({
-            color: Color,
-            width: z.number().positive().max(240),
-            /** To the side of the line's middle, in world units. */
-            offset: z.number().min(-200).max(200).default(0),
-            texture: z.enum(['smooth', 'chalk']).default('smooth'),
-            /** Broken up: a length drawn, a length left out, and so on, as stitches or keys are. */
-            dash: z
-              .array(z.number().positive().max(2000))
-              .min(2)
-              .max(24)
-              .refine((d) => d.length % 2 === 0, 'use pairs: drawn, then left out')
-              .optional(),
-            /** How far along the first one is. */
-            start: z.number().min(0).max(2000).default(0),
-          }),
-        )
-        .min(1)
-        .max(16),
+      strokes: z.array(Stroke).min(1).max(16),
+      /**
+       * The same line seen from far away, as the whole name is at the end: there stitches and threads
+       * are too small to see and only blur. Fewer and bolder strokes, laid over the others as the
+       * camera pulls back. Without it the line is the same from anywhere.
+       */
+      afar: z.array(Stroke).min(1).max(8).optional(),
       /** How far the strokes shiver behind the runner, as plucked strings do. */
       hum: z.number().min(0).max(40).default(0),
       /**
@@ -409,6 +412,13 @@ export const FavoriteFile = z
       for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
     need(f.opening.picture, f.pictures, ['opening', 'picture']);
+    if (f.line.afar && f.line.hum) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a line that hums is the same from anywhere',
+        path: ['line', 'afar'],
+      });
+    }
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
     if (f.finish.kind === 'picture') {
       need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
