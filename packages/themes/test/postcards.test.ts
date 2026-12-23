@@ -153,6 +153,16 @@ describe('the look Postcards', () => {
     expect(line.stamps?.some((s) => s.last) ?? false).toBe(false);
   });
 
+  it('counts the days of the trip in its first words, also where it opens unfolded', () => {
+    const opens = (days: number | null) => {
+      const { line } = laid(trip('Oregon', 60, days, days ? ['', 'soccer'] : []));
+      const plain = { ...line.sheet, ...line.titles.find((t) => t.kind === 'opening') };
+      return (plain.lines ?? plain.words)?.join(' ');
+    };
+    expect(opens(9)).toBe('Nine days, one road');
+    expect(opens(null)).toBe('On the road');
+  });
+
   it('is laid the same way every time', () => {
     const box = trip('Oregon', 40, 11);
     expect(laid(box).line).toEqual(laid(box).line);
