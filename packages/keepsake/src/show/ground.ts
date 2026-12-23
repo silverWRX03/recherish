@@ -7,7 +7,7 @@ import type { ActPlan, Favorite } from '@recherish/themes';
 import { groundColors } from './colors.ts';
 import { big, box, poly, show, style, svg } from './draw.ts';
 import { GROUNDS } from './looks.ts';
-import { type Drawn, extentOf, type Stage } from './stage.ts';
+import { type Area, type Drawn, extentOf, type Stage } from './stage.ts';
 import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
 
@@ -23,19 +23,27 @@ export function buildGrounds(stage: Stage): Drawn {
       const colors = groundColors(ground, own.part);
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
-    const { whole, k, margin } = extentOf(stage, act);
-    if (ground.around === 'stands' && !plan.quiet) all.push(buildStands(stage, whole, act));
+    const { whole, usual, k, coarser, margin } = extentOf(stage, act);
+    if (ground.around === 'stands' && !plan.quiet)
+      all.push(buildStands(stage, whole, act, coarser));
     if (ground.around === 'dark') {
-      const fade = (at: { x: number; y: number; w: number; h: number }, side: string) =>
+      // Past the usual ground it is dark all the way: `past` is how much of that there is on this side.
+      const fade = (at: Area, side: string, past: number, long: number) => {
+        const from = (100 * past) / long;
         big(stage.under, '', at, k, {
-          background: `linear-gradient(to ${side}, rgba(8,4,12,.94), rgba(8,4,12,.62) 45%, rgba(8,4,12,0))`,
+          background: `linear-gradient(to ${side}, rgba(8,4,12,.94) ${from}%, rgba(8,4,12,.62) ${from + (100 - from) * 0.45}%, rgba(8,4,12,0))`,
         });
+      };
       const reach = margin * 1.05;
       const { x, y, w, h } = whole;
-      fade({ x, y, w, h: reach }, 'bottom');
-      fade({ x, y: y + h - reach, w, h: reach }, 'top');
-      if (act.left === null) fade({ x, y, w: reach, h }, 'right');
-      if (act.right === null) fade({ x: x + w - reach, y, w: reach, h }, 'left');
+      const [up, left] = [usual.y - y, usual.x - x];
+      const down = y + h - usual.y - usual.h;
+      const right = x + w - usual.x - usual.w;
+      fade({ x, y, w, h: reach + up }, 'bottom', up, reach + up);
+      fade({ x, y: y + h - reach - down, w, h: reach + down }, 'top', down, reach + down);
+      if (act.left === null) fade({ x, y, w: reach + left, h }, 'right', left, reach + left);
+      if (act.right === null)
+        fade({ x: x + w - reach - right, y, w: reach + right, h }, 'left', right, reach + right);
     }
     if (ground.marks) buildMarks(stage, act, ground.marks);
     if (ground.light === 'stage') all.push(buildPools(stage, act, i));
@@ -83,11 +91,7 @@ function buildDusk(stage: Stage): Drawn {
 
 // ---- Round it, and on it ---------------------------------------------------------------------------
 
-function buildStands(
-  stage: Stage,
-  whole: { x: number; y: number; w: number; h: number },
-  act: ActPlan,
-): Drawn {
+function buildStands(stage: Stage, whole: Area, act: ActPlan, coarser: number): Drawn {
   const { field, follow } = stage.plan;
   const fav = stage.fav(act);
   const L = act.left ?? field.minX - 260;
@@ -96,7 +100,7 @@ function buildStands(
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
   const image = crowd((fav.wears.team ?? []).map((shades) => shades[0] as string));
-  const k = Math.max(3, whole.w / 6000);
+  const k = Math.max(3, whole.w / 6000) * coarser;
   const stands: HTMLElement[] = [];
   const stand = (x: number, y: number, w: number, h: number, side: string) =>
     stands.push(
@@ -286,8 +290,13 @@ function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
 function buildSeam(stage: Stage, act: ActPlan, index: number): void {
   const { field } = stage.plan;
   const x = act.left as number;
-  const top = field.minY - 6000;
-  const bottom = field.maxY + 6000;
+  const { y: top, h } = stage.covering({
+    x,
+    y: field.minY - 6000,
+    w: 0,
+    h: field.maxY - field.minY + 12000,
+  });
+  const bottom = top + h;
   const r = rng(0x7ea2, `seam:${index}`);
   const edge = (rough: number, off: number) => {
     const pts: [number, number][] = [];

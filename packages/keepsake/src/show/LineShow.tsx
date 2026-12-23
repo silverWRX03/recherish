@@ -20,7 +20,7 @@ import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
-import { pulledBack, stopMoments, stretchAt } from './stage.ts';
+import { pulledBack, sightOf, stopMoments, stretchAt } from './stage.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -70,7 +70,8 @@ export function LineShow({
   const close = useRef<HTMLDivElement>(null);
   const air = useRef<SVGSVGElement>(null);
   const scene = useRef<Scene | null>(null);
-  const [size, setSize] = useState({ width: STAGE.width, height: STAGE.height });
+  const [measured, setSize] = useState<{ width: number; height: number }>();
+  const size = measured ?? STAGE;
 
   useLayoutEffect(() => {
     const el = root.current as HTMLDivElement;
@@ -126,7 +127,11 @@ export function LineShow({
     });
   }, [keepsake, arrives, plan]);
 
+  // The ground is laid once the window has been measured, and anew for one that sees more or less of it.
+  const ready = measured !== undefined;
+  const { across, down } = sightOf(size.width, size.height);
   useLayoutEffect(() => {
+    if (!ready) return;
     const made = new Scene(
       {
         under: under.current as HTMLDivElement,
@@ -138,6 +143,7 @@ export function LineShow({
       keepsake,
       timeline,
       shown.map((q) => ({ x: q.place.x, y: q.place.y, r: q.reach })),
+      { across, down },
     );
     scene.current = made;
     return () => {
@@ -147,7 +153,7 @@ export function LineShow({
       (air.current as SVGSVGElement | null)?.replaceChildren();
       scene.current = null;
     };
-  }, [keepsake, timeline, shown]);
+  }, [keepsake, timeline, shown, ready, across, down]);
 
   // The picture is framed for a TV and fills whatever window it is given.
   const fit = Math.min(size.width / STAGE.width, size.height / STAGE.height);

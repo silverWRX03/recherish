@@ -21,6 +21,7 @@ import { Mirror } from './mirror.ts';
 import { hsl } from './shade.ts';
 import { Sheets } from './sheets.ts';
 import {
+  type Area,
   type Drawn,
   type GroundBuild,
   type OpeningBuild,
@@ -74,7 +75,7 @@ export const onSheets: GroundBuild = (stage, spec) => {
 };
 
 /** All of the ground that is ever seen, also in a window that is wider or higher than a TV. */
-function groundSeen(stage: Stage): { x: number; y: number; w: number; h: number } {
+export function groundSeen(stage: Stage): Area {
   const { field } = stage.plan;
   const margin = Math.max(3300, (field.maxX - field.minX) * 0.3);
   const box = {
@@ -99,7 +100,7 @@ function groundSeen(stage: Stage): { x: number; y: number; w: number; h: number 
       box.y1 = Math.max(box.y1, p.y);
     }
   }
-  return { x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 };
+  return stage.covering({ x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 });
 }
 
 /** Where another favorite's ground begins, the sheets end. */
@@ -261,8 +262,11 @@ export const lightsDown: SceneBuild = (stage) => {
 export const mirrorBall: SceneBuild = (stage) => {
   const pose = poseAt(stage, stage.plan.revealStop);
   if (!pose) return NOTHING;
+  const lens = lensFor(pose.zoom, STAGE.height, stage.plan.lean);
+  const top = fromPicture(pose, pose.zoom, lens, 0, -stage.sight.down);
   const it = new Mirror(stage.grounds, {
     ...pose,
+    top: (pose.y - top.y) * pose.zoom,
     from: stage.revealFrom,
     colors: stage.lastFav.colors.map((c) => {
       const [h] = hsl(c);

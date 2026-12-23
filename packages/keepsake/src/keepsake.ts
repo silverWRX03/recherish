@@ -42,7 +42,7 @@ export function play(keepsake: Keepsake): Played {
 
 /** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
 function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
-  const { flight, between, beat } = keepsake.theme.motion;
+  const { flight, between, beat, ending } = keepsake.theme.motion;
   const track: LineTrack = {
     course: layLine(plan.start, plan.curves, 12, 1260 * plan.scale),
     // Bigger writing is seen from further away, so it is drawn faster to look the same.
@@ -66,6 +66,11 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     framing: new Map(plan.framing),
     ...(keepsake.growing ? { growing: keepsake.growing } : {}),
     line: track,
+    // With nobody to go along with, the last photo may lie far from the one before, across the line:
+    // from this high one of the two is in sight all the way, however far it is.
+    ...(plan.alone !== undefined && ending === 'lights-down'
+      ? { rises: new Map([[plan.endStop, 1.9]]) }
+      : {}),
     ...(between === 'cut' && beat ? { cuts: new Set(photos.map((s) => s.id)), beat } : {}),
   });
 }

@@ -24,6 +24,7 @@ import {
   type Placed,
   pulledBack,
   type SceneFrame,
+  type Sight,
   Stage,
 } from './stage.ts';
 import { buildTitles } from './titles.ts';
@@ -40,8 +41,9 @@ export class Scene {
     keepsake: Keepsake,
     timeline: Timeline,
     placed: readonly Placed[],
+    sight: Sight,
   ) {
-    const stage = new Stage(layers, keepsake, timeline);
+    const stage = new Stage(layers, keepsake, timeline, sight);
     this.stage = stage;
     const { plan } = stage;
     const { motion, world } = keepsake.theme;
