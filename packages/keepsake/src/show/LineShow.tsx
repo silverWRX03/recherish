@@ -15,12 +15,13 @@ import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
-import { builtSmaller, overshoot } from './draw.ts';
+import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
 import { pulledBack, stopMoments, stretchAt } from './stage.ts';
+import { aheadOf, builtPrint, ownShare } from './steps.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -82,6 +83,14 @@ export function LineShow({
   }, []);
 
   const { arrives, leaves } = useMemo(() => stopMoments(keepsake, timeline), [keepsake, timeline]);
+  /** When the camera sets off from the last stop, and when it sees it all. */
+  const pull = useMemo(
+    () => ({
+      from: leaves.get(plan.endStop) ?? timeline.duration,
+      at: arrives.get(plan.revealStop) ?? timeline.duration,
+    }),
+    [arrives, leaves, plan, timeline],
+  );
 
   const shown = useMemo((): Shown[] => {
     const places = placeAll(keepsake.project);
@@ -125,6 +134,7 @@ export function LineShow({
       ];
     });
   }, [keepsake, arrives, plan]);
+  const aheadAt = useMemo(() => aheadOf(timeline, pull), [timeline, pull]);
 
   useLayoutEffect(() => {
     const made = new Scene(
@@ -206,11 +216,8 @@ export function LineShow({
 
   // Behind an endless ground lies its own color, by day and at dusk.
   const day = ground && ENDLESS.has(ground.surface) ? colorAt(camera.x) : undefined;
-  const reveal = pulledBack(
-    t,
-    leaves.get(plan.endStop) ?? timeline.duration,
-    arrives.get(plan.revealStop) ?? timeline.duration,
-  );
+  const reveal = pulledBack(t, pull.from, pull.at);
+  const ahead = aheadAt(t, camera.zoom);
   const behind =
     day && ground?.dusk && reveal > 0
       ? `color-mix(in srgb, ${ground.dusk.colors[0]} ${(reveal * 100).toFixed(1)}%, ${day})`
@@ -290,7 +297,7 @@ export function LineShow({
               }}
             />
           )}
-          {shown.map((q) => {
+          {shown.map((q, i) => {
             const { place, node } = q;
             const inView =
               place.x + q.reach > view.minX &&
@@ -310,7 +317,7 @@ export function LineShow({
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
             const landing = moved ? { ...moved, opacity: moved.shown } : comeDown(q, k);
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
-            const smaller = builtSmaller(place.scale * zoom * near, 0.5);
+            const smaller = builtPrint(place.scale * zoom * near, ownShare(i), ahead);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
