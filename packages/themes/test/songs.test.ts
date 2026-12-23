@@ -4,47 +4,10 @@ import { join } from 'node:path';
 import { type Asset, createProject, type Occasion, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import { loadSet, loadSets, ownSongs, setFor, songsFor, THEMES } from '../src/index.ts';
+import { SHEETS, set, sheet, sheetsOf } from './songSets.ts';
 
-const sheet = (id: string, more: object = {}) => ({
-  format: 0,
-  id,
-  title: `The ${id} one`,
-  license: {
-    name: 'CC0-1.0',
-    by: 'Somebody Kind',
-    from: 'https://example.org/song',
-    checked: '2026-12-23',
-  },
-  sha256: '0'.repeat(64),
-  length: 180,
-  lastNote: 174,
-  doors: [0, 32, 64],
-  tempo: 120,
-  beats: [0, 0.5, 1],
-  lufs: -14,
-  peak: -1,
-  ...more,
-});
-const set = (id: string, place: number, more: object = {}) => ({
-  format: 0,
-  id,
-  name: id,
-  place,
-  looks: [],
-  songs: { light: 'one', full: 'two', quiet: 'three' },
-  ...more,
-});
-const sheets = { one: sheet('one', { playful: true }), two: sheet('two'), three: sheet('three') };
-const files = {
-  'songs/quiet/set.json': set('quiet', 3, { looks: ['remembrance'], occasions: ['memorial'] }),
-  'songs/bright/set.json': set('bright', 2, { looks: ['celebration', 'party'] }),
-  'songs/warm/set.json': set('warm', 1, { looks: ['family-table'] }),
-  ...Object.fromEntries(
-    ['warm', 'bright', 'quiet'].flatMap((s) =>
-      Object.entries(sheets).map(([name, json]) => [`songs/${s}/${name}.json`, json]),
-    ),
-  ),
-};
+const sheets = SHEETS;
+const files = sheetsOf(['quiet', 'bright', 'warm']);
 const { sets, problems } = loadSets(files);
 
 const box = (occasion: Occasion, theme: Partial<Project['theme']> = {}, assets: Asset[] = []) => {
