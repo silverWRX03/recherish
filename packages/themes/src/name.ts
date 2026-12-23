@@ -132,6 +132,8 @@ export interface NamePlan {
   right: number;
   top: number;
   bottom: number;
+  /** Where each letter begins and ends, in reading order. */
+  letters: { left: number; right: number }[];
 }
 
 /**
@@ -192,5 +194,9 @@ export function planName(
     right: (mask.cols / 2) * NAME_CELL,
     top: -(mask.rows / 2) * NAME_CELL,
     bottom: (mask.rows / 2) * NAME_CELL,
+    letters: [...new Set(cells.map((c) => c.letter))].map((letter) => {
+      const xs = cells.filter((c) => c.letter === letter).map((c) => world(c).x);
+      return { left: Math.min(...xs) - NAME_CELL / 2, right: Math.max(...xs) + NAME_CELL / 2 };
+    }),
   };
 }

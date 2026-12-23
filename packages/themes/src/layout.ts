@@ -24,10 +24,19 @@ import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
-import { type LinePlan, lineLayout } from './lineLayout.ts';
-import { canSpell, type Letters, lettersNeed, NAME_CELL, planName, revealWord } from './name.ts';
+import { footOf, type LinePlan, lineLayout } from './lineLayout.ts';
+import {
+  canSpell,
+  type Letters,
+  lettersNeed,
+  NAME_CELL,
+  type NamePlan,
+  planName,
+  revealWord,
+} from './name.ts';
 import { type Part, partsOf, yearsOf } from './parts.ts';
 import { paced, shownIn } from './shown.ts';
+import { onOwnGround } from './spelled.ts';
 
 export { yearsOf } from './parts.ts';
 
@@ -67,6 +76,8 @@ export interface KeepsakeOptions {
   letters?: Letters;
   /** What they love, for each chapter that has something; the first draws where none is chosen. */
   favoriteFor?: (chapter: Chapter) => Favorite | undefined;
+  /** Whose ground the name made of photos lies on, in a look with a world of its own (`groundOf`). */
+  ground?: Favorite | undefined;
 }
 
 interface Plan {
@@ -78,6 +89,8 @@ interface Plan {
   cards: boolean;
   /** The middle of the birthdays, where the parts leave a place for them. */
   grownAt?: { x: number; y: number };
+  /** The name, when photos spell it. */
+  name?: NamePlan;
 }
 
 export function layoutKeepsake(
@@ -106,7 +119,8 @@ export function layoutKeepsake(
     if (line) return line;
   }
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);
-  const grown = growingUpIn(project, GROWN);
+  const own = spelled ? options.ground : undefined;
+  const grown = growingUpIn(project, GROWN, own && ((base) => footOf(own, base)));
   const plan = spelled
     ? nameLayout(parts, story, theme, options.letters as Letters)
     : theme.layout.kind === 'spreads'
@@ -190,7 +204,7 @@ export function layoutKeepsake(
     ...[...placements(laid).values()].map(placementBounds),
     ...plan.words.map(wordBounds),
   ]);
-  return {
+  const keepsake: Keepsake = {
     theme,
     project: laid,
     words: plan.words,
@@ -199,6 +213,7 @@ export function layoutKeepsake(
     spelled,
     ...(growing ? { growing } : {}),
   };
+  return own && plan.name ? onOwnGround(keepsake, story, parts, plan.name, own) : keepsake;
 }
 
 /** Where each part lies, and the birthdays among them in the order of the story: before the last part. */
@@ -513,7 +528,7 @@ function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letter
       rotationDeg: 0,
     });
   }
-  return { places: plan.places, words, openings: new Map(), cards: true };
+  return { places: plan.places, words, openings: new Map(), cards: true, name: plan };
 }
 
 /** The name lettered large over the keepsake, and the years beneath it, centered over it all. */

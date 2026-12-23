@@ -6,7 +6,7 @@
   "description": "A plaster wall in the last hour of sun: light through a window and the leaves outside, slow glides from photo to photo, the sun in the lens between chapters, and the names glowing when it has set.",
   "suits": ["anniversary"],
   "license": { "name": "CC0-1.0", "credits": [] },
-  "world": { "surface": "paper", "lean": 14, "grain": 0.5, "confetti": false, "light": "window" },
+  "world": { "surface": "own", "lean": 14, "grain": 0.5, "confetti": false, "light": "window" },
   "layout": { "kind": "spreads", "rows": 4, "pickedScale": 1.95, "tiltDeg": 2.2 },
   "prints": { "corners": "gold" },
   "titles": { "style": "lettered" },

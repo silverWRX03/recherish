@@ -48,6 +48,7 @@ export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
 export * from './script.ts';
+export * from './spelled.ts';
 export * from './trip.ts';
 
 function builtIn(json: unknown): Theme {
@@ -123,6 +124,14 @@ const LINES: Readonly<Record<string, Favorite>> = {
   party: builtInFavorite(balloon),
   postcards: builtInFavorite(marker),
 };
+
+/**
+ * The sheet whose ground, light and frames a look has when the photos themselves spell the name; none for
+ * a look with a surface of its own for that.
+ */
+export function groundOf(theme: Theme): Favorite | undefined {
+  return theme.world.surface === 'own' ? LINES[theme.id] : undefined;
+}
 
 /** Sheets already dressed, so asking twice for the same one gives the very same one. */
 const wardrobe = new Map<string, Favorite>();
