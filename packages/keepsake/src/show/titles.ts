@@ -69,8 +69,13 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   // Set apart and bent is for what is lettered beside a part; the other words are read as they are.
   const enters = titles.enters === 'spaced' && title.kind !== 'part' ? 'letters' : titles.enters;
   const spaced = enters === 'spaced';
+  const set = spaced
+    ? ' show-title--spaced'
+    : titles.enters === 'spaced'
+      ? ' show-title--upright'
+      : '';
   const e = box(
-    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}`,
+    `show-title show-title--${titles.face} show-title--${title.kind}${set}`,
     stage.under,
     {
       left: `${title.x}px`,
