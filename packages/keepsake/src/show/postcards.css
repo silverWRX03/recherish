@@ -73,6 +73,10 @@
   fill: rgba(122, 23, 16, 0.36);
 }
 /* A name on the map, set apart as the names of ranges and coasts are. A pale edge keeps it clear of the roads. */
+.show-title.show-title--upright b {
+  font-style: normal;
+  letter-spacing: 0.05em;
+}
 .show-title.show-title--spaced b {
   font-style: normal;
   letter-spacing: 0.17em;
@@ -85,13 +89,17 @@
     0 0.03em 0.04em var(--shade),
     0 -0.03em 0.04em var(--shade);
 }
+.show-title.show-title--spaced b:last-of-type {
+  /* Under small letters the line's own room is too little for the date. */
+  margin-bottom: max(0px, 30px - 0.13em);
+}
 .show-title.show-title--spaced em {
   margin: 12px auto 0;
   padding: 0;
   background: none;
   color: var(--ink);
   font:
-    italic 560 70px / 1.2 "Newsreader Variable",
+    italic 560 min(70px, 0.62em) / 1.2 "Newsreader Variable",
     Georgia,
     serif;
   transform: none;
