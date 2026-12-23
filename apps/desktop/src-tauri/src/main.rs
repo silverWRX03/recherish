@@ -65,7 +65,13 @@ fn main() {
             app.manage(Filming::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
-            app.manage(Boxes::new(places::Places::of(app.handle())?));
+            let places = places::Places::of(app.handle())?;
+            let (home, others) = places.all();
+            std::thread::spawn(move || {
+                let caches = others.iter().chain([&home]).map(|place| &place.cache);
+                caches.for_each(|cache| pieces::let_old_go(cache));
+            });
+            app.manage(Boxes::new(places));
             window::open(app.handle())?;
             Ok(())
         })

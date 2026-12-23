@@ -119,8 +119,6 @@ still to come, and can happen in the app.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
 - The TV video's speed (2.8 and 4b) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
   plain laptop when there is one; Phase 4's plan no longer waits for it.
-- What there is of a TV video that isn't finished (up to a few hundred MB) stays in the app's cache until its box is
-  opened again or thrown away. Nothing clears it for a box nobody ever opens again.
 - Sleep and a locked PC are only imitated in the tests of the TV video. Try both by hand: lock the PC while one is made,
   and close a laptop's lid.
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a

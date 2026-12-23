@@ -129,6 +129,8 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **What there is of it lies in the app's own cache**, never beside the family's files. The place that was chosen sees
   the video only when it is whole; it is copied there under another name first, and half a copy left by a power cut is
   cleared away the next time.
+- An unfinished video nobody comes back to is let go after 30 days, and at once when a newer Recherish can't go on with
+  it, as the app starts (2026-12-23).
 - The pieces hold only pictures. The sound is made once, for all of it, when they are joined, so there is no seam in it.
 - **Asked once:** pressing the X a second time while "The video isn't finished." is up closes the app.
 - **While the PC sleeps or is locked, no patience runs out.** After a sleep the piece being made is begun again in a new

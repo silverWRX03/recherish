@@ -7,7 +7,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use boxes::patiently;
 use recherish_indexer::Stop;
@@ -24,6 +24,8 @@ const EACH: u32 = 60 * 30;
 const LEAST: u32 = 10;
 /// What a test wants in a piece instead.
 const EACH_ASKED: &str = "RECHERISH_TEST_PIECE";
+/// So long a video that isn't finished waits for its box to be opened again.
+const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How often the page hears how long copying it still takes.
 const TELL_EVERY: Duration = Duration::from_secs(3);
 
@@ -147,6 +149,14 @@ impl Work {
         self.write(asked)
     }
 
+    /// Whether somebody may still want it finished.
+    fn is_waited_for(&self) -> bool {
+        let begun = fs::metadata(self.folder.join(ASKED)).and_then(|about| about.modified());
+        // From a clock that has been put back since, it counts as new.
+        let old = begun.map(|b| SystemTime::now().duration_since(b).unwrap_or_default() > KEPT);
+        self.asked().is_some_and(|a| a.made_by == this_app()) && old.is_ok_and(|old| !old)
+    }
+
     fn write(&self, asked: &Asked) -> io::Result<()> {
         let new = self.folder.join("asked.json.new");
         let mut file = File::create(&new)?;
@@ -246,6 +256,19 @@ impl Work {
             let _ = patiently(|| fs::remove_file(&half));
         }
         Ok(done?.then_some(to))
+    }
+}
+
+/// Lets go of unfinished videos nobody came back to: each takes a few hundred MB, and only opening its box would
+/// ask about it or clear it away. `cache` holds a folder for every box. What another Recherish began goes at
+/// once, as this one can't go on with it.
+pub fn let_old_go(cache: &Path) {
+    for box_ in fs::read_dir(cache).into_iter().flatten().flatten() {
+        let work = Work::of(&box_.path());
+        if work.folder.is_dir() && !work.is_waited_for() {
+            // Tried again the next time.
+            let _ = work.clear();
+        }
     }
 }
 
@@ -406,6 +429,36 @@ mod tests {
         assert!(!pc.work.asked().unwrap().is_of("a"));
         pc.work.begin(&asked(&pc, "a")).unwrap();
         assert!(!pc.work.piece(0).exists());
+    }
+
+    #[test]
+    fn a_video_nobody_came_back_to_is_let_go_after_a_month() {
+        let pc = pc();
+        let cache = pc.temp.path().join("cache");
+        let begun = |id: &str, days: u64, by_another: bool| {
+            let work = Work::of(&cache.join(id));
+            let mut asked = asked(&pc, "a");
+            if by_another {
+                asked.made_by = (1, 2);
+            }
+            work.begin(&asked).unwrap();
+            fs::write(work.piece(0), "a minute").unwrap();
+            let then = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
+            let file = File::options().write(true).open(work.folder.join(ASKED));
+            file.unwrap().set_modified(then).unwrap();
+            work
+        };
+        let (new, old) = (begun("new", 29, false), begun("old", 31, false));
+        let other = begun("other", 0, true);
+        let small_copy = cache.join("old").join("photo-240.jpg");
+        fs::write(&small_copy, "small").unwrap();
+
+        let_old_go(&cache);
+        assert!(new.piece(0).exists());
+        assert!(!old.folder.exists() && !other.folder.exists());
+        assert!(small_copy.exists());
+        // Nothing there yet, as on the first day.
+        let_old_go(&pc.temp.path().join("none"));
     }
 
     #[test]
