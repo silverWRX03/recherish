@@ -165,6 +165,35 @@ export function withStack(p: Project): Project {
   };
 }
 
+/** The box with everything Phase 3 can write in it (docs/phases/phase-3.md, "The box's file"). */
+export function withSound(p: Project): Project {
+  const q = withMovie(p, { startSec: 3, endSec: 11.5 });
+  const heard = (id: string, durationSec: number): Project['assets'][number] => ({
+    id,
+    type: 'audio',
+    path: `media/originals/${id}.wav`,
+    durationSec,
+    dateSource: 'unknown',
+    loud: { lufs: -23.4, peak: -6.1 },
+  });
+  return {
+    ...q,
+    theme: { ...q.theme, music: 'warm', songs: ['song1'] },
+    assets: [
+      ...q.assets.map((a) => (a.type === 'video' ? { ...a, loud: { even: true } } : a)),
+      heard('voice1', 14.2),
+      heard('song1', 201.5),
+    ],
+    nodes: q.nodes.map((n) =>
+      n.kind === 'video'
+        ? { ...n, silent: true, back: { note: 'His first step.', inStory: true } }
+        : n.kind === 'photo'
+          ? { ...n, back: { voiceAssetId: 'voice1', inStory: true } }
+          : n,
+    ),
+  };
+}
+
 export const broken: [string, (p: Project) => unknown][] = [
   ['an unknown key (a typo)', (p) => ({ ...p, meta: { ...p.meta, titel: 'x' } })],
   ['a path outside the box', (p) => setAssetPath(p, 'media/../../secret.txt')],
@@ -220,6 +249,10 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['a mark that is too short', (p) => setAsset(p, { look: { sharp: 1, mark: 'ff' } })],
   ['a when that ends before it starts', (p) => setWhen(p, '1994-08-31', '1994-06-01')],
   ['a when on a made-up day', (p) => setWhen(p, '1994-02-30', '1994-06-01')],
+  ['a song that is not in the box', (p) => setSongs(p, ['nope'])],
+  ['a song that is a photo', (p) => setSongs(p, ['a1'])],
+  ['no songs, said with an empty list', (p) => setSongs(p, [])],
+  ['a loudness no sound has', (p) => setAsset(p, { loud: { lufs: 90 } })],
   ['a key we do not know in a print', (p) => setNode(p, { sparkle: true })],
 ];
 
@@ -237,6 +270,7 @@ export function samples() {
         box: withMovie(box(), { startSec: 3, endSec: 11.5 }),
       },
       { what: 'a stack, a part someone named and dates in words', box: withStack(box()) },
+      { what: 'a message, songs and a movie with its sound off', box: withSound(box()) },
     ],
     broken: broken.map(([what, breakIt]) => {
       const bad = JSON.parse(JSON.stringify(breakIt(withPrint(box()))));
@@ -257,6 +291,7 @@ function setAsset(p: Project, patch: Record<string, unknown>): unknown {
 const setAssetPath = (p: Project, path: string) => setAsset(p, { path });
 const setWhen = (p: Project, from: string, to: string) =>
   setAsset(p, { when: { words: 'then', days: { from, to } } });
+const setSongs = (p: Project, songs: string[]): unknown => ({ ...p, theme: { ...p.theme, songs } });
 function setNode(p: Project, patch: Record<string, unknown>): unknown {
   return { ...p, nodes: [{ ...p.nodes[0], ...patch }] };
 }

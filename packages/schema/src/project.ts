@@ -94,6 +94,10 @@ export const ThemeRef = z.strictObject({
   /** What they love: the favorite the keepsake is built around (Decided #23). */
   favoriteId: Id.optional(),
   dress: Dress.optional(),
+  /** The set of songs chosen by hand, or `none`. Without it the keepsake has the look's own. */
+  music: Id.optional(),
+  /** Songs of the family's own, as audio assets. The last one ends the story. */
+  songs: z.array(Id).min(1).max(12).optional(),
 });
 
 export const Reveal = z.strictObject({
@@ -131,6 +135,16 @@ export const Look = z.strictObject({
   screenshot: z.boolean().optional(),
 });
 
+/** How loud a movie, a message or a song is, measured once. The file itself is never changed. */
+export const Loud = z.strictObject({
+  /** Its loudness as TV stations measure it (LUFS). None when nothing can be heard in it. */
+  lufs: z.number().min(-100).max(20).optional(),
+  /** Its highest peak, in dB. */
+  peak: z.number().min(-120).max(40).optional(),
+  /** Nobody talks in it, as far as can be told: only hiss or wind. It is never made louder. */
+  even: z.boolean().optional(),
+});
+
 export const Asset = z.strictObject({
   id: Id,
   type: z.enum(['image', 'video', 'audio']),
@@ -144,6 +158,7 @@ export const Asset = z.strictObject({
   dateSource: DateSource,
   when: When.optional(),
   look: Look.optional(),
+  loud: Loud.optional(),
   /** Undated photos with the same number came together. Never the name of the folder they were in. */
   bundle: z.number().int().nonnegative().max(1_000_000).optional(),
   /** SHA-256 of the original file, lowercase hex. Finds duplicates (G6). */
@@ -228,6 +243,8 @@ export const VideoNode = z.strictObject({
     .strictObject({ startSec: z.number().nonnegative(), endSec: z.number().positive() })
     .refine((p) => p.endSec > p.startSec, 'endSec must be after startSec')
     .optional(),
+  /** Its own sound is off: only wind, or words that are nobody's business. */
+  silent: z.boolean().optional(),
 });
 
 export const NoteNode = z.strictObject({
@@ -314,6 +331,12 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
 
   const assetType = new Map(p.assets.map((a) => [a.id, a.type]));
 
+  p.theme.songs?.forEach((id, i) => {
+    if (assetType.get(id) !== 'audio') {
+      issue(`song "${id}" must be an audio asset`, ['theme', 'songs', i]);
+    }
+  });
+
   p.assets.forEach((a, i) => {
     const days = a.when?.days;
     if (days && days.to < days.from)
@@ -394,6 +417,7 @@ export type Transform = z.infer<typeof Transform>;
 export type Asset = z.infer<typeof Asset>;
 export type When = z.infer<typeof When>;
 export type Look = z.infer<typeof Look>;
+export type Loud = z.infer<typeof Loud>;
 export type Group = z.infer<typeof Group>;
 export type Chapter = z.infer<typeof Chapter>;
 export type Back = z.infer<typeof Back>;

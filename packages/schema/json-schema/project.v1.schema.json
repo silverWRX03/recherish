@@ -165,6 +165,19 @@
             }
           },
           "additionalProperties": false
+        },
+        "music": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "songs": {
+          "minItems": 1,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
         }
       },
       "required": [
@@ -325,6 +338,25 @@
             "required": [
               "sharp"
             ],
+            "additionalProperties": false
+          },
+          "loud": {
+            "type": "object",
+            "properties": {
+              "lufs": {
+                "type": "number",
+                "minimum": -100,
+                "maximum": 20
+              },
+              "peak": {
+                "type": "number",
+                "minimum": -120,
+                "maximum": 40
+              },
+              "even": {
+                "type": "boolean"
+              }
+            },
             "additionalProperties": false
           },
           "bundle": {
@@ -773,6 +805,9 @@
                   "endSec"
                 ],
                 "additionalProperties": false
+              },
+              "silent": {
+                "type": "boolean"
               }
             },
             "required": [

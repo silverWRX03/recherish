@@ -1,6 +1,7 @@
 # The other three looks — Party, Golden Hour, Postcards
 
-**Status:** Draft, waiting for the owner's yes. No app code until then.
+**Status:** Approved on 2026-12-23 (Decided #34), as recommended: Golden Hour first, before the music is there, and a
+made-up map for Postcards.
 **What it's for:** six starter looks were decided (Decided #12); three are built. This plans the rest.
 **Judge it from:** three samples that play by themselves and go round. Open each in a browser:
 [`party.html`](../design/concepts/party.html), [`golden-hour.html`](../design/concepts/golden-hour.html),
@@ -57,7 +58,7 @@ Each ends with something to play, and a pull request.
 
 | # | Milestone | You'll see |
 |---|---|---|
-| L.0 | Look check | These samples. You say what to change before anything is built |
+| L.0 | Look check | These samples. Done: approved as they are |
 | L.1 | Shared ground | Celebration and Remembrance exactly as before, on an engine that can change the ground for the ending and give each part its own color or place |
 | L.2 | Golden Hour | An anniversary box in it, start to finish |
 | L.3 | Party | A graduation box in it, once and going round for an hour |

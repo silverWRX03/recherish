@@ -1,8 +1,8 @@
 # Phase 3 — Music and voices
 
-**Status:** Draft, waiting for the owner's yes. Choices marked *Proposed* are made for you; yes to the plan is yes to
-them, and any can change after the feel check.
-**Comes after:** Phase 4 (Decided #30). Nothing here waits for the stick (4d) or for iPhone photos (2.4).
+**Status:** Approved on 2026-12-23 (Decided #33), with everything marked *Proposed* and the recommended answer to each
+of the four questions at the end. Any of it can change after the feel check.
+**Comes after:** Phase 4 (Decided #30), and is built beside the three looks (Decided #34). Nothing here waits for the stick (4d) or for iPhone photos (2.4).
 **Runs in:** the Windows app. A keepsake folder and a TV video carry all of it along.
 
 ## Words used here
@@ -272,7 +272,10 @@ to the app and at most 15 MB to a folder.
 | Party, Golden Hour and Postcards | No phase yet. Each will need songs of its own |
 | Music from Spotify, YouTube or Apple | Never: it can't be put into a video |
 
-## Only the owner can decide
+## What the owner decided
+
+Yes to all four as recommended (2026-12-23): the plan, voices first; a song of their own, quietly; a message is heard
+unless someone takes the tick away; no musician is paid yet.
 
 1. **Do you approve this plan, with voices before music?** Recommended: yes.
 2. **May a family use a song file of its own?** Decided #17 says ours only; #10 and `AGENTS.md` speak of a family's music
