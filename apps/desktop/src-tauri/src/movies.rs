@@ -620,6 +620,16 @@ fn clear_others(part: &Part, wanted: &dyn Fn(&Path) -> bool) {
     }
 }
 
+/// Clears away what was made of a movie or a sound that isn't in the box any more.
+pub fn forget(cache: &Path, name: &str) {
+    let its = format!("{}-", name.split('.').next().unwrap_or(name));
+    for file in fs::read_dir(cache).into_iter().flatten().flatten() {
+        if file.file_name().to_string_lossy().starts_with(&its) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
 // ---- What the page may ask --------------------------------------------------------------------------
 
 /// A movie in the open box, and the part of it that plays, in thousandths of a second.

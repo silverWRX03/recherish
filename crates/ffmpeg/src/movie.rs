@@ -94,10 +94,11 @@ impl Record {
         };
         let is = |kind: &str| self.kind.split(',').any(|k| k == kind);
         match sound.coding.as_str() {
-            "aac" => is("mp4"),
+            "aac" => is("mp4") || is("aac"),
             "mp3" => is("mp3") || is("mp4"),
-            "flac" => is("flac"),
-            "pcm_s16le" | "pcm_u8" => is("wav"),
+            "flac" => is("flac") || is("ogg"),
+            "opus" | "vorbis" => is("ogg"),
+            "pcm_s16le" | "pcm_u8" | "pcm_s24le" | "pcm_f32le" => is("wav"),
             _ => false,
         }
     }

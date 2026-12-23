@@ -12,7 +12,7 @@ import {
   openMicrophoneSettings,
   useRecorder,
 } from '../app/recorder.ts';
-import { original } from '../app/storage.ts';
+import { sound as soundOf } from '../app/storage.ts';
 import { useApp, whileTalking } from '../app/store.ts';
 
 export interface Messages {
@@ -52,7 +52,8 @@ export function useMessages(
   const [onto, setOnto] = useState<string | null>(null);
   /** What was said is on its way into the box. */
   const [keeping, setKeeping] = useState(false);
-  const [came, setCame] = useState<'kept' | 'nothing' | 'failed' | null>(null);
+  /** Whether anything came of the last one. */
+  const [came, setCame] = useState<'kept' | 'nothing' | null>(null);
   const now = useRef({ state, onto });
   now.current = { state, onto };
 
@@ -79,7 +80,8 @@ export function useMessages(
         setProblem('That message couldn’t be played.');
       };
       try {
-        const url = await original(boxId, nameOf(asset));
+        const url = await soundOf(boxId, { name: nameOf(asset) }, false);
+        if (url === null) return failed();
         if (mine !== asked.current) return URL.revokeObjectURL(url);
         const sound = new Audio(url);
         sound.onended = () => mine === asked.current && hush();
@@ -117,9 +119,6 @@ export function useMessages(
         const asset = await done();
         if (asset && nodeId) putOn(nodeId, asset);
         setCame(asset ? 'kept' : 'nothing');
-      } catch (err) {
-        console.error(err);
-        setCame('failed');
       } finally {
         going.current = null;
         setKeeping(false);
@@ -162,17 +161,18 @@ export function useMessages(
     whileTalking(finish);
     return () => whileTalking(null);
   }, [talking, keeping, finish]);
-  useEffect(() => stop, [stop]);
 
   // Back from Windows' settings, or with a microphone plugged in: it is tried again by itself.
   useEffect(() => {
     if (state === 'not-allowed') {
-      window.addEventListener('focus', listen);
-      return () => window.removeEventListener('focus', listen);
+      const back = () => void listen();
+      window.addEventListener('focus', back);
+      return () => window.removeEventListener('focus', back);
     }
     if (state === 'none') {
-      navigator.mediaDevices.addEventListener('devicechange', listen);
-      return () => navigator.mediaDevices.removeEventListener('devicechange', listen);
+      const plugged = () => void listen();
+      navigator.mediaDevices.addEventListener('devicechange', plugged);
+      return () => navigator.mediaDevices.removeEventListener('devicechange', plugged);
     }
   }, [state, listen]);
 
@@ -228,7 +228,7 @@ export function useMessages(
       hush();
       setCame(null);
       setOnto(node.id);
-      listen();
+      void listen();
     };
     return (
       <Message
@@ -239,7 +239,7 @@ export function useMessages(
         level={level}
         played={heard?.nodeId === node.id ? played : null}
         onReady={ready}
-        onStart={() => start(node.id)}
+        onStart={() => void start(node.id)}
         onDone={() => void finish()}
         onNotNow={leave}
         onListen={() => {
@@ -269,12 +269,11 @@ const LIVE: Partial<Record<string, 'asking' | 'ready' | 'talking'>> = {
 
 function troubleOf(
   state: ReturnType<typeof useRecorder>['state'],
-  came: 'kept' | 'nothing' | 'failed' | null,
+  came: 'kept' | 'nothing' | null,
 ): MessageTrouble | undefined {
   if (state === 'none') return 'no microphone';
   if (state === 'not-allowed') return 'not allowed';
   if (state === 'gone' || state === 'full') return state;
-  if (came === 'failed') return 'not kept';
   if (state === 'failed') {
     return came === 'kept' ? 'stopped' : came === 'nothing' ? 'not kept' : 'not started';
   }

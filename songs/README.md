@@ -12,7 +12,8 @@ songs/<set>/
 
 - The formats are checked by `packages/themes/src/songs.ts`. A set that is broken is left out, and a test says
   what is wrong with it in plain words.
-- A sheet is made by `node scripts/songs/sheet.ts` and then checked by ear. `heard` is the day somebody did that.
+- A song and its sheet are made by `node scripts/songs/new.ts`, and checked by ear. `heard` is the day somebody
+  did that (`node scripts/songs/heard.ts`).
 - **Only CC0** (TH5, Decided #17). Who made a song stays in its sheet, and never goes into a keepsake
   (Decided #18).
 - **A song is never swapped for another under the same name**, so that a box sounds the same years later. A

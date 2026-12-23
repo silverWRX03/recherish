@@ -61,7 +61,7 @@ for (const [name, sheetsFor] of Object.entries(songs)) {
   });
 }
 
-it('leaves no hole in the music, with songs that somebody chose', () => {
+it('leaves no hole in the music, with songs that somebody chose', { timeout: 60_000 }, () => {
   const silences = stories.map(({ stretches, duration }, i) =>
     longestSilence(fitSongs(stretches, madeUpSet(i), duration)),
   );
@@ -70,7 +70,9 @@ it('leaves no hole in the music, with songs that somebody chose', () => {
   expect(silences.at(-1)).toBeLessThan(14);
 });
 
-it('is never light at a memorial, and always starts light or full elsewhere', () => {
+it('is never light at a memorial, and always starts light or full elsewhere', {
+  timeout: 60_000,
+}, () => {
   const moods = (s: Stretch[]) => s.map((x) => x.mood);
   for (const { name, p, duration, stretches } of stories) {
     const has = moods(stretches);

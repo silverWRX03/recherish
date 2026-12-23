@@ -3,7 +3,7 @@
  * together. Data only, never code, so that a song goes in as a file and a sheet of facts:
  *
  *   songs/<set>/set.json       a set: its name in the gear menu, the looks it goes with, a song for each stretch
- *   songs/<set>/<song>.json    a song's sheet: made by scripts/songs/sheet.ts, and checked by ear
+ *   songs/<set>/<song>.json    a song's sheet: made by scripts/songs/new.ts, and checked by ear
  *   songs/<set>/<song>.m4a     the song itself
  *
  * Who made a song is kept here, and never goes into a keepsake (Decided #18): `songsFor` leaves it behind.
@@ -96,6 +96,17 @@ function problemIn(what: string, error: z.ZodError): string {
   return `${what} can't be used: ${where}: ${issue?.message ?? 'something is missing'}.`;
 }
 
+/** Checks a song's sheet before it is used. */
+export function loadSong(
+  json: unknown,
+  name = 'song',
+): { ok: true; song: SongFile } | { ok: false; problem: string } {
+  const read = SongFile.safeParse(json);
+  return read.success
+    ? { ok: true, song: read.data }
+    : { ok: false, problem: problemIn(`The song "${name}"`, read.error) };
+}
+
 /**
  * Checks a set and the songs it names before it is used. `folder` is what its folder is called, and
  * `sheets` holds the songs' sheets in it, by their files' names without the ending.
@@ -115,10 +126,10 @@ export function loadSet(
     if (!(name in sheets)) {
       return no(`The songs in "${folder}" ask for "${name}", and it isn't there.`);
     }
-    const song = SongFile.safeParse(sheets[name]);
-    if (!song.success) return no(problemIn(`The song "${name}"`, song.error));
-    if (song.data.id !== name) return no(`The song "${name}" calls itself "${song.data.id}".`);
-    loaded.set(name, song.data);
+    const read = loadSong(sheets[name], name);
+    if (!read.ok) return read;
+    if (read.song.id !== name) return no(`The song "${name}" calls itself "${read.song.id}".`);
+    loaded.set(name, read.song);
   }
   const the = (mood: StretchMood) => loaded.get(names[mood]) as SongFile;
   const songs = { light: the('light'), full: the('full'), quiet: the('quiet') };

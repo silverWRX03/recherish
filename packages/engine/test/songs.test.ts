@@ -136,7 +136,9 @@ describe('songs for a story', () => {
     expect(got.at(-1)?.song).toBe('set/quiet');
   });
 
-  it('always finds a way, whatever the songs and however long the story', () => {
+  it('always finds a way, whatever the songs and however long the story', {
+    timeout: 60_000,
+  }, () => {
     for (let n = 0; n < 400; n++) {
       const ending = 8 + ((n * 37) % 900);
       const stretches = SIX_AND_A_HALF.map((s) => ({

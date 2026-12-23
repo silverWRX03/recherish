@@ -8,6 +8,7 @@
 import { isLeftOut } from '@recherish/autobuilder';
 import { type Project, parseProject } from '@recherish/schema';
 import type { BoxSummary, Keeper } from './keeper.ts';
+import { spokenInBrowser } from './spokenInBrowser.ts';
 import { leaveFilms, stillsFrom } from './stillsFromVideo.ts';
 
 const FILE = 'project.json';
@@ -18,14 +19,14 @@ function root(): Promise<FileSystemDirectoryHandle> {
   return rootPromise;
 }
 
-async function dir(path: string[], create = true): Promise<FileSystemDirectoryHandle> {
+export async function dir(path: string[], create = true): Promise<FileSystemDirectoryHandle> {
   let d = await root();
   for (const part of path) d = await d.getDirectoryHandle(part, { create });
   return d;
 }
 
 /** Writes a whole file and swaps it in only when complete, so nothing ever sees half a file (S7). */
-async function writeFile(d: FileSystemDirectoryHandle, name: string, data: Blob | string) {
+export async function writeFile(d: FileSystemDirectoryHandle, name: string, data: Blob | string) {
   const fh = await d.getFileHandle(name, { create: true });
   const w = await fh.createWritable();
   await w.write(data);
@@ -37,7 +38,7 @@ async function readFile(d: FileSystemDirectoryHandle, name: string): Promise<Fil
   return fh.getFile();
 }
 
-async function read(id: string): Promise<string> {
+export async function read(id: string): Promise<string> {
   return (await readFile(await dir(['boxes', id], false), FILE)).text();
 }
 
@@ -127,6 +128,7 @@ export const inBrowser: Keeper = {
       return null;
     }
   },
+  ...spokenInBrowser,
 };
 
 // ---- For moving boxes out of here, into folders (onPC.ts) ----------------------------------------

@@ -684,6 +684,7 @@ function BackFace({
   }, []);
 
   useStayOn(all, editable);
+  useSmallerHand(ref, draft, editable);
 
   if (!editable) {
     const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
@@ -757,18 +758,65 @@ function BackFace({
   );
 }
 
-/** Tab goes around on the back for as long as it is open, and comes to it from nowhere else. */
+/** The smallest the handwriting gets while it is being written, in pixels of the screen. */
+const SMALLEST = 17;
+/**
+ * Someone who has a lot to say writes smaller as the paper fills up, so that they see all of it. Past the
+ * smallest that reads well, the words move along instead.
+ */
+function useSmallerHand(
+  ref: React.RefObject<HTMLTextAreaElement | null>,
+  words: string,
+  on: boolean,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every letter may be the one that doesn't fit.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !on) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      const css = getComputedStyle(el);
+      let size = Number.parseFloat(css.fontSize);
+      const least = SMALLEST / (Number(css.getPropertyValue('--zoom')) || 1);
+      while (size > least && el.scrollHeight > el.clientHeight + 1) {
+        size = Math.max(least, size - 0.5);
+        el.style.fontSize = `${size}px`;
+      }
+      moved();
+    };
+    // Lines that don't fit fade out at the edge, and none is cut through the middle.
+    const moved = () => {
+      const below = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+      el.classList.toggle('back-input--above', el.scrollTop > 2);
+      el.classList.toggle('back-input--below', below);
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    el.addEventListener('scroll', moved);
+    return () => {
+      seen.disconnect();
+      el.removeEventListener('scroll', moved);
+    };
+  }, [ref, words, on]);
+}
+
+/**
+ * Tab goes around on the back, and through what can be done with the print, for as long as the back is
+ * open. It doesn't wander off to what lies in the dark behind it.
+ */
 function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
   useEffect(() => {
     if (!open) return;
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
       const at = document.activeElement;
+      const parts = [ref.current, ...document.querySelectorAll('.print-tools')];
       const nowhere = !at || at === document.body;
-      if (!nowhere && !ref.current?.contains(at)) return;
-      const all = [
-        ...(ref.current?.querySelectorAll<HTMLElement>('input, textarea, button') ?? []),
-      ];
+      if (!nowhere && !parts.some((part) => part?.contains(at))) return;
+      const all = parts
+        .flatMap((p) => [...(p?.querySelectorAll<HTMLElement>('input, textarea, button') ?? [])])
+        .filter((el) => el.getClientRects().length > 0);
       const here = all.indexOf(at as HTMLElement);
       const next = e.shiftKey ? (here > 0 ? here : all.length) - 1 : (here + 1) % all.length;
       if (!all[next]) return;
@@ -782,18 +830,23 @@ function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
 
 /** A paper much wider than it is high has the words on the left and the rest beside them. */
 const WIDE = 2;
-/** A narrow one, such as a picture of a phone's screen, has smaller margins. */
+/** One that is higher than wide has smaller margins, and a picture of a phone's screen the smallest. */
+const TALL = 0.8;
 const NARROW = 0.62;
-const shapeOf = ({ width, height }: Size) =>
-  width / height > WIDE ? ' back-face--wide' : width / height < NARROW ? ' back-face--narrow' : '';
+const shapeOf = ({ width, height }: Size) => {
+  const shape = width / height;
+  if (shape > WIDE) return ' back-face--wide';
+  return shape < NARROW ? ' back-face--narrow' : shape < TALL ? ' back-face--tall' : '';
+};
 
 /**
  * Buttons are as large on the screen whatever the zoom, but never larger than the paper has room for: this is
  * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
  */
 function roomOn({ width, height }: Size): React.CSSProperties {
-  const wide = width / height > WIDE;
-  const most = Math.min((width - 28) / 108, wide ? (height - 20) / 100 : (height - 101) / 86);
+  const [wide, narrow] = [width / height > WIDE, width / height < NARROW];
+  const across = (width - 28) / (wide ? 108 : narrow ? 120 : 170);
+  const most = Math.min(across, wide ? (height - 20) / 100 : (height - 110) / 104);
   return {
     ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
     ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),

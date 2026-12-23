@@ -91,11 +91,23 @@ impl Hands {
         lock(&self.shown).get(&number).map(|s| s.path.clone())
     }
 
+    /// The sound that was dropped, for a message or a song. It is no longer held after this.
+    pub fn one_sound(&self, number: u32) -> Answer<PathBuf> {
+        let held = lock(&self.held).remove(&number).ok_or_else(gone)?;
+        let sound = held.paths.into_iter().find(|p| is_a_sound(p));
+        sound.ok_or_else(|| Why::asked_wrong("not a sound"))
+    }
+
     fn paths(&self, number: u32) -> Answer<(Vec<PathBuf>, Stop)> {
         let held = lock(&self.held);
         let held = held.get(&number).ok_or_else(gone)?;
         Ok((held.paths.clone(), held.stop.clone()))
     }
+}
+
+fn is_a_sound(path: &Path) -> bool {
+    let ending = path.extension().and_then(|e| e.to_str());
+    ending.is_some_and(|e| boxes::is_sound(&e.to_ascii_lowercase())) && path.is_file()
 }
 
 fn gone() -> Why {
@@ -119,9 +131,17 @@ pub fn on_drag(page: &WebviewWindow, event: &DragDropEvent) {
     let said = match event {
         DragDropEvent::Enter { .. } => "{over:true}".to_owned(),
         DragDropEvent::Leave => "{over:false}".to_owned(),
-        DragDropEvent::Drop { paths, .. } => {
+        DragDropEvent::Drop { paths, position } => {
+            // On which photo it was let go, for a voice: in the page's own measure.
+            let scale = page.scale_factor().unwrap_or(1.0);
+            let (x, y) = (position.x / scale, position.y / scale);
+            let sounds = if paths.iter().all(|p| is_a_sound(p)) {
+                paths.len()
+            } else {
+                0
+            };
             let number = page.state::<Hands>().hold(paths.clone());
-            format!("{{over:false,held:{number}}}")
+            format!("{{over:false,held:{number},x:{x},y:{y},sounds:{sounds}}}")
         }
         _ => return,
     };
@@ -130,12 +150,19 @@ pub fn on_drag(page: &WebviewWindow, event: &DragDropEvent) {
 
 /// The desktop tests' way of dropping something, as no program can drop a file on a window for them.
 #[tauri::command(async)]
-pub fn pretend_to_drop(app: AppHandle, window: WebviewWindow) -> Answer<()> {
+pub fn pretend_to_drop(
+    x: Option<f64>,
+    y: Option<f64>,
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Answer<()> {
     if !crate::window::testing() {
         return Err(Why::asked_wrong("only for tests"));
     }
     let paths = pick(&app, &window, Pick::Photos);
-    let position = tauri::PhysicalPosition::new(0.0, 0.0);
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let there = |at: Option<f64>| at.unwrap_or(0.0) * scale;
+    let position = tauri::PhysicalPosition::new(there(x), there(y));
     on_drag(&window, &DragDropEvent::Drop { paths, position });
     Ok(())
 }

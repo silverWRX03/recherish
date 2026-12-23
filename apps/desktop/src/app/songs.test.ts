@@ -1,5 +1,5 @@
 import { type Asset, type Project, parseProject } from '@recherish/schema';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { box, withPrint } from '../../../../packages/schema/test/samples.ts';
 
 const page = new EventTarget();
@@ -7,8 +7,14 @@ vi.stubGlobal('window', page);
 vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
 vi.stubGlobal('document', new EventTarget());
 vi.stubGlobal('localStorage', { getItem: () => null });
+vi.stubGlobal('navigator', { storage: {} });
+/** What comes of the file they dropped: a sound, or why there is none. */
+let brought: () => Promise<Asset>;
+const storage = await import('./storage.ts');
+vi.doMock('./storage.ts', () => ({ ...storage, bringSound: () => brought() }));
+const { KeepError } = await import('./keeper.ts');
 const { useApp } = await import('./store.ts');
-const { laySong, songAddress, takeOutSong } = await import('./songs.ts');
+const { addSong, laySong, MOST_SONGS, songAddress, takeOutSong } = await import('./songs.ts');
 
 const song = (id: string): Asset => ({
   id,
@@ -82,4 +88,50 @@ it('has an address for the songs it knows, and for no others', async () => {
   expect(songAddress('warm/one')).toBe('/songs/warm/one.m4a');
   for (const id of ['warm/seven', 'cold/one', 's1', '../secret'])
     expect(songAddress(id)).toBeNull();
+});
+
+describe('a song dropped on the table', () => {
+  const drop = async () => {
+    useApp.setState({ problem: null });
+    await addSong(1);
+    return useApp.getState().problem;
+  };
+
+  it('is one step, and one line says what may come of it', async () => {
+    brought = async () => song('s1');
+    expect(await drop()).toBe('Your song ends the story. Online, this song may be muted.');
+    expect(now().theme.songs).toEqual(['s1']);
+    expect(useApp.getState().past).toHaveLength(1);
+  });
+
+  it('that can’t be had changes nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const before = now();
+    brought = () => Promise.reject(new KeepError('failed', 'nothing can be heard in it'));
+    expect(await drop()).toBe('That song couldn’t be added.');
+    brought = () => Promise.reject(new KeepError('no room', ''));
+    expect(await drop()).toBe('This PC is full.');
+    expect(now()).toBe(before);
+  });
+
+  it('never goes into a box that was opened meanwhile', async () => {
+    const another = { ...box(), projectId: '0f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b' };
+    brought = async () => {
+      useApp.setState({ project: another });
+      return song('s1');
+    };
+    expect(await drop()).toBeNull();
+    expect(now()).toBe(another);
+  });
+
+  it('is refused after the twelfth, and one of the twelve can still be moved to the end', async () => {
+    for (let i = 1; i <= MOST_SONGS; i++) step((d) => laySong(d, song(`s${i}`)));
+    brought = async () => song('one-more');
+    expect(await drop()).toBe('There’s room for 12 songs.');
+    expect(now().theme.songs).toHaveLength(12);
+    brought = async () => song('s3');
+    await drop();
+    expect(now().theme.songs?.at(-1)).toBe('s3');
+    expect(now().theme.songs).toHaveLength(12);
+  });
 });

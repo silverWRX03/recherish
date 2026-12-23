@@ -58,7 +58,7 @@ export function Pills({ views, here, away, sorting, tools, taker, onPress }: Pil
   const [first, ...others] = views;
   return (
     <>
-      {sorting ? (
+      {sorting && tools.length ? (
         <div className="print-tools print-tools--low">
           {tools.map((tool) => (
             <button
