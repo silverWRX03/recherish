@@ -1,0 +1,423 @@
+/**
+ * Rubber balloons: a few that come up beside each part of the life, the ones that fall when the lights are
+ * down, and the last one, which fills the picture between two rounds. Each is painted once and then only
+ * moved, and where it is depends on the moment alone (invariant 1).
+ */
+import { clamp, lerp, type Rng, rng, smoothstep } from '@recherish/engine';
+import { overshoot, show, style } from './draw.ts';
+import { hsl } from './shade.ts';
+
+/** What a balloon is painted on: its body is in the middle, its knot at the bottom. */
+const WIDE = 420;
+const HIGH = 540;
+/** How large one is painted, in dots across, for the size it is seen at. */
+const painted = new Map<string, HTMLCanvasElement>();
+
+/** A color made lighter or darker by a share of what is left, and a little less or more of itself. */
+function shaded(color: string, by: number, alpha = 1): string {
+  const [h, s, l] = hsl(color);
+  const to = by > 0 ? l + (1 - l) * by : l * (1 + by);
+  const hue = by > 0 ? h : h + (h > 40 && h < 230 ? 8 : -8);
+  // White rubber goes grey in the shade, not orange.
+  const much = l > 0.9 ? s * 0.3 : by < 0 ? Math.min(1, s * 1.08) : s;
+  return `hsla(${hue.toFixed(0)},${(much * 100).toFixed(0)}%,${(to * 100).toFixed(1)}%,${alpha})`;
+}
+
+/** One balloon: light going through it, one window in its shine. `soft` is how far out of focus it is. */
+function paint(g: CanvasRenderingContext2D, color: string, soft: number): void {
+  const k = g.canvas.width / WIDE;
+  g.scale(k, k);
+  if (soft) g.filter = `blur(${soft * k}px)`;
+  const body = () => {
+    g.beginPath();
+    g.moveTo(210, 478);
+    g.bezierCurveTo(90, 420, 34, 310, 34, 212);
+    g.bezierCurveTo(34, 104, 112, 34, 210, 34);
+    g.bezierCurveTo(308, 34, 386, 104, 386, 212);
+    g.bezierCurveTo(386, 310, 330, 420, 210, 478);
+  };
+  g.fillStyle = shaded(color, -0.34);
+  g.beginPath();
+  g.moveTo(210, 466);
+  g.lineTo(234, 502);
+  g.quadraticCurveTo(210, 514, 186, 502);
+  g.fill();
+  const round = g.createRadialGradient(165, 165, 10, 205, 235, 265);
+  round.addColorStop(0, shaded(color, 0.3));
+  round.addColorStop(0.42, color);
+  round.addColorStop(0.8, shaded(color, -0.2));
+  round.addColorStop(1, shaded(color, -0.4));
+  g.fillStyle = round;
+  body();
+  g.fill();
+  g.save();
+  body();
+  g.clip();
+  // The light that has gone through it comes out again on the other side.
+  const through = g.createRadialGradient(322, 392, 0, 322, 392, 215);
+  through.addColorStop(0, shaded(color, 0.42, 0.6));
+  through.addColorStop(1, shaded(color, 0.42, 0));
+  g.fillStyle = through;
+  g.fillRect(0, 0, WIDE, HIGH);
+  g.filter = `blur(${(5 + soft) * k}px)`;
+  g.fillStyle = 'rgba(255,255,255,.84)';
+  g.save();
+  g.translate(128, 140);
+  g.rotate(-0.62);
+  g.scale(1, 0.62);
+  g.beginPath();
+  g.ellipse(0, 0, 54, 40, 0, 0, 7);
+  g.fill();
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,.45)';
+  g.beginPath();
+  g.ellipse(84, 226, 9, 26, 0.12, 0, 7);
+  g.fill();
+  g.restore();
+}
+
+function balloon(color: string, soft: number, dots: number): HTMLCanvasElement {
+  const key = `${color}/${soft}/${dots}`;
+  let had = painted.get(key);
+  if (!had) {
+    had = document.createElement('canvas');
+    had.width = dots;
+    had.height = Math.round((dots * HIGH) / WIDE);
+    paint(
+      had.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D,
+      color,
+      soft,
+    );
+    painted.set(key, had);
+  }
+  const e = document.createElement('canvas');
+  e.width = had.width;
+  e.height = had.height;
+  e.getContext('2d', { willReadFrequently: true })?.drawImage(had, 0, 0);
+  e.className = 'show-balloon';
+  e.style.visibility = 'hidden';
+  return e;
+}
+
+/** Puts one with its middle at a place, `across` units wide, turned about its middle. */
+function set(e: HTMLCanvasElement, x: number, y: number, across: number, deg: number): void {
+  const k = across / e.width;
+  style(
+    e,
+    'transform',
+    `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(2)}deg) scale(${k.toFixed(4)}) translate(-50%,-44%)`,
+  );
+}
+
+/** A place on the ground, and how much room there is round it. */
+export interface Taken {
+  x: number;
+  y: number;
+  /** Half its width and height, upright. */
+  w: number;
+  h: number;
+}
+
+/** The view of a part of the life, as the camera rests on it. */
+export interface PartView {
+  x: number;
+  y: number;
+  zoom: number;
+  rotationDeg: number;
+  /** When it gets there, and when it leaves for good. */
+  at: number;
+  until: number;
+}
+
+/** Where in a view one looks well, from its middle, 1 being the edge: mostly half out of the picture. */
+const PLACES: readonly (readonly [number, number])[] = [
+  [0.9, -0.84],
+  [-0.93, -0.8],
+  [0.98, 0.5],
+  [-0.99, 0.62],
+  [0.3, -0.98],
+  [0.62, 0.98],
+  [-0.4, 0.98],
+  [-0.3, -0.98],
+];
+
+/** Balloons that come up beside a part of the life, one on each beat. */
+export class Bunch {
+  private readonly all: {
+    e: HTMLCanvasElement;
+    shade: HTMLElement;
+    x: number;
+    y: number;
+    across: number;
+    deg: number;
+    at: number;
+    slow: number;
+  }[] = [];
+
+  /** `taken` is what they may not cover: photos and words. */
+  constructor(
+    parent: HTMLElement,
+    view: PartView,
+    colors: readonly string[],
+    taken: readonly Taken[],
+    beat: number,
+    seed: number,
+    label: string,
+  ) {
+    const r = rng(seed, `bunch:${label}`);
+    const a = (view.rotationDeg * Math.PI) / 180;
+    const [hw, hh] = [960 / view.zoom, 540 / view.zoom];
+    const from = r.int(0, 1);
+    const turn = r.int(0, colors.length - 1);
+    for (let i = 0; i < PLACES.length && this.all.length < 3; i++) {
+      const [u, v] = PLACES[(i + from) % PLACES.length] as readonly [number, number];
+      const across = r.range(235, 330) / view.zoom;
+      const [px, py] = [u * hw, v * hh];
+      const x = view.x + px * Math.cos(a) - py * Math.sin(a);
+      const y = view.y + px * Math.sin(a) + py * Math.cos(a);
+      const [w, h] = [across * 0.46, across * 0.62];
+      const free = taken.every((o) => Math.abs(o.x - x) > o.w + w || Math.abs(o.y - y) > o.h + h);
+      if (!free) continue;
+      const n = this.all.length;
+      const color = colors[(turn + n) % colors.length] as string;
+      const shade = document.createElement('div');
+      shade.className = 'show-balloon-shade';
+      const e = balloon(color, 0, 300);
+      parent.append(shade, e);
+      const deg = view.rotationDeg + r.range(4, 15) * (u < 0 ? -1 : 1);
+      this.all.push({
+        e,
+        shade,
+        x,
+        y,
+        across,
+        deg,
+        at: view.at + beat * (n + 1),
+        slow: r.range(0, 6),
+      });
+    }
+  }
+
+  draw(t: number): void {
+    for (const b of this.all) {
+      const k = clamp((t - b.at) / 0.55, 0, 1);
+      show(b.e, k > 0);
+      show(b.shade, k > 0);
+      if (k <= 0) continue;
+      const since = t - b.at;
+      const across = b.across * overshoot(k);
+      // It hangs on its string, and moves as slowly as the air in a room.
+      const sway = Math.sin(since * 0.9 + b.slow) * smoothstep(0, 1.5, since);
+      set(b.e, b.x, b.y - sway * b.across * 0.02, across, b.deg + sway * 1.8);
+      style(b.shade, 'opacity', k.toFixed(3));
+      style(
+        b.shade,
+        'transform',
+        `translate(${(b.x + b.across * 0.34).toFixed(1)}px,${(b.y + b.across * 0.4).toFixed(1)}px) scale(${((across * 1.25) / 100).toFixed(4)}) translate(-50%,-50%)`,
+      );
+    }
+  }
+}
+
+/** The picture as it stands when the lights are down: where things are in it, in its own dots. */
+export interface LastView {
+  /** From a place in the picture, 1920 by 1080, to the ground under it. */
+  ground(x: number, y: number): { x: number; y: number };
+  zoom: number;
+  rotationDeg: number;
+  /** Photos and words, in the picture: nothing falls in front of them. */
+  taken: readonly Taken[];
+  /** From when they fall, and when all of them must lie still. */
+  from: number;
+  until: number;
+}
+
+interface Falling {
+  e: HTMLCanvasElement;
+  /** Where it comes to lie, or null when it falls on out of the picture. */
+  rest: number | null;
+  x: number;
+  across: number;
+  at: number;
+  /** Dots of the picture in a second. */
+  speed: number;
+  sway: number;
+  wide: number;
+  spin: number;
+  near: boolean;
+}
+
+/**
+ * The balloons that fall as the name stands there. Most fall behind the name and the photos and come to lie
+ * along the bottom of the picture; a few big ones fall close by, only where there is no photo behind them.
+ * By the end of the story all of them lie still, as the last picture is held.
+ */
+export class Drop {
+  private readonly all: Falling[] = [];
+  private readonly view: LastView;
+
+  constructor(
+    behind: HTMLElement,
+    front: HTMLElement,
+    view: LastView,
+    colors: readonly string[],
+    seed: number,
+  ) {
+    this.view = view;
+    const r = rng(seed, 'drop');
+    const time = view.until - view.from;
+    const many = 24;
+    let last = -1;
+    const pick = (q: Rng) => {
+      let c = q.int(0, colors.length - 1);
+      if (c === last) c = (c + 1) % colors.length;
+      last = c;
+      return colors[c] as string;
+    };
+    // In no order from side to side, but spread evenly: a place for each.
+    const lanes = Array.from({ length: many }, (_, i) => i);
+    for (let i = many - 1; i > 0; i--) {
+      const j = r.int(0, i);
+      [lanes[i], lanes[j]] = [lanes[j] as number, lanes[i] as number];
+    }
+    for (let i = 0; i < many; i++) {
+      const across = r.range(118, 190);
+      const x = ((lanes[i] as number) + r.range(0.15, 0.85)) * (1960 / many) - 20;
+      const rest = 1080 + across * r.range(-0.16, 0.34);
+      const speed = r.range(300, 420) * (across / 150) ** 0.3;
+      const falls = (rest + across) / speed;
+      const latest = Math.max(0.05, time - falls - 1.1);
+      this.add(behind, pick(r), 0, 260, {
+        rest,
+        x,
+        across,
+        at: view.from + ((i + r.next()) / many) * latest,
+        speed,
+        sway: r.range(0, 7),
+        wide: r.range(8, 26),
+        spin: r.range(-16, 16),
+        near: false,
+      });
+    }
+    // The near ones, out of focus: down the widest gaps between what they may not cover.
+    const near = lanesFree(view.taken, 380);
+    for (let i = 0; i < Math.min(near.length, 3); i++) {
+      const gap = near[i] as { x: number; w: number };
+      const across = clamp(gap.w * 0.72, 300, 430);
+      const speed = r.range(520, 620);
+      const falls = (1080 + across * 2) / speed;
+      if (falls > time - 0.6) continue;
+      this.add(front, pick(r), 7, 300, {
+        rest: null,
+        x: gap.x,
+        across,
+        at: view.from + 0.4 + r.next() * Math.max(0, time - falls - 0.8),
+        speed,
+        sway: r.range(0, 7),
+        wide: Math.min(14, (gap.w - across) / 3),
+        spin: r.range(-10, 10),
+        near: true,
+      });
+    }
+  }
+
+  private add(
+    parent: HTMLElement,
+    color: string,
+    soft: number,
+    dots: number,
+    rest: Omit<Falling, 'e'>,
+  ): void {
+    const e = balloon(color, soft, dots);
+    parent.append(e);
+    this.all.push({ e, ...rest });
+  }
+
+  draw(t: number): void {
+    const { zoom, rotationDeg } = this.view;
+    for (const b of this.all) {
+      const since = t - b.at;
+      const top = -b.across * 0.8;
+      let y = top + b.speed * since;
+      let swing = 1;
+      if (b.rest !== null) {
+        const lands = (b.rest - top) / b.speed;
+        const after = since - lands;
+        if (after > 0) {
+          // It weighs next to nothing: one low, slow bounce, and it lies still.
+          const k = clamp(after / 0.95, 0, 1);
+          y = b.rest - Math.sin(Math.PI * k) * b.across * 0.16 * (1 - k * 0.35);
+          swing = 1 - smoothstep(0, 0.95, after);
+        }
+      }
+      const on = since > 0 && y < 1080 + b.across * 0.9;
+      show(b.e, on);
+      if (!on) continue;
+      const wave = Math.sin(since * 1.5 + b.sway) * swing;
+      const x = b.x + wave * b.wide;
+      const deg = b.spin + wave * 6;
+      if (b.near) {
+        set(b.e, x, y, b.across, deg);
+        continue;
+      }
+      const p = this.view.ground(x, y);
+      set(b.e, p.x, p.y, b.across / zoom, deg + rotationDeg);
+    }
+  }
+}
+
+/** Upright strips of the picture at least `least` wide with nothing in them, widest first. */
+export function lanesFree(taken: readonly Taken[], least: number): { x: number; w: number }[] {
+  const sorted = taken
+    .map((o) => [o.x - o.w, o.x + o.w] as const)
+    .filter(([a, b]) => b > 0 && a < 1920)
+    .sort((a, b) => a[0] - b[0]);
+  const out: { x: number; w: number }[] = [];
+  let from = -60;
+  const add = (to: number) => {
+    if (to - from >= least) out.push({ x: (from + to) / 2, w: to - from });
+  };
+  for (const [a, b] of sorted) {
+    add(a);
+    from = Math.max(from, b);
+  }
+  add(1980);
+  return out.sort((a, b) => b.w - a.w);
+}
+
+/**
+ * The last balloon of a round: it comes down close to the lens and fills the picture with its color, and the
+ * next round begins out of that color.
+ */
+export class LastOne {
+  private readonly e: HTMLCanvasElement;
+  private readonly all: HTMLElement;
+
+  constructor(parent: HTMLElement, color: string) {
+    this.e = balloon(color, 5, 420);
+    this.all = document.createElement('div');
+    this.all.className = 'show-balloon-all';
+    this.all.style.background = color;
+    parent.append(this.e, this.all);
+  }
+
+  /** `dark` is how far the round has closed, 0 to 1; `opens` when the next one is already behind it. */
+  draw(dark: number, opens: boolean): void {
+    show(this.e, dark > 0 && !opens);
+    show(this.all, dark > 0);
+    if (dark <= 0) return;
+    if (opens) {
+      style(this.all, 'opacity', smoothstep(0, 1, dark).toFixed(3));
+      return;
+    }
+    // Slow first, up at the top; then it is right in front of the lens.
+    set(
+      this.e,
+      lerp(1010, 960, dark),
+      lerp(-620, 640, dark ** 0.9),
+      lerp(900, 3300, dark ** 2),
+      5 - 9 * dark,
+    );
+    style(this.all, 'opacity', smoothstep(0.72, 0.98, dark).toFixed(3));
+  }
+}

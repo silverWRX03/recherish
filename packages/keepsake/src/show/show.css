@@ -486,3 +486,52 @@
   will-change: transform;
   pointer-events: none;
 }
+
+/* Huge sheets of paper: each turned about the foot of its own edge. */
+.show-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Rubber balloons, the shadow each one throws, and the color the last one fills the picture with. */
+.show-balloon,
+.show-balloon-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.show-balloon-shade {
+  width: 100px;
+  height: 110px;
+  background: radial-gradient(closest-side, rgba(40, 0, 30, 0.42), rgba(40, 0, 30, 0.2) 45%, rgba(40, 0, 30, 0));
+}
+.show-balloon-all {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+/* The light of the mirror ball, laid on the ground as the last view shows it. */
+.show-mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-mirror-spots,
+.show-mirror-beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
