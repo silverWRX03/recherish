@@ -542,7 +542,7 @@ export class Scene {
     const g = this.ink(
       '',
       1,
-      `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg)`,
+      `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`,
     );
     drawPicture(g, picture, 'opening');
   }

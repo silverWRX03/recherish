@@ -101,7 +101,7 @@ export interface LinePlan {
   titles: TitlePlan[];
   drawings: DrawingPlan[];
   /** Where the line leaves the opening picture, and which way that picture stands. */
-  opening: { x: number; y: number; rotationDeg: number };
+  opening: { x: number; y: number; rotationDeg: number; scale: number };
   finish: { x: number; y: number };
   /** The edge of the ground's own markings. */
   field: Bounds;
@@ -741,9 +741,10 @@ function place(
   ground.boxes.push({ x: right + 4120, y: (high + low) / 2, w: 8000, h: low - high, deg: 0 });
   if (picture) {
     const [bx, by, bw, bh] = picture.box;
+    const k = stoodOnSize(firstFav, scale);
     ground.boxes.push(
       turned(
-        { x: bx + bw / 2, y: by + bh / 2, w: bw * 0.86, h: bh, deg: 0 },
+        { x: (bx + bw / 2) * k, y: (by + bh / 2) * k, w: bw * 0.86 * k, h: bh * k, deg: 0 },
         leaves.x,
         leaves.y,
         heading + 90,
@@ -1110,6 +1111,11 @@ function covered(figure: Box, boxes: readonly Box[]): number {
   return over / 33;
 }
 
+/** How large the opening's picture is drawn: what someone stands on grows as they do. */
+function stoodOnSize(fav: Favorite, scale: number): number {
+  return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
+}
+
 function openingView(
   story: Project,
   fav: Favorite,
@@ -1167,10 +1173,11 @@ function openingView(
   const stoodOn = pictured && !picture && fav.opening.picture;
   if (stoodOn) {
     const [bx, by, bw, bh] = (fav.pictures[stoodOn] as Favorite['pictures'][string]).box;
+    const k = stoodOnSize(fav, scale);
     taken.push(
       boundsOf(
         turned(
-          { x: bx + bw / 2, y: by + bh / 2, w: bw, h: bh, deg: 0 },
+          { x: (bx + bw / 2) * k, y: (by + bh / 2) * k, w: bw * k, h: bh * k, deg: 0 },
           0,
           0,
           fav.opening.heading + 90 - deg,
@@ -1611,7 +1618,12 @@ function finish(
     feet: feetOf(story, nodes),
     titles,
     drawings,
-    opening: { x: p.leaves.x, y: p.leaves.y, rotationDeg: p.leaves.deg + 90 },
+    opening: {
+      x: p.leaves.x,
+      y: p.leaves.y,
+      rotationDeg: p.leaves.deg + 90,
+      scale: stoodOnSize(p.drawnBy[0] as Favorite, p.scale),
+    },
     finish: { x: endX, y: endY },
     field,
     endStop: 'k-end',
