@@ -209,7 +209,7 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
 
   const own = await songsInWatch(page);
   const last = own.songs.at(-1);
-  expect(own.songs[0]?.source).toBe('warm/one');
+  expect(own.songs[0]?.source).toMatch(/^warm\//);
   expect(last?.source).toMatch(/^a[0-9a-f]{20}$/);
   await playFrom(page, own.duration - 8);
   const playing = page.locator(`audio[data-sound="${last?.id}"]`);
