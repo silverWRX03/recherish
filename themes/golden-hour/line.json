@@ -1,0 +1,70 @@
+{
+  "format": 0,
+  "id": "golden-hour-line",
+  "name": "Gold thread",
+  "version": "1",
+  "description": "Two gold threads, one for each of them, come together on a sunlit wall and write their names as one.",
+  "license": { "name": "CC0-1.0", "credits": [] },
+  "colors": ["#e6a43c", "#dd9440", "#5c1f26", "#eebf80"],
+  "ground": {
+    "surface": "plaster",
+    "colors": ["#eebf80", "#cf7e50"],
+    "around": "open",
+    "light": "day",
+    "dusk": { "colors": ["#6a2f4c", "#331530"], "words": "#ffdf9e" }
+  },
+  "line": {
+    "material": "strands",
+    "strokes": [{ "color": "#e6a43c", "width": 58 }, { "color": "#dd9440", "width": 58 }],
+    "glows": "#ffa648",
+    "meets": { "at": 0.93, "apart": 1800 },
+    "free": true
+  },
+  "chapterTurn": "none",
+  "runner": { "size": 60, "shape": { "kind": "none" } },
+  "move": {
+    "pace": 1500,
+    "strike": 0.15,
+    "beat": 1.2,
+    "sway": 0.5,
+    "hop": { "height": 0, "length": 0, "fade": 0 },
+    "rise": 1.3,
+    "lean": 13
+  },
+  "prints": {
+    "frame": "pinned",
+    "paper": "#fdf3df",
+    "ink": "#6d3b2c",
+    "lands": "set"
+  },
+  "titles": {
+    "face": "fine",
+    "color": "#5c1f26",
+    "accent": "#7c3427",
+    "shadow": "#ffe9b866",
+    "enters": "slowly",
+    "size": 1.8,
+    "beside": true
+  },
+  "drawings": {
+    "sign": "thread",
+    "big": [],
+    "small": [],
+    "color": "#5c1f26",
+    "weight": 6,
+    "set": {
+      "thread": {
+        "strokes": [
+          "M30,120 C90,120 110,200 170,200 C230,200 230,150 290,160 C330,166 350,200 376,214",
+          "M30,280 C90,280 110,200 170,186 C230,172 240,236 296,232 C334,228 350,206 376,214"
+        ]
+      }
+    }
+  },
+  "opening": {
+    "words": ["{Years} summers"],
+    "plain": [],
+    "heading": 0
+  },
+  "finish": { "kind": "none", "color": "#e6a43c", "air": "none", "confetti": false }
+}

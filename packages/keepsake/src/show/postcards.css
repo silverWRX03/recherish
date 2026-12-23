@@ -1,0 +1,167 @@
+/* The look Postcards: a road map on a blanket, stamps, and the back of a postcard. */
+
+.show-fold {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.show-leaf,
+.show-panel,
+.show-flap,
+.show-panel > canvas,
+.show-tone {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* Kept apart from the world's own lean: each leaf is seen in the fold's depth, and lies flat after. */
+.show-leaf {
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+.show-panel,
+.show-flap {
+  transform-style: preserve-3d;
+}
+.show-panel > canvas {
+  backface-visibility: hidden;
+}
+.show-tone {
+  inset: 0;
+  opacity: 0;
+  background: #1d2b2c;
+}
+/* The outside of a flap, seen while it is folded over. */
+.show-under {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  transform: rotateX(180deg);
+}
+.show-cover > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.show-cover-words {
+  position: absolute;
+  left: 12%;
+  top: 9.2%;
+  color: var(--ink);
+}
+.show-cover-words b {
+  display: block;
+  font:
+    800 1em / 1.02 "Plus Jakarta Sans Variable",
+    sans-serif;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.show-cover-words em {
+  display: block;
+  margin: 0.55em 0 0 0.1em;
+  font-family: "Newsreader Variable", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+/* Ink on ink, where the felt pen goes over itself. */
+.show-twice {
+  fill: rgba(122, 23, 16, 0.36);
+}
+/* A name on the map, set apart as the names of ranges and coasts are. A pale edge keeps it clear of the roads. */
+.show-title.show-title--upright b {
+  font-style: normal;
+  letter-spacing: 0.05em;
+}
+.show-title.show-title--spaced b {
+  font-style: normal;
+  letter-spacing: 0.17em;
+  word-spacing: 0;
+  line-height: 1.24;
+  text-shadow:
+    0 0 0.05em var(--shade),
+    0.03em 0 0.04em var(--shade),
+    -0.03em 0 0.04em var(--shade),
+    0 0.03em 0.04em var(--shade),
+    0 -0.03em 0.04em var(--shade);
+}
+.show-title.show-title--spaced b:last-of-type {
+  /* Under small letters the line's own room is too little for the date. */
+  margin-bottom: max(0px, 30px - 0.13em);
+}
+.show-title.show-title--spaced em {
+  margin: 12px auto 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font:
+    italic 560 min(70px, 0.62em) / 1.2 "Newsreader Variable",
+    Georgia,
+    serif;
+  transform: none;
+  text-shadow:
+    0 0 3px #f7f1de,
+    0 0 6px #f7f1de,
+    0 0 10px #f7f1de,
+    0 0 18px #f7f1de;
+}
+/* The threads up close are only there round the folded map. */
+.show-weave {
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
+}
+
+/* The back of a postcard: words on the left, a line down the middle, and on the right where it goes. */
+.show-print--postcard .print-back {
+  --rule: linear-gradient(rgba(47, 58, 61, 0.4) 0 0);
+  --stamp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-62 -6 170 132'%3E%3Cmask id='m'%3E%3Crect width='100' height='120' fill='%23fff'/%3E%3Cg fill='%23000'%3E%3Ccircle cx='0' cy='0' r='3'/%3E%3Ccircle cx='0' cy='120' r='3'/%3E%3Ccircle cx='10' cy='0' r='3'/%3E%3Ccircle cx='10' cy='120' r='3'/%3E%3Ccircle cx='20' cy='0' r='3'/%3E%3Ccircle cx='20' cy='120' r='3'/%3E%3Ccircle cx='30' cy='0' r='3'/%3E%3Ccircle cx='30' cy='120' r='3'/%3E%3Ccircle cx='40' cy='0' r='3'/%3E%3Ccircle cx='40' cy='120' r='3'/%3E%3Ccircle cx='50' cy='0' r='3'/%3E%3Ccircle cx='50' cy='120' r='3'/%3E%3Ccircle cx='60' cy='0' r='3'/%3E%3Ccircle cx='60' cy='120' r='3'/%3E%3Ccircle cx='70' cy='0' r='3'/%3E%3Ccircle cx='70' cy='120' r='3'/%3E%3Ccircle cx='80' cy='0' r='3'/%3E%3Ccircle cx='80' cy='120' r='3'/%3E%3Ccircle cx='90' cy='0' r='3'/%3E%3Ccircle cx='90' cy='120' r='3'/%3E%3Ccircle cx='100' cy='0' r='3'/%3E%3Ccircle cx='100' cy='120' r='3'/%3E%3Ccircle cx='0' cy='10' r='3'/%3E%3Ccircle cx='100' cy='10' r='3'/%3E%3Ccircle cx='0' cy='20' r='3'/%3E%3Ccircle cx='100' cy='20' r='3'/%3E%3Ccircle cx='0' cy='30' r='3'/%3E%3Ccircle cx='100' cy='30' r='3'/%3E%3Ccircle cx='0' cy='40' r='3'/%3E%3Ccircle cx='100' cy='40' r='3'/%3E%3Ccircle cx='0' cy='50' r='3'/%3E%3Ccircle cx='100' cy='50' r='3'/%3E%3Ccircle cx='0' cy='60' r='3'/%3E%3Ccircle cx='100' cy='60' r='3'/%3E%3Ccircle cx='0' cy='70' r='3'/%3E%3Ccircle cx='100' cy='70' r='3'/%3E%3Ccircle cx='0' cy='80' r='3'/%3E%3Ccircle cx='100' cy='80' r='3'/%3E%3Ccircle cx='0' cy='90' r='3'/%3E%3Ccircle cx='100' cy='90' r='3'/%3E%3Ccircle cx='0' cy='100' r='3'/%3E%3Ccircle cx='100' cy='100' r='3'/%3E%3Ccircle cx='0' cy='110' r='3'/%3E%3Ccircle cx='100' cy='110' r='3'/%3E%3C/g%3E%3C/mask%3E%3Crect x='1.5' y='2.5' width='100' height='120' fill='%2328281e' opacity='.22' mask='url(%23m)'/%3E%3Cg mask='url(%23m)'%3E%3Crect width='100' height='120' fill='%23fffdf4'/%3E%3Crect x='9' y='9' width='82' height='102' fill='%23f3c25b'/%3E%3Ccircle cx='66' cy='42' r='14' fill='%23fff0c4'/%3E%3Cpath d='M9 84 38 52 58 74 74 60 91 78V111H9Z' fill='%23e88f55'/%3E%3Cpath d='M9 96C30 78 46 80 62 90S84 92 91 86V111H9Z' fill='%2324505c'/%3E%3C/g%3E%3Cg fill='none' stroke='%2327354e' stroke-width='2.6' opacity='.66' stroke-linecap='round'%3E%3Cpath d='M-56 34q8 -7 16 0t16 0 16 0 16 0 16 0 16 0 16 0'/%3E%3Cpath d='M-56 46q8 -7 16 0t16 0 16 0 16 0 16 0 16 0 16 0'/%3E%3Cpath d='M-56 58q8 -7 16 0t16 0 16 0 16 0 16 0 16 0 16 0'/%3E%3Cpath d='M-56 70q8 -7 16 0t16 0 16 0 16 0 16 0 16 0 16 0'/%3E%3Cpath d='M-56 82q8 -7 16 0t16 0 16 0 16 0 16 0 16 0 16 0'/%3E%3C/g%3E%3C/svg%3E");
+  container-type: size;
+  background: radial-gradient(90% 90% at 30% 20%, #fffdf3, #f7f0da 70%, #efe5c8);
+}
+.show-print--postcard .print-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    var(--stamp) 100% 8cqh / 31cqw auto,
+    var(--rule) 62% 50% / 1.2px 82%,
+    var(--rule) 93% 64% / 27% 1.2px,
+    var(--rule) 93% 74% / 27% 1.2px,
+    var(--rule) 93% 84% / 27% 1.2px;
+  background-repeat: no-repeat;
+}
+.show-print--postcard .back-face {
+  inset: 20px 41% 20px 22px;
+  font-family: "Caveat Variable", "Newsreader Variable", cursive;
+  font-style: normal;
+  font-weight: 600;
+  color: #28486e;
+}
+/* The words were measured for the whole of the paper; here they have the left of it. */
+.show-print--postcard :is(.back-note, .back-author, .back-when) {
+  zoom: 0.84;
+  line-height: 1.16;
+}
+.show-print--postcard .back-author {
+  font-size: 22px;
+  opacity: 1;
+}
+/* On a tall one the line lies across, and the words are above it. */
+@container (max-aspect-ratio: 1 / 1) {
+  .show-print--postcard .print-back::before {
+    background:
+      var(--stamp) 100% 93cqh / 40cqw auto,
+      var(--rule) 50% 66% / 84% 1.2px,
+      var(--rule) 14% 78% / 40% 1.2px,
+      var(--rule) 14% 85% / 40% 1.2px,
+      var(--rule) 14% 92% / 40% 1.2px;
+    background-position-y: calc(94cqh - 31cqw), 66%, 78%, 85%, 92%;
+    background-repeat: no-repeat;
+  }
+  .show-print--postcard .back-face {
+    inset: 20px 22px 36%;
+  }
+}

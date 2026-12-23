@@ -15,9 +15,13 @@ export const WIDE = {
   fine: 0.46,
 } as const;
 
-/** Letters set wide apart have this much more between them, and stand on a circle this big, in ems. */
+/**
+ * Letters set wide apart have this much more between them, and stand on a circle: this big at least, in
+ * ems, and for long words so many times as large as they are wide, so that no end hangs too low.
+ */
 const APART = 0.17;
 const BEND = 14;
+const FLAT = 2.2;
 
 type Enters = Favorite['titles']['enters'];
 
@@ -67,11 +71,18 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   // Set apart and bent is for what is lettered beside a part; the other words are read as they are.
   const enters = titles.enters === 'spaced' && title.kind !== 'part' ? 'letters' : titles.enters;
   const spaced = enters === 'spaced';
+  const set = spaced
+    ? ' show-title--spaced'
+    : titles.enters === 'spaced'
+      ? ' show-title--upright'
+      : '';
   const own = title.part === undefined ? undefined : titles.parts;
   const [ink, accent] = own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent];
+  // The last words are read when the sun has gone: they stand in front of the dark, like the name's light.
+  const last = title.kind === 'years' || title.kind === 'name';
   const e = box(
-    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}${title.beside ? ' show-title--beside' : ''}`,
-    stage.under,
+    `show-title show-title--${titles.face} show-title--${title.kind}${set}${title.beside ? ' show-title--beside' : ''}`,
+    last && stage.keepsake.theme.motion.ending === 'dusk' ? stage.over : stage.under,
     {
       left: `${title.x}px`,
       top: `${title.y}px`,
@@ -86,6 +97,8 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const lines: HTMLElement[] = [];
   const letters: HTMLElement[] = [];
   const stands: string[] = [];
+  const longest = Math.max(...title.lines.map((l) => lettersOf(l).length));
+  const bend = Math.max(BEND, longest * (WIDE[titles.face] + APART) * FLAT);
   for (const line of title.lines) {
     const b = document.createElement('b');
     // Hebrew and Arabic run from the right.
@@ -106,8 +119,8 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         letters.push(i);
         if (spaced) {
           const x = (at - (across - 1) / 2) * (WIDE[titles.face] + APART);
-          const turn = x / BEND;
-          const drop = BEND * (1 - Math.cos(turn));
+          const turn = x / bend;
+          const drop = bend * (1 - Math.cos(turn));
           stands.push(`translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`);
         }
         at++;
@@ -130,7 +143,9 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     title.kind === 'opening'
       ? number
         ? beat * (number.text.length + 1)
-        : -9
+        : enters === 'slowly'
+          ? 0.7 // with the light
+          : -9
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;
