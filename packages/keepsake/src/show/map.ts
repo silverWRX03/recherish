@@ -162,6 +162,7 @@ function looks({ plan, keepsake }: Stage): { x: number; y: number; w: number; h:
   if (!plan.sheet?.folded) add('k-open', 1.2);
   for (const c of keepsake.project.chapters) add(`k-${c.id}`, 1.16);
   for (const s of stops) if (s.target.kind === 'node' || s.id === plan.endStop) add(s.id, 1.7);
+  if (keepsake.growing) add(keepsake.growing.stop, 1.2);
   return out;
 }
 
