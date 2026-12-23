@@ -6,6 +6,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
 import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
 
+// Without the graphics card, which may round a dot differently each time it draws (same-moment.spec.ts).
+test.use({ launchOptions: { args: ['--use-angle=d3d11-warp'] } });
+
 type Which = keyof typeof MADE_UP;
 
 /** The app with one of them in Celebration's place. */
