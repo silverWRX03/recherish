@@ -1,6 +1,6 @@
 /**
- * Words on the back of a photo, during the story. The print is turned over for everyone, and stays so
- * for as long as it takes to read what is there: a line of five words, or a letter.
+ * What was left on the back of a print, during the story. A voice is heard while its face is seen. For words
+ * the print is turned over for everyone, and stays so for as long as they take to read: a line, or a letter.
  */
 import { smoothstep } from './math.ts';
 
@@ -45,4 +45,41 @@ export function flipAt(s: number, dur: number): number {
   const hand = Math.min(dur, TURNS_AS_IN_SEC);
   const left = 1 - (dur - s) / hand;
   return smoothstep(TURNING, OVER, s / hand) - smoothstep(BACK, FRONT, left);
+}
+
+/** The quiet before a voice, after it, and between a movie and what is on its back, in seconds. */
+const BREATH_SEC = 0.9;
+
+/** What happens on a print while the camera holds on it, in seconds from when the hold begins. */
+export interface Telling {
+  /** How long the camera holds at least, for all of it. */
+  lasts: number;
+  /** When its movie begins, if what is on its back comes after it. */
+  movie?: number;
+  /** When its message begins. */
+  message?: number;
+  /** From here on `flipAt` turns it over for its words. */
+  turns?: number;
+}
+
+/**
+ * First its movie, then the message on its back, then the words there. `movieSec` and `voiceSec` are how
+ * long they last, 0 for none.
+ */
+export function tell(movieSec: number, voiceSec: number, note: string): Telling {
+  const reading = holdToRead(note);
+  if (voiceSec <= 0 && (movieSec <= 0 || reading <= 0)) {
+    return { lasts: Math.max(movieSec, reading), ...(reading > 0 ? { turns: 0 } : {}) };
+  }
+  const message = movieSec + BREATH_SEC;
+  const said = voiceSec > 0 ? message + voiceSec + BREATH_SEC : message;
+  const out: Telling = {
+    lasts: said,
+    ...(movieSec > 0 ? { movie: 0 } : {}),
+    ...(voiceSec > 0 ? { message } : {}),
+  };
+  if (reading <= 0) return out;
+  // Its face has been seen all this while, so the hand turns it at once.
+  const turns = said - TURNING * Math.min(reading, TURNS_AS_IN_SEC);
+  return { ...out, lasts: turns + reading, turns };
 }

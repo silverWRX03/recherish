@@ -1,4 +1,11 @@
-import { compile, type LineTrack, layLine, STAGE, type Timeline } from '@recherish/engine';
+import {
+  compile,
+  type LineTrack,
+  layLine,
+  type SongSheet,
+  STAGE,
+  type Timeline,
+} from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import type { WorldSpec } from '@recherish/table';
 import {
@@ -15,15 +22,22 @@ export interface Played {
   timeline: Timeline;
 }
 
-/** The box laid out in its theme's world, and the timeline that plays it. Pure: same in, same out. */
-export function prepare(project: Project, theme: Theme, letters?: Letters): Played {
+/**
+ * The box laid out in its theme's world, and the timeline that plays it, to these songs. Pure: same in, same
+ * out.
+ */
+export function prepare(
+  project: Project,
+  theme: Theme,
+  letters?: Letters,
+  songs?: readonly SongSheet[],
+): Played {
   const favoriteFor = favoritesOf(project);
-  return play(
-    layoutKeepsake(project, theme, {
-      ...(letters ? { letters } : {}),
-      ...(favoriteFor ? { favoriteFor } : {}),
-    }),
-  );
+  const keepsake = layoutKeepsake(project, theme, {
+    ...(letters ? { letters } : {}),
+    ...(favoriteFor ? { favoriteFor } : {}),
+  });
+  return play(songs?.length ? { ...keepsake, songs } : keepsake);
 }
 
 /** The timeline of a keepsake already laid out: in the app, or read back from a keepsake folder. */
@@ -35,6 +49,7 @@ export function play(keepsake: Keepsake): Played {
     stopChapters: keepsake.stopChapters,
     // In soft light the light goes down over the ending, whichever ending the story has.
     lightAtEveryEnding: keepsake.theme.world.light === 'soft',
+    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
   });
   return { keepsake, timeline };
 }
@@ -61,6 +76,7 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     stopChapters: keepsake.stopChapters,
     framing: new Map(plan.framing),
     line: track,
+    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
   });
 }
 

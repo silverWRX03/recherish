@@ -3,21 +3,50 @@
  * and cuts the files (`apps/desktop/src-tauri/src/keepsakes.rs`); this says which, and what each is
  * called there.
  */
+import { gainOf } from '@recherish/engine';
+import type { Asset } from '@recherish/schema';
 import type { Keepsake } from '@recherish/themes';
 import { cutMovies, fillPlayer, type KeepsakeFile, toFile } from './file.ts';
 
-/** A file to put beside the page. `name` is the photo's or movie's own file in the box. */
+/** By so many dB the copy is louder than what lies in the box. Without it, as loud. */
+type Louder = { louder?: number };
+
+/**
+ * A file to put beside the page. `name` is the photo's, movie's or message's own file in the box, and `file`
+ * what it is called there.
+ */
 export type Beside =
   | { kind: 'photo' | 'still'; name: string; to: string }
-  /** Only from `from` to `to`, in whole thousandths of a second; `file` is what it is called there. */
-  | { kind: 'movie'; name: string; from: number; to: number; file: string };
+  /**
+   * Only from `from` to `to`, in whole thousandths of a second. A `silent` one is cut without its sound: what
+   * was said in it may be nobody's business.
+   */
+  | ({
+      kind: 'movie';
+      name: string;
+      from: number;
+      to: number;
+      file: string;
+      silent?: true;
+    } & Louder)
+  /** A message, or a song of the family's own: the whole of it. */
+  | ({ kind: 'sound'; name: string; file: string } & Louder)
+  /** One of our songs, `songs/<set>/<song>.m4a`. */
+  | { kind: 'song'; set: string; song: string; file: string };
 
 export interface KeepsakeFolder {
   page: string;
   beside: Beside[];
 }
 
-/** The keepsake as data, and every file it shows: for a folder, and for the TV video. */
+const nameOf = (a: Asset) => a.path.slice(a.path.lastIndexOf('/') + 1);
+
+function louder({ loud }: Asset): Louder {
+  const { copy } = gainOf(loud);
+  return copy > 0 ? { louder: copy } : {};
+}
+
+/** The keepsake as data, and every file it shows or plays: for a folder, and for the TV video. */
 export function layOut(keepsake: Keepsake): {
   file: KeepsakeFile;
   beside: Beside[];
@@ -26,14 +55,25 @@ export function layOut(keepsake: Keepsake): {
 } {
   const { keepsake: short, parts } = cutMovies(keepsake);
   const beside: Beside[] = [];
+  // A movie can be in the story twice, and be heard only once.
+  const heard = new Set(
+    short.project.nodes.flatMap((n) => (n.kind === 'video' && !n.silent ? [n.assetId] : [])),
+  );
+  const assets = new Map(short.project.assets.map((a) => [a.id, a]));
+  let songs = 0;
   const file = toFile(
     short,
     (a) => {
-      const name = a.path.slice(a.path.lastIndexOf('/') + 1);
+      const name = nameOf(a);
+      if (a.type === 'audio') {
+        beside.push({ kind: 'sound', name, file: `${a.id}.m4a`, ...louder(a) });
+        return `media/${a.id}.m4a`;
+      }
       const part = parts.get(a.id);
       if (part) {
         const [from, to] = [Math.round(part.startSec * 1000), Math.round(part.endSec * 1000)];
-        beside.push({ kind: 'movie', name, from, to, file: `${a.id}.mp4` });
+        const sound = heard.has(a.id) ? louder(a) : { silent: true as const };
+        beside.push({ kind: 'movie', name, from, to, file: `${a.id}.mp4`, ...sound });
         beside.push({ kind: 'still', name, to: `${a.id}-still.jpg` });
         return `media/${a.id}.mp4`;
       }
@@ -42,6 +82,16 @@ export function layOut(keepsake: Keepsake): {
       return `media/${a.id}.jpg`;
     },
     (a) => `media/${a.id}-still.jpg`,
+    (id) => {
+      const own = assets.get(id);
+      const [set, song] = id.split('/');
+      if (!own && !(set && song)) return undefined;
+      songs++;
+      const file = `song-${songs}.m4a`;
+      if (own) beside.push({ kind: 'sound', name: nameOf(own), file, ...louder(own) });
+      else beside.push({ kind: 'song', set: set as string, song: song as string, file });
+      return `media/${file}`;
+    },
   );
   return { file, beside, short };
 }
