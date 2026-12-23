@@ -11,13 +11,14 @@ import {
   type Size,
   toPicture,
 } from '@recherish/engine';
-import type { Back, Node, Pose, Project } from '@recherish/schema';
+import type { Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { knownDate } from './days.ts';
 import { grainTexture } from './grain.ts';
 import {
   type Arrival,
+  type BackChange,
   type MovieFile,
   type OnMovieElement,
   Print,
@@ -95,9 +96,9 @@ export interface TableProps {
   onMovieElement?: OnMovieElement;
   /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
   moviePartSec?: number;
-  /** Prints picked up by hand: a photo turned over to its back, or a movie playing. */
+  /** Prints picked up by hand: turned over to their back, or face up, where a movie plays. */
   turned?: ReadonlySet<string>;
-  /** The picked-up photo shows its picture, not its back. */
+  /** The picked-up print shows its picture, not its back. */
   faceUp?: boolean;
   /** What can be done with a picked-up print: a few plain words under it. */
   handTools?: (node: Node) => readonly HandTool[];
@@ -125,7 +126,9 @@ export interface TableProps {
   /** World-space movement of a print being dragged. `done` on release. */
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean, hand?: Hand) => void;
   onToggleTurn?: (nodeId: string) => void;
-  onBackChange?: (nodeId: string, back: Back) => void;
+  onBackChange?: (nodeId: string, change: BackChange) => void;
+  /** What lies under the words on the back in the hand: a message, and leaving one. */
+  message?: (node: Node) => React.ReactNode;
   /** "When was this?", answered on the back of a photo. */
   onWhen?: (nodeId: string, words: string) => void;
   /** While photos are sorted: Enter on the date is the end of this one. */
@@ -248,7 +251,8 @@ export function Table(props: TableProps) {
     if (n.kind !== 'video') return undefined;
     const want = props.frameMovies?.[n.id];
     // Only a movie about to play is fetched; the rest show their still.
-    if (!want && !(mode === 'edit' && pickedUp)) return undefined;
+    // Turned over, it is quiet: someone may be talking.
+    if (!want && !(mode === 'edit' && pickedUp && props.faceUp)) return undefined;
     // With nowhere to find movies, a movie print is only its still.
     const file = props.movieFor ? props.movieFor(n.assetId) : null;
     if (file === null) return undefined;
@@ -780,10 +784,7 @@ export function Table(props: TableProps) {
                   title={chapter?.title}
                   subtitle={chapter?.subtitle}
                   lift={state?.lift ?? (turnedByHand ? 1 : lifted(n.id))}
-                  // A home movie picked up stays face up and plays.
-                  flip={
-                    state?.flip ?? (turnedByHand && n.kind === 'photo' && !props.faceUp ? 1 : 0)
-                  }
+                  flip={state?.flip ?? (turnedByHand && !props.faceUp ? 1 : 0)}
                   animate={editing}
                   editable={editing}
                   dragging={props.draggingId === n.id}
@@ -795,6 +796,7 @@ export function Table(props: TableProps) {
                   movie={movieOf(n, turnedByHand)}
                   naming={props.namingId === n.id}
                   onBackChange={props.onBackChange}
+                  message={turnedByHand && !props.faceUp ? props.message?.(n) : undefined}
                   when={asset?.when?.words}
                   known={turnedByHand && asset ? knownDate(asset) : undefined}
                   onWhen={props.onWhen}
