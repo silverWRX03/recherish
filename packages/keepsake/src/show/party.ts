@@ -12,7 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import type { ActPlan, TitlePlan } from '@recherish/themes';
-import { Bunch, Drop, type Taken, type View } from './balloons.ts';
+import { Bunch, Drop, LastOne, type Taken, type View } from './balloons.ts';
 import { groundColors } from './colors.ts';
 import { big, show, style } from './draw.ts';
 import { FoilLine } from './foilLine.ts';
@@ -252,8 +252,12 @@ export const lightsDown: SceneBuild = (stage) => {
     });
     return [{ e, most: onDark ? NIGHT.dark : NIGHT.light }];
   });
+  // Between two rounds a last balloon fills the picture, and the next begins out of its color.
+  const first = stage.fav(stage.plan.acts[0] as ActPlan);
+  const last = new LastOne(stage.close, groundColors(first.ground, 0)[0]);
   return {
-    draw({ reveal }) {
+    draw({ t, dark, reveal }) {
+      last.draw(dark, t < stage.timeline.duration / 2);
       for (const { e, most } of shades) {
         show(e, reveal > 0);
         style(e, 'opacity', (reveal * most).toFixed(3));

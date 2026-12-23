@@ -528,9 +528,14 @@
     rgba(40, 0, 30, 0)
   );
 }
+.show-balloon--last {
+  z-index: 2;
+}
 .show-balloon-all {
   position: absolute;
-  inset: 0;
+  z-index: 3;
+  /* A window that is wider or higher than a TV is filled too. */
+  inset: -100%;
   visibility: hidden;
 }
 

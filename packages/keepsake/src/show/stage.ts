@@ -18,6 +18,8 @@ import { builtSmaller, type Sized, sized, svg } from './draw.ts';
 
 export interface SceneFrame {
   t: number;
+  /** 0..1 as a round closes, and back to 0 as the next one opens. */
+  dark: number;
   camera: Pose;
   lens: Lens;
   runner: RunnerState | undefined;

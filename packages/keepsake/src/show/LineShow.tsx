@@ -49,6 +49,7 @@ const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
 export function LineShow({
   played,
   t,
+  dark = 0,
   running = false,
   srcFor,
   movieFor,
@@ -186,6 +187,7 @@ export function LineShow({
   useLayoutEffect(() => {
     scene.current?.draw({
       t,
+      dark,
       camera,
       lens,
       runner: frame.runner,
