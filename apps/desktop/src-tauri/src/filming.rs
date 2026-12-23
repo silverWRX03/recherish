@@ -910,14 +910,16 @@ mod tests {
         let shown =
             ask("-map 0:v -r 30 -fps_mode cfr -vf scale=1:1 -pix_fmt rgb24 -f rawvideo pipe:1");
         assert_eq!(shown.len(), 3 * (pictures - first) as usize);
-        for (n, shown) in (0..).zip(shown.chunks_exact(3)) {
+        for (n, shown) in (0..).zip(shown.as_chunks::<3>().0) {
             assert!(shown[1].abs_diff(gray(n)) <= 2, "{n}: {shown:?}");
         }
         // The beep is at 3 seconds of the story, and the video begins at 2.
         let heard = ask("-map 0:a -ac 1 -f s16le pipe:1");
         let heard: Vec<_> = heard
-            .chunks_exact(2)
-            .map(|b| i16::from_le_bytes([b[0], b[1]]).unsigned_abs())
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| i16::from_le_bytes(*b).unsigned_abs())
             .collect();
         let loud = |v: &u16| *v > 800;
         let begins = heard.iter().position(loud).unwrap();
