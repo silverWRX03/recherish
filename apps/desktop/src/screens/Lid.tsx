@@ -8,6 +8,7 @@ import { localDay, type Occasion } from '@recherish/schema';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
 import { keptOnPC } from '../app/storage.ts';
+import { useOnlyHere } from '../ui/useOnlyHere.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
 import '../styles/boxes.css';
 
@@ -88,6 +89,7 @@ export function Lid({
   const first: Throwing = keptOnPC ? 'to the bin' : 'for good';
   const [throwing, setThrowing] = useState<Throwing | null>(null);
   const names = splitNames(who);
+  const scrim = useOnlyHere<HTMLDivElement>();
   const torn = useMemo(
     () => [...tornEdge(0x11d, 'left', 7), ...tornEdge(0x11d, 'right', 7)].join(', '),
     [],
@@ -147,7 +149,7 @@ export function Lid({
 
   if (throwing) {
     return (
-      <div className="lid-scrim">
+      <div className="lid-scrim" ref={scrim}>
         <div
           // Asked again, it is another question: the second press of a double-click doesn't answer it.
           key={throwing}
@@ -184,7 +186,7 @@ export function Lid({
   }
 
   return (
-    <div className="lid-scrim">
+    <div className="lid-scrim" ref={scrim}>
       <form
         className="lid"
         style={board}

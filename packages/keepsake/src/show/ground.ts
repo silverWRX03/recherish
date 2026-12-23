@@ -7,29 +7,9 @@ import type { ActPlan, Favorite } from '@recherish/themes';
 import { groundColors } from './colors.ts';
 import { big, box, poly, show, style, svg } from './draw.ts';
 import { GROUNDS } from './looks.ts';
-import type { Drawn, Stage } from './stage.ts';
+import { type Drawn, extentOf, type Stage } from './stage.ts';
 import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
-
-/** How far a part's ground goes, and how much smaller it is built. */
-function extent(stage: Stage, act: ActPlan) {
-  const { field, follow } = stage.plan;
-  const wide = field.maxX - field.minX;
-  const margin = Math.max(3300, wide * 0.3);
-  const x = act.left ?? field.minX - margin;
-  const y = field.minY - margin * 0.9;
-  return {
-    whole: {
-      x,
-      y,
-      w: (act.right ?? field.maxX + margin) - x,
-      h: field.maxY + margin * 0.9 - y,
-    },
-    k: Math.max(5, (wide + margin * 2) / 3800),
-    u: follow / 3060,
-    margin,
-  };
-}
 
 export function buildGrounds(stage: Stage): Drawn {
   const { plan, stretches } = stage;
@@ -39,11 +19,11 @@ export function buildGrounds(stage: Stage): Drawn {
     const build = GROUNDS[ground.surface];
     stretches.forEach((own, index) => {
       if (own.act !== i) return;
-      const { whole, k, u } = extent(stage, own);
+      const { whole, k, u } = extentOf(stage, own);
       const colors = groundColors(ground, own.part);
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
-    const { whole, k, margin } = extent(stage, act);
+    const { whole, k, margin } = extentOf(stage, act);
     if (ground.around === 'stands' && !plan.quiet) all.push(buildStands(stage, whole, act));
     if (ground.around === 'dark') {
       const fade = (at: { x: number; y: number; w: number; h: number }, side: string) =>
@@ -83,7 +63,7 @@ function buildDusk(stage: Stage): Drawn {
     const { surface, dusk } = stage.fav(act).ground;
     if (!dusk) return;
     const into = box('show-dusk-ground', stage.grounds);
-    const { whole, k, u } = extent(stage, act);
+    const { whole, k, u } = extentOf(stage, act);
     all.push(GROUNDS[surface](stage, { into, act, index, whole, k, u, colors: dusk.colors }));
     holds.push(into);
   });

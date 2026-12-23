@@ -154,15 +154,28 @@ interface Rules<T> {
   dear?(is: T): number;
   /** How far these lie apart, where that matters: 1 for next to each other. */
   apart?(a: T, b: T): number;
+  /** This one, with everything that may come after it. */
+  onAndOn?(is: T): T;
 }
 
 /** At most six parts, each with at least three photos, and in a long story none with more than half of it. */
 function together<T>(stretches: readonly Stretch<T>[], rules: Rules<T>): Bucket[] {
-  const { byHand, call, halve, onward, dear, apart, most = MOST_PARTS } = rules;
+  const { byHand, halve, onward, dear, apart, onAndOn, most = MOST_PARTS } = rules;
   const single = stretches.filter((s) => s.assets.length);
   const total = all(single).length;
   const half = weigh(all(single)) / 2;
   const size = (p: readonly Stretch<T>[]) => p.reduce((n, s) => n + s.assets.length, 0);
+  const call: Rules<T>['call'] = (p, assets, whole) => {
+    // The last part went on from an age, and is theirs. It is the same part when what was latest in it
+    // is gone.
+    const last = p[p.length - 1];
+    if (onAndOn && last && last === single[single.length - 1]) {
+      const open = [...p.slice(0, -1), { ...last, is: onAndOn(last.is) }];
+      const same = rules.call(open, assets, whole);
+      if (byHand.has(same.key)) return same;
+    }
+    return rules.call(p, assets, whole);
+  };
   const own = (p: readonly Stretch<T>[]) =>
     byHand.size > 0 && size(p) <= outgrown(total, most) && byHand.has(call(p, all(p), false).key);
 
@@ -334,6 +347,7 @@ function byAge(dated: readonly Asset[], born: string, meta: Meta, byHand: ByHand
     byHand,
     call,
     dear: (is) => (is.from < 0 ? 2 : 0),
+    onAndOn: (is) => (is.from < 0 ? is : { ...is, to: undefined }),
     ...(oldest > 20 ? { halve } : {}),
   });
 }

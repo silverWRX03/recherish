@@ -23,6 +23,15 @@ import {
 } from './line.ts';
 import { clamp, smoothstep } from './math.ts';
 import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
+import {
+  COME_UP_SEC,
+  type GrowingPlan,
+  type GrowingUp,
+  growingMoved,
+  growingUp,
+  growingUpSec,
+  type Moved,
+} from './series.ts';
 import type { PlacedSong } from './songs.ts';
 import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
 import {
@@ -38,6 +47,8 @@ import {
 export interface NodeState {
   lift: number;
   flip: number;
+  /** It isn't where it is laid out: one of the birthdays, on its way or not in sight. */
+  moved?: Moved;
 }
 
 /** Everything that changes over time, at one moment. Same timeline + same t ⇒ same frame. */
@@ -112,6 +123,8 @@ export interface Timeline {
   messages: readonly MessageWindow[];
   /** All that is heard, when and how loud, in order of time. Watch, the folder and the video follow it. */
   sounds: readonly Heard[];
+  /** The birthdays, one landing on the other (`series.ts`), when the story has them. */
+  growing?: { plan: GrowingPlan; when: GrowingUp };
   /** One line through the story: its course, and every leg the runner travels, in order. */
   line?: { track: LineTrack; legs: readonly Leg[]; home: number };
 }
@@ -141,6 +154,8 @@ export interface CompileOptions {
    * page. The prints are always taken in.
    */
   bounds?: Bounds;
+  /** The stop at which someone grows up, and the prints that do it. */
+  growing?: GrowingPlan;
   /** The chapter of each stop whose target can't say, such as a view framed as a pose. */
   stopChapters?: ReadonlyMap<string, string>;
   /**
@@ -271,8 +286,10 @@ export function compile(
   }
 
   // Every view, then every flight between them (the last one into the ending).
+  const grows = options.growing?.prints.length ? options.growing : undefined;
   const views = stops.map((s, i) => {
     const nodeId = s.target.kind === 'node' ? s.target.nodeId : undefined;
+    const growing = s.id === grows?.stop ? growingUpSec(grows.prints.length) : 0;
     const telling = nodeId === undefined ? undefined : backs.get(nodeId)?.telling;
     return {
       stop: s,
@@ -283,13 +300,15 @@ export function compile(
           s.holdSec,
           i === 0 ? OPENING_SEC : 0,
           telling?.lasts ?? partLength(nodeId ?? ''),
+          growing,
           options.cuts && nodeId !== undefined ? LEAST_HELD_SEC : 0,
         ),
         options.beat,
       ),
       telling,
       // Whoever reads or listens isn't carried off: the camera drifts no further than in any other hold.
-      drifts: telling ? s.holdSec : undefined,
+      // And while somebody grows up it as good as stands still.
+      drifts: telling || growing ? s.holdSec : undefined,
     };
   });
   const chapters: number[] = [];
@@ -499,6 +518,7 @@ export function compile(
     movies,
     messages,
     sounds: allHeard([...movieSounds(movies, project), ...messageSounds(messages, project)]),
+    ...growingIn(stops, stopTimes, grows),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }
@@ -510,6 +530,17 @@ export function compile(
 export function withSongs(timeline: Timeline, songs: readonly PlacedSong[]): Timeline {
   const voices = timeline.sounds.filter((s) => s.kind !== 'song');
   return { ...timeline, sounds: allHeard(voices, songs) };
+}
+
+function growingIn(
+  stops: readonly Stop[],
+  times: readonly number[],
+  plan: GrowingPlan | undefined,
+): Pick<Timeline, 'growing'> {
+  const at = plan && times[stops.findIndex((s) => s.id === plan.stop)];
+  if (!plan || at === undefined) return {};
+  const ids = plan.prints.map(([id]) => id);
+  return { growing: { plan, when: growingUp(ids, at) } };
 }
 
 type View = {
@@ -571,6 +602,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       ended: true,
     };
   }
+  if (timeline.growing) growInto(nodes, timeline.growing, t);
   const movies = moviesAt(timeline.movies, t);
   const line = timeline.line;
   const runner = line ? { runner: runnerAt(line.legs, line.track.acts, t, line.home) } : undefined;
@@ -641,6 +673,19 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     ...runner,
     ended: t >= timeline.duration,
   };
+}
+
+function growInto(
+  nodes: Record<string, NodeState>,
+  { plan, when }: NonNullable<Timeline['growing']>,
+  t: number,
+): void {
+  const lift =
+    smoothstep(when.start - COME_UP_SEC, when.start, t) -
+    smoothstep(when.end, when.end + COME_UP_SEC, t);
+  for (const [id, moved] of growingMoved(plan, when, t)) {
+    nodes[id] = { lift: moved.shown > 0 ? lift * moved.lift : 0, flip: 0, moved };
+  }
 }
 
 function findSegment(segs: readonly Segment[], t: number): Segment | undefined {

@@ -3,12 +3,14 @@
  * when there is a new one. One that is only a stand-in says so.
  */
 import type { Favorite, Theme } from '@recherish/themes';
+import { evening } from './evening.ts';
 import { onMap } from './map.ts';
 import { marker } from './marker.ts';
 import type { GroundBuild, Material, OpeningBuild, SceneBuild, TurnBuild } from './stage.ts';
 import { lastStamp, partStamp } from './stamp.ts';
 import { strokes } from './strokes.ts';
 import { onBoards, onClay, onGrass, onPaper, onWater } from './surfaces.ts';
+import { plainNumber } from './titles.ts';
 import { unfolds } from './unfold.ts';
 
 export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
@@ -40,11 +42,14 @@ export const TURNS: Partial<Record<Theme['motion']['chapterTurn'], TurnBuild>> =
 /** What the look ends with, over the pull-back. */
 export const ENDINGS: Partial<Record<Theme['motion']['ending'], SceneBuild>> = {
   whole: lastStamp,
+  dusk: evening, // a stand-in
+  'lights-down': evening, // a stand-in
 };
 
 /** What a sheet opens with, besides its words. */
 export const OPENINGS: Partial<Record<Favorite['opening']['kind'], OpeningBuild>> = {
   unfolds,
+  numbers: plainNumber, // a stand-in
 };
 
 /** What falls at the end instead of paper, and what fills the air instead of flashes. */
