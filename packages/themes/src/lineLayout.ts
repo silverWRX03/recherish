@@ -24,22 +24,13 @@ import {
   splineThrough,
   unionBounds,
 } from '@recherish/engine';
-import {
-  type Chapter,
-  type Group,
-  type Node,
-  type Pose,
-  type Project,
-  type Stop,
-  type Transform,
-  takenAt,
-} from '@recherish/schema';
+import type { Chapter, Group, Node, Pose, Project, Stop, Transform } from '@recherish/schema';
 import { ageUnder } from './ages.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import type { Keepsake } from './layout.ts';
 import { revealWord } from './name.ts';
-import { type Part, yearsOf, yearsTold } from './parts.ts';
+import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
 
 /** A stretch of the line, and of the ground, that one favorite draws. */
@@ -1594,7 +1585,8 @@ function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
   const name = revealWord(story);
   return nodes.flatMap((n): LinePlan['feet'] => {
     if (n.kind === 'note') return [];
-    const when = takenAt(assets.get(n.assetId) ?? { dateSource: 'unknown' })?.slice(0, 10);
+    const asset = assets.get(n.assetId);
+    const when = asset && takenFor(story, asset)?.slice(0, 10);
     if (!when) return [[n.id, { name, when: '' }]];
     const under = ageUnder(story.meta, when);
     return [[n.id, { name: under.of ? name : '', when: under.when }]];

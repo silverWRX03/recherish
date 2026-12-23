@@ -190,6 +190,27 @@ describe("Celebration's own line", () => {
   });
 });
 
+describe('a photo from a camera whose clock is ahead', () => {
+  it('has no age under it, and is not the last word of the story', () => {
+    const box = lineBox(['Emma'], 24, { favorite: 'soccer' });
+    const id = box.nodes.filter((n) => n.kind === 'photo' && n.chapterId).at(-1)?.id as string;
+    const asset = box.nodes.flatMap((n) =>
+      n.id === id && n.kind === 'photo' ? [n.assetId] : [],
+    )[0];
+    const { line } = lay({
+      ...box,
+      assets: box.assets.map((a) =>
+        a.id === asset ? { ...a, capturedAt: '2098-07-01T12:00:00.000Z' } : a,
+      ),
+    });
+    expect(line.titles.find((t) => t.kind === 'opening')?.lines[0]).toBe('Eighteen');
+    expect(new Map(line.feet).get(id)?.when).toBe('');
+    const lands = line.lands.map(([n]) => n);
+    expect(lands).toContain(id);
+    expect(lands.at(-1)).not.toBe(id);
+  });
+});
+
 describe('the first view', () => {
   const standing = FAVORITES.filter(
     ({ runner: { shape } }) =>
