@@ -41,15 +41,23 @@ pub(crate) fn sort(name: &str) -> Sorted {
         "mp4" | "mp4v" => Sorted::Add(Movie, "mp4"),
         "m4v" => Sorted::Add(Movie, "m4v"),
         "mov" | "qt" => Sorted::Add(Movie, "mov"),
-        "heic" | "heif" | "dng" | "cr2" | "nef" | "arw" => Sorted::NotYet(Photo),
         // A disc's menus are no home movie.
         "vob" if is_menu(name) => Sorted::Other,
+        ending if LATER.contains(&ending) => Sorted::NotYet(Photo),
         ending => match OLD_MOVIES.iter().find(|old| **old == ending) {
             Some(old) => Sorted::Add(Movie, old),
             None => Sorted::Other,
         },
     }
 }
+
+/// Photos that can't be opened yet: from iPhones and other new phones, and what each maker's cameras
+/// write when they are asked to keep everything (RAW).
+const LATER: [&str; 31] = [
+    "heic", "heif", "heics", "heifs", "hif", "avci", "jxl", "dng", "cr2", "cr3", "crw", "nef",
+    "nrw", "arw", "sr2", "srf", "raf", "orf", "ori", "rw2", "raw", "rwl", "pef", "srw", "x3f",
+    "mrw", "erf", "dcr", "kdc", "3fr", "gpr",
+];
 
 /// Camcorders, tapes copied to a PC, burned discs, old PCs and phones.
 const OLD_MOVIES: [&str; 32] = [
@@ -95,6 +103,12 @@ mod tests {
         assert_eq!(sort("scan 12.TIF"), Sorted::Add(Kind::Photo, "tif"));
         assert_eq!(sort("MVI_1.MOV"), Sorted::Add(Kind::Movie, "mov"));
         assert_eq!(sort("IMG_1.HEIC"), Sorted::NotYet(Kind::Photo));
+        for raw in [
+            "DSC.CR3", "DSC.crw", "DSC.RAF", "DSC.ORF", "DSC.RW2", "DSC.PEF", "DSC.SRW", "DSC.NRW",
+            "DSC.HIF",
+        ] {
+            assert_eq!(sort(raw), Sorted::NotYet(Kind::Photo), "{raw}");
+        }
         assert_eq!(sort("00012.MTS"), Sorted::Add(Kind::Movie, "mts"));
         assert_eq!(sort("Tape 3.AVI"), Sorted::Add(Kind::Movie, "avi"));
         assert_eq!(sort("letter.docx"), Sorted::Other);
