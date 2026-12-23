@@ -13,7 +13,7 @@ import {
   useRecorder,
 } from '../app/recorder.ts';
 import { sound as soundOf } from '../app/storage.ts';
-import { useApp, whileTalking } from '../app/store.ts';
+import { saveNow, useApp, whileTalking } from '../app/store.ts';
 
 export interface Messages {
   /** For the back of this print. */
@@ -105,7 +105,9 @@ export function useMessages(
   const putOn = useCallback(
     (nodeId: string, asset: Asset) => {
       const p = useApp.getState().project;
-      if (p?.projectId === boxId) commit('Leave a message', () => layMessage(p, nodeId, asset));
+      if (p?.projectId !== boxId) return;
+      commit('Leave a message', () => layMessage(p, nodeId, asset));
+      saveNow();
     },
     [boxId, commit],
   );
@@ -195,6 +197,9 @@ export function useMessages(
       const { state, onto } = now.current;
       // Escape is one step back: out of talking or getting ready, and only then does the photo go down.
       if (e.key === 'Escape' && onto !== null) {
+        if (e.repeat) return true;
+        // Once more while the last words are on their way: the photo goes down, and they still arrive.
+        if (going.current) return false;
         if (state === 'recording') void finish();
         else if (state === 'off') return false;
         else leave();
@@ -224,6 +229,11 @@ export function useMessages(
   const on = (node: Node): React.ReactNode => {
     const message = project ? messageOn(project, node.id) : undefined;
     const here = onto === node.id;
+    // Pressed while the last words are on their way, it happens when they are there.
+    const then = (what: () => void) => () => {
+      if (going.current) void going.current.then(what);
+      else what();
+    };
     const ready = () => {
       hush();
       setCame(null);
@@ -238,21 +248,23 @@ export function useMessages(
         silent={silent}
         level={level}
         played={heard?.nodeId === node.id ? played : null}
-        onReady={ready}
+        onReady={then(ready)}
         onStart={() => void start(node.id)}
         onDone={() => void finish()}
         onNotNow={leave}
-        onListen={() => {
-          const was = heard;
+        onListen={then(() => {
+          const p = useApp.getState().project;
+          const lies = p ? messageOn(p, node.id) : undefined;
           if (here) leave();
           hush();
-          if (!was && message) void hear(node.id, message);
-        }}
-        onRemove={() => {
+          if (!heard && lies) void hear(node.id, lies);
+        })}
+        onRemove={then(() => {
           void end();
           const p = useApp.getState().project;
-          if (p) commit('Remove a message', () => removeMessage(p, node.id));
-        }}
+          if (p && messageOn(p, node.id))
+            commit('Remove a message', () => removeMessage(p, node.id));
+        })}
         onSettings={() => void openMicrophoneSettings()}
       />
     );

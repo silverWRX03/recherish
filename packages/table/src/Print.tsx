@@ -228,6 +228,7 @@ function PrintImpl(props: PrintProps) {
               <BackFace
                 node={node}
                 paper={p.base}
+                scale={p.scale}
                 editable={editable && flip > 0.5}
                 when={props.when}
                 known={props.known}
@@ -614,6 +615,7 @@ function WhenLine({
 function BackFace({
   node,
   paper,
+  scale,
   editable,
   when,
   known,
@@ -625,6 +627,8 @@ function BackFace({
 }: {
   node: Exclude<Node, { kind: 'note' }>;
   paper: Size;
+  /** How large the print lies on the table: every photo has its own. */
+  scale: number;
   editable: boolean;
   when: string | undefined;
   known: string | undefined;
@@ -684,7 +688,7 @@ function BackFace({
   }, []);
 
   useStayOn(all, editable);
-  useSmallerHand(ref, draft, editable);
+  useSmallerHand(ref, draft, editable, paper.width / paper.height > WIDE ? 14 : 17);
 
   if (!editable) {
     const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
@@ -708,7 +712,7 @@ function BackFace({
       role="group"
       aria-label={node.kind === 'video' ? 'The back of this movie' : 'The back of this photo'}
       className={`back-face back-face--editing${shapeOf(paper)}`}
-      style={roomOn(paper)}
+      style={roomOn(paper, scale)}
     >
       {onWhen ? (
         <WhenLine
@@ -758,8 +762,6 @@ function BackFace({
   );
 }
 
-/** The smallest the handwriting gets while it is being written, in pixels of the screen. */
-const SMALLEST = 17;
 /**
  * Someone who has a lot to say writes smaller as the paper fills up, so that they see all of it. Past the
  * smallest that reads well, the words move along instead.
@@ -768,6 +770,8 @@ function useSmallerHand(
   ref: React.RefObject<HTMLTextAreaElement | null>,
   words: string,
   on: boolean,
+  /** The smallest it gets, in pixels of the screen. */
+  smallest: number,
 ) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: every letter may be the one that doesn't fit.
   useLayoutEffect(() => {
@@ -777,11 +781,17 @@ function useSmallerHand(
       el.style.fontSize = '';
       const css = getComputedStyle(el);
       let size = Number.parseFloat(css.fontSize);
-      const least = SMALLEST / (Number(css.getPropertyValue('--zoom')) || 1);
+      const near = Number(css.getPropertyValue('--zoom')) * Number(css.getPropertyValue('--own'));
+      const least = smallest / (near || 1);
       while (size > least && el.scrollHeight > el.clientHeight + 1) {
         size = Math.max(least, size - 0.5);
         el.style.fontSize = `${size}px`;
       }
+      fromTheStart();
+    };
+    // With nobody writing, it is there to be read.
+    const fromTheStart = () => {
+      if (document.activeElement !== el) el.scrollTop = 0;
       moved();
     };
     // Lines that don't fit fade out at the edge, and none is cut through the middle.
@@ -794,11 +804,13 @@ function useSmallerHand(
     const seen = new ResizeObserver(fit);
     seen.observe(el);
     el.addEventListener('scroll', moved);
+    el.addEventListener('blur', fromTheStart);
     return () => {
       seen.disconnect();
       el.removeEventListener('scroll', moved);
+      el.removeEventListener('blur', fromTheStart);
     };
-  }, [ref, words, on]);
+  }, [ref, words, on, smallest]);
 }
 
 /**
@@ -843,11 +855,15 @@ const shapeOf = ({ width, height }: Size) => {
  * Buttons are as large on the screen whatever the zoom, but never larger than the paper has room for: this is
  * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
  */
-function roomOn({ width, height }: Size): React.CSSProperties {
+
+/** In the hand a print is a little nearer (`.print-lift`). */
+const LIFTED = 1.035;
+function roomOn({ width, height }: Size, scale: number): React.CSSProperties {
   const [wide, narrow] = [width / height > WIDE, width / height < NARROW];
   const across = (width - 28) / (wide ? 108 : narrow ? 120 : 170);
   const most = Math.min(across, wide ? (height - 20) / 100 : (height - 110) / 104);
   return {
+    ['--own' as string]: String(scale * LIFTED),
     ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
     ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),
   };

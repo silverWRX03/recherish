@@ -270,6 +270,18 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   await open();
   await page.waitForTimeout(800);
   await expect(page.locator('.print-voice')).toHaveCount(0);
+
+  // Nor does one that was said, removed at once, and never seen again since.
+  await pickUp(page, id);
+  await talk(page);
+  await button(page, 'Done').click();
+  await button(page, 'Remove').click();
+  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await button(page, 'Boxes').click();
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  await open();
+  await page.waitForTimeout(800);
+  await expect(page.locator('.print-voice')).toHaveCount(0);
 });
 
 test('getting ready keeps nothing, however it ends', async ({ page }) => {
@@ -337,6 +349,7 @@ test('when the microphone doesn’t work, one thing is said, and it goes on by i
   await button(page, 'Start').click();
   await expect(buttons(page)).toHaveText(['Done']);
   await expect(words(page)).toHaveText('We can’t hear anything yet.');
+  await page.waitForTimeout(600); // Sooner, on the same spot, it would be the second half of a double-click.
   await button(page, 'Done').click();
   await button(page, 'Remove').or(button(page, 'Leave a message')).first().waitFor();
   if (await button(page, 'Remove').count()) await button(page, 'Remove').click();
@@ -353,6 +366,14 @@ test('when the microphone doesn’t work, one thing is said, and it goes on by i
   await expect(words(page)).toHaveText('The microphone is gone.');
   await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
   await expect.poll(() => kept(page, id)).toBeTruthy();
+  // The next time the photo is picked up, only the message is there.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(message(page)).toHaveCount(0);
+  await settle(page);
+  await pickUp(page, id);
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect(words(page)).toBeEmpty();
   await button(page, 'Listen').click();
   await expect(buttons(page).first()).toHaveText('Stop');
   await expect(words(page)).toBeEmpty();
@@ -517,7 +538,9 @@ const faults = (page: Page) =>
       if (Math.min(left, right, top, bottom) < 4) out.push(`${name}: over the edge`);
       if (el.offsetWidth) {
         const size = (Number.parseFloat(getComputedStyle(el).fontSize) * r.width) / el.offsetWidth;
-        if (size < 9.5) out.push(`${name}: ${size.toFixed(1)} pixels small`);
+        // What there is to read is as large as the words under the print.
+        const read = el.matches('.message-words, .back-choice');
+        if (size < (read ? 14.6 : 9.5)) out.push(`${name}: ${size.toFixed(1)} pixels small`);
         if (!el.matches('input, textarea') && el.scrollWidth > el.clientWidth + 1)
           out.push(`${name}: cut off`);
       }
@@ -529,7 +552,11 @@ const faults = (page: Page) =>
       }
     });
     const writing = back.querySelector('.back-input') as HTMLElement;
-    if (writing.clientHeight < Number.parseFloat(getComputedStyle(writing).lineHeight))
+    if (writing !== document.activeElement && writing.scrollTop > 0)
+      out.push('the words don’t show from the start');
+    // While a trouble is told on a phone's picture in the smallest window, there is no room for both.
+    const told = back.querySelector('.message:not(.message--open) .message-words:not(:empty)');
+    if (!told && writing.clientHeight < Number.parseFloat(getComputedStyle(writing).lineHeight))
       out.push('no room for a line of words');
     return out;
   });
