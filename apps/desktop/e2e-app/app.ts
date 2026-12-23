@@ -31,6 +31,12 @@ export interface HomePC {
   openAgain(): Promise<number | null>;
   /** Closes it, as with the window's own X. */
   close(): Promise<void>;
+  /** Only presses the X. The app may have something to ask first. */
+  pressesX(): void;
+  /** Waits for it to end by itself. */
+  ended(): Promise<void>;
+  /** Ends it at once, as Task Manager does, or a power cut. */
+  endsByForce(): Promise<void>;
 }
 
 const target = process.env.CARGO_TARGET_DIR ?? resolve('target');
@@ -60,6 +66,17 @@ export const test = base.extend<{ pc: HomePC }>({
       await gone;
     };
 
+    /** Until it has gone. By force it doesn't get to say anything first. */
+    const ends = async (...how: string[]) => {
+      const { pid } = app ?? {};
+      if (!app || pid === undefined || app.exitCode !== null) return;
+      const gone = new Promise((done) => app?.once('exit', done));
+      if (how.length) end(pid, ...how);
+      await gone;
+      await inside?.close().catch(() => undefined);
+      inside = undefined;
+    };
+
     const home = join(kept, 'home');
     const answer = join(kept, 'picks.txt');
     const picks = (...paths: string[]) => writeFileSync(answer, paths.join('\n'));
@@ -83,6 +100,11 @@ export const test = base.extend<{ pc: HomePC }>({
         });
       },
       close,
+      pressesX() {
+        if (app?.pid !== undefined) end(app.pid);
+      },
+      ended: () => ends(),
+      endsByForce: () => ends('/F'),
       openAgain: () =>
         new Promise((done, fail) => {
           const second = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
