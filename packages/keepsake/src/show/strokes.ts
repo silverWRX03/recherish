@@ -1,0 +1,397 @@
+/**
+ * A line of plain strokes, laid side by side or on top of each other: chalk, a pencil's, guitar strings.
+ * It can look different from far away, and its strings can shiver behind the runner.
+ */
+import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
+import type { Favorite } from '@recherish/themes';
+import { layer, poly, put, show, style, svg } from './draw.ts';
+import type { Frame, LineBuild, LineSpec, Stage } from './stage.ts';
+import { chalk } from './textures.ts';
+
+/** Points in one piece of the line: each piece is a layer of its own. */
+const PIECE = 72;
+/** Points behind the runner where the strings still shiver. */
+const HUM = 78;
+/**
+ * When the line takes on its look from afar, as parts of the pull-back at the end. The camera goes most
+ * of the way at once; earlier the line is still big, and it would be seen to change its colors.
+ */
+const AFAR = [0.25, 0.8] as const;
+
+type Look = Favorite['line']['strokes'];
+
+interface Stroke {
+  e: SVGPathElement;
+  length: number;
+  /** How far along the piece a point is, in this stroke's own length. */
+  at: (i: number) => number;
+  /** Points left to the shivering strings. */
+  back: number;
+  /** For a broken line: its dashes as far as a point, and all of them. */
+  dash: { upTo: (i: number) => string; whole: string } | null;
+}
+
+/** The rounded end of the line where it is being drawn, one for each solid stroke. */
+interface Cap {
+  e: SVGPathElement;
+  offset: number;
+  r: number;
+}
+
+/** One look of the line on a piece of it, in a layer of its own. */
+interface Coat {
+  g: SVGElement;
+  strokes: Stroke[];
+}
+
+interface Piece {
+  a: number;
+  b: number;
+  near: Coat;
+  /** How it looks from far away, for a line that says so: laid over the other. */
+  afar: Coat | null;
+}
+
+/** A dot, a crossbar or an accent in one look of the line. */
+interface MarkCoat {
+  g: SVGElement;
+  e: { path: SVGPathElement; dash: ((k: number) => string) | null }[];
+}
+
+/** Paint for a stroke, by its color: chalk is a pattern, kept once for each color of it. */
+type Paint = (color: string, texture: 'smooth' | 'chalk') => string;
+const paints = new WeakMap<Stage, Paint>();
+
+/** The line's paints. Called first before anything of the line is built: the patterns lie under it. */
+export function paintsOf(stage: Stage): Paint {
+  const had = paints.get(stage);
+  if (had) return had;
+  const defs = svg('defs', {}, layer(stage.under));
+  const known = new Map<string, string>();
+  const paint: Paint = (color, texture) => {
+    if (texture === 'smooth') return color;
+    const mixed = known.get(color);
+    if (mixed) return mixed;
+    const id = `show-chalk-${known.size}`;
+    const p = svg('pattern', { id, width: 256, height: 256, patternUnits: 'userSpaceOnUse' }, defs);
+    svg('image', { href: chalk(color), width: 256, height: 256 }, p);
+    known.set(color, `url(#${id})`);
+    return `url(#${id})`;
+  };
+  paints.set(stage, paint);
+  return paint;
+}
+
+/** How much of its look from far away is seen, 0 to 1. */
+function farOff(stage: Stage, t: number): number {
+  const back = (part: number) => lerp(stage.revealFrom, stage.revealAt, part);
+  return smoothstep(back(AFAR[0]), back(AFAR[1]), t);
+}
+
+/** Whichever of its two looks is seen: one hides behind the other as soon as it can. */
+function looksSeen<C extends { g: SVGElement }>(near: C, afar: C | null, on: boolean, far: number) {
+  show(near.g, on && !(afar && far >= 1));
+  if (!afar) return on ? [near] : [];
+  show(afar.g, on && far > 0);
+  style(afar.g, 'opacity', far.toFixed(3));
+  if (!on) return [];
+  return far >= 1 ? [afar] : far > 0 ? [near, afar] : [near];
+}
+
+export const strokes: LineBuild = (stage, spec) =>
+  spec.mark ? strokesMark(stage, spec) : strokesLine(stage, spec);
+
+function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: LineSpec) {
+  const w = stage.weight;
+  const { afar, hum } = stage.fav(act).line;
+  const paintOf = paintsOf(stage);
+  const aside = (i: number, off: number): [number, number] => {
+    const p: [number, number] = [
+      course.points[i * 2] as number,
+      course.points[i * 2 + 1] as number,
+    ];
+    if (!off) return p;
+    const h = course.heading(i * course.step);
+    return [p[0] - h.y * off * w, p[1] + h.x * off * w];
+  };
+  const coat = (strokes: Look, a: number, b: number): Coat => {
+    const base = Math.max(0, ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf));
+    const g = stage.ink('show-piece', 2);
+    const out: Stroke[] = [];
+    for (const s of strokes) {
+      const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s.offset));
+      const lens = [0];
+      for (let i = 1; i < pts.length; i++) {
+        const p = pts[i] as [number, number];
+        const q = pts[i - 1] as [number, number];
+        lens.push((lens[i - 1] as number) + Math.hypot(p[0] - q[0], p[1] - q[1]));
+      }
+      const total = lens[lens.length - 1] as number;
+      const see = s.color.length > 7;
+      // A hair further, under the piece that comes next: cut edge to edge, the ground shines through.
+      if (b < to && !s.dash && reachOf(s) <= base) {
+        const [p, q] = [aside(b, s.offset), aside(b + 1, s.offset)];
+        pts.push([lerp(p[0], q[0], 0.25), lerp(p[1], q[1], 0.25)]);
+      }
+      const along = (i: number) => {
+        const f = clamp(i - a, 0, b - a);
+        const n = Math.floor(f);
+        return lerp(lens[n] as number, lens[Math.min(n + 1, b - a)] as number, f - n);
+      };
+      // Dashes are measured along the middle of the line, so strokes side by side keep in step.
+      const upTo = (i: number) =>
+        dashes(
+          s.dash as number[],
+          s.start,
+          ((a - from) * course.step) / w,
+          ((i - from) * course.step) / w,
+          (d) => along(from + (d * w) / course.step),
+        );
+      out.push({
+        e: svg(
+          'path',
+          {
+            d: poly(pts),
+            stroke: paintOf(s.color, s.texture),
+            'stroke-width': s.width * w,
+            'stroke-linecap': 'butt',
+          },
+          g,
+        ),
+        length: total,
+        at: along,
+        dash: s.dash ? { upTo, whole: upTo(b) } : null,
+        back: hum && !see ? HUM : 0,
+      });
+    }
+    return { g: g.ownerSVGElement as SVGElement, strokes: out };
+  };
+
+  const pieces: Piece[] = [];
+  for (let a = from; a < to; a += PIECE) {
+    const b = Math.min(to, a + PIECE);
+    pieces.push({ a, b, near: coat(look, a, b), afar: afar ? coat(afar, a, b) : null });
+  }
+  const capsOf = (strokes: Look): Cap[] =>
+    strokes
+      .filter((s) => s.color.length <= 7 && !s.dash)
+      .map((s) => ({
+        e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
+        offset: s.offset * w,
+        r: (s.width * w) / 2,
+      }));
+  // Strings end in the shivering stretch, and need no rounded end.
+  const caps = hum ? null : { near: capsOf(look), afar: capsOf(afar ?? []) };
+  const strings = hum ? stage.ink() : null;
+  const hums = strings
+    ? look
+        .filter((s) => s.color.length <= 7)
+        .map((s) => ({
+          e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
+          k: s.offset,
+        }))
+    : [];
+
+  return {
+    draw(frame: Frame, i: number) {
+      const far = farOff(stage, frame.t);
+      const waiting = (frame.runner?.s ?? 0) < stage.plan.ready;
+      const [first, last] = [act.from / course.step, act.to / course.step];
+      const head = Math.min(i, last);
+      const span: [number, number] | null =
+        hum && i > first ? [waiting ? first : Math.max(first, head - HUM), head] : null;
+      for (const p of pieces) {
+        const on = i > p.a;
+        const looks = looksSeen(p.near, p.afar, on, far);
+        if (!on) continue;
+        for (const q of looks.flatMap((c) => c.strokes)) {
+          const end = clamp(q.back && span ? Math.min(i, span[0] + 1) : i, p.a, p.b);
+          put(q.e, 'visibility', end > p.a ? 'inherit' : 'hidden');
+          if (q.dash) {
+            put(q.e, 'stroke-dasharray', end >= p.b ? q.dash.whole : q.dash.upTo(end));
+            continue;
+          }
+          put(
+            q.e,
+            'stroke-dasharray',
+            end >= p.b ? 'none' : `${q.at(end).toFixed(1)} ${(q.length + 50).toFixed(0)}`,
+          );
+        }
+      }
+      if (caps) drawCaps(caps, pieces, course, i);
+      for (const p of hums) {
+        put(
+          p.e,
+          'd',
+          span ? humPath(stage, { act: act.act, course, hum }, p.k, span, frame, waiting) : '',
+        );
+      }
+    },
+  };
+}
+
+/** Dots, crossbars and accents: short strokes that are drawn in one go. */
+function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineSpec) {
+  const w = stage.weight;
+  const { afar } = stage.fav(act).line;
+  const paintOf = paintsOf(stage);
+  const { start, curves } = mark as NonNullable<LineSpec['mark']>;
+  const d = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
+  const length = markLength(start, curves);
+  const coat = (strokes: Look): MarkCoat => {
+    const g = stage.ink('show-mark', 2);
+    const e = strokes.map((s) => ({
+      dash: s.dash
+        ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
+        : null,
+      path: svg(
+        'path',
+        {
+          d,
+          pathLength: s.dash ? length / w : 1,
+          stroke: paintOf(s.color, s.texture),
+          'stroke-width': s.width * w,
+          transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
+          'stroke-linecap': s.dash ? 'butt' : undefined,
+        },
+        g,
+      ),
+    }));
+    return { e, g: g.ownerSVGElement as SVGElement };
+  };
+  const near = coat(look);
+  const far = afar ? coat(afar) : null;
+  return {
+    draw(frame: Frame, i: number) {
+      const k = clamp((i - from) / (to - from), 0, 1);
+      const seen = looksSeen(near, far, k > 0, farOff(stage, frame.t));
+      for (const { path, dash } of seen.flatMap((c) => c.e)) {
+        put(path, 'stroke-dasharray', dash ? dash(k) : k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
+      }
+    },
+  };
+}
+
+/** About how long a mark is: straight from the end of one curve to the end of the next. */
+export function markLength(
+  start: readonly [number, number],
+  curves: NonNullable<LineSpec['mark']>['curves'],
+): number {
+  let length = 0;
+  let [x, y] = start;
+  for (const c of curves) {
+    length += Math.hypot(c[4] - x, c[5] - y);
+    x = c[4];
+    y = c[5];
+  }
+  return length;
+}
+
+/**
+ * Pieces are cut square, so they join unseen. The end of what is drawn is rounded by half a disc for
+ * each stroke, facing the way the line is going.
+ */
+function drawCaps(
+  both: { near: Cap[]; afar: Cap[] },
+  pieces: readonly Piece[],
+  course: LineCourse,
+  i: number,
+) {
+  const at = pieces.find((p) => i > p.a && i <= p.b);
+  if (!at) {
+    for (const c of [...both.near, ...both.afar]) c.e.remove();
+    return;
+  }
+  const p = course.at(i * course.step);
+  const h = course.heading(i * course.step);
+  const cap = (caps: readonly Cap[], coat: Coat | null) => {
+    const home = coat?.strokes[0]?.e.parentNode;
+    if (!home) return;
+    caps.forEach((c, n) => {
+      if (home.childNodes[n] !== c.e) home.insertBefore(c.e, home.childNodes[n] ?? null);
+      const x = p.x - h.y * c.offset - h.x * 5;
+      const y = p.y + h.x * c.offset - h.y * 5;
+      const side = (k: number) =>
+        `${(x - h.y * c.r * k).toFixed(1)},${(y + h.x * c.r * k).toFixed(1)}`;
+      put(c.e, 'd', `M${side(-1)}A${c.r},${c.r} 0 0 1 ${side(1)}Z`);
+    });
+  };
+  cap(both.near, at.near);
+  cap(both.afar, at.afar);
+}
+
+/** A string behind the runner, still shivering, between two points of the line. */
+function humPath(
+  stage: Stage,
+  { act, course, hum }: { act: number; course: LineCourse; hum: number },
+  offset: number,
+  [from, to]: [number, number],
+  { t, runner }: { t: number; runner: RunnerState | undefined },
+  waiting: boolean,
+): string {
+  const w = stage.weight;
+  const mine = runner?.act === act;
+  const loud = mine && runner?.moving ? 1 : Math.exp(-Math.min(runner?.sinceRest ?? 9, 9) * 1.5);
+  // The last chord rings on, and the first ones are strummed on the neck.
+  const ended = stage.lastArrival();
+  const ring = t > ended ? Math.exp(-(t - ended) * 0.5) * 1.6 : 0;
+  const strummed = waiting ? smoothstep(0.4, 0.9, t) * 1.35 : 0;
+  const k = offset / 21;
+  const a = Math.floor(from);
+  const b = Math.floor(to);
+  const every = waiting ? 3 : 1;
+  const pts: [number, number][] = [];
+  const add = (i: number) => {
+    const q = clamp((i - from) / Math.max(1, to - from), 0, 1);
+    const swell = Math.sin(Math.PI * q);
+    const shiver =
+      Math.sin(i * 0.33 + k) *
+        Math.sin(t * 46 + k * 1.7) *
+        hum *
+        Math.max(waiting ? 0 : loud, 0) *
+        swell +
+      Math.sin(i * 0.05) * Math.sin(t * 38 + k) * hum * 0.64 * ring * swell +
+      Math.sin(Math.PI * q * 3) * Math.sin(t * 52 + k * 2) * hum * strummed;
+    const p = course.at(i * course.step);
+    const h = course.heading(i * course.step);
+    const off = offset * w + shiver;
+    pts.push([p.x - h.y * off, p.y + h.x * off]);
+  };
+  for (let i = a; i < b; i += every) add(i);
+  add(to);
+  return pts.length > 1 ? poly(pts) : '';
+}
+
+/** How far a stroke's edge is from the middle of the line. */
+const reachOf = (s: { offset: number; width: number }) => Math.abs(s.offset) + s.width / 2;
+
+/**
+ * A broken line's dashes between two places along it, as the lengths an SVG path takes: drawn, left
+ * out, and so on. `at` says how far along the path itself a place is.
+ */
+function dashes(
+  pattern: readonly number[],
+  start: number,
+  from: number,
+  to: number,
+  at: (d: number) => number,
+): string {
+  const period = pattern.reduce((sum, d) => sum + d, 0);
+  const out: string[] = [];
+  let last = 0;
+  let d = start + Math.floor((from - start) / period) * period;
+  while (d < to) {
+    for (let i = 0; i < pattern.length && d < to; i += 2) {
+      const a = Math.max(d, from);
+      const b = Math.min(d + (pattern[i] as number), to);
+      if (b > a) {
+        const [p, q] = [at(a), at(b)];
+        // The first length is always a drawn one, so a line that starts with a gap starts with none.
+        out.push(out.length ? (p - last).toFixed(1) : `0 ${p.toFixed(1)}`, (q - p).toFixed(1));
+        last = q;
+      }
+      d += (pattern[i] as number) + (pattern[i + 1] as number);
+    }
+  }
+  return out.length ? `${out.join(' ')} 99999` : '0 99999';
+}

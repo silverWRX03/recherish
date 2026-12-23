@@ -9,6 +9,7 @@ import {
   printPose,
   STAGE,
 } from './camera.ts';
+import { closing, LEAST_HELD_SEC, onBeat } from './cuts.ts';
 import { type Easing, easingFor } from './easing.ts';
 import {
   actAt,
@@ -83,6 +84,8 @@ type HoldSeg = {
   /** It is turned over for the words on its back, from `turns` seconds into the hold. */
   flip: boolean;
   turns?: number;
+  /** Whether a cut begins it or ends it, instead of a flight. */
+  cut?: { in: boolean; out: boolean };
   chapter: number;
 };
 type MoveSeg = {
@@ -162,6 +165,10 @@ export interface CompileOptions {
   lightAtEveryEnding?: boolean;
   /** The songs it is told to, in order: fitted to the story, with room made for every voice. */
   songs?: readonly SongSheet[];
+  /** Stops that are cut to, not flown to. One that the line has to be drawn to is still flown to. */
+  cuts?: ReadonlySet<string>;
+  /** Seconds from beat to beat: every view and every flight lasts whole beats, so changes fall on them. */
+  beat?: number;
 }
 
 /**
@@ -290,11 +297,15 @@ export function compile(
       stop: s,
       pose: poseFor(s),
       nodeId,
-      hold: Math.max(
-        s.holdSec,
-        i === 0 ? OPENING_SEC : 0,
-        telling?.lasts ?? partLength(nodeId ?? ''),
-        growing,
+      hold: onBeat(
+        Math.max(
+          s.holdSec,
+          i === 0 ? OPENING_SEC : 0,
+          telling?.lasts ?? partLength(nodeId ?? ''),
+          growing,
+          options.cuts && nodeId !== undefined ? LEAST_HELD_SEC : 0,
+        ),
+        options.beat,
       ),
       telling,
       // Whoever reads or listens isn't carried off: the camera drifts no further than in any other hold.
@@ -315,6 +326,12 @@ export function compile(
     const own = track?.rests.get(v.stop.id);
     rest.push(Math.max(own ?? 0, rest[rest.length - 1] ?? 0));
   }
+  /** Whether a view is cut to: only where the line stands still. */
+  const isCut = (i: number) =>
+    i > 0 &&
+    i < views.length &&
+    options.cuts?.has((views[i] as View).stop.id) === true &&
+    (rest[i] as number) <= (rest[i - 1] as number) + 1;
   const flights: FlyPath[] = [];
   for (let i = 1; i < views.length; i++) {
     const rho = track
@@ -356,20 +373,21 @@ export function compile(
     path.length > 1e-6 ? Math.min((DRIFT_SPEED * holdSec) / 4 / path.length, MAX_DRIFT_SHARE) : 0;
   const drifting = (i: number) => (views[i] as View).drifts ?? (views[i] as View).hold;
   const outOf = (i: number): Drift | undefined => {
+    if (isCut(i + 1)) return undefined;
     const path = i < flights.length ? flights[i] : (ending?.path ?? undefined);
     if (!path) return undefined;
     // The opening view holds still for the name to be seen whole, then leans away.
     return { path, share: share(path, drifting(i)) };
   };
   const into = (i: number): Drift | undefined => {
-    if (i === 0) return undefined;
+    if (i === 0 || isCut(i)) return undefined;
     const path = flights[i - 1] as FlyPath;
     return { path, share: share(path, drifting(i)) };
   };
 
   let t = 0;
   views.forEach((v, i) => {
-    if (i > 0) {
+    if (i > 0 && !isCut(i)) {
       const path = flights[i - 1] as FlyPath;
       const leave = outOf(i - 1) as Drift;
       const arrive = into(i) as Drift;
@@ -379,10 +397,13 @@ export function compile(
           ? planLegs(track, rest[i - 1] as number, rest[i] as number)
           : undefined;
       // A journey along the line takes as long as the runner needs; any other, what the stop asks.
-      const dur = Math.max(
-        run ? run.dur : v.stop.transitionSec,
-        (path.length * middle) / MAX_PATH_SPEED,
-        0.1,
+      const dur = onBeat(
+        Math.max(
+          run ? run.dur : v.stop.transitionSec,
+          (path.length * middle) / MAX_PATH_SPEED,
+          0.1,
+        ),
+        options.beat,
       );
       if (run) {
         // Whatever time is left over is spent before setting off.
@@ -422,6 +443,7 @@ export function compile(
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
       flip: v.telling?.turns !== undefined,
       ...(v.telling?.turns ? { turns: v.telling.turns } : {}),
+      ...(isCut(i) || isCut(i + 1) ? { cut: { in: isCut(i), out: isCut(i + 1) } } : {}),
       chapter: chapters[i] as number,
     });
     t += v.hold;
@@ -431,7 +453,10 @@ export function compile(
   if (ending) {
     const leave = outOf(views.length - 1) as Drift;
     const middle = Math.max(1 - leave.share, 1e-6);
-    const dur = Math.max(endingSec, (ending.path.length * middle) / MAX_PATH_SPEED);
+    const dur = onBeat(
+      Math.max(endingSec, (ending.path.length * middle) / MAX_PATH_SPEED),
+      options.beat,
+    );
     segments.push({
       kind: 'ending',
       start: t,
@@ -454,7 +479,7 @@ export function compile(
 
   // Each movie plays through its hold: the whole hold when the part fills it, else in its middle, or
   // first of all when there is something on its back. It is shown from the flight towards it to the
-  // flight away, so it is ready when the camera lands.
+  // flight away, so it is ready when the camera lands; with a cut, all through the hold before it.
   const movies: MovieWindow[] = [];
   const messages: MessageWindow[] = [];
   segments.forEach((seg, k) => {
@@ -609,6 +634,9 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     } else if (local > 0.5 && seg.leave) {
       const q = (local - 0.5) / 0.5;
       camera = seg.leave.path.at(seg.leave.share * q * q);
+    }
+    if (seg.cut) {
+      camera = { ...camera, zoom: camera.zoom * closing(seg.cut, t - seg.start, seg.dur) };
     }
     return {
       t,

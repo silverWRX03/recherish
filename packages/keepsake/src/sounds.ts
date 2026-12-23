@@ -32,7 +32,13 @@ const PATIENCE = { message: 10, song: 1.5 } as const;
 /** Less than this out of place, a sound is left alone, in seconds. */
 const NEAR = 0.06;
 /** So far out of place, a song is put right wherever it is: something has held it up. */
-const FAR = 1;
+const FAR = 0.5;
+/** But not again within this many seconds: on a PC that can't keep up it would come and go all the time. */
+const LEFT_ALONE_SEC = 10;
+/** A song that begins this late is still let be, as its first note matters more. */
+const LATE = 0.25;
+/** So often its place is looked for before a song is heard. */
+const TRIES = 3;
 /** As loud as this against its fullest, a song is quiet enough to be put right unheard. */
 const QUIET = 0.3;
 
@@ -47,8 +53,14 @@ interface Speaker {
   begun: boolean;
   /** It has played to its end. */
   done: boolean;
-  /** It can be heard by now: until then nothing is lost by putting it right. */
+  /** It is on its way and in its place. Until then a song is silent, and nothing is lost by putting it right. */
   there: boolean;
+  /** Where it was last asked to play from, how often since it was silent, and how much later than asked it came. */
+  from: number;
+  tries: number;
+  lag: number;
+  /** Where it was when it was put right although it could be heard. */
+  righted: number;
   /** The story has leapt, so this one belongs somewhere else in its file. */
   astray: boolean;
   /** On its way to its place: going quiet first, then finding it. */
@@ -243,6 +255,10 @@ export class Sounds {
       begun: false,
       done: false,
       there: false,
+      from: h.from,
+      tries: 0,
+      lag: 0,
+      righted: Number.NEGATIVE_INFINITY,
       astray: at > h.start + 0.3 && !this.passed.has(key),
       moving: 'no',
       tried: false,
@@ -272,6 +288,7 @@ export class Sounds {
     const at = this.timeFor(s, m);
     if (leapt) {
       s.done = false;
+      s.righted = Number.NEGATIVE_INFINITY;
       s.astray = s.begun || at > h.start + 0.3;
     } else if (s.begun && el.ended) s.done = true;
     const due = at >= h.start && (at < h.end || unfinished(s));
@@ -293,7 +310,7 @@ export class Sounds {
       el.currentTime = h.from;
     }
 
-    const heard = plays && !el.paused && s.moving === 'no';
+    const heard = plays && !el.paused && s.moving === 'no' && (voice || s.there);
     const fade = voice ? FADE.voice : m.clock === 'waits' ? FADE.wait : FADE.stop;
     s.share = toward(s.share, heard ? 1 : 0, gap / fade);
     if (!plays && s.share === 0) {
@@ -322,11 +339,14 @@ export class Sounds {
         s.moving = 'finding';
         return;
       }
-      s.there = true;
     }
     s.moving = 'no';
     s.astray = false;
-    s.share = fresh ? 1 : 0;
+    s.there = isVoice(h);
+    s.from = el.currentTime;
+    // The first note of a song is as loud as the rest, once it is there.
+    s.tries = fresh ? 0 : 1;
+    s.share = fresh && isVoice(h) ? 1 : 0;
     s.begun = true;
     this.play(s);
   }
@@ -346,8 +366,8 @@ export class Sounds {
     }
     if (s.moving === 'down') {
       if (s.share > 0) return;
-      el.currentTime = want;
-      s.moving = 'finding';
+      s.tries = 0;
+      this.find(s, want);
       return;
     }
     const off = Math.abs(el.currentTime - want);
@@ -358,17 +378,34 @@ export class Sounds {
       return;
     }
     if (!s.there) {
-      // It was late, and nothing of it has been heard yet.
-      s.there = el.readyState >= 3;
-      if (!s.there) s.share = 0;
-      else if (off > 2 * NEAR) s.moving = 'down';
+      if (el.readyState < 3 || el.currentTime <= s.from + 0.01) return;
+      const first = s.tries === 0;
+      if (off > (first ? LATE : 2 * NEAR) && s.tries < TRIES) {
+        // It takes about as long to come every time, so it is sent ahead by that much.
+        s.lag = Math.min(FAR, Math.max(0, s.lag + want - el.currentTime));
+        this.find(s, want + s.lag);
+        return;
+      }
+      s.there = true;
+      if (first) s.share = 1;
       return;
     }
-    if (off > FAR || (astray && off > 2 * NEAR) || (quiet && !s.tried && off > NEAR)) {
+    const held = off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
+    if (held) s.righted = want;
+    if (held || (astray && off > 2 * NEAR) || (quiet && !s.tried && off > NEAR)) {
       s.moving = 'down';
       s.tried = true;
     }
     if (!quiet) s.tried = false;
+  }
+
+  /** Sends a silent song to a place in its file. */
+  private find(s: Speaker, to: number) {
+    s.el.currentTime = to;
+    s.from = to;
+    s.tries++;
+    s.there = false;
+    s.moving = 'finding';
   }
 
   /** An evening is hundreds of sounds: each gives its file and its memory back at once. */

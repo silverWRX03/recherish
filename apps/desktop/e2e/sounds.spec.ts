@@ -119,14 +119,17 @@ test('the last note rings on over the last picture, and then nothing is left', a
   const last = sounds.at(-1) as Heard;
   expect(last.end).toBeGreaterThan(duration + 1);
   const song = page.locator(`audio[data-sound="${last.id}"]`);
-  const is = () => song.evaluate((e: HTMLAudioElement) => [e.currentTime, e.volume, e.paused]);
+  await listen(page);
   await playFrom(page, duration - 3);
   await expect.poll(() => clock(page)).toBeCloseTo(duration, 2);
-  const [at, loud, paused] = await is();
-  expect(paused).toBe(false);
-  expect(loud).toBeGreaterThan(0.1);
-  // Its last note fell with the last picture.
-  expect(Math.abs((at as number) - (last.from + duration - last.start))).toBeLessThan(0.5);
+  // Its last note falls with the last picture. That is looked at in the page itself, at that very picture.
+  const ears = await heardSoFar(page);
+  const ear = ears.find((e) => e.t >= duration - 0.01);
+  const heard = ear?.sounds.find((s) => s.id === last.id);
+  if (!heard) throw new Error('nothing was heard at the end');
+  expect(heard.paused).toBe(false);
+  expect(heard.volume).toBeGreaterThan(0.1);
+  expect(Math.abs(heard.time - (last.from + duration - last.start))).toBeLessThan(0.5);
   await expect(song).toHaveCount(0, { timeout: 10_000 });
 });
 

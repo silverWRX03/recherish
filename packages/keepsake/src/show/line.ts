@@ -1,0 +1,207 @@
+/**
+ * The line: each stretch of it in its own material, what springs up beside it, and the dots and
+ * crossbars of the name.
+ */
+import { clamp, hopsIn, layLine, rng } from '@recherish/engine';
+import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
+import { overshoot, put } from './draw.ts';
+import { MATERIALS } from './looks.ts';
+import { drawPicture } from './runner.ts';
+import {
+  type Drawn,
+  type LineDrawn,
+  type LineSpec,
+  type MarkSpec,
+  markDrawn,
+  type Placed,
+  type Stage,
+} from './stage.ts';
+import { markLength, paintsOf } from './strokes.ts';
+
+/** The last stretch, flown over by a runner that is thrown at the finish. */
+export const THROWN = 1500;
+
+interface Bead {
+  e: SVGGElement;
+  i: number;
+  base: string;
+  size: number;
+}
+
+export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
+  const { plan, stretches } = stage;
+  const { course } = stage.track;
+  paintsOf(stage);
+  const last = course.points.length / 2 - 1;
+  const lines: LineDrawn[] = [];
+  const beads: Bead[] = [];
+
+  /** The sheet's strokes in a part's own color, when parts have one. */
+  const inColor = (act: Stretch) => {
+    const { strokes, parts } = stage.fav(act).line;
+    const color = parts?.[act.part % parts.length];
+    const first = strokes[0] as (typeof strokes)[number];
+    return {
+      strokes: color ? [{ ...first, color }, ...strokes.slice(1)] : strokes,
+      color: color ?? first.color,
+    };
+  };
+
+  // Dots, crossbars and accents, in the hand of whoever was drawing there.
+  const marks = plan.marks.map((mark): MarkSpec => {
+    const end = mark.curves[mark.curves.length - 1];
+    const middle = (mark.start[0] + (end?.[4] ?? mark.start[0])) / 2;
+    const found = stretches.findIndex((a) => a.right === null || middle < a.right);
+    const index = Math.max(found, 0);
+    const act = stretches[index] as Stretch;
+    const short = layLine([...mark.start], mark.curves);
+    return {
+      act,
+      index,
+      course: short,
+      from: 0,
+      to: Math.max(1, short.points.length / 2 - 1),
+      ...inColor(act),
+      mark,
+      at: mark.at,
+      length: markLength(mark.start, mark.curves),
+    };
+  });
+
+  plan.acts.forEach((act, i) => {
+    const fav = stage.fav(act);
+    const material = MATERIALS[fav.line.material];
+    const runs = stretches.flatMap((own, index): LineSpec[] => {
+      if (own.act !== i) return [];
+      const from = Math.round(own.from / course.step);
+      const to = Math.min(last, Math.round(own.to / course.step));
+      return [{ act: own, index, course, from, to, ...inColor(own) }];
+    });
+    if (typeof material === 'function') lines.push(...runs.map((run) => material(stage, run)));
+    else lines.push(material.whole(stage, { runs, marks: marks.filter((m) => m.act.act === i) }));
+    if (fav.line.beads?.at === 'leaps') buildLeaps(stage, fav, i, placed, beads);
+    else if (fav.line.beads) {
+      const from = Math.round(act.from / course.step);
+      const to = Math.min(last, Math.round(act.to / course.step));
+      buildBeads(stage, fav, from, to, placed, beads);
+    }
+  });
+
+  const short = marks.flatMap((spec) => {
+    const material = MATERIALS[stage.fav(spec.act).line.material];
+    return typeof material === 'function' ? [{ spec, drawn: material(stage, spec) }] : [];
+  });
+
+  // A line can stop short of the finish, as a diving board stops short of the water.
+  const stops = course.length - stage.gap;
+  return {
+    draw(frame) {
+      const s = frame.runner?.s ?? 0;
+      const i = Math.min(Math.max(s, plan.ready), stops) / course.step;
+      for (const l of lines) l.draw(frame, i);
+      for (const { spec, drawn } of short) drawn.draw(frame, markDrawn(spec, s) * spec.to);
+      for (const b of beads) {
+        const k = clamp((s / course.step - b.i) / 22, 0, 1);
+        const size = b.size * (k > 0 ? overshoot(k) : 0);
+        put(b.e, 'transform', `${b.base} scale(${size.toFixed(4)})`);
+      }
+    },
+    dispose() {
+      for (const l of [...lines, ...short.map((m) => m.drawn)]) l.dispose?.();
+    },
+  };
+}
+
+/** Little drawings that spring up beside the line as the runner goes by, clear of everything. */
+function buildBeads(
+  stage: Stage,
+  fav: Favorite,
+  from: number,
+  to: number,
+  placed: readonly Placed[],
+  out: Bead[],
+): void {
+  const beads = fav.line.beads as NonNullable<Favorite['line']['beads']>;
+  const { course } = stage.track;
+  const count = course.points.length / 2;
+  const w = stage.weight;
+  const picture = fav.pictures[beads.picture] as FavoritePicture;
+  const every = Math.max(8, Math.round((beads.every * w) / course.step));
+  const first = Math.max(from, Math.round(stage.plan.ready / course.step) + 20);
+  const r = rng(0xbead, `beads:${from}`);
+  // Big ones stand further from the next stretch of the line, or they would hide it.
+  const clearOf = Math.max(110, beads.size * 0.73);
+  for (let i = first + every; i < to - 40; i += every) {
+    const p = course.at(i * course.step);
+    const h = course.heading(i * course.step);
+    const side = r.next() > 0.5 ? 1 : -1;
+    const off = beads.off * w * (0.82 + r.next() * 0.4) * side;
+    const x = p.x - h.y * off;
+    const y = p.y + h.x * off;
+    const tilt = (r.next() - 0.5) * 34;
+    const size = beads.size * w * (0.8 + r.next() * 0.45);
+    if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + size * 0.4)) continue;
+    let clash = false;
+    for (let j = 0; j < count && !clash; j += 4) {
+      if (Math.abs(j - i) < 26) continue;
+      const dx = (course.points[j * 2] as number) - x;
+      const dy = (course.points[j * 2 + 1] as number) - y;
+      clash = dx * dx + dy * dy < (clearOf * w) ** 2;
+    }
+    if (clash) continue;
+    const g = stage.ink();
+    drawPicture(g, picture, `bead${out.length}`);
+    out.push({
+      e: g,
+      i,
+      base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
+      size: size / Math.max(picture.box[2], picture.box[3]),
+    });
+  }
+}
+
+/** What it leaps over: across the line under each leap, wherever nothing else is in the way. */
+function buildLeaps(
+  stage: Stage,
+  fav: Favorite,
+  act: number,
+  placed: readonly Placed[],
+  out: Bead[],
+): void {
+  const beads = fav.line.beads as NonNullable<Favorite['line']['beads']>;
+  const { course, acts } = stage.track;
+  const count = course.points.length / 2;
+  const { feel } = acts[act] as (typeof acts)[number];
+  const picture = fav.pictures[beads.picture] as FavoritePicture;
+  const size = beads.size * stage.weight;
+  const last = act === acts.length - 1 && fav.finish.thrown ? THROWN * stage.weight : 0;
+  for (const leg of stage.legs) {
+    const way = Math.min(leg.to, course.length - last) - leg.from;
+    if (leg.act !== act || way <= 0) continue;
+    const hops = hopsIn(feel, way);
+    for (let k = 0; k < hops; k++) {
+      const s = leg.from + ((k + 0.5) * way) / hops;
+      const p = course.at(s);
+      const h = course.heading(s);
+      if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
+      let clash = false;
+      for (let j = 0; j < count && !clash; j += 4) {
+        if (Math.abs(j * course.step - s) < size * 1.6) continue;
+        const dx = (course.points[j * 2] as number) - p.x;
+        const dy = (course.points[j * 2 + 1] as number) - p.y;
+        clash = dx * dx + dy * dy < (size * 0.5 + 60 * stage.weight) ** 2;
+      }
+      if (clash) continue;
+      const g = stage.ink();
+      drawPicture(g, picture, `bead${out.length}`);
+      const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
+      out.push({
+        e: g,
+        // There well before the runner is.
+        i: Math.max(0, (s - 620 * stage.weight) / course.step),
+        base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
+        size: size / Math.max(picture.box[2], picture.box[3]),
+      });
+    }
+  }
+}

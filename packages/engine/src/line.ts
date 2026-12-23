@@ -154,6 +154,8 @@ export interface LineTrack {
   rests: ReadonlyMap<string, number>;
   /** World units across the picture while the camera goes with the runner. */
   follow: number;
+  /** From this far along, the camera lets the runner go: it is already pulling back to see it all. */
+  alone?: number;
 }
 
 /** The runner going from one resting place to the next, or to where another takes over. */
@@ -299,7 +301,7 @@ export function withRunner(
   stage: Size,
 ): Pose {
   const w = smoothstep(0, 1.35, since) * (1 - smoothstep(0.1, 1.9, 1.9 - left));
-  if (w <= 0) return plain;
+  if (w <= 0 || runner.s >= (track.alone ?? Number.POSITIVE_INFINITY)) return plain;
   const { course } = track;
   const feel = (track.acts[runner.act] as LineAct).feel;
   const ahead = track.follow * 0.03;
