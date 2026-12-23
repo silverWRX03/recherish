@@ -189,3 +189,22 @@ test('photos that come in while a note is being written leave the writer in peac
   const kept = (await saved(page)).nodes.find((n) => n.id === id);
   expect(kept?.back?.note).toBe('We drove all night to get there.');
 });
+
+test('what is said never lies over the buttons of the photo in the hand', async ({ page }) => {
+  await openStandInBox(page, 12);
+  const id = (await saved(page)).nodes.find((n) => n.kind === 'photo')?.id as string;
+  await pickUp(page, id);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'First steps.avi',
+      mimeType: 'video/x-msvideo',
+      buffer: Buffer.from('not a movie anyone can open'),
+    });
+  await expect(page.locator('.gentle')).toHaveText('Some movies couldn’t be opened.');
+  const [line, tools] = [page.locator('.gentle'), page.locator('.print-tools')];
+  const [a, b] = [await line.boundingBox(), await tools.boundingBox()];
+  if (!a || !b) throw new Error('One of them is not there.');
+  expect(a.y + a.height < b.y || a.y > b.y + b.height).toBe(true);
+});
