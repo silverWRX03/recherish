@@ -170,7 +170,7 @@ export function yearSpan(project: Project): [string, string] | undefined {
 }
 
 /** The days of the photos in the story: one left out has no say in its years. */
-function daysShown(project: Project): string[] {
+export function daysShown(project: Project): string[] {
   const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
   return project.assets
     .filter((a) => shown.has(a.id))
