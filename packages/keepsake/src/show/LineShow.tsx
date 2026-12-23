@@ -1,10 +1,12 @@
 import {
   fromPicture,
+  growingOn,
   lensFor,
   type Placement,
   placements as placeAll,
   STAGE,
   seekTo,
+  smoothstep,
   toPicture,
 } from '@recherish/engine';
 import type { Node } from '@recherish/schema';
@@ -12,11 +14,12 @@ import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
 import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
+import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
-import { stopMoments } from './stage.ts';
+import { pulledBack, stopMoments, stretchAt } from './stage.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -77,9 +80,10 @@ export function LineShow({
     return () => watch.disconnect();
   }, []);
 
+  const { arrives, leaves } = useMemo(() => stopMoments(keepsake, timeline), [keepsake, timeline]);
+
   const shown = useMemo((): Shown[] => {
     const places = placeAll(keepsake.project);
-    const { arrives } = stopMoments(keepsake, timeline);
     const lands = new Map(plan.lands);
     const feet = new Map(plan.feet);
     return keepsake.project.nodes.flatMap((node, i): Shown[] => {
@@ -119,7 +123,7 @@ export function LineShow({
         },
       ];
     });
-  }, [keepsake, timeline, plan]);
+  }, [keepsake, arrives, plan]);
 
   useLayoutEffect(() => {
     const made = new Scene(
@@ -151,7 +155,14 @@ export function LineShow({
   const zoom = camera.zoom * fit;
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
-  const ground = plan.favorites[frame.runner?.act ?? 0]?.ground;
+  const act = frame.runner?.act ?? 0;
+  const ground = plan.favorites[act]?.ground;
+  /** The ground's light color at a place: a part's own, when parts have them. */
+  const colorAt = (x: number): string | undefined => {
+    const own = plan.stretches && stretchAt(plan.stretches, x);
+    const lies = own ? plan.favorites[own.favorite]?.ground : ground;
+    return lies && groundColors(lies, own?.part ?? act)[0];
+  };
 
   // What the window can see of the world, and a little more.
   const hw = size.width / 2;
@@ -183,6 +194,19 @@ export function LineShow({
     undefined,
   );
   const held = shown.find((q) => q.node.id === heldId);
+  const shade = colorAt(held?.place.x ?? camera.x);
+
+  // Behind an endless ground lies its own color, by day and at dusk.
+  const day = ground && ENDLESS.has(ground.surface) ? colorAt(camera.x) : undefined;
+  const reveal = pulledBack(
+    t,
+    leaves.get(plan.endStop) ?? timeline.duration,
+    arrives.get(plan.revealStop) ?? timeline.duration,
+  );
+  const behind =
+    day && ground?.dusk && reveal > 0
+      ? `color-mix(in srgb, ${ground.dusk.colors[0]} ${(reveal * 100).toFixed(1)}%, ${day})`
+      : day;
 
   useLayoutEffect(() => {
     scene.current?.draw({
@@ -208,6 +232,10 @@ export function LineShow({
   const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
   const coming =
     next?.kind === 'hold' && next.start - t < AHEAD_SEC && next.nodeId ? next.nodeId : undefined;
+  // And the birthdays: once the first lies there, the next is a second away.
+  const { growing } = timeline;
+  const growingSoon =
+    growing !== undefined && t > growing.when.start - AHEAD_SEC * 2 && t < growing.when.end;
 
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
@@ -233,7 +261,7 @@ export function LineShow({
       data-zoom={zoom.toFixed(4)}
       style={{
         perspective: `${seen.distance}px`,
-        backgroundColor: ground && ENDLESS.has(ground.surface) ? ground.colors[0] : undefined,
+        backgroundColor: behind,
       }}
     >
       <div
@@ -249,7 +277,7 @@ export function LineShow({
               className="show-dim"
               style={{
                 opacity: resting,
-                background: ground && shadeOver(ground),
+                background: shade && shadeOver(shade),
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />
@@ -261,21 +289,28 @@ export function LineShow({
               place.x - q.reach < view.maxX &&
               place.y + q.reach > view.minY &&
               place.y - q.reach < view.maxY;
-            if (t < q.land - AHEAD_SEC || (!inView && node.id !== coming)) return null;
+            const state = frame.nodes[node.id];
+            const moved = state?.moved;
+            const soon = node.id === coming || (moved !== undefined && growingSoon);
+            if (t < q.land - AHEAD_SEC || (!inView && !soon)) return null;
+            // One of the birthdays, with none of them on their way: only then and now are left to see.
+            if (moved && !growingSoon && moved.shown <= 0) return null;
             const near = toPicture(camera, zoom, seen, place.x, place.y).scale;
             const long = Math.max(place.base.width, place.base.height) * place.scale;
             const onScreen = long * zoom * near * dpr;
-            const wanted =
-              node.id === coming ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
-            const state = frame.nodes[node.id];
+            const wanted = soon ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
-            const landing = comeDown(q, k);
+            const landing = moved ? { ...moved, opacity: moved.shown } : comeDown(q, k);
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
             const smaller = builtSmaller(place.scale * zoom * near, 0.5);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
             const lift = state?.lift ?? 0;
+            // Where only the name is seen at last, the photos are gone before the picture's edge cuts one.
+            const lit = plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1;
+            if (lit <= 0) return null;
+            const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const movie = movieOf(node);
             return (
               <ShownPrint
@@ -283,8 +318,8 @@ export function LineShow({
                 q={q}
                 paper={fav.prints}
                 transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
-                opacity={landing.opacity}
-                raised={lift > 0.01}
+                opacity={landing.opacity * lit}
+                raised={lift > 0.01 || piled}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}
                 lift={Math.max(lift, landing.lift)}

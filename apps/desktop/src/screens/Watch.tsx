@@ -1,4 +1,4 @@
-import type { MovieWindow } from '@recherish/engine';
+import type { GrowingUp, MovieWindow } from '@recherish/engine';
 import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
@@ -15,6 +15,8 @@ declare global {
     /** Development only: lets browser tests hold Watch at an exact moment. */
     __recherishWatch?: {
       duration: number;
+      /** When somebody grows up in seconds. */
+      growing: GrowingUp | null;
       seek: (t: number) => void;
       /** The look being played. */
       look: string;
@@ -120,6 +122,7 @@ export function Watch({
       ),
       chapterTimes: [...timeline.chapterTimes],
       movies: [...timeline.movies],
+      growing: timeline.growing?.when ?? null,
       seek: (t) => seek.current(t),
       play: () => playOn.current(),
       hurry: (times) => hurry.current(times),

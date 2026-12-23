@@ -208,7 +208,8 @@ const Stroke = z.strictObject({
 });
 
 const Shades = z.array(Color).min(1).max(12);
-const Words = z.array(z.string().min(1).max(40)).min(1).max(3);
+const Word = z.string().min(1).max(40);
+const Words = z.array(Word).min(1).max(3);
 
 export const FavoriteFile = z
   .strictObject({
@@ -422,8 +423,8 @@ export const FavoriteFile = z
       kind: z.enum(['words', 'numbers', 'names', 'unfolds']).default('words'),
       /** {Years} is how many years the story spans, in words. */
       words: Words,
-      /** When nobody knows how many. */
-      plain: Words,
+      /** When nobody knows how many. Or none at all: then it opens without words. */
+      plain: z.array(Word).max(3),
       /** A big picture the line comes out of; its own (0, 0) is where the line leaves it, going up. */
       picture: Name.optional(),
       /** Which way the line leaves, in degrees; 0 is right, -90 is up. */

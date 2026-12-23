@@ -126,6 +126,11 @@ you choose by hand stays when the look changes. *All proposed:*
 - **Then and now:** at the end the first and the last lie side by side.
 - First days of school and marks on the doorframe aren't found: we'd have to guess what is in a picture.
 
+*Built 2026-12-23,* but for the beat, which comes with the music. Chosen while building it: the pile has a place of its
+own on the canvas, so the photos also stay where they belong in their years, and in the last view then and now still lie
+there side by side. It takes at most twenty birthdays, spread over the years when there are more. In the looks that
+write an age under a photo, the ages count up. Eighteen birthdays take 26 seconds with then and now, not twenty.
+
 ### 3f On the beat (stretch)
 
 *You'd see:* in Celebration the camera arrives when the music does, and the ball bounces in time.

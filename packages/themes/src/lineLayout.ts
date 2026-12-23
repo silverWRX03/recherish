@@ -29,7 +29,9 @@ import { ageUnder } from './ages.ts';
 import { classYear } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
+import { GROWING, GROWN, type Growing, growingUpIn } from './growing.ts';
 import type { Keepsake } from './layout.ts';
+import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
@@ -105,6 +107,10 @@ export interface LinePlan {
   marks: { start: readonly [number, number]; curves: Cubic[]; at: number }[];
   /** How big the writing is: 1 is a small letter 980 high. */
   scale: number;
+  /** How many people it is for, when the line is threads. */
+  threads?: 1 | 2;
+  /** Where threads that came from apart have met, along the line, and how far apart they set out. */
+  meets?: { s: number; apart: number };
   /** How much of the line is there before anything moves. */
   ready: number;
   /** Where along the line the runner waits at the start. */
@@ -144,6 +150,8 @@ export interface LinePlan {
   /** The last stop before everything is seen, and the one where it is. */
   endStop: string;
   revealStop: string;
+  /** The last view is of the name only: the photos round it would be cut off, so they go out with the light. */
+  nameOnly?: true;
   /** A quiet look: no crowd, no confetti. */
   quiet: boolean;
 }
@@ -190,6 +198,8 @@ function runs(text: string, face: keyof typeof ADVANCE | number): number {
   }
   return wide;
 }
+
+const runsIn = (face: keyof typeof ADVANCE) => (text: string) => runs(text, face);
 
 /** Words as large as they fit in `room`, on more than one line (up to `most`) if that makes them larger. */
 function lettered(
@@ -239,6 +249,8 @@ export function lineLayout(
   theme: Theme,
   parts: readonly Part[],
   favoriteFor: (chapter: Chapter) => Favorite | undefined,
+  /** The box as it is, with the birthdays that the story may show no other time. */
+  box: Project = story,
 ): Keepsake | null {
   const told = parts.filter((p) => p.prints.length > 0);
   if (!told.length) return null;
@@ -271,7 +283,7 @@ export function lineLayout(
   }
   // Lay the sets out again as the chosen size had them.
   if (best) best = place(story, theme, sets, favs, best.scale);
-  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes);
+  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes, box);
 }
 
 // ---- One part of the life, laid out by itself ------------------------------------------------------
@@ -745,6 +757,7 @@ interface Placed {
   marks: LinePlan['marks'];
   ready: number;
   home: number;
+  meets?: Meeting['meets'];
   leaves: { x: number; y: number; deg: number };
   acts: ActPlan[];
   /** The favorite that draws each act. */
@@ -765,8 +778,8 @@ interface Placed {
   wordEnd: number;
   /** Where along the line the name begins. */
   wordFrom: number;
-  /** For a name that ends the story standing by itself: what is written close under it, and its view. */
-  alone: { captions: Caption[]; view: Bounds } | undefined;
+  /** For a name that ends the story standing by itself: the words close under it, and how far it reaches. */
+  alone: { captions: Caption[]; name: Bounds; all: Bounds } | undefined;
 }
 
 /** Words close under the name, by their middle. */
@@ -805,16 +818,29 @@ function place(
     ? firstFav.pictures[firstFav.opening.picture]
     : undefined;
   const heading = firstFav.opening.heading;
+  // Threads come from outside the picture instead, with the first words between them.
+  const way =
+    firstFav.line.material === 'strands' && !picture
+      ? meeting(word, {
+          threads: threadsFor(story),
+          meets: firstFav.line.meets ?? { at: 0.8, apart: 0 },
+          lines: openingWords(story, firstFav),
+          runs: runsIn(firstFav.titles.face),
+          scale,
+        })
+      : undefined;
   const leaves = picture
     ? { x: -1600, y: -1550 * scale, deg: heading }
-    : { x: -2430, y: -760 * scale, deg: heading };
+    : { x: way ? way.left - 420 : -2430, y: -760 * scale, deg: heading };
   const a = (heading * Math.PI) / 180;
-  const ready = firstFav.opening.ready;
-  const start: [number, number] = [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
-  const lead = splineThrough([
-    { x: leaves.x, y: leaves.y, ...(picture ? { dir: heading } : {}) },
-    { x: word.start[0], y: word.start[1], dir: word.startDir },
-  ]);
+  const ready = way ? 0 : firstFav.opening.ready;
+  const start = way?.start ?? [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
+  const lead =
+    way?.lead ??
+    splineThrough([
+      { x: leaves.x, y: leaves.y, ...(picture ? { dir: heading } : {}) },
+      { x: word.start[0], y: word.start[1], dir: word.startDir },
+    ]);
   const before: Cubic[] = [...(ready > 0 ? [straight(start, [leaves.x, leaves.y])] : []), ...lead];
 
   // Sharing the letters out: each run of parts with the same favorite gets a few in a row, or each part
@@ -897,16 +923,17 @@ function place(
     ground.points.push([m.start[0], m.start[1]]);
     for (const c of m.curves) ground.points.push([c[4], c[5]]);
   }
+  if (way) ground.points.push(...way.points);
   // The way out to the finish is kept free, and so is the opening picture.
   const out = word.curves[word.curves.length - 1] as Cubic;
   const high = Math.min(out[5], END_Y * scale) - 170 * scale;
   const low = Math.max(out[5], END_Y * scale) + (word.endDir > 8 ? 330 : 190) * scale;
   const free = endsFree(favs[favs.length - 1] as Favorite);
-  const way = free ? FREE_END.x * scale + 300 : 8000;
+  const kept = free ? FREE_END.x * scale + 300 : 8000;
   ground.boxes.push({
-    x: right + 120 + way / 2,
+    x: right + 120 + kept / 2,
     y: (high + low) / 2,
-    w: way,
+    w: kept,
     h: low - high,
     deg: 0,
   });
@@ -923,7 +950,10 @@ function place(
     );
   }
 
-  const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
+  // Words between threads are gone when the photos come, and lie outside the last view.
+  const opened = way
+    ? { ...way, boxes: [], number: undefined }
+    : openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(...opened.boxes);
   const alone =
     theme.motion.ending === 'lights-down' && own
@@ -1016,7 +1046,8 @@ function place(
     course: rough,
     marks: word.marks.map((m) => ({ start: m.start, curves: m.curves, at: endOf(m.after) })),
     ready,
-    home: ready * 0.2,
+    home: way?.home ?? ready * 0.2,
+    ...(way && way.meets.apart > 0 ? { meets: way.meets } : {}),
     leaves,
     acts,
     drawnBy,
@@ -1037,10 +1068,12 @@ function place(
 
 /** How much of the last picture the name fills when it stands by itself, across or from top to bottom. */
 const ALONE = { across: 0.7, high: 0.6 };
+/** The camera steps back this far at most to have the photos in the last picture with it. */
+const STEP_BACK = 0.62;
 
 /**
- * The name standing by itself at the end, whatever lies round it: the view it fills, and what is written
- * close under its right side, where the last letters leave room. `ground` has the name on it as points.
+ * The name standing by itself at the end, whatever lies round it, and what is written close under its
+ * right side, where the last letters leave room. `ground` has the name on it as points.
  */
 function byItself(
   story: Project,
@@ -1048,7 +1081,7 @@ function byItself(
   whole: boolean,
   ground: Ground,
   at: { from: number; to: number; scale: number },
-): { captions: Caption[]; view: Bounds; boxes: Box[] } {
+): { captions: Caption[]; name: Bounds; all: Bounds; boxes: Box[] } {
   const edge = clearOf([fav]) * at.scale;
   const points = ground.points.filter(([x]) => x >= at.from - edge * 4 && x <= at.to);
   const ys = points.map((p) => p[1]);
@@ -1079,25 +1112,46 @@ function byItself(
     const top = captions.length ? all.maxY : Math.max(...over, 0) + edge;
     const y = top + size * 0.75;
     captions.push({ id, text, x, y, size });
-    boxes.push({ x, y, w, h: size * 1.1, deg: 0 });
+    // With air round it: no photo comes close.
+    boxes.push({ x, y, w: w + size * 2.4, h: size * 2.2, deg: 0 });
     const mine = { minX: x - w / 2, maxX: x + w / 2, minY: top, maxY: y + size * 0.6 };
     all = unionBounds([all, mine]) as Bounds;
   }
-  const across = Math.max(
-    wide,
-    (all.maxX - all.minX) / 0.9,
-    ((all.maxY - all.minY) / 0.88) * (STAGE.width / STAGE.height),
-  );
-  const high = (across * STAGE.height) / STAGE.width;
-  const x = (all.minX + all.maxX) / 2;
-  const y = (all.minY + all.maxY) / 2;
-  const view = {
-    minX: x - across / 2,
-    maxX: x + across / 2,
-    minY: y - high / 2,
-    maxY: y + high / 2,
+  return { captions, name: box, all, boxes };
+}
+
+/**
+ * The view of a name by itself, with all that goes with it, such as the words under it. The photos round it
+ * are in the picture too, all of them and whole, or none of them is: `nameOnly`.
+ */
+function aloneView(
+  name: Bounds,
+  all: Bounds,
+  photos: readonly [number, number][],
+  lean: Lean,
+): { pose: Pose; nameOnly: boolean } {
+  const points = (b: Bounds): [number, number][] => [
+    [b.minX, b.minY],
+    [b.maxX, b.minY],
+    [b.minX, b.maxY],
+    [b.maxX, b.maxY],
+  ];
+  // Taller by so much, it may fill as much of the picture from top to bottom as it does across.
+  const more = ((ALONE.across / ALONE.high - 1) * (name.maxY - name.minY)) / 2;
+  const tall = { ...name, minY: name.minY - more, maxY: name.maxY + more };
+  const near = fitPoints(points(tall), STAGE, ALONE.across, 0, lean);
+  const whole = fitPoints(points(all), STAGE, 0.9, 0, lean);
+  const back = Math.min(1, near.zoom / whole.zoom);
+  const pose = back < 1 ? fitPoints(points(all), STAGE, 0.9 * back, 0, lean) : whole;
+  const everything = [...points(all), ...photos];
+  const wide = fitPoints(everything, STAGE, 0.9, 0, lean);
+  if (wide.zoom < pose.zoom * STEP_BACK) return { pose, nameOnly: true };
+  // No closer than the name by itself would be.
+  const less = Math.min(1, pose.zoom / wide.zoom);
+  return {
+    pose: less < 1 ? fitPoints(everything, STAGE, 0.9 * less, 0, lean) : wide,
+    nameOnly: false,
   };
-  return { captions, view, boxes };
 }
 
 const widthOf = (s: PhotoSet) => s.all.maxX - s.all.minX;
@@ -1365,6 +1419,15 @@ function stoodOnSize(fav: Favorite, scale: number): number {
   return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
 }
 
+/** What it opens with: their years told, or the plain words when the box doesn't know them. */
+function openingWords(story: Project, fav: Favorite): string[] {
+  const years = yearsTold(story) ?? 0;
+  if (years <= 1) return [...fav.opening.plain];
+  return fav.opening.words.map((w) =>
+    w.replace('{Years}', numberWord(years)).replace('{years}', numberWord(years).toLowerCase()),
+  );
+}
+
 function openingView(
   story: Project,
   fav: Favorite,
@@ -1374,15 +1437,8 @@ function openingView(
   ground: Ground,
   scale: number,
 ): { pose: Pose; title: Placed['openTitle']; boxes: Box[]; number?: NumberAt } {
+  const lines = openingWords(story, fav);
   const years = yearsTold(story) ?? 0;
-  const lines =
-    years > 1
-      ? fav.opening.words.map((w) =>
-          w
-            .replace('{Years}', numberWord(years))
-            .replace('{years}', numberWord(years).toLowerCase()),
-        )
-      : [...fav.opening.plain];
   if (fav.opening.kind === 'numbers' && years > 0) {
     return numbersView(String(years), lines, fav, leaves, ground);
   }
@@ -1409,14 +1465,14 @@ function openingView(
         y: start[1] + Math.sin(up) * fav.opening.ready * 0.2,
       }
     : { x: leaves.x, y: leaves.y };
-  const longest = Math.max(...lines.map((l) => l.length));
+  const longest = Math.max(1, ...lines.map((l) => l.length));
   // The words grow with the view, as far as the room under the runner lets them.
   const grow = picture ? 1 : wide / 1760;
   const room = 2 * half - Math.max(half - 215, tall + 60);
   const size = Math.min(
     picture ? 180 : 205 * grow,
     (1040 * grow) / (longest * ADVANCE[fav.titles.face]),
-    picture ? 180 : (room - 235) / lines.length,
+    picture ? 180 : (room - 235) / Math.max(lines.length, 1),
   );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
@@ -1547,6 +1603,7 @@ function finish(
   visited: ReadonlyMap<string, Stop>,
   groupStop: ReadonlyMap<string, Stop>,
   sizes: (n: Node) => Size,
+  box: Project,
 ): Keepsake {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const quiet = theme.world.light === 'soft';
@@ -1584,17 +1641,19 @@ function finish(
   };
 
   stop('k-open', p.open, p.home, hold(3.4), 0);
-  titles.push({
-    id: 'opening',
-    act: 0,
-    kind: 'opening',
-    lines: p.openTitle.lines,
-    x: p.openTitle.x,
-    y: p.openTitle.y,
-    size: p.openTitle.size,
-    rotationDeg: p.openTitle.deg,
-    stop: 'k-open',
-  });
+  if (p.openTitle.lines.length) {
+    titles.push({
+      id: 'opening',
+      act: 0,
+      kind: 'opening',
+      lines: p.openTitle.lines,
+      x: p.openTitle.x,
+      y: p.openTitle.y,
+      size: p.openTitle.size,
+      rotationDeg: p.openTitle.deg,
+      stop: 'k-open',
+    });
+  }
 
   const photoStop = (item: Item, box: Box, s: number, n: number, fav: Favorite) => {
     const own = visited.get(item.node.id);
@@ -1613,7 +1672,28 @@ function finish(
     );
   };
 
+  // Growing up in seconds, just before the quiet last part; in a story of one part, at its end.
+  let growing: ReturnType<Growing['at']> | undefined;
+  let grownAt: Box | undefined;
+  const growUp = (after: number) => {
+    const fav = favs[after] as Favorite;
+    const scale = GROWN * p.scale ** 0.4;
+    const grown = growingUpIn(box, scale, (base) => footOf(fav, base));
+    if (!grown) return;
+    const from = p.rests[after] as number;
+    const to = p.rests[after + 1] ?? p.course.length;
+    const place = roomFor(grown, p, after, fav, from, to);
+    growing = grown.at(place);
+    grownAt = { x: place.x, y: place.y, w: grown.width, h: grown.height, deg: place.rotationDeg };
+    const seen = { minX: -grown.width / 2, maxX: grown.width / 2 };
+    const front = { ...seen, minY: -grown.height / 2, maxY: grown.height / 2 };
+    const view = viewOf(front, place, place.rotationDeg, 0.9, lean);
+    stop(growing.plan.stop, view, place.rest, 3, flight(2.4), undefined, 'drift');
+    stopChapters.set(growing.plan.stop, (sets[after] as PhotoSet).part.chapter.id);
+  };
+
   sets.forEach((set, i) => {
+    if (i > 0 && i === sets.length - 1) growUp(i - 1);
     const fav = favs[i] as Favorite;
     const spot = p.spots[i] as { x: number; y: number };
     const s = p.rests[i] as number;
@@ -1683,6 +1763,8 @@ function finish(
     }
   });
 
+  if (sets.length === 1) growUp(0);
+
   // The last photo, then the finish.
   const r = rng(story.seed, 'line');
   const lastChapter = (told[told.length - 1] as Part).chapter;
@@ -1693,6 +1775,7 @@ function finish(
   const wordStop = p.curves[p.curves.length - 1] as Cubic;
   const free = endsFree(lastFav);
   let endX = Math.max(p.wordEnd + 2250, farRight + 760);
+  let closed: Box | undefined;
   const endY = free ? wordStop[5] + FREE_END.y * p.scale : END_Y * p.scale;
   if (closing) {
     closing.scale = 740 / 360;
@@ -1706,6 +1789,7 @@ function finish(
       x += 120;
     const at = { ...box, x: box.x + x, y: box.y + y };
     p.ground.boxes.push(at);
+    closed = at;
     places.set(closing.node.id, { x, y, scale: closing.scale, rotationDeg: closing.deg });
     endX = Math.max(endX, x + box.w / 2 + 620);
     lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after: -1.6 }]);
@@ -1863,7 +1947,7 @@ function finish(
     maxY: content.maxY + 320,
   };
   // Everything there is, by its own corners: the last view comes as close as it can.
-  let seenAtLast: [number, number][] = [
+  const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(free ? p.photosFrom : 1).flatMap((b) => corners(b)),
     [last.x - reach, foot],
     [last.x + reach, foot],
@@ -1883,34 +1967,27 @@ function finish(
   }
   // When the lights go down on the name, the last view is of the name: written, or else lettered.
   const lettering = titles.find((q) => q.id === 'name');
-  if (alone) {
-    const { minX, maxX, minY, maxY } = alone.view;
-    seenAtLast = [
-      [minX, minY],
-      [maxX, minY],
-      [minX, maxY],
-      [maxX, maxY],
-    ];
-  } else if (theme.motion.ending === 'lights-down' && lettering) {
+  let lastView = { pose: fitPoints(seenAtLast, STAGE, 0.94, 0, lean), nameOnly: false };
+  const photos = () => [
+    ...sets.flatMap((set, i) => {
+      const { x, y } = p.spots[i] as { x: number; y: number };
+      return [...set.heroes, ...set.company, ...set.others].flatMap((item) =>
+        corners(turned(photoBox(item, favs[i] as Favorite), x, y, set.turn)),
+      );
+    }),
+    ...(closed ? corners(closed) : []),
+    ...(grownAt ? corners(grownAt) : []),
+  ];
+  if (alone) lastView = aloneView(alone.name, alone.all, photos(), lean);
+  else if (theme.motion.ending === 'lights-down' && lettering) {
     const { x, y, size, lines } = lettering;
-    const w = Math.max(...lines.map((l) => runs(l, face) * size)) / ALONE.across;
-    const h = (foot - (y - (lines.length * size) / 2)) / 0.66;
-    seenAtLast = [
-      [x - w / 2, foot - h * 0.88],
-      [x + w / 2, foot - h * 0.88],
-      [x - w / 2, foot + h * 0.12],
-      [x + w / 2, foot + h * 0.12],
-    ];
+    // A short one still has some of its photos round it.
+    const half = Math.max(...lines.map((l) => runs(l, face) * size), 3600) / 2;
+    const high = (lines.length * size) / 2;
+    const name = { minX: x - half, maxX: x + half, minY: y - high, maxY: y + high };
+    lastView = aloneView(name, { ...name, maxY: foot }, photos(), lean);
   }
-  stop(
-    'k-all',
-    fitPoints(seenAtLast, STAGE, theme.motion.ending === 'lights-down' ? 1 : 0.94, 0, lean),
-    course.length,
-    hold(7.5),
-    flight(5),
-    undefined,
-    'drift',
-  );
+  stop('k-all', lastView.pose, course.length, hold(7.5), flight(5), undefined, 'drift');
 
   // The keepsake's own copy of the box: every photo where the line put it.
   const groups: Group[] = [
@@ -1922,6 +1999,9 @@ function finish(
         transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 },
       }),
     ),
+    ...(growing
+      ? [{ id: GROWING, parentId: 'root', transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } }]
+      : []),
   ];
   const chapters = new Set(told.map((q) => q.chapter.id));
   const nodes: Node[] = told.flatMap((part) =>
@@ -1945,6 +2025,7 @@ function finish(
       ];
     }),
   );
+  if (growing) nodes.push(...growing.nodes);
   const laid: Project = {
     ...story,
     groups,
@@ -1959,6 +2040,8 @@ function finish(
     curves,
     marks: p.marks,
     scale: p.scale,
+    ...(favorites.some((f) => f.line.material === 'strands') ? { threads: threadsFor(story) } : {}),
+    ...(p.meets ? { meets: p.meets } : {}),
     ready: p.ready,
     home: p.home,
     acts,
@@ -1984,6 +2067,7 @@ function finish(
     field,
     endStop,
     revealStop: 'k-all',
+    ...(lastView.nameOnly ? { nameOnly: true as const } : {}),
     quiet,
   };
   return {
@@ -1993,8 +2077,73 @@ function finish(
     bounds: unionBounds([content, ...[...placements(laid).values()].map(placementBounds)]),
     stopChapters,
     spelled: false,
+    ...(growing ? { growing: growing.plan } : {}),
     line: plan,
   };
+}
+
+/**
+ * Free ground for the birthdays, close to the line between two parts, above it or under it, and where along
+ * the line the runner waits meanwhile: never in front of them.
+ */
+function roomFor(
+  grown: Growing,
+  p: Placed,
+  after: number,
+  fav: Favorite,
+  from: number,
+  to: number,
+): { x: number; y: number; rotationDeg: number; rest: number } {
+  const [a, b] = [p.spots[after], p.spots[after + 1] ?? { x: p.wordEnd, y: 0 }] as {
+    x: number;
+    y: number;
+  }[];
+  const ideal = ((a as { x: number }).x + (b as { x: number }).x) / 2;
+  const act = p.stretches[p.stretchOf[after] as number] as Stretch;
+  const half = grown.width / 2;
+  const box = (x: number, y: number, deg: number): Box => ({
+    x,
+    y,
+    w: grown.width + 60,
+    h: grown.height + 60,
+    deg,
+  });
+  let best = { x: ideal, y: 9000, rotationDeg: 3 };
+  let least = Number.POSITIVE_INFINITY;
+  for (const up of [true, false]) {
+    const deg = up ? -3 : 3;
+    const near = up
+      ? -X_HEIGHT * 0.9 * p.scale - grown.height / 2
+      : 200 * p.scale + grown.height / 2;
+    for (let dx = 0; dx <= 3000; dx += 200) {
+      for (const x of dx ? [ideal - dx, ideal + dx] : [ideal]) {
+        const over =
+          Math.max(0, (act.left ?? Number.NEGATIVE_INFINITY) + 60 - (x - half)) +
+          Math.max(0, x + half - ((act.right ?? Number.POSITIVE_INFINITY) - 60));
+        for (let k = 0; k < 160; k++) {
+          const cost = k * 45 + dx * 0.55 + over * 3;
+          if (cost >= least) break;
+          const y = near + (up ? -1 : 1) * k * 45;
+          if (!p.ground.free([box(x, y, deg)])) continue;
+          best = { x, y, rotationDeg: deg };
+          least = cost;
+          break;
+        }
+      }
+    }
+  }
+  const taken = box(best.x, best.y, best.rotationDeg);
+  p.ground.boxes.push(taken);
+  // Between where the runner waited for the part before and where it waits for the next.
+  let rest = Math.min(from + 300, (from + to) / 2);
+  let score = Number.POSITIVE_INFINITY;
+  for (let s = rest; s <= to - 300; s += 90) {
+    const at = p.course.at(s);
+    const hides = covered(standingAt(fav, p.scale, at, best.rotationDeg), [taken]);
+    const cost = Math.hypot(at.x - best.x, at.y - best.y) + (hides > 0 ? 600 + hides * 6000 : 0);
+    if (cost < score) [rest, score] = [s, cost];
+  }
+  return { ...best, rest };
 }
 
 /** The room the finish takes, and whoever stands there: `size` is how big things are drawn. */

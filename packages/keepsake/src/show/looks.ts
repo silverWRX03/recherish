@@ -3,6 +3,7 @@
  * when there is a new one. One that is only a stand-in says so.
  */
 import type { Favorite, Theme } from '@recherish/themes';
+import { evening } from './evening.ts';
 import {
   balloonsBeside,
   foilBalloon,
@@ -46,6 +47,7 @@ export const TURNS: Partial<Record<Theme['motion']['chapterTurn'], TurnBuild>> =
 
 /** What the look ends with, over the pull-back. */
 export const ENDINGS: Partial<Record<Theme['motion']['ending'], SceneBuild>> = {
+  dusk: evening, // a stand-in
   'lights-down': lightsDown,
 };
 

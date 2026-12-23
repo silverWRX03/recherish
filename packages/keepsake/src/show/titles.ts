@@ -2,6 +2,7 @@
 import { clamp, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
+import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
 import type { Drawn, Stage } from './stage.ts';
 
@@ -140,7 +141,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
       : title.kind === 'part' && alone
         ? stage.endAt
         : Number.POSITIVE_INFINITY;
-  const words = ground.dusk?.words;
+  const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
   const inks = words ? { ink, accent, dusk: words } : null;
   return { e, inks, lines, letters, stands, sub, at, goes, enters };
 }

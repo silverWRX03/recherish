@@ -3,7 +3,6 @@
  * color, as when a light over it is turned down: one grey for every ground makes ice look dirty, paper
  * look stained and other photos look faded.
  */
-import type { Favorite } from '@recherish/themes';
 
 /** Hue 0..360, saturation and lightness 0..1. */
 export function hsl(color: string): [number, number, number] {
@@ -26,8 +25,9 @@ const STRENGTH = {
   deep: [0.2, 0.42, 0.62],
 } as const;
 
-export function shadeOver(ground: Favorite['ground']): string {
-  const [h, s, l] = hsl(ground.colors[0]);
+/** `color` is the ground's own, the light one. */
+export function shadeOver(color: string): string {
+  const [h, s, l] = hsl(color);
   const light = l > 0.68;
   // Cream and pale wood go amber, like lamp light: taken as they are, they would turn olive.
   const hue = h > 15 && h < 70 ? 26 + (h - 26) * 0.15 : h;

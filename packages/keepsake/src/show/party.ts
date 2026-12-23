@@ -14,20 +14,21 @@ import type { Pose } from '@recherish/schema';
 import type { ActPlan, TitlePlan } from '@recherish/themes';
 import { Bunch, Drop, LastOne, type Taken, type View } from './balloons.ts';
 import { groundColors } from './colors.ts';
-import { big, show, style } from './draw.ts';
+import { evening } from './evening.ts';
 import { FoilLine } from './foilLine.ts';
 import { FoilNumber } from './foilNumber.ts';
 import { Mirror } from './mirror.ts';
 import { hsl } from './shade.ts';
 import { Sheets } from './sheets.ts';
-import type {
-  Drawn,
-  GroundBuild,
-  OpeningBuild,
-  SceneBuild,
-  Stage,
-  TurnBuild,
-  WholeLineBuild,
+import {
+  type Drawn,
+  type GroundBuild,
+  type OpeningBuild,
+  type SceneBuild,
+  type Stage,
+  stretchAt,
+  type TurnBuild,
+  type WholeLineBuild,
 } from './stage.ts';
 import { WIDE } from './titles.ts';
 
@@ -196,7 +197,7 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   const next = stage.timeline.chapterTimes
     .filter((v) => Number.isFinite(v) && v > at + 0.01)
     .sort((a, b) => a - b)[0];
-  const act = seekAct(stage, pose.x);
+  const act = stretchAt(stage.stretches, pose.x);
   const own = hsl(groundColors(stage.fav(act).ground, act.part)[0])[0];
   // One in the color of the paper behind it would be lost there.
   const colors = stage.lastFav.colors.filter((c) => {
@@ -204,8 +205,9 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
     return l > 0.9 || Math.abs(((h - own + 540) % 360) - 180) > 24;
   });
   const beat = stage.keepsake.theme.motion.beat ?? 0.5;
+  // On the ground, so that they never hang in front of the name.
   const it = new Bunch(
-    stage.under,
+    stage.grounds,
     {
       ...seenFrom(stage, pose),
       at,
@@ -220,11 +222,6 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   return { draw: ({ t }) => it.draw(t) };
 };
 
-/** Whose ground a place is on. */
-const seekAct = (stage: Stage, x: number) =>
-  (stage.stretches.find((s) => s.right === null || x < s.right) ??
-    stage.stretches[stage.stretches.length - 1]) as Stage['stretches'][number];
-
 /** When the camera sets off on the flight that gets there at `at`. */
 function leaves(stage: Stage, at: number): number {
   const move = stage.timeline.segments.find(
@@ -235,33 +232,15 @@ function leaves(stage: Stage, at: number): number {
 
 // ---- The lights go down ----------------------------------------------------------------------------
 
-/** How dark a ground that has no evening of its own gets: a favorite's line must still be seen on it. */
-const NIGHT = { dark: 0.66, light: 0.24 };
-
 export const lightsDown: SceneBuild = (stage) => {
-  const { x: from, y, w: wide, h } = groundSeen(stage);
-  const shades = stage.plan.acts.flatMap((act) => {
-    const { ground, line } = stage.fav(act);
-    if (ground.dusk) return [];
-    const x = act.left ?? from;
-    const w = (act.right ?? from + wide) - x;
-    const onDark = hsl((line.afar ?? line.strokes)[0]?.color ?? '#ffffff')[2] > 0.45;
-    const e = big(stage.grounds, '', { x, y, w, h }, Math.max(w, h) / 300, {
-      background: 'linear-gradient(120deg,#3a0a34,#0a0c40)',
-      opacity: '0',
-    });
-    return [{ e, most: onDark ? NIGHT.dark : NIGHT.light }];
-  });
+  const grounds = evening(stage);
   // Between two rounds a last balloon fills the picture, and the next begins out of its color.
   const first = stage.fav(stage.plan.acts[0] as ActPlan);
   const last = new LastOne(stage.close, groundColors(first.ground, 0)[0]);
   return {
-    draw({ t, dark, reveal }) {
-      last.draw(dark, t < stage.timeline.duration / 2);
-      for (const { e, most } of shades) {
-        show(e, reveal > 0);
-        style(e, 'opacity', (reveal * most).toFixed(3));
-      }
+    draw(frame) {
+      grounds.draw(frame);
+      last.draw(frame.dark, frame.t < stage.timeline.duration / 2);
     },
   };
 };
@@ -289,6 +268,17 @@ export const theDrop: SceneBuild = (stage) => {
     const p = view.picture(o.x, o.y);
     return p.scale > 0 ? [{ x: p.x, y: p.y, w: o.w * p.scale, h: o.h * p.scale }] : [];
   });
+  // The name counts too: a near one may only come down beside it.
+  const { name } = stage.plan;
+  const { course } = stage.track;
+  const last = stage.fav(stage.plan.acts[stage.plan.acts.length - 1] as ActPlan);
+  const girth = girthOf(stage, last.line.strokes[0]?.width ?? 230);
+  for (let s = name?.[0] ?? 0; name && s < name[1]; s += 60) {
+    const at = course.at(s);
+    const p = view.picture(at.x, at.y);
+    const r = girth * p.scale;
+    if (p.scale > 0) taken.push({ x: p.x, y: p.y, w: r, h: r });
+  }
   const it = new Drop(
     stage.grounds,
     stage.close,

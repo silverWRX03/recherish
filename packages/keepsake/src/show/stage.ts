@@ -10,6 +10,7 @@ import {
   type LineCourse,
   type LineTrack,
   type RunnerState,
+  smoothstep,
   type Timeline,
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
@@ -237,9 +238,41 @@ export class Stage {
   }
 }
 
+/** How far a part's ground goes, and how much smaller it is built. */
+export function extentOf(stage: Stage, act: ActPlan) {
+  const { field, follow } = stage.plan;
+  const wide = field.maxX - field.minX;
+  const margin = Math.max(3300, wide * 0.3);
+  const x = act.left ?? field.minX - margin;
+  const y = field.minY - margin * 0.9;
+  return {
+    whole: {
+      x,
+      y,
+      w: (act.right ?? field.maxX + margin) - x,
+      h: field.maxY + margin * 0.9 - y,
+    },
+    k: Math.max(5, (wide + margin * 2) / 3800),
+    u: follow / 3060,
+    margin,
+  };
+}
+
 /** The plan's own stretches, or one for each act when no part has a color of its own. */
 export function stretchesOf(plan: LinePlan): readonly Stretch[] {
   return plan.stretches ?? plan.acts.map((a, act) => ({ ...a, act, part: act }));
+}
+
+/** Whose ground a place is on. */
+export function stretchAt(stretches: readonly Stretch[], x: number): Stretch {
+  let own = stretches[0] as Stretch;
+  for (const q of stretches) if (q.left !== null && x >= q.left) own = q;
+  return own;
+}
+
+/** How far the camera has pulled back, 0..1, between leaving the last stop but one and seeing it all. */
+export function pulledBack(t: number, from: number, at: number): number {
+  return smoothstep(from + 0.6, at + 0.4, t);
 }
 
 /** When the camera reaches each stop, and when it sets off from it again. */
