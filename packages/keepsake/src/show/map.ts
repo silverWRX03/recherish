@@ -6,7 +6,7 @@ import { rng, smoothstep } from '@recherish/engine';
 import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
 import { big, box, show, style } from './draw.ts';
 import { canvas, paintMap, TALL } from './mapPaint.ts';
-import type { Drawn, GroundAsk, Stage } from './stage.ts';
+import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
 import './postcards.css';
 
@@ -43,7 +43,7 @@ export function pinned(parent: HTMLElement, sheet: SheetPlan, k: number): HTMLEl
   return e;
 }
 
-export function buildMap(stage: Stage, { act, index, whole, colors }: GroundAsk): Drawn {
+export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) => {
   const { plan, seed } = stage;
   const sheet = plan.sheet ?? sheetFor(plan.field);
   const [land, cloth] = colors;
@@ -55,12 +55,12 @@ export function buildMap(stage: Stage, { act, index, whole, colors }: GroundAsk)
     w: Math.max(whole.x + whole.w, sheet.x + sheet.w + reach) - x0,
     h: Math.max(whole.y + whole.h, sheet.y + sheet.h + reach) - y0,
   };
-  blanket(stage.under, alone(act) ? cover : whole, cloth, seed);
+  blanket(into, alone(act) ? cover : whole, cloth, seed);
 
   // Beside another favorite's ground only this part's piece of the map is seen.
   const home = alone(act)
-    ? stage.under
-    : box('show-clip', stage.under, {
+    ? into
+    : box('show-clip', into, {
         left: 0,
         top: `${whole.y}px`,
         width: 0,
@@ -116,9 +116,9 @@ export function buildMap(stage: Stage, { act, index, whole, colors }: GroundAsk)
   if (index === 0) folds.set(plan, made);
   const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
   return { draw: (frame) => sky?.draw(frame) };
-}
+};
 
-const alone = (act: GroundAsk['act']) => act.left === null && act.right === null;
+const alone = (act: GroundSpec['act']) => act.left === null && act.right === null;
 
 /** The soft shadow under however much of the map lies open: from one place on it to another. */
 export function spread(fold: Fold, x0: number, x1: number, y0: number, y1: number) {
@@ -131,7 +131,7 @@ export function spread(fold: Fold, x0: number, x1: number, y0: number, y1: numbe
   );
 }
 
-type Whole = GroundAsk['whole'];
+type Whole = GroundSpec['whole'];
 
 /** A heavy blanket, woven from threads of many shades of one color. */
 function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number) {

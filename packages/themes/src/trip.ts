@@ -4,9 +4,9 @@
  * nobody wrote down is never made up.
  */
 import { type Bounds, clamp, fitPoints, type Lean, STAGE } from '@recherish/engine';
-import type { Asset, Node, Pose, Project } from '@recherish/schema';
+import type { Asset, Node, Pose, Project, Stop } from '@recherish/schema';
 import type { Favorite } from './favorite.ts';
-import { numberWord } from './lineLayout.ts';
+import { type LinePlan, numberWord } from './lineLayout.ts';
 import { takenFor } from './parts.ts';
 
 /** Where a map lies, its white edge included, and how it was folded. */
@@ -181,8 +181,9 @@ export function wholeStamp(story: Project): StampWords | undefined {
   }
   const [from, to] = [yearOf(all.first), yearOf(all.last)];
   if (!to) return from ? { ...nothing, main: from } : undefined;
-  // An anniversary has both its years; under anyone else's name two years would read like a headstone.
-  const both = story.meta.occasion === 'anniversary' && from !== undefined && from < to;
+  // A wedding and years of trips have both; under anyone else's name two years read like a headstone.
+  const spans = ['anniversary', 'family_trip'].includes(story.meta.occasion);
+  const both = spans && from !== undefined && from < to;
   return both ? { ...nothing, main: from, under: `TO ${to}` } : { ...nothing, main: to };
 }
 
@@ -313,8 +314,8 @@ export function sheetViews(sheet: SheetPlan, lean: Lean): { folded: Pose; open: 
 
 // ---- Where the stamps go -----------------------------------------------------------------------------
 
-/** Half as wide as a part's stamp is, in world units. */
-export const STAMP = 205;
+/** A part's stamp, in world units: half its ring, and the room it needs with its waves. */
+export const STAMP = { r: 200, w: 760, h: 440 } as const;
 
 /** The free place for the big stamp: large, low and to the right, as on a letter turned round. */
 export function placeForStamp(
@@ -338,4 +339,78 @@ export function placeForStamp(
     if (best) return best;
   }
   return undefined;
+}
+
+// ---- All of it on the map -----------------------------------------------------------------------------
+
+/** A map is looked at from higher up than a pitch: nobody reads one lying down. */
+export const MAP_LEAN: LinePlan['lean'] = { deg: 14, far: 0.17, near: 0.5 };
+
+/** Seconds to see the folded map, to unfold it, and to look at it before the car sets off. */
+const FOLDED = 3.2;
+const UNFOLDS = 3.2;
+const OPEN = 0.7;
+
+/**
+ * Lays a finished story out on its map: the sheet, folded at first when all of the story is on it;
+ * the first words on its cover; the whole of it at the end; and the one big stamp, where there is
+ * room for it, which says what the years under the name would have said.
+ */
+export function ontoMap(
+  story: Project,
+  plan: LinePlan,
+  stops: Stop[],
+  opts: { stamped: boolean; hold: number; flight: number },
+  free: (box: { x: number; y: number; w: number; h: number; deg: number }) => boolean,
+): void {
+  const { favorites, field, acts } = plan;
+  const first = favorites[0] as Favorite;
+  const start = { x: plan.opening.x, y: plan.opening.y };
+  const folded = acts.length === 1 && first.opening.kind === 'unfolds';
+  // Room for the car that waits there, in the thickness it has at this size.
+  const reach = first.runner.size * plan.scale ** 0.6 * 0.62;
+  const sheet = sheetFor(field, folded ? { ...start, reach } : undefined);
+  plan.sheet = sheet;
+  const views = sheetViews(sheet, plan.lean);
+  const see = (id: string, pose: Pose) => {
+    const stop = stops.find((s) => s.id === id);
+    const view = plan.framing.find((f) => f[0] === id);
+    if (stop) stop.target = { kind: 'pose', pose };
+    if (view) view[1] = pose;
+    return stop;
+  };
+  if (acts.length === 1) see(plan.revealStop, views.open);
+  if (folded) {
+    Object.assign(sheet, { folded, ...coverWords(story, first) });
+    plan.titles = plan.titles.filter((t) => t.kind !== 'opening');
+    const cover = see('k-open', views.folded);
+    if (cover) cover.holdSec = FOLDED * opts.hold;
+    stops.splice(1, 0, {
+      id: 'k-spread',
+      target: { kind: 'pose', pose: views.open },
+      holdSec: OPEN * opts.hold,
+      transitionSec: UNFOLDS * opts.flight,
+      easing: 'gentle',
+    });
+    plan.framing.splice(1, 0, ['k-spread', views.open]);
+    plan.rests.splice(1, 0, ['k-spread', plan.home]);
+  }
+  const said = opts.stamped ? wholeStamp(story) : undefined;
+  if (!said || acts.length > 1) return;
+  const edge = sheet.h * EDGE * 1.6;
+  const at = placeForStamp(
+    {
+      minX: sheet.x + edge,
+      maxX: sheet.x + sheet.w - edge,
+      minY: sheet.y + edge,
+      maxY: sheet.y + sheet.h - edge,
+    },
+    free,
+  );
+  if (!at) return;
+  plan.titles = plan.titles.filter((t) => t.kind !== 'years');
+  plan.stamps = [
+    ...(plan.stamps ?? []),
+    { ...said, ...at, id: 'whole', act: 0, stop: plan.revealStop, deg: -11, last: true },
+  ];
 }
