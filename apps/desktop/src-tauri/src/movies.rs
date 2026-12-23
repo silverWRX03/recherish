@@ -996,6 +996,24 @@ mod tests {
     }
 
     #[test]
+    fn what_was_made_of_a_message_goes_with_it() {
+        let cache = tempfile::tempdir().unwrap();
+        let there = [
+            "a12-sound-0.m4a",
+            "a12-sound-95.m4a",
+            "a12-plays",
+            "a123-sound-0.m4a",
+        ];
+        for name in there {
+            fs::write(cache.path().join(name), "").unwrap();
+        }
+        forget(cache.path(), "a12.wav");
+        let left = fs::read_dir(cache.path()).unwrap();
+        let left: Vec<_> = left.map(|f| f.unwrap().file_name()).collect();
+        assert_eq!(left, ["a123-sound-0.m4a"]);
+    }
+
+    #[test]
     fn a_drive_that_doesnt_answer_holds_no_box_back() {
         let (line, maker) = line(&["Emma/asleep.avi"]);
         maker.has_begun(&["asleep"]);
