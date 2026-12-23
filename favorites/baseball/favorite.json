@@ -14,7 +14,7 @@
   "colors": ["#c43b36", "#ffffff", "#1f3157", "#f2c14e"],
   "ground": {
     "surface": "clay",
-    "colors": ["#c58a5e", "#8f5230"],
+    "colors": ["#a9673c", "#77431f"],
     "around": "stands",
     "light": "evening",
     "marks": {
@@ -94,6 +94,38 @@
         "width": 32,
         "offset": 34,
         "dash": [8, 24]
+      }
+    ],
+    "afar": [
+      {
+        "color": "#2c1005b0",
+        "width": 204
+      },
+      {
+        "color": "#fffaf0",
+        "width": 180
+      },
+      {
+        "color": "#c8352e",
+        "width": 9,
+        "offset": -50
+      },
+      {
+        "color": "#c8352e",
+        "width": 42,
+        "offset": -50,
+        "dash": [13, 62]
+      },
+      {
+        "color": "#c8352e",
+        "width": 9,
+        "offset": 50
+      },
+      {
+        "color": "#c8352e",
+        "width": 42,
+        "offset": 50,
+        "dash": [13, 62]
       }
     ]
   },
