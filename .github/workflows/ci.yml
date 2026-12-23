@@ -32,13 +32,31 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  browser:
+    # Every browser test and the UI audit gate, in two halves side by side: Playwright deals them out.
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
       - name: Browser tests and the UI audit gate
-        run: npm run test:browser
+        run: npm run test:browser -- --shard=${{ matrix.half }}/2
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.half }}
           path: test-results/
           retention-days: 7
 
@@ -66,6 +84,47 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends $(cat ffmpeg/tools.txt)
           ffmpeg/build.sh "$RUNNER_TEMP/ffmpeg" ffmpeg/built
 
+  rust:
+    # The Rust parts by themselves, beside the app's own job, so that neither has to wait for the other.
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: What was built last time
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-tests-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-tests-
+            rust-
+      - name: Our own FFmpeg
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      - name: Licenses are GPLv3-compatible, npm's, Rust's and FFmpeg's
+        run: npm run license-check
+      - name: Rust style
+        run: cargo fmt --all --check
+      - name: The page that goes into the app
+        run: npm run build
+      - name: Rust lint
+        run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
+      - name: Rust tests
+        run: cargo test --workspace --release --locked
+
   app:
     # The app itself: built, put in its installer, and driven in its own window.
     needs: ffmpeg
@@ -84,8 +143,10 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: rust-${{ hashFiles('Cargo.lock') }}
-          restore-keys: rust-
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
       - name: Our own FFmpeg
         uses: actions/cache/restore@v4
         with:
@@ -94,16 +155,8 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: npm ci
-      - name: Licenses are GPLv3-compatible, npm's, Rust's and FFmpeg's
-        run: npm run license-check
-      - name: Rust style
-        run: cargo fmt --all --check
       - name: Build the app and its installer
         run: npm run tauri -w @recherish/desktop -- build
-      - name: Rust lint
-        run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
-      - name: Rust tests
-        run: cargo test --workspace --release --locked
       - name: The app in its own window
         run: npm run test:app
       - name: How big it is
