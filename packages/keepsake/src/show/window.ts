@@ -229,7 +229,8 @@ export class WindowLight {
   /** `gone` is how far the sun has set, `resting` how close a photo is held up to the eye. */
   draw(t: number, camera: Pose, gone: number, resting: number): void {
     const { strong, opens } = this.plan;
-    const come = smoothstep(opens, opens + 2.6, t);
+    // Not all dark at first: this is the picture a saved keepsake waits on until someone presses Play.
+    const come = lerp(0.42, 1, smoothstep(opens, opens + 2.6, t));
     for (const p of this.patches) {
       const { lit } = p;
       const first = lit === this.plan.lit[0];
