@@ -340,6 +340,12 @@ useApp.subscribe((state, prev) => {
   changes.keep(project, prev.project !== null);
 });
 
+/** What somebody said doesn't wait a moment to be safe. Removed right after, it doesn't come back either. */
+export function saveNow(): void {
+  const { project } = useApp.getState();
+  if (project) void changes.write(project.projectId);
+}
+
 /** Everything, a note still being written too. False when something of theirs isn't saved after `ms`. */
 function saveAll(ms = 0): Promise<boolean> {
   window.dispatchEvent(new Event(SAVE_NOW));
