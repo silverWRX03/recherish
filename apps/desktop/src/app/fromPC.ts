@@ -14,6 +14,11 @@ import { type Still, stillOf, thumbName } from './smallCopies.ts';
 export interface Drag {
   over: boolean;
   held?: number;
+  /** Where on the page it was let go. */
+  x?: number;
+  y?: number;
+  /** How many sound files it is. None when there is anything else among it. */
+  sounds?: number;
 }
 
 declare global {
