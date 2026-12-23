@@ -57,6 +57,8 @@ A disc (MPEG-2, 720 × 576, 5 Mbit/s, two hours, 4.7 GB), read from the beginnin
 - **One picture that hangs doesn't hold up the others.** It is given up on after 15 seconds (75 when other
   programs take the processor), and after three in a row nothing more is asked of that movie for this strip.
   The strip can be used without them: its ends move, and an empty place stays paper.
+- **On a disc a moment may be one picture off.** A disc doesn't say of every picture when it is. The one that
+  FFmpeg called 8.00 seconds was the one of 7.96.
 - **Names after moments.** FFmpeg names each picture after its moment in thousandths. Its clock has to be set to
   thousandths first: a movie's own clock rounds 10.5 seconds to the nearest picture, 10.48.
 - **100 MB for all strips of a box.** After that the ones nobody has wanted for longest go. The still of a

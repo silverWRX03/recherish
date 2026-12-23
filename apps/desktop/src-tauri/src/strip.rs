@@ -634,6 +634,8 @@ mod tests {
         ffmpeg: Ffmpeg,
         movie: PathBuf,
         cache: PathBuf,
+        /// So many shades from one second to the next.
+        apart: u32,
         temp: tempfile::TempDir,
     }
 
@@ -646,6 +648,7 @@ mod tests {
                 ffmpeg,
                 movie: temp.path().join(name),
                 cache: temp.path().join("100%d"),
+                apart: if sec > 24 { 5 } else { 8 },
                 temp,
             };
             tape.film(&tape.movie, 0, sec, size, kind);
@@ -653,12 +656,15 @@ mod tests {
         }
 
         fn film(&self, to: &Path, from: u32, sec: u32, size: &str, kind: &str) {
-            // Drawn small and then made larger: dot by dot it would take a busy PC a minute. The seconds
-            // lie five shades apart, as a small copy may be off by one or two.
+            // Drawn small and then made larger: dot by dot it would take a busy PC a minute. A disc doesn't
+            // say of every picture when it is, and FFmpeg may be one off there: that must not make it
+            // another second.
+            let sooner = if kind == DISC { 0.5 } else { 0.02 };
             let how = format!(
                 "-f lavfi -i color=black:size=16x16:rate=25:duration={sec},format=yuv420p,\
-                 geq=lum='20+5*floor(T+{from}+0.02)':cb=128:cr=128,scale={}:flags=neighbor,setsar=16/15 \
+                 geq=lum='20+{}*floor(T+{from}+{sooner})':cb=128:cr=128,scale={}:flags=neighbor,setsar=16/15 \
                  -threads 2 {kind}",
+                self.apart,
                 size.replace('x', ":")
             );
             let how = words(&how).chain([file(to)]);
@@ -705,7 +711,8 @@ mod tests {
             // One dot of each: its light, and two for its color.
             let light = self.said(names, how);
             assert_eq!(light.len(), names.len() * 3);
-            let second = |dot: &[u8]| u32::from(dot[0]).saturating_sub(17) / 5;
+            // Some of the ways to a small copy make it up to four shades darker.
+            let second = |dot: &[u8]| (u32::from(dot[0]) + self.apart / 2 + 1 - 20) / self.apart;
             light.chunks(3).map(second).collect()
         }
 
@@ -788,13 +795,14 @@ mod tests {
         // The second recording, whose clock begins again.
         let second = tape.temp.path().join("b.mpg");
         tape.film(&second, 12, 12, "352x288", DISC);
-        let both = [fs::read(&tape.movie), fs::read(&second)].map(Result::unwrap);
-        fs::write(&tape.movie, both.concat()).unwrap();
+        let [first, second] = [&tape.movie, &second].map(|part| fs::read(part).unwrap());
+        fs::write(&tape.movie, [&first[..], &second[..]].concat()).unwrap();
 
         let told = tape.small(&[14_000, 2000, 20_000, 8000]);
         assert_eq!(told, [(2000, 2), (8000, 8), (14_000, 14), (20_000, 20)]);
-        // Opened up, there is enough already: each gets the one that lies nearest.
-        fs::write(&tape.movie, "").unwrap();
+        // Opened up, there is enough already: each gets the one that lies nearest, and nothing is looked for in
+        // the movie, whose second recording is gone now.
+        fs::write(&tape.movie, first).unwrap();
         assert_eq!(tape.small(&[17_200, 14_900]), [(17_200, 18), (14_900, 14)]);
 
         let Some(tape) = Tape::of(5, "352x288", "a.mpg", DISC) else {
@@ -835,7 +843,11 @@ mod tests {
             let pictures = tape.pictures(&|| false);
             let still = pictures.of_scene(&movie, 7000).unwrap();
             assert_eq!(still, tape.cache.join("a-scene-7000.jpg"));
-            assert_eq!(tape.seconds(&["a-scene-7000.jpg".to_owned()]), [7]);
+            assert_eq!(
+                tape.seconds(&["a-scene-7000.jpg".to_owned()]),
+                [7],
+                "{name}"
+            );
             // It stays when the strips make room.
             make_room(&tape.cache, 0).unwrap();
             fs::write(&tape.movie, "").unwrap();
