@@ -185,8 +185,9 @@ they are, the sound once more from the untouched samples of one round, so that n
   goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
   after a sleep; both were only imitated.
 - **A PC with far more to do than it can.** With ten other programs hard at work (2026-12-23), FFmpeg at low priority got
-  0.06 seconds of work done in 100 seconds. It is waited for all the same, and given up on only if it stands still for
-  four minutes while the PC has something to spare. Copies of up to 30 seconds of film run at normal priority.
+  0.06 seconds of work done in 100 seconds. It is waited for all the same. It is given up on when it has itself worked for
+  too long, or stands still for four minutes while the PC has something to spare. Copies of up to 30 seconds of film run
+  at normal priority.
 - **A movie that lost its pictures within its first second** is taken for a song sent as a movie, so nobody is told that it
   went along as a photo. Anything longer is told of.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
