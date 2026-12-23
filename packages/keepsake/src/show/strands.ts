@@ -3,10 +3,11 @@
  * their own ways until they meet, and from there on wind round each other. Every piece is painted once,
  * at a few sizes; only the tip is painted as it goes.
  */
-import { clamp, type LineCourse, lerp, smoothstep } from '@recherish/engine';
+import { clamp, type LineCourse, lerp, STAGE, smoothstep } from '@recherish/engine';
 import { asideAt } from '@recherish/themes';
 import { blend, halved, laid, type Paint, painted, penOf } from './brush.ts';
-import { show, style } from './draw.ts';
+import { box, show, style } from './draw.ts';
+import { type LineSpec, type Material, markDrawn } from './stage.ts';
 
 export interface StrandsPlan {
   course: LineCourse;
@@ -43,6 +44,8 @@ const TIP = 1.25;
 const SOFT = 12;
 const SHADOW = '#5e1d1c';
 const DARK = 0.5;
+/** One thread alone is this much thicker than one of two. */
+const ALONE = 1.38;
 
 const RIM = '#4d1a0a';
 const SHADE = '#7c2f06';
@@ -711,3 +714,73 @@ function wind(g: Paint, color: string): void {
   g.fillRect(-1, -1, 2, 2);
   g.restore();
 }
+
+/** Gold threads, one for each person the keepsake is for. */
+export const strands: Material = {
+  whole(stage, { runs, marks }) {
+    const { plan, weight } = stage;
+    const shadow = box('show-lay', stage.under);
+    const line = box('show-lay', stage.under);
+    const sharp = STAGE.width / plan.follow;
+    const people = plan.threads ?? 2;
+    const threadsOf = ({ strokes }: LineSpec) => {
+      const all = strokes.map(({ color, width }) => ({ color, width }));
+      return people === 1
+        ? all.slice(0, 1).map((q) => ({ ...q, width: q.width * ALONE }))
+        : all.slice(0, 2);
+    };
+    const long = runs.map(
+      (run) =>
+        new Strands(
+          {
+            course: run.course,
+            from: run.from,
+            to: run.to,
+            threads: threadsOf(run),
+            meets: plan.meets,
+            weight,
+            sharp,
+          },
+          line,
+          shadow,
+        ),
+    );
+    const short = marks.map((m) => {
+      const threads = threadsOf(m);
+      const [thread] = threads;
+      if (m.to < 6 && thread) {
+        const [x, y] = m.mark.start;
+        return { m, dot: new Knot({ x, y, thread, weight, sharp }, line, shadow) };
+      }
+      const { course, from, to } = m;
+      return {
+        m,
+        bar: new Strands({ course, from, to, threads, weight, sharp, mark: true }, line, shadow),
+      };
+    });
+    const { step } = stage.track.course;
+    const until = stage.leaving(stage.keepsake.project.camera.stops[0]?.id ?? '');
+    const home = plan.home / step;
+    return {
+      draw(frame, i) {
+        // They set out while the first words are still up.
+        const come = frame.t < until ? home * smoothstep(0.9, until - 0.2, frame.t) : i;
+        const drawn = Math.min(i, come);
+        // The sun goes down, and shadows grow long and faint.
+        const low = lerp(0.7, 1.5, clamp(frame.t / Math.max(stage.revealAt, 1), 0, 1));
+        const dark = 1 - 0.7 * frame.reveal;
+        for (const s of long) {
+          s.draw(frame.size, drawn);
+          s.light(64 * low, 58 * low, dark);
+        }
+        const s = frame.runner?.s ?? 0;
+        for (const { m, dot, bar } of short) {
+          const k = markDrawn(m, s);
+          dot?.draw(frame.size, k);
+          bar?.draw(frame.size, k * m.to);
+          (dot ?? bar)?.light(64 * low, 58 * low, dark);
+        }
+      },
+    };
+  },
+};

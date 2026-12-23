@@ -6,6 +6,7 @@ import { type Rng, rng, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import { blend, laid, painted, penOf } from './brush.ts';
 import { big, show, style } from './draw.ts';
+import type { GroundBuild } from './stage.ts';
 
 export interface Whole {
   x: number;
@@ -97,6 +98,18 @@ export function layWall(
   c.classList.add('show-ground');
   return laid(c, parent, whole.x, whole.y, whole.w / c.width);
 }
+
+/** The wall for a look or a sheet that asks for one. */
+export const plaster: GroundBuild = (stage, { into, act, whole, u, colors }) => {
+  if (into !== stage.under) {
+    // Dusk: the same marks in other colors. By then the camera is too far away for the relief.
+    layWall(into, whole, colors, stage.seed, u);
+    return { draw: () => undefined };
+  }
+  const wall = new Wall(into, whole, colors, stage.seed, u);
+  const turns = stage.fav(act).ground.dusk !== undefined;
+  return { draw: ({ camera, reveal }) => wall.draw(camera, turns && reveal >= 1) };
+};
 
 /** Even noise that repeats after `n` cells: smooth hills, 0 to 1. */
 function hills(r: Rng, nx: number, ny: number) {

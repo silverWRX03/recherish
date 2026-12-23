@@ -2,35 +2,28 @@
  * The end of the day: the sun goes, the wall turns to the color of evening, and the names give off a
  * light of their own.
  */
-import { type LineCourse, smoothstep } from '@recherish/engine';
+import { clamp, type LineCourse, layLine, smoothstep } from '@recherish/engine';
 import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
-import { layWall, type Whole } from './plaster.ts';
-
-/** How long after the last photo the light begins to go, and after everything is seen it has gone. */
-const BEGINS = 1.6;
-const GONE = 2.4;
-
-export function duskAt(t: number, leaves: number, arrives: number): number {
-  const from = Math.min(leaves + BEGINS, arrives);
-  return smoothstep(from, arrives + GONE, t);
-}
+import type { Whole } from './plaster.ts';
+import type { SceneBuild } from './stage.ts';
 
 /** The names light up as the camera comes to rest. */
 export function glowAt(t: number, arrives: number): number {
   return smoothstep(arrives - 0.8, arrives + 2.4, t) * (0.9 + 0.08 * Math.sin((t - arrives) * 1.3));
 }
 
-/** A stretch of a line, from a point on. */
+/** A stretch of a line, between two of its points. */
 export interface Shining {
   course: LineCourse;
   from: number;
+  to: number;
 }
 
 export interface DuskPlan {
   whole: Whole;
-  /** What the wall turns into; without it, whatever the ground is only gets dark. */
-  wall?: { colors: readonly [string, string]; seed: number; u: number } | undefined;
+  /** How dark the ground gets, 0..1, when it has no evening of its own to turn into. */
+  dark: number;
   /** What gives off light: every stretch of the line there is to see, and how wide it is. */
   glow?: { color: string; courses: readonly Shining[]; width: number } | undefined;
 }
@@ -38,18 +31,18 @@ export interface DuskPlan {
 const NIGHT = '#2c1030';
 
 export class Dusk {
-  private readonly wall: HTMLElement | null;
-  private readonly dark: HTMLElement | null;
+  private readonly night: HTMLElement | null;
+  private readonly dark: number;
   private readonly veil: HTMLElement;
   private readonly halo: HTMLElement | null = null;
   private readonly core: HTMLElement | null = null;
 
   /** `grounds` lies under the line and the photos, `over` above them. */
   constructor(plan: DuskPlan, grounds: HTMLElement, over: HTMLElement) {
-    const { whole, wall, glow } = plan;
-    this.wall = wall ? layWall(grounds, whole, wall.colors, wall.seed, wall.u) : null;
-    this.dark = wall ? null : big(grounds, '', whole, 100, { background: NIGHT });
-    this.veil = big(over, '', whole, 100, { background: wall ? '#32122e' : NIGHT });
+    const { whole, dark, glow } = plan;
+    this.dark = dark;
+    this.night = dark > 0 ? big(grounds, '', whole, 100, { background: NIGHT }) : null;
+    this.veil = big(over, '', whole, 100, { background: NIGHT });
     if (!glow) return;
     this.halo = shine(glow, grounds, [
       [30, 6.4, 0.42, 0.34],
@@ -63,13 +56,9 @@ export class Dusk {
 
   /** `k` is how far the day has gone, and `glow` how much light the names give. */
   draw(k: number, glow: number): void {
-    if (this.wall) {
-      style(this.wall, 'opacity', k.toFixed(3));
-      show(this.wall, k > 0);
-    }
-    if (this.dark) {
-      style(this.dark, 'opacity', (k * 0.66).toFixed(3));
-      show(this.dark, k > 0);
+    if (this.night) {
+      style(this.night, 'opacity', (k * this.dark).toFixed(3));
+      show(this.night, k > 0);
     }
     style(this.veil, 'opacity', (k * 0.26).toFixed(3));
     show(this.veil, k > 0);
@@ -88,8 +77,8 @@ function shine(
   strokes: readonly (readonly [number, number, number, number])[],
 ): HTMLElement {
   let [l, t, r, d] = [1e9, 1e9, -1e9, -1e9];
-  for (const { course, from } of glow.courses)
-    for (let i = from * 2; i < course.points.length; i += 2) {
+  for (const { course, from, to } of glow.courses)
+    for (let i = from * 2; i <= to * 2; i += 2) {
       const { points } = course;
       l = Math.min(l, points[i] as number);
       r = Math.max(r, points[i] as number);
@@ -113,12 +102,12 @@ function shine(
       g.strokeStyle = blend(glow.color, '#fff6d8', pale, much);
       g.lineWidth = wide * glow.width;
       g.beginPath();
-      for (const { course, from } of glow.courses) {
+      for (const { course, from, to } of glow.courses) {
         const { points } = course;
         g.moveTo(points[from * 2] as number, points[from * 2 + 1] as number);
         // A dot is a line that goes nowhere.
         g.lineTo((points[from * 2] as number) + 1, points[from * 2 + 1] as number);
-        for (let i = from * 2 + 4; i < points.length; i += 4)
+        for (let i = from * 2 + 4; i <= to * 2; i += 4)
           g.lineTo(points[i] as number, points[i + 1] as number);
       }
       g.stroke();
@@ -129,3 +118,40 @@ function shine(
   show(e, false);
   return e;
 }
+
+/** The sun has gone and the name shines, whoever wrote it. */
+export const dusk: SceneBuild = (stage) => {
+  const { plan, track, weight, lastFav } = stage;
+  const { field } = plan;
+  const { course } = track;
+  const last = course.points.length / 2 - 1;
+  const margin = Math.max(5000, (field.maxX - field.minX) * 0.5);
+  const at = (s: number) => clamp(Math.round(s / course.step), 0, last);
+  const [from, to] = plan.name ?? [plan.meets?.s ?? 0, course.length];
+  const { strokes, glows } = lastFav.line;
+  const evening = new Dusk(
+    {
+      whole: {
+        x: field.minX - margin,
+        y: field.minY - margin,
+        w: field.maxX - field.minX + margin * 2,
+        h: field.maxY - field.minY + margin * 2,
+      },
+      dark: lastFav.ground.dusk ? 0 : 0.62,
+      glow: {
+        color: glows ?? '#ffb866',
+        width: Math.max(...strokes.map((q) => q.width)) * weight,
+        courses: [
+          { course, from: at(from), to: at(to) },
+          ...plan.marks.map((m) => {
+            const mark = layLine([...m.start], m.curves);
+            return { course: mark, from: 0, to: mark.points.length / 2 - 1 };
+          }),
+        ],
+      },
+    },
+    stage.grounds,
+    stage.over,
+  );
+  return { draw: ({ t, reveal }) => evening.draw(reveal, glowAt(t, stage.revealAt)) };
+};

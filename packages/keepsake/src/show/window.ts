@@ -3,10 +3,11 @@
  * light goes with the story. It drifts as the sun does, and each part of the life finds it lower and
  * redder than the one before. Dust turns in the air.
  */
-import { clamp, lerp, type Rng, rng, smoothstep } from '@recherish/engine';
+import { clamp, lerp, type Rng, rng, STAGE, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import { blend, type Paint, painted, sheet } from './brush.ts';
 import { box, show, style } from './draw.ts';
+import type { SceneBuild, Stage } from './stage.ts';
 
 /** A stretch of the story that has the light to itself. */
 export interface Lit {
@@ -33,6 +34,9 @@ export interface WindowPlan {
   /** When the first light comes in. */
   opens: number;
 }
+
+/** The shade of leaves on a sunlit wall. */
+const LEAVES = '#cb7b48';
 
 const W = 780;
 const H = 650;
@@ -251,6 +255,75 @@ export class WindowLight {
     }
   }
 }
+
+/**
+ * The light's own places: one over the first words, then one for each part of the life, in every view
+ * of it. It changes halfway from one to the next, where there is only wall to see.
+ */
+export function litBy(stage: Stage): Lit[] {
+  const { plan, keepsake } = stage;
+  const pose = new Map(plan.framing);
+  const begins = new Set(plan.titles.filter((q) => q.kind === 'part').map((q) => q.stop));
+  const groups: string[][] = [];
+  for (const { id } of keepsake.project.camera.stops) {
+    if (id === plan.revealStop) break;
+    if (!groups.length || begins.has(id)) groups.push([]);
+    groups[groups.length - 1]?.push(id);
+  }
+  const between = (a: string[] | undefined, b: string[] | undefined) => {
+    const [from, to] = [a?.[a.length - 1], b?.[0]];
+    return from && to ? (stage.leaving(from) + stage.arrival(to)) / 2 : undefined;
+  };
+  return groups.flatMap((ids, n): Lit[] => {
+    const views = ids.flatMap((id) => pose.get(id) ?? []);
+    const [first] = views;
+    if (!first) return [];
+    const w = STAGE.width / first.zoom;
+    // A view that is wider than the first has light at its sides too.
+    const also = views.slice(1).flatMap((v) => {
+      const wide = STAGE.width / v.zoom;
+      if (wide < w * 1.3) return [{ x: v.x, y: v.y }];
+      return [-0.32, 0, 0.32].flatMap((x) =>
+        [-0.16, 0.16].map((y) => ({ x: v.x + x * wide, y: v.y + y * wide })),
+      );
+    });
+    return [
+      {
+        x: first.x,
+        y: first.y,
+        w,
+        from: between(groups[n - 1], ids) ?? 0,
+        till: between(ids, groups[n + 1]) ?? stage.revealAt,
+        also,
+      },
+    ];
+  });
+}
+
+/** Evening sun over a whole keepsake. On a favorite's own ground it is only sun through leaves. */
+export const window: SceneBuild = (stage) => {
+  const { ground } = stage.fav(stage.plan.acts[0] as Parameters<Stage['fav']>[0]);
+  const wall = ground.surface === 'plaster';
+  const sun = new WindowLight(
+    {
+      lit: litBy(stage),
+      seed: stage.seed,
+      shade: wall ? LEAVES : blend(ground.colors[1], '#2b1230', 0.45),
+      panes: wall,
+      strong: wall ? 1 : 0.5,
+      opens: 0.2,
+    },
+    stage.grounds,
+    stage.over,
+  );
+  const dust = new Dust(stage.close, stage.seed);
+  return {
+    draw({ t, camera, reveal, resting }) {
+      sun.draw(t, camera, reveal, resting);
+      dust.draw(t, camera, 1 - resting * 0.6);
+    },
+  };
+};
 
 const MOTES = 44;
 

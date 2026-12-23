@@ -5,6 +5,7 @@
 import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import { painted } from './brush.ts';
 import { show, style } from './draw.ts';
+import type { Drawn, Stage, TurnBuild } from './stage.ts';
 
 const W = 960;
 const H = 540;
@@ -121,3 +122,23 @@ export class Glare {
     style(this.e, 'opacity', much.toFixed(3));
   }
 }
+
+/** One sun for a whole keepsake, whichever part it comes between. */
+const suns = new WeakMap<Stage, Glance[]>();
+
+/** Before a part of the life begins, and once more as the camera pulls back and the sun goes. */
+export const sun: TurnBuild = (stage, { at, chapter }): Drawn => {
+  const known = suns.get(stage);
+  const glances = known ?? [];
+  // On the way to the first part there are the threads to see, coming together.
+  const before = stage.keepsake.project.camera.stops.map((s) => stage.leaving(s.id));
+  const leaves = Math.max(0, ...before.filter((s) => s < at));
+  const glance = chapter > 0 ? glanceOn(leaves, at) : null;
+  if (glance) glances.push(glance);
+  if (known) return { draw: () => undefined };
+  suns.set(stage, glances);
+  const last = glanceOn(stage.revealFrom, stage.revealFrom + 4, 0.8);
+  if (last) glances.push(last);
+  const glare = new Glare(stage.light);
+  return { draw: ({ t }) => glare.draw(glareAt(glances, t)) };
+};
