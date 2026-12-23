@@ -55,7 +55,7 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
     w: Math.max(whole.x + whole.w, sheet.x + sheet.w + reach) - x0,
     h: Math.max(whole.y + whole.h, sheet.y + sheet.h + reach) - y0,
   };
-  blanket(into, alone(act) ? cover : whole, cloth, seed);
+  const under = blanket(into, alone(act) ? cover : whole, cloth, seed);
 
   // Beside another favorite's ground only this part's piece of the map is seen.
   const home = alone(act)
@@ -153,6 +153,14 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
     draw(frame) {
       sky?.draw(frame);
       const { x, y, zoom } = frame.camera;
+      if (!alone(act)) {
+        // While all of the picture is the other ground, this one is put away.
+        const reach = 1500 / zoom;
+        const seen = x + reach > whole.x && x - reach < whole.x + whole.w;
+        show(under, seen);
+        show(home, seen);
+        if (!seen) return;
+      }
       // Only where the map itself has too few pixels for so close a look.
       const seen = smoothstep(0.85, 1.25, zoom * k);
       for (const p of near) {
@@ -216,7 +224,7 @@ export function spread(fold: Fold, x0: number, x1: number, y0: number, y1: numbe
 type Whole = GroundSpec['whole'];
 
 /** A heavy blanket, woven from threads of many shades of one color. */
-function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number) {
+function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number): HTMLElement {
   // As many threads across, and no more of it where another ground leaves only a tall strip.
   const w = Math.round(Math.min(2200, Math.sqrt((3.6e6 * whole.w) / whole.h)));
   const k = whole.w / w;
@@ -251,6 +259,7 @@ function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number)
   paint.className = 'show-big show-ground';
   paint.style.transform = `translate(${whole.x}px,${whole.y}px) scale(${k})`;
   parent.append(paint);
+  return paint;
 }
 
 /** Threads close by, over and under each other. A tile that repeats without a seam. */
