@@ -35,6 +35,9 @@ const PART_SEC = 1.6;
 /** Then and now, side by side. */
 const PAIR_SEC = 4.2;
 
+/** The first print coming into sight, once the camera has set off towards it. */
+const COME_SEC = 0.6;
+
 /** Seconds in which the first birthday comes up to the camera, and the last two go down again. */
 export const COME_UP_SEC = 0.7;
 
@@ -60,10 +63,12 @@ export interface Moved {
 
 /** The birthdays during Watch: which prints, and when. The camera holds still for all of it. */
 export interface GrowingUp {
+  /** When the camera sets off towards them, and the first print comes into sight. Before that nobody sees any. */
+  from: number;
   /** When the camera is there, with the first print already lying. */
   start: number;
   end: number;
-  /** When each print has landed, by the story's clock. The first lies there from the start. */
+  /** When each print has landed, by the story's clock. The first lies there as the camera comes. */
   prints: readonly { nodeId: string; landed: number }[];
   /** When the pile begins to slide off the first print. */
   parts: number;
@@ -84,10 +89,14 @@ export function growingUpSec(count: number): number {
   return count > 0 ? count * EACH_SEC + PART_SEC + PAIR_SEC : 0;
 }
 
-/** `beat`, when there is music, gives the moment nearest to one it is given, and never an earlier one. */
+/**
+ * `from` is when the camera sets off towards them. `beat`, when there is music, gives the moment nearest to
+ * one it is given, and never an earlier one.
+ */
 export function growingUp(
   nodeIds: readonly string[],
   start: number,
+  from = start,
   beat: (t: number) => number = (t) => t,
 ): GrowingUp {
   let landed = start;
@@ -96,7 +105,7 @@ export function growingUp(
     return { nodeId, landed };
   });
   const parts = landed + EACH_SEC;
-  return { start, prints, parts, end: parts + PART_SEC + PAIR_SEC };
+  return { from, start, prints, parts, end: parts + PART_SEC + PAIR_SEC };
 }
 
 /** Each of the prints at a moment, in the order they lie: the last one is on top. */
@@ -105,12 +114,19 @@ export function growingAt(g: GrowingUp, t: number): Map<string, GrowingState> {
   const apart = smoothstep(g.parts, g.parts + PART_SEC, t);
   const seen = new Map<string, GrowingState>();
   g.prints.forEach(({ nodeId, landed }, i) => {
-    // The first and the last stay as they lie, before and after: they are part of the picture.
+    if (t < g.from) return;
+    // The first and the last stay as they lie from then on: they are part of the picture.
     const p = i === 0 ? 1 : clamp((t - (landed - LAND_SEC)) / LAND_SEC, 0, 1);
     if (p <= 0) return;
     const between = i > 0 && i < last;
-    // Under the last one by the time it is halfway, so nobody sees them go.
-    const shown = between ? 1 - smoothstep(0.35, 0.7, apart) : 1;
+    // Under the last one by the time it is halfway, so nobody sees them go. The first comes softly, far from
+    // where the camera still is.
+    const comes = Math.min(COME_SEC, g.start - g.from);
+    const shown = between
+      ? 1 - smoothstep(0.35, 0.7, apart)
+      : i === 0 && comes > 0
+        ? smoothstep(g.from, g.from + comes, t)
+        : 1;
     if (shown <= 0) return;
     seen.set(nodeId, {
       // Quick at first, and soft as it touches the one below.
