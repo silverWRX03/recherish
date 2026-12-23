@@ -53,6 +53,12 @@ pub(crate) fn worked(child: &Child) -> Duration {
     Duration::from_nanos((long(times[2]) + long(times[3])).saturating_mul(100))
 }
 
+#[cfg(test)]
+pub(crate) fn priority(child: &Child) -> u32 {
+    // SAFETY: the child is open for as long as it is borrowed.
+    unsafe { windows_sys::Win32::System::Threading::GetPriorityClass(child.as_raw_handle()) }
+}
+
 pub(crate) fn end_with_us(child: &Child) {
     // SAFETY: both are open: the job for as long as we run, the child for as long as it is borrowed.
     // Should Windows refuse, the child is still ended by whoever waits for it.

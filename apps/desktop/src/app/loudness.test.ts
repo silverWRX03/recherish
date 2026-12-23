@@ -1,6 +1,6 @@
 /** Measuring how loud things are, in the background, and writing it into the box. */
 import { type Asset, createProject, parseProject } from '@recherish/schema';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 const BOX = '7d8f6a3e-52c1-4b8e-9f0d-3c1a2b4d5e6f';
 
@@ -34,9 +34,31 @@ const asset = (id: string, type: Asset['type'], ending: string): Asset => ({
   dateSource: 'unknown',
 });
 
-async function boxWith(...assets: Asset[]) {
-  const { useApp } = await import('./store.ts');
-  const { measure } = await import('./loudness.ts');
+/** What the app needs around it, before any of it is loaded. */
+function onThePC() {
+  const page = new EventTarget();
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+}
+
+let useApp: typeof import('./store.ts').useApp;
+let loudness: typeof import('./loudness.ts');
+// Loading the app takes seconds on a busy PC. Inside a test that would count as its time, and one that runs out
+// of it goes on and measures in the next one's box.
+beforeAll(async () => {
+  onThePC();
+  ({ useApp } = await import('./store.ts'));
+  loudness = await import('./loudness.ts');
+}, 120_000);
+
+let stop: () => void = () => undefined;
+const measures = (held: () => boolean) => {
+  stop = loudness.measure(BOX, held);
+};
+
+function boxWith(...assets: Asset[]) {
   const project = createProject({
     projectId: BOX,
     seed: 7,
@@ -48,25 +70,20 @@ async function boxWith(...assets: Asset[]) {
     now: '2026-12-23T00:00:00.000Z',
   } as Parameters<typeof createProject>[0]);
   useApp.setState({ project: { ...project, assets }, screen: 'table', past: [], future: [] });
-  const loud = () => useApp.getState().project?.assets.map((a) => a.loud);
-  return { useApp, measure, loud };
+  return () => useApp.getState().project?.assets.map((a) => a.loud);
 }
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.resetModules();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const page = new EventTarget();
-  vi.stubGlobal('window', page);
-  vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
-  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
-  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+  onThePC();
   [asked, left, unfinished] = [[], [], null];
   answers = { 'm1.mp4': { lufs: -31.2, peak: -9, until: 4 }, 'v1.wav': { lufs: -20, until: 3.5 } };
 });
 afterEach(() => {
+  stop();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -74,14 +91,14 @@ afterEach(() => {
 
 it('measures movies and voices once, one after another, and no step can be undone', async () => {
   answers['quiet.avi'] = {};
-  const { useApp, measure, loud } = await boxWith(
+  const loud = boxWith(
     asset('p1', 'image', 'jpg'),
     asset('m1', 'video', 'mp4'),
     { ...asset('m2', 'video', 'mp4'), loud: { lufs: -12 } },
     asset('v1', 'audio', 'wav'),
     asset('quiet', 'video', 'avi'),
   );
-  const stop = measure(BOX, () => false);
+  measures(() => false);
   await pass(500);
   expect(asked).toEqual(['m1.mp4']);
   await pass(3_000);
@@ -98,8 +115,8 @@ it('measures movies and voices once, one after another, and no step can be undon
 });
 
 it('measures what comes in later, and one that is torn only once', async () => {
-  const { useApp, measure, loud } = await boxWith(asset('torn', 'video', 'avi'));
-  const stop = measure(BOX, () => false);
+  const loud = boxWith(asset('torn', 'video', 'avi'));
+  measures(() => false);
   await pass(2_000);
   useApp.getState().commit('Add', ({ assets }) => {
     assets.push(asset('m1', 'video', 'mp4'));
@@ -114,13 +131,12 @@ it('measures what comes in later, and one that is torn only once', async () => {
   await pass(2_000);
   expect(loud()).toEqual([undefined, { lufs: -31.2, peak: -9 }]);
   expect(asked).toHaveLength(2);
-  stop();
 });
 
 it('writes nothing while the story is watched, or while a video of it may still be finished', async () => {
-  const { measure, loud } = await boxWith(asset('m1', 'video', 'mp4'));
+  const loud = boxWith(asset('m1', 'video', 'mp4'));
   let watched = true;
-  const stop = measure(BOX, () => watched);
+  measures(() => watched);
   await pass(20_000);
   expect([asked, loud()]).toEqual([['m1.mp4'], [undefined]]);
   [watched, unfinished] = [false, 'once'];
@@ -129,5 +145,4 @@ it('writes nothing while the story is watched, or while a video of it may still 
   unfinished = null;
   await pass(4_000);
   expect(loud()).toEqual([{ lufs: -31.2, peak: -9 }]);
-  stop();
 });

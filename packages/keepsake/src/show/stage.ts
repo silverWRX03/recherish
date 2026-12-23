@@ -19,6 +19,8 @@ import { builtSmaller, type Sized, sized, svg } from './draw.ts';
 
 export interface SceneFrame {
   t: number;
+  /** 0..1 as a round closes, and back to 0 as the next one opens. */
+  dark: number;
   camera: Pose;
   lens: Lens;
   runner: RunnerState | undefined;
@@ -271,6 +273,16 @@ export function stretchAt(stretches: readonly Stretch[], x: number): Stretch {
 /** How far the camera has pulled back, 0..1, between leaving the last stop but one and seeing it all. */
 export function pulledBack(t: number, from: number, at: number): number {
   return smoothstep(from + 0.6, at + 0.4, t);
+}
+
+/** When the camera sets off from the part it came to at `at`: for the next one, or for the last view. */
+export function partOver({ timeline, endAt }: Stage, at: number): number {
+  const later = timeline.chapterTimes.filter((v) => Number.isFinite(v) && v > at + 0.01);
+  const there = Math.min(endAt, ...later);
+  const way = timeline.segments.find(
+    (s) => s.kind !== 'hold' && Math.abs(s.start + s.dur - there) < 0.01,
+  );
+  return way ? way.start : there;
 }
 
 /** When the camera reaches each stop, and when it sets off from it again. */

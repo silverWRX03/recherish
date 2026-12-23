@@ -165,17 +165,15 @@ async function film() {
     for (;;) {
       flushSync(() =>
         root.render(
-          <>
-            <KeepsakeView
-              played={played}
-              t={t}
-              light="day"
-              srcFor={files.photo}
-              movieFor={movieAt(t)}
-              mediaVersion={looks++}
-            />
-            {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
-          </>,
+          <KeepsakeView
+            played={played}
+            t={t}
+            dark={dark}
+            light="day"
+            srcFor={files.photo}
+            movieFor={movieAt(t)}
+            mediaVersion={looks++}
+          />,
         ),
       );
       const waits = [...files.waits(), ...unready()];

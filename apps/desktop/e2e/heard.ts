@@ -106,14 +106,30 @@ export interface Ear {
     volume: number;
     paused: boolean;
     ended: boolean;
+    /** How it is with its file, for when it isn't heard. */
+    file: string;
   }[];
 }
 
 /** Writes down ten times a second what every message and song is doing. */
 export async function listen(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __ear?: Ear[]; __ears?: ReturnType<typeof setInterval> };
+    const w = window as unknown as {
+      __ear?: Ear[];
+      __ears?: ReturnType<typeof setInterval>;
+      __out?: { id: string; round: number }[];
+    };
     w.__ear = [];
+    if (!w.__out)
+      document.addEventListener(
+        'ended',
+        ({ target }) => {
+          if (target instanceof HTMLAudioElement)
+            w.__out?.push({ id: target.dataset.sound ?? '', round: Number(target.dataset.round) });
+        },
+        true,
+      );
+    w.__out = [];
     clearInterval(w.__ears);
     w.__ears = setInterval(() => {
       const player = document.querySelector<HTMLElement>('.player');
@@ -130,6 +146,7 @@ export async function listen(page: Page) {
           volume: el.volume,
           paused: el.paused,
           ended: el.ended,
+          file: `ready ${el.readyState}, network ${el.networkState}, ${el.seeking ? 'seeking' : 'still'}, ${el.error ? `error ${el.error.code} ${el.error.message}` : 'no error'}`,
         })),
       });
     }, 100);
@@ -138,6 +155,10 @@ export async function listen(page: Page) {
 
 export const heardSoFar = (page: Page): Promise<Ear[]> =>
   page.evaluate(() => (window as unknown as { __ear: Ear[] }).__ear);
+
+/** Those that played to the very end of their file. How far one got between two looks is only nearly known. */
+export const heardOut = (page: Page): Promise<{ id: string; round: number }[]> =>
+  page.evaluate(() => (window as unknown as { __out: { id: string; round: number }[] }).__out);
 
 /**
  * Where what was heard and what the list says differ, in words. Only while the story goes steadily: not while
@@ -171,7 +192,7 @@ export function faultsHeard(
       const [s] = own;
       if (at > h.start + 0.8 && at < h.end - 0.3) {
         if (!s || s.paused) {
-          say(`${h.id} isn't playing`);
+          say(`${h.id} isn't playing: ${s ? `${s.file}, at ${s.time} s` : 'not on the page'}`);
           continue;
         }
         // As it is now, or was a few pictures ago. Where it is quiet anyway it may be put right, and is

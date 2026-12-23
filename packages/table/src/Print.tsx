@@ -58,7 +58,7 @@ export type OnMovieElement = (
 ) => void;
 
 export interface PrintFoot {
-  frame: 'card' | 'instant' | 'album';
+  frame: 'card' | 'instant' | 'album' | 'pinned';
   height: number;
   name: string;
   /** The age or the year; empty when nobody knows. */

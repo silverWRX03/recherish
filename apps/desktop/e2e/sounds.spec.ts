@@ -4,7 +4,7 @@
  * muted.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { type Heard, loudnessOf, roundLength } from '@recherish/engine';
+import { type Heard, loudnessOf, REST, roundLength } from '@recherish/engine';
 import { sheetsOf } from '../../../packages/themes/test/songSets.ts';
 import { faultsHeard, heardSoFar, leaveMessages, listen, type Spoken, tone } from './heard.ts';
 import { openStandInBox, seek } from './helpers.ts';
@@ -220,6 +220,46 @@ test('a home movie is as loud as the list says, and one that is turned off is si
   await expect.poll(volume).toBe(0);
 });
 
+test('in Party the last note is over before the balloon, and the songs begin anew behind it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await withSongs(page);
+  await openSpokenBox(page, { photos: 20, seconds: [1.5, 1] });
+  await button(page, 'Settings').click();
+  await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
+  await page.keyboard.press('Escape');
+  const { duration, sounds } = await watch(page);
+  await expect(page.locator('.watch .show')).toHaveAttribute('data-look', 'party');
+  const songs = sounds.filter((s) => s.kind === 'song');
+  const [first, last] = [songs[0] as Heard, songs.at(-1) as Heard];
+  expect(last.end).toBeGreaterThan(duration);
+  expect(last.end).toBeLessThanOrEqual(duration + REST.still + REST.down);
+  await page.mouse.move(400, 400);
+  await page.mouse.move(420, 410);
+  await button(page, 'Keep playing').click();
+  await listen(page);
+  await playFrom(page, duration - 6);
+  const again = roundLength(duration) + first.start;
+  await expect.poll(() => clock(page), { timeout: 60_000 }).toBeGreaterThan(again + 4);
+  const ears = await heardSoFar(page);
+  expect(faultsHeard(ears, sounds, duration)).toEqual([]);
+  // To its last note, though the light has begun to go down.
+  const ending = ears.flatMap((e) => e.sounds.filter((s) => s.id === last.id && s.round === 0));
+  const heard = Math.max(...ending.filter((s) => !s.paused).map((s) => s.time));
+  expect(heard).toBeGreaterThan(last.from + last.end - last.start - 0.6);
+  // Behind the balloon it is quiet.
+  const behind = ears.filter(
+    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.1,
+  );
+  expect(behind.length).toBeGreaterThan(5);
+  expect(behind.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+  const anew = ears.flatMap((e) => e.sounds.filter((s) => s.id === first.id && s.round === 1));
+  const played = anew.filter((s) => !s.paused);
+  expect((played[0]?.time ?? Number.NaN) - first.from).toBeLessThan(0.5);
+  expect((played.at(-1)?.time ?? Number.NaN) - first.from).toBeGreaterThan(3);
+});
+
 test('an evening of rounds keeps no more messages and songs than one round', async ({ page }) => {
   test.setTimeout(400_000);
   await withSongs(page);
@@ -235,7 +275,7 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
       return el;
     }) as typeof document.createElement;
   });
-  const { duration } = await watch(page);
+  const { duration, sounds } = await watch(page);
   const whole = roundLength(duration);
   const inside = await page.context().newCDPSession(page);
   await inside.send('Performance.enable');
@@ -253,21 +293,73 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
   await page.mouse.move(400, 400);
   await page.mouse.move(420, 410);
   await button(page, 'Keep playing').click();
-  const goOnTo = async (round: number) => {
-    await page.evaluate(() => window.__recherishWatch?.hurry(30));
-    await expect
-      .poll(() => clock(page), { timeout: 300_000, intervals: [250] })
-      .toBeGreaterThan(round * whole + 1);
-    await page.evaluate(() => window.__recherishWatch?.hurry(1));
-    await page.waitForTimeout(1000);
+  const first = sounds.find((s) => s.kind === 'song') as Heard;
+  /**
+   * Hurries to the rest before a round, hears that one begin at its own pace, and says how far the song was
+   * from its place at most.
+   */
+  const begin = async (round: number) => {
+    const begins = round * whole;
+    let most = 0;
+    await page.evaluate((begins) => {
+      let pace = 0;
+      // Slower towards the end: at 30 times its pace one slow picture would leap into the round.
+      const slow = () => {
+        const left = begins - Number(document.querySelector<HTMLElement>('.player')?.dataset.t);
+        const fit = left > 25 ? 30 : left > 3 ? 3 : 1;
+        if (fit !== pace) window.__recherishWatch?.hurry(fit);
+        pace = fit;
+        if (fit > 1) requestAnimationFrame(slow);
+      };
+      slow();
+    }, begins);
+    // The first song may come in a little after the opening.
+    for (const at of [1.5, 3, 4.5].map((since) => first.start + since)) {
+      await expect
+        .poll(() => clock(page), { timeout: 300_000, intervals: [100] })
+        .toBeGreaterThan(begins + at);
+      const now = await page.evaluate(() => ({
+        t: Number(document.querySelector<HTMLElement>('.player')?.dataset.t),
+        songs: [...document.querySelectorAll('audio')]
+          .filter((el) => el.dataset.sound?.startsWith('song'))
+          .map((el) => ({
+            id: el.dataset.sound,
+            round: Number(el.dataset.round),
+            time: el.currentTime,
+            heard: !el.paused && el.volume > 0,
+          })),
+      }));
+      const heard = now.songs.filter((s) => s.heard);
+      const said = `${at.toFixed(1)} s into round ${round}: ${JSON.stringify(now)}`;
+      expect(heard, said).toHaveLength(1);
+      expect(heard[0], said).toMatchObject({ id: first.id, round });
+      const out = (heard[0]?.time ?? 0) - (first.from + now.t - begins - first.start);
+      expect(Math.abs(out), said).toBeLessThanOrEqual(0.3);
+      console.log(`${at.toFixed(1)} s into round ${round}: ${out.toFixed(3)} s from the list`);
+      most = Math.max(most, Math.abs(out));
+    }
+    return most;
   };
-  await goOnTo(2);
+  // On a very busy PC a song may come in up to a quarter of a second late, and is left there while it is loud.
+  // That is chance, and the next round has its own. One that slips from round to round is late in all of them.
+  const goOnTo = async (round: number) => {
+    let now = round;
+    while ((await begin(now)) > 0.1) expect(++now, 'late in three rounds').toBeLessThan(round + 3);
+    return now;
+  };
+  const early = await goOnTo(2);
   const second = await weigh();
-  await goOnTo(12);
+  const late = await goOnTo(12);
   const twelfth = await weigh();
-  console.log('round 2 ', second, '\nround 12', twelfth, `\nstory ${duration.toFixed(1)} s`);
-  // At least one song and two messages in each of the ten rounds between.
-  expect(twelfth.made).toBeGreaterThanOrEqual(second.made + 30);
+  console.log(
+    `round ${early}`,
+    second,
+    `\nround ${late}`,
+    twelfth,
+    `\nstory ${duration.toFixed(1)} s`,
+  );
+  // At least one song and two messages in each of the rounds between.
+  expect(twelfth.made).toBeGreaterThanOrEqual(second.made + 3 * (late - early));
   expect(twelfth.holding).toBeLessThanOrEqual(3);
   expect(await page.locator('audio').count()).toBeLessThanOrEqual(3);
   expect(twelfth.memory).toBeLessThan(second.memory * 1.15);

@@ -8,7 +8,9 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+use windows_sys::Win32::System::Threading::{
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, NORMAL_PRIORITY_CLASS,
+};
 
 use crate::job;
 
@@ -19,6 +21,15 @@ const FOR_THE_OTHERS: Duration = Duration::from_secs(4 * 60);
 const A_MOMENT: Duration = Duration::from_secs(1);
 /// As much of its complaints as is worth keeping.
 const COMPLAINTS: usize = 4096;
+
+/// Whose turn it is when the PC has more to do than it can.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Turn {
+    /// Its own, like any other program's: a short look at a file, and somebody is waiting for it.
+    Now,
+    /// Everybody else's first: all that takes long.
+    After,
+}
 
 /// Why nothing came of it.
 #[derive(Debug)]
@@ -37,11 +48,12 @@ pub enum Failed {
 pub(crate) fn run(
     program: &Path,
     how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
     patience: Duration,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, Failed> {
     let mut all = Vec::new();
-    run_and_take(program, how, patience, stopped, &mut |bit| {
+    run_and_take(program, how, turn, patience, stopped, &mut |bit| {
         all.extend_from_slice(bit);
     })?;
     Ok(all)
@@ -51,21 +63,12 @@ pub(crate) fn run(
 pub(crate) fn run_and_take(
     program: &Path,
     how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
     patience: Duration,
     stopped: &dyn Fn() -> bool,
     take: &mut (dyn FnMut(&[u8]) + Send),
 ) -> Result<(), Failed> {
-    let mut child = Command::new(program)
-        .args(how)
-        // This would have it write a report into whatever folder it is in.
-        .env_remove("FFREPORT")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-        .spawn()
-        .map_err(Failed::NotStarted)?;
-    job::end_with_us(&child);
+    let mut child = start(program, how, turn)?;
 
     // Both are read as they come: a full pipe would hold it up for ever.
     let (out, err) = (child.stdout.take(), child.stderr.take());
@@ -84,6 +87,29 @@ pub(crate) fn run_and_take(
     } else {
         Err(Failed::Refused(complaints.trim().to_owned()))
     }
+}
+
+fn start(
+    program: &Path,
+    how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
+) -> Result<Child, Failed> {
+    let priority = match turn {
+        Turn::Now => NORMAL_PRIORITY_CLASS,
+        Turn::After => BELOW_NORMAL_PRIORITY_CLASS,
+    };
+    let child = Command::new(program)
+        .args(how)
+        // This would have it write a report into whatever folder it is in.
+        .env_remove("FFREPORT")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW | priority)
+        .spawn()
+        .map_err(Failed::NotStarted)?;
+    job::end_with_us(&child);
+    Ok(child)
 }
 
 /// FFmpeg at work on something that is handed to it bit by bit. Let go of before it is finished, it ends.
@@ -225,5 +251,20 @@ mod tests {
         assert!(!gives_up(299, 60));
         // Something that hangs isn't waited for.
         assert!(gives_up(301, 0));
+    }
+
+    #[test]
+    fn only_long_work_lets_everybody_else_go_first() {
+        // Any program will do: this one says what tests it has, and ends.
+        let ourselves = std::env::current_exe().unwrap();
+        let priority = |turn| {
+            let mut child = start(&ourselves, ["--list".into()], turn).unwrap();
+            let is = job::priority(&child);
+            let _ = child.kill();
+            let _ = child.wait();
+            is
+        };
+        assert_eq!(priority(Turn::Now), NORMAL_PRIORITY_CLASS);
+        assert_eq!(priority(Turn::After), BELOW_NORMAL_PRIORITY_CLASS);
     }
 }

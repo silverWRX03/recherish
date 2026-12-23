@@ -274,7 +274,7 @@ fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
     how.extend(words(&format!(
         "-map 0:{track} -ac 1 -ar 1000 -f s16le pipe:1"
     )));
-    let all = ffmpeg.run(how, PATIENCE, &|| false);
+    let all = ffmpeg.run_now(how, PATIENCE, &|| false);
     let thousandths = all.map_err(|why| failed(path, &why))?.len() / 2;
     if thousandths == 0 {
         return Err(Why::asked_wrong("nothing to hear in it"));
