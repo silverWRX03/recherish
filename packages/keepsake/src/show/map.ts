@@ -4,7 +4,7 @@
  */
 import { rng, smoothstep } from '@recherish/engine';
 import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
-import { big, box, show, style } from './draw.ts';
+import { box, show, style } from './draw.ts';
 import { canvas, paintMap, TALL, type Words } from './mapPaint.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
@@ -126,6 +126,11 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
     style(e, 'transform', `translate(${(i * panel.w).toFixed(2)}px,0)`);
   }
   image.width = 0;
+  // What lies under the other ground is never seen.
+  cols.forEach(({ e }, i) => {
+    const x = sheet.x + (i * sheet.w) / sheet.cols;
+    show(e, x < whole.x + whole.w && x + sheet.w / sheet.cols > whole.x);
+  });
   const made: Fold = { sheet: at, k, panel, cols, shadow };
   spread(made, 0, sheet.w, 0, sheet.h);
   if (index === 0) folds.set(plan, made);
@@ -212,11 +217,11 @@ type Whole = GroundSpec['whole'];
 
 /** A heavy blanket, woven from threads of many shades of one color. */
 function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number) {
-  const w = 2200;
+  // As many threads across, and no more of it where another ground leaves only a tall strip.
+  const w = Math.round(Math.min(2200, Math.sqrt((3.6e6 * whole.w) / whole.h)));
   const k = whole.w / w;
   const h = Math.round(whole.h / k);
   const r = rng(seed, 'map:blanket');
-  const e = big(parent, 'show-ground', whole, k, { background: color });
   const paint = canvas(w, h, (g) => {
     g.fillStyle = color;
     g.fillRect(0, 0, w, h);
@@ -243,7 +248,9 @@ function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number)
       g.stroke();
     }
   });
-  e.append(paint);
+  paint.className = 'show-big show-ground';
+  paint.style.transform = `translate(${whole.x}px,${whole.y}px) scale(${k})`;
+  parent.append(paint);
 }
 
 /** Threads close by, over and under each other. A tile that repeats without a seam. */
