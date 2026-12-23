@@ -16,7 +16,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use boxes::{A_MINUTE, BoxId, Library, patiently, patiently_for, safe_name};
+use boxes::{BoxId, Library, patiently, patiently_for, safe_name};
 use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
@@ -134,7 +134,7 @@ pub async fn save_keepsake(
         // Once it is whole, only "Stop" takes it away again.
         if made.is_ok()
             && !stopped()
-            && let Some(folder) = give_name(&saving, &place, &name, &stopped, A_MINUTE)?
+            && let Some(folder) = give_name(&saving, &place, &name, &stopped, NAME_LATER)?
         {
             state.saved(folder);
             return Ok(true);
@@ -392,6 +392,10 @@ fn make_free(place: &Path, name: &str) -> io::Result<PathBuf> {
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
+/// How long a finished keepsake waits for its name. There is another way to give it one after that, so nobody has
+/// to sit out all of what a program sends from their Desktop.
+const NAME_LATER: Duration = Duration::from_secs(20);
+
 /// Gives a whole folder its name, and says what it is called now. Nothing if it was stopped.
 ///
 /// Windows won't do that while anything in the folder is open, and a program that keeps the Desktop online
@@ -501,7 +505,7 @@ mod tests {
         fs::write(temp.path().join("For Emma 2"), "a file of theirs").unwrap();
         let saving = make_free(temp.path(), "For Emma (saving)").unwrap();
         fs::write(saving.join(PAGE), "her story").unwrap();
-        let saved = named(&saving, A_MINUTE).unwrap().unwrap();
+        let saved = named(&saving, NAME_LATER).unwrap().unwrap();
         assert_eq!(saved, temp.path().join("For Emma 3"));
         assert_eq!(fs::read(saved.join(PAGE)).unwrap(), b"her story");
         assert!(!saving.exists());
@@ -519,7 +523,7 @@ mod tests {
             thread::sleep(Duration::from_millis(1000));
             drop(held);
         });
-        let saved = named(&saving, A_MINUTE).unwrap().unwrap();
+        let saved = named(&saving, NAME_LATER).unwrap().unwrap();
         assert_eq!(saved, temp.path().join("For Emma"));
         assert_eq!(fs::read(saved.join(PAGE)).unwrap(), b"her story");
         assert!(!saving.exists());
@@ -578,10 +582,10 @@ mod tests {
         }
         let (saving, open) = whole(temp.path(), SHARED);
         drop(open);
-        assert_eq!(named(&saving, A_MINUTE).unwrap().as_ref(), Some(&saving));
+        assert_eq!(named(&saving, NAME_LATER).unwrap().as_ref(), Some(&saving));
         is_whole(&saving);
         // With the stick pulled out there is nothing to show.
-        assert!(named(&temp.path().join("gone"), A_MINUTE).is_err());
+        assert!(named(&temp.path().join("gone"), NAME_LATER).is_err());
     }
 
     #[test]
@@ -590,7 +594,7 @@ mod tests {
         let (saving, _open) = whole(temp.path(), SHARED);
         let begun = Instant::now();
         let stopped = || begun.elapsed() > Duration::from_millis(100);
-        let saved = give_name(&saving, temp.path(), "For Emma", &stopped, A_MINUTE).unwrap();
+        let saved = give_name(&saving, temp.path(), "For Emma", &stopped, NAME_LATER).unwrap();
         assert_eq!(saved, None);
         assert!(begun.elapsed() < Duration::from_secs(5));
         assert!(!temp.path().join("For Emma").exists());
