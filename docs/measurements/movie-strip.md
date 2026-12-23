@@ -54,6 +54,9 @@ A disc (MPEG-2, 720 × 576, 5 Mbit/s, two hours, 4.7 GB), read from the beginnin
   strip, because an exact one would take half a minute. The still of the scene that was chosen is made afterwards.
 - **Whole pictures only is for discs.** Looking into a movie at a moment and asking for whole pictures is hardly
   quicker, it can be ten seconds late, and near the end it finds none at all.
+- **One picture that hangs doesn't hold up the others.** It is given up on after 15 seconds (75 when other
+  programs take the processor), and after three in a row nothing more is asked of that movie for this strip.
+  The strip can be used without them: its ends move, and an empty place stays paper.
 - **Names after moments.** FFmpeg names each picture after its moment in thousandths. Its clock has to be set to
   thousandths first: a movie's own clock rounds 10.5 seconds to the nearest picture, 10.48.
 - **100 MB for all strips of a box.** After that the ones nobody has wanted for longest go. The still of a
