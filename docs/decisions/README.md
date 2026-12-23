@@ -521,6 +521,7 @@ required. Proposed for Phase 4, with what is still unknown, in `docs/measurement
 
 **O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
 *Decided 2026-12-22 (#32), as proposed in phase-4.md:* nothing to solve until there is music. Moves to Phase 3.
+*Measured 2026-12-23* (`docs/measurements/keepsake-sound.md`): plain players with their own volume work in Edge, Chrome and Firefox; Web Audio is silent in Edge and Chrome. Real Safari is still unknown. Proposed in the draft `phase-3.md`.
 
 **O13. Autoplay.** Browsers block sound until the first tap, so the keepsake needs a "tap to open" moment (a design opportunity: lifting the lid of a photo box). Desktop Party Mode can allow autoplay through WebView2 settings.
 *Built for the app in 2.5h: there sound needs no press. A keepsake folder in a browser still may.*

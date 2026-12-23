@@ -1,0 +1,10 @@
+#stage { background: #1c0b16; }
+#wait { color: #ffdf9e; background: #1c0b16; }
+#light { background: radial-gradient(92% 100% at 50% 46%, rgba(70, 20, 20, 0) 56%, rgba(70, 20, 20, 0.34)); }
+#flare {
+  opacity: 0;
+  background:
+    radial-gradient(58% 90% at 104% 18%, rgba(255, 246, 206, 0.98), rgba(255, 204, 110, 0.72) 34%, rgba(255, 150, 70, 0.3) 66%, rgba(255, 130, 60, 0) 100%),
+    linear-gradient(250deg, rgba(255, 190, 96, 0.55), rgba(255, 150, 80, 0.12) 70%);
+}
+#night { background: #1c0b16; opacity: 0; }

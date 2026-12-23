@@ -85,6 +85,20 @@ anyone's real movies), at TV size. The box is a graduation, so Watch is in Celeb
 - In Watch it is picked out like a photo with words on its back, and the camera holds on it while its
   part plays: 8 seconds here, 12 in Remembrance (Decided #22).
 
+## Party, Golden Hour and Postcards (a draft, 2026-12-23)
+
+Stills of the three looks that aren't built yet, so that they can be judged before any app code is written
+(`docs/phases/phase-looks.md`). They come from the playable samples in
+[`docs/design/concepts/`](../concepts/README.md), not from the app, and so do their drawn photos.
+
+| | Party | Golden Hour | Postcards |
+|---|---|---|---|
+| The opening | [party-opening.jpg](party-opening.jpg) | [golden-hour-opening.jpg](golden-hour-opening.jpg) | [postcards-opening.jpg](postcards-opening.jpg) |
+| One chapter | [party-chapter.jpg](party-chapter.jpg) | [golden-hour-chapter.jpg](golden-hour-chapter.jpg) | [postcards-chapter.jpg](postcards-chapter.jpg) |
+| A photo or movie up close | [party-closeup.jpg](party-closeup.jpg) | [golden-hour-closeup.jpg](golden-hour-closeup.jpg) | [postcards-closeup.jpg](postcards-closeup.jpg) |
+| A note on a back | [party-back.jpg](party-back.jpg) | [golden-hour-back.jpg](golden-hour-back.jpg) | [postcards-back.jpg](postcards-back.jpg) |
+| The ending | [party-ending.jpg](party-ending.jpg) | [golden-hour-ending.jpg](golden-hour-ending.jpg) | [postcards-ending.jpg](postcards-ending.jpg) |
+
 ## Asked of the owner at the time
 
 - Which look comes first in full, or both as planned.
