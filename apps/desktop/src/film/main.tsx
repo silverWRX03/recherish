@@ -9,7 +9,13 @@ import '@fontsource-variable/newsreader/standard.css';
 import '@fontsource-variable/newsreader/standard-italic.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './film.css';
-import { type KeepsakeFile, KeepsakeView, openFile, PICTURES_A_SECOND } from '@recherish/keepsake';
+import {
+  type KeepsakeFile,
+  KeepsakeView,
+  momentOf,
+  openFile,
+  PICTURES_A_SECOND,
+} from '@recherish/keepsake';
 import type { MovieFile } from '@recherish/table';
 import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
@@ -21,11 +27,16 @@ import { apart, drawn, type Patches, patches, pictured, type Way } from './ways.
 interface Job {
   boxId: string;
   keepsake: KeepsakeFile;
+  /** The story's pictures, from which and up to which, and how many more are the rest after it. */
   first: number;
   pictures: number;
+  rest: number;
   /** For each time a movie plays: the file with its exact pictures, and where in the movie they begin. */
   movies: [file: string, at: number][];
 }
+
+/** What a picture shows: a moment of the story, and how dark it is over it. */
+type Moment = ReturnType<typeof momentOf>;
 
 /** Edge's own: memory shared with the app. */
 interface Edge {
@@ -79,21 +90,22 @@ async function film() {
   stage.className = 'film-stage';
   const root = createRoot(stage);
   let looks = 0;
+  const all = job.pictures + job.rest;
 
   const shared = new Uint8Array(await memory);
   const way = await better(job, played.timeline.movies[0]);
   const took = await timed(
     job.first,
-    job.pictures,
+    all,
     async (number) => {
       files.tidy();
-      await jumpTo(number / PICTURES_A_SECOND, way);
+      await jumpTo(momentOf(job.pictures, number), way);
     },
     make,
   );
   await invoke('film_timed', { took });
-  await jumpTo(job.first / PICTURES_A_SECOND, way);
-  for (let number = job.first; number < job.pictures; number++) {
+  await jumpTo(momentOf(job.pictures, job.first), way);
+  for (let number = job.first; number < all; number++) {
     await make(number);
     await invoke('film_picture', { number });
     files.tidy();
@@ -101,7 +113,7 @@ async function film() {
 
   /** Puts a picture in the memory the app reads it from. */
   async function make(number: number) {
-    await show(number / PICTURES_A_SECOND);
+    await show(momentOf(job.pictures, number));
     const picture = new VideoFrame(await way.take(), { timestamp: 0 });
     await picture.copyTo(shared, { format: 'BGRX' });
     picture.close();
@@ -119,13 +131,13 @@ async function film() {
       slower.begin();
       const exact: Patches[] = [];
       for (const t of looks) {
-        await jumpTo(t);
+        await jumpTo({ at: t, dark: 0 });
         exact.push(patches(await slower.take('exactly')));
       }
       faster.begin();
       let most = 0;
       for (const [n, t] of looks.entries()) {
-        await jumpTo(t, faster);
+        await jumpTo({ at: t, dark: 0 }, faster);
         most = Math.max(most, apart(patches(await faster.take()), exact[n] as Patches));
       }
       // For whoever looks in: a test, or someone who wants to know why it takes so long.
@@ -137,26 +149,30 @@ async function film() {
   }
 
   /** After a jump a few dots may still be on their way, so the first pictures there are thrown away. */
-  async function jumpTo(t: number, way?: Way) {
+  async function jumpTo(moment: Moment, way?: Way) {
     for (let i = 0; i < THROWN_AWAY; i++) {
-      await show(t);
+      await show(moment);
       await way?.take();
     }
   }
 
   /** Shows a moment, and waits until everything in it is here, opened, and in its place. */
-  async function show(t: number) {
+  async function show({ at, dark }: Moment) {
+    const t = Math.min(at, played.timeline.duration);
     for (;;) {
       flushSync(() =>
         root.render(
-          <KeepsakeView
-            played={played}
-            t={t}
-            light="day"
-            srcFor={files.photo}
-            movieFor={movieAt(t)}
-            mediaVersion={looks++}
-          />,
+          <>
+            <KeepsakeView
+              played={played}
+              t={t}
+              light="day"
+              srcFor={files.photo}
+              movieFor={movieAt(t)}
+              mediaVersion={looks++}
+            />
+            {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
+          </>,
         ),
       );
       const waits = [...files.waits(), ...unready()];

@@ -298,13 +298,37 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 200px;
+  width: 212px;
   padding: 16px 16px 14px;
   border: none;
   border-radius: 10px;
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+/* The video's card holds more than one thing to press: the whole of its upper part, and how often it plays. */
+.share-press {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  /* Up to the edges of the card. */
+  margin: -16px -16px 0;
+  padding: 16px 16px 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.share-plays {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 0 -4px;
+}
+.share-plays .chip {
+  padding: 6px 12px;
+  font-size: 14px;
 }
 .share-card:hover {
   background: rgba(35, 31, 27, 0.07);

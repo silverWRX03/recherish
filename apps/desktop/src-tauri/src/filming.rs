@@ -5,13 +5,13 @@
 //! same. The page (`src/film/main.tsx`) draws one picture, says so, and waits until it is taken.
 //!
 //! It is made in pieces of a minute (`pieces.rs`), so whatever stops it costs one of them at most. At the end
-//! they are joined, and the sound is made for all of it at once.
+//! they are joined, and the sound is made for all of it at once (`pressing.rs`). For about an hour the same
+//! pieces are used over and over, with a rest between two rounds as when a keepsake keeps playing.
 
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
 
 use std::cell::Cell;
-use std::ffi::OsString;
 use std::fs;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use boxes::{BoxId, safe_name};
-use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
+use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{Pc, Stop};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
@@ -40,24 +40,25 @@ use crate::choosing::{Pick, pick};
 use crate::film_room;
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
 use crate::pace::Pace;
-use crate::pieces::{Asked, Work};
+use crate::pieces::{Asked, Plays, Work};
+use crate::pressing::{self, OnFilm, SIZE};
 use crate::resting::{Awake, Patience, Sleeps, awake_time, locked};
 use crate::window::{FILM, mind_filming, open_for_filming};
 
-/// What a TV shows (V1).
-const SIZE: (i32, i32) = (1920, 1080);
 const BYTES: usize = 1920 * 1080 * 4;
-const EACH_SECOND: u32 = 30;
 /// So many pictures may wait for FFmpeg. Each is 8 MB.
 const WAITING: usize = 4;
 /// The slowest picture measured took a tenth of a second. After this long, none is coming.
 const PATIENCE: Duration = Duration::from_secs(90);
 /// The window has to open first, hold both ways side by side and time some pictures.
 const GETTING_READY: Duration = Duration::from_secs(4 * 60);
-/// So many pictures before the first one wanted, FFmpeg begins to look.
-const EARLY: u32 = 6;
 /// How long FFmpeg gets to write the end, once it has every picture.
 const LAST_WORK: Duration = Duration::from_secs(10 * 60);
+/// And to write about an hour of them, perhaps to an old drive.
+const HOUR_WORK: Duration = Duration::from_secs(60 * 60);
+/// Putting about an hour together and copying it takes about so many seconds, once the pictures are made. 48
+/// minutes took 55 here (`docs/measurements/tv-video.md`).
+const HOUR_TAKES: f64 = 60.0;
 /// So often a window that breaks down is opened again, if nothing comes of it in between.
 const TRIES: u32 = 3;
 /// How often the page hears how long it still takes.
@@ -68,27 +69,14 @@ const TELL_EVERY: Duration = Duration::from_secs(2);
 pub struct Video {
     /// The keepsake, as a keepsake folder holds it. Only the page that draws it reads it.
     keepsake: serde_json::Value,
-    /// Its pictures: from which, and up to which.
+    /// The story's pictures: from which, and up to which.
     #[serde(default)]
     first: u32,
     pictures: u32,
+    /// So many more are the rest between two rounds. None when it is told once.
+    rest: u32,
     beside: Vec<Beside>,
     movies: Vec<OnFilm>,
-}
-
-/// One home movie's part in the story. Times are in seconds.
-#[derive(Clone, Debug, Deserialize)]
-pub struct OnFilm {
-    /// What the movie is called beside the page, and its exact pictures.
-    movie: String,
-    file: String,
-    /// Where in the movie its first picture lies, and how many there are.
-    at: f64,
-    pictures: u32,
-    /// Its sound: from where in the movie, when in the story, and for how long.
-    from: f64,
-    start: f64,
-    lasts: f64,
 }
 
 /// What the page that draws is told.
@@ -99,6 +87,7 @@ pub struct Job {
     keepsake: serde_json::Value,
     first: u32,
     pictures: u32,
+    rest: u32,
     movies: Vec<(String, f64)>,
 }
 
@@ -158,20 +147,25 @@ impl Filming {
 // ---- The whole of it --------------------------------------------------------------------------------
 
 /// Asks where, and saves the keepsake there as a video called `name`. What there is already of a video of the
-/// same `story` is gone on with; the letters of `story` are the same only for the same one. With `again` it
-/// goes where that one was to go. False when no place was chosen, or it was stopped.
+/// same `story` is gone on with; the letters of `story` are the same only for the same one. It is told once, or
+/// goes round and round for about an hour. With `again` it goes where that one was to go. False when no place
+/// was chosen, or it was stopped.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // Each is something the page says, or Tauri hands over.
 pub async fn make_video(
     id: String,
     name: String,
     story: String,
-    video: Video,
+    mut video: Video,
+    plays: Plays,
     again: bool,
     tell: Channel<Told>,
     app: AppHandle,
     window: WebviewWindow,
 ) -> Answer<bool> {
+    if plays == Plays::Once {
+        video.rest = 0;
+    }
     let made = aside(move || {
         let state = app.state::<Saving>();
         let Some(turn) = state.begin() else {
@@ -190,7 +184,12 @@ pub async fn make_video(
         };
         let _going = Going::begin(&filming);
         let _awake = Awake::begin();
-        let asked = Asked::new(story, video.first, video.pictures, place.clone());
+        let asked = Asked::new(
+            story,
+            video.first..video.pictures,
+            video.rest,
+            place.clone(),
+        );
         let making = Making {
             app: &app,
             ffmpeg,
@@ -203,9 +202,7 @@ pub async fn make_video(
             pieces: asked.pieces(),
         };
         work.begin(&asked)?;
-        let made = making
-            .make()
-            .and_then(|()| Ok(work.give(&safe_name(&name), &turn.1)?));
+        let made = making.make().and_then(|()| making.give(&safe_name(&name)));
         // Whatever went wrong, what there is of it stays: trying again goes on from there.
         match made {
             Ok(Some(video)) => {
@@ -226,20 +223,21 @@ fn work_of(app: &AppHandle, id: BoxId) -> Answer<Work> {
     Ok(Work::of(&cache))
 }
 
-/// Whether a video of this box was begun and not finished. With `story`, only if it is of that very story and
-/// this very Recherish made what there is of it; if not, it is let go. Never while one is being made.
+/// Whether a video of this box was begun and not finished, and which of the two it was to be. With `story`, only
+/// if it is of that very story and this very Recherish made what there is of it; if not, it is let go. Never
+/// while one is being made.
 #[tauri::command(async)]
-pub fn unfinished_video(id: &str, story: Option<&str>, app: AppHandle) -> Answer<bool> {
+pub fn unfinished_video(id: &str, story: Option<&str>, app: AppHandle) -> Answer<Option<Plays>> {
     let work = work_of(&app, BoxId::parse(id)?)?;
     if app.state::<Filming>().going() {
-        return Ok(false);
+        return Ok(None);
     }
     let asked = work.asked();
-    let there = asked.is_some_and(|asked| story.is_none_or(|story| asked.is_of(story)));
-    if !there {
+    let there = asked.filter(|asked| story.is_none_or(|story| asked.is_of(story)));
+    if there.is_none() {
         work.clear()?;
     }
-    Ok(there)
+    Ok(there.map(|asked| asked.plays()))
 }
 
 /// Lets go of what there is of a video that wasn't finished.
@@ -357,12 +355,17 @@ impl Making<'_> {
     }
 
     fn has_room(&self, whole: usize) -> Answer<()> {
-        let Video {
-            first, pictures, ..
-        } = *self.video;
-        let next = self.pieces.get(whole).map_or(pictures, |piece| piece.start);
-        let (to_make, all) = (pictures - next, pictures.saturating_sub(first));
-        film_room::check(&self.work.folder, self.place, to_make, all, &Pc)
+        let all = self.all();
+        let next = self.pieces.get(whole).map_or(all.end, |piece| piece.start);
+        let round = pressing::length(&all);
+        let rounds = pressing::rounds(round, self.video.rest, film_room::at_most(round));
+        let to_make = all.end - next;
+        film_room::check(&self.work.folder, self.place, to_make, round, rounds, &Pc)
+    }
+
+    /// Every picture that is drawn: the story's, and those of the rest after it.
+    fn all(&self) -> Range<u32> {
+        self.video.first..self.video.pictures + self.video.rest
     }
 
     /// Makes the photos and movies ready, unless they are. The page hears that it has begun.
@@ -391,7 +394,8 @@ impl Making<'_> {
             for movie in &self.video.movies {
                 let (from, to) = (half.join(plain(&movie.movie)?), plain(&movie.file)?);
                 let to = half.join(to);
-                exact(self.ffmpeg, movie, &from, &to, &|| self.stop.asked())?;
+                let how = pressing::exact(movie, &from, &to);
+                self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
                 fs::File::options().write(true).open(&to)?.sync_all()?;
             }
             // Stopped, it filled in only as much as there was until then.
@@ -414,7 +418,7 @@ impl Making<'_> {
             self.has_room(*whole)?;
             self.work.whole(&self.work.piece(*whole), |half| {
                 let begins = pictures.start - self.video.first;
-                let mut press = self.ffmpeg.press(piece(begins, half))?;
+                let mut press = self.ffmpeg.press(pressing::piece(begins, half))?;
                 for number in pictures.clone() {
                     press.feed(&window.next(&said)?)?;
                     if sleeps.slept() {
@@ -443,117 +447,60 @@ impl Making<'_> {
         let count = self.pieces.len();
         let pieces: Vec<_> = (0..count).map(|n| self.work.piece(n)).collect();
         self.work.whole(&self.work.joined(), |half| {
-            let how = joined(self.video, &sounds, &pieces, half);
-            self.ffmpeg.run(how, LAST_WORK, &stopped)?;
+            let pictures = if self.video.rest == 0 {
+                let how = pressing::joined(&self.all(), &sounds, &pieces, half);
+                self.ffmpeg.run(how, LAST_WORK, &stopped)?;
+                pressing::length(&self.all())
+            } else {
+                self.go_round(&sounds, &pieces, half)?
+            };
             let there = self.ffmpeg.pictures(half, &stopped)?;
-            if there == self.video.pictures - self.video.first {
+            if there == pictures {
                 return Ok(());
             }
             // Something is wrong with one of them, and nobody can say which.
             self.work.drop_from(0, count)?;
-            Err(broken(format!("joined, there are {there} pictures")))
+            Err(broken(format!(
+                "joined, there are {there} pictures, not {pictures}"
+            )))
         })?;
         // It is all in there now, and the copy of it needs the room.
         Ok(self.work.drop_from(0, count)?)
     }
-}
 
-// ---- What FFmpeg is asked ---------------------------------------------------------------------------
-
-/// The part of a movie that plays, as one whole picture for each picture of the video (V4). The page can
-/// then show exactly the right one. A few more of the last picture are put behind it, to stand on.
-fn exact(
-    ffmpeg: &Ffmpeg,
-    movie: &OnFilm,
-    from: &Path,
-    to: &Path,
-    stopped: &dyn Fn() -> bool,
-) -> Result<(), Failed> {
-    // Begun a little early: the picture on screen at the first moment may have started before it. Near the
-    // beginning of the movie there is no earlier, so its clock is put forward instead.
-    let begin = movie.at - f64::from(EARLY) / f64::from(EACH_SECOND);
-    let mut how: Vec<OsString> = words(&format!("-ss {:.6} -i", begin.max(0.0))).collect();
-    how.push(file(from));
-    how.extend(words(&format!(
-        "-map 0:v:0 -an -vf setpts=PTS+{:.6}/TB,fps={EACH_SECOND}:round=up:start_time=0,\
-         trim=start_frame={EARLY},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=-1 -frames:v {} \
-         -c:v libx264 -preset ultrafast -crf 12 -g 1 -pix_fmt yuv420p -f mp4",
-        (-begin).max(0.0),
-        movie.pictures
-    )));
-    how.push(file(to));
-    ffmpeg.run(how, LAST_WORK, stopped).map(drop)
-}
-
-/// A piece of the TV's kind of video (T1), without its sound: pictures from the page, the first of them
-/// `begins` pictures into the video. Each piece's clock goes on where the one before it ends, and all of them
-/// start later than nothing, so that they join without a seam (`docs/phases/phase-4.md`, "The hard parts").
-fn piece(begins: u32, to: &Path) -> Vec<OsString> {
-    let mut how: Vec<OsString> = words(&format!(
-        "-f rawvideo -pix_fmt bgr0 -s {}x{} -r {EACH_SECOND} -i pipe:0 \
-         -vf scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,\
-         setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709 \
-         -c:v libx264 -preset medium -profile:v main -level 4.0 -crf 20 -maxrate 12M -bufsize 24M \
-         -g 60 -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-         -output_ts_offset {:.6} -f mpegts",
-        SIZE.0,
-        SIZE.1,
-        10.0 + f64::from(begins) / f64::from(EACH_SECOND),
-    ))
-    .collect();
-    how.push(file(to));
-    how
-}
-
-/// The whole video from its pieces, just as they are, with the sound of each home movie where it plays, dying
-/// away as it does in Watch (`loudnessAt`).
-fn joined(
-    video: &Video,
-    sounds: &[(&OnFilm, PathBuf)],
-    pieces: &[PathBuf],
-    to: &Path,
-) -> Vec<OsString> {
-    let lasts = f64::from(video.pictures) / f64::from(EACH_SECOND);
-    let begins = f64::from(video.first) / f64::from(EACH_SECOND);
-    let mut all = OsString::from("concat:");
-    for (n, piece) in pieces.iter().enumerate() {
-        if n > 0 {
-            all.push("|");
-        }
-        all.push(file(piece));
+    /// Joins the pieces to one round, its sound apart, and that as often as it goes into an hour and into one
+    /// file. Gives how many pictures there are then.
+    fn go_round(
+        &self,
+        sounds: &[(&OnFilm, PathBuf)],
+        pieces: &[PathBuf],
+        to: &Path,
+    ) -> Answer<u32> {
+        let stopped = || self.stop.asked();
+        let (all, rest) = (self.all(), self.video.rest);
+        let shown = self.work.fresh("round.mp4")?;
+        let heard = self.work.fresh("round.pcm")?;
+        let how = pressing::round_shown(pieces, &shown);
+        self.ffmpeg.run(how, LAST_WORK, &stopped)?;
+        let how = pressing::round_heard(&all, sounds, &heard);
+        self.ffmpeg.run(how, LAST_WORK, &stopped)?;
+        let round = pressing::length(&all);
+        let bytes = fs::metadata(&shown)?.len() + pressing::sound_of(round);
+        let rounds = pressing::rounds(round, rest, bytes);
+        let how = pressing::over_and_over(&shown, &heard, round, rest, rounds, to);
+        self.ffmpeg.run(how, HOUR_WORK, &stopped)?;
+        fs::remove_file(shown)?;
+        fs::remove_file(heard)?;
+        Ok(round * rounds - rest)
     }
-    let mut how: Vec<OsString> = vec!["-i".into(), all];
-    how.extend(words(&format!(
-        "-f lavfi -t {lasts:.6} -i anullsrc=r=48000:cl=stereo"
-    )));
-    let mut mix = String::new();
-    let mut heard = "[1:a]".to_owned();
-    for (n, (movie, from)) in sounds.iter().enumerate() {
-        how.extend(["-i".into(), file(from)]);
-        let fade = movie.lasts.min(0.25);
-        mix += &format!(
-            "[{}:a]aresample=48000,atrim={:.6}:{:.6},asetpts=PTS-STARTPTS,\
-             afade=t=out:st={:.6}:d={fade:.6}:curve=tri,adelay={:.3}:all=1[s{n}];",
-            n + 2,
-            movie.from,
-            movie.from + movie.lasts,
-            movie.lasts - fade,
-            movie.start * 1000.0,
-        );
-        heard += &format!("[s{n}]");
+
+    /// Puts the finished video where it is to go. Nothing if it was stopped.
+    fn give(&self, name: &str) -> Answer<Option<PathBuf>> {
+        let left = |seconds| {
+            let _ = self.tell.send(Told::Left { seconds });
+        };
+        Ok(self.work.give(name, self.stop, &left)?)
     }
-    mix += &format!(
-        "{heard}amix=inputs={}:normalize=0:duration=first,\
-         atrim=start={begins:.6},asetpts=PTS-STARTPTS[a]",
-        sounds.len() + 1
-    );
-    how.extend(["-filter_complex".into(), mix.into()]);
-    how.extend(words(
-        "-map 0:v -map [a] -c:v copy -c:a aac -aac_coder twoloop -b:a 192k -ar 48000 -ac 2 \
-         -map_metadata -1 -movflags +faststart -f mp4",
-    ));
-    how.push(file(to));
-    how
 }
 
 // ---- The window that draws --------------------------------------------------------------------------
@@ -582,6 +529,7 @@ impl<'a> Drawing<'a> {
                 keepsake: video.keepsake.clone(),
                 first,
                 pictures: video.pictures,
+                rest: video.rest,
                 movies: movies.collect(),
             },
             media: making.work.media(),
@@ -641,7 +589,7 @@ impl<'a> Drawing<'a> {
     }
 
     fn timed(&mut self, took: &[(u32, f64)]) {
-        let pace = Pace::new(took, self.first, self.making.video.pictures);
+        let pace = Pace::new(took, self.first, self.making.all().end);
         self.pace = Some((pace, awake_time()));
         self.told = Duration::ZERO;
         self.tell_left(self.first);
@@ -654,7 +602,12 @@ impl<'a> Drawing<'a> {
             && now.saturating_sub(self.told) > TELL_EVERY
         {
             self.told = now;
-            let seconds = pace.left(next, now.saturating_sub(*begun).as_secs_f64());
+            let after = if self.making.video.rest == 0 {
+                0.0
+            } else {
+                HOUR_TAKES
+            };
+            let seconds = after + pace.left(next, now.saturating_sub(*begun).as_secs_f64());
             let _ = self.making.tell.send(Told::Left { seconds });
         }
     }
@@ -853,95 +806,4 @@ pub fn film_trouble(
         let _ = say.send(Said::Trouble(what));
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const PATIENCE: Duration = Duration::from_secs(60);
-
-    fn ours() -> Option<Ffmpeg> {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ffmpeg/built");
-        let ours = Ffmpeg::in_folder(&folder);
-        assert!(ours.is_some() || std::env::var_os("CI").is_none());
-        ours
-    }
-
-    /// Every picture is all of one gray, and each a little lighter than the one before.
-    fn gray(number: u32) -> u8 {
-        u8::try_from(20 + number * 3).unwrap()
-    }
-
-    #[test]
-    fn pieces_join_without_a_seam_and_the_sound_is_in_its_place() {
-        let Some(ffmpeg) = ours() else { return };
-        let temp = tempfile::tempdir().unwrap();
-        let never = || false;
-        // Only a part of the story, whose first picture is number 60: the sound begins 2 seconds in too.
-        let (first, pictures) = (60, 130);
-        let beep = temp.path().join("beep.wav");
-        let how = words("-f lavfi -i sine=frequency=1000:duration=1:r=48000 -ac 1 -f wav");
-        let how = how.chain([file(&beep)]);
-        ffmpeg.run(how, PATIENCE, &never).unwrap();
-        let movie = OnFilm {
-            movie: String::new(),
-            file: String::new(),
-            at: 0.0,
-            pictures: 0,
-            from: 0.0,
-            start: 3.0,
-            lasts: 0.5,
-        };
-        let video = Video {
-            keepsake: serde_json::Value::Null,
-            first,
-            pictures,
-            beside: Vec::new(),
-            movies: Vec::new(),
-        };
-
-        // One ends in the middle of what FFmpeg looks ahead, and one is a single picture.
-        let mut pieces = Vec::new();
-        for part in [60..90, 90..129, 129..130] {
-            let to = temp.path().join(format!("{}.ts", part.start));
-            let mut press = ffmpeg.press(piece(part.start - first, &to)).unwrap();
-            for number in part.clone() {
-                press.feed(&vec![gray(number - first); BYTES]).unwrap();
-            }
-            press.finish(PATIENCE, &never).unwrap();
-            assert_eq!(ffmpeg.pictures(&to, &never).unwrap() as usize, part.len());
-            pieces.push(to);
-        }
-        let to = temp.path().join("Emma.mp4");
-        let how = joined(&video, &[(&movie, beep)], &pieces, &to);
-        ffmpeg.run(how, PATIENCE, &never).unwrap();
-        assert_eq!(ffmpeg.pictures(&to, &never).unwrap(), pictures - first);
-
-        // Passed through as they come, a gap would be a picture missing here, or one there twice.
-        let ask = |how: &str| {
-            let how = words("-i").chain([file(&to)]).chain(words(how));
-            ffmpeg.run(how, PATIENCE, &never).unwrap()
-        };
-        let shown =
-            ask("-map 0:v -r 30 -fps_mode cfr -vf scale=1:1 -pix_fmt rgb24 -f rawvideo pipe:1");
-        assert_eq!(shown.len(), 3 * (pictures - first) as usize);
-        for (n, shown) in (0..).zip(shown.as_chunks::<3>().0) {
-            assert!(shown[1].abs_diff(gray(n)) <= 2, "{n}: {shown:?}");
-        }
-        // The beep is at 3 seconds of the story, and the video begins at 2.
-        let heard = ask("-map 0:a -ac 1 -f s16le pipe:1");
-        let heard: Vec<_> = heard
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| i16::from_le_bytes(*b).unsigned_abs())
-            .collect();
-        let loud = |v: &u16| *v > 800;
-        let begins = heard.iter().position(loud).unwrap();
-        let ends = heard.iter().rposition(loud).unwrap();
-        assert!(begins.abs_diff(48_000) < 500, "{begins}");
-        // It lasts half a second, and dies away in the second half of that.
-        assert!(ends > 64_000 && ends < 72_100, "{ends}");
-    }
 }

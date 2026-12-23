@@ -151,8 +151,25 @@ else running, and other stories than the two those numbers came from:
   (66 seconds of making) was 35% too low, and later ones between 16% too low and 36% too high.
 - Joining the pieces isn't counted. With 240 photos "Less than a minute" was up for 53 seconds, the joining included.
 
+## About an hour (milestone 4e, 2026-12-23)
+
+The pieces are joined to one round, with its rest, and that round is repeated without pressing it again: the pictures as
+they are, the sound once more from the untouched samples of one round, so that no round starts a little later than the last.
+
+| Tried | What came out |
+|---|---|
+| Four short rounds, with a number in every picture and a beep each second | 583 pictures evenly spaced, each round the same as the first, every beep within a tenth of a millisecond of its place |
+| 48 minutes at the most the recipe allows (3.76 GB), pictures and sound made up | 40 s to join (33 s without sound), 1 s to count the pictures again, 15 s to copy to another folder on the same drive |
+| The finished app, 90 photos and one movie, "About an hour" | A story of 1 min 54 s, 29 rounds, 58 min 19 s, 1.67 GB, in 2 min 57 s from pressing to "Saved". All 104,973 pictures evenly spaced |
+
+- For that last one the app said "About 3 minutes" after 11 seconds, "About 2" after 65 and "About a minute" after 132.
+  It adds a minute for putting the hour together, from the 55 seconds in the row above. An old drive will take longer.
+- **Odd times at a seam** came from a last piece of one or two pictures. The last piece is now never shorter than ten: a
+  shorter one is made together with the one before it.
+
 ## Not known yet
 
+- **An hour on a real TV**, and on a stick that is slow to write.
 - **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
   worst case, and a laptop's own graphics should be far from it. Phase 4's plan no longer waits for it: it changes how long people
   wait, not how the video is made.

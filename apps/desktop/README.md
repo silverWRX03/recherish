@@ -10,7 +10,8 @@ The main app. React + TypeScript + Vite, in two forms:
   permissions beyond our own few commands (`src-tauri/src/boxes_on_pc.rs`, `adding.rs`, `keepsakes.rs` and `filming.rs`) and
   can't reach the internet. Save & Share is only here: `src/app/saving.ts` asks, `keepsakes.rs` writes the folder.
   The TV video is drawn by a page of its own (`film.html`, `src/film/`), in a second window beyond every screen;
-  `filming.rs` opens it, takes each picture from memory the two share, and hands it to FFmpeg.
+  `filming.rs` opens it, takes each picture from memory the two share, and hands it to FFmpeg. What FFmpeg is asked is in
+  `pressing.rs`, "About an hour" too: one round of the story and its rest, joined once and then repeated.
   It is made in pieces of a minute, kept in the box's cache under `filming/` until the video is whole (`pieces.rs`), so a
   break costs one piece at most. `pace.rs` says how long it still takes, `film_room.rs` looks for room on the disk, and
   `resting.rs` keeps the PC awake and notices when it slept or is locked.

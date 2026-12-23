@@ -1,14 +1,14 @@
 /**
- * The TV video (Phase 4, milestones 4b and 4c), from the button to the finished file: every picture of a
- * home movie and its sound in their places, whichever way the pictures are taken, and finished whatever
- * happens to the PC meanwhile.
+ * The TV video (Phase 4, milestones 4b, 4c and 4e), from the button to the finished file: every picture of
+ * a home movie and its sound in their places, whichever way the pictures are taken and however often it
+ * plays, and finished whatever happens to the PC meanwhile.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { type Browser, chromium, expect, type Page } from '@playwright/test';
-import { toVideo, type Video } from '@recherish/keepsake/video';
+import { type Plays, toVideo, type Video } from '@recherish/keepsake/video';
 import { parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
@@ -34,6 +34,7 @@ interface Asked {
   /** The same letters only for the same story. */
   story: string;
   video: Video;
+  plays: Plays;
   /** To the place that was chosen last time. */
   again: boolean;
 }
@@ -61,9 +62,9 @@ const slip = (page: Page, words: string) => page.getByRole('alertdialog', { name
 const CLOSING = 'The video isn’t finished.';
 const OPENING = 'Finish the video?';
 
-async function presses(page: Page) {
+async function presses(page: Page, name: string | RegExp = /^TV video/) {
   await button(page, 'Save & Share').click();
-  await page.getByRole('button', { name: /^TV video/ }).click();
+  await page.getByRole('button', { name }).click();
 }
 
 /** Back to the boxes, and into this one again. */
@@ -98,7 +99,8 @@ function videoOf(pc: HomePC, look?: string, favorite?: string): Asked {
   const theme = themeFor(project.theme.themeId);
   const keepsake = layoutKeepsake(project, theme, favoriteFor ? { favoriteFor } : {});
   const story = [look, favorite].join(' ');
-  return { id: project.projectId, name: 'Emma', story, video: toVideo(keepsake), again: false };
+  const video = toVideo(keepsake);
+  return { id: project.projectId, name: 'Emma', story, video, plays: 'once', again: false };
 }
 
 /** Only the part around its movie: a machine without a graphics card takes half a second for a picture. */
@@ -150,23 +152,34 @@ function runsEvenly(path: string, pictures: number) {
   expect(shown).toEqual(Array.from({ length: pictures }, (_, n) => n));
 }
 
-/** Every picture of the counted movie is the right one, and each of its beeps in its place. */
-function showsMovie(path: string, { video: { first, pictures, movies } }: Asked) {
+/** The color in the middle of every picture. */
+function middles(path: string): Buffer[] {
+  const middle = 'crop=32:32,scale=1:1:flags=area';
+  const colors = ffmpeg('-i', path, '-vf', middle, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-');
+  return Array.from({ length: colors.length / 3 }, (_, n) => colors.subarray(n * 3, n * 3 + 3));
+}
+
+/**
+ * Every picture of the counted movie is the right one, and each of its beeps in its place, in each of so many
+ * `rounds`.
+ */
+function showsMovie(path: string, { video: { first, pictures, rest, movies } }: Asked, rounds = 1) {
   const [movie] = movies;
   if (!movie) throw new Error('the movie is in the story');
   // The camera rests on the movie while it plays, so the middle of the picture is in it.
-  const middle = 'crop=32:32,scale=1:1:flags=area';
-  const colors = ffmpeg('-i', path, '-vf', middle, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-');
-  const shown = Array.from({ length: pictures - first }, (_, n) =>
-    numberOf(colors.subarray(n * 3, n * 3 + 3)),
-  );
-  const from = Math.ceil(movie.start * 30) - first;
-  const to = Math.floor((movie.start + movie.lasts) * 30) - first;
-  const right = shown.slice(from, to).map((_, n) => {
-    const at = movie.from + (first + from + n) / 30 - movie.start;
-    return Math.floor(at * 30 + 1e-6) % COLORS;
-  });
-  expect(shown.slice(from, to)).toEqual(right);
+  const shown = middles(path).map(numberOf);
+  const round = pictures + rest - first;
+  const begins = Array.from({ length: rounds }, (_, n) => n * round);
+  for (const begin of begins) {
+    const from = Math.ceil(movie.start * 30) - first;
+    const to = Math.floor((movie.start + movie.lasts) * 30) - first;
+    const there = shown.slice(begin + from, begin + to);
+    const right = there.map((_, n) => {
+      const at = movie.from + (first + from + n) / 30 - movie.start;
+      return Math.floor(at * 30 + 1e-6) % COLORS;
+    });
+    expect(there).toEqual(right);
+  }
 
   // Each beep begins where the movie's whole second does, as loud as in the movie.
   const sound = ffmpeg('-i', path, '-map', '0:a', '-ac', '1', '-f', 'f32le', '-');
@@ -177,9 +190,10 @@ function showsMovie(path: string, { video: { first, pictures, movies } }: Asked)
     beeps.push(i / 48000);
     i += 24000;
   }
-  expect(beeps).toHaveLength(3);
+  expect(beeps).toHaveLength(3 * rounds);
   for (const [n, at] of beeps.entries()) {
-    expect(Math.abs(at - (movie.start + n - movie.from - first / 30))).toBeLessThan(0.012);
+    const begin = (Math.floor(n / 3) * round - first) / 30;
+    expect(Math.abs(at - (begin + movie.start + (n % 3) - movie.from))).toBeLessThan(0.012);
     const beep = heard.subarray((at + 0.02) * 48000, (at + 0.08) * 48000);
     const loud = Math.sqrt((beep.reduce((sum, v) => sum + v * v, 0) / beep.length) * 2);
     expect(Math.abs(20 * Math.log10(loud / BEEP.loud))).toBeLessThan(1);
@@ -212,6 +226,7 @@ const pieceOf = (pictures: number) => {
 };
 
 test.afterEach(() => {
+  delete process.env.RECHERISH_TEST_HOUR;
   delete process.env.RECHERISH_TEST_FILM;
   delete process.env.RECHERISH_TEST_PIECE;
 });
@@ -270,8 +285,8 @@ test('ended in Task Manager, and the PC asleep, it still comes out whole', async
   const before = [0, 1].map(there.madeAt);
 
   const again = await pc.open();
-  expect(await ask(again, 'unfinished_video', { id })).toBe(true);
-  expect(await ask(again, 'unfinished_video', { id, story })).toBe(true);
+  expect(await ask(again, 'unfinished_video', { id })).toBe('once');
+  expect(await ask(again, 'unfinished_video', { id, story })).toBe('once');
   // The place isn't asked for again: this one would be the wrong one.
   pc.picks(join(place, '..'));
   const making = makeVideo(again, { ...asked, again: true });
@@ -287,10 +302,53 @@ test('ended in Task Manager, and the PC asleep, it still comes out whole', async
 
   expect(files(place)).toEqual(['Emma.mp4']);
   expect(existsSync(there.folder)).toBe(false);
-  expect(await ask(again, 'unfinished_video', { id })).toBe(false);
+  expect(await ask(again, 'unfinished_video', { id })).toBe(null);
   const made = join(place, 'Emma.mp4');
   runsEvenly(made, last - first);
   showsMovie(made, asked);
+});
+
+test('for about an hour it goes round and round, from the pieces there are', async ({ pc }) => {
+  pieceOf(40);
+  const { place } = await boxWithMovie(pc, 1);
+  const { first, last, ...asked } = aroundMovie(pc);
+  const { id, story, video } = asked;
+  // All of the rest would take two minutes there. This is as far as the last picture standing still.
+  if (process.env.CI) video.rest = 20;
+  const round = last - first + video.rest;
+  // Three rounds and the two rests between them, but not a fourth. The app hears of it when it is opened.
+  process.env.RECHERISH_TEST_HOUR = String(3 * round);
+  const evening = await pc.open();
+  const there = unfinished(pc, id);
+
+  // Begun to play once, the pieces of it serve for this too.
+  const once = makeVideo(evening, asked);
+  await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
+  await ask(evening, 'stop_saving');
+  expect(await once).toBe(false);
+  const before = there.madeAt(0);
+  const hour = makeVideo(evening, { ...asked, plays: 'hour', name: 'Emma (about an hour)' });
+  await expect.poll(() => there.has(1), FIRST_PIECE).toBe(true);
+  expect(there.madeAt(0)).toBe(before);
+  await ask(evening, 'stop_saving');
+  expect(await hour).toBe(false);
+  expect(await ask(evening, 'unfinished_video', { id, story })).toBe('hour');
+  const again = { ...asked, name: 'Emma (about an hour)', plays: 'hour' as const, again: true };
+  expect(await makeVideo(evening, again)).toBe(true);
+
+  expect(files(place)).toEqual(['Emma (about an hour).mp4']);
+  expect(existsSync(there.folder)).toBe(false);
+  const made = join(place, 'Emma (about an hour).mp4');
+  // After the last round nothing more comes: it ends as it does when it plays once.
+  runsEvenly(made, 3 * round - video.rest);
+  showsMovie(made, asked, 3);
+  if (process.env.CI) return;
+  // In the middle of the rest it is as good as black, and right before the next round it is light again.
+  const shown = middles(made);
+  const light = (n: number) => Math.max(...(shown[n] ?? []));
+  const dark = last - first + Math.round(5.05 * 30);
+  expect(light(dark)).toBeLessThan(30);
+  expect(light(round - 1)).toBeGreaterThan(60);
 });
 
 test('closing asks once, and the box asks to finish it when it is opened again', async ({ pc }) => {
@@ -385,10 +443,12 @@ test('stopped it goes on where it was, and a story that has changed begins anew'
   expect(kept).toBeGreaterThan(0);
   const first = there.madeAt(0);
 
-  await presses(app);
+  // How often it is to play changes nothing about what there is.
+  await presses(app, 'About an hour');
   await expect.poll(() => there.has(kept), FIRST_PIECE).toBe(true);
   expect(there.madeAt(0)).toBe(first);
   await stops();
+  expect(await ask(app, 'unfinished_video', { id })).toBe('hour');
 
   await opensAgain(app);
   await expect(slip(app, OPENING)).toBeVisible();

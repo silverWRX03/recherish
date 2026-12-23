@@ -1,23 +1,40 @@
 //! What there is of a TV video that isn't finished yet, in a folder of its own in the box's cache. It is made
 //! in pieces of a minute, each whole or not there at all, so whatever stops it costs one piece at most. It is
-//! gone on with only for the very same story, and only by the Recherish that began it.
+//! gone on with only for the very same story, and only by the Recherish that began it. The pieces are the same
+//! whether the story is told once or for about an hour.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use boxes::patiently;
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
 
+use crate::resting::awake_time;
+
 const FOLDER: &str = "filming";
 const ASKED: &str = "asked.json";
 /// So many pictures are in a piece: a minute.
 const EACH: u32 = 60 * 30;
+/// No piece is shorter than this, if there is another to put it to. FFmpeg gives one or two pictures by themselves
+/// another clock than more of them, and the next piece wouldn't follow evenly.
+const LEAST: u32 = 10;
 /// What a test wants in a piece instead.
 const EACH_ASKED: &str = "RECHERISH_TEST_PIECE";
+/// How often the page hears how long copying it still takes.
+const TELL_EVERY: Duration = Duration::from_secs(3);
+
+/// How often the story is told in a video.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Plays {
+    Once,
+    /// Round and round for about an hour.
+    Hour,
+}
 
 /// What was asked for, and by whom.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -26,6 +43,9 @@ pub struct Asked {
     story: String,
     first: u32,
     pictures: u32,
+    /// So many more for the rest between two rounds. None when it is told once.
+    #[serde(default)]
+    rest: u32,
     each: u32,
     /// Another Recherish may draw a little differently.
     made_by: (u64, u64),
@@ -35,13 +55,15 @@ pub struct Asked {
 }
 
 impl Asked {
-    pub fn new(story: String, first: u32, pictures: u32, place: PathBuf) -> Self {
+    /// `pictures` are the story's.
+    pub fn new(story: String, pictures: Range<u32>, rest: u32, place: PathBuf) -> Self {
         let test = std::env::var(EACH_ASKED).ok();
         let test = test.filter(|_| crate::window::testing());
         Self {
             story,
-            first,
-            pictures,
+            first: pictures.start,
+            pictures: pictures.end,
+            rest,
             each: test.and_then(|n| n.parse().ok()).unwrap_or(EACH).max(1),
             made_by: this_app(),
             place,
@@ -49,7 +71,8 @@ impl Asked {
         }
     }
 
-    /// Whether what there is can be gone on with for `other`, wherever it is to go.
+    /// Whether the pieces there are can be gone on with for `other`, wherever it is to go and however often the
+    /// story is told in it.
     fn fits(&self, other: &Self) -> bool {
         self.is_of(&other.story)
             && (self.first, self.pictures, self.each) == (other.first, other.pictures, other.each)
@@ -59,12 +82,27 @@ impl Asked {
         self.story == story && self.made_by == this_app()
     }
 
-    /// Which pictures are in each piece.
+    pub fn plays(&self) -> Plays {
+        if self.rest == 0 {
+            Plays::Once
+        } else {
+            Plays::Hour
+        }
+    }
+
+    /// Which pictures are in each piece. The story's are the same however often it is told; the rest is one more.
     pub fn pieces(&self) -> Vec<Range<u32>> {
         let begins = (self.first..self.pictures).step_by(self.each as usize);
-        begins
-            .map(|from| from..from.saturating_add(self.each).min(self.pictures))
-            .collect()
+        let mut begins: Vec<u32> = begins.collect();
+        if begins.len() > 1 && begins.last().is_some_and(|b| self.pictures - b < LEAST) {
+            begins.pop();
+        }
+        let end = self.pictures + self.rest;
+        if self.rest > 0 {
+            begins.push(self.pictures);
+        }
+        let ends = begins.iter().copied().skip(1).chain([end]);
+        begins.iter().zip(ends).map(|(b, e)| *b..e).collect()
     }
 }
 
@@ -96,9 +134,12 @@ impl Work {
         serde_json::from_slice(&text).ok()
     }
 
-    /// Goes on with what there is, if it is the same video; or else lets it go, and begins.
+    /// Goes on with what there is, if it is of the same story; or else lets it go, and begins.
     pub fn begin(&self, asked: &Asked) -> io::Result<()> {
-        if self.asked().is_none_or(|was| !was.fits(asked)) {
+        // Joined already, it is one or the other: told once, or for about an hour.
+        let goes_on =
+            |was: Asked| was.fits(asked) && (was.rest == asked.rest || !self.joined().exists());
+        if !self.asked().is_some_and(goes_on) {
             self.clear()?;
             fs::create_dir_all(&self.folder)?;
         }
@@ -150,6 +191,13 @@ impl Work {
         self.folder.join("video.mp4")
     }
 
+    /// A file only needed while the pieces are joined, begun anew each time.
+    pub fn fresh(&self, name: &str) -> io::Result<PathBuf> {
+        let path = self.folder.join(name);
+        remove(&path)?;
+        Ok(path)
+    }
+
     /// Makes one of those under another name, and gives it its own once `make` is through and all of it has
     /// truly reached the disk.
     pub fn whole<E: From<io::Error>>(
@@ -174,8 +222,9 @@ impl Work {
     }
 
     /// Puts the finished video in the place it is for, under a name nothing there has. Perhaps another drive,
-    /// so it is copied, and under another name until it is whole. Nothing if it was stopped.
-    pub fn give(&self, name: &str, stop: &Stop) -> io::Result<Option<PathBuf>> {
+    /// so it is copied, and under another name until it is whole. When that takes long, `left` hears every now
+    /// and then for about how many seconds more. Nothing if it was stopped.
+    pub fn give(&self, name: &str, stop: &Stop, left: &dyn Fn(f64)) -> io::Result<Option<PathBuf>> {
         let mut asked = self.asked().ok_or(io::ErrorKind::NotFound)?;
         let to = free_name(&asked.place, name)?;
         let half = to.with_extension("mp4.part");
@@ -185,7 +234,7 @@ impl Work {
         asked.half = Some(half.clone());
         let done = self
             .write(&asked)
-            .and_then(|()| copy_all(&mut from, &mut copy, stop))
+            .and_then(|()| copy_all(&mut from, &mut copy, stop, left))
             .and_then(|whole| {
                 drop(copy);
                 if whole {
@@ -201,19 +250,37 @@ impl Work {
 }
 
 /// Whether all of it was copied, and has reached the drive. False when it was stopped.
-fn copy_all(from: &mut File, to: &mut File, stop: &Stop) -> io::Result<bool> {
+fn copy_all(from: &mut File, to: &mut File, stop: &Stop, left: &dyn Fn(f64)) -> io::Result<bool> {
+    let all = from.metadata()?.len();
     let mut bit = vec![0; 4 << 20];
+    let mut done = 0;
+    let begun = awake_time();
+    let mut told = begun;
     loop {
         if stop.asked() {
             return Ok(false);
         }
         match from.read(&mut bit)? {
             0 => break,
-            n => to.write_all(&bit[..n])?,
+            n => {
+                to.write_all(&bit[..n])?;
+                done += n as u64;
+            }
+        }
+        let now = awake_time();
+        if now.saturating_sub(told) > TELL_EVERY {
+            told = now;
+            left(still(all, done, now.saturating_sub(begun)));
         }
     }
     to.sync_all()?;
     Ok(true)
+}
+
+/// About how many seconds the rest of `all` bytes takes, when `done` of them took `spent`.
+#[allow(clippy::cast_precision_loss)] // About.
+fn still(all: u64, done: u64, spent: Duration) -> f64 {
+    all.saturating_sub(done) as f64 * spent.as_secs_f64() / done.max(1) as f64
 }
 
 /// A file or a folder, if it is there.
@@ -256,7 +323,7 @@ mod tests {
     }
 
     fn asked(pc: &Pc, story: &str) -> Asked {
-        Asked::new(story.into(), 0, 4000, pc.place.clone())
+        Asked::new(story.into(), 0..4000, 0, pc.place.clone())
     }
 
     fn names(folder: &Path) -> Vec<String> {
@@ -272,14 +339,43 @@ mod tests {
     fn a_piece_is_a_minute_and_the_last_one_what_is_left() {
         let pc = pc();
         assert_eq!(asked(&pc, "a").pieces(), [0..1800, 1800..3600, 3600..4000]);
-        let part = Asked::new("a".into(), 100, 1900, pc.place.clone());
-        assert_eq!(
-            part.pieces(),
-            [Range {
-                start: 100,
-                end: 1900
-            }]
-        );
+        let pieces = |pictures, rest| {
+            let asked = Asked::new("a".into(), pictures, rest, pc.place.clone());
+            asked.pieces()
+        };
+        assert_eq!(pieces(100..1900, 0), vec![100..1900; 1]);
+        // A few pictures are no piece of their own.
+        assert_eq!(pieces(0..3609, 0), [0..1800, 1800..3609]);
+        assert_eq!(pieces(0..3610, 0), [0..1800, 1800..3600, 3600..3610]);
+        assert_eq!(pieces(0..3, 0), vec![0..3; 1]);
+        // The rest after the story is one more, and the others stay as they are.
+        assert_eq!(pieces(0..3609, 210), [0..1800, 1800..3609, 3609..3819]);
+    }
+
+    #[test]
+    fn told_once_or_for_an_hour_the_pieces_are_the_same_until_they_are_joined() {
+        let pc = pc();
+        let hour = Asked::new("a".into(), 0..4000, 210, pc.place.clone());
+        pc.work.begin(&hour).unwrap();
+        assert_eq!(pc.work.asked().unwrap().plays(), Plays::Hour);
+        fs::write(pc.work.piece(0), "a minute").unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        assert_eq!(pc.work.asked().unwrap().plays(), Plays::Once);
+        assert!(pc.work.piece(0).exists());
+
+        fs::write(pc.work.joined(), "her story").unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        assert!(pc.work.joined().exists());
+        pc.work.begin(&hour).unwrap();
+        assert!(!pc.work.joined().exists());
+    }
+
+    #[test]
+    fn how_long_the_copying_takes_comes_from_how_long_it_took() {
+        let spent = Duration::from_secs(30);
+        assert!((still(4000, 1000, spent) - 90.0).abs() < 1e-9);
+        assert!(still(4000, 4000, spent).abs() < 1e-9);
+        assert!(still(4000, 0, spent).is_finite());
     }
 
     #[test]
@@ -335,7 +431,11 @@ mod tests {
         pc.work.begin(&asked(&pc, "a")).unwrap();
         fs::write(pc.work.joined(), "her story").unwrap();
         fs::write(pc.place.join("Emma.mp4"), "theirs").unwrap();
-        let to = pc.work.give("Emma", &Stop::default()).unwrap().unwrap();
+        let to = pc
+            .work
+            .give("Emma", &Stop::default(), &|_| ())
+            .unwrap()
+            .unwrap();
         assert_eq!(to, pc.place.join("Emma 2.mp4"));
         assert_eq!(fs::read(to).unwrap(), b"her story");
         assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
@@ -348,7 +448,7 @@ mod tests {
         fs::write(pc.work.joined(), "her story").unwrap();
         let stop = Stop::default();
         stop.stop();
-        assert_eq!(pc.work.give("Emma", &stop).unwrap(), None);
+        assert_eq!(pc.work.give("Emma", &stop, &|_| ()).unwrap(), None);
         assert!(names(&pc.place).is_empty());
 
         // As if the power had gone while it was copied.
