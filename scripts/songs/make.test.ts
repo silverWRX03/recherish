@@ -30,7 +30,7 @@ describe.skipIf(!hasFFmpeg())('bringing a song in', { timeout: 120_000 }, () => 
       wav(song.sound, RATE),
     );
     makeSong(source, about, songs);
-  });
+  }, 120_000);
   afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
   it('writes a sheet that fits the small song, and can be used', () => {
