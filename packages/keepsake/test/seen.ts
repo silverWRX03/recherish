@@ -5,6 +5,7 @@ import type { Favorite } from '@recherish/themes';
 import type { Played } from '../src/keepsake.ts';
 import { partOver, pulledBack, type Stage, stopMoments } from '../src/show/stage.ts';
 import { WIDE } from '../src/show/titles.ts';
+import { openAt } from '../src/show/unfold.ts';
 
 /** The picture in squares of 40 pixels: what lies on the middle of one fills it. */
 const SQUARE = 40;
@@ -29,25 +30,27 @@ interface Lying {
 }
 
 /**
- * Every stretch longer than `longest` seconds in which there is nothing to see: no photo, no words and no
- * line fills enough of the picture, and the end of the line isn't in it on its way either.
+ * Every stretch longer than `longest` seconds in which there is nothing to see: no photo, no words, no line
+ * and no map being unfolded fills enough of the picture, and the end of the line isn't in it on its way
+ * either.
  */
 export function nothingToSee(played: Played, longest: number, fps = 20): string[] {
   const { timeline } = played;
   const isSeen = seenIn(played);
   const found: string[] = [];
-  let from: number | undefined;
-  for (let i = 0; i / fps <= timeline.duration; i++) {
-    const t = i / fps;
-    if (!isSeen(t)) {
-      from ??= t;
-      continue;
-    }
-    if (from !== undefined && t - from > longest + 1e-6)
-      found.push(`${(t - from).toFixed(2)} s from ${from.toFixed(2)} s`);
-    from = undefined;
+  const last = Math.floor(timeline.duration * fps);
+  // A longer stretch can't lie between two looks this far apart: only round an empty one is it worth
+  // looking at every moment.
+  const apart = Math.max(1, Math.floor(longest * fps));
+  for (let i = 0; i <= last; i += apart) {
+    if (isSeen(i / fps)) continue;
+    let [from, to] = [i, i + 1];
+    while (from > 0 && !isSeen((from - 1) / fps)) from--;
+    while (to <= last && !isSeen(to / fps)) to++;
+    if ((to - from) / fps > longest + 1e-6)
+      found.push(`${((to - from) / fps).toFixed(2)} s from ${(from / fps).toFixed(2)} s`);
+    i = to;
   }
-  if (from !== undefined) found.push(`from ${from.toFixed(2)} s to the end`);
   return found;
 }
 
@@ -97,6 +100,22 @@ function seenIn({ keepsake, timeline }: Played): (t: number) => boolean {
     const to = (leaves.get('k-open') ?? 0) + 3;
     words.push({ x, y, w, h: height, deg: rotationDeg, from: 0, to, makesWay: false });
   }
+  // A map being unfolded is a thing to look at, as far as it is open, until the camera is so near that it
+  // fills the picture: from then on it is the ground.
+  const { sheet } = plan;
+  const opens = leaves.get('k-open') ?? 0;
+  const spread = arrives.get('k-spread') ?? 0;
+  const mapAt = (t: number): Corner[] => {
+    if (!sheet) return [];
+    const { lifted, dropped, pulled } = openAt(t, opens, spread - opens);
+    const [w, h] = [sheet.w / sheet.cols, sheet.h / sheet.rows];
+    const middle = Math.floor(sheet.rows / 2);
+    const x0 = sheet.x + sheet.cover * w * (1 - pulled);
+    const x1 = sheet.x + sheet.w - (sheet.cols - 1 - sheet.cover) * w * (1 - pulled);
+    const y0 = sheet.y + middle * h * (1 - lifted);
+    const y1 = sheet.y + sheet.h - (sheet.rows - middle - 1) * h * (1 - dropped);
+    return corners({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, deg: 0 });
+  };
   const strokeAt = (s: number) => {
     const act = plan.acts.find((a) => s < a.to) ?? plan.acts[plan.acts.length - 1];
     const { strokes } = (plan.favorites[(act as { favorite: number }).favorite] as Favorite).line;
@@ -141,6 +160,15 @@ function seenIn({ keepsake, timeline }: Played): (t: number) => boolean {
     const read = words
       .filter((q) => t >= q.from && t < q.to && !(q.makesWay && resting > 0.45))
       .map((q) => corners(q).map(([x, y]) => onto(x, y)));
+    if (sheet?.folded && !(runner && runner.s > plan.home + 1)) {
+      const squares = new Set<number>();
+      fill(
+        mapAt(t).map(([x, y]) => onto(x, y)),
+        squares,
+      );
+      const all = ACROSS * DOWN;
+      if (squares.size >= all * ENOUGH && (t < spread || squares.size < all)) return true;
+    }
     return filled(there) || filled(read) || filled(lineAt(camera, runner, onto));
   };
 

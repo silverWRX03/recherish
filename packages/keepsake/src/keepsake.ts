@@ -10,6 +10,7 @@ import {
   layoutKeepsake,
   type Theme,
 } from '@recherish/themes';
+import { inTime } from './inTime.ts';
 
 export interface Played {
   keepsake: Keepsake;
@@ -30,7 +31,12 @@ export function prepare(project: Project, theme: Theme, letters?: Letters): Play
 
 /** The timeline of a keepsake already laid out: in the app, or read back from a keepsake folder. */
 export function play(keepsake: Keepsake): Played {
-  if (keepsake.line) return { keepsake, timeline: compileLine(keepsake, keepsake.line) };
+  if (keepsake.line) {
+    const timeline = compileLine(keepsake, keepsake.line);
+    if (keepsake.theme.motion.ending !== 'dusk') return { keepsake, timeline };
+    const lands = inTime(keepsake, keepsake.line, timeline);
+    return { keepsake: { ...keepsake, line: { ...keepsake.line, lands } }, timeline };
+  }
   const timeline = compile(keepsake.project, STAGE, {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
@@ -59,6 +65,11 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     rests: new Map(plan.rests),
     follow: plan.follow,
     ...(plan.alone === undefined ? {} : { alone: plan.alone }),
+    ...(ending === 'dusk' ? { bridges: true } : {}),
+    // From the open map to where the line begins: with a long name that is far to the left.
+    ...(plan.sheet?.folded
+      ? { keeps: plan.rests.find(([, s]) => s > plan.home + 1)?.[1] ?? 0 }
+      : {}),
   };
   // From photo to photo inside a part; where the line has to be drawn the camera still flies.
   const photos = keepsake.project.camera.stops.filter((s) => s.target.kind === 'node');

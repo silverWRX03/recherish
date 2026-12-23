@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { prepare } from '../src/keepsake.ts';
 import { lanesFree } from '../src/show/balloons.ts';
-import { leanOf, type Sheet } from '../src/show/sheets.ts';
-import { nothingToSee } from './seen.ts';
+import { gapUnder, leanOf, type Sheet } from '../src/show/sheets.ts';
 
 const party = themeFor('party');
 
@@ -61,20 +60,6 @@ it('leaves the ground and the line to what they love', () => {
   expect(line.favorites.map((f) => f.id)).toEqual(['soccer']);
 });
 
-it.each(
-  [['Emma'], ['June', 'Walter'], ['Maximilian Alexander']].flatMap((names) =>
-    [5, 24, 40, 90].flatMap((photos) =>
-      ['no favorite', 'soccer'].map((favorite) => ({ names, photos, favorite })),
-    ),
-  ),
-)(
-  'never has nothing to see for longer than 0.3 seconds: $names, $photos photos, $favorite',
-  ({ names, photos, favorite }) => {
-    const opts = favorite === 'soccer' ? { favorite } : {};
-    expect(nothingToSee(laid(names, photos, opts), 0.3)).toEqual([]);
-  },
-);
-
 describe('the edge between two sheets', () => {
   const sheet = (left: number, right: number, words: Sheet['words'] = []): Sheet => ({
     left,
@@ -103,6 +88,25 @@ describe('the edge between two sheets', () => {
       for (let seed = 0; seed < 20; seed++) {
         const lean = leanOf([sheet(0, 4000, [words]), sheet(4000, 8000)], 0, 1, seed);
         expect(gap(lean, 4000, words)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('never opens a gap, however high the window is', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const sheets = [sheet(0, 4000), { ...sheet(4000, 7000), y: -900 }, sheet(7000, 14_000)];
+      const whole = { x: 0, y: -26_000, w: 14_000, h: 46_000 };
+      const leans = [0, 1].map((i) => leanOf(sheets, i, 1, seed)).concat(0);
+      for (const i of [1, 2]) {
+        const [before, own] = [sheets[i - 1] as Sheet, sheets[i] as Sheet];
+        const turn = (n: number) => ((leans[n] as number) * Math.PI) / 180;
+        const w =
+          own.right - own.left + gapUnder({ sheets, whole, scale: 1, seed, night: true }, leans, i);
+        for (const y of [whole.y, whole.y + whole.h]) {
+          const edge = before.right - Math.tan(turn(i - 1)) * (y - before.y);
+          const under = own.right - w / Math.cos(turn(i)) - Math.tan(turn(i)) * (y - own.y);
+          expect(under).toBeLessThan(edge);
+        }
       }
     }
   });

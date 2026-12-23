@@ -156,6 +156,16 @@ export interface LineTrack {
   follow: number;
   /** From this far along, the camera lets the runner go: it is already pulling back to see it all. */
   alone?: number;
+  /**
+   * Between the line and a part of the life the camera rises until it as good as sees both, so that there
+   * is something in the picture all the way.
+   */
+  bridges?: boolean;
+  /**
+   * Until the runner is this far along, the camera comes down to it no faster than it can keep it in the
+   * picture: from a view of all there is, where the line begins may lie far to one side.
+   */
+  keeps?: number;
 }
 
 /** The runner going from one resting place to the next, or to where another takes over. */
@@ -290,6 +300,9 @@ export function hopAt(feel: MoveFeel, gone: number, left: number): number {
   return leapAt(gone / length - n, air) * (1 - fade) ** n * calm;
 }
 
+/** How long the camera takes to come to the runner. */
+const COME_SEC = 1.35;
+
 /** The camera going with the runner, laid over the plain flight from one view to the next. */
 export function withRunner(
   plain: Pose,
@@ -303,7 +316,7 @@ export function withRunner(
   // It lets the runner go little by little: all at once would be a leap from one frame to the next.
   const alone = track.alone ?? Number.POSITIVE_INFINITY;
   const w =
-    smoothstep(0, 1.35, since) *
+    smoothstep(0, COME_SEC, since) *
     (1 - smoothstep(0.1, 1.9, 1.9 - left)) *
     (1 - smoothstep(alone - track.follow, alone, runner.s));
   if (w <= 0) return plain;
@@ -316,11 +329,23 @@ export function withRunner(
   // It leans into a climb, as a kite does, and rocks with the beat.
   const climb = clamp((at.y - far.y) / (track.follow * 0.24), -1, 1);
   const rock = Math.sin((t * Math.PI) / feel.beat) * feel.sway;
-  const zoom = stage.width / track.follow;
+  const [x, y] = [lerp(at.x, near.x, 0.16), lerp(at.y, near.y, 0.16)];
+  let zoom = Math.exp(lerp(Math.log(plain.zoom), Math.log(stage.width / track.follow), w));
+  if (track.bridges) {
+    // How far apart the two are, in pictures. It is highest halfway between them, and neither is a dot:
+    // a little less than all of the way is enough.
+    const apart = Math.hypot((plain.x - x) / stage.width, (plain.y - y) / stage.height) * zoom;
+    zoom /= 1 + 4 * w * (1 - w) * Math.max(0, apart * 0.8 - 1);
+  }
+  const here = { x: lerp(plain.x, x, w), y: lerp(plain.y, y, w) };
+  if (runner.s < (track.keeps ?? 0) && since < COME_SEC) {
+    const [dx, dy] = [Math.abs(near.x - here.x), Math.abs(near.y - here.y)];
+    // Not at the very edge, where it would be cut off.
+    zoom /= Math.max(1, (Math.max(dx / stage.width, dy / stage.height) * zoom) / 0.4);
+  }
   return {
-    x: lerp(plain.x, lerp(at.x, near.x, 0.16), w),
-    y: lerp(plain.y, lerp(at.y, near.y, 0.16), w),
-    zoom: Math.exp(lerp(Math.log(plain.zoom), Math.log(zoom), w)),
+    ...here,
+    zoom,
     rotationDeg: plain.rotationDeg + w * (climb * 7 + rock),
   };
 }
