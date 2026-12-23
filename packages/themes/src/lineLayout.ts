@@ -1088,7 +1088,7 @@ function place(
 /** How much of the last picture the name fills when it stands by itself, across or from top to bottom. */
 const ALONE = { across: 0.7, high: 0.6 };
 /** The camera steps back this far at most to have the photos in the last picture with it. */
-const STEP_BACK = 0.62;
+const STEP_BACK = 0.72;
 
 /**
  * The name standing by itself at the end, whatever lies round it, and what is written close under its
