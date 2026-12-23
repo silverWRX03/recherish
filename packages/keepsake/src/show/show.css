@@ -335,7 +335,7 @@
 .show .print--album .print-front::before {
   content: "";
   position: absolute;
-  inset: -5px -5px calc(var(--foot) * -1 - 5px);
+  inset: -5px;
   z-index: 1;
   --size: 46px;
   background:
