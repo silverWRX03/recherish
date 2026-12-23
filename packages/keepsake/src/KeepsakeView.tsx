@@ -14,7 +14,7 @@ export interface KeepsakeViewProps {
   running?: boolean;
   light: Light;
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
-  srcFor: (assetId: string, longEdgePx: number) => string | undefined;
+  srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
   /** A home movie's file: undefined while on its way, or null when it can't be had. */
   /** `nodeId` says which print asks: a movie may have a print for each of two scenes. */
   movieFor?: ((assetId: string, nodeId?: string) => MovieFile | null | undefined) | undefined;

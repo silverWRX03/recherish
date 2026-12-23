@@ -349,9 +349,9 @@ describe('a keepsake with a home movie', () => {
     const { beside } = toFolder(scenes([20, 26.5], [4.0004, 9]), PLAYER, 'For Emma');
     expect(beside.filter((b) => b.kind !== 'photo')).toEqual([
       { kind: 'movie', name: 'v0.mp4', from: 4000, to: 9000, file: 'v0.mp4' },
-      { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg' },
+      { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg', scene: 4000 },
       { kind: 'movie', name: 'v0.mp4', from: 20000, to: 26500, file: 'v0-2.mp4' },
-      { kind: 'still', name: 'v0.mp4', to: 'v0-2-still.jpg' },
+      { kind: 'still', name: 'v0.mp4', to: 'v0-2-still.jpg', scene: 20000 },
     ]);
   });
 
