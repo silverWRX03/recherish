@@ -68,6 +68,20 @@ async function finish(id: string, number: string, nodeId: string): Promise<Asset
 const forget = async (id: string, number: string) =>
   (await dir(recording(id))).removeEntry(number, { recursive: true });
 
+/** The box has been saved: the messages it holds are safe there, and don't come back once they are removed. */
+export async function savedInBrowser(id: string, text: string): Promise<void> {
+  for (const number of await names(recording(id), 'directory')) {
+    if (going.has(number)) continue;
+    try {
+      const note = await fileIn([...recording(id), number], NOTE).then((f) => f.text());
+      const { asset } = JSON.parse(note) as { asset?: Asset };
+      if (asset && text.includes(asset.path)) await forget(id, number);
+    } catch {
+      // Being written at this moment, or gone already: the next save sees to it.
+    }
+  }
+}
+
 /** What is being said now. */
 const going = new Set<string>();
 

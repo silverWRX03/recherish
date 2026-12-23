@@ -1,8 +1,8 @@
 /**
  * A keepsake folder with messages and songs, opened straight from the PC (`file://`), where a page may do the
- * least: plain sounds with a volume of their own, after one press on Play. In Edge; and in Firefox and WebKit
- * where Playwright's own are there, which nothing here downloads (`PLAYWRIGHT` may name the copy of Playwright
- * that has them).
+ * least: plain sounds with a volume of their own, after one press on Play. In Edge; and in Firefox where
+ * Playwright's own is there, which nothing here downloads (`PLAYWRIGHT` may name the copy of Playwright that has
+ * it). Safari can't be tried on Windows: Playwright's WebKit there can't keep its sound going.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -154,31 +154,25 @@ test('a keepsake folder plays its messages and songs from the PC itself', async 
   await hearIt(page, info.outputPath('folder'));
 });
 
-for (const name of ['firefox', 'webkit'] as const) {
-  test(`the same in ${name}`, async ({ browserName }, info) => {
-    test.setTimeout(240_000);
-    const copy = process.env.PLAYWRIGHT;
-    const from = (await import(copy ? pathToFileURL(copy).href : '@playwright/test')) as Record<
-      string,
-      BrowserType
-    > & { default?: Record<string, BrowserType> };
-    const kind = from[name] ?? from.default?.[name];
-    test.skip(!kind || !existsSync(kind.executablePath()), `${name} isn't on this PC`);
-    expect(browserName).toBe('chromium');
-    // Firefox is silent by a setting of its own. The tones are 50 dB down in every browser.
-    const quiet = { firefoxUserPrefs: { 'media.volume_scale': '0.0' } };
-    const browser = await (kind as BrowserType).launch({
-      headless: true,
-      ...(name === 'firefox' ? quiet : {}),
-    });
-    try {
-      await hearIt(
-        await browser.newPage({ viewport: { width: 1280, height: 720 } }),
-        info.outputPath('folder'),
-        true,
-      );
-    } finally {
-      await browser.close();
-    }
+test('the same in firefox', async ({ browserName }, info) => {
+  test.setTimeout(240_000);
+  const copy = process.env.PLAYWRIGHT;
+  const from = (await import(copy ? pathToFileURL(copy).href : '@playwright/test')) as {
+    firefox?: BrowserType;
+    default?: { firefox?: BrowserType };
+  };
+  const firefox = from.firefox ?? from.default?.firefox;
+  test.skip(!firefox || !existsSync(firefox.executablePath()), "Firefox isn't on this PC");
+  expect(browserName).toBe('chromium');
+  // Firefox is silent by a setting of its own, and the tones are 50 dB down besides.
+  const browser = await (firefox as BrowserType).launch({
+    headless: true,
+    firefoxUserPrefs: { 'media.volume_scale': '0.0' },
   });
-}
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await hearIt(page, info.outputPath('folder'), true);
+  } finally {
+    await browser.close();
+  }
+});

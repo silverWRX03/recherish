@@ -84,34 +84,64 @@ fn a_voice_is_told_from_hiss() {
     let Some(ffmpeg) = ours() else { return };
     let temp = tempfile::tempdir().unwrap();
     let even = |name: &str, graph: &str| {
-        let to = temp.path().join(name);
-        let loud = measured(&ffmpeg, &sound(&ffmpeg, &to, graph, "-c:a pcm_s16le"));
+        // One picture a second is enough of a movie here.
+        let graph = format!("{graph}[a];color=s=64x64:r=1:d=120");
+        let how = "-map [a] -shortest -c:v mpeg4 -c:a pcm_s16le";
+        let loud = measured(
+            &ffmpeg,
+            &sound(&ffmpeg, &temp.path().join(name), &graph, how),
+        );
         println!("{name}: {loud:?}");
         assert!(loud.lufs.is_some(), "{name}");
         loud.even
     };
     let hiss = "anoisesrc=a=0.005:c=white:r=48000:d=30:seed=7";
-    assert!(even("hiss.wav", hiss));
+    assert!(even("hiss.avi", hiss));
+    let short = "anoisesrc=a=0.005:c=white:r=48000:d=3:seed=7";
+    assert!(even("three seconds.avi", short));
     // A tape that is blank at first, and one where the button was heard.
     assert!(even(
-        "blank.wav",
+        "blank.avi",
         &format!("{hiss},volume=0:enable='lt(t,9)'")
     ));
     assert!(even(
-        "click.wav",
+        "click.avi",
         &format!("{hiss},volume=40:enable='between(t,12,12.05)'")
     ));
-    assert!(!even("talk.wav", &talk(0.5, 0.001, 30)));
-    assert!(!even("old tape.wav", &talk(0.06, 0.005, 30)));
+    assert!(!even("talk.avi", &talk(0.5, 0.001, 30)));
+    assert!(!even("old tape.avi", &talk(0.06, 0.005, 30)));
     // Three words in two minutes of nothing.
     let words = "0.05*sin(2*PI*220*t)*between(t,60,62)";
     assert!(!even(
-        "three words.wav",
+        "three words.avi",
         &format!(
             "aevalsrc='{words}':s=48000:d=120[v];anoisesrc=a=0.002:r=48000:d=120:seed=7[h];\
              [v][h]amix=inputs=2:normalize=0"
         )
     ));
+}
+
+#[test]
+fn a_message_is_never_too_short_to_be_heard() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    // "Hi", "Love you", "Love you, kid", in a whisper: -35 LUFS while it lasts.
+    for (seconds, within) in [(0.2, 4.0), (0.3, 1.5), (0.6, 0.3), (1.2, 0.3)] {
+        let word = format!("aevalsrc='0.01778*sin(2*PI*1000*t)':s=48000:d={seconds}");
+        let name = format!("{seconds}.wav");
+        let to = sound(&ffmpeg, &temp.path().join(name), &word, "-c:a pcm_s16le");
+        let loud = measured(&ffmpeg, &to);
+        near(loud.lufs, -35.0, within);
+        assert!(!loud.even && loud.until.is_none(), "{seconds}: {loud:?}");
+    }
+    // Nor is one that says nothing for a while, or a hiss that somebody kept.
+    let late = "aevalsrc='0.02*sin(2*PI*1000*t)*between(t,2,2.6)':s=48000:d=4";
+    let hiss = "anoisesrc=a=0.005:c=white:r=48000:d=3:seed=7";
+    for (name, graph) in [("late.wav", late), ("hiss.wav", hiss)] {
+        let to = sound(&ffmpeg, &temp.path().join(name), graph, "-c:a pcm_s16le");
+        let loud = measured(&ffmpeg, &to);
+        assert!(loud.lufs.is_some() && !loud.even, "{name}: {loud:?}");
+    }
 }
 
 #[test]
@@ -175,10 +205,12 @@ fn the_copy_of_an_older_cameras_movie_is_as_loud_as_it_was() {
     }
 }
 
-/// All of a sound, 48,000 numbers a second.
+/// All that one ear hears, 48,000 numbers a second. Two ears made into one would be 3 dB louder.
 fn heard(ffmpeg: &Ffmpeg, of: &Path) -> Vec<f32> {
     let how = words("-i").chain([file(of)]);
-    let how = how.chain(words("-map 0:a -ac 1 -ar 48000 -f f32le pipe:1"));
+    let how = how.chain(words(
+        "-map 0:a -af pan=mono|c0=c0 -ar 48000 -f f32le pipe:1",
+    ));
     let all = go(ffmpeg, how.collect());
     let all = all.as_chunks::<4>().0.iter();
     all.map(|b| f32::from_le_bytes(*b).abs()).collect()

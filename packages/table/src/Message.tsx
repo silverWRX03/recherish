@@ -18,7 +18,8 @@ export type MessageTrouble =
 export interface MessageProps {
   /**
    * `asking`: the microphone isn't there yet. `ready`: it hears them, and nothing is kept. `talking`: every
-   * word is kept. `keeping`: they are done, and it is on its way to the box.
+   * word is kept. `keeping`: they are done, and it is on its way to the box. What is pressed then happens
+   * as soon as it is there.
    */
   now: 'still' | 'asking' | 'ready' | 'talking' | 'keeping';
   /** A message lies on this back. It stays until another one is done. */
@@ -89,12 +90,12 @@ export function Message(props: MessageProps) {
         { label: 'Start', onPress: props.onStart, look: 'warm', off: now === 'asking' },
         notNow,
       ];
-    const off = now === 'keeping';
-    if (!has && !off) return [{ label: 'Leave a message', onPress: props.onReady, look: 'plain' }];
+    if (!has && now !== 'keeping')
+      return [{ label: 'Leave a message', onPress: props.onReady, look: 'plain' }];
     return [
-      { label: played ? 'Stop' : 'Listen', onPress: props.onListen, look: 'plain', off },
-      { label: 'Again', onPress: props.onReady, look: 'quiet', off },
-      { label: 'Remove', onPress: props.onRemove, look: 'quiet', off },
+      { label: played ? 'Stop' : 'Listen', onPress: props.onListen, look: 'plain' },
+      { label: 'Again', onPress: props.onReady, look: 'quiet' },
+      { label: 'Remove', onPress: props.onRemove, look: 'quiet' },
     ];
   })();
 

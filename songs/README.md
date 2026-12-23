@@ -18,3 +18,27 @@ songs/<set>/
   (Decided #18).
 - **A song is never swapped for another under the same name**, so that a box sounds the same years later. A
   better version gets a new name.
+
+## The three sets
+
+Each is a `set.json` like this one. A song may be named twice, when it does two jobs.
+
+```json
+{
+  "format": 0,
+  "id": "warm",
+  "name": "Warm",
+  "place": 1,
+  "looks": ["family-table", "golden-hour", "postcards"],
+  "songs": { "light": "first-light", "full": "school-days", "quiet": "porch-light" }
+}
+```
+
+| `id` | `name` | `place` | `looks` | `occasions` |
+|---|---|---|---|---|
+| `warm` | Warm | 1 | family-table, golden-hour, postcards | |
+| `bright` | Bright | 2 | celebration, party | |
+| `quiet` | Quiet | 3 | remembrance | `["memorial"]`, whatever its look |
+
+- A look that no set names has the first set. With one set only, every look has that one.
+- `"playful": true` in a song's sheet keeps it out of a memorial, as long as its set has another.
