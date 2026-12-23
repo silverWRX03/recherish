@@ -14,7 +14,7 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
-import { faultsHeard, heardSoFar, listen, tone } from './heard.ts';
+import { faultsHeard, heardOut, heardSoFar, listen, tone } from './heard.ts';
 
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const KEPT_SEC = 7.75;
@@ -134,11 +134,9 @@ async function hearIt(page: Page, dir: string, slow = false) {
   await expect.poll(now, { timeout: 60_000 }).toBeGreaterThan(again);
   const ears = await heardSoFar(page);
   expect(faultsHeard(ears, sounds, duration, { slow })).toEqual([]);
-  for (const round of [0, 1]) {
-    const own = ears.filter((e) => e.round === round).flatMap((e) => e.sounds);
-    const heard = own.filter((s) => s.id === said.id && s.round === round);
-    expect(Math.max(...heard.map((s) => s.time))).toBeGreaterThan(3.3);
-  }
+  // To its last word, both times.
+  const out = (await heardOut(page)).filter((s) => s.id === said.id);
+  expect(out).toEqual([0, 1].map((round) => ({ id: said.id, round })));
   // Nothing of one round is still there in the rest before the next.
   const resting = ears.filter(
     (e) => e.round === 0 && e.t > duration + REST.still + REST.down + 0.4,
