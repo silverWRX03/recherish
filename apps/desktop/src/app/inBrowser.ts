@@ -97,20 +97,20 @@ export const inBrowser: Keeper = {
   strip: (id, name, { moments, sharp }, tell, stop) =>
     stillsFrom(
       () => inBrowser.original(id, name),
-      `${id} ${name}`,
+      `strip ${id} ${name}`,
       moments,
       sharp ? 720 : 160,
       tell,
       stop,
     ),
-  leaveStrip: leaveFilms,
+  leaveStrip: () => leaveFilms('strip'),
   async sceneStill(id, name, sec) {
     let still: string | null = null;
     const movie = () => inBrowser.original(id, name);
     const tell = (_: number, src: string) => {
       still = src;
     };
-    const key = `${id} ${name} ${sec}`;
+    const key = `scene ${id} ${name} ${sec}`;
     await stillsFrom(movie, key, [sec], 720, tell, new AbortController().signal);
     leaveFilms(key);
     return still;
