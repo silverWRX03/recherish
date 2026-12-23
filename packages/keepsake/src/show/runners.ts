@@ -1,0 +1,68 @@
+/** Whoever draws the line, one for each act: on their way, waiting for their turn, or done. */
+import { clamp, type Leg, type RunnerState, smoothstep } from '@recherish/engine';
+import { THROWN } from './line.ts';
+import { Runner } from './runner.ts';
+import type { Drawn, Stage } from './stage.ts';
+
+export function buildRunners(stage: Stage): Drawn {
+  const { plan, legs, weight } = stage;
+  const { course } = stage.track;
+  const all = plan.acts.map(
+    (act, i) => new Runner(stage.over, stage.fav(act), course, weight, `runner${i}`),
+  );
+  return {
+    draw({ t, camera, lens, runner, held, resting }) {
+      const look = { t, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
+      const leg = runner && runner.leg >= 0 ? (legs[runner.leg] as Leg) : undefined;
+      plan.acts.forEach((act, i) => {
+        const fav = stage.fav(act);
+        const size = fav.runner.size * weight;
+        const mine = runner?.act === i;
+        const later = runner ? i > runner.act : i > 0;
+        let s = mine && runner ? runner.s : later ? act.from : Math.min(act.to, course.length);
+        let aside = 0;
+        if (later) aside = -(size * 0.62 + 130 * weight);
+        else if (mine && leg?.takesOver && runner) {
+          // It steps up to the line as it is handed over.
+          const k = 1 - smoothstep(0, 0.5, runner.sinceOff);
+          aside = -(size * 0.62 + 130 * weight) * k;
+        }
+        const done = mine && runner ? runner.s >= course.length - 1 : false;
+        const final = i === plan.acts.length - 1;
+        const kind = fav.finish.kind;
+        const sinceEnd = t - stage.lastArrival();
+        const throws = final && fav.finish.thrown ? THROWN * weight : 0;
+        const shot = throws ? clamp((s - (course.length - throws)) / throws, 0, 1) : 0;
+        if (final && kind === 'goal' && done) s = course.length;
+        const firstWait = i === 0 && runner ? runner.leg < 0 : false;
+        const strum =
+          firstWait && fav.opening.waits === 'strums'
+            ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
+            : 0;
+        const one = all[i] as Runner;
+        one.draw(
+          {
+            s,
+            aside,
+            state: mine ? (runner as RunnerState) : null,
+            gone: mine && leg ? s - leg.from : 0,
+            left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
+            strum,
+            bounce:
+              firstWait && fav.opening.waits === 'hops'
+                ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
+                  (1 - smoothstep(3, 3.4, t)) *
+                  // One that goes high on its way is only tapped here, or it would leave the picture.
+                  Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
+                : 0,
+            dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
+            shot,
+            seen: true,
+          },
+          look,
+        );
+        one.stepBack(resting, held, camera.rotationDeg);
+      });
+    },
+  };
+}
