@@ -30,6 +30,7 @@ import { classYear } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import type { Keepsake } from './layout.ts';
+import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
@@ -101,6 +102,10 @@ export interface LinePlan {
   marks: { start: readonly [number, number]; curves: Cubic[]; at: number }[];
   /** How big the writing is: 1 is a small letter 980 high. */
   scale: number;
+  /** How many people it is for, when the line is threads. */
+  threads?: 1 | 2;
+  /** Where threads that came from apart have met, along the line, and how far apart they set out. */
+  meets?: { s: number; apart: number };
   /** How much of the line is there before anything moves. */
   ready: number;
   /** Where along the line the runner waits at the start. */
@@ -181,6 +186,8 @@ function runs(text: string, face: keyof typeof ADVANCE | number): number {
   }
   return wide;
 }
+
+const runsIn = (face: keyof typeof ADVANCE) => (text: string) => runs(text, face);
 
 /** Words as large as they fit in `room`, on more than one line (up to `most`) if that makes them larger. */
 function lettered(
@@ -658,6 +665,7 @@ interface Placed {
   marks: LinePlan['marks'];
   ready: number;
   home: number;
+  meets?: Meeting['meets'];
   leaves: { x: number; y: number; deg: number };
   acts: ActPlan[];
   /** The favorite that draws each act. */
@@ -718,16 +726,29 @@ function place(
     ? firstFav.pictures[firstFav.opening.picture]
     : undefined;
   const heading = firstFav.opening.heading;
+  // Threads come from outside the picture instead, with the first words between them.
+  const way =
+    firstFav.line.material === 'strands' && !picture
+      ? meeting(word, {
+          threads: threadsFor(story),
+          meets: firstFav.line.meets ?? { at: 0.8, apart: 0 },
+          lines: openingWords(story, firstFav),
+          runs: runsIn(firstFav.titles.face),
+          scale,
+        })
+      : undefined;
   const leaves = picture
     ? { x: -1600, y: -1550 * scale, deg: heading }
-    : { x: -2430, y: -760 * scale, deg: heading };
+    : { x: way ? way.left - 420 : -2430, y: -760 * scale, deg: heading };
   const a = (heading * Math.PI) / 180;
-  const ready = firstFav.opening.ready;
-  const start: [number, number] = [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
-  const lead = splineThrough([
-    { x: leaves.x, y: leaves.y, ...(picture ? { dir: heading } : {}) },
-    { x: word.start[0], y: word.start[1], dir: word.startDir },
-  ]);
+  const ready = way ? 0 : firstFav.opening.ready;
+  const start = way?.start ?? [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
+  const lead =
+    way?.lead ??
+    splineThrough([
+      { x: leaves.x, y: leaves.y, ...(picture ? { dir: heading } : {}) },
+      { x: word.start[0], y: word.start[1], dir: word.startDir },
+    ]);
   const before: Cubic[] = [...(ready > 0 ? [straight(start, [leaves.x, leaves.y])] : []), ...lead];
 
   // Sharing the letters out: each run of parts with the same favorite gets a few in a row, or each part
@@ -810,16 +831,17 @@ function place(
     ground.points.push([m.start[0], m.start[1]]);
     for (const c of m.curves) ground.points.push([c[4], c[5]]);
   }
+  if (way) ground.points.push(...way.points);
   // The way out to the finish is kept free, and so is the opening picture.
   const out = word.curves[word.curves.length - 1] as Cubic;
   const high = Math.min(out[5], END_Y * scale) - 170 * scale;
   const low = Math.max(out[5], END_Y * scale) + (word.endDir > 8 ? 330 : 190) * scale;
   const free = endsFree(favs[favs.length - 1] as Favorite);
-  const way = free ? FREE_END.x * scale + 300 : 8000;
+  const kept = free ? FREE_END.x * scale + 300 : 8000;
   ground.boxes.push({
-    x: right + 120 + way / 2,
+    x: right + 120 + kept / 2,
     y: (high + low) / 2,
-    w: way,
+    w: kept,
     h: low - high,
     deg: 0,
   });
@@ -836,7 +858,10 @@ function place(
     );
   }
 
-  const opened = openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
+  // Words between threads are gone when the photos come, and lie outside the last view.
+  const opened = way
+    ? { ...way, boxes: [], number: undefined }
+    : openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(...opened.boxes);
   const alone =
     theme.motion.ending === 'lights-down' && own
@@ -929,7 +954,8 @@ function place(
     course: rough,
     marks: word.marks.map((m) => ({ start: m.start, curves: m.curves, at: endOf(m.after) })),
     ready,
-    home: ready * 0.2,
+    home: way?.home ?? ready * 0.2,
+    ...(way && way.meets.apart > 0 ? { meets: way.meets } : {}),
     leaves,
     acts,
     drawnBy,
@@ -1278,6 +1304,15 @@ function stoodOnSize(fav: Favorite, scale: number): number {
   return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
 }
 
+/** What it opens with: their years told, or the plain words when the box doesn't know them. */
+function openingWords(story: Project, fav: Favorite): string[] {
+  const years = yearsTold(story) ?? 0;
+  if (years <= 1) return [...fav.opening.plain];
+  return fav.opening.words.map((w) =>
+    w.replace('{Years}', numberWord(years)).replace('{years}', numberWord(years).toLowerCase()),
+  );
+}
+
 function openingView(
   story: Project,
   fav: Favorite,
@@ -1287,15 +1322,8 @@ function openingView(
   ground: Ground,
   scale: number,
 ): { pose: Pose; title: Placed['openTitle']; boxes: Box[]; number?: NumberAt } {
+  const lines = openingWords(story, fav);
   const years = yearsTold(story) ?? 0;
-  const lines =
-    years > 1
-      ? fav.opening.words.map((w) =>
-          w
-            .replace('{Years}', numberWord(years))
-            .replace('{years}', numberWord(years).toLowerCase()),
-        )
-      : [...fav.opening.plain];
   if (fav.opening.kind === 'numbers' && years > 0) {
     return numbersView(String(years), lines, fav, leaves, ground);
   }
@@ -1322,14 +1350,14 @@ function openingView(
         y: start[1] + Math.sin(up) * fav.opening.ready * 0.2,
       }
     : { x: leaves.x, y: leaves.y };
-  const longest = Math.max(...lines.map((l) => l.length));
+  const longest = Math.max(1, ...lines.map((l) => l.length));
   // The words grow with the view, as far as the room under the runner lets them.
   const grow = picture ? 1 : wide / 1760;
   const room = 2 * half - Math.max(half - 215, tall + 60);
   const size = Math.min(
     picture ? 180 : 205 * grow,
     (1040 * grow) / (longest * ADVANCE[fav.titles.face]),
-    picture ? 180 : (room - 235) / lines.length,
+    picture ? 180 : (room - 235) / Math.max(lines.length, 1),
   );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
@@ -1496,17 +1524,19 @@ function finish(
   };
 
   stop('k-open', p.open, p.home, hold(3.4), 0);
-  titles.push({
-    id: 'opening',
-    act: 0,
-    kind: 'opening',
-    lines: p.openTitle.lines,
-    x: p.openTitle.x,
-    y: p.openTitle.y,
-    size: p.openTitle.size,
-    rotationDeg: p.openTitle.deg,
-    stop: 'k-open',
-  });
+  if (p.openTitle.lines.length) {
+    titles.push({
+      id: 'opening',
+      act: 0,
+      kind: 'opening',
+      lines: p.openTitle.lines,
+      x: p.openTitle.x,
+      y: p.openTitle.y,
+      size: p.openTitle.size,
+      rotationDeg: p.openTitle.deg,
+      stop: 'k-open',
+    });
+  }
 
   const photoStop = (item: Item, box: Box, s: number, n: number, fav: Favorite) => {
     const own = visited.get(item.node.id);
@@ -1870,6 +1900,8 @@ function finish(
     curves,
     marks: p.marks,
     scale: p.scale,
+    ...(favorites.some((f) => f.line.material === 'strands') ? { threads: threadsFor(story) } : {}),
+    ...(p.meets ? { meets: p.meets } : {}),
     ready: p.ready,
     home: p.home,
     acts,
