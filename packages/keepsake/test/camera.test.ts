@@ -1,0 +1,95 @@
+/** The camera of a look with a line, frame by frame through whole stories: it may never leap. */
+import { lensFor, STAGE, seekTo } from '@recherish/engine';
+import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
+import { describe, expect, it } from 'vitest';
+import { lineBox } from '../../themes/test/lineBox.ts';
+import { play } from '../src/keepsake.ts';
+
+const FPS = 60;
+/**
+ * How much faster or slower the picture may go from one frame to the next, in pixels at 1920 wide. Round
+ * a letter's tight bends it comes to 37; the leaps this test is for were 100 and more.
+ */
+const EVEN = 45;
+
+function told(look: string, who: string[], photos: number) {
+  const box = lineBox(who, photos, { birthday: null });
+  box.theme.themeId = look;
+  box.meta.occasion = 'anniversary';
+  box.meta.since = '1976-06-12';
+  const favoriteFor = favoritesOf(box);
+  const keepsake = layoutKeepsake(box, themeFor(look), favoriteFor ? { favoriteFor } : {});
+  return { line: keepsake.line, timeline: play(keepsake).timeline };
+}
+
+const looks = THEMES.map((t) => t.id).filter((id) => told(id, ['Emma'], 5).line);
+
+describe('the camera along a line', () => {
+  it.each(
+    looks.flatMap((look) =>
+      [['June', 'Walter'], ['Emma']].flatMap((who) =>
+        [5, 40, 90].map((photos) => ({ look, who, photos })),
+      ),
+    ),
+  )('never leaps: $look, $who, $photos photos', ({ look, who, photos }) => {
+    const { line, timeline } = told(look, who, photos);
+    // A cut is meant to leap, where the story says there is one; the end that is flown to is not.
+    const cuts = timeline.segments.flatMap((s) =>
+      s.kind === 'hold' && s.cut
+        ? [...(s.cut.in ? [s.start] : []), ...(s.cut.out ? [s.start + s.dur] : [])]
+        : [],
+    );
+    const pose = (i: number) => {
+      const { camera: c } = seekTo(timeline, i / FPS);
+      const lean = lensFor(c.zoom, STAGE.height, line?.lean).tiltDeg;
+      return { c, at: [lean * 17, c.rotationDeg * 17, Math.log(c.zoom) * 960, c.x, c.y] };
+    };
+    const leaps: string[] = [];
+    let [a, b] = [pose(0), pose(1)];
+    for (let i = 2; i / FPS < timeline.duration; i++) {
+      const now = pose(i);
+      const by = now.at.map((v, k) => {
+        const uneven = Math.abs(v - 2 * (b.at[k] as number) + (a.at[k] as number));
+        // Its place counts as far as the middle of the picture goes on screen.
+        return k > 2 ? uneven * b.c.zoom : uneven;
+      });
+      const t = i / FPS;
+      if (Math.max(...by) > EVEN && !cuts.some((at) => t >= at && t < at + 3 / FPS))
+        leaps.push(`${Math.max(...by).toFixed(0)} px at ${t.toFixed(2)} s`);
+      [a, b] = [b, now];
+    }
+    expect(leaps).toEqual([]);
+  });
+
+  it('goes with a runner to the end of the way, where a look has one', () => {
+    // Halfway each journey along the line: when, then x, y, zoom and turn, as they were before looks
+    // without a runner came.
+    const before = [
+      [
+        7.698934012964106, 2417.344966697246, -464.33587304282423, 0.6274509803921569,
+        -5.769373783276343,
+      ],
+      [
+        36.65526802592821, 11741.736304570662, -538.9318201324106, 0.6274509803921569,
+        -0.2028668932384028,
+      ],
+      [
+        73.6353500111798, 14794.215238050709, -398.982412174573, 0.6494920858421682,
+        -0.7066663721702686,
+      ],
+      [
+        81.17503199643136, 16614.4512169482, -390.9828643332287, 0.7000179303907137,
+        0.8312492418681999,
+      ],
+    ] as const;
+    const { line, timeline } = told('celebration', ['June', 'Walter'], 40);
+    expect(line?.alone).toBeUndefined();
+    for (const [t, x, y, zoom, turn] of before) {
+      const { camera } = seekTo(timeline, t);
+      expect(camera.x).toBeCloseTo(x, 6);
+      expect(camera.y).toBeCloseTo(y, 6);
+      expect(camera.zoom).toBeCloseTo(zoom, 9);
+      expect(camera.rotationDeg).toBeCloseTo(turn, 9);
+    }
+  });
+});

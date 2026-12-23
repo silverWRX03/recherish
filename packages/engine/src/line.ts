@@ -300,8 +300,13 @@ export function withRunner(
   left: number,
   stage: Size,
 ): Pose {
-  const w = smoothstep(0, 1.35, since) * (1 - smoothstep(0.1, 1.9, 1.9 - left));
-  if (w <= 0 || runner.s >= (track.alone ?? Number.POSITIVE_INFINITY)) return plain;
+  // It lets the runner go little by little: all at once would be a leap from one frame to the next.
+  const alone = track.alone ?? Number.POSITIVE_INFINITY;
+  const w =
+    smoothstep(0, 1.35, since) *
+    (1 - smoothstep(0.1, 1.9, 1.9 - left)) *
+    (1 - smoothstep(alone - track.follow, alone, runner.s));
+  if (w <= 0) return plain;
   const { course } = track;
   const feel = (track.acts[runner.act] as LineAct).feel;
   const ahead = track.follow * 0.03;
