@@ -38,6 +38,7 @@ export * from './layout.ts';
 export * from './lineLayout.ts';
 export * from './name.ts';
 export * from './script.ts';
+export * from './songs.ts';
 
 function builtIn(json: unknown): Theme {
   const loaded = loadTheme(json);
