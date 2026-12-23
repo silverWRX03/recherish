@@ -145,6 +145,8 @@ export function useSorting(table: TableHands) {
         if (next === p) return;
         slide({ ids: many.nodeIds });
         setTaken(null);
+        // Nor anywhere to go back to: the next print put down stays where they are by then.
+        emptyHand();
         now.current = { ...now.current, bundle: undefined };
         commit('Move a bundle', () => next);
         const rest = viewOf(next, UNSURE);
@@ -159,7 +161,7 @@ export function useSorting(table: TableHands) {
       round.current.sorted = true;
       goOn(p, id, next);
     },
-    [commit, slide, goOn, flyTo, viewOf],
+    [commit, slide, goOn, flyTo, viewOf, emptyHand],
   );
 
   const letGo = useCallback(() => {

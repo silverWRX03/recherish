@@ -96,6 +96,22 @@ test('turning a photo over, writing on its back, and finding it there again', as
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
+test('longer words on a back are moved along by a thin line of ink', async ({ page }) => {
+  await openStandInBox(page, 24);
+  await page.locator('.print--photo:not(:has(.back-note))').nth(8).click();
+  const writing = page.locator('.print textarea');
+  await writing.fill('We drove all night to get there, and you slept the whole way. '.repeat(8));
+  const bar = await writing.evaluate((e: HTMLTextAreaElement) => {
+    const { scrollbarWidth, scrollbarColor } = getComputedStyle(e);
+    return { more: e.scrollHeight > e.clientHeight, scrollbarWidth, scrollbarColor };
+  });
+  expect(bar).toEqual({
+    more: true,
+    scrollbarWidth: 'thin',
+    scrollbarColor: 'rgba(43, 36, 29, 0.26) rgba(0, 0, 0, 0)',
+  });
+});
+
 test('a date written on the back takes the photo to its place', async ({ page }) => {
   await openStandInBox(page, 60);
   const box = await savedBox(page);
@@ -231,6 +247,21 @@ test('the picture is clean: no grain over the photos and cards', async ({ page }
   );
   // From one pixel to the next, out of 255. As visible film grain it was 8.
   expect(step).toBeLessThan(2.5);
+});
+
+test('the cards of the piles that wait are on paper that is as good as solid', async ({ page }) => {
+  await openStandInBox(page, 40, { undated: 12 });
+  // Quite solid, the program draws each of them by itself, large, and shrinks it raggedly to its place.
+  // (Only with the letters of a real window, which a test's browser doesn't have: see `.note-face`.)
+  const papers = await page
+    .locator('.note-face')
+    .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  expect(papers.length).toBeGreaterThan(0);
+  for (const paper of papers) {
+    const solid = Number(/^rgba\(.*, ([\d.]+)\)$/.exec(paper)?.[1] ?? 1);
+    expect(solid).toBeLessThan(1);
+    expect(solid).toBeGreaterThan(0.99);
+  }
 });
 
 test('the whole table stays in view when the window changes size', async ({ page }) => {
