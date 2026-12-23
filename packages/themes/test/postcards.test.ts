@@ -104,6 +104,18 @@ describe('the look Postcards', () => {
     expect(undated.sheet).toMatchObject({ words: ['On', 'the road'], when: '' });
   });
 
+  it('stamps each part with the first of the days under its name', () => {
+    for (const days of [2, 11, 14, 21]) {
+      const { line } = laid(trip('Yellowstone', 150, days));
+      const parts = (line.stamps ?? []).filter((s) => !s.last);
+      expect(parts.length).toBeGreaterThan(1);
+      for (const stamp of parts) {
+        const sub = line.titles.find((t) => t.kind === 'part' && t.stop === stamp.stop)?.sub;
+        expect(sub?.match(/\d+/)?.[0]).toBe(stamp.main);
+      }
+    }
+  });
+
   it('puts the big stamp on no photo, no letter and not on the compass', () => {
     for (const [name, photos, days] of boxes) {
       const { line, project } = laid(trip(name, photos, days));
