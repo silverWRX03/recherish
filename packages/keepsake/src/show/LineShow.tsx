@@ -282,7 +282,7 @@ export function LineShow({
                 opacity={landing.opacity}
                 raised={lift > 0.01}
                 smaller={smaller}
-                src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted)}
+                src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
                 lift={Math.max(lift, landing.lift)}
                 flip={state?.flip ?? 0}
                 movie={movie}

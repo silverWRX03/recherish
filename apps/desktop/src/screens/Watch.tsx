@@ -1,4 +1,4 @@
-import type { MovieWindow } from '@recherish/engine';
+import type { Heard, MovieWindow } from '@recherish/engine';
 import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
@@ -31,6 +31,8 @@ declare global {
       chapterTimes: number[];
       /** When each home movie plays, which part of it, and the print it is on. */
       movies: MovieWindow[];
+      /** All that is heard, when and how loud. */
+      sounds: Heard[];
       /** Plays on from wherever it is held. */
       play: () => void;
       /** Runs the clock this many times as fast: an evening of rounds in a minute. */
@@ -120,6 +122,7 @@ export function Watch({
       ),
       chapterTimes: [...timeline.chapterTimes],
       movies: [...timeline.movies],
+      sounds: [...timeline.sounds],
       seek: (t) => seek.current(t),
       play: () => playOn.current(),
       hurry: (times) => hurry.current(times),
@@ -137,6 +140,8 @@ export function Watch({
       srcFor={media.srcFor}
       movieFor={media.movieFor}
       onMovieFail={media.movieFailed}
+      soundFor={media.soundFor}
+      onSoundFail={media.soundFailed}
       mediaVersion={mediaVersion}
       close={{ label: 'Back to the table', onClose }}
       keepPlaying={keepPlaying}

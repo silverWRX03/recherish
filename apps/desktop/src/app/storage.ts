@@ -86,6 +86,7 @@ export const {
   wholePhoto,
   movie,
   moviesSoon,
+  sound,
   makeCopiesAgain,
   putSmallCopy,
   smallCopy,
