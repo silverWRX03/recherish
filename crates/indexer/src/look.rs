@@ -120,7 +120,7 @@ pub struct InCloud {
 pub struct Found {
     /// What can be added, in order: as it was dropped, and by name inside each folder.
     pub files: Vec<Incoming>,
-    /// Photos that can't be opened yet, by their names (HEIC, camera RAW).
+    /// Photos that can't be opened yet, by their names (HEIC, camera RAW), and zips in a zip.
     pub not_yet: usize,
     /// Movies of other kinds, by their names.
     pub movies_not_yet: usize,
@@ -423,6 +423,8 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
             }
             Sorted::NotYet(Kind::Photo) => found.not_yet += 1,
             Sorted::NotYet(Kind::Movie) => found.movies_not_yet += 1,
+            // Nothing is unpacked, so a zip in a zip can't be looked into yet. It is said to be there.
+            Sorted::Other if inside.is_some() && is_zip(&path) => found.not_yet += 1,
             Sorted::Other => {
                 if listed.attributes & ONLINE == 0 {
                     notes.keep(&Source { path, inside });
