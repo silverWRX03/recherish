@@ -235,7 +235,7 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
       return el;
     }) as typeof document.createElement;
   });
-  const { duration } = await watch(page);
+  const { duration, sounds } = await watch(page);
   const whole = roundLength(duration);
   const inside = await page.context().newCDPSession(page);
   await inside.send('Performance.enable');
@@ -253,13 +253,46 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
   await page.mouse.move(400, 400);
   await page.mouse.move(420, 410);
   await button(page, 'Keep playing').click();
+  /** Hurries to the rest before a round, and hears that one begin at its own pace. */
+  const first = sounds.find((s) => s.kind === 'song') as Heard;
   const goOnTo = async (round: number) => {
-    await page.evaluate(() => window.__recherishWatch?.hurry(30));
-    await expect
-      .poll(() => clock(page), { timeout: 300_000, intervals: [250] })
-      .toBeGreaterThan(round * whole + 1);
-    await page.evaluate(() => window.__recherishWatch?.hurry(1));
-    await page.waitForTimeout(1000);
+    const begins = round * whole;
+    await page.evaluate((begins) => {
+      let pace = 0;
+      // Slower towards the end: at 30 times its pace one slow picture would leap into the round.
+      const slow = () => {
+        const left = begins - Number(document.querySelector<HTMLElement>('.player')?.dataset.t);
+        const fit = left > 25 ? 30 : left > 3 ? 3 : 1;
+        if (fit !== pace) window.__recherishWatch?.hurry(fit);
+        pace = fit;
+        if (fit > 1) requestAnimationFrame(slow);
+      };
+      slow();
+    }, begins);
+    // The first song may come in a little after the opening.
+    for (const at of [1.5, 3, 4.5].map((since) => first.start + since)) {
+      await expect
+        .poll(() => clock(page), { timeout: 300_000, intervals: [100] })
+        .toBeGreaterThan(begins + at);
+      const now = await page.evaluate(() => ({
+        t: Number(document.querySelector<HTMLElement>('.player')?.dataset.t),
+        songs: [...document.querySelectorAll('audio')]
+          .filter((el) => el.dataset.sound?.startsWith('song'))
+          .map((el) => ({
+            id: el.dataset.sound,
+            round: Number(el.dataset.round),
+            time: el.currentTime,
+            heard: !el.paused && el.volume > 0,
+          })),
+      }));
+      const heard = now.songs.filter((s) => s.heard);
+      const said = `${at.toFixed(1)} s into round ${round}: ${JSON.stringify(now)}`;
+      expect(heard, said).toHaveLength(1);
+      expect(heard[0], said).toMatchObject({ id: first.id, round });
+      const out = (heard[0]?.time ?? 0) - (first.from + now.t - begins - first.start);
+      expect(Math.abs(out), said).toBeLessThanOrEqual(0.1);
+      console.log(`${at.toFixed(1)} s into round ${round}: ${out.toFixed(3)} s from the list`);
+    }
   };
   await goOnTo(2);
   const second = await weigh();
