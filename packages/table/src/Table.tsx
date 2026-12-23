@@ -77,8 +77,11 @@ export interface TableProps {
   frameNodes?: Readonly<Record<string, NodeState>>;
   /** Watch: the light of the ending, 0..1 (the open horizon, or evening in soft light). */
   horizon?: number;
-  /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
-  srcFor: (assetId: string, longEdgePx: number) => string | undefined;
+  /**
+   * Returns the best photo URL already loaded for a wanted size; asks for the rest. `nodeId` is the print
+   * that asks: two scenes of one movie each have a still of their own.
+   */
+  srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
   /**
@@ -96,6 +99,8 @@ export interface TableProps {
   onMovieElement?: OnMovieElement;
   /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
   moviePartSec?: number;
+  /** On the table: the home movie in the hand whose scene is being chosen, and what its print shows. */
+  scene?: ({ nodeId: string } & Pick<PrintMovie, 'still' | 'once'>) | undefined;
   /** Prints picked up by hand: turned over to their back, or face up, where a movie plays. */
   turned?: ReadonlySet<string>;
   /** The picked-up print shows its picture, not its back. */
@@ -254,8 +259,10 @@ export function Table(props: TableProps) {
     // Turned over, it is quiet: someone may be talking.
     if (!want && !(mode === 'edit' && pickedUp && props.faceUp)) return undefined;
     // With nowhere to find movies, a movie print is only its still.
-    const file = props.movieFor ? props.movieFor(n.assetId, n.id) : null;
-    if (file === null) return undefined;
+    const found = props.movieFor ? props.movieFor(n.assetId, n.id) : null;
+    const file = found ?? undefined;
+    const chosen = !want && props.scene?.nodeId === n.id ? props.scene : undefined;
+    if (found === null && !chosen) return undefined;
     const onFail = (assetId: string) => props.onMovieFail?.(assetId, n.id);
     if (want) {
       return {
@@ -265,7 +272,14 @@ export function Table(props: TableProps) {
         onElement: props.onMovieElement,
       };
     }
-    return { file, onFail, loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec) };
+    const silent = n.silent === true;
+    if (chosen) return { file, onFail, silent, ...chosen };
+    return {
+      file,
+      onFail,
+      silent,
+      loop: moviePart(n, assetInfo.get(n.assetId), props.moviePartSec),
+    };
   };
 
   const { glideIds, carried, above, dimmed } = props;
@@ -780,7 +794,7 @@ export function Table(props: TableProps) {
                   key={n.id}
                   node={n}
                   placement={p}
-                  src={n.kind === 'note' ? undefined : props.srcFor(n.assetId, onScreen)}
+                  src={n.kind === 'note' ? undefined : props.srcFor(n.assetId, onScreen, n.id)}
                   title={chapter?.title}
                   subtitle={chapter?.subtitle}
                   lift={state?.lift ?? (turnedByHand ? 1 : lifted(n.id))}

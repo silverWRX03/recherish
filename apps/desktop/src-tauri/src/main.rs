@@ -21,6 +21,7 @@ mod places;
 mod pressing;
 mod resting;
 mod showing;
+mod strip;
 mod window;
 
 use tauri::Manager;
@@ -32,6 +33,7 @@ use filming::Filming;
 use keepsakes::Saving;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
+use strip::Strips;
 
 fn main() {
     let mut app = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -63,6 +65,7 @@ fn main() {
             let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
             app.manage(Hands::new(ffmpeg.clone()));
             app.manage(Filming::new(ffmpeg.clone()));
+            app.manage(Strips::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
             let places = places::Places::of(app.handle())?;
@@ -101,6 +104,9 @@ fn main() {
             adding::pretend_to_drop,
             movies::movie_to_play,
             movies::movies_soon,
+            strip::strip,
+            strip::strip_left,
+            strip::scene_still,
             keepsakes::save_keepsake,
             keepsakes::stop_saving,
             keepsakes::show_saved,

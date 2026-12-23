@@ -179,7 +179,7 @@ impl Movie {
 
     /// The filters that make its pictures right. FFmpeg has turned them upright by then, going by the
     /// tag the phone wrote. For a working copy they also come steadily, and no larger than 1080p.
-    pub(crate) fn put_right(&self, for_copy: bool) -> String {
+    pub fn put_right(&self, for_copy: bool) -> String {
         let p = &self.picture;
         let mut all = self.name_colors();
         if !p.is_modern() {

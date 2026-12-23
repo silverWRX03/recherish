@@ -13,7 +13,7 @@ import { useSoundClock, useSounds } from './useSounds.ts';
 export interface PlayerProps {
   played: Played;
   light: Light;
-  srcFor: (assetId: string, longEdgePx: number) => string | undefined;
+  srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
   /**
    * A home movie's file: undefined while it is on its way (Watch waits for it), or null when it
    * can't be had (its print keeps its still, and the story goes on).

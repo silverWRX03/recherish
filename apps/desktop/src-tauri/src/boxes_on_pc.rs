@@ -18,6 +18,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use crate::choosing::{Pick, pick};
 use crate::movies::Movies;
 use crate::places::{Places, TEST_HOME};
+use crate::strip::Strips;
 
 pub struct Boxes {
     places: Places,
@@ -172,7 +173,9 @@ pub fn throw_away(
     window: WebviewWindow,
     state: State<'_, Boxes>,
     movies: State<'_, Movies>,
+    strips: State<'_, Strips>,
 ) -> Answer<()> {
+    strips.leave(id);
     let id = BoxId::parse(id)?;
     movies.leave(&state.library(), id);
     if for_good {

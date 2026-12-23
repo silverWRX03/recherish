@@ -38,6 +38,12 @@ export interface PrintMovie {
   follow?: MovieState;
   /** On the table: the part that plays over and over while the print is picked up. */
   loop?: MoviePart;
+  /** On the table, while its scene is chosen: the moment under the hand, over the print's own still. */
+  still?: string | undefined;
+  /** And the scene, played once whenever `turn` is another. Until it plays, the still is seen. */
+  once?: { part: MoviePart; turn: number } | undefined;
+  /** On the table: nobody is to hear it ("Sound off"). In Watch the player sees to that. */
+  silent?: boolean;
   /** Hands out the movie's element while it is shown, so Watch can wait for it. */
   onElement?: OnMovieElement | undefined;
   /** The window couldn't play the file after all. */
@@ -323,7 +329,7 @@ function Movie({
   style: React.CSSProperties;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const { follow, loop, onElement, onFail } = movie;
+  const { follow, loop, once, still, silent, onElement, onFail } = movie;
   const src = movie.file?.src;
   const start = movie.file?.startSec ?? 0;
 
@@ -358,9 +364,18 @@ function Movie({
     return () => v.removeEventListener('seeked', there);
   }, [src, start]);
 
-  // The table: play the part, and start it again at its end.
-  const from = loop && Math.max(0, loop.startSec - start);
-  const to = loop && loop.endSec - start;
+  useEffect(() => {
+    if (ref.current && silent !== undefined) ref.current.muted = silent;
+  }, [silent]);
+
+  // The table: play the part, and start it again at its end, or rest there.
+  const part = loop ?? once?.part;
+  const from = part && Math.max(0, part.startSec - start);
+  const to = part && part.endSec - start;
+  const turn = once?.turn;
+  /** The turn that is seen to play. */
+  const [begun, setBegun] = useState<number>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another turn plays the same part again.
   useEffect(() => {
     const v = ref.current;
     if (!v || !src || from === undefined || to === undefined) return;
@@ -369,7 +384,9 @@ function Movie({
       if (v.paused) playWithSound(v);
     };
     const onTime = () => {
-      if (v.currentTime >= to - 0.04 || v.ended) again();
+      if (v.currentTime < to - 0.04 && !v.ended) return;
+      if (loop) again();
+      else v.pause();
     };
     if (v.readyState >= 1) again();
     else v.addEventListener('loadedmetadata', again, { once: true });
@@ -381,14 +398,15 @@ function Movie({
       v.removeEventListener('ended', onTime);
       v.pause();
     };
-  }, [src, from, to]);
+  }, [src, from, to, turn, loop === undefined]);
 
-  return (
+  const waits = still !== undefined && (turn === undefined || begun !== turn);
+  const video = (
     // biome-ignore lint/a11y/useMediaCaption: home movies come with no captions to offer; what a family wants said is written on the backs.
     <video
       ref={ref}
       className="print-movie"
-      style={style}
+      style={waits ? { ...style, opacity: 0 } : style}
       src={src}
       preload="auto"
       playsInline
@@ -396,10 +414,17 @@ function Movie({
       disableRemotePlayback
       data-movie={nodeId}
       data-start={start}
+      onPlaying={() => setBegun(turn)}
       onError={() => onFail?.(assetId)}
       // Some kinds would play as sound alone.
       onLoadedMetadata={(e) => e.currentTarget.videoWidth || onFail?.(assetId)}
     />
+  );
+  return (
+    <>
+      {still ? <img src={still} alt="" draggable={false} decoding="sync" style={style} /> : null}
+      {video}
+    </>
   );
 }
 
