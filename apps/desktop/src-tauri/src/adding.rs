@@ -334,6 +334,8 @@ pub enum Told {
     },
     /// About so many seconds more, for a TV video.
     Left { seconds: f64 },
+    /// So many movies couldn't be played, and go along in the keepsake as photos.
+    AsPhotos { movies: usize },
 }
 
 /// Copies what was found into the box. `known` is the fingerprint of everything in it already.

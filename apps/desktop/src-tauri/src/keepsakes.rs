@@ -7,6 +7,7 @@
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -163,6 +164,9 @@ pub async fn save_keepsake(
             && let Some(folder) = give_name(&saving, &place, &name, &stopped, NAME_LATER)?
         {
             state.saved(folder);
+            if let Ok(movies @ 1..) = made {
+                let _ = tell.send(Told::AsPhotos { movies });
+            }
             return Ok(true);
         }
         // Only what was just made here. A folder that isn't whole must not look like one that is.
@@ -248,8 +252,9 @@ pub struct Filling<'a> {
 }
 
 impl Filling<'_> {
-    /// Puts everything beside the page, or as much as there was before it was stopped.
-    pub fn fill(&self, beside: &[Beside]) -> Answer<()> {
+    /// Puts everything beside the page, or as much as there was before it was stopped. Gives how many movies
+    /// couldn't be played and went along as photos.
+    pub fn fill(&self, beside: &[Beside]) -> Answer<usize> {
         fs::create_dir(&self.media)?;
         self.say(0);
         // Photos take the most work and don't wait for each other. Half the PC is left to whoever goes on
@@ -281,16 +286,23 @@ impl Filling<'_> {
         if let Some(why) = trouble.into_inner().unwrap_or_else(PoisonError::into_inner) {
             return Err(why);
         }
+        let mut as_photos = HashSet::new();
         for one in others {
             if self.stop.asked() {
                 break;
             }
-            self.put(one, &giving, &helper)?;
+            if self.put(one, &giving, &helper)?
+                && let Beside::Movie { shown, .. } = one
+            {
+                as_photos.insert(&shown.name);
+            }
         }
-        Ok(())
+        Ok(as_photos.len())
     }
 
-    fn put(&self, one: &Beside, giving: &Giving, helper: &dyn Helper) -> Answer<()> {
+    /// True for a movie that can't be played and went along as a photo.
+    fn put(&self, one: &Beside, giving: &Giving, helper: &dyn Helper) -> Answer<bool> {
+        let mut as_photo = false;
         match one {
             Beside::Photo { name, to } => {
                 let to = self.media.join(plain(to)?);
@@ -325,7 +337,7 @@ impl Filling<'_> {
                     stopped: &|| self.stop.asked(),
                 };
                 let movies = self.app.state::<Movies>();
-                movies.give(self.library, self.id, shown, &to, &giver)?;
+                as_photo = movies.give(self.library, self.id, shown, &to, &giver)?;
                 File::options().write(true).open(&to)?.sync_all()?;
             }
             Beside::Sound { said, file } => {
@@ -349,7 +361,7 @@ impl Filling<'_> {
             }
         }
         self.say(self.done.fetch_add(1, Relaxed) + 1);
-        Ok(())
+        Ok(as_photo)
     }
 
     fn say(&self, done: usize) {
