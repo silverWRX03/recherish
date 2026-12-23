@@ -264,10 +264,13 @@ export const theDrop: SceneBuild = (stage) => {
   const pose = poseAt(stage, stage.plan.revealStop);
   if (!pose) return NOTHING;
   const view = seenFrom(stage, pose);
-  const taken = takenOnGround(stage).flatMap((o): Taken[] => {
-    const p = view.picture(o.x, o.y);
-    return p.scale > 0 ? [{ x: p.x, y: p.y, w: o.w * p.scale, h: o.h * p.scale }] : [];
-  });
+  const seen = (all: readonly Taken[]) =>
+    all.flatMap((o): Taken[] => {
+      const p = view.picture(o.x, o.y);
+      return p.scale > 0 ? [{ x: p.x, y: p.y, w: o.w * p.scale, h: o.h * p.scale }] : [];
+    });
+  const words = seen(wordsOnGround(stage, ['name', 'years']));
+  const taken = [...seen(photosOnGround(stage)), ...words];
   // The name counts too: a near one may only come down beside it.
   const { name } = stage.plan;
   const { course } = stage.track;
@@ -282,7 +285,7 @@ export const theDrop: SceneBuild = (stage) => {
   const it = new Drop(
     stage.grounds,
     stage.close,
-    { ...view, taken, from: stage.revealAt - 0.9, until: stage.timeline.duration },
+    { ...view, taken, words, from: stage.revealAt - 0.9, until: stage.timeline.duration },
     stage.lastFav.colors,
     stage.seed,
   );
@@ -315,28 +318,29 @@ function seenFrom(
   };
 }
 
-/** Photos, movies and words, upright boxes round each: nothing may cover them. */
-function takenOnGround(stage: Stage): Taken[] {
-  const upright = (x: number, y: number, w: number, h: number, deg: number): Taken => {
-    const a = (deg * Math.PI) / 180;
-    const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
-    return { x, y, w: (w * c + h * s) / 2, h: (w * s + h * c) / 2 };
-  };
-  const photo = (p: Placement) =>
-    upright(p.x, p.y, p.base.width * p.scale, p.base.height * p.scale, p.rotationDeg);
-  const words = (t: TitlePlan) => {
-    const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
-    const long = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
-    return upright(
-      t.x,
-      t.y,
-      long,
-      t.lines.length * t.size * 1.05 + (t.sub ? 100 : 0),
-      t.rotationDeg,
-    );
-  };
-  return [
-    ...[...placements(stage.keepsake.project).values()].map(photo),
-    ...stage.plan.titles.filter((t) => t.kind !== 'opening').map(words),
-  ];
-}
+/** What nothing may cover: photos, movies and words, as upright boxes round each. */
+const takenOnGround = (stage: Stage): Taken[] => [
+  ...photosOnGround(stage),
+  ...wordsOnGround(stage, ['part', 'name', 'years']),
+];
+
+const upright = (x: number, y: number, w: number, h: number, deg: number): Taken => {
+  const a = (deg * Math.PI) / 180;
+  const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
+  return { x, y, w: (w * c + h * s) / 2, h: (w * s + h * c) / 2 };
+};
+
+const photosOnGround = (stage: Stage): Taken[] =>
+  [...placements(stage.keepsake.project).values()].map((p: Placement) =>
+    upright(p.x, p.y, p.base.width * p.scale, p.base.height * p.scale, p.rotationDeg),
+  );
+
+const wordsOnGround = (stage: Stage, kinds: readonly TitlePlan['kind'][]): Taken[] =>
+  stage.plan.titles
+    .filter((t) => kinds.includes(t.kind))
+    .map((t) => {
+      const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
+      const long = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
+      const high = t.lines.length * t.size * 1.05 + (t.sub ? 100 : 0);
+      return upright(t.x, t.y, long, high, t.rotationDeg);
+    });

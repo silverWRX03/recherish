@@ -33,15 +33,17 @@ interface Title {
   at: number;
   goes: number;
   enters: Enters;
+  /** So large beside its photos that a held one would show half a word: it goes while one is held. */
+  makesWay: boolean;
 }
 
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   return {
-    draw({ t, reveal }) {
+    draw({ t, reveal, resting }) {
       for (const q of all) {
-        drawTitle(q, t, beat);
+        drawTitle(q, t, beat, resting);
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -143,14 +145,26 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
   const inks = words ? { ink, accent, dusk: words } : null;
-  return { e, inks, lines, letters, stands, sub, at, goes, enters };
+  return {
+    e,
+    inks,
+    lines,
+    letters,
+    stands,
+    sub,
+    at,
+    goes,
+    enters,
+    makesWay: title.beside === true,
+  };
 }
 
-function drawTitle(q: Title, t: number, beat: number) {
-  const on = t > q.at && t < q.goes + 1.4;
+function drawTitle(q: Title, t: number, beat: number, resting: number) {
+  const seen = q.makesWay ? 1 - smoothstep(0.1, 0.8, resting) : 1;
+  const on = t > q.at && t < q.goes + 1.4 && seen > 0;
   show(q.e, on);
   if (!on) return;
-  style(q.e, 'opacity', (1 - smoothstep(q.goes, q.goes + 1.3, t)).toFixed(3));
+  style(q.e, 'opacity', (seen * (1 - smoothstep(q.goes, q.goes + 1.3, t))).toFixed(3));
   const rise = (k: number) => `translateY(${((1 - overshoot(k)) * 0.35).toFixed(4)}em)`;
   let whole = 0.9;
   if (q.enters === 'lines') {

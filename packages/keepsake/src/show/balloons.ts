@@ -227,10 +227,21 @@ export class Bunch {
   }
 }
 
+/** From here on a color is too pale to have pale words before it. */
+const PALE = 0.36;
+
+/** How light a color looks, 0..1: yellow far more than a blue that is just as strong. */
+export function lightOf(color: string): number {
+  const at = (i: number) => (Number.parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2;
+  return 0.2126 * at(1) + 0.7152 * at(3) + 0.0722 * at(5);
+}
+
 /** The picture as it stands when the lights are down. */
 export interface LastView extends View {
   /** Photos and words, in the picture: nothing falls in front of them. */
   taken: readonly Taken[];
+  /** The words among them: they are pale, so nothing pale falls behind them either. */
+  words: readonly Taken[];
   /** From when they fall, and when all of them must lie still. */
   from: number;
   until: number;
@@ -271,12 +282,15 @@ export class Drop {
     const r = rng(seed, 'drop');
     const time = view.until - view.from;
     const many = 24;
-    let last = -1;
-    const pick = (q: Rng) => {
-      let c = q.int(0, colors.length - 1);
-      if (c === last) c = (c + 1) % colors.length;
-      last = c;
-      return colors[c] as string;
+    let last = '';
+    const deep = colors.filter((c) => lightOf(c) < PALE);
+    const pick = (q: Rng, x: number, across: number) => {
+      const behind = view.words.some((o) => Math.abs(o.x - x) < o.w + across * 0.6);
+      const from = behind && deep.length > 1 ? deep : colors;
+      let c = q.int(0, from.length - 1);
+      if (from[c] === last) c = (c + 1) % from.length;
+      last = from[c] as string;
+      return last;
     };
     // In no order from side to side, but spread evenly: a place for each.
     const lanes = Array.from({ length: many }, (_, i) => i);
@@ -291,7 +305,7 @@ export class Drop {
       const speed = r.range(300, 420) * (across / 150) ** 0.3;
       const falls = (rest + across) / speed;
       const latest = Math.max(0.05, time - falls - 1.1);
-      this.add(behind, pick(r), 0, 260, {
+      this.add(behind, pick(r, x, across), 0, 260, {
         rest,
         x,
         across,
@@ -311,7 +325,7 @@ export class Drop {
       const speed = r.range(520, 620);
       const falls = (1080 + across * 2) / speed;
       if (falls > time - 0.6) continue;
-      this.add(front, pick(r), 7, 300, {
+      this.add(front, pick(r, gap.x, across), 7, 300, {
         rest: null,
         x: gap.x,
         across,

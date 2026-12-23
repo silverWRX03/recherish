@@ -1143,7 +1143,14 @@ function aloneView(
   const whole = fitPoints(points(all), STAGE, 0.9, 0, lean);
   const back = Math.min(1, near.zoom / whole.zoom);
   const pose = back < 1 ? fitPoints(points(all), STAGE, 0.9 * back, 0, lean) : whole;
-  const everything = [...points(all), ...photos];
+  // Balloons come to lie along the bottom of the picture, or paper does: a little more room there.
+  const foot = Math.max(all.maxY, ...photos.map((q) => q[1]));
+  const head = Math.min(all.minY, ...photos.map((q) => q[1]));
+  const everything = [
+    ...points(all),
+    ...photos,
+    [(all.minX + all.maxX) / 2, foot + (foot - head) * 0.07] as [number, number],
+  ];
   const wide = fitPoints(everything, STAGE, 0.9, 0, lean);
   if (wide.zoom < pose.zoom * STEP_BACK) return { pose, nameOnly: true };
   // No closer than the name by itself would be.
