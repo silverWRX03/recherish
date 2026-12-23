@@ -35,6 +35,19 @@ describe.each(THEMES.map((t) => t.id))('in %s', (look) => {
 
 describe('in the evening', () => {
   it.each(boxes)(
+    'the camera is never in a hurry: $who, $photos photos, $favorite',
+    ({ who, photos, favorite }) => {
+      const { timeline } = told('golden-hour', who, photos, favorite);
+      const zoom = (t: number) => Math.log(seekTo(timeline, t).camera.zoom);
+      let fastest = 0;
+      for (let t = 0; t + 1 / 60 < timeline.duration; t += 1 / 60)
+        fastest = Math.max(fastest, Math.abs(zoom(t + 1 / 60) - zoom(t)) * 60);
+      // Its own pull-back at the end comes to 3.2: half as large again in an eighth of a second.
+      expect(fastest).toBeLessThan(3.5);
+    },
+  );
+
+  it.each(boxes)(
     'what the camera comes for lies there when it gets there: $who, $photos photos, $favorite',
     ({ who, photos, favorite }) => {
       const { keepsake, timeline } = told('golden-hour', who, photos, favorite);

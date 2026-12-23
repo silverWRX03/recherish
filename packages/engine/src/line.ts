@@ -333,9 +333,9 @@ export function withRunner(
   let zoom = Math.exp(lerp(Math.log(plain.zoom), Math.log(stage.width / track.follow), w));
   if (track.bridges) {
     // How far apart the two are, in pictures. It is highest halfway between them, and neither is a dot:
-    // a little less than all of the way is enough.
+    // a little less than all of the way is enough. As a power it sets off gently.
     const apart = Math.hypot((plain.x - x) / stage.width, (plain.y - y) / stage.height) * zoom;
-    zoom /= 1 + 4 * w * (1 - w) * Math.max(0, apart * 0.8 - 1);
+    zoom /= Math.max(1, apart * 0.8) ** (4 * w * (1 - w));
   }
   const here = { x: lerp(plain.x, x, w), y: lerp(plain.y, y, w) };
   if (runner.s < (track.keeps ?? 0) && since < COME_SEC) {
