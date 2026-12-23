@@ -30,6 +30,7 @@ use crate::choosing::{Pick, pick};
 use crate::filming::Going;
 use crate::movies::{Giver, Movies, Said, Shown};
 use crate::songs::Songs;
+use crate::strip::Strips;
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
 /// someone who is handed the folder looks for, and nobody knows what an index is.
@@ -49,6 +50,9 @@ pub enum Beside {
     Still {
         name: String,
         to: String,
+        /// Of the scene somebody chose, which begins here, in thousandths of a second.
+        #[serde(default)]
+        scene: Option<u32>,
     },
     Movie {
         #[serde(flatten)]
@@ -294,9 +298,16 @@ impl Filling<'_> {
                 self.has_room(photo.len() as u64)?;
                 write(&to, &photo)?;
             }
-            Beside::Still { name, to } => {
+            Beside::Still { name, to, scene } => {
                 let to = self.media.join(plain(to)?);
-                let still = fs::read(self.small_copy(name)?)?;
+                let strips = self.app.state::<Strips>();
+                let stopped = || self.stop.asked();
+                let still = scene
+                    .and_then(|ms| strips.scene_still(self.library, self.id, name, ms, &stopped));
+                let still = match still {
+                    Some(still) => fs::read(still)?,
+                    None => fs::read(self.small_copy(name)?)?,
+                };
                 self.has_room(still.len() as u64)?;
                 write(&to, &still)?;
             }
