@@ -9,8 +9,6 @@ import { stopMoments } from '../src/show/stage.ts';
 import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from '../src/show/steps.ts';
 
 const FPS = 60;
-/** So many in one frame go unnoticed. They were up to 76, and the picture stood still for a second. */
-const A_FEW = 7;
 
 function told(look: string, photos: number, who = ['The Lake House']) {
   const box = lineBox(who, photos, { birthday: null });
@@ -21,8 +19,28 @@ function told(look: string, photos: number, who = ['The Lake House']) {
   return play(layoutKeepsake(box, themeFor(look), favoriteFor ? { favoriteFor } : {}));
 }
 
-/** Everything of a story the steps depend on, for a window `fit` times as large as a TV's picture. */
-function story(look: string, photos: number, fit = 1) {
+/** A TV's picture, a smaller window, and the widest and the tallest there are. */
+const WINDOWS = [
+  [1920, 1080],
+  [1344, 756],
+  [3840, 1080],
+  [1080, 2520],
+] as const;
+/**
+ * So many in one frame go unnoticed. They were up to 76, and the picture stood still for a second. A
+ * wide window sees more prints at once; in the tallest, most of the 17 lie beyond the picture's corners.
+ */
+const A_FEW = new Map<number, number>([
+  [1920, 7],
+  [1344, 7],
+  [3840, 9],
+  [1080, 17],
+]);
+const TV = WINDOWS[0];
+const fitOf = ([w, h]: readonly [number, number]) => Math.min(w / STAGE.width, h / STAGE.height);
+
+/** Everything of a story the steps depend on, in a window. */
+function story(look: string, photos: number, size: readonly [number, number] = TV) {
   const { keepsake, timeline } = told(look, photos);
   const line = keepsake.line as NonNullable<typeof keepsake.line>;
   const { arrives, leaves } = stopMoments(keepsake, timeline);
@@ -32,7 +50,7 @@ function story(look: string, photos: number, fit = 1) {
   };
   const prints = [...placements(keepsake.project).values()];
   const ahead = aheadOf(timeline, pull);
-  const [hw, hh] = [(STAGE.width / 2) * fit, (STAGE.height / 2) * fit];
+  const [fit, hw, hh] = [fitOf(size), size[0] / 2, size[1] / 2];
   /** How large each print in view is seen, and how many times smaller it is built. */
   const at = (t: number) => {
     const { camera } = seekTo(timeline, t);
@@ -58,21 +76,27 @@ function story(look: string, photos: number, fit = 1) {
   return { timeline, pull, at };
 }
 
+/** The four looks drawn as one line. Family Table and Remembrance have none, and no such steps. */
 const looks = THEMES.map((t) => t.id).filter((id) => told(id, 5).keepsake.line);
 
-describe('prints built again while the camera moves', () => {
+describe('prints built again while the camera moves, in the four looks with a line', () => {
+  it('are in four looks', () => {
+    expect([...looks].sort()).toEqual(['celebration', 'golden-hour', 'party', 'postcards']);
+  });
+
   it.each(
     looks.flatMap((look) =>
-      [5, 40, 90, 300].flatMap((photos) => [1, 0.7].map((fit) => ({ look, photos, fit }))),
+      [5, 40, 90, 300].flatMap((photos) => WINDOWS.map((size) => ({ look, photos, size }))),
     ),
-  )('are a few at a time as it pulls back: $look, $photos photos, window $fit', (q) => {
-    const { timeline, pull, at } = story(q.look, q.photos, q.fit);
+  )('are a few at a time as it pulls back: $look, $photos photos, window $size', (q) => {
+    const { timeline, pull, at } = story(q.look, q.photos, q.size);
     const busy: string[] = [];
     let was = at(pull.from);
     for (let i = Math.ceil(pull.from * FPS); i / FPS < timeline.duration; i++) {
       const now = at(i / FPS);
       const again = now.filter((p, k) => p && was[k] && p.smaller !== was[k]?.smaller).length;
-      if (again > A_FEW) busy.push(`${again} at ${(i / FPS).toFixed(2)} s`);
+      if (again > (A_FEW.get(q.size[0]) as number))
+        busy.push(`${again} at ${(i / FPS).toFixed(2)} s`);
       was = now;
     }
     expect(busy).toEqual([]);
@@ -95,36 +119,41 @@ describe('prints built again while the camera moves', () => {
   });
 });
 
-describe('photos drawn before they come down', () => {
-  it.each(looks)('wait out of sight, as large as in their place: %s', (look) => {
-    const { keepsake, timeline } = told(look, 90, ['June', 'Walter']);
-    const line = keepsake.line as NonNullable<typeof keepsake.line>;
-    const { arrives } = stopMoments(keepsake, timeline);
-    const lands = new Map(line.lands);
-    const [hw, hh] = [STAGE.width / 2, STAGE.height / 2];
-    let waited = 0;
-    [...placements(keepsake.project)].forEach(([id, p], i) => {
-      const comes = lands.get(id);
-      const land = comes ? (arrives.get(comes.stop) ?? 0) + comes.after : 0;
-      const reach = (Math.hypot(p.base.width, p.base.height) / 2 + 40) * p.scale;
-      for (let t = land - 3; t < land + 1; t += 0.1) {
-        if (t < 0 || !waitsAt(t, land, ownShare(i))) continue;
-        const { camera } = seekTo(timeline, t);
-        const seen = lensFor(camera.zoom, STAGE.height, line.lean);
-        const at = toPicture(camera, camera.zoom, seen, p.x, p.y);
-        if (Math.abs(at.x) > hw || Math.abs(at.y) > hh) continue;
-        waited++;
-        const spot = besidePicture(camera, camera.zoom, seen, p, reach, hw);
-        const there = toPicture(camera, camera.zoom, seen, spot.x, spot.y);
-        expect(there.scale).toBeCloseTo(at.scale, 6);
-        for (let a = 0; a < 2 * Math.PI; a += 0.1) {
-          const [x, y] = [spot.x + Math.cos(a) * reach, spot.y + Math.sin(a) * reach];
-          expect(toPicture(camera, camera.zoom, seen, x, y).x).toBeGreaterThan(hw + 20);
+describe('photos drawn before they come down, in the four looks with a line', () => {
+  it.each(looks.flatMap((look) => WINDOWS.map((size) => ({ look, size }))))(
+    'wait out of sight, as large as in their place: $look, window $size',
+    ({ look, size }) => {
+      const { keepsake, timeline } = told(look, 90, ['June', 'Walter']);
+      const line = keepsake.line as NonNullable<typeof keepsake.line>;
+      const { arrives } = stopMoments(keepsake, timeline);
+      const lands = new Map(line.lands);
+      const [fit, hw, hh] = [fitOf(size), size[0] / 2, size[1] / 2];
+      let waited = 0;
+      [...placements(keepsake.project)].forEach(([id, p], i) => {
+        const comes = lands.get(id);
+        const land = comes ? (arrives.get(comes.stop) ?? 0) + comes.after : 0;
+        const reach = (Math.hypot(p.base.width, p.base.height) / 2 + 40) * p.scale;
+        for (let t = land - 3; t < land + 1; t += 0.1) {
+          if (t < 0 || !waitsAt(t, land, ownShare(i))) continue;
+          const { camera } = seekTo(timeline, t);
+          const zoom = camera.zoom * fit;
+          const lens = lensFor(camera.zoom, STAGE.height, line.lean);
+          const seen = { ...lens, distance: lens.distance * fit };
+          const at = toPicture(camera, zoom, seen, p.x, p.y);
+          if (Math.abs(at.x) > hw || Math.abs(at.y) > hh) continue;
+          waited++;
+          const spot = besidePicture(camera, zoom, seen, p, reach, hw);
+          const there = toPicture(camera, zoom, seen, spot.x, spot.y);
+          expect(there.scale).toBeCloseTo(at.scale, 6);
+          for (let a = 0; a < 2 * Math.PI; a += 0.1) {
+            const [x, y] = [spot.x + Math.cos(a) * reach, spot.y + Math.sin(a) * reach];
+            expect(toPicture(camera, zoom, seen, x, y).x).toBeGreaterThan(hw + 20);
+          }
         }
-      }
-    });
-    expect(waited).toBeGreaterThan(100);
-  });
+      });
+      expect(waited).toBeGreaterThan(100);
+    },
+  );
 
   it('no two of a few that come down together begin in one frame, and all are there in time', () => {
     const starts = [7, 8, 9, 10, 11].map((i) => {
