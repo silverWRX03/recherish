@@ -242,7 +242,3 @@ mod tests {
         let _ = locked();
     }
 }
-
-pub fn locked() -> bool {
-    false
-}
