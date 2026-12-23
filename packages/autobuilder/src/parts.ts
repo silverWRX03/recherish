@@ -484,7 +484,10 @@ function bySeason(
   const seasonOf = ({ from, to }: Time): SeasonOf => {
     const inIt = addDays(from, 21);
     const season = names[Math.floor((Number(inIt.slice(5, 7)) % 12) / 3)] as string;
-    return { season, years: [inIt.slice(0, 4), to.slice(0, 4)] };
+    // In December nobody has a photo of the winter's other year yet.
+    const [ends] = [to, last].sort() as [string];
+    const [begins] = [inIt, ends].sort() as [string];
+    return { season, years: [begins.slice(0, 4), ends.slice(0, 4)] };
   };
   const told = stretches.filter((s) => s.is.what === 'season' && s.assets.length);
   const twice = new Set(told.map((s) => seasonOf(s.is).season)).size < told.length;

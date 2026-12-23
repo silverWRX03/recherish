@@ -495,3 +495,10 @@ it('has words for someone past a hundred', () => {
   assertProject(p);
   expect(titles(p).at(-1)).toBe('Past a hundred');
 });
+
+it('never names a year that is still to come: a winter that has only begun is this December', () => {
+  const some = photos('w', ['2025-09-05', '2026-11-28', 160], ['2026-12-02', '2026-12-20', 60]);
+  const p = box({ occasion: 'custom' }, some);
+  expect(titles(p).at(-1)).toMatch(/winter 2026$/i);
+  expect([...titles(p), ...under(p)].join(' ')).not.toContain('2027');
+});
