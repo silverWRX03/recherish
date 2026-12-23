@@ -1420,12 +1420,16 @@ function finish(
   }
   // One who stands tall is seen whole, right up to the arms in the air.
   const tallest = standsTall(lastFav, p.scale);
+  // So is a flag: a finish that reaches further up than down.
+  const [, top, , high] = lastFav.pictures[lastFav.finish.picture ?? '']?.box ?? [0, 0, 0, 0];
+  const flag = -top > (top + high) * 1.2 ? -top * p.scale ** 0.6 : 0;
+  const zoom = STAGE.width / (1780 * Math.max(1, p.scale * 0.9));
   stop(
     'k-end',
     {
       x: endX - 370,
-      y: endY - Math.max(0, tallest - 330) * 0.6,
-      zoom: STAGE.width / (1780 * Math.max(1, p.scale * 0.9)),
+      y: endY - Math.max(0, (tallest - 330) * 0.6, flag - (STAGE.height * 0.56) / zoom),
+      zoom,
       rotationDeg: 5,
     },
     course.length,

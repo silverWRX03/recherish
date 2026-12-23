@@ -27,6 +27,22 @@ describe('the opening words', () => {
   });
 });
 
+describe('the last stop of the line', () => {
+  it('shows the flag whole, however long the story', () => {
+    for (const photos of [12, 40, 90, 240]) {
+      const laid = lay(lineBox(['Emma'], photos, { favorite: 'golf' }));
+      const { finish, scale } = laid.line;
+      const seen = seenAt(laid, 'k-end');
+      // The tip of the pole, on a picture that stands upright as the camera does.
+      const tilt = (5 * Math.PI) / 180;
+      const up = -780 * scale ** 0.6;
+      const tip = seen(finish.x - Math.sin(tilt) * up, finish.y + Math.cos(tilt) * up);
+      expect(tip.y, `${photos} photos`).toBeGreaterThan(-HALF.y);
+      expect(seen(finish.x, finish.y).y, `${photos} photos`).toBeLessThan(HALF.y * 0.8);
+    }
+  });
+});
+
 /** Everyone who stands on the line, and is seen from head to foot. */
 const standing = FAVORITES.flatMap((f) => {
   const { shape, size } = f.runner;
