@@ -21,13 +21,13 @@ folder's movies (PR #19), 2.7, zip downloads (PR #20), 2.8, measuring for the TV
 (PR #22): the owner saw heavy film grain over everything, and was right; and 2.10, big boxes and a round of polish
 (PR #24 and PR #25). The TV test (Phase 0) is PR #23.
 Only 2.4, iPhone photos, is left. **Phase 2.5, the story it finds by itself and the party, was approved the same
-day** (Decided #30, `docs/phases/phase-2.5.md`) and is being built. In review: 2.5a, a name of your own on a part's
+day** (Decided #30, `docs/phases/phase-2.5.md`), and all of it was built and merged that day: 2.5a, a name of your own on a part's
 card and room in the box's file for the rest (PR #26); 2.5b, parts that fit a long life, a baby, a couple, a
 working life, a trip or a single day (PR #27); 2.5g, "When was this?" on the back of a photo (PR #28);
 2.5h, "Keep playing" (PR #29); 2.5c, which looks at each photo for how sharp it is and whether it is a picture of
 a screen (PR #30); 2.5f, sorting "Not sure when" (PR #31); 2.5e, choosing what is shown, so that thousands of
 photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are nearly the same as one stack
-(PR #33). That is all of Phase 2.5. The owner's feel check with real photos and home movies is
+(PR #33). What was chosen while building it is Decided #31. The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -50,16 +50,12 @@ still to come, and can happen in the app.
 | 1c.12 Hair in four lengths and any color, and a female or male figure (Decided #27) | `main`, PR #12 (merge `a378fe7`) | Merged 2026-12-22; CI passed. Locally: 281 unit tests and 41 browser tests pass |
 | 1c.13 Suits by the rules of the sport: the suit goes with the figure (Decided #28) | `main`, PR #13 (merge `a1a8360`) | Merged 2026-12-22; CI passed |
 | Phase 2 but for iPhone photos: Recherish as a Windows app. 2.0 the window, 2.1 boxes are folders, 2.2 our own FFmpeg, 2.3 adding from the PC, 2.5 every home movie, 2.6 the keepsake folder's movies, 2.7 zips, 2.8 measuring, 2.9 a clear picture, 2.10 big boxes and polish; and the TV test's videos (Phase 0) | `main`, PR #14 to #25 (merge `30fb428`) | Merged 2026-12-22; CI passed |
+| Phase 2.5: the story it finds by itself, and the party. 2.5a a name of your own on a part, 2.5b parts that fit every life, 2.5c looking at each photo, 2.5d stacks, 2.5e choosing what is shown, 2.5f sorting "Not sure when", 2.5g "When was this?", 2.5h "Keep playing" (Decided #30 and #31) | `main`, PR #26 to #33 (merge `0039a35`) | Merged 2026-12-22; CI passed on each. Locally: 1,026 unit tests pass, and 2,000 made-up photos were ready to watch in 53 seconds |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
 Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
-
-Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, each on top of the one before:
-2.5a on `phase-2.5a-getting-ready` (PR #26), 2.5b on `phase-2.5b-parts` (PR #27), 2.5g on `phase-2.5g-when`
-(PR #28), 2.5h on `phase-2.5h-keep-playing` (PR #29), 2.5c on `phase-2.5c-looking` (PR #30),
-2.5f on `phase-2.5f-sorting` (PR #31), 2.5e on `phase-2.5e-choosing` (PR #32), 2.5d on `phase-2.5d-stacks` (PR #33).
 
 ## Waiting on the owner
 
@@ -75,6 +71,9 @@ Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, eac
      Remembrance), and how the camera holds on one in Watch (stills `movie-*.jpg` in
      `docs/design/look-check/`). Try it with a few real phone movies, and with old camcorder or tape
      files in the app (2.5).
+   - Phase 2.5: look in "Left out" and under a few stacks for photos that should not be there (school
+     portraits in front of the same backdrop are the likeliest to be stacked by mistake), and leave "Keep
+     playing" on a real TV for an evening, pulling its cable out and putting it back once.
 2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
    follow-ups"). Needed before Phase 4.
 3. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
@@ -84,8 +83,8 @@ Phase 2.5 (`docs/phases/phase-2.5.md`), one pull request for each milestone, eac
 
 ## The plan, in order
 
-1. Phase 2.5 in order (`docs/phases/phase-2.5.md`), and 2.4 when the iPhone files are here. After it comes Phase 4
-   (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 needs its own plan first.
+1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 needs its own plan, approved by the
+   owner, first. 2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
