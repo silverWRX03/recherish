@@ -205,7 +205,9 @@ impl Movies {
         let Some(ffmpeg) = &self.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can cut a movie"));
         };
-        give_part(ffmpeg, &part, to, giver)
+        let lasts = shown.to.saturating_sub(shown.from);
+        let ffmpeg = ffmpeg.waited_for(f64::from(lasts) / 1000.0);
+        give_part(&ffmpeg, &part, to, giver)
     }
 
     /// The same for a message, or a song of their own. There is nothing to put in its place: a keepsake without
@@ -226,6 +228,8 @@ impl Movies {
         let Some(ffmpeg) = &self.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can make a sound small"));
         };
+        // Sound alone is soon made, however long it is.
+        let ffmpeg = ffmpeg.waited_for(0.0);
         Ok(ffmpeg.sound(&part.original, part.sounding, to, stopped)?)
     }
 

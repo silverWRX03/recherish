@@ -428,7 +428,9 @@ impl Making<'_> {
             let to = half.join(to);
             film_room::check_exact(&self.work.folder, movie.pictures, &Pc)?;
             let how = pressing::exact(movie, &from, &to);
-            self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
+            let lasts = f64::from(movie.pictures) / f64::from(EACH_SECOND);
+            let ffmpeg = self.ffmpeg.waited_for(lasts);
+            ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
             fs::File::options().write(true).open(&to)?.sync_all()?;
         }
         // Stopped, it filled in only as much as there was until then.

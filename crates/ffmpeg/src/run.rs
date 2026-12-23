@@ -267,4 +267,14 @@ mod tests {
         assert_eq!(priority(Turn::Now), NORMAL_PRIORITY_CLASS);
         assert_eq!(priority(Turn::After), BELOW_NORMAL_PRIORITY_CLASS);
     }
+
+    #[test]
+    fn a_short_copy_somebody_waits_for_has_its_turn() {
+        let ours = crate::Ffmpeg {
+            folder: std::path::PathBuf::new(),
+            turn: Turn::After,
+        };
+        assert!(matches!(ours.waited_for(9.0).turn, Turn::Now));
+        assert!(matches!(ours.waited_for(90.0).turn, Turn::After));
+    }
 }
