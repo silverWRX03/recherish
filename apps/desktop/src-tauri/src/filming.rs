@@ -338,6 +338,9 @@ impl Making<'_> {
             self.has_room(whole)?;
         }
         self.make_ready()?;
+        if let Some(movies) = self.work.as_photos() {
+            let _ = self.tell.send(Told::AsPhotos { movies });
+        }
         if self.work.joined().exists() {
             return Ok(());
         }
@@ -422,7 +425,7 @@ impl Making<'_> {
             total,
             done: AtomicUsize::new(0),
         };
-        filling.fill(&self.video.beside)?;
+        let as_photos = filling.fill(&self.video.beside)?;
         for movie in &self.video.movies {
             let (from, to) = (half.join(plain(&movie.movie)?), plain(&movie.file)?);
             let to = half.join(to);
@@ -437,7 +440,7 @@ impl Making<'_> {
         if self.stop.asked() {
             return Err(broken("stopped"));
         }
-        Ok(())
+        Ok(Work::note_as_photos(half, as_photos)?)
     }
 
     /// Makes pieces, one after another, for as long as the window draws. `whole` counts them.

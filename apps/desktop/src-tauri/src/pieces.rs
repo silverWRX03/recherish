@@ -17,6 +17,7 @@ use crate::resting::awake_time;
 
 const FOLDER: &str = "filming";
 const ASKED: &str = "asked.json";
+const AS_PHOTOS: &str = "as-photos";
 /// So many pictures are in a piece: a minute.
 const EACH: u32 = 60 * 30;
 /// No piece is shorter than this, if there is another to put it to. FFmpeg gives one or two pictures by themselves
@@ -208,6 +209,22 @@ impl Work {
     /// The photos and movies made ready for it. Only there when all of them are.
     pub fn media(&self) -> PathBuf {
         self.folder.join("media")
+    }
+
+    /// Notes with them how many movies couldn't be played and are there as photos: the video may be finished another
+    /// day.
+    pub fn note_as_photos(media: &Path, movies: usize) -> io::Result<()> {
+        if movies == 0 {
+            return Ok(());
+        }
+        fs::write(media.join(AS_PHOTOS), movies.to_string())
+    }
+
+    /// How many that were, if any.
+    pub fn as_photos(&self) -> Option<usize> {
+        let noted = self.media().join(AS_PHOTOS);
+        let noted = patiently(|| fs::read_to_string(&noted)).ok()?;
+        noted.parse().ok()
     }
 
     /// Piece `n`. Only there when it is whole.
@@ -474,6 +491,19 @@ mod tests {
         assert!((still(4000, 1000, spent) - 90.0).abs() < 1e-9);
         assert!(still(4000, 4000, spent).abs() < 1e-9);
         assert!(still(4000, 0, spent).is_finite());
+    }
+
+    #[test]
+    fn it_is_known_another_day_that_a_movie_is_there_as_a_photo() {
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::create_dir(pc.work.media()).unwrap();
+        Work::note_as_photos(&pc.work.media(), 0).unwrap();
+        assert_eq!(pc.work.as_photos(), None);
+        assert!(names(&pc.work.media()).is_empty());
+        Work::note_as_photos(&pc.work.media(), 2).unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        assert_eq!(pc.work.as_photos(), Some(2));
     }
 
     #[test]

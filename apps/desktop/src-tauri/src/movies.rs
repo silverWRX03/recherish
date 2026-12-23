@@ -188,7 +188,8 @@ impl Movies {
         Self { ffmpeg, line }
     }
 
-    /// Puts a part of a movie in a keepsake folder: the copy that Watch plays, if there is one.
+    /// Puts a part of a movie in a keepsake folder: the copy that Watch plays, if there is one. True when the movie
+    /// can't be played and goes along as a photo.
     pub fn give(
         &self,
         library: &Library,
@@ -196,11 +197,11 @@ impl Movies {
         shown: &Shown,
         to: &Path,
         giver: &Giver,
-    ) -> Answer<()> {
+    ) -> Answer<bool> {
         let part = part(library, id, shown)?;
         if part.copy().exists() {
             patiently(|| fs::copy(part.copy(), to))?;
-            return Ok(());
+            return Ok(false);
         }
         let Some(ffmpeg) = &self.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can cut a movie"));
@@ -522,8 +523,9 @@ fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(),
 
 /// Puts the part in `to`. A few movies have no picture left where their part begins: a song sent as a
 /// movie with one picture, a download that broke off. Such a one goes along as its still, for as long as
-/// its part lasts and with its sound: one odd movie must never cost a family the whole keepsake.
-fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<()> {
+/// its part lasts and with its sound: one odd movie must never cost a family the whole keepsake. True if that is a
+/// loss, as it isn't with a song.
+fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<bool> {
     let failed = |why: &Failed| Why {
         kind: "failed",
         more: format!("{}: {why:?}", part.original.display()),
@@ -543,12 +545,12 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<(
         }
     };
     let mut odd = tried(cut(ffmpeg, part, to, giver.stopped))?;
-    if let Some(Failed::Refused(_)) = odd {
+    if odd.is_some() {
         // Something else may have been in its way just then.
         odd = tried(cut(ffmpeg, part, to, giver.stopped))?;
     }
     let Some(mut why) = odd else {
-        return Ok(());
+        return Ok(false);
     };
     let What::Movie { from, to: end } = part.what else {
         return Err(failed(&why));
@@ -565,7 +567,10 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<(
     for sound in sound.as_ref().map(Some).into_iter().chain([None]) {
         let made = stand_still(ffmpeg, part, shown, &still, sound, to, giver.stopped);
         match tried(made)? {
-            None => return Ok(()),
+            None => {
+                let song = ffmpeg.is_a_song(&part.original, giver.stopped);
+                return Ok(!song.unwrap_or(false));
+            }
             Some(because) => why = because,
         }
     }
@@ -1101,11 +1106,16 @@ mod tests {
             })
         }
 
-        fn give(&self) -> Answer<()> {
+        /// Whether it went along as a photo.
+        fn give(&self) -> Answer<bool> {
             self.give_if(&|| Ok(()), &|| false)
         }
 
-        fn give_if(&self, well: &dyn Fn() -> Answer<()>, stopped: &dyn Fn() -> bool) -> Answer<()> {
+        fn give_if(
+            &self,
+            well: &dyn Fn() -> Answer<()>,
+            stopped: &dyn Fn() -> bool,
+        ) -> Answer<bool> {
             let still = || Ok(self.still.clone());
             let giver = Giver {
                 well,
@@ -1157,18 +1167,22 @@ mod tests {
 
     #[test]
     fn a_movie_whose_picture_ends_early_goes_along_as_its_still_with_its_sound() {
-        // A song with one picture, and movies that lost their pictures after a moment, one from a disc.
-        for (name, pictures, sound) in [
-            ("a.mp4", 0.03, 5.0),
-            ("a.mp4", 0.7, 5.0),
-            ("a.mpg", 0.7, 5.0),
+        // Songs with one picture or a moment of them, one from a disc: nobody misses a movie. The last is a movie that
+        // lost its pictures on the way.
+        for (name, pictures, from, lost) in [
+            ("a.mp4", 0.03, 1000, false),
+            ("a.mp4", 0.7, 1000, false),
+            ("a.mpg", 0.7, 1000, false),
+            ("a.mp4", 1.8, 2500, true),
         ] {
-            let Some(home) = Home::with(name, pictures, sound) else {
+            let Some(mut home) = Home::with(name, pictures, 6.0) else {
                 return;
             };
+            let to = from + 2000;
+            home.part.what = What::Movie { from, to };
             let cut = cut(&home.ffmpeg, &home.part, &home.to, &|| false);
             assert!(matches!(cut, Err(Failed::Refused(_))), "{cut:?}");
-            home.give().unwrap();
+            assert_eq!(home.give().unwrap(), lost, "{name}, {pictures}");
             assert!(home.stands_still() > 2000);
         }
     }
@@ -1184,7 +1198,7 @@ mod tests {
         file.set_len(whole / 25).unwrap();
         drop(file);
         assert!(cut(&home.ffmpeg, &home.part, &home.to, &|| false).is_err());
-        home.give().unwrap();
+        assert!(home.give().unwrap());
         // Nothing of the part's sound came down either.
         assert!(home.stands_still() < 100);
     }
@@ -1194,7 +1208,7 @@ mod tests {
         let Some(home) = Home::with("a.mp4", 3.0, 3.0) else {
             return;
         };
-        home.give().unwrap();
+        assert!(!home.give().unwrap());
         let first = home.said(
             &home.to,
             "-map 0:v -frames:v 1 -vf scale=1:1 -pix_fmt rgb24 -f rawvideo",

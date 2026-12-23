@@ -43,6 +43,8 @@ export interface Saving {
   total: number;
   /** About how long a video still takes, once that is known (`howLong.ts`). */
   minutes: number | null;
+  /** So many movies couldn't be played, and went along as photos. */
+  asPhotos: number;
 }
 
 interface Asking {
@@ -72,7 +74,7 @@ export function saveKeepsake(project: Project, as: SavedAs, how: How = {}): void
   if (now && now.step !== 'saved') return;
   const boxId = project.projectId;
   useSaving.setState({
-    now: { as, step: 'choosing', boxId, done: 0, total: 0, minutes: null },
+    now: { as, step: 'choosing', boxId, done: 0, total: 0, minutes: null, asPhotos: 0 },
   });
   if (as === 'video') dontAsk();
   const ended = save(project, as, how);
@@ -94,6 +96,10 @@ async function save(
     const tell = new Channel<Told>((told) => {
       if (told.kind === 'show') {
         void showPicture(told.number, told.movie, told.seconds);
+        return;
+      }
+      if (told.kind === 'asPhotos') {
+        set({ asPhotos: told.movies });
         return;
       }
       const { now } = useSaving.getState();

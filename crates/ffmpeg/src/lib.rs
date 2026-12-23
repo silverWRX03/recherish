@@ -180,22 +180,46 @@ impl Ffmpeg {
         picture: &Picture,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
+        let reaches = self.reaches(movie, record, picture.track, stopped)?;
+        Ok(reaches.map(|long| long + 1.0 / picture.own_rate().per_second()))
+    }
+
+    /// Whether it is really a song: a picture, or a moment of them, and then only sound.
+    pub fn is_a_song(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
+        const A_MOMENT: f64 = 1.0;
+        let record = self.record(movie, stopped)?;
+        let (Some(picture), Some(sound)) = (&record.picture, &record.sound) else {
+            return Ok(false);
+        };
+        let long = |track| self.reaches(movie, &record, track, stopped);
+        let shown = long(picture.track)?.unwrap_or(0.0);
+        let heard = long(sound.track)?.unwrap_or(0.0);
+        Ok(shown <= A_MOMENT && heard > shown + A_MOMENT)
+    }
+
+    /// From the beginning of a track's first bit to that of its last. None when there aren't two.
+    fn reaches(
+        &self,
+        movie: &Path,
+        record: &Record,
+        track: u32,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<f64>, Failed> {
         let mut how: Vec<OsString> = words(&format!(
-            "-v error -select_streams {} -show_entries packet=pts_time,dts_time -of csv=p=0",
-            picture.track
+            "-v error -select_streams {track} -show_entries packet=pts_time,dts_time -of csv=p=0"
         ))
         .collect();
         how.push(file(movie));
         let program = self.folder.join("ffprobe.exe");
         let said = run::run(&program, how, Turn::After, long_work(record), stopped)?;
         let said = String::from_utf8_lossy(&said);
-        // Where only one of a picture's two times is known, it is that one.
+        // Where only one of its two times is known, it is that one.
         let time = |line: &str| line.split(',').find_map(|t| t.trim().parse::<f64>().ok());
         let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
         for at in said.lines().filter_map(time) {
             (first, last) = (first.min(at), last.max(at));
         }
-        Ok((last > first).then(|| last - first + 1.0 / picture.own_rate().per_second()))
+        Ok((last > first).then_some(last - first))
     }
 
     /// How long a movie is, by counting its pictures. It has to be read to its end for that.
