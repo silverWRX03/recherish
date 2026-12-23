@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useApp } from './app/store.ts';
 import { useStandInBox } from './dev/standIns.ts';
 import { BoxesScreen } from './screens/BoxesScreen.tsx';
@@ -28,13 +27,8 @@ export function App() {
 /** A few plain words when something didn't work, and what to do next. Fades on its own. */
 function Gentle() {
   const { problem, setProblem } = useApp();
-  useEffect(() => {
-    if (!problem) return;
-    const id = setTimeout(() => setProblem(null), 6000);
-    return () => clearTimeout(id);
-  }, [problem, setProblem]);
   return problem ? (
-    <div key={problem} className="gentle" role="status">
+    <div key={problem} className="gentle" role="status" onAnimationEnd={() => setProblem(null)}>
       {problem}
     </div>
   ) : null;

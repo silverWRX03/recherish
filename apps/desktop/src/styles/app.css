@@ -1009,7 +1009,7 @@ textarea:focus-visible {
   box-shadow: var(--shadow);
   font-size: 15px;
   z-index: 60;
-  /* It is there for six seconds (App.tsx): it comes and goes softly. */
+  /* It is there for six seconds, and then gone (App.tsx): it comes and goes softly. */
   animation: gentle 6s ease both;
 }
 @keyframes gentle {
@@ -1034,6 +1034,11 @@ textarea:focus-visible {
 }
 .app:has(.saving) .gentle {
   bottom: 122px;
+}
+/* Nothing lies over the story. What there was to say is said when they are back at the table. */
+.app:has(.watch) .gentle {
+  visibility: hidden;
+  animation-play-state: paused;
 }
 
 /* ---- Watch ------------------------------------------------------------------------------------ */

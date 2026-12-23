@@ -134,3 +134,26 @@ test('undoing "Add photos" with one of them in the hand shows the table again', 
   await button(page, 'Redo').click();
   await expect(prints).toHaveCount(before + 4);
 });
+
+test('what is said after adding waits until they have watched', async ({ page }) => {
+  await openStandInBox(page, 12);
+  const line = page.locator('.gentle');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'First steps.avi',
+      mimeType: 'video/x-msvideo',
+      buffer: Buffer.from('not a movie anyone can open'),
+    });
+  await expect(line).toHaveText('Some movies couldn’t be opened.');
+  await button(page, 'Watch').click();
+  await expect(page.locator('.watch')).toBeVisible();
+  await expect(line).toBeHidden();
+  // Longer than it is ever there.
+  await page.waitForTimeout(7000);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.watch')).toBeHidden();
+  await expect(line).toBeVisible();
+  await expect(line).toHaveCount(0, { timeout: 9000 });
+});
