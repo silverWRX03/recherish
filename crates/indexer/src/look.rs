@@ -20,7 +20,7 @@ use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
 use crate::notes::Notes;
 use crate::source::{InZip, Source, Zip};
-use crate::windows::{Listed, listed};
+use crate::windows::{Listed, listed, to_the_letter};
 
 /// Any of these means that opening the file downloads it (S4).
 const ONLINE: u32 =
@@ -199,7 +199,8 @@ fn look_through(
     };
     rayon::scope(|s| {
         for (at, path) in dropped.iter().enumerate() {
-            let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
+            let path = to_the_letter(path.clone());
+            let path = std::path::absolute(&path).unwrap_or(path);
             // A link that was itself dropped is followed, this once.
             let path = match listed(&path) {
                 Ok(l) if l.link => fs::canonicalize(&path).unwrap_or(path),
@@ -332,7 +333,7 @@ impl Walk<'_> {
             }
             if about.is_dir() {
                 // A folder with a picture of its own (Pictures, OneDrive) may be marked "system".
-                let path = entry.path();
+                let path = to_the_letter(entry.path());
                 s.spawn(move |s| self.folder(s, dropped, path));
             } else if attributes & FILE_ATTRIBUTE_SYSTEM == 0 {
                 let listed = Listed {
@@ -341,7 +342,7 @@ impl Walk<'_> {
                     modified: about.last_write_time(),
                     link: false,
                 };
-                let path = entry.path();
+                let path = to_the_letter(entry.path());
                 if is_zip(&path) {
                     s.spawn(move |_| self.zip(dropped, &path, listed, false));
                 } else {

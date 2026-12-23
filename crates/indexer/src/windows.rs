@@ -4,7 +4,7 @@
 
 use std::io;
 use std::os::windows::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::Storage::FileSystem::{
@@ -96,6 +96,19 @@ fn wide(path: &Path) -> io::Result<Vec<u16>> {
     Ok(name)
 }
 
+/// Windows tidies a path before it opens it: a name loses the dot or the space at its end, and "aux" is
+/// taken for a plug at the back of the PC. "Christmas etc." can come from a Mac, a phone or a NAS, and is
+/// only found when Windows is told to take its name to the letter.
+pub(crate) fn to_the_letter(path: PathBuf) -> PathBuf {
+    let is_whole = path.is_absolute() && !path.components().any(|c| c == Component::ParentDir);
+    match std::path::absolute(&path) {
+        Ok(tidied) if is_whole && tidied != path => {
+            long_form(&path.components().collect::<PathBuf>())
+        }
+        _ => path,
+    }
+}
+
 fn long_form(path: &Path) -> PathBuf {
     let text = path.as_os_str();
     let starts = |s: &str| {
@@ -127,6 +140,25 @@ mod tests {
         assert_eq!(form(r"C:\a\b"), r"\\?\C:\a\b");
         assert_eq!(form(r"\\server\share\a"), r"\\?\UNC\server\share\a");
         assert_eq!(form(r"\\?\C:\a"), r"\\?\C:\a");
+    }
+
+    #[test]
+    fn only_a_name_windows_would_change_is_taken_to_the_letter() {
+        let form = |s: &str| to_the_letter(s.into()).to_string_lossy().into_owned();
+        assert_eq!(form(r"C:\a\etc.\b.jpg"), r"\\?\C:\a\etc.\b.jpg");
+        assert_eq!(form("C:/a/etc./b.jpg"), r"\\?\C:\a\etc.\b.jpg");
+        assert_eq!(form(r"\\nas\photos\Jr."), r"\\?\UNC\nas\photos\Jr.");
+        for same in [
+            r"C:\a\.b\c d..e.jpg",
+            "C:/a/b.jpg",
+            r"C:\",
+            r"C:\a\..\b.",
+            r"\\nas\photos",
+            r"\\?\C:\a.",
+            "a.",
+        ] {
+            assert_eq!(form(same), same);
+        }
     }
 
     #[test]

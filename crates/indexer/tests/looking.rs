@@ -92,6 +92,45 @@ fn a_folder_that_leads_back_to_itself_is_walked_once() {
 }
 
 #[test]
+fn names_windows_itself_trips_over_are_found_and_added() {
+    let temp = temp();
+    // The long form is the only way to make these on Windows. They come from Macs, phones and a NAS.
+    let long = format!(r"\\?\{}", backslashes(temp.path()));
+    let root = Path::new(&long).join("in");
+    for (seed, name) in [
+        (1, r"Christmas etc.\1.jpg"),
+        (2, r"St. Louis Jr.\deep.\2.jpg"),
+        (3, r"beach \3.jpg"),
+        (4, r"aux\con.jpg"),
+    ] {
+        let path = root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, jpeg(&picture(seed, 90, 60), None)).unwrap();
+    }
+    let plain = temp.path().join("in");
+    let found = look_at(&[&plain]);
+    let mut names = found_names(&found);
+    names.sort_unstable();
+    assert_eq!(
+        (names, found.closed_folders),
+        (vec!["1.jpg", "2.jpg", "3.jpg", "con.jpg"], 0)
+    );
+    let result = add_all(std::slice::from_ref(&plain), &places(&temp));
+    assert_eq!((result.assets.len(), result.not_yet), (4, 0));
+    // The folder each was in, as it is called.
+    let mut folders: Vec<_> = result.came.iter().flat_map(|c| c.folder.clone()).collect();
+    folders.sort_unstable();
+    assert_eq!(folders, ["Christmas etc.", "aux", "beach ", "deep."]);
+    // Dropped by itself.
+    for (name, inside) in [("Christmas etc.", "1.jpg"), ("beach ", "3.jpg")] {
+        let found = look_at(&[&PathBuf::from(format!(r"{}\{name}", backslashes(&plain)))]);
+        assert_eq!(found_names(&found), [inside], "{name}");
+    }
+    // Nothing else can clear these away.
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn they_come_in_the_order_they_were_dropped() {
     let temp = temp();
     let root = temp.path();
