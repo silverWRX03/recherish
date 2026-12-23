@@ -18,6 +18,8 @@ export interface Sheet {
   y: number;
   /** Its own color, and what it falls off to away from the light. */
   colors: readonly [string, string];
+  /** The words that belong on it: a middle, and half of how wide and high they are. */
+  words?: readonly { x: number; y: number; w: number; h: number }[];
 }
 
 export interface SheetsPlan {
@@ -37,10 +39,38 @@ const UNDER = 1500;
 const LIP = 190;
 const FALL = 620;
 
-/** How much an edge leans, in degrees: every one a little, and no two alike. */
-export function leanOf(index: number, seed: number): number {
-  const r = rng(seed, `sheet:${index}`);
-  return (index % 2 ? -1 : 1) * r.range(2.6, 5.2);
+/**
+ * How much the edge after sheet `i` leans, in degrees: every one a little, and no two alike, but it keeps
+ * out of the words on either side of it as well as it can.
+ */
+export function leanOf(sheets: readonly Sheet[], i: number, scale: number, seed: number): number {
+  const r = rng(seed, `sheet:${i}`);
+  const usual = (i % 2 ? -1 : 1) * r.range(2.6, 5.2);
+  const { right, y } = sheets[i] as Sheet;
+  const room = 90 * scale;
+  let best = usual;
+  let least = Number.POSITIVE_INFINITY;
+  for (const lean of [usual, ...Array.from({ length: 33 }, (_, n) => (n - 16) / 2)]) {
+    if (Math.abs(lean) < 1.5) continue;
+    const slope = Math.sin((lean * Math.PI) / 180);
+    // How far the edge runs into words, at the top and at the bottom of them.
+    const into = (all: Sheet['words'], side: 1 | -1) =>
+      (all ?? []).reduce((sum, o) => {
+        const over = [o.y - o.h, o.y + o.h].map((at) => {
+          const x = right - slope * (at - y);
+          return side * (o.x - x) + o.w + room;
+        });
+        return sum + Math.max(0, ...over);
+      }, 0);
+    const cost =
+      into(sheets[i]?.words, 1) +
+      into(sheets[i + 1]?.words, -1) +
+      Math.abs(lean - usual) * 12 * scale;
+    if (cost >= least) continue;
+    least = cost;
+    best = lean;
+  }
+  return best;
 }
 
 /** The grain goes with the camera in whole tiles, so it never seems to move. */
@@ -62,7 +92,7 @@ export class Sheets {
       const from = i ? s.left - UNDER * k : whole.x;
       const to = i < last ? s.right : whole.x + whole.w;
       const w = to - from;
-      const lean = i < last ? leanOf(i, plan.seed) : 0;
+      const lean = i < last ? leanOf(sheets, i, k, plan.seed) : 0;
       // It leans about the place where the line crosses its edge, and that is at 0, 0.
       const y = i < last ? s.y : whole.y + whole.h / 2;
       const high = (whole.h / 2 + Math.abs(whole.y + whole.h / 2 - y)) * 2.1;

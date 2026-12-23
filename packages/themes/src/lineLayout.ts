@@ -976,16 +976,35 @@ function place(
     const sideOf = (i: number) => run.sets.filter((q) => q % 2 === i % 2).length;
     run.sets.forEach((i, j) => {
       const set = sets[i] as PhotoSet;
-      const up = i % 2 === 0;
-      set.up = up;
       const room = Math.min(Math.max((hi - lo) / sideOf(i) - 160, 1300), 6000);
-      relay(set, run.favorite, i, room);
-      const n = run.sets.length;
-      const w = widthOf(set);
-      const usual = lo + ((j + 0.5) / n) * (hi - lo);
-      const ideal = n === 1 ? usual : Math.min(Math.max(usual, lo + w / 2), hi - w / 2);
-      set.turn = (up ? -1 : 1) * (4.5 + ((i * 37) % 4)) * (j % 3 === 2 ? -1 : 1);
-      spots.push(settle(set, run.favorite, ideal, ground, scale, act));
+      const lay = (up: boolean) => {
+        set.up = up;
+        relay(set, run.favorite, i, room);
+        const n = run.sets.length;
+        const w = widthOf(set);
+        const usual = lo + ((j + 0.5) / n) * (hi - lo);
+        const ideal = n === 1 ? usual : Math.min(Math.max(usual, lo + w / 2), hi - w / 2);
+        set.turn = (up ? -1 : 1) * (4.5 + ((i * 37) % 4)) * (j % 3 === 2 ? -1 : 1);
+        return settle(set, run.favorite, ideal, ground, scale, act);
+      };
+      const usual = i % 2 === 0;
+      let found = lay(usual);
+      if (alone) {
+        // A name by itself is as large at the end as the photos round it allow: they lie where they push
+        // the last view apart least.
+        const wide = (boxes: readonly Box[]) => {
+          const b = unionBounds([
+            alone.all,
+            ...ground.boxes.slice(photosFrom).map(boundsOf),
+            ...boxes.map(boundsOf),
+          ]) as Bounds;
+          return Math.max(b.maxX - b.minX, ((b.maxY - b.minY) * STAGE.width) / STAGE.height);
+        };
+        const other = lay(!usual);
+        found = wide(other.boxes) < wide(found.boxes) * 0.96 ? other : lay(usual);
+      }
+      ground.boxes.push(...found.boxes);
+      spots.push({ x: found.x, y: found.y });
     });
   });
 
@@ -1220,7 +1239,7 @@ function shareOut(
   return { shares: best, tight };
 }
 
-/** The nearest free place for a set: close to the line, near where it belongs. */
+/** The nearest free place for a set, and what lies there then: close to the line, near where it belongs. */
 function settle(
   set: PhotoSet,
   fav: Favorite,
@@ -1228,7 +1247,7 @@ function settle(
   ground: Ground,
   scale: number,
   act: ActPlan,
-): { x: number; y: number } {
+): { x: number; y: number; boxes: Box[] } {
   const t = set.title;
   const boxes: Box[] = [
     { x: t.x, y: t.y, w: t.w, h: t.h, deg: 0 },
@@ -1240,9 +1259,10 @@ function settle(
   for (const dx of [0, -180, 180, -360, 360, -560, 560, -800, 800, -1100, 1100, -1600, 1600]) {
     const x = ideal + dx;
     // It keeps to its own ground as well as it can.
-    const over =
-      Math.max(0, (act.left ?? Number.NEGATIVE_INFINITY) + 60 - (x - half)) +
-      Math.max(0, x + half - ((act.right ?? Number.POSITIVE_INFINITY) - 60));
+    const left = Math.max(0, (act.left ?? Number.NEGATIVE_INFINITY) + 60 - (x - half));
+    const right = Math.max(0, x + half - ((act.right ?? Number.POSITIVE_INFINITY) - 60));
+    // Of words on the left of their photos more is lost across two colors than of a photo.
+    const over = t.beside ? left * 3 + right * 0.6 : left + right;
     // From close to the letters outwards, until nothing is in the way.
     const h = set.all.maxY - set.all.minY;
     const from = set.up ? -X_HEIGHT * 0.9 * scale - h / 2 : 200 * scale + h / 2;
@@ -1256,8 +1276,7 @@ function settle(
       break;
     }
   }
-  ground.boxes.push(...boxes.map((b) => turned(b, best.x, best.y, set.turn)));
-  return best;
+  return { ...best, boxes: boxes.map((b) => turned(b, best.x, best.y, set.turn)) };
 }
 
 /** Long easy waves, for a name that can't be written in one stroke. */

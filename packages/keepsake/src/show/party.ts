@@ -51,11 +51,14 @@ export const onSheets: GroundBuild = (stage, spec) => {
   const x = spec.act.left ?? all.x;
   const whole = { ...all, x, w: (last.right ?? all.x + all.w) - x };
   const { course } = stage.track;
+  const isOn = (s: (typeof mine)[number]) => (q: TitlePlan) =>
+    q.kind === 'part' && q.act === s.act && q.part === s.part;
   const sheets = new Sheets(clipped(spec.into, spec.act.left, last.right, whole), {
     sheets: mine.map((s, i) => ({
       left: s.left ?? whole.x,
       right: s.right ?? whole.x + whole.w,
       y: s.right === null ? 0 : course.at(s.to).y,
+      words: wordsOnGround(stage, stage.plan.titles.filter(isOn(s))),
       // At night every other one is the other color, so that they still lie over each other.
       colors: night
         ? [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)]
@@ -269,7 +272,8 @@ export const theDrop: SceneBuild = (stage) => {
       const p = view.picture(o.x, o.y);
       return p.scale > 0 ? [{ x: p.x, y: p.y, w: o.w * p.scale, h: o.h * p.scale }] : [];
     });
-  const words = seen(wordsOnGround(stage, ['name', 'years']));
+  const under = stage.plan.titles.filter((q) => q.kind === 'name' || q.kind === 'years');
+  const words = seen(wordsOnGround(stage, under));
   const taken = [...seen(photosOnGround(stage)), ...words];
   // The name counts too: a near one may only come down beside it.
   const { name } = stage.plan;
@@ -321,7 +325,10 @@ function seenFrom(
 /** What nothing may cover: photos, movies and words, as upright boxes round each. */
 const takenOnGround = (stage: Stage): Taken[] => [
   ...photosOnGround(stage),
-  ...wordsOnGround(stage, ['part', 'name', 'years']),
+  ...wordsOnGround(
+    stage,
+    stage.plan.titles.filter((q) => q.kind !== 'opening'),
+  ),
 ];
 
 const upright = (x: number, y: number, w: number, h: number, deg: number): Taken => {
@@ -335,12 +342,10 @@ const photosOnGround = (stage: Stage): Taken[] =>
     upright(p.x, p.y, p.base.width * p.scale, p.base.height * p.scale, p.rotationDeg),
   );
 
-const wordsOnGround = (stage: Stage, kinds: readonly TitlePlan['kind'][]): Taken[] =>
-  stage.plan.titles
-    .filter((t) => kinds.includes(t.kind))
-    .map((t) => {
-      const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
-      const long = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
-      const high = t.lines.length * t.size * 1.05 + (t.sub ? 100 : 0);
-      return upright(t.x, t.y, long, high, t.rotationDeg);
-    });
+const wordsOnGround = (stage: Stage, titles: readonly TitlePlan[]): Taken[] =>
+  titles.map((t) => {
+    const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
+    const long = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
+    const high = t.lines.length * t.size * 1.05 + (t.sub ? 100 : 0);
+    return upright(t.x, t.y, long, high, t.rotationDeg);
+  });
