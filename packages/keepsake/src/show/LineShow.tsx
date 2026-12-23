@@ -13,6 +13,7 @@ import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { builtSmaller, overshoot } from './draw.ts';
+import { inCapitals } from './letters.ts';
 import { Scene, stopMoments } from './scene.ts';
 import { shadeOver } from './shade.ts';
 import './show.css';
@@ -99,7 +100,15 @@ export function LineShow({
           land: land ? (arrives.get(land.stop) ?? 0) + land.after : 0,
           how: fav.prints.lands,
           side: i % 2 ? 1 : -1,
-          foot: words && frame !== 'plain' && height > 0 ? { frame, height, ...words } : undefined,
+          foot:
+            words && frame !== 'plain' && height > 0
+              ? {
+                  frame,
+                  height,
+                  ...words,
+                  name: frame === 'card' ? inCapitals(words.name) : words.name,
+                }
+              : undefined,
           reach:
             (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
           act,

@@ -91,6 +91,27 @@
         "dash": [150, 610],
         "start": 90
       }
+    ],
+    "afar": [
+      {
+        "color": "#061720a0",
+        "width": 196,
+        "offset": 8
+      },
+      {
+        "color": "#6d4822",
+        "width": 182
+      },
+      {
+        "color": "#f8e2ba",
+        "width": 62,
+        "offset": -51
+      },
+      {
+        "color": "#f8e2ba",
+        "width": 62,
+        "offset": 51
+      }
     ]
   },
   "runner": {

@@ -11,7 +11,7 @@
   "colors": ["#c9483a", "#f3e2c2", "#2f5d8a", "#f4c23d"],
   "ground": {
     "surface": "grass",
-    "colors": ["#7fa04a", "#688a3c"],
+    "colors": ["#668c3c", "#53752f"],
     "around": "open",
     "light": "day"
   },
@@ -81,6 +81,41 @@
         "color": "#6b4a1f4d",
         "width": 22,
         "offset": 32
+      }
+    ],
+    "afar": [
+      {
+        "color": "#1a280aa0",
+        "width": 196,
+        "offset": 10
+      },
+      {
+        "color": "#5f3d1c",
+        "width": 180
+      },
+      {
+        "color": "#f5dca8",
+        "width": 152
+      },
+      {
+        "color": "#bb8f50",
+        "width": 44,
+        "offset": -32,
+        "dash": [24, 96]
+      },
+      {
+        "color": "#bb8f50",
+        "width": 44,
+        "offset": 0,
+        "dash": [24, 96],
+        "start": 36
+      },
+      {
+        "color": "#bb8f50",
+        "width": 44,
+        "offset": 32,
+        "dash": [24, 96],
+        "start": 72
       }
     ],
     "beads": {

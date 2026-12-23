@@ -44,7 +44,7 @@ import {
   style,
   svg,
 } from './draw.ts';
-import { lettersOf } from './letters.ts';
+import { inCapitals, lettersOf } from './letters.ts';
 import { Passes } from './passes.ts';
 import { drawPicture, Runner } from './runner.ts';
 import { boards, chalk, clay, clear, crowd, grass, mottle, paper, water } from './textures.ts';
@@ -108,12 +108,31 @@ interface Ink {
   k: number;
 }
 
-interface Piece {
-  a: number;
-  b: number;
+/** One look of the line on a piece of it, in a layer of its own. */
+interface Coat {
   g: SVGElement;
   strokes: Stroke[];
 }
+
+interface Piece {
+  a: number;
+  b: number;
+  near: Coat;
+  /** How it looks from far away, for a line that says so: laid over the other. */
+  afar: Coat | null;
+}
+
+/** A dot, a crossbar or an accent in one look of the line. */
+interface MarkCoat {
+  g: SVGElement;
+  e: { path: SVGPathElement; dash: ((k: number) => string) | null }[];
+}
+
+/**
+ * When the line takes on its look from afar, as parts of the pull-back at the end. The camera goes most
+ * of the way at once; earlier the line is still big, and it would be seen to change its colors.
+ */
+const AFAR = [0.25, 0.8] as const;
 
 /** The last stretch, flown over by a runner that is thrown at the finish. */
 const THROWN = 1500;
@@ -143,13 +162,13 @@ export class Scene {
   private readonly pieces: Piece[] = [];
   private readonly beads: Bead[] = [];
   private readonly penMarks: {
-    e: { path: SVGPathElement; dash: ((k: number) => string) | null }[];
-    g: SVGElement;
+    near: MarkCoat;
+    afar: MarkCoat | null;
     at: number;
     length: number;
   }[] = [];
-  /** By act; strings end in the shivering stretch, and need none. */
-  private readonly caps = new Map<number, Cap[]>();
+  /** By act, for each look; strings end in the shivering stretch, and need none. */
+  private readonly caps = new Map<number, { near: Cap[]; afar: Cap[] }>();
   private readonly hums: { act: number; paths: { e: SVGPathElement; k: number }[] }[] = [];
   private readonly near: {
     e: HTMLElement;
@@ -186,6 +205,8 @@ export class Scene {
   private readonly passes: Passes;
   private readonly lights: { e: HTMLElement; act: number }[] = [];
   private finishDraw: (t: number) => void = () => undefined;
+  /** What of the finish lies over the runner: the lip of a cup, the near post of a gate. */
+  private fore: SVGElement | null = null;
   private readonly endAt: number;
   private readonly revealFrom: number;
   private readonly revealAt: number;
@@ -235,6 +256,7 @@ export class Scene {
         new Runner(this.over, this.fav(act), this.track.course, this.weight, `runner${i}`),
       );
     });
+    if (this.fore) this.over.append(this.fore);
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${this.fav(a).ground.light}`, parts.light);
       this.lights.push({ e, act });
@@ -579,22 +601,21 @@ export class Scene {
       const fav = this.fav(act);
       const from = Math.round(act.from / course.step);
       const to = Math.min(last, Math.round(act.to / course.step));
-      const { strokes, hum } = fav.line;
+      const { strokes, afar, hum } = fav.line;
       const aside = (i: number, off: number): [number, number] => {
         const p = point(i);
         if (!off) return p;
         const h = course.heading(i * course.step);
         return [p[0] - h.y * off * w, p[1] + h.x * off * w];
       };
-      const base = Math.max(
-        0,
-        ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf),
-      );
-      for (let a = from; a < to; a += PIECE) {
-        const b = Math.min(to, a + PIECE);
+      const coat = (look: Favorite['line']['strokes'], a: number, b: number): Coat => {
+        const base = Math.max(
+          0,
+          ...look.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf),
+        );
         const g = this.ink('show-piece', 2);
         const out: Stroke[] = [];
-        for (const s of strokes) {
+        for (const s of look) {
           const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s.offset));
           const lens = [0];
           for (let i = 1; i < pts.length; i++) {
@@ -640,19 +661,22 @@ export class Scene {
             back: hum && !see ? HUM : 0,
           });
         }
-        this.pieces.push({ a, b, g: g.ownerSVGElement as SVGElement, strokes: out });
+        return { g: g.ownerSVGElement as SVGElement, strokes: out };
+      };
+      for (let a = from; a < to; a += PIECE) {
+        const b = Math.min(to, a + PIECE);
+        this.pieces.push({ a, b, near: coat(strokes, a, b), afar: afar ? coat(afar, a, b) : null });
       }
       if (!hum) {
-        this.caps.set(
-          index,
-          strokes
+        const capsOf = (look: Favorite['line']['strokes']): Cap[] =>
+          look
             .filter((s) => s.color.length <= 7 && !s.dash)
             .map((s) => ({
               e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
               offset: s.offset * w,
               r: (s.width * w) / 2,
-            })),
-        );
+            }));
+        this.caps.set(index, { near: capsOf(strokes), afar: capsOf(afar ?? []) });
       }
       if (hum) {
         const g = this.ink();
@@ -676,7 +700,6 @@ export class Scene {
       const middle = (m.start[0] + (end?.[4] ?? m.start[0])) / 2;
       const on = plan.acts.find((a) => a.right === null || middle < a.right);
       const fav = this.fav(on ?? (plan.acts[0] as ActPlan));
-      const g = this.ink('show-mark', 2);
       const d = `M${m.start.join(',')}${m.curves.map((c) => `C${c.join(',')}`).join('')}`;
       let length = 0;
       let p = m.start;
@@ -684,24 +707,34 @@ export class Scene {
         length += Math.hypot(c[4] - p[0], c[5] - p[1]);
         p = [c[4], c[5]];
       }
-      const e = fav.line.strokes.map((s) => ({
-        dash: s.dash
-          ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
-          : null,
-        path: svg(
-          'path',
-          {
-            d,
-            pathLength: s.dash ? length / w : 1,
-            stroke: paintOf(s.color, s.texture),
-            'stroke-width': s.width * w,
-            transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
-            'stroke-linecap': s.dash ? 'butt' : undefined,
-          },
-          g,
-        ),
-      }));
-      this.penMarks.push({ e, g: g.ownerSVGElement as SVGElement, at: m.at, length });
+      const coat = (look: Favorite['line']['strokes']): MarkCoat => {
+        const g = this.ink('show-mark', 2);
+        const e = look.map((s) => ({
+          dash: s.dash
+            ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
+            : null,
+          path: svg(
+            'path',
+            {
+              d,
+              pathLength: s.dash ? length / w : 1,
+              stroke: paintOf(s.color, s.texture),
+              'stroke-width': s.width * w,
+              transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
+              'stroke-linecap': s.dash ? 'butt' : undefined,
+            },
+            g,
+          ),
+        }));
+        return { e, g: g.ownerSVGElement as SVGElement };
+      };
+      const { strokes, afar } = fav.line;
+      this.penMarks.push({
+        near: coat(strokes),
+        afar: afar ? coat(afar) : null,
+        at: m.at,
+        length,
+      });
     }
   }
 
@@ -719,6 +752,8 @@ export class Scene {
     const every = Math.max(8, Math.round((beads.every * w) / course.step));
     const first = Math.max(from, Math.round(this.plan.ready / course.step) + 20);
     const r = rng(0xbead, `beads:${from}`);
+    // Big ones stand further from the next stretch of the line, or they would hide it.
+    const clearOf = Math.max(110, beads.size * 0.73);
     for (let i = first + every; i < to - 40; i += every) {
       const p = course.at(i * course.step);
       const h = course.heading(i * course.step);
@@ -734,7 +769,7 @@ export class Scene {
         if (Math.abs(j - i) < 26) continue;
         const dx = (course.points[j * 2] as number) - x;
         const dy = (course.points[j * 2 + 1] as number) - y;
-        clash = dx * dx + dy * dy < (110 * w) ** 2;
+        clash = dx * dx + dy * dy < (clearOf * w) ** 2;
       }
       if (clash) continue;
       const g = this.ink();
@@ -845,7 +880,7 @@ export class Scene {
       const b = document.createElement('b');
       // Hebrew and Arabic run from the right.
       b.dir = 'auto';
-      for (const word of line.split(' ')) {
+      for (const word of (titles.face === 'block' ? inCapitals(line) : line).split(' ')) {
         if (b.childNodes.length) b.append(' ');
         const w = document.createElement('span');
         for (const ch of lettersOf(word)) {
@@ -958,7 +993,11 @@ export class Scene {
         put(e, 'transform', `translate(${x} ${y}) rotate(${turn.toFixed(2)}) scale(${w})`);
       }
       const struck = hit ? place(g, hit, 'finish-hit') : null;
-      if (over) parts.push(place(layer(this.over), over, 'finish-over'));
+      if (over) {
+        const e = layer(this.over);
+        this.fore = e.ownerSVGElement;
+        parts.push(place(e, over, 'finish-over'));
+      }
       // It gives a little as the runner lands in it.
       this.finishDraw = (t) => {
         const d = t - arrives;
@@ -1074,7 +1113,8 @@ export class Scene {
 
     this.sharpen(frame.size);
     this.drawNear(camera);
-    this.drawLine(s, t, runner);
+    const back = (part: number) => lerp(this.revealFrom, this.revealAt, part);
+    this.drawLine(s, t, runner, smoothstep(back(AFAR[0]), back(AFAR[1]), t));
     this.drawRunners(frame);
     this.passes.draw(t);
     for (const p of this.pools) {
@@ -1125,8 +1165,11 @@ export class Scene {
     }
   }
 
-  /** Shows the line as far as the runner has got, with the strings behind it still shivering. */
-  private drawLine(s: number, t: number, runner: RunnerState | undefined) {
+  /**
+   * Shows the line as far as the runner has got, with the strings behind it still shivering. `far` is
+   * how much of its look from far away is seen, 0 to 1.
+   */
+  private drawLine(s: number, t: number, runner: RunnerState | undefined, far: number) {
     const { step } = this.track.course;
     const { plan } = this;
     // A line can stop short of the finish, as a diving board stops short of the water.
@@ -1143,13 +1186,22 @@ export class Scene {
       const tail = waiting ? from : Math.max(from, head - HUM);
       humming.set(h.act, [tail, head]);
     }
+    /** Whichever of its two looks is seen: one hides behind the other as soon as it can. */
+    const seen = <C extends { g: SVGElement }>(near: C, afar: C | null, on: boolean): C[] => {
+      show(near.g, on && !(afar && far >= 1));
+      if (!afar) return on ? [near] : [];
+      show(afar.g, on && far > 0);
+      style(afar.g, 'opacity', far.toFixed(3));
+      if (!on) return [];
+      return far >= 1 ? [afar] : far > 0 ? [near, afar] : [near];
+    };
     for (const p of this.pieces) {
       const on = i > p.a;
-      show(p.g, on);
+      const looks = seen(p.near, p.afar, on);
       if (!on) continue;
       const act = actIndex(plan.acts, (p.a + 1) * step);
       const hum = humming.get(act);
-      for (const q of p.strokes) {
+      for (const q of looks.flatMap((c) => c.strokes)) {
         const end = clamp(q.back && hum ? Math.min(i, hum[0] + 1) : i, p.a, p.b);
         put(q.e, 'visibility', end > p.a ? 'inherit' : 'hidden');
         if (q.dash) {
@@ -1166,8 +1218,7 @@ export class Scene {
     this.drawCaps(i);
     for (const m of this.penMarks) {
       const k = clamp((s - m.at) / Math.max(m.length * 1.1, 260), 0, 1);
-      show(m.g, k > 0);
-      for (const { path, dash } of m.e) {
+      for (const { path, dash } of seen(m.near, m.afar, k > 0).flatMap((c) => c.e)) {
         put(path, 'stroke-dasharray', dash ? dash(k) : k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
       }
     }
@@ -1187,22 +1238,27 @@ export class Scene {
     const { course } = this.track;
     const at = this.pieces.find((p) => i > p.a && i <= p.b);
     const act = at ? actIndex(this.plan.acts, (at.a + 1) * course.step) : -1;
-    for (const [index, caps] of this.caps) {
+    for (const [index, both] of this.caps) {
       if (!at || index !== act) {
-        for (const c of caps) c.e.remove();
+        for (const c of [...both.near, ...both.afar]) c.e.remove();
         continue;
       }
-      const home = at.strokes[0]?.e.parentNode as SVGGElement;
       const p = course.at(i * course.step);
       const h = course.heading(i * course.step);
-      caps.forEach((c, n) => {
-        if (home.childNodes[n] !== c.e) home.insertBefore(c.e, home.childNodes[n] ?? null);
-        const x = p.x - h.y * c.offset - h.x * 5;
-        const y = p.y + h.x * c.offset - h.y * 5;
-        const side = (k: number) =>
-          `${(x - h.y * c.r * k).toFixed(1)},${(y + h.x * c.r * k).toFixed(1)}`;
-        put(c.e, 'd', `M${side(-1)}A${c.r},${c.r} 0 0 1 ${side(1)}Z`);
-      });
+      const cap = (caps: readonly Cap[], coat: Coat | null) => {
+        const home = coat?.strokes[0]?.e.parentNode;
+        if (!home) return;
+        caps.forEach((c, n) => {
+          if (home.childNodes[n] !== c.e) home.insertBefore(c.e, home.childNodes[n] ?? null);
+          const x = p.x - h.y * c.offset - h.x * 5;
+          const y = p.y + h.x * c.offset - h.y * 5;
+          const side = (k: number) =>
+            `${(x - h.y * c.r * k).toFixed(1)},${(y + h.x * c.r * k).toFixed(1)}`;
+          put(c.e, 'd', `M${side(-1)}A${c.r},${c.r} 0 0 1 ${side(1)}Z`);
+        });
+      };
+      cap(both.near, at.near);
+      cap(both.afar, at.afar);
     }
   }
 

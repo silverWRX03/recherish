@@ -83,6 +83,21 @@
         "color": "#d8302f",
         "width": 22
       }
+    ],
+    "afar": [
+      {
+        "color": "#17380fd0",
+        "width": 206,
+        "offset": 6
+      },
+      {
+        "color": "#ffffff",
+        "width": 180
+      },
+      {
+        "color": "#d8302f",
+        "width": 36
+      }
     ]
   },
   "runner": {

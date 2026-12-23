@@ -70,6 +70,22 @@
         "dash": [9, 13]
       }
     ],
+    "afar": [
+      {
+        "color": "#8a2c52",
+        "width": 184,
+        "offset": 4
+      },
+      {
+        "color": "#d4517f",
+        "width": 164
+      },
+      {
+        "color": "#f2a3bd",
+        "width": 34,
+        "offset": -24
+      }
+    ],
     "beads": {
       "picture": "petal",
       "every": 520,

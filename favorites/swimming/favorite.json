@@ -19,7 +19,7 @@
   "colors": ["#ff7a4d", "#ffffff", "#ffd84f", "#1c4f8f"],
   "ground": {
     "surface": "water",
-    "colors": ["#4db9d8", "#1d86b6"],
+    "colors": ["#2f9ec6", "#136a9c"],
     "around": "stands",
     "light": "day",
     "marks": {
@@ -80,6 +80,21 @@
         "width": 20,
         "offset": 36,
         "dash": [21, 4]
+      }
+    ],
+    "afar": [
+      {
+        "color": "#0b3560",
+        "width": 194
+      },
+      {
+        "color": "#ffffff",
+        "width": 162
+      },
+      {
+        "color": "#e2483a",
+        "width": 46,
+        "dash": [140, 760]
       }
     ]
   },

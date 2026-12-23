@@ -259,6 +259,37 @@ test('with nothing chosen, Celebration draws the name with its own line', async 
   await expect(page.getByRole('button', { name: 'Watch again' })).toBeVisible();
 });
 
+test('the whole name seen from afar is written bolder, however they got there', async ({
+  page,
+}) => {
+  await openStandInBox(page, 12);
+  await choose(page, 'Football');
+  const duration = await watch(page);
+  /** The colors of the strokes that are seen, each look of the line on its own. */
+  const looks = () =>
+    page.evaluate(() => {
+      const seen = [...document.querySelectorAll<SVGElement>('.show-piece')].filter(
+        (e) => getComputedStyle(e).visibility === 'visible' && e.style.opacity !== '0',
+      );
+      const paint = (e: Element) =>
+        [...e.querySelectorAll('path:not(.show-cap)')].map((p) => p.getAttribute('stroke')).join();
+      return [...new Set(seen.map(paint))].sort();
+    });
+  await seek(page, duration * 0.5);
+  const near = await looks();
+  expect(near).toHaveLength(1);
+  await seek(page, duration - 0.5);
+  const far = await looks();
+  const end = await world(page);
+  expect(far).toHaveLength(1);
+  expect(far).not.toEqual(near);
+  await seek(page, duration * 0.5);
+  expect(await looks()).toEqual(near);
+  await seek(page, duration - 0.5);
+  expect(await looks()).toEqual(far);
+  expect(await world(page)).toBe(end);
+});
+
 test('a big box seen whole stays within what the browser can hold', async ({ page }) => {
   // Past about 120 megapixels of layers, pieces of the picture go missing (docs/design/how-it-plays.md).
   await openStandInBox(page, 200);

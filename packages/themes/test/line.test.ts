@@ -257,6 +257,19 @@ describe('writing a name in one line', () => {
     expect(canWrite('小明')).toBe(false);
   });
 
+  it('comes into a name at the top of its first letter, or the way in reads as a V before it', () => {
+    for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÁØŁ') {
+      expect(writeWord(`${c}na`, 100)?.start[1], c).toBeLessThan(-170);
+    }
+    // Inside a name it is joined at its foot, as before.
+    const [alone, inside] = ['Anna', 'Jo Anna'].map((n) => {
+      const word = writeWord(n, 100);
+      const letter = word?.letters.find((l) => l.char === 'A');
+      return (letter?.to ?? 0) - (letter?.from ?? 0);
+    });
+    expect(inside).toBeLessThan(alone as number);
+  });
+
   it('says the years as a person would', () => {
     expect(numberWord(18)).toBe('Eighteen');
     expect(numberWord(42)).toBe('Forty-two');
