@@ -1001,7 +1001,7 @@ function place(
       };
       const usual = i % 2 === 0;
       let found = lay(usual);
-      if (alone) {
+      if (alone && !shines) {
         // A name by itself is as large at the end as the photos round it allow: they lie where they push
         // the last view apart least.
         const wide = (boxes: readonly Box[]) => {
