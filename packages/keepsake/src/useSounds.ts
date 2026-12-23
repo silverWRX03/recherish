@@ -22,13 +22,16 @@ export function useSounds(timeline: Timeline, keeping: boolean) {
     sounds.current = all;
     let raf = 0;
     const look = (at: number) => {
-      raf = all.step(at, now.current) ? requestAnimationFrame(look) : 0;
+      // Once nobody sees the page nothing begins again, not even in the last picture before it is told so.
+      const on = document.visibilityState !== 'hidden' && all.step(at, now.current);
+      raf = on ? requestAnimationFrame(look) : 0;
     };
     stir.current = () => {
       if (!raf) raf = requestAnimationFrame(look);
     };
     const unseen = () => {
       if (document.visibilityState === 'hidden') all.hush();
+      else stir.current();
     };
     const pressed = () => all.pressed();
     document.addEventListener('visibilitychange', unseen);

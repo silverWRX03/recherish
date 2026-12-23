@@ -62,7 +62,7 @@ export function putOnTop(project: Project, nodeId: string): Project {
   const now = printOf(project, nodeId);
   const was = printOf(project, under(now) ?? '');
   if (!now || !was) return project;
-  const p = insteadOf(onTop(project, nodeId), was.id, nodeId);
+  const p = staying(insteadOf(onTop(project, nodeId), was.id, nodeId), nodeId);
   const words = hasWords(was) && !hasWords(now);
   return retell({
     ...p,
@@ -93,7 +93,21 @@ export function takeOut(project: Project, nodeId: string, groupId: string, at: T
   };
   // How long, and between which others, is for `retell` to say.
   const camera = { ...rest.camera, stops: [...rest.camera.stops, stop] };
-  return moveTo({ ...rest, camera }, nodeId, groupId, at);
+  const left = next ? staying({ ...rest, camera }, next) : { ...rest, camera };
+  return moveTo(left, nodeId, groupId, at);
+}
+
+/**
+ * A print that comes on top was in its part because of the one it lay under. With no date of its own the
+ * whole stack would wait with those nobody is sure about, the next time photos come in: it stays here.
+ */
+function staying(project: Project, next: string): Project {
+  const assets = new Map(project.assets.map((a) => [a.id, a]));
+  const stays = (n: Node) => {
+    const asset = n.id === next && n.kind !== 'note' ? assets.get(n.assetId) : undefined;
+    return asset !== undefined && !takenAt(asset);
+  };
+  return { ...project, nodes: project.nodes.map((n) => (stays(n) ? { ...n, pinned: true } : n)) };
 }
 
 const insteadOf = (project: Project, was: string, now: string): Project => ({

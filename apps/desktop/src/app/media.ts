@@ -4,12 +4,13 @@
  * movie's print shows a still from it, kept with the photos' small copies; the movie itself is
  * fetched only when it is about to play.
  */
-import { type MoviePart, moviePart } from '@recherish/engine';
+import { gainOf, type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 import type { MovieCopy, PartOfMovie } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
-import { makeCopiesAgain, movie, moviesSoon, smallCopy, wholePhoto } from './storage.ts';
+import { songAddress } from './songs.ts';
+import { makeCopiesAgain, movie, moviesSoon, smallCopy, sound, wholePhoto } from './storage.ts';
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
@@ -42,7 +43,9 @@ export class MediaCache {
   private partsOf: { nodes: Project['nodes']; partSec: number } | undefined;
   /** Movies that can't be had (the file is gone, or torn): their prints keep their stills. */
   private missing = new Set<string>();
-  /** Movies that didn't play, and were asked for once more. */
+  /** Messages and songs that are here to play, or null for one that can't be had. */
+  private sounds = new Map<string, string | null>();
+  /** Movies and sounds that didn't play, and were asked for once more. */
   private askedAgain = new Set<string>();
   /** Development only: movies held back, as a slow disk would, to test that Watch waits. */
   private heldBack = false;
@@ -149,6 +152,45 @@ export class MediaCache {
     this.bump();
   };
 
+  /** A message or a song, to play: as `movieFor`. */
+  soundFor = (source: string): string | null | undefined => {
+    const src = this.sounds.get(source);
+    if (src === undefined) void this.loadSound(source);
+    return src;
+  };
+
+  soundFailed = (source: string) => {
+    const src = this.sounds.get(source);
+    if (!src) return;
+    URL.revokeObjectURL(src);
+    this.sounds.delete(source);
+    if (this.askedAgain.has(source)) this.sounds.set(source, null);
+    else {
+      this.askedAgain.add(source);
+      void this.loadSound(source, true);
+    }
+  };
+
+  private async loadSound(source: string, anyway = false) {
+    const key = `${source}:sound`;
+    if (this.loading.has(key)) return;
+    this.loading.add(key);
+    try {
+      const asset = this.assets.get(source);
+      if (asset) {
+        const { copy } = gainOf(asset.loud);
+        const what = { name: fileOf(asset), ...(copy > 0 ? { louder: copy } : {}) };
+        this.sounds.set(source, await sound(this.boxId, what, anyway));
+      } else this.sounds.set(source, anyway ? null : songAddress(source));
+    } catch (err) {
+      console.warn('sound could not be loaded', source, err);
+      this.sounds.set(source, null);
+    } finally {
+      this.loading.delete(key);
+      this.bump();
+    }
+  }
+
   /**
    * Home movies are made ready: those on the table once the box is open, and in the order of the
    * story when it is about to be watched.
@@ -253,8 +295,10 @@ export class MediaCache {
   dispose() {
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of this.movies.values()) URL.revokeObjectURL(m.src);
+    for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
     this.urls.clear();
     this.movies.clear();
+    this.sounds.clear();
     this.listeners.clear();
   }
 }

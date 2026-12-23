@@ -214,7 +214,7 @@ export class Runner {
       this.glow = box('show-glow', this.root, { '--glow': shape.glow });
       this.glow.style.setProperty('--size', `${this.size * 6.4}px`);
     }
-    if (shape.kind === 'ball' || fav.move.hop.height > 0) {
+    if (shape.kind === 'ball' || (shape.kind === 'thing' && fav.move.hop.height > 0)) {
       this.shadow = box(`show-shadow show-shadow--${shape.kind}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
     }
@@ -289,7 +289,7 @@ export class Runner {
         g,
       );
       if (long) this.nose = { g, lit: [base, dark], shine };
-    } else {
+    } else if (shape.kind === 'thing') {
       const picture = fav.pictures[shape.picture] as FavoritePicture;
       const k = this.size / Math.max(picture.box[2], picture.box[3]);
       g.setAttribute('transform', `scale(${k}) translate(${-shape.tip[0]} ${-shape.tip[1]})`);
@@ -307,9 +307,11 @@ export class Runner {
   }
 
   draw(place: RunnerPlace, look: RunnerLook): void {
-    show(this.root, place.seen);
-    if (!place.seen) return;
     const { fav, course, size } = this;
+    const shape = fav.runner.shape;
+    const seen = place.seen && shape.kind !== 'none';
+    show(this.root, seen);
+    if (!seen) return;
     const feel: MoveFeel = fav.move;
     const at = course.at(place.s);
     const h = course.heading(place.s);
@@ -325,7 +327,6 @@ export class Runner {
     style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
 
     // Off the ground: hopping along, or thrown at the finish.
-    const shape = fav.runner.shape;
     const way = place.gone + place.left;
     const ended = place.s > course.length - 1;
     // Head over heels in each hop, or right round by the hands, and the right way up again before it

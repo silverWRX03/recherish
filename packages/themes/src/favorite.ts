@@ -170,6 +170,9 @@ const Thing = z.strictObject({
   glow: Color.optional(),
 });
 
+/** Nobody is seen drawing it: the line grows by itself, as a balloon fills or a thread is laid. */
+const Nobody = z.strictObject({ kind: z.literal('none') });
+
 const Move = z.strictObject({
   pace: z.number().min(400).max(4000),
   strike: z.number().min(0).max(1),
@@ -243,9 +246,20 @@ export const FavoriteFile = z
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
     chapterTurn: z.enum(['none', 'confetti']).default('none'),
     ground: z.strictObject({
-      surface: z.enum(['grass', 'boards', 'paper', 'clay', 'water']),
+      surface: z.enum(['grass', 'boards', 'paper', 'clay', 'water', 'plaster', 'map']),
       /** The surface's own colors, light then dark. */
       colors: z.tuple([Color, Color]),
+      /**
+       * Its colors in each part of the life, in turn, light then dark; from the first again when
+       * there are more parts. Without them it is one color throughout.
+       */
+      parts: z
+        .array(z.tuple([Color, Color]))
+        .min(1)
+        .max(12)
+        .optional(),
+      /** What it turns into as the camera pulls back at the end, and the color of words on it. */
+      dusk: z.strictObject({ colors: z.tuple([Color, Color]), words: Color.optional() }).optional(),
       /** Bands of the two colors this wide, as a mown pitch has. 0 for none. */
       bands: z.number().min(0).max(4000).default(0),
       /** What lies beyond the edge. */
@@ -293,8 +307,26 @@ export const FavoriteFile = z
         .optional(),
     }),
     line: z.strictObject({
+      /**
+       * What it is made of: plain strokes, a foil balloon that blows itself up, gold threads or a
+       * felt pen. The strokes give its widths and colors, whatever it is made of; threads have one each.
+       */
+      material: z.enum(['strokes', 'foil', 'strands', 'marker']).default('strokes'),
       /** Strokes laid side by side or on top of each other, bottom first. */
       strokes: z.array(Stroke).min(1).max(16),
+      /** Its color in each part of the life, in turn, instead of the first stroke's own. */
+      parts: z.array(Color).min(1).max(12).optional(),
+      /** The light it gives off once the name is written. */
+      glows: Color.optional(),
+      /** Threads that start this far `apart` and have come together `at` this share of the way. */
+      meets: z
+        .strictObject({
+          at: z.number().min(0.05).max(1),
+          apart: z.number().min(50).max(2000),
+        })
+        .optional(),
+      /** Before the name is shown it lets go of the way that led to it, so the name stands free. */
+      free: z.boolean().default(false),
       /**
        * The same line seen from far away, as the whole name is at the end: there stitches and threads
        * are too small to see and only blur. Fewer and bolder strokes, laid over the others as the
@@ -319,7 +351,7 @@ export const FavoriteFile = z
         .optional(),
     }),
     runner: z.strictObject({
-      shape: z.discriminatedUnion('kind', [Ball, Thing]),
+      shape: z.discriminatedUnion('kind', [Ball, Thing, Nobody]),
       /** Its size across, in world units. A small letter is 980 high. */
       size: z.number().min(60).max(600),
       /** Flakes thrown up as it sets off: turf, dust. */
@@ -333,31 +365,50 @@ export const FavoriteFile = z
       ink: Color,
       /** A card's strip and its other color, the tape's two shades, or the photo corners' color. */
       strip: z.tuple([Color, Color]).optional(),
-      /** How a photo lands: dealt in from the side, dropped to bounce, or set down. */
-      lands: z.enum(['dealt', 'dropped', 'set']),
+      /**
+       * How a photo lands: dealt in from the side, dropped to bounce, set down, or popped up out of
+       * nothing, a little too big and back.
+       */
+      lands: z.enum(['dealt', 'dropped', 'set', 'popped']),
+      /** What its back looks like: plain card, or a postcard's, with a line down the middle. */
+      back: z.enum(['plain', 'postcard']).default('plain'),
     }),
     titles: z.strictObject({
-      face: z.enum(['block', 'serif', 'hand']),
+      face: z.enum(['block', 'serif', 'hand', 'round', 'fine']),
       color: Color,
       accent: Color,
       shadow: Color,
       /** Before the ages or years under a title; {n} counts the parts of the life. */
       lead: z.string().max(24).default(''),
+      /**
+       * How a part's title comes: letter by letter, a line at a time, all of it slowly, or letter by
+       * letter, wide apart and on a slight bend, as names are on a map.
+       */
+      enters: z.enum(['letters', 'lines', 'slowly', 'spaced']).default('letters'),
+      /** How much larger than usual a part's title is, where there is room. */
+      size: z.number().min(1).max(3).default(1),
+      /** It stands beside the photos, one word under another, instead of above them. */
+      beside: z.boolean().default(false),
     }),
     pictures: z.record(Name, Picture).default({}),
     drawings: z.strictObject({
       /** The one that stands for it in the menu, beside its name. */
       sign: Name,
-      /** The ones people will know it by: about two beside each part of the life. */
-      big: z.array(Name).min(1).max(12),
-      /** Little ones that fill the gaps. */
-      small: z.array(Name).min(1).max(6),
+      /** The ones people will know it by: about two beside each part of the life. Or none at all. */
+      big: z.array(Name).max(12),
+      /** Little ones that fill the gaps. Or none at all. */
+      small: z.array(Name).max(6),
       color: Color,
       weight: z.number().positive().max(60),
       texture: z.enum(['smooth', 'chalk']).default('smooth'),
       set: z.record(Name, Drawing),
     }),
     opening: z.strictObject({
+      /**
+       * What it opens with besides the words: nothing, the age in big numbers, the names, or a
+       * ground that unfolds. What the box doesn't know is left out, and the words come alone.
+       */
+      kind: z.enum(['words', 'numbers', 'names', 'unfolds']).default('words'),
       /** {Years} is how many years the story spans, in words. */
       words: Words,
       /** When nobody knows how many. */
@@ -392,11 +443,11 @@ export const FavoriteFile = z
       inside: z.boolean().default(false),
       /** How far before the finish the line itself stops, as a diving board does. */
       gap: z.number().min(0).max(1400).default(0),
-      /** What fills the air as the name is shown. */
-      air: z.enum(['flashes', 'beams', 'none']),
+      /** What fills the air as the name is shown; `mirror` is the light of a mirror ball. */
+      air: z.enum(['flashes', 'beams', 'mirror', 'none']),
       confetti: z.boolean(),
       /** What the confetti is. */
-      falls: z.enum(['paper', 'petals']).default('paper'),
+      falls: z.enum(['paper', 'petals', 'balloons']).default('paper'),
     }),
   })
   .superRefine((f, ctx) => {
@@ -418,6 +469,23 @@ export const FavoriteFile = z
         message: 'a line that hums is the same from anywhere',
         path: ['line', 'afar'],
       });
+    }
+    const wrong = (message: string, ...path: string[]) =>
+      ctx.addIssue({ code: 'custom', message, path });
+    const { material, strokes } = f.line;
+    if (material !== 'strokes') {
+      if (f.line.hum) wrong('only a line of strokes can hum', 'line', 'hum');
+      if (f.line.afar) wrong('only a line of strokes can look different from afar', 'line', 'afar');
+    }
+    if (material === 'strands' && strokes.length < 2) {
+      wrong('give each thread a stroke of its own, two or more', 'line', 'strokes');
+    }
+    if (f.line.meets && material !== 'strands') wrong('only threads can meet', 'line', 'meets');
+    if (f.finish.falls === 'balloons' && !f.finish.confetti) {
+      wrong('say "confetti": true for the balloons to fall', 'finish', 'falls');
+    }
+    if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {
+      wrong('only a map can unfold', 'opening', 'kind');
     }
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
     if (f.finish.kind === 'picture') {

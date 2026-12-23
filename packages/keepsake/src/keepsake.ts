@@ -47,6 +47,7 @@ export function play(keepsake: Keepsake): Played {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
     stopChapters: keepsake.stopChapters,
+    ...(keepsake.growing ? { growing: keepsake.growing } : {}),
     // In soft light the light goes down over the ending, whichever ending the story has.
     lightAtEveryEnding: keepsake.theme.world.light === 'soft',
     ...(keepsake.songs ? { songs: keepsake.songs } : {}),
@@ -75,6 +76,7 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     maxTiltDeg: plan.lean,
     stopChapters: keepsake.stopChapters,
     framing: new Map(plan.framing),
+    ...(keepsake.growing ? { growing: keepsake.growing } : {}),
     line: track,
     ...(keepsake.songs ? { songs: keepsake.songs } : {}),
   });
@@ -87,6 +89,6 @@ export function worldOf(theme: Theme): WorldSpec {
     maxTiltDeg: theme.world.lean,
     confetti: theme.world.confetti,
     grain: theme.world.grain,
-    light: theme.world.light,
+    light: theme.world.light === 'soft' ? 'soft' : 'clear',
   };
 }

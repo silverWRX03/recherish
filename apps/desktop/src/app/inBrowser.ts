@@ -93,6 +93,7 @@ export const inBrowser: Keeper = {
     return src ? { src, startSec: 0, endSec: Number.POSITIVE_INFINITY } : null;
   },
   moviesSoon: () => undefined,
+  sound: async (id, { name }, anyway) => (anyway ? null : inBrowser.original(id, name)),
   makeCopiesAgain: async () => false,
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);

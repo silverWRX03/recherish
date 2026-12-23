@@ -197,6 +197,45 @@
   letter-spacing: 0.02em;
   line-height: 1.2;
 }
+.show-title--round b {
+  font:
+    900 1em / 0.98 "Fraunces Variable",
+    Georgia,
+    serif;
+  font-variation-settings: "SOFT" 100;
+  letter-spacing: -0.015em;
+  word-spacing: 0.08em;
+  text-shadow: 0 0 0.2em var(--shade);
+}
+.show-title--round em {
+  display: block;
+  margin-top: 14px;
+  color: var(--accent);
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  font-style: normal;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.show-title--fine b {
+  font:
+    italic 300 1em / 1.05 "Fraunces Variable",
+    Georgia,
+    serif;
+  font-variation-settings:
+    "SOFT" 0,
+    "WONK" 1,
+    "opsz" 144;
+  text-shadow: 0 0 0.34em var(--shade);
+}
+.show-title--fine em {
+  display: block;
+  margin-top: 14px;
+  color: var(--accent);
+  font:
+    italic 300 58px / 1.2 "Fraunces Variable",
+    Georgia,
+    serif;
+}
 .show-title--hand b {
   font:
     700 1.24em / 0.92 "Caveat Variable",

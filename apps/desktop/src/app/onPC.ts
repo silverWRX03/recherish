@@ -83,6 +83,7 @@ export const onPC: Keeper = {
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
+  sound: async (id, { name }, anyway) => (anyway ? null : address(id, 'original', name)),
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });
