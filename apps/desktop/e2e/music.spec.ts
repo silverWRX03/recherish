@@ -83,6 +83,24 @@ async function songsInWatch(page: Page) {
   if (!story) throw new Error('Watch says nothing');
   return { ...story, songs: story.sounds.filter((s) => s.kind === 'song') };
 }
+
+async function playFrom(page: Page, t: number) {
+  await seek(page, t);
+  await page.evaluate(() => window.__recherishWatch?.play());
+}
+
+/** How far a song that plays is from where the story wants it, in seconds; far, when it isn't playing. */
+const apart = (page: Page, { id, start, from }: { id: string; start: number; from: number }) =>
+  page.evaluate(
+    ({ id, start, from }) => {
+      const song = document.querySelector<HTMLAudioElement>(`audio[data-sound="${id}"]`);
+      const t = Number(document.querySelector<HTMLElement>('.watch')?.dataset.t);
+      if (!song || song.paused || !song.currentTime) return 1000;
+      return Math.abs(song.currentTime - (from + t - start));
+    },
+    { id, start, from },
+  );
+
 async function backToTable(page: Page) {
   await page.keyboard.press('Escape');
   await expect(page.locator('.watch')).toBeHidden();
@@ -169,13 +187,10 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
   // What the page plays is that song, at the place in it that belongs to this moment.
   for (const s of [songs[0], last]) {
     if (!s) throw new Error('no song');
-    const t = Math.min(s.start + 12, duration - 1);
-    await seek(page, t);
+    await playFrom(page, Math.min(s.start + 12, duration - 8));
     const playing = page.locator(`audio[data-sound="${s.id}"]`);
     await expect(playing).toHaveAttribute('src', `/songs/${s.source}.m4a`);
-    await expect
-      .poll(() => playing.evaluate((e: HTMLAudioElement) => e.currentTime), { timeout: 15_000 })
-      .toBeCloseTo(s.from + t - s.start, 0);
+    await expect.poll(() => apart(page, s), { timeout: 15_000 }).toBeLessThan(0.4);
   }
   expect(new Set(asked)).toContain('warm/one');
 });
@@ -202,7 +217,7 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
   const last = own.songs.at(-1);
   expect(own.songs[0]?.source).toBe('warm/one');
   expect(last?.source).toMatch(/^a[0-9a-f]{20}$/);
-  await seek(page, own.duration - 5);
+  await playFrom(page, own.duration - 8);
   const playing = page.locator(`audio[data-sound="${last?.id}"]`);
   await expect(playing).toHaveAttribute('src', /^blob:/);
   await expect
