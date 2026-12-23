@@ -1,4 +1,4 @@
-import { holdForMovie, holdInRounds, loudnessAt, roundAt, type Timeline } from '@recherish/engine';
+import { holdForMovie, holdInRounds, loudnessOf, roundAt, type Timeline } from '@recherish/engine';
 import type { MovieFile, OnMovieElement } from '@recherish/table';
 import { useCallback, useEffect, useRef } from 'react';
 
@@ -15,7 +15,7 @@ export const PATIENCE_SEC = 10;
 const PATIENCE_AGAIN_SEC = 1;
 
 /** A home movie's file, null when it can't be had, or undefined while it is on its way. */
-type MovieFor = (assetId: string) => MovieFile | null | undefined;
+type MovieFor = (assetId: string, nodeId?: string) => MovieFile | null | undefined;
 
 /**
  * The home movies being shown, for the clock that waits for them (V3), and what an evening of rounds
@@ -24,7 +24,7 @@ type MovieFor = (assetId: string) => MovieFile | null | undefined;
  */
 export function useMovies(timeline: Timeline, keeping: boolean, movieFor: MovieFor | undefined) {
   const shown = useRef(new Map<string, { el: HTMLVideoElement; startSec: number }>());
-  /** Movies that weren't ready in time, and the last round in which their still was shown instead. */
+  /** Prints whose movie wasn't ready in time, and the last round in which its still was shown instead. */
   const late = useRef(new Map<string, number>());
 
   const onMovieElement: OnMovieElement = useCallback((nodeId, el, startSec) => {
@@ -45,9 +45,8 @@ export function useMovies(timeline: Timeline, keeping: boolean, movieFor: MovieF
       return holdInRounds(timeline.duration, from, to, (a, b) =>
         holdForMovie(timeline.movies, a, b, (nodeId, time) => {
           if (!waits(nodeId, time)) return false;
-          const asset = timeline.movies.find((m) => m.nodeId === nodeId)?.assetId ?? nodeId;
-          if (waited < (late.current.has(asset) ? PATIENCE_AGAIN_SEC : PATIENCE_SEC)) return true;
-          late.current.set(asset, roundAt(timeline.duration, to).round);
+          if (waited < (late.current.has(nodeId) ? PATIENCE_AGAIN_SEC : PATIENCE_SEC)) return true;
+          late.current.set(nodeId, roundAt(timeline.duration, to).round);
           return false;
         }),
       );
@@ -58,23 +57,23 @@ export function useMovies(timeline: Timeline, keeping: boolean, movieFor: MovieF
   /** What to show for a movie in a round: nothing but its still when it was late in this one. */
   const movieIn = (round: number): MovieFor | undefined => {
     if (!keeping || !movieFor) return movieFor;
-    return (assetId) => (late.current.get(assetId) === round ? null : movieFor(assetId));
+    return (assetId, nodeId = '') =>
+      late.current.get(nodeId) === round ? null : movieFor(assetId, nodeId);
   };
 
   return { shown, onMovieElement, holdAt, movieIn };
 }
 
-/** Sets how loud each movie is at this moment of the story, while it keeps playing. */
-export function useQuietEnds(
+/** Sets how loud each movie is at this moment of the story. One that isn't in the list has no sound. */
+export function useLoudness(
   shown: React.RefObject<ReadonlyMap<string, { el: HTMLVideoElement }>>,
   timeline: Timeline,
-  keeping: boolean,
   at: number,
 ) {
   useEffect(() => {
     for (const [nodeId, { el }] of shown.current) {
-      const movie = timeline.movies.find((m) => m.nodeId === nodeId && at <= m.shownTo);
-      const loud = keeping && movie ? loudnessAt(movie, at) : 1;
+      const own = timeline.sounds.filter((s) => s.kind === 'movie' && s.nodeId === nodeId);
+      const loud = Math.max(0, ...own.map((s) => loudnessOf(s, at)));
       if (el.volume !== loud) el.volume = loud;
     }
   });

@@ -4,8 +4,7 @@
  * story, and this says which time through it is and which moment of the story belongs there, the same
  * way every time (invariant 1). `seekTo` never hears of rounds: it is given `at`.
  */
-import { clamp, smoothstep } from './math.ts';
-import type { MovieWindow } from './movies.ts';
+import { smoothstep } from './math.ts';
 
 /**
  * Between two rounds, in seconds: the last picture stays a while in the quiet, the light goes down, and
@@ -55,13 +54,14 @@ export function roundAt(duration: number, t: number): Round {
 
 /**
  * Asks about a stretch of an evening what `hold` answers about a stretch of the story: the first
- * moment from `from` to `to` that has to be waited at, or null. Nothing is ever waited for in the rest.
+ * moment from `from` to `to` that has to be waited at, or null. It is told which round it is asked about.
+ * Nothing is ever waited for in the rest.
  */
 export function holdInRounds(
   duration: number,
   from: number,
   to: number,
-  hold: (from: number, to: number) => number | null,
+  hold: (from: number, to: number, round: number) => number | null,
 ): number | null {
   const whole = roundLength(duration);
   const last = roundAt(duration, to).round;
@@ -70,21 +70,10 @@ export function holdInRounds(
     const lo = Math.max(from - begins, 0);
     const hi = Math.min(to - begins, duration);
     if (lo > hi) continue;
-    const at = hold(lo, hi);
+    const at = hold(lo, hi, round);
     if (at === null) continue;
     // A tick late rather than a hair early: the moment itself has come when it is waited at.
     return at > lo ? Math.min(begins + at + TICK, to) : from;
   }
   return null;
-}
-
-/** How long a movie's sound takes to die away at the end of its part. */
-const FADE_SEC = 0.25;
-
-/**
- * How loud a movie's own sound is at a moment of the story, 0..1. It dies away over the last quarter of
- * a second of its part, so its end is never heard as a click.
- */
-export function loudnessAt(movie: MovieWindow, at: number): number {
-  return clamp((movie.end - at) / FADE_SEC, 0, 1);
 }

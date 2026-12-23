@@ -85,9 +85,9 @@ export interface TableProps {
    * A home movie's file: undefined while it is on its way, or null when it can't be had (its print
    * then keeps showing its still).
    */
-  movieFor?: (assetId: string) => MovieFile | null | undefined;
+  movieFor?: (assetId: string, nodeId?: string) => MovieFile | null | undefined;
   /** The window couldn't play the file it was given for a movie. */
-  onMovieFail?: ((assetId: string) => void) | undefined;
+  onMovieFail?: ((assetId: string, nodeId?: string) => void) | undefined;
   /** Watch: each movie shown at this moment, from seekTo. */
   frameMovies?: Readonly<Record<string, MovieState>>;
   /** Watch: the clock is running, so a movie whose part is on plays. */
@@ -254,9 +254,9 @@ export function Table(props: TableProps) {
     // Turned over, it is quiet: someone may be talking.
     if (!want && !(mode === 'edit' && pickedUp && props.faceUp)) return undefined;
     // With nowhere to find movies, a movie print is only its still.
-    const file = props.movieFor ? props.movieFor(n.assetId) : null;
+    const file = props.movieFor ? props.movieFor(n.assetId, n.id) : null;
     if (file === null) return undefined;
-    const onFail = props.onMovieFail;
+    const onFail = (assetId: string) => props.onMovieFail?.(assetId, n.id);
     if (want) {
       return {
         file,

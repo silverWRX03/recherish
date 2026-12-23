@@ -1,12 +1,14 @@
-import { REST, roundAt } from '@recherish/engine';
+import { REST, roundAt, roundLength } from '@recherish/engine';
 import type { Light, MovieFile } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
+import type { SoundFor } from './sounds.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
-import { useMovies, useQuietEnds } from './useMovies.ts';
+import { useLoudness, useMovies } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
+import { useSoundClock, useSounds } from './useSounds.ts';
 
 export interface PlayerProps {
   played: Played;
@@ -16,9 +18,16 @@ export interface PlayerProps {
    * A home movie's file: undefined while it is on its way (Watch waits for it), or null when it
    * can't be had (its print keeps its still, and the story goes on).
    */
-  movieFor?: (assetId: string) => MovieFile | null | undefined;
+  movieFor?: (assetId: string, nodeId?: string) => MovieFile | null | undefined;
   /** The window couldn't play the file it was given for a movie. It may be given another. */
-  onMovieFail?: (assetId: string) => void;
+  onMovieFail?: (assetId: string, nodeId?: string) => void;
+  /**
+   * Where the file of a message or a song is: undefined while it is on its way, or null when it can't be
+   * had (the story goes on without it).
+   */
+  soundFor?: SoundFor;
+  /** The window couldn't play the file it was given for a sound. It may be given another. */
+  onSoundFail?: (source: string) => void;
   mediaVersion: number;
   /** Starts playing at once (Watch), or waits on the opening for Play (a keepsake folder). */
   autoplay?: boolean;
@@ -49,6 +58,8 @@ export function Player({
   srcFor,
   movieFor,
   onMovieFail,
+  soundFor,
+  onSoundFail,
   mediaVersion,
   autoplay = true,
   close,
@@ -60,7 +71,15 @@ export function Player({
   const { timeline } = played;
   const [keeping, setKeeping] = useState(false);
   const movies = useMovies(timeline, keeping, movieFor);
-  const playback = usePlayback(timeline.duration, autoplay, movies.holdAt, keeping);
+  const sounds = useSounds(timeline, keeping);
+  const holdAt = useCallback(
+    (from: number, to: number, waited: number) => {
+      const [a, b] = [movies.holdAt(from, to, waited), sounds.holdAt(from, to, waited)];
+      return a === null || b === null ? (a ?? b) : Math.min(a, b);
+    },
+    [movies.holdAt, sounds.holdAt],
+  );
+  const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
   const { t, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } = playback;
   const { round, at, dark } = keeping
     ? roundAt(timeline.duration, t)
@@ -72,7 +91,15 @@ export function Player({
   const hidden = useHidden();
   const running = playing && !hidden;
 
-  useQuietEnds(movies.shown, timeline, keeping, at);
+  useLoudness(movies.shown, timeline, at);
+  const over = ended && !keeping;
+  useSoundClock(sounds, soundFor, onSoundFail, {
+    round,
+    // Told once, or from one opening to the next: the last note rings on after the last picture.
+    at: keeping ? t - round * roundLength(timeline.duration) : at,
+    clock: hidden ? 'stands' : waiting ? 'waits' : playing || over ? 'goes' : 'stands',
+    over,
+  });
   useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
@@ -146,6 +173,7 @@ export function Player({
         mediaVersion={mediaVersion}
       />
       {dark > 0 ? <div className="player-dark" style={{ opacity: dark }} /> : null}
+      <div ref={sounds.host} hidden />
       {keeping ? (
         <>
           <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>

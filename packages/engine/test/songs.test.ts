@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AIM_LUFS,
+  beatsAt,
+  fitSongs,
+  loudnessOf,
+  type PlacedSong,
+  RING_SEC,
+  type SongSheet,
+  type Stretch,
+  stretchesOf,
+  withRoom,
+} from '../src/index.ts';
+import { faultsInMusic, madeUpSet, madeUpSheet } from './songSheets.ts';
+
+type Told = Parameters<typeof stretchesOf>[0];
+const story = (occasion: string, ...moods: string[]) =>
+  ({
+    meta: { occasion },
+    chapters: moods.map((mood, order) => ({ order, mood })),
+  }) as unknown as Told;
+const moodsOf = (stretches: Stretch[]) => stretches.map((s) => s.mood);
+
+/** As in the plan: the early years, the school years, the last part. */
+const SIX_AND_A_HALF: Stretch[] = [
+  { start: 0, end: 95, mood: 'light' },
+  { start: 95, end: 290, mood: 'full', turns: [160, 230] },
+  { start: 290, end: 390, mood: 'quiet' },
+];
+const tune = (id: string, length: number, every: number, more: Partial<SongSheet> = {}) => ({
+  id,
+  length: length + 5,
+  lastNote: length,
+  doors: Array.from({ length: Math.ceil(length / every) }, (_, i) => i * every),
+  beats: Array.from({ length: length * 2 }, (_, i) => i / 2),
+  lufs: AIM_LUFS,
+  ...more,
+});
+const SET: SongSheet[] = [
+  tune('set/light', 150, 15, { suits: ['light'] }),
+  tune('set/full', 200, 16, { suits: ['full'] }),
+  tune('set/quiet', 180, 18, { suits: ['quiet'] }),
+];
+const loudAt = (placed: PlacedSong[], at: number) =>
+  Math.max(0, ...withRoom(placed, []).map((h) => loudnessOf(h, at)));
+
+describe('the stretches of a story', () => {
+  it('has a light, a full and a quiet one, from the opening to the end', () => {
+    const p = story('graduation', 'playful', 'building', 'building', 'quiet');
+    expect(stretchesOf(p, { duration: 300, chapterTimes: [6, 70, 140, 220] })).toEqual([
+      { start: 0, end: 70, mood: 'light' },
+      { start: 70, end: 220, mood: 'full', turns: [140] },
+      { start: 220, end: 300, mood: 'quiet' },
+    ]);
+  });
+
+  it('is quiet at both ends of a memorial, and never playful', () => {
+    const at = { duration: 200, chapterTimes: [5, 50, 100, 150] };
+    const told = story('memorial', 'quiet', 'building', 'building', 'quiet');
+    expect(moodsOf(stretchesOf(told, at))).toEqual(['quiet', 'full', 'quiet']);
+    const other = story('memorial', 'playful', 'playful', 'building', 'building');
+    expect(moodsOf(stretchesOf(other, at))).toEqual(['quiet', 'full', 'quiet']);
+  });
+
+  it('leaves out a part the story never visits, and has one even without any', () => {
+    const p = story('birthday', 'playful', 'building', 'quiet');
+    const some = stretchesOf(p, { duration: 100, chapterTimes: [5, Number.NaN, 60] });
+    expect(moodsOf(some)).toEqual(['light', 'quiet']);
+    expect(stretchesOf(story('custom'), { duration: 9, chapterTimes: [] })).toHaveLength(1);
+    expect(stretchesOf(story('custom'), { duration: 0, chapterTimes: [] })).toEqual([]);
+  });
+});
+
+describe('songs for a story', () => {
+  const placed = fitSongs(SIX_AND_A_HALF, SET, 390);
+
+  it('starts light from the beginning of its song, grows, and ends with the quiet one', () => {
+    expect(faultsInMusic(placed, SET, 390)).toEqual([]);
+    const order = placed.map((p) => p.song).filter((s, i, all) => s !== all[i - 1]);
+    expect(order).toEqual(['set/light', 'set/full', 'set/quiet']);
+    expect(placed[0]).toMatchObject({ start: 0, from: 0 });
+  });
+
+  it('changes songs near where one part turns to the next, with no more than a breath between', () => {
+    placed.slice(1).forEach((p, i) => {
+      const before = placed[i] as PlacedSong;
+      expect(p.start - before.end).toBeLessThan(6);
+      if (p.song === before.song) return;
+      const off = [95, 290].map((at) => Math.max(at - p.start, before.end - at, 0));
+      expect(Math.min(...off)).toBeLessThan(12);
+    });
+  });
+
+  it('is as loud as each stretch asks, and rings on when the picture has come to rest', () => {
+    expect(loudAt(placed, 30)).toBeCloseTo(0.8);
+    expect(loudAt(placed, 200)).toBeCloseTo(1);
+    expect(loudAt(placed, 350)).toBeCloseTo(0.55);
+    expect(loudAt(placed, 390)).toBeCloseTo(0.7);
+    expect(loudAt(placed, 392)).toBeGreaterThan(0.5);
+    expect(placed.at(-1)?.end).toBeCloseTo(390 + RING_SEC);
+    expect(loudAt(placed, 390 + RING_SEC)).toBe(0);
+  });
+
+  it('turns a loud song down to the others, once', () => {
+    const loud = SET.map((s) => ({ ...s, lufs: AIM_LUFS + 6 }));
+    expect(loudAt(fitSongs(SIX_AND_A_HALF, loud, 390), 200)).toBeCloseTo(10 ** (-6 / 20));
+  });
+
+  it('has one song for a story of about two minutes, and none without songs', () => {
+    const two: Stretch[] = [
+      { start: 0, end: 40, mood: 'light' },
+      { start: 40, end: 85, mood: 'full' },
+      { start: 85, end: 124, mood: 'quiet' },
+    ];
+    const got = fitSongs(two, SET, 124);
+    expect(faultsInMusic(got, SET, 124)).toEqual([]);
+    expect(new Set(got.map((p) => p.song)).size).toBe(1);
+    expect(fitSongs(two, [], 124)).toEqual([]);
+    expect(fitSongs([], SET, 0)).toEqual([]);
+  });
+
+  it('goes round again with a single song, and comes back to one at a memorial', () => {
+    const one = [tune('set/only', 100, 20)];
+    const again = fitSongs(SIX_AND_A_HALF, one, 390);
+    expect(faultsInMusic(again, one, 390)).toEqual([]);
+    expect(again.length).toBeGreaterThan(3);
+
+    const quiet: Stretch[] = [
+      { start: 0, end: 120, mood: 'quiet' },
+      { start: 120, end: 270, mood: 'full' },
+      { start: 270, end: 400, mood: 'quiet' },
+    ];
+    const got = fitSongs(quiet, SET.slice(1), 400);
+    expect(faultsInMusic(got, SET, 400)).toEqual([]);
+    expect(got[0]?.song).toBe('set/quiet');
+    expect(got.at(-1)?.song).toBe('set/quiet');
+  });
+
+  it('always finds a way, whatever the songs and however long the story', () => {
+    for (let n = 0; n < 400; n++) {
+      const ending = 8 + ((n * 37) % 900);
+      const stretches = SIX_AND_A_HALF.map((s) => ({
+        start: (s.start * ending) / 390,
+        end: (s.end * ending) / 390,
+        mood: s.mood,
+      }));
+      const sheets = n % 4 ? madeUpSet(n, {}) : [madeUpSheet(n)];
+      expect(faultsInMusic(fitSongs(stretches, sheets, ending), sheets, ending), `${n}`).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('gives the same songs for the same story, and leaves the sheets alone', () => {
+    const sheets = madeUpSet(12);
+    const was = structuredClone(sheets);
+    const once = fitSongs(SIX_AND_A_HALF, sheets, 390);
+    expect(fitSongs(SIX_AND_A_HALF, sheets, 390)).toEqual(once);
+    expect(sheets).toEqual(was);
+  });
+});
+
+describe("a song of the family's own", () => {
+  const own = (length: number, id = 'theirs'): SongSheet => ({
+    ...tune(id, length, length + 1),
+    beats: [],
+    own: true,
+  });
+
+  it('plays last, from its beginning, with ours leading up to it', () => {
+    const sheets = [...SET, own(215)];
+    const got = fitSongs(SIX_AND_A_HALF, sheets, 390);
+    expect(faultsInMusic(got, sheets, 390)).toEqual([]);
+    expect(got.at(-1)).toMatchObject({ song: 'theirs', from: 0 });
+    expect(got.at(-1)?.start).toBeCloseTo(175);
+    expect(got[0]?.song).toBe('set/light');
+  });
+
+  it('is heard in a short story too, alone, and when there are none of ours', () => {
+    const short: Stretch[] = [{ start: 0, end: 100, mood: 'full' }];
+    for (const sheets of [[...SET, own(215)], [own(215)]]) {
+      const got = fitSongs(short, sheets, 100);
+      expect(faultsInMusic(got, sheets, 100)).toEqual([]);
+      expect(got.map((p) => p.song)).toEqual(['theirs']);
+    }
+  });
+
+  it('comes in the order they were given, the last one at the end', () => {
+    const sheets = [...SET, own(120, 'first'), own(140, 'second')];
+    const got = fitSongs(SIX_AND_A_HALF, sheets, 390);
+    expect(faultsInMusic(got, sheets, 390)).toEqual([]);
+    expect(got.slice(-2).map((p) => p.song)).toEqual(['first', 'second']);
+  });
+});
+
+describe('the beats of the music', () => {
+  it("lie on the story's clock, only where a song is heard", () => {
+    const placed = fitSongs(SIX_AND_A_HALF, SET, 390);
+    const beats = beatsAt(placed, SET);
+    expect(beats.length).toBeGreaterThan(600);
+    expect(beats).toEqual([...beats].sort((a, b) => a - b));
+    for (const at of beats) {
+      const p = placed.find((x) => at >= x.start && at < x.end) as PlacedSong;
+      // These songs have a beat every half second, from their beginning.
+      const halves = (at - p.start + p.from) * 2;
+      expect(halves).toBeCloseTo(Math.round(halves), 6);
+    }
+    expect(beatsAt(placed, [])).toEqual([]);
+  });
+});

@@ -106,7 +106,7 @@ function videoOf(pc: HomePC, look?: string, favorite?: string): Asked {
 /** Only the part around its movie: a machine without a graphics card takes half a second for a picture. */
 function aroundMovie(pc: HomePC): Asked & { first: number; last: number } {
   const asked = videoOf(pc);
-  const [movie] = asked.video.movies;
+  const [movie] = asked.video.sounds;
   if (!movie) throw new Error('the movie is in the story');
   const first = Math.floor(movie.start * 30) - 10;
   const last = Math.ceil((movie.start + movie.lasts) * 30) + 10;
@@ -163,8 +163,8 @@ function middles(path: string): Buffer[] {
  * Every picture of the counted movie is the right one, and each of its beeps in its place, in each of so many
  * `rounds`.
  */
-function showsMovie(path: string, { video: { first, pictures, rest, movies } }: Asked, rounds = 1) {
-  const [movie] = movies;
+function showsMovie(path: string, { video: { first, pictures, rest, sounds } }: Asked, rounds = 1) {
+  const [movie] = sounds;
   if (!movie) throw new Error('the movie is in the story');
   // The camera rests on the movie while it plays, so the middle of the picture is in it.
   const shown = middles(path).map(numberOf);
