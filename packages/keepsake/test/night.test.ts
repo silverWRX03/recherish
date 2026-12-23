@@ -1,5 +1,8 @@
-/** When the light goes down at the end, the words can still be read: on every ground, in any team's colors. */
-import { contrast, FAVORITES, type Favorite, THEMES, wearing } from '@recherish/themes';
+/**
+ * Words can be read across a room: when the light goes down at the end, on every ground and in any team's
+ * colors, and in Party the small line under a title, on each of its papers.
+ */
+import { contrast, FAVORITES, type Favorite, THEMES, themeFor, wearing } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { prepare } from '../src/keepsake.ts';
@@ -38,4 +41,23 @@ it.each(THEMES.map((t) => [t.name, t] as const))('%s, in its own evening', (_, t
     for (const c of ground.dusk?.colors ?? [])
       expect(contrast(ground.dusk?.words ?? '', c)).toBeGreaterThanOrEqual(READ);
   }
+});
+
+describe('the small line under a title in Party', () => {
+  const box = lineBox(['Zoe'], 24);
+  box.theme.themeId = 'party';
+  const [sheet] = prepare(box, themeFor('party')).keepsake.line?.favorites ?? [];
+  const papers = sheet?.ground.parts ?? [];
+
+  it.each(papers.map((p, i) => [p[0], p[1], i] as const))('stands out on %s', (paper, edge, i) => {
+    const ink = sheet?.titles.parts?.[i]?.[1] ?? '';
+    expect(contrast(ink, paper)).toBeGreaterThanOrEqual(5);
+    // Where the paper falls off to its deeper color, black itself would hardly do better on the red one.
+    expect(contrast(ink, edge)).toBeGreaterThanOrEqual(READ);
+  });
+
+  it('is measured on all three', () => {
+    expect(papers).toHaveLength(3);
+    expect(sheet?.titles.parts).toHaveLength(3);
+  });
 });
