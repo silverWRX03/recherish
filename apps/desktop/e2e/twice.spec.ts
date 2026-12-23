@@ -1,16 +1,22 @@
 /** Some people press everything twice. A double-click does what one press does, and nothing else. */
+import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openStandInBox, settle, visiblePoint } from './helpers.ts';
 
-/** As a hand does it: two presses at one spot, about a fifth of a second apart. */
+/**
+ * As a hand does it: two presses at one spot, about a fifth of a second apart. The second doesn't wait until
+ * a slow PC has done what the first one asked for: a hand doesn't either.
+ */
 async function twice(page: Page, { x, y }: { x: number; y: number }): Promise<void> {
   await page.mouse.move(x, y);
+  const pressed: Promise<void>[] = [];
   for (const clickCount of [1, 2]) {
-    await page.mouse.down({ clickCount });
-    await page.waitForTimeout(50);
-    await page.mouse.up({ clickCount });
-    await page.waitForTimeout(130);
+    pressed.push(page.mouse.down({ clickCount }));
+    await wait(50);
+    pressed.push(page.mouse.up({ clickCount }));
+    await wait(130);
   }
+  await Promise.all(pressed);
 }
 
 async function middle(it: Locator) {
