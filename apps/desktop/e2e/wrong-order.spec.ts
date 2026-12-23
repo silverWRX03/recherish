@@ -63,3 +63,20 @@ test('Esc closes the menu that is open, and leaves the photo in the hand', async
   await page.keyboard.press('Escape');
   await expect(page.locator('.print-tools')).toBeHidden();
 });
+
+test('the right button brings up nothing on the table, and helps where they write', async ({
+  page,
+}) => {
+  await openStandInBox(page, 40);
+  // Pressed for real it would open a menu that no test can close.
+  const nothing = (selector: string) =>
+    page.evaluate((selector) => {
+      const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      return !document.querySelector(selector)?.dispatchEvent(press);
+    }, selector);
+  for (const place of ['.print--photo', '.table', '.box-name', '.pills']) {
+    expect(await nothing(place), place).toBe(true);
+  }
+  await page.locator('.box-name').click();
+  expect(await nothing('#lid-who')).toBe(false);
+});
