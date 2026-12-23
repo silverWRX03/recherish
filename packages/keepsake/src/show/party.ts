@@ -262,8 +262,11 @@ export const lightsDown: SceneBuild = (stage) => {
 export const mirrorBall: SceneBuild = (stage) => {
   const pose = poseAt(stage, stage.plan.revealStop);
   if (!pose) return NOTHING;
+  const lens = lensFor(pose.zoom, STAGE.height, stage.plan.lean);
+  const top = fromPicture(pose, pose.zoom, lens, 0, -stage.sight.down);
   const it = new Mirror(stage.grounds, {
     ...pose,
+    top: (pose.y - top.y) * pose.zoom,
     from: stage.revealFrom,
     colors: stage.lastFav.colors.map((c) => {
       const [h] = hsl(c);

@@ -205,6 +205,8 @@ export class Stage {
   private readonly arrives: ReadonlyMap<string, number>;
   private readonly leaves: ReadonlyMap<string, number>;
   private readonly inks: Ink[] = [];
+  /** How far the window sees. */
+  readonly sight: Sight;
   /** All of the world that the window shows, from the first moment to the last. */
   private readonly seen: { x0: number; y0: number; x1: number; y1: number };
 
@@ -236,6 +238,7 @@ export class Stage {
     this.endAt = arrives.get(plan.endStop) ?? timeline.duration;
     this.revealFrom = leaves.get(plan.endStop) ?? timeline.duration;
     this.revealAt = arrives.get(plan.revealStop) ?? timeline.duration;
+    this.sight = sight;
     this.seen = seenOf(timeline, plan, sight);
   }
 
