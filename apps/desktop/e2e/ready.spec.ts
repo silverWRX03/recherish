@@ -366,6 +366,7 @@ test('a movie can be turned and left out too', async ({ page }) => {
   const at = await visiblePoint(page, page.locator('.print--video'));
   await page.mouse.click(at.x, at.y);
   await expect(page.locator('.print-tools button')).toHaveText([
+    'Turn over',
     'Rotate',
     'Show longer',
     'Leave out',
