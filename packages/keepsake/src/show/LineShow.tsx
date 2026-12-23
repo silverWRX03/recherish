@@ -16,6 +16,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
 import { builtSmaller, overshoot } from './draw.ts';
+import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
@@ -153,6 +154,13 @@ export function LineShow({
   const frame = seekTo(timeline, t);
   const { camera } = frame;
   const zoom = camera.zoom * fit;
+  const pin = useMemo(
+    () =>
+      plan.favorites.some((q) => q.prints.frame === 'pinned')
+        ? { ['--pin' as string]: brassPin() }
+        : undefined,
+    [plan],
+  );
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
   const act = frame.runner?.act ?? 0;
@@ -271,13 +279,13 @@ export function LineShow({
         }}
       >
         <div ref={under} />
-        <div className="show-prints">
+        <div className="show-prints" style={pin}>
           {resting > 0.01 && (
             <div
               className="show-dim"
               style={{
                 opacity: resting,
-                background: shade && shadeOver(shade),
+                background: shade && shadeOver(shade, ground?.surface),
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />
@@ -387,6 +395,7 @@ const ShownPrint = memo(function ShownPrint({
         ['--card' as string]: paper.paper,
         ['--card-ink' as string]:
           paper.frame === 'card' && paper.strip ? written(paper.ink, paper.strip[0]) : paper.ink,
+        ['--edge' as string]: paper.frame === 'pinned' ? deckled(paper.paper) : undefined,
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
         ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1], 3.3),

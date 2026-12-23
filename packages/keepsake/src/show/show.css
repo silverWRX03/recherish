@@ -238,12 +238,26 @@
     "opsz" 144;
   text-shadow: 0 0 0.34em var(--shade);
 }
+/* The last words have to be read from the sofa: hairlines are lost that far away. */
+.show-title--fine.show-title--years,
+.show-title--fine.show-title--name {
+  z-index: 1;
+}
+.show-title--fine.show-title--years b,
+.show-title--fine.show-title--name b {
+  font-weight: 380;
+  font-variation-settings:
+    "SOFT" 0,
+    "WONK" 1,
+    "opsz" 84;
+}
 .show-title--fine em {
   display: block;
-  margin-top: 14px;
+  /* Clear of the tails of the letters above it. */
+  margin-top: 0.4em;
   color: var(--accent);
   font:
-    italic 300 58px / 1.2 "Fraunces Variable",
+    italic 380 max(62px, 0.24em) / 1.2 "Fraunces Variable",
     Georgia,
     serif;
 }
@@ -414,6 +428,41 @@
   transform: translateX(-50%) rotate(-3deg);
   background: linear-gradient(var(--strip, #2c2630), var(--strip-end, #1b171f));
   box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
+}
+/* An old print on a brass pin, in low sun: torn edges, and long shadows down to the right. */
+.show .print--pinned .print-face {
+  border: 0 solid;
+  border-image: var(--edge) 12 / 12px / 4px stretch;
+  border-radius: 0;
+  box-shadow:
+    1px 2px 3px rgba(84, 28, 18, 0.42),
+    calc(13px + var(--lift) * 13px) calc(14px + var(--lift) * 15px) calc(17px + var(--lift) * 22px)
+    rgba(84, 28, 18, 0.38);
+}
+/* The one above is all of its shadow: this one would lie over the torn edges. */
+.show .print--pinned .print-face::after {
+  display: none;
+}
+.show .print--pinned .print-front::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -2px;
+  z-index: 1;
+  width: 40px;
+  height: 32px;
+  background: var(--pin) 0 0 / 100% 100% no-repeat;
+}
+.show .print--pinned .print-foot {
+  justify-content: center;
+  color: var(--card-ink);
+  font:
+    italic 340 calc(var(--foot) * 0.62) / 1 "Fraunces Variable",
+    Georgia,
+    serif;
+}
+.print--pinned .print-name {
+  display: none;
 }
 
 /* ---- The light over it all, and what is in the air ---------------------------------------------------- */

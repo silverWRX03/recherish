@@ -212,7 +212,7 @@ async function recordMovie(page: Page): Promise<Buffer> {
   return Buffer.from(recorded, 'base64');
 }
 
-for (const look of ['celebration', 'family-table', 'remembrance']) {
+for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']) {
   test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -256,8 +256,10 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
 
     await page.keyboard.press(' ');
     await expect
-      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
-      .toBeGreaterThan(table ? 1 : 5);
+      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+        timeout: 40_000,
+      })
+      .toBeGreaterThan(table ? 1 : 10);
     await page.keyboard.press(' ');
     // A look with a line opens on its words: its first photos have only come down by now.
     if (!table) await photos();

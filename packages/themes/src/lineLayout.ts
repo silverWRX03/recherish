@@ -318,7 +318,12 @@ export function lineLayout(
     (onMap ? Math.min(q.share, 0.5) / q.scale ** 0.35 : q.share / q.scale ** 0.5) *
     (1 - q.tight * 0.6);
   let best: Placed | null = null;
-  const smaller = onMap ? [0.6, 0.7, 0.8, 0.9] : [];
+  // With photos all round a name that shines, it may be written smaller, so that they can be seen there.
+  const smaller = onMap
+    ? [0.6, 0.7, 0.8, 0.9]
+    : theme.motion.ending === 'dusk'
+      ? [0.5, 0.62, 0.8]
+      : [];
   for (const scale of [...smaller, 1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
     const placed = place(story, theme, sets, favs, scale);
     if (!placed) return null;
@@ -643,7 +648,13 @@ function photoBox(i: Item, fav: Favorite): Box {
 /** How a photo rises off the page while it is held: a little bigger, and up (as `.print-lift` does). */
 const RAISED = { grow: 1.035, up: 6 };
 /** What holds a photo down reaches past its edge: above it, and all round, in the photo's own units. */
-const HELD_BY = { card: [0, 0], instant: [26, 0], album: [0, 6], plain: [0, 0] } as const;
+const HELD_BY = {
+  card: [0, 0],
+  instant: [26, 0],
+  album: [0, 6],
+  pinned: [0, 6],
+  plain: [0, 0],
+} as const;
 
 /** What is seen of a photo while it is held, with everything on it, so that none of it is cut off. */
 function heldBox(b: Box, item: Item, fav: Favorite): Box {
@@ -838,7 +849,7 @@ interface Placed {
   /** Where along the line the name begins. */
   wordFrom: number;
   /** For a name that ends the story standing by itself: the words close under it, and how far it reaches. */
-  alone: { captions: Caption[]; name: Bounds; all: Bounds } | undefined;
+  alone: { captions: Caption[]; name: Bounds; all: Bounds; boxes: Box[] } | undefined;
 }
 
 /** Words close under the name, by their middle. */
@@ -1015,15 +1026,19 @@ function place(
     ? { ...way, boxes: [], number: undefined }
     : openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(...opened.boxes);
+  const shines = theme.motion.ending === 'dusk';
   const alone =
-    theme.motion.ending === 'lights-down' && own
+    (theme.motion.ending === 'lights-down' || shines) && own
       ? byItself(story, favs[favs.length - 1] as Favorite, name?.whole === true, ground, {
           from: word.start[0],
           to: right + (free ? FREE_END.x * scale : 0),
           scale,
+          shines,
         })
       : undefined;
   if (alone) ground.boxes.push(...alone.boxes);
+  // A name that shines at the end is read at once: photos hang above it and under it, never between letters.
+  if (alone && shines) ground.boxes.push(alone.letters);
   const photosFrom = ground.boxes.length;
 
   // Sets in order from left to right, above and below by turns.
@@ -1049,7 +1064,7 @@ function place(
       };
       const usual = i % 2 === 0;
       let found = lay(usual);
-      if (alone) {
+      if (alone && !shines) {
         // A name by itself is as large at the end as the photos round it allow: they lie where they push
         // the last view apart least.
         const wide = (boxes: readonly Box[]) => {
@@ -1159,8 +1174,8 @@ function byItself(
   fav: Favorite,
   whole: boolean,
   ground: Ground,
-  at: { from: number; to: number; scale: number },
-): { captions: Caption[]; name: Bounds; all: Bounds; boxes: Box[] } {
+  at: { from: number; to: number; scale: number; shines: boolean },
+): { captions: Caption[]; name: Bounds; all: Bounds; boxes: Box[]; letters: Box } {
   const edge = clearOf([fav]) * at.scale;
   const points = ground.points.filter(([x]) => x >= at.from - edge * 4 && x <= at.to);
   const ys = points.map((p) => p[1]);
@@ -1180,7 +1195,8 @@ function byItself(
   let all = box;
   for (const [id, text, share] of [
     ['name', whole ? '' : revealWord(story).trim(), 0.052],
-    ['years', classYear(story) ?? '', 0.062],
+    // With photos all round, the years are no larger than a photo is.
+    ['years', (at.shines ? yearsOf(story) : classYear(story)) ?? '', at.shines ? 0.04 : 0.062],
   ] as const) {
     if (!text) continue;
     const size = Math.min(wide * share, (wide * 0.62) / runs(text, face));
@@ -1196,7 +1212,15 @@ function byItself(
     const mine = { minX: x - w / 2, maxX: x + w / 2, minY: top, maxY: y + size * 0.6 };
     all = unionBounds([all, mine]) as Bounds;
   }
-  return { captions, name: box, all, boxes };
+  // The letters stand on 0; what hangs under it, such as the loop of a J, keeps its own room.
+  const letters: Box = {
+    x: (box.minX + box.maxX) / 2,
+    y: box.minY / 2,
+    w: box.maxX - box.minX,
+    h: -box.minY,
+    deg: 0,
+  };
+  return { captions, name: box, all, boxes, letters };
 }
 
 /**
@@ -2061,6 +2085,7 @@ function finish(
   // Everything there is, by its own corners: the last view comes as close as it can.
   const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(free ? p.photosFrom : 1).flatMap((b) => corners(b)),
+    ...(alone?.boxes ?? []).flatMap((b) => corners(b)),
     [last.x - reach, foot],
     [last.x + reach, foot],
   ];
@@ -2090,7 +2115,8 @@ function finish(
     ...(closed ? corners(closed) : []),
     ...(grownAt ? corners(grownAt) : []),
   ];
-  if (alone) lastView = aloneView(alone.name, alone.all, photos(), lean);
+  if (alone && theme.motion.ending === 'lights-down')
+    lastView = aloneView(alone.name, alone.all, photos(), lean);
   else if (theme.motion.ending === 'lights-down' && lettering) {
     const { x, y, size, lines } = lettering;
     // A short one still has some of its photos round it.

@@ -78,9 +78,11 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
       : '';
   const own = title.part === undefined ? undefined : titles.parts;
   const [ink, accent] = own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent];
+  // The last words are read when the sun has gone: they stand in front of the dark, like the name's light.
+  const last = title.kind === 'years' || title.kind === 'name';
   const e = box(
     `show-title show-title--${titles.face} show-title--${title.kind}${set}${title.beside ? ' show-title--beside' : ''}`,
-    stage.under,
+    last && stage.keepsake.theme.motion.ending === 'dusk' ? stage.over : stage.under,
     {
       left: `${title.x}px`,
       top: `${title.y}px`,
@@ -141,7 +143,9 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     title.kind === 'opening'
       ? number
         ? beat * (number.text.length + 1)
-        : -9
+        : enters === 'slowly'
+          ? 0.7 // with the light
+          : -9
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;

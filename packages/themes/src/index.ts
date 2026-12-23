@@ -23,6 +23,8 @@ import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
+import goldThread from '../../../themes/golden-hour/line.json' with { type: 'json' };
+import goldenHour from '../../../themes/golden-hour/theme.json' with { type: 'json' };
 import balloon from '../../../themes/party/line.json' with { type: 'json' };
 import party from '../../../themes/party/theme.json' with { type: 'json' };
 import marker from '../../../themes/postcards/line.json' with { type: 'json' };
@@ -42,6 +44,7 @@ export * from './growing.ts';
 export * from './hair.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
+export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
 export * from './script.ts';
@@ -58,6 +61,7 @@ export const THEMES: readonly Theme[] = [
   builtIn(familyTable),
   builtIn(celebration),
   builtIn(remembrance),
+  builtIn(goldenHour),
   builtIn(party),
   builtIn(postcards),
 ];
@@ -115,6 +119,7 @@ export const FAVORITES: readonly Favorite[] = [
  */
 const LINES: Readonly<Record<string, Favorite>> = {
   celebration: builtInFavorite(streamer),
+  'golden-hour': builtInFavorite(goldThread),
   party: builtInFavorite(balloon),
   postcards: builtInFavorite(marker),
 };
