@@ -277,7 +277,7 @@ export function lineLayout(
   const worth = (q: Placed) => (q.share / q.scale ** 0.5) * (1 - q.tight * 0.6);
   let best: Placed | null = null;
   // With photos all round a name that shines, it may be written smaller, so that they can be seen there.
-  const smaller = theme.motion.ending === 'dusk' ? [0.62, 0.8] : [];
+  const smaller = theme.motion.ending === 'dusk' ? [0.5, 0.62, 0.8] : [];
   for (const scale of [...smaller, 1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
     const placed = place(story, theme, sets, favs, scale);
     if (!placed) return null;

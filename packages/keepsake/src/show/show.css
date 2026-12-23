@@ -253,10 +253,11 @@
 }
 .show-title--fine em {
   display: block;
-  margin-top: 14px;
+  /* Clear of the tails of the letters above it. */
+  margin-top: 0.4em;
   color: var(--accent);
   font:
-    italic 380 62px / 1.2 "Fraunces Variable",
+    italic 380 max(62px, 0.24em) / 1.2 "Fraunces Variable",
     Georgia,
     serif;
 }
