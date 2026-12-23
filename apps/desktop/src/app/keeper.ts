@@ -103,6 +103,8 @@ export type Trouble =
   | 'not recycled'
   | 'already here'
   | 'gone'
+  /** It is let go of, as nothing shows it any more. */
+  | 'stopped'
   | 'failed';
 
 export class KeepError extends Error {

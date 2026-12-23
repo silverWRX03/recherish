@@ -7,7 +7,7 @@
 import { gainOf, type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
-import type { MovieCopy, PartOfMovie } from './keeper.ts';
+import { type MovieCopy, type PartOfMovie, troubleOf } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
 import { songAddress } from './songs.ts';
 import {
@@ -283,8 +283,11 @@ export class MediaCache {
       if (file) this.movies.set(assetId, [...(this.movies.get(assetId) ?? []), file]);
       else this.missing.add(key);
     } catch (err) {
-      console.warn('movie could not be loaded', assetId, err);
-      this.missing.add(key);
+      // One that is shown again after all is asked for again.
+      if (troubleOf(err) !== 'stopped') {
+        console.warn('movie could not be loaded', assetId, err);
+        this.missing.add(key);
+      }
     } finally {
       this.loading.delete(key);
       this.bump();

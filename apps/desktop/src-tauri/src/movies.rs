@@ -160,6 +160,11 @@ impl Waiting {
         let of_it = self.wanted.entry(part.original.clone()).or_default();
         of_it.insert(part.copy());
     }
+
+    fn is_wanted(&self, original: &Path, copy: &Path) -> bool {
+        let of_it = self.wanted.get(original);
+        of_it.is_some_and(|copies| copies.contains(copy))
+    }
 }
 
 enum Asked {
@@ -263,7 +268,8 @@ impl Line {
         changed.unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Parts that will be needed, in this order: before any others that nobody is waiting for.
+    /// Parts that will be needed, in this order: before any others that nobody is waiting for. Every part of a
+    /// movie that is shown is named: the copies of its others are let go of, those still being made too.
     fn soon(&self, parts: Vec<Part>) {
         let mut state = self.lock();
         for part in &parts {
@@ -272,7 +278,25 @@ impl Line {
         for part in &parts {
             state.wants(part);
         }
-        state.soon.retain(|p| !parts.contains(p));
+        let Waiting {
+            asked,
+            soon,
+            doing,
+            asking,
+            wanted,
+            ..
+        } = &mut *state;
+        let is_gone = |p: &Part| {
+            wanted
+                .get(&p.original)
+                .is_some_and(|w| !w.contains(&p.copy()))
+        };
+        asked.retain(|p| !is_gone(p));
+        soon.retain(|p| !is_gone(p) && !parts.contains(p));
+        asking.retain(|p, _| !is_gone(p));
+        for (_, stop) in doing.iter().filter(|(p, _)| is_gone(p)) {
+            stop.store(true, Relaxed);
+        }
         for part in parts.into_iter().rev() {
             state.soon.push_front(part);
         }
@@ -337,11 +361,7 @@ impl Line {
             let stopped = || stop.load(Relaxed);
             let known = self.maker.look(&part, &stopped);
             let is_known = known.is_some();
-            let wanted = |copy: &Path| {
-                let state = self.lock();
-                let of_it = state.wanted.get(&part.original);
-                of_it.is_some_and(|copies| copies.contains(copy))
-            };
+            let wanted = |copy: &Path| self.lock().is_wanted(&part.original, copy);
             let plays = known.or_else(|| self.maker.make(&part, &wanted, &stopped));
             let mut state = self.lock();
             state.doing.retain(|(p, _)| *p != part);
@@ -351,6 +371,13 @@ impl Line {
                 }
                 if !is_known && plays != Plays::Copy {
                     state.hopeless.insert(part, plays);
+                }
+            } else if state.is_wanted(&part.original, &part.copy()) {
+                // It was stopped, but by now it is shown again.
+                if state.asking.contains_key(&part) {
+                    state.asked.push_front(part);
+                } else {
+                    state.soon.push_front(part);
                 }
             }
             self.changed.notify_all();
@@ -722,7 +749,10 @@ async fn to_play(
     let (part, asked) = asked.await??;
     let plays = match asked {
         Asked::Now(plays) => plays,
-        Asked::Later(mut hear) => hear.recv().await.unwrap_or(Plays::Nothing),
+        Asked::Later(mut hear) => hear.recv().await.ok_or_else(|| Why {
+            kind: "stopped",
+            more: "nobody shows it any more".into(),
+        })?,
     };
     let (kind, file) = match plays {
         Plays::Original => ("original", part.original),
@@ -922,6 +952,37 @@ mod tests {
         maker.has_begun(&["1", "2", "4"]);
         let state = line.lock();
         assert!(state.doing.iter().all(|(p, _)| p.id() == "4"));
+    }
+
+    #[test]
+    fn a_scene_nobody_shows_any_more_is_let_go_of() {
+        let scene = |from: u32| {
+            let what = What::Movie {
+                from,
+                to: from + 8000,
+            };
+            Part {
+                what,
+                ..part("Emma/1.avi")
+            }
+        };
+        let (line, maker) = line(&[]);
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        maker.has_begun(&["1"]);
+        let waits = line.ask(scene(0), false);
+        // Another scene was chosen. What is made of the other movie goes on in its turn.
+        line.soon(vec![scene(1000), part("Emma/2.avi")]);
+        assert_eq!(hear(waits), None);
+        maker.has_begun(&["1", "1"]);
+        // Changed back at once, perhaps before the first was even stopped: it is made after all.
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        line.soon(vec![scene(1000), part("Emma/2.avi")]);
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        let again = line.ask(scene(0), false);
+        thread::sleep(Duration::from_millis(30));
+        maker.finish("1");
+        assert_eq!(hear(again), Some(Plays::Copy));
+        maker.finish("2");
     }
 
     #[test]

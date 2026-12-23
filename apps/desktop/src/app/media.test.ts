@@ -1,12 +1,14 @@
 /** Home movies fetched by scene: two prints of one tape play two copies, and show two stills. */
 import { createProject, type Node, type Project } from '@recherish/schema';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { MovieCopy, PartOfMovie } from './keeper.ts';
+import { KeepError, type MovieCopy, type PartOfMovie } from './keeper.ts';
 
 let asked: string[] = [];
 let soon: string[] = [];
 /** The window plays the tape as it is, or needs copies of its scenes. */
 let plays = false;
+/** The copy being made is let go of before it is there. */
+let stopped = false;
 const said = ({ name, startSec, endSec, louder }: PartOfMovie) =>
   `${name} ${startSec}-${endSec}${louder ? ` ${louder} dB louder` : ''}`;
 
@@ -14,6 +16,7 @@ vi.mock('./songs.ts', () => ({ songAddress: () => null }));
 vi.mock('./storage.ts', () => ({
   movie: async (_: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy> => {
     asked.push(`${said(part)}${anyway ? ' again' : ''}`);
+    if (stopped) throw new KeepError('stopped', '');
     if (plays) return { src: 'the tape', startSec: 0, endSec: Number.POSITIVE_INFINITY };
     return { src: `copy of ${said(part)}`, startSec: part.startSec, endSec: part.endSec };
   },
@@ -64,6 +67,7 @@ beforeEach(() => {
   asked = [];
   soon = [];
   plays = false;
+  stopped = false;
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 0));
 });
 
@@ -159,4 +163,15 @@ it('plays a louder copy once a movie is found to be too quiet', async () => {
   await settled();
   again.setProject({ ...before, assets: [{ ...tape, loud: { lufs: -15, peak: -1 } }] }, 8);
   expect(again.movieFor('tape', 'n-tape')).toMatchObject({ startSec: 60 });
+});
+
+it('asks again for a scene whose copy was let go of, once it is shown after all', async () => {
+  const media = await cacheOf(box(FIRST));
+  stopped = true;
+  media.movieFor('tape', 'n-tape');
+  await settled();
+  stopped = false;
+  expect(media.movieFor('tape', 'n-tape')).toBeUndefined();
+  await settled();
+  expect(media.movieFor('tape', 'n-tape')).toMatchObject({ startSec: 60 });
 });
