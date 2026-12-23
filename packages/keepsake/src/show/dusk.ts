@@ -8,7 +8,7 @@ import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
 import { evening } from './evening.ts';
 import type { Whole } from './plaster.ts';
-import type { SceneBuild, Stage } from './stage.ts';
+import type { Area, SceneBuild, Stage } from './stage.ts';
 
 /** The names light up as the camera comes to rest. */
 export function glowAt(t: number, arrives: number): number {
@@ -127,13 +127,23 @@ export function shine(
   return e;
 }
 
+/** As far as the night comes over the world. */
+export function veilOf(stage: Stage): Area {
+  const { field } = stage.plan;
+  const margin = Math.max(5000, (field.maxX - field.minX) * 0.5);
+  return stage.covering({
+    x: field.minX - margin,
+    y: field.minY - margin,
+    w: field.maxX - field.minX + margin * 2,
+    h: field.maxY - field.minY + margin * 2,
+  });
+}
+
 /** The sun has gone and the name shines, whoever wrote it. */
 export const dusk: SceneBuild = (stage) => {
   const { plan, track, weight, lastFav } = stage;
-  const { field } = plan;
   const { course } = track;
   const last = course.points.length / 2 - 1;
-  const margin = Math.max(5000, (field.maxX - field.minX) * 0.5);
   const at = (s: number) => clamp(Math.round(s / course.step), 0, last);
   const [from, to] = plan.name ?? [plan.meets?.s ?? 0, course.length];
   const { strokes, glows } = lastFav.line;
@@ -141,12 +151,7 @@ export const dusk: SceneBuild = (stage) => {
   const night = evening(stage);
   const end = new Dusk(
     {
-      whole: {
-        x: field.minX - margin,
-        y: field.minY - margin,
-        w: field.maxX - field.minX + margin * 2,
-        h: field.maxY - field.minY + margin * 2,
-      },
+      whole: veilOf(stage),
       glow: plan.curves.length
         ? {
             color: glows ?? '#ffb866',
