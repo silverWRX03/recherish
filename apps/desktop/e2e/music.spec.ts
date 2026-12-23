@@ -2,6 +2,7 @@
  * Music without anybody choosing it (milestone 3d): the songs a box has, their choice in the gear menu, and a
  * song of the family's own. With stand-in songs, each with a tone of its own, in a browser that is muted.
  */
+import { writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { sheet, sheetsOf } from '../../../packages/themes/test/songSets.ts';
 import { wav } from '../../../scripts/songs/sound.ts';
@@ -106,21 +107,14 @@ async function backToTable(page: Page) {
   await expect(page.locator('.watch')).toBeHidden();
 }
 
-/** Lets go of a file over an empty place on the table, as a hand would. */
-async function drop(page: Page, name: string, type: string, bytes: Buffer) {
-  await page.evaluate(
-    ({ name, type, data }) => {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File([bytes], name, { type }));
-      const at = { clientX: 40, clientY: innerHeight - 40, bubbles: true, cancelable: true };
-      const on = document.elementFromPoint(at.clientX, at.clientY) as Element;
-      for (const what of ['dragenter', 'dragover', 'drop']) {
-        on.dispatchEvent(new DragEvent(what, { ...at, dataTransfer }));
-      }
-    },
-    { name, type, data: bytes.toString('base64') },
-  );
+/** Lets go of a sound file over the bare table, as a hand does. */
+async function drop(page: Page, file: string, song: StandIn) {
+  writeFileSync(file, faint(song));
+  const hand = await page.context().newCDPSession(page);
+  const data = { items: [], files: [file], dragOperationsMask: 1 };
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
+    await hand.send('Input.dispatchDragEvent', { type, x: 40, y: 500, data });
+  await hand.detach();
 }
 
 test('while the app holds no songs, nothing says so and nothing is heard', async ({ page }) => {
@@ -197,13 +191,13 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
 
 test('a song of their own is dropped on the table, ends the story, and is taken out again', async ({
   page,
-}) => {
+}, info) => {
   await withSongs(page);
   await openStandInBox(page, 60);
   await choose(page, 'Look', 'Family Table');
   await choose(page, 'Music', 'None');
   const theirs = standIn(TONES[4], { bars: 40, rate: RATE });
-  await drop(page, 'Wonderful Day.wav', 'audio/wav', faint(theirs));
+  await drop(page, info.outputPath('Wonderful Day.wav'), theirs);
   await expect(line(page)).toHaveText('Your song ends the story. Online, this song may be muted.');
   // Whoever brings a song wants to hear music: ours leads up to theirs.
   expect(await chosen(page)).toBe('Warm');
@@ -235,10 +229,10 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
   expect((await songsInWatch(page)).songs.at(-1)?.source).toBe(last?.source);
 });
 
-test('a song of their own is enough when the app holds none', async ({ page }) => {
+test('a song of their own is enough when the app holds none', async ({ page }, info) => {
   await openStandInBox(page, 24);
   const theirs = standIn(TONES[4], { bars: 60, rate: RATE });
-  await drop(page, 'Our song.wav', 'audio/wav', faint(theirs));
+  await drop(page, info.outputPath('Our song.wav'), theirs);
   await expect(line(page)).toContainText('Online, this song may be muted.');
   await settings(page).click();
   await expect(music(page)).toContainText('Our song');
