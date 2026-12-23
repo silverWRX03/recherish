@@ -10,7 +10,9 @@ import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
 import { bringIn } from './fromPC.ts';
-import { allSaved } from './onPC.ts';
+import type { Trouble } from './keeper.ts';
+import { lastChanges } from './lastChange.ts';
+import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
   keepSafe,
@@ -19,7 +21,6 @@ import {
   loadBox,
   makeBox,
   saveBox,
-  saved,
   throwAway,
   troubleOf,
 } from './storage.ts';
@@ -50,6 +51,8 @@ interface AppState {
   past: Step[];
   future: Step[];
   problem: string | null;
+  /** They are closing the window, and their last change couldn't be saved: what they are asked, since when. */
+  notSaved: { words: string; since: number } | null;
   refreshBoxes(): Promise<void>;
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
@@ -88,6 +91,7 @@ export const useApp = create<AppState>((set, get) => ({
   past: [],
   future: [],
   problem: null,
+  notSaved: null,
 
   async refreshBoxes() {
     const ask = ++listing;
@@ -129,6 +133,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async openBox(id) {
+    // What they did last isn't on the disk yet, and what is there is older.
+    const newest = changes.newest(id);
+    if (newest) {
+      set({ project: newest, screen: 'table', past: [], future: [] });
+      return;
+    }
     try {
       const { project, earlier } = await loadBox(id);
       set({ project, screen: 'table', past: [], future: [] });
@@ -172,11 +182,14 @@ export const useApp = create<AppState>((set, get) => ({
 
   async closeBox() {
     await stopAdding();
+    // A photo dated a moment ago goes to its place first, or it would be left in "Not sure when".
+    window.dispatchEvent(new Event(SAVE_NOW));
     const p = get().project;
     set({ project: null, screen: 'boxes', past: [], future: [] });
-    // The box is saved before the shelf is read again (storage.ts keeps them in order).
-    if (p) keep(p);
-    void get().refreshBoxes();
+    if (!p) return void get().refreshBoxes();
+    // The box is saved before the shelf is read again. If it can't be, it goes on being tried.
+    changes.keep(p, false);
+    void changes.write(p.projectId).then(() => get().refreshBoxes());
   },
 
   async throwAwayBox(forGood) {
@@ -186,17 +199,19 @@ export const useApp = create<AppState>((set, get) => ({
     // Its photos are still being read for the keepsake.
     await stopSaving(p.projectId);
     // Nothing may write it back: the last change is let go with it.
-    clearTimeout(timer);
-    unsaved = null;
+    throwing = p.projectId;
+    const changed = changes.forget(p.projectId);
     try {
       await throwAway(p.projectId, forGood);
     } catch (err) {
       console.error(err);
       // It is still here, and so is the last change.
-      keep(p);
+      changes.keep(get().project ?? p, changed);
       if (troubleOf(err) === 'not recycled') return false;
       get().setProblem('This box could not be thrown away.');
       return true;
+    } finally {
+      throwing = null;
     }
     set({ project: null, screen: 'boxes', past: [], future: [] });
     void get().refreshBoxes();
@@ -263,57 +278,117 @@ export function whileSaving(stop: (of?: string) => Promise<void>) {
   stopSaving = stop;
 }
 
-// Save quietly a moment after each change. Every save is validated first (storage.ts).
-let timer: ReturnType<typeof setTimeout> | undefined;
-let unsaved: Project | null = null;
+// Every change is saved quietly a moment later, and again when that fails (lastChange.ts). Every save is
+// validated first (storage.ts).
+let throwing: string | null = null;
+/** What the line said when it couldn't be saved. */
+let said: string | null = null;
 
-function flush() {
-  clearTimeout(timer);
-  const project = unsaved;
-  unsaved = null;
-  if (project) keep(project);
-}
+const wordsFor = (why: Trouble | null) =>
+  why === 'no room'
+    ? 'This PC is full. Your last change isn’t saved.'
+    : why === 'newer'
+      ? 'This box needs a newer Recherish.'
+      : 'Your last change could not be saved.';
 
-function keep(project: Project) {
-  saveBox(project).catch((err) => {
-    console.error(err);
-    useApp
-      .getState()
-      .setProblem(
-        troubleOf(err) === 'no room'
-          ? 'This PC is full. Your last change isn’t saved.'
-          : 'Your last change could not be saved.',
-      );
-  });
-}
-
-useApp.subscribe((state, prev) => {
-  if (!state.project || state.project === prev.project) return;
-  if (prev.project && state.project.projectId !== prev.project.projectId) return;
-  unsaved = state.project;
-  clearTimeout(timer);
-  timer = setTimeout(flush, 600);
+const changes = lastChanges(saveBox, {
+  failed(why) {
+    const { notSaved, setProblem } = useApp.getState();
+    if (notSaved) return;
+    said = wordsFor(why);
+    setProblem(said);
+  },
+  saved(after) {
+    const { problem, screen, setProblem, refreshBoxes } = useApp.getState();
+    if (after && !changes.trouble()) {
+      if (problem === said) setProblem(null);
+      said = null;
+    }
+    // The shelf still shows it as it was.
+    if (after && screen === 'boxes') void refreshBoxes();
+    closeIfSaved();
+  },
 });
 
-/** Everything, a note still being written too. */
-function flushAll() {
+useApp.subscribe((state, prev) => {
+  const { project } = state;
+  if (!project || project === prev.project || project.projectId === throwing) return;
+  if (prev.project && project.projectId !== prev.project.projectId) return;
+  changes.keep(project, prev.project !== null);
+});
+
+/** Everything, a note still being written too. False when something of theirs isn't saved after `ms`. */
+function saveAll(ms = 0): Promise<boolean> {
   window.dispatchEvent(new Event(SAVE_NOW));
-  flush();
+  return changes.saveAll(ms);
 }
 
 // Leaving or hiding the window saves at once.
-addEventListener('pagehide', flushAll);
+addEventListener('pagehide', () => void saveAll());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushAll();
+  if (document.visibilityState === 'hidden') void saveAll();
 });
+
+// ---- Closing the window ------------------------------------------------------------------------------
+
+/** How long it may take before they are asked. The window waits a little longer than this (window.rs). */
+const LEAVING_MS = 3000;
+/** Two presses of the X this near each other are one: some people press everything twice. */
+export const ONE_PRESS_MS = 1000;
+
+/** The window is hidden already. It comes back to ask, or false when it can't. */
+async function asksFirst(): Promise<boolean> {
+  const why = changes.trouble();
+  const words = why === 'no room' ? wordsFor(why) : 'Your last change isn’t saved.';
+  const ask = () =>
+    useApp.setState({ notSaved: { words, since: performance.now() }, problem: null });
+  ask();
+  try {
+    await stayOpen();
+  } catch (err) {
+    console.error(err);
+    useApp.setState({ notSaved: null });
+    return false;
+  }
+  // They see it only now, unless it has been saved and answered meanwhile.
+  if (useApp.getState().notSaved) ask();
+  closeIfSaved();
+  return true;
+}
+
+/** "Stay": the window stays, and what isn't saved goes on being tried. */
+export function stayHere(): void {
+  useApp.setState({ notSaved: null });
+}
+
+/** "Close": without the last change. */
+export function closeUnsaved(): void {
+  const { notSaved } = useApp.getState();
+  if (notSaved) useApp.setState({ notSaved: { ...notSaved, since: Number.NEGATIVE_INFINITY } });
+  void closeAnyway().catch((err) => console.error(err));
+}
+
+/** It could be saved after all while they were asked: the window closes, as they wanted. */
+function closeIfSaved(): void {
+  if (useApp.getState().notSaved && !changes.waits()) closeUnsaved();
+}
 
 if (keptOnPC) {
   // Closing the app: it waits for the last change (window.rs).
   window.__recherishClosing = async () => {
+    const { notSaved } = useApp.getState();
+    // Asked once: they have seen it, and pressed "Close" or the X again.
+    const anyway = notSaved !== null && performance.now() - notSaved.since > ONE_PRESS_MS;
     // What they made comes first: the window waits only so long.
-    await stopAdding();
-    flushAll();
-    await saved();
+    const everything = stopAdding().then(() => saveAll(LEAVING_MS));
+    const inTime = await Promise.race([
+      everything,
+      new Promise<false>((late) => setTimeout(late, LEAVING_MS, false)),
+    ]);
+    if (!inTime && !anyway && (await asksFirst())) {
+      void everything.then(closeIfSaved);
+      return;
+    }
     await stopSaving();
     await allSaved();
   };

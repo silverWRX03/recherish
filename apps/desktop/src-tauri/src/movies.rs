@@ -9,14 +9,16 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::fs;
+use std::ffi::OsString;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
 
-use boxes::{BoxId, Library};
-use recherish_ffmpeg::{Failed, Ffmpeg};
+use boxes::{BoxId, Library, patiently};
+use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Receiver, Sender, channel};
 use tauri::{AppHandle, Manager, State};
@@ -35,6 +37,9 @@ struct Part {
 
 /// How much longer a copy is than its part, so that its end never shows.
 const TAIL_MS: u32 = 500;
+
+/// Longer than it takes to make a still last as long as a part, even on a slow laptop.
+const STILL_WORK: Duration = Duration::from_secs(5 * 60);
 
 impl Part {
     /// The movie's name in the box, without its ending.
@@ -109,6 +114,15 @@ enum Asked {
     Later(Receiver<Plays>),
 }
 
+/// What whoever puts a part in a keepsake has to say while it is made.
+pub struct Giver<'a> {
+    /// An error if it can't be done, whatever the movie is like: the drive is full, or the movie is gone.
+    pub well: &'a dyn Fn() -> Answer<()>,
+    /// The movie's still, made again if need be.
+    pub still: &'a dyn Fn() -> Answer<PathBuf>,
+    pub stopped: &'a dyn Fn() -> bool,
+}
+
 impl Movies {
     pub fn new(ffmpeg: Option<Ffmpeg>) -> Self {
         let line = ffmpeg.clone().map(|f| Line::start(Box::new(f)));
@@ -122,7 +136,7 @@ impl Movies {
         id: BoxId,
         shown: &Shown,
         to: &Path,
-        stopped: &dyn Fn() -> bool,
+        giver: &Giver,
     ) -> Answer<()> {
         let part = part(library, id, shown)?;
         if part.copy().exists() {
@@ -132,10 +146,7 @@ impl Movies {
         let Some(ffmpeg) = &self.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can cut a movie"));
         };
-        cut(ffmpeg, &part, to, stopped).map_err(|why| Why {
-            kind: "failed",
-            more: format!("{}: {why:?}", shown.name),
-        })
+        give_part(ffmpeg, &part, to, giver)
     }
 
     /// Lets go of every movie of a box, before the box is thrown away.
@@ -319,12 +330,109 @@ fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> R
     let seconds = |ms: u32| f64::from(ms) / 1000.0;
     let shown = seconds(part.from)..seconds(part.to.saturating_add(TAIL_MS));
     ffmpeg.copy(&movie, Some(&shown), to, stopped)?;
-    let made = ffmpeg.record(to, stopped)?;
+    plays(ffmpeg, to, stopped)
+}
+
+fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+    let made = ffmpeg.record(made, stopped)?;
     if made.plays_as_it_is() && made.duration_sec.is_some() {
         Ok(())
     } else {
         Err(Failed::Refused("its copy doesn't play either".to_owned()))
     }
+}
+
+/// Puts the part in `to`. A few movies have no picture left where their part begins: a song sent as a
+/// movie with one picture, a download that broke off. Such a one goes along as its still, for as long as
+/// its part lasts and with its sound: one odd movie must never cost a family the whole keepsake.
+fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<()> {
+    let failed = |why: &Failed| Why {
+        kind: "failed",
+        more: format!("{}: {why:?}", part.original.display()),
+    };
+    // Why nothing came of it, if that may be the movie's own doing.
+    let tried = |done: Result<(), Failed>| -> Answer<Option<Failed>> {
+        match done {
+            Ok(()) => Ok(None),
+            Err(why @ (Failed::Stopped | Failed::NotStarted(_))) => Err(failed(&why)),
+            Err(why) => {
+                // Asked while what there is of it still takes its room.
+                (giver.well)()?;
+                patiently(|| File::open(&part.original))?;
+                let _ = fs::remove_file(to);
+                Ok(Some(why))
+            }
+        }
+    };
+    let mut odd = tried(cut(ffmpeg, part, to, giver.stopped))?;
+    if let Some(Failed::Refused(_)) = odd {
+        // Something else may have been in its way just then.
+        odd = tried(cut(ffmpeg, part, to, giver.stopped))?;
+    }
+    let Some(mut why) = odd else {
+        return Ok(());
+    };
+    eprintln!(
+        "{} goes along as its still: {why:?}",
+        part.original.display()
+    );
+    let still = (giver.still)()?;
+    let record = ffmpeg.record(&part.original, giver.stopped);
+    let sound = record.ok().and_then(|r| Some((r.sound?.track, r.kind)));
+    for sound in sound.as_ref().map(Some).into_iter().chain([None]) {
+        let made = stand_still(ffmpeg, part, &still, sound, to, giver.stopped);
+        match tried(made)? {
+            None => return Ok(()),
+            Some(because) => why = because,
+        }
+    }
+    Err(failed(&why))
+}
+
+/// A movie like any other copy, that shows nothing but the still for as long as the part lasts. `sound` is
+/// the movie's track to be heard with it, and what kind of file the movie is.
+fn stand_still(
+    ffmpeg: &Ffmpeg,
+    part: &Part,
+    still: &Path,
+    sound: Option<&(u32, String)>,
+    to: &Path,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), Failed> {
+    let from = f64::from(part.from) / 1000.0;
+    let lasts = f64::from(part.to.saturating_add(TAIL_MS).saturating_sub(part.from)) / 1000.0;
+    // Or a "%" in the name of a folder would be taken for a row of pictures.
+    let mut how: Vec<OsString> =
+        words("-f image2 -pattern_type none -loop 1 -framerate 30 -i").collect();
+    how.push(file(still));
+    if let Some((track, kind)) = sound {
+        // A disc starts its clock again at every recording: the moment is only found from the beginning.
+        let (skip, cut) = if kind == "mpeg" {
+            (
+                String::new(),
+                format!("atrim=start={from:.3},asetpts=PTS-{from:.3}/TB,"),
+            )
+        } else {
+            (format!("-ss {from:.3} -t {lasts:.3} "), String::new())
+        };
+        how.extend(words(&format!("{skip}-i")));
+        how.push(file(&part.original));
+        // Where it ends before the part does, it is quiet.
+        how.extend(words(&format!(
+            "-map 1:{track} -af {cut}aresample=async=1:min_hard_comp=0.04:first_pts=0,apad \
+             -c:a aac -aac_coder twoloop -b:a 160k -ac 2 -ar 48000"
+        )));
+    }
+    how.extend(words(&format!(
+        "-map 0:v -vf scale=w='max(2,trunc(iw/2+0.5)*2)':h='max(2,trunc(ih/2+0.5)*2)':\
+         flags=bicubic+accurate_rnd:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,\
+         setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv \
+         -c:v libx264 -preset veryfast -crf 20 -profile:v high -g 15 -t {lasts:.3} \
+         -map_metadata -1 -map_chapters -1 -f mp4"
+    )));
+    how.push(file(to));
+    ffmpeg.run(how, STILL_WORK, stopped)?;
+    plays(ffmpeg, to, stopped)
 }
 
 /// Another look plays more or less of each movie: the copies made for the last one go.
@@ -344,7 +452,7 @@ fn clear_others(part: &Part) {
 /// A movie in the open box, and the part of it that plays, in thousandths of a second.
 #[derive(Debug, Deserialize)]
 pub struct Shown {
-    name: String,
+    pub name: String,
     from: u32,
     to: u32,
 }
@@ -430,9 +538,11 @@ pub fn movies_soon(
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::Instant;
 
     use super::*;
+    use crate::pressing::{OnFilm, exact};
 
     /// Makes nothing, and notes what it was asked for. Each takes until it is let go.
     #[derive(Default)]
@@ -583,5 +693,189 @@ mod tests {
         maker.has_begun(&["1", "2", "4"]);
         let state = line.lock();
         assert!(state.doing.iter().all(|(p, _)| p.id() == "4"));
+    }
+
+    // ---- Parts that can't be cut out ----------------------------------------------------------------
+
+    const PATIENCE: Duration = Duration::from_secs(60);
+
+    fn ours() -> Option<Ffmpeg> {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ffmpeg/built");
+        let ours = Ffmpeg::in_folder(&folder);
+        assert!(ours.is_some() || std::env::var_os("CI").is_none());
+        ours
+    }
+
+    fn go(ffmpeg: &Ffmpeg, how: &str, last: OsString) -> Vec<u8> {
+        let how = words(how).chain([last]);
+        ffmpeg.run(how, PATIENCE, &|| false).unwrap()
+    }
+
+    /// A made-up box with one movie in it, whose still is red.
+    struct Home {
+        ffmpeg: Ffmpeg,
+        part: Part,
+        still: PathBuf,
+        to: PathBuf,
+        _temp: tempfile::TempDir,
+    }
+
+    impl Home {
+        /// None: there is no FFmpeg here. The movie's pictures and its sound last so many seconds.
+        fn with(name: &str, pictures: f64, sound: f64) -> Option<Self> {
+            let ffmpeg = ours()?;
+            let temp = tempfile::tempdir().unwrap();
+            // FFmpeg would take such a name for a row of pictures.
+            let cache = temp.path().join("100%03d");
+            fs::create_dir(&cache).unwrap();
+            let part = Part {
+                original: temp.path().join(name),
+                cache,
+                from: 1000,
+                to: 3000,
+            };
+            let kind = if Path::new(name).extension() == Some("mpg".as_ref()) {
+                "-c:v mpeg2video -c:a mp2 -f vob"
+            } else {
+                "-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart"
+            };
+            let made = format!(
+                "-f lavfi -i testsrc2=size=320x180:rate=30:duration={pictures} \
+                 -f lavfi -i sine=duration={sound}:r=48000 {kind}"
+            );
+            go(&ffmpeg, &made, file(&part.original));
+            let still = temp.path().join("still.jpg");
+            let red = "-f lavfi -i color=red:size=321x181 -frames:v 1 -pix_fmt yuvj444p -update 1";
+            go(&ffmpeg, red, file(&still));
+            let to = part.cache.join("odd-1280.jpg");
+            fs::rename(&still, &to).unwrap();
+            Some(Self {
+                ffmpeg,
+                still: to,
+                to: temp.path().join("a1.mp4"),
+                part,
+                _temp: temp,
+            })
+        }
+
+        fn give(&self) -> Answer<()> {
+            self.give_if(&|| Ok(()), &|| false)
+        }
+
+        fn give_if(&self, well: &dyn Fn() -> Answer<()>, stopped: &dyn Fn() -> bool) -> Answer<()> {
+            let still = || Ok(self.still.clone());
+            let giver = Giver {
+                well,
+                still: &still,
+                stopped,
+            };
+            give_part(&self.ffmpeg, &self.part, &self.to, &giver)
+        }
+
+        /// It lasts as long as the part and shows the still from its beginning to its end, and so do its
+        /// exact pictures for the TV video. Gives how loud it gets.
+        fn stands_still(&self) -> u16 {
+            let record = self.ffmpeg.record(&self.to, &|| false).unwrap();
+            assert!(record.plays_as_it_is(), "{record:?}");
+            assert!(
+                (record.duration_sec.unwrap() - 2.5).abs() < 0.05,
+                "{record:?}"
+            );
+            let picture = record.picture.unwrap();
+            assert_eq!((picture.width, picture.height), (322, 182));
+
+            let on_film = OnFilm {
+                pictures: 62,
+                ..OnFilm::default()
+            };
+            let film = self.to.with_file_name("film.mp4");
+            let how = exact(&on_film, &self.to, &film);
+            self.ffmpeg.run(how, PATIENCE, &|| false).unwrap();
+            for (movie, pictures) in [(&self.to, 75), (&film, 62)] {
+                let dots = self.said(movie, "-map 0:v -vf scale=1:1 -pix_fmt rgb24 -f rawvideo");
+                assert_eq!(dots.len(), pictures * 3);
+                for dot in dots.as_chunks::<3>().0 {
+                    assert!(dot[0] > 240 && dot[1] < 15 && dot[2] < 15, "{dot:?}");
+                }
+            }
+            let heard = self.said(&self.to, "-map 0:a -ac 1 -f s16le");
+            let loud = heard.as_chunks::<2>().0.iter();
+            loud.map(|b| i16::from_le_bytes(*b).unsigned_abs())
+                .max()
+                .unwrap()
+        }
+
+        fn said(&self, movie: &Path, how: &str) -> Vec<u8> {
+            let how = words("-i").chain([file(movie)]).chain(words(how));
+            let how = how.chain(["pipe:1".into()]);
+            self.ffmpeg.run(how, PATIENCE, &|| false).unwrap()
+        }
+    }
+
+    #[test]
+    fn a_movie_whose_picture_ends_early_goes_along_as_its_still_with_its_sound() {
+        // A song with one picture, and movies that lost their pictures after a moment, one from a disc.
+        for (name, pictures, sound) in [
+            ("a.mp4", 0.03, 5.0),
+            ("a.mp4", 0.7, 5.0),
+            ("a.mpg", 0.7, 5.0),
+        ] {
+            let Some(home) = Home::with(name, pictures, sound) else {
+                return;
+            };
+            let cut = cut(&home.ffmpeg, &home.part, &home.to, &|| false);
+            assert!(matches!(cut, Err(Failed::Refused(_))), "{cut:?}");
+            home.give().unwrap();
+            assert!(home.stands_still() > 2000);
+        }
+    }
+
+    #[test]
+    fn a_download_that_broke_off_goes_along_as_its_still() {
+        let Some(home) = Home::with("a.mp4", 20.0, 20.0) else {
+            return;
+        };
+        let movie = &home.part.original;
+        let whole = fs::metadata(movie).unwrap().len();
+        let file = File::options().write(true).open(movie).unwrap();
+        file.set_len(whole / 25).unwrap();
+        drop(file);
+        assert!(cut(&home.ffmpeg, &home.part, &home.to, &|| false).is_err());
+        home.give().unwrap();
+        // Nothing of the part's sound came down either.
+        assert!(home.stands_still() < 100);
+    }
+
+    #[test]
+    fn a_movie_that_is_well_is_cut() {
+        let Some(home) = Home::with("a.mp4", 3.0, 3.0) else {
+            return;
+        };
+        home.give().unwrap();
+        let first = home.said(
+            &home.to,
+            "-map 0:v -frames:v 1 -vf scale=1:1 -pix_fmt rgb24 -f rawvideo",
+        );
+        assert!(first[1] > 40, "{first:?}");
+    }
+
+    #[test]
+    fn what_is_not_the_movies_fault_is_told() {
+        let Some(home) = Home::with("a.mp4", 0.03, 5.0) else {
+            return;
+        };
+        let full = || Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into());
+        assert_eq!(home.give_if(&full, &|| false).unwrap_err().kind, "no room");
+        let gone = || Err(boxes::Error::NoSuchFile.into());
+        assert_eq!(home.give_if(&gone, &|| false).unwrap_err().kind, "gone");
+        assert!(home.give_if(&|| Ok(()), &|| true).is_err());
+
+        // Another program has it all to itself. It may be let go of before they try again.
+        let _ = fs::remove_file(&home.to);
+        let mut only_one = File::options();
+        let held = only_one.read(true).share_mode(0).open(&home.part.original);
+        assert_eq!(home.give().unwrap_err().kind, "failed");
+        drop(held);
+        home.give().unwrap();
     }
 }

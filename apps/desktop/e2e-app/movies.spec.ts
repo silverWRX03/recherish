@@ -112,6 +112,28 @@ test('tapes, camcorders and discs are added with a still, and play', async ({ pc
   expect(files(cache).filter((f) => f.endsWith('.part'))).toEqual([]);
 });
 
+test('a movie that never says how long it is is added, and plays', async ({ pc }) => {
+  const page = await pc.open();
+  await emptyBox(page, 'Emma');
+  // As a program leaves it that is ended while it records; and a download that was cut off.
+  const x264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
+  const going = film('going.mkv', 12, 'size=640x480:rate=30', `${x264} -live 1 -f matroska`);
+  const { buffer, ...torn } = oldPC();
+  const half = { ...torn, buffer: buffer.subarray(0, buffer.length / 2) };
+  await pc.drops(page, pc.puts('Downloads', [going, half]));
+  await expect(prints(page)).toHaveCount(2, { timeout: 90_000 });
+  await added(page);
+  await expect(page.locator('.gentle')).toBeHidden();
+  const { assets } = read(join(pc.home, 'Recherish', 'Emma'));
+  const long = (name: string) => assets.find((a) => a.originalName === name)?.durationSec;
+  expect(long('going.mkv')).toBeCloseTo(12, 0);
+  expect(long('Christmas.wmv')).toBeGreaterThan(4);
+  expect(long('Christmas.wmv')).toBeLessThan(8);
+  for (const nth of [0, 1]) {
+    expect((await playsOnTheTable(page, nth))?.size).toEqual([640, 480]);
+  }
+});
+
 test('Watch waits for an old movie’s copy, and plays it in step', async ({ pc }) => {
   let page = await pc.open();
   await emptyBox(page, 'Emma');

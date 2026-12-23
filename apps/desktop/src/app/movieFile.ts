@@ -11,6 +11,7 @@
  *       mdia / hdlr         which kind of track
  *       mdia / minf / stbl / stsd   how it is coded: avc1 is H.264, hvc1 is HEVC, mp4a is AAC
  */
+import { isAhead, isWhereClocksBegin } from './dates.ts';
 
 /** Reads part of the file. A `File` or `Blob` does this without loading the rest. */
 export type ReadAt = (start: number, end: number) => Promise<Uint8Array>;
@@ -150,8 +151,10 @@ function filmedAt(secondsSince1904: number, now = Date.now()): Date | undefined 
   const ms = (secondsSince1904 - MAC_EPOCH) * 1000;
   const date = new Date(ms);
   if (Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1980) return undefined;
-  if (ms > now + 86_400_000) return undefined;
-  return date;
+  // A clock never set may begin its first day here, or in Greenwich.
+  const here = isWhereClocksBegin(date.getFullYear(), date.getMonth(), date.getDate());
+  const there = isWhereClocksBegin(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  return here || there || isAhead(date, now) ? undefined : date;
 }
 
 /** H.264 pictures: what every browser, and the keepsake folder, can play. */

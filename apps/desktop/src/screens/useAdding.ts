@@ -10,6 +10,7 @@ import { type Importing, type ImportResult, importFiles, type Question } from '.
 import type { MediaCache } from '../app/media.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp, whileAdding } from '../app/store.ts';
+import { whatToSay } from '../app/whatToSay.ts';
 
 type Run = (box: Project, known: ReadonlySet<string>, how: Importing) => Promise<ImportResult>;
 
@@ -152,27 +153,4 @@ export function useAdding(
     ),
     stop: useCallback(() => going.current?.abort(), []),
   };
-}
-
-/** One gentle line, or none when everything went as it should. */
-function whatToSay(r: ImportResult): string | null {
-  const trouble = whatWentWrong(r);
-  if (!r.came.some((c) => c.asset.look?.screenshot)) return trouble;
-  const where = 'Screenshots are in Left out.';
-  return trouble ? `${trouble} ${where}` : where;
-}
-
-function whatWentWrong(r: ImportResult): string | null {
-  if (r.ended === 'a box') return 'That’s a box. Go to Boxes and drop it there.';
-  if (r.ended === 'no room') return 'Not enough room on this PC for these.';
-  if (r.ended === 'diskFull') return 'This PC is full. Some of them didn’t fit.';
-  if (r.ended === 'cantWrite') return 'Some of them couldn’t be saved. Try again?';
-  if (r.ended === 'stopped') return null;
-  if (r.closedZips) return 'A download couldn’t be opened. Download it again?';
-  if (r.notYet && r.moviesNotYet) return 'Some photos and movies couldn’t be opened.';
-  if (r.notYet) return 'Some photos couldn’t be opened yet.';
-  if (r.moviesNotYet) return 'Some movies couldn’t be opened.';
-  if (r.closedFolders) return 'Windows wouldn’t open some of the folders.';
-  if (r.came.length) return null;
-  return r.duplicates ? 'These are already in the box.' : 'There are no photos in there.';
 }

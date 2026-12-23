@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri::{
@@ -213,6 +213,9 @@ fn unlisted(window: &WebviewWindow) -> tauri::Result<()> {
 /// How long the page gets for its last save. A box of 2,000 prints takes a fifth of a second.
 const PATIENCE: Duration = Duration::from_secs(5);
 static CLOSING: AtomicBool = AtomicBool::new(false);
+/// Goes up with every closing, and when the window comes back. A closing that has waited long enough then
+/// sees whether it is still the one that counts.
+static CLOSINGS: AtomicU32 = AtomicU32::new(0);
 
 /// When the page was asked whether to close, until it says something.
 static ASKED: Mutex<Option<Instant>> = Mutex::new(None);
@@ -280,10 +283,14 @@ fn ask_first(page: &WebviewWindow) -> bool {
     }
     // Closed from the taskbar it may be put away, and nobody would see what it asks.
     if !out_of_sight() && page.is_minimized().unwrap_or(false) {
-        let _ = page.unminimize();
-        let _ = page.set_focus();
+        in_front(page);
     }
     true
+}
+
+fn in_front(page: &WebviewWindow) {
+    let _ = page.unminimize();
+    let _ = page.set_focus();
 }
 
 /// Closes the window at once to look at, and for real when the last change is on the disk. False when the
@@ -296,12 +303,30 @@ fn close_now(page: &WebviewWindow) -> bool {
         return false;
     }
     let _ = page.hide();
+    let this = CLOSINGS.fetch_add(1, Ordering::Relaxed) + 1;
     let page = page.clone();
     std::thread::spawn(move || {
         std::thread::sleep(PATIENCE);
-        let _ = page.destroy();
+        if CLOSINGS.load(Ordering::Relaxed) == this {
+            let _ = page.destroy();
+        }
     });
     true
+}
+
+/// The page couldn't save the last change, and has to ask. The window is back when this is answered, and the
+/// closing that was going on is over.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
+pub fn stay_open(window: WebviewWindow) -> tauri::Result<()> {
+    CLOSINGS.fetch_add(1, Ordering::Relaxed);
+    CLOSING.store(false, Ordering::Relaxed);
+    if out_of_sight() {
+        return show_out_of_sight(&window, None);
+    }
+    window.show()?;
+    in_front(&window);
+    Ok(())
 }
 
 /// The page has asked about the video that isn't finished, and they want to close all the same.

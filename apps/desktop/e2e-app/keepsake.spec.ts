@@ -4,7 +4,7 @@
  * the family didn't choose to say.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page } from '@playwright/test';
@@ -59,6 +59,10 @@ async function saves(page: Page) {
   await share(page).click();
   await page.getByRole('button', { name: /^Keepsake folder/ }).click();
 }
+
+/** As it is written: "couldn’t be saved." isn't it. */
+const isSaved = (page: Page) =>
+  expect(page.locator('.saving')).toContainText('Saved.', { timeout: 60_000 });
 
 /** A stick with nothing on it. */
 function stickIn(pc: HomePC): string {
@@ -143,7 +147,7 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
 
   pc.picks(stick);
   await saves(app);
-  await expect(app.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+  await isSaved(app);
   await app.screenshot({ path: info.outputPath('saved.png') });
   const folder = join(stick, 'For Emma');
   expect(await shown(app)).toBe(folder);
@@ -241,13 +245,59 @@ test('a photo gone from the box goes along as the table still shows it', async (
   app = await pc.open();
   await app.getByRole('button', { name: /For Emma/ }).click();
   await saves(app);
-  await expect(app.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+  await isSaved(app);
   await button(app, 'Done').click();
   await expect(app.locator('.saving')).toHaveCount(0);
   const media = join(stick, 'For Emma', 'media');
   expect(files(media)).toHaveLength(4);
   const size = (name = '') => statSync(join(media, name.replace('.png', '.jpg'))).size;
   expect(size(kept)).toBeGreaterThan(size(lost) * 1.5);
+});
+
+test('a movie that is all but a song goes along as its still', async ({ pc }) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  // A moment of picture, and then only sound.
+  const how = '-vf trim=end=0.7 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
+  const song = film('VID_20160704_150000.mp4', 20, 'size=640x360:rate=30', how);
+  await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(4), song]));
+  await expect(prints(app)).toHaveCount(5, { timeout: 60_000 });
+  await added(app);
+  const { project } = theBox(pc);
+  const stick = stickIn(pc);
+  await saves(app);
+  await isSaved(app);
+  await pc.close();
+
+  const folder = join(stick, 'For Emma');
+  const names = files(folder, 'media');
+  expect(names).toHaveLength(4 + 2);
+  expect(names).toContain(`${project.assets.find((a) => a.type === 'video')?.id}.mp4`);
+  // It plays as any other movie does: as long as its part, and heard.
+  const { movies } = inside(readFileSync(join(folder, 'For Emma.html'), 'utf8')).played.timeline;
+  expect(movies).toHaveLength(1);
+  await playedByAGuest(join(folder, 'For Emma.html'), names, movies);
+});
+
+test('a program that reads the files as they come only makes it wait', async ({ pc }) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(8)));
+  await expect(prints(app)).toHaveCount(8, { timeout: 60_000 });
+  await added(app);
+  const stick = stickIn(pc);
+  await saves(app);
+  // As one that keeps the Desktop online does. Windows won't give a folder its name meanwhile.
+  const saving = join(stick, 'For Emma (saving)');
+  await expect.poll(() => files(saving), { intervals: [10] }).toContain('For Emma.html');
+  const read = openSync(join(saving, 'For Emma.html'), 'r');
+  await app.waitForTimeout(3000);
+  await expect(app.locator('.saving')).toContainText('Saving the keepsake…');
+  expect(files(stick)).toEqual(['For Emma (saving)']);
+  closeSync(read);
+  await isSaved(app);
+  expect(files(stick)).toEqual(['For Emma']);
+  expect(files(stick, 'For Emma', 'media')).toHaveLength(8);
 });
 
 /** Opens the folder as someone it was given to would, in a browser and with no app. */

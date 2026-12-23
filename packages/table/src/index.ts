@@ -26,6 +26,7 @@ export {
   effectiveZoom,
   type Hand,
   type HandTool,
+  once,
   screenToWorld,
   Table,
   type TableMode,
