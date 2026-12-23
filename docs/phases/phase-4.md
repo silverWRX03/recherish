@@ -117,6 +117,27 @@ In build order. Each is one pull request, and the app is whole after each one.
 - The PC doesn't go to sleep meanwhile. The screen may. FFmpeg already runs behind everything else.
 - Room on the disk is checked before starting: about twice the size of the video.
 
+*Built 2026-12-22.*
+
+- **The time**: 240 photos over 18 years said "About 6 minutes" when 6.3 were left, and took 6 min 52 s in all
+  (`docs/measurements/tv-video.md`).
+- **Stop keeps what there is, too.** Press "TV video" again and it goes on from there. "No thanks", or a finished
+  video, lets it go.
+- **It is gone on with only for the very same story**, made by the very same Recherish. The box's story gets a
+  fingerprint: a note, a photo turned or left out, another look or another date make it another story. When it was last
+  saved, and what the app found out about a photo by itself, don't. A story that has changed isn't asked about.
+- **What there is of it lies in the app's own cache**, never beside the family's files. The place that was chosen sees
+  the video only when it is whole; it is copied there under another name first, and half a copy left by a power cut is
+  cleared away the next time.
+- The pieces hold only pictures. The sound is made once, for all of it, when they are joined, so there is no seam in it.
+- **Asked once:** pressing the X a second time while "The video isn't finished." is up closes the app.
+- **While the PC sleeps or is locked, no patience runs out.** After a sleep the piece being made is begun again in a new
+  window, as the graphics card may have lost what it held. If drawing stops while the PC is locked, it waits and tries again.
+- Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full
+  for the video." is said about the PC itself, "There isn't enough room there." about the place that was chosen.
+- **Not known yet:** a real night's sleep, a locked PC, a flat battery and a Windows update were only imitated in the
+  tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when it is opened.
+
 ### 4d Onto the stick
 
 *You'd see:* "On the stick" as the first choice when one is in, and at the end "Safe to unplug."
@@ -147,6 +168,7 @@ made as one piece, and as three joined. Joined the plain way, the first piece sl
 on one moment. With every piece's clock starting from the same later moment (`-output_ts_offset 10`, and 10 plus where
 it begins for the rest), written as `mpegts` and joined with `concat:`, all 270 pictures come out evenly spaced and as
 good as in one piece. *Not known:* whether a TV minds a seam. The 20-second try finds out.
+*Built so in 4c.* A test joins pieces of 30, 39 and 1 pictures and finds every picture in its place, and the sound too.
 
 **2. A window nobody sees.** Edge stops drawing a window that is hidden, so ours stands beyond the edge of every
 screen, as in the tests. It needs settings of its own (the older way of drawing), and Edge allows those only with a data

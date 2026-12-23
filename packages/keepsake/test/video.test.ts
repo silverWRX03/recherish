@@ -1,9 +1,10 @@
+import { buildStory } from '@recherish/autobuilder';
 import type { MovieWindow } from '@recherish/engine';
-import { createProject } from '@recherish/schema';
+import { createProject, type Project, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { play } from '../src/keepsake.ts';
-import { onFilm, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
+import { fingerprintOf, onFilm, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
 
 const movie = (more: Partial<MovieWindow>): MovieWindow => ({
   nodeId: 'n',
@@ -60,5 +61,96 @@ describe('the TV video', () => {
     expect(first).toBe(0);
     expect(pictures / PICTURES_A_SECOND).toBeGreaterThanOrEqual(duration);
     expect((pictures - 1) / PICTURES_A_SECOND).toBeLessThan(duration);
+  });
+});
+
+describe('the same story', () => {
+  /** A box with three photos in it, the first with a note on its back. */
+  function box(): Project {
+    const project = createProject({
+      projectId: '0b8f4c2e-1d3a-4e5f-9a6b-7c8d9e0f1a2b',
+      seed: 7,
+      subjects: ['Emma'],
+      occasion: 'graduation',
+      now: '2026-12-22T09:00:00.000Z',
+    });
+    const groupId = project.groups[0]?.id ?? 'root';
+    for (const id of ['a', 'b', 'c']) {
+      project.assets.push({
+        id,
+        type: 'image',
+        path: `media/originals/${id}.jpg`,
+        width: 1600,
+        height: 1200,
+        capturedAt: `201${id.charCodeAt(0) - 96}-06-01T12:00:00.000Z`,
+        dateSource: 'exif',
+      });
+      project.nodes.push({
+        id: `n-${id}`,
+        kind: 'photo',
+        assetId: id,
+        groupId,
+        transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 },
+        quarterTurns: 0,
+        ...(id === 'a' ? { back: { note: 'Her first day', inStory: true } } : {}),
+      });
+    }
+    return buildStory(project);
+  }
+  const of = (project: Project, look = 'celebration') =>
+    fingerprintOf(toVideo(layoutKeepsake(project, themeFor(look))));
+  const changed = (change: (project: Project) => void) => {
+    const project = structuredClone(box());
+    change(project);
+    return of(project);
+  };
+
+  it('is known again when the box is read back from the disk', async () => {
+    const was = await of(box());
+    expect(was).toMatch(/^[0-9a-f]{64}$/);
+    const backwards = (what: unknown): unknown =>
+      Array.isArray(what)
+        ? what.map(backwards)
+        : what && typeof what === 'object'
+          ? Object.fromEntries(
+              Object.entries(what)
+                .reverse()
+                .map(([k, v]) => [k, backwards(v)]),
+            )
+          : what;
+    const saved = box();
+    saved.meta.updatedAt = '2027-01-01T10:00:00.000Z';
+    const read = parseProject(JSON.parse(JSON.stringify(backwards(saved))));
+    if (!read.ok) throw new Error(read.problems.join());
+    expect(await of(read.project)).toBe(was);
+  });
+
+  it('stays the same whatever is found out about a photo later', async () => {
+    const video = toVideo(layoutKeepsake(box(), themeFor('celebration')));
+    const was = await fingerprintOf(video);
+    const { project } = video.keepsake.keepsake;
+    project.partyMode.idleReturnSeconds += 30;
+    for (const asset of project.assets) Object.assign(asset, { look: { sharp: 400 }, bundle: 3 });
+    expect(await fingerprintOf(video)).toBe(was);
+  });
+
+  it('is another one once anything in it is changed', async () => {
+    const all = await Promise.all([
+      of(box()),
+      of(box(), 'remembrance'),
+      changed((p) => {
+        const back = p.nodes.find((n) => n.id === 'n-a')?.back;
+        if (back) back.note = 'Her very first day';
+      }),
+      changed((p) => {
+        const node = p.nodes.find((n) => n.id === 'n-b');
+        if (node) node.quarterTurns = 1;
+      }),
+      changed((p) => {
+        const asset = p.assets.find((a) => a.id === 'c');
+        if (asset) asset.path = 'media/originals/d.jpg';
+      }),
+    ]);
+    expect(new Set(all).size).toBe(all.length);
   });
 });

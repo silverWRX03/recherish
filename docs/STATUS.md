@@ -51,13 +51,14 @@ still to come, and can happen in the app.
 | 1c.13 Suits by the rules of the sport: the suit goes with the figure (Decided #28) | `main`, PR #13 (merge `a1a8360`) | Merged 2026-12-22; CI passed |
 | Phase 2 but for iPhone photos: Recherish as a Windows app. 2.0 the window, 2.1 boxes are folders, 2.2 our own FFmpeg, 2.3 adding from the PC, 2.5 every home movie, 2.6 the keepsake folder's movies, 2.7 zips, 2.8 measuring, 2.9 a clear picture, 2.10 big boxes and polish; and the TV test's videos (Phase 0) | `main`, PR #14 to #25 (merge `30fb428`) | Merged 2026-12-22; CI passed |
 | Phase 2.5: the story it finds by itself, and the party. 2.5a a name of your own on a part, 2.5b parts that fit every life, 2.5c looking at each photo, 2.5d stacks, 2.5e choosing what is shown, 2.5f sorting "Not sure when", 2.5g "When was this?", 2.5h "Keep playing" (Decided #30 and #31) | `main`, PR #26 to #33 (merge `0039a35`) | Merged 2026-12-22; CI passed on each. Locally: 1,026 unit tests pass, and 2,000 made-up photos were ready to watch in 53 seconds |
+| The Phase 4 plan, and 4a: Save & Share, and the keepsake folder (Decided #32) | `main`, PR #35 and #36 | Merged 2026-12-22; CI passed |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a, Save & Share and the
-  keepsake folder, and 4b, the TV video, are built and in review. Still to come: 4c, how long it takes and carrying on
-  after a break; 4d, onto a stick; 4e, for the whole evening.
+- Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a is merged. 4b, the TV
+  video (PR #37), and 4c, leaving it alone, are built and in review. Still to come: 4d, onto a stick, which waits for the
+  TV test; 4e, for the whole evening.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
@@ -85,7 +86,7 @@ still to come, and can happen in the app.
 ## The plan, in order
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
-   ([`phase-4.md`](phases/phase-4.md)); 4a and 4b are built, and 4c, leaving it alone, comes next.
+   ([`phase-4.md`](phases/phase-4.md)); 4a to 4c are built, and 4d, onto a stick, waits for the TV test.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
@@ -116,6 +117,10 @@ still to come, and can happen in the app.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
 - The TV video's speed (2.8 and 4b) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
   plain laptop when there is one; Phase 4's plan no longer waits for it.
+- What there is of a TV video that isn't finished (up to a few hundred MB) stays in the app's cache until its box is
+  opened again or thrown away. Nothing clears it for a box nobody ever opens again.
+- Sleep and a locked PC are only imitated in the tests of the TV video. Try both by hand: lock the PC while one is made,
+  and close a laptop's lid.
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
   warning; splitting it can wait.
 

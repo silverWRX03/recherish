@@ -110,6 +110,7 @@ usable meanwhile. Early spike 2 (O11) gives the real speed.
 take 20 to 25. An ordinary laptop is still to be measured (`docs/measurements/tv-video.md`).
 *Decided 2026-12-22 (#32), as proposed in phase-4.md:* timed on a few pictures from all over the story first, said in words, and made in pieces of about a minute, so
 that a break costs one piece at most.
+*Built 2026-12-22 (4c).* 240 photos said "About 6 minutes" when 6.3 were left; a busy PC or a short rest is rougher. A video is gone on with only for the very same story.
 
 **T9. Try the TV first.** Save & Share can put a 20-second sample on the stick, so a family can check their
 TV days before the party instead of in front of the guests.

@@ -133,6 +133,24 @@ the same picture to the last dot.
 **A home movie's pictures and sound.** A test movie with a color for each picture and a beep at each second: every
 picture is the right one in both ways, and each beep begins within 12 ms of its place, as loud as in the movie.
 
+## How long it takes, said before (milestone 4c, 2026-12-22)
+
+Pictures are timed at up to 24 places all over the story, the ends first, for about eight seconds. What the timing
+misses was measured on two whole stories: 4 ms a picture for handing it over, and never less than 33 ms with FFmpeg
+working beside the window. After that the last minute or so of real work puts it right. The finished app, with nothing
+else running, and other stories than the two those numbers came from:
+
+| Story | First said | Really left then |
+|---|---|---|
+| 240 photos over 18 years, three movies (6 min 52 s from pressing to "Saved") | "About 6 minutes", after 34 s | 6.3 min |
+| 90 photos, three movies | "About 4 minutes" after 19 s, "About 3" two seconds later | about 3.7 min |
+| The same one, stopped after two pieces and gone on with | "About a minute", after 10 s | 1.5 min |
+
+- The 3.7 minutes are put together from the two halves of a video that was stopped in between.
+- **On a busy PC it is rougher.** With every core kept busy by other work, the first answer for the last part of a story
+  (66 seconds of making) was 35% too low, and later ones between 16% too low and 36% too high.
+- Joining the pieces isn't counted. With 240 photos "Less than a minute" was up for 53 seconds, the joining included.
+
 ## Not known yet
 
 - **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
@@ -147,7 +165,8 @@ picture is the right one in both ways, and each beep begins within 12 ms of its 
   pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
   window that draws kept under 1.2 GB from beginning to end. The sound: above.
 - **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
-  goes on. Not tried: with the PC locked.
+  goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
+  after a sleep; both were only imitated.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
 
 Where the facts about `drawElementImage` come from: Chrome's

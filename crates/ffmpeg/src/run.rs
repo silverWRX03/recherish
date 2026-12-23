@@ -14,6 +14,7 @@ use crate::job;
 
 /// How often it is asked whether it is done, and whoever wants it whether they still do.
 const LOOK_AGAIN: Duration = Duration::from_millis(15);
+const A_MOMENT: Duration = Duration::from_secs(1);
 /// As much of its complaints as is worth keeping.
 const COMPLAINTS: usize = 4096;
 
@@ -140,14 +141,18 @@ impl Drop for Pressing {
 
 /// Whether it says it went well.
 fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
-    let started = Instant::now();
+    let mut waited = Duration::ZERO;
+    let mut looked = Instant::now();
     loop {
         if stopped() {
             return Err(Failed::Stopped);
         }
+        // A PC that slept in between didn't work on it: no look counts for more than a moment.
+        waited += looked.elapsed().min(A_MOMENT);
+        looked = Instant::now();
         match child.try_wait() {
             Ok(Some(status)) => return Ok(status.success()),
-            Ok(None) if started.elapsed() > patience => return Err(Failed::TooLong),
+            Ok(None) if waited > patience => return Err(Failed::TooLong),
             Ok(None) => thread::sleep(LOOK_AGAIN),
             Err(e) => return Err(Failed::NotStarted(e)),
         }

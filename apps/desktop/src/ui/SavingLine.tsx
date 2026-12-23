@@ -1,3 +1,4 @@
+import { inWords } from '../app/howLong.ts';
 import { doneSaving, showMe, stopSaving, useSaving } from '../app/saving.ts';
 
 /** With only a few, it is over before anyone could read how many. */
@@ -24,7 +25,7 @@ export function SavingLine() {
       </div>
     );
   }
-  const { done, total } = now;
+  const { done, total, minutes } = now;
   const stopping = now.step === 'stopping';
   const video = now.as === 'video';
   return (
@@ -36,6 +37,9 @@ export function SavingLine() {
           <span className="incoming-count" aria-hidden="true">
             {done.toLocaleString('en-US')} of {total.toLocaleString('en-US')}
           </span>
+        ) : null}
+        {!stopping && video && minutes !== null ? (
+          <span className="incoming-count">{inWords(minutes)}</span>
         ) : null}
         {stopping ? null : (
           <button type="button" className="incoming-stop" onClick={() => void stopSaving()}>

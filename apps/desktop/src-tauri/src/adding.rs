@@ -300,6 +300,8 @@ pub enum Told {
         #[serde(skip_serializing_if = "Option::is_none")]
         seconds: Option<f64>,
     },
+    /// About so many seconds more, for a TV video.
+    Left { seconds: f64 },
 }
 
 /// Copies what was found into the box. `known` is the fingerprint of everything in it already.

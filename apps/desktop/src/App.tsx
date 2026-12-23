@@ -4,6 +4,7 @@ import { useStandInBox } from './dev/standIns.ts';
 import { BoxesScreen } from './screens/BoxesScreen.tsx';
 import { TableScreen } from './screens/TableScreen.tsx';
 import { SavingLine } from './ui/SavingLine.tsx';
+import { VideoQuestions } from './ui/VideoQuestions.tsx';
 
 export function App() {
   const { screen, project, light } = useApp();
@@ -16,6 +17,7 @@ export function App() {
         <BoxesScreen />
       )}
       <SavingLine />
+      <VideoQuestions />
       <Gentle />
     </div>
   );
