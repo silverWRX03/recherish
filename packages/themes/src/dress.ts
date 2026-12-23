@@ -194,10 +194,21 @@ function combed(p: FavoritePicture, worn: Worn, shades: readonly [string, string
 function readable(fav: Favorite, was: Favorite): Favorite {
   const ground = fav.ground.colors[0].slice(0, 7);
   const [first, second] = (fav.wears.team ?? []).map((shades) => shades[0] as string);
-  const see = (now: string, before: string, least: number) =>
-    now === before ? now : apart(now, ground, least);
+  const see = (now: string, before: string, least: number, on = ground) =>
+    now === before ? now : apart(now, on, least);
+  const { frame, ink, paper } = fav.prints;
+  // In white on a white jersey, a number is in the team's other color, if that one can be read.
+  const onTeam = (color: string) => {
+    if (!first || !second || contrast(color, first) >= 2.6) return color;
+    return written(second, first, 2.6);
+  };
   return {
-    ...fav,
+    ...everyPicture(fav, (p) => ({
+      ...p,
+      shapes: p.shapes.map((s) =>
+        s.written && s.stroke?.startsWith('#') ? { ...s, stroke: onTeam(s.stroke) } : s,
+      ),
+    })),
     // Only the team's colors come down as confetti, with a little white between them.
     colors: first && second ? [first, second, '#ffffff'] : fav.colors,
     line: {
@@ -210,7 +221,12 @@ function readable(fav: Favorite, was: Favorite): Favorite {
     titles: {
       ...fav.titles,
       color: see(fav.titles.color, was.titles.color, 3),
-      accent: see(fav.titles.accent, was.titles.accent, 2.6),
+      accent: see(fav.titles.accent, was.titles.accent, 3),
+    },
+    // Under a taped photo the words are on its paper; on a card they are on the strip, and seen to there.
+    prints: {
+      ...fav.prints,
+      ink: frame === 'card' ? ink : see(ink, was.prints.ink, 4.5, paper),
     },
     drawings: {
       ...fav.drawings,

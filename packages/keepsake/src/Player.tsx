@@ -70,7 +70,7 @@ export function Player({
   const onClose = close?.onClose;
   // With the window out of sight the clock stands still, and a movie would talk on by itself.
   const hidden = useHidden();
-  const running = playing && !(keeping && hidden);
+  const running = playing && !hidden;
 
   useQuietEnds(movies.shown, timeline, keeping, at);
   useAwake(playing || keeping, stayAwake);

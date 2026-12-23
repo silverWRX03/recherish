@@ -72,6 +72,8 @@ export const Picture = z.strictObject({
          * head, and loose hair right under the one marked `under`, or else under the head.
          */
         hair: z.enum(['over', 'under']).optional(),
+        /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
+        written: z.boolean().optional(),
       }),
     )
     .min(1)

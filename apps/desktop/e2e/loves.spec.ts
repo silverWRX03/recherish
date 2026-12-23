@@ -71,12 +71,13 @@ test('a favorite is chosen in the menu, and the keepsake is drawn by it', async 
   await seek(page, t);
   expect(await world(page)).toBe(once);
 
-  // The last view: the whole line is drawn, with every photo of the story round it.
+  // The last view: the whole line is drawn to its round end, with every photo of the story round it.
   await seek(page, duration - 0.5);
   const undrawn = await page
-    .locator('.show-piece path')
+    .locator('.show-piece path:not(.show-cap)')
     .evaluateAll((all) => all.filter((e) => e.getAttribute('stroke-dasharray') !== 'none').length);
   expect(undrawn).toBe(0);
+  await expect(page.locator('.show-piece .show-cap').first()).toBeAttached();
   const story = await page.evaluate(() => window.__recherishWatch?.holds.length ?? 0);
   expect(await page.locator('.show-print').count()).toBeGreaterThan(Math.max(30, story));
   expect(problems).toEqual([]);

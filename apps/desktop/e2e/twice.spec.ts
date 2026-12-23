@@ -1,22 +1,33 @@
 /** Some people press everything twice. A double-click does what one press does, and nothing else. */
-import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openStandInBox, settle, visiblePoint } from './helpers.ts';
 
 /**
- * As a hand does it: two presses at one spot, about a fifth of a second apart. The second doesn't wait until
- * a slow PC has done what the first one asked for: a hand doesn't either.
+ * As a hand does it: two presses at one spot, about a fifth of a second apart. Like a real mouse, it says
+ * itself when each was, so that a slow PC doesn't make two presses out of a double-click.
  */
 async function twice(page: Page, { x, y }: { x: number; y: number }): Promise<void> {
   await page.mouse.move(x, y);
-  const pressed: Promise<void>[] = [];
-  for (const clickCount of [1, 2]) {
-    pressed.push(page.mouse.down({ clickCount }));
-    await wait(50);
-    pressed.push(page.mouse.up({ clickCount }));
-    await wait(130);
-  }
-  await Promise.all(pressed);
+  const mouse = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  const press = (type: 'mousePressed' | 'mouseReleased', clickCount: number, after: number) =>
+    mouse.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: 'left',
+      buttons: type === 'mousePressed' ? 1 : 0,
+      clickCount,
+      timestamp: start + after,
+    });
+  // Sent one after the other, but not waiting until the first has been dealt with: a hand doesn't either.
+  await Promise.all([
+    press('mousePressed', 1, 0),
+    press('mouseReleased', 1, 0.05),
+    press('mousePressed', 2, 0.18),
+    press('mouseReleased', 2, 0.23),
+  ]);
+  await mouse.detach();
 }
 
 async function middle(it: Locator) {

@@ -19,6 +19,8 @@ interface Glyph {
   above?: string;
   /** The pen leaves at the top (o, v, w...), so the next letter is joined from above. */
   high?: boolean;
+  /** For a tall one that leaves at the top: how it comes down first, before a letter with a stem. */
+  low?: { pen: string; width: number };
   /** Where an accent sits: the middle of the letter. */
   mid?: number;
 }
@@ -90,7 +92,7 @@ const SMALL: Record<string, Glyph> = {
     mid: 50,
   },
   s: {
-    pen: `62,88:74 46,101:180 22,77:270 44,53:-22 68,26:270 41,0:180 12,18:92 36,31:0 92,10:-4`,
+    pen: `66,86:80 46,101:180 24,78:270 46,54:-28 72,28:270 42,2:180 10,2:180 7,0:270 10,-2:0 54,-1:2 104,6:20`,
     mid: 44,
   },
   t: {
@@ -176,8 +178,10 @@ const CAPS: Record<string, Glyph> = {
     mid: 78,
   },
   O: { pen: `-14,6:-8 66,0:0 134,118:90 66,236:180 0,118:270 66,0:0 156,7:16`, mid: 66 },
+  // Its stem ends where it stands and the next letter hangs from the bowl: with a foot it read as an L.
   P: {
-    pen: `-6,104:4 56,112:2 116,176:90 64,236:180 20,196:270 18,40:270 48,1:0 118,6:18`,
+    pen: `2,6:20 16,40:89 18,192:90 62,236:0 116,174:270 62,108:180 26,99:270 46,90:0 134,99:3`,
+    high: true,
     mid: 66,
   },
   Q: {
@@ -206,12 +210,20 @@ const CAPS: Record<string, Glyph> = {
     pen: `4,214:74 18,236:0 30,212:286 62,26:290 74,4:0 86,26:71 126,206:72 144,236:0`,
     width: 150,
     high: true,
+    low: {
+      pen: `4,214:74 18,236:0 30,212:286 62,26:290 74,4:0 86,26:71 126,206:72 140,236:0 146,208:254 106,40:252 122,2:0 148,3${LOW}`,
+      width: 148,
+    },
     mid: 76,
   },
   W: {
     pen: `4,214:74 18,236:0 30,212:284 54,26:284 65,4:0 76,26:77 102,148:78 112,168:0 122,148:282 146,26:283 157,4:0 168,26:74 206,206:76 222,236:0`,
     width: 230,
     high: true,
+    low: {
+      pen: `4,214:74 18,236:0 30,212:284 54,26:284 65,4:0 76,26:77 102,148:78 112,168:0 122,148:282 146,26:283 157,4:0 168,26:74 206,206:76 220,236:0 226,208:256 190,40:255 205,2:0 230,3${LOW}`,
+      width: 230,
+    },
     mid: 112,
   },
   X: { pen: `4,212:66 22,236:0 42,212:-64 112,24:-62 148,4:22`, marks: ['122,236 8,2'], mid: 66 },
@@ -227,10 +239,10 @@ const CAPS: Record<string, Glyph> = {
 
 const OTHER: Record<string, Glyph> = {
   ' ': { pen: `46,-1:0 104,3${LOW}`, mid: 52 },
+  // Along the ground and up its own back: over the top, round the bowl, and out by the arm.
   '&': {
-    pen: `92,176:78 64,204:180 38,166:270 70,124:-6 70,116:186 14,58:270 62,-2:0 126,10:26`,
-    marks: ['66,238 66,204', '64,-4 64,-36'],
-    mid: 62,
+    pen: `-10,0:0 76,-3:4 112,64:128 40,184:96 74,236:0 108,186:262 58,118:216 2,54:270 64,-3:0 128,40:54 164,92:50 190,64:-84 218,5:0`,
+    mid: 72,
   },
   '0': { pen: `-8,6:-8 60,0:0 116,118:90 62,236:180 8,118:270 60,0:0 140,7:16`, mid: 60 },
   '1': { pen: `10,176:44 40,228:52 46,214:270 46,34:270 78,3${LOW}`, mid: 44 },
@@ -265,7 +277,12 @@ const OTHER: Record<string, Glyph> = {
   },
   "'": { pen: `16,1:0 40,4:14`, marks: ['16,236 10,196'], mid: 12 },
   '-': { pen: `46,0:0 96,3${LOW}`, marks: ['22,58 76,60'], mid: 48 },
-  '.': { pen: `22,0:0 56,4:16`, marks: ['14,-24 14.5,-24'], mid: 14 },
+  // It sits on the line: under it, it was an accent of the letter before.
+  '.': {
+    pen: `22,0:0 56,4:16`,
+    marks: ['7,6:90 16,15:0 25,6:270 16,-3:180 7,6:90'],
+    mid: 14,
+  },
 };
 
 /** Accents, drawn over the middle of the letter; `y` is the letter's own height. */
@@ -358,6 +375,8 @@ function knots(pen: string): Knot[] {
 
 interface Shape {
   char: string;
+  /** Without its accents. */
+  base: string;
   glyph: Glyph;
   marks: Knot[][];
 }
@@ -388,7 +407,7 @@ function shapesOf(text: string): Shape[] | null {
       // A second accent sits over the first.
       if (up && o !== '\u031b') above += 34;
     }
-    out.push({ char: whole, glyph, marks });
+    out.push({ char: whole, base: base as string, glyph, marks });
   }
   return out;
 }
@@ -398,6 +417,12 @@ export function canWrite(text: string): boolean {
   const t = text.trim();
   return t.length > 0 && /\p{L}|\p{N}/u.test(t) && shapesOf(t) !== null;
 }
+
+/** Letters whose arm reaches out at the top, and how much further off a tall letter stands from it. */
+const ARMS: Record<string, number> = { E: 34, F: 34, T: 24 };
+const TALL_ONES = /^[bfhklt]$/;
+/** Letters that begin in their own bowl, and hang from a V or a W as they are. */
+const ROUND = /^[acdegoq]$/;
 
 /** How far the letters lean, as a hand's do. */
 const LEAN = 0.1;
@@ -417,7 +442,9 @@ export function writeWord(text: string, size: number): PenWord | null {
   let high = false;
   shapes.forEach((s, i) => {
     const joinAbove = high && i > 0;
-    let own = knots(joinAbove && s.glyph.above ? s.glyph.above : s.glyph.pen);
+    const next = shapes[i + 1]?.base ?? '';
+    const low = next && !ROUND.test(next) ? s.glyph.low : undefined;
+    let own = knots(low?.pen ?? (joinAbove && s.glyph.above ? s.glyph.above : s.glyph.pen));
     if (joinAbove && !s.glyph.above) {
       // Joined from above: skip the climb, and start where the letter's own shape begins.
       const crest = own.findIndex((q) => q.y >= 72);
@@ -427,14 +454,15 @@ export function writeWord(text: string, size: number): PenWord | null {
     const first = pen.length;
     for (const q of own) pen.push({ ...q, x: q.x + x });
     spans.push({ first, last: pen.length - 1 });
-    const right = x + (s.glyph.width ?? (own[own.length - 1] as Knot).x);
+    const room = TALL_ONES.test(next) ? (ARMS[s.base] ?? 0) : 0;
+    const right = x + (low?.width ?? s.glyph.width ?? (own[own.length - 1] as Knot).x) + room;
     placed.push({
       marks: s.marks.map((m) => m.map((q) => ({ ...q, x: q.x + x }))),
       left: x,
       right,
     });
     x = right;
-    high = s.glyph.high === true;
+    high = s.glyph.high === true && !low;
   });
 
   const at = (px: number, py: number): [number, number] => [(px + py * LEAN) * k, -py * k];
