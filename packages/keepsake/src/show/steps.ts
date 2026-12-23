@@ -1,15 +1,19 @@
 /**
- * When each print is built again at another size: every one at a moment of its own. While the camera
- * pulls back, prints of one size would all cross the same doubling in one frame, seventy of them and
- * more, and the picture would stand still at the moment everybody watches.
+ * When the browser has to draw each print, before it is seen and again at another size: every one at a
+ * moment of its own. While the camera pulls back, prints of one size would all cross the same doubling
+ * in one frame, seventy of them and more, and the picture would stand still at the moment everybody
+ * watches.
  */
-import { seekTo, type Timeline } from '@recherish/engine';
+import { type Lens, seekTo, type Timeline, toPicture } from '@recherish/engine';
+import type { Pose } from '@recherish/schema';
 import { builtSmaller } from './draw.ts';
 
 /** After the pull-back, the last prints come to the size they are seen at within this long. */
 const SETTLE_SEC = 4;
 /** A share for each in turn, so that any run of them is spread evenly between 0 and 1. */
 const EVENLY = (Math.sqrt(5) - 1) / 2;
+/** A photo is drawn for the first time this long before it comes down, or up to a second longer. */
+const READY_SEC = 1.6;
 
 /** A print's own part of a doubling, 0..1, by its place in the plan. */
 export const ownShare = (place: number): number => (place * EVENLY) % 1;
@@ -49,4 +53,33 @@ export function aheadOf(
 /** How many times smaller to build a print seen at `size`: sharper than needed at times, never less. */
 export function builtPrint(size: number, own: number, ahead: number): number {
   return builtSmaller(size * 2 ** (own * ahead), 0.5);
+}
+
+/**
+ * Whether a print that comes down at `land` waits beside the picture by now. Drawing one for the first
+ * time takes a while and several come down together, so each is drawn before, out of sight.
+ */
+export function waitsAt(t: number, land: number, own: number): boolean {
+  return t < land && t >= land - READY_SEC - own;
+}
+
+/**
+ * Where it waits: moved out sideways until nothing of it, `reach` around its middle, is in a picture
+ * `half` as wide to either side. On the same row of the tilted world it is as large as in its place.
+ */
+export function besidePicture(
+  pose: Pose,
+  zoom: number,
+  lens: Lens,
+  place: { x: number; y: number },
+  reach: number,
+  half: number,
+): { x: number; y: number } {
+  const at = toPicture(pose, zoom, lens, place.x, place.y);
+  const r = reach * zoom;
+  // Its far side is smaller, and so nearer to the middle of the picture.
+  const far = 1 / at.scale + (r * Math.sin((lens.tiltDeg * Math.PI) / 180)) / lens.distance;
+  const by = ((half + 30) * far + r - at.x / at.scale) / zoom;
+  const turn = (pose.rotationDeg * Math.PI) / 180;
+  return { x: place.x + Math.cos(turn) * by, y: place.y + Math.sin(turn) * by };
 }

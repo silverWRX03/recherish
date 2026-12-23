@@ -21,7 +21,7 @@ import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
 import { pulledBack, stopMoments, stretchAt } from './stage.ts';
-import { aheadOf, builtPrint, ownShare } from './steps.ts';
+import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from './steps.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -173,6 +173,18 @@ export function LineShow({
   );
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
+  /** How many times smaller each print is built when it comes down: it waits built like that. */
+  const landed = useMemo(
+    () =>
+      shown.map(({ place, land }, i) => {
+        const { camera: c } = seekTo(timeline, land);
+        const l = lensFor(c.zoom, STAGE.height, plan.lean);
+        const there = { ...l, distance: l.distance * fit };
+        const near = toPicture(c, c.zoom * fit, there, place.x, place.y).scale;
+        return builtPrint(place.scale * c.zoom * fit * near, ownShare(i), aheadAt(land, c.zoom));
+      }),
+    [shown, timeline, plan, fit, aheadAt],
+  );
   const act = frame.runner?.act ?? 0;
   const ground = plan.favorites[act]?.ground;
   /** The ground's light color at a place: a part's own, when parts have them. */
@@ -315,9 +327,16 @@ export function LineShow({
             const onScreen = long * zoom * near * dpr;
             const wanted = soon ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
-            const landing = moved ? { ...moved, opacity: moved.shown } : comeDown(q, k);
+            const waits = !moved && inView && waitsAt(t, q.land, ownShare(i));
+            const landing = moved
+              ? { ...moved, opacity: moved.shown }
+              : waits
+                ? { ...comeDown(q, 0), opacity: 1, lift: comeDown(q, 1e-6).lift }
+                : comeDown(q, k);
+            const spot = waits ? besidePicture(camera, zoom, seen, place, q.reach, hw) : place;
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
-            const smaller = builtPrint(place.scale * zoom * near, ownShare(i), ahead);
+            const smaller =
+              (waits && landed[i]) || builtPrint(place.scale * zoom * near, ownShare(i), ahead);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
@@ -332,7 +351,7 @@ export function LineShow({
                 key={node.id}
                 q={q}
                 paper={fav.prints}
-                transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
+                transform={`translate(${(spot.x + landing.x).toFixed(2)}px,${(spot.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
                 smaller={smaller}

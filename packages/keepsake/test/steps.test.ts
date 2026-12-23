@@ -6,7 +6,7 @@ import { lineBox } from '../../themes/test/lineBox.ts';
 import { play } from '../src/keepsake.ts';
 import { builtSmaller } from '../src/show/draw.ts';
 import { stopMoments } from '../src/show/stage.ts';
-import { aheadOf, builtPrint, ownShare } from '../src/show/steps.ts';
+import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from '../src/show/steps.ts';
 
 const FPS = 60;
 /** So many in one frame go unnoticed. They were up to 76, and the picture stood still for a second. */
@@ -92,5 +92,48 @@ describe('prints built again while the camera moves', () => {
         if ((rests && t < timeline.duration - 15) || whole) expect(p.smaller).toBe(plain);
       }
     }
+  });
+});
+
+describe('photos drawn before they come down', () => {
+  it.each(looks)('wait out of sight, as large as in their place: %s', (look) => {
+    const { keepsake, timeline } = told(look, 90, ['June', 'Walter']);
+    const line = keepsake.line as NonNullable<typeof keepsake.line>;
+    const { arrives } = stopMoments(keepsake, timeline);
+    const lands = new Map(line.lands);
+    const [hw, hh] = [STAGE.width / 2, STAGE.height / 2];
+    let waited = 0;
+    [...placements(keepsake.project)].forEach(([id, p], i) => {
+      const comes = lands.get(id);
+      const land = comes ? (arrives.get(comes.stop) ?? 0) + comes.after : 0;
+      const reach = (Math.hypot(p.base.width, p.base.height) / 2 + 40) * p.scale;
+      for (let t = land - 3; t < land + 1; t += 0.1) {
+        if (t < 0 || !waitsAt(t, land, ownShare(i))) continue;
+        const { camera } = seekTo(timeline, t);
+        const seen = lensFor(camera.zoom, STAGE.height, line.lean);
+        const at = toPicture(camera, camera.zoom, seen, p.x, p.y);
+        if (Math.abs(at.x) > hw || Math.abs(at.y) > hh) continue;
+        waited++;
+        const spot = besidePicture(camera, camera.zoom, seen, p, reach, hw);
+        const there = toPicture(camera, camera.zoom, seen, spot.x, spot.y);
+        expect(there.scale).toBeCloseTo(at.scale, 6);
+        for (let a = 0; a < 2 * Math.PI; a += 0.1) {
+          const [x, y] = [spot.x + Math.cos(a) * reach, spot.y + Math.sin(a) * reach];
+          expect(toPicture(camera, camera.zoom, seen, x, y).x).toBeGreaterThan(hw + 20);
+        }
+      }
+    });
+    expect(waited).toBeGreaterThan(100);
+  });
+
+  it('no two of a few that come down together begin in one frame, and all are there in time', () => {
+    const starts = [7, 8, 9, 10, 11].map((i) => {
+      let t = 20;
+      while (waitsAt(t - 1 / FPS, 20.01, ownShare(i))) t -= 1 / FPS;
+      return t;
+    });
+    expect(new Set(starts.map((t) => t.toFixed(2))).size).toBe(5);
+    for (const t of starts) expect(t).toBeLessThan(18.5);
+    expect(waitsAt(20.01, 20.01, 0.5)).toBe(false);
   });
 });
