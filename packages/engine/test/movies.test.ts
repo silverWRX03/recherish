@@ -12,7 +12,12 @@ import {
 } from '../src/index.ts';
 
 /** Three photos and a home movie, with the camera stopping on a photo, the movie, then a photo. */
-function withMovie(movie: { durationSec?: number; holdSec?: number; part?: [number, number] }) {
+function withMovie(movie: {
+  durationSec?: number;
+  holdSec?: number;
+  part?: [number, number];
+  note?: string;
+}) {
   const base = createProject({
     projectId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
     seed: 7,
@@ -60,8 +65,7 @@ function withMovie(movie: { durationSec?: number; holdSec?: number; part?: [numb
         groupId: 'root',
         transform: { x: 450, y: 700, scale: 1, rotationDeg: 1 },
         quarterTurns: 0,
-        // A note on its back is kept, but a playing movie is never turned over.
-        back: { note: 'Her first song.', inStory: true },
+        ...(movie.note ? { back: { note: movie.note, inStory: true } } : {}),
         ...(movie.part ? { videoPart: { startSec: movie.part[0], endSec: movie.part[1] } } : {}),
       },
     ],
@@ -191,11 +195,21 @@ describe('a home movie in Watch', () => {
     expect(seekTo(tl, tl.duration).movies).toEqual({});
   });
 
-  it('stays face up: a movie is never turned over to its back', () => {
-    const { tl, hold } = movieHold(withMovie({ durationSec: 60 }));
-    for (let k = 0; k <= 10; k++) {
-      expect(seekTo(tl, hold.start + (k / 10) * hold.dur).nodes['n-v0']?.flip ?? 0).toBe(0);
-    }
+  it('stays face up while it plays, and turns over once it is done if there are words on its back', () => {
+    const plain = movieHold(withMovie({ durationSec: 60 }));
+    const told = movieHold(withMovie({ durationSec: 60, note: 'Her first song.' }));
+    const flips = ({ tl, hold }: typeof plain) =>
+      Array.from({ length: 401 }, (_, k) => {
+        const t = hold.start + (k / 400) * hold.dur;
+        return { t, flip: seekTo(tl, t).nodes['n-v0']?.flip ?? 0 };
+      });
+    expect(flips(plain).every((f) => f.flip === 0)).toBe(true);
+    const w = told.tl.movies[0];
+    expect(w?.start).toBe(told.hold.start);
+    const turned = flips(told).filter((f) => f.flip > 0);
+    expect(turned[0]?.t).toBeGreaterThan(w?.end ?? Number.POSITIVE_INFINITY);
+    expect(turned.some((f) => f.flip === 1)).toBe(true);
+    expect(flips(told).at(-1)?.flip).toBe(0);
   });
 
   it('is found by moment alone', () => {

@@ -5,7 +5,7 @@ import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
-import { useMovies, useQuietEnds } from './useMovies.ts';
+import { useLoudness, useMovies } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
 
 export interface PlayerProps {
@@ -72,7 +72,7 @@ export function Player({
   const hidden = useHidden();
   const running = playing && !hidden;
 
-  useQuietEnds(movies.shown, timeline, keeping, at);
+  useLoudness(movies.shown, timeline, at);
   useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
