@@ -45,12 +45,18 @@ describe('growing up in seconds', () => {
   });
 
   it('nothing jumps from one picture to the next', () => {
-    const g = growingUp(ids(12), 5);
+    const g = growingUp(ids(12), 5, 2.4);
     let was = growingAt(g, 0);
+    expect(was.size).toBe(0);
     for (let t = 0; t < g.end + 2; t += 1 / 60) {
       const now = growingAt(g, t);
       for (const [id, s] of now) {
-        const b = was.get(id) ?? { down: 0, aside: s.aside, shown: s.shown };
+        // The first lies there as it comes into sight, and the others come down.
+        const b =
+          was.get(id) ??
+          (id === 'n-1'
+            ? { down: 1, aside: 0, shown: 0 }
+            : { down: 0, aside: s.aside, shown: s.shown });
         expect(Math.abs(s.down - b.down)).toBeLessThan(0.12);
         expect(Math.abs(s.aside - b.aside)).toBeLessThan(0.03);
         expect(Math.abs(s.shown - b.shown)).toBeLessThan(0.12);
@@ -61,7 +67,7 @@ describe('growing up in seconds', () => {
 
   it('meets the beat when there is one, and is never quicker for it', () => {
     const beat = (t: number) => Math.ceil(t / 0.6) * 0.6;
-    const g = growingUp(ids(10), 0.6, beat);
+    const g = growingUp(ids(10), 0.6, 0.6, beat);
     g.prints.slice(1).forEach((p, i) => {
       expect((p.landed / 0.6) % 1).toBeCloseTo(Math.round((p.landed / 0.6) % 1), 6);
       expect(p.landed - (g.prints[i]?.landed as number)).toBeGreaterThanOrEqual(1.1);
