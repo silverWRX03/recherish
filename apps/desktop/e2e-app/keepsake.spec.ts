@@ -233,7 +233,8 @@ test('messages and songs go along small, and a private message stays at home', a
   await added(app);
   await pc.close();
 
-  // Two messages that are far too quiet, one of them only for the family, and a song of their own.
+  // Two messages that are far too quiet, one of a single second and one only for the family, and a song of
+  // their own.
   const { project: box, originals } = theBox(pc);
   const put = (n: number, sec: number, tone: string): Asset => {
     const id = `a${String(n).repeat(20)}`;
@@ -243,7 +244,7 @@ test('messages and songs go along small, and a private message stays at home', a
     return { id, type: 'audio', path, durationSec: sec, dateSource: 'unknown' };
   };
   const speaks = String.raw`*lt(mod(t\,1)\,0.7)`;
-  const told = put(1, 6, `0.03*sin(6283*t)${speaks}`);
+  const told = put(1, 1, `0.03*sin(6283*t)${speaks}`);
   const hidden = put(2, 5, `0.03*sin(9000*t)${speaks}`);
   const own = put(3, 20, '0.1*sin(3000*t)');
   const [one, other] = box.nodes.flatMap((n) => (n.kind === 'photo' ? [n] : []));
