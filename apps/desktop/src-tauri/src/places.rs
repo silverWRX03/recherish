@@ -4,8 +4,9 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use boxes::{Place, patiently};
+use boxes::{Place, patiently, patiently_for};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -13,6 +14,8 @@ use tauri::{AppHandle, Manager};
 pub const TEST_HOME: &str = "RECHERISH_TEST_HOME";
 /// The folder of ours inside the one a person picks, so `D:\` doesn't fill up with boxes.
 const OURS: &str = "Recherish";
+/// How long another program may hold the list of folders before it counts as one that can't be read.
+const PATIENCE: Duration = Duration::from_secs(2);
 
 /// The folders chosen so far. An empty list is the usual place.
 #[derive(Default, Deserialize, Serialize)]
@@ -53,7 +56,7 @@ impl Places {
 
     /// Where new boxes go, and the other places there are boxes.
     pub fn all(&self) -> (Place, Vec<Place>) {
-        let mut folders = self.chosen().boxes;
+        let mut folders = self.chosen().unwrap_or_default().boxes;
         if !folders.iter().any(|b| same(b, &self.usual.boxes)) {
             folders.push(self.usual.boxes.clone());
         }
@@ -81,11 +84,12 @@ impl Places {
         };
         // It has to be a place that can be written to, now, before anything depends on it.
         fs::create_dir_all(&folder)?;
+        // A virus checker looks at a new file for a moment. That is no reason to turn a good folder down.
         let trial = folder.join(".trial");
-        fs::write(&trial, b"")?;
-        fs::remove_file(&trial)?;
+        patiently(|| fs::write(&trial, b""))?;
+        patiently(|| fs::remove_file(&trial))?;
 
-        let mut chosen = self.chosen();
+        let mut chosen = self.chosen()?;
         if chosen.boxes.is_empty() {
             chosen.boxes.push(self.usual.boxes.clone());
         }
@@ -98,18 +102,21 @@ impl Places {
         // All of it has reached the disk before it counts: after a power cut an empty one would hide every box
         // that isn't in the usual place.
         let new = self.file.with_extension("json.new");
-        let mut file = fs::File::create(&new)?;
+        let mut file = patiently(|| fs::File::create(&new))?;
         file.write_all(&text)?;
         file.sync_all()?;
         drop(file);
         patiently(|| fs::rename(&new, &self.file))
     }
 
-    fn chosen(&self) -> Chosen {
-        fs::read(&self.file)
-            .ok()
-            .and_then(|text| serde_json::from_slice(&text).ok())
-            .unwrap_or_default()
+    /// The folders chosen so far. That the list can't be read doesn't mean there are none: boxes would be missing
+    /// from the shelf, and the next choice would forget where they are for good.
+    fn chosen(&self) -> io::Result<Chosen> {
+        match patiently_for(PATIENCE, &|| false, || fs::read(&self.file)) {
+            Ok(text) => Ok(serde_json::from_slice(&text).unwrap_or_default()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Chosen::default()),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -122,4 +129,76 @@ fn beside(boxes: PathBuf) -> Place {
 
 fn same(a: &Path, b: &Path) -> bool {
     a.as_os_str().eq_ignore_ascii_case(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::thread;
+
+    use super::*;
+
+    fn places_in(home: &Path) -> Places {
+        Places {
+            file: home.join("settings.json"),
+            usual: Place {
+                boxes: home.join(OURS),
+                cache: home.join("cache"),
+            },
+        }
+    }
+
+    fn folders(places: &Places) -> Vec<PathBuf> {
+        let (home, others) = places.all();
+        let all = std::iter::once(home).chain(others);
+        all.map(|place| place.boxes).collect()
+    }
+
+    /// Another program has the file all to itself for so long.
+    fn held(path: &Path, long: Duration) -> thread::JoinHandle<()> {
+        let mut alone = fs::OpenOptions::new();
+        let file = alone.read(true).share_mode(0).open(path).unwrap();
+        thread::spawn(move || {
+            thread::sleep(long);
+            drop(file);
+        })
+    }
+
+    #[test]
+    fn a_folder_is_chosen_and_found_while_a_virus_checker_looks() {
+        let home = tempfile::tempdir().unwrap();
+        let places = places_in(home.path());
+        let [usual, one, two] = ["", "one", "two"].map(|name| home.path().join(name).join(OURS));
+        assert_eq!(folders(&places), std::slice::from_ref(&usual));
+        let moment = Duration::from_millis(200);
+
+        // The file it tries the new folder with.
+        fs::create_dir_all(&one).unwrap();
+        fs::write(one.join(".trial"), b"").unwrap();
+        let looking = held(&one.join(".trial"), moment);
+        places.choose(&home.path().join("one")).unwrap();
+        looking.join().unwrap();
+        assert!(!one.join(".trial").exists());
+
+        // The list, just after it was written.
+        let looking = held(&places.file, moment);
+        assert_eq!(folders(&places), [one.clone(), usual.clone()]);
+        looking.join().unwrap();
+        let looking = held(&places.file, moment);
+        places.choose(&home.path().join("two")).unwrap();
+        looking.join().unwrap();
+        assert_eq!(folders(&places), [two, one, usual]);
+    }
+
+    #[test]
+    fn a_list_that_cant_be_read_is_never_written_over() {
+        let home = tempfile::tempdir().unwrap();
+        let places = places_in(home.path());
+        places.choose(&home.path().join("one")).unwrap();
+        let before = fs::read(&places.file).unwrap();
+        let looking = held(&places.file, PATIENCE * 2);
+        assert!(places.choose(&home.path().join("two")).is_err());
+        looking.join().unwrap();
+        assert_eq!(fs::read(&places.file).unwrap(), before);
+    }
 }
