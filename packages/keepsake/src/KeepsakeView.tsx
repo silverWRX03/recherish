@@ -16,9 +16,10 @@ export interface KeepsakeViewProps {
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
   srcFor: (assetId: string, longEdgePx: number) => string | undefined;
   /** A home movie's file: undefined while on its way, or null when it can't be had. */
-  movieFor?: ((assetId: string) => MovieFile | null | undefined) | undefined;
+  /** `nodeId` says which print asks: a movie may have a print for each of two scenes. */
+  movieFor?: ((assetId: string, nodeId?: string) => MovieFile | null | undefined) | undefined;
   /** The window couldn't play the file it was given for a movie. */
-  onMovieFail?: ((assetId: string) => void) | undefined;
+  onMovieFail?: ((assetId: string, nodeId?: string) => void) | undefined;
   /** Hands out each movie's element while it is shown, so the clock can wait for it. */
   onMovieElement?: OnMovieElement | undefined;
   /** Bumps when new photo URLs become available. */

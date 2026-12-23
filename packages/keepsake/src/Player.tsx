@@ -18,9 +18,9 @@ export interface PlayerProps {
    * A home movie's file: undefined while it is on its way (Watch waits for it), or null when it
    * can't be had (its print keeps its still, and the story goes on).
    */
-  movieFor?: (assetId: string) => MovieFile | null | undefined;
+  movieFor?: (assetId: string, nodeId?: string) => MovieFile | null | undefined;
   /** The window couldn't play the file it was given for a movie. It may be given another. */
-  onMovieFail?: (assetId: string) => void;
+  onMovieFail?: (assetId: string, nodeId?: string) => void;
   /**
    * Where the file of a message or a song is: undefined while it is on its way, or null when it can't be
    * had (the story goes on without it).

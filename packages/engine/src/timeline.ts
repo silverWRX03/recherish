@@ -22,7 +22,7 @@ import {
 } from './line.ts';
 import { clamp, smoothstep } from './math.ts';
 import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
-import type { PlacedSong } from './songs.ts';
+import { fitSongs, type PlacedSong, type SongSheet, stretchesOf } from './songs.ts';
 import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
 import {
   type Bounds,
@@ -145,6 +145,8 @@ export interface CompileOptions {
    * theme in soft light lets it go down, as in the evening). The default keeps it to the horizon.
    */
   lightAtEveryEnding?: boolean;
+  /** The songs it is told to, in order: fitted to the story, with room made for every voice. */
+  songs?: readonly SongSheet[];
 }
 
 /**
@@ -465,6 +467,8 @@ export function compile(
       shownTo: after ? after.start + after.dur : seg.start + seg.dur,
     });
   });
+  const voices = [...movieSounds(movies, project), ...messageSounds(messages, project)];
+  const stretches = stretchesOf(project, { duration: t, chapterTimes });
   return {
     duration: t,
     stage,
@@ -473,7 +477,7 @@ export function compile(
     chapterTimes,
     movies,
     messages,
-    sounds: allHeard([...movieSounds(movies, project), ...messageSounds(messages, project)]),
+    sounds: allHeard(voices, fitSongs(stretches, options.songs ?? [], t)),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }

@@ -3,10 +3,11 @@ import { type Heard, placements, rng, seekTo, type Timeline } from '@recherish/e
 import { type Asset, createProject, type Node, type Project } from '@recherish/schema';
 import { type Keepsake, layoutKeepsake, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
+import { CHOSEN, madeUpSheet } from '../../engine/test/songSheets.ts';
 import { cutMovies, fillPlayer, openFile, toFile } from '../src/file.ts';
 import { type Beside, toFolder } from '../src/folder.ts';
 import { play, prepare } from '../src/keepsake.ts';
-import { fingerprintOf, toVideo } from '../src/video.ts';
+import { fingerprintOf, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
 
 function box(): Project {
   const r = rng(3, 'file');
@@ -476,6 +477,70 @@ describe('what is heard in a keepsake', () => {
       expect(video.sounds.filter((s) => !there.has(`media/${s.file}`))).toEqual([]);
     },
   );
+
+  /** Two of our songs, and one the family dropped on the table, as `songsFor` hands them in. */
+  function told(look: string) {
+    const p = spoken();
+    const own: Asset = {
+      id: 'their-song',
+      type: 'audio',
+      path: 'media/originals/their-song.mp3',
+      originalName: 'Our Wedding Dance.mp3',
+      durationSec: 200,
+      dateSource: 'unknown',
+      loud: { lufs: -26 },
+    };
+    const songs = [
+      { ...madeUpSheet(4, { ...CHOSEN, suits: ['light'] }), id: 'warm/morning' },
+      { ...madeUpSheet(5, { ...CHOSEN, suits: ['quiet'] }), id: 'warm/evening' },
+      { ...madeUpSheet(6, { ...CHOSEN, own: true }), id: own.id, madeBy: 'Somebody' },
+    ];
+    const box = { ...p, assets: [...p.assets, own] };
+    return prepare(box, themeFor(look), undefined, songs);
+  }
+
+  it.each(['celebration', 'family-table', 'remembrance'])(
+    'takes the songs along that are heard, under names that say nothing: %s',
+    (look) => {
+      const { keepsake, timeline } = told(look);
+      const sung = timeline.sounds.filter((s) => s.kind === 'song');
+      expect(sung.at(-1)?.source).toBe('their-song');
+      const { page, beside } = toFolder(keepsake, PLAYER, 'For Emma');
+      const { played, media } = openPage(page);
+      expect(played.timeline.sounds.filter((s) => s.kind === 'song')).toEqual(sung);
+
+      const files = beside.flatMap((b) => ('file' in b && b.file.startsWith('song-') ? [b] : []));
+      expect(files).toHaveLength(new Set(sung.map((s) => s.source)).size);
+      expect(files.at(-1)).toEqual({
+        kind: 'sound',
+        name: 'their-song.mp3',
+        file: `song-${files.length}.m4a`,
+        louder: 6,
+      });
+      for (const b of files.slice(0, -1)) {
+        expect(b).toEqual({ kind: 'song', set: 'warm', song: expect.any(String), file: b.file });
+      }
+      const there = new Set(beside.map(placeOf));
+      for (const s of sung) expect(there).toContain(media.sound(s.source));
+      expect(page).not.toContain('Wedding Dance');
+      expect(page).not.toContain('Somebody');
+
+      // In the video the last picture stands until the last note has rung out.
+      const { pictures, stands, sounds } = toVideo(keepsake);
+      const end = Math.max(...sounds.map((s) => s.start + s.lasts));
+      expect(stands === 0 || stands >= 10).toBe(true);
+      expect((pictures + stands) / PICTURES_A_SECOND).toBeGreaterThanOrEqual(end);
+      expect(stands / PICTURES_A_SECOND).toBeLessThan(5);
+      expect(sounds.filter((s) => !there.has(`media/${s.file}`))).toEqual([]);
+    },
+  );
+
+  it('opens a folder made before there was any sound', () => {
+    const { keepsake } = prepare(box(), themeFor('celebration'));
+    const { page } = toFolder(keepsake, PLAYER, 'For Emma');
+    expect(page).not.toMatch(/"songs"|"loud"|"silent"/);
+    expect(openPage(page).played.timeline.sounds).toEqual([]);
+  });
 
   it('has louder copies of what is too faint, and none of the sound of a movie that is off', () => {
     const { beside } = toFolder(prepare(spoken(), themeFor('family-table')).keepsake, PLAYER, '');
