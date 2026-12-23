@@ -356,9 +356,6 @@ export function placeForStamp(
 
 // ---- All of it on the map -----------------------------------------------------------------------------
 
-/** A map is looked at from higher up than a pitch: nobody reads one lying down. */
-export const MAP_LEAN: LinePlan['lean'] = { deg: 14, far: 0.17, near: 0.5 };
-
 /** Seconds to see the folded map, to unfold it, and to look at it before the car sets off. */
 const FOLDED = 3.2;
 const UNFOLDS = 3.2;

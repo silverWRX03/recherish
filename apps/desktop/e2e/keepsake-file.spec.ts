@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
-import { type Asset, createProject, type Project } from '@recherish/schema';
+import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 
@@ -68,7 +68,7 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: Partial<Project['theme']>,
+  loves?: { favoriteId: string; dress: Dress },
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -115,7 +115,7 @@ function saveFolder(
   const [said, kept] = [photos[2]?.id, photos[9]?.id];
   const project = buildStory({
     ...built,
-    theme: loves ? { ...built.theme, ...loves } : built.theme,
+    theme: { ...built.theme, themeId: look, ...loves },
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -264,6 +264,32 @@ for (const look of ['celebration', 'family-table', 'remembrance']) {
   });
 }
 
+test('Party plays from the PC itself, foil and all', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'party');
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.keepsake')).toHaveAttribute('data-look', 'party');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(7);
+  await page.keyboard.press(' ');
+  expect(await page.locator('.show-foil-part').count()).toBeGreaterThan(0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -401,9 +427,7 @@ test('a keepsake folder on a map unfolds from the PC itself', async ({ page }, i
   });
   const asked: string[] = [];
   page.on('request', (q) => asked.push(q.url()));
-  const { index } = saveFolder(info.outputPath('folder'), 'postcards', undefined, {
-    themeId: 'postcards',
-  });
+  const { index } = saveFolder(info.outputPath('folder'), 'postcards');
   expect(readFileSync(index, 'utf8').toLowerCase()).not.toContain('recherish');
 
   await page.goto(pathToFileURL(index).href);

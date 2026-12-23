@@ -95,6 +95,7 @@ describe('theme files', () => {
       'family-table',
       'celebration',
       'remembrance',
+      'party',
       'postcards',
     ]);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);

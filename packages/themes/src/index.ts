@@ -23,6 +23,8 @@ import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
+import balloon from '../../../themes/party/line.json' with { type: 'json' };
+import party from '../../../themes/party/theme.json' with { type: 'json' };
 import marker from '../../../themes/postcards/line.json' with { type: 'json' };
 import postcards from '../../../themes/postcards/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
@@ -56,6 +58,7 @@ export const THEMES: readonly Theme[] = [
   builtIn(familyTable),
   builtIn(celebration),
   builtIn(remembrance),
+  builtIn(party),
   builtIn(postcards),
 ];
 
@@ -112,6 +115,7 @@ export const FAVORITES: readonly Favorite[] = [
  */
 const LINES: Readonly<Record<string, Favorite>> = {
   celebration: builtInFavorite(streamer),
+  party: builtInFavorite(balloon),
   postcards: builtInFavorite(marker),
 };
 
