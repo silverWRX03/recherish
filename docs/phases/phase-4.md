@@ -119,6 +119,8 @@ In build order. Each is one pull request, and the app is whole after each one.
 
 *Built 2026-12-22.*
 
+- **The time**: 240 photos over 18 years said "About 6 minutes" when 6.3 were left, and took 6 min 52 s in all
+  (`docs/measurements/tv-video.md`).
 - **Stop keeps what there is, too.** Press "TV video" again and it goes on from there. "No thanks", or a finished
   video, lets it go.
 - **It is gone on with only for the very same story**, made by the very same Recherish. The box's story gets a
