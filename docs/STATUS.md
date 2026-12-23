@@ -30,7 +30,7 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (PR #33). What was chosen while building it is Decided #31. **Phase 4, sharing a keepsake, was approved the same day**
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
-gone through for weak spots, and what was found is mended (PR #41 to #45). The owner's feel check with real photos and home movies is
+gone through for weak spots, and what was found is mended (PR #41 to #46). The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -59,7 +59,8 @@ still to come, and can happen in the app.
 | Weak spots mended, on the PC side: a stick pulled out halfway, a full disk, a drive that isn't there, many kinds of messy folders and old movies, a keepsake folder somebody else is reading, a movie whose picture ends early | `main`, PR #41 and #44 | Merged 2026-12-23; CI passed |
 | Nothing they made is lost: a change that can't be saved is tried again, and closing asks first; a double-click is one press; one line says all that couldn't be opened | `main`, PR #42 | Merged 2026-12-23; CI passed |
 | A good story for every family, tried on thousands of made-up lives; and a keepsake that says nothing of what only the box knows | `main`, PR #43 (merge `f5d57e5`) | Merged 2026-12-23; CI passed |
-| Names and pictures that can be read from the sofa: long names, capitals, other alphabets, a proper `&`, nobody in front of a photo | `main`, PR #45 | Merged 2026-12-23; CI passed. Locally: 1,146 unit tests |
+| Names and pictures that can be read from the sofa: long names, capitals, other alphabets, a proper `&`, nobody in front of a photo | `main`, PR #45 | Merged 2026-12-23; CI passed |
+| What they write is kept, and can be read to its end: typing goes on while photos come in, a letter on a back fits its paper and stays for as long as it takes to read; throwing away and closing ask first where something would be lost | `main`, PR #46 | Merged 2026-12-23; CI passed. Locally: 49 tests of the real program, 1,197 unit tests |
 | 4b, the TV video, and 4c, leaving it alone: how long it takes, made in pieces, gone on with after a break | `main`, PR #37 and #38 (merge `4e7f142`) | Merged 2026-12-23; CI passed. Locally: 1,042 unit tests and 78 browser tests |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
