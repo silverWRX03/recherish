@@ -34,15 +34,8 @@ describe('a home movie in the TV video', () => {
     }
   });
 
-  it('says what is heard of it, and gives each time it plays a file of its own', () => {
-    const w = movie({ from: 2, to: 10 });
-    expect(onFilm(w, 3)).toMatchObject({
-      movie: 'm.mp4',
-      file: 'film-3.mp4',
-      from: 2,
-      start: 10,
-      lasts: 8,
-    });
+  it('has a file of its own for each time it plays', () => {
+    expect(onFilm(movie({}), 3)).toMatchObject({ movie: 'm.mp4', file: 'film-3.mp4' });
   });
 });
 
@@ -62,6 +55,15 @@ describe('the TV video', () => {
     expect(rest).toBe(7 * PICTURES_A_SECOND);
     expect(pictures / PICTURES_A_SECOND).toBeGreaterThanOrEqual(duration);
     expect((pictures - 1) / PICTURES_A_SECOND).toBeLessThan(duration);
+  });
+});
+
+describe('a video that is told once', () => {
+  it('stands on its last picture, lit, while the last note rings on', () => {
+    for (const n of [0, 41, 89]) {
+      expect(momentOf(900, 900 + n, 90)).toEqual({ at: 30, dark: 0 });
+    }
+    expect(momentOf(900, 899, 90)).toEqual(momentOf(900, 899));
   });
 });
 

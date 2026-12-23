@@ -86,12 +86,15 @@ export const {
   wholePhoto,
   movie,
   moviesSoon,
+  strip,
+  leaveStrip,
+  sceneStill,
+  sound,
   makeCopiesAgain,
   putSmallCopy,
   smallCopy,
   speak,
   bringSound,
-  sound,
 } = keeper;
 
 /** Asks the browser to keep boxes even when space runs low. A folder on the PC needs no asking. */

@@ -15,7 +15,7 @@ use crate::backups;
 use crate::check::{Checked, check, with_id};
 use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently};
 use crate::error::{Doing, Error, Result};
-use crate::messages::{self, Message, Note, Recording, Told};
+use crate::messages::{self, Message, Note, Recording, Sounds};
 use crate::names::{BoxId, file_name, folder_name};
 use crate::originals::{self, Incoming, Original};
 use crate::recycle::Bin;
@@ -42,7 +42,7 @@ pub struct Library {
     home: Place,
     others: Vec<Place>,
     index: Mutex<Index>,
-    told: Told,
+    sounds: Arc<Sounds>,
     disk: Disk,
 }
 
@@ -149,7 +149,7 @@ impl Library {
             home,
             others,
             index: Mutex::default(),
-            told: Told::default(),
+            sounds: Arc::default(),
             disk,
         }
     }
@@ -428,7 +428,7 @@ impl Library {
     /// Somebody begins to speak.
     pub fn begin_message(&self, id: BoxId, note: &Note) -> Result<Recording> {
         let home = self.place_of(id)?;
-        Recording::begin(&self.disk, &home.folder, note, Arc::clone(&self.told))
+        Recording::begin(&self.disk, &home.folder, note, Arc::clone(&self.sounds))
     }
 
     /// Copies a sound that somebody has already into a box: a message, with a `note` for which photo, or a song.
@@ -441,13 +441,13 @@ impl Library {
         ending: &str,
     ) -> Result<Original> {
         let home = self.place_of(id)?;
-        let mut told = messages::lock(&self.told);
         let mut incoming = Incoming::begin(&self.disk, &home.folder)?;
         io::copy(data, &mut incoming).doing("copying into the box")?;
+        let mut known = self.sounds.once_gone(&incoming.place(ending));
         let original = incoming.finish(ending)?;
         if let Some(note) = note {
             messages::remember(&self.disk, &home.folder, &original.file_name, note)?;
-            told.insert(original.file_name.clone());
+            known.told.insert(original.file_name.clone());
         }
         Ok(original)
     }
@@ -456,15 +456,20 @@ impl Library {
     /// finished here if need be, and found again until the box has been saved with it.
     pub fn messages_found(&self, id: BoxId) -> Result<Vec<Message>> {
         let (home, reading) = self.find(&mut self.lock(), id)?;
-        messages::found(&self.disk, &home.folder, &reading.checked.text, &self.told)
+        messages::found(
+            &self.disk,
+            &home.folder,
+            &reading.checked.text,
+            &self.sounds,
+        )
     }
 
     /// The box is closed as it was saved, and nothing can be undone any more: messages that were replaced or
     /// removed go into `bin`. Those that an earlier copy of the box still names stay, and so do all of them
     /// where there is no bin. Says which files are gone.
     pub fn close(&self, id: BoxId, bin: &dyn Bin) -> Result<Vec<String>> {
-        let told = messages::lock(&self.told);
-        let mut unused = {
+        let unused = {
+            let mut known = self.sounds.lock();
             let (home, reading) = self.find(&mut self.lock(), id)?;
             if reading.earlier.is_some() {
                 return Ok(Vec::new());
@@ -472,13 +477,21 @@ impl Library {
             let nodes = &reading.checked.peek.nodes;
             let there: HashSet<&str> = nodes.iter().map(|n| n.id.as_str()).collect();
             let earlier = || earlier_copies(&home.folder);
-            messages::unused(&home.folder, &reading.checked.text, &there, &told, earlier)
-                .doing("looking for messages nobody needs")?
+            let text = &reading.checked.text;
+            let unused = messages::unused(&home.folder, text, &there, &known.told, earlier)
+                .doing("looking for messages nobody needs")?;
+            self.sounds.leave(&mut known, unused)
         };
         // Windows may ask before it takes something large, and nothing else has to wait for that.
-        unused.retain(|file| bin.take(file).is_ok());
-        let names = unused.iter().filter_map(|f| f.file_name()?.to_str());
-        Ok(names.map(str::to_owned).collect())
+        let mut gone = Vec::new();
+        for leaving in unused {
+            if bin.take(&leaving.file).is_ok()
+                && let Some(name) = leaving.file.file_name()
+            {
+                gone.push(name.to_string_lossy().into_owned());
+            }
+        }
+        Ok(gone)
     }
 
     // ---- Finding boxes -----------------------------------------------------------------------------

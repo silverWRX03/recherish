@@ -72,6 +72,32 @@ function isTaken(others: ReadonlyMap<string, Bounds>, x: number, y: number): boo
   return false;
 }
 
+/**
+ * A place next to this print, for another scene of the same movie: on the side with the most room, and as
+ * close as two prints lie in a pile. A side where another pile lies is taken only when all of them are.
+ */
+export function nextTo(project: Project, node: Node, id: string): Transform {
+  const others = around(project, node.groupId);
+  const lying = project.nodes.filter(
+    (n) => n.groupId === node.groupId && n.kind !== 'note' && n.id !== node.id && !under(n),
+  );
+  const { x, y, scale } = node.transform;
+  // To the right first: that is where one reads on.
+  const sides = [
+    [1, 0.08],
+    [0.08, 1],
+    [-1, 0.08],
+    [0.08, -1],
+  ] as const;
+  const places = sides.map(([right, down]) => {
+    const at = { x: x + right * CELL_W * scale, y: y + down * CELL_H * scale };
+    const free = lying.reduce((d, n) => Math.min(d, away(n.transform, at.x, at.y)), CELL_H);
+    return { at, room: isTaken(others, at.x, at.y) ? free - CELL_W * 2 : free };
+  });
+  const best = places.reduce((a, b) => (b.room > a.room + 1 ? b : a));
+  return { ...best.at, scale, rotationDeg: rng(project.seed, `back:${id}`).range(-4, 4) };
+}
+
 /** In a pile beside the story: the first place in its rows with nothing on it. */
 function slots(
   seed: number,

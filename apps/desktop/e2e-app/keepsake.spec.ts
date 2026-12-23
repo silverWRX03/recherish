@@ -4,20 +4,32 @@
  * the family didn't choose to say.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page } from '@playwright/test';
 import type { MovieWindow } from '@recherish/engine';
 import { openFile } from '@recherish/keepsake/file';
-import type { Beside } from '@recherish/keepsake/folder';
-import { parseProject } from '@recherish/schema';
+import { type Beside, toFolder } from '@recherish/keepsake/folder';
+import { type Asset, parseProject } from '@recherish/schema';
+import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
-import { added, emptyBox, files, type HomePC, prints, test } from './app.ts';
-import { film, tape } from './films.ts';
+import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
+import { ffmpeg, film, tape } from './films.ts';
 import { madeUpPhotos, manyBigPhotos, onlyTheWindowOpens, phonePhoto, scan } from './photos.ts';
 
 test.describe.configure({ timeout: 240_000 });
+test.afterEach(() => {
+  delete process.env.RECHERISH_TEST_SONGS;
+});
 
 const HOME = '44.9778 N, 93.2650 W';
 
@@ -199,6 +211,92 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
   const { movies } = played.timeline;
   expect(movies).toHaveLength(2);
   await playedByAGuest(join(folder, 'For Emma.html'), names, movies);
+});
+
+/** How loud a file is over all of it, in dB, and how long. It is only read: nothing is ever played. */
+function heardOf(path: string) {
+  const sound = ffmpeg('-i', path, '-ac', '1', '-ar', '48000', '-f', 'f32le', '-');
+  const all = new Float32Array(sound.buffer.slice(sound.byteOffset), 0, sound.length >> 2);
+  const power = all.reduce((sum, v) => sum + v * v, 0) / all.length;
+  return { db: 10 * Math.log10(power), sec: all.length / 48000 };
+}
+
+test('messages and songs go along small, and a private message stays at home', async ({ pc }) => {
+  const songs = join(pc.home, '..', 'songs');
+  process.env.RECHERISH_TEST_SONGS = songs;
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(app, pc.puts('Pictures', madeUpPhotos(3)));
+  await expect(prints(app)).toHaveCount(3, { timeout: 90_000 });
+  await added(app);
+  await pc.close();
+
+  // Two messages that are far too quiet, one of them only for the family, and a song of their own.
+  const { project: box, originals } = theBox(pc);
+  const put = (n: number, sec: number, tone: string): Asset => {
+    const id = `a${String(n).repeat(20)}`;
+    const what = `aevalsrc=${tone}:s=48000:d=${sec}`;
+    ffmpeg('-f', 'lavfi', '-i', what, '-c:a', 'pcm_s16le', join(originals, `${id}.wav`));
+    const path = `media/originals/${id}.wav`;
+    return { id, type: 'audio', path, durationSec: sec, dateSource: 'unknown' };
+  };
+  const speaks = String.raw`*lt(mod(t\,1)\,0.7)`;
+  const told = put(1, 6, `0.03*sin(6283*t)${speaks}`);
+  const hidden = put(2, 5, `0.03*sin(9000*t)${speaks}`);
+  const own = put(3, 20, '0.1*sin(3000*t)');
+  const [one, other] = box.nodes.flatMap((n) => (n.kind === 'photo' ? [n] : []));
+  if (!one || !other) throw new Error('there are photos');
+  one.back = { voiceAssetId: told.id, inStory: true };
+  other.back = { voiceAssetId: hidden.id, inStory: false };
+  box.assets.push(told, hidden, own);
+  box.theme.songs = [own.id];
+  writeFileSync(join(originals, '..', '..', 'project.json'), JSON.stringify(box));
+  mkdirSync(join(songs, 'warm'), { recursive: true });
+  const porch = join(songs, 'warm', 'porch.m4a');
+  ffmpeg('-f', 'lavfi', '-i', 'sine=d=20', '-c:a', 'aac', '-f', 'mp4', porch);
+
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  const now = () => theBox(pc).project;
+  const loud = () => now().assets.filter((a) => a.loud).length;
+  await expect.poll(loud, { timeout: 90_000 }).toBe(3);
+  const sheet = { length: 20, lastNote: 18, doors: [0, 8], beats: [] };
+  const keepsake = {
+    ...layoutKeepsake(now(), themeFor(now().theme.themeId)),
+    songs: [
+      { ...sheet, id: 'warm/porch' },
+      { ...sheet, id: own.id, own: true as const },
+    ],
+  };
+  const { page, beside } = toFolder(keepsake, '<html><head></head><body></body></html>', 'Emma');
+  const before = files(originals).map((f) => hash(join(originals, f)));
+  const stick = stickIn(pc);
+  expect(await save(again, { id: box.projectId, name: 'Emma', page, beside })).toBe(true);
+
+  const media = join(stick, 'For Emma', 'media');
+  const names = files(media).filter((f) => f.endsWith('.m4a'));
+  expect(names.sort()).toEqual([`${told.id}.m4a`, 'song-1.m4a', 'song-2.m4a']);
+  expect(files(media).filter((f) => f.includes(hidden.id))).toEqual([]);
+  // Ours is the very file, and theirs a small copy of it, as loud and as long.
+  const songOf = (set: boolean) =>
+    beside.flatMap((b) => ('file' in b && (b.kind === 'song') === set ? [b.file] : []));
+  const [ours = ''] = songOf(true);
+  expect(hash(join(media, ours))).toBe(hash(porch));
+  for (const file of songOf(false)) {
+    const from = beside.find((b) => 'file' in b && b.file === file);
+    if (from?.kind !== 'sound') throw new Error('it is a sound');
+    const [is, was] = [heardOf(join(media, file)), heardOf(join(originals, from.name))];
+    expect(Math.abs(is.db - was.db - (from.louder ?? 0)), file).toBeLessThan(0.3);
+    expect(Math.abs(is.sec - was.sec), file).toBeLessThan(0.05);
+    expect(statSync(join(media, file)).size).toBeLessThan(
+      statSync(join(originals, from.name)).size,
+    );
+    if (from.name.startsWith(told.id)) expect(from.louder).toBeGreaterThan(8);
+    const bytes = readFileSync(join(media, file)).toString('latin1').toLowerCase();
+    expect(bytes.includes('recherish')).toBe(false);
+  }
+  // The box is as it was.
+  expect(files(originals).map((f) => hash(join(originals, f)))).toEqual(before);
 });
 
 test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => {

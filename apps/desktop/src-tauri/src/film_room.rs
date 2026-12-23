@@ -22,6 +22,9 @@ const SPARE: u64 = 1024 * 1024 * 1024;
 /// Left free where the video goes. It may be a small stick.
 const SPARE_THERE: u64 = 20 * 1024 * 1024;
 
+/// What the sound of one picture takes while everything heard is added up (`mixing.rs`).
+const HEARD: u64 = crate::mixing::A_PICTURE;
+
 /// The most so many pictures take.
 pub fn at_most(pictures: u32) -> u64 {
     u64::from(pictures) * PICTURE
@@ -47,9 +50,10 @@ pub fn check(
     // A drive that can't be asked may still have room.
     let (here, there) = (disk.room(work).ok(), disk.room(place).ok());
     let same = matches!((&here, &there), (Some(here), Some(there)) if here.drive == there.drive);
-    // Told more often, one round is joined first, beside its pieces. On the same drive the copy needs room too,
-    // but by then the pieces are let go.
-    let one = if rounds > 1 { once } else { 0 };
+    // Beside the pieces lies what is heard, and one round joined if it is told more often. On the same drive the
+    // copy needs room too, but by then all of that is let go.
+    let heard = u64::from(round) * HEARD;
+    let one = heard + if rounds > 1 { once } else { 0 };
     let beside = if same { one.max(video - once) } else { one };
     let need = at_most(to_make) + beside + video + SPARE;
     if let Some(here) = &here
@@ -100,6 +104,7 @@ mod tests {
 
     /// Eight minutes.
     const PICTURES: u32 = 8 * 60 * 30;
+    const SOUND: u64 = PICTURES as u64 * HEARD;
     const MB: u64 = 1024 * 1024;
 
     /// How much is free on C and on E. E can't be asked when that isn't said.
@@ -133,11 +138,13 @@ mod tests {
     fn eight_minutes_take_about_700_mb_twice_on_the_pc() {
         let video = u64::from(PICTURES) * PICTURE;
         assert!((650 * MB..750 * MB).contains(&video));
+        // And while they are joined, all that is heard.
+        assert!((150 * MB..200 * MB).contains(&SOUND));
         for place in ["C:\\Videos", "E:\\"] {
             let there = Some(64 * SPARE);
-            let enough = Drives(2 * video + SPARE, there);
+            let enough = Drives(2 * video + SOUND + SPARE, there);
             assert_eq!(trouble(place, PICTURES, &enough), None);
-            let short = Drives(2 * video + SPARE - 1, there);
+            let short = Drives(2 * video + SOUND + SPARE - 1, there);
             assert_eq!(trouble(place, PICTURES, &short), Some("pc full"));
         }
     }
@@ -145,7 +152,7 @@ mod tests {
     #[test]
     fn what_is_made_already_takes_no_more_room() {
         let video = u64::from(PICTURES) * PICTURE;
-        let drives = Drives(video + video / 2 + SPARE, None);
+        let drives = Drives(video + video / 2 + SOUND + SPARE, None);
         assert_eq!(trouble("C:\\Videos", PICTURES, &drives), Some("pc full"));
         assert_eq!(trouble("C:\\Videos", PICTURES / 2, &drives), None);
     }
@@ -196,7 +203,7 @@ mod tests {
             assert_eq!(told(rounds, "E:\\", PICTURES, &short), Some("no room"));
 
             // The pieces, one round joined, and all of it. On the same drive, all of it twice at last.
-            let elsewhere = Drives(2 * once + video + SPARE, Some(64 * SPARE));
+            let elsewhere = Drives(2 * once + SOUND + video + SPARE, Some(64 * SPARE));
             assert_eq!(told(rounds, "E:\\", PICTURES, &elsewhere), None);
             let same = |short| Drives(2 * video + SPARE - short, None);
             assert_eq!(told(rounds, "C:\\Videos", PICTURES, &same(0)), None);

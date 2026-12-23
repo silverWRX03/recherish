@@ -1,5 +1,5 @@
-//! Writes a keepsake folder (V6): the page, and beside it every photo in the story and the part of each
-//! home movie that plays. It opens on any PC, without us. Save & Share asks for it.
+//! Writes a keepsake folder (V6): the page, and beside it every photo in the story, the part of each home movie
+//! that plays, and the messages and songs that are heard. It opens on any PC, without us. Save & Share asks for it.
 //!
 //! The page of the app makes the keepsake's own page, as it knows how the story is laid out. It never
 //! learns or says where the folder goes: Windows' chooser does.
@@ -28,7 +28,9 @@ use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
 use crate::filming::Going;
-use crate::movies::{Giver, Movies, Shown};
+use crate::movies::{Giver, Movies, Said, Shown};
+use crate::songs::Songs;
+use crate::strip::Strips;
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
 /// someone who is handed the folder looks for, and nobody knows what an index is.
@@ -48,11 +50,26 @@ pub enum Beside {
     Still {
         name: String,
         to: String,
+        /// Of the scene somebody chose, which begins here, in thousandths of a second.
+        #[serde(default)]
+        scene: Option<u32>,
     },
     Movie {
         #[serde(flatten)]
         shown: Shown,
         /// What it is called there. Not `to`: that is where its part ends.
+        file: String,
+    },
+    /// A message, or a song of their own. All of it, small, and as every browser plays it.
+    Sound {
+        #[serde(flatten)]
+        said: Said,
+        file: String,
+    },
+    /// One of our songs, just as it is.
+    Song {
+        set: String,
+        song: String,
         file: String,
     },
 }
@@ -281,9 +298,16 @@ impl Filling<'_> {
                 self.has_room(photo.len() as u64)?;
                 write(&to, &photo)?;
             }
-            Beside::Still { name, to } => {
+            Beside::Still { name, to, scene } => {
                 let to = self.media.join(plain(to)?);
-                let still = fs::read(self.small_copy(name)?)?;
+                let strips = self.app.state::<Strips>();
+                let stopped = || self.stop.asked();
+                let still = scene
+                    .and_then(|ms| strips.scene_still(self.library, self.id, name, ms, &stopped));
+                let still = match still {
+                    Some(still) => fs::read(still)?,
+                    None => fs::read(self.small_copy(name)?)?,
+                };
                 self.has_room(still.len() as u64)?;
                 write(&to, &still)?;
             }
@@ -302,6 +326,25 @@ impl Filling<'_> {
                 };
                 let movies = self.app.state::<Movies>();
                 movies.give(self.library, self.id, shown, &to, &giver)?;
+                File::options().write(true).open(&to)?.sync_all()?;
+            }
+            Beside::Sound { said, file } => {
+                let to = self.media.join(plain(file)?);
+                // Its copy is smaller, or not much larger.
+                let original = self.library.original(self.id, &said.name)?;
+                self.has_room(fs::metadata(original)?.len())?;
+                let movies = self.app.state::<Movies>();
+                let stopped = || self.stop.asked();
+                movies.give_sound(self.library, self.id, said, &to, &stopped)?;
+                File::options().write(true).open(&to)?.sync_all()?;
+            }
+            Beside::Song { set, song, file } => {
+                let to = self.media.join(plain(file)?);
+                let gone = || Why::asked_wrong("no such song");
+                let from = self.app.state::<Songs>().find(set, song);
+                let from = from.ok_or_else(gone)?;
+                self.has_room(fs::metadata(&from)?.len())?;
+                fs::copy(from, &to)?;
                 File::options().write(true).open(&to)?.sync_all()?;
             }
         }

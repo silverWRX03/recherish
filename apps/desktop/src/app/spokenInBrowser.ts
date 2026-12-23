@@ -85,10 +85,7 @@ export async function savedInBrowser(id: string, text: string): Promise<void> {
 /** What is being said now. */
 const going = new Set<string>();
 
-export const spokenInBrowser: Pick<
-  Keeper,
-  'speak' | 'messagesFound' | 'bringSound' | 'sound' | 'closed'
-> = {
+export const spokenInBrowser: Pick<Keeper, 'speak' | 'messagesFound' | 'bringSound' | 'closed'> = {
   async speak(id, nodeId): Promise<Speaking> {
     // Only in a box that is there.
     await read(id);
@@ -140,8 +137,6 @@ export const spokenInBrowser: Pick<
     }
     return asset;
   },
-
-  sound: async (id, name) => URL.createObjectURL(await fileIn(originals(id), name)),
 
   /** The browser has no bin, so nothing goes. */
   closed: async () => undefined,

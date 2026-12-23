@@ -5,10 +5,18 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+use tauri::webview::PlatformWebview;
 use tauri::{
     AppHandle, CloseRequestApi, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
     WindowEvent, Wry,
 };
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+    COREWEBVIEW2_PERMISSION_STATE_ALLOW, COREWEBVIEW2_PERMISSION_STATE_DENY,
+    ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2PermissionRequestedEventArgs3,
+};
+use webview2_com::{PermissionRequestedEventHandler, take_pwstr};
+use windows_core::{Interface, PWSTR};
 use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
@@ -33,6 +41,9 @@ const IN_SIGHT: &str = "RECHERISH_TEST_WINDOW_IN_SIGHT";
 /// Where Edge keeps the main window's things during a test. Not Edge's own setting for it: that one would
 /// put the window that draws the TV video in the same folder, which Edge refuses.
 const EDGE_KEEPS: &str = "RECHERISH_TEST_EDGE";
+
+/// What a test has the pretend microphone say: a sound file with a made-up voice. Without it, it beeps.
+const MICROPHONE: &str = "RECHERISH_TEST_MICROPHONE";
 
 /// What a test has told Edge instead of `FOR_FILMING`: how to look in, or to draw some other way.
 const FILM_ASKED: &str = "RECHERISH_TEST_FILM";
@@ -68,11 +79,15 @@ pub fn testing() -> bool {
     out_of_sight() || std::env::var_os(IN_SIGHT).is_some()
 }
 
-/// What to tell Edge so that a test can drive the page, and isn't heard: movies play in some, at any hour.
+/// What to tell Edge so that a test can drive the page, and isn't heard: movies play in some, at any hour. Nor
+/// does it hear: Edge pretends to have a microphone, and never opens the one that is there.
 fn driven(ways: &str, port: &str) -> Option<String> {
     let port = std::env::var(port).ok()?.parse::<u16>().unwrap_or(0);
+    let says = std::env::var(MICROPHONE).map_or(String::new(), |file| {
+        format!(" --use-file-for-fake-audio-capture=\"{file}\"")
+    });
     Some(format!(
-        "{ways} --mute-audio --remote-debugging-port={port}"
+        "{ways} --mute-audio --use-fake-device-for-media-stream{says} --remote-debugging-port={port}"
     ))
 }
 
@@ -92,8 +107,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         if test {
             window = kept_apart(window);
         }
-        window.build()?;
-        return Ok(());
+        return answer_for_microphone(&window.build()?);
     }
 
     config.maximized = false;
@@ -107,7 +121,69 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     let window = kept_apart(window)
         .initialization_script(NO_WHOLE_SCREEN)
         .build()?;
+    answer_for_microphone(&window)?;
     show_out_of_sight(&window, None)
+}
+
+/// Edge asks in words of its own whether a page may use the microphone. Whoever pressed "Leave a message" has
+/// said so already, so the app answers for them: for the microphone alone, and for its own page alone. Windows'
+/// own switch still counts.
+fn answer_for_microphone(window: &WebviewWindow) -> tauri::Result<()> {
+    let ours = match &window.config().build.dev_url {
+        Some(page) if tauri::is_dev() => from_where(page),
+        _ => "https://tauri.localhost".to_owned(),
+    };
+    window.with_webview(move |page| {
+        // SAFETY: on the window's own thread, with what Tauri has open there.
+        if let Err(err) = unsafe { answer_edge(&page, ours) } {
+            eprintln!("the microphone can't be allowed: {err}");
+        }
+    })
+}
+
+/// The site an address belongs to, without the page: `https://tauri.localhost`.
+fn from_where(page: &tauri::Url) -> String {
+    page.origin().ascii_serialization()
+}
+
+/// # Safety
+/// Only on the thread the page's window belongs to.
+unsafe fn answer_edge(page: &PlatformWebview, ours: String) -> windows_core::Result<()> {
+    let answer = Box::new(
+        move |_, asked: Option<ICoreWebView2PermissionRequestedEventArgs>| {
+            let Some(asked) = asked else { return Ok(()) };
+            // SAFETY: Edge has just handed it over, and waits for the answer.
+            unsafe {
+                let mut what = COREWEBVIEW2_PERMISSION_KIND::default();
+                asked.PermissionKind(&raw mut what)?;
+                if what != COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                    return Ok(());
+                }
+                let mut who = PWSTR::null();
+                asked.Uri(&raw mut who)?;
+                let who = tauri::Url::parse(&take_pwstr(who));
+                let answer = if who.is_ok_and(|who| from_where(&who) == ours) {
+                    COREWEBVIEW2_PERMISSION_STATE_ALLOW
+                } else {
+                    COREWEBVIEW2_PERMISSION_STATE_DENY
+                };
+                asked.SetState(answer)?;
+                // Not to be remembered: a "no" from today must not still count tomorrow.
+                if let Ok(asked) = asked.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
+                    asked.SetSavesInProfile(false)?;
+                }
+                Ok(())
+            }
+        },
+    );
+    let mut token = 0;
+    // SAFETY: as whoever calls this has made sure.
+    unsafe {
+        page.controller().CoreWebView2()?.add_PermissionRequested(
+            &PermissionRequestedEventHandler::create(answer),
+            &raw mut token,
+        )
+    }
 }
 
 /// Opens the window the TV video is drawn in, beyond every screen. Edge allows it ways of its own only

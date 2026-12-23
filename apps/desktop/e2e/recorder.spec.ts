@@ -66,7 +66,7 @@ const microphones = (page: Page) =>
 const heard = (page: Page, path: string) =>
   page.evaluate(
     async ([id, name]) => {
-      const url = (await window.here.storage.sound(id, name)) as string;
+      const url = (await window.here.storage.sound(id, { name }, false)) as string;
       const bytes = await (await fetch(url)).arrayBuffer();
       const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
       const loudest = sound.getChannelData(0).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
@@ -110,6 +110,43 @@ test('what is said is kept, and the microphone is off as soon as they are done',
   expect(seconds).toBeGreaterThan(2.5);
   expect(seconds).toBeCloseTo(asset?.durationSec as number, 2);
   expect(loudest).toBeGreaterThan(0.01);
+});
+
+test('the last word is there, however soon after it they are done', async ({ page }) => {
+  await ready(page);
+  // A tone that falls silent just as they press. How much of it is missing, in thousandths of a second?
+  const missing = await page.evaluate(async (box) => {
+    const { recorder, storage, me } = window.here;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const voice = new AudioContext({ sampleRate: 48_000 });
+    const says = new GainNode(voice, { gain: 0 });
+    const heard = voice.createMediaStreamDestination();
+    const tone = new OscillatorNode(voice, { frequency: 300 });
+    tone.connect(says).connect(heard);
+    tone.start();
+    navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    // On a busy PC the tone itself takes a while to begin.
+    while (voice.currentTime === 0) await wait(20);
+    const all: number[] = [];
+    for (let n = 0; n < 6; n++) {
+      await recorder.start(box, 'n1', me);
+      await wait(400 + n * 30);
+      says.gain.value = 0.5;
+      const from = performance.now();
+      await wait(600);
+      says.gain.value = 0;
+      const long = performance.now() - from;
+      const asset = await recorder.done();
+      const name = asset?.path.split('/').at(-1) as string;
+      const url = await storage.sound(box, { name }, false);
+      const bytes = await (await fetch(url as string)).arrayBuffer();
+      const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
+      const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
+      all.push(Math.round(long - (loud.lastIndexOf(1) - loud.indexOf(1)) / 48));
+    }
+    return all;
+  }, BOX);
+  for (const ms of missing) expect(ms, `${missing}`).toBeLessThan(60);
 });
 
 test('the page is gone in the middle of a word, and what was said is found', async ({ page }) => {
@@ -261,7 +298,7 @@ test('a recording they already have comes in as it is', async ({ page }) => {
   expect(asset).toMatchObject({ originalName: 'Voicemail from Grandma.wav', durationSec: 1 });
   const size = await page.evaluate(
     async ([id, name]) => {
-      const url = (await window.here.storage.sound(id, name)) as string;
+      const url = (await window.here.storage.sound(id, { name }, false)) as string;
       return (await (await fetch(url)).blob()).size;
     },
     [BOX, asset.path.split('/').at(-1) as string] as const,
