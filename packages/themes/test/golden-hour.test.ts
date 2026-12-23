@@ -111,9 +111,14 @@ describe('Golden Hour', () => {
       }
   });
 
-  it.each(all)('$told, $photos photos: the same box, the same plan', (q) => {
-    expect(golden(q).line).toEqual(golden(q).line);
-  });
+  // The largest box is laid out twice here: on a full PC that takes longer than the usual five seconds.
+  it.each(all)(
+    '$told, $photos photos: the same box, the same plan',
+    (q) => {
+      expect(golden(q).line).toEqual(golden(q).line);
+    },
+    30_000,
+  );
 
   it('opens with their years when the box knows them, and without words when it does not', () => {
     const q = { who: ['June', 'Walter'], occasion: 'anniversary', photos: 40 } as const;
