@@ -173,3 +173,16 @@ describe('a box of scans with no dates, when the first dated photos come', () =>
     for (const n of old.nodes) if (n.kind !== 'note') expect(pile(next, n.id)).toBe(UNSURE);
   });
 });
+
+it('tells the same story in whatever order the files came, even when two have one name', () => {
+  // Two phones and an envelope of scans: the same names, on the same days.
+  const twins = photos('a', 90, [2009, 2024]).map((a, i) => ({
+    ...a,
+    id: `${((i * 7919) % 4096).toString(16).padStart(3, '0')}${a.id}`,
+    originalName: `scan ${i % 4}.jpg`,
+    capturedAt: `${2009 + (i % 15)}-07-04T12:00:00.000Z`,
+  }));
+  const [one, two] = [box(twins, '2008-05-12'), box([...twins].reverse(), '2008-05-12')];
+  expect(two.camera).toEqual(one.camera);
+  expect(two.chapters).toEqual(one.chapters);
+});
