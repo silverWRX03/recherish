@@ -68,10 +68,12 @@ pub fn testing() -> bool {
     out_of_sight() || std::env::var_os(IN_SIGHT).is_some()
 }
 
-/// What to tell Edge so that a test can drive the page.
+/// What to tell Edge so that a test can drive the page, and isn't heard: movies play in some, at any hour.
 fn driven(ways: &str, port: &str) -> Option<String> {
     let port = std::env::var(port).ok()?.parse::<u16>().unwrap_or(0);
-    Some(format!("{ways} --remote-debugging-port={port}"))
+    Some(format!(
+        "{ways} --mute-audio --remote-debugging-port={port}"
+    ))
 }
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
