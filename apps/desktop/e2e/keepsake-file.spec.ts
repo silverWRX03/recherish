@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
-import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
+import { type Asset, createProject, type Project } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 
@@ -68,7 +68,7 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: { favoriteId: string; dress: Dress },
+  loves?: Partial<Project['theme']>,
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -389,6 +389,45 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   const b = await page.screenshot();
   expect(a.equals(b)).toBe(true);
   // Nothing was fetched from anywhere but this PC (invariant 5).
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder on a map unfolds from the PC itself', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'postcards', undefined, {
+    themeId: 'postcards',
+  });
+  expect(readFileSync(index, 'utf8').toLowerCase()).not.toContain('recherish');
+
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-surface', 'map');
+  await expect(page.locator('.show-cover-words')).toBeVisible();
+  await page.keyboard.press(' ');
+  // Out of its cover, open, and with the first photos on it.
+  await expect(page.locator('.show-cover-words')).toBeHidden({ timeout: 60_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const imgs = [...document.querySelectorAll<HTMLImageElement>('.show-print img')];
+          return imgs.length > 0 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot({ path: info.outputPath('map.png') });
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
   expect(errors).toEqual([]);
 });
