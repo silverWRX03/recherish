@@ -36,6 +36,6 @@ Tested in `apps/desktop/e2e/keepsake-file.spec.ts`, which saves a folder and ope
 `apps/desktop/e2e-app/keepsake.spec.ts`, where the app itself writes one. Keep playing has its own, both
 called `keep-playing.spec.ts`.
 
-License note: this player is copied into every saved keepsake, so families sharing a keepsake must
-not inherit GPL obligations. See decision L1 in `docs/decisions/README.md` (the owner's call, needed
-by Phase 4).
+License note: this player is copied into every saved keepsake, and families sharing a keepsake must
+not inherit GPL obligations. So a saved keepsake is free of them, by the exception in
+[`LICENSE-KEEPSAKES.md`](../../LICENSE-KEEPSAKES.md) (Decided #32).

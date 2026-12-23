@@ -55,7 +55,8 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
-Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
+- Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): all of it.
+- Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
 
@@ -74,22 +75,21 @@ Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone
    - Phase 2.5: look in "Left out" and under a few stacks for photos that should not be there (school
      portraits in front of the same backdrop are the likeliest to be stacked by mistake), and leave "Keep
      playing" on a real TV for an evening, pulling its cable out and putting it back once.
-2. **L1, the license of the player** that is copied into every saved keepsake (decision log, "License
-   follow-ups"). Needed before Phase 4.
-3. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
+2. **A few iPhone test files** of things, not people (a mug, a plant), to keep in the repo under CC0. Needed
    for 2.4.
-4. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
+3. **The TV test**: play the videos in "TV test" on the USB stick on a few TVs, an old one among them, and say what
    each did. About six minutes a TV (`docs/phases/phase-0.md`).
 
 ## The plan, in order
 
-1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 needs its own plan, approved by the
-   owner, first. 2.4 when the iPhone files are here.
+1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
+   ([`phase-4.md`](phases/phase-4.md)) and comes next, from 4a on. 2.4 when the iPhone files are
+   here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
    `docs/tv-compatibility.md`. It settles T1 and T2 (which video files play on real TVs from a USB stick) before
-   Phase 4.
+   milestone 4d.
 5. CC0 songs (TH5): the first candidates are listed in [`docs/music.md`](music.md); nobody has listened to them yet.
    Music arrives in Phase 3, and choosing it takes the longest.
 
@@ -109,14 +109,14 @@ Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone
   in the newest chapter). A box made before the fix sorts itself again the next time photos are added.
 - A box saved before Phase 1b, with its table arranged into the spelled name, keeps that arrangement
   until it is rearranged. Only development boxes have this.
-- The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 1.5 MB, mostly the fonts written
+- The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 2.4 MB, much of it the fonts written
   inside it. Fine next to the photos; it could shrink by dropping font subsets later.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
 - The TV video's speed (2.8) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
-  plain laptop before approving Phase 4's plan.
+  plain laptop when there is one; Phase 4's plan no longer waits for it.
 - The app can write a keepsake folder (2.6), but no button asks for it until Save & Share (Phase 4).
 - Only JPEG photos leave their record (where they were taken) behind in a keepsake folder. PNG, WebP, GIF and
-  AVIF pictures go as they are. Settle this before Save & Share.
+  AVIF pictures go as they are. Phase 4's plan settles it (4a).
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
   warning; splitting it can wait.
 

@@ -39,6 +39,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 29 | Phase 2, Recherish as a Windows app, is approved (2026-12-22), with everything marked "Proposed in phase-2.md" below, and reading iPhone photos and movies (HEVC) is part of it (O7): it costs nothing, and the patent question stays a gray area that is noted, not blocked on. Nothing is published until the owner says so: no release and no installer to download, only builds on this PC and on GitHub's machines | Waiting for the feel check with real photos first; leaving iPhone photos out | Asked "Do you approve building the Windows app, including reading iPhone photos and movies?", the owner answered: "just keep going and use your two agents as needed" |
 | 30 | Phase 2.5, the story it finds by itself and the party, is approved (2026-12-22), with everything marked *Proposed* in `docs/phases/phase-2.5.md`, and yes to its three questions. (1) The lid of a memorial may ask, if the family likes, for the day they died, and the years are shown only when both dates are written (ST4). (2) When a box holds thousands of photos the keepsake shows about 240, and the rest stay on the table; whatever a person picked or wrote on is always in. (3) After this comes Phase 4 (sharing), and music and voices (Phase 3) after that. About 24 home movies play and the others are in the keepsake as stills, which changes "Every movie is in the story" in #22 | Showing every photo; guessing the last year of a memorial; music before sharing | The owner: "Phase 2.5 is approved, yes to all three owner questions." A family can use a first version sooner this way (O18) |
 | 31 | Chosen while building Phase 2.5 (2026-12-22), each written under its milestone in `docs/phases/phase-2.5.md`. **Length:** at most 60 holds in a story, 42 in the slow looks, and at least 28 from 100 photos on; no part has over 45% of them. **Stacks:** at most two corners show; "Others" fans them out; another photo put on top takes along the words and the pick of the one before; one dragged out has its own moment and is never stacked again. **Sorting:** one print after another, picture side up, with "Later" to put one off. A part pressed counts over a date written, because it was said last. **Folders:** a year in a folder's name dates the undated photos in it, unless the files are from that year too. A box with no dates at all stays in the order of its files' names until half of its photos have one | Notes kept with the photo they were written on, even under a stack; a number of holds that grows with the photos; asking about each photo that looks like another | The owner asked not to be asked about each design choice. Any of it can change after the feel check with real photos: how alike two photos must be, and what counts as blurred, were only tried on made-up ones |
+| 32 | Phase 4, sharing a keepsake, is approved (2026-12-22), with everything marked *Proposed* in `docs/phases/phase-4.md`: Save & Share with two cards, "TV video" and "Keepsake folder"; the video made in pieces, in a window nobody sees; a stick written, read back and ejected, never formatted. And saved keepsakes are free of our license (L1): an exception to the GPL lets a family share one on any terms, while the app stays GPL | Waiting for the TV test or for a laptop to measure on; licensing the player alone under MIT, which would also let anyone build a closed keepsake maker from it | Asked to approve the plan and the exception, the owner answered: "Phase 4 is approved, yes to the license" |
 
 ## Open — TV playback (start here)
 
@@ -53,6 +54,7 @@ Most guests will only ever see the TV version, so this is where a keepsake succe
 - Container: `.mp4` with the index at the front of the file (`+faststart`).
 - Bitrate around 10 Mbps (about 75 MB per minute). Alternative to test: quality-based encoding with a
   ceiling of about 12 Mbps, which spends far less on calm photo stretches and more on home movies.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* test video 2's settings, one list in one place, so that the TV test's answers change numbers and not code. The TV test has the last word.
 
 **T2. The USB stick.** Many TVs only read FAT32 reliably; exFAT and NTFS support varies by brand and age.
 FAT32 caps each file at 4 GB. That limit depends on length, not on whether movies are included: the TV
@@ -69,10 +71,13 @@ hour" loop (T3), and any 4K version.
   words, writes a short plain filename at the top level, reads the file back to check it, then ejects the
   stick and says "Safe to unplug". Formatting erases a stick, so if Recherish ever offers it, it needs a
   clear confirm.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* Recherish writes the stick, reads it back, and ejects it, as above. It never formats one, and splitting isn't needed: a
+story is 5 to 8 minutes, and "About an hour" stops at the last whole round that fits.
 
 **T3. Looping.** TVs differ: some repeat one file, some repeat a folder, some can't repeat at all.
 Options: an ending that flows back into the opening, plus an optional "about an hour" export that
 repeats the keepsake inside one file (staying under the FAT32 limit).
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* "About an hour" on the TV card, going round as "Keep playing" does (`roundAt`), from pieces already made.
 
 **T4. Laptop + HDMI.** For a party, plugging the laptop into the TV and pressing Watch → Party Mode avoids
 file formats entirely and keeps voices and flips. Worth presenting as an equal option next to the USB stick.
@@ -80,6 +85,7 @@ file formats entirely and keeps voices and flips. Worth presenting as an equal o
 **T5. The back-of-photo moment belongs in the TV version.** The spec says the MP4 doesn't keep flips; that
 should mean *interactive* flips. Notes marked for playback should appear as a scripted flip — the photo
 turns over, the note shows, the voice plays, the music dips.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* nothing left to do. The video is drawn from the same story as Watch, where a note marked for it turns over.
 
 **T6. TV test kit (proposed Phase 0).** Before any app code: about eight short test videos, each with
 different settings and its own settings printed on screen. Two of them test the hardest content: a slow
@@ -94,6 +100,7 @@ This settles T1 and T2 with real data.
 **T7. Smooth motion at 30 fps.** Fast camera pans judder on TVs at 30 fps. Lively themes should get their
 energy from music-synced cuts, color, effects and zooms instead; the engine caps sideways camera speed
 in every theme. Zooming is the main camera move (Decided #15).
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* 30 pictures a second, unless test video 4 is clearly better.
 
 **T8. Time to make the TV video.** Long keepsakes with home movies take a while to make: at 10 frames a
 second, a 20-minute keepsake (36,000 frames) takes an hour. Needs an honest time estimate before
@@ -101,9 +108,12 @@ starting, keeping the PC awake, picking up where it left off after an interrupti
 usable meanwhile. Early spike 2 (O11) gives the real speed.
 *Measured 2026-12-22:* about as long as the keepsake plays, on a PC with a fast graphics card: 20 minutes would
 take 20 to 25. An ordinary laptop is still to be measured (`docs/measurements/tv-video.md`).
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* timed on a few pictures from all over the story first, said in words, and made in pieces of about a minute, so
+that a break costs one piece at most.
 
 **T9. Try the TV first.** Save & Share can put a 20-second sample on the stick, so a family can check their
 TV days before the party instead of in front of the guests.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* "Try 20 seconds", made of two pieces on purpose, so that a seam is tried on the TV too.
 
 ## Open — themes
 
@@ -166,6 +176,7 @@ stream music, own no files, and streamed songs can't be put into a video. Rules:
 **TH6. A theme per export.** Since the theme is separate from the layout, one project could save a Party
 version for the TV at the open house and a gentler version as the keepsake for the graduate. Decide
 whether Save & Share offers this.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* no question about it in Save & Share. Change the look, and save again.
 
 **TH7. Where the theme picker lives.** Chosen at the start (the occasion suggests one), changed later from
 the gear menu, and possibly in Save & Share (TH6). Never a new top-bar button (no chrome creep).
@@ -309,9 +320,11 @@ places those frames. Test together with O11.
 *Measured 2026-12-22:* browsers do miss, above all on phones' uneven movies; FFmpeg never did. Proposed for
 Phase 4: FFmpeg first copies the part that plays, one full picture for each thirtieth of a second, and the page
 steps through that copy (`docs/measurements/tv-video.md`).
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* as measured: FFmpeg's own copy first.
 
 **V5. Movie sound.** A movie's own sound counts as a voice: music dips under it. Old tapes have hiss and
 uneven volume; even out loudness gently and automatically, and never cut voices.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* waits for Phase 3, with the music, so that Watch and the video always sound the same.
 
 **V6. Disk space.** With copy-in (Decided #10), a box with an hour of camcorder video can pass 10 GB.
 Before copying, say how much space it needs in plain words; hard links (S1) help on the same drive.
@@ -386,6 +399,8 @@ offer). Fix: a short written exception saying exported keepsakes, including the 
 shared under any terms (like GCC's runtime exception), or license only `packages/keepsake` under MIT. As
 copyright holder this is your call. Leaning: the exception. Decided #18 makes this more pressing: no
 license notice may ever show on screen in a keepsake; any license text stays inside the player's files.
+*Decided 2026-12-22 (#32): the exception.* Its words are in [`LICENSE-KEEPSAKES.md`](../../LICENSE-KEEPSAKES.md). The licenses of
+the free code and fonts inside the page go along unseen (4a); today's page leaves them out.
 
 **L2. The name.** GPL covers code, not names. Anyone may sell copies of GPL software, but a trademark policy
 (forks must use a different name and logo) stops someone selling it *as Recherish*. Start with a short
@@ -501,13 +516,16 @@ already there arrives as a second box, never overwritten.
 *Measured 2026-12-22:* no second browser is needed. The page is drawn into a canvas in a window of the app's own
 (25 to 30 pictures a second), with screenshots as the slower fallback (11 a second), so the canvas is never
 required. Proposed for Phase 4, with what is still unknown, in `docs/measurements/tv-video.md`.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* the canvas, with screenshots as the fallback, checked against each other before every video.
 
 **O12. Audio in the HTML keepsake under `file://`.** Browsers treat `file://` pages strictly: `fetch()` of local files fails in Chrome, and routing a `file://` media element through Web Audio may produce silence. iOS Safari ignores `element.volume`. Ducking in the keepsake may need a different approach than the desktop app. Spike it.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* nothing to solve until there is music. Moves to Phase 3.
 
 **O13. Autoplay.** Browsers block sound until the first tap, so the keepsake needs a "tap to open" moment (a design opportunity: lifting the lid of a photo box). Desktop Party Mode can allow autoplay through WebView2 settings.
 *Built for the app in 2.5h: there sound needs no press. A keepsake folder in a browser still may.*
 
 **O14. Relatives on iPads.** The iOS Files app doesn't run a multi-file local website well. Options: single-file HTML (media inlined, large), or positioning the keepsake as "open on a computer" and the MP4 for everything else.
+*Decided 2026-12-22 (#32), as proposed in phase-4.md:* iPads and phones get the TV video; the folder's card says "computer".
 
 ## Open — getting it onto a parent's PC (blocks the first release)
 

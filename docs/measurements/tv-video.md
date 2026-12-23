@@ -101,7 +101,9 @@ middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge 
    shared memory, and hand it to FFmpeg, which makes the TV's file.
 4. **Let the canvas have the photos.** The app hands out photos and movies from an address of their own, and the
    canvas leaves those blank without a word (tried in headless Edge). It takes both: that address must allow it
-   (`Access-Control-Allow-Origin`), and the page must ask for them that way (`crossorigin`). The app does neither yet.
+   (`Access-Control-Allow-Origin`), and the page must ask for them that way (`crossorigin`). The app allows it
+   already (`files.rs`); the page doesn't ask yet, and must ask only here: in a keepsake folder, asking that way
+   keeps every photo from loading (tried 2026-12-22).
 5. **Check the way of drawing before starting:** take one picture both ways, canvas and screenshot, and compare.
    If they differ, or this Edge has no `drawElementImage`, use screenshots. Slower, but the same video.
    So the canvas stays a faster way and is never required, as invariant 2 asks.
@@ -112,7 +114,8 @@ middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge 
 ## Not known yet
 
 - **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
-  worst case, and a laptop's own graphics should be far from it. To be tried before Phase 4's plan is approved.
+  worst case, and a laptop's own graphics should be far from it. Phase 4's plan no longer waits for it: it changes how long people
+  wait, not how the video is made.
 - **The full chain**, canvas to shared memory to FFmpeg, in the app. Its parts were measured one by one.
 - **Using the PC meanwhile**, a keepsake with hundreds of photos, and the sound, which wasn't looked at.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
