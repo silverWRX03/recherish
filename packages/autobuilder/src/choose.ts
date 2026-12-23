@@ -5,7 +5,7 @@
  */
 import { rng } from '@recherish/engine';
 import { type Asset, type Node, takenAt } from '@recherish/schema';
-import { ageAt } from './dates.ts';
+import { ageAt, birthdayNear } from './dates.ts';
 
 type Print = Exclude<Node, { kind: 'note' }>;
 
@@ -261,7 +261,7 @@ function fill(
   const free = new Set(prints.filter((p) => !chosen.has(p.node.id)));
   const sharpest = Math.max(1, ...prints.map((p) => p.asset?.look?.sharp ?? 0));
   const luck = new Map(prints.map((p) => [p, rng(how.seed, `${part}:${p.node.id}`).next()]));
-  const birthdays = new Map(prints.map((p) => [p, birthdayNear(p, how.birthday)]));
+  const birthdays = new Map(prints.map((p) => [p, birthdayOf(p, how.birthday)]));
   const worth = (p: Placed) => {
     const nextTo = nearestTo(p, taken);
     // Each birthday once: the second photo of the same cake is like any other.
@@ -318,15 +318,9 @@ function nearestTo(p: Placed, taken: readonly Placed[]): Placed | undefined {
 }
 
 /** The year of the birthday it was taken within three days of. */
-function birthdayNear(p: Placed, birthday: string | undefined): number | undefined {
+function birthdayOf(p: Placed, birthday: string | undefined): number | undefined {
   const at = p.asset && takenAt(p.asset);
-  if (!birthday || !at) return undefined;
-  const day = Date.parse(at.slice(0, 10));
-  const year = Number(at.slice(0, 4));
-  return [year - 1, year, year + 1].find((y) => {
-    const then = Date.parse(`${y}-${birthday.slice(5) === '02-29' ? '03-01' : birthday.slice(5)}`);
-    return Math.abs(day - then) <= 3 * 86_400_000;
-  });
+  return birthday && at ? birthdayNear(birthday, at) : undefined;
 }
 
 /** In their first year, before the birthday that ends it. */
@@ -334,7 +328,7 @@ function isBaby(p: Placed, birthday: string | undefined): boolean {
   const at = p.asset && takenAt(p.asset);
   if (!birthday || !at || at.slice(0, 10) < birthday) return false;
   return (
-    ageAt(birthday, at) === 0 && birthdayNear(p, birthday) !== Number(birthday.slice(0, 4)) + 1
+    ageAt(birthday, at) === 0 && birthdayNear(birthday, at) !== Number(birthday.slice(0, 4)) + 1
   );
 }
 

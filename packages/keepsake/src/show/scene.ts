@@ -22,6 +22,7 @@ import {
   type Frame,
   type Layers,
   type Placed,
+  pulledBack,
   type SceneFrame,
   Stage,
 } from './stage.ts';
@@ -95,7 +96,7 @@ export class Scene {
     const span = 1100 * plan.scale;
     const frame: Frame = {
       ...now,
-      reveal: smoothstep(stage.revealFrom + 0.6, stage.revealAt + 0.4, t),
+      reveal: pulledBack(t, stage.revealFrom, stage.revealAt),
       weights: plan.acts.map((a) => {
         const l = a.left === null ? 1 : smoothstep(a.left - span, a.left + span, camera.x);
         const r = a.right === null ? 1 : 1 - smoothstep(a.right - span, a.right + span, camera.x);

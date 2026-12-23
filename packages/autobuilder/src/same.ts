@@ -93,8 +93,12 @@ export function keptParts(
     if (!asset || isAside(n.groupId)) continue;
     piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), { asset, byHand: strays.has(n.id) }]);
   }
+  // Giving a part a name or a favorite is sorting, too.
+  const theirs = (c: Chapter) => c.named || c.favoriteId !== undefined;
   const begun = gone.some(
-    (c) => PART.test(c.id) && piles.get(c.groupId)?.some((p) => p.byHand && !takenAt(p.asset)),
+    (c) =>
+      PART.test(c.id) &&
+      (theirs(c) || piles.get(c.groupId)?.some((p) => p.byHand && !takenAt(p.asset))),
   );
   return gone
     .sort((a, b) => a.order - b.order)

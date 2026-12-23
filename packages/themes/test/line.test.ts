@@ -33,9 +33,11 @@ function lay(box: Project): { keepsake: Keepsake; line: LinePlan } {
   return { keepsake, line: keepsake.line };
 }
 
-/** Every print as a turned box, its strip included. */
+/** Every print of the story as a turned box, its strip included. The birthdays' pile has its own test. */
 function printBoxes({ keepsake, line }: { keepsake: Keepsake; line: LinePlan }) {
-  return [...placements(keepsake.project)].map(([id, p]) => {
+  const copies = new Set(keepsake.growing?.prints.map(([id]) => id));
+  const own = [...placements(keepsake.project)].filter(([id]) => !copies.has(id));
+  return own.map(([id, p]) => {
     let act = 0;
     line.acts.forEach((a, i) => {
       if (a.left !== null && p.x >= a.left) act = i;

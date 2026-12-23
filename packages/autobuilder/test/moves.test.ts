@@ -21,6 +21,7 @@ import {
   turnPrint,
   UNSURE,
 } from '../src/index.ts';
+import { box as lifeOf, undated as noDates, photos as some } from './lives.ts';
 
 function box(
   count: number,
@@ -444,5 +445,39 @@ describe('writing the lid again', () => {
     const p = changeLid(empty, { subjects: ['Emma'], occasion: 'birthday', birthday });
     assertProject(p);
     expect(p.nodes).toEqual([]);
+  });
+});
+
+describe('a part somebody named', () => {
+  const partOf = (p: Project, title: string) => p.chapters.find((c) => c.title === title);
+  const inPart = (p: Project, title: string) =>
+    p.nodes.filter((n) => n.kind !== 'note' && n.groupId === partOf(p, title)?.groupId).length;
+
+  it('that went on from an age stays a part of its own, also without the latest photo in it', () => {
+    const p = lifeOf({ birthday: '2004-10-27' }, [
+      ...some('early', ['2008-08-22', '2011-10-23', 9]),
+      ...some('ten', ['2014-12-15', '2017-09-24', 2]),
+      ...some('late', ['2025-02-01', '2025-03-01', 1]),
+    ]);
+    const last = p.chapters.at(-1);
+    if (!last) throw new Error('no parts');
+    expect(last.id).toBe('c-age-10');
+    const named = renamePart(p, last.id, 'The lake house');
+    const without = leaveOut(named, 'n-late0-0');
+    expect(inPart(without, 'The lake house')).toBe(2);
+    const more = [...without.assets, ...some('new', ['2013-01-21', '2013-01-22', 1])];
+    const after = buildStory({ ...without, assets: more });
+    expect(inPart(after, 'The lake house')).toBe(2);
+  });
+
+  it('keeps its photos when the first one with a date comes in', () => {
+    const p = lifeOf({}, noDates('old', 30));
+    const [first] = p.chapters;
+    if (!first) throw new Error('no parts');
+    const named = renamePart(p, first.id, 'At the farm');
+    const held = inPart(named, 'At the farm');
+    expect(held).toBeGreaterThan(5);
+    const more = [...named.assets, ...some('new', ['2019-06-01', '2019-06-02', 1])];
+    expect(inPart(buildStory({ ...named, assets: more }), 'At the farm')).toBe(held);
   });
 });

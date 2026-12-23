@@ -4,12 +4,14 @@
  */
 import type { Favorite, Theme } from '@recherish/themes';
 import { dusk } from './dusk.ts';
+import { evening } from './evening.ts';
 import { plaster } from './plaster.ts';
 import type { GroundBuild, Material, OpeningBuild, SceneBuild, TurnBuild } from './stage.ts';
 import { strands } from './strands.ts';
 import { strokes } from './strokes.ts';
 import { sun } from './sun.ts';
 import { onBoards, onClay, onGrass, onPaper, onWater } from './surfaces.ts';
+import { plainNumber } from './titles.ts';
 import { window } from './window.ts';
 
 export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
@@ -37,10 +39,15 @@ export const LIGHTS: Partial<Record<Theme['world']['light'], SceneBuild>> = { wi
 export const TURNS: Partial<Record<Theme['motion']['chapterTurn'], TurnBuild>> = { sun };
 
 /** What the look ends with, over the pull-back. */
-export const ENDINGS: Partial<Record<Theme['motion']['ending'], SceneBuild>> = { dusk };
+export const ENDINGS: Partial<Record<Theme['motion']['ending'], SceneBuild>> = {
+  dusk,
+  'lights-down': evening, // a stand-in
+};
 
 /** What a sheet opens with, besides its words. */
-export const OPENINGS: Partial<Record<Favorite['opening']['kind'], OpeningBuild>> = {};
+export const OPENINGS: Partial<Record<Favorite['opening']['kind'], OpeningBuild>> = {
+  numbers: plainNumber, // a stand-in
+};
 
 /** What falls at the end instead of paper, and what fills the air instead of flashes. */
 export const FALLS: Partial<Record<Favorite['finish']['falls'], SceneBuild>> = {};

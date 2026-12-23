@@ -30,7 +30,8 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (PR #33). What was chosen while building it is Decided #31. **Phase 4, sharing a keepsake, was approved the same day**
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
-gone through for weak spots, and what was found is mended (PR #41 to #50). The owner's feel check with real photos and home movies is
+gone through for weak spots, and what was found is mended (PR #41 to #50). **On 2026-12-23 Phase 3, music and voices, and
+the three missing looks were approved** (Decided #33 and #34), and are being built. The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -68,6 +69,9 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
+- Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33). Built so far: room for sound in the box's file
+  (PR #51), and 3e, growing up in seconds. The songs are not chosen; until they are, the menu has no "Music".
+- The three looks, Golden Hour, Party and Postcards (`docs/phases/phase-looks.md`, Decided #34).
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
   merged. Still to come: 4d, onto a stick, and a lighter video for older TVs if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
@@ -95,17 +99,13 @@ still to come, and can happen in the app.
    each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers. Try "About an hour" on one
    of them too, for as long as you like.
 
-4. **Yes or no to the plan for Phase 3**, music and voices ([`phase-3.md`](phases/phase-3.md), a draft): it ends with four
-   questions. Also ten songs to listen to, in [`docs/music.md`](music.md).
-5. **The three looks still missing**: play [`party.html`](design/concepts/party.html),
-   [`golden-hour.html`](design/concepts/golden-hour.html) and [`postcards.html`](design/concepts/postcards.html), and say
-   which comes first, or what to change. The draft plan is [`phase-looks.md`](phases/phase-looks.md).
+4. **Ten songs to listen to**, in [`docs/music.md`](music.md): which may stay? Music is being built with made-up tones.
 
 ## The plan, in order
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
    ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are merged. 4d, onto a stick, waits for the TV test.
-   Phase 3 has a draft plan, and so have the three missing looks; neither is started before the owner says yes.
+   Phase 3 and the three missing looks are approved and being built, the looks before the music (Decided #33 and #34).
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.

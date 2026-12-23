@@ -10,6 +10,7 @@ import {
   baseSize,
   CARD_SIZE,
   fitPose,
+  type GrowingPlan,
   moviePart,
   PRINT_LONG_EDGE,
   placementBounds,
@@ -22,6 +23,7 @@ import {
 import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/schema';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
+import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
 import { type LinePlan, lineLayout } from './lineLayout.ts';
 import { canSpell, type Letters, lettersNeed, NAME_CELL, planName, revealWord } from './name.ts';
 import { type Part, partsOf, yearsOf } from './parts.ts';
@@ -54,6 +56,8 @@ export interface Keepsake {
   stopChapters: ReadonlyMap<string, string>;
   /** The name made of photos is showing. */
   spelled: boolean;
+  /** Their birthdays, one landing on the other (`growing.ts`), when the box has enough of them. */
+  growing?: GrowingPlan;
   /** Drawn as one line by what they love (Decided #23). */
   line?: LinePlan;
 }
@@ -72,6 +76,8 @@ interface Plan {
   openings: Map<string, Bounds>;
   /** Chapter cards stay among the prints. */
   cards: boolean;
+  /** The middle of the birthdays, where the parts leave a place for them. */
+  grownAt?: { x: number; y: number };
 }
 
 export function layoutKeepsake(
@@ -96,15 +102,16 @@ export function layoutKeepsake(
 
   const parts = partsOf(story);
   if (options.favoriteFor) {
-    const line = lineLayout(story, theme, parts, options.favoriteFor);
+    const line = lineLayout(story, theme, parts, options.favoriteFor, project);
     if (line) return line;
   }
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);
+  const grown = growingUpIn(project, GROWN);
   const plan = spelled
     ? nameLayout(parts, story, theme, options.letters as Letters)
     : theme.layout.kind === 'spreads'
-      ? spreadsLayout(parts, story, theme)
-      : pilesLayout(parts, story, theme);
+      ? spreadsLayout(parts, story, theme, grown)
+      : pilesLayout(parts, story, theme, grown);
   if (!spelled && theme.opening.name) plan.words.push(...titleWords(story, theme, plan));
 
   // The keepsake's world: one group per chapter, every print placed in world units.
@@ -146,6 +153,29 @@ export function layoutKeepsake(
 
   const stopChapters = new Map<string, string>();
   const stops = storyStops(story, parts, plan, theme, spelled, stopChapters);
+  let growing: GrowingPlan | undefined;
+  if (grown) {
+    const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, plan.words);
+    const laid = grown.at({ ...spot, rotationDeg: 0 });
+    groups.push({
+      id: GROWING,
+      parentId: 'root',
+      transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 },
+    });
+    nodes.push(...laid.nodes);
+    growing = laid.plan;
+    // Just before the quiet last part; in a story of one part, at its end.
+    const last = `k-${(parts[parts.length - 1] as Part).chapter.id}`;
+    const at = parts.length > 1 ? stops.findIndex((s) => s.id === last) : stops.length;
+    const view = growingBounds(grown, spot);
+    stops.splice(at, 0, {
+      id: growing.stop,
+      target: { kind: 'pose', pose: fitPose(view, STAGE, 0.88, 0, theme.world.lean) },
+      holdSec: 3,
+      transitionSec: 2.6 * theme.motion.flight,
+      easing: 'drift',
+    });
+  }
   const laid: Project = {
     ...story,
     groups,
@@ -160,7 +190,41 @@ export function layoutKeepsake(
     ...[...placements(laid).values()].map(placementBounds),
     ...plan.words.map(wordBounds),
   ]);
-  return { theme, project: laid, words: plan.words, bounds, stopChapters, spelled };
+  return {
+    theme,
+    project: laid,
+    words: plan.words,
+    bounds,
+    stopChapters,
+    spelled,
+    ...(growing ? { growing } : {}),
+  };
+}
+
+/** Where each part lies, and the birthdays among them in the order of the story: before the last part. */
+function arranged(
+  parts: readonly { w: number; h: number }[],
+  grown: Growing | undefined,
+  gap?: { x: number; y: number },
+): { spots: { x: number; y: number }[]; grownAt?: { x: number; y: number } } {
+  if (!grown) return { spots: arrange(parts, gap) };
+  const at = parts.length > 1 ? parts.length - 1 : parts.length;
+  const spots = arrange(
+    [...parts.slice(0, at), { w: grown.width, h: grown.height }, ...parts.slice(at)],
+    gap,
+  );
+  const [grownAt] = spots.splice(at, 1);
+  return { spots, ...(grownAt ? { grownAt } : {}) };
+}
+
+/** Free ground under everything, for a keepsake that is a name made of photos. */
+function beneath(grown: Growing, laid: Project, words: readonly Word[]): { x: number; y: number } {
+  const all = unionBounds([
+    ...[...placements(laid).values()].map(placementBounds),
+    ...words.map(wordBounds),
+  ]);
+  if (!all) return { x: 0, y: 0 };
+  return { x: (all.minX + all.maxX) / 2, y: all.maxY + 420 + grown.height / 2 };
 }
 
 function sizeOf(n: Node, story: Project): { width: number; height: number } {
@@ -174,7 +238,7 @@ const CELL_W = PRINT_LONG_EDGE * 1.02;
 const CELL_H = PRINT_LONG_EDGE * 0.86;
 const CARD_GAP = 120;
 
-function pilesLayout(parts: Part[], story: Project, theme: Theme): Plan {
+function pilesLayout(parts: Part[], story: Project, theme: Theme, grown?: Growing): Plan {
   const layout = theme.layout.kind === 'piles' ? theme.layout : { looseness: 0.16, tiltDeg: 4 };
   const piles = parts.map((part) => {
     const n = Math.max(part.prints.length, 1);
@@ -194,7 +258,7 @@ function pilesLayout(parts: Part[], story: Project, theme: Theme): Plan {
       h: Math.max(pileH, CARD_SIZE.height * cardScale),
     };
   });
-  const spots = arrange(piles);
+  const { spots, ...room } = arranged(piles, grown);
   const places = new Map<string, Transform>();
   parts.forEach((part, i) => {
     const r = rng(story.seed, `keepsake pile:${part.key}`);
@@ -221,7 +285,7 @@ function pilesLayout(parts: Part[], story: Project, theme: Theme): Plan {
       });
     });
   });
-  return { places, words: [], openings: new Map(), cards: true };
+  return { places, words: [], openings: new Map(), cards: true, ...room };
 }
 
 // ---- Spreads: one big page ------------------------------------------------------------------------
@@ -240,13 +304,13 @@ interface Spread {
   bounds: Bounds;
 }
 
-function spreadsLayout(parts: Part[], story: Project, theme: Theme): Plan {
+function spreadsLayout(parts: Part[], story: Project, theme: Theme, grown?: Growing): Plan {
   const spreads = parts.map((part) => spreadOf(part, story, theme));
   const sizes = spreads.map((s) => ({
     w: s.bounds.maxX - s.bounds.minX,
     h: s.bounds.maxY - s.bounds.minY,
   }));
-  const spots = arrange(sizes, { x: 900, y: 1000 });
+  const { spots, ...room } = arranged(sizes, grown, { x: 900, y: 1000 });
   const places = new Map<string, Transform>();
   const words: Word[] = [];
   const openings = new Map<string, Bounds>();
@@ -258,7 +322,7 @@ function spreadsLayout(parts: Part[], story: Project, theme: Theme): Plan {
     for (const w of s.words) words.push({ ...w, x: w.x + dx, y: w.y + dy });
     openings.set((parts[i] as Part).chapter.id, shift(s.opening, dx, dy));
   });
-  return { places, words, openings, cards: theme.titles.style === 'card' };
+  return { places, words, openings, cards: theme.titles.style === 'card', ...room };
 }
 
 function spreadOf(part: Part, story: Project, theme: Theme): Spread {

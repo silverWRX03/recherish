@@ -5,6 +5,7 @@
 import { clamp, type LineCourse, layLine, smoothstep } from '@recherish/engine';
 import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
+import { evening } from './evening.ts';
 import type { Whole } from './plaster.ts';
 import type { SceneBuild } from './stage.ts';
 
@@ -22,8 +23,6 @@ export interface Shining {
 
 export interface DuskPlan {
   whole: Whole;
-  /** How dark the ground gets, 0..1, when it has no evening of its own to turn into. */
-  dark: number;
   /** What gives off light: every stretch of the line there is to see, and how wide it is. */
   glow?: { color: string; courses: readonly Shining[]; width: number } | undefined;
 }
@@ -31,17 +30,13 @@ export interface DuskPlan {
 const NIGHT = '#2c1030';
 
 export class Dusk {
-  private readonly night: HTMLElement | null;
-  private readonly dark: number;
   private readonly veil: HTMLElement;
   private readonly halo: HTMLElement | null = null;
   private readonly core: HTMLElement | null = null;
 
   /** `grounds` lies under the line and the photos, `over` above them. */
   constructor(plan: DuskPlan, grounds: HTMLElement, over: HTMLElement) {
-    const { whole, dark, glow } = plan;
-    this.dark = dark;
-    this.night = dark > 0 ? big(grounds, '', whole, 100, { background: NIGHT }) : null;
+    const { whole, glow } = plan;
     this.veil = big(over, '', whole, 100, { background: NIGHT });
     if (!glow) return;
     this.halo = shine(glow, grounds, [
@@ -56,10 +51,6 @@ export class Dusk {
 
   /** `k` is how far the day has gone, and `glow` how much light the names give. */
   draw(k: number, glow: number): void {
-    if (this.night) {
-      style(this.night, 'opacity', (k * this.dark).toFixed(3));
-      show(this.night, k > 0);
-    }
     style(this.veil, 'opacity', (k * 0.26).toFixed(3));
     show(this.veil, k > 0);
     for (const e of [this.halo, this.core]) {
@@ -129,7 +120,9 @@ export const dusk: SceneBuild = (stage) => {
   const at = (s: number) => clamp(Math.round(s / course.step), 0, last);
   const [from, to] = plan.name ?? [plan.meets?.s ?? 0, course.length];
   const { strokes, glows } = lastFav.line;
-  const evening = new Dusk(
+  // A ground with no evening colors of its own is only shaded.
+  const night = evening(stage);
+  const end = new Dusk(
     {
       whole: {
         x: field.minX - margin,
@@ -137,7 +130,6 @@ export const dusk: SceneBuild = (stage) => {
         w: field.maxX - field.minX + margin * 2,
         h: field.maxY - field.minY + margin * 2,
       },
-      dark: lastFav.ground.dusk ? 0 : 0.62,
       glow: {
         color: glows ?? '#ffb866',
         width: Math.max(...strokes.map((q) => q.width)) * weight,
@@ -153,5 +145,10 @@ export const dusk: SceneBuild = (stage) => {
     stage.grounds,
     stage.over,
   );
-  return { draw: ({ t, reveal }) => evening.draw(reveal, glowAt(t, stage.revealAt)) };
+  return {
+    draw(frame) {
+      night.draw(frame);
+      end.draw(frame.reveal, glowAt(frame.t, stage.revealAt));
+    },
+  };
 };
