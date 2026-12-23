@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 const assets = new Map<string, Asset>();
 
 function print(id: string, day: string | undefined, more: Partial<Asset & Print> = {}): Node {
-  const { look, picked, back, kind = 'photo' } = more;
+  const { look, picked, back, durationSec, kind = 'photo' } = more;
   assets.set(id, {
     id,
     type: kind === 'video' ? 'video' : 'image',
@@ -17,6 +17,7 @@ function print(id: string, day: string | undefined, more: Partial<Asset & Print>
       ? { capturedAt: `${day.slice(0, 10)}T12:00:00.000Z`, dateSource: 'exif' as const }
       : { dateSource: 'unknown' as const }),
     ...(look ? { look } : {}),
+    ...(durationSec ? { durationSec } : {}),
   });
   return {
     id: `n-${id}`,
@@ -67,6 +68,18 @@ describe('how many stops', () => {
       6, 3,
     ]);
     expect(count(pick([pile('a', 2, '2008-01-01', 5)]))).toEqual([2]);
+  });
+
+  it('no part takes over a smaller box either, as long as the others have photos to show', () => {
+    const got = count(
+      pick([
+        pile('a', 200, '2008-01-01', 5),
+        pile('b', 25, '2013-01-01', 5),
+        pile('c', 25, '2018-01-01', 4),
+      ]),
+    );
+    expect(sum(got)).toBe(38);
+    expect(got[0]).toBeLessThanOrEqual(Math.ceil(38 * 0.45));
   });
 
   it('everything written on or picked has its moment, even past sixty', () => {
@@ -131,6 +144,71 @@ describe('which ones', () => {
     const ids = (q: Pile) => (pick([q]).get('a') as Node[]).map((n) => n.id);
     expect(ids(p)).toEqual(ids(p));
     expect(ids({ ...p, prints: [...p.prints].reverse() })).toEqual(ids(p));
+  });
+});
+
+describe('a birthday on the lid', () => {
+  const birthday = '2008-05-12';
+  const days = (prints: Node[]) =>
+    prints.map((n) => assets.get((n as Print).assetId)?.capturedAt?.slice(0, 10) as string);
+
+  it('begins with a baby, even with one blurred photo of them so small', () => {
+    // The first birthday comes soon after, and it is sharp.
+    const later = Array.from({ length: 60 }, (_, i) =>
+      print(`later${i}`, new Date(Date.UTC(2009, 4, 10 + i * 10)).toISOString(), {
+        look: { sharp: 600 },
+      }),
+    );
+    const prints = [print('baby', '2009-02-01', { look: { sharp: 60 } }), ...later];
+    const got = pick([{ id: 'early', rate: 0.1, prints }], { birthday }).get('early') as Node[];
+    expect(got[0]?.id).toBe('n-baby');
+  });
+
+  it('shows each birthday once before it shows one twice', () => {
+    const years = [2013, 2014, 2015, 2016];
+    const prints = years.flatMap((y) => [
+      ...Array.from({ length: 3 }, (_, i) =>
+        print(`cake${y}${i}`, `${y}-05-12`, { look: { sharp: 400 } }),
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        print(`any${y}${i}`, `${y}-${String(i + 1).padStart(2, '0')}-20`, { look: { sharp: 400 } }),
+      ),
+    ]);
+    const got = days(pick([{ id: 'c', rate: 0.2, prints }], { birthday }).get('c') as Node[]);
+    const cakes = got.filter((d) => d.endsWith('-05-12'));
+    expect(got).toHaveLength(12);
+    expect(new Set(cakes).size).toBe(4);
+    expect(cakes).toHaveLength(4);
+  });
+});
+
+describe('which movies play', () => {
+  const filmed = (id: string, count: number, from: string, years: number, durationSec: number) =>
+    pile(id, count, from, years, { kind: 'video', durationSec }).prints;
+  const plays = (prints: readonly Node[]) =>
+    (pick([{ id: 'm', rate: 0.15, prints }]).get('m') as Node[])
+      .filter((n) => n.kind === 'video')
+      .map((n) => n.id.slice(2, 6));
+
+  it('home movies, and not the two seconds of a Live Photo', () => {
+    const photos = pile('p', 200, '2016-01-01', 9).prints;
+    const home = filmed('home', 30, '2016-01-01', 9, 25);
+    const live = filmed('live', 900, '2016-01-01', 9, 2.6);
+    const got = plays([...photos, ...home, ...live]);
+    expect(got).toHaveLength(MOVIES);
+    expect(new Set(got)).toEqual(new Set(['home']));
+  });
+
+  it('the short ones after all, when there is hardly anything else', () => {
+    expect(plays(filmed('live', 10, '2016-01-01', 9, 2.6))).toHaveLength(10);
+  });
+
+  it('no more than a few of one day, while other days have some', () => {
+    const party = filmed('part', 80, '2026-06-06', 0, 25);
+    const years = filmed('year', 25, '2010-01-01', 15, 25);
+    const got = plays([...pile('p', 200, '2010-01-01', 15).prints, ...years, ...party]);
+    expect(got).toHaveLength(MOVIES);
+    expect(got.filter((id) => id === 'part').length).toBeLessThanOrEqual(3);
   });
 });
 

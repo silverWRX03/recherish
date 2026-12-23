@@ -157,7 +157,8 @@ export function putAllIn(project: Project, nodeIds: readonly string[], groupId: 
 /** A whole pile into another. A part that is emptied this way is gone, and its card with it. */
 export function putPileIn(project: Project, from: string, to: string): Project {
   const laid = putMany(project, printsIn(project, from), to);
-  return laid === project ? project : settled(withoutParts(laid, (c) => c.groupId === from));
+  // What lies under a print goes first, or it would be taken off the table with the card.
+  return laid === project ? project : settled(withoutParts(tuck(laid), (c) => c.groupId === from));
 }
 
 function putMany(project: Project, nodeIds: readonly string[], groupId: string): Project {

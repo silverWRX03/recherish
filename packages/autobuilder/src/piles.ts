@@ -161,6 +161,10 @@ export function* asideSlots(taken: readonly Transform[], r: Rng): Generator<Tran
   }
 }
 
+/** By their files' names. Two phones both have an IMG_0001: those go by what is in the files. */
 export function byName(a: Asset, b: Asset): number {
-  return (a.originalName ?? a.id).localeCompare(b.originalName ?? b.id, 'en', { numeric: true });
+  const names = (a.originalName ?? a.id).localeCompare(b.originalName ?? b.id, 'en', {
+    numeric: true,
+  });
+  return names || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }

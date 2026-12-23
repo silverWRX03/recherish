@@ -17,6 +17,7 @@ const MONTHS =
 
 export function inWords(n: number): string {
   if (n < 20) return ONES[n] as string;
+  if (n >= 100) return `a hundred${n % 100 ? ` and ${inWords(n % 100)}` : ''}`;
   return `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ''}`;
 }
 
@@ -73,6 +74,7 @@ export function smallTitle(from: number, to: number): string {
 
 /** "Their fifties", "Their fifties and sixties". */
 export function decadesTitle(from: number, to: number): string {
+  if (from >= 100) return 'Past a hundred';
   const [a, b] = [Math.max(2, Math.floor(from / 10)), Math.min(9, Math.floor(to / 10))];
   const tens = (n: number) => `${(TENS[n] as string).replace(/y$/, 'ie')}s`;
   return `Their ${through(tens(a), tens(b), b - a)}`;

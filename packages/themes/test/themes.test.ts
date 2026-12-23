@@ -584,9 +584,9 @@ describe('the opening name', () => {
     const late = p.assets.reduce((a, b) =>
       (a.capturedAt ?? '') > (b.capturedAt ?? '') ? a : b,
     ) as Asset;
-    const stray: Asset = { ...late, id: 'stray', capturedAt: '2031-03-01T12:00:00.000Z' };
+    const stray: Asset = { ...late, id: 'stray', capturedAt: '2027-03-01T12:00:00.000Z' };
     const added = buildStory({ ...p, assets: [...p.assets, stray] });
-    expect(years(added)).toBe('2008 – 2031');
+    expect(years(added)).toBe('2008 – 2027');
     expect(years(leaveOut(added, 'n-stray'))).toBe('2008 – 2026');
   });
 });

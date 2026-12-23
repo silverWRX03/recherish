@@ -11,6 +11,23 @@ export interface Part {
   picked: ReadonlySet<string>;
 }
 
+/**
+ * No photo is from after the box was last saved. But a box that lies open still says when it was saved
+ * before, and photos of this week may have been added since: so only what is years later is not believed.
+ */
+const YEARS_AHEAD = 2;
+
+/**
+ * When a photo in this box was taken, unless a camera's clock was ahead: one photo "from 2098" would make
+ * eighty-nine years of eighteen. It then has no date, as when nobody knows.
+ */
+export function takenFor(project: Project, asset: Asset): string | undefined {
+  const at = takenAt(asset);
+  const saved = project.meta.updatedAt;
+  const latest = `${Number(saved.slice(0, 4)) + YEARS_AHEAD}${saved.slice(4, 10)}`;
+  return at && at.slice(0, 10) <= latest ? at : undefined;
+}
+
 export function partsOf(story: Project): Part[] {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const groups = new Map(story.groups.map((g) => [g.id, g]));
@@ -27,7 +44,7 @@ export function partsOf(story: Project): Part[] {
   const birthday = story.meta.birthday?.slice(5);
   const taken = (n: Node) => {
     const asset = n.kind === 'note' ? undefined : assets.get(n.assetId);
-    return asset && takenAt(asset);
+    return asset && takenFor(story, asset);
   };
 
   return [...story.chapters]
@@ -157,7 +174,7 @@ function daysShown(project: Project): string[] {
   const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
   return project.assets
     .filter((a) => shown.has(a.id))
-    .map((a) => takenAt(a)?.slice(0, 10))
+    .map((a) => takenFor(project, a)?.slice(0, 10))
     .filter((d): d is string => Boolean(d))
     .sort();
 }

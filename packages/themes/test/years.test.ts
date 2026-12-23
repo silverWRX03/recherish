@@ -1,7 +1,7 @@
 /** "Fifty years": counted as the family counts them. */
 import { createProject, type Occasion, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { yearsOf, yearsTold } from '../src/parts.ts';
+import { yearSpan, yearsOf, yearsTold } from '../src/parts.ts';
 
 interface Lid {
   birthday?: string;
@@ -69,6 +69,22 @@ describe('how many years', () => {
     expect(life({ birthday: '1940-12-01', until: '2020-03-10' })).toBe(79);
     expect(life({ birthday: '1940-12-01' })).toBeUndefined();
     expect(life({ until: '2020-03-10' })).toBeUndefined();
+  });
+
+  // A box made before such dates were left out as they came in still has them.
+  it.each(['2098-07-01', '2031-07-01'])('a camera whose clock says %s adds none', (ahead) => {
+    const days = ['2009-01-01', '2026-05-01', ahead];
+    const p = box('graduation', '2026-05-20', days, { birthday: '2008-05-12' });
+    expect(yearsTold(p)).toBe(18);
+    expect(yearSpan(p)).toEqual(['2008', '2026']);
+    expect(yearSpan(box('family_trip', '2026-05-20', days))).toEqual(['2009', '2026']);
+  });
+
+  it('counts photos added since the box was last saved', () => {
+    // Begun in January, and the day itself is added in June: the open box still says January.
+    const born = { birthday: '2008-05-12' };
+    expect(yearsTold(box('graduation', '2026-01-10', ['2009-01-01', '2026-06-06'], born))).toBe(18);
+    expect(yearsTold(box('birthday', '2025-05-20', ['2009-01-01', '2026-06-06'], born))).toBe(18);
   });
 
   it('is never guessed from the photos', () => {

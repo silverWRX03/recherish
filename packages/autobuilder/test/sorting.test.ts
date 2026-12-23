@@ -261,6 +261,18 @@ describe('a whole pile put into another', () => {
     for (const id of pile) expect(groupOf(more, id)).toBe(to.groupId);
   });
 
+  it('takes along what lies under its prints', () => {
+    const [top, below] = pile as [string, string];
+    const stacked = {
+      ...before,
+      nodes: before.nodes.map((n) => (n.id === below ? ({ ...n, under: top } as typeof n) : n)),
+    };
+    const out = putPileIn(stacked, from.groupId, to.groupId);
+    assertProject(out);
+    expect(out.nodes.filter((n) => n.kind !== 'note')).toHaveLength(before.assets.length);
+    expect(groupOf(out, below)).toBe(to.groupId);
+  });
+
   it('goes to "Left out" and to "Not sure when" just as well', () => {
     for (const aside of [LEFT_OUT, UNSURE]) {
       const out = putPileIn(before, from.groupId, aside);
@@ -279,4 +291,16 @@ describe('a whole pile put into another', () => {
     expect(one.chapters.map((c) => c.id)).toEqual([b.id]);
     expect(printsIn(one, b.groupId)).toHaveLength(60);
   });
+});
+
+it('is still a box when a photo with a date was put in "Not sure when", and the last of the others left', () => {
+  const start = box(60, 4);
+  const waiting = printsIn(start, UNSURE);
+  const [part] = start.chapters as [Project['chapters'][number]];
+  const [doubted] = printsIn(start, part.groupId) as [string];
+  const sorted = putAllIn(putIn(start, doubted, UNSURE), waiting, part.groupId);
+  assertProject(sorted);
+  const next = buildStory(sorted);
+  assertProject(next);
+  for (const id of waiting) expect(groupOf(next, id)).toBe(part.groupId);
 });

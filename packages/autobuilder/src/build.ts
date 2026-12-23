@@ -135,7 +135,13 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
   const keepPlaces = !options.rearrange;
   const layout = planPiles(buckets, project.seed);
   const { homes, came } = follow(project, buckets, was);
-  if (loose.length) homes.set(UNSURE, { groupId: UNSURE });
+  // Only while one without a date really waits there: with all of them put into parts by hand there is no such
+  // pile, and one that has a date and was put with them goes by it again.
+  const waits = (a: Asset) => {
+    const old = existing.get(nodeId(a));
+    return !(keepPlaces && old?.pinned === true && homes.has(old.groupId));
+  };
+  if (loose.some(waits)) homes.set(UNSURE, { groupId: UNSURE });
   const strays = straysOf(project, was);
   /** Where a print moved by hand stays: nowhere, when its own pile isn't where its date is any more. */
   const homeOf = (asset: Asset, fresh: Home): Home | undefined => {
