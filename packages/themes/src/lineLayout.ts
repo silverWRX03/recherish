@@ -54,6 +54,14 @@ export interface ActPlan {
   right: number | null;
 }
 
+/** The stretch of one part of the life, when parts have colors of their own: some of an act, or all of it. */
+export interface Stretch extends ActPlan {
+  /** Which act it is in. */
+  act: number;
+  /** Which part of the life it is, for whose turn it is among the colors. */
+  part: number;
+}
+
 export interface TitlePlan {
   id: string;
   act: number;
@@ -96,6 +104,8 @@ export interface LinePlan {
   /** Where along the line the runner waits at the start. */
   home: number;
   acts: ActPlan[];
+  /** One for each part of the life, when a favorite gives parts their own colors. */
+  stretches?: Stretch[];
   /** World units across the picture while the camera goes with the runner. */
   follow: number;
   lean: { deg: number; far: number; near: number };
