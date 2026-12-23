@@ -4,6 +4,7 @@
  * (invariant 1), so any moment can be shown at any time, in any order.
  */
 import {
+  type Bounds,
   clamp,
   fromPicture,
   type Leg,
@@ -27,6 +28,8 @@ export interface SceneFrame {
   dark: number;
   camera: Pose;
   lens: Lens;
+  /** The part of the world that the window sees. */
+  view: Bounds;
   runner: RunnerState | undefined;
   /** Screen pixels to one of the world's, where the picture is nearest. */
   size: number;
@@ -207,8 +210,10 @@ export class Stage {
   private readonly inks: Ink[] = [];
   /** How far the window sees. */
   readonly sight: Sight;
+  /** What the window sees of the world, all through the story. */
+  readonly views: readonly View[];
   /** All of the world that the window shows, from the first moment to the last. */
-  private readonly seen: { x0: number; y0: number; x1: number; y1: number };
+  private readonly seen: Bounds;
 
   constructor(
     layers: Layers,
@@ -239,7 +244,8 @@ export class Stage {
     this.revealFrom = leaves.get(plan.endStop) ?? timeline.duration;
     this.revealAt = arrives.get(plan.revealStop) ?? timeline.duration;
     this.sight = sight;
-    this.seen = seenOf(timeline, plan, sight);
+    this.views = viewsOf(timeline, plan, sight);
+    this.seen = around(this.views);
   }
 
   /**
@@ -247,7 +253,7 @@ export class Stage {
    * come through here, or a tall window shows where it ends. Beside another's ground it ends all the same.
    */
   covering(usual: Area, act: Pick<Stretch, 'left' | 'right'> = { left: null, right: null }): Area {
-    const { x0, y0, x1, y1 } = this.seen;
+    const { minX: x0, minY: y0, maxX: x1, maxY: y1 } = this.seen;
     const x = act.left === null ? Math.min(usual.x, x0) : usual.x;
     const right = usual.x + usual.w;
     const y = Math.min(usual.y, y0);
@@ -302,32 +308,54 @@ export class Stage {
   }
 }
 
-/** The corners of the window on the ground, all through the story. */
-function seenOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight) {
-  const seen = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+/** What is seen of the world at a moment. */
+export interface View extends Bounds {
+  t: number;
+}
+
+const around = (all: readonly Bounds[]): Bounds => ({
+  minX: Math.min(...all.map((q) => q.minX)),
+  minY: Math.min(...all.map((q) => q.minY)),
+  maxX: Math.max(...all.map((q) => q.maxX)),
+  maxY: Math.max(...all.map((q) => q.maxY)),
+});
+
+/** What the window sees of the ground, moment by moment, and a little more. */
+function viewsOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight): View[] {
   const spare = 40;
-  const look = (t: number) => {
+  const look = (t: number): View => {
     const { camera } = seekTo(timeline, t);
     const lens = lensFor(camera.zoom, STAGE.height, plan.lean);
     const tilt = (lens.tiltDeg * Math.PI) / 180;
     // On ground that leans far back a very tall window would see its horizon: it ends well before that.
     const far = tilt ? (lens.distance * (Math.cos(tilt) - NEAR_HORIZON)) / Math.sin(tilt) : 1e9;
-    for (const x of [-across - spare, across + spare]) {
-      for (const y of [-Math.min(down + spare, far), down + spare]) {
+    const corners = [-across - spare, across + spare].flatMap((x) =>
+      [-Math.min(down + spare, far), down + spare].map((y) => {
         const p = fromPicture(camera, camera.zoom, lens, x, y);
-        seen.x0 = Math.min(seen.x0, p.x);
-        seen.y0 = Math.min(seen.y0, p.y);
-        seen.x1 = Math.max(seen.x1, p.x);
-        seen.y1 = Math.max(seen.y1, p.y);
-      }
-    }
+        return { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
+      }),
+    );
+    return { t, ...around(corners) };
   };
   // While it rests the camera only drifts; on its way it may be highest at any moment.
-  for (const { kind, start, dur } of timeline.segments) {
+  return timeline.segments.flatMap(({ kind, start, dur }) => {
     const n = kind === 'hold' ? 1 : Math.ceil(dur / 0.2);
-    for (let i = 0; i <= n; i++) look(start + (dur * i) / n);
-  }
-  return seen;
+    return Array.from({ length: n + 1 }, (_, i) => look(start + (dur * i) / n));
+  });
+}
+
+/** From when to when a piece of the world is in the picture, or will be a second later. */
+export function nearly({ x, y, w, h }: Area, views: readonly View[]): [number, number][] {
+  const all: [number, number][] = [];
+  views.forEach((view, i) => {
+    const next = views[i + 1] ?? view;
+    const { minX, minY, maxX, maxY } = around([view, next]);
+    if (x > maxX || x + w < minX || y > maxY || y + h < minY) return;
+    const last = all[all.length - 1];
+    if (last && view.t - 1 <= last[1]) last[1] = next.t + 0.3;
+    else all.push([view.t - 1, next.t + 0.3]);
+  });
+  return all;
 }
 
 /** Ground this small a share of its size, by the lens, is as good as at the horizon. */

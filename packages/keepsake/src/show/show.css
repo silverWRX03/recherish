@@ -316,6 +316,11 @@
 .show .print--framed .print-face {
   bottom: calc(var(--foot) * -1);
 }
+/* The wide shadow of a lifted print can't be seen under one that lies flat, but the browser would keep room
+   for it: twice as much for every photo in the picture. It is back before the photo comes up. */
+.show-print--flat .print-face::after {
+  display: none;
+}
 .show .print-face {
   box-shadow:
     0 0 0 0.5px rgba(20, 14, 8, 0.25),
