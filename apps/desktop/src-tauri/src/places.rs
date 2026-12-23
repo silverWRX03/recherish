@@ -2,10 +2,10 @@
 //! Advanced. Boxes made before a change stay where they are and still open.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use boxes::Place;
+use boxes::{Place, patiently};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -95,9 +95,14 @@ impl Places {
         if let Some(parent) = self.file.parent() {
             fs::create_dir_all(parent)?;
         }
+        // All of it has reached the disk before it counts: after a power cut an empty one would hide every box
+        // that isn't in the usual place.
         let new = self.file.with_extension("json.new");
-        fs::write(&new, text)?;
-        fs::rename(new, &self.file)
+        let mut file = fs::File::create(&new)?;
+        file.write_all(&text)?;
+        file.sync_all()?;
+        drop(file);
+        patiently(|| fs::rename(&new, &self.file))
     }
 
     fn chosen(&self) -> Chosen {

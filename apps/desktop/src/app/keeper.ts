@@ -31,6 +31,8 @@ export interface Shelf {
   boxes: BoxSummary[];
   /** How many boxes are there but can't be read. */
   unreadable: number;
+  /** A drive that boxes are kept on isn't there. */
+  away: boolean;
 }
 
 export interface Keeper {
