@@ -2,10 +2,10 @@
  * The one thing Save & Share asks: what to make of the keepsake. Two cards, each with what it is for in
  * a few words.
  */
-export function ShareCards({ onFolder }: { onFolder: () => void }) {
+export function ShareCards({ onVideo, onFolder }: { onVideo: () => void; onFolder: () => void }) {
   return (
     <div className="share">
-      <button type="button" className="share-card" disabled>
+      <button type="button" className="share-card" onClick={onVideo}>
         <svg viewBox="0 0 120 76" aria-hidden="true">
           <rect x="17" y="7" width="86" height="52" rx="4" className="share-paper" />
           <path d="M23 53 45 31l15 13 12-10 25 19z" className="share-tone" />
@@ -14,7 +14,6 @@ export function ShareCards({ onFolder }: { onFolder: () => void }) {
         </svg>
         <span className="share-name">TV video</span>
         <span className="share-words">Plays on a TV, phone or computer.</span>
-        <span className="share-later">Not yet</span>
       </button>
       <button type="button" className="share-card" onClick={onFolder}>
         <svg viewBox="0 0 120 76" aria-hidden="true">

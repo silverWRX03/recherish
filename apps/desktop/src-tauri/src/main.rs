@@ -96,6 +96,7 @@ fn main() {
             filming::make_video,
             filming::film_job,
             filming::film_picture,
+            filming::film_look,
             filming::film_trouble,
             showing::fill_screen,
             showing::give_screen_back,

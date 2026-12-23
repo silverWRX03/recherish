@@ -56,7 +56,8 @@ still to come, and can happen in the app.
 ## Approved but not built yet
 
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a, Save & Share and the
-  keepsake folder, is built and in review. The TV video (4b to 4e) is still to come.
+  keepsake folder, and 4b, the TV video, are built and in review. Still to come: 4c, how long it takes and carrying on
+  after a break; 4d, onto a stick; 4e, for the whole evening.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
 
 ## Waiting on the owner
@@ -84,8 +85,8 @@ still to come, and can happen in the app.
 ## The plan, in order
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
-   ([`phase-4.md`](phases/phase-4.md)); 4a is built, and 4b, the TV video, comes next. 2.4 when the iPhone files are
-   here.
+   ([`phase-4.md`](phases/phase-4.md)); 4a and 4b are built, and 4c, leaving it alone, comes next.
+   2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
@@ -113,7 +114,7 @@ still to come, and can happen in the app.
 - The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 2.4 MB, much of it the fonts written
   inside it. Fine next to the photos; it could shrink by dropping font subsets later.
 - A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
-- The TV video's speed (2.8) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
+- The TV video's speed (2.8 and 4b) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
   plain laptop when there is one; Phase 4's plan no longer waits for it.
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
   warning; splitting it can wait.

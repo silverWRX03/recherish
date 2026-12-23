@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SavedAs } from '../app/saving.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Advanced } from './Advanced.tsx';
@@ -11,8 +12,8 @@ interface TopBarProps {
   onChooseFolder: () => void;
   onWatch: () => void;
   canWatch: boolean;
-  /** Saves the keepsake folder. In a browser there is nowhere to save one. */
-  onSaveFolder?: (() => void) | undefined;
+  /** Makes the TV video, or saves the keepsake folder. In a browser there is nowhere to put either. */
+  onSave?: ((as: SavedAs) => void) | undefined;
   /** One is being saved now. */
   saving: boolean;
   /** Offered once there are enough photos to spell the name. */
@@ -50,7 +51,11 @@ export function TopBar(props: TopBarProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const closeShare = useCallback(() => setShareOpen(false), []);
-  const { onSaveFolder } = props;
+  const { onSave } = props;
+  const saveAs = (as: SavedAs) => {
+    setShareOpen(false);
+    onSave?.(as);
+  };
 
   return (
     <header className="topbar">
@@ -121,7 +126,7 @@ export function TopBar(props: TopBarProps) {
         >
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
-        {onSaveFolder ? (
+        {onSave ? (
           <Popover
             open={shareOpen}
             onClose={closeShare}
@@ -138,12 +143,7 @@ export function TopBar(props: TopBarProps) {
               </button>
             }
           >
-            <ShareCards
-              onFolder={() => {
-                setShareOpen(false);
-                onSaveFolder();
-              }}
-            />
+            <ShareCards onVideo={() => saveAs('video')} onFolder={() => saveAs('folder')} />
           </Popover>
         ) : null}
       </nav>

@@ -90,10 +90,20 @@ In build order. Each is one pull request, and the app is whole after each one.
   quietly spoil a family's video.
 - **It is the box as it was when you pressed.** You can go on sorting; it changes nothing in the video.
 
-*Begun 2026-12-22.* The chain works in the app (`filming.rs`, `src/film/`), so the slower way is only for when Edge
-changes. What it draws is made ready by the same code that fills a keepsake folder. **Still to do:** the card's button,
-the check of one picture both ways and the slower way behind it, the sound compared with Watch, a large box, a locked PC
-and a laptop set to 150%.
+*Built 2026-12-22.*
+
+- The chain works in the app (`filming.rs`, `src/film/`). What it draws is made ready by the same code that fills a
+  keepsake folder. The file is called after the person, not the keepsake: `Emma.mp4`, then `Emma 2.mp4`.
+- Eight moments are taken both ways before starting, not one, as a single one can miss it. Where to draw the line was
+  measured (`docs/measurements/tv-video.md`). Without the faster way, the app goes over to the slower one by itself.
+- Every picture of a home movie is the right one and its sound is in its place, both ways, tested with a movie that
+  counts its pictures and beeps.
+- 240 photos over 18 years: 4 min 16 s of story took 7 minutes here. The line says "Making the video…" and offers
+  "Stop"; how long it takes comes with 4c.
+- A laptop set to 150% would have made no video at all; it does now (imitated, not tried on one).
+- The window nobody sees is left out of Alt+Tab, and goes back beyond the screens when a TV is plugged in where it
+  stands.
+- **Not known yet:** whether it goes on while the PC is locked. Until 4c the PC may also go to sleep on it.
 
 ### 4c Leave it alone
 

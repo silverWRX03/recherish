@@ -1,6 +1,6 @@
 /** Home movies made up for the tests, of the kinds a browser can't record. */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EXE } from './app.ts';
@@ -8,19 +8,59 @@ import type { MadeUpFile } from './photos.ts';
 
 /** A test picture that counts its seconds and a tone, as `how` keeps them, by the app's own FFmpeg. */
 export function film(name: string, seconds: number, picture: string, how: string): MadeUpFile {
+  const from = [`testsrc2=${picture}:duration=${seconds}`, `sine=duration=${seconds}:r=48000`];
+  return made(name, () => [...from.flatMap((f) => ['-f', 'lavfi', '-i', f]), ...how.split(' ')]);
+}
+
+/** The app's own FFmpeg, and what it says. */
+export const ffmpeg = (...how: string[]) =>
+  execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 2 ** 28,
+  });
+
+function made(name: string, how: (folder: string) => string[]): MadeUpFile {
   const folder = mkdtempSync(join(tmpdir(), 'recherish-film-'));
   try {
     const to = join(folder, name);
-    const from = [`testsrc2=${picture}:duration=${seconds}`, `sine=duration=${seconds}:r=48000`];
-    const made = [...from.flatMap((f) => ['-f', 'lavfi', '-i', f]), ...how.split(' '), to];
-    execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...made], {
-      windowsHide: true,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
+    ffmpeg(...how(folder), to);
     return { name, mimeType: '', buffer: readFileSync(to) };
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** So many pictures of a counted movie differ, before the colors come round again. */
+export const COLORS = 64;
+/** What number a color stands for. */
+export const numberOf = (rgb: Uint8Array) =>
+  [...rgb].reduce((n, v, i) => n + Math.round(v / 85) * 4 ** i, 0);
+/** How loud the beep of a counted movie is, and how long. */
+export const BEEP = { loud: 0.5, sec: 0.1 };
+
+/** A movie that says which picture it shows: each is all of one color. It beeps at every whole second. */
+export function counted(name: string, seconds: number): MadeUpFile {
+  const pictures = Buffer.alloc(seconds * 30 * 64 * 36 * 3);
+  for (let i = 0; i < pictures.length; i++) {
+    const n = Math.floor(i / (64 * 36 * 3)) % COLORS;
+    pictures[i] = (Math.floor(n / 4 ** (i % 3)) % 4) * 85;
+  }
+  const sound = new Int16Array(seconds * 48000);
+  for (let i = 0; i < sound.length; i++) {
+    const on = i % 48000 < BEEP.sec * 48000;
+    sound[i] = on ? Math.sin((i / 48) * 2 * Math.PI) * BEEP.loud * 32767 : 0;
+  }
+  return made(name, (folder) => {
+    writeFileSync(join(folder, 'pictures'), pictures);
+    writeFileSync(join(folder, 'sound'), sound);
+    return [
+      ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '64x36', '-r', '30'],
+      ...['-i', join(folder, 'pictures')],
+      ...['-f', 's16le', '-ar', '48000', '-ac', '1', '-i', join(folder, 'sound')],
+      ...'-vf scale=640:360 -c:v libx264 -crf 12 -pix_fmt yuv420p -c:a aac'.split(' '),
+    ];
+  });
 }
 
 /** Two halves a picture, as old cameras filmed. */

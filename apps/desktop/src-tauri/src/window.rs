@@ -10,7 +10,8 @@ use tauri::{
 };
 use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
+    GWL_EXSTYLE, GetWindowLongPtrW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 pub const MAIN: &str = "main";
@@ -29,8 +30,8 @@ const IN_SIGHT: &str = "RECHERISH_TEST_WINDOW_IN_SIGHT";
 /// put the window that draws the TV video in the same folder, which Edge refuses.
 const EDGE_KEEPS: &str = "RECHERISH_TEST_EDGE";
 
-/// The port a test can look into the window that draws the TV video through.
-const FILM_SEEN: &str = "RECHERISH_TEST_FILM";
+/// What a test has told Edge instead of `FOR_FILMING`: how to look in, or to draw some other way.
+const FILM_ASKED: &str = "RECHERISH_TEST_FILM";
 
 /// What Tauri always tells Edge, and that a movie may be heard before anyone has pressed anything (O13):
 /// after a night's sleep a keepsake that keeps playing goes on by itself. Telling Edge anything at all
@@ -107,25 +108,23 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
 /// with a folder of its own, `keeps`.
 pub fn open_for_filming(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> tauri::Result<()> {
     let page = WebviewUrl::App("film.html".into());
-    let seen = if testing() {
-        driven(FOR_FILMING, FILM_SEEN)
-    } else {
-        None
-    };
+    let asked = std::env::var(FILM_ASKED).ok().filter(|_| testing());
     let window = WebviewWindowBuilder::new(app, FILM, page)
         .title("Recherish")
         .data_directory(keeps)
-        .additional_browser_args(&seen.unwrap_or_else(|| FOR_FILMING.into()))
+        .additional_browser_args(asked.as_deref().unwrap_or(FOR_FILMING))
         .use_https_scheme(true)
         .browser_accelerator_keys(false)
         .inner_size(f64::from(size.0), f64::from(size.1))
         .decorations(false)
         .shadow(false)
         .resizable(false)
+        .minimizable(false)
         .skip_taskbar(true)
         .focused(false)
         .visible(false)
         .build()?;
+    unlisted(&window)?;
     show_out_of_sight(&window, Some(size))
 }
 
@@ -148,36 +147,61 @@ pub fn beyond_every_screen(window: &WebviewWindow) -> tauri::Result<i32> {
     Ok(ends.max().unwrap_or(0))
 }
 
+/// So far beyond the last screen a window nobody should see stands.
+const BEYOND: i32 = 400;
+
 /// Shows the window to the right of every screen there is, or not at all. It is moved while still
 /// hidden, and by Windows itself: Tauri lets Windows choose when a place is on no screen.
 fn show_out_of_sight(window: &WebviewWindow, size: Option<(i32, i32)>) -> tauri::Result<()> {
-    let edge = beyond_every_screen(window)?;
+    if place_out_of_sight(window, size)? {
+        // SAFETY: the window was made just now, and is still open.
+        unsafe { ShowWindow(window.hwnd()?.0.cast(), SW_SHOWNOACTIVATE) };
+        return Ok(());
+    }
+    Err(std::io::Error::other("this window must stay out of sight").into())
+}
+
+/// Whether it is on no screen now.
+fn place_out_of_sight(window: &WebviewWindow, size: Option<(i32, i32)>) -> tauri::Result<bool> {
+    let x = beyond_every_screen(window)? + BEYOND;
     let hwnd = window.hwnd()?.0.cast();
     let (width, height) = size.unwrap_or_default();
     let same = if size.is_some() { 0 } else { SWP_NOSIZE };
     let keep = same | SWP_NOZORDER | SWP_NOACTIVATE;
-    // SAFETY: the window was made just now, on this thread, and is still open.
-    let shown = unsafe {
-        SetWindowPos(
-            hwnd,
-            std::ptr::null_mut(),
-            edge + 400,
-            0,
-            width,
-            height,
-            keep,
-        ) != 0
+    let first = std::ptr::null_mut();
+    // SAFETY: only asks and moves. Of a window that has just closed, Windows says so.
+    Ok(unsafe {
+        SetWindowPos(hwnd, first, x, 0, width, height, keep) != 0
             && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL).is_null()
-            && {
-                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                true
-            }
+    })
+}
+
+/// Keeps the window that draws the TV video where nobody sees it, and drawing: a TV may have been plugged
+/// in where it stands, or every window put away at once.
+pub fn mind_filming(app: &AppHandle) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window(FILM) else {
+        return Ok(());
     };
-    if shown {
-        Ok(())
-    } else {
-        Err(std::io::Error::other("this window must stay out of sight").into())
+    if window.is_minimized()? {
+        // SAFETY: only shows it, where it was. Of a window that has just closed, Windows says so.
+        unsafe { ShowWindow(window.hwnd()?.0.cast(), SW_SHOWNOACTIVATE) };
     }
+    if window.outer_position()?.x != beyond_every_screen(&window)? + BEYOND {
+        place_out_of_sight(&window, None)?;
+    }
+    Ok(())
+}
+
+/// Leaves the window out when someone goes through their windows with Alt and Tab.
+fn unlisted(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0.cast();
+    // SAFETY: the window was made just now, and is still open.
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let style = (style | WS_EX_TOOLWINDOW as isize) & !(WS_EX_APPWINDOW as isize);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+    }
+    Ok(())
 }
 
 // ---- Closing ----------------------------------------------------------------------------------------

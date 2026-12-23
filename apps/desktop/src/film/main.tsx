@@ -15,23 +15,18 @@ import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { FilmFiles } from './files.ts';
+import { apart, drawn, type Patches, patches, pictured, type Way } from './ways.ts';
 
 interface Job {
   boxId: string;
   keepsake: KeepsakeFile;
+  first: number;
   pictures: number;
   /** For each time a movie plays: the file with its exact pictures, and where in the movie they begin. */
   movies: [file: string, at: number][];
 }
 
-/** Edge's own: the page drawn into a canvas, and memory shared with the app. */
-interface DrawsPage extends CanvasRenderingContext2D {
-  drawElementImage(what: Element, x: number, y: number): void;
-}
-interface Paints extends HTMLCanvasElement {
-  requestPaint(): void;
-  onpaint: (() => void) | null;
-}
+/** Edge's own: memory shared with the app. */
 interface Edge {
   webview: {
     addEventListener(
@@ -43,17 +38,27 @@ interface Edge {
 
 /** Pictures drawn and thrown away before the first: after a jump, a few dots may still be on their way. */
 const THROWN_AWAY = 3;
+/** So many moments from all over the story are taken both ways, the first and the last among them. */
+const LOOKS = 7;
+/**
+ * Two pictures this near each other, out of 255, are the same one. Measured at 21 moments of eight
+ * keepsakes: at most 11 when drawn right, and with the lines too thick at least 119 somewhere in each.
+ */
+const ALIKE = 25;
 
-const canvas = document.createElement('canvas') as Paints;
 const stage = document.createElement('div');
 
 async function film() {
-  if (devicePixelRatio !== 1) throw new Error(`drawn at ${devicePixelRatio} times its size`);
   const { webview } = (window as unknown as { chrome: Edge }).chrome;
   const memory = new Promise<ArrayBuffer>((got) =>
     webview.addEventListener('sharedbufferreceived', (e) => got(e.getBuffer())),
   );
   const job = await invoke<Job>('film_job');
+  // The app has just asked for this, whatever the screen is set to.
+  for (let i = 0; devicePixelRatio !== 1; i++) {
+    if (i > 100) throw new Error(`drawn at ${devicePixelRatio} times its size`);
+    await new Promise((later) => setTimeout(later, 50));
+  }
   const opened = openFile(job.keepsake);
   if (!opened.ok) throw new Error(opened.problem);
   const { played, media } = opened;
@@ -72,30 +77,55 @@ async function film() {
       return src ? { src, startSec: at - 0.5 / PICTURES_A_SECOND } : undefined;
     };
 
-  canvas.className = 'film';
-  canvas.width = 1920;
-  canvas.height = 1080;
-  canvas.setAttribute('content', 'drawable');
   stage.className = 'film-stage';
-  stage.setAttribute('drawable', '');
-  canvas.append(stage);
-  document.body.append(canvas);
   const root = createRoot(stage);
   let looks = 0;
 
   const shared = new Uint8Array(await memory);
-  for (let i = 0; i < THROWN_AWAY; i++) {
-    await show(0);
-    await draw();
-  }
-  for (let number = 0; number < job.pictures; number++) {
+  const way = await better(job, played.timeline.movies[0]);
+  await jumpTo(job.first / PICTURES_A_SECOND, way);
+  for (let number = job.first; number < job.pictures; number++) {
     await show(number / PICTURES_A_SECOND);
-    await draw();
-    const picture = new VideoFrame(canvas, { timestamp: 0 });
+    const picture = new VideoFrame(await way.take(), { timestamp: 0 });
     await picture.copyTo(shared, { format: 'BGRX' });
     picture.close();
     await invoke('film_picture', { number });
     files.tidy();
+  }
+
+  /** The faster way, if it gives what the slower one does wherever we look. */
+  async function better({ pictures }: Job, movie: { start: number; end: number } | undefined) {
+    const slower = pictured(stage);
+    const faster = drawn(stage);
+    if (faster) {
+      const last = (pictures - 1) / PICTURES_A_SECOND;
+      const looks = Array.from({ length: LOOKS }, (_, n) => (last * n) / (LOOKS - 1));
+      if (movie) looks.push((movie.start + movie.end) / 2);
+      slower.begin();
+      const exact: Patches[] = [];
+      for (const t of looks) {
+        await jumpTo(t);
+        exact.push(patches(await slower.take('exactly')));
+      }
+      faster.begin();
+      let most = 0;
+      for (const [n, t] of looks.entries()) {
+        await jumpTo(t, faster);
+        most = Math.max(most, apart(patches(await faster.take()), exact[n] as Patches));
+      }
+      // For whoever looks in: a test, or someone who wants to know why it takes so long.
+      document.documentElement.dataset.apart = most.toFixed(1);
+      if (most <= ALIKE) return faster;
+    }
+    slower.begin();
+    return slower;
+  }
+
+  async function jumpTo(t: number, way?: Way) {
+    for (let i = 0; i < THROWN_AWAY; i++) {
+      await show(t);
+      await way?.take();
+    }
   }
 
   /** Shows a moment, and waits until everything in it is here, opened, and in its place. */
@@ -148,23 +178,6 @@ function unready(): Promise<unknown>[] {
   const table = stage.querySelector('.table[data-wood="painting"]');
   if (table) waits.push(new Promise((done) => setTimeout(done, 50)));
   return waits;
-}
-
-/** Draws what is on the page into the canvas. */
-function draw(): Promise<void> {
-  const to = canvas.getContext('2d', { alpha: false }) as DrawsPage;
-  return new Promise((done, fail) => {
-    canvas.onpaint = () => {
-      canvas.onpaint = null;
-      try {
-        to.drawElementImage(stage, 0, 0);
-        done();
-      } catch (err) {
-        fail(err);
-      }
-    };
-    canvas.requestPaint();
-  });
 }
 
 film().catch((err: unknown) => {

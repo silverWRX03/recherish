@@ -306,11 +306,8 @@ textarea:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-.share-card:hover:not(:disabled) {
+.share-card:hover {
   background: rgba(35, 31, 27, 0.07);
-}
-.share-card:disabled {
-  cursor: default;
 }
 .share-card svg {
   align-self: center;
@@ -338,15 +335,6 @@ textarea:focus-visible {
   font-size: 14px;
   line-height: 1.4;
   color: var(--ink-soft);
-}
-.share-later {
-  margin-top: 8px;
-  font-size: 14px;
-  font-style: italic;
-  color: var(--ink-soft);
-}
-.share-card:disabled > :not(.share-later) {
-  opacity: 0.55;
 }
 .menu-item {
   border: none;

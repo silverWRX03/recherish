@@ -121,7 +121,7 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
   expect(await app.locator('.topbar-bar').evaluate((el) => el.children.length)).toBe(5);
   await share(app).click();
   await expect(app.locator('.share-card')).toHaveCount(2);
-  await expect(app.getByRole('button', { name: /^TV video.*Not yet$/ })).toBeDisabled();
+  await expect(app.getByRole('button', { name: /^TV video/ })).toBeEnabled();
   expect(await surfaceText(app)).not.toMatch(BANNED);
   await app.screenshot({ path: info.outputPath('cards.png'), animations: 'disabled' });
   await app.keyboard.press('Escape');

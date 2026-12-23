@@ -28,6 +28,8 @@ export interface OnFilm {
 export interface Video {
   keepsake: KeepsakeFile;
   beside: Beside[];
+  /** Its pictures: from which, and up to which. */
+  first: number;
   pictures: number;
   movies: OnFilm[];
 }
@@ -38,15 +40,17 @@ export function toVideo(keepsake: Keepsake): Video {
   return {
     keepsake: file,
     beside,
+    first: 0,
     pictures: Math.ceil(duration * PICTURES_A_SECOND),
     movies: movies.map(onFilm),
   };
 }
 
 /** The first picture of the video at which a movie has begun. */
-export const firstOf = (movie: MovieWindow) => Math.ceil(movie.start * PICTURES_A_SECOND - 1e-6);
+const firstOf = (movie: MovieWindow) => Math.ceil(movie.start * PICTURES_A_SECOND - 1e-6);
 
-function onFilm(movie: MovieWindow, n: number): OnFilm {
+/** `n` tells the times a movie plays apart. */
+export function onFilm(movie: MovieWindow, n: number): OnFilm {
   const { start, end, from, assetId } = movie;
   const first = firstOf(movie);
   return {

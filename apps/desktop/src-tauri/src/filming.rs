@@ -7,11 +7,12 @@
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicUsize;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -19,11 +20,12 @@ use boxes::{BoxId, patiently, safe_name};
 use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
+use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_WRITE, ICoreWebView2_17, ICoreWebView2Environment12,
-    ICoreWebView2SharedBuffer,
+    COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_WRITE, ICoreWebView2_17, ICoreWebView2Controller3,
+    ICoreWebView2Environment12, ICoreWebView2SharedBuffer,
 };
 use windows_core::{Interface, w};
 
@@ -31,7 +33,7 @@ use crate::adding::{Told, aside};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
-use crate::window::{FILM, open_for_filming};
+use crate::window::{FILM, mind_filming, open_for_filming};
 
 /// What a TV shows (V1).
 const SIZE: (i32, i32) = (1920, 1080);
@@ -41,6 +43,8 @@ const EACH_SECOND: u32 = 30;
 const WAITING: usize = 4;
 /// The slowest picture measured took a tenth of a second. After this long, none is coming.
 const PATIENCE: Duration = Duration::from_secs(90);
+/// So many pictures before the first one wanted, FFmpeg begins to look.
+const EARLY: u32 = 6;
 /// How long FFmpeg gets to write the end, once it has every picture.
 const LAST_WORK: Duration = Duration::from_secs(10 * 60);
 
@@ -49,6 +53,9 @@ const LAST_WORK: Duration = Duration::from_secs(10 * 60);
 pub struct Video {
     /// The keepsake, as a keepsake folder holds it. Only the page that draws it reads it.
     keepsake: serde_json::Value,
+    /// Its pictures: from which, and up to which.
+    #[serde(default)]
+    first: u32,
     pictures: u32,
     beside: Vec<Beside>,
     movies: Vec<OnFilm>,
@@ -75,6 +82,7 @@ pub struct Job {
     #[serde(rename = "boxId")]
     box_id: String,
     keepsake: serde_json::Value,
+    first: u32,
     pictures: u32,
     movies: Vec<(String, f64)>,
 }
@@ -90,7 +98,7 @@ struct Memory {
     at: *const u8,
 }
 
-// SAFETY: the buffer itself is only touched on the window's own thread (`Film::end`). Its memory may be
+// SAFETY: the buffer itself is only touched on the window's own thread (`Drawing`). Its memory may be
 // read from any thread, and is there until the buffer is closed, which happens after the last reading.
 unsafe impl Send for Memory {}
 
@@ -160,13 +168,15 @@ pub async fn make_video(
             if copied.is_err() {
                 let _ = fs::remove_file(&half);
             }
-            Ok(copied?)
+            copied?;
+            Ok(to)
         });
         let _ = clear(&work);
         if turn.1.asked() {
             return Ok(false);
         }
-        done.map(|()| true)
+        state.saved(done?);
+        Ok(true)
     });
     made.await?
 }
@@ -233,13 +243,11 @@ fn make(
     }
 
     let to = work.join("video.mp4");
-    let mut press = ffmpeg
-        .press(recipe(video.pictures, &sounds, &to))
-        .map_err(why)?;
+    let mut press = ffmpeg.press(recipe(video, &sounds, &to)).map_err(why)?;
     let (say, said) = sync_channel(WAITING);
-    let _window = Drawing::begin(app, id, video, media, say)?;
-    for number in 0..video.pictures {
-        press.feed(&next(&said, stop)?).map_err(why)?;
+    let window = Drawing::begin(app, id, video, media, say)?;
+    for number in video.first..video.pictures {
+        press.feed(&window.next(&said, stop)?).map_err(why)?;
         let done = video.beside.len() + number as usize + 1;
         let _ = tell.send(Told::Done {
             id: None,
@@ -258,28 +266,6 @@ fn why(failed: Failed) -> Why {
     }
 }
 
-/// The next picture the page has drawn.
-fn next(said: &Receiver<Said>, stop: &Stop) -> Answer<Vec<u8>> {
-    let begun = Instant::now();
-    let trouble = |more: String| {
-        Err(Why {
-            kind: "failed",
-            more,
-        })
-    };
-    loop {
-        if stop.asked() {
-            return trouble("stopped".to_owned());
-        }
-        match said.recv_timeout(Duration::from_millis(100)) {
-            Ok(Said::Picture(picture)) => return Ok(picture),
-            Ok(Said::Trouble(what)) => return trouble(what),
-            Err(RecvTimeoutError::Timeout) if begun.elapsed() < PATIENCE => {}
-            Err(_) => return trouble("no more pictures came".to_owned()),
-        }
-    }
-}
-
 // ---- What FFmpeg is asked ---------------------------------------------------------------------------
 
 /// The part of a movie that plays, as one whole picture for each picture of the video (V4). The page can
@@ -291,18 +277,16 @@ fn exact(
     to: &Path,
     stopped: &dyn Fn() -> bool,
 ) -> Result<(), Failed> {
-    // Begun a little early: the picture on screen at the first moment may have started before it.
-    let early = (0..=6u32)
-        .rev()
-        .find(|n| f64::from(*n) / f64::from(EACH_SECOND) <= movie.at)
-        .unwrap_or(0);
-    let begin = (movie.at - f64::from(early) / f64::from(EACH_SECOND)).max(0.0);
-    let mut how: Vec<OsString> = words(&format!("-ss {begin:.6} -i")).collect();
+    // Begun a little early: the picture on screen at the first moment may have started before it. Near the
+    // beginning of the movie there is no earlier, so its clock is put forward instead.
+    let begin = movie.at - f64::from(EARLY) / f64::from(EACH_SECOND);
+    let mut how: Vec<OsString> = words(&format!("-ss {:.6} -i", begin.max(0.0))).collect();
     how.push(file(from));
     how.extend(words(&format!(
-        "-map 0:v:0 -an -vf fps={EACH_SECOND}:round=up:start_time=0,trim=start_frame={early},\
-         setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=-1 -frames:v {} \
+        "-map 0:v:0 -an -vf setpts=PTS+{:.6}/TB,fps={EACH_SECOND}:round=up:start_time=0,\
+         trim=start_frame={EARLY},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=-1 -frames:v {} \
          -c:v libx264 -preset ultrafast -crf 12 -g 1 -pix_fmt yuv420p -f mp4",
+        (-begin).max(0.0),
         movie.pictures
     )));
     how.push(file(to));
@@ -311,8 +295,9 @@ fn exact(
 
 /// The TV's kind of video (T1): pictures from the page, and the sound of each home movie where it plays,
 /// dying away as it does in Watch (`loudnessAt`).
-fn recipe(pictures: u32, sounds: &[(&OnFilm, PathBuf)], to: &Path) -> Vec<OsString> {
-    let lasts = f64::from(pictures) / f64::from(EACH_SECOND);
+fn recipe(video: &Video, sounds: &[(&OnFilm, PathBuf)], to: &Path) -> Vec<OsString> {
+    let lasts = f64::from(video.pictures) / f64::from(EACH_SECOND);
+    let begins = f64::from(video.first) / f64::from(EACH_SECOND);
     let mut how: Vec<OsString> = words(&format!(
         "-f rawvideo -pix_fmt bgr0 -s {}x{} -r {EACH_SECOND} -i pipe:0 \
          -f lavfi -t {lasts:.3} -i anullsrc=r=48000:cl=stereo",
@@ -338,7 +323,8 @@ fn recipe(pictures: u32, sounds: &[(&OnFilm, PathBuf)], to: &Path) -> Vec<OsStri
         heard += &format!("[s{n}]");
     }
     mix += &format!(
-        ";{heard}amix=inputs={}:normalize=0:duration=first[a]",
+        ";{heard}amix=inputs={}:normalize=0:duration=first,\
+         atrim=start={begins:.6},asetpts=PTS-STARTPTS[a]",
         sounds.len() + 1
     );
     how.extend(["-filter_complex".into(), mix.into()]);
@@ -355,7 +341,11 @@ fn recipe(pictures: u32, sounds: &[(&OnFilm, PathBuf)], to: &Path) -> Vec<OsStri
 // ---- The window that draws --------------------------------------------------------------------------
 
 /// The window, open for as long as this is kept.
-struct Drawing<'a>(&'a AppHandle);
+struct Drawing<'a> {
+    app: &'a AppHandle,
+    /// When it was last seen to be in its place.
+    minded: Cell<Instant>,
+}
 
 impl<'a> Drawing<'a> {
     fn begin(
@@ -370,28 +360,58 @@ impl<'a> Drawing<'a> {
             job: Job {
                 box_id: id.to_string(),
                 keepsake: video.keepsake.clone(),
+                first: video.first,
                 pictures: video.pictures,
                 movies: movies.collect(),
             },
             media,
             memory: None,
-            next: 0,
+            next: video.first,
             say,
         });
-        let window = Self(app);
+        let window = Self {
+            app,
+            minded: Cell::new(Instant::now()),
+        };
         open_for_filming(app, keeps(app)?, SIZE).map_err(broken)?;
         Ok(window)
+    }
+
+    /// The next picture the page has drawn.
+    fn next(&self, said: &Receiver<Said>, stop: &Stop) -> Answer<Vec<u8>> {
+        let begun = Instant::now();
+        let trouble = |more: String| {
+            Err(Why {
+                kind: "failed",
+                more,
+            })
+        };
+        loop {
+            if stop.asked() {
+                return trouble("stopped".to_owned());
+            }
+            if self.minded.get().elapsed() > Duration::from_secs(1) {
+                self.minded.set(Instant::now());
+                let _ = mind_filming(self.app);
+            }
+            match said.recv_timeout(Duration::from_millis(100)) {
+                Ok(Said::Picture(picture)) => return Ok(picture),
+                Ok(Said::Trouble(what)) => return trouble(what),
+                Err(RecvTimeoutError::Timeout) if begun.elapsed() < PATIENCE => {}
+                Err(_) => return trouble("no more pictures came".to_owned()),
+            }
+        }
     }
 }
 
 impl Drop for Drawing<'_> {
     fn drop(&mut self) {
-        if let Some(window) = self.0.get_webview_window(FILM) {
+        if let Some(window) = self.app.get_webview_window(FILM) {
             let _ = window.destroy();
         }
-        let film = lock(&self.0.state::<Filming>().now).take();
+        let film = lock(&self.app.state::<Filming>().now).take();
         if let Some(memory) = film.and_then(|f| f.memory) {
-            let _ = self.0.run_on_main_thread(move || {
+            let _ = self.app.run_on_main_thread(move || {
                 let memory = memory;
                 // SAFETY: on its own thread, and nobody can read it any more.
                 let _ = unsafe { memory.buffer.Close() };
@@ -439,13 +459,26 @@ pub fn film_job(window: WebviewWindow, filming: State<'_, Filming>) -> Answer<Jo
     let (made, memory) = channel();
     let shared = window.with_webview(move |page| {
         // SAFETY: on the window's own thread, with what Tauri has open there.
-        let _ = made.send(unsafe { share(&page) });
+        let _ = made.send(unsafe { one_to_one(&page).and_then(|()| share(&page)) });
     });
     shared.map_err(broken)?;
     let memory = memory.recv().map_err(broken)?.map_err(broken)?;
     let mut now = on_film(&window, &filming)?;
     now.as_mut().ok_or_else(gone)?.memory = Some(memory);
     Ok(job)
+}
+
+/// A dot of the page is a dot of the picture, also on a laptop set to 150%.
+///
+/// # Safety
+/// Only on the thread the page's window belongs to.
+unsafe fn one_to_one(page: &tauri::webview::PlatformWebview) -> windows_core::Result<()> {
+    // SAFETY: as whoever calls this has made sure.
+    unsafe {
+        let window: ICoreWebView2Controller3 = page.controller().cast()?;
+        window.SetShouldDetectMonitorScaleChanges(false)?;
+        window.SetRasterizationScale(1.0)
+    }
 }
 
 /// # Safety
@@ -484,6 +517,56 @@ pub fn film_picture(number: u32, window: WebviewWindow, filming: State<'_, Filmi
         (film.say.clone(), picture)
     };
     say.send(Said::Picture(picture)).map_err(broken)
+}
+
+/// What the window shows now, as Edge itself pictures it. The slower way to a picture of the page, and what
+/// the faster one is held against. Not `exactly`, it comes far sooner, and no eye sees the difference.
+/// Answers as Edge does: the picture is under `data`.
+#[tauri::command(async)]
+pub fn film_look(
+    exactly: bool,
+    window: WebviewWindow,
+    filming: State<'_, Filming>,
+) -> Answer<Response> {
+    drop(on_film(&window, &filming)?);
+    let (made, look) = channel();
+    let asked = window.with_webview(move |page| {
+        // SAFETY: on the window's own thread, with what Tauri has open there.
+        if let Err(err) = unsafe { look_at(&page, exactly, made.clone()) } {
+            let _ = made.send(Err(err));
+        }
+    });
+    asked.map_err(broken)?;
+    let look = look.recv_timeout(PATIENCE).map_err(broken)?;
+    Ok(Response::new(look.map_err(broken)?))
+}
+
+/// # Safety
+/// Only on the thread the page's window belongs to.
+unsafe fn look_at(
+    page: &tauri::webview::PlatformWebview,
+    exactly: bool,
+    made: Sender<windows_core::Result<String>>,
+) -> windows_core::Result<()> {
+    let answer = Box::new(move |went: windows_core::Result<()>, look: String| {
+        let _ = made.send(went.map(|()| look));
+        Ok(())
+    });
+    let how = if exactly {
+        w!(r#"{"format":"png","optimizeForSpeed":true}"#)
+    } else {
+        w!(r#"{"format":"jpeg","quality":100,"optimizeForSpeed":true}"#)
+    };
+    // SAFETY: as whoever calls this has made sure.
+    unsafe {
+        page.controller()
+            .CoreWebView2()?
+            .CallDevToolsProtocolMethod(
+                w!("Page.captureScreenshot"),
+                how,
+                &CallDevToolsProtocolMethodCompletedHandler::create(answer),
+            )
+    }
 }
 
 /// The page can't go on.

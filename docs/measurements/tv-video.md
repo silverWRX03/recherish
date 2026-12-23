@@ -111,6 +111,28 @@ middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge 
 7. **Make it in pieces** of about a minute. Any moment can be drawn again just the same, so a break costs one
    piece at most.
 
+## Both ways side by side (milestone 4b, 2026-12-22)
+
+Before each video the app takes eight moments of the story both ways and compares them in patches of 24 × 24 dots:
+how far apart is the color of the patch that differs most, out of 255? To find where to draw the line, 21 moments of
+eight keepsakes (three looks, seven favorites) were compared, each drawn the right way and the wrong one:
+
+| | Most apart, at any moment | In each whole keepsake |
+|---|---|---|
+| Older way of drawing (right) | 10.9: the edge of a photo, one dot over | 4 to 11 |
+| Edge's newest way (lines too thick) | 219 | 120 to 219 |
+
+So **25** is the line. Over it, or without `drawElementImage`, the app takes pictures of the window instead: JPEG at
+its best quality, about 8 a second here. Both were tried in the app, and it went over to
+the slower way by itself.
+
+**A screen set to 150%,** as many laptops are, was imitated in the app's own window. Left alone, the page is drawn one
+and a half times too large and no video can be made. Told to hold to one dot for one (`SetRasterizationScale`), it gives
+the same picture to the last dot.
+
+**A home movie's pictures and sound.** A test movie with a color for each picture and a beep at each second: every
+picture is the right one in both ways, and each beep begins within 12 ms of its place, as loud as in the movie.
+
 ## Not known yet
 
 - **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
@@ -120,7 +142,12 @@ middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge 
   51-second keepsake of three photos and a home movie, 1,526 pictures, took 62 seconds from pressing to the finished
   file, in a development build with a test driving it. A home movie's picture was checked by its number at one moment,
   and was the right one. The window needs a data folder of its own, as expected: in a shared one Edge refuses to open it.
-- **Using the PC meanwhile**, a keepsake with hundreds of photos, and the sound, which wasn't looked at.
+- ~~A keepsake with hundreds of photos, and the sound.~~ 240 made-up photos of 12 megapixels over 18 years and three
+  home movies (2026-12-22, the finished app, nothing else running): a story of 4 min 16 s took **7 min 5 s** from
+  pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
+  window that draws kept under 1.2 GB from beginning to end. The sound: above.
+- **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
+  goes on. Not tried: with the PC locked.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
 
 Where the facts about `drawElementImage` come from: Chrome's
