@@ -14,6 +14,7 @@ mod files;
 mod film_room;
 mod filming;
 mod keepsakes;
+mod messages;
 mod movies;
 mod pace;
 mod pieces;
@@ -31,6 +32,7 @@ use adding::Hands;
 use boxes_on_pc::Boxes;
 use filming::Filming;
 use keepsakes::Saving;
+use messages::Messages;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
 use strip::Strips;
@@ -66,6 +68,7 @@ fn main() {
             app.manage(Hands::new(ffmpeg.clone()));
             app.manage(Filming::new(ffmpeg.clone()));
             app.manage(Strips::new(ffmpeg.clone()));
+            app.manage(Messages::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
             let places = places::Places::of(app.handle())?;
@@ -102,6 +105,15 @@ fn main() {
             adding::make_copies_again,
             adding::bring_in,
             adding::pretend_to_drop,
+            messages::message_begin,
+            messages::message_more,
+            messages::message_done,
+            messages::message_left_off,
+            messages::messages_found,
+            messages::box_closed,
+            messages::sound_from_file,
+            messages::sound_to_play,
+            messages::open_microphone_settings,
             movies::movie_to_play,
             movies::movies_soon,
             strip::strip,

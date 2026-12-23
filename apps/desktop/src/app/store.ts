@@ -15,6 +15,7 @@ import { lastChanges } from './lastChange.ts';
 import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
+  boxClosed,
   keepSafe,
   keptOnPC,
   listBoxes,
@@ -190,7 +191,14 @@ export const useApp = create<AppState>((set, get) => ({
     if (!p) return void get().refreshBoxes();
     // The box is saved before the shelf is read again. If it can't be, it goes on being tried.
     changes.keep(p, false);
-    void changes.write(p.projectId).then(() => get().refreshBoxes());
+    const id = p.projectId;
+    void changes.write(id).then(() => {
+      void get().refreshBoxes();
+      // Messages that were replaced or removed can go, once the box is on the disk without them.
+      if (!changes.newest(id) && get().project?.projectId !== id) {
+        void boxClosed(id).catch(console.error);
+      }
+    });
   },
 
   async throwAwayBox(forGood) {

@@ -98,8 +98,7 @@ impl Incoming {
     }
 
     fn fingerprint(&mut self) -> String {
-        let hash = self.hash.finalize_reset();
-        hash.iter().map(|b| format!("{b:02x}")).collect()
+        hex(&self.hash.finalize_reset())
     }
 
     fn put_down(mut self, name: String, content_hash: String) -> Result<Original> {
@@ -123,8 +122,12 @@ impl Incoming {
     }
 }
 
+pub(crate) fn hex(hash: &[u8]) -> String {
+    hash.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// As importer.ts names them.
-fn name_for(content_hash: &str, extension: &str) -> String {
+pub(crate) fn name_for(content_hash: &str, extension: &str) -> String {
     format!("a{}.{extension}", &content_hash[..20])
 }
 

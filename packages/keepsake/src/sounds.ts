@@ -64,6 +64,12 @@ const isVoice = (h: Heard) => h.kind === 'message';
 /** A message that was begun and hasn't come to its end, nor been stopped by anything but the story. */
 const unfinished = (s: Speaker) =>
   isVoice(s.heard) && s.begun && !s.done && !s.refused && !s.broken;
+/**
+ * Asked to play, and not on its way yet: that takes a fiftieth of a second in Edge, and at times most of one in
+ * Firefox.
+ */
+const setsOff = (s: Speaker) =>
+  s.begun && !s.done && !s.refused && !s.broken && s.el.currentTime <= s.heard.from + 0.01;
 const fullest = (h: Heard) => Math.max(...h.loud.map(([, loud]) => loud));
 const toward = (from: number, to: number, by: number) =>
   from < to ? Math.min(to, from + by) : Math.max(to, from - by);
@@ -142,6 +148,10 @@ export class Sounds {
       if (!s?.begun && begins <= to && begins < h.end && (isVoice(h) || begins < h.start + 0.3)) {
         if (this.isLate(h, s)) wait(begins, key, PATIENCE[isVoice(h) ? 'message' : 'song']);
       }
+      // Its first word and the story together, and the first song and the opening. Only there: the picture
+      // is as good as still, so nobody sees it wait.
+      if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || h.start < 0.05))
+        wait(begins, `${key} sets off`, PATIENCE.song);
       // The last word: a voice that was held up isn't cut off for it.
       if (s && unfinished(s) && !s.el.paused && h.end <= to && from <= h.end + 0.001) {
         const left = s.el.duration - s.el.currentTime;
@@ -266,9 +276,11 @@ export class Sounds {
     } else if (s.begun && el.ended) s.done = true;
     const due = at >= h.start && (at < h.end || unfinished(s));
     // While the story waits, for a movie or for the last word, whoever is speaking speaks on.
-    const goes = m.clock === 'goes' || (m.clock === 'waits' && voice && s.begun);
-    const plays = due && goes && !s.done && !s.broken;
+    const goes = m.clock === 'goes' || (m.clock === 'waits' && ((voice && s.begun) || setsOff(s)));
     const want = h.from + at - h.start;
+    // Past the end of its file there is nothing to play, and it would begin anew.
+    const over = !voice && want >= el.duration;
+    const plays = due && goes && !over && !s.done && !s.broken;
     // A voice that was held up speaks on past its time, as loud as it was.
     const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : at);
 

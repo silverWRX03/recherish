@@ -16,6 +16,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::choosing::{Pick, pick};
+use crate::messages::Messages;
 use crate::movies::Movies;
 use crate::places::{Places, TEST_HOME};
 use crate::strip::Strips;
@@ -174,21 +175,26 @@ pub fn throw_away(
     state: State<'_, Boxes>,
     movies: State<'_, Movies>,
     strips: State<'_, Strips>,
+    messages: State<'_, Messages>,
 ) -> Answer<()> {
     strips.leave(id);
     let id = BoxId::parse(id)?;
     movies.leave(&state.library(), id);
+    messages.leave(id);
     if for_good {
         state.library().remove_for_good(id)?;
     } else {
-        let window = window.hwnd().map_or(0, |h| h.0 as isize);
-        let bin: Box<dyn Bin> = match std::env::var_os(TEST_HOME) {
-            Some(home) => Box::new(TestBin(PathBuf::from(home).join("bin"))),
-            None => Box::new(RecycleBin { window }),
-        };
-        state.library().throw_away(id, bin.as_ref())?;
+        state.library().throw_away(id, bin(&window).as_ref())?;
     }
     Ok(())
+}
+
+pub fn bin(window: &WebviewWindow) -> Box<dyn Bin> {
+    let window = window.hwnd().map_or(0, |h| h.0 as isize);
+    match std::env::var_os(TEST_HOME) {
+        Some(home) => Box::new(TestBin(PathBuf::from(home).join("bin"))),
+        None => Box::new(RecycleBin { window }),
+    }
 }
 
 /// The desktop tests' bin: a folder of their own, so nothing of theirs ends up in a person's.

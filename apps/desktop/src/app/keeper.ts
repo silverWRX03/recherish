@@ -4,6 +4,7 @@
  * the app goes through `storage.ts` and doesn't know which one it has.
  */
 import type { MoviePart } from '@recherish/engine';
+import type { Asset } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 
 /** A home movie in the box, by its file's name, and the part of it that plays. */
@@ -27,6 +28,22 @@ export interface StillsWanted {
   /** In seconds. */
   moments: readonly number[];
   sharp: boolean;
+}
+
+/** Somebody is speaking, and what they say is kept in the box as they say it. */
+export interface Speaking {
+  /** The next of it, 48,000 numbers a second. It is safe once this has answered. */
+  more(samples: Int16Array<ArrayBuffer>): Promise<void>;
+  /** They are done. Null when nothing was said. */
+  done(): Promise<Asset | null>;
+  /** Nothing of it is kept. */
+  leftOff(): Promise<void>;
+}
+
+/** A message that no save of the box holds yet, and the photo it was left on. */
+export interface FoundMessage {
+  nodeId: string;
+  asset: Asset;
 }
 
 export interface BoxSummary {
@@ -84,13 +101,27 @@ export interface Keeper {
   sceneStill(id: string, name: string, sec: number): Promise<string | null>;
   /** The movie was put down: whatever is still being made of it is let go of. */
   leaveStrip(): void;
-  /** The address of a message or a song of their own, to play: as `movie`. */
+  /**
+   * The address of a message or a song of their own, to play, or of a copy if the window can't play the file.
+   * Null when it can't be had. `anyway`: what was given before didn't play after all.
+   */
   sound(id: string, sound: SoundOf, anyway: boolean): Promise<string | null>;
   /** Makes a photo's or movie's small copies again. False when the page has to do it. */
   makeCopiesAgain(id: string, name: string): Promise<boolean>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */
   smallCopy(id: string, name: string): Promise<string | null>;
+  /** Somebody begins to speak, about this photo. */
+  speak(id: string, nodeId: string): Promise<Speaking>;
+  /** What was said in this box and is on no photo, as the PC stopped before the box was saved with it. */
+  messagesFound(id: string): Promise<FoundMessage[]>;
+  /**
+   * Copies a sound into the box as it is: a message for this photo, or without one a song of their own.
+   * `from`: the number of what was dropped (`Drag.held`) in the app, the file itself in a browser.
+   */
+  bringSound(id: string, from: number | File, nodeId?: string): Promise<Asset>;
+  /** The box is closed and saved: sounds that were replaced or removed go into the Recycle Bin. */
+  closed(id: string): Promise<void>;
 }
 
 /** Why something couldn't be done, when it matters to the person. */

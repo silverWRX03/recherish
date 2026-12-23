@@ -37,6 +37,9 @@ class Loudspeaker {
   private listeners = new Map<string, (() => void)[]>();
   /** How fast it really goes: a PC that is held up plays nothing for a while. */
   pace = 1;
+  /** How long it takes to set off once it is asked to play. */
+  slow = 0;
+  private setsOff = 0;
 
   constructor(lasts = 1000, loads = 0.05) {
     this.lasts = lasts;
@@ -73,6 +76,9 @@ class Loudspeaker {
       return Promise.reject(Object.assign(new Error(), { name: 'NotAllowedError' }));
     this.starts++;
     this.paused = false;
+    if (this.place >= this.lasts) this.place = 0;
+    this.ended = false;
+    this.setsOff = this.slow;
     return Promise.resolve();
   }
   pause() {
@@ -100,6 +106,8 @@ class Loudspeaker {
       return;
     }
     if (this.paused) return;
+    this.setsOff -= dt;
+    if (this.setsOff > 0) return;
     this.place = Math.min(this.lasts, this.place + dt * this.pace);
     if (this.place >= this.lasts) {
       this.ended = true;
@@ -320,6 +328,17 @@ describe('a song', () => {
     expect(Math.abs(w.of('song-0').currentTime - w.t)).toBeLessThan(0.06);
   });
 
+  it('is silent once its file is at its end, though the list says more', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90, { make: () => new Loudspeaker(30) });
+    w.until(31);
+    const { starts } = w.of('song-0');
+    w.until(60, () => expect(w.of('song-0').paused).toBe(true));
+    // Nor does it begin anew when somebody leaps to there.
+    w.jump(65);
+    w.run(5, () => expect(w.of('song-0').paused).toBe(true));
+    expect(w.of('song-0').starts).toBe(starts);
+  });
+
   it('stays silent when the story was only brought to its end', () => {
     const w = watch(allHeard([], [song(0, 34)]), 30);
     w.pause();
@@ -342,6 +361,25 @@ describe('a song', () => {
       if (at > 34.8 && at < 37) expect(heard).toEqual([]);
     });
     expect(Loudspeaker.all.flatMap(leaps)).toEqual([]);
+  });
+});
+
+describe('a sound that takes its time to set off', () => {
+  const slow = () => Object.assign(new Loudspeaker(), { slow: 0.6 });
+
+  it('begins together with the story: a message, and the first song', () => {
+    const w = watch(allHeard([voice(20, 4)], [song(0, 80)]), 90, { make: slow });
+    w.until(12);
+    expect(Math.abs(w.of('song-0').currentTime - w.t)).toBeLessThan(0.05);
+    w.until(22);
+    expect(Math.abs(w.of('message-0').currentTime - (w.t - 20))).toBeLessThan(0.05);
+    expect(w.of('message-0').moves).toEqual([]);
+  });
+
+  it('never makes the story wait for a song along the way', () => {
+    const w = watch(allHeard([], [song(20, 80)]), 90, { make: slow });
+    w.run(25);
+    expect(w.t).toBeCloseTo(25, 1);
   });
 });
 

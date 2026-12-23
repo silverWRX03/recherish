@@ -4,9 +4,11 @@
  * (`src-tauri/src/files.rs`).
  */
 import type { Plays } from '@recherish/keepsake';
+import type { Asset } from '@recherish/schema';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
 import {
+  type FoundMessage,
   KeepError,
   type Keeper,
   type PartOfMovie,
@@ -102,7 +104,6 @@ export const onPC: Keeper = {
     return still && address(id, 'small', still);
   },
   leaveStrip: () => void ask('strip_left').catch(() => undefined),
-  sound: async (id, { name }, anyway) => (anyway ? null : address(id, 'original', name)),
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });
@@ -116,6 +117,25 @@ export const onPC: Keeper = {
   },
   smallCopy: async (id, name) =>
     (await ask<boolean>('has_small_copy', { id, name })) ? address(id, 'small', name) : null,
+  async speak(id, nodeId) {
+    const message = await ask<number>('message_begin', { id, nodeId });
+    return {
+      more: (samples) =>
+        ask('message_more', samples.buffer, { headers: { message: String(message) } }),
+      done: () => ask<Asset | null>('message_done', { message }),
+      leftOff: () => ask('message_left_off', { message }),
+    };
+  },
+  messagesFound: async (id) => (await ask<FoundMessage[] | null>('messages_found', { id })) ?? [],
+  bringSound: (id, held, nodeId) =>
+    ask<Asset>('sound_from_file', { id, held, nodeId: nodeId ?? null }),
+  async sound(id, { name }, anyway) {
+    if (anyway) return null;
+    type ToPlay = { kind: 'original' | 'small'; name: string };
+    const file = await ask<ToPlay | null>('sound_to_play', { id, name });
+    return file && address(id, file.kind, file.name);
+  },
+  closed: (id) => ask('box_closed', { id }),
 };
 
 /** Stops the keepsake being saved, and leaves nothing of it. */
@@ -132,6 +152,9 @@ export const forgetVideo = (id: string) => ask<void>('forget_video', { id });
 export const closeAnyway = () => ask<void>('close_anyway');
 /** Opens the keepsake folder that was saved last. A test hears which one instead. */
 export const showSaved = () => ask<string | null>('show_saved');
+
+/** Opens Windows' own page about who may use the microphone. A test hears which one instead. */
+export const openMicrophoneSettingsOnPC = () => ask<string | null>('open_microphone_settings');
 
 /** Where new boxes go. */
 export const whereKept = () => ask<string>('where_kept');

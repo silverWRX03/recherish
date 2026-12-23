@@ -18,6 +18,9 @@ ffmpeg/built/*
 fixtures/media/
 *.recherish/
 
+# Short sounds for somebody to listen to (scripts/songs)
+songs-to-hear/
+
 # Env & secrets
 .env
 .env.*

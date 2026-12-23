@@ -1,205 +1,371 @@
 /**
- * A stand-in for the real recorder, in the same shape, until branch `voice-recording` is merged: it
- * listens in the page, keeps what is said in memory, and puts it into the box when it is done.
+ * "Leave a message": hears the microphone while somebody speaks. What they say goes into the box a piece at a
+ * time (`speak` in storage.ts), so that nothing is lost when the PC stops. The microphone is on from `listen`
+ * until `done`, and not a moment longer. There is one in the whole app, whoever asks for it.
  */
 import type { Asset } from '@recherish/schema';
-import { useSyncExternalStore } from 'react';
-import { putOriginal } from './storage.ts';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import type { Speaking } from './keeper.ts';
+import worklet from './microphone.ts?worker&url';
+import { openMicrophoneSettingsOnPC, stayAwakeOnPC } from './onPC.ts';
+import { bringSound, keptOnPC, speak, troubleOf } from './storage.ts';
+
+export { messagesFound } from './storage.ts';
 
 export type RecorderState =
-  'off' | 'asking' | 'hearing' | 'recording' | 'gone' | 'none' | 'not-allowed' | 'full' | 'failed';
+  /** The microphone is off. */
+  | 'off'
+  /** It is being switched on. */
+  | 'asking'
+  /** It is on, and nothing is kept yet. */
+  | 'hearing'
+  | 'recording'
+  // The microphone is off, and it wasn't they who did it. What was said until then is kept: `done` gives it.
+  /** It was pulled out. */
+  | 'gone'
+  /** The PC is full. */
+  | 'full'
+  | 'failed'
+  // It never came on.
+  /** There is no microphone. */
+  | 'none'
+  /** Windows doesn't let the app have it (`openMicrophoneSettings`). */
+  | 'not-allowed';
 
 export interface Recorder {
   state: RecorderState;
-  /** Nothing has been heard for a few seconds. */
+  /** The microphone is on, and for a few seconds there has been nothing to hear. */
   silent: boolean;
-  /** How loud it is now, 0..1. */
+  /** How loud it is just now, 0 to 1. It moves gently: ask for every picture that is drawn. */
   level(): number;
-  listen(): void;
-  start(nodeId: string): void;
+  /** Switches the microphone on. Nothing is kept yet. */
+  listen(): Promise<void>;
+  /** From now on it is kept, for this photo. Switches the microphone on if need be. */
+  start(nodeId: string): Promise<void>;
+  /** They are done, and the microphone is off. Null when nothing was said, or it could not be kept. */
   done(): Promise<Asset | null>;
+  /** They changed their mind: the microphone is off, and nothing of it is kept. */
   stop(): void;
 }
 
+/**
+ * What Edge does to a voice before we get it; measured in docs/measurements/microphone.md.
+ */
+const HOW: MediaTrackConstraints = {
+  channelCount: 1,
+  echoCancellation: false,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
 const RATE = 48_000;
-const SILENT_MS = 3000;
-const HEARD = 0.004;
+/** What goes over at a time: a quarter of a second. */
+const PIECE = RATE / 4;
+/** With nobody to hear for so long, they are told. */
+const SILENT_SEC = 4;
+/** Whoever has spoken already may have to think, or swallow. */
+const PAUSE_SEC = 15;
+/** A voice is louder than this, however soft (-50 dB). Hiss isn't. */
+const VOICE = 0.003;
+/** The last few words are on their way still when they press "Done". Longer than this they never take. */
+const LAST_MS = 500;
 
-let now: { state: RecorderState; silent: boolean } = { state: 'off', silent: false };
-const hears = new Set<() => void>();
-const say = (change: Partial<typeof now>) => {
-  const next = { ...now, ...change };
-  if (next.state === now.state && next.silent === now.silent) return;
-  now = next;
-  for (const hear of hears) hear();
-};
+// ---- The microphone ----------------------------------------------------------------------------------
 
-let boxId = '';
-let loud = 0;
-let heardAt = 0;
-let pieces: Int16Array[] = [];
-let close: (() => void) | null = null;
-let turn = 0;
-
-const WORKLET = `registerProcessor('ear', class extends AudioWorkletProcessor {
-  process([input]) {
-    if (input[0]) this.port.postMessage(input[0].slice());
-    return true;
-  }
-});`;
-
-function letGo() {
-  turn += 1;
-  close?.();
-  close = null;
-  loud = 0;
+interface Microphone {
+  /** Gives what it has heard until now, and then no more. */
+  last(): Promise<void>;
+  off(): void;
 }
 
-async function listen() {
-  letGo();
-  pieces = [];
-  const mine = turn;
-  say({ state: 'asking', silent: false });
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const context = new AudioContext({ sampleRate: RATE });
-    const end = () => {
-      for (const t of stream.getTracks()) t.stop();
-      void context.close();
-    };
-    if (mine !== turn) return end();
-    close = end;
-    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-    await context.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
-    if (mine !== turn) return;
-    const ear = new AudioWorkletNode(context, 'ear', { numberOfOutputs: 0 });
-    context.createMediaStreamSource(stream).connect(ear);
-    heardAt = performance.now();
-    ear.port.onmessage = ({ data }: MessageEvent<Float32Array>) => hear(data);
-    stream.getAudioTracks()[0]?.addEventListener('ended', () => {
-      if (mine !== turn) return;
-      letGo();
-      say({ state: 'gone', silent: false });
-    });
-    say({ state: 'hearing' });
-  } catch (err) {
-    if (mine !== turn) return;
-    letGo();
-    const { name } = err as { name?: string };
-    say({
-      state:
-        name === 'NotFoundError' ? 'none' : name === 'NotAllowedError' ? 'not-allowed' : 'failed',
-      silent: false,
-    });
-  }
-}
-
-function hear(samples: Float32Array) {
-  const power = Math.sqrt(samples.reduce((n, s) => n + s * s, 0) / samples.length);
-  const at = Math.min(1, power * 5);
-  loud += (at - loud) * (at > loud ? 0.3 : 0.02);
-  if (power > HEARD) heardAt = performance.now();
-  say({ silent: performance.now() - heardAt > SILENT_MS });
-  if (now.state === 'recording')
-    pieces.push(Int16Array.from(samples, (s) => Math.max(-1, Math.min(1, s)) * 32767));
-}
-
-let finishing: Promise<Asset | null> | null = null;
-
-async function finish(): Promise<Asset | null> {
-  const had = pieces;
-  pieces = [];
-  if (now.state === 'recording' || now.state === 'hearing' || now.state === 'asking') {
-    letGo();
-    say({ state: 'off', silent: false });
-  }
-  const length = had.reduce((n, p) => n + p.length, 0);
-  return length ? keep(wav(had, length), 'wav', length / RATE) : null;
-}
-
-function wav(all: Int16Array[], length: number): Blob {
-  const head = new DataView(new ArrayBuffer(44));
-  const words = (at: number, text: string) =>
-    [...text].forEach((c, i) => {
-      head.setUint8(at + i, c.charCodeAt(0));
-    });
-  words(0, 'RIFF');
-  head.setUint32(4, 36 + length * 2, true);
-  words(8, 'WAVEfmt ');
-  head.setUint32(16, 16, true);
-  head.setUint16(20, 1, true);
-  head.setUint16(22, 1, true);
-  head.setUint32(24, RATE, true);
-  head.setUint32(28, RATE * 2, true);
-  head.setUint16(32, 2, true);
-  head.setUint16(34, 16, true);
-  words(36, 'data');
-  head.setUint32(40, length * 2, true);
-  return new Blob([head, ...(all as unknown as BlobPart[])], { type: 'audio/wav' });
-}
-
-async function keep(sound: Blob, ext: string, durationSec: number, name?: string): Promise<Asset> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await sound.arrayBuffer()));
-  const contentHash = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const id = `a${contentHash.slice(0, 20)}`;
-  await putOriginal(boxId, `${id}.${ext}`, sound);
-  return {
-    id,
-    type: 'audio',
-    path: `media/originals/${id}.${ext}`,
-    ...(name ? { originalName: name.slice(0, 260) } : {}),
-    durationSec: Math.round(durationSec * 1000) / 1000,
-    dateSource: 'unknown',
-    contentHash,
+async function switchOn(
+  hear: (piece: Int16Array<ArrayBuffer>) => void,
+  gone: () => void,
+): Promise<Microphone> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: HOW });
+  // No speakers are opened, and with half a second to spare nothing is lost on a busy PC (spikes/microphone).
+  const quietly = { sampleRate: RATE, latencyHint: 0.5, sinkId: { type: 'none' } };
+  const context = new AudioContext(quietly as AudioContextOptions);
+  const off = () => {
+    for (const track of stream.getTracks()) track.stop();
+    if (context.state !== 'closed') void context.close();
   };
+  try {
+    for (const track of stream.getTracks()) track.addEventListener('ended', gone);
+    await context.audioWorklet.addModule(worklet);
+    const takes = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0 });
+    let all: () => void = () => undefined;
+    takes.port.onmessage = ({ data }: MessageEvent<Int16Array<ArrayBuffer> | null>) =>
+      data ? hear(data) : all();
+    context.createMediaStreamSource(stream).connect(takes);
+    await context.resume();
+    return {
+      last: () =>
+        new Promise((done) => {
+          all = done;
+          setTimeout(done, LAST_MS);
+          takes.port.postMessage(null);
+        }),
+      off,
+    };
+  } catch (err) {
+    off();
+    throw err;
+  }
 }
 
-const machine = {
-  level: () => loud,
-  listen: () => void listen(),
-  start() {
-    if (now.state !== 'hearing') return;
-    pieces = [];
-    say({ state: 'recording' });
-  },
-  done() {
-    finishing ??= finish().finally(() => {
-      finishing = null;
+/** Why it didn't come on. The app itself never says no to its own page, so a "no" is Windows'. */
+function whyNot(err: unknown): RecorderState {
+  const name = err instanceof DOMException ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'not-allowed';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'none';
+  console.error(err);
+  return 'failed';
+}
+
+// ---- What is being said ------------------------------------------------------------------------------
+
+/** One message, from the first word to the last. */
+interface Message {
+  to: Promise<Speaking>;
+  /** Heard, and not sent yet. */
+  waiting: Int16Array<ArrayBuffer>[];
+  sending: Promise<void> | null;
+  /** All of it is there: the rest goes over, however little. */
+  over: boolean;
+  /** A piece couldn't be kept. What came before it is. */
+  broken: boolean;
+  done?: Promise<Asset | null>;
+}
+
+const longOf = (pieces: Int16Array[]) => pieces.reduce((n, p) => n + p.length, 0);
+
+function send(m: Message): Promise<void> {
+  m.sending ??= sendAll(m)
+    .catch((err) => {
+      console.error(err);
+      m.broken = true;
+      m.waiting = [];
+      if (m !== message) return;
+      if (isOn()) letGo();
+      say(troubleOf(err) === 'no room' ? 'full' : 'failed');
+    })
+    .finally(() => {
+      m.sending = null;
     });
-    return finishing;
-  },
-  stop() {
+  return m.sending;
+}
+
+async function sendAll(m: Message): Promise<void> {
+  const to = await m.to;
+  // One after the other. What was said while the disk was slow goes over together.
+  while (longOf(m.waiting) >= (m.over ? 1 : PIECE)) {
+    const all = new Int16Array(longOf(m.waiting));
+    let at = 0;
+    for (const piece of m.waiting.splice(0)) {
+      all.set(piece, at);
+      at += piece.length;
+    }
+    await to.more(all);
+  }
+}
+
+/** Until everything that was heard is safe, or can't be. */
+async function sendRest(m: Message): Promise<void> {
+  await m.sending;
+  m.over = true;
+  if (!m.broken) await send(m);
+}
+
+// ---- The recorder ------------------------------------------------------------------------------------
+
+type Now = Pick<Recorder, 'state' | 'silent'>;
+let now: Now = { state: 'off', silent: false };
+const watching = new Set<() => void>();
+
+let microphone: Microphone | null = null;
+let message: Message | null = null;
+/** Counted up whenever the microphone is asked for or let go: what was begun before that is too late. */
+let turn = 0;
+/** Whoever switched it on. */
+let owner: object | null = null;
+
+let loud = 0;
+let shown = 0;
+let shownAt = 0;
+/** For how many numbers there has been nobody to hear, and whether there was anybody before. */
+let quiet = 0;
+let heardOne = false;
+
+function say(state: RecorderState, silent = false): void {
+  if (now.state === state && now.silent === silent) return;
+  now = { state, silent };
+  for (const tell of watching) tell();
+}
+
+const isOn = () => now.state === 'hearing' || now.state === 'recording';
+
+function letGo(): void {
+  turn += 1;
+  microphone?.off();
+  microphone = null;
+  loud = 0;
+  if (keptOnPC) void stayAwakeOnPC(false).catch(() => undefined);
+}
+
+function hear(piece: Int16Array<ArrayBuffer>): void {
+  if (message && !message.over && !message.broken) {
+    message.waiting.push(piece);
+    if (longOf(message.waiting) >= PIECE) void send(message);
+  }
+  loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
+  heardOne ||= loud > VOICE;
+  quiet = loud > VOICE ? 0 : quiet + piece.length;
+  if (isOn()) say(now.state, quiet > (heardOne ? PAUSE_SEC : SILENT_SEC) * RATE);
+}
+
+/** The microphone was pulled out. What was said until then is kept. */
+function pulledOut(): void {
+  if (!isOn()) return;
+  letGo();
+  say('gone');
+  if (message) void sendRest(message);
+}
+
+async function listen(who: object): Promise<void> {
+  if (now.state === 'asking' || isOn()) return;
+  letGo();
+  const mine = turn;
+  owner = who;
+  message = null;
+  quiet = 0;
+  heardOne = false;
+  say('asking');
+  try {
+    const on = await switchOn(
+      (piece) => {
+        if (mine === turn) hear(piece);
+      },
+      () => {
+        if (mine === turn) pulledOut();
+      },
+    );
+    // They closed it again before it was on.
+    if (mine !== turn) return on.off();
+    microphone = on;
+    if (keptOnPC) void stayAwakeOnPC(true).catch(() => undefined);
+    say('hearing');
+  } catch (err) {
+    if (mine === turn) say(whyNot(err));
+  }
+}
+
+async function start(boxId: string, nodeId: string, who: object): Promise<void> {
+  await listen(who);
+  if (now.state !== 'hearing') return;
+  message = { to: speak(boxId, nodeId), waiting: [], sending: null, over: false, broken: false };
+  // Seen to when the first piece is sent.
+  message.to.catch(() => undefined);
+  say('recording');
+}
+
+function done(): Promise<Asset | null> {
+  const m = message;
+  if (!m) {
+    stop();
+    return Promise.resolve(null);
+  }
+  m.done ??= finish(m);
+  return m.done;
+}
+
+async function finish(m: Message): Promise<Asset | null> {
+  if (microphone) await microphone.last();
+  if (isOn()) {
     letGo();
-    pieces = [];
-    say({ state: 'off', silent: false });
-  },
-};
-
-const subscribe = (hear: () => void) => {
-  hears.add(hear);
-  return () => hears.delete(hear);
-};
-
-export function useRecorder(box: string): Recorder {
-  boxId = box;
-  const { state, silent } = useSyncExternalStore(subscribe, () => now);
-  return { state, silent, ...machine };
+    say('off');
+  }
+  await sendRest(m);
+  try {
+    return await (await m.to).done();
+  } catch (err) {
+    console.error(err);
+    if (m === message && now.state === 'off') say('failed');
+    return null;
+  }
 }
 
-export const openMicrophoneSettings = async (): Promise<void> => undefined;
+function stop(): void {
+  const m = message;
+  message = null;
+  letGo();
+  say('off');
+  if (!m || m.done) return;
+  m.waiting = [];
+  m.broken = true;
+  void m.to.then((to) => to.leftOff()).catch(() => undefined);
+}
 
-export const messagesFound = async (
-  _box: string,
-): Promise<{ nodeId: string; asset: Asset }[]> => [];
+/**
+ * The screen is gone while somebody was speaking: the box was closed or thrown away. What was said goes to
+ * the disk, and is found when the box is opened again (`messagesFound`).
+ */
+function leave(who: object): void {
+  if (owner !== who) return;
+  owner = null;
+  const m = message;
+  message = null;
+  letGo();
+  say('off');
+  if (m && !m.done) void sendRest(m);
+}
 
-export async function messageFromFile(
-  box: string,
-  _nodeId: string,
+/** How loud it is, from nothing at -55 dB to all at -10: a soft voice shows, and a loud one doesn't stick. */
+function level(): number {
+  const at = performance.now();
+  const sec = Math.min(0.25, (at - shownAt) / 1000);
+  shownAt = at;
+  const dB = 20 * Math.log10(loud + 1e-6);
+  const to = Math.max(0, Math.min(1, (dB + 55) / 45));
+  // Up with the voice, and down again more slowly, as a needle does.
+  shown += (to - shown) * (1 - Math.exp(-sec / (to > shown ? 0.04 : 0.25)));
+  return shown;
+}
+
+/** The same without a screen, for the tests. */
+export const recorder = { now: () => now, level, listen, start, done, stop, leave };
+
+/** The microphone for "Leave a message", in this box. */
+export function useRecorder(boxId: string): Recorder {
+  const me = useRef<object>({}).current;
+  const { state, silent } = useSyncExternalStore(
+    (tell) => {
+      watching.add(tell);
+      return () => watching.delete(tell);
+    },
+    () => now,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another box is another screen.
+  useEffect(() => () => leave(me), [boxId, me]);
+  const does = useMemo(
+    () => ({
+      level,
+      listen: () => listen(me),
+      start: (nodeId: string) => start(boxId, nodeId, me),
+      done,
+      stop,
+    }),
+    [boxId, me],
+  );
+  return useMemo(() => ({ state, silent, ...does }), [state, silent, does]);
+}
+
+/** Copies a recording they already have into the box, for this photo: a file, or the number of what was dropped. */
+export const messageFromFile = (
+  boxId: string,
+  nodeId: string,
   from: File | number,
-): Promise<Asset> {
-  if (typeof from === 'number') throw new Error('only in the app');
-  boxId = box;
-  const heard = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await from.arrayBuffer());
-  return keep(from, from.name.split('.').at(-1)?.toLowerCase() ?? 'wav', heard.duration, from.name);
-}
+): Promise<Asset> => bringSound(boxId, from, nodeId);
+
+/** Opens Windows' own page about who may use the microphone. A test hears which one instead. */
+export const openMicrophoneSettings = async (): Promise<string | null> =>
+  keptOnPC ? openMicrophoneSettingsOnPC() : null;

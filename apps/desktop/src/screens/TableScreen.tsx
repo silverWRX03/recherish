@@ -57,7 +57,7 @@ import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
-import { useMusic } from '../app/songs.ts';
+import { addSong, useMusic } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -689,28 +689,24 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [commit, flyTo, slide, forget, emptyHand],
   );
-  const adding = useAdding(media, watching || lidOpen, onArrived);
+  /**
+   * Only sounds were let go of. On a photo the first is a message on its back, and the photo comes to the
+   * hand to show it. On the table it is a song of their own.
+   */
+  const onSounds = useCallback(
+    (from: File | number, x: number, y: number): boolean => {
+      const on = printAt(x, y);
+      if (on) void messages.lay(on, from).then((laid) => laid && showBack(on));
+      else void addSong(from);
+      return true;
+    },
+    [messages.lay, showBack],
+  );
+  const adding = useAdding(media, watching || lidOpen, onArrived, onSounds);
   const music = useMusic(project);
   const { busy, addFiles } = adding;
 
   useStandIns(project, addFiles, busy);
-
-  /**
-   * What was dropped. A recording let go of on a photo is a message on its back, and the photo turns over
-   * to show it; on the table it is a song of their own.
-   */
-  const onFiles = useCallback(
-    async (files: File[], on: string | undefined) => {
-      const sound = files.find(isSound);
-      if (sound && on) {
-        if (await messages.lay(on, sound)) showBack(on);
-      }
-      const others = files.filter((f) => !isSound(f));
-      // Sounds alone: "music" has a song for it here. Until then nothing in there is a photo.
-      if (others.length || !(sound && on)) await addFiles(others.length ? others : files);
-    },
-    [messages.lay, showBack, addFiles],
-  );
 
   // ---- The keepsake's choices: the name made of photos, and the look ------------------------------
   // Both change only what Watch shows; the table stays as it is (Decided #19).
@@ -939,8 +935,11 @@ export function TableScreen({ project }: { project: Project }) {
       onDrop={(e) => {
         e.preventDefault();
         adding.setDropping(false);
-        const on = printAt(e.clientX, e.clientY);
-        void filesFromDrop(e.dataTransfer.items).then((files) => onFiles(files, on));
+        const { clientX: x, clientY: y } = e;
+        void filesFromDrop(e.dataTransfer.items).then((files) => {
+          const [sound] = files.every(isSound) ? files : [];
+          if (!sound || !onSounds(sound, x, y)) return addFiles(files);
+        });
       }}
     >
       {camera && watching ? null : camera ? (
@@ -1062,9 +1061,13 @@ export function TableScreen({ project }: { project: Project }) {
         <Pills
           views={views}
           here={here}
-          away={!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0)}
+          away={
+            talking || (!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0))
+          }
           sorting={sorting.sorting}
-          tools={[...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]}
+          tools={
+            talking ? [] : [...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]
+          }
           taker={sorting.taker}
           onPress={sorting.onPill}
         />
