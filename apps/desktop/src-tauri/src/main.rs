@@ -14,6 +14,7 @@ mod files;
 mod film_room;
 mod filming;
 mod keepsakes;
+mod loudness;
 mod movies;
 mod pace;
 mod pieces;
@@ -30,6 +31,7 @@ use adding::Hands;
 use boxes_on_pc::Boxes;
 use filming::Filming;
 use keepsakes::Saving;
+use loudness::Listening;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
 
@@ -63,6 +65,7 @@ fn main() {
             let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
             app.manage(Hands::new(ffmpeg.clone()));
             app.manage(Filming::new(ffmpeg.clone()));
+            app.manage(Listening::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
             let places = places::Places::of(app.handle())?;
@@ -101,6 +104,8 @@ fn main() {
             adding::pretend_to_drop,
             movies::movie_to_play,
             movies::movies_soon,
+            loudness::loudness,
+            loudness::loudness_left,
             keepsakes::save_keepsake,
             keepsakes::stop_saving,
             keepsakes::show_saved,

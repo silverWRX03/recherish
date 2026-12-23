@@ -149,6 +149,14 @@ impl Movies {
         give_part(ffmpeg, &part, to, giver)
     }
 
+    /// Whether a copy is being made, or somebody waits for one.
+    pub fn busy(&self) -> bool {
+        self.line.as_ref().is_some_and(|line| {
+            let state = line.lock();
+            !(state.asked.is_empty() && state.soon.is_empty() && state.doing.is_empty())
+        })
+    }
+
     /// Lets go of every movie of a box, before the box is thrown away.
     pub fn leave(&self, library: &Library, id: BoxId) {
         if let (Some(line), Ok((originals, _))) = (&self.line, library.where_kept(id)) {

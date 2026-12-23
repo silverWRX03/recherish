@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
 use boxes::{BoxId, Library};
@@ -63,6 +63,11 @@ impl Hands {
             ffmpeg,
             ..Self::default()
         }
+    }
+
+    /// Whether photos are being added.
+    pub fn busy(&self) -> bool {
+        matches!(self.adding.try_lock(), Err(TryLockError::WouldBlock))
     }
 
     fn number(&self) -> u32 {
