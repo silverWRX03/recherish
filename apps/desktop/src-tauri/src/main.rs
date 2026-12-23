@@ -23,6 +23,7 @@ mod places;
 mod pressing;
 mod resting;
 mod showing;
+mod songs;
 mod window;
 
 use tauri::Manager;
@@ -35,6 +36,7 @@ use keepsakes::Saving;
 use loudness::Listening;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
+use songs::Songs;
 
 fn main() {
     let mut app = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -56,6 +58,7 @@ fn main() {
                         &boxes.library(),
                         &app.state::<Hands>(),
                         &app.state::<Filming>(),
+                        &app.state::<Songs>(),
                         &request,
                     ),
                     None => files::empty(StatusCode::SERVICE_UNAVAILABLE),
@@ -69,6 +72,7 @@ fn main() {
             app.manage(Listening::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
+            app.manage(Songs::of(app.handle())?);
             let places = places::Places::of(app.handle())?;
             let (home, others) = places.all();
             std::thread::spawn(move || {
