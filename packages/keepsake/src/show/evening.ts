@@ -18,7 +18,7 @@ export function shaded(stage: Stage, act: number): { deep: number; words: string
   if (ending !== 'dusk' && ending !== 'lights-down') return null;
   const { ground, line, titles } = stage.fav(stage.plan.acts[act] as Stage['plan']['acts'][number]);
   if (ground.dusk) return null;
-  const pale = hsl((line.strokes[0] as (typeof line.strokes)[number]).color)[2] > LIGHT;
+  const pale = line.strokes.some((s) => hsl(s.color)[2] > LIGHT);
   return {
     deep: pale ? DEEP.light : DEEP.dark,
     // Dark words on a ground that gets dark have to turn light.
