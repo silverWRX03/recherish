@@ -85,6 +85,21 @@ describe('growing up in seconds', () => {
     expect(plan.prints).toHaveLength(14);
   });
 
+  it.each(looks)('%s: nobody sees any of them before the camera sets off', (_, theme) => {
+    for (const reveal of [false, true]) {
+      const box = grownBox(theme);
+      if (reveal) box.reveal = { ...box.reveal, kind: 'name' };
+      const { timeline } = prepare(box, theme);
+      const { when } = timeline.growing as NonNullable<typeof timeline.growing>;
+      const seen = (t: number) =>
+        Object.values(seekTo(timeline, t).nodes).some((n) => (n.moved?.shown ?? 0) > 0);
+      // On its way there, long before it arrives, and never while something else is held.
+      expect(when.from).toBeLessThan(when.start - 1);
+      for (let t = 0; t <= when.from; t += 0.5) expect(seen(t), `at ${t} s`).toBe(false);
+      expect(seen(when.from + 0.3)).toBe(true);
+    }
+  });
+
   it('is there in every favorite, with an age under each', () => {
     const theme = THEMES.find((t) => t.id === 'celebration') as Theme;
     for (const { id } of FAVORITES) {
