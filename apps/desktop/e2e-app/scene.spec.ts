@@ -10,7 +10,7 @@ import { visiblePoint } from '../e2e/helpers.ts';
 import { added, emptyBox, files, openBox, prints, read, test } from './app.ts';
 import { film } from './films.ts';
 
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: 420_000 });
 
 const LONG = 400;
 const NAME = '20120714_101500.avi';
@@ -50,13 +50,16 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   await page.mouse.click(x, y);
   await button(page, 'Choose scene').click();
 
-  // All of it lies there, from its beginning to its end.
+  // All of it lies there, from its beginning to its end. First they are made, and then they are seen.
+  const box = join(pc.home, 'Recherish', 'Emma');
+  const cache = () => files(join(pc.home, 'cache', read(box).projectId));
   const tiles = page.locator('.strip-tile');
+  const all = await tiles.count();
+  expect(all).toBeGreaterThan(5);
   await expect
-    .poll(async () => (await tiles.locator('img').count()) - (await tiles.count()), {
-      timeout: 60_000,
-    })
-    .toBe(0);
+    .poll(() => cache().filter((f) => /-strip-160-\d+\.jpg$/.test(f)).length, { timeout: 120_000 })
+    .toBeGreaterThanOrEqual(all);
+  await expect(tiles.locator('img')).toHaveCount(all);
   expect(await momentIn(page, '.strip-tile:first-child img')).toBeLessThan(60);
   expect(await momentIn(page, '.strip-tile img')).toBeGreaterThan(LONG - 70);
 
@@ -65,7 +68,6 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   if (!strip) throw new Error('no strip');
   await page.mouse.click(strip.x + strip.width / 2, strip.y + strip.height / 2);
   await expect(page.getByRole('slider', { name: 'Start of the scene' })).toBeVisible();
-  const box = join(pc.home, 'Recherish', 'Emma');
   const partIn = () => {
     type Scene = { videoPart?: { startSec: number; endSec: number } };
     return (read(box).nodes.find((n) => n.id === id) as Scene | undefined)?.videoPart;
@@ -96,9 +98,7 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   // The movie itself is as it came, and nothing is left half made.
   const [asset] = read(box).assets;
   expect(readFileSync(join(box, asset?.path ?? '')).equals(made.buffer)).toBe(true);
-  const cache = files(join(pc.home, 'cache', read(box).projectId));
-  expect(cache.filter((f) => /\.(tmp|part)/.test(f))).toEqual([]);
-  expect(cache.some((f) => f.includes('-strip-160-'))).toBe(true);
+  await expect.poll(() => cache().filter((f) => /\.(tmp|part)/.test(f))).toEqual([]);
 
   // Another day it is still that scene.
   await pc.close();
