@@ -1,0 +1,243 @@
+/**
+ * The road map as a ground: spread out on a green blanket, in the panels it was folded in, so that
+ * an opening can really unfold it (`unfold.ts`). Painted once (`mapPaint.ts`), then only moved.
+ */
+import { rng, smoothstep } from '@recherish/engine';
+import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
+import { big, box, show, style } from './draw.ts';
+import { canvas, paintMap, TALL } from './mapPaint.ts';
+import type { Drawn, GroundAsk, Stage } from './stage.ts';
+import { clear } from './textures.ts';
+import './postcards.css';
+
+/** The map in its panels, for whoever folds it. Its layers are built in pixels of their own. */
+export interface Fold {
+  sheet: SheetPlan;
+  /** World units to one of its pixels. */
+  k: number;
+  /** One panel, in its pixels. */
+  panel: { w: number; h: number };
+  /** Its columns, from left to right, each with its panels from the top. */
+  cols: { e: HTMLElement; panels: HTMLElement[]; tone: HTMLElement }[];
+  shadow: HTMLCanvasElement;
+}
+
+const folds = new WeakMap<LinePlan, Fold>();
+export const foldOf = (plan: LinePlan): Fold | undefined => folds.get(plan);
+
+/** How far away the fold is seen from, as a share of the map's height. */
+const FROM = 1.35;
+
+/** A place on the world for things built in the map's own pixels, seen in depth from over its cover. */
+export function pinned(parent: HTMLElement, sheet: SheetPlan, k: number): HTMLElement {
+  const [w, h] = [sheet.w / k, sheet.h / k];
+  const e = box('show-fold', parent, {
+    left: `${sheet.x}px`,
+    top: `${sheet.y}px`,
+    width: `${w}px`,
+    height: `${h}px`,
+    transform: `scale(${k})`,
+    perspective: `${(h * FROM).toFixed(0)}px`,
+    'perspective-origin': `${(w * (sheet.cover + 0.5)) / sheet.cols}px 50%`,
+  });
+  return e;
+}
+
+export function buildMap(stage: Stage, { act, index, whole, colors }: GroundAsk): Drawn {
+  const { plan, seed } = stage;
+  const sheet = plan.sheet ?? sheetFor(plan.field);
+  const [land, cloth] = colors;
+  const reach = sheet.h * 0.8;
+  const [x0, y0] = [Math.min(whole.x, sheet.x - reach), Math.min(whole.y, sheet.y - reach)];
+  const cover = {
+    x: x0,
+    y: y0,
+    w: Math.max(whole.x + whole.w, sheet.x + sheet.w + reach) - x0,
+    h: Math.max(whole.y + whole.h, sheet.y + sheet.h + reach) - y0,
+  };
+  blanket(stage.under, alone(act) ? cover : whole, cloth, seed);
+
+  // Beside another favorite's ground only this part's piece of the map is seen.
+  const home = alone(act)
+    ? stage.under
+    : box('show-clip', stage.under, {
+        left: 0,
+        top: `${whole.y}px`,
+        width: 0,
+        height: `${whole.h}px`,
+        overflow: 'visible',
+        'clip-path': `polygon(${[
+          [whole.x, 0],
+          [whole.x + whole.w, 0],
+          [whole.x + whole.w, whole.h],
+          [whole.x, whole.h],
+        ]
+          .map(([x, y]) => `${x}px ${y}px`)
+          .join(',')})`,
+      });
+  const at = alone(act) ? sheet : { ...sheet, y: sheet.y - whole.y };
+
+  const unit = sheet.h / TALL;
+  const { image, q } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land);
+  const k = unit / q;
+  const shadow = canvas(120, 120, (g) => {
+    g.filter = 'blur(6px)';
+    g.fillStyle = 'rgba(8,18,16,.8)';
+    g.fillRect(10, 10, 100, 100);
+  });
+  shadow.className = 'show-big';
+  home.append(shadow);
+  const fold = pinned(home, at, k);
+  const panel = { w: sheet.w / k / sheet.cols, h: sheet.h / k / sheet.rows };
+  const cols: Fold['cols'] = [];
+  // Whatever is further from the cover is pulled out from under what is there.
+  const order = Array.from({ length: sheet.cols }, (_, i) => i).sort(
+    (a, b) => Math.abs(b - sheet.cover) - Math.abs(a - sheet.cover),
+  );
+  for (const i of order) {
+    const e = box('show-leaf', fold, { width: `${panel.w}px`, height: `${sheet.h / k}px` });
+    const panels = Array.from({ length: sheet.rows }, (_, j) => {
+      const p = box('show-panel', e, {
+        top: `${j * panel.h}px`,
+        width: `${panel.w}px`,
+        height: `${panel.h}px`,
+      });
+      // A hair of overlap, so that no line of blanket shines through between two panels.
+      const [w, h] = [Math.ceil(panel.w) + 1, Math.ceil(panel.h) + 1];
+      p.append(canvas(w, h, (g) => g.drawImage(image, -i * panel.w, -j * panel.h)));
+      return p;
+    });
+    cols[i] = { e, panels, tone: box('show-tone', e) };
+    style(e, 'transform', `translate(${(i * panel.w).toFixed(2)}px,0)`);
+  }
+  image.width = 0;
+  const made: Fold = { sheet: at, k, panel, cols, shadow };
+  spread(made, 0, sheet.w, 0, sheet.h);
+  if (index === 0) folds.set(plan, made);
+  const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
+  return { draw: (frame) => sky?.draw(frame) };
+}
+
+const alone = (act: GroundAsk['act']) => act.left === null && act.right === null;
+
+/** The soft shadow under however much of the map lies open: from one place on it to another. */
+export function spread(fold: Fold, x0: number, x1: number, y0: number, y1: number) {
+  const { x, y, h } = fold.sheet;
+  const [w, tall] = [(x1 - x0) / 100, (y1 - y0) / 100];
+  style(
+    fold.shadow,
+    'transform',
+    `translate(${(x + x0 - 10 * w + h * 0.007).toFixed(1)}px,${(y + y0 - 10 * tall + h * 0.011).toFixed(1)}px) scale(${w.toFixed(4)},${tall.toFixed(4)})`,
+  );
+}
+
+type Whole = GroundAsk['whole'];
+
+/** A heavy blanket, woven from threads of many shades of one color. */
+function blanket(parent: HTMLElement, whole: Whole, color: string, seed: number) {
+  const w = 2200;
+  const k = whole.w / w;
+  const h = Math.round(whole.h / k);
+  const r = rng(seed, 'map:blanket');
+  const e = big(parent, 'show-ground', whole, k, { background: color });
+  const paint = canvas(w, h, (g) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+    const thread = () =>
+      r.next() > 0.5 ? clear('#ffffe6', r.next() * 0.055) : clear('#000a0a', r.next() * 0.11);
+    for (let y = 0; y < h; y += 2) {
+      g.fillStyle = thread();
+      g.fillRect(0, y, w, 1);
+    }
+    for (let x = 0; x < w; x += 2) {
+      g.fillStyle = thread();
+      g.fillRect(x, 0, 1, h);
+    }
+    // It doesn't lie quite flat.
+    g.filter = 'blur(40px)';
+    g.lineWidth = 90;
+    for (let i = 0; i < 5; i++) {
+      const [x0, y0] = [r.range(-0.1, 0.5) * w, r.range(0, 1) * h];
+      const [x1, y1] = [r.range(0.5, 1.1) * w, r.range(0, 1) * h];
+      g.strokeStyle = i % 2 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,230,.09)';
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 90, x1, y1);
+      g.stroke();
+    }
+  });
+  e.append(paint);
+}
+
+/** Threads close by, over and under each other. A tile that repeats without a seam. */
+export function weave(seed: number): HTMLCanvasElement {
+  const r = rng(seed, 'map:weave');
+  const n = 64;
+  const size = 8;
+  return canvas(n * size, n * size, (g) => {
+    const warp = Array.from({ length: n }, () => r.range(-0.1, 0.1));
+    const weft = Array.from({ length: n }, () => r.range(-0.1, 0.1));
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        // Two over, two under, a step further in every row.
+        const over = (i + j) % 4 < 2;
+        const shade = ((over ? warp[i] : weft[j]) as number) + r.range(-0.03, 0.03);
+        const [x, y] = [i * size, j * size];
+        g.fillStyle = shade > 0 ? clear('#fffff0', shade * 1.5) : clear('#000a0a', -shade * 2.2);
+        g.fillRect(x, y, size, size);
+        // Each thread is round: lit on one side, dark where it goes under the next.
+        const s = over
+          ? g.createLinearGradient(x, 0, x + size, 0)
+          : g.createLinearGradient(0, y, 0, y + size);
+        s.addColorStop(0, 'rgba(255,255,235,.09)');
+        s.addColorStop(0.45, 'rgba(255,255,235,.03)');
+        s.addColorStop(1, 'rgba(0,12,10,.3)');
+        g.fillStyle = s;
+        g.fillRect(x, y, size, size);
+      }
+    }
+  });
+}
+
+/** Shadows of clouds going over, once it lies open; never on a photo that is held. */
+function clouds(stage: Stage, sheet: SheetPlan, seed: number): Drawn {
+  const r = rng(seed, 'map:clouds');
+  const from = sheet.folded ? stage.arrival('k-spread') - 0.6 : 0;
+  const all = [0.17, 0.56, 0.86].map((down, i) => {
+    const wide = sheet.h * r.range(0.72, 0.95);
+    const puff = canvas(300, 190, (g) => {
+      g.filter = 'blur(16px)';
+      g.fillStyle = 'rgba(26,52,58,.9)';
+      for (let n = 0; n < 26; n++) {
+        g.beginPath();
+        g.arc(60 + r.next() * 180, 66 + r.next() * 60, 18 + r.next() * 28, 0, 7);
+        g.fill();
+      }
+    });
+    puff.className = 'show-big show-cloud';
+    stage.over.append(puff);
+    return {
+      e: puff,
+      k: wide / 300,
+      x: (i + r.next() * 0.6) / 3,
+      y: sheet.y + sheet.h * (down - 0.3),
+      speed: sheet.h * r.range(0.016, 0.023),
+    };
+  });
+  return {
+    draw({ t, resting }) {
+      const seen = 0.17 * smoothstep(from, from + 2, t) * (1 - resting);
+      for (const c of all) {
+        const span = sheet.w + c.k * 600;
+        const x = (((c.x * span + t * c.speed) % span) + span) % span;
+        show(c.e, seen > 0.001);
+        style(c.e, 'opacity', seen.toFixed(3));
+        style(
+          c.e,
+          'transform',
+          `translate(${(sheet.x - c.k * 300 + x).toFixed(1)}px,${c.y.toFixed(1)}px) scale(${c.k.toFixed(3)})`,
+        );
+      }
+    },
+  };
+}

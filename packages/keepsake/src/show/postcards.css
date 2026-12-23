@@ -1,0 +1,70 @@
+/* The look Postcards: a road map on a blanket, stamps, and the back of a postcard. */
+
+.show-fold {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.show-leaf,
+.show-panel,
+.show-flap,
+.show-panel > canvas,
+.show-tone {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* Kept apart from the world's own lean: each leaf is seen in the fold's depth, and lies flat after. */
+.show-leaf {
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+.show-panel,
+.show-flap {
+  transform-style: preserve-3d;
+}
+.show-panel > canvas {
+  backface-visibility: hidden;
+}
+.show-tone {
+  inset: 0;
+  opacity: 0;
+  background: #1d2b2c;
+}
+/* The outside of a flap, seen while it is folded over. */
+.show-under {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  transform: rotateX(180deg);
+}
+.show-cover > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.show-cover-words {
+  position: absolute;
+  left: 12%;
+  top: 9.2%;
+  color: var(--ink);
+}
+.show-cover-words b {
+  display: block;
+  font:
+    800 1em / 1.02 "Plus Jakarta Sans Variable",
+    sans-serif;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.show-cover-words em {
+  display: block;
+  margin: 0.55em 0 0 0.1em;
+  font-family: "Newsreader Variable", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
