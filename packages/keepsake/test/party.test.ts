@@ -5,6 +5,7 @@ import { lineBox } from '../../themes/test/lineBox.ts';
 import { prepare } from '../src/keepsake.ts';
 import { lanesFree } from '../src/show/balloons.ts';
 import { leanOf, type Sheet } from '../src/show/sheets.ts';
+import { nothingToSee } from './seen.ts';
 
 const party = themeFor('party');
 
@@ -59,6 +60,20 @@ it('leaves the ground and the line to what they love', () => {
   const { line } = laid(['Zoe'], 24, { favorite: 'soccer' });
   expect(line.favorites.map((f) => f.id)).toEqual(['soccer']);
 });
+
+it.each(
+  [['Emma'], ['June', 'Walter'], ['Maximilian Alexander']].flatMap((names) =>
+    [5, 24, 40, 90].flatMap((photos) =>
+      ['no favorite', 'soccer'].map((favorite) => ({ names, photos, favorite })),
+    ),
+  ),
+)(
+  'never has nothing to see for longer than 0.3 seconds: $names, $photos photos, $favorite',
+  ({ names, photos, favorite }) => {
+    const opts = favorite === 'soccer' ? { favorite } : {};
+    expect(nothingToSee(laid(names, photos, opts), 0.3)).toEqual([]);
+  },
+);
 
 describe('the edge between two sheets', () => {
   const sheet = (left: number, right: number, words: Sheet['words'] = []): Sheet => ({
