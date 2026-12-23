@@ -37,6 +37,48 @@ test('a box is a folder with everything in it, saved before the window closes', 
   expect(files(pc.home, 'cache', box.projectId)).toHaveLength(18);
 });
 
+test('a change that can’t be saved isn’t lost without a word when the window closes', async ({
+  pc,
+}) => {
+  test.setTimeout(300_000);
+  const folder = join(pc.home, 'Recherish', 'Emma');
+  // Where the box's file is written first, so that no save gets any further.
+  const inTheWay = join(folder, 'project.json.new');
+  const saved = () => JSON.stringify(read(folder).nodes);
+  const asks = (page: Page) =>
+    page.getByRole('alertdialog', { name: 'Your last change isn’t saved.' });
+  const shown = (page: Page) => page.evaluate(() => document.visibilityState);
+
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 3);
+  await writeOnABack(page, 'Her first goal.');
+  await expect.poll(saved).toContain('Her first goal.');
+  mkdirSync(inTheWay);
+  await writeOnABack(page, 'The lake.');
+  pc.pressesX();
+  await expect(asks(page)).toBeVisible({ timeout: 10_000 });
+  expect(await shown(page)).toBe('visible');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  // The closing that was going on is over, and doesn't end the app after all.
+  await page.waitForTimeout(6_000);
+  await asks(page).getByRole('button', { name: 'Stay' }).click();
+  await expect(asks(page)).toBeHidden();
+  expect(saved()).not.toContain('The lake.');
+  rmSync(inTheWay, { recursive: true });
+  // By itself.
+  await expect.poll(saved, { timeout: 40_000 }).toContain('The lake.');
+
+  // Asked again, it closes as soon as it can be saved.
+  mkdirSync(inTheWay);
+  await writeOnABack(page, 'The long way home.');
+  pc.pressesX();
+  await expect(asks(page)).toBeVisible({ timeout: 10_000 });
+  const ended = pc.ended();
+  rmSync(inTheWay, { recursive: true });
+  await ended;
+  expect(saved()).toContain('The long way home.');
+});
+
 test('a damaged box opens as it was a little while ago, and nothing is thrown out', async ({
   pc,
 }) => {

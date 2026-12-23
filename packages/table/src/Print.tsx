@@ -586,6 +586,7 @@ function BackFace({
   onTurn: ((nodeId: string) => void) | undefined;
 }) {
   const back = node.back;
+  const inStory = back?.inStory ?? true;
   const [draft, setDraft] = useState(back?.note ?? '');
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -608,11 +609,12 @@ function BackFace({
       ...(back?.author ? { author: back.author } : {}),
       ...(back?.voiceAssetId ? { voiceAssetId: back.voiceAssetId } : {}),
       writtenAt: back?.writtenAt ?? localDay(new Date()),
-      inStory: back?.inStory ?? true,
+      inStory,
       ...patch,
     };
+    // One that was only looked at has no back yet, and gets none.
     const changed =
-      next.note !== back?.note || next.inStory !== back?.inStory || next.author !== back?.author;
+      next.note !== back?.note || next.inStory !== inStory || next.author !== back?.author;
     if (changed) onChange?.(node.id, next);
   };
 
@@ -656,7 +658,6 @@ function BackFace({
     );
   }
 
-  const inStory = back?.inStory ?? true;
   return (
     <div ref={all} className="back-face back-face--editing">
       {onWhen ? (

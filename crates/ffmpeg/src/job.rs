@@ -1,16 +1,20 @@
-//! Windows ends the helper when the app goes, however it goes: a crash must not leave it at work, with
-//! a family's movie held open. All of this crate's unsafe code is here.
+//! What only Windows can do for the helper. It ends it when the app goes, however it goes: a crash must
+//! not leave it at work, with a family's movie held open. And it knows how long the helper has worked.
+//! All of this crate's unsafe code is here.
 #![allow(unsafe_code)]
 
 use std::os::windows::io::AsRawHandle;
 use std::process::Child;
 use std::sync::OnceLock;
+use std::time::Duration;
 
+use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
+use windows_sys::Win32::System::Threading::GetProcessTimes;
 
 /// A job that ends everything in it when the last hold on it is let go, which is when we end.
 struct Job(usize);
@@ -33,6 +37,20 @@ fn job() -> &'static Job {
             Job(job as usize)
         }
     })
+}
+
+/// How long the PC has worked on it, on all its cores together.
+pub(crate) fn worked(child: &Child) -> Duration {
+    let mut times = [FILETIME::default(); 4];
+    let [begun, ended, for_windows, itself] = &mut times;
+    // SAFETY: the child is open for as long as it is borrowed, and the four are there to be filled in.
+    // Should Windows refuse, they stay zero.
+    unsafe {
+        GetProcessTimes(child.as_raw_handle(), begun, ended, for_windows, itself);
+    }
+    // Windows counts tenths of a microsecond.
+    let long = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    Duration::from_nanos((long(times[2]) + long(times[3])).saturating_mul(100))
 }
 
 pub(crate) fn end_with_us(child: &Child) {

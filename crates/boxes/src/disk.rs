@@ -151,13 +151,31 @@ fn allow_writing(path: &Path) {
 
 /// Virus checkers and sync programs hold a new file for a moment; that must not lose a save. Gives up
 /// after two thirds of a second.
-pub fn patiently<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+pub fn patiently<T>(attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    patiently_for(Duration::from_millis(630), &|| false, attempt)
+}
+
+/// How long to be patient with something that took minutes to make.
+pub const A_MINUTE: Duration = Duration::from_secs(60);
+
+/// The same, but it gives up only after so `long`, or as soon as it is `stopped`: for what would be a loss. A
+/// program that keeps a folder online may read a large file in it for much longer than a moment.
+pub fn patiently_for<T>(
+    long: Duration,
+    stopped: &dyn Fn() -> bool,
+    mut attempt: impl FnMut() -> io::Result<T>,
+) -> io::Result<T> {
     let mut wait = Duration::from_millis(10);
+    // Only what was waited here counts: a PC that sleeps in between doesn't use it up.
+    let mut waited = Duration::ZERO;
     loop {
         match attempt() {
-            Err(e) if is_held(&e) && wait < Duration::from_millis(600) => {
+            Err(e) if is_held(&e) && waited < long && !stopped() => {
+                wait = wait.min(long.saturating_sub(waited));
                 thread::sleep(wait);
-                wait *= 2;
+                waited += wait;
+                // Never so long that "Stop" seems not to be heard.
+                wait = (wait * 2).min(Duration::from_millis(250));
             }
             done => return done,
         }
@@ -207,4 +225,49 @@ fn wide(path: &Path) -> io::Result<Vec<u16>> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     Ok(long.into_iter().chain([0]).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::time::Instant;
+
+    use super::*;
+
+    fn held<T>() -> io::Result<T> {
+        Err(io::Error::from_raw_os_error(32))
+    }
+
+    #[test]
+    fn it_waits_as_long_as_it_was_told_to() {
+        let let_go = |after: u64| {
+            let begun = Instant::now();
+            move || {
+                if begun.elapsed() < Duration::from_millis(after) {
+                    held()
+                } else {
+                    Ok(())
+                }
+            }
+        };
+        let long = Duration::from_secs(5);
+        assert!(patiently(let_go(200)).is_ok());
+        assert!(patiently(let_go(60_000)).is_err());
+        assert!(patiently_for(long, &|| false, let_go(1000)).is_ok());
+        // Anything else isn't waited for.
+        let tried = Cell::new(0);
+        let gone = patiently_for(long, &|| false, || {
+            tried.set(tried.get() + 1);
+            Err::<(), _>(io::ErrorKind::NotFound.into())
+        });
+        assert_eq!((gone.is_err(), tried.get()), (true, 1));
+    }
+
+    #[test]
+    fn it_ends_at_once_when_it_is_stopped() {
+        let begun = Instant::now();
+        let stopped = || begun.elapsed() > Duration::from_millis(100);
+        assert!(patiently_for(A_MINUTE, &stopped, held::<()>).is_err());
+        assert!(begun.elapsed() < Duration::from_secs(5));
+    }
 }

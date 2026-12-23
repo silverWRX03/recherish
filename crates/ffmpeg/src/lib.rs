@@ -86,6 +86,9 @@ impl Ffmpeg {
             let said = record.duration_sec.replace(counted);
             restarts = said.is_none_or(|said| (said - counted).abs() > 1.0);
         }
+        if record.duration_sec.is_none() {
+            record.duration_sec = self.measure(movie, &record, &picture, stopped)?;
+        }
         let lines = if picture.is_modern() || record.plays_as_it_is() {
             Lines::AsSaid
         } else {
@@ -94,6 +97,33 @@ impl Ffmpeg {
         let mut movie = Movie::new(movie, record, picture, lines);
         movie.restarts = restarts;
         Ok(movie)
+    }
+
+    /// How long a movie is that doesn't say so, from its first picture to its last: a browser's recording,
+    /// one whose program was ended in the middle, or a download that was cut off. One picture is a photo.
+    fn measure(
+        &self,
+        movie: &Path,
+        record: &Record,
+        picture: &Picture,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<f64>, Failed> {
+        let mut how: Vec<OsString> = words(&format!(
+            "-v error -select_streams {} -show_entries packet=pts_time,dts_time -of csv=p=0",
+            picture.track
+        ))
+        .collect();
+        how.push(file(movie));
+        let program = self.folder.join("ffprobe.exe");
+        let said = run::run(&program, how, long_work(record), stopped)?;
+        let said = String::from_utf8_lossy(&said);
+        // Where only one of a picture's two times is known, it is that one.
+        let time = |line: &str| line.split(',').find_map(|t| t.trim().parse::<f64>().ok());
+        let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
+        for at in said.lines().filter_map(time) {
+            (first, last) = (first.min(at), last.max(at));
+        }
+        Ok((last > first).then(|| last - first + 1.0 / picture.own_rate().per_second()))
     }
 
     /// How long a movie is, by counting its pictures. It has to be read to its end for that.

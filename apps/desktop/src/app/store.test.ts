@@ -1,0 +1,212 @@
+/** Closing the window on the PC, when the disk won't take the last change just then. */
+import { createProject } from '@recherish/schema';
+import { SAVE_NOW } from '@recherish/table';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+/** What the page asked of the program, in order. */
+let asked: string[] = [];
+/** How many more saves go wrong, and how. */
+let trouble: { times: number; kind: string } = { times: 0, kind: 'failed' };
+let onDisk: string | null = null;
+/** The window is there to be seen, and a program that knows how to bring it back. */
+let inSight = true;
+let comesBack = true;
+/** The window has closed for good, and the page with it. */
+let gone = false;
+
+vi.mock('@tauri-apps/api/core', () => ({
+  isTauri: () => true,
+  convertFileSrc: () => 'http://box/',
+  Channel: class {},
+  invoke: async (what: string, more?: { text?: string }) => {
+    if (gone) return new Promise(() => undefined);
+    if (what === 'list_boxes') return { boxes: [], unreadable: 0 };
+    if (what === 'save_box') {
+      if (trouble.times-- > 0) {
+        asked.push('save failed');
+        throw { kind: trouble.kind, more: 'held' };
+      }
+      onDisk = (JSON.parse(more?.text as string) as { meta: { title: string } }).meta.title;
+    }
+    if (what === 'stay_open') {
+      if (!comesBack) throw 'Command stay_open not found';
+      inSight = true;
+    }
+    if (what === 'close_anyway') void closes();
+    asked.push(what);
+    if (what === 'all_saved') gone = !inSight;
+    return null;
+  },
+}));
+
+/** What window.rs does: the page is told, and the window is hidden. */
+function closes() {
+  inSight = false;
+  return (window as unknown as { __recherishClosing: () => Promise<void> }).__recherishClosing();
+}
+
+async function boxOpen() {
+  const { useApp } = await import('./store.ts');
+  const project = createProject({
+    projectId: '7d8f6a3e-52c1-4b8e-9f0d-3c1a2b4d5e6f',
+    seed: 7,
+    title: 'For Emma',
+    subjects: ['Emma'],
+    occasion: 'graduation',
+    themeId: 'family-table',
+    themeVersion: 1,
+    now: '2026-12-23T00:00:00.000Z',
+  } as Parameters<typeof createProject>[0]);
+  useApp.setState({ project, screen: 'table', past: [], future: [], notSaved: null });
+  await pass(700);
+  asked = [];
+  const rename = (title: string) =>
+    useApp.getState().commit('Rename', (draft) => {
+      draft.meta.title = title;
+      return undefined;
+    });
+  return { useApp, rename };
+}
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const page = new EventTarget();
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+  trouble = { times: 0, kind: 'failed' };
+  asked = [];
+  gone = false;
+  onDisk = null;
+  inSight = true;
+  comesBack = true;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('says that a change could not be saved, saves it by itself, and takes the words away', async () => {
+  const { useApp, rename } = await boxOpen();
+  trouble.times = 1;
+  rename('For Em');
+  await pass(600);
+  expect(useApp.getState().problem).toBe('Your last change could not be saved.');
+  await pass(2_000);
+  expect(onDisk).toBe('For Em');
+  expect(useApp.getState().problem).toBeNull();
+});
+
+it('closes at once when all is well, with what was being typed', async () => {
+  const { rename } = await boxOpen();
+  window.addEventListener(SAVE_NOW, () => rename('typed last'), { once: true });
+  await closes();
+  expect(asked).toEqual(['save_box', 'all_saved']);
+  expect(onDisk).toBe('typed last');
+});
+
+it('tries again while it closes, and nobody is asked', async () => {
+  const { rename } = await boxOpen();
+  trouble.times = 3;
+  rename('For Em');
+  void closes();
+  await pass(3_000);
+  expect(asked).toEqual(['save failed', 'save failed', 'save failed', 'save_box', 'all_saved']);
+  expect(onDisk).toBe('For Em');
+  expect(inSight).toBe(false);
+});
+
+it('comes back and asks when it can’t be saved, and goes on trying when they stay', async () => {
+  const { useApp, rename } = await boxOpen();
+  const { stayHere } = await import('./store.ts');
+  trouble.times = 1000;
+  rename('For Em');
+  void closes();
+  await pass(3_500);
+  expect(inSight).toBe(true);
+  expect(useApp.getState().notSaved?.words).toBe('Your last change isn’t saved.');
+  expect(asked).not.toContain('all_saved');
+  stayHere();
+  trouble.times = 0;
+  await pass(30_000);
+  expect(onDisk).toBe('For Em');
+  // They stayed: it doesn't close under their hands.
+  expect(asked).not.toContain('close_anyway');
+  expect(inSight).toBe(true);
+});
+
+it('closes by itself when it could be saved while they were asked', async () => {
+  const { rename } = await boxOpen();
+  trouble = { times: 1000, kind: 'no room' };
+  rename('For Em');
+  void closes();
+  await pass(3_500);
+  expect(inSight).toBe(true);
+  trouble.times = 0;
+  await pass(30_000);
+  expect(onDisk).toBe('For Em');
+  expect(asked.at(-1)).toBe('all_saved');
+});
+
+it('closes without it when they say so, or press the X again', async () => {
+  for (const how of ['Close', 'X']) {
+    const { useApp, rename } = await boxOpen();
+    const { closeUnsaved } = await import('./store.ts');
+    trouble = { times: 1000, kind: 'no room' };
+    rename(`For ${how}`);
+    void closes();
+    await pass(3_500);
+    expect(useApp.getState().notSaved?.words).toBe(
+      'This PC is full. Your last change isn’t saved.',
+    );
+    await pass(1_500);
+    if (how === 'Close') closeUnsaved();
+    else void closes();
+    await pass(3_500);
+    expect(asked.at(-1)).toBe('all_saved');
+    expect(asked.filter((a) => a === 'stay_open')).toHaveLength(1);
+    vi.resetModules();
+    gone = false;
+  }
+});
+
+it('closes as before when the window can’t come back', async () => {
+  const { rename } = await boxOpen();
+  comesBack = false;
+  trouble.times = 1000;
+  rename('For Em');
+  void closes();
+  await pass(3_500);
+  expect(asked.at(-1)).toBe('all_saved');
+});
+
+it('opens the box as they left it, though the disk still has the older one', async () => {
+  const { useApp, rename } = await boxOpen();
+  const id = useApp.getState().project?.projectId as string;
+  trouble.times = 2;
+  rename('For Em');
+  await useApp.getState().closeBox();
+  await pass(100);
+  expect(useApp.getState().screen).toBe('boxes');
+  await useApp.getState().openBox(id);
+  expect(useApp.getState().project?.meta.title).toBe('For Em');
+  expect(asked).not.toContain('open_box');
+  await pass(30_000);
+  expect(onDisk).toBe('For Em');
+});
+
+it('writes nothing back into a box that was thrown away', async () => {
+  const { useApp, rename } = await boxOpen();
+  trouble.times = 1;
+  rename('For Em');
+  await pass(700);
+  await useApp.getState().throwAwayBox(false);
+  await pass(60_000);
+  expect(asked).toEqual(['save failed', 'throw_away']);
+});

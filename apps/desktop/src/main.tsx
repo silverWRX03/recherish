@@ -9,9 +9,16 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 
 import { loadLetters } from './app/letters.ts';
+import { pressOnce } from './app/twice.ts';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
+pressOnce();
+// The right button does nothing on the table. Edge's own menu would come up there, and offer to load the
+// page again or to print it. Where they write it is of use: copy, paste, and the spelling.
+window.addEventListener('contextmenu', (e) => {
+  if (!(e.target as Element).closest('input, textarea')) e.preventDefault();
+});
 // The name made of photos is measured in its own font: have it ready before anything can spell.
 void loadLetters().then(() =>
   createRoot(root).render(

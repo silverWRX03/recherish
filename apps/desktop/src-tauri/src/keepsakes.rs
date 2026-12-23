@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
 
-use boxes::{BoxId, Library, patiently, safe_name};
+use boxes::{BoxId, Library, patiently, patiently_for, safe_name};
 use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
@@ -26,7 +27,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
-use crate::movies::{Movies, Shown};
+use crate::movies::{Giver, Movies, Shown};
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
 /// someone who is handed the folder looks for, and nobody knows what an index is.
@@ -126,27 +127,24 @@ pub async fn save_keepsake(
             total: beside.len(),
             done: AtomicUsize::new(0),
         };
-        let done = write(&saving.join(format!("{name}.html")), page.as_bytes())
+        let stopped = || turn.1.asked();
+        let made = write(&saving.join(format!("{name}.html")), page.as_bytes())
             .map_err(Why::from)
-            .and_then(|()| filling.fill(&beside))
-            .and_then(|()| {
-                if turn.1.asked() {
-                    return Ok(None);
-                }
-                Ok(Some(name_free(&saving, &place, &name)?))
-            });
-        if !matches!(done, Ok(Some(_))) {
-            // Only what was just made here. A folder that isn't whole must not look like one that is.
-            let _ = patiently(|| fs::remove_dir_all(&saving));
+            .and_then(|()| filling.fill(&beside));
+        // Once it is whole, only "Stop" takes it away again.
+        if made.is_ok()
+            && !stopped()
+            && let Some(folder) = give_name(&saving, &place, &name, &stopped, NAME_LATER)?
+        {
+            state.saved(folder);
+            return Ok(true);
         }
-        if turn.1.asked() && done.is_err() {
-            return Ok(false);
+        // Only what was just made here. A folder that isn't whole must not look like one that is.
+        let _ = patiently(|| fs::remove_dir_all(&saving));
+        match made {
+            Err(why) if !stopped() => Err(why),
+            _ => Ok(false),
         }
-        let Some(folder) = done? else {
-            return Ok(false);
-        };
-        state.saved(folder);
-        Ok(true)
     });
     saved.await?
 }
@@ -282,9 +280,19 @@ impl Filling<'_> {
             }
             Beside::Movie { shown, file } => {
                 let to = self.media.join(plain(file)?);
-                self.has_room(shown.at_most())?;
+                let well = || {
+                    self.has_room(shown.at_most())?;
+                    self.library.original(self.id, &shown.name)?;
+                    Ok(())
+                };
+                well()?;
+                let giver = Giver {
+                    well: &well,
+                    still: &|| self.small_copy(&shown.name),
+                    stopped: &|| self.stop.asked(),
+                };
                 let movies = self.app.state::<Movies>();
-                movies.give(self.library, self.id, shown, &to, &|| self.stop.asked())?;
+                movies.give(self.library, self.id, shown, &to, &giver)?;
                 File::options().write(true).open(&to)?.sync_all()?;
             }
         }
@@ -384,16 +392,96 @@ fn make_free(place: &Path, name: &str) -> io::Result<PathBuf> {
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
-fn name_free(folder: &Path, place: &Path, name: &str) -> io::Result<PathBuf> {
-    let free = names(place, name).find(|path| !path.exists());
-    let free = free.ok_or(io::ErrorKind::AlreadyExists)?;
-    // Windows won't put it over another folder, should one appear just now.
-    patiently(|| fs::rename(folder, &free))?;
-    Ok(free)
+/// How long a finished keepsake waits for its name. There is another way to give it one after that, so nobody has
+/// to sit out all of what a program sends from their Desktop.
+const NAME_LATER: Duration = Duration::from_secs(20);
+
+/// Gives a whole folder its name, and says what it is called now. Nothing if it was stopped.
+///
+/// Windows won't do that while anything in the folder is open, and a program that keeps the Desktop online
+/// reads one file after another for as long as the sending takes. After so `long` its files are put in a
+/// new folder of that name instead. If that can't be done either it keeps the name it has: all of it is
+/// there, and it opens just the same.
+fn give_name(
+    folder: &Path,
+    place: &Path,
+    name: &str,
+    stopped: &dyn Fn() -> bool,
+    long: Duration,
+) -> io::Result<Option<PathBuf>> {
+    let named = patiently_for(long, stopped, || {
+        let free = names(place, name).find(|path| !path.exists());
+        let free = free.ok_or(io::ErrorKind::AlreadyExists)?;
+        // Windows won't put it over another folder, should one appear just now.
+        fs::rename(folder, &free).map(|()| free)
+    });
+    let why = match named {
+        Ok(free) => return Ok(Some(free)),
+        Err(_) if stopped() => return Ok(None),
+        Err(why) => why,
+    };
+    eprintln!("{} can't be given its name: {why}", folder.display());
+    if let Ok(other) = make_free(place, name) {
+        match put_too(folder, &other, stopped) {
+            Ok(()) => {
+                clear(folder);
+                return Ok(Some(other));
+            }
+            Err(why) => eprintln!("nor can its files: {why}"),
+        }
+        clear(&other);
+    }
+    if stopped() {
+        return Ok(None);
+    }
+    // Unless the drive itself has gone.
+    fs::metadata(folder)?;
+    Ok(Some(folder.to_owned()))
+}
+
+/// Puts a keepsake's files in another folder too. A file that is open can't always be moved, but it can have
+/// a second name, and then nothing is copied. A stick has no such thing. The page comes last, so that a
+/// power cut leaves nothing that only looks whole.
+fn put_too(from: &Path, to: &Path, stopped: &dyn Fn() -> bool) -> io::Result<()> {
+    fs::create_dir(to.join(MEDIA))?;
+    for part in [Path::new(MEDIA), Path::new("")] {
+        for file in fs::read_dir(from.join(part))? {
+            let file = file?;
+            if file.file_type()?.is_dir() {
+                continue;
+            }
+            if stopped() {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            let to = to.join(part).join(file.file_name());
+            if fs::hard_link(file.path(), &to).is_err() {
+                fs::copy(file.path(), &to)?;
+                File::options().write(true).open(&to)?.sync_all()?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Takes a keepsake's folder away, the page first. A file that is still open may have to stay.
+fn clear(folder: &Path) {
+    for part in [Path::new(""), Path::new(MEDIA)] {
+        for file in fs::read_dir(folder.join(part))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+    let _ = patiently(|| fs::remove_dir_all(folder));
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::Instant;
+
     use super::*;
 
     const PAGE: &str = "For Emma.html";
@@ -417,7 +505,7 @@ mod tests {
         fs::write(temp.path().join("For Emma 2"), "a file of theirs").unwrap();
         let saving = make_free(temp.path(), "For Emma (saving)").unwrap();
         fs::write(saving.join(PAGE), "her story").unwrap();
-        let saved = name_free(&saving, temp.path(), "For Emma").unwrap();
+        let saved = named(&saving, NAME_LATER).unwrap().unwrap();
         assert_eq!(saved, temp.path().join("For Emma 3"));
         assert_eq!(fs::read(saved.join(PAGE)).unwrap(), b"her story");
         assert!(!saving.exists());
@@ -430,13 +518,86 @@ mod tests {
         fs::write(saving.join(PAGE), "her story").unwrap();
         let held = File::open(saving.join(PAGE)).unwrap();
         assert!(fs::rename(&saving, temp.path().join("other")).is_err());
-        let looking = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(150));
+        let looking = thread::spawn(move || {
+            // Longer than `patiently` waits.
+            thread::sleep(Duration::from_millis(1000));
             drop(held);
         });
-        let saved = name_free(&saving, temp.path(), "For Emma").unwrap();
+        let saved = named(&saving, NAME_LATER).unwrap().unwrap();
+        assert_eq!(saved, temp.path().join("For Emma"));
         assert_eq!(fs::read(saved.join(PAGE)).unwrap(), b"her story");
+        assert!(!saving.exists());
         looking.join().unwrap();
+    }
+
+    /// Everybody else may read a file that is open so, and change it, and take it away.
+    const SHARED: u32 = 7;
+    const ONLY_READ: u32 = 1;
+    const NOT_SHARED: u32 = 0;
+
+    /// A whole keepsake that waits for its name, and the movie in it, open as another program has it.
+    fn whole(place: &Path, shared: u32) -> (PathBuf, File) {
+        let saving = make_free(place, "For Emma (saving)").unwrap();
+        fs::create_dir(saving.join(MEDIA)).unwrap();
+        for (file, what) in [(PAGE, "her story"), ("media/a1.mp4", "a movie")] {
+            fs::write(saving.join(file), what).unwrap();
+        }
+        let mut how = File::options();
+        let movie = how.read(true).share_mode(shared);
+        let open = movie.open(saving.join("media/a1.mp4")).unwrap();
+        (saving, open)
+    }
+
+    fn is_whole(folder: &Path) {
+        assert_eq!(fs::read(folder.join(PAGE)).unwrap(), b"her story");
+        assert_eq!(fs::read(folder.join("media/a1.mp4")).unwrap(), b"a movie");
+    }
+
+    fn named(saving: &Path, long: Duration) -> io::Result<Option<PathBuf>> {
+        let place = saving.parent().unwrap();
+        give_name(saving, place, "For Emma", &|| false, long)
+    }
+
+    #[test]
+    fn a_folder_in_use_for_long_is_saved_all_the_same() {
+        for shared in [SHARED, ONLY_READ, NOT_SHARED] {
+            let temp = tempfile::tempdir().unwrap();
+            let (saving, open) = whole(temp.path(), shared);
+            let saved = named(&saving, Duration::from_millis(50)).unwrap().unwrap();
+            assert_eq!(saved, temp.path().join("For Emma"));
+            // Only the file that is open may stay behind, and nothing that looks like a keepsake.
+            assert!(!saving.join(PAGE).exists());
+            assert_eq!(saving.exists(), shared != SHARED);
+            drop(open);
+            is_whole(&saved);
+        }
+    }
+
+    #[test]
+    fn a_whole_folder_is_never_thrown_away() {
+        // There is no name left for it.
+        let temp = tempfile::tempdir().unwrap();
+        for taken in names(temp.path(), "For Emma") {
+            fs::write(taken, "a file of theirs").unwrap();
+        }
+        let (saving, open) = whole(temp.path(), SHARED);
+        drop(open);
+        assert_eq!(named(&saving, NAME_LATER).unwrap().as_ref(), Some(&saving));
+        is_whole(&saving);
+        // With the stick pulled out there is nothing to show.
+        assert!(named(&temp.path().join("gone"), NAME_LATER).is_err());
+    }
+
+    #[test]
+    fn stop_is_heard_while_it_waits_for_its_name() {
+        let temp = tempfile::tempdir().unwrap();
+        let (saving, _open) = whole(temp.path(), SHARED);
+        let begun = Instant::now();
+        let stopped = || begun.elapsed() > Duration::from_millis(100);
+        let saved = give_name(&saving, temp.path(), "For Emma", &stopped, NAME_LATER).unwrap();
+        assert_eq!(saved, None);
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        assert!(!temp.path().join("For Emma").exists());
     }
 
     #[test]
