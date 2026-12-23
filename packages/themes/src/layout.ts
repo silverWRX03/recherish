@@ -24,7 +24,7 @@ import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
-import { footOf, type LinePlan, lineLayout } from './lineLayout.ts';
+import { footOf, type LinePlan, leanOf, lineLayout } from './lineLayout.ts';
 import {
   canSpell,
   type Letters,
@@ -169,7 +169,7 @@ export function layoutKeepsake(
   const stops = storyStops(story, parts, plan, theme, spelled, stopChapters);
   let growing: GrowingPlan | undefined;
   if (grown) {
-    const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, plan.words);
+    const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, own ? [] : plan.words);
     const laid = grown.at({ ...spot, rotationDeg: 0 });
     groups.push({
       id: GROWING,
@@ -184,7 +184,10 @@ export function layoutKeepsake(
     const view = growingBounds(grown, spot);
     stops.splice(at, 0, {
       id: growing.stop,
-      target: { kind: 'pose', pose: fitPose(view, STAGE, 0.88, 0, theme.world.lean) },
+      target: {
+        kind: 'pose',
+        pose: fitPose(view, STAGE, 0.88, 0, own ? leanOf(own) : theme.world.lean),
+      },
       holdSec: 3,
       transitionSec: 2.6 * theme.motion.flight,
       easing: 'drift',

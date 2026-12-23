@@ -1,3 +1,4 @@
+import { BIRTHDAYS } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import {
   groundOf,
@@ -31,9 +32,26 @@ export function spelledBox(look: string, photos: number): Project {
   };
 }
 
-export function spell(look: string, photos = 90, letters = 4): Keepsake {
+/** Marks some of its photos as the birthdays, as the app finds them. */
+export function withBirthdays(box: Project, count = 14): Project {
+  const photos = box.nodes.filter((n) => n.kind === 'photo');
+  const which = new Set(
+    Array.from({ length: count }, (_, i) => photos[Math.floor((i * photos.length) / count)]?.id),
+  );
+  return {
+    ...box,
+    nodes: box.nodes.map((n) => (which.has(n.id) ? { ...n, seriesId: BIRTHDAYS } : n)),
+  };
+}
+
+export function spell(
+  look: string,
+  photos = 90,
+  letters = 4,
+  box = spelledBox(look, photos),
+): Keepsake {
   const theme = themeFor(look);
-  return layoutKeepsake(spelledBox(look, photos), theme, {
+  return layoutKeepsake(box, theme, {
     letters: uprights(letters),
     ground: groundOf(theme),
   });

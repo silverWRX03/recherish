@@ -69,10 +69,11 @@ export function onOwnGround(
   const boundsOf = (which: (n: Node) => boolean): Bounds | null =>
     unionBounds(prints.filter((p) => which(p.node)).map((p) => placementBounds(p.at)));
 
-  // The years under the name, large enough to read on a small picture of the whole.
+  const everything = boundsOf(() => true) as Bounds;
+
+  // The years under all of it, large enough to read on a small picture of the whole.
   const years = motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
   const wide = name.right - name.left;
-  const high = name.bottom - name.top;
   const size = Math.min(wide * 0.06, 520);
   const titles: TitlePlan[] = years
     ? [
@@ -82,38 +83,37 @@ export function onOwnGround(
           kind: 'years',
           lines: [years],
           x: (name.left + name.right) / 2,
-          y: name.bottom + high * 0.12 + size * 0.6,
+          y: everything.maxY + size * 1.05,
           size,
           rotationDeg: 0,
           stop: 'k-all',
         },
       ]
     : [];
-  const all = unionBounds(
-    [
-      boundsOf(() => true),
-      ...titles.map((t) => ({
-        minX: t.x - size * 3,
-        maxX: t.x + size * 3,
-        minY: t.y - size * 0.6,
-        maxY: t.y + size * 0.6,
-      })),
-    ].filter((b) => b !== null),
-  ) as Bounds;
+  const all = unionBounds([
+    everything,
+    ...titles.map((t) => ({
+      minX: t.x - size * 3,
+      maxX: t.x + size * 3,
+      minY: t.y - size * 0.6,
+      maxY: t.y + size * 0.6,
+    })),
+  ]) as Bounds;
 
-  const overview = fitPose(all, STAGE, 0.86, 0, lean);
+  const whole = fitPose(all, STAGE, 0.86, 0, lean);
   const poseOf = ({ id, target }: Stop): Pose => {
+    if (target.kind === 'pose') return target.pose;
     if (target.kind === 'node') {
       const p = prints.find((q) => q.node.id === target.nodeId);
-      return p ? printPose(p.at, STAGE) : overview;
+      return p ? printPose(p.at, STAGE) : whole;
     }
-    const those =
-      id === growing?.stop
-        ? boundsOf((n) => growing.prints.some(([id]) => id === n.id))
-        : target.kind === 'group'
-          ? boundsOf((n) => n.groupId === target.groupId)
-          : null;
-    return those ? fitPose(those, STAGE, 0.8, 0, lean) : overview;
+    // It opens on the name alone: the birthdays and the years come later. A map is seen whole.
+    if (id === 'k-open' && fav.ground.surface !== 'map') {
+      const later = new Set(growing?.prints.map(([id]) => id));
+      return fitPose(boundsOf((n) => !later.has(n.id)) as Bounds, STAGE, 0.86, 0, lean);
+    }
+    const those = target.kind === 'group' ? boundsOf((n) => n.groupId === target.groupId) : null;
+    return those ? fitPose(those, STAGE, 0.8, 0, lean) : whole;
   };
   const stops: Stop[] = [
     ...project.camera.stops,

@@ -10,7 +10,7 @@ import {
   THEMES,
   themeFor,
 } from '../src/index.ts';
-import { spelledBox as box, spell, uprights } from './spelledBox.ts';
+import { spelledBox as box, spell, uprights, withBirthdays } from './spelledBox.ts';
 
 const planOf = (k: Keepsake) => k.line as LinePlan;
 
@@ -107,6 +107,42 @@ describe.each(OWN)('the name made of photos in %s', (look) => {
     // Under everything, so that no photo lies on them.
     const lowest = Math.max(...[...placements(k.project).values()].map((q) => q.y));
     expect(titles[0]?.y).toBeGreaterThan(lowest);
+  });
+
+  it('has the birthdays under the name, then and now in view, and the years under those', () => {
+    const p = withBirthdays(box(look, 90));
+    p.meta = { ...p.meta, occasion: look === 'golden-hour' ? 'anniversary' : 'graduation' };
+    p.meta.since = '1998-06-12';
+    p.meta.birthday = '2009-05-12';
+    const k = spell(look, 90, 4, p);
+    const plan = planOf(k);
+    const places = placements(k.project);
+    const poses = new Map(plan.framing);
+    const { growing } = k;
+    if (!growing) throw new Error('nobody grew up');
+    const half = (id: string) => STAGE.width / 2 / (poses.get(id)?.zoom ?? 1);
+    const copies = growing.prints.flatMap(([id, dx, dy]) => {
+      const at = places.get(id);
+      return at ? [{ ...at, x: at.x + dx, y: at.y + dy }] : [];
+    });
+    expect(copies).toHaveLength(14);
+    const bottom = Math.max(...copies.map((q) => q.y + (q.base.height * q.scale) / 2));
+    const seen = poses.get(growing.stop);
+    for (const q of copies) {
+      const reach = Math.abs(q.x - (seen?.x ?? 0)) + (q.base.width * q.scale) / 2;
+      expect(reach).toBeLessThan(half(growing.stop));
+    }
+    // The name alone at the opening, or all of the map.
+    const lowest = Math.max(
+      ...[...places.values()]
+        .filter((q) => !growing.prints.some(([id]) => id === q.id))
+        .map((q) => q.y),
+    );
+    expect(Math.min(...copies.map((q) => q.y))).toBeGreaterThan(lowest);
+    if (look !== 'postcards')
+      expect(poses.get('k-open')?.y).toBeLessThan(poses.get('k-all')?.y as number);
+    for (const t of plan.titles) expect(t.y - t.size * 0.5).toBeGreaterThan(bottom);
+    expect(plan.titles).toHaveLength(look === 'postcards' ? 0 : 1);
   });
 
   it('is the same every time', () => expect(spell(look)).toEqual(spell(look)));
