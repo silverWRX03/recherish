@@ -13,7 +13,9 @@ use uuid::Uuid;
 
 use crate::backups;
 use crate::check::{Checked, check, with_id};
-use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently};
+use crate::disk::{
+    A_WHILE, Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently, patiently_for,
+};
 use crate::error::{Doing, Error, Result};
 use crate::messages::{self, Message, Note, Recording, Sounds};
 use crate::names::{BoxId, file_name, folder_name};
@@ -408,9 +410,10 @@ impl Library {
         }
         let path = cache.join(name);
         let part = beside(&path, &format!("{}.part", Uuid::new_v4()));
-        let done = fs::write(&part, bytes).and_then(|()| fs::rename(&part, &path));
+        let done = fs::write(&part, bytes)
+            .and_then(|()| patiently_for(A_WHILE, &|| false, || fs::rename(&part, &path)));
         if done.is_err() {
-            let _ = fs::remove_file(&part);
+            let _ = patiently(|| fs::remove_file(&part));
         }
         done.doing("keeping a small copy")
     }

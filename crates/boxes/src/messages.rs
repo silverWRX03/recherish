@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder};
+use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder, patiently};
 use crate::error::{Doing, Error, Result};
 use crate::names::file_name;
 use crate::originals::{self, Original, hex, name_for};
@@ -531,7 +531,7 @@ fn note_of(path: &Path) -> PathBuf {
 }
 
 fn read_note(path: &Path) -> io::Result<Note> {
-    serde_json::from_slice(&fs::read(path)?).map_err(io::Error::other)
+    serde_json::from_slice(&patiently(|| fs::read(path))?).map_err(io::Error::other)
 }
 
 fn forget(path: &Path) {

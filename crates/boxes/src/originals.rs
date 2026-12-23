@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::disk::{Disk, is_real_file, is_real_folder};
+use crate::disk::{Disk, is_real_file, is_real_folder, patiently};
 use crate::error::{Doing, Error, Result};
 use crate::names::file_name;
 
@@ -155,7 +155,7 @@ impl Write for Incoming {
 impl Drop for Incoming {
     fn drop(&mut self) {
         self.file = None;
-        let _ = fs::remove_file(&self.part);
+        let _ = patiently(|| fs::remove_file(&self.part));
     }
 }
 

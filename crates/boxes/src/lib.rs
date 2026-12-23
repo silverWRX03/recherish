@@ -25,7 +25,7 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
-pub use disk::{A_MINUTE, patiently, patiently_for};
+pub use disk::{A_MINUTE, A_WHILE, is_held, patiently, patiently_for, safely_there};
 pub use error::{Error, Result};
 pub use library::{
     Arrived, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
