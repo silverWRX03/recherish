@@ -247,7 +247,16 @@ interface PhotoSet {
   /** Shown beside them so a part with one or two big photos doesn't look bare. */
   company: Item[];
   others: Item[];
-  title: { text: string; sub: string; size: number; x: number; y: number; w: number; h: number };
+  title: {
+    text: string;
+    lines: string[];
+    sub: string;
+    size: number;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
   /** The box around everything, and around what the camera shows first. */
   all: Bounds;
   front: Bounds;
@@ -294,7 +303,7 @@ function setOf(
     heroes: heroes.map((n) => item(n, HERO)),
     company: company.map((n) => item(n, COMPANY)),
     others: others.map((n) => item(n, small)),
-    title: { text: part.chapter.title, sub: '', size: TITLE, x: 0, y: 0, w: 0, h: 0 },
+    title: { text: part.chapter.title, lines: [], sub: '', size: TITLE, x: 0, y: 0, w: 0, h: 0 },
     all: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     front: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     up: true,
@@ -331,12 +340,15 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   const each = Math.ceil(front.length / Math.max(1, Math.ceil(front.length / across)));
   const rows = rowsOf(front, each);
   const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), 1300);
-  // The title, no wider than its photos.
+  // The title, no wider than its photos. One too long to be read across a room goes on more lines.
   const t = set.title;
-  const advance = ADVANCE[fav.titles.face];
-  t.size = Math.min(TITLE, (width * 0.94) / Math.max(t.text.length * advance, 1));
-  t.w = Math.max(t.text.length * advance * t.size, t.sub.length * 30 + 60);
-  t.h = t.size * 1.02 + (t.sub ? 92 : 0);
+  const { face } = fav.titles;
+  const one = lettered(t.text, face, width * 0.94, TITLE, 1);
+  const best = one.size < TITLE * 0.55 ? lettered(t.text, face, width * 0.94, TITLE, 3) : one;
+  t.lines = best.lines;
+  t.size = best.size;
+  t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60);
+  t.h = t.lines.length * t.size * 1.02 + (t.sub ? 92 : 0);
 
   let y = 0;
   t.x = 0;
@@ -1334,7 +1346,7 @@ function finish(
       id: `title:${set.part.chapter.id}`,
       act: actOf(i),
       kind: 'part',
-      lines: [set.title.text],
+      lines: set.title.lines,
       ...(set.title.sub ? { sub: set.title.sub } : {}),
       x: t.x,
       y: t.y,

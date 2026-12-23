@@ -104,3 +104,28 @@ describe('a capital P', () => {
     expect(low).toEqual([]);
   });
 });
+
+describe('the name of a part', () => {
+  const named = (title: string, favorite: string) => {
+    const b = lineBox(['Emma'], 24, { favorite });
+    const { line } = lay({ ...b, chapters: b.chapters.map((c) => ({ ...c, title })) });
+    return line.titles.filter((t) => t.kind === 'part');
+  };
+
+  it.each(['soccer', 'piano'])('is on one line when it is large enough there: %s', (id) => {
+    for (const title of ['School days', 'These last years', 'The teenage years']) {
+      for (const t of named(title, id)) expect(t.lines).toEqual([title]);
+    }
+  });
+
+  it.each(['soccer', 'piano'])('is on more lines when it is long, and never tiny: %s', (id) => {
+    const title = 'The summer we drove all the way to Alaska and back with Grandpa';
+    const usual = named('School days', id)[0]?.size ?? 0;
+    for (const t of named(title, id)) {
+      expect(t.lines.length).toBeGreaterThan(1);
+      expect(t.lines.length).toBeLessThanOrEqual(3);
+      expect(t.lines.join(' ')).toBe(title);
+      expect(t.size).toBeGreaterThan(usual * 0.35);
+    }
+  });
+});
