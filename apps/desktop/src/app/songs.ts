@@ -8,7 +8,7 @@ import { loadSets, NO_MUSIC, type SongSet, setFor, songsFor } from '@recherish/t
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Draft } from 'immer';
 import { useCallback, useMemo } from 'react';
-import { keptOnPC } from './storage.ts';
+import { bringSound, keptOnPC, troubleOf } from './storage.ts';
 import { useApp } from './store.ts';
 
 declare global {
@@ -50,6 +50,33 @@ export function songAddress(id: string): string | null {
 
 /** As many as a box's file holds. */
 export const MOST_SONGS = 12;
+
+/** Brings in a song they dropped on the table: a file in a browser, what is held in the app. */
+export async function addSong(from: File | number): Promise<void> {
+  const { project: box, setProblem } = useApp.getState();
+  if (!box) return;
+  let asset: Asset;
+  try {
+    asset = await bringSound(box.projectId, from);
+  } catch (err) {
+    console.error(err);
+    const full = troubleOf(err) === 'no room';
+    setProblem(full ? 'This PC is full.' : 'That song couldn’t be added.');
+    return;
+  }
+  const { project, commit } = useApp.getState();
+  // They have gone back to the boxes, or to another one.
+  if (project?.projectId !== box.projectId) return;
+  const songs = project.theme.songs ?? [];
+  if (songs.length >= MOST_SONGS && !songs.includes(asset.id)) {
+    setProblem(`There’s room for ${MOST_SONGS} songs.`);
+    return;
+  }
+  commit('Add a song', (draft) => {
+    laySong(draft, asset);
+  });
+  setProblem('Your song ends the story. Online, this song may be muted.');
+}
 
 /** Lays a song they brought at the end of the story. Whoever brings one wants to hear music. */
 export function laySong(draft: Draft<Project>, asset: Asset) {

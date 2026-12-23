@@ -4,6 +4,7 @@
 //! <boxes>/Emma/project.json              the box itself
 //! <boxes>/Emma/backups/<when>.json       earlier saves
 //! <boxes>/Emma/media/originals/<file>    the photos and movies copied in, never changed
+//! <boxes>/Emma/media/recording/<file>    a message, only until the box has been saved with it
 //! <cache>/<box id>/<file>                small copies, made again whenever they're missing
 //! ```
 //!
@@ -15,6 +16,7 @@ mod check;
 mod disk;
 mod error;
 mod library;
+mod messages;
 mod names;
 mod originals;
 mod recycle;
@@ -28,6 +30,7 @@ pub use error::{Error, Result};
 pub use library::{
     Arrived, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
 };
+pub use messages::{Message, Note, Recording, is_sound, recorded_here, seconds_of};
 pub use names::{BoxId, safe_name};
 pub use originals::{Incoming, Original};
 pub use recycle::{Bin, RecycleBin};

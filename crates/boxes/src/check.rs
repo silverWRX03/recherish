@@ -58,6 +58,7 @@ pub(crate) struct Asset {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Node {
+    pub id: String,
     pub kind: String,
     pub group_id: String,
     pub asset_id: Option<String>,

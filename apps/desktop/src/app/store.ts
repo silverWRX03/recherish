@@ -15,6 +15,7 @@ import { lastChanges } from './lastChange.ts';
 import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
+  boxClosed,
   keepSafe,
   keptOnPC,
   listBoxes,
@@ -181,6 +182,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async closeBox() {
+    await endMessage();
     await stopAdding();
     // A photo dated a moment ago goes to its place first, or it would be left in "Not sure when".
     window.dispatchEvent(new Event(SAVE_NOW));
@@ -189,10 +191,18 @@ export const useApp = create<AppState>((set, get) => ({
     if (!p) return void get().refreshBoxes();
     // The box is saved before the shelf is read again. If it can't be, it goes on being tried.
     changes.keep(p, false);
-    void changes.write(p.projectId).then(() => get().refreshBoxes());
+    const id = p.projectId;
+    void changes.write(id).then(() => {
+      void get().refreshBoxes();
+      // Messages that were replaced or removed can go, once the box is on the disk without them.
+      if (!changes.newest(id) && get().project?.projectId !== id) {
+        void boxClosed(id).catch(console.error);
+      }
+    });
   },
 
   async throwAwayBox(forGood) {
+    await endMessage();
     await stopAdding();
     const p = get().project;
     if (!p) return true;
@@ -234,6 +244,8 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   undo() {
+    // Someone is talking: what they said is kept, and nothing is taken from under them.
+    if (talking) return void talking();
     const { project, past, future } = get();
     const step = past.at(-1);
     if (!project || !step) return;
@@ -245,6 +257,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   redo() {
+    if (talking) return void talking();
     const { project, past, future } = get();
     const step = future.at(-1);
     if (!project || !step) return;
@@ -264,6 +277,16 @@ export const useApp = create<AppState>((set, get) => ({
     set({ problem });
   },
 }));
+
+// Someone is leaving a message: how to end it as "Done" does, and wait until it lies on its photo.
+let talking: (() => Promise<void>) | null = null;
+export function whileTalking(end: (() => Promise<void>) | null) {
+  talking = end;
+}
+/** Whatever ends a message, nothing that was said is lost. */
+export async function endMessage(): Promise<void> {
+  await talking?.();
+}
 
 // Photos still being added: how to stop, and wait until those that have landed are on the table.
 let stopAdding: () => Promise<void> = async () => undefined;
@@ -380,7 +403,9 @@ if (keptOnPC) {
     // Asked once: they have seen it, and pressed "Close" or the X again.
     const anyway = notSaved !== null && performance.now() - notSaved.since > ONE_PRESS_MS;
     // What they made comes first: the window waits only so long.
-    const everything = stopAdding().then(() => saveAll(LEAVING_MS));
+    const everything = endMessage()
+      .then(stopAdding)
+      .then(() => saveAll(LEAVING_MS));
     const inTime = await Promise.race([
       everything,
       new Promise<false>((late) => setTimeout(late, LEAVING_MS, false)),

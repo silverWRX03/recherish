@@ -2,6 +2,8 @@
 
 For TH5 in the [decision log](decisions/README.md). Research by Claude, checked in December 2026. Nothing was downloaded, signed up for or posted.
 
+The app is ready for songs, and has none yet. What is left to do, step by step: [Your songs, step by step](#your-songs-step-by-step).
+
 **Nobody has listened to any of these.** Mood is judged from titles, tags, instruments and descriptions, and for the classical pieces from what the piece is known to be. A person must listen to each one, start to end, before choosing it.
 
 ## How to read this
@@ -310,3 +312,47 @@ No sports track made the ten. The nearest are *In the Hall of the Mountain King*
 2. **Then:** commission four to six pieces: two sports, one or two joyful, one stately, and a new band or orchestra recording of *Pomp and Circumstance No. 1* (first confirm the tune is free wherever the app will be offered). The contract should say: CC0 signed by the composer and every player, no AI, no outside samples, never registered with Content ID or handed to a distributor that does so, WAV masters, and a steady, stated tempo.
 
 **Rough cost:** guides that came up in a web search put custom game music at anywhere from $50 to $1,000 per finished minute, with $400 often quoted. I read the search summaries, not the guides themselves. Five 3-minute pieces at $200 to $400 a minute would be $3,000 to $6,000. Live players would cost more, and asking for CC0 may too. Recording more public-domain classical pieces is not worth paying for yet, because Ishizaka and Musopen already cover that well.
+
+---
+
+## Your songs, step by step
+
+For the owner. Until this is done, the app has no "Music" in its menu, and keepsakes sound as they do now. One set of three songs is enough to begin with; it then plays in every look.
+
+**What we need.** A set is three songs: a **light** one for the name and the early years, a **full** one for the school years, and a **quiet** one for the end. Planned are three sets, Warm, Bright and Quiet, so nine songs at most. One song may do two jobs.
+
+**What makes a good one.**
+- It moves you. That is the only thing nobody else can check.
+- Nobody sings or speaks in it.
+- It is between two and five minutes long.
+- It **ends**, with a last note that dies away. A song that is only turned down at the end can't close a story.
+- Its tunes come to rest now and then, like the end of a verse. Those are the places where it can come in or leave.
+
+**What to do.**
+
+1. **Listen.** Begin with [the ten safest](#the-ten-safest-in-order). Click each link and play the song on its page, from start to end. Write down the ones you love, and what each would be: light, full or quiet; Warm, Bright or Quiet.
+2. **Check the page the same day.** It must say "CC0". Print the page and choose "Save as PDF", so that we can show later what it said.
+3. **Get the file.** Download it from that same page, into a folder of its own, for example `D:\Songs`. Where there is a choice, take FLAC, then WAV. Some Bandcamp pages ask for money, or let you name a price; that is up to you.
+4. **Ask YouTube.** Make a video with only that song, upload it as "Private", and look the next day. If YouTube says someone claims the song, leave that song out.
+5. **Tell Claude.** For example: "The songs are in D:\Songs. For Warm: Grandpa's great escape is the light one, Great Aunt Henrietta the full one, the Aria the quiet one." Claude makes them ready, and gives you a folder of short sounds for each song.
+6. **Listen to the short sounds.** It takes about five minutes for each song.
+   - **door 01, door 02, ...** You hear the end of a tune, a breath of silence, and how the song goes on. Does the tune sound finished before the silence? Does it begin cleanly after it, not in the middle of something? If not, write down the number.
+   - **last note.** You hear the end of the song, with one tick. Does the tick fall on the very last note? If not, say whether it comes before or after.
+   - **beats.** Half a minute with ticks. Would you tap your foot with the ticks? Twice as fast or half as fast is fine; beside the beat isn't.
+7. **Tell Claude the numbers.** "Warm, light: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this: a test stops it.
+8. **Press Watch**, with your own box, and with a memorial. Is it music for that story? If a song is wrong, only its file and its sheet are changed.
+
+## What the machine finds out, and what only an ear can
+
+`node scripts/songs/new.ts` makes a song small enough to go along (about 1.2 MB a minute, so nine songs of three and a half minutes add some 40 MB to the app), takes out what the file says of itself, and measures it. `node scripts/songs/heard.ts` writes down what somebody heard. Both say how at their top, and neither downloads anything.
+
+| | How it is found | How far to trust it |
+|---|---|---|
+| Length, how loud it is | Measured | Fully |
+| The last note | The last thing that begins | In 70 of 72 made-up songs to a twentieth of a second. The worst was 1.7 seconds off |
+| Tempo and beats | What the song repeats, and the best way through it | Of 72, 54 were right, 15 half or twice as fast (which still fits), 3 wrong |
+| Doors | Bars before which little begins, it gets quieter and the notes change, best so many bars apart | Of 288 ends of tunes 253 were found. Of 268 proposed 15 were wrong |
+
+**These numbers are from songs made up in numbers** (`scripts/songs/standIn.ts`): two hands or a drummer, 60 to 170 beats a minute, in three or in four. Real songs are harder, and no real one has been tried. Expect it to do worse where the player takes their time (the Aria, the Nocturne), where the speed changes all through (*Mountain King*), and in an orchestra, whose notes begin softly. A song without a single right door still works: it is then played from its beginning, and leaves softly.
+
+It can't hear at all whether a song is beautiful, sad or silly, whether anybody sings, or whether it is really that person's own. That stays with you.

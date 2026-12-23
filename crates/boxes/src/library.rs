@@ -1,11 +1,11 @@
 //! The boxes themselves: listing, making, opening, saving, copying in and throwing away.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -15,6 +15,7 @@ use crate::backups;
 use crate::check::{Checked, check, with_id};
 use crate::disk::{Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently};
 use crate::error::{Doing, Error, Result};
+use crate::messages::{self, Message, Note, Recording, Told};
 use crate::names::{BoxId, file_name, folder_name};
 use crate::originals::{self, Incoming, Original};
 use crate::recycle::Bin;
@@ -41,6 +42,7 @@ pub struct Library {
     home: Place,
     others: Vec<Place>,
     index: Mutex<Index>,
+    told: Told,
     disk: Disk,
 }
 
@@ -147,6 +149,7 @@ impl Library {
             home,
             others,
             index: Mutex::default(),
+            told: Told::default(),
             disk,
         }
     }
@@ -249,6 +252,7 @@ impl Library {
         self.disk
             .write_whole(&home.folder.join(FILE), new.text.as_bytes())
             .doing("saving the box")?;
+        messages::saved(&home.folder, &new.text);
         let backup = match backups::keep(&self.disk, &home.folder, &new.text, now) {
             Ok(true) => Backup::Made,
             Ok(false) => Backup::NotDue,
@@ -417,6 +421,64 @@ impl Library {
         let cache = self.place_of(id)?.cache;
         let path = cache.join(name);
         Ok((is_real_folder(&cache) && is_real_file(&path)).then_some(path))
+    }
+
+    // ---- Messages ----------------------------------------------------------------------------------
+
+    /// Somebody begins to speak.
+    pub fn begin_message(&self, id: BoxId, note: &Note) -> Result<Recording> {
+        let home = self.place_of(id)?;
+        Recording::begin(&self.disk, &home.folder, note, Arc::clone(&self.told))
+    }
+
+    /// Copies a sound that somebody has already into a box: a message, with a `note` for which photo, or a song.
+    /// `ending` is its own, without the dot.
+    pub fn bring_sound(
+        &self,
+        id: BoxId,
+        note: Option<&Note>,
+        data: &mut dyn Read,
+        ending: &str,
+    ) -> Result<Original> {
+        let home = self.place_of(id)?;
+        let mut told = messages::lock(&self.told);
+        let mut incoming = Incoming::begin(&self.disk, &home.folder)?;
+        io::copy(data, &mut incoming).doing("copying into the box")?;
+        let original = incoming.finish(ending)?;
+        if let Some(note) = note {
+            messages::remember(&self.disk, &home.folder, &original.file_name, note)?;
+            told.insert(original.file_name.clone());
+        }
+        Ok(original)
+    }
+
+    /// What was said and is on no photo yet, as the PC stopped before the box was saved with it. It is
+    /// finished here if need be, and found again until the box has been saved with it.
+    pub fn messages_found(&self, id: BoxId) -> Result<Vec<Message>> {
+        let (home, reading) = self.find(&mut self.lock(), id)?;
+        messages::found(&self.disk, &home.folder, &reading.checked.text, &self.told)
+    }
+
+    /// The box is closed as it was saved, and nothing can be undone any more: messages that were replaced or
+    /// removed go into `bin`. Those that an earlier copy of the box still names stay, and so do all of them
+    /// where there is no bin. Says which files are gone.
+    pub fn close(&self, id: BoxId, bin: &dyn Bin) -> Result<Vec<String>> {
+        let told = messages::lock(&self.told);
+        let mut unused = {
+            let (home, reading) = self.find(&mut self.lock(), id)?;
+            if reading.earlier.is_some() {
+                return Ok(Vec::new());
+            }
+            let nodes = &reading.checked.peek.nodes;
+            let there: HashSet<&str> = nodes.iter().map(|n| n.id.as_str()).collect();
+            let earlier = || earlier_copies(&home.folder);
+            messages::unused(&home.folder, &reading.checked.text, &there, &told, earlier)
+                .doing("looking for messages nobody needs")?
+        };
+        // Windows may ask before it takes something large, and nothing else has to wait for that.
+        unused.retain(|file| bin.take(file).is_ok());
+        let names = unused.iter().filter_map(|f| f.file_name()?.to_str());
+        Ok(names.map(str::to_owned).collect())
     }
 
     // ---- Finding boxes -----------------------------------------------------------------------------
@@ -680,6 +742,24 @@ fn read_box(folder: &Path) -> Result<Reading> {
         }
     }
     Err(Error::Damaged(problems))
+}
+
+/// Everything a box's file has been before: its backups, and damaged ones kept aside.
+fn earlier_copies(home: &Path) -> io::Result<Vec<Vec<u8>>> {
+    let mut texts = Vec::new();
+    for folder in [home.join(backups::FOLDER), home.to_owned()] {
+        if !is_real_folder(&folder) {
+            continue;
+        }
+        for file in fs::read_dir(&folder)? {
+            let path = file?.path();
+            let is_copy = path.extension().is_some_and(|e| e == "json") && is_real_file(&path);
+            if is_copy && path != home.join(FILE) {
+                texts.push(fs::read(path)?);
+            }
+        }
+    }
+    Ok(texts)
 }
 
 /// A file that is only in use, or not ours to read, is an error and not damage: nothing may be put in
