@@ -20,6 +20,9 @@ serde_json = "1.0.157"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+# The same ones Tauri itself is built on: for the memory a page and the app share (`filming.rs`).
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.101", features = [
     "Win32_Graphics_Gdi",
     "Win32_System_Power",

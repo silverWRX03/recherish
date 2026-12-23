@@ -18,7 +18,7 @@ use std::time::Duration;
 use movie::Combs;
 pub use movie::{Lines, Movie};
 pub use record::{Picture, Rate, Record, Sound};
-pub use run::Failed;
+pub use run::{Failed, Pressing};
 
 /// The helper, in the folder it was put in.
 #[derive(Clone, Debug)]
@@ -56,6 +56,13 @@ impl Ffmpeg {
         let first = ["-nostdin", "-hide_banner", "-v", "error", "-n"];
         let all = first.into_iter().map(OsString::from).chain(how);
         run::run(&self.folder.join("ffmpeg.exe"), all, patience, stopped)
+    }
+
+    /// Starts FFmpeg on something it is to be fed through `pipe:0`.
+    pub fn press(&self, how: impl IntoIterator<Item = OsString>) -> Result<Pressing, Failed> {
+        let first = ["-hide_banner", "-v", "error", "-n"];
+        let all = first.into_iter().map(OsString::from).chain(how);
+        Pressing::start(&self.folder.join("ffmpeg.exe"), all)
     }
 
     /// What a movie says about itself.

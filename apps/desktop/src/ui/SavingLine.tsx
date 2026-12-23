@@ -26,11 +26,12 @@ export function SavingLine() {
   }
   const { done, total } = now;
   const stopping = now.step === 'stopping';
+  const video = now.as === 'video';
   return (
     <div className="saving" role="status">
       <p className="incoming-line">
-        {stopping ? 'Stopping…' : 'Saving the keepsake…'}
-        {!stopping && total >= WORTH_COUNTING ? (
+        {stopping ? 'Stopping…' : video ? 'Making the video…' : 'Saving the keepsake…'}
+        {!stopping && !video && total >= WORTH_COUNTING ? (
           // Not read out: it changes many times a second.
           <span className="incoming-count" aria-hidden="true">
             {done.toLocaleString('en-US')} of {total.toLocaleString('en-US')}

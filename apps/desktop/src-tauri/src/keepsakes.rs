@@ -7,6 +7,7 @@
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -61,15 +62,15 @@ pub struct Saving {
     last: Mutex<Option<PathBuf>>,
 }
 
-fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The turn of the one keepsake being saved. It ends with this, however the saving ends.
-struct Turn<'a>(&'a Saving, Stop);
+pub struct Turn<'a>(&'a Saving, pub Stop);
 
 impl Saving {
-    fn begin(&self) -> Option<Turn<'_>> {
+    pub fn begin(&self) -> Option<Turn<'_>> {
         let mut going = lock(&self.going);
         if going.is_some() {
             return None;
@@ -77,6 +78,11 @@ impl Saving {
         let stop = Stop::default();
         *going = Some(stop.clone());
         Some(Turn(self, stop))
+    }
+
+    /// `what` is all there, for "Show me".
+    pub fn saved(&self, what: PathBuf) {
+        *lock(&self.last) = Some(what);
     }
 }
 
@@ -136,12 +142,11 @@ pub async fn save_keepsake(
         if turn.1.asked() && done.is_err() {
             return Ok(false);
         }
-        let folder = done?;
-        let saved = folder.is_some();
-        if saved {
-            *lock(&state.last) = folder;
-        }
-        Ok(saved)
+        let Some(folder) = done? else {
+            return Ok(false);
+        };
+        state.saved(folder);
+        Ok(true)
     });
     saved.await?
 }
@@ -154,37 +159,46 @@ pub fn stop_saving(saving: State<'_, Saving>) {
     }
 }
 
-/// Opens the last keepsake folder that was saved, in Windows' own window for folders. A test only hears
-/// which one it would be.
+/// Shows the last keepsake that was saved, in Windows' own window for folders: the folder opened, or the
+/// video picked out among whatever lies around it. A test only hears which one it would be.
 #[tauri::command]
 pub async fn show_saved(app: AppHandle) -> Answer<Option<PathBuf>> {
     aside(move || {
-        let folder = lock(&app.state::<Saving>().last).clone();
-        let folder = folder.filter(|f| f.is_dir()).ok_or(Why {
+        let saved = lock(&app.state::<Saving>().last).clone();
+        let saved = saved.filter(|path| path.exists()).ok_or(Why {
             kind: "gone",
-            more: "the folder isn't there any more".to_owned(),
+            more: "it isn't there any more".to_owned(),
         })?;
         if crate::window::testing() {
-            return Ok(Some(folder));
+            return Ok(Some(saved));
         }
-        open_folder(&folder)?;
+        show(&saved)?;
         Ok(None)
     })
     .await?
 }
 
-fn open_folder(folder: &Path) -> io::Result<()> {
+fn show(saved: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
-    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
-    let (how, path) = (wide("explore".as_ref()), wide(folder.as_os_str()));
+    let wide = |s: &OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (how, path, picked) = if saved.is_dir() {
+        (wide("explore".as_ref()), wide(saved.as_os_str()), None)
+    } else {
+        // No name on Windows has a quote in it.
+        let mut picked = OsString::from("/select,\"");
+        picked.push(saved);
+        picked.push("\"");
+        let explorer = wide("explorer.exe".as_ref());
+        (wide("open".as_ref()), explorer, Some(wide(&picked)))
+    };
     let null = std::ptr::null();
-    // SAFETY: both texts end with a zero and are alive until it returns.
+    // SAFETY: the texts end with a zero and are alive until it returns.
     let opened = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
             how.as_ptr(),
             path.as_ptr(),
-            null,
+            picked.as_ref().map_or(null, Vec::as_ptr),
             null,
             SW_SHOWNORMAL,
         )
@@ -197,21 +211,21 @@ fn open_folder(folder: &Path) -> io::Result<()> {
     }
 }
 
-/// One keepsake folder being filled.
-struct Filling<'a> {
-    app: &'a AppHandle,
-    library: &'a Library,
-    id: BoxId,
-    media: PathBuf,
-    tell: &'a Channel<Told>,
-    stop: &'a Stop,
-    total: usize,
-    done: AtomicUsize,
+/// One keepsake folder being filled. The TV video is made from one too.
+pub struct Filling<'a> {
+    pub app: &'a AppHandle,
+    pub library: &'a Library,
+    pub id: BoxId,
+    pub media: PathBuf,
+    pub tell: &'a Channel<Told>,
+    pub stop: &'a Stop,
+    pub total: usize,
+    pub done: AtomicUsize,
 }
 
 impl Filling<'_> {
     /// Puts everything beside the page, or as much as there was before it was stopped.
-    fn fill(&self, beside: &[Beside]) -> Answer<()> {
+    pub fn fill(&self, beside: &[Beside]) -> Answer<()> {
         fs::create_dir(&self.media)?;
         self.say(0);
         // Photos take the most work and don't wait for each other. Half the PC is left to whoever goes on
@@ -336,7 +350,7 @@ fn stem(name: &str) -> &str {
 }
 
 /// A name the page chose for a file, if it is only that: letters, digits and dashes, and an ending.
-fn plain(name: &str) -> Answer<&str> {
+pub fn plain(name: &str) -> Answer<&str> {
     let fits = |part: &str| {
         !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
     };

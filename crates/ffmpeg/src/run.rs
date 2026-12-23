@@ -1,11 +1,11 @@
 //! Starting it, listening to it, and ending it.
 
 use std::ffi::OsString;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::thread;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
@@ -65,6 +65,76 @@ pub(crate) fn run(
         Ok(written)
     } else {
         Err(Failed::Refused(complaints.trim().to_owned()))
+    }
+}
+
+/// FFmpeg at work on something that is handed to it bit by bit. Let go of before it is finished, it ends.
+pub struct Pressing {
+    child: Child,
+    takes: Option<ChildStdin>,
+    complaints: Option<JoinHandle<String>>,
+}
+
+impl Pressing {
+    pub(crate) fn start(
+        program: &Path,
+        how: impl IntoIterator<Item = OsString>,
+    ) -> Result<Self, Failed> {
+        let mut child = Command::new(program)
+            .args(how)
+            .env_remove("FFREPORT")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+            .spawn()
+            .map_err(Failed::NotStarted)?;
+        job::end_with_us(&child);
+        let err = child.stderr.take();
+        Ok(Self {
+            takes: child.stdin.take(),
+            complaints: Some(thread::spawn(move || last_of(err))),
+            child,
+        })
+    }
+
+    /// Hands it the next bit, and waits until it has taken it.
+    pub fn feed(&mut self, bit: &[u8]) -> Result<(), Failed> {
+        let taken = self.takes.as_mut().map(|to| to.write_all(bit));
+        if matches!(taken, Some(Ok(()))) {
+            return Ok(());
+        }
+        // It has gone, and only its complaints can say why.
+        self.end();
+        Err(Failed::Refused(self.complained()))
+    }
+
+    /// There is no more. Waits until it has written everything.
+    pub fn finish(mut self, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+        drop(self.takes.take());
+        if wait(&mut self.child, patience, stopped)? {
+            Ok(())
+        } else {
+            Err(Failed::Refused(self.complained()))
+        }
+    }
+
+    fn end(&mut self) {
+        drop(self.takes.take());
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+
+    fn complained(&mut self) -> String {
+        let said = self.complaints.take().and_then(|c| c.join().ok());
+        said.unwrap_or_default().trim().to_owned()
+    }
+}
+
+impl Drop for Pressing {
+    fn drop(&mut self) {
+        // Nothing happens to one that has ended by itself.
+        self.end();
     }
 }
 

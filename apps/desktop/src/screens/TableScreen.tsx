@@ -55,7 +55,7 @@ import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
-import { saveFolder, useSaving } from '../app/saving.ts';
+import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -740,11 +740,11 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Watch ------------------------------------------------------------------------------------
   const watchingNow = useRef(false);
   const saving = useSaving((s) => s.now !== null && s.now.step !== 'saved');
-  const share = useCallback(() => {
+  const share = useCallback((as: SavedAs) => {
     // A note still being written goes along.
     window.dispatchEvent(new Event(SAVE_NOW));
     const now = useApp.getState().project;
-    if (now) saveFolder(now);
+    if (now) saveKeepsake(now, as);
   }, []);
   const watch = useCallback(() => {
     emptyHand();
@@ -922,7 +922,7 @@ export function TableScreen({ project }: { project: Project }) {
         onChooseFolder={() => (keptOnPC ? adding.chooseOnPC(true) : folderInput.current?.click())}
         onWatch={watch}
         canWatch={storyReady && !busy}
-        onSaveFolder={keptOnPC ? share : undefined}
+        onSave={keptOnPC ? share : undefined}
         saving={saving}
         spell={
           spelling || (canSpell(project) && !project.theme.favoriteId)

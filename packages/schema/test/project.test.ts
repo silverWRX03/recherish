@@ -8,6 +8,7 @@ import {
   parseProject,
   takenAt,
   titleFor,
+  together,
 } from '../src/index.ts';
 import { box, broken, samples, withDress, withMovie, withPrint, withStack } from './samples.ts';
 
@@ -22,6 +23,8 @@ describe('createProject', () => {
   it('names more than one person', () => {
     expect(titleFor(['Mom', 'Dad'])).toBe('For Mom and Dad');
     expect(titleFor(['Ana', 'Ben', 'Cy'])).toBe('For Ana, Ben and Cy');
+    expect(together(['Emma'])).toBe('Emma');
+    expect(together(['Mom', 'Dad'])).toBe('Mom and Dad');
   });
 });
 

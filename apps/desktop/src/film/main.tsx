@@ -1,0 +1,186 @@
+/**
+ * Draws the TV video, one picture after another, in a window nobody sees (`src-tauri/src/filming.rs`).
+ * Each picture is one moment of the keepsake, shown by the very page Watch shows and drawn from it into a
+ * canvas. The canvas is only a way to get the picture out: the keepsake itself stays a page (invariant 2).
+ */
+import '@fontsource-variable/caveat';
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/newsreader/standard.css';
+import '@fontsource-variable/newsreader/standard-italic.css';
+import '@fontsource-variable/plus-jakarta-sans';
+import './film.css';
+import { type KeepsakeFile, KeepsakeView, openFile, PICTURES_A_SECOND } from '@recherish/keepsake';
+import type { MovieFile } from '@recherish/table';
+import { invoke } from '@tauri-apps/api/core';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { FilmFiles } from './files.ts';
+import { apart, drawn, type Patches, patches, pictured, type Way } from './ways.ts';
+
+interface Job {
+  boxId: string;
+  keepsake: KeepsakeFile;
+  first: number;
+  pictures: number;
+  /** For each time a movie plays: the file with its exact pictures, and where in the movie they begin. */
+  movies: [file: string, at: number][];
+}
+
+/** Edge's own: memory shared with the app. */
+interface Edge {
+  webview: {
+    addEventListener(
+      what: 'sharedbufferreceived',
+      hear: (e: { getBuffer(): ArrayBuffer }) => void,
+    ): void;
+  };
+}
+
+/** Pictures drawn and thrown away before the first: after a jump, a few dots may still be on their way. */
+const THROWN_AWAY = 3;
+/** So many moments from all over the story are taken both ways, the first and the last among them. */
+const LOOKS = 7;
+/**
+ * Two pictures this near each other, out of 255, are the same one. Measured at 21 moments of eight
+ * keepsakes: at most 11 when drawn right, and with the lines too thick at least 119 somewhere in each.
+ */
+const ALIKE = 25;
+
+const stage = document.createElement('div');
+
+async function film() {
+  const { webview } = (window as unknown as { chrome: Edge }).chrome;
+  const memory = new Promise<ArrayBuffer>((got) =>
+    webview.addEventListener('sharedbufferreceived', (e) => got(e.getBuffer())),
+  );
+  const job = await invoke<Job>('film_job');
+  // The app has just asked for this, whatever the screen is set to.
+  for (let i = 0; devicePixelRatio !== 1; i++) {
+    if (i > 100) throw new Error(`drawn at ${devicePixelRatio} times its size`);
+    await new Promise((later) => setTimeout(later, 50));
+  }
+  const opened = openFile(job.keepsake);
+  if (!opened.ok) throw new Error(opened.problem);
+  const { played, media } = opened;
+  const files = new FilmFiles(job.boxId, media);
+
+  /** A movie's exact pictures. Its clock says when each begins; asked for its middle, none is missed. */
+  const movieAt =
+    (t: number) =>
+    (assetId: string): MovieFile | null | undefined => {
+      const n = played.timeline.movies.findIndex(
+        (m) => m.assetId === assetId && m.shownFrom <= t && t <= m.shownTo,
+      );
+      const [file, at] = job.movies[n] ?? [];
+      if (!file || at === undefined) return null;
+      const src = files.file(file);
+      return src ? { src, startSec: at - 0.5 / PICTURES_A_SECOND } : undefined;
+    };
+
+  stage.className = 'film-stage';
+  const root = createRoot(stage);
+  let looks = 0;
+
+  const shared = new Uint8Array(await memory);
+  const way = await better(job, played.timeline.movies[0]);
+  await jumpTo(job.first / PICTURES_A_SECOND, way);
+  for (let number = job.first; number < job.pictures; number++) {
+    await show(number / PICTURES_A_SECOND);
+    const picture = new VideoFrame(await way.take(), { timestamp: 0 });
+    await picture.copyTo(shared, { format: 'BGRX' });
+    picture.close();
+    await invoke('film_picture', { number });
+    files.tidy();
+  }
+
+  /** The faster way, if it gives what the slower one does wherever we look. */
+  async function better({ pictures }: Job, movie: { start: number; end: number } | undefined) {
+    const slower = pictured(stage);
+    const faster = drawn(stage);
+    if (faster) {
+      const last = (pictures - 1) / PICTURES_A_SECOND;
+      const looks = Array.from({ length: LOOKS }, (_, n) => (last * n) / (LOOKS - 1));
+      if (movie) looks.push((movie.start + movie.end) / 2);
+      slower.begin();
+      const exact: Patches[] = [];
+      for (const t of looks) {
+        await jumpTo(t);
+        exact.push(patches(await slower.take('exactly')));
+      }
+      faster.begin();
+      let most = 0;
+      for (const [n, t] of looks.entries()) {
+        await jumpTo(t, faster);
+        most = Math.max(most, apart(patches(await faster.take()), exact[n] as Patches));
+      }
+      // For whoever looks in: a test, or someone who wants to know why it takes so long.
+      document.documentElement.dataset.apart = most.toFixed(1);
+      if (most <= ALIKE) return faster;
+    }
+    slower.begin();
+    return slower;
+  }
+
+  async function jumpTo(t: number, way?: Way) {
+    for (let i = 0; i < THROWN_AWAY; i++) {
+      await show(t);
+      await way?.take();
+    }
+  }
+
+  /** Shows a moment, and waits until everything in it is here, opened, and in its place. */
+  async function show(t: number) {
+    for (;;) {
+      flushSync(() =>
+        root.render(
+          <KeepsakeView
+            played={played}
+            t={t}
+            light="day"
+            srcFor={files.photo}
+            movieFor={movieAt(t)}
+            mediaVersion={looks++}
+          />,
+        ),
+      );
+      const waits = [...files.waits(), ...unready()];
+      if (!waits.length) return;
+      await Promise.all(waits);
+    }
+  }
+}
+
+const opened = new WeakMap<HTMLImageElement, string>();
+
+/** What on the page isn't ready to be drawn. */
+function unready(): Promise<unknown>[] {
+  const waits: Promise<unknown>[] = [];
+  const until = (movie: HTMLVideoElement, ...any: string[]) =>
+    new Promise((done, fail) => {
+      for (const what of any) movie.addEventListener(what, done, { once: true });
+      const failed = () => fail(new Error('a movie does not play'));
+      movie.addEventListener('error', failed, { once: true });
+    });
+  if (document.fonts.status === 'loading') waits.push(document.fonts.ready);
+  for (const img of stage.querySelectorAll('img')) {
+    if (opened.get(img) === img.src) continue;
+    const { src } = img;
+    waits.push(img.decode().then(() => opened.set(img, src)));
+  }
+  for (const movie of stage.querySelectorAll('video')) {
+    if (!movie.src) continue;
+    if (movie.error) throw new Error('a movie does not play');
+    // On its way to another picture it also says it has none, and it says that it has loaded only once.
+    if (movie.seeking) waits.push(until(movie, 'seeked'));
+    else if (movie.readyState < 2) waits.push(until(movie, 'loadeddata', 'canplay'));
+  }
+  // The wood or the paper under everything, painted once.
+  const table = stage.querySelector('.table[data-wood="painting"]');
+  if (table) waits.push(new Promise((done) => setTimeout(done, 50)));
+  return waits;
+}
+
+film().catch((err: unknown) => {
+  console.error(err);
+  void invoke('film_trouble', { what: String(err) });
+});

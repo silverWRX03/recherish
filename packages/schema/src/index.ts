@@ -121,12 +121,13 @@ export function localTime(at: Date): string {
 /** The day it is for the family: `2008-12-31`. */
 export const localDay = (at: Date): string => localTime(at).slice(0, 10);
 
+/** "Emma", "Mom and Dad", "Ana, Ben and Cy". */
+export const together = (names: string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
 /** "For Emma", "For Mom and Dad", "For Ana, Ben and Cy". Never longer than a title may be. */
 export function titleFor(names: string[]): string {
   if (names.length === 0) return 'Untitled';
-  const all =
-    names.length === 1
-      ? `For ${names[0]}`
-      : `For ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const all = `For ${together(names)}`;
   return all.length <= 120 ? all : `${all.slice(0, 119).trimEnd()}…`;
 }

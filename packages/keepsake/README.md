@@ -27,6 +27,9 @@ Share, Phase 4), so what you watch is what you save.
   holds only the part of each movie that plays.
 - `folder.ts`: what a keepsake folder is made of: its page, and every file beside it. The app presses the
   photos and cuts the movies (`apps/desktop/src-tauri/src/keepsakes.rs`).
+- `video.ts`: what the TV video is made of: the same files, how many pictures, and which picture of each home
+  movie belongs to which moment. The app draws and presses it (`apps/desktop/src/film/`,
+  `apps/desktop/src-tauri/src/filming.rs`).
 - `player/`: the page itself. `npm run build -w @recherish/keepsake` builds `dist/keepsake.html`, one
   file with its code, styles and fonts inside, which plays from `file://` with the photos and home
   movies beside it under `media/` (invariant 5). Opened from a folder it paints the paper or wood on

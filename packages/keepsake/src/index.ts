@@ -18,3 +18,4 @@ export { Player, type PlayerProps } from './Player.tsx';
 export type { StayAwake } from './useAwake.ts';
 export type { KeepPlaying } from './useKeepPlaying.ts';
 export { type Playback, usePlayback } from './usePlayback.ts';
+export { PICTURES_A_SECOND, toVideo, type Video } from './video.ts';

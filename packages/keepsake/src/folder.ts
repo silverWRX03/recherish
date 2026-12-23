@@ -4,7 +4,7 @@
  * called there.
  */
 import type { Keepsake } from '@recherish/themes';
-import { cutMovies, fillPlayer, toFile } from './file.ts';
+import { cutMovies, fillPlayer, type KeepsakeFile, toFile } from './file.ts';
 
 /** A file to put beside the page. `name` is the photo's or movie's own file in the box. */
 export type Beside =
@@ -17,8 +17,13 @@ export interface KeepsakeFolder {
   beside: Beside[];
 }
 
-/** `player` is the built player page (`dist/keepsake.html`), and `title` whom the keepsake is for. */
-export function toFolder(keepsake: Keepsake, player: string, title: string): KeepsakeFolder {
+/** The keepsake as data, and every file it shows: for a folder, and for the TV video. */
+export function layOut(keepsake: Keepsake): {
+  file: KeepsakeFile;
+  beside: Beside[];
+  /** The same keepsake with only the parts of its movies that play. */
+  short: Keepsake;
+} {
   const { keepsake: short, parts } = cutMovies(keepsake);
   const beside: Beside[] = [];
   const file = toFile(
@@ -38,5 +43,11 @@ export function toFolder(keepsake: Keepsake, player: string, title: string): Kee
     },
     (a) => `media/${a.id}-still.jpg`,
   );
+  return { file, beside, short };
+}
+
+/** `player` is the built player page (`dist/keepsake.html`), and `title` whom the keepsake is for. */
+export function toFolder(keepsake: Keepsake, player: string, title: string): KeepsakeFolder {
+  const { file, beside } = layOut(keepsake);
   return { page: fillPlayer(player, file, title), beside };
 }
