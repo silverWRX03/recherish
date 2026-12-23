@@ -143,11 +143,15 @@ export class FoilNumber {
     return this.place(canvas, on, 0);
   }
 
-  draw(t: number): void {
+  /** From `goes` on it isn't there any more. */
+  draw(t: number, goes: number): void {
     for (const d of this.digits) {
       const k = (t - d.at) / FILLS_SEC;
       // Which breath it is at; the last one stays.
-      const n = k < 0 ? -1 : Math.min(Math.floor(k * (BREATHS.length - 1)), BREATHS.length - 1);
+      const n =
+        k < 0 || t >= goes
+          ? -1
+          : Math.min(Math.floor(k * (BREATHS.length - 1)), BREATHS.length - 1);
       d.breaths.forEach((e, i) => {
         show(e, i === n);
       });

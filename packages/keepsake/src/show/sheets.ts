@@ -1,12 +1,14 @@
 /**
  * Huge sheets of colored paper, one for each part of the life. Each lies over the edge of the next one, so
  * the line runs down from sheet to sheet: the cut edge catches the light, and its shadow falls on the paper
- * below. Everything here is either one soft color or changes only across an edge, so it is built very small
- * and enlarged; the grain of the paper comes on top, in the light that all of them share.
+ * below. All of it is soft, or changes only across an edge, so it is painted very small and enlarged. It is
+ * painted on canvas: anything else the browser would paint again as large as it is first seen, and keep so.
+ * The grain of the paper comes on top, in the light that all of them share.
  */
 import { rng, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import { big, box, show, style } from './draw.ts';
+import { canvasOf } from './foil.ts';
 import { hsl } from './shade.ts';
 
 export interface Sheet {
@@ -69,8 +71,11 @@ export class Sheets {
       });
       const at = { x: -w, y: -high / 2, w, h: high };
       if (i < last) this.shadow(home, high, k);
-      const small = Math.max(w, high) / 420;
-      big(home, '', at, small, { background: lit(s.colors, s.left - from, w, high, k, small) });
+      const small = Math.max(w, high) / 480;
+      painted(home, at, w / small, high / small, (g) => {
+        g.scale(1 / small, 1 / small);
+        lit(g, s.colors, s.left - from, w, high, k);
+      });
       if (i < last) this.lip(home, high, k, plan.night ? 0.55 : 1);
     }
     this.tile = GRAIN.tile * k ** 0.5;
@@ -88,31 +93,31 @@ export class Sheets {
   private lip(home: HTMLElement, high: number, k: number, light: number): void {
     const w = LIP * k;
     strip(home, -w, w, high, [
-      'rgba(255,255,255,0) 0%',
-      'rgba(40,0,30,.1) 38%',
-      'rgba(40,0,30,.05) 62%',
-      `rgba(255,250,236,${0.2 * light}) 88%`,
-      `rgba(255,250,236,${0.34 * light}) 97%`,
-      `rgba(255,252,244,${0.85 * light}) 97.6%`,
-      `rgba(255,252,244,${0.85 * light}) 100%`,
+      [0, 'rgba(255,255,255,0)'],
+      [0.38, 'rgba(40,0,30,.1)'],
+      [0.62, 'rgba(40,0,30,.05)'],
+      [0.88, `rgba(255,250,236,${0.2 * light})`],
+      [0.97, `rgba(255,250,236,${0.34 * light})`],
+      [0.976, `rgba(255,252,244,${0.85 * light})`],
+      [1, `rgba(255,252,244,${0.85 * light})`],
     ]);
   }
 
   /** What it throws on the sheet below: dark right at the edge, and gone a hand's width on. */
   private shadow(home: HTMLElement, high: number, k: number): void {
     strip(home, -4, FALL * k, high, [
-      'rgba(30,0,34,.56) 0%',
-      'rgba(30,0,34,.42) 7%',
-      'rgba(30,0,34,.24) 24%',
-      'rgba(30,0,34,.1) 52%',
-      'rgba(30,0,34,.03) 78%',
-      'rgba(30,0,34,0) 100%',
+      [0, 'rgba(30,0,34,.56)'],
+      [0.07, 'rgba(30,0,34,.42)'],
+      [0.24, 'rgba(30,0,34,.24)'],
+      [0.52, 'rgba(30,0,34,.1)'],
+      [0.78, 'rgba(30,0,34,.03)'],
+      [1, 'rgba(30,0,34,0)'],
     ]);
   }
 
   draw(camera: Pose): void {
     // From further off it is too fine to see, and would only shimmer.
-    const seen = smoothstep(0.22, 0.42, camera.zoom) * (this.night ? 0.5 : 1);
+    const seen = smoothstep(0.34, 0.5, camera.zoom) * (this.night ? 0.5 : 1);
     show(this.grain, seen > 0);
     if (seen <= 0) return;
     const { tile } = this;
@@ -128,16 +133,34 @@ export class Sheets {
   }
 }
 
+/** Something painted once, `across` by `down` dots, and enlarged to its place. */
+function painted(
+  home: HTMLElement,
+  at: { x: number; y: number; w: number; h: number },
+  across: number,
+  down: number,
+  paint: (g: CanvasRenderingContext2D) => void,
+): void {
+  const [canvas, g] = canvasOf(across, down);
+  paint(g);
+  canvas.className = 'show-painted';
+  canvas.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) scale(${at.w / canvas.width},${at.h / canvas.height})`;
+  home.append(canvas);
+}
+
 /** A long strip that changes only from side to side: a few dots of its length are enough. */
-function strip(home: HTMLElement, x: number, w: number, high: number, stops: readonly string[]) {
-  const [kx, ky] = [Math.max(1, w / 700), high / 16];
-  box('show-big', home, {
-    left: `${x.toFixed(1)}px`,
-    top: `${(-high / 2).toFixed(1)}px`,
-    width: `${Math.ceil(w / kx)}px`,
-    height: '16px',
-    transform: `scale(${kx},${ky})`,
-    background: `linear-gradient(90deg,${stops.join(',')})`,
+function strip(
+  home: HTMLElement,
+  x: number,
+  w: number,
+  high: number,
+  stops: readonly (readonly [number, string])[],
+) {
+  painted(home, { x, y: -high / 2, w, h: high }, 256, 2, (g) => {
+    const across = g.createLinearGradient(0, 0, 256, 0);
+    for (const [at, color] of stops) across.addColorStop(at, color);
+    g.fillStyle = across;
+    g.fillRect(0, 0, 256, 2);
   });
 }
 
@@ -189,21 +212,43 @@ function fibers(): string {
 
 /** One sheet in light that comes from the upper left: a wide pool of it, and the color going deeper away from it. */
 function lit(
+  g: CanvasRenderingContext2D,
   [light, dark]: readonly [string, string],
   under: number,
   w: number,
   h: number,
   k: number,
-  small: number,
-): string {
-  const px = (v: number) => `${(v / small).toFixed(1)}px`;
+): void {
+  g.fillStyle = light;
+  g.fillRect(0, 0, w, h);
   const seen = w - under;
   const [hue, s, l] = hsl(light);
-  const pool = `hsla(${(hue + 14).toFixed(0)},${(Math.min(1, s * 1.05) * 100).toFixed(0)}%,${(Math.min(0.94, l + (1 - l) * 0.42) * 100).toFixed(0)}%`;
+  const pool = (alpha: number) =>
+    `hsla(${(hue + 14).toFixed(0)},${(Math.min(1, s * 1.05) * 100).toFixed(0)}%,${(Math.min(0.94, l + (1 - l) * 0.42) * 100).toFixed(0)}%,${alpha})`;
   const reach = Math.min(Math.max(seen * 0.7, 2600 * k), 5200 * k);
-  return [
-    `radial-gradient(ellipse ${px(reach)} ${px(reach * 0.8)} at ${px(under + Math.min(seen * 0.3, 1800 * k))} ${px(h / 2 - 2100 * k)},${pool},.62),${pool},.3) 40%,${pool},0))`,
-    `radial-gradient(ellipse ${px(reach * 1.2)} ${px(reach)} at ${px(under + seen * 0.8)} ${px(h / 2 + 2600 * k)},${dark},${dark}00)`,
-    light,
-  ].join(',');
+  const spread = (
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    stops: readonly (readonly [number, string])[],
+  ) => {
+    g.save();
+    g.translate(x, y);
+    g.scale(rx, ry);
+    const round = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, color] of stops) round.addColorStop(at, color);
+    g.fillStyle = round;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
+  spread(under + seen * 0.8, h / 2 + 2600 * k, reach * 1.2, reach, [
+    [0, dark],
+    [1, `${dark}00`],
+  ]);
+  spread(under + Math.min(seen * 0.3, 1800 * k), h / 2 - 2100 * k, reach, reach * 0.8, [
+    [0, pool(0.62)],
+    [0.4, pool(0.3)],
+    [1, pool(0)],
+  ]);
 }

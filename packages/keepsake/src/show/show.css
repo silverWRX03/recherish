@@ -543,6 +543,7 @@
   height: 0;
   transform-origin: 0 0;
 }
+.show-painted,
 .show-mirror-spots,
 .show-mirror-beam {
   position: absolute;

@@ -192,7 +192,7 @@ const Move = z.strictObject({
 
 const Stroke = z.strictObject({
   color: Color,
-  width: z.number().positive().max(240),
+  width: z.number().positive().max(320),
   /** To the side of the line's middle, in world units. */
   offset: z.number().min(-200).max(200).default(0),
   texture: z.enum(['smooth', 'chalk']).default('smooth'),

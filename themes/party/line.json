@@ -16,7 +16,7 @@
   },
   "line": {
     "material": "foil",
-    "strokes": [{ "color": "#d3132c", "width": 230 }],
+    "strokes": [{ "color": "#d3132c", "width": 290 }],
     "parts": ["#d3132c", "#1f45e0", "#ffb820"],
     "free": true
   },

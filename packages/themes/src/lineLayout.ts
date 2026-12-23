@@ -69,7 +69,7 @@ export interface TitlePlan {
   rotationDeg: number;
   /** It is written as the camera comes to this stop. */
   stop: string;
-  /** Which part of the life it is, for whose turn it is among the colors. */
+  /** Whose turn it is among the colors: that of the ground it stands on. */
   part?: number;
   /** It stands beside its photos, set from the left. */
   beside?: true;
@@ -152,6 +152,9 @@ export interface LinePlan {
 const X_HEIGHT = 980;
 /** Room kept clear either side of the line's middle, at scale 1. */
 const CLEAR = 135;
+/** A line wider than that needs more. */
+const clearOf = (favs: readonly Favorite[]) =>
+  Math.max(CLEAR, ...favs.flatMap((f) => f.line.strokes.map((s) => s.width * 0.56)));
 /** How far apart photos lie. */
 const GAP = 64;
 /** Room under a framed photo for its strip, as a share of its width. */
@@ -886,7 +889,7 @@ function place(
     stretches.push({ favorite: act, ...span, act, part: i });
   });
 
-  const ground = new Ground(CLEAR * scale);
+  const ground = new Ground(clearOf(favs) * scale);
   for (let i = 0; i < rough.points.length; i += 8) {
     ground.points.push([rough.points[i] as number, rough.points[i + 1] as number]);
   }
@@ -1046,7 +1049,7 @@ function byItself(
   ground: Ground,
   at: { from: number; to: number; scale: number },
 ): { captions: Caption[]; view: Bounds; boxes: Box[] } {
-  const edge = CLEAR * at.scale;
+  const edge = clearOf([fav]) * at.scale;
   const points = ground.points.filter(([x]) => x >= at.from - edge * 4 && x <= at.to);
   const ys = points.map((p) => p[1]);
   const box: Bounds = {
@@ -1665,7 +1668,7 @@ function finish(
       size: set.title.size,
       rotationDeg: set.turn,
       stop: id,
-      part: i,
+      part: stretchOf(i).part,
       ...(set.title.beside ? { beside: true } : {}),
     });
     set.heroes.forEach((item, n) => {
@@ -1698,7 +1701,7 @@ function finish(
     closing.deg = -2.5;
     const box = photoBox(closing, lastFav);
     let x = p.wordEnd + 820;
-    const y = 180 * p.scale + CLEAR * p.scale + box.h / 2 + 90;
+    const y = 180 * p.scale + clearOf([lastFav]) * p.scale + box.h / 2 + 90;
     while (!p.ground.free([{ ...box, x: box.x + x, y: box.y + y }]) && x < p.wordEnd + 14000)
       x += 120;
     const at = { ...box, x: box.x + x, y: box.y + y };

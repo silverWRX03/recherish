@@ -13,6 +13,7 @@ import {
 import type { Pose } from '@recherish/schema';
 import type { ActPlan, TitlePlan } from '@recherish/themes';
 import { Bunch, Drop, type Taken, type View } from './balloons.ts';
+import { groundColors } from './colors.ts';
 import { big, show, style } from './draw.ts';
 import { FoilLine } from './foilLine.ts';
 import { FoilNumber } from './foilNumber.ts';
@@ -44,28 +45,57 @@ export const onSheets: GroundBuild = (stage, spec) => {
   const { ground } = stage.fav(spec.act);
   const night = spec.into !== stage.under;
   const last = mine[mine.length - 1] as (typeof mine)[number];
-  // `whole` is only this part's: the others go on to the right of it.
-  const { field } = stage.plan;
-  const margin = Math.max(3300, (field.maxX - field.minX) * 0.3);
-  const w = (last.right ?? field.maxX + margin) - spec.whole.x;
+  // `spec.whole` is only this part's: the others go on to the right of it.
+  const all = groundSeen(stage);
+  const x = spec.act.left ?? all.x;
+  const whole = { ...all, x, w: (last.right ?? all.x + all.w) - x };
   const { course } = stage.track;
-  const sheets = new Sheets(clipped(spec.into, spec.act.left, last.right, spec.whole), {
+  const sheets = new Sheets(clipped(spec.into, spec.act.left, last.right, whole), {
     sheets: mine.map((s, i) => ({
-      left: s.left ?? spec.whole.x,
-      right: s.right ?? spec.whole.x + w,
+      left: s.left ?? whole.x,
+      right: s.right ?? whole.x + whole.w,
       y: s.right === null ? 0 : course.at(s.to).y,
       // At night every other one is the other color, so that they still lie over each other.
       colors: night
         ? [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)]
         : (ground.parts?.[s.part % ground.parts.length] ?? spec.colors),
     })),
-    whole: { ...spec.whole, w },
+    whole,
     scale: stage.plan.scale,
     seed: stage.seed,
     night,
   });
   return { draw: ({ camera }) => sheets.draw(camera) };
 };
+
+/** All of the ground that is ever seen, also in a window that is wider or higher than a TV. */
+function groundSeen(stage: Stage): { x: number; y: number; w: number; h: number } {
+  const { field } = stage.plan;
+  const margin = Math.max(3300, (field.maxX - field.minX) * 0.3);
+  const box = {
+    x0: field.minX - margin,
+    y0: field.minY - margin,
+    x1: field.maxX + margin,
+    y1: field.maxY + margin,
+  };
+  const pose = poseAt(stage, stage.plan.revealStop);
+  if (pose) {
+    const { ground } = seenFrom(stage, pose);
+    for (const [px, py] of [
+      [-960, -700],
+      [2880, -700],
+      [-960, 1780],
+      [2880, 1780],
+    ] as const) {
+      const p = ground(px, py);
+      box.x0 = Math.min(box.x0, p.x);
+      box.y0 = Math.min(box.y0, p.y);
+      box.x1 = Math.max(box.x1, p.x);
+      box.y1 = Math.max(box.y1, p.y);
+    }
+  }
+  return { x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 };
+}
 
 /** Where another favorite's ground begins, the sheets end. */
 function clipped(
@@ -153,7 +183,8 @@ export const goldNumbers: OpeningBuild = (stage) => {
     beat,
     seed: stage.seed,
   });
-  return { draw: ({ t }) => it.draw(t) };
+  // Gone by the time all is seen: there the name stands by itself.
+  return { draw: ({ t }) => it.draw(t, stage.endAt) };
 };
 
 /** The balloons of a part of the life, and the line racing on from it is the runner's own doing. */
@@ -165,7 +196,13 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   const next = stage.timeline.chapterTimes
     .filter((v) => Number.isFinite(v) && v > at + 0.01)
     .sort((a, b) => a - b)[0];
-  const { colors } = stage.lastFav;
+  const act = seekAct(stage, pose.x);
+  const own = hsl(groundColors(stage.fav(act).ground, act.part)[0])[0];
+  // One in the color of the paper behind it would be lost there.
+  const colors = stage.lastFav.colors.filter((c) => {
+    const [h, , l] = hsl(c);
+    return l > 0.9 || Math.abs(((h - own + 540) % 360) - 180) > 24;
+  });
   const beat = stage.keepsake.theme.motion.beat ?? 0.5;
   const it = new Bunch(
     stage.under,
@@ -174,7 +211,7 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
       at,
       until: leaves(stage, Math.min(next ?? stage.endAt, stage.endAt)),
     },
-    colors,
+    colors.length ? colors : stage.lastFav.colors,
     takenOnGround(stage),
     beat,
     stage.seed,
@@ -182,6 +219,11 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   );
   return { draw: ({ t }) => it.draw(t) };
 };
+
+/** Whose ground a place is on. */
+const seekAct = (stage: Stage, x: number) =>
+  (stage.stretches.find((s) => s.right === null || x < s.right) ??
+    stage.stretches[stage.stretches.length - 1]) as Stage['stretches'][number];
 
 /** When the camera sets off on the flight that gets there at `at`. */
 function leaves(stage: Stage, at: number): number {
@@ -197,14 +239,12 @@ function leaves(stage: Stage, at: number): number {
 const NIGHT = { dark: 0.66, light: 0.24 };
 
 export const lightsDown: SceneBuild = (stage) => {
-  const { field, acts } = stage.plan;
-  const margin = Math.max(3300, (field.maxX - field.minX) * 0.3);
-  const [y, h] = [field.minY - margin * 0.9, field.maxY - field.minY + margin * 1.8];
-  const shades = acts.flatMap((act) => {
+  const { x: from, y, w: wide, h } = groundSeen(stage);
+  const shades = stage.plan.acts.flatMap((act) => {
     const { ground, line } = stage.fav(act);
     if (ground.dusk) return [];
-    const x = act.left ?? field.minX - margin;
-    const w = (act.right ?? field.maxX + margin) - x;
+    const x = act.left ?? from;
+    const w = (act.right ?? from + wide) - x;
     const onDark = hsl((line.afar ?? line.strokes)[0]?.color ?? '#ffffff')[2] > 0.45;
     const e = big(stage.grounds, '', { x, y, w, h }, Math.max(w, h) / 300, {
       background: 'linear-gradient(120deg,#3a0a34,#0a0c40)',

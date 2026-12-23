@@ -19,54 +19,52 @@ export interface MirrorPlan {
   seed: number;
 }
 
-/** So wide and high is a sheet of spots, in dots of the picture; it repeats, so it can go on for ever. */
-const TILE = { w: 1600, h: 1300 };
+/**
+ * So wide and high is a sheet of spots, in dots of the picture. They go slowly, and the story ends soon
+ * after: nobody ever sees the end of one.
+ */
+const SHEET = { w: 2900, h: 1340 };
 /** Three of them, near and far: how many spots, how large, how bright, and how fast they go. */
 const SHEETS = [
-  { many: 34, size: [9, 17], bright: 0.3, speed: 15, soft: 1.2 },
-  { many: 17, size: [22, 36], bright: 0.22, speed: 25, soft: 3 },
-  { many: 7, size: [50, 78], bright: 0.13, speed: 38, soft: 9 },
+  { many: 62, size: [9, 17], bright: 0.3, speed: 15, soft: 1.2 },
+  { many: 32, size: [22, 36], bright: 0.22, speed: 25, soft: 3 },
+  { many: 13, size: [50, 78], bright: 0.13, speed: 38, soft: 9 },
 ] as const;
 
-function spots(sheet: (typeof SHEETS)[number], index: number, plan: MirrorPlan): string {
+function spots(
+  sheet: (typeof SHEETS)[number],
+  index: number,
+  q: number,
+  plan: MirrorPlan,
+): HTMLCanvasElement {
   const r = rng(plan.seed, `mirror:${index}`);
-  // The large ones are out of focus: half the dots are enough.
-  const q = index ? 0.5 : 1;
   const c = document.createElement('canvas');
-  c.width = TILE.w * q;
-  c.height = TILE.h * q;
+  c.width = SHEET.w * q;
+  c.height = SHEET.h * q;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
   g.scale(q, q);
   g.filter = `blur(${sheet.soft * q}px)`;
-  const cols = Math.ceil(Math.sqrt((sheet.many * TILE.w) / TILE.h));
+  const cols = Math.ceil(Math.sqrt((sheet.many * SHEET.w) / SHEET.h));
   const rows = Math.ceil(sheet.many / cols);
   for (let i = 0; i < cols * rows; i++) {
-    const x = ((i % cols) + r.range(0.1, 0.9)) * (TILE.w / cols);
-    const y = (Math.floor(i / cols) + r.range(0.12, 0.88)) * (TILE.h / rows);
+    const x = ((i % cols) + r.range(0.1, 0.9)) * (SHEET.w / cols);
+    const y = (Math.floor(i / cols) + r.range(0.12, 0.88)) * (SHEET.h / rows);
     const s = r.range(sheet.size[0], sheet.size[1]);
-    const color =
+    const flat = r.range(0.62, 0.95);
+    g.fillStyle =
       r.next() < 0.55 ? '#fff1dc' : (plan.colors[r.int(0, plan.colors.length - 1)] as string);
     g.globalAlpha = sheet.bright * r.range(0.6, 1);
-    g.fillStyle = color;
-    const turn = r.range(-0.5, 0.5);
-    const flat = r.range(0.62, 0.95);
-    for (const dx of [-TILE.w, 0, TILE.w]) {
-      for (const dy of [-TILE.h, 0, TILE.h]) {
-        const [px, py] = [x + dx, y + dy];
-        if (px < -s * 2 || py < -s * 2 || px > TILE.w + s * 2 || py > TILE.h + s * 2) continue;
-        // Each is the light of one little square mirror, thrown aslant.
-        g.save();
-        g.translate(px, py);
-        g.rotate(turn);
-        g.transform(1, 0, 0.28, 1, 0, 0);
-        g.beginPath();
-        g.roundRect(-s / 2, (-s * flat) / 2, s, s * flat, s * 0.14);
-        g.fill();
-        g.restore();
-      }
-    }
+    // Each is the light of one little square mirror, thrown aslant.
+    g.save();
+    g.translate(x, y);
+    g.rotate(r.range(-0.5, 0.5));
+    g.transform(1, 0, 0.28, 1, 0, 0);
+    g.beginPath();
+    g.roundRect(-s / 2, (-s * flat) / 2, s, s * flat, s * 0.14);
+    g.fill();
+    g.restore();
   }
-  return c.toDataURL('image/png');
+  return c;
 }
 
 /** One soft beam from above, with its narrow end at the top in the middle. */
@@ -103,12 +101,10 @@ export class Mirror {
     this.home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
     parent.append(this.home);
     SHEETS.forEach((sheet, i) => {
-      const e = document.createElement('div');
-      e.className = 'show-mirror-spots';
+      // The large ones are out of focus: half the dots are enough.
       const k = i ? 2 : 1;
-      e.style.width = `${(1920 * 1.3 + TILE.w) / k}px`;
-      e.style.height = `${(1080 * 1.5) / k}px`;
-      e.style.background = `url(${spots(sheet, i, plan)}) 0 0/${TILE.w / k}px ${TILE.h / k}px`;
+      const e = spots(sheet, i, 1 / k, plan);
+      e.className = 'show-mirror-spots';
       this.home.append(e);
       this.sheets.push({ e, speed: sheet.speed, k });
     });
@@ -127,9 +123,9 @@ export class Mirror {
     style(this.home, 'opacity', reveal.toFixed(3));
     const since = t - this.from;
     for (const { e, speed, k } of this.sheets) {
-      const x = -1248 - TILE.w + ((since * speed) % TILE.w);
+      const x = 1080 - SHEET.w + since * speed;
       // They wander along a very flat curve, as spots on a wall do.
-      const y = -810 + Math.sin(since * 0.12 + speed) * 26;
+      const y = -SHEET.h / 2 + Math.sin(since * 0.12 + speed) * 26;
       style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${k})`);
     }
     for (const b of this.beams) {
@@ -137,7 +133,7 @@ export class Mirror {
       style(
         b.e,
         'transform',
-        `translate(${b.x}px,-640px) rotate(${deg.toFixed(3)}deg) scale(3.1) translate(-50%,0)`,
+        `translate(${b.x}px,-760px) rotate(${deg.toFixed(3)}deg) scale(3.4) translate(-50%,0)`,
       );
     }
   }

@@ -120,13 +120,26 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     sub.textContent = title.sub;
     e.append(sub);
   }
+  // Beside their age in figures the words come after the last of them.
+  const { number } = stage.plan.opening;
+  const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   const at =
     title.kind === 'opening'
-      ? -9
+      ? number
+        ? beat * (number.text.length + 1)
+        : -9
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;
-  const goes = title.kind === 'opening' ? stage.leaving(title.stop) : Number.POSITIVE_INFINITY;
+  // With the lights down the name stands by itself: the other words go while the camera is close on the
+  // last photo.
+  const alone = stage.keepsake.theme.motion.ending === 'lights-down';
+  const goes =
+    title.kind === 'opening'
+      ? stage.leaving(title.stop)
+      : title.kind === 'part' && alone
+        ? stage.endAt
+        : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words;
   const inks = words ? { ink, accent, dusk: words } : null;
   return { e, inks, lines, letters, stands, sub, at, goes, enters };
