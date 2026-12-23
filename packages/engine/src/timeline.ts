@@ -22,6 +22,8 @@ import {
 } from './line.ts';
 import { clamp, smoothstep } from './math.ts';
 import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
+import type { PlacedSong } from './songs.ts';
+import { allHeard, type Heard, movieSounds } from './sound.ts';
 import {
   type Bounds,
   type Placement,
@@ -101,6 +103,8 @@ export interface Timeline {
   chapterTimes: readonly number[];
   /** When each home movie plays, and which part of it, in story order. */
   movies: readonly MovieWindow[];
+  /** All that is heard, when and how loud, in order of time. Watch, the folder and the video follow it. */
+  sounds: readonly Heard[];
   /** One line through the story: its course, and every leg the runner travels, in order. */
   line?: { track: LineTrack; legs: readonly Leg[]; home: number };
 }
@@ -241,7 +245,15 @@ export function compile(
       flip: false,
       chapter: -1,
     });
-    return { duration: OPENING_SEC, stage, segments, stopTimes, chapterTimes: [], movies: [] };
+    return {
+      duration: OPENING_SEC,
+      stage,
+      segments,
+      stopTimes,
+      chapterTimes: [],
+      movies: [],
+      sounds: [],
+    };
   }
 
   // Every view, then every flight between them (the last one into the ending).
@@ -440,8 +452,18 @@ export function compile(
     stopTimes,
     chapterTimes,
     movies,
+    sounds: allHeard(movieSounds(movies, project)),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
+}
+
+/**
+ * The same story with music: the songs as `fitSongs` placed them on this very timeline, with room made for
+ * every voice in it.
+ */
+export function withSongs(timeline: Timeline, songs: readonly PlacedSong[]): Timeline {
+  const voices = timeline.sounds.filter((s) => s.kind !== 'song');
+  return { ...timeline, sounds: allHeard(voices, songs) };
 }
 
 type View = {
