@@ -76,7 +76,7 @@ export function onOwnGround(
   const when = motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
   const years = when?.replace('–', 'to');
   const wide = name.right - name.left;
-  const size = Math.min(wide * 0.06, 520);
+  const size = Math.min(wide * 0.06, 800);
   const titles: TitlePlan[] = years
     ? [
         {
