@@ -71,8 +71,10 @@ export function onOwnGround(
 
   const everything = boundsOf(() => true) as Bounds;
 
-  // The years under all of it, large enough to read on a small picture of the whole.
-  const years = motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
+  // The years under all of it, large enough to read on a small picture of the whole. A dash between
+  // them is a hair's breadth in thin letters, and is lost across a room.
+  const when = motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
+  const years = when?.replace('–', 'to');
   const wide = name.right - name.left;
   const size = Math.min(wide * 0.06, 520);
   const titles: TitlePlan[] = years

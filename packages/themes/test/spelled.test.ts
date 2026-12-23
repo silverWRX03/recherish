@@ -145,7 +145,7 @@ describe.each(OWN)('the name made of photos in %s', (look) => {
       expect(stamps?.map((q) => q.id)).toEqual(['whole']);
       return;
     }
-    expect(titles[0]?.lines).toEqual([look === 'party' ? 'Class of 2027' : '1998 – 2026']);
+    expect(titles[0]?.lines).toEqual([look === 'party' ? 'Class of 2027' : '1998 to 2026']);
     // Under everything, so that no photo lies on them.
     const lowest = Math.max(...[...placements(k.project).values()].map((q) => q.y));
     expect(titles[0]?.y).toBeGreaterThan(lowest);
