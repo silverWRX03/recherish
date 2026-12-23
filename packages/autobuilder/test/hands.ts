@@ -172,9 +172,9 @@ export function lostFrom(was: Project, now: Project): string[] {
     if (isLeftOut(n) !== isLeftOut(m))
       out.push(`${n.id} was ${isLeftOut(n) ? '' : 'not '}left out`);
     const part = partOf(was, n);
-    if (n.pinned && !under(n) && part) {
-      if (!story.has(m.groupId)) out.push(`${n.id} was put in ${part.title}, and is in no part`);
-      else if (now.groups.some((g) => g.id === n.groupId) && m.groupId !== n.groupId)
+    if (!under(n) && part) {
+      if (!story.has(m.groupId)) out.push(`${n.id} was in ${part.title}, and is in no part`);
+      else if (n.pinned && now.groups.some((g) => g.id === n.groupId) && m.groupId !== n.groupId)
         out.push(`${n.id} was put in ${part.id}, and is in ${m.groupId}`);
     }
   }
