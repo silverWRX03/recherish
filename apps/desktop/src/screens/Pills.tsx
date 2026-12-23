@@ -4,7 +4,7 @@
  * be done with it lies above them, always in the same place, so it can be pressed again without looking.
  */
 import type { Pose } from '@recherish/schema';
-import type { HandTool } from '@recherish/table';
+import { type HandTool, once } from '@recherish/table';
 
 export interface View {
   id: string;
@@ -61,7 +61,12 @@ export function Pills({ views, here, away, sorting, tools, taker, onPress }: Pil
       {sorting ? (
         <div className="print-tools print-tools--low">
           {tools.map((tool) => (
-            <button key={tool.label} type="button" className="print-tool" onClick={tool.onPress}>
+            <button
+              key={tool.label}
+              type="button"
+              className="print-tool"
+              onClick={once(tool.onPress)}
+            >
               {tool.label}
             </button>
           ))}

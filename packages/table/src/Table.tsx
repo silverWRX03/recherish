@@ -46,6 +46,11 @@ export interface HandTool {
   on?: boolean;
 }
 
+/** A double-click is one press: the second would take back what the first has done, or do it again. */
+export const once = (press: () => void) => (e: React.MouseEvent) => {
+  if (e.detail !== 2) press();
+};
+
 /** Where the hand is while it drags something: in the window, and on the table under it. */
 export interface Hand {
   x: number;
@@ -821,7 +826,7 @@ export function Table(props: TableProps) {
               type="button"
               className="print-tool"
               aria-pressed={tool.on}
-              onClick={tool.onPress}
+              onClick={once(tool.onPress)}
             >
               {tool.label}
             </button>

@@ -1,4 +1,5 @@
 import type { Plays } from '@recherish/keepsake';
+import { once } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
 import { keptOnPC } from '../app/storage.ts';
@@ -43,6 +44,9 @@ interface Look {
   choose: (id: string) => void;
 }
 
+/** The second press of a double-click: what the first has opened stays open. */
+const twice = (e: React.MouseEvent) => e.detail === 2;
+
 /**
  * The only bar: Boxes · Add Photos · Undo/Redo · Watch · Save & Share, plus one quiet gear. That is all
  * five (AGENTS.md): there will never be another.
@@ -72,7 +76,7 @@ export function TopBar(props: TopBarProps) {
               type="button"
               className="bar-button"
               aria-expanded={addOpen}
-              onClick={() => setAddOpen((v) => !v)}
+              onClick={(e) => setAddOpen((v) => !v || twice(e))}
             >
               <Icon d="M10 4v12M4 10h12" /> Add Photos
             </button>
@@ -104,7 +108,7 @@ export function TopBar(props: TopBarProps) {
             type="button"
             className="bar-button"
             disabled={!past.length}
-            onClick={undo}
+            onClick={once(undo)}
             title={past.at(-1)?.label}
           >
             <Icon d="M7 6 3 10l4 4M3 10h9a5 5 0 0 1 0 10" /> Undo
@@ -113,7 +117,7 @@ export function TopBar(props: TopBarProps) {
             type="button"
             className="bar-button"
             disabled={!future.length}
-            onClick={redo}
+            onClick={once(redo)}
             title={future.at(-1)?.label}
           >
             Redo <Icon d="m13 6 4 4-4 4M17 10H8a5 5 0 0 0 0 10" />
@@ -138,7 +142,7 @@ export function TopBar(props: TopBarProps) {
                 className="bar-button"
                 disabled={!props.canWatch || props.saving}
                 aria-expanded={shareOpen}
-                onClick={() => setShareOpen((v) => !v)}
+                onClick={(e) => setShareOpen((v) => !v || twice(e))}
               >
                 <Icon d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12" /> Save & Share
               </button>
@@ -176,7 +180,7 @@ function Gear({
             className="gear-button"
             aria-label="Settings"
             aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
+            onClick={(e) => setOpen((v) => !v || twice(e))}
           >
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
               <path
