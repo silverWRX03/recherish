@@ -126,7 +126,7 @@ const LEAN: LinePlan['lean'] = { deg: 29, far: 0.17, near: 0.5 };
 /** Letter height of a part's title. */
 const TITLE = 172;
 /** How wide a title's letters run, as a share of their height. */
-const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43 } as const;
+const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.64, fine: 0.46 } as const;
 
 /**
  * How wide words run, as a share of their height. Chinese, Japanese, Korean and little pictures are
@@ -1049,7 +1049,7 @@ function standsTall(fav: Favorite, scale: number): number {
  */
 function standingAt(fav: Favorite, scale: number, at: { x: number; y: number }, turn: number): Box {
   const { shape, size } = fav.runner;
-  const big = size * scale ** 0.6;
+  const big = shape.kind === 'none' ? 0 : size * scale ** 0.6;
   let b: Bounds = { minX: -big / 2, maxX: big / 2, minY: -big / 2, maxY: big / 2 };
   if (shape.kind === 'thing') {
     const [left, top, w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
@@ -1696,12 +1696,12 @@ function drawingsFor(
 ): DrawingPlan[] {
   const { big, small } = fav.drawings;
   const wanted = [
-    { name: big[(index * 2) % big.length] as string, size: 480 },
-    { name: big[(index * 2 + 1) % big.length] as string, size: 420 },
-    { name: small[index % small.length] as string, size: 220 },
-    { name: small[(index + 1) % small.length] as string, size: 190 },
-    { name: small[(index + 2) % small.length] as string, size: 170 },
-  ];
+    { name: big[(index * 2) % big.length], size: 480 },
+    { name: big[(index * 2 + 1) % big.length], size: 420 },
+    { name: small[index % small.length], size: 220 },
+    { name: small[(index + 1) % small.length], size: 190 },
+    { name: small[(index + 2) % small.length], size: 170 },
+  ].flatMap(({ name, size }) => (name ? [{ name, size }] : []));
   const f = set.front;
   const own = acts[act] as ActPlan;
   const out: DrawingPlan[] = [];
