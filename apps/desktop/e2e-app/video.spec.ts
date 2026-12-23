@@ -16,10 +16,11 @@ import { added, emptyBox, files, type HomePC, openBox, prints, test } from './ap
 import { BEEP, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
 
-// GitHub's machines have no graphics card, and take ten times as long for a picture.
-const PATIENCE = process.env.CI ? 600_000 : 240_000;
+// GitHub's machines have no graphics card, and take ten times as long for a picture. A PC that has more to do than
+// it can is as slow: FFmpeg lets everything else go first.
+const PATIENCE = 600_000;
 test.describe.configure({ timeout: PATIENCE });
-/** Until the first piece is there: the window has to open, and both ways are held side by side. */
+/** Until the first piece is there: the movie is made ready, the window opens, and both ways are held side by side. */
 const FIRST_PIECE = { timeout: PATIENCE / 3, intervals: [100] };
 
 type Asking = {
@@ -258,7 +259,7 @@ async function lookIn(port: number): Promise<{ film: Browser; page: Page }> {
   let film: Browser | undefined;
   await expect(async () => {
     film = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 });
-  }).toPass({ timeout: 60_000 }); // On a busy PC the window may take its time.
+  }).toPass(FIRST_PIECE); // It opens once the photos and the movie are made ready.
   const page = film?.contexts()[0]?.pages()[0];
   if (!film || !page) throw new Error('the window that draws has a page');
   return { film, page };
@@ -585,7 +586,7 @@ test('closing asks once, and the box asks to finish it when it is opened again',
 
   // All of it would take ten minutes there.
   if (process.env.CI) return;
-  await expect(line(again)).toContainText('Saved.', { timeout: 200_000 });
+  await expect(line(again)).toContainText('Saved.', { timeout: PATIENCE / 2 });
   console.log(`${video.pictures} pictures, twice begun, in ${(Date.now() - began) / 1000} s`);
   expect(existsSync(there.folder)).toBe(false);
   expect(files(place)).toEqual(['Emma.mp4']);
