@@ -4,15 +4,16 @@
  * plays, and finished whatever happens to the PC meanwhile.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { type Browser, chromium, expect, type Page } from '@playwright/test';
-import { type Plays, toVideo, type Video } from '@recherish/keepsake/video';
-import { parseProject } from '@recherish/schema';
+import { gainOf, loudnessOf, type SongSheet } from '@recherish/engine';
+import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keepsake/video';
+import { type Asset, type Loud, parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
-import { BEEP, COLORS, counted, ffmpeg, numberOf } from './films.ts';
+import { BEEP, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
 
 // GitHub's machines have no graphics card, and take ten times as long for a picture.
@@ -81,25 +82,40 @@ async function boxWithMovie(pc: HomePC, photos: number) {
   await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(photos), movie]));
   await expect(prints(app)).toHaveCount(photos + 1, { timeout: 90_000 });
   await added(app);
+  await measured(pc, 1);
   const place = join(pc.home, '..', 'videos');
   mkdirSync(place);
   pc.picks(place);
   return { app, place };
 }
 
-/** The video of the box, as the app would ask for it. */
-function videoOf(pc: HomePC, look?: string, favorite?: string): Asked {
-  const path = join(pc.home, 'Recherish', 'Emma', 'project.json');
-  const read = parseProject(JSON.parse(readFileSync(path, 'utf8')));
+const boxFile = (pc: HomePC) => join(pc.home, 'Recherish', 'Emma', 'project.json');
+
+/** Emma's box as it lies on the disk. */
+function boxOf(pc: HomePC) {
+  const read = parseProject(JSON.parse(readFileSync(boxFile(pc), 'utf8')));
   if (!read.ok) throw new Error('the box can be read');
-  const { project } = read;
+  return read.project;
+}
+
+/** Waits until the app has found out how loud each of so many movies, messages and songs is, and gives that. */
+async function measured(pc: HomePC, many: number): Promise<Loud[]> {
+  const heard = () => boxOf(pc).assets.filter((a) => a.type !== 'image');
+  const loud = () => heard().flatMap((a) => (a.loud ? [a.loud] : []));
+  await expect.poll(() => loud().length, { timeout: PATIENCE / 4 }).toBe(many);
+  return loud();
+}
+
+/** The video of the box, as the app would ask for it. */
+function videoOf(pc: HomePC, look?: string, favorite?: string, songs?: SongSheet[]): Asked {
+  const project = boxOf(pc);
   if (look) project.theme.themeId = look;
   if (favorite) project.theme.favoriteId = favorite;
   const favoriteFor = favoritesOf(project);
   const theme = themeFor(project.theme.themeId);
   const keepsake = layoutKeepsake(project, theme, favoriteFor ? { favoriteFor } : {});
   const story = [look, favorite].join(' ');
-  const video = toVideo(keepsake);
+  const video = toVideo(songs ? { ...keepsake, songs } : keepsake);
   return { id: project.projectId, name: 'Emma', story, video, plays: 'once', again: false };
 }
 
@@ -112,6 +128,10 @@ function aroundMovie(pc: HomePC): Asked & { first: number; last: number } {
   const last = Math.ceil((movie.start + movie.lasts) * 30) + 10;
   return { ...asked, video: { ...asked.video, first, pictures: last }, first, last };
 }
+
+/** How loud a sound is to be at a moment of the story, as the list has it. */
+const loudAt = ({ start, lasts, loud }: Sounding, at: number) =>
+  loudnessOf({ id: '', kind: 'movie', source: '', start, end: start + lasts, from: 0, loud }, at);
 
 /** What there is of a video that isn't finished (`pieces.rs`). */
 function unfinished(pc: HomePC, id: string) {
@@ -181,23 +201,47 @@ function showsMovie(path: string, { video: { first, pictures, rest, sounds } }: 
     expect(there).toEqual(right);
   }
 
-  // Each beep begins where the movie's whole second does, as loud as in the movie.
-  const sound = ffmpeg('-i', path, '-map', '0:a', '-ac', '1', '-f', 'f32le', '-');
-  const heard = new Float32Array(sound.buffer.slice(sound.byteOffset), 0, sound.length >> 2);
+  // Each beep begins where the movie's whole second does, as loud as the list says.
+  const [heard] = heardIn(path);
   const beeps: number[] = [];
   for (let i = 0; i < heard.length; i++) {
-    if (Math.abs(heard[i] ?? 0) < BEEP.loud / 5) continue;
+    if (Math.abs(heard[i] ?? 0) < (BEEP.loud * (movie.loud[0]?.[1] ?? 0)) / 5) continue;
     beeps.push(i / 48000);
     i += 24000;
   }
   expect(beeps).toHaveLength(3 * rounds);
   for (const [n, at] of beeps.entries()) {
     const begin = (Math.floor(n / 3) * round - first) / 30;
-    expect(Math.abs(at - (begin + movie.start + (n % 3) - movie.from))).toBeLessThan(0.012);
+    const said = movie.start + (n % 3) - movie.from;
+    expect(Math.abs(at - (begin + said))).toBeLessThan(0.012);
     const beep = heard.subarray((at + 0.02) * 48000, (at + 0.08) * 48000);
     const loud = Math.sqrt((beep.reduce((sum, v) => sum + v * v, 0) / beep.length) * 2);
-    expect(Math.abs(20 * Math.log10(loud / BEEP.loud))).toBeLessThan(1);
+    const should = BEEP.loud * loudAt(movie, said + 0.05);
+    expect(Math.abs(20 * Math.log10(loud / should))).toBeLessThan(1);
   }
+}
+
+/** What each ear hears of a video, 48,000 numbers a second. It is only read: nothing is ever played. */
+function heardIn(path: string): [Float32Array, Float32Array] {
+  const sound = ffmpeg('-i', path, '-map', '0:a', '-ac', '2', '-ar', '48000', '-f', 'f32le', '-');
+  const both = new Float32Array(sound.buffer.slice(sound.byteOffset), 0, sound.length >> 2);
+  return [both.filter((_, i) => i % 2 === 0), both.filter((_, i) => i % 2 === 1)];
+}
+
+/** How loud a tone is around a moment, whatever else is heard then. */
+function toneAt(heard: Float32Array, hertz: number, at: number): number {
+  const half = 1200;
+  const middle = Math.round(at * 48000);
+  let [sin, cos, all] = [0, 0, 0];
+  for (let i = middle - half; i < middle + half; i++) {
+    // Fading in and out: a tone beside it would be heard too if it were cut off.
+    const share = 0.5 + 0.5 * Math.cos(((i - middle) / half) * Math.PI);
+    const turn = (2 * Math.PI * hertz * i) / 48000;
+    sin += (heard[i] ?? 0) * Math.sin(turn) * share;
+    cos += (heard[i] ?? 0) * Math.cos(turn) * share;
+    all += share;
+  }
+  return (2 * Math.hypot(sin, cos)) / all;
 }
 
 /** What the app tells Edge about the window that draws, as `window.rs` has it, and a way to look in. */
@@ -229,6 +273,7 @@ test.afterEach(() => {
   delete process.env.RECHERISH_TEST_HOUR;
   delete process.env.RECHERISH_TEST_FILM;
   delete process.env.RECHERISH_TEST_PIECE;
+  delete process.env.RECHERISH_TEST_SONGS;
 });
 
 for (const way of ['faster', 'slower']) {
@@ -244,6 +289,147 @@ for (const way of ['faster', 'slower']) {
     showsMovie(made, asked);
   });
 }
+
+/** The tone each sound is made of in the test below, in Hz, and how loud it is. */
+const TONES = {
+  movie: { hertz: 440, loud: 0.125 },
+  message: { hertz: 1000, loud: 0.03 },
+  ours: { hertz: 2500, loud: 0.25 },
+  own: { hertz: 3400, loud: 0.2 },
+};
+
+/** A file with a tone in it. A voice stops for a moment every second, as people do. */
+function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string) {
+  const { hertz, loud } = TONES[tone];
+  const speaks = tone === 'message' ? '*lt(mod(t,1),0.7)' : '';
+  const what = `aevalsrc=${loud}*sin(2*PI*${hertz}*t)${speaks}:s=48000:d=${sec}`;
+  ffmpeg('-f', 'lavfi', '-i', what.replaceAll(',', '\\,'), ...how.split(' '), to);
+}
+
+test('movies, messages and music are heard when and as loud as the list says', async ({ pc }) => {
+  const songs = join(pc.home, '..', 'songs');
+  process.env.RECHERISH_TEST_SONGS = songs;
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  const x264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 160k';
+  const movie = film('VID_20090704_150000.mp4', 4, 'size=640x360:rate=30', x264);
+  await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(3), movie]));
+  await expect(prints(app)).toHaveCount(4, { timeout: 90_000 });
+  await added(app);
+  await pc.close();
+
+  // A message that is far too quiet, and a song of their own, as they would be put in the box.
+  const box = boxOf(pc);
+  const sounds: Asset[] = [];
+  const put = (tone: 'message' | 'own', ending: string, sec: number, how: string) => {
+    const id = `a${(tone === 'own' ? '0' : '1').repeat(20)}`;
+    const path = `media/originals/${id}.${ending}`;
+    toneFile(join(boxFile(pc), '..', path), tone, sec, how);
+    sounds.push({ id, type: 'audio', path, durationSec: sec, dateSource: 'unknown' });
+    return id;
+  };
+  const said = put('message', 'wav', 6, '-ac 1 -c:a pcm_s16le');
+  const own = put('own', 'wav', 40, '-ac 2 -c:a pcm_s16le');
+  const photo = box.nodes.find((n) => n.kind === 'photo');
+  if (photo?.kind !== 'photo') throw new Error('there is a photo');
+  photo.back = { voiceAssetId: said, inStory: true };
+  box.assets.push(...sounds);
+  box.theme.songs = [own];
+  writeFileSync(boxFile(pc), JSON.stringify(box));
+  mkdirSync(join(songs, 'warm'), { recursive: true });
+  toneFile(join(songs, 'warm', 'porch.m4a'), 'ours', 40, '-ac 2 -c:a aac -b:a 160k -f mp4');
+
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  await measured(pc, 3);
+  const loudOf = (type: string) => boxOf(pc).assets.find((a) => a.id === type)?.loud;
+  // Quiet by 12 dB and more: its copy is made louder by as much as they ever are.
+  const louder = gainOf(loudOf(said)).copy;
+  expect(louder).toBeGreaterThan(8);
+
+  const sheet = { length: 40, lastNote: 36, beats: [] };
+  const both: SongSheet[] = [
+    { ...sheet, id: 'warm/porch', doors: [0, 8, 16, 24], lufs: -14 },
+    { ...sheet, id: own, doors: [0, 8, 16, 24], lufs: loudOf(own)?.lufs ?? -14, own: true },
+  ];
+  const asked = videoOf(pc, undefined, undefined, both);
+  const { video } = asked;
+  // A machine without a graphics card takes half a second for a picture.
+  if (process.env.CI) video.first = Math.max(0, video.pictures - 300);
+  const place = join(pc.home, '..', 'videos');
+  mkdirSync(place);
+  pc.picks(place);
+  const began = Date.now();
+  expect(await makeVideo(again, asked)).toBe(true);
+  const { first, pictures, stands, rest } = video;
+  console.log(`${pictures + stands - first} pictures in ${(Date.now() - began) / 1000} s`);
+  const made = join(place, 'Emma.mp4');
+  runsEvenly(made, pictures + stands - first);
+
+  /** What each tone is to be at a moment of the story: that of every sound made of it, added up. */
+  const toneOf = ({ file }: Sounding): keyof typeof TONES => {
+    if (file.endsWith('.mp4')) return 'movie';
+    if (file.startsWith(said)) return 'message';
+    const beside = video.beside.find((b) => 'file' in b && b.file === file);
+    return beside?.kind === 'song' ? 'ours' : 'own';
+  };
+  expect(new Set(video.sounds.map(toneOf))).toEqual(new Set(Object.keys(TONES)));
+  const should = (tone: keyof typeof TONES, at: number) => {
+    let all = 0;
+    for (const s of video.sounds) {
+      if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
+      const into = at - s.start + s.from;
+      if (tone === 'message' && into % 1 >= 0.7) continue;
+      const copy = tone === 'message' ? 10 ** (louder / 20) : 1;
+      all += TONES[tone].loud * copy * loudAt(s, at);
+    }
+    return all;
+  };
+
+  /** Fifty moments from `from` to `to`, which lie `into` seconds into the video. */
+  const holds = (path: string, from: number, to: number, into: number) => {
+    const ears = heardIn(path);
+    const wrong: string[] = [];
+    let held = 0;
+    for (let n = 0; n < 50; n++) {
+      const at = from + ((n + 0.5) / 50) * (to - from);
+      for (const tone of Object.keys(TONES) as (keyof typeof TONES)[]) {
+        // Where it is just beginning or ending, a stretch around the moment holds some of both.
+        const near = [-0.03, -0.015, 0, 0.015, 0.03].map((d) => should(tone, at + d));
+        const now = near[2] ?? 0;
+        if (Math.max(...near) - Math.min(...near) > 0.05 * Math.max(...near)) continue;
+        held++;
+        for (const ear of ears) {
+          const is = toneAt(ear, TONES[tone].hertz, at - from + into);
+          const off = now < 0.002 ? is > 0.003 : Math.abs(20 * Math.log10(is / now)) > 0.2;
+          if (off)
+            wrong.push(`${tone} at ${at.toFixed(2)}: ${is.toFixed(4)}, not ${now.toFixed(4)}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(held).toBeGreaterThan(120);
+  };
+  const [begin, end] = [first / 30, (pictures + stands) / 30];
+  // The last note rings on after the last picture.
+  expect(stands).toBeGreaterThan(0);
+  holds(made, begin, end, 0);
+  if (process.env.CI) return;
+
+  // Round and round: in the second round just the same, and at the very end the last note isn't cut off.
+  const last = Math.max(0, pictures - 300);
+  const round = pictures - last + rest;
+  process.env.RECHERISH_TEST_HOUR = String(2 * round);
+  const evening = await pc.open();
+  const name = 'Emma (about an hour)';
+  const twice = { ...asked, name, plays: 'hour' as const, video: { ...video, first: last } };
+  expect(await makeVideo(evening, twice)).toBe(true);
+  const hour = join(place, `${name}.mp4`);
+  const rings = Math.ceil(Math.max(...video.sounds.map((s) => s.start + s.lasts)) * 30 - 0.01);
+  runsEvenly(hour, round + rings - last);
+  holds(hour, last / 30, rings / 30, 0);
+  holds(hour, last / 30, rings / 30, round / 30);
+});
 
 test('every look comes out right the faster way', async ({ pc }) => {
   const port = await freePort();
