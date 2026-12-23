@@ -108,6 +108,8 @@ pub struct Shelf {
     boxes: Vec<BoxSummary>,
     /// How many box folders are there but can't be read.
     unreadable: usize,
+    /// A drive that boxes are kept on isn't there.
+    away: bool,
 }
 
 #[tauri::command(async)]
@@ -116,9 +118,12 @@ pub fn list_boxes(state: State<'_, Boxes>) -> Shelf {
     for u in &shelf.unreadable {
         eprintln!("{}: {}", u.folder.display(), u.why);
     }
+    let away = |u: &&boxes::Unreadable| matches!(u.why, Error::Away);
+    let away = shelf.unreadable.iter().filter(away).count();
     Shelf {
         boxes: shelf.boxes,
-        unreadable: shelf.unreadable.len(),
+        unreadable: shelf.unreadable.len() - away,
+        away: away > 0,
     }
 }
 

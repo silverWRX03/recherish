@@ -38,6 +38,9 @@ pub enum Error {
     Link,
     #[error("there is not enough room on the drive")]
     NoRoom,
+    /// The boxes there are safe, but can't be seen until it is back.
+    #[error("the drive or the network folder with the boxes isn't there")]
+    Away,
     /// The box is still where it was.
     #[error("the Recycle Bin did not take the box: {0}")]
     NotRecycled(io::Error),

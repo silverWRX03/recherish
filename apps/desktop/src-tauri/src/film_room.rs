@@ -12,6 +12,11 @@ const PICTURE: u64 = (12_000_000 + 192_000) / 8 / 30;
 /// No video gets larger than this. The older kind of stick holds no file of 4 GB and more (4,294,967,295 bytes),
 /// and this leaves room for what comes to it besides pictures and sound.
 pub const LARGEST: u64 = 4_000_000_000;
+/// The most one exact picture of a home movie takes, made ready for the page (`pressing::exact`). Clear ones take
+/// about 300 KB; those of a grainy old tape several times that.
+const EXACT: u64 = 1_500_000;
+/// With less than this left on the PC, whatever went wrong went wrong because of it.
+const NOTHING: u64 = 64 * 1024 * 1024;
 /// Left free on the PC's own drive, so that Windows stays well.
 const SPARE: u64 = 1024 * 1024 * 1024;
 /// Left free where the video goes. It may be a small stick.
@@ -56,6 +61,25 @@ pub fn check(
     match there {
         Some(there) if !same && there.free < need => Err(full("no room", need, there.free)),
         _ => Ok(()),
+    }
+}
+
+/// Before a home movie is made into so many exact pictures, in `work`.
+pub fn check_exact(work: &Path, pictures: u32, disk: &dyn Disk) -> Answer<()> {
+    let need = u64::from(pictures) * EXACT + SPARE;
+    match disk.room(work) {
+        Ok(here) if here.free < need => Err(full("pc full", need, here.free)),
+        _ => Ok(()),
+    }
+}
+
+/// Something went wrong while `work` was written to. A full disk is said to be one, whatever was heard of it.
+pub fn or_full(why: Why, work: &Path, disk: &dyn Disk) -> Why {
+    match disk.room(work) {
+        Ok(here) if why.kind == "no room" || here.free < NOTHING => {
+            full("pc full", NOTHING, here.free)
+        }
+        _ => why,
     }
 }
 
@@ -133,6 +157,26 @@ mod tests {
         assert_eq!(trouble("E:\\", PICTURES, &stick(video + SPARE_THERE)), None);
         // However little of it is still to be made.
         assert_eq!(trouble("E:\\", 0, &stick(video)), Some("no room"));
+    }
+
+    #[test]
+    fn there_has_to_be_room_for_the_pictures_of_a_home_movie_too() {
+        let work = Path::new("C:\\cache\\filming");
+        let kind = |free| check_exact(work, 240, &Drives(free, None)).err();
+        assert!(kind(240 * EXACT + SPARE).is_none());
+        let short = kind(240 * EXACT + SPARE - 1);
+        assert_eq!(short.map(|why| why.kind), Some("pc full"));
+    }
+
+    #[test]
+    fn a_full_disk_is_said_to_be_one() {
+        let work = Path::new("C:\\cache\\filming");
+        let told = |why, free| or_full(why, work, &Drives(free, None)).kind;
+        // FFmpeg only says that it couldn't.
+        assert_eq!(told(Why::asked_wrong("it refused"), 0), "pc full");
+        assert_eq!(told(Why::asked_wrong("it refused"), SPARE), "failed");
+        // It is the PC that is full, not the place that was chosen.
+        assert_eq!(told(full("no room", 1, 0), SPARE), "pc full");
     }
 
     #[test]

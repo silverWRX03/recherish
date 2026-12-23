@@ -1,13 +1,14 @@
 //! The list of boxes, and finding one by its id.
 
 use std::fs;
+use std::path::PathBuf;
 
 use serde_json::json;
 
 use crate::testing::{
     EMMA, LIAM, NOW, Room, a_box, a_box_with, id, junction, library_in, names_in, place_in, samples,
 };
-use crate::{Library, Place};
+use crate::{Error, Library, Place, Unreadable};
 
 #[test]
 fn a_summary_is_what_the_boxes_screen_asks_for() {
@@ -106,6 +107,29 @@ fn what_is_not_a_box_never_breaks_the_list() {
 }
 
 #[test]
+fn boxes_on_a_drive_that_is_away_are_not_said_to_be_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = |boxes: PathBuf| Place {
+        cache: boxes.join("cache"),
+        boxes,
+    };
+    let away = |place: Place| {
+        let shelf = Library::new(place_in(dir.path()), vec![place]).list();
+        let kinds = shelf.unreadable.iter();
+        kinds
+            .map(|u| matches!(u.why, Error::Away))
+            .collect::<Vec<_>>()
+    };
+    let no_drive = ('D'..='Z').map(|d| PathBuf::from(format!("{d}:\\")));
+    let Some(no_drive) = no_drive.into_iter().find(|d| !d.exists()) else {
+        return;
+    };
+    assert_eq!(away(at(no_drive.join("Recherish"))), [true]);
+    // Where there is a drive, the folder is only not made yet, or was put away by the person.
+    assert!(away(at(dir.path().join("Recherish"))).is_empty());
+}
+
+#[test]
 fn a_folder_renamed_or_swapped_in_explorer_is_found_by_its_id() {
     let room = Room::new();
     let (emma, liam) = (id(EMMA), id(LIAM));
@@ -180,7 +204,9 @@ fn boxes_kept_somewhere_else_before_still_open() {
         .unwrap();
 
     let shelf = library.list();
-    assert_eq!((shelf.boxes.len(), shelf.unreadable.len()), (2, 0));
+    let away = |u: &Unreadable| matches!(u.why, Error::Away);
+    assert_eq!(shelf.boxes.len(), 2);
+    assert!(shelf.unreadable.len() == 1 && away(&shelf.unreadable[0]));
     library.save(id(EMMA), &a_box("Emily"), NOW).unwrap();
     library
         .put_small_copy(id(EMMA), "a1-160.jpg", b"small")

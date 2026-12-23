@@ -7,7 +7,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use boxes::patiently;
 use recherish_indexer::Stop;
@@ -24,6 +24,8 @@ const EACH: u32 = 60 * 30;
 const LEAST: u32 = 10;
 /// What a test wants in a piece instead.
 const EACH_ASKED: &str = "RECHERISH_TEST_PIECE";
+/// So long a video that isn't finished waits for its box to be opened again.
+const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How often the page hears how long copying it still takes.
 const TELL_EVERY: Duration = Duration::from_secs(3);
 
@@ -147,6 +149,14 @@ impl Work {
         self.write(asked)
     }
 
+    /// Whether somebody may still want it finished.
+    fn is_waited_for(&self) -> bool {
+        let begun = fs::metadata(self.folder.join(ASKED)).and_then(|about| about.modified());
+        // From a clock that has been put back since, it counts as new.
+        let old = begun.map(|b| SystemTime::now().duration_since(b).unwrap_or_default() > KEPT);
+        self.asked().is_some_and(|a| a.made_by == this_app()) && old.is_ok_and(|old| !old)
+    }
+
     fn write(&self, asked: &Asked) -> io::Result<()> {
         let new = self.folder.join("asked.json.new");
         let mut file = File::create(&new)?;
@@ -209,7 +219,12 @@ impl Work {
         half.push(".part");
         let half = PathBuf::from(half);
         remove(&half)?;
-        make(&half)?;
+        let made = make(&half);
+        if made.is_err() {
+            // Perhaps it was what filled the disk.
+            let _ = remove(&half);
+        }
+        made?;
         if half.is_file() {
             File::options().write(true).open(&half)?.sync_all()?;
         }
@@ -227,7 +242,7 @@ impl Work {
     pub fn give(&self, name: &str, stop: &Stop, left: &dyn Fn(f64)) -> io::Result<Option<PathBuf>> {
         let mut asked = self.asked().ok_or(io::ErrorKind::NotFound)?;
         let to = free_name(&asked.place, name)?;
-        let half = to.with_extension("mp4.part");
+        let half = half_of(&to);
         let mut from = File::open(self.joined())?;
         // Never over something of theirs, should there be one of that name.
         let mut copy = File::create_new(&half)?;
@@ -246,6 +261,19 @@ impl Work {
             let _ = patiently(|| fs::remove_file(&half));
         }
         Ok(done?.then_some(to))
+    }
+}
+
+/// Lets go of unfinished videos nobody came back to: each takes a few hundred MB, and only opening its box would
+/// ask about it or clear it away. `cache` holds a folder for every box. What another Recherish began goes at
+/// once, as this one can't go on with it.
+pub fn let_old_go(cache: &Path) {
+    for box_ in fs::read_dir(cache).into_iter().flatten().flatten() {
+        let work = Work::of(&box_.path());
+        if work.folder.is_dir() && !work.is_waited_for() {
+            // Tried again the next time.
+            let _ = work.clear();
+        }
     }
 }
 
@@ -283,6 +311,11 @@ fn still(all: u64, done: u64, spent: Duration) -> f64 {
     all.saturating_sub(done) as f64 * spent.as_secs_f64() / done.max(1) as f64
 }
 
+/// The name a video has while it is copied.
+fn half_of(video: &Path) -> PathBuf {
+    video.with_extension("mp4.part")
+}
+
 /// A file or a folder, if it is there.
 fn remove(what: &Path) -> io::Result<()> {
     if what.is_dir() {
@@ -294,13 +327,14 @@ fn remove(what: &Path) -> io::Result<()> {
     }
 }
 
-/// "Emma.mp4", or "Emma 2.mp4" when there is one already.
+/// "Emma.mp4", or "Emma 2.mp4" when there is one already, or half of one: that may still lie on a stick that was
+/// pulled out while it was written to, and nobody knows any more whose it is.
 fn free_name(place: &Path, name: &str) -> io::Result<PathBuf> {
     let more = (2..1000).map(|n| format!("{name} {n}.mp4"));
     std::iter::once(format!("{name}.mp4"))
         .chain(more)
         .map(|name| place.join(name))
-        .find(|path| !path.exists())
+        .find(|path| !path.exists() && !half_of(path).exists())
         .ok_or_else(|| io::ErrorKind::AlreadyExists.into())
 }
 
@@ -409,6 +443,36 @@ mod tests {
     }
 
     #[test]
+    fn a_video_nobody_came_back_to_is_let_go_after_a_month() {
+        let pc = pc();
+        let cache = pc.temp.path().join("cache");
+        let begun = |id: &str, days: u64, by_another: bool| {
+            let work = Work::of(&cache.join(id));
+            let mut asked = asked(&pc, "a");
+            if by_another {
+                asked.made_by = (1, 2);
+            }
+            work.begin(&asked).unwrap();
+            fs::write(work.piece(0), "a minute").unwrap();
+            let then = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
+            let file = File::options().write(true).open(work.folder.join(ASKED));
+            file.unwrap().set_modified(then).unwrap();
+            work
+        };
+        let (new, old) = (begun("new", 29, false), begun("old", 31, false));
+        let other = begun("other", 0, true);
+        let small_copy = cache.join("old").join("photo-240.jpg");
+        fs::write(&small_copy, "small").unwrap();
+
+        let_old_go(&cache);
+        assert!(new.piece(0).exists());
+        assert!(!old.folder.exists() && !other.folder.exists());
+        assert!(small_copy.exists());
+        // Nothing there yet, as on the first day.
+        let_old_go(&pc.temp.path().join("none"));
+    }
+
+    #[test]
     fn half_a_piece_never_has_the_name_of_a_whole_one() {
         let pc = pc();
         pc.work.begin(&asked(&pc, "a")).unwrap();
@@ -418,7 +482,9 @@ mod tests {
             Err(io::Error::other("the power went"))
         });
         assert!(cut_off.is_err() && !piece.exists());
-        // What is left of it is in nobody's way.
+        assert_eq!(names(&pc.work.folder), ["asked.json"]);
+        // A power cut leaves half of it, and that is in nobody's way.
+        fs::write(pc.work.folder.join("piece-000.ts.part"), "half a").unwrap();
         let made = pc.work.whole(&piece, |half| fs::write(half, "a minute"));
         made.unwrap();
         assert_eq!(fs::read(&piece).unwrap(), b"a minute");
@@ -439,6 +505,17 @@ mod tests {
         assert_eq!(to, pc.place.join("Emma 2.mp4"));
         assert_eq!(fs::read(to).unwrap(), b"her story");
         assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
+    }
+
+    #[test]
+    fn half_a_video_on_a_stick_that_was_pulled_out_is_in_nobodys_way() {
+        let pc = pc();
+        fs::write(pc.place.join("Emma.mp4.part"), "her st").unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::write(pc.work.joined(), "her story").unwrap();
+        let to = pc.work.give("Emma", &Stop::default(), &|_| ());
+        assert_eq!(to.unwrap(), Some(pc.place.join("Emma 2.mp4")));
+        assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4.part"]);
     }
 
     #[test]

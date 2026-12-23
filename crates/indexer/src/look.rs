@@ -20,7 +20,7 @@ use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
 use crate::notes::Notes;
 use crate::source::{InZip, Source, Zip};
-use crate::windows::{Listed, listed};
+use crate::windows::{Listed, listed, to_the_letter};
 
 /// Any of these means that opening the file downloads it (S4).
 const ONLINE: u32 =
@@ -28,6 +28,10 @@ const ONLINE: u32 =
 
 /// A Live Photo's movie lasts two or three seconds; a home movie is hardly ever this short.
 const LIVE_SECONDS: f64 = 4.0;
+
+/// Folders where a NAS or Windows keeps what was thrown away, and a NAS its own small copies of every
+/// photo. On the PC itself they are hidden; on a NAS or another PC's drive they lie among the others.
+const NOT_THE_PERSONS: [&str; 5] = ["#recycle", "@Recycle", "@eaDir", "$RECYCLE.BIN", "RECYCLER"];
 
 /// Asks for the work to stop. Hand a clone to whoever may want to.
 #[derive(Clone, Debug, Default)]
@@ -116,7 +120,7 @@ pub struct InCloud {
 pub struct Found {
     /// What can be added, in order: as it was dropped, and by name inside each folder.
     pub files: Vec<Incoming>,
-    /// Photos that can't be opened yet, by their names (HEIC, camera RAW).
+    /// Photos that can't be opened yet, by their names (HEIC, camera RAW), and zips in a zip.
     pub not_yet: usize,
     /// Movies of other kinds, by their names.
     pub movies_not_yet: usize,
@@ -170,8 +174,9 @@ struct Seen {
 }
 
 /// Walks what was dropped: files, and folders to any depth. A zip is looked into like a folder. Hidden
-/// and system files are passed over, and so are links to other places, so a folder that leads back to
-/// itself is walked once. What the person dropped is always looked at, whatever it is.
+/// and system files are passed over, what was thrown away too, and so are links to other places, so a
+/// folder that leads back to itself is walked once. What the person dropped is always looked at,
+/// whatever it is.
 pub fn look(dropped: &[PathBuf], attributes: &dyn Attributes, stop: &Stop) -> Found {
     look_through(dropped, attributes, stop, false)
 }
@@ -199,7 +204,8 @@ fn look_through(
     };
     rayon::scope(|s| {
         for (at, path) in dropped.iter().enumerate() {
-            let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
+            let path = to_the_letter(path.clone());
+            let path = std::path::absolute(&path).unwrap_or(path);
             // A link that was itself dropped is followed, this once.
             let path = match listed(&path) {
                 Ok(l) if l.link => fs::canonicalize(&path).unwrap_or(path),
@@ -331,8 +337,12 @@ impl Walk<'_> {
                 continue;
             }
             if about.is_dir() {
+                let name = entry.file_name();
+                if NOT_THE_PERSONS.iter().any(|n| name.eq_ignore_ascii_case(n)) {
+                    continue;
+                }
                 // A folder with a picture of its own (Pictures, OneDrive) may be marked "system".
-                let path = entry.path();
+                let path = to_the_letter(entry.path());
                 s.spawn(move |s| self.folder(s, dropped, path));
             } else if attributes & FILE_ATTRIBUTE_SYSTEM == 0 {
                 let listed = Listed {
@@ -341,7 +351,7 @@ impl Walk<'_> {
                     modified: about.last_write_time(),
                     link: false,
                 };
-                let path = entry.path();
+                let path = to_the_letter(entry.path());
                 if is_zip(&path) {
                     s.spawn(move |_| self.zip(dropped, &path, listed, false));
                 } else {
@@ -413,6 +423,8 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
             }
             Sorted::NotYet(Kind::Photo) => found.not_yet += 1,
             Sorted::NotYet(Kind::Movie) => found.movies_not_yet += 1,
+            // Nothing is unpacked, so a zip in a zip can't be looked into yet. It is said to be there.
+            Sorted::Other if inside.is_some() && is_zip(&path) => found.not_yet += 1,
             Sorted::Other => {
                 if listed.attributes & ONLINE == 0 {
                     notes.keep(&Source { path, inside });

@@ -380,30 +380,37 @@ impl Making<'_> {
             return Ok(());
         }
         self.work.whole(&media, |half| {
-            let filling = Filling {
-                app: self.app,
-                library: &self.app.state::<Boxes>().library(),
-                id: self.id,
-                media: half.to_owned(),
-                tell: self.tell,
-                stop: self.stop,
-                total,
-                done: AtomicUsize::new(0),
-            };
-            filling.fill(&self.video.beside)?;
-            for movie in &self.video.movies {
-                let (from, to) = (half.join(plain(&movie.movie)?), plain(&movie.file)?);
-                let to = half.join(to);
-                let how = pressing::exact(movie, &from, &to);
-                self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
-                fs::File::options().write(true).open(&to)?.sync_all()?;
-            }
-            // Stopped, it filled in only as much as there was until then.
-            if self.stop.asked() {
-                return Err(broken("stopped"));
-            }
-            Ok(())
+            self.fill(half, total)
+                .map_err(|why| film_room::or_full(why, &self.work.folder, &Pc))
         })
+    }
+
+    /// Puts the photos and movies in `half`, and makes the exact pictures of each movie.
+    fn fill(&self, half: &Path, total: usize) -> Answer<()> {
+        let filling = Filling {
+            app: self.app,
+            library: &self.app.state::<Boxes>().library(),
+            id: self.id,
+            media: half.to_owned(),
+            tell: self.tell,
+            stop: self.stop,
+            total,
+            done: AtomicUsize::new(0),
+        };
+        filling.fill(&self.video.beside)?;
+        for movie in &self.video.movies {
+            let (from, to) = (half.join(plain(&movie.movie)?), plain(&movie.file)?);
+            let to = half.join(to);
+            film_room::check_exact(&self.work.folder, movie.pictures, &Pc)?;
+            let how = pressing::exact(movie, &from, &to);
+            self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
+            fs::File::options().write(true).open(&to)?.sync_all()?;
+        }
+        // Stopped, it filled in only as much as there was until then.
+        if self.stop.asked() {
+            return Err(broken("stopped"));
+        }
+        Ok(())
     }
 
     /// Makes pieces, one after another, for as long as the window draws. `whole` counts them.

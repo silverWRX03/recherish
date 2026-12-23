@@ -72,7 +72,7 @@ export const inBrowser: Keeper = {
       }
     }
     boxes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return { boxes, unreadable };
+    return { boxes, unreadable, away: false };
   },
   make: save,
   open: async (id) => ({ text: await read(id), earlier: false }),

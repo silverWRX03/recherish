@@ -15,8 +15,9 @@
 use std::io::{self, Read, Seek, SeekFrom};
 
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 
-use crate::dates::Clock;
+use crate::dates::{Clock, is_where_clocks_begin};
 
 /// Seconds from 1904-01-01 (where MP4 times count from) to 1970-01-01.
 const MAC_EPOCH: u64 = 2_082_844_800;
@@ -147,13 +148,14 @@ fn movie_header(b: &[u8]) -> Option<(u64, Option<f64>)> {
 }
 
 /// A camera's clock, read as a date. Many cameras write nothing (0) or a clock never set, which
-/// reads as 1904, 1970 or the year the camera was made; those dates mean nothing and are dropped.
+/// reads as 1904, 1970, or the first day of 1980 or 2000; those dates mean nothing and are dropped.
 fn filmed_at(seconds_since_1904: u64, clock: &Clock) -> Option<Timestamp> {
     /// 1 January 1980.
     const EARLIEST: i64 = 315_532_800;
     let seconds = i64::try_from(seconds_since_1904.checked_sub(MAC_EPOCH)?).ok()?;
     let at = Timestamp::from_second(seconds).ok()?;
-    (seconds >= EARLIEST && !clock.is_ahead(at)).then_some(at)
+    let was_set = !is_where_clocks_begin(TimeZone::UTC.to_datetime(at).date());
+    (seconds >= EARLIEST && was_set && !clock.is_ahead(at)).then_some(at)
 }
 
 fn code_at(b: &[u8], at: usize) -> Option<Code> {
@@ -289,6 +291,9 @@ mod tests {
             1000,
             MAC_EPOCH,
             MAC_EPOCH + 5 * 365 * 86_400,
+            // The first mornings of 1980 and of 2000.
+            MAC_EPOCH + 315_532_800 + 20,
+            MAC_EPOCH + 946_684_800 + 5 * 3600,
             ahead,
             u64::MAX,
         ] {

@@ -251,6 +251,26 @@ fn a_download_that_was_cut_off_is_said_and_the_rest_go_in() {
     assert_eq!(add_all(&[folder], &places).assets.len(), 2);
 }
 
+#[test]
+fn a_zip_in_a_zip_is_said_to_be_there() {
+    let temp = temp();
+    let inner = zip(&[("a.jpg", photo(1, None)), ("b.jpg", photo(2, None))]);
+    let both = zip(&[
+        ("c.jpg", photo(3, None)),
+        ("More photos.ZIP", inner.clone()),
+    ]);
+    let only = zip(&[("Part 1.zip", inner.clone()), ("Part 2.zip", inner)]);
+    let both = put(temp.path(), "both.zip", &both);
+    let only = put(temp.path(), "only.zip", &only);
+    let result = |dropped: PathBuf| {
+        let found = look(&[dropped], &Pc, &Stop::default());
+        (found.files.len(), found.not_yet, found.closed_zips)
+    };
+    // They can't be opened yet, and nobody is left to think that everything came in.
+    assert_eq!(result(both), (1, 1, 0));
+    assert_eq!(result(only), (0, 2, 0));
+}
+
 /// Pretends that whatever has "online" in its path is.
 struct Cloud;
 

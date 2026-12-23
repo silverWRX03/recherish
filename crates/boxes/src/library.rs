@@ -437,11 +437,19 @@ impl Library {
         for place in self.places() {
             let folders = match folders_in(&place.boxes) {
                 Ok(folders) => folders,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                // The first box makes the folder. But a stick, an outside drive or a NAS may be away, and then its
+                // boxes aren't gone.
+                Err(e) if e.kind() == io::ErrorKind::NotFound && drive_is_here(&place.boxes) => {
+                    continue;
+                }
                 Err(source) => {
-                    let why = Error::Io {
-                        doing: "listing the boxes",
-                        source,
+                    let why = if drive_is_here(&place.boxes) {
+                        Error::Io {
+                            doing: "listing the boxes",
+                            source,
+                        }
+                    } else {
+                        Error::Away
                     };
                     unreadable.push(Unreadable {
                         folder: place.boxes.clone(),
@@ -764,6 +772,11 @@ fn everything_in(top: &Path) -> io::Result<(Vec<PathBuf>, Vec<PathBuf>, usize)> 
 
 fn is_half_written(name: &str) -> bool {
     name.ends_with(".json.new") || originals::is_leftover(name)
+}
+
+/// Whether there is a drive, or a folder on the network, where `path` says.
+fn drive_is_here(path: &Path) -> bool {
+    path.ancestors().last().is_some_and(Path::exists)
 }
 
 fn clear_cache(home: &Home) {

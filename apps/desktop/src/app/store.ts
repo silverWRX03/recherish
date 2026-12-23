@@ -76,6 +76,7 @@ const LIGHT_KEY = 'recherish.light';
 let listing = 0;
 /** Said once, not every time they come back to the boxes. */
 let unreadableBefore = 0;
+let awayBefore = false;
 const HISTORY_LIMIT = 200;
 
 export const useApp = create<AppState>((set, get) => ({
@@ -90,10 +91,12 @@ export const useApp = create<AppState>((set, get) => ({
 
   async refreshBoxes() {
     const ask = ++listing;
-    const { boxes, unreadable } = await listBoxes();
+    const { boxes, unreadable, away } = await listBoxes();
     if (ask !== listing) return;
     set({ boxes });
-    if (unreadable > unreadableBefore) {
+    if (away && !awayBefore) {
+      get().setProblem('The drive with your boxes isn’t here.');
+    } else if (unreadable > unreadableBefore) {
       get().setProblem(
         unreadable === 1
           ? 'One box can’t be opened just now.'
@@ -101,6 +104,7 @@ export const useApp = create<AppState>((set, get) => ({
       );
     }
     unreadableBefore = unreadable;
+    awayBefore = away;
   },
 
   async newBox(lid) {

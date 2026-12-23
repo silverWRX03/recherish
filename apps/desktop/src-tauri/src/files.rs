@@ -27,9 +27,9 @@ pub fn answer(
     if request.method() != Method::GET {
         return empty(StatusCode::METHOD_NOT_ALLOWED);
     }
-    // A file being added, that the page was asked for a picture of.
     let asked = request.uri().path();
     let path = if let Some(number) = asked.strip_prefix("/arriving/") {
+        // A file being added, that the page was asked for a picture of.
         hands.shown(number)
     } else if let Some(name) = asked.strip_prefix("/filming/") {
         filming.lies(name)
@@ -41,10 +41,17 @@ pub fn answer(
     };
     let range = request.headers().get(header::RANGE);
     let range = range.and_then(|v| v.to_str().ok());
-    read(&path, range).unwrap_or_else(|e| {
+    read(&path, range, stays(asked)).unwrap_or_else(|e| {
         eprintln!("{}: {e}", path.display());
         empty(StatusCode::NOT_FOUND)
     })
+}
+
+/// Whether what was asked for is always the same under its name, so that the window may keep it. A file in a box is
+/// called after what is in it, and so are the photos made ready for a video. But files being added are counted
+/// from one again each day, and every video has a "film-0.mp4": kept, it would be another family's movie.
+fn stays(asked: &str) -> bool {
+    !asked.starts_with("/arriving/") && !asked.starts_with("/filming/film-")
 }
 
 /// The library makes sure of every part: the id, the name, and that no link leads out of the box.
@@ -62,7 +69,7 @@ fn find(library: &Library, path: &str) -> Option<PathBuf> {
     }
 }
 
-fn read(path: &Path, range: Option<&str>) -> io::Result<Response<Vec<u8>>> {
+fn read(path: &Path, range: Option<&str>, stays: bool) -> io::Result<Response<Vec<u8>>> {
     let mut file = File::open(path)?;
     let size = file.metadata()?.len();
     let part = match range.map(|r| part_of(r, size)) {
@@ -82,11 +89,10 @@ fn read(path: &Path, range: Option<&str>) -> io::Result<Response<Vec<u8>>> {
     file.seek(SeekFrom::Start(part.start))?;
     file.take(length).read_to_end(&mut body)?;
 
-    // A file in a box is named after what is in it, so it never changes under its name.
-    let keep = if path.extension().is_some_and(|e| e == "part") {
-        "no-store"
-    } else {
+    let keep = if stays {
         "private, max-age=31536000, immutable"
+    } else {
+        "no-store"
     };
     let mut answer = Response::builder()
         .header(header::CONTENT_TYPE, kind_of(path))
@@ -158,6 +164,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_what_is_called_after_what_is_in_it_may_be_kept() -> io::Result<()> {
+        let folder = tempfile::tempdir()?;
+        let path = folder.path().join("a.mp4");
+        std::fs::write(&path, "a movie")?;
+        for (asked, kept) in [
+            ("/6f1c/original/3b9e.mp4", true),
+            ("/6f1c/small/3b9e-1600.webp", true),
+            ("/filming/3b9e-1600.webp", true),
+            ("/filming/film-0.mp4", false),
+            ("/arriving/3", false),
+        ] {
+            let answer = read(&path, None, stays(asked))?;
+            let said = &answer.headers()[header::CACHE_CONTROL];
+            assert_eq!(said != "no-store", kept, "{asked}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_range_is_cut_to_what_fits_in_one_answer() {
         assert_eq!(part_of("bytes=0-", 100), Some(0..100));
         assert_eq!(part_of("bytes=10-19", 100), Some(10..20));
@@ -204,7 +229,7 @@ mod tests {
         drop(file);
 
         let begun = std::time::Instant::now();
-        let answer = read(&path, Some(&format!("bytes={far}-")))?;
+        let answer = read(&path, Some(&format!("bytes={far}-")), true)?;
         assert_eq!(answer.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(answer.headers()[header::CONTENT_TYPE], "video/mp4");
         let said = format!("bytes {far}-{}/{size}", far + MOST_AT_ONCE - 1);
