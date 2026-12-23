@@ -27,7 +27,8 @@ pub enum Pick {
 /// Waits for the person to choose. Nothing if they didn't.
 pub fn pick(app: &AppHandle, window: &WebviewWindow, what: Pick) -> Vec<PathBuf> {
     if crate::window::testing() {
-        let picks = std::env::var_os(TEST_PICKS).map(std::fs::read_to_string);
+        let picks = std::env::var_os(TEST_PICKS);
+        let picks = picks.map(|file| boxes::patiently(|| std::fs::read_to_string(&file)));
         let picks = picks.and_then(Result::ok).unwrap_or_default();
         return picks.lines().map(PathBuf::from).collect();
     }
