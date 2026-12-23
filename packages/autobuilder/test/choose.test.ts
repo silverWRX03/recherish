@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 const assets = new Map<string, Asset>();
 
 function print(id: string, day: string | undefined, more: Partial<Asset & Print> = {}): Node {
-  const { look, picked, back, kind = 'photo' } = more;
+  const { look, picked, back, durationSec, kind = 'photo' } = more;
   assets.set(id, {
     id,
     type: kind === 'video' ? 'video' : 'image',
@@ -17,6 +17,7 @@ function print(id: string, day: string | undefined, more: Partial<Asset & Print>
       ? { capturedAt: `${day.slice(0, 10)}T12:00:00.000Z`, dateSource: 'exif' as const }
       : { dateSource: 'unknown' as const }),
     ...(look ? { look } : {}),
+    ...(durationSec ? { durationSec } : {}),
   });
   return {
     id: `n-${id}`,
@@ -178,6 +179,36 @@ describe('a birthday on the lid', () => {
     expect(got).toHaveLength(12);
     expect(new Set(cakes).size).toBe(4);
     expect(cakes).toHaveLength(4);
+  });
+});
+
+describe('which movies play', () => {
+  const filmed = (id: string, count: number, from: string, years: number, durationSec: number) =>
+    pile(id, count, from, years, { kind: 'video', durationSec }).prints;
+  const plays = (prints: readonly Node[]) =>
+    (pick([{ id: 'm', rate: 0.15, prints }]).get('m') as Node[])
+      .filter((n) => n.kind === 'video')
+      .map((n) => n.id.slice(2, 6));
+
+  it('home movies, and not the two seconds of a Live Photo', () => {
+    const photos = pile('p', 200, '2016-01-01', 9).prints;
+    const home = filmed('home', 30, '2016-01-01', 9, 25);
+    const live = filmed('live', 900, '2016-01-01', 9, 2.6);
+    const got = plays([...photos, ...home, ...live]);
+    expect(got).toHaveLength(MOVIES);
+    expect(new Set(got)).toEqual(new Set(['home']));
+  });
+
+  it('the short ones after all, when there is hardly anything else', () => {
+    expect(plays(filmed('live', 10, '2016-01-01', 9, 2.6))).toHaveLength(10);
+  });
+
+  it('no more than a few of one day, while other days have some', () => {
+    const party = filmed('part', 80, '2026-06-06', 0, 25);
+    const years = filmed('year', 25, '2010-01-01', 15, 25);
+    const got = plays([...pile('p', 200, '2010-01-01', 15).prints, ...years, ...party]);
+    expect(got).toHaveLength(MOVIES);
+    expect(got.filter((id) => id === 'part').length).toBeLessThanOrEqual(3);
   });
 });
 

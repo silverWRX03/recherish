@@ -17,6 +17,10 @@ const leastFor = (prints: number) =>
   Math.round(LEAST * Math.min(Math.max((prints - 40) / 60, 0), 1));
 /** How many home movies play. The others are in the keepsake too, as stills. */
 export const MOVIES = 24;
+/** Up to this many seconds is a Live Photo's movie, which has two or three: hardly ever a home movie. */
+const BLINK = 3.5;
+/** This many movies of one day, before others are looked for elsewhere. */
+const A_DAY = 3;
 /** Every part has at least this many, when it has as many prints. */
 const FEWEST = 3;
 /** However full it is, one part of several never has more of the story than this. */
@@ -167,18 +171,48 @@ function level(
 
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
-/** The movies that play: the ones asked for, and others spread evenly through all there are. */
+/**
+ * The movies that play: the ones asked for, and others spread evenly through all there are. A Live Photo
+ * brings two or three seconds of movie along, and a phone holds thousands of those: they stay stills, as long
+ * as there is anything else to show. One day never has most of the movies while other days have some.
+ */
 function moviesOf(parts: readonly (readonly Placed[])[], how: Choosing): Set<string> {
   const movies = parts.flat().filter(isMovie);
   const playing = new Set(movies.filter((m) => asked(m.node)).map((m) => m.node.id));
   for (const m of movies) if (how.now?.has(m.node.id)) playing.add(m.node.id);
-  const others = movies.filter((m) => !playing.has(m.node.id));
+  const waiting = movies.filter((m) => !playing.has(m.node.id));
+  const home = waiting.filter((m) => (m.asset?.durationSec ?? BLINK + 1) > BLINK);
+  const photos = parts.flat().length - movies.length;
+  const others = photos + playing.size + home.length >= LEAST ? home : waiting;
   const room = Math.min(Math.max(0, MOVIES - playing.size), others.length);
+  const spread = fromEachDay(others, room);
   for (let k = 0; k < room; k++) {
-    const m = others[Math.floor(((k + 0.5) * others.length) / room)] as Placed;
+    const m = spread[Math.floor(((k + 0.5) * spread.length) / room)] as Placed;
     playing.add(m.node.id);
   }
   return playing;
+}
+
+/** A few of each day, evenly through it: as few as still make `room`. Those without a date count as one day. */
+function fromEachDay(movies: readonly Placed[], room: number): readonly Placed[] {
+  const days = new Map<string, Placed[]>();
+  for (const m of movies) {
+    const day = (m.asset && takenAt(m.asset)?.slice(0, 10)) ?? '';
+    days.set(day, [...(days.get(day) ?? []), m]);
+  }
+  const few = (n: number) =>
+    [...days.values()].flatMap((day) =>
+      day.length <= n
+        ? day
+        : Array.from(
+            { length: n },
+            (_, k) => day[Math.floor(((k + 0.5) * day.length) / n)] as Placed,
+          ),
+    );
+  for (let n = A_DAY; ; n++) {
+    const some = few(n);
+    if (some.length >= room) return some;
+  }
 }
 
 // ---- Which ones ------------------------------------------------------------------------------------
