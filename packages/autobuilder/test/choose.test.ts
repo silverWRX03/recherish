@@ -146,6 +146,41 @@ describe('which ones', () => {
   });
 });
 
+describe('a birthday on the lid', () => {
+  const birthday = '2008-05-12';
+  const days = (prints: Node[]) =>
+    prints.map((n) => assets.get((n as Print).assetId)?.capturedAt?.slice(0, 10) as string);
+
+  it('begins with a baby, even with one blurred photo of them so small', () => {
+    // The first birthday comes soon after, and it is sharp.
+    const later = Array.from({ length: 60 }, (_, i) =>
+      print(`later${i}`, new Date(Date.UTC(2009, 4, 10 + i * 10)).toISOString(), {
+        look: { sharp: 600 },
+      }),
+    );
+    const prints = [print('baby', '2009-02-01', { look: { sharp: 60 } }), ...later];
+    const got = pick([{ id: 'early', rate: 0.1, prints }], { birthday }).get('early') as Node[];
+    expect(got[0]?.id).toBe('n-baby');
+  });
+
+  it('shows each birthday once before it shows one twice', () => {
+    const years = [2013, 2014, 2015, 2016];
+    const prints = years.flatMap((y) => [
+      ...Array.from({ length: 3 }, (_, i) =>
+        print(`cake${y}${i}`, `${y}-05-12`, { look: { sharp: 400 } }),
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        print(`any${y}${i}`, `${y}-${String(i + 1).padStart(2, '0')}-20`, { look: { sharp: 400 } }),
+      ),
+    ]);
+    const got = days(pick([{ id: 'c', rate: 0.2, prints }], { birthday }).get('c') as Node[]);
+    const cakes = got.filter((d) => d.endsWith('-05-12'));
+    expect(got).toHaveLength(12);
+    expect(new Set(cakes).size).toBe(4);
+    expect(cakes).toHaveLength(4);
+  });
+});
+
 describe('a change by hand', () => {
   const p = pile('a', 300, '2008-01-01', 5);
   const before = (pick([p]).get('a') as Node[]).map((n) => n.id);

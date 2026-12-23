@@ -5,6 +5,7 @@
  */
 import { rng } from '@recherish/engine';
 import { type Asset, type Node, takenAt } from '@recherish/schema';
+import { ageAt } from './dates.ts';
 
 type Print = Exclude<Node, { kind: 'note' }>;
 
@@ -226,10 +227,14 @@ function fill(
   const free = new Set(prints.filter((p) => !chosen.has(p.node.id)));
   const sharpest = Math.max(1, ...prints.map((p) => p.asset?.look?.sharp ?? 0));
   const luck = new Map(prints.map((p) => [p, rng(how.seed, `${part}:${p.node.id}`).next()]));
+  const birthdays = new Map(prints.map((p) => [p, birthdayNear(p, how.birthday)]));
   const worth = (p: Placed) => {
     const nextTo = nearestTo(p, taken);
+    // Each birthday once: the second photo of the same cake is like any other.
+    const turned = birthdays.get(p);
+    const birthday = turned !== undefined && !taken.some((q) => birthdays.get(q) === turned);
     return (
-      (nearBirthday(p, how.birthday) ? 1.2 : 0) +
+      (birthday ? 1.2 : 0) +
       (p.asset?.look ? Math.sqrt(p.asset.look.sharp / sharpest) : 0.6) -
       (nextTo && alike(p, nextTo) ? 1.5 : 0) +
       (luck.get(p) as number) * 0.25
@@ -247,6 +252,10 @@ function fill(
     free.delete(best);
     taken.push(best);
   };
+
+  // A life begins with a baby, even where there are only two or three photos of them so small.
+  const small = (p: Placed) => isBaby(p, how.birthday);
+  if (chosen.size < want && !taken.some(small)) takeBest([...free].filter(small));
 
   const stretchOf = (p: Placed) => Math.min(want - 1, Math.floor(p.at * want));
   const stretches = Array.from({ length: want }, (): Placed[] => []);
@@ -274,16 +283,25 @@ function nearestTo(p: Placed, taken: readonly Placed[]): Placed | undefined {
   return near;
 }
 
-/** Within three days of it, whatever the year. */
-function nearBirthday(p: Placed, birthday: string | undefined): boolean {
+/** The year of the birthday it was taken within three days of. */
+function birthdayNear(p: Placed, birthday: string | undefined): number | undefined {
   const at = p.asset && takenAt(p.asset);
-  if (!birthday || !at) return false;
+  if (!birthday || !at) return undefined;
   const day = Date.parse(at.slice(0, 10));
-  return [-1, 0, 1].some((off) => {
-    const y = Number(at.slice(0, 4)) + off;
+  const year = Number(at.slice(0, 4));
+  return [year - 1, year, year + 1].find((y) => {
     const then = Date.parse(`${y}-${birthday.slice(5) === '02-29' ? '03-01' : birthday.slice(5)}`);
     return Math.abs(day - then) <= 3 * 86_400_000;
   });
+}
+
+/** In their first year, before the birthday that ends it. */
+function isBaby(p: Placed, birthday: string | undefined): boolean {
+  const at = p.asset && takenAt(p.asset);
+  if (!birthday || !at || at.slice(0, 10) < birthday) return false;
+  return (
+    ageAt(birthday, at) === 0 && birthdayNear(p, birthday) !== Number(birthday.slice(0, 4)) + 1
+  );
 }
 
 /** Much the same picture: the second one adds little. */
