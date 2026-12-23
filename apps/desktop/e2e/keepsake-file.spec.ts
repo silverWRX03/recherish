@@ -212,7 +212,7 @@ async function recordMovie(page: Page): Promise<Buffer> {
   return Buffer.from(recorded, 'base64');
 }
 
-for (const look of ['celebration', 'family-table', 'remembrance']) {
+for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']) {
   test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
