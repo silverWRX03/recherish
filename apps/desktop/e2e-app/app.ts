@@ -95,7 +95,7 @@ export const test = base.extend<{ pc: HomePC }>({
         const port = await freePort();
         env = {
           ...process.env,
-          WEBVIEW2_USER_DATA_FOLDER: join(kept, 'window'),
+          RECHERISH_TEST_EDGE: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
           RECHERISH_TEST_PICKS: answer,
           [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),

@@ -11,6 +11,7 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod files;
+mod filming;
 mod keepsakes;
 mod movies;
 mod places;
@@ -22,6 +23,7 @@ use tauri::http::StatusCode;
 
 use adding::Hands;
 use boxes_on_pc::Boxes;
+use filming::Filming;
 use keepsakes::Saving;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
@@ -42,7 +44,12 @@ fn main() {
             let app = asker.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 done.respond(match app.try_state::<Boxes>() {
-                    Some(boxes) => files::answer(&boxes.library(), &app.state::<Hands>(), &request),
+                    Some(boxes) => files::answer(
+                        &boxes.library(),
+                        &app.state::<Hands>(),
+                        &app.state::<Filming>(),
+                        &request,
+                    ),
                     None => files::empty(StatusCode::SERVICE_UNAVAILABLE),
                 });
             });
@@ -50,6 +57,7 @@ fn main() {
         .setup(|app| {
             let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
             app.manage(Hands::new(ffmpeg.clone()));
+            app.manage(Filming::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
             app.manage(Saving::default());
             app.manage(Boxes::new(places::Places::of(app.handle())?));
@@ -85,6 +93,10 @@ fn main() {
             keepsakes::save_keepsake,
             keepsakes::stop_saving,
             keepsakes::show_saved,
+            filming::make_video,
+            filming::film_job,
+            filming::film_picture,
+            filming::film_trouble,
             showing::fill_screen,
             showing::give_screen_back,
             showing::stay_awake,

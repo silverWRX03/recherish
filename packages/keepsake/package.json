@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./file": "./src/file.ts",
-    "./folder": "./src/folder.ts"
+    "./folder": "./src/folder.ts",
+    "./video": "./src/video.ts"
   },
   "dependencies": {
     "@fontsource-variable/caveat": "^5.3.1",

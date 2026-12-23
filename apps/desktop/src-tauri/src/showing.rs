@@ -219,7 +219,8 @@ fn give_back(window: &WebviewWindow) -> tauri::Result<()> {
 
 /// The page is loaded again, or another one: whatever filled the screen is gone.
 pub fn on_page_load(page: &Webview, load: &PageLoadPayload<'_>) {
-    if load.event() == PageLoadEvent::Started
+    if page.label() == MAIN
+        && load.event() == PageLoadEvent::Started
         && let Some(window) = page.app_handle().get_webview_window(MAIN)
     {
         let _ = give_back(&window);

@@ -116,7 +116,10 @@ middle of picture 1, 2, 3 and so on, as far from both neighbors as can be. Edge 
 - **An ordinary laptop.** With no help from a graphics card at all, 20 minutes would take 4 hours; that is the
   worst case, and a laptop's own graphics should be far from it. Phase 4's plan no longer waits for it: it changes how long people
   wait, not how the video is made.
-- **The full chain**, canvas to shared memory to FFmpeg, in the app. Its parts were measured one by one.
+- ~~**The full chain**, canvas to shared memory to FFmpeg, in the app.~~ It works (2026-12-22, milestone 4b): a
+  51-second keepsake of three photos and a home movie, 1,526 pictures, took 62 seconds from pressing to the finished
+  file, in a development build with a test driving it. A home movie's picture was checked by its number at one moment,
+  and was the right one. The window needs a data folder of its own, as expected: in a shared one Edge refuses to open it.
 - **Using the PC meanwhile**, a keepsake with hundreds of photos, and the sound, which wasn't looked at.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.
 

@@ -61,15 +61,15 @@ pub struct Saving {
     last: Mutex<Option<PathBuf>>,
 }
 
-fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The turn of the one keepsake being saved. It ends with this, however the saving ends.
-struct Turn<'a>(&'a Saving, Stop);
+pub struct Turn<'a>(&'a Saving, pub Stop);
 
 impl Saving {
-    fn begin(&self) -> Option<Turn<'_>> {
+    pub fn begin(&self) -> Option<Turn<'_>> {
         let mut going = lock(&self.going);
         if going.is_some() {
             return None;
@@ -197,21 +197,21 @@ fn open_folder(folder: &Path) -> io::Result<()> {
     }
 }
 
-/// One keepsake folder being filled.
-struct Filling<'a> {
-    app: &'a AppHandle,
-    library: &'a Library,
-    id: BoxId,
-    media: PathBuf,
-    tell: &'a Channel<Told>,
-    stop: &'a Stop,
-    total: usize,
-    done: AtomicUsize,
+/// One keepsake folder being filled. The TV video is made from one too.
+pub struct Filling<'a> {
+    pub app: &'a AppHandle,
+    pub library: &'a Library,
+    pub id: BoxId,
+    pub media: PathBuf,
+    pub tell: &'a Channel<Told>,
+    pub stop: &'a Stop,
+    pub total: usize,
+    pub done: AtomicUsize,
 }
 
 impl Filling<'_> {
     /// Puts everything beside the page, or as much as there was before it was stopped.
-    fn fill(&self, beside: &[Beside]) -> Answer<()> {
+    pub fn fill(&self, beside: &[Beside]) -> Answer<()> {
         fs::create_dir(&self.media)?;
         self.say(0);
         // Photos take the most work and don't wait for each other. Half the PC is left to whoever goes on
@@ -336,7 +336,7 @@ fn stem(name: &str) -> &str {
 }
 
 /// A name the page chose for a file, if it is only that: letters, digits and dashes, and an ending.
-fn plain(name: &str) -> Answer<&str> {
+pub fn plain(name: &str) -> Answer<&str> {
     let fits = |part: &str| {
         !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
     };

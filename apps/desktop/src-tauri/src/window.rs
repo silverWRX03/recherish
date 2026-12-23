@@ -1,11 +1,12 @@
 //! The one window.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::{
-    AppHandle, CloseRequestApi, Manager, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
-    Wry,
+    AppHandle, CloseRequestApi, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    WindowEvent, Wry,
 };
 use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -13,6 +14,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 pub const MAIN: &str = "main";
+/// Where the TV video is drawn. Nobody ever sees it (`filming.rs`).
+pub const FILM: &str = "film";
 
 /// Set by the desktop tests: the window opens beyond the edge of every screen, so nobody sees it, and
 /// leaves the keyboard to whoever is using the PC.
@@ -22,8 +25,12 @@ pub const MAIN: &str = "main";
 const OUT_OF_SIGHT: &str = "RECHERISH_TEST_WINDOW";
 /// The same for the few tests that need an ordinary window in sight, on machines nobody sits at.
 const IN_SIGHT: &str = "RECHERISH_TEST_WINDOW_IN_SIGHT";
-/// Where Edge keeps its own things during a test, passed on for the same reason.
-const EDGE_KEEPS: &str = "WEBVIEW2_USER_DATA_FOLDER";
+/// Where Edge keeps the main window's things during a test. Not Edge's own setting for it: that one would
+/// put the window that draws the TV video in the same folder, which Edge refuses.
+const EDGE_KEEPS: &str = "RECHERISH_TEST_EDGE";
+
+/// The port a test can look into the window that draws the TV video through.
+const FILM_SEEN: &str = "RECHERISH_TEST_FILM";
 
 /// What Tauri always tells Edge, and that a movie may be heard before anyone has pressed anything (O13):
 /// after a night's sleep a keepsake that keeps playing goes on by itself. Telling Edge anything at all
@@ -33,6 +40,12 @@ const AS_ALWAYS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenPro
 /// Edge stops drawing a window nobody can see. The tests need it to go on.
 const DRAW_ANYWAY: &str = "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --autoplay-policy=no-user-gesture-required \
+     --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
+
+/// For the window the TV video is drawn in: drawn though nobody sees it, always at the same size, and in
+/// Edge's older way, as the newest one makes tilted lines far too thick (`docs/measurements/tv-video.md`).
+const FOR_FILMING: &str = "--disable-features=SkiaGraphite,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --autoplay-policy=no-user-gesture-required --force-device-scale-factor=1 \
      --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
 
 /// The page itself never asks for the whole screen in the app (`showing.rs` fills it). If it did, Tauri
@@ -87,7 +100,33 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     let window = kept_apart(window)
         .initialization_script(NO_WHOLE_SCREEN)
         .build()?;
-    show_out_of_sight(&window)
+    show_out_of_sight(&window, None)
+}
+
+/// Opens the window the TV video is drawn in, beyond every screen. Edge allows it ways of its own only
+/// with a folder of its own, `keeps`.
+pub fn open_for_filming(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> tauri::Result<()> {
+    let page = WebviewUrl::App("film.html".into());
+    let seen = if testing() {
+        driven(FOR_FILMING, FILM_SEEN)
+    } else {
+        None
+    };
+    let window = WebviewWindowBuilder::new(app, FILM, page)
+        .title("Recherish")
+        .data_directory(keeps)
+        .additional_browser_args(&seen.unwrap_or_else(|| FOR_FILMING.into()))
+        .use_https_scheme(true)
+        .browser_accelerator_keys(false)
+        .inner_size(f64::from(size.0), f64::from(size.1))
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .build()?;
+    show_out_of_sight(&window, Some(size))
 }
 
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
@@ -111,13 +150,23 @@ pub fn beyond_every_screen(window: &WebviewWindow) -> tauri::Result<i32> {
 
 /// Shows the window to the right of every screen there is, or not at all. It is moved while still
 /// hidden, and by Windows itself: Tauri lets Windows choose when a place is on no screen.
-fn show_out_of_sight(window: &WebviewWindow) -> tauri::Result<()> {
+fn show_out_of_sight(window: &WebviewWindow, size: Option<(i32, i32)>) -> tauri::Result<()> {
     let edge = beyond_every_screen(window)?;
     let hwnd = window.hwnd()?.0.cast();
-    let keep = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+    let (width, height) = size.unwrap_or_default();
+    let same = if size.is_some() { 0 } else { SWP_NOSIZE };
+    let keep = same | SWP_NOZORDER | SWP_NOACTIVATE;
     // SAFETY: the window was made just now, on this thread, and is still open.
     let shown = unsafe {
-        SetWindowPos(hwnd, std::ptr::null_mut(), edge + 400, 0, 0, 0, keep) != 0
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            edge + 400,
+            0,
+            width,
+            height,
+            keep,
+        ) != 0
             && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL).is_null()
             && {
                 ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -127,7 +176,7 @@ fn show_out_of_sight(window: &WebviewWindow) -> tauri::Result<()> {
     if shown {
         Ok(())
     } else {
-        Err(std::io::Error::other("a test window must stay out of sight").into())
+        Err(std::io::Error::other("this window must stay out of sight").into())
     }
 }
 
@@ -138,6 +187,16 @@ const PATIENCE: Duration = Duration::from_secs(5);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 
 pub fn on_event(window: &Window, event: &WindowEvent) {
+    if window.label() != MAIN {
+        return;
+    }
+    if matches!(event, WindowEvent::Destroyed) {
+        // Left open, it would keep the app going with nothing on screen.
+        if let Some(film) = window.app_handle().get_webview_window(FILM) {
+            let _ = film.destroy();
+        }
+        return;
+    }
     let Some(page) = window.app_handle().get_webview_window(window.label()) else {
         return;
     };

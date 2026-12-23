@@ -13,19 +13,28 @@ use boxes::{BoxId, Library};
 use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
 use crate::adding::Hands;
+use crate::filming::Filming;
 
 pub const SCHEME: &str = "box";
 const MOST_AT_ONCE: u64 = 4 << 20;
 
-pub fn answer(library: &Library, hands: &Hands, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+pub fn answer(
+    library: &Library,
+    hands: &Hands,
+    filming: &Filming,
+    request: &Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
     if request.method() != Method::GET {
         return empty(StatusCode::METHOD_NOT_ALLOWED);
     }
     // A file being added, that the page was asked for a picture of.
-    let arriving = request.uri().path().strip_prefix("/arriving/");
-    let path = match arriving {
-        Some(number) => hands.shown(number),
-        None => find(library, request.uri().path()),
+    let asked = request.uri().path();
+    let path = if let Some(number) = asked.strip_prefix("/arriving/") {
+        hands.shown(number)
+    } else if let Some(name) = asked.strip_prefix("/filming/") {
+        filming.lies(name)
+    } else {
+        find(library, asked)
     };
     let Some(path) = path else {
         return empty(StatusCode::NOT_FOUND);

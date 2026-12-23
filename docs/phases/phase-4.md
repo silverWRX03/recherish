@@ -90,6 +90,11 @@ In build order. Each is one pull request, and the app is whole after each one.
   quietly spoil a family's video.
 - **It is the box as it was when you pressed.** You can go on sorting; it changes nothing in the video.
 
+*Begun 2026-12-22.* The chain works in the app (`filming.rs`, `src/film/`), so the slower way is only for when Edge
+changes. What it draws is made ready by the same code that fills a keepsake folder. **Still to do:** the card's button,
+the check of one picture both ways and the slower way behind it, the sound compared with Watch, a large box, a locked PC
+and a laptop set to 150%.
+
 ### 4c Leave it alone
 
 *You'd see:* "About 9 minutes", and a video that gets finished whatever happens to the PC.
