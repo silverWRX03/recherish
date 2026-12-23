@@ -52,6 +52,8 @@ const EACH_SECOND: u32 = 30;
 const WAITING: usize = 4;
 /// The slowest picture measured took a tenth of a second. After this long, none is coming.
 const PATIENCE: Duration = Duration::from_secs(90);
+/// The window has to open first, hold both ways side by side and time some pictures.
+const GETTING_READY: Duration = Duration::from_secs(4 * 60);
 /// So many pictures before the first one wanted, FFmpeg begins to look.
 const EARLY: u32 = 6;
 /// How long FFmpeg gets to write the end, once it has every picture.
@@ -562,6 +564,8 @@ struct Drawing<'a> {
     first: u32,
     /// When it was last seen to be in its place.
     minded: Cell<Instant>,
+    /// It has said something.
+    ready: bool,
     /// How long it still takes, and since when it is being made, once the page has timed some pictures.
     pace: Option<(Pace, Duration)>,
     told: Duration,
@@ -589,6 +593,7 @@ impl<'a> Drawing<'a> {
             making,
             first,
             minded: Cell::new(Instant::now()),
+            ready: false,
             pace: None,
             told: Duration::ZERO,
         };
@@ -615,13 +620,24 @@ impl<'a> Drawing<'a> {
                 let _ = mind_filming(self.making.app);
             }
             match said.recv_timeout(Duration::from_millis(100)) {
-                Ok(Said::Picture(picture)) => return Ok(picture),
-                Ok(Said::Timed(took)) => self.timed(&took),
+                Ok(Said::Picture(picture)) => {
+                    self.ready = true;
+                    return Ok(picture);
+                }
+                Ok(Said::Timed(took)) => {
+                    self.ready = true;
+                    patience = Patience::new();
+                    self.timed(&took);
+                }
                 Ok(Said::Trouble(what)) => return trouble(&what),
-                Err(RecvTimeoutError::Timeout) if patience.waited() < PATIENCE => {}
+                Err(RecvTimeoutError::Timeout) if patience.waited() < self.patience() => {}
                 Err(_) => return trouble("no more pictures came"),
             }
         }
+    }
+
+    fn patience(&self) -> Duration {
+        if self.ready { PATIENCE } else { GETTING_READY }
     }
 
     fn timed(&mut self, took: &[(u32, f64)]) {

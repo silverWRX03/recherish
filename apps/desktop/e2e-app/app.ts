@@ -101,7 +101,9 @@ export const test = base.extend<{ pc: HomePC }>({
       },
       close,
       pressesX() {
-        if (app?.pid !== undefined) end(app.pid);
+        const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
+        const script = join(import.meta.dirname, 'x.ps1');
+        execFileSync('powershell', [...how, script, String(app?.pid)], { windowsHide: true });
       },
       ended: () => ends(),
       endsByForce: () => ends('/F'),
