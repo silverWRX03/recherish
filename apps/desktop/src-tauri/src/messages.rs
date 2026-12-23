@@ -6,15 +6,15 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use boxes::{BoxId, Library, Note, Original, Recording, is_sound, recorded_here};
-use recherish_ffmpeg::{Failed, Ffmpeg, Record, file, words};
+use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
 use serde::Serialize;
 use tauri::ipc::Request;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -24,6 +24,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use crate::adding::{Hands, aside};
 use crate::boxes_on_pc::{Answer, Boxes, Why, bin, header, piece};
 use crate::keepsakes::lock;
+use crate::loudness::Listening;
+use crate::movies::{Movies, forget};
 
 /// Longer than it takes to go through hours of sound, even on a slow laptop.
 const PATIENCE: Duration = Duration::from_secs(10 * 60);
@@ -34,8 +36,6 @@ pub struct Messages {
     next: AtomicU32,
     /// What is being said now.
     going: Mutex<HashMap<u32, (BoxId, Recording)>>,
-    /// Copies the window can play are made one at a time.
-    copying: Mutex<()>,
 }
 
 impl Messages {
@@ -192,10 +192,13 @@ pub async fn box_closed(id: String, app: AppHandle, window: WebviewWindow) -> An
     aside(move || {
         let (library, id) = (app.state::<Boxes>().library(), BoxId::parse(&id)?);
         app.state::<Messages>().leave(id);
+        // Nothing may still be reading what goes.
+        app.state::<Movies>().leave(&library, id);
+        app.state::<Listening>().leave(id);
         let gone = library.close(id, bin(&window).as_ref())?;
         let cache = library.cache_of(id)?;
         for name in &gone {
-            let _ = fs::remove_file(cache.join(copy_of(name)));
+            forget(&cache, name);
         }
         Ok(gone)
     })
@@ -279,116 +282,6 @@ fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
     #[allow(clippy::cast_precision_loss)] // No sound is that long.
     let seconds = thousandths as f64 / 1000.0;
     Ok(seconds)
-}
-
-/// What the window plays for a sound, by its name in the box: the file itself, or a copy in the cache.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct ToPlay {
-    kind: &'static str,
-    name: String,
-}
-
-/// What to play for a message or a song of their own. Nothing if it can't be played at all.
-#[tauri::command]
-pub async fn sound_to_play(id: String, name: String, app: AppHandle) -> Answer<Option<ToPlay>> {
-    aside(move || {
-        let library = app.state::<Boxes>().library();
-        let messages = app.state::<Messages>();
-        to_play(&messages, &library, BoxId::parse(&id)?, name)
-    })
-    .await?
-}
-
-fn to_play(
-    messages: &Messages,
-    library: &Library,
-    id: BoxId,
-    name: String,
-) -> Answer<Option<ToPlay>> {
-    let path = library.original(id, &name)?;
-    let as_it_is = |name| {
-        Ok(Some(ToPlay {
-            kind: "original",
-            name,
-        }))
-    };
-    if recorded_here(&path) {
-        return as_it_is(name);
-    }
-    let _one_at_a_time = lock(&messages.copying);
-    let copy = copy_of(&name);
-    let small = |name| ToPlay {
-        kind: "small",
-        name,
-    };
-    if library.small_copy(id, &copy)?.is_some() {
-        return Ok(Some(small(copy)));
-    }
-    let Some(ffmpeg) = &messages.ffmpeg else {
-        return as_it_is(name);
-    };
-    let record = match ffmpeg.record(&path, &|| false) {
-        Ok(record) if plays_as_it_is(&record) => return as_it_is(name),
-        Ok(record) => record,
-        Err(why) => {
-            eprintln!("{}: {why:?}", path.display());
-            return Ok(None);
-        }
-    };
-    let cache = library.cache_of(id)?;
-    fs::create_dir_all(&cache)?;
-    let made = make_copy(ffmpeg, &path, &record, &cache.join(&copy));
-    match made {
-        Ok(()) => Ok(Some(small(copy))),
-        Err(Failed::NotStarted(e)) if e.kind() == io::ErrorKind::StorageFull => Err(e.into()),
-        Err(why) => {
-            eprintln!("{}: no copy to play: {why:?}", path.display());
-            Ok(None)
-        }
-    }
-}
-
-/// `a0123.amr` → `a0123-voice.m4a`.
-fn copy_of(name: &str) -> String {
-    let stem = name.split('.').next().unwrap_or(name);
-    format!("{stem}-voice.m4a")
-}
-
-fn make_copy(ffmpeg: &Ffmpeg, path: &Path, record: &Record, to: &Path) -> Result<(), Failed> {
-    let nothing = || Failed::Refused("nothing to hear in it".to_owned());
-    let sound = record.sound.as_ref().ok_or_else(nothing)?;
-    let part: PathBuf = to.with_extension("part");
-    let _ = fs::remove_file(&part);
-    let mut how = vec!["-i".into(), file(path)];
-    how.extend(words(&format!(
-        "-map 0:{} -c:a aac -b:a 128k -ar 48000 -map_metadata -1 -map_chapters -1 -f mp4",
-        sound.track
-    )));
-    how.push(file(&part));
-    let made = ffmpeg
-        .run(how, PATIENCE, &|| false)
-        .and_then(|_| fs::rename(&part, to).map_err(Failed::NotStarted));
-    if made.is_err() {
-        let _ = fs::remove_file(&part);
-    }
-    made
-}
-
-/// The kinds of sound that Edge opens on every Windows.
-fn plays_as_it_is(record: &Record) -> bool {
-    let Some(sound) = &record.sound else {
-        return false;
-    };
-    let is = |all: &[&str]| all.contains(&sound.coding.as_str());
-    match record.kind.as_str() {
-        "wav" => is(&["pcm_s16le", "pcm_u8", "pcm_s24le", "pcm_f32le"]),
-        "mp3" => is(&["mp3"]),
-        "ogg" => is(&["opus", "vorbis", "flac"]),
-        "flac" => is(&["flac"]),
-        "aac" => is(&["aac"]),
-        kind if kind.contains("mp4") => is(&["aac"]),
-        _ => false,
-    }
 }
 
 // ---- When Windows says no ---------------------------------------------------------------------------

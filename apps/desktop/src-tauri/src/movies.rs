@@ -4,6 +4,9 @@
 //!
 //! They are made in the background, one at a time and out of the way of everything else. One that
 //! someone is waiting for goes first, beside whatever is being made already.
+//!
+//! What is too quiet gets a louder copy, also when the window could play it as it is: a page can turn sound
+//! down, but never up. So do messages and songs of their own, which stand in the same line.
 
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -18,22 +21,35 @@ use std::thread;
 use std::time::Duration;
 
 use boxes::{BoxId, Library, patiently};
-use recherish_ffmpeg::{Failed, Ffmpeg, file, words};
+use recherish_ffmpeg::{AS_AAC, Failed, Ffmpeg, Sound, Sounding, copied, file, words};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Receiver, Sender, channel};
 use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 
-/// A movie in a box, and the part of it that plays, in thousandths of a second.
+/// A movie in a box, and the part of it that plays; or a message or a song, all of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Part {
     original: PathBuf,
     /// The box's folder in the cache.
     cache: PathBuf,
-    from: u32,
-    to: u32,
+    what: What,
+    sounding: Sounding,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum What {
+    /// From when to when, in thousandths of a second.
+    Movie {
+        from: u32,
+        to: u32,
+    },
+    Sound,
+}
+
+/// So many tenths of a dB is the most a copy is made louder. More would lift the hiss of an old tape as well.
+const MOST_LOUDER: f64 = 120.0;
 
 /// How much longer a copy is than its part, so that its end never shows.
 const TAIL_MS: u32 = 500;
@@ -48,9 +64,32 @@ impl Part {
         id.to_string_lossy().into_owned()
     }
 
+    /// Its name says what it holds and how loud it is, so that one made for something else is never taken for
+    /// it. Those from before that was said were 3 dB too quiet where the movie has one channel of sound.
     fn copy(&self) -> PathBuf {
-        let name = format!("{}-part-{}-{}.mp4", self.id(), self.from, self.to);
-        self.cache.join(name)
+        let sounding = match self.sounding {
+            Sounding::AsItIs => "0".to_owned(),
+            Sounding::Louder(tenths) => tenths.to_string(),
+            Sounding::Silent => "silent".to_owned(),
+        };
+        let name = match self.what {
+            What::Movie { from, to } => format!("{from}-{to}-{sounding}.mp4"),
+            What::Sound => format!("{sounding}.m4a"),
+        };
+        self.cache.join(format!("{}{name}", self.copies()))
+    }
+
+    /// How the names of all its copies begin.
+    fn copies(&self) -> String {
+        let what = match self.what {
+            What::Movie { .. } => "part",
+            What::Sound => "sound",
+        };
+        format!("{}-{what}-", self.id())
+    }
+
+    fn is_louder(&self) -> bool {
+        matches!(self.sounding, Sounding::Louder(_))
     }
 
     /// Two empty files that say whether the window plays the movie as it is, so that it needn't be
@@ -77,8 +116,13 @@ enum Plays {
 trait Maker: Send + Sync {
     /// What can be played at once. None: it needs a copy, and has none yet, or it was stopped.
     fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays>;
-    /// Makes the copy. None: it was stopped.
-    fn make(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays>;
+    /// Makes the copy. None: it was stopped. Other copies go for it, but those that are `wanted`.
+    fn make(
+        &self,
+        part: &Part,
+        wanted: &dyn Fn(&Path) -> bool,
+        stopped: &dyn Fn() -> bool,
+    ) -> Option<Plays>;
 }
 
 // ---- The line ---------------------------------------------------------------------------------------
@@ -103,9 +147,24 @@ struct Waiting {
     /// These will be needed, in this order.
     soon: VecDeque<Part>,
     doing: Vec<(Part, Arc<AtomicBool>)>,
-    /// No copy could be made, and another try won't change that until the app is opened again.
-    hopeless: HashSet<Part>,
+    /// No copy could be made, and another try won't change that until the app is opened again. This is what there
+    /// is to play all the same.
+    hopeless: HashMap<Part, Plays>,
     asking: HashMap<Part, Vec<Sender<Plays>>>,
+    /// The copies of each original that may be needed again: one for each scene of it on the table.
+    wanted: HashMap<PathBuf, HashSet<PathBuf>>,
+}
+
+impl Waiting {
+    fn wants(&mut self, part: &Part) {
+        let of_it = self.wanted.entry(part.original.clone()).or_default();
+        of_it.insert(part.copy());
+    }
+
+    fn is_wanted(&self, original: &Path, copy: &Path) -> bool {
+        let of_it = self.wanted.get(original);
+        of_it.is_some_and(|copies| copies.contains(copy))
+    }
 }
 
 enum Asked {
@@ -149,6 +208,35 @@ impl Movies {
         give_part(ffmpeg, &part, to, giver)
     }
 
+    /// The same for a message, or a song of their own. There is nothing to put in its place: a keepsake without
+    /// somebody's words isn't given away as if they had said nothing.
+    pub fn give_sound(
+        &self,
+        library: &Library,
+        id: BoxId,
+        said: &Said,
+        to: &Path,
+        stopped: &dyn Fn() -> bool,
+    ) -> Answer<()> {
+        let part = all_of(library, id, said)?;
+        if part.copy().exists() {
+            fs::copy(part.copy(), to)?;
+            return Ok(());
+        }
+        let Some(ffmpeg) = &self.ffmpeg else {
+            return Err(Why::asked_wrong("nothing here can make a sound small"));
+        };
+        Ok(ffmpeg.sound(&part.original, part.sounding, to, stopped)?)
+    }
+
+    /// Whether a copy is being made, or somebody waits for one.
+    pub fn busy(&self) -> bool {
+        self.line.as_ref().is_some_and(|line| {
+            let state = line.lock();
+            !(state.asked.is_empty() && state.soon.is_empty() && state.doing.is_empty())
+        })
+    }
+
     /// Lets go of every movie of a box, before the box is thrown away.
     pub fn leave(&self, library: &Library, id: BoxId) {
         if let (Some(line), Ok((originals, _))) = (&self.line, library.where_kept(id)) {
@@ -180,10 +268,35 @@ impl Line {
         changed.unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Parts that will be needed, in this order: before any others that nobody is waiting for.
+    /// Parts that will be needed, in this order: before any others that nobody is waiting for. Every part of a
+    /// movie that is shown is named: the copies of its others are let go of, those still being made too.
     fn soon(&self, parts: Vec<Part>) {
         let mut state = self.lock();
-        state.soon.retain(|p| !parts.contains(p));
+        for part in &parts {
+            state.wanted.remove(&part.original);
+        }
+        for part in &parts {
+            state.wants(part);
+        }
+        let Waiting {
+            asked,
+            soon,
+            doing,
+            asking,
+            wanted,
+            ..
+        } = &mut *state;
+        let is_gone = |p: &Part| {
+            wanted
+                .get(&p.original)
+                .is_some_and(|w| !w.contains(&p.copy()))
+        };
+        asked.retain(|p| !is_gone(p));
+        soon.retain(|p| !is_gone(p) && !parts.contains(p));
+        asking.retain(|p, _| !is_gone(p));
+        for (_, stop) in doing.iter().filter(|(p, _)| is_gone(p)) {
+            stop.store(true, Relaxed);
+        }
         for part in parts.into_iter().rev() {
             state.soon.push_front(part);
         }
@@ -204,8 +317,14 @@ impl Line {
             return Asked::Now(plays);
         }
         let mut state = self.lock();
-        if state.hopeless.contains(&part) {
-            return Asked::Now(Plays::Nothing);
+        state.wants(&part);
+        match state.hopeless.get(&part) {
+            // It isn't there to play all the same, then.
+            Some(Plays::Original) if anyway => {
+                state.hopeless.remove(&part);
+            }
+            Some(&plays) => return Asked::Now(plays),
+            None => {}
         }
         let (tell, hear) = channel(1);
         state.asking.entry(part.clone()).or_default().push(tell);
@@ -223,6 +342,9 @@ impl Line {
         state.asked.retain(|p| !is_in(p));
         state.soon.retain(|p| !is_in(p));
         state.asking.retain(|p, _| !is_in(p));
+        state
+            .wanted
+            .retain(|original, _| !original.starts_with(folder));
         for (_, stop) in state.doing.iter().filter(|(p, _)| is_in(p)) {
             stop.store(true, Relaxed);
         }
@@ -238,15 +360,24 @@ impl Line {
             let (part, stop) = self.next(only_asked);
             let stopped = || stop.load(Relaxed);
             let known = self.maker.look(&part, &stopped);
-            let plays = known.or_else(|| self.maker.make(&part, &stopped));
+            let is_known = known.is_some();
+            let wanted = |copy: &Path| self.lock().is_wanted(&part.original, copy);
+            let plays = known.or_else(|| self.maker.make(&part, &wanted, &stopped));
             let mut state = self.lock();
             state.doing.retain(|(p, _)| *p != part);
             if let Some(plays) = plays {
                 for tell in state.asking.remove(&part).into_iter().flatten() {
                     let _ = tell.try_send(plays);
                 }
-                if plays == Plays::Nothing {
-                    state.hopeless.insert(part);
+                if !is_known && plays != Plays::Copy {
+                    state.hopeless.insert(part, plays);
+                }
+            } else if state.is_wanted(&part.original, &part.copy()) {
+                // It was stopped, but by now it is shown again.
+                if state.asking.contains_key(&part) {
+                    state.asked.push_front(part);
+                } else {
+                    state.soon.push_front(part);
                 }
             }
             self.changed.notify_all();
@@ -264,7 +395,7 @@ impl Line {
                 state = self.wait(state);
                 continue;
             };
-            let known = state.hopeless.contains(&part);
+            let known = state.hopeless.contains_key(&part);
             if !known && !state.doing.iter().any(|(p, _)| *p == part) {
                 let stop = Arc::new(AtomicBool::new(false));
                 state.doing.push((part.clone(), Arc::clone(&stop)));
@@ -278,44 +409,74 @@ impl Line {
 
 impl Maker for Ffmpeg {
     fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
-        if part.plays().exists() {
-            return Some(Plays::Original);
-        }
         if part.copy().exists() {
             return Some(Plays::Copy);
         }
-        if part.doesnt_play().exists() {
+        if part.is_louder() {
             return None;
         }
-        let record = self.record(&part.original, stopped).ok()?;
-        record.plays_as_it_is().then(|| {
-            // If this can't be written, it is only looked at again next time.
-            let _ = fs::create_dir_all(&part.cache);
-            let _ = fs::write(part.plays(), "");
-            Plays::Original
-        })
+        as_it_is(self, part, stopped).then_some(Plays::Original)
     }
 
-    fn make(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
-        match copy(self, part, stopped) {
+    fn make(
+        &self,
+        part: &Part,
+        wanted: &dyn Fn(&Path) -> bool,
+        stopped: &dyn Fn() -> bool,
+    ) -> Option<Plays> {
+        match copy(self, part, wanted, stopped) {
             Ok(()) => Some(Plays::Copy),
             Err(Failed::Stopped) => None,
             Err(why) => {
                 eprintln!("{}: no working copy: {why:?}", part.original.display());
-                Some(Plays::Nothing)
+                // Too quiet is better than not at all.
+                let there = part.is_louder() && as_it_is(self, part, stopped);
+                Some(if there {
+                    Plays::Original
+                } else {
+                    Plays::Nothing
+                })
             }
         }
     }
 }
 
-fn copy(ffmpeg: &Ffmpeg, part: &Part, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+/// Whether the window plays the original. It is looked at only once.
+fn as_it_is(ffmpeg: &Ffmpeg, part: &Part, stopped: &dyn Fn() -> bool) -> bool {
+    if part.plays().exists() {
+        return true;
+    }
+    if part.doesnt_play().exists() {
+        return false;
+    }
+    let Ok(record) = ffmpeg.record(&part.original, stopped) else {
+        return false;
+    };
+    let plays = match part.what {
+        What::Movie { .. } => record.plays_as_it_is(),
+        What::Sound => record.sounds_as_it_is(),
+    };
+    if plays {
+        // If this can't be written, it is only looked at again next time.
+        let _ = fs::create_dir_all(&part.cache);
+        let _ = fs::write(part.plays(), "");
+    }
+    plays
+}
+
+fn copy(
+    ffmpeg: &Ffmpeg,
+    part: &Part,
+    wanted: &dyn Fn(&Path) -> bool,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), Failed> {
     fs::create_dir_all(&part.cache).map_err(Failed::NotStarted)?;
     // Only one app is open at a time, and it makes each copy once: nobody else has this. It may have
     // been left by a crash, or by the app being closed.
     let unfinished = part.copy().with_extension("part");
     let _ = fs::remove_file(&unfinished);
     let made = cut(ffmpeg, part, &unfinished, stopped).and_then(|()| {
-        clear_others(part);
+        clear_others(part, wanted);
         fs::rename(&unfinished, part.copy()).map_err(Failed::NotStarted)
     });
     if made.is_err() {
@@ -324,12 +485,16 @@ fn copy(ffmpeg: &Ffmpeg, part: &Part, stopped: &dyn Fn() -> bool) -> Result<(), 
     made
 }
 
-/// Copies the part out of the movie, as a movie of its own that begins at 0 and plays anywhere.
+/// Copies the part out of the movie, as a movie of its own that begins at 0 and plays anywhere. Of a message or a
+/// song, all of it.
 fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+    let What::Movie { from, to: end } = part.what else {
+        return ffmpeg.sound(&part.original, part.sounding, to, stopped);
+    };
     let movie = ffmpeg.look(&part.original, stopped)?;
     let seconds = |ms: u32| f64::from(ms) / 1000.0;
-    let shown = seconds(part.from)..seconds(part.to.saturating_add(TAIL_MS));
-    ffmpeg.copy(&movie, Some(&shown), to, stopped)?;
+    let shown = seconds(from)..seconds(end.saturating_add(TAIL_MS));
+    ffmpeg.copy(&movie, Some(&shown), part.sounding, to, stopped)?;
     plays(ffmpeg, to, stopped)
 }
 
@@ -372,15 +537,20 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<(
     let Some(mut why) = odd else {
         return Ok(());
     };
+    let What::Movie { from, to: end } = part.what else {
+        return Err(failed(&why));
+    };
+    let shown = (from, end);
     eprintln!(
         "{} goes along as its still: {why:?}",
         part.original.display()
     );
     let still = (giver.still)()?;
     let record = ffmpeg.record(&part.original, giver.stopped);
-    let sound = record.ok().and_then(|r| Some((r.sound?.track, r.kind)));
+    let sound = record.ok().and_then(|r| Some((r.sound?, r.kind)));
+    let sound = sound.filter(|_| part.sounding != Sounding::Silent);
     for sound in sound.as_ref().map(Some).into_iter().chain([None]) {
-        let made = stand_still(ffmpeg, part, &still, sound, to, giver.stopped);
+        let made = stand_still(ffmpeg, part, shown, &still, sound, to, giver.stopped);
         match tried(made)? {
             None => return Ok(()),
             Some(because) => why = because,
@@ -389,23 +559,24 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<(
     Err(failed(&why))
 }
 
-/// A movie like any other copy, that shows nothing but the still for as long as the part lasts. `sound` is
-/// the movie's track to be heard with it, and what kind of file the movie is.
+/// A movie like any other copy, that shows nothing but the still for as long as the part lasts, `from` when
+/// to when. `sound` is the movie's track to be heard with it, and what kind of file the movie is.
 fn stand_still(
     ffmpeg: &Ffmpeg,
     part: &Part,
+    (from, end): (u32, u32),
     still: &Path,
-    sound: Option<&(u32, String)>,
+    sound: Option<&(Sound, String)>,
     to: &Path,
     stopped: &dyn Fn() -> bool,
 ) -> Result<(), Failed> {
-    let from = f64::from(part.from) / 1000.0;
-    let lasts = f64::from(part.to.saturating_add(TAIL_MS).saturating_sub(part.from)) / 1000.0;
+    let lasts = f64::from(end.saturating_add(TAIL_MS).saturating_sub(from)) / 1000.0;
+    let from = f64::from(from) / 1000.0;
     // Or a "%" in the name of a folder would be taken for a row of pictures.
     let mut how: Vec<OsString> =
         words("-f image2 -pattern_type none -loop 1 -framerate 30 -i").collect();
     how.push(file(still));
-    if let Some((track, kind)) = sound {
+    if let Some((sound, kind)) = sound {
         // A disc starts its clock again at every recording: the moment is only found from the beginning.
         let (skip, cut) = if kind == "mpeg" {
             (
@@ -419,8 +590,9 @@ fn stand_still(
         how.push(file(&part.original));
         // Where it ends before the part does, it is quiet.
         how.extend(words(&format!(
-            "-map 1:{track} -af {cut}aresample=async=1:min_hard_comp=0.04:first_pts=0,apad \
-             -c:a aac -aac_coder twoloop -b:a 160k -ac 2 -ar 48000"
+            "-map 1:{} -af {cut}{},apad {AS_AAC} -b:a 160k",
+            sound.track,
+            copied(sound.channels, part.sounding)
         )));
     }
     how.extend(words(&format!(
@@ -436,12 +608,23 @@ fn stand_still(
 }
 
 /// Another look plays more or less of each movie: the copies made for the last one go.
-fn clear_others(part: &Part) {
-    let ours = format!("{}-part-", part.id());
+fn clear_others(part: &Part, wanted: &dyn Fn(&Path) -> bool) {
+    let ours = part.copies();
     for file in fs::read_dir(&part.cache).into_iter().flatten().flatten() {
         let name = file.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with(&ours) && name.ends_with(".mp4") {
+        let is_copy = name.ends_with(".mp4") || name.ends_with(".m4a");
+        if name.starts_with(&ours) && is_copy && !wanted(&file.path()) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
+/// Clears away what was made of a movie or a sound that isn't in the box any more.
+pub fn forget(cache: &Path, name: &str) {
+    let its = format!("{}-", name.split('.').next().unwrap_or(name));
+    for file in fs::read_dir(cache).into_iter().flatten().flatten() {
+        if file.file_name().to_string_lossy().starts_with(&its) {
             let _ = fs::remove_file(file.path());
         }
     }
@@ -455,6 +638,20 @@ pub struct Shown {
     pub name: String,
     from: u32,
     to: u32,
+    /// By so many dB it is to be louder.
+    #[serde(default)]
+    louder: f64,
+    /// "Sound off": its copy holds none.
+    #[serde(default)]
+    silent: bool,
+}
+
+/// A message or a song in the open box.
+#[derive(Debug, Deserialize)]
+pub struct Said {
+    pub name: String,
+    #[serde(default)]
+    louder: f64,
 }
 
 impl Shown {
@@ -474,15 +671,43 @@ pub struct ToPlay {
     name: String,
 }
 
+fn louder(db: f64) -> Sounding {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Between the two.
+    match (db * 10.0).round().clamp(0.0, MOST_LOUDER) as u32 {
+        0 => Sounding::AsItIs,
+        tenths => Sounding::Louder(tenths),
+    }
+}
+
 fn part(library: &Library, id: BoxId, shown: &Shown) -> Answer<Part> {
+    let sounding = if shown.silent {
+        Sounding::Silent
+    } else {
+        louder(shown.louder)
+    };
+    let (from, to) = (shown.from, shown.to);
+    part_of(library, id, &shown.name, What::Movie { from, to }, sounding)
+}
+
+fn all_of(library: &Library, id: BoxId, said: &Said) -> Answer<Part> {
+    part_of(library, id, &said.name, What::Sound, louder(said.louder))
+}
+
+fn part_of(
+    library: &Library,
+    id: BoxId,
+    name: &str,
+    what: What,
+    sounding: Sounding,
+) -> Answer<Part> {
     // Asked for first, as it trusts no name.
-    let original = library.original(id, &shown.name)?;
+    let original = library.original(id, name)?;
     let (_, cache) = library.where_kept(id)?;
     Ok(Part {
         original,
         cache,
-        from: shown.from,
-        to: shown.to,
+        what,
+        sounding,
     })
 }
 
@@ -495,9 +720,35 @@ pub async fn movie_to_play(
     anyway: bool,
     app: AppHandle,
 ) -> Answer<Option<ToPlay>> {
+    to_play(id, anyway, app, move |library, id| {
+        part(library, id, &shown)
+    })
+    .await
+}
+
+/// The same for a message, or a song of their own.
+#[tauri::command]
+pub async fn sound_to_play(
+    id: String,
+    shown: Said,
+    anyway: bool,
+    app: AppHandle,
+) -> Answer<Option<ToPlay>> {
+    to_play(id, anyway, app, move |library, id| {
+        all_of(library, id, &shown)
+    })
+    .await
+}
+
+async fn to_play(
+    id: String,
+    anyway: bool,
+    app: AppHandle,
+    part: impl FnOnce(&Library, BoxId) -> Answer<Part> + Send + 'static,
+) -> Answer<Option<ToPlay>> {
     let asked = crate::adding::aside(move || -> Answer<(Part, Asked)> {
         let library = app.state::<Boxes>().library();
-        let part = part(&library, BoxId::parse(&id)?, &shown)?;
+        let part = part(&library, BoxId::parse(&id)?)?;
         let asked = match &app.state::<Movies>().line {
             Some(line) => line.ask(part.clone(), anyway),
             None if anyway => Asked::Now(Plays::Nothing),
@@ -508,7 +759,10 @@ pub async fn movie_to_play(
     let (part, asked) = asked.await??;
     let plays = match asked {
         Asked::Now(plays) => plays,
-        Asked::Later(mut hear) => hear.recv().await.unwrap_or(Plays::Nothing),
+        Asked::Later(mut hear) => hear.recv().await.ok_or_else(|| Why {
+            kind: "stopped",
+            more: "nobody shows it any more".into(),
+        })?,
     };
     let (kind, file) = match plays {
         Plays::Original => ("original", part.original),
@@ -565,7 +819,12 @@ mod tests {
             part.id().starts_with("phone").then_some(Plays::Original)
         }
 
-        fn make(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
+        fn make(
+            &self,
+            part: &Part,
+            _: &dyn Fn(&Path) -> bool,
+            stopped: &dyn Fn() -> bool,
+        ) -> Option<Plays> {
             let name = part.id();
             self.0.begun.lock().unwrap().push(name.clone());
             while !self.0.let_go.lock().unwrap().contains(&name) {
@@ -602,8 +861,11 @@ mod tests {
         Part {
             original: Path::new(r"C:\boxes").join(name),
             cache: PathBuf::from(r"C:\cache"),
-            from: 1000,
-            to: 9000,
+            what: What::Movie {
+                from: 1000,
+                to: 9000,
+            },
+            sounding: Sounding::AsItIs,
         }
     }
 
@@ -703,6 +965,55 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_nobody_shows_any_more_is_let_go_of() {
+        let scene = |from: u32| {
+            let what = What::Movie {
+                from,
+                to: from + 8000,
+            };
+            Part {
+                what,
+                ..part("Emma/1.avi")
+            }
+        };
+        let (line, maker) = line(&[]);
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        maker.has_begun(&["1"]);
+        let waits = line.ask(scene(0), false);
+        // Another scene was chosen. What is made of the other movie goes on in its turn.
+        line.soon(vec![scene(1000), part("Emma/2.avi")]);
+        assert_eq!(hear(waits), None);
+        maker.has_begun(&["1", "1"]);
+        // Changed back at once, perhaps before the first was even stopped: it is made after all.
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        line.soon(vec![scene(1000), part("Emma/2.avi")]);
+        line.soon(vec![scene(0), part("Emma/2.avi")]);
+        let again = line.ask(scene(0), false);
+        thread::sleep(Duration::from_millis(30));
+        maker.finish("1");
+        assert_eq!(hear(again), Some(Plays::Copy));
+        maker.finish("2");
+    }
+
+    #[test]
+    fn what_was_made_of_a_message_goes_with_it() {
+        let cache = tempfile::tempdir().unwrap();
+        let there = [
+            "a12-sound-0.m4a",
+            "a12-sound-95.m4a",
+            "a12-plays",
+            "a123-sound-0.m4a",
+        ];
+        for name in there {
+            fs::write(cache.path().join(name), "").unwrap();
+        }
+        forget(cache.path(), "a12.wav");
+        let left = fs::read_dir(cache.path()).unwrap();
+        let left: Vec<_> = left.map(|f| f.unwrap().file_name()).collect();
+        assert_eq!(left, ["a123-sound-0.m4a"]);
+    }
+
+    #[test]
     fn a_drive_that_doesnt_answer_holds_no_box_back() {
         let (line, maker) = line(&["Emma/asleep.avi"]);
         maker.has_begun(&["asleep"]);
@@ -747,8 +1058,11 @@ mod tests {
             let part = Part {
                 original: temp.path().join(name),
                 cache,
-                from: 1000,
-                to: 3000,
+                what: What::Movie {
+                    from: 1000,
+                    to: 3000,
+                },
+                sounding: Sounding::AsItIs,
             };
             let kind = if Path::new(name).extension() == Some("mpg".as_ref()) {
                 "-c:v mpeg2video -c:a mp2 -f vob"

@@ -94,6 +94,21 @@ export function toSort(p: Placement, vp: Size): Pose {
   return { x: p.x, y: p.y - down / zoom, zoom, rotationDeg: p.rotationDeg };
 }
 
+/** What a strip takes at the bottom of the window, with the words under it. */
+const STRIP = 236;
+
+/** A home movie held up while its scene is chosen, over its strip. */
+export function overStrip(p: Placement, vp: Size): Pose {
+  const top = topOf(vp);
+  const high = Math.max(vp.height - top - STRIP, vp.height * 0.3);
+  const zoom = Math.min(
+    (high * 0.97) / (p.base.height * p.scale),
+    (vp.width * 0.8) / (p.base.width * p.scale),
+  );
+  const down = top + high / 2 - vp.height / 2;
+  return { x: p.x, y: p.y - down / zoom, zoom, rotationDeg: p.rotationDeg };
+}
+
 export function samePose(a: Pose, b: Pose): boolean {
   return (
     Math.abs(a.zoom / b.zoom - 1) < 0.02 &&

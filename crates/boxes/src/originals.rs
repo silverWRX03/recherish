@@ -79,6 +79,13 @@ impl Incoming {
         })
     }
 
+    /// Where [`finish`](Self::finish) will put it.
+    pub(crate) fn place(&self, extension: &str) -> PathBuf {
+        let content_hash = hex(&self.hash.clone().finalize());
+        self.folder
+            .join(name_for(&content_hash, &extension.to_ascii_lowercase()))
+    }
+
     /// Puts the file in the box under the name its contents give it. `extension` is the original's
     /// own, without the dot.
     pub fn finish(mut self, extension: &str) -> Result<Original> {

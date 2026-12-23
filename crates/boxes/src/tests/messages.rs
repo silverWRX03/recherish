@@ -4,8 +4,9 @@ use std::cell::RefCell;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
 use time::Duration;
@@ -173,7 +174,8 @@ fn a_box_can_be_thrown_away_once_the_voice_is_let_go() {
 /// What a power cut can leave: the WAV says what is good, and more or less of it is there.
 #[test]
 fn a_wav_that_was_broken_off_is_believed() {
-    let cases: [(&str, fn(&mut Vec<u8>), Option<Vec<u8>>); 6] = [
+    type Break = fn(&mut Vec<u8>);
+    let cases: [(&str, Break, Option<Vec<u8>>); 6] = [
         ("as it was", |_| {}, Some(spoken(0..4))),
         (
             "more behind it, never said to be good",
@@ -305,6 +307,69 @@ fn what_was_replaced_goes_into_the_bin_when_the_box_is_closed() {
     left.sort();
     assert_eq!(originals(&room), left);
     assert!(library.close(emma, &bin).unwrap().is_empty());
+}
+
+/// Windows asks whether it may, and nobody answers for a while.
+struct SlowBin {
+    bin: ABin,
+    asks: Sender<()>,
+    answer: Mutex<Receiver<()>>,
+}
+
+impl Bin for SlowBin {
+    fn take(&self, file: &Path) -> io::Result<()> {
+        self.asks.send(()).unwrap();
+        self.answer.lock().unwrap().recv().unwrap();
+        self.bin.take(file)
+    }
+}
+
+#[test]
+fn while_windows_asks_only_the_very_same_sound_waits() {
+    let room = a_room();
+    let (library, emma) = (&room.library, id(EMMA));
+    let first = say(library, 0..2);
+    library.save(emma, &with_voice(&first), NOW).unwrap();
+    let second = say(library, 2..4);
+    library.save(emma, &with_voice(&second), NOW).unwrap();
+
+    let (asks, asked) = channel();
+    let (answers, answer) = channel();
+    let slow = SlowBin {
+        bin: ABin(room.dir.path().join("bin")),
+        asks,
+        answer: Mutex::new(answer),
+    };
+    let (did, done) = channel();
+    let long = std::time::Duration::from_secs(20);
+    std::thread::scope(|all| {
+        let closing = all.spawn(|| library.close(emma, &slow).unwrap());
+        asked.recv_timeout(long).unwrap();
+
+        // Somebody says something else, and the box is opened again.
+        let other = did.clone();
+        all.spawn(move || {
+            let third = say(library, 4..6);
+            assert_eq!(library.messages_found(emma).unwrap().len(), 1);
+            other.send(third).unwrap();
+        });
+        let third = done.recv_timeout(long);
+
+        // The one that is just going is brought in again.
+        let same = did.clone();
+        all.spawn(move || same.send(say(library, 0..2)).unwrap());
+        let too_soon = done.recv_timeout(std::time::Duration::from_millis(500));
+
+        // Nothing is asserted before the answer is there, or a failure would wait for it for good.
+        answers.send(()).unwrap();
+        let again = done.recv_timeout(long).unwrap();
+        assert_eq!(closing.join().unwrap(), std::slice::from_ref(&first));
+        assert!(third.is_ok(), "saying something else waited for the bin");
+        assert!(too_soon.is_err());
+        assert_eq!(again, first);
+    });
+    assert!(originals(&room).contains(&first));
+    assert_eq!(names_in(&slow.bin.0), [first]);
 }
 
 #[test]

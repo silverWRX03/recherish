@@ -7,9 +7,10 @@ import type { MoviePart } from '@recherish/engine';
 import type { Asset } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 
-/** A home movie in the box, by its file's name, and the part of it that plays. */
+/** A home movie in the box, by its file's name, and the part of it that plays; its copy as `SoundOf`. */
 export interface PartOfMovie extends MoviePart {
   name: string;
+  louder?: number;
 }
 
 /** A message, or a song of the family's own, by its file's name; its copy is `louder` by so many dB. */
@@ -21,6 +22,13 @@ export interface SoundOf {
 /** A file to play for a home movie, and how far into the movie it goes. */
 export interface MovieCopy extends MovieFile {
   endSec: number;
+}
+
+/** Pictures of a movie, in this order: small ones for its strip, or sharp ones for its print. */
+export interface StillsWanted {
+  /** In seconds. */
+  moments: readonly number[];
+  sharp: boolean;
 }
 
 /** Somebody is speaking, and what they say is kept in the box as they say it. */
@@ -80,6 +88,21 @@ export interface Keeper {
   /** The movies that will be needed, in order, so that they can be made ready. */
   moviesSoon(id: string, parts: PartOfMovie[]): void;
   /**
+   * Has these pictures of a movie made, and tells of each when it is there. It is over after the last
+   * one. Others asked for later, small or sharp, take the place of these.
+   */
+  strip(
+    id: string,
+    name: string,
+    wanted: StillsWanted,
+    tell: (sec: number, src: string) => void,
+    stop: AbortSignal,
+  ): Promise<void>;
+  /** The still of a movie's scene that begins at this moment, for its print. Null when there is none. */
+  sceneStill(id: string, name: string, sec: number): Promise<string | null>;
+  /** The movie was put down: whatever is still being made of it is let go of. */
+  leaveStrip(): void;
+  /**
    * The address of a message or a song of their own, to play, or of a copy if the window can't play the file.
    * Null when it can't be had. `anyway`: what was given before didn't play after all.
    */
@@ -111,6 +134,8 @@ export type Trouble =
   | 'not recycled'
   | 'already here'
   | 'gone'
+  /** It is let go of, as nothing shows it any more. */
+  | 'stopped'
   | 'failed';
 
 export class KeepError extends Error {
