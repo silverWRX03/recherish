@@ -341,6 +341,20 @@ fn it_stops_when_it_is_asked_to() {
     ));
 }
 
+#[test]
+fn a_busy_pc_costs_no_movie() {
+    let Some(ffmpeg) = ours() else { return };
+    let patience = Duration::from_secs(3);
+    let work = |how: &str| ffmpeg.run(words(how), patience, &|| false);
+    // It takes its time and does next to nothing, as when everything else on the PC comes first.
+    let waits = "-re -f lavfi -i testsrc2=size=64x64:duration=5 -f null -";
+    let done = work(waits);
+    assert!(done.is_ok(), "{done:?}");
+    // This one is hard at work, and would be for ever.
+    let endless = "-f lavfi -i testsrc2=size=640x480 -f null -";
+    assert!(matches!(work(endless), Err(Failed::TooLong)));
+}
+
 /// Set for the program that the test below starts and then ends.
 const PRETEND: &str = "RECHERISH_TEST_ENDLESS";
 
