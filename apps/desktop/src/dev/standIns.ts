@@ -4,7 +4,8 @@
  * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
  * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
  * `&name=Jackson` another made-up name. `&life=work` is a working life, `&life=baby` a first year, and so
- * on (`standInLives.ts`).
+ * on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
+ * `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
  *
  * They follow a made-up child, Emma, from before she was born to 18 (`scenes.ts`): she grows taller
  * from photo to photo, birthdays have a cake with the right number of candles, and a few backs carry
@@ -110,6 +111,20 @@ function writeSampleNotes() {
       }
     }
   });
+  // Which of the old scans came together, for sorting them.
+  const bundles = new URLSearchParams(location.search).get('bundles');
+  if (bundles) {
+    const came = bundles.split(',').flatMap((n, i) => Array<number>(Number(n)).fill(i + 1));
+    commit('Which came together', (draft) => {
+      const scans = draft.assets.filter((a) => a.originalName?.startsWith('scan_'));
+      scans.sort((a, b) => (a.originalName ?? '').localeCompare(b.originalName ?? ''));
+      scans.forEach((a, i) => {
+        const bundle = came[i];
+        if (bundle) a.bundle = bundle;
+        else delete a.bundle;
+      });
+    });
+  }
   // The notes are in the story now: rebuild stops so each one gets its moment.
   const p = useApp.getState().project;
   if (p) useApp.getState().commit('Arrange the story', () => arrangeStory(p));
@@ -222,8 +237,9 @@ export async function makeStandIns(n: number): Promise<File[]> {
     files.push(new File([blob], `${stamp(s.date)}.jpg`, { type: 'image/jpeg', lastModified: 0 }));
   }
   // A few photos nobody dated: old scans.
-  for (let i = 0; i < Math.min(6, n); i++) {
-    const age = 2 + i;
+  const asked = Number(new URLSearchParams(location.search).get('undated'));
+  for (let i = 0; i < (asked > 0 ? Math.min(asked, 500) : Math.min(6, n)); i++) {
+    const age = 2 + (i % 16);
     const scene = choose({ date: new Date(2010, 0, 1), age, kind: 'home' });
     const blob = await drawPhoto(scene, { age, year: 2010 }, 9000 + i, false);
     files.push(

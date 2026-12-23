@@ -159,7 +159,7 @@ test('the buttons never cover the words under a photo', async ({ page }) => {
 
 test('the photos with no date wait outside the story', async ({ page }) => {
   await openStandInBox(page, 40);
-  await expect(page.getByText('Not sure when')).toBeVisible();
+  await expect(page.locator('.print--note').getByText('Not sure when')).toBeVisible();
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await seek(page, 0);
   await expect(page.locator('.watch').getByText('Not sure when')).toHaveCount(0);

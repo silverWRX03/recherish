@@ -378,6 +378,7 @@ test('the lid is written again: the name put right, the chapters sorted, every n
     'Growing up',
     'The teenage years',
     'Starting out',
+    'Not sure when',
   ]);
   await expect.poll(async () => (await saved(page)).meta.subjects).toEqual(['Emmy', 'Jo']);
   const after = await saved(page);
@@ -453,6 +454,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
     'School days',
     'Ten to thirteen',
     'The teenage years',
+    'Not sure when',
   ]);
   await expect.poll(async () => (await meta()).until).toBe('2026-06-20');
 
@@ -462,7 +464,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
   await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
   await done();
   await expect(pills.nth(2)).toHaveText('The early years');
-  await expect(pills.last()).toHaveText('These last years');
+  await expect(pills.nth(5)).toHaveText('These last years');
 });
 
 test('another occasion brings its own look, unless one was chosen by hand', async ({ page }) => {

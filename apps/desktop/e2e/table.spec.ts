@@ -106,6 +106,8 @@ test('a date written on the back takes the photo to its place', async ({ page })
   const pickUp = async () => {
     const at = await visiblePoint(page, print);
     await page.mouse.click(at.x, at.y);
+    // One that waits to be sorted is looked at first.
+    await page.locator('.print-tools').getByRole('button', { name: 'Turn over' }).click();
     await expect(print).toHaveClass(/print--turned/);
   };
   const undo = page.getByRole('button', { name: 'Undo' });
@@ -116,7 +118,7 @@ test('a date written on the back takes the photo to its place', async ({ page })
   const line = print.getByRole('textbox', { name: 'When was this?' });
   await expect(line).toHaveAttribute('placeholder', 'When was this?');
   await line.fill('ask Aunt May');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await expect(print).not.toHaveClass(/print--turned/);
   await settle(page);
   expect(await pileOf()).toBe('g-unsure');

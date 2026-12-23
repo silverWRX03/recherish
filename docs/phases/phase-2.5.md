@@ -177,6 +177,21 @@ A scan whose date is only the day it was scanned counts as undated (left open in
   bundle with a slip of paper on it. Drag the slip and they all go. One Undo brings them all back.
 - **A pile's card moves its whole pile** when dropped on another pile, on a pill or on "Left out".
 
+*Built 2026-12-22.*
+- The next print is in the hand about half a second after a part is pressed. A second press may come sooner: each
+  print goes where its own press said.
+- An undated print comes to the hand picture side up, to be looked at. "Turn over" gives its back, with the line
+  "When was this?" ready to write on. Enter sends the print to that date's place and the next one comes; words with
+  no date in them stay on its back, and it waits for later.
+- If a part is pressed after a date was written, the part counts. What a person said last wins.
+- A print that was put off with "Later" comes round again once the others have been seen. Undo brings its print
+  back to the hand.
+- For whoever finds them there are keys: 1 to 9 for the parts, the arrows for the next and the one before, Delete to
+  leave a photo out.
+- The pile is now laid in rows, with nothing on anything else. In a box made before, it is laid out that way when
+  photos are next added.
+- Moving a whole pile, or a bundle, needs the mouse. One print at a time can be done from the keyboard.
+
 ### 2.5g "When was this?" on the back
 
 *You'd see:* turn a photo over, write "summer 1994", and it finds its place.
