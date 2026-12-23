@@ -353,6 +353,18 @@ fn a_busy_pc_costs_no_movie() {
     // This one is hard at work, and would be for ever.
     let endless = "-f lavfi -i testsrc2=size=640x480 -f null -";
     assert!(matches!(work(endless), Err(Failed::TooLong)));
+
+    // Every core has something else to do for far longer than it may work: it is waited for all the same.
+    let begun = Instant::now();
+    let busy = Duration::from_secs(8);
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, usize::from) {
+            s.spawn(|| while begun.elapsed() < busy {});
+        }
+        let short = "-f lavfi -i testsrc2=size=64x64:duration=1 -f null -";
+        let done = ffmpeg.run(words(short), Duration::from_secs(1), &|| false);
+        assert!(done.is_ok(), "{done:?}");
+    });
 }
 
 /// Set for the program that the test below starts and then ends.

@@ -5,11 +5,14 @@
 mod common;
 
 use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use common::*;
 use image::{ImageFormat, RgbImage};
@@ -141,6 +144,204 @@ fn a_file_another_program_holds_is_turned_away_alone() {
     let result = adding(&places(&temp), &HashSet::new()).add(&found, &Stop::default(), &quiet);
     assert_eq!((result.assets.len(), result.not_yet), (2, 1));
     assert_eq!(result.turned_away[0].why, Why::Unreadable);
+}
+
+/// What a virus checker does with a file that was just written.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Does {
+    Nothing,
+    LetsGoAfter(u64),
+    NeverLetsGo,
+    TakesItAway,
+}
+
+/// A disk with one on it. Others may read a file it holds, but nobody can rename it.
+struct Checked<F> {
+    /// Told which file it is, counting the originals and the small copies each by themselves.
+    does: F,
+    originals: AtomicUsize,
+    small: AtomicUsize,
+    held: Mutex<Vec<File>>,
+}
+
+impl<F: Fn(bool, usize) -> Does + Sync> Checked<F> {
+    fn by(does: F) -> Self {
+        Self {
+            does,
+            originals: AtomicUsize::new(0),
+            small: AtomicUsize::new(0),
+            held: Mutex::default(),
+        }
+    }
+}
+
+struct CheckedFile<'a, F> {
+    disk: &'a Checked<F>,
+    path: PathBuf,
+    file: File,
+}
+
+impl<F: Fn(bool, usize) -> Does + Sync> Disk for Checked<F> {
+    fn room(&self, _: &Path) -> io::Result<DriveRoom> {
+        unreachable!("not asked while adding")
+    }
+
+    fn create(&self, path: &Path) -> io::Result<Box<dyn NewFile + '_>> {
+        Ok(Box::new(CheckedFile {
+            disk: self,
+            path: path.to_path_buf(),
+            file: File::create_new(path)?,
+        }))
+    }
+}
+
+impl<F: Sync> io::Write for CheckedFile<'_, F> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.file.write(bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<F: Fn(bool, usize) -> Does + Sync> NewFile for CheckedFile<'_, F> {
+    fn finish(self: Box<Self>, original: bool) -> io::Result<()> {
+        let Self { disk, path, file } = *self;
+        drop(file);
+        let count = if original {
+            &disk.originals
+        } else {
+            &disk.small
+        };
+        let does = (disk.does)(original, count.fetch_add(1, Relaxed));
+        let open = || File::options().read(true).share_mode(3).open(&path);
+        match does {
+            Does::Nothing => {}
+            Does::LetsGoAfter(thousandths) => {
+                let held = open()?;
+                thread::spawn(move || {
+                    thread::sleep(Duration::from_millis(thousandths));
+                    drop(held);
+                });
+            }
+            Does::NeverLetsGo => {
+                let mut all = disk.held.lock().unwrap_or_else(PoisonError::into_inner);
+                all.push(open()?);
+            }
+            Does::TakesItAway => fs::remove_file(&path)?,
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn every_photo_goes_in_past_a_slow_virus_checker() {
+    let temp = temp();
+    let found = folder_of(6, &temp.path().join("in"));
+    let (places, known) = (places(&temp), HashSet::new());
+    let disk = Checked::by(|original, _| Does::LetsGoAfter(if original { 1500 } else { 40 }));
+    let adding = Adding {
+        disk: &disk,
+        ..adding(&places, &known)
+    };
+    let result = adding.add(&found, &Stop::default(), &quiet);
+    assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 6));
+    assert_whole(&places, &result.assets, 0);
+}
+
+#[test]
+fn a_photo_that_is_never_let_go_of_is_left_out_alone() {
+    // An original, and one of the small copies of the photo after it.
+    for (kind, which) in [(true, 1), (false, 4)] {
+        for what in [Does::NeverLetsGo, Does::TakesItAway] {
+            let temp = temp();
+            let found = folder_of(8, &temp.path().join("in"));
+            let (places, known) = (places(&temp), HashSet::new());
+            let disk = Checked::by(|original, n| {
+                if (original, n) == (kind, which) {
+                    what
+                } else {
+                    Does::Nothing
+                }
+            });
+            let adding = Adding {
+                disk: &disk,
+                threads: 2,
+                patience: Duration::from_millis(200),
+                ..adding(&places, &known)
+            };
+            let done = AtomicUsize::new(0);
+            let tell = |p: Progress| {
+                done.fetch_max(p.done, Relaxed);
+            };
+            let result = adding.add(&found, &Stop::default(), &tell);
+            let case = format!("{kind} {which} {what:?}");
+            assert_eq!(result.ended, Ended::Finished, "{case}");
+            assert_eq!((result.assets.len(), result.not_yet), (7, 1), "{case}");
+            assert_eq!(result.turned_away[0].why, Why::Unreadable, "{case}");
+            assert_eq!(done.into_inner(), 8, "{case}");
+            // Those after it went in.
+            let last = result.assets.last().unwrap();
+            assert_eq!(last.original_name, "007.jpg", "{case}");
+
+            // What was held is there until Recherish starts again, under no photo's name.
+            let left = |folder| {
+                let mut all = names_in(folder);
+                all.retain(|name| name.starts_with(".adding-"));
+                all.len()
+            };
+            let left = left(&places.originals) + left(&places.cache);
+            assert_eq!(left, usize::from(what == Does::NeverLetsGo), "{case}");
+            let there = names_in(&places.originals).len();
+            assert_eq!(there, 7 + usize::from(left == 1 && kind), "{case}");
+        }
+    }
+}
+
+#[test]
+fn where_nothing_can_be_renamed_it_ends_and_blames_no_photo() {
+    let temp = temp();
+    let found = folder_of(30, &temp.path().join("in"));
+    let (places, known) = (places(&temp), HashSet::new());
+    let disk = Checked::by(|_, _| Does::NeverLetsGo);
+    let adding = Adding {
+        disk: &disk,
+        patience: Duration::from_millis(200),
+        ..adding(&places, &known)
+    };
+    let result = adding.add(&found, &Stop::default(), &quiet);
+    assert_eq!((result.ended, result.assets.len()), (Ended::CantWrite, 0));
+    assert_eq!((result.not_yet, result.turned_away.len()), (0, 0));
+}
+
+#[test]
+fn stop_is_heard_while_a_file_is_waited_for() {
+    let temp = temp();
+    let found = folder_of(4, &temp.path().join("in"));
+    let (places, known) = (places(&temp), HashSet::new());
+    let disk = Checked::by(|original, _| {
+        if original {
+            Does::NeverLetsGo
+        } else {
+            Does::Nothing
+        }
+    });
+    let adding = Adding {
+        disk: &disk,
+        patience: Duration::from_secs(600),
+        ..adding(&places, &known)
+    };
+    let (stop, begun) = (Stop::default(), Instant::now());
+    let result = thread::scope(|s| {
+        s.spawn(|| {
+            thread::sleep(Duration::from_millis(500));
+            stop.stop();
+        });
+        adding.add(&found, &stop, &quiet)
+    });
+    assert!(begun.elapsed() < Duration::from_secs(60));
+    assert_eq!((result.ended, result.assets.len()), (Ended::Stopped, 0));
+    assert_eq!((result.not_yet, result.turned_away.len()), (0, 0));
 }
 
 struct Panics;

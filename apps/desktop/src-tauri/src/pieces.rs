@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use boxes::{A_MINUTE, patiently, patiently_for};
+use boxes::{A_MINUTE, patiently, patiently_for, safely_there};
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
 
@@ -143,7 +143,7 @@ impl Work {
 
     /// The video that was begun here, if there is one.
     pub fn asked(&self) -> Option<Asked> {
-        let text = fs::read(self.folder.join(ASKED)).ok()?;
+        let text = patiently(|| fs::read(self.folder.join(ASKED))).ok()?;
         serde_json::from_slice(&text).ok()
     }
 
@@ -178,7 +178,7 @@ impl Work {
 
     fn write(&self, asked: &Asked) -> io::Result<()> {
         let new = self.folder.join("asked.json.new");
-        let mut file = File::create(&new)?;
+        let mut file = patiently(|| File::create(&new))?;
         file.write_all(&serde_json::to_vec(asked).map_err(io::Error::other)?)?;
         file.sync_all()?;
         drop(file);
@@ -220,6 +220,14 @@ impl Work {
         self.folder.join("video.mp4")
     }
 
+    /// Lets go of a file that isn't needed any more, for its room. One that is held goes with the rest at the end: it
+    /// must never cost a video that took an hour.
+    pub fn done_with(&self, file: &Path) {
+        if let Err(why) = remove(file) {
+            eprintln!("{} stays for now: {why}", file.display());
+        }
+    }
+
     /// A file only needed while the pieces are joined, begun anew each time.
     pub fn fresh(&self, name: &str) -> io::Result<PathBuf> {
         let path = self.folder.join(name);
@@ -247,7 +255,7 @@ impl Work {
         }
         made?;
         if half.is_file() {
-            File::options().write(true).open(&half)?.sync_all()?;
+            safely_there(&half, &|| stop.asked())?;
         }
         let named = patiently_for(A_MINUTE, &|| stop.asked(), || fs::rename(&half, to));
         Ok(named?)
@@ -265,7 +273,7 @@ impl Work {
         let mut asked = self.asked().ok_or(io::ErrorKind::NotFound)?;
         let to = free_name(&asked.place, name)?;
         let half = half_of(&to);
-        let mut from = File::open(self.joined())?;
+        let mut from = patiently(|| File::open(self.joined()))?;
         // Never over something of theirs, should there be one of that name.
         let mut copy = File::create_new(&half)?;
         asked.half = Some(half.clone());
@@ -547,6 +555,33 @@ mod tests {
         made.unwrap();
         assert_eq!(fs::read(&piece).unwrap(), b"a minute");
         assert_eq!(names(&pc.work.folder), ["asked.json", "piece-000.ts"]);
+    }
+
+    #[test]
+    fn a_piece_somebody_reads_already_is_whole_when_they_are_done() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        let piece = pc.work.piece(0);
+        let made = pc.work.whole(&piece, &Stop::default(), |half| {
+            fs::write(half, "a minute")?;
+            // Others may read it, but not write to it.
+            let held = File::options().read(true).share_mode(1).open(half)?;
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1500));
+                drop(held);
+            });
+            Ok::<_, io::Error>(())
+        });
+        made.unwrap();
+        assert_eq!(names(&pc.work.folder), ["asked.json", "piece-000.ts"]);
+        // What isn't needed any more may stay for now, and costs nothing.
+        let held = File::options().read(true).share_mode(1).open(&piece);
+        pc.work.done_with(&piece);
+        assert!(piece.exists());
+        drop(held);
+        pc.work.done_with(&piece);
+        assert!(!piece.exists());
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use std::fs;
 use std::io::Write;
 
-use crate::testing::{EMMA, LIAM, NOW, Room, a_box, id, junction, names_in};
+use crate::testing::{EMMA, LIAM, NOW, Room, a_box, hold, id, junction, names_in};
 use crate::{BoxId, Error};
 
 // SHA-256 of "a photo", worked out elsewhere.
@@ -167,6 +167,21 @@ fn a_box_with_a_link_for_a_folder_reads_and_writes_nothing_through_it() {
     assert!(matches!(put, Err(Error::Link)));
     library.sweep();
     assert_eq!(names_in(&private), ["a1.jpg"]);
+}
+
+#[test]
+fn a_small_copy_somebody_reads_is_put_down_when_they_are_done() {
+    let room = a_room();
+    let (library, emma) = (&room.library, id(EMMA));
+    let put = |bytes: &[u8]| library.put_small_copy(emma, "a1-160.jpg", bytes);
+    put(b"small").unwrap();
+    let path = room.cache().join(EMMA).join("a1-160.jpg");
+    // Longer than a moment.
+    let reads = hold(&path, true, 1500);
+    put(b"smaller").unwrap();
+    assert_eq!(fs::read(path).unwrap(), b"smaller");
+    assert_eq!(names_in(&room.cache().join(EMMA)), ["a1-160.jpg"]);
+    reads.join().unwrap();
 }
 
 #[test]

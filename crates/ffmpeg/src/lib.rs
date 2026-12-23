@@ -27,7 +27,12 @@ pub use run::{Failed, Pressing};
 #[derive(Clone, Debug)]
 pub struct Ffmpeg {
     folder: PathBuf,
+    /// Whose turn it is while it makes copies.
+    turn: Turn,
 }
+
+/// A copy of no more than so many seconds is soon made.
+const SOON_MADE: f64 = 30.0;
 
 /// Longer than any still or record takes, even from a slow stick.
 const SHORT_WORK: Duration = Duration::from_secs(60);
@@ -45,11 +50,26 @@ impl Ffmpeg {
         let there = |name| folder.join(name).is_file();
         (there("ffmpeg.exe") && there("ffprobe.exe")).then(|| Self {
             folder: folder.to_owned(),
+            turn: Turn::After,
         })
     }
 
+    /// The same helper for somebody who has just pressed a button and waits for a copy of so many seconds. A
+    /// short one doesn't let everything else on the PC go first: on a busy one it might get no turn for minutes.
+    pub fn waited_for(&self, seconds: f64) -> Self {
+        let turn = if seconds <= SOON_MADE {
+            Turn::Now
+        } else {
+            Turn::After
+        };
+        Self {
+            folder: self.folder.clone(),
+            turn,
+        }
+    }
+
     /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second. Everything
-    /// else on the PC goes first.
+    /// else on the PC goes first, unless it is [`waited_for`](Self::waited_for).
     pub fn run(
         &self,
         how: impl IntoIterator<Item = OsString>,
@@ -59,7 +79,7 @@ impl Ffmpeg {
         run::run(
             &self.folder.join("ffmpeg.exe"),
             quietly(how),
-            Turn::After,
+            self.turn,
             patience,
             stopped,
         )
@@ -319,12 +339,13 @@ impl Ffmpeg {
         ));
         how.push(file(to));
         // Straight to the part, it takes seconds, however long the movie is.
-        let patience = if part.is_some() && !movie.restarts {
-            SHORT_WORK * 5
+        let (turn, patience) = if part.is_some() && !movie.restarts {
+            (self.turn, SHORT_WORK * 5)
         } else {
-            long_work(&movie.record)
+            (Turn::After, long_work(&movie.record))
         };
-        self.run(how, patience, stopped).map(drop)
+        let program = self.folder.join("ffmpeg.exe");
+        run::run(&program, quietly(how), turn, patience, stopped).map(drop)
     }
 }
 

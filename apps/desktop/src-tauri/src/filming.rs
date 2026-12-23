@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use boxes::{BoxId, safe_name};
+use boxes::{BoxId, safe_name, safely_there};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{Pc, Stop};
 use serde::{Deserialize, Serialize};
@@ -428,8 +428,10 @@ impl Making<'_> {
             let to = half.join(to);
             film_room::check_exact(&self.work.folder, movie.pictures, &Pc)?;
             let how = pressing::exact(movie, &from, &to);
-            self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
-            fs::File::options().write(true).open(&to)?.sync_all()?;
+            let lasts = f64::from(movie.pictures) / f64::from(EACH_SECOND);
+            let ffmpeg = self.ffmpeg.waited_for(lasts);
+            ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
+            safely_there(&to, &|| self.stop.asked())?;
         }
         // Stopped, it filled in only as much as there was until then.
         if self.stop.asked() {
@@ -493,8 +495,9 @@ impl Making<'_> {
             )))
         })?;
         // It is all in there now, and the copy of it needs the room.
-        fs::remove_file(heard)?;
-        Ok(self.work.drop_from(0, count)?)
+        self.work.done_with(&heard);
+        (0..count).for_each(|n| self.work.done_with(&self.work.piece(n)));
+        Ok(())
     }
 
     /// Adds up everything that is heard, from the first picture to the last.
@@ -522,7 +525,7 @@ impl Making<'_> {
         let rounds = pressing::rounds(round, rest, bytes);
         let how = pressing::over_and_over(&shown, heard, round, rest, rounds, to);
         self.ffmpeg.run(how, HOUR_WORK, &stopped)?;
-        fs::remove_file(shown)?;
+        self.work.done_with(&shown);
         Ok(round * rounds - rest)
     }
 
