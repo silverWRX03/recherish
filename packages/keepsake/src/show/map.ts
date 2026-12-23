@@ -78,7 +78,8 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
   const at = alone(act) ? sheet : { ...sheet, y: sheet.y - whole.y };
 
   const unit = sheet.h / TALL;
-  const { image, q, closer } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land);
+  const share = alone(act) ? 1 : 0.55;
+  const { image, q, closer } = paintMap(sheet.w / unit, sheet.cols, sheet.rows, seed, land, share);
   const k = unit / q;
   const shadow = canvas(120, 120, (g) => {
     g.filter = 'blur(6px)';
@@ -158,6 +159,7 @@ function looks({ plan, keepsake }: Stage): { x: number; y: number; w: number; h:
     out.push({ x: p.x, y: p.y, w: (1920 / p.zoom) * grow, h: (1080 / p.zoom) * grow });
   };
   const { stops } = keepsake.project.camera;
+  if (!plan.sheet?.folded) add('k-open', 1.2);
   for (const c of keepsake.project.chapters) add(`k-${c.id}`, 1.16);
   for (const s of stops) if (s.target.kind === 'node' || s.id === plan.endStop) add(s.id, 1.7);
   return out;

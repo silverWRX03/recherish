@@ -79,7 +79,8 @@ interface Country {
 
 /**
  * `wide` by `TALL` units of map, in `cols` by `rows` panels. The country keeps its order at any
- * width: the sea on the left, a forest behind the coast, and mountains on the right.
+ * width: the sea on the left, a forest behind the coast, and mountains on the right. `share` of the
+ * pixels is enough where only a part of it is seen.
  */
 export function paintMap(
   wide: number,
@@ -87,8 +88,9 @@ export function paintMap(
   rows: number,
   seed: number,
   land: string,
+  share = 1,
 ): Painted {
-  const q = Math.min(0.55, Math.sqrt(MOST / (wide * TALL)));
+  const q = Math.min(0.55, Math.sqrt((MOST * share) / (wide * TALL)));
   const slow = bumps(rng(seed, 'map:shore'));
   const quick = bumps(rng(seed, 'map:coves'));
   // Made anew for every painting, so that each one has the same things in the same places.
