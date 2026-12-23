@@ -269,8 +269,20 @@ function trace(g: G, pts: readonly P[], width: number, color: string) {
   g.strokeStyle = color;
   g.lineWidth = width;
   g.beginPath();
-  for (const [x, y] of pts) g.lineTo(x, y);
+  bent(g, pts);
   g.stroke();
+}
+
+/** Through the middles between the points, round each point: no corner shows from close by. */
+function bent(g: G, pts: readonly P[], dx = 0) {
+  const [first, last] = [pts[0], pts[pts.length - 1]];
+  if (!first || !last) return;
+  g.lineTo(first[0] + dx, first[1]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i] as P, pts[i + 1] as P];
+    g.quadraticCurveTo(a[0] + dx, a[1], (a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2);
+  }
+  g.lineTo(last[0] + dx, last[1]);
 }
 
 function paintSea(g: G, { shore, r }: Country) {
@@ -280,7 +292,7 @@ function paintSea(g: G, { shore, r }: Country) {
     g.fillStyle = color;
     g.beginPath();
     g.moveTo(-200, -60);
-    for (const [x, y] of coast) g.lineTo(x + dx, y);
+    bent(g, coast, dx);
     g.lineTo(-200, TALL + 60);
     g.fill();
   };
@@ -373,7 +385,7 @@ function paintWater(g: G, { wide, shore, r }: Country, seed: number) {
         lerp(y0, y1, t) + (n(t * 11 + 40, 4) - 0.5) * 900 * off,
       ];
     };
-    const steps = Math.round(wide / 45);
+    const steps = Math.round(wide / 18);
     for (let k = 1; k <= steps; k++) {
       trace(g, [at((k - 1) / steps), at(k / steps)], lerp(5, 19, k / steps), '#7fb0b6');
     }
@@ -558,29 +570,50 @@ function paintWear(g: G, wide: number, cols: number, rows: number, r: Rng) {
     g.fillRect(i * w, 0, w, TALL);
   }
   const rub = (upright: boolean, at: number, length: number) => {
-    for (let d = 0; d < length; d += 9) {
-      const off = r.range(-4.5, 4.5) - 3;
-      const long = 5 + r.next() * 26;
-      const thick = 3 + r.next() * 6;
-      g.fillStyle = clear('#fcf8ea', 0.3 + r.next() * 0.6);
-      if (upright) g.fillRect(at + off, d, thick, long);
-      else g.fillRect(d, at + off, long, thick);
+    // The crease itself, a dark hair beside a light one, and more worn here than there.
+    for (const [off, thick, color] of [
+      [-3, 4, 'rgba(84,74,52,.2)'],
+      [2, 6, 'rgba(252,248,234,.62)'],
+    ] as const) {
+      g.fillStyle = color;
+      if (upright) g.fillRect(at + off - thick / 2, 0, thick, length);
+      else g.fillRect(0, at + off - thick / 2, length, thick);
+    }
+    const worn = bumps(r);
+    for (let d = 0; d < length; d += 5) {
+      const much = smoothstep(0.34, 0.7, worn(d / 260, 3));
+      if (r.next() > 0.25 + much * 0.7) continue;
+      const off = (r.next() + r.next() - 1) * (4 + much * 11);
+      const long = 4 + r.next() ** 2 * (12 + much * 26);
+      const thin = 1.2 + r.next() * (1.6 + much * 2.6);
+      g.fillStyle = clear('#fcf8ea', 0.35 + r.next() * 0.55);
+      g.beginPath();
+      g.ellipse(
+        upright ? at + off : d,
+        upright ? d : at + off,
+        upright ? thin : long,
+        upright ? long : thin,
+        r.range(-0.12, 0.12),
+        0,
+        TAU,
+      );
+      g.fill();
     }
   };
   for (let i = 1; i < cols; i++) rub(true, i * w, TALL);
   for (let j = 1; j < rows; j++) rub(false, j * h, wide);
   for (let i = 1; i < cols; i++) {
     for (let j = 1; j < rows; j++) {
-      for (let k = 0; k < 26; k++) {
-        const d = r.next() ** 1.6 * 74;
+      for (let k = 0; k < 90; k++) {
+        const d = r.next() ** 1.7 * 78;
         const a = r.next() * TAU;
-        g.fillStyle = clear('#fdf9ec', 0.9 - d / 110);
+        g.fillStyle = clear('#fdf9ec', 0.85 - d / 120);
         g.beginPath();
         g.ellipse(
           i * w + Math.cos(a) * d,
           j * h + Math.sin(a) * d,
-          5 + r.next() * 15,
-          4 + r.next() * 10,
+          2 + r.next() ** 2 * 13,
+          1.5 + r.next() ** 2 * 8,
           r.next() * 3,
           0,
           TAU,

@@ -141,8 +141,15 @@ export function daysOf(story: Project, nodes: readonly Node[]): string {
   return a === b ? `Day ${a}` : `Days ${a} to ${b}`;
 }
 
-/** The stamp beside a part's name. None when nobody knows even the year. */
-export function dateStamp(story: Project, nodes: readonly Node[]): StampWords | undefined {
+/**
+ * The stamp beside a part's name. None when nobody knows even the year. It never counts the days when the
+ * name does so already.
+ */
+export function dateStamp(
+  story: Project,
+  nodes: readonly Node[],
+  name = '',
+): StampWords | undefined {
   const part = span(knownIn(story, nodes));
   if (!part) return undefined;
   const { first, last } = part;
@@ -151,7 +158,8 @@ export function dateStamp(story: Project, nodes: readonly Node[]): StampWords | 
   const nothing = { top: '', foot: '', main: from, over: '', under: '' };
   if (exact(first) && daysFrom(first.from, last.to) <= PART_DAYS) {
     const trip = tripIn(story);
-    const nth = trip && trip.days > 1 ? daysFrom(trip.first, first.from) + 1 : 0;
+    const counts = trip && trip.days > 1 && !/\bdays?\b/i.test(name);
+    const nth = counts ? daysFrom(trip.first, first.from) + 1 : 0;
     return {
       ...nothing,
       top: nth ? `DAY ${numberWord(nth).toUpperCase()}` : monthOf(first.from).toUpperCase(),
@@ -315,7 +323,7 @@ export function sheetViews(sheet: SheetPlan, lean: Lean): { folded: Pose; open: 
 // ---- Where the stamps go -----------------------------------------------------------------------------
 
 /** A part's stamp, in world units: half its ring, and the room it needs with its waves. */
-export const STAMP = { r: 200, w: 760, h: 440 } as const;
+export const STAMP = { r: 145, w: 560, h: 320 } as const;
 
 /** The free place for the big stamp: large, low and to the right, as on a letter turned round. */
 export function placeForStamp(
@@ -369,7 +377,10 @@ export function ontoMap(
   const folded = acts.length === 1 && first.opening.kind === 'unfolds';
   // Room for the car that waits there, in the thickness it has at this size.
   const reach = first.runner.size * plan.scale ** 0.6 * 0.62;
-  const sheet = sheetFor(field, folded ? { ...start, reach } : undefined);
+  // The car stops at the end of the line, and still on the map.
+  const { x: endX } = plan.finish;
+  const within = { ...field, maxX: Math.max(field.maxX, endX + reach * 1.4) };
+  const sheet = sheetFor(within, folded ? { ...start, reach } : undefined);
   plan.sheet = sheet;
   const views = sheetViews(sheet, plan.lean);
   const see = (id: string, pose: Pose) => {
