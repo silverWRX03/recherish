@@ -219,7 +219,12 @@ impl Work {
         half.push(".part");
         let half = PathBuf::from(half);
         remove(&half)?;
-        make(&half)?;
+        let made = make(&half);
+        if made.is_err() {
+            // Perhaps it was what filled the disk.
+            let _ = remove(&half);
+        }
+        made?;
         if half.is_file() {
             File::options().write(true).open(&half)?.sync_all()?;
         }
@@ -237,7 +242,7 @@ impl Work {
     pub fn give(&self, name: &str, stop: &Stop, left: &dyn Fn(f64)) -> io::Result<Option<PathBuf>> {
         let mut asked = self.asked().ok_or(io::ErrorKind::NotFound)?;
         let to = free_name(&asked.place, name)?;
-        let half = to.with_extension("mp4.part");
+        let half = half_of(&to);
         let mut from = File::open(self.joined())?;
         // Never over something of theirs, should there be one of that name.
         let mut copy = File::create_new(&half)?;
@@ -306,6 +311,11 @@ fn still(all: u64, done: u64, spent: Duration) -> f64 {
     all.saturating_sub(done) as f64 * spent.as_secs_f64() / done.max(1) as f64
 }
 
+/// The name a video has while it is copied.
+fn half_of(video: &Path) -> PathBuf {
+    video.with_extension("mp4.part")
+}
+
 /// A file or a folder, if it is there.
 fn remove(what: &Path) -> io::Result<()> {
     if what.is_dir() {
@@ -317,13 +327,14 @@ fn remove(what: &Path) -> io::Result<()> {
     }
 }
 
-/// "Emma.mp4", or "Emma 2.mp4" when there is one already.
+/// "Emma.mp4", or "Emma 2.mp4" when there is one already, or half of one: that may still lie on a stick that was
+/// pulled out while it was written to, and nobody knows any more whose it is.
 fn free_name(place: &Path, name: &str) -> io::Result<PathBuf> {
     let more = (2..1000).map(|n| format!("{name} {n}.mp4"));
     std::iter::once(format!("{name}.mp4"))
         .chain(more)
         .map(|name| place.join(name))
-        .find(|path| !path.exists())
+        .find(|path| !path.exists() && !half_of(path).exists())
         .ok_or_else(|| io::ErrorKind::AlreadyExists.into())
 }
 
@@ -471,7 +482,9 @@ mod tests {
             Err(io::Error::other("the power went"))
         });
         assert!(cut_off.is_err() && !piece.exists());
-        // What is left of it is in nobody's way.
+        assert_eq!(names(&pc.work.folder), ["asked.json"]);
+        // A power cut leaves half of it, and that is in nobody's way.
+        fs::write(pc.work.folder.join("piece-000.ts.part"), "half a").unwrap();
         let made = pc.work.whole(&piece, |half| fs::write(half, "a minute"));
         made.unwrap();
         assert_eq!(fs::read(&piece).unwrap(), b"a minute");
@@ -492,6 +505,17 @@ mod tests {
         assert_eq!(to, pc.place.join("Emma 2.mp4"));
         assert_eq!(fs::read(to).unwrap(), b"her story");
         assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4"]);
+    }
+
+    #[test]
+    fn half_a_video_on_a_stick_that_was_pulled_out_is_in_nobodys_way() {
+        let pc = pc();
+        fs::write(pc.place.join("Emma.mp4.part"), "her st").unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::write(pc.work.joined(), "her story").unwrap();
+        let to = pc.work.give("Emma", &Stop::default(), &|_| ());
+        assert_eq!(to.unwrap(), Some(pc.place.join("Emma 2.mp4")));
+        assert_eq!(names(&pc.place), ["Emma 2.mp4", "Emma.mp4.part"]);
     }
 
     #[test]
