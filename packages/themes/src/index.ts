@@ -23,6 +23,8 @@ import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
+import balloon from '../../../themes/party/line.json' with { type: 'json' };
+import party from '../../../themes/party/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
@@ -53,6 +55,7 @@ export const THEMES: readonly Theme[] = [
   builtIn(familyTable),
   builtIn(celebration),
   builtIn(remembrance),
+  builtIn(party),
 ];
 
 /**
@@ -106,7 +109,10 @@ export const FAVORITES: readonly Favorite[] = [
  * A look's own line, for when nobody has said what they love: a sheet like any favorite's, kept beside
  * the look in its folder. A look without one lays the keepsake out by itself.
  */
-const LINES: Readonly<Record<string, Favorite>> = { celebration: builtInFavorite(streamer) };
+const LINES: Readonly<Record<string, Favorite>> = {
+  celebration: builtInFavorite(streamer),
+  party: builtInFavorite(balloon),
+};
 
 /** Sheets already dressed, so asking twice for the same one gives the very same one. */
 const wardrobe = new Map<string, Favorite>();

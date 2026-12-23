@@ -4,14 +4,14 @@ import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
-import type { Drawn, OpeningBuild, Stage } from './stage.ts';
+import { type Drawn, partOver, type Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
 export const WIDE = {
   block: 0.71,
   serif: 0.53,
   hand: 0.43,
-  round: 0.64,
+  round: 0.52,
   fine: 0.46,
 } as const;
 
@@ -33,15 +33,17 @@ interface Title {
   at: number;
   goes: number;
   enters: Enters;
+  /** So large beside its photos that a held one would show half a word: it goes while one is held. */
+  makesWay: boolean;
 }
 
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   return {
-    draw({ t, reveal }) {
+    draw({ t, reveal, resting }) {
       for (const q of all) {
-        drawTitle(q, t, beat);
+        drawTitle(q, t, beat, resting);
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -65,16 +67,18 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   // Set apart and bent is for what is lettered beside a part; the other words are read as they are.
   const enters = titles.enters === 'spaced' && title.kind !== 'part' ? 'letters' : titles.enters;
   const spaced = enters === 'spaced';
+  const own = title.part === undefined ? undefined : titles.parts;
+  const [ink, accent] = own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent];
   const e = box(
-    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}`,
+    `show-title show-title--${titles.face} show-title--${title.kind}${spaced ? ' show-title--spaced' : ''}${title.beside ? ' show-title--beside' : ''}`,
     stage.under,
     {
       left: `${title.x}px`,
       top: `${title.y}px`,
       'font-size': `${title.size}px`,
-      '--ink': titles.color,
-      '--accent': titles.accent,
-      '--on-accent': inkOn(titles.accent),
+      '--ink': ink,
+      '--accent': accent,
+      '--on-accent': inkOn(accent),
       '--shade': titles.shadow,
     },
   );
@@ -119,48 +123,48 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     sub.textContent = title.sub;
     e.append(sub);
   }
+  // Beside their age in figures the words come after the last of them.
+  const { number } = stage.plan.opening;
+  const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   const at =
     title.kind === 'opening'
-      ? -9
+      ? number
+        ? beat * (number.text.length + 1)
+        : -9
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;
-  const goes = title.kind === 'opening' ? stage.leaving(title.stop) : Number.POSITIVE_INFINITY;
+  // With the lights down the name stands by itself, so the title of a part goes with its part. Then none
+  // looks in at the edge of the next one either, cut in half.
+  const alone = stage.keepsake.theme.motion.ending === 'lights-down';
+  const goes =
+    title.kind === 'opening'
+      ? stage.leaving(title.stop)
+      : title.kind === 'part' && alone
+        ? partOver(stage, stage.arrival(title.stop))
+        : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
-  const inks = words ? { ink: titles.color, accent: titles.accent, dusk: words } : null;
-  return { e, inks, lines, letters, stands, sub, at, goes, enters };
+  const inks = words ? { ink, accent, dusk: words } : null;
+  return {
+    e,
+    inks,
+    lines,
+    letters,
+    stands,
+    sub,
+    at,
+    goes,
+    enters,
+    makesWay: title.beside === true || (alone && title.kind === 'part'),
+  };
 }
 
-/** Their age in the first picture, in the letters of the titles: a stand-in for figures that are drawn. */
-export const plainNumber: OpeningBuild = (stage, { until }) => {
-  const { number } = stage.plan.opening;
-  if (!number) return { draw() {} };
-  const { titles } = stage.fav(stage.plan.acts[0] as ActPlan);
-  const e = box(`show-title show-title--${titles.face} show-title--opening`, stage.under, {
-    left: `${number.x}px`,
-    top: `${number.y}px`,
-    'font-size': `${number.height * 1.25}px`,
-    '--ink': titles.accent,
-    '--accent': titles.accent,
-    '--shade': titles.shadow,
-  });
-  e.style.transform = `translate(-50%,-50%) rotate(${number.rotationDeg}deg) translateZ(0)`;
-  const b = document.createElement('b');
-  b.textContent = number.text;
-  e.append(b);
-  return {
-    draw({ t }) {
-      show(e, t < until + 1.4);
-      style(e, 'opacity', (1 - smoothstep(until, until + 1.3, t)).toFixed(3));
-    },
-  };
-};
-
-function drawTitle(q: Title, t: number, beat: number) {
-  const on = t > q.at && t < q.goes + 1.4;
+function drawTitle(q: Title, t: number, beat: number, resting: number) {
+  const seen = q.makesWay ? 1 - smoothstep(0.1, 0.8, resting) : 1;
+  const on = t > q.at && t < q.goes + 1.4 && seen > 0;
   show(q.e, on);
   if (!on) return;
-  style(q.e, 'opacity', (1 - smoothstep(q.goes, q.goes + 1.3, t)).toFixed(3));
+  style(q.e, 'opacity', (seen * (1 - smoothstep(q.goes, q.goes + 1.3, t))).toFixed(3));
   const rise = (k: number) => `translateY(${((1 - overshoot(k)) * 0.35).toFixed(4)}em)`;
   let whole = 0.9;
   if (q.enters === 'lines') {

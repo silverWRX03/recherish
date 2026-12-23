@@ -162,13 +162,21 @@ export interface Stretch {
   puff?: number;
 }
 
-/** Room to work in, kept between two paintings, as the end that is filling is painted at every moment. */
-const room = {
-  size: 0,
-  sum: new Float32Array(0),
-  when: new Float32Array(0),
-  edge: new Float32Array(0),
-};
+/**
+ * Room to work in, kept between two paintings, as the end that is filling is painted at every moment. For
+ * each dot: red, green, blue, how many samples fell on it, how far along the last one was, and how far in
+ * from the edge. Side by side, because looking them up apart takes longer than all the rest.
+ */
+export class Room {
+  cells = new Float32Array(0);
+  clear(dots: number): Float32Array {
+    if (this.cells.length < dots * EACH) this.cells = new Float32Array(dots * EACH);
+    this.cells.fill(0, 0, dots * EACH);
+    return this.cells;
+  }
+}
+const EACH = 6;
+const shared = new Room();
 
 /** Where a stretch lies, on dots that are the same for every stretch: two that meet show no seam. */
 export function extent(o: Stretch): Painted {
@@ -195,43 +203,37 @@ export function extent(o: Stretch): Painted {
   };
 }
 
-/** Paints a stretch of the balloon into dots of red, green, blue and see-through, `wide` dots to a row. */
-export function paintFoil(o: Stretch, on: Painted, dots: Uint8ClampedArray, wide = on.w): void {
+/**
+ * Lays a stretch of the balloon down in `cell`, bit by bit when it may `pause`: a long one takes longer than
+ * there is between two pictures. What comes out is the same either way.
+ */
+function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Generator<void> {
   const { w: W, h: H, q } = on;
-  const cells = W * H;
-  if (room.size < cells) {
-    room.size = cells;
-    room.sum = new Float32Array(cells * 4);
-    room.when = new Float32Array(cells);
-    room.edge = new Float32Array(cells);
-  }
-  const { sum, when, edge } = room;
-  sum.fill(0, 0, cells * 4);
-  when.fill(-1e9, 0, cells);
-  edge.fill(0, 0, cells);
   const levels = mirrored();
-  const step = 1 / (q * 1.5);
+  const step = 1 / (q * 1.45);
   const puff = o.puff ?? 1;
   const unit = o.girth / FOLDS;
   const corner = CORNER * o.girth;
   const ahead = o.girth * 0.03;
+  const half = (MAP - 1) / 2;
   const lies = new Float64Array(3);
   const later = new Float64Array(3);
-  let last = o.at(o.from);
+  let p = o.at(o.from);
   let ds = step;
+  let rest = 0;
   for (let s = o.from; s <= o.to; s += ds) {
-    const p = o.at(s);
+    // Now and then it asks whether there is time for more.
+    if (++rest % 8 === 0 && pause) yield;
+    const last = p;
+    p = o.at(s);
     // Round a bend the outside has further to go: shorter steps there, so that no gap shows.
     const next = o.at(s + ahead);
     const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
     ds = step / (1 + Math.abs(bend));
-    if (p.r * q < 1) {
-      last = p;
-      continue;
-    }
+    const R = p.r * q;
+    if (R < 1) continue;
     const d = Math.hypot(p.x - last.x, p.y - last.y) || 1;
     const slope = clamp((last.r - p.r) / d, -0.9, 0.9);
-    last = p;
     const g = s / unit + (o.seed ?? 0);
     folds(g, lies);
     if (o.loop && s > o.to - o.loop * 4) {
@@ -239,85 +241,141 @@ export function paintFoil(o: Stretch, on: Painted, dots: Uint8ClampedArray, wide
       const k = smoothstep(o.to - o.loop * 4, o.to - o.loop, s);
       for (let c = 0; c < 3; c++) lies[c] = lerp(lies[c] as number, later[c] as number, k);
     }
-    const pucker = lies[0] as number;
     const soft = (lies[1] as number) * (1 + (1 - puff) * 1.6);
     const swell = lies[2] as number;
-    const nx = -p.dy;
-    const ny = p.dx;
-    const m = Math.ceil(p.r * q * 1.5);
+    const [nx, ny] = [-p.dy, p.dx];
+    const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
+    const m = Math.ceil(R * 1.45);
     const [A, B, k] = o.color(s);
-    for (let j = -m; j <= m; j++) {
-      const v = j / m;
-      const px = ((p.x + nx * p.r * v - on.x) * q) | 0;
-      const py = ((p.y + ny * p.r * v - on.y) * q) | 0;
-      if (px < 0 || py < 0 || px >= W || py >= H) continue;
-      const e = Math.abs(v);
-      const n = py * W + px;
-      const at = n * 4;
-      const cover = (1 - e) * p.r * q + 0.5;
-      const was = when[n] as number;
-      const high = edge[n] as number;
-      if (s - was <= corner) {
-        // Two sides of one corner: the higher of the two shows, and they meet in a clean fold.
-        when[n] = s;
-        if (cover < high - 1.5) continue;
-        if (cover > high + 1.5) sum[at] = sum[at + 1] = sum[at + 2] = sum[at + 3] = 0;
-      } else {
-        // A later stretch lies over an earlier one; only its very edge lets the one below through.
-        if (was > -1e8 && cover < 0.7) continue;
-        sum[at] = sum[at + 1] = sum[at + 2] = sum[at + 3] = 0;
-      }
-      when[n] = s;
-      if (cover > high) edge[n] = cover;
+    const own = 1 - k;
+    // Counted from the start of the stretch, and never 0: that is a dot nothing has fallen on.
+    const now = s - o.from + 1;
+    for (let side = -1; side <= 1; side += 2) {
       // Foil gathers at its seams, and deeper on the inside of a bend.
-      const inner = clamp(v < 0 ? -bend : bend, 0, 1);
+      const inner = clamp(bend * side, 0, 1);
       const from = 0.42 - 0.3 * inner;
-      const u = clamp((e - from) / (1 - from), 0, 1);
-      const t =
-        pucker * (0.46 + 0.16 * inner) * u * u * (3 - 2 * u) +
-        soft * (1 - e * 0.6) +
-        slope * (1 - e * 0.5);
-      const a = v * (0.985 + swell * (1 - e * e)) * puff;
-      const X = a * nx + t * p.dx;
-      const Y = a * ny + t * p.dy;
-      const col = Math.round(clamp(X * 0.5 + 0.5, 0, 1) * (MAP - 1));
-      const row = Math.round(clamp(Y * 0.5 + 0.5, 0, 1) * (MAP - 1));
-      const c = (levels[row * MAP + col] as number) * 3;
-      const own = 1 - k;
-      sum[at] = (sum[at] as number) + (A[c] as number) * own + (B[c] as number) * k;
-      sum[at + 1] = (sum[at + 1] as number) + (A[c + 1] as number) * own + (B[c + 1] as number) * k;
-      sum[at + 2] = (sum[at + 2] as number) + (A[c + 2] as number) * own + (B[c + 2] as number) * k;
-      sum[at + 3] = (sum[at + 3] as number) + 1;
-    }
-  }
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const n = y * W + x;
-      const to = (y * wide + x) * 4;
-      const count = sum[n * 4 + 3] as number;
-      if (!count) {
-        dots[to + 3] = 0;
-        continue;
+      const gather = (lies[0] as number) * (0.46 + 0.16 * inner);
+      const [ox, oy] = [nx * R * side, ny * R * side];
+      for (let j = side < 0 ? 1 : 0; j <= m; j++) {
+        const e = j / m;
+        const px = (x0 + ox * e) | 0;
+        const py = (y0 + oy * e) | 0;
+        if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        const n = (py * W + px) * EACH;
+        const cover = (1 - e) * R + 0.5;
+        const was = cell[n + 4] as number;
+        const high = cell[n + 5] as number;
+        if (was > 0) {
+          if (now - was <= corner) {
+            // Two sides of one corner: the higher of the two shows, and they meet in a clean fold.
+            cell[n + 4] = now;
+            if (cover < high - 1.5) continue;
+            if (cover > high + 1.5) {
+              cell[n] = 0;
+              cell[n + 1] = 0;
+              cell[n + 2] = 0;
+              cell[n + 3] = 0;
+            }
+          } else {
+            // A later stretch lies over an earlier one; only its very edge lets the one below through.
+            if (cover < 0.7) continue;
+            cell[n] = 0;
+            cell[n + 1] = 0;
+            cell[n + 2] = 0;
+            cell[n + 3] = 0;
+          }
+        }
+        cell[n + 4] = now;
+        if (cover > high) cell[n + 5] = cover;
+        let t = soft * (1 - e * 0.6) + slope * (1 - e * 0.5);
+        if (e > from) {
+          const u = (e - from) / (1 - from);
+          t += gather * u * u * (3 - 2 * u);
+        }
+        const a = side * e * (0.985 + swell * (1 - e * e)) * puff;
+        let col = ((a * nx + t * p.dx) * half + half + 0.5) | 0;
+        let row = ((a * ny + t * p.dy) * half + half + 0.5) | 0;
+        if (col < 0) col = 0;
+        else if (col > MAP - 1) col = MAP - 1;
+        if (row < 0) row = 0;
+        else if (row > MAP - 1) row = MAP - 1;
+        const c = (levels[row * MAP + col] as number) * 3;
+        if (k > 0) {
+          cell[n] = (cell[n] as number) + (A[c] as number) * own + (B[c] as number) * k;
+          cell[n + 1] =
+            (cell[n + 1] as number) + (A[c + 1] as number) * own + (B[c + 1] as number) * k;
+          cell[n + 2] =
+            (cell[n + 2] as number) + (A[c + 2] as number) * own + (B[c + 2] as number) * k;
+        } else {
+          cell[n] = (cell[n] as number) + (A[c] as number);
+          cell[n + 1] = (cell[n + 1] as number) + (A[c + 1] as number);
+          cell[n + 2] = (cell[n + 2] as number) + (A[c + 2] as number);
+        }
+        cell[n + 3] = (cell[n + 3] as number) + 1;
       }
-      dots[to] = (sum[n * 4] as number) / count;
-      dots[to + 1] = (sum[n * 4 + 1] as number) / count;
-      dots[to + 2] = (sum[n * 4 + 2] as number) / count;
-      dots[to + 3] = Math.min(1, edge[n] as number) * 255;
     }
   }
 }
 
-/** A stretch on a canvas of its own. */
-export function foilPicture(o: Stretch): { canvas: HTMLCanvasElement; on: Painted } {
-  const on = extent(o);
+/** What was laid down, as dots of red, green, blue and see-through, `wide` dots to a row. */
+function develop(on: Painted, cell: Float32Array, dots: Uint8ClampedArray, wide: number): void {
+  const { w: W, h: H } = on;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const n = (y * W + x) * EACH;
+      const to = (y * wide + x) * 4;
+      const count = cell[n + 3] as number;
+      if (!count) {
+        dots[to + 3] = 0;
+        continue;
+      }
+      dots[to] = (cell[n] as number) / count;
+      dots[to + 1] = (cell[n + 1] as number) / count;
+      dots[to + 2] = (cell[n + 2] as number) / count;
+      dots[to + 3] = Math.min(1, cell[n + 5] as number) * 255;
+    }
+  }
+}
+
+/** Paints a stretch of the balloon at once. */
+export function paintFoil(o: Stretch, on: Painted, dots: Uint8ClampedArray, wide = on.w): void {
+  const cell = shared.clear(on.w * on.h);
+  for (const _ of lay(o, on, cell, false));
+  develop(on, cell, dots, wide);
+}
+
+/** A canvas that keeps its dots in memory: the graphics card may forget its own when the PC sleeps. */
+export function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
-  canvas.width = on.w;
-  canvas.height = on.h;
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  canvas.width = Math.max(1, Math.ceil(w));
+  canvas.height = Math.max(1, Math.ceil(h));
+  return [
+    canvas,
+    canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D,
+  ];
+}
+
+/** A stretch on a canvas of its own, painted a little at a time by whoever asks for the next bit. */
+export function* foilInBits(
+  o: Stretch,
+  room: Room | null,
+): Generator<void, { canvas: HTMLCanvasElement; on: Painted }> {
+  const on = extent(o);
+  const cell = (room ?? shared).clear(on.w * on.h);
+  yield* lay(o, on, cell, room !== null);
+  const [canvas, g] = canvasOf(on.w, on.h);
   const image = g.createImageData(on.w, on.h);
-  paintFoil(o, on, image.data);
+  develop(on, cell, image.data, on.w);
   g.putImageData(image, 0, 0);
   return { canvas, on };
+}
+
+/** The same, at once. */
+export function foilPicture(o: Stretch): { canvas: HTMLCanvasElement; on: Painted } {
+  const work = foilInBits(o, null);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 
 /** A round end: how wide it is, `k` of the way out of it. */
