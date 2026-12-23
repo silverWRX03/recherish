@@ -152,7 +152,7 @@ test('Space or a click pauses, and a pause nobody ends goes on by itself', async
   await expect(watch(page)).toHaveCount(0);
 });
 
-for (const look of ['Celebration', 'Family Table']) {
+for (const look of ['Celebration', 'Family Table', 'Party']) {
   test(`every round shows the same picture at the same moment: ${look}`, async ({ page }) => {
     const story = await keepPlaying(page, { photos: 40, look });
     const r = rng(20261222, look);

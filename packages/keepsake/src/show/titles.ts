@@ -4,7 +4,7 @@ import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
-import type { Drawn, Stage } from './stage.ts';
+import { type Drawn, partOver, type Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
 export const WIDE = {
@@ -134,14 +134,14 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
       : title.kind === 'part'
         ? stage.arrival(title.stop) - 0.8
         : stage.revealAt - 1.3;
-  // With the lights down the name stands by itself: the other words go while the camera is close on the
-  // last photo.
+  // With the lights down the name stands by itself, so the title of a part goes with its part. Then none
+  // looks in at the edge of the next one either, cut in half.
   const alone = stage.keepsake.theme.motion.ending === 'lights-down';
   const goes =
     title.kind === 'opening'
       ? stage.leaving(title.stop)
       : title.kind === 'part' && alone
-        ? stage.endAt
+        ? partOver(stage, stage.arrival(title.stop))
         : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
   const inks = words ? { ink, accent, dusk: words } : null;
@@ -155,7 +155,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     at,
     goes,
     enters,
-    makesWay: title.beside === true,
+    makesWay: title.beside === true || (alone && title.kind === 'part'),
   };
 }
 
