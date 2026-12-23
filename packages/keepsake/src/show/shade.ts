@@ -4,6 +4,8 @@
  * look stained and other photos look faded.
  */
 
+import type { Favorite } from '@recherish/themes';
+
 /** Hue 0..360, saturation and lightness 0..1. */
 export function hsl(color: string): [number, number, number] {
   const n = Number.parseInt(color.slice(1, 7), 16);
@@ -25,9 +27,16 @@ const STRENGTH = {
   deep: [0.2, 0.42, 0.62],
 } as const;
 
-/** `color` is the ground's own, the light one. */
-export function shadeOver(color: string): string {
+/** `color` is the ground's own, the light one; `surface` is what it is made of. */
+export function shadeOver(color: string, surface?: Favorite['ground']['surface']): string {
   const [h, s, l] = hsl(color);
+  // A wall in low sun goes the color of its own shadows, which are red.
+  if (surface === 'plaster') {
+    const red = h > 14 && h < 60 ? 10 : h;
+    const at = (light: number, a: number) =>
+      `hsla(${red.toFixed(0)}, ${(Math.min(s, 0.55) * 100).toFixed(0)}%, ${light}%, ${a})`;
+    return `radial-gradient(closest-side, ${at(22, 0.36)}, ${at(18, 0.55)} 45%, ${at(13, 0.72)})`;
+  }
   const light = l > 0.68;
   // Cream and pale wood go amber, like lamp light: taken as they are, they would turn olive.
   const hue = h > 15 && h < 70 ? 26 + (h - 26) * 0.15 : h;

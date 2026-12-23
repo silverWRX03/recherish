@@ -55,7 +55,14 @@ const LIVES: Record<string, Life> = {
 };
 
 export function standInLife(): Life | undefined {
-  return LIVES[new URLSearchParams(location.search).get('life') ?? ''];
+  const asked = new URLSearchParams(location.search);
+  const life = LIVES[asked.get('life') ?? ''];
+  // The same life with other names on its lid: `&name=Bartholomew %26 Persephone`.
+  const subjects = asked
+    .get('name')
+    ?.split('&')
+    .map((q) => q.trim());
+  return life && subjects ? { ...life, lid: { ...life.lid, subjects } } : life;
 }
 
 /** The moments of its photos, and how old someone was who was born with the first of them. */
