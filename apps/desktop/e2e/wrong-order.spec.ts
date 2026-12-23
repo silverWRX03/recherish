@@ -44,3 +44,22 @@ test('a date written just before leaving the box takes the photo to its place', 
     .poll(async () => (await saved(page)).nodes.find((n) => n.id === id)?.groupId)
     .toBe('g-age-5-9');
 });
+
+test('Esc closes the menu that is open, and leaves the photo in the hand', async ({ page }) => {
+  await openStandInBox(page, 40);
+  await pickUp(
+    page,
+    (await page.locator('.print--photo').nth(12).getAttribute('data-node-id')) as string,
+  );
+  const lamp = page.getByRole('menuitemcheckbox', { name: 'Lamp light' });
+  await button(page, 'Settings').press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(lamp).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(lamp).toBeHidden();
+  await expect(button(page, 'Settings')).toBeFocused();
+  await page.waitForTimeout(400);
+  await expect(page.locator('.print-tools')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.print-tools')).toBeHidden();
+});
