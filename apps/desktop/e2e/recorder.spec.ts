@@ -125,6 +125,8 @@ test('the last word is there, however soon after it they are done', async ({ pag
     tone.connect(says).connect(heard);
     tone.start();
     navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    // On a busy PC the tone itself takes a while to begin.
+    while (voice.currentTime === 0) await wait(20);
     const all: number[] = [];
     for (let n = 0; n < 6; n++) {
       await recorder.start(box, 'n1', me);
