@@ -11,7 +11,7 @@ import {
   toPicture,
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
-import type { ActPlan, TitlePlan } from '@recherish/themes';
+import type { ActPlan, Stretch, TitlePlan } from '@recherish/themes';
 import { Bunch, Drop, LastOne, type Taken, type View } from './balloons.ts';
 import { groundColors } from './colors.ts';
 import { evening } from './evening.ts';
@@ -176,8 +176,8 @@ export const foilBalloon: WholeLineBuild = (stage, { runs, marks }) => {
 
 export const goldNumbers: OpeningBuild = (stage) => {
   const { number } = stage.plan.opening;
-  if (!number) return NOTHING;
   const beat = stage.keepsake.theme.motion.beat ?? 0.5;
+  if (!number) return besideWords(stage, beat);
   const act = stage.fav(stage.plan.acts[0] as ActPlan);
   const gold = act.line.parts?.find((c) => hsl(c)[0] > 35 && hsl(c)[0] < 60) ?? '#ffb820';
   const it = new FoilNumber(stage.under, {
@@ -191,6 +191,33 @@ export const goldNumbers: OpeningBuild = (stage) => {
   return { draw: ({ t }) => it.draw(t, stage.endAt) };
 };
 
+/** Nobody knows how old they are: then balloons come up beside the first words. */
+function besideWords(stage: Stage, beat: number): Drawn {
+  const first = stage.plan.titles.find((q) => q.kind === 'opening');
+  const pose = first && poseAt(stage, first.stop);
+  if (!first || !pose) return NOTHING;
+  const it = new Bunch(
+    stage.grounds,
+    { ...seenFrom(stage, pose), at: 0, until: stage.leaving(first.stop) },
+    colorsOn(stage, stage.stretches[0] as Stretch),
+    [...takenOnGround(stage), ...wordsOnGround(stage, [first])],
+    beat,
+    stage.seed,
+    'opening',
+  );
+  return { draw: ({ t }) => it.draw(t) };
+}
+
+/** The colors of balloons on this ground: one in the color of the paper behind it would be lost there. */
+function colorsOn(stage: Stage, on: Stretch): readonly string[] {
+  const own = hsl(groundColors(stage.fav(on).ground, on.part)[0])[0];
+  const colors = stage.lastFav.colors.filter((c) => {
+    const [h, , l] = hsl(c);
+    return l > 0.9 || Math.abs(((h - own + 540) % 360) - 180) > 24;
+  });
+  return colors.length ? colors : stage.lastFav.colors;
+}
+
 /** The balloons of a part of the life, and the line racing on from it is the runner's own doing. */
 export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   const { chapters } = stage.keepsake.project;
@@ -200,13 +227,6 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
   const next = stage.timeline.chapterTimes
     .filter((v) => Number.isFinite(v) && v > at + 0.01)
     .sort((a, b) => a - b)[0];
-  const act = stretchAt(stage.stretches, pose.x);
-  const own = hsl(groundColors(stage.fav(act).ground, act.part)[0])[0];
-  // One in the color of the paper behind it would be lost there.
-  const colors = stage.lastFav.colors.filter((c) => {
-    const [h, , l] = hsl(c);
-    return l > 0.9 || Math.abs(((h - own + 540) % 360) - 180) > 24;
-  });
   const beat = stage.keepsake.theme.motion.beat ?? 0.5;
   // On the ground, so that they never hang in front of the name.
   const it = new Bunch(
@@ -216,7 +236,7 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
       at,
       until: leaves(stage, Math.min(next ?? stage.endAt, stage.endAt)),
     },
-    colors.length ? colors : stage.lastFav.colors,
+    colorsOn(stage, stretchAt(stage.stretches, pose.x)),
     takenOnGround(stage),
     beat,
     stage.seed,

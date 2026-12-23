@@ -67,6 +67,9 @@ function spots(
   return c;
 }
 
+/** Where the beams begin: far above the picture, as on a ground that leans back more of it is seen. */
+const ABOVE = -1300;
+
 /** One soft beam from above, with its narrow end at the top in the middle. */
 function beam(color: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -133,7 +136,7 @@ export class Mirror {
       style(
         b.e,
         'transform',
-        `translate(${b.x}px,-760px) rotate(${deg.toFixed(3)}deg) scale(3.4) translate(-50%,0)`,
+        `translate(${b.x}px,${ABOVE}px) rotate(${deg.toFixed(3)}deg) scale(3.6,4.6) translate(-50%,0)`,
       );
     }
   }
