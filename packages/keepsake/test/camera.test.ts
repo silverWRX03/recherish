@@ -1,8 +1,9 @@
 /** The camera of a look with a line, frame by frame through whole stories: it may never leap. */
-import { lensFor, STAGE, seekTo } from '@recherish/engine';
-import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
+import { lensFor, STAGE, seekTo, type Timeline } from '@recherish/engine';
+import { favoritesOf, type LinePlan, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
+import { spell } from '../../themes/test/spelledBox.ts';
 import { play } from '../src/keepsake.ts';
 
 const FPS = 60;
@@ -24,6 +25,48 @@ function told(look: string, who: string[], photos: number) {
 
 const looks = THEMES.map((t) => t.id).filter((id) => told(id, ['Emma'], 5).line);
 
+/** Every moment at which the picture goes much faster or slower than the moment before. */
+function leapsIn(line: LinePlan | undefined, timeline: Timeline): string[] {
+  // A cut is meant to leap, where the story says there is one; the end that is flown to is not.
+  const cuts = timeline.segments.flatMap((s) =>
+    s.kind === 'hold' && s.cut
+      ? [...(s.cut.in ? [s.start] : []), ...(s.cut.out ? [s.start + s.dur] : [])]
+      : [],
+  );
+  const pose = (i: number) => {
+    const { camera: c } = seekTo(timeline, i / FPS);
+    const lean = lensFor(c.zoom, STAGE.height, line?.lean).tiltDeg;
+    return { c, at: [lean * 17, c.rotationDeg * 17, Math.log(c.zoom) * 960, c.x, c.y] };
+  };
+  const leaps: string[] = [];
+  let [a, b] = [pose(0), pose(1)];
+  for (let i = 2; i / FPS < timeline.duration; i++) {
+    const now = pose(i);
+    const by = now.at.map((v, k) => {
+      const uneven = Math.abs(v - 2 * (b.at[k] as number) + (a.at[k] as number));
+      // Its place counts as far as the middle of the picture goes on screen.
+      return k > 2 ? uneven * b.c.zoom : uneven;
+    });
+    const t = i / FPS;
+    if (Math.max(...by) > EVEN && !cuts.some((at) => t >= at && t < at + 3 / FPS))
+      leaps.push(`${Math.max(...by).toFixed(0)} px at ${t.toFixed(2)} s`);
+    [a, b] = [b, now];
+  }
+  return leaps;
+}
+
+describe('the camera over a name made of photos', () => {
+  it.each(
+    ['party', 'golden-hour', 'postcards'].flatMap((look) =>
+      [40, 90].map((photos) => ({ look, photos })),
+    ),
+  )('never leaps: $look, $photos photos', ({ look, photos }) => {
+    const keepsake = spell(look, photos);
+    expect(keepsake.line).toBeDefined();
+    expect(leapsIn(keepsake.line, play(keepsake).timeline)).toEqual([]);
+  });
+});
+
 describe('the camera along a line', () => {
   it.each(
     looks.flatMap((look) =>
@@ -33,32 +76,7 @@ describe('the camera along a line', () => {
     ),
   )('never leaps: $look, $who, $photos photos', ({ look, who, photos }) => {
     const { line, timeline } = told(look, who, photos);
-    // A cut is meant to leap, where the story says there is one; the end that is flown to is not.
-    const cuts = timeline.segments.flatMap((s) =>
-      s.kind === 'hold' && s.cut
-        ? [...(s.cut.in ? [s.start] : []), ...(s.cut.out ? [s.start + s.dur] : [])]
-        : [],
-    );
-    const pose = (i: number) => {
-      const { camera: c } = seekTo(timeline, i / FPS);
-      const lean = lensFor(c.zoom, STAGE.height, line?.lean).tiltDeg;
-      return { c, at: [lean * 17, c.rotationDeg * 17, Math.log(c.zoom) * 960, c.x, c.y] };
-    };
-    const leaps: string[] = [];
-    let [a, b] = [pose(0), pose(1)];
-    for (let i = 2; i / FPS < timeline.duration; i++) {
-      const now = pose(i);
-      const by = now.at.map((v, k) => {
-        const uneven = Math.abs(v - 2 * (b.at[k] as number) + (a.at[k] as number));
-        // Its place counts as far as the middle of the picture goes on screen.
-        return k > 2 ? uneven * b.c.zoom : uneven;
-      });
-      const t = i / FPS;
-      if (Math.max(...by) > EVEN && !cuts.some((at) => t >= at && t < at + 3 / FPS))
-        leaps.push(`${Math.max(...by).toFixed(0)} px at ${t.toFixed(2)} s`);
-      [a, b] = [b, now];
-    }
-    expect(leaps).toEqual([]);
+    expect(leapsIn(line, timeline)).toEqual([]);
   });
 
   it('goes with a runner to the end of the way, where a look has one', () => {

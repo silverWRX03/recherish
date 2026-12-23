@@ -1,47 +1,17 @@
 /** The name made of photos on a look's own ground: a plan with no line in it, for the line's own show. */
 import { lensFor, placements, STAGE } from '@recherish/engine';
-import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import {
   type Favorite,
   groundOf,
   type Keepsake,
-  type LetterCell,
-  type LetterMask,
   type LinePlan,
   layoutKeepsake,
   THEMES,
   themeFor,
 } from '../src/index.ts';
-import { lineBox } from './lineBox.ts';
+import { spelledBox as box, spell, uprights } from './spelledBox.ts';
 
-/** `count` letters, each an upright of three cells across, with a gap of two between them. */
-const uprights =
-  (count: number) =>
-  (wanted: number): LetterMask => {
-    const rows = Math.max(4, Math.round(wanted / count / 3));
-    const cells: LetterCell[] = [];
-    for (let letter = 0; letter < count; letter++)
-      for (let row = 0; row < rows; row++)
-        for (let k = 0; k < 3; k++) cells.push({ letter, row, col: letter * 5 + k });
-    return { cols: count * 5 - 2, rows, cells: cells.slice(0, wanted) };
-  };
-
-function box(look: string, photos: number): Project {
-  const p = lineBox(['Emma'], photos);
-  return {
-    ...p,
-    theme: { ...p.theme, themeId: look },
-    reveal: { kind: 'name', word: 'EMMA', at: 'opening' },
-  };
-}
-function spell(look: string, photos = 90, letters = 4): Keepsake {
-  const theme = themeFor(look);
-  return layoutKeepsake(box(look, photos), theme, {
-    letters: uprights(letters),
-    ground: groundOf(theme),
-  });
-}
 const planOf = (k: Keepsake) => k.line as LinePlan;
 
 const OWN = ['party', 'golden-hour', 'postcards'];
