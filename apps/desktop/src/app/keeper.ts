@@ -79,7 +79,10 @@ export interface Keeper {
   movie(id: string, part: PartOfMovie, anyway: boolean): Promise<MovieCopy | null>;
   /** The movies that will be needed, in order, so that they can be made ready. */
   moviesSoon(id: string, parts: PartOfMovie[]): void;
-  /** The address of a message or a song of their own, to play: as `movie`. */
+  /**
+   * The address of a message or a song of their own, to play, or of a copy if the window can't play the file.
+   * Null when it can't be had. `anyway`: what was given before didn't play after all.
+   */
   sound(id: string, sound: SoundOf, anyway: boolean): Promise<string | null>;
   /** Makes a photo's or movie's small copies again. False when the page has to do it. */
   makeCopiesAgain(id: string, name: string): Promise<boolean>;
@@ -95,8 +98,6 @@ export interface Keeper {
    * `from`: the number of what was dropped (`Drag.held`) in the app, the file itself in a browser.
    */
   bringSound(id: string, from: number | File, nodeId?: string): Promise<Asset>;
-  /** The address of a message or a song, of a copy if the window can't play the file. Null when nothing can. */
-  sound(id: string, name: string): Promise<string | null>;
   /** The box is closed and saved: sounds that were replaced or removed go into the Recycle Bin. */
   closed(id: string): Promise<void>;
 }

@@ -92,7 +92,6 @@ export const {
   smallCopy,
   speak,
   bringSound,
-  sound,
 } = keeper;
 
 /** Asks the browser to keep boxes even when space runs low. A folder on the PC needs no asking. */

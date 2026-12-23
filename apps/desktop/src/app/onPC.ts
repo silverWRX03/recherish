@@ -85,7 +85,6 @@ export const onPC: Keeper = {
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
-  sound: async (id, { name }, anyway) => (anyway ? null : address(id, 'original', name)),
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });
@@ -111,7 +110,8 @@ export const onPC: Keeper = {
   messagesFound: async (id) => (await ask<FoundMessage[] | null>('messages_found', { id })) ?? [],
   bringSound: (id, held, nodeId) =>
     ask<Asset>('sound_from_file', { id, held, nodeId: nodeId ?? null }),
-  async sound(id, name) {
+  async sound(id, { name }, anyway) {
+    if (anyway) return null;
     type ToPlay = { kind: 'original' | 'small'; name: string };
     const file = await ask<ToPlay | null>('sound_to_play', { id, name });
     return file && address(id, file.kind, file.name);
