@@ -178,14 +178,14 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
   const three = SONGS.three as StandIn;
   expect((last?.from ?? 0) + duration - (last?.start ?? 0)).toBeCloseTo(three.lastNote, 1);
 
-  // What the page plays is that song, at the place in it that belongs to this moment. Less than a second out,
-  // a song is left alone while it is loud (`FAR` in packages/keepsake/src/sounds.ts).
+  // What the page plays is that song, at the place in it that belongs to this moment. Less than half a
+  // second out, a song is left alone while it is loud (`FAR` in packages/keepsake/src/sounds.ts).
   for (const s of [songs[0], last]) {
     if (!s) throw new Error('no song');
     await playFrom(page, Math.min(s.start + 12, duration - 8));
     const playing = page.locator(`audio[data-sound="${s.id}"]`);
     await expect(playing).toHaveAttribute('src', `/songs/${s.source}.m4a`);
-    await expect.poll(() => apart(page, s), { timeout: 15_000 }).toBeLessThan(1);
+    await expect.poll(() => apart(page, s), { timeout: 15_000 }).toBeLessThan(0.6);
   }
   expect(new Set(asked)).toContain('warm/one');
 });
