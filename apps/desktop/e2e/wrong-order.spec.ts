@@ -80,3 +80,22 @@ test('the right button brings up nothing on the table, and helps where they writ
   await page.locator('.box-name').click();
   expect(await nothing('#lid-who')).toBe(false);
 });
+
+test('a photo that was only turned over is nothing to undo', async ({ page }) => {
+  await openStandInBox(page, 40);
+  const photos = page.locator('.print--photo:not(:has(.back-note))');
+  const [left, looked] = await photos.evaluateAll((all) =>
+    [3, 9].map((n) => all[n]?.getAttribute('data-node-id') as string),
+  );
+  const pile = async () => (await saved(page)).nodes.find((n) => n.id === left)?.groupId;
+  const was = await pile();
+  await pickUp(page, left as string);
+  await button(page, 'Leave out').click();
+  await expect.poll(pile).not.toBe(was);
+  await settle(page);
+  await pickUp(page, looked as string);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.print-tools')).toBeHidden();
+  await button(page, 'Undo').click();
+  await expect.poll(pile).toBe(was);
+});
