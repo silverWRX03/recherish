@@ -278,7 +278,11 @@ impl Pictures<'_> {
             as_photo(tall, "in_color_matrix=bt709:out_color_matrix=bt601:")
         )));
         how.extend(words("-c:v mjpeg -q:v 5 -f image2pipe pipe:1"));
-        let jpeg = self.ffmpeg.run(how, patience, self.stopped)?;
+        let jpeg = if movie.restarts {
+            self.ffmpeg.run(how, patience, self.stopped)?
+        } else {
+            self.ffmpeg.run_now(how, patience, self.stopped)?
+        };
         if jpeg.is_empty() {
             return Err(Failed::Refused("no picture there".to_owned()));
         }

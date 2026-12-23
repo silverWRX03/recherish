@@ -1,6 +1,6 @@
 //! Runs FFmpeg, the helper program that opens home movies (`ffmpeg/` at the top of the repo says how
-//! ours is made). It never shows a window, stays out of the way of whatever else the PC is doing, and
-//! ends when it is told to, or when the app does.
+//! ours is made). It never shows a window, stays out of the way of whatever else the PC is doing unless it
+//! is only a short look at a file, and ends when it is told to, or when the app does.
 //!
 //! What it is asked is always written here, in our own code. A family's file names go in only as
 //! [`file`] writes them, so that none can be taken for an instruction.
@@ -20,6 +20,7 @@ pub use loud::{AS_AAC, Loud, Sounding, copied, in_both_ears};
 use movie::Combs;
 pub use movie::{Lines, Movie};
 pub use record::{Picture, Rate, Record, Sound};
+use run::Turn;
 pub use run::{Failed, Pressing};
 
 /// The helper, in the folder it was put in.
@@ -47,7 +48,8 @@ impl Ffmpeg {
         })
     }
 
-    /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second.
+    /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second. Everything
+    /// else on the PC goes first.
     pub fn run(
         &self,
         how: impl IntoIterator<Item = OsString>,
@@ -57,9 +59,21 @@ impl Ffmpeg {
         run::run(
             &self.folder.join("ffmpeg.exe"),
             quietly(how),
+            Turn::After,
             patience,
             stopped,
         )
+    }
+
+    /// The same for a short look at a file that somebody is waiting for: it doesn't let the others go first.
+    pub fn run_now(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Vec<u8>, Failed> {
+        let program = self.folder.join("ffmpeg.exe");
+        run::run(&program, quietly(how), Turn::Now, patience, stopped)
     }
 
     /// The same for something it writes a great deal of: it is taken bit by bit as it comes, and none is kept.
@@ -71,7 +85,7 @@ impl Ffmpeg {
         take: &mut (dyn FnMut(&[u8]) + Send),
     ) -> Result<(), Failed> {
         let program = self.folder.join("ffmpeg.exe");
-        run::run_and_take(&program, quietly(how), patience, stopped, take)
+        run::run_and_take(&program, quietly(how), Turn::After, patience, stopped, take)
     }
 
     /// The same for something it says a great deal about: each line is heard as it comes, and none is kept.
@@ -106,7 +120,8 @@ impl Ffmpeg {
     pub fn record(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Record, Failed> {
         let how = words("-hide_banner -v error -of json -show_format -show_streams");
         let how = how.chain([file(movie)]);
-        let said = run::run(&self.folder.join("ffprobe.exe"), how, SHORT_WORK, stopped)?;
+        let program = self.folder.join("ffprobe.exe");
+        let said = run::run(&program, how, Turn::Now, SHORT_WORK, stopped)?;
         record::read(&said).ok_or_else(|| Failed::Refused("no record of it".to_owned()))
     }
 
@@ -152,7 +167,7 @@ impl Ffmpeg {
         .collect();
         how.push(file(movie));
         let program = self.folder.join("ffprobe.exe");
-        let said = run::run(&program, how, long_work(record), stopped)?;
+        let said = run::run(&program, how, Turn::After, long_work(record), stopped)?;
         let said = String::from_utf8_lossy(&said);
         // Where only one of a picture's two times is known, it is that one.
         let time = |line: &str| line.split(',').find_map(|t| t.trim().parse::<f64>().ok());
@@ -196,7 +211,8 @@ impl Ffmpeg {
         ))
         .collect();
         how.push(file(movie));
-        let said = run::run(&self.folder.join("ffprobe.exe"), how, patience, stopped)?;
+        let program = self.folder.join("ffprobe.exe");
+        let said = run::run(&program, how, Turn::After, patience, stopped)?;
         let said = String::from_utf8_lossy(&said);
         let counted = said.lines().find_map(|l| l.trim().parse().ok());
         Ok(counted.filter(|&n| n > 0))
@@ -221,7 +237,7 @@ impl Ffmpeg {
                 "-map 0:{} -vf extractplanes=y,idet,metadata=mode=print:file=- -f null -",
                 picture.track
             )));
-            match self.run(how, SHORT_WORK, stopped) {
+            match self.run_now(how, SHORT_WORK, stopped) {
                 Ok(said) => all.add(&String::from_utf8_lossy(&said)),
                 // It may not open just there; the other places tell.
                 Err(Failed::Refused(_)) => {}
@@ -246,7 +262,7 @@ impl Ffmpeg {
             vec![OsString::from(movie.put_right(false))],
             words("-pix_fmt bgr24 -c:v bmp -f image2pipe pipe:1").collect(),
         ];
-        let bmp = self.run(how.concat(), SHORT_WORK, stopped)?;
+        let bmp = self.run_now(how.concat(), SHORT_WORK, stopped)?;
         if bmp.is_empty() {
             return Err(Failed::Refused("no picture there".to_owned()));
         }
