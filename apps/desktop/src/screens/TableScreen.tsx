@@ -57,6 +57,7 @@ import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
+import { useMusic } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -689,6 +690,7 @@ export function TableScreen({ project }: { project: Project }) {
     [commit, flyTo, slide, forget, emptyHand],
   );
   const adding = useAdding(media, watching || lidOpen, onArrived);
+  const music = useMusic(project);
   const { busy, addFiles } = adding;
 
   useStandIns(project, addFiles, busy);
@@ -1002,6 +1004,7 @@ export function TableScreen({ project }: { project: Project }) {
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
           choose: chooseLook,
         }}
+        music={music}
         loves={
           empty
             ? undefined

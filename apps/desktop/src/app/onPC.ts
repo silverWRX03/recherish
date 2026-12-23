@@ -102,6 +102,7 @@ export const onPC: Keeper = {
     return still && address(id, 'small', still);
   },
   leaveStrip: () => void ask('strip_left').catch(() => undefined),
+  sound: async (id, { name }, anyway) => (anyway ? null : address(id, 'original', name)),
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });

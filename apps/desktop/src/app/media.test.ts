@@ -24,6 +24,8 @@ vi.mock('./storage.ts', () => ({
   makeCopiesAgain: async () => true,
 }));
 
+vi.mock('./songs.ts', () => ({ songAddress: () => undefined }));
+
 const print = (id: string, videoPart?: { startSec: number; endSec: number }): Node => ({
   id,
   kind: 'video',

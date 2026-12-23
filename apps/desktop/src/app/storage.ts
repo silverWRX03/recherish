@@ -78,6 +78,7 @@ export const {
   strip,
   leaveStrip,
   sceneStill,
+  sound,
   makeCopiesAgain,
   putSmallCopy,
   smallCopy,
