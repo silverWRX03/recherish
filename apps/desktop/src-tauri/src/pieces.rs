@@ -48,6 +48,9 @@ pub struct Asked {
     /// So many more for the rest between two rounds. None when it is told once.
     #[serde(default)]
     rest: u32,
+    /// So many more the last one stands for, until the last note is over. None when it goes round and round.
+    #[serde(default)]
+    stands: u32,
     each: u32,
     /// Another Recherish may draw a little differently.
     made_by: (u64, u64),
@@ -57,8 +60,14 @@ pub struct Asked {
 }
 
 impl Asked {
-    /// `pictures` are the story's.
-    pub fn new(story: String, pictures: Range<u32>, rest: u32, place: PathBuf) -> Self {
+    /// `pictures` are the story's. After them come so many of a `rest`, or so many that the last one `stands` for.
+    pub fn new(
+        story: String,
+        pictures: Range<u32>,
+        rest: u32,
+        stands: u32,
+        place: PathBuf,
+    ) -> Self {
         let test = std::env::var(EACH_ASKED).ok();
         let test = test.filter(|_| crate::window::testing());
         Self {
@@ -66,6 +75,7 @@ impl Asked {
             first: pictures.start,
             pictures: pictures.end,
             rest,
+            stands,
             each: test.and_then(|n| n.parse().ok()).unwrap_or(EACH).max(1),
             made_by: this_app(),
             place,
@@ -92,15 +102,16 @@ impl Asked {
         }
     }
 
-    /// Which pictures are in each piece. The story's are the same however often it is told; the rest is one more.
+    /// Which pictures are in each piece. The story's are the same however often it is told; what comes after it is
+    /// one more.
     pub fn pieces(&self) -> Vec<Range<u32>> {
         let begins = (self.first..self.pictures).step_by(self.each as usize);
         let mut begins: Vec<u32> = begins.collect();
         if begins.len() > 1 && begins.last().is_some_and(|b| self.pictures - b < LEAST) {
             begins.pop();
         }
-        let end = self.pictures + self.rest;
-        if self.rest > 0 {
+        let end = self.pictures + self.rest + self.stands;
+        if end > self.pictures {
             begins.push(self.pictures);
         }
         let ends = begins.iter().copied().skip(1).chain([end]);
@@ -139,11 +150,19 @@ impl Work {
     /// Goes on with what there is, if it is of the same story; or else lets it go, and begins.
     pub fn begin(&self, asked: &Asked) -> io::Result<()> {
         // Joined already, it is one or the other: told once, or for about an hour.
-        let goes_on =
-            |was: Asked| was.fits(asked) && (was.rest == asked.rest || !self.joined().exists());
-        if !self.asked().is_some_and(goes_on) {
-            self.clear()?;
-            fs::create_dir_all(&self.folder)?;
+        let ends = |asked: &Asked| (asked.rest, asked.stands);
+        let was = self.asked().filter(|was| was.fits(asked));
+        match was {
+            Some(was) if ends(&was) == ends(asked) => {}
+            Some(was) if !self.joined().exists() => {
+                // The story's pieces are the same, but not what comes after it.
+                let many = was.pieces().len().max(asked.pieces().len());
+                self.drop_from(many - 1, many)?;
+            }
+            _ => {
+                self.clear()?;
+                fs::create_dir_all(&self.folder)?;
+            }
         }
         self.tidy()?;
         self.write(asked)
@@ -375,7 +394,7 @@ mod tests {
     }
 
     fn asked(pc: &Pc, story: &str) -> Asked {
-        Asked::new(story.into(), 0..4000, 0, pc.place.clone())
+        Asked::new(story.into(), 0..4000, 0, 0, pc.place.clone())
     }
 
     fn names(folder: &Path) -> Vec<String> {
@@ -392,7 +411,7 @@ mod tests {
         let pc = pc();
         assert_eq!(asked(&pc, "a").pieces(), [0..1800, 1800..3600, 3600..4000]);
         let pieces = |pictures, rest| {
-            let asked = Asked::new("a".into(), pictures, rest, pc.place.clone());
+            let asked = Asked::new("a".into(), pictures, rest, 0, pc.place.clone());
             asked.pieces()
         };
         assert_eq!(pieces(100..1900, 0), vec![100..1900; 1]);
@@ -407,7 +426,7 @@ mod tests {
     #[test]
     fn told_once_or_for_an_hour_the_pieces_are_the_same_until_they_are_joined() {
         let pc = pc();
-        let hour = Asked::new("a".into(), 0..4000, 210, pc.place.clone());
+        let hour = Asked::new("a".into(), 0..4000, 210, 0, pc.place.clone());
         pc.work.begin(&hour).unwrap();
         assert_eq!(pc.work.asked().unwrap().plays(), Plays::Hour);
         fs::write(pc.work.piece(0), "a minute").unwrap();

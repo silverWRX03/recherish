@@ -15,6 +15,7 @@ mod film_room;
 mod filming;
 mod keepsakes;
 mod loudness;
+mod mixing;
 mod movies;
 mod pace;
 mod pieces;
