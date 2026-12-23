@@ -5,11 +5,15 @@
  */
 import {
   clamp,
+  fromPicture,
   type Leg,
   type Lens,
   type LineCourse,
   type LineTrack,
+  lensFor,
   type RunnerState,
+  STAGE,
+  seekTo,
   smoothstep,
   type Timeline,
 } from '@recherish/engine';
@@ -53,6 +57,38 @@ export interface Placed {
   r: number;
 }
 
+/** A piece of the world. */
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** How far a window sees from the middle of the picture, in the picture's dots: across, and up and down. */
+export interface Sight {
+  across: number;
+  down: number;
+}
+
+/** A TV sees the picture and no more. Past 21 to 9, or 9 to 21, no window goes. */
+const SIGHTS = { across: [960, 1290], down: [540, 720, 1100, 1710, 2250] };
+
+/**
+ * The picture is made for a TV, and in any other window more of the world is seen: beside it in a wide one,
+ * above and below it in a tall one. In a few steps, as the ground is laid anew for each.
+ */
+export function sightOf(width: number, height: number): Sight {
+  const fit = Math.min(width / STAGE.width, height / STAGE.height);
+  const step = (all: readonly number[], half: number) =>
+    all.find((s) => s >= half - 1) ?? (all[all.length - 1] as number);
+  if (!(fit > 0)) return { across: STAGE.width / 2, down: STAGE.height / 2 };
+  return {
+    across: step(SIGHTS.across, width / fit / 2),
+    down: step(SIGHTS.down, height / fit / 2),
+  };
+}
+
 /** One part's ground: `whole` is all of it, best built `k` times smaller (see `big`). */
 export interface GroundSpec {
   /** Where it goes: the world, or what comes up over it at dusk. */
@@ -60,7 +96,7 @@ export interface GroundSpec {
   act: Stretch;
   /** Which stretch it is. */
   index: number;
-  whole: { x: number; y: number; w: number; h: number };
+  whole: Area;
   k: number;
   /** Sizes on the ground, times this: a big story is seen from further away. */
   u: number;
@@ -169,8 +205,15 @@ export class Stage {
   private readonly arrives: ReadonlyMap<string, number>;
   private readonly leaves: ReadonlyMap<string, number>;
   private readonly inks: Ink[] = [];
+  /** All of the world that the window shows, from the first moment to the last. */
+  private readonly seen: { x0: number; y0: number; x1: number; y1: number };
 
-  constructor(layers: Layers, keepsake: Keepsake, timeline: Timeline) {
+  constructor(
+    layers: Layers,
+    keepsake: Keepsake,
+    timeline: Timeline,
+    sight: Sight = sightOf(STAGE.width, STAGE.height),
+  ) {
     const plan = keepsake.line as LinePlan;
     const line = timeline.line as NonNullable<Timeline['line']>;
     this.keepsake = keepsake;
@@ -193,6 +236,24 @@ export class Stage {
     this.endAt = arrives.get(plan.endStop) ?? timeline.duration;
     this.revealFrom = leaves.get(plan.endStop) ?? timeline.duration;
     this.revealAt = arrives.get(plan.revealStop) ?? timeline.duration;
+    this.seen = seenOf(timeline, plan, sight);
+  }
+
+  /**
+   * As much ground as is usual, or more where this window sees past it: whatever covers the world has to
+   * come through here, or a tall window shows where it ends. Beside another's ground it ends all the same.
+   */
+  covering(usual: Area, act: Pick<Stretch, 'left' | 'right'> = { left: null, right: null }): Area {
+    const { x0, y0, x1, y1 } = this.seen;
+    const x = act.left === null ? Math.min(usual.x, x0) : usual.x;
+    const right = usual.x + usual.w;
+    const y = Math.min(usual.y, y0);
+    return {
+      x,
+      y,
+      w: (act.right === null ? Math.max(right, x1) : right) - x,
+      h: Math.max(usual.y + usual.h, y1) - y,
+    };
   }
 
   fav(act: ActPlan): Favorite {
@@ -238,21 +299,62 @@ export class Stage {
   }
 }
 
+/** The corners of the window on the ground, all through the story. */
+function seenOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight) {
+  const seen = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  const spare = 40;
+  const look = (t: number) => {
+    const { camera } = seekTo(timeline, t);
+    const lens = lensFor(camera.zoom, STAGE.height, plan.lean);
+    const tilt = (lens.tiltDeg * Math.PI) / 180;
+    // On ground that leans far back a very tall window would see its horizon: it ends well before that.
+    const far = tilt ? (lens.distance * (Math.cos(tilt) - NEAR_HORIZON)) / Math.sin(tilt) : 1e9;
+    for (const x of [-across - spare, across + spare]) {
+      for (const y of [-Math.min(down + spare, far), down + spare]) {
+        const p = fromPicture(camera, camera.zoom, lens, x, y);
+        seen.x0 = Math.min(seen.x0, p.x);
+        seen.y0 = Math.min(seen.y0, p.y);
+        seen.x1 = Math.max(seen.x1, p.x);
+        seen.y1 = Math.max(seen.y1, p.y);
+      }
+    }
+  };
+  // While it rests the camera only drifts; on its way it may be highest at any moment.
+  for (const { kind, start, dur } of timeline.segments) {
+    const n = kind === 'hold' ? 1 : Math.ceil(dur / 0.2);
+    for (let i = 0; i <= n; i++) look(start + (dur * i) / n);
+  }
+  return seen;
+}
+
+/** Ground this small a share of its size, by the lens, is as good as at the horizon. */
+const NEAR_HORIZON = 0.12;
+
+/** Ground this much larger than usual is still built as sharp. */
+const LARGER = 1.25;
+
 /** How far a part's ground goes, and how much smaller it is built. */
-export function extentOf(stage: Stage, act: ActPlan) {
+export function extentOf(stage: Stage, act: Pick<Stretch, 'left' | 'right'>) {
   const { field, follow } = stage.plan;
   const wide = field.maxX - field.minX;
   const margin = Math.max(3300, wide * 0.3);
   const x = act.left ?? field.minX - margin;
   const y = field.minY - margin * 0.9;
+  /** What a TV needs. */
+  const usual: Area = {
+    x,
+    y,
+    w: (act.right ?? field.maxX + margin) - x,
+    h: field.maxY + margin * 0.9 - y,
+  };
+  const whole = stage.covering(usual, act);
+  // Larger, not sharper: the browser holds only so many pixels, whatever the window.
+  const coarser = Math.max(1, Math.sqrt((whole.w * whole.h) / (usual.w * usual.h * LARGER)));
   return {
-    whole: {
-      x,
-      y,
-      w: (act.right ?? field.maxX + margin) - x,
-      h: field.maxY + margin * 0.9 - y,
-    },
-    k: Math.max(5, (wide + margin * 2) / 3800),
+    whole,
+    usual,
+    coarser,
+    k: Math.max(5, (wide + margin * 2) / 3800) * coarser,
     u: follow / 3060,
     margin,
   };
