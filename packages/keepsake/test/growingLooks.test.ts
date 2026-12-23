@@ -71,4 +71,16 @@ describe('growing up in seconds, in a look with new choices', () => {
       }
     },
   );
+
+  it.each(all)('%s, %s, %i photos: out of sight until the camera sets off', (look, who, n) => {
+    const { timeline } = grown(look, [who], n);
+    const when = timeline.growing?.when;
+    if (!when) throw new Error('nobody grew up');
+    const seen = (t: number) =>
+      Object.values(seekTo(timeline, t).nodes).some((q) => (q.moved?.shown ?? 0) > 0);
+    // Also where the photos are cut to: the way to the birthdays is always flown.
+    expect(when.from).toBeLessThan(when.start - 1);
+    for (let t = 0; t <= when.from; t += 0.5) expect(seen(t), `at ${t} s`).toBe(false);
+    expect(seen(when.from + 0.3)).toBe(true);
+  });
 });
