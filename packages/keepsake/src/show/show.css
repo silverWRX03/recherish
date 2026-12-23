@@ -472,3 +472,17 @@
     display: none;
   }
 }
+
+/* The foil balloon: its pieces lie over each other in the order they were blown up. */
+.show-foil {
+  position: absolute;
+  z-index: 0;
+}
+.show-foil-part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
