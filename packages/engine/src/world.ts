@@ -73,6 +73,11 @@ export function groupTransforms(groups: readonly Group[]): Map<string, Transform
   return out;
 }
 
+/** Whether a print lies under another one, in a stack. */
+export function isUnder(n: Node): boolean {
+  return n.kind !== 'note' && typeof n.under === 'string';
+}
+
 /**
  * The part of the table that Watch and the TV video show: the chapters and everything in them.
  * Piles outside every chapter (photos with no date yet, photos left out) stay on the table but out
@@ -92,7 +97,8 @@ export function storyOnly(project: Project): Project {
       }
     }
   }
-  const nodes = project.nodes.filter((n) => inStory.has(n.groupId));
+  // A stack of near-identical photos is one photo in the story: the one on top.
+  const nodes = project.nodes.filter((n) => inStory.has(n.groupId) && !isUnder(n));
   const bare = emptyChapters(project, nodes);
   if (bare.size) {
     const told = (n: Node) =>

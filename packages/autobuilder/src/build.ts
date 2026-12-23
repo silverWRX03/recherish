@@ -33,6 +33,7 @@ import {
 } from './piles.ts';
 import { retell } from './retell.ts';
 import { byHandIn, follow, type Home, keptParts, straysOf } from './same.ts';
+import { newStacks, tuck, under } from './stacks.ts';
 import { withoutGhosts } from './whole.ts';
 import { isOurs } from './words.ts';
 
@@ -65,7 +66,15 @@ function sorted(project: Project, { rearrange, was }: BuildOptions) {
   const existing = new Map(project.nodes.map((n) => [n.id, n]));
   // What was left out stays out: no chapter is made for it, and its pile keeps it as it lies. A picture
   // of a screen starts there. Once it has a print, where that lies is the person's own business.
-  const all = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
+  const shown = project.assets.filter((a) => a.type === 'image' || a.type === 'video');
+  // A stack is one photo in the story: what lies under another goes where that one goes.
+  const beneath = newStacks(project, shown);
+  for (const n of project.nodes) {
+    const top = under(n);
+    if (top !== undefined) beneath.set(n.id, top);
+  }
+  const all = shown.filter((a) => !beneath.has(nodeId(a)));
+  const stacked = shown.filter((a) => beneath.has(nodeId(a)));
   const isOut = (a: Asset) => {
     const print = existing.get(nodeId(a));
     return print ? isLeftOut(print) : a.look?.screenshot === true;
@@ -80,7 +89,8 @@ function sorted(project: Project, { rearrange, was }: BuildOptions) {
   const buckets = dated.length
     ? partsFor(dated, project.meta, rearrange ? undefined : byHandIn(project, was))
     : chunkBuckets(undated);
-  return { existing, media, leftOut, loose: dated.length ? undated : [], buckets };
+  const loose = dated.length ? undated : [];
+  return { existing, media, leftOut, loose, buckets, stacked, beneath };
 }
 
 /**
@@ -101,7 +111,7 @@ export function partsByDate(project: Project, was: Meta = project.meta): Bucket[
 
 export function buildStory(project: Project, options: BuildOptions = {}): Project {
   const { was = project.meta } = options;
-  const { existing, media, leftOut, ...found } = sorted(project, options);
+  const { existing, media, leftOut, stacked, beneath, ...found } = sorted(project, options);
   let { buckets, loose } = found;
   const oldChapters = new Map(project.chapters.map((c) => [c.id, c]));
   // The parts change as photos come in. What was sorted by hand goes along with its part, and a part
@@ -243,9 +253,14 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     }
   }
 
-  return retell(withoutGhosts({ ...project, groups, chapters, nodes }, oldChapters), {
-    afresh: true,
-  });
+  for (const asset of stacked) {
+    const id = nodeId(asset);
+    const loosely = { groupId: 'root', transform: asideSlot(0, rng(project.seed, 'loose')) };
+    const print = keepHandWork(existing.get(id), asset, loosely, undefined);
+    nodes.push({ ...print, under: beneath.get(id) } as Node);
+  }
+  const whole = withoutGhosts(tuck({ ...project, groups, chapters, nodes }), oldChapters);
+  return retell(whole, { afresh: true });
 }
 
 interface Layout {

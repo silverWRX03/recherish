@@ -7,6 +7,7 @@ import { takenAt } from '@recherish/schema';
 import { choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
+import { under } from './stacks.ts';
 import { writtenAgain } from './words.ts';
 
 const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
@@ -28,7 +29,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
   // A print belongs to the pile it lies in, wherever its date would have put it.
   const piles = new Map<string, Node[]>();
   for (const n of project.nodes) {
-    if (n.kind === 'note') continue;
+    if (n.kind === 'note' || under(n)) continue;
     piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), n]);
   }
   const inOrder = [...project.chapters].sort((a, b) => a.order - b.order);

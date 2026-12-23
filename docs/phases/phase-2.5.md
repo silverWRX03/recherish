@@ -148,6 +148,21 @@ A scan whose date is only the day it was scanned counts as undated (left open in
   date; for bursts, the sharpest. *Proposed.*
 - A stack is one photo in the story. This settles G6 in the decision log.
 
+*Built 2026-12-22.*
+- At most two corners show, however many photos lie under. Fanned out, they all lie side by side, the light goes down
+  over the rest of the table, and one line says "Press the one you like best." Esc, or a press beside them, lays them
+  together again.
+- A stack is picked up, moved, sorted and left out as one print.
+- Another photo put on top takes along what was said about the one before: "Show longer", and the words on its back,
+  unless it has words of its own. The story then stops at it instead.
+- A photo dragged away has its own moment in the story, and is never stacked again. Let go of among the others, it goes
+  back.
+- Only photos that have just been added start a stack or join one. One that was written on, picked or put somewhere by
+  hand never goes under another by itself, and a photo with a date never goes under one without.
+- Two photos whose cameras give two different days are never copies, however alike they look.
+- Still to try on real photos: school portraits, which have the same backdrop and pose every year, and how alike a
+  burst of a moving child is.
+
 ### 2.5e Choosing what is shown
 
 *You'd see:* 2,000 photos in, and a story of 5 to 8 minutes that opens in a few seconds. *All proposed:*
@@ -355,6 +370,12 @@ awake needs one more feature switched on in `windows-sys`, which we also have (M
 6. Keep playing runs four hours on a real TV without a stutter, a dark screen or a stuck movie.
 7. No photo is deleted, changed or sent anywhere. Every photo the app sets aside can be put back in one move.
 8. The UI Audit Gate in `AGENTS.md` passes for every milestone.
+
+*Checked 2026-12-22, with made-up photos.* Number 1: 2,000 photos of 12 megapixels (2.5 GB) were on the table 49
+seconds after the folder was dropped on the built app, and Watch was open at 53. That is on the owner's PC, from its
+own drive. Numbers 2, 3, 5 and 8 are in the tests. Number 4 follows from half a second between two photos; nobody has
+timed a person yet. Number 7: a photo set aside comes back with "Put back", or by dragging it out from "Others", and
+no code writes to an original. Number 6 still needs a real TV and an evening.
 
 ## Your check
 

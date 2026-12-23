@@ -19,10 +19,13 @@ export {
   putAllIn,
   putBack,
   putIn,
+  putOnTop,
   putPileIn,
   renamePart,
   showLonger,
+  takeOut,
   turnPrint,
 } from './moves.ts';
 export { isLeftOut, LEFT_OUT, nodeId, UNSURE } from './piles.ts';
 export { arc, retell } from './retell.ts';
+export { othersOf, under } from './stacks.ts';

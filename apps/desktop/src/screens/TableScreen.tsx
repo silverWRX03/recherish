@@ -6,23 +6,30 @@ import {
   type Lid as LidWords,
   leaveOut,
   moveTo,
+  othersOf,
   putBack,
   putIn,
+  putOnTop,
   readAgain,
   renamePart,
   retell,
   showLonger,
+  takeOut,
   toItsPlace,
   turnPrint,
   UNSURE,
+  under,
   writeWhen,
 } from '@recherish/autobuilder';
 import {
+  type Bounds,
   easingFor,
   flyPath,
   type Placement,
   placements as placeAll,
+  placementBounds,
   type Size,
+  unionBounds,
 } from '@recherish/engine';
 import {
   type Asset,
@@ -58,6 +65,7 @@ import { Incoming } from './Incoming.tsx';
 import { Lid } from './Lid.tsx';
 import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
+import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
 import { useSorting } from './useSorting.ts';
 import { inHand, inView, lyingOn, pileUnder, samePose, toSort, wholeTable } from './views.ts';
@@ -91,6 +99,8 @@ export function TableScreen({ project }: { project: Project }) {
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   /** The photo in the hand shows its picture instead of its back. */
   const [faceUp, setFaceUp] = useState(false);
+  /** The photo on top of the stack that is fanned out. */
+  const [fan, setFan] = useState<string | null>(null);
   /** Prints sliding to new places: some of them, or the whole table. */
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
   const [lidOpen, setLidOpen] = useState(false);
@@ -131,15 +141,24 @@ export function TableScreen({ project }: { project: Project }) {
   /** Undated photos that came together, each lot with a slip of paper on it. */
   const bundles = useMemo(() => bundlesOf(project), [project]);
 
+  /** The photos of a stack that is fanned out, and where each of them lies meanwhile. */
+  const fanned = useMemo(() => {
+    const ids = fan === null ? [] : stackOf(project, fan);
+    return ids.length > 1 ? fannedOut(ids, placeAll(project)) : new Map<string, Placement>();
+  }, [fan, project]);
+
   // Where every print sits; unchanged prints keep the same object so they don't redraw.
   const prevPlacements = useRef(new Map<string, Placement>());
   const placements = useMemo(() => {
     const fresh = placeAll(project);
+    const lay = drag ? new Map(fresh) : fresh;
+    for (const [id, p] of fanned) fresh.set(id, p);
     if (drag) {
       const p = fresh.get(drag.id);
       if (p) fresh.set(drag.id, { ...p, x: p.x + drag.dx, y: p.y + drag.dy });
       const bundle = bundles.find((b) => b.id === drag.id);
       if (bundle) for (const q of gathered(bundle, fresh, drag, project.seed)) fresh.set(q.id, q);
+      bringOthers(project, lay, fresh, fanned);
     }
     const prev = prevPlacements.current;
     for (const [id, p] of fresh) {
@@ -148,7 +167,7 @@ export function TableScreen({ project }: { project: Project }) {
     }
     prevPlacements.current = fresh;
     return fresh;
-  }, [project, drag, bundles]);
+  }, [project, drag, bundles, fanned]);
 
   const overview = useCallback((vp: Size): Pose => wholeTable(placements, vp), [placements]);
 
@@ -215,7 +234,9 @@ export function TableScreen({ project }: { project: Project }) {
     clearTimeout(glideTimer.current);
     const ids = what === 'all' ? null : 'id' in what ? [what.id] : what.ids;
     // Those still on their way go on: another may be sent off before the last one is there.
-    setGlide((was) => (ids ? new Set([...(was && was !== 'all' ? was : []), ...ids]) : 'all'));
+    // What lies under them goes too.
+    const all = ids && withOthers(projectNow.current, ids);
+    setGlide((was) => (all ? new Set([...(was && was !== 'all' ? was : []), ...all]) : 'all'));
     glideTimer.current = setTimeout(() => setGlide(null), ids ? 1100 : 1700);
   }, []);
 
@@ -223,6 +244,7 @@ export function TableScreen({ project }: { project: Project }) {
   const emptyHand = useCallback(() => {
     setTurned((prev) => (prev.size ? new Set() : prev));
     setFaceUp(false);
+    setFan(null);
     beforeTurn.current = null;
   }, []);
   /** Remembers where the camera is, or was going, for `putDown` to take it back to. */
@@ -258,6 +280,7 @@ export function TableScreen({ project }: { project: Project }) {
       if (next) flyTo(pose, 480, 760);
       else flyTo(pose, 900);
       setNaming(card ? nodeId : null);
+      setFan(null);
       setTurned(new Set(card ? [] : [nodeId]));
       setFaceUp(sort);
     },
@@ -286,14 +309,85 @@ export function TableScreen({ project }: { project: Project }) {
   });
   const { onOver, onDrop, onSlip, letGo, forget, onDated: goOn, onKey: onSortingKey } = sorting;
 
+  // ---- A stack fanned out ------------------------------------------------------------------------
+  const fannedNow = useRef(fanned);
+  fannedNow.current = fanned;
+  /** The photos under this one, out from under it and beside each other. */
+  const fanOut = useCallback(
+    (nodeId: string) => {
+      const p = projectNow.current;
+      const vp = viewportNow.current;
+      const ids = stackOf(p, nodeId);
+      if (!vp || ids.length < 2) return;
+      leaveFrom();
+      forget();
+      slide({ ids });
+      setTurned(new Set());
+      setFaceUp(false);
+      setFan(ids[0] as string);
+      const pose = inView([...fannedOut(ids, placeAll(p)).values()], vp);
+      if (pose) flyTo(pose, 900);
+    },
+    [leaveFrom, forget, slide, flyTo],
+  );
+  /** The fan is a stack again, or nothing: back to the table. One still to be sorted is in the hand again. */
+  const layDown = useCallback(
+    (top: string) => {
+      const p = useApp.getState().project;
+      const node = p?.nodes.find((n) => n.id === top);
+      if (!p || node?.groupId !== UNSURE) return putDown();
+      pickUp(top, { at: placeAll(p).get(top), next: true });
+    },
+    [pickUp, putDown],
+  );
+  /** Back into a stack, with this one on top. */
+  const gather = useCallback(
+    (nodeId?: string) => {
+      const ids = [...fannedNow.current.keys()];
+      if (!ids.length) return;
+      slide({ ids });
+      if (nodeId && nodeId !== ids[0]) {
+        commit('Put on top', () => putOnTop(projectNow.current, nodeId));
+      }
+      layDown(nodeId ?? (ids[0] as string));
+    },
+    [commit, slide, layDown],
+  );
+  /** One of them let go of. Away from the others it is a print of its own; among them it goes back. */
+  const dropFromFan = useCallback(
+    (d: Drag) => {
+      const p = projectNow.current;
+      const [from, lies] = [fannedNow.current.get(d.id), placeAll(p).get(d.id)];
+      if (!from || !lies) return;
+      const at = { ...lies, x: from.x + d.dx, y: from.y + d.dy };
+      const b = unionBounds([...fannedNow.current.values()].map(placementBounds)) as Bounds;
+      if (at.x > b.minX && at.x < b.maxX && at.y > b.minY && at.y < b.maxY) {
+        slide({ ids: [d.id] });
+        return;
+      }
+      const pile = pileUnder(lyingOn(p), d.id, at);
+      const home = pile?.groupId ?? p.nodes.find((n) => n.id === d.id)?.groupId;
+      if (!home) return;
+      const left = [...fannedNow.current.keys()].filter((id) => id !== d.id);
+      slide({ ids: pile?.onCard ? [...left, d.id] : left });
+      const out = takeOut(p, d.id, home, at);
+      commit('Take out', () => (pile?.onCard ? putIn(out, d.id, home) : out));
+      const top = left.find((id) => out.nodes.some((n) => n.id === id && !under(n)));
+      if (top && left.length > 1) setFan(top);
+      else layDown(top ?? d.id);
+    },
+    [commit, slide, layDown],
+  );
+
   /** Click something: it comes to the hand. Again: it is put down. */
   const onToggleTurn = useCallback(
     (nodeId: string) => {
-      if (nodeId.startsWith('slip-')) onSlip(nodeId);
+      if (fannedNow.current.has(nodeId)) gather(nodeId);
+      else if (nodeId.startsWith('slip-')) onSlip(nodeId);
       else if (turnedNow.current.has(nodeId)) letGo();
       else pickUp(nodeId);
     },
-    [pickUp, letGo, onSlip],
+    [pickUp, letGo, onSlip, gather],
   );
 
   // ---- Changes to the box ----------------------------------------------------------------------
@@ -309,11 +403,15 @@ export function TableScreen({ project }: { project: Project }) {
             : { id: nodeId, dx, dy };
         dragNow.current = next;
         setDrag(next);
-        onOver(next, hand);
+        if (!fannedNow.current.has(nodeId)) onOver(next, hand);
         return;
       }
       dragNow.current = null;
       setDrag(null);
+      if (d && fannedNow.current.has(d.id)) {
+        dropFromFan(d);
+        return;
+      }
       if (!d || onDrop(d)) return;
       const p = projectNow.current;
       const node = p.nodes.find((n) => n.id === d.id);
@@ -350,7 +448,7 @@ export function TableScreen({ project }: { project: Project }) {
         commit(label, () => moveTo(p, d.id, home, at));
       }
     },
-    [commit, slide, onOver, onDrop],
+    [commit, slide, onOver, onDrop, dropFromFan],
   );
 
   /** Out of the story, or back into it: the print slides over to its pile. */
@@ -397,8 +495,11 @@ export function TableScreen({ project }: { project: Project }) {
         ? [{ label: 'Turn over', onPress: () => setFaceUp((up) => !up) }]
         : []),
       { label: 'Rotate', onPress: () => turnPicture(node.id) },
+      ...(othersOf(project, node.id).length
+        ? [{ label: 'Others', onPress: () => fanOut(node.id) }]
+        : []),
     ],
-    [turnPicture],
+    [turnPicture, fanOut, project],
   );
   /** Under the print itself; for one to be sorted they lie above the row of parts instead. */
   const handTools = useCallback(
@@ -670,7 +771,8 @@ export function TableScreen({ project }: { project: Project }) {
       } else if (onSortingKey(e)) {
         e.preventDefault();
       } else if (e.key === 'Escape') {
-        putDown();
+        if (fannedNow.current.size) gather();
+        else putDown();
       } else if (e.key === 'Delete' && turnedNow.current.size) {
         // Never deleted: it goes to the pile of photos left out.
         const id = [...turnedNow.current][0] as string;
@@ -681,7 +783,19 @@ export function TableScreen({ project }: { project: Project }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [watching, lidOpen, undo, redo, viewport, flyTo, overview, putDown, setAside, onSortingKey]);
+  }, [
+    watching,
+    lidOpen,
+    undo,
+    redo,
+    viewport,
+    flyTo,
+    overview,
+    putDown,
+    gather,
+    setAside,
+    onSortingKey,
+  ]);
 
   const chapters = useMemo(
     () => [...project.chapters].sort((a, b) => a.order - b.order),
@@ -728,6 +842,12 @@ export function TableScreen({ project }: { project: Project }) {
 
   const inHandToSort =
     sorting.sorting === 'one' ? project.nodes.find((n) => turned.has(n.id)) : undefined;
+  /** What is over all the others: a stack fanned out, and what comes along under a print. */
+  const above = useMemo(
+    () =>
+      fanned.size ? new Set(fanned.keys()) : drag ? withOthers(project, [drag.id]) : undefined,
+    [fanned, drag, project],
+  );
   const empty = project.nodes.length === 0;
   const storyReady = project.camera.stops.length > 1;
 
@@ -767,7 +887,10 @@ export function TableScreen({ project }: { project: Project }) {
           glideIds={glide && glide !== 'all' && !drag ? glide : undefined}
           slips={sorting.slips}
           held={sorting.held}
-          carried={sorting.carried}
+          carried={sorting.carried && withOthers(project, sorting.carried)}
+          above={above}
+          dimmed={fanned.size > 0}
+          onBeside={gather}
           takerId={sorting.takerId}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
@@ -858,13 +981,15 @@ export function TableScreen({ project }: { project: Project }) {
         <Pills
           views={views}
           here={here}
-          away={!sorting.sorting && (turned.size > 0 || naming !== null)}
+          away={!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0)}
           sorting={sorting.sorting}
           tools={[...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]}
           taker={sorting.taker}
           onPress={sorting.onPill}
         />
       ) : null}
+
+      {fanned.size ? <p className="which-one">Press the one you like best.</p> : null}
 
       <Incoming adding={adding} />
 

@@ -17,6 +17,7 @@ import {
   type Node,
   type Occasion,
   type Project,
+  type Stop,
   type Transform,
   takenAt,
   titleFor,
@@ -38,18 +39,74 @@ import {
 import { retell } from './retell.ts';
 import { roomIn } from './room.ts';
 import { keyOf } from './same.ts';
+import { onTop, othersOf, tuck, under } from './stacks.ts';
 import { withoutParts } from './whole.ts';
 import { beforeTitle, isOurs } from './words.ts';
 
 /** Puts a print into a pile, at a place on the table. */
 export function moveTo(project: Project, nodeId: string, groupId: string, at: Transform): Project {
-  const node = printOf(project, nodeId);
+  const node = alone(printOf(project, nodeId));
   if (!node || !project.groups.some((g) => g.id === groupId)) return project;
   const pile = groupTransforms(project.groups).get(groupId) as Transform;
   return settled(
     withPrint(project, { ...into(project, node, groupId, seenFrom(pile, at)), pinned: true }),
   );
 }
+
+/**
+ * Another photo of a stack on top of it. The story stops at it wherever it stopped at the one before, and
+ * what was said about that one is said about this one: a pick, and the words on the back, unless it has
+ * words of its own.
+ */
+export function putOnTop(project: Project, nodeId: string): Project {
+  const now = printOf(project, nodeId);
+  const was = printOf(project, under(now) ?? '');
+  if (!now || !was) return project;
+  const p = insteadOf(onTop(project, nodeId), was.id, nodeId);
+  const words = hasWords(was) && !hasWords(now);
+  return retell({
+    ...p,
+    nodes: p.nodes.map((n): Node => {
+      if (n.kind === 'note' || (n.id !== nodeId && n.id !== was.id)) return n;
+      const { picked: _picked, back, ...rest } = n;
+      const said = words ? (n.id === nodeId ? was.back : now.back) : back;
+      const picked = n.id === nodeId && (was.picked || now.picked);
+      return { ...rest, ...(said ? { back: said } : {}), ...(picked ? { picked: true } : {}) };
+    }),
+  });
+}
+const hasWords = ({ back }: Print) => Boolean(back?.note?.trim() || back?.voiceAssetId);
+
+/**
+ * One photo of a stack taken out, to lie where it was put, and a print of its own from then on, with its
+ * own moment in the story. When it was the one on top, the next one is.
+ */
+export function takeOut(project: Project, nodeId: string, groupId: string, at: Transform): Project {
+  const next = othersOf(project, nodeId).at(-1)?.id;
+  const rest = next ? insteadOf(onTop(project, next), nodeId, next) : project;
+  const stop: Stop = {
+    id: `s-${nodeId}`,
+    target: { kind: 'node', nodeId },
+    holdSec: 3,
+    transitionSec: 1.5,
+    easing: 'gentle',
+  };
+  // How long, and between which others, is for `retell` to say.
+  const camera = { ...rest.camera, stops: [...rest.camera.stops, stop] };
+  return moveTo({ ...rest, camera }, nodeId, groupId, at);
+}
+
+const insteadOf = (project: Project, was: string, now: string): Project => ({
+  ...project,
+  camera: {
+    ...project.camera,
+    stops: project.camera.stops.map((s) =>
+      s.target.kind === 'node' && s.target.nodeId === was
+        ? { ...s, target: { ...s.target, nodeId: now } }
+        : s,
+    ),
+  },
+});
 
 /** Out of the story, into its own pile beside it. Nothing is deleted. */
 export function leaveOut(project: Project, nodeId: string): Project {
@@ -106,16 +163,19 @@ export function putPileIn(project: Project, from: string, to: string): Project {
 function putMany(project: Project, nodeIds: readonly string[], groupId: string): Project {
   const coming = nodeIds.filter((id) => {
     const node = printOf(project, id);
-    return node && node.groupId !== groupId;
+    // What lies under another goes where that one goes.
+    return node && under(node) === undefined && node.groupId !== groupId;
   });
   const onTable = groupId === LEFT_OUT ? withAside(project, LEFT_OUT) : project;
   if (!coming.length || !onTable.groups.some((g) => g.id === groupId)) return project;
   return put(onTable, coming, groupId);
 }
 
-/** The prints in a pile, in the order they were laid there. */
+/** The prints in a pile, in the order they were laid there; of a stack, the one on top. */
 export function printsIn(project: Project, groupId: string): string[] {
-  return project.nodes.flatMap((n) => (n.kind !== 'note' && n.groupId === groupId ? [n.id] : []));
+  return project.nodes.flatMap((n) =>
+    n.kind !== 'note' && n.groupId === groupId && under(n) === undefined ? [n.id] : [],
+  );
 }
 
 /** Moved about together on the table, each in the pile it was in. The story stays the same. */
@@ -126,7 +186,7 @@ export function moveAbout(
 ): Project {
   const moving = new Set(nodeIds);
   const groups = groupTransforms(project.groups);
-  return {
+  return tuck({
     ...project,
     nodes: project.nodes.map((n) => {
       const g = moving.has(n.id) ? groups.get(n.groupId) : undefined;
@@ -135,7 +195,7 @@ export function moveAbout(
       const { transform: t } = n;
       return { ...n, transform: { ...t, x: t.x + x, y: t.y + y }, pinned: true };
     }),
-  };
+  });
 }
 
 /** A quarter turn, for a picture that lies on its side. The file itself is never changed. */
@@ -240,6 +300,11 @@ function printOf(project: Project, nodeId: string): Print | undefined {
   return n && n.kind !== 'note' ? n : undefined;
 }
 
+/** One moved out from under another is a print of its own from then on. */
+function alone(node: Print | undefined): Print | undefined {
+  return under(node) === undefined ? node : ({ ...node, under: null } as Print);
+}
+
 /** The print, in this pile and its chapter (if the pile has one). */
 function into(project: Project, node: Print, groupId: string, transform: Transform): Print {
   const { chapterId: _was, pinned: _byHand, ...rest } = node;
@@ -273,7 +338,7 @@ function put(project: Project, nodeIds: readonly string[], groupId: string): Pro
   // to another is always someone's own choice.
   const undated = !project.chapters.some((c) => c.startDate);
   return nodeIds.reduce((now, id) => {
-    const node = printOf(now, id) as Print;
+    const node = alone(printOf(now, id)) as Print;
     const print = into(now, node, groupId, room(id));
     const chosen = undated && !isAside(node.groupId) && node.groupId !== groupId;
     // Put in another pile than its date would have, it stays there.
@@ -283,7 +348,9 @@ function put(project: Project, nodeIds: readonly string[], groupId: string): Pro
 }
 
 /** The empty piles beside the story cleared away, and the story told again. */
-function settled(project: Project): Project {
+function settled(moved: Project): Project {
+  // What lies under a print goes along with it.
+  const project = tuck(moved);
   const used = new Set(project.nodes.filter((n) => n.kind !== 'note').map((n) => n.groupId));
   const stays = (groupId: string) => !isAside(groupId) || used.has(groupId);
   return retell({
