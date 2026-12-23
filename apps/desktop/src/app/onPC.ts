@@ -85,10 +85,6 @@ export const onPC: Keeper = {
   moviesSoon(id, parts) {
     void ask('movies_soon', { id, shown: parts.map(inThousandths) }).catch(() => undefined);
   },
-  async sound(id, shown, anyway) {
-    const file = await ask<ToPlay | null>('sound_to_play', { id, shown, anyway });
-    return file && `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
-  },
   strip(id, name, { moments, sharp }, tell, stop) {
     const wanted = { moments: moments.map((sec) => Math.round(sec * 1000)), sharp };
     return new Promise((resolve, reject) => {
@@ -108,6 +104,10 @@ export const onPC: Keeper = {
     return still && address(id, 'small', still);
   },
   leaveStrip: () => void ask('strip_left').catch(() => undefined),
+  async sound(id, shown, anyway) {
+    const file = await ask<ToPlay | null>('sound_to_play', { id, shown, anyway });
+    return file && `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
+  },
   async makeCopiesAgain(id, name) {
     try {
       await ask('make_copies_again', { id, name });

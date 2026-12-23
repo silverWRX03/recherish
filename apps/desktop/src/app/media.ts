@@ -372,8 +372,8 @@ export class MediaCache {
 
   dispose() {
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
-    for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);
+    for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
     this.urls.clear();
     this.movies.clear();
     this.sounds.clear();
