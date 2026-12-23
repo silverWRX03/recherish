@@ -247,6 +247,13 @@ fn close(page: WebviewWindow, api: &CloseRequestApi) {
     });
 }
 
+/// The page has asked about the video that isn't finished, and they want to close all the same.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
+pub fn close_anyway(window: WebviewWindow) {
+    let _ = window;
+}
+
 /// The page has saved its last change.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // Tauri hands it over.

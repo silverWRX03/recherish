@@ -11,7 +11,7 @@ use std::cell::Cell;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -114,6 +114,7 @@ struct Film {
 pub struct Filming {
     ffmpeg: Option<Ffmpeg>,
     now: Mutex<Option<Film>>,
+    going: AtomicBool,
 }
 
 impl Filming {
@@ -121,7 +122,13 @@ impl Filming {
         Self {
             ffmpeg,
             now: Mutex::default(),
+            going: AtomicBool::new(false),
         }
+    }
+
+    /// Whether a video is being made, from the moment its place was chosen until it is there.
+    pub fn going(&self) -> bool {
+        self.going.load(Relaxed)
     }
 
     /// A photo or movie made ready for the video, for the page that draws it.
@@ -139,11 +146,16 @@ impl Filming {
 pub async fn make_video(
     id: String,
     name: String,
+    // Which story it is, in letters that are the same only for the same one.
+    story: String,
     video: Video,
+    // To the place that was chosen last time, if it is still there.
+    again: bool,
     tell: Channel<Told>,
     app: AppHandle,
     window: WebviewWindow,
 ) -> Answer<bool> {
+    let _ = (&story, again);
     let made = aside(move || {
         let state = app.state::<Saving>();
         let Some(turn) = state.begin() else {
@@ -446,6 +458,34 @@ fn on_film<'a>(
         return Err(Why::asked_wrong("only the window that draws may ask"));
     }
     Ok(lock(&filming.now))
+}
+
+/// Whether a video of this box was begun and not finished. With `story`, only if it is of that very story and
+/// this very Recherish made what there is of it; if not, it is let go. Never while one is being made.
+#[tauri::command(async)]
+pub fn unfinished_video(id: &str, story: Option<&str>, app: AppHandle) -> Answer<bool> {
+    let _ = (id, story, app);
+    Ok(false)
+}
+
+/// Lets go of what there is of a video that wasn't finished.
+#[tauri::command(async)]
+pub fn forget_video(id: &str, app: AppHandle) -> Answer<()> {
+    let _ = (id, app);
+    Ok(())
+}
+
+/// How long the page took for some pictures from all over the story: each picture's number, and seconds.
+/// Said once, before the first picture.
+#[tauri::command(async)]
+pub fn film_timed(
+    took: Vec<(u32, f64)>,
+    window: WebviewWindow,
+    filming: State<'_, Filming>,
+) -> Answer<()> {
+    let _ = took;
+    drop(on_film(&window, &filming)?);
+    Ok(())
 }
 
 /// What to draw. The memory to put it in reaches the page by itself.

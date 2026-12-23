@@ -11,10 +11,13 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod files;
+mod film_room;
 mod filming;
 mod keepsakes;
 mod movies;
+mod pace;
 mod places;
+mod resting;
 mod showing;
 mod window;
 
@@ -97,10 +100,14 @@ fn main() {
             filming::film_job,
             filming::film_picture,
             filming::film_look,
+            filming::unfinished_video,
+            filming::forget_video,
+            filming::film_timed,
             filming::film_trouble,
             showing::fill_screen,
             showing::give_screen_back,
             showing::stay_awake,
+            window::close_anyway,
             window::all_saved,
         ])
         .run(tauri::generate_context!());
