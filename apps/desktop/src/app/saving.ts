@@ -27,7 +27,7 @@ import { storyOf } from './story.ts';
 
 declare global {
   interface Window {
-    /** The window's X was pressed while a video is being made. False when there is nothing to ask. */
+    /** The window's X was pressed while something is being saved. False when there is nothing to ask. */
     __recherishAskClose?: () => boolean;
   }
 }
@@ -49,7 +49,7 @@ interface Asking {
   now: Saving | null;
   /** The open box has a video that was begun and not finished, and it was to play so often. */
   unfinished: Plays | null;
-  /** Since when they are asked whether to close although the video isn't finished. */
+  /** Since when they are asked whether to close although it isn't finished. */
   closing: number | null;
 }
 
@@ -155,14 +155,14 @@ export function doneSaving(): void {
   if (useSaving.getState().now?.step === 'saved') letGo();
 }
 
-// ---- A video that isn't finished --------------------------------------------------------------------
+// ---- What isn't finished ----------------------------------------------------------------------------
 
-/** "Keep going": the window stays, and the video goes on. */
+/** "Keep going": the window stays, and the saving goes on. */
 export function keepGoing(): void {
   useSaving.setState({ closing: null });
 }
 
-/** "Close": the window closes. What there is of the video is kept for the next time. */
+/** "Close": the window closes. What there is of a video is kept for the next time; of a folder, nothing. */
 export function closeAllTheSame(): void {
   void closeAnyway().catch((err) => console.error(err));
 }
@@ -227,7 +227,7 @@ if (keptOnPC) {
     // They are asked about their last change already, and press the X again.
     if (useApp.getState().notSaved) return false;
     const { now, closing } = useSaving.getState();
-    const making = now?.as === 'video' && (now.step === 'choosing' || now.step === 'saving');
+    const making = now?.step === 'choosing' || now?.step === 'saving';
     if (!making) return false;
     if (closing === null) useSaving.setState({ closing: performance.now() });
     // Asked once: they have seen it, and press the X again.

@@ -4,7 +4,7 @@ import { BoxesScreen } from './screens/BoxesScreen.tsx';
 import { TableScreen } from './screens/TableScreen.tsx';
 import { NotSaved } from './ui/Closing.tsx';
 import { SavingLine } from './ui/SavingLine.tsx';
-import { VideoQuestions } from './ui/VideoQuestions.tsx';
+import { Unfinished } from './ui/Unfinished.tsx';
 
 export function App() {
   const { screen, project, light } = useApp();
@@ -17,7 +17,7 @@ export function App() {
         <BoxesScreen />
       )}
       <SavingLine />
-      <VideoQuestions />
+      <Unfinished />
       <NotSaved />
       <Gentle />
     </div>

@@ -11,7 +11,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -27,6 +27,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
+use crate::filming::Going;
 use crate::movies::{Giver, Movies, Shown};
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
@@ -60,6 +61,8 @@ pub enum Beside {
 #[derive(Default)]
 pub struct Saving {
     going: Mutex<Option<Stop>>,
+    /// Whether a keepsake folder is being filled, from the moment its place was chosen.
+    filling: AtomicBool,
     last: Mutex<Option<PathBuf>>,
 }
 
@@ -79,6 +82,11 @@ impl Saving {
         let stop = Stop::default();
         *going = Some(stop.clone());
         Some(Turn(self, stop))
+    }
+
+    /// Whether a keepsake folder would be lost if the app closed now.
+    pub fn filling(&self) -> bool {
+        self.filling.load(Relaxed)
     }
 
     /// `what` is all there, for "Show me".
@@ -113,6 +121,7 @@ pub async fn save_keepsake(
         let Some(place) = pick(&app, &window, Pick::Folder).pop() else {
             return Ok(false);
         };
+        let _filling = Going::begin(&state.filling);
         let library = app.state::<Boxes>().library();
         let id = BoxId::parse(&id)?;
         let name = safe_name(&name);

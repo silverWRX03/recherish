@@ -16,7 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::filming::Filming;
-use crate::keepsakes::lock;
+use crate::keepsakes::{Saving, lock};
 
 pub const MAIN: &str = "main";
 /// Where the TV video is drawn. Nobody ever sees it (`filming.rs`).
@@ -248,12 +248,13 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// The window's X. While a video is being made it only asks, once.
+/// The window's X. While a video is being made or a keepsake saved it only asks, once.
 fn close(page: &WebviewWindow, api: &CloseRequestApi) {
     if CLOSING.load(Ordering::Relaxed) {
         return;
     }
-    if (page.state::<Filming>().going() && ask_first(page)) || close_now(page) {
+    let making = page.state::<Filming>().going() || page.state::<Saving>().filling();
+    if (making && ask_first(page)) || close_now(page) {
         api.prevent_close();
     }
 }
@@ -271,7 +272,7 @@ fn ask_first(page: &WebviewWindow) -> bool {
         "window.__recherishAskClose?.() ?? false",
         move |will_ask: String| {
             *lock(&ASKED) = None;
-            // It has no video to ask about any more, or isn't all there.
+            // It has nothing to ask about any more, or isn't all there.
             if will_ask != "true" && !close_now(&own) {
                 let _ = own.destroy();
             }
@@ -329,7 +330,7 @@ pub fn stay_open(window: WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The page has asked about the video that isn't finished, and they want to close all the same.
+/// The page has asked about what isn't finished, and they want to close all the same.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
 pub fn close_anyway(window: WebviewWindow) {
