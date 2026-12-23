@@ -270,7 +270,8 @@ test('messages and songs go along small, and a private message stays at home', a
   const saved = async (song: SongSheet, folder: string) => {
     const keepsake = layoutKeepsake(now(), themeFor(now().theme.themeId));
     const { beside } = layOut({ ...keepsake, songs: [song] });
-    expect(await save(again, { id: box.projectId, name: 'Emma', page: '', beside })).toBe(true);
+    const asked = { id: box.projectId, name: 'For Emma', page: '', beside };
+    expect(await save(again, asked)).toBe(true);
     const media = join(stick, folder, 'media');
     // What was said only for the family is in no folder.
     const names = files(media).filter((f) => !f.endsWith('.jpg'));
