@@ -22,6 +22,7 @@ use tauri::http::StatusCode;
 
 use adding::Hands;
 use boxes_on_pc::Boxes;
+use keepsakes::Saving;
 use movies::Movies;
 use recherish_ffmpeg::Ffmpeg;
 
@@ -50,6 +51,7 @@ fn main() {
             let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
             app.manage(Hands::new(ffmpeg.clone()));
             app.manage(Movies::new(ffmpeg));
+            app.manage(Saving::default());
             app.manage(Boxes::new(places::Places::of(app.handle())?));
             window::open(app.handle())?;
             Ok(())
@@ -81,6 +83,8 @@ fn main() {
             movies::movie_to_play,
             movies::movies_soon,
             keepsakes::save_keepsake,
+            keepsakes::stop_saving,
+            keepsakes::show_saved,
             showing::fill_screen,
             showing::give_screen_back,
             showing::stay_awake,

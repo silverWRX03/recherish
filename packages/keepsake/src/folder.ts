@@ -1,5 +1,5 @@
 /**
- * What a keepsake folder is made of (V6): its page, and what lies beside it. The app on the PC copies
+ * What a keepsake folder is made of (V6): its page, and what lies beside it. The app on the PC presses
  * and cuts the files (`apps/desktop/src-tauri/src/keepsakes.rs`); this says which, and what each is
  * called there.
  */
@@ -32,10 +32,9 @@ export function toFolder(keepsake: Keepsake, player: string, title: string): Kee
         beside.push({ kind: 'still', name, to: `${a.id}-still.jpg` });
         return `media/${a.id}.mp4`;
       }
-      // No browser opens a scan: its working copy goes along instead.
-      const ending = name.slice(name.lastIndexOf('.') + 1).replace(/^tiff?$/, 'jpg');
-      beside.push({ kind: 'photo', name, to: `${a.id}.${ending}` });
-      return `media/${a.id}.${ending}`;
+      // Whatever kind of photo it was, it is pressed as a JPEG for the folder.
+      beside.push({ kind: 'photo', name, to: `${a.id}.jpg` });
+      return `media/${a.id}.jpg`;
     },
     (a) => `media/${a.id}-still.jpg`,
   );

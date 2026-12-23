@@ -116,7 +116,14 @@ impl Movies {
     }
 
     /// Puts a part of a movie in a keepsake folder: the copy that Watch plays, if there is one.
-    pub fn give(&self, library: &Library, id: BoxId, shown: &Shown, to: &Path) -> Answer<()> {
+    pub fn give(
+        &self,
+        library: &Library,
+        id: BoxId,
+        shown: &Shown,
+        to: &Path,
+        stopped: &dyn Fn() -> bool,
+    ) -> Answer<()> {
         let part = part(library, id, shown)?;
         if part.copy().exists() {
             fs::copy(part.copy(), to)?;
@@ -125,7 +132,7 @@ impl Movies {
         let Some(ffmpeg) = &self.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can cut a movie"));
         };
-        cut(ffmpeg, &part, to, &|| false).map_err(|why| Why {
+        cut(ffmpeg, &part, to, stopped).map_err(|why| Why {
             kind: "failed",
             more: format!("{}: {why:?}", shown.name),
         })

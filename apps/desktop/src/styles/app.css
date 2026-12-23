@@ -212,13 +212,13 @@ textarea:focus-visible {
     margin: 0;
   }
   .bar-button {
-    gap: 4px;
-    padding: 9px;
+    gap: 3px;
+    padding: 9px 6px;
     font-size: 14px;
   }
   .bar-watch {
-    margin-left: 3px;
-    padding: 9px 14px 9px 11px;
+    margin-left: 2px;
+    padding: 9px 11px 9px 8px;
     font-size: 14px;
   }
 }
@@ -277,6 +277,76 @@ textarea:focus-visible {
 }
 .popover-panel--right {
   right: 0;
+}
+.popover-panel--share {
+  left: 0;
+}
+/* The last button on the bar: in a smaller window its cards hang to the left of it. */
+@media (max-width: 1000px) {
+  .popover-panel--share {
+    right: 0;
+    left: auto;
+  }
+}
+
+/* What to make of the keepsake: two cards side by side. */
+.share {
+  display: flex;
+  gap: 6px;
+}
+.share-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 200px;
+  padding: 16px 16px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.share-card:hover:not(:disabled) {
+  background: rgba(35, 31, 27, 0.07);
+}
+.share-card:disabled {
+  cursor: default;
+}
+.share-card svg {
+  align-self: center;
+  width: 120px;
+  margin-bottom: 12px;
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.share-card .share-paper {
+  fill: #fffaf1;
+}
+.share-card .share-tone {
+  fill: rgba(184, 93, 59, 0.42);
+  stroke: none;
+}
+.share-name {
+  font-size: 16px;
+  font-weight: 650;
+}
+.share-words {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.share-later {
+  margin-top: 8px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.share-card:disabled > :not(.share-later) {
+  opacity: 0.55;
 }
 .menu-item {
   border: none;
@@ -809,6 +879,30 @@ textarea:focus-visible {
   background: rgba(35, 31, 27, 0.07);
 }
 
+/* A keepsake being saved: the same line, on every screen but Watch. */
+.saving {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  z-index: 17;
+}
+.saving-next {
+  display: flex;
+  gap: 2px;
+}
+.saving-next .incoming-stop:first-child {
+  margin-right: 0;
+}
+.saving-done {
+  color: var(--ink-soft);
+}
+/* Photos may come in meanwhile, and need the same place. */
+.app:has(.incoming) .saving {
+  top: 84px;
+  bottom: auto;
+}
+
 /* Something to ask before photos go in: a slip of paper at the edge of the table. */
 .ask {
   max-width: min(440px, calc(100vw - 48px));
@@ -897,6 +991,9 @@ textarea:focus-visible {
 .app:has(.ask) .gentle {
   top: 84px;
   bottom: auto;
+}
+.app:has(.saving) .gentle {
+  bottom: 122px;
 }
 
 /* ---- Watch ------------------------------------------------------------------------------------ */

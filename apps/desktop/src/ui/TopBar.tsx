@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Advanced } from './Advanced.tsx';
+import { ShareCards } from './ShareCards.tsx';
 import { Theirs, type TheirsProps } from './Theirs.tsx';
 
 interface TopBarProps {
@@ -10,6 +11,10 @@ interface TopBarProps {
   onChooseFolder: () => void;
   onWatch: () => void;
   canWatch: boolean;
+  /** Saves the keepsake folder. In a browser there is nowhere to save one. */
+  onSaveFolder?: (() => void) | undefined;
+  /** One is being saved now. */
+  saving: boolean;
   /** Offered once there are enough photos to spell the name. */
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
   /** The keepsake's look: what Watch shows. */
@@ -37,12 +42,15 @@ interface Look {
 }
 
 /**
- * The only bar: Boxes · Add Photos · Undo/Redo · Watch, plus one quiet gear. Four controls
- * (AGENTS.md: at most five). Save & Share joins when it works (Phase 4).
+ * The only bar: Boxes · Add Photos · Undo/Redo · Watch · Save & Share, plus one quiet gear. That is all
+ * five (AGENTS.md): there will never be another.
  */
 export function TopBar(props: TopBarProps) {
   const { past, future, undo, redo } = useApp();
   const [addOpen, setAddOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const closeShare = useCallback(() => setShareOpen(false), []);
+  const { onSaveFolder } = props;
 
   return (
     <header className="topbar">
@@ -113,6 +121,31 @@ export function TopBar(props: TopBarProps) {
         >
           <Icon d="M7 5v10l8-5z" fill /> Watch
         </button>
+        {onSaveFolder ? (
+          <Popover
+            open={shareOpen}
+            onClose={closeShare}
+            align="share"
+            trigger={
+              <button
+                type="button"
+                className="bar-button"
+                disabled={!props.canWatch || props.saving}
+                aria-expanded={shareOpen}
+                onClick={() => setShareOpen((v) => !v)}
+              >
+                <Icon d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12" /> Save & Share
+              </button>
+            }
+          >
+            <ShareCards
+              onFolder={() => {
+                setShareOpen(false);
+                onSaveFolder();
+              }}
+            />
+          </Popover>
+        ) : null}
       </nav>
       <Gear spell={props.spell} look={props.look} loves={props.loves} theirs={props.theirs} />
     </header>
@@ -276,7 +309,7 @@ function Popover({
   onClose: () => void;
   trigger: React.ReactNode;
   children: React.ReactNode;
-  align?: 'left' | 'right';
+  align?: 'left' | 'right' | 'share';
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -393,6 +393,12 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   expect(errors).toEqual([]);
 });
 
+test('while developing, the app saves the same page as the built app', async ({ request }) => {
+  const page = await request.get('/@keepsake-page');
+  expect(page.ok()).toBe(true);
+  expect(await page.text()).toBe(readFileSync(PLAYER, 'utf8'));
+});
+
 test('a keepsake page with nothing inside it says so gently', async ({ page }) => {
   await page.goto(pathToFileURL(PLAYER).href);
   await expect(page.getByText("This keepsake can't be opened.")).toBeVisible();

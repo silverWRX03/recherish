@@ -220,6 +220,7 @@ describe('a keepsake with a home movie', () => {
     ]);
     expect(beside).toContainEqual({ kind: 'photo', name: 'a0003.tiff', to: 'a0003.jpg' });
     expect(beside).toHaveLength(new Set(beside.map((b) => JSON.stringify(b))).size);
+    expect(beside.filter((b) => b.kind === 'photo' && !/^[\w-]+\.jpg$/.test(b.to))).toEqual([]);
     const start = page.indexOf('id="keepsake">') + 'id="keepsake">'.length;
     const opened = openFile(JSON.parse(page.slice(start, page.indexOf('</script>'))));
     if (!opened.ok) throw new Error(opened.problem);

@@ -3,6 +3,8 @@
  * written inside it: a page opened from a folder (`file://`) can't load scripts or fonts from beside
  * it, but it can run what it holds. The photos stay beside it, by relative path.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -44,10 +46,42 @@ function onePage(): Plugin {
   };
 }
 
+/**
+ * The licenses of the free code and fonts inside the page, which ask to go wherever these go. They lie
+ * in the page's own code, where nobody sees them (Decided #18). Ours isn't among them: a keepsake is
+ * free of it (LICENSE-KEEPSAKES.md).
+ */
+function licenses(): Plugin {
+  return {
+    name: 'keepsake-licenses',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const page = Object.values(bundle).find((f) => f.fileName.endsWith('.html'));
+      if (page?.type !== 'asset') throw new Error('the player page is missing');
+      const inside = new Set<string>();
+      for (const id of this.getModuleIds()) {
+        const folder = /^.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+/.exec(id)?.[0];
+        if (folder) inside.add(folder.replace(/^\0/, ''));
+      }
+      const texts = [...inside].map((folder) => {
+        const { name, version } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
+        const text = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license']
+          .map((file) => join(folder, file))
+          .find((file) => existsSync(file));
+        if (!text) throw new Error(`${name} has no license to put in the page`);
+        return `${name} ${version}\n\n${readFileSync(text, 'utf8').replaceAll('\r', '').trim()}\n`;
+      });
+      const all = texts.sort().join('\n\n').replaceAll('</script', '<\\/script');
+      const script = `<script type="text/plain" id="licenses">\n${all}</script>`;
+      page.source = String(page.source).replace('</body>', () => `${script}\n</body>`);
+    },
+  };
+}
+
 export default defineConfig({
   root: here('./player'),
   base: './',
-  plugins: [react(), onePage()],
+  plugins: [react(), onePage(), licenses()],
   build: {
     outDir: here('./dist'),
     emptyOutDir: true,

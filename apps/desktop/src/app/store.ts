@@ -179,6 +179,8 @@ export const useApp = create<AppState>((set, get) => ({
     await stopAdding();
     const p = get().project;
     if (!p) return true;
+    // Its photos are still being read for the keepsake.
+    await stopSaving(p.projectId);
     // Nothing may write it back: the last change is let go with it.
     clearTimeout(timer);
     unsaved = null;
@@ -250,6 +252,13 @@ export function whileAdding(stop: () => Promise<void>) {
   stopAdding = stop;
 }
 
+// A keepsake still being saved: how to stop, and wait until nothing is left of it. `of`: only if it is
+// that box's.
+let stopSaving: (of?: string) => Promise<void> = async () => undefined;
+export function whileSaving(stop: (of?: string) => Promise<void>) {
+  stopSaving = stop;
+}
+
 // Save quietly a moment after each change. Every save is validated first (storage.ts).
 let timer: ReturnType<typeof setTimeout> | undefined;
 let unsaved: Project | null = null;
@@ -297,9 +306,11 @@ document.addEventListener('visibilitychange', () => {
 if (keptOnPC) {
   // Closing the app: it waits for the last change (window.rs).
   window.__recherishClosing = async () => {
+    // What they made comes first: the window waits only so long.
     await stopAdding();
     flushAll();
     await saved();
+    await stopSaving();
     await allSaved();
   };
 }

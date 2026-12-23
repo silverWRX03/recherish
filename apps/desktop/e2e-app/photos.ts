@@ -94,6 +94,85 @@ export async function phonePhoto(name: string, words: string): Promise<MadeUpFil
   }
 }
 
+/**
+ * A photo of a kind only the window itself opens (AVIF), with words beside the picture. Browsers can't
+ * save one, so this takes one moment of a video of the same family and writes a photo's file around it.
+ */
+export async function onlyTheWindowOpens(name: string, words: string): Promise<MadeUpFile> {
+  const [width, height] = [640, 480];
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  let picture: Buffer;
+  try {
+    const page = await browser.newPage();
+    // Making video piece by piece is only for pages from a safe place, such as this PC.
+    await page.route('http://localhost/', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '' }),
+    );
+    await page.goto('http://localhost/');
+    const bytes = await page.evaluate(
+      async ({ width, height }) => {
+        const canvas = new OffscreenCanvas(width, height);
+        const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+        ctx.fillStyle = '#7fa8b8';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#c4573a';
+        ctx.fillRect(200, 140, 240, 200);
+        const parts: Uint8Array[] = [];
+        const encoder = new VideoEncoder({
+          output: (chunk) => {
+            const part = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(part);
+            parts.push(part);
+          },
+          error: (e) => console.error(e),
+        });
+        encoder.configure({ codec: 'av01.0.04M.08', width, height, bitrate: 2_000_000 });
+        const frame = new VideoFrame(canvas, { timestamp: 0 });
+        encoder.encode(frame, { keyFrame: true });
+        frame.close();
+        await encoder.flush();
+        return parts.flatMap((p) => [...p]);
+      },
+      { width, height },
+    );
+    // A video marks where each moment begins; a photo has no such mark.
+    picture = Buffer.from(bytes[0] === 0x12 && bytes[1] === 0 ? bytes.slice(2) : bytes);
+  } finally {
+    await browser.close();
+  }
+  const u16 = (n: number) => Buffer.from([n >> 8, n & 255]);
+  const u32 = (n: number) => Buffer.concat([u16(n >>> 16), u16(n & 0xffff)]);
+  const box = (kind: string, ...inside: Buffer[]) => {
+    const all = Buffer.concat(inside);
+    return Buffer.concat([u32(all.length + 8), Buffer.from(kind, 'latin1'), all]);
+  };
+  const says = (text: string) => Buffer.from(text, 'latin1');
+  const none = u32(0);
+  const start = box('ftyp', says('avif'), none, says('avifmif1miaf'));
+  const about = (at: number) =>
+    box(
+      'meta',
+      none,
+      box('hdlr', none, none, says('pict'), none, none, none, says('\0')),
+      box('pitm', none, u16(1)),
+      box('iloc', none, u16(0x4400), u16(1), u16(1), u16(0), u16(1), u32(at), u32(picture.length)),
+      box('iinf', none, u16(1), box('infe', u32(0x02000000), u16(1), u16(0), says('av01\0'))),
+      box(
+        'iprp',
+        box(
+          'ipco',
+          box('ispe', none, u32(width), u32(height)),
+          box('pixi', none, Buffer.from([3, 8, 8, 8])),
+          box('av1C', Buffer.from([0x81, 0x04, 0x0c, 0x00])),
+        ),
+        box('ipma', none, u32(1), u16(1), Buffer.from([3, 1, 2, 0x83])),
+      ),
+    );
+  const at = start.length + about(0).length + 8;
+  const buffer = Buffer.concat([start, about(at), box('mdat', picture), box('free', says(words))]);
+  return { name, mimeType: 'image/avif', buffer };
+}
+
 /** Many big photos at once, no two the same to a computer: enough work to be stopped in the middle. */
 export function manyBigPhotos(count: number): MadeUpFile[] {
   const one = png(3200, 2400, 1);

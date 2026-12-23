@@ -24,6 +24,8 @@ let result = Adding::new(&places, &known).add(&found, &stop, &|progress| { /* a 
   whether it is a picture of a screen or came from a scanner (`tells.rs`, with the lists in `tells.json`).
 - **Where each came from** (`ImportResult::came`: its folder's name, the year of its file) goes to the page
   beside the photos and is never kept or written down: a folder's name is private.
+- **A photo to give away** (`Giving`, `give.rs`) comes out as a JPEG of at most 2560 dots, whatever kind it was,
+  with nothing in it but the picture, its colors and which way up it goes. Save & Share uses it.
 - **Shared with TypeScript:** `fixtures/shared/` has the files both languages are tested with, and
   `tells.json` is read by both. Change the rules in both places, or in neither.
 
