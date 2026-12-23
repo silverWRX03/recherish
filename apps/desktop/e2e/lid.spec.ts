@@ -46,3 +46,24 @@ test('a year written in two figures is the one they mean', async ({ page }) => {
   await page.locator('.box-name').click();
   await expect(birthday).toHaveValue('2008-05-12');
 });
+
+test('the Tab key stays on the open lid, and then goes back to where it was', async ({ page }) => {
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'New box' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Who is it for?')).toBeFocused();
+  const onTheLid = () =>
+    page.evaluate(() => {
+      const at = document.activeElement;
+      // Past the last button the browser itself may have it, but never something under the lid.
+      return at === document.body || Boolean(at?.closest('.lid'));
+    });
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab');
+    expect(await onTheLid(), `after ${i + 1} presses`).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Who is it for?')).toBeHidden();
+  await expect(open).toBeFocused();
+});
