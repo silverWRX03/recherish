@@ -11,7 +11,6 @@ import {
   clamp,
   fitPoints,
   fitPose,
-  type Lean,
   type LineCourse,
   layLine,
   moviePart,
@@ -32,7 +31,16 @@ import type { Keepsake } from './layout.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
-import type { SheetPlan, StampPlan } from './trip.ts';
+import {
+  dateStamp,
+  daysOf,
+  MAP_LEAN,
+  ontoMap,
+  type SheetPlan,
+  STAMP,
+  type StampPlan,
+  type StampWords,
+} from './trip.ts';
 
 /** A stretch of the line, and of the ground, that one favorite draws. */
 export interface ActPlan {
@@ -213,6 +221,13 @@ export function lineLayout(
   }
   const sizes = sizesOf(story);
   const sets = told.map((part, i) => setOf(part, i, favs[i] as Favorite, visited, sizes, story));
+  sets.forEach((set, i) => {
+    const fav = favs[i] as Favorite;
+    if (theme.motion.chapterTurn !== 'stamp' || fav.ground.surface !== 'map') return;
+    set.stamp = dateStamp(story, set.part.prints);
+    if (!set.part.chapter.subtitle?.trim()) set.title.sub = daysOf(story, set.part.prints);
+    relay(set, fav, i);
+  });
   // The story ends on its last photo, on its own beside the finish.
   const lastSet = sets[sets.length - 1] as PhotoSet;
   const closing = lastSet.heroes.length > 1 ? (lastSet.heroes.pop() as Item) : undefined;
@@ -262,6 +277,8 @@ interface PhotoSet {
     w: number;
     h: number;
   };
+  /** Its date, stamped to the left of the title and inside the title's box. */
+  stamp?: StampWords | undefined;
   /** The box around everything, and around what the camera shows first. */
   all: Bounds;
   front: Bounds;
@@ -348,12 +365,14 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   // The title, no wider than its photos. One too long to be read across a room goes on more lines.
   const t = set.title;
   const { face } = fav.titles;
-  const one = lettered(t.text, face, width * 0.94, TITLE, 1);
-  const best = one.size < TITLE * 0.55 ? lettered(t.text, face, width * 0.94, TITLE, 3) : one;
+  const inked = set.stamp ? STAMP : { w: 0, h: 0 };
+  const beside = width * 0.94 - inked.w;
+  const one = lettered(t.text, face, beside, TITLE, 1);
+  const best = one.size < TITLE * 0.55 ? lettered(t.text, face, beside, TITLE, 3) : one;
   t.lines = best.lines;
   t.size = best.size;
-  t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60);
-  t.h = t.lines.length * t.size * 1.02 + (t.sub ? 92 : 0);
+  t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60) + inked.w;
+  t.h = Math.max(t.lines.length * t.size * 1.02 + (t.sub ? 92 : 0), inked.h);
 
   let y = 0;
   t.x = 0;
@@ -1262,6 +1281,7 @@ function finish(
   const places = new Map<string, Transform>();
   const lands: LinePlan['lands'] = [];
   const titles: TitlePlan[] = [];
+  const stamps: StampPlan[] = [];
   const framing: LinePlan['framing'] = [];
   const rests: LinePlan['rests'] = [];
   const stops: Stop[] = [];
@@ -1350,12 +1370,29 @@ function finish(
       undefined,
       'gentle',
     );
+    const inked = set.stamp ? STAMP.w : 0;
     const t = turned(
-      { x: set.title.x, y: set.title.y, w: 0, h: 0, deg: 0 },
+      { x: set.title.x + inked / 2, y: set.title.y, w: 0, h: 0, deg: 0 },
       spot.x,
       spot.y,
       set.turn,
     );
+    if (set.stamp) {
+      const left = set.title.x - set.title.w / 2 + STAMP.w - STAMP.r * 1.2;
+      const at = turned({ x: left, y: set.title.y, w: 0, h: 0, deg: -8 }, spot.x, spot.y, set.turn);
+      const { x, y, deg } = at;
+      stamps.push({
+        ...set.stamp,
+        id,
+        act: actOf(i),
+        stop: id,
+        x,
+        y,
+        deg,
+        r: STAMP.r,
+        last: false,
+      });
+    }
     titles.push({
       id: `title:${set.part.chapter.id}`,
       act: actOf(i),
@@ -1542,7 +1579,8 @@ function finish(
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };
-  const lean: Lean = LEAN;
+  const mapped = favorites.every((f) => f.ground.surface === 'map');
+  const lean = mapped ? MAP_LEAN : LEAN;
   // Everything there is, by its own corners: the last view comes as close as it can.
   const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(1).flatMap((b) => corners(b)),
@@ -1616,12 +1654,13 @@ function finish(
     home: p.home,
     acts,
     follow: 3060 * p.scale ** 0.8,
-    lean: LEAN,
+    lean,
     rests,
     framing,
     lands,
     feet: feetOf(story, nodes),
     titles,
+    ...(stamps.length ? { stamps } : {}),
     drawings,
     opening: {
       x: p.leaves.x,
@@ -1635,6 +1674,22 @@ function finish(
     revealStop: 'k-all',
     quiet,
   };
+  if (favorites.some((f) => f.ground.surface === 'map')) {
+    const tail = course.points.length / 2;
+    const { hold: h, flight: f, chapterTurn } = theme.motion;
+    ontoMap(story, plan, stops, { stamped: chapterTurn === 'stamp', hold: h, flight: f }, (box) => {
+      if (!p.ground.free([box])) return false;
+      const near = box.w / 2 + 200 * p.scale;
+      for (let i = 0; i < tail; i += 8) {
+        const [dx, dy] = [
+          box.x - (course.points[i * 2] ?? 0),
+          box.y - (course.points[i * 2 + 1] ?? 0),
+        ];
+        if (dx * dx + dy * dy < near * near) return false;
+      }
+      return true;
+    });
+  }
   return {
     theme,
     project: laid,
