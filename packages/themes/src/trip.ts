@@ -376,7 +376,8 @@ export function ontoMap(
   const { favorites, field, acts } = plan;
   const first = favorites[0] as Favorite;
   const start = { x: plan.opening.x, y: plan.opening.y };
-  const folded = acts.length === 1 && first.opening.kind === 'unfolds';
+  // It is folded round whoever draws the line: where the photos write the name it lies open.
+  const folded = acts.length === 1 && first.opening.kind === 'unfolds' && plan.curves.length > 0;
   // Room for the car that waits there, in the thickness it has at this size.
   const reach = first.runner.size * plan.scale ** 0.6 * 0.62;
   // The car stops at the end of the line, and still on the map.

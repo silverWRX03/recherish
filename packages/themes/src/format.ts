@@ -17,8 +17,11 @@ const ThemeId = z
 
 /** The surface the keepsake lives on, its light, and how the camera sees it. */
 export const ThemeWorld = z.strictObject({
-  /** The family table's wood, or one big sheet of hand-made paper. */
-  surface: z.enum(['wood', 'paper']),
+  /**
+   * The family table's wood, one big sheet of hand-made paper, or the look's `own`: the ground of its line
+   * (`line.json`), with its light and its frames, also when the photos themselves spell the name.
+   */
+  surface: z.enum(['wood', 'paper', 'own']),
   /** How far the camera leans back from straight down when far away, in degrees. */
   lean: z.number().min(0).max(40),
   /** How strong the unseen speckle is that keeps soft light from showing in stripes (1 for the table). */

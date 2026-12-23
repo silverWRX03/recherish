@@ -185,7 +185,11 @@ const GAP = 64;
 export const FOOT = 0.115;
 /** How high the line ends, at scale 1. */
 const END_Y = -640;
-const leanOf = (fav: Favorite): LinePlan['lean'] => ({ deg: fav.move.lean, far: 0.17, near: 0.5 });
+export const leanOf = (fav: Favorite): LinePlan['lean'] => ({
+  deg: fav.move.lean,
+  far: 0.17,
+  near: 0.5,
+});
 /** Letter height of a part's title. */
 const TITLE = 172;
 /** Beside a date stamp it is larger, so that it is read first. */
@@ -2439,7 +2443,7 @@ function drawingsFor(
 }
 
 /** The name and the age (or the year) under each photo. */
-function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
+export function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const name = shortName(story);
   return nodes.flatMap((n): LinePlan['feet'] => {

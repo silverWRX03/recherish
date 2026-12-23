@@ -21,7 +21,7 @@ Later formats add `preview.jpg`, `textures/`, `fonts/` (SIL Open Font License on
 | `id`, `name`, `version`, `description` | Who it is; `name` is what the gear menu shows, in one or two words |
 | `suits` | The occasions a new box starts in this look for. An occasion belongs to one look at most, besides the Family Table, which suits them all |
 | `license` | Its license and credits. Never shown in a keepsake (Decided #18) |
-| `world` | `surface` (`wood` or `paper`), how far the camera leans back when far away (`lean`, degrees), how strong the unseen speckle is that keeps soft light from showing in stripes (`grain`), whether confetti lies on it, and the `light` (see below) |
+| `world` | `surface` (`wood`, `paper`, or `own`: the ground of the look's `line.json`, also when the photos spell the name), how far the camera leans back when far away (`lean`, degrees), how strong the unseen speckle is that keeps soft light from showing in stripes (`grain`), whether confetti lies on it, and the `light` (see below) |
 | `layout` | `piles` (each chapter a pile, as on the table) or `spreads` (each chapter a spread, photos left to right by date, picked-out photos bigger) |
 | `prints` | Photo corners: `none`, `black`, `white` or `gold` |
 | `titles` | Chapter titles on a `card`, or `lettered` onto the surface |

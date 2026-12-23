@@ -24,10 +24,19 @@ import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
-import { type LinePlan, lineLayout } from './lineLayout.ts';
-import { canSpell, type Letters, lettersNeed, NAME_CELL, planName, revealWord } from './name.ts';
+import { footOf, type LinePlan, leanOf, lineLayout } from './lineLayout.ts';
+import {
+  canSpell,
+  type Letters,
+  lettersNeed,
+  NAME_CELL,
+  type NamePlan,
+  planName,
+  revealWord,
+} from './name.ts';
 import { type Part, partsOf, yearsOf } from './parts.ts';
 import { paced, shownIn } from './shown.ts';
+import { onOwnGround } from './spelled.ts';
 
 export { yearsOf } from './parts.ts';
 
@@ -67,6 +76,8 @@ export interface KeepsakeOptions {
   letters?: Letters;
   /** What they love, for each chapter that has something; the first draws where none is chosen. */
   favoriteFor?: (chapter: Chapter) => Favorite | undefined;
+  /** Whose ground the name made of photos lies on, in a look with a world of its own (`groundOf`). */
+  ground?: Favorite | undefined;
 }
 
 interface Plan {
@@ -78,6 +89,8 @@ interface Plan {
   cards: boolean;
   /** The middle of the birthdays, where the parts leave a place for them. */
   grownAt?: { x: number; y: number };
+  /** The name, when photos spell it. */
+  name?: NamePlan;
 }
 
 export function layoutKeepsake(
@@ -106,9 +119,10 @@ export function layoutKeepsake(
     if (line) return line;
   }
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);
-  const grown = growingUpIn(project, GROWN);
+  const own = spelled ? options.ground : undefined;
+  const grown = growingUpIn(project, GROWN, own && ((base) => footOf(own, base)));
   const plan = spelled
-    ? nameLayout(parts, story, theme, options.letters as Letters)
+    ? nameLayout(parts, story, theme, options.letters as Letters, own)
     : theme.layout.kind === 'spreads'
       ? spreadsLayout(parts, story, theme, grown)
       : pilesLayout(parts, story, theme, grown);
@@ -155,7 +169,7 @@ export function layoutKeepsake(
   const stops = storyStops(story, parts, plan, theme, spelled, stopChapters);
   let growing: GrowingPlan | undefined;
   if (grown) {
-    const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, plan.words);
+    const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, own ? [] : plan.words);
     const laid = grown.at({ ...spot, rotationDeg: 0 });
     groups.push({
       id: GROWING,
@@ -170,7 +184,10 @@ export function layoutKeepsake(
     const view = growingBounds(grown, spot);
     stops.splice(at, 0, {
       id: growing.stop,
-      target: { kind: 'pose', pose: fitPose(view, STAGE, 0.88, 0, theme.world.lean) },
+      target: {
+        kind: 'pose',
+        pose: fitPose(view, STAGE, 0.88, 0, own ? leanOf(own) : theme.world.lean),
+      },
       holdSec: 3,
       transitionSec: 2.6 * theme.motion.flight,
       easing: 'drift',
@@ -190,7 +207,7 @@ export function layoutKeepsake(
     ...[...placements(laid).values()].map(placementBounds),
     ...plan.words.map(wordBounds),
   ]);
-  return {
+  const keepsake: Keepsake = {
     theme,
     project: laid,
     words: plan.words,
@@ -199,6 +216,7 @@ export function layoutKeepsake(
     spelled,
     ...(growing ? { growing } : {}),
   };
+  return own && plan.name ? onOwnGround(keepsake, story, parts, plan.name, own) : keepsake;
 }
 
 /** Where each part lies, and the birthdays among them in the order of the story: before the last part. */
@@ -487,7 +505,13 @@ function chapterTitle(
 
 // ---- The name made of photos ----------------------------------------------------------------------
 
-function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letters): Plan {
+function nameLayout(
+  parts: Part[],
+  story: Project,
+  theme: Theme,
+  letters: Letters,
+  own?: Favorite,
+): Plan {
   const wanted = parts.reduce((n, p) => n + (p.card ? 1 : 0) + p.prints.length, 0);
   const plan = planName(
     parts.map((p) => ({
@@ -497,6 +521,7 @@ function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letter
     })),
     story.seed,
     letters(wanted),
+    own !== undefined,
   );
   const words: Word[] = [];
   const years = yearsOf(story);
@@ -513,7 +538,7 @@ function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letter
       rotationDeg: 0,
     });
   }
-  return { places: plan.places, words, openings: new Map(), cards: true };
+  return { places: plan.places, words, openings: new Map(), cards: true, name: plan };
 }
 
 /** The name lettered large over the keepsake, and the years beneath it, centered over it all. */

@@ -36,6 +36,8 @@ interface Shown {
   /** Which side it comes in from. */
   side: number;
   foot: PrintFoot | undefined;
+  /** What is written on a part's card, where the photos spell the name with their cards among them. */
+  card: { title: string; subtitle?: string | undefined } | undefined;
   /** Half its corner-to-corner length, strip and shadow included. */
   reach: number;
   act: number;
@@ -96,6 +98,7 @@ export function LineShow({
     const places = placeAll(keepsake.project);
     const lands = new Map(plan.lands);
     const feet = new Map(plan.feet);
+    const parts = new Map(keepsake.project.chapters.map((c) => [c.id, c]));
     return keepsake.project.nodes.flatMap((node, i): Shown[] => {
       const place = places.get(node.id);
       if (!place) return [];
@@ -108,6 +111,7 @@ export function LineShow({
         (plan.acts[act] as (typeof plan.acts)[number]).favorite
       ] as Favorite;
       const words = feet.get(node.id);
+      const part = node.kind === 'note' ? parts.get(node.chapterId ?? '') : undefined;
       const { frame } = fav.prints;
       const height = node.kind === 'note' ? 0 : footOf(fav, place.base);
       return [
@@ -127,6 +131,7 @@ export function LineShow({
                   name: frame === 'card' ? inCapitals(words.name) : words.name,
                 }
               : undefined,
+          card: part && { title: part.title, subtitle: part.subtitle },
           reach:
             (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
           act,
@@ -291,6 +296,7 @@ export function LineShow({
       data-chapter={frame.chapter}
       data-act={frame.runner?.act ?? 0}
       data-surface={ground?.surface}
+      data-face={plan.favorites[act]?.titles.face}
       data-zoom={zoom.toFixed(4)}
       style={{
         perspective: `${seen.distance}px`,
@@ -446,6 +452,7 @@ const ShownPrint = memo(function ShownPrint({
           arrival={undefined}
           movie={movie}
           foot={q.foot}
+          {...q.card}
         />
       </div>
     </div>

@@ -3,6 +3,7 @@ import type { Project } from '@recherish/schema';
 import type { WorldSpec } from '@recherish/table';
 import {
   favoritesOf,
+  groundOf,
   type Keepsake,
   type Letters,
   type LinePlan,
@@ -23,6 +24,7 @@ export function prepare(project: Project, theme: Theme, letters?: Letters): Play
     layoutKeepsake(project, theme, {
       ...(letters ? { letters } : {}),
       ...(favoriteFor ? { favoriteFor } : {}),
+      ground: groundOf(theme),
     }),
   );
 }
@@ -89,7 +91,8 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
 /** The table's drawing of a theme's world. */
 export function worldOf(theme: Theme): WorldSpec {
   return {
-    surface: theme.world.surface,
+    // A look with a ground of its own is drawn there (`LineShow`); the table has only wood and paper.
+    surface: theme.world.surface === 'wood' ? 'wood' : 'paper',
     maxTiltDeg: theme.world.lean,
     confetti: theme.world.confetti,
     grain: theme.world.grain,

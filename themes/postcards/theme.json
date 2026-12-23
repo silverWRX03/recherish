@@ -10,7 +10,7 @@
     "credits": []
   },
   "world": {
-    "surface": "paper",
+    "surface": "own",
     "lean": 18,
     "grain": 0.45,
     "confetti": false
