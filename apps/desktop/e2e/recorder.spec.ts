@@ -22,8 +22,20 @@ interface Here {
 declare global {
   interface Window {
     here: Here;
+    MediaStreamTrackProcessor?: unknown;
+    /** Every place the page has made sound in, and what holds each of them up (`withCounted`). */
+    places: { place: AudioContext; hold: AudioWorkletNode }[];
   }
 }
+
+/** The recorder has two ways to listen, and takes the second when it can't have the first. */
+const WAYS: [string, (page: Page) => Promise<unknown>][] = [
+  ['the track itself', async () => undefined],
+  [
+    'beside the page',
+    (page) => page.addInitScript(() => Reflect.deleteProperty(window, 'MediaStreamTrackProcessor')),
+  ],
+];
 
 /** A page with a box in it and the recorder at hand. */
 async function ready(page: Page): Promise<void> {
@@ -52,6 +64,85 @@ async function ready(page: Page): Promise<void> {
       now: '2026-12-22T21:00:00.000Z',
     }),
   );
+}
+
+declare global {
+  interface Window {
+    /** Where the counted sound is made. */
+    voice: AudioContext;
+    /** How many numbers it has said by now. */
+    counts(): number;
+  }
+}
+
+/**
+ * A microphone that hears a sound which counts: every one of its numbers is one more than the one before, from
+ * 1 to 30,000 and again. So a recording says by itself what is missing in it, and where. And something in every
+ * place the page listens in that can hold it up, as a full PC does.
+ */
+const withCounted = (page: Page) =>
+  page.evaluate(async () => {
+    const voice = new AudioContext({ sampleRate: 48_000 });
+    const heard = voice.createMediaStreamDestination();
+    const buffer = new AudioBuffer({ length: 30_000, sampleRate: 48_000 });
+    buffer.getChannelData(0).forEach((_, i, all) => {
+      all[i] = (i + 1) / 32_767;
+    });
+    const counts = new AudioBufferSourceNode(voice, { buffer, loop: true });
+    counts.connect(heard);
+    counts.start();
+    navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    while (voice.currentTime === 0) await new Promise((r) => setTimeout(r, 20));
+    window.voice = voice;
+    window.counts = () => Math.floor(voice.currentTime * 48_000);
+    window.places = [];
+    const holds = URL.createObjectURL(
+      new Blob(
+        [
+          `registerProcessor('holds', class extends AudioWorkletProcessor {
+            constructor() {
+              super();
+              this.port.onmessage = ({ data }) => {
+                const till = Date.now() + data;
+                while (Date.now() < till);
+              };
+            }
+            process() { return true; }
+          });`,
+        ],
+        { type: 'text/javascript' },
+      ),
+    );
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = async function () {
+      if (this !== voice) {
+        await this.audioWorklet.addModule(holds);
+        window.places = [{ place: this, hold: new AudioWorkletNode(this, 'holds') }];
+      }
+      return resume.call(this);
+    };
+  });
+
+/**
+ * Which number a recording begins with, about `from`, and which it ends with; where it jumps, and how far; and
+ * how far a number is at most from where it was said. All in thousandths of a second but the first two.
+ */
+function counted(kept: number[], from = 0) {
+  const start = kept.findIndex((n) => n !== 0);
+  const begins = kept[start] as number;
+  const first = begins + Math.round((from - begins) / 30_000) * 30_000;
+  let last = first;
+  let off = 0;
+  const jumps: [number, number][] = [];
+  for (let at = start + 1; at < kept.length; at++) {
+    const n = kept[at] as number;
+    if (n === 0) continue;
+    const on = (((n - last) % 30_000) + 30_000) % 30_000;
+    if (on !== 1) jumps.push([Math.round(at / 48), Math.round(on / 48)]);
+    last += on;
+    off = Math.max(off, Math.abs(last - first - (at - start)));
+  }
+  return { first, last, jumps, off: Math.round(off / 48) };
 }
 
 const now = (page: Page) => page.evaluate(() => window.here.recorder.now());
@@ -112,41 +203,150 @@ test('what is said is kept, and the microphone is off as soon as they are done',
   expect(loudest).toBeGreaterThan(0.01);
 });
 
-test('the last word is there, however soon after it they are done', async ({ page }) => {
-  await ready(page);
-  // A tone that falls silent just as they press. How much of it is missing, in thousandths of a second?
-  const missing = await page.evaluate(async (box) => {
-    const { recorder, storage, me } = window.here;
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const voice = new AudioContext({ sampleRate: 48_000 });
-    const says = new GainNode(voice, { gain: 0 });
-    const heard = voice.createMediaStreamDestination();
-    const tone = new OscillatorNode(voice, { frequency: 300 });
-    tone.connect(says).connect(heard);
-    tone.start();
-    navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
-    // On a busy PC the tone itself takes a while to begin.
-    while (voice.currentTime === 0) await wait(20);
-    const all: number[] = [];
-    for (let n = 0; n < 6; n++) {
-      await recorder.start(box, 'n1', me);
-      await wait(400 + n * 30);
-      says.gain.value = 0.5;
-      const from = performance.now();
-      await wait(600);
-      says.gain.value = 0;
-      const long = performance.now() - from;
-      const asset = await recorder.done();
-      const name = asset?.path.split('/').at(-1) as string;
-      const url = await storage.sound(box, { name }, false);
-      const bytes = await (await fetch(url as string)).arrayBuffer();
-      const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
-      const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
-      all.push(Math.round(long - (loud.lastIndexOf(1) - loud.indexOf(1)) / 48));
+for (const [way, so] of WAYS) {
+  test(`the last word is there, however soon after it they are done: ${way}`, async ({ page }) => {
+    await so(page);
+    await ready(page);
+    // A tone that falls silent just as they press. How much of it is missing, in thousandths of a second?
+    const missing = await page.evaluate(async (box) => {
+      const { recorder, storage, me } = window.here;
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const voice = new AudioContext({ sampleRate: 48_000 });
+      const says = new GainNode(voice, { gain: 0 });
+      const heard = voice.createMediaStreamDestination();
+      const tone = new OscillatorNode(voice, { frequency: 300 });
+      tone.connect(says).connect(heard);
+      tone.start();
+      navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+      // On a busy PC the tone itself takes a while to begin.
+      while (voice.currentTime === 0) await wait(20);
+      const all: number[] = [];
+      for (let n = 0; n < 6; n++) {
+        await recorder.start(box, 'n1', me);
+        await wait(400 + n * 30);
+        says.gain.value = 0.5;
+        const from = performance.now();
+        await wait(600);
+        says.gain.value = 0;
+        const long = performance.now() - from;
+        const asset = await recorder.done();
+        const name = asset?.path.split('/').at(-1) as string;
+        const url = await storage.sound(box, { name }, false);
+        const bytes = await (await fetch(url as string)).arrayBuffer();
+        const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
+        const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
+        all.push(Math.round(long - (loud.lastIndexOf(1) - loud.indexOf(1)) / 48));
+      }
+      return all;
+    }, BOX);
+    for (const ms of missing) expect(ms, `${missing}`).toBeLessThan(60);
+  });
+
+  test(`on a PC that is held up again and again, nothing of it is missing: ${way}`, async ({
+    page,
+  }) => {
+    await so(page);
+    await ready(page);
+    await withCounted(page);
+    for (const holds of [0, 3, 6]) {
+      const { kept, from, said, missing } = await page.evaluate(
+        async ([box, holds]) => {
+          const { recorder, me, storage } = window.here;
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          await recorder.start(box, 'n1', me);
+          const from = window.counts();
+          for (let n = 0; n < holds; n++) {
+            await wait(700);
+            // The page, and whatever listens beside it.
+            for (const { hold } of window.places) hold.port.postMessage(500);
+            const till = performance.now() + 500;
+            while (performance.now() < till);
+          }
+          await wait(700);
+          const said = window.counts();
+          const asset = await recorder.done();
+          const name = asset?.path.split('/').at(-1) as string;
+          const url = (await storage.sound(box, { name }, false)) as string;
+          const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
+          return { kept: [...all], from, said, missing: recorder.missing() };
+        },
+        [BOX, holds] as const,
+      );
+      const { first, last, jumps, off } = counted(kept, from);
+      const what = JSON.stringify({ way, holds, first, last, said, missing, jumps, off });
+      console.log(what);
+      // Whatever was said before they pressed is in there.
+      expect(last, what).toBeGreaterThanOrEqual(said);
+      // It is as long as it was, and the first way has all of it.
+      const long = kept.length - kept.findIndex((n) => n !== 0);
+      expect(Math.abs(long - (last - first)) / 48, what).toBeLessThan(150);
+      if (way === 'the track itself')
+        expect({ jumps, missing }, what).toEqual({ jumps: [], missing: 0 });
     }
-    return all;
+  });
+}
+
+test('what never comes is silence, as long as it was, and the recorder knows of it', async ({
+  page,
+}) => {
+  await ready(page);
+  await withCounted(page);
+  const { kept, away, missing } = await page.evaluate(async (box) => {
+    const { recorder, me, storage } = window.here;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    await recorder.start(box, 'n1', me);
+    await wait(1000);
+    // The microphone itself is held up: for this while it hears nothing, and says nothing.
+    const from = performance.now();
+    await window.voice.suspend();
+    await wait(800);
+    await window.voice.resume();
+    const away = performance.now() - from;
+    await wait(1500);
+    const asset = await recorder.done();
+    const name = asset?.path.split('/').at(-1) as string;
+    const url = (await storage.sound(box, { name }, false)) as string;
+    const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
+    return { kept: [...all], away, missing: recorder.missing() };
   }, BOX);
-  for (const ms of missing) expect(ms, `${missing}`).toBeLessThan(60);
+  // It counted no further meanwhile, so all of it is there, with one silence in the middle.
+  const { jumps } = counted(kept);
+  const from = kept.findIndex((n) => n !== 0);
+  const begins = kept.indexOf(0, from);
+  const long = kept.slice(begins).findIndex((n) => n !== 0) / 48;
+  const at = (begins - from) / 48;
+  const what = JSON.stringify({ away, missing, jumps, at, long });
+  expect(jumps, what).toEqual([]);
+  expect(Math.abs(missing * 1000 - away), what).toBeLessThan(200);
+  expect(Math.abs(long - missing * 1000), what).toBeLessThan(5);
+  expect(Math.abs(at - 1000), what).toBeLessThan(400);
+  expect(kept.indexOf(0, begins + long * 48), what).toBe(-1);
+});
+
+test('a track that can’t be read is listened to beside the page', async ({ page }) => {
+  await ready(page);
+  for (const [n, strange] of ['throws', 'gives nothing', 'has a rate of its own'].entries()) {
+    await page.evaluate((strange) => {
+      window.MediaStreamTrackProcessor = class {
+        readable = new ReadableStream({
+          start(gives) {
+            if (strange === 'throws') throw new TypeError('not this one');
+            if (strange !== 'has a rate of its own') return;
+            const how = { format: 'f32-planar', numberOfFrames: 160, numberOfChannels: 1 } as const;
+            const data = new Float32Array(160);
+            gives.enqueue(new AudioData({ ...how, sampleRate: 16_000, timestamp: 0, data }));
+          },
+        });
+      };
+    }, strange);
+    await start(page);
+    expect((await now(page)).state, strange).toBe('recording');
+    await page.waitForTimeout(1500);
+    const asset = await done(page);
+    expect(asset?.durationSec, strange).toBeGreaterThan(1.2);
+    expect((await heard(page, asset?.path as string)).loudest, strange).toBeGreaterThan(0.01);
+    expect(await microphones(page)).toEqual(new Array(n + 1).fill('ended'));
+  }
 });
 
 test('the page is gone in the middle of a word, and what was said is found', async ({ page }) => {
@@ -227,7 +427,7 @@ test('the microphone is pulled out, and what was said until then is kept', async
     track?.stop();
     track?.dispatchEvent(new Event('ended'));
   });
-  expect((await now(page)).state).toBe('gone');
+  await expect.poll(async () => (await now(page)).state).toBe('gone');
   const asset = await done(page);
   expect(asset?.durationSec).toBeGreaterThan(0.9);
   // It is still said, until they go on.
