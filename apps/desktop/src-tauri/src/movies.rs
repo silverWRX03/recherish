@@ -75,8 +75,8 @@ enum Plays {
 
 /// How the copies are made: by FFmpeg, or a stand-in in the tests here.
 trait Maker: Send + Sync {
-    /// What can be played at once. None: it needs a copy, and has none yet.
-    fn look(&self, part: &Part) -> Option<Plays>;
+    /// What can be played at once. None: it needs a copy, and has none yet, or it was stopped.
+    fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays>;
     /// Makes the copy. None: it was stopped.
     fn make(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays>;
 }
@@ -200,7 +200,7 @@ impl Line {
             for old in [part.plays(), part.copy()] {
                 let _ = fs::remove_file(old);
             }
-        } else if let Some(plays) = self.maker.look(&part) {
+        } else if let Some(plays) = self.maker.look(&part, &|| false) {
             return Asked::Now(plays);
         }
         let mut state = self.lock();
@@ -237,7 +237,7 @@ impl Line {
         loop {
             let (part, stop) = self.next(only_asked);
             let stopped = || stop.load(Relaxed);
-            let known = self.maker.look(&part);
+            let known = self.maker.look(&part, &stopped);
             let plays = known.or_else(|| self.maker.make(&part, &stopped));
             let mut state = self.lock();
             state.doing.retain(|(p, _)| *p != part);
@@ -277,7 +277,7 @@ impl Line {
 // ---- Making them ------------------------------------------------------------------------------------
 
 impl Maker for Ffmpeg {
-    fn look(&self, part: &Part) -> Option<Plays> {
+    fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
         if part.plays().exists() {
             return Some(Plays::Original);
         }
@@ -287,7 +287,7 @@ impl Maker for Ffmpeg {
         if part.doesnt_play().exists() {
             return None;
         }
-        let record = self.record(&part.original, &|| false).ok()?;
+        let record = self.record(&part.original, stopped).ok()?;
         record.plays_as_it_is().then(|| {
             // If this can't be written, it is only looked at again next time.
             let _ = fs::create_dir_all(&part.cache);
@@ -554,7 +554,14 @@ mod tests {
     struct Shared(Arc<Pretend>);
 
     impl Maker for Shared {
-        fn look(&self, part: &Part) -> Option<Plays> {
+        fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
+            if part.id().starts_with("asleep") {
+                self.0.begun.lock().unwrap().push(part.id());
+                let start = Instant::now();
+                while !stopped() && start.elapsed().as_secs() < 3 {
+                    thread::sleep(Duration::from_millis(1));
+                }
+            }
             part.id().starts_with("phone").then_some(Plays::Original)
         }
 
@@ -693,6 +700,15 @@ mod tests {
         maker.has_begun(&["1", "2", "4"]);
         let state = line.lock();
         assert!(state.doing.iter().all(|(p, _)| p.id() == "4"));
+    }
+
+    #[test]
+    fn a_drive_that_doesnt_answer_holds_no_box_back() {
+        let (line, maker) = line(&["Emma/asleep.avi"]);
+        maker.has_begun(&["asleep"]);
+        let start = Instant::now();
+        line.leave(Path::new(r"C:\boxes\Emma"));
+        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
     }
 
     // ---- Parts that can't be cut out ----------------------------------------------------------------
