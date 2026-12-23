@@ -99,13 +99,21 @@ function balloon(color: string, soft: number, dots: number): HTMLCanvasElement {
   return e;
 }
 
-/** Puts one with its middle at a place, `across` units wide, turned about its middle. */
-function set(e: HTMLCanvasElement, x: number, y: number, across: number, deg: number): void {
+/** Puts one with its middle at a place, `across` units wide, turned about its middle; `tall` stretches it. */
+function set(
+  e: HTMLCanvasElement,
+  x: number,
+  y: number,
+  across: number,
+  deg: number,
+  tall = 1,
+): void {
   const k = across / e.width;
+  const stretch = tall === 1 ? '' : ` scaleY(${tall.toFixed(3)})`;
   style(
     e,
     'transform',
-    `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(2)}deg) scale(${k.toFixed(4)}) translate(-50%,-44%)`,
+    `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${stretch} rotate(${deg.toFixed(2)}deg) scale(${k.toFixed(4)}) translate(-50%,-44%)`,
   );
 }
 
@@ -406,7 +414,11 @@ export class Drop {
         continue;
       }
       const p = this.view.ground(x, y);
-      set(b.e, p.x, p.y, b.across / p.size, deg + rotationDeg);
+      // On ground that leans back it is flatter the higher up it is, and longer the lower down: where only a
+      // tall window sees it, no more so than it ever is on a TV.
+      const seen = clamp(y, -160, 1260);
+      const tall = seen === y ? 1 : this.view.ground(x, seen).size / p.size;
+      set(b.e, p.x, p.y, b.across / p.size, deg + rotationDeg, tall);
     }
   }
 }
