@@ -2,10 +2,11 @@
  * The keepsake as one file of data, inlined into the player page that the keepsake folder carries
  * (invariant 5: it plays from `file://`, with photos by relative path). It holds the keepsake
  * already laid out, so the folder plays exactly what Watch played, and only what the story shows:
- * no photo left out of the story, no note kept private, nothing that names the app (Decided #18).
+ * no photo left out of the story, no note kept private, no day and no word that only the box knows,
+ * nothing that names the app (Decided #18).
  */
 import { type Bounds, type MoviePart, moviePart } from '@recherish/engine';
-import { type Asset, type Node, parseProject } from '@recherish/schema';
+import { type Asset, type Node, type Project, parseProject } from '@recherish/schema';
 import type { MovieFile } from '@recherish/table';
 import {
   type Favorite,
@@ -80,6 +81,61 @@ export function cutMovies(keepsake: Keepsake): {
   return { keepsake: { ...keepsake, project: { ...project, nodes, assets: shorter } }, parts };
 }
 
+/** The named parts of a thing, where it has them. */
+function only<T extends object, K extends keyof T>(thing: T, ...names: K[]): Pick<T, K> {
+  const has = names.filter((name) => thing[name] !== undefined);
+  return Object.fromEntries(has.map((name) => [name, thing[name]])) as Pick<T, K>;
+}
+
+/** A box must say when it was made. A keepsake has no need to, so every one says this. */
+const NO_DAY = '2000-01-01T00:00:00.000Z';
+
+/**
+ * What the player needs of a box that is laid out already. The page is sent to the whole family, and
+ * anyone can look inside it: so this names what goes along, and never what stays. The birthday, what
+ * they wrote as a photo's date, the second it was taken: whatever isn't named here stays on the PC,
+ * also what a box learns to hold one day.
+ */
+function toldOnly(
+  project: Project,
+  shown: readonly Asset[],
+  mediaFor: (asset: Asset) => string,
+): Project {
+  return {
+    ...only(project, 'schemaVersion', 'projectId', 'seed', 'partyMode'),
+    meta: {
+      ...only(project.meta, 'subjects', 'occasion'),
+      title: '',
+      createdAt: NO_DAY,
+      updatedAt: NO_DAY,
+    },
+    theme: only(project.theme, 'themeId', 'themeVersion'),
+    reveal: only(project.reveal, 'kind', 'at'),
+    assets: shown.map((asset) => ({
+      ...only(asset, 'id', 'type', 'width', 'height', 'durationSec'),
+      path: mediaFor(asset),
+      dateSource: 'unknown',
+    })),
+    groups: project.groups.map((g) => only(g, 'id', 'parentId', 'transform')),
+    chapters: project.chapters.map((c) =>
+      only(c, 'id', 'groupId', 'order', 'title', 'subtitle', 'mood'),
+    ),
+    nodes: project.nodes.map(toldNode),
+    camera: only(project.camera, 'stops', 'ending', 'endingSec'),
+  };
+}
+
+function toldNode(n: Node): Node {
+  const base = {
+    ...only(n, 'id', 'groupId', 'chapterId', 'transform', 'quarterTurns'),
+    // A note kept private is not in the story, and neither is who wrote it.
+    ...(n.back?.inStory ? { back: only(n.back, 'note', 'author', 'inStory') } : {}),
+  };
+  if (n.kind === 'note') return { ...base, ...only(n, 'kind', 'text', 'style') };
+  if (n.kind === 'video') return { ...base, ...only(n, 'kind', 'assetId', 'videoPart') };
+  return { ...base, ...only(n, 'kind', 'assetId') };
+}
+
 /**
  * The keepsake as data for the folder. `mediaFor` gives each photo's or movie's path in the folder,
  * relative to the player page and under `media/`, as in a box; `stillFor` gives the path of a still
@@ -90,19 +146,9 @@ export function toFile(
   mediaFor: (asset: Asset) => string,
   stillFor?: (asset: Asset) => string | undefined,
 ): KeepsakeFile {
-  const project = keepsake.project;
+  const { project } = keepsake;
   const shown = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])));
-  const nodes = project.nodes.map((n): Node => {
-    if (!n.back || n.back.inStory) return n;
-    const { back: _private, ...rest } = n;
-    return rest as Node;
-  });
   const kept = project.assets.filter((a) => shown.has(a.id));
-  const assets = kept.map((asset) => {
-    // A photo's own file name and fingerprint stay on the PC that made the keepsake.
-    const { originalName: _fileName, contentHash: _hash, ...a } = asset;
-    return { ...a, path: mediaFor(asset) };
-  });
   const stills = kept.flatMap((a): [string, string][] => {
     const still = a.type === 'video' ? stillFor?.(a) : undefined;
     return still ? [[a.id, still]] : [];
@@ -111,7 +157,7 @@ export function toFile(
     format: FILE_FORMAT,
     keepsake: {
       theme: keepsake.theme,
-      project: { ...project, nodes, assets },
+      project: toldOnly(project, kept, mediaFor),
       words: keepsake.words,
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],

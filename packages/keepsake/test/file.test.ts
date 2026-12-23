@@ -1,7 +1,7 @@
 import { buildStory } from '@recherish/autobuilder';
-import { rng, seekTo } from '@recherish/engine';
-import { type Asset, createProject, type Project } from '@recherish/schema';
-import { layoutKeepsake, themeFor, type Word } from '@recherish/themes';
+import { placements, rng, seekTo, type Timeline } from '@recherish/engine';
+import { type Asset, createProject, type Node, type Project } from '@recherish/schema';
+import { type Keepsake, layoutKeepsake, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { cutMovies, fillPlayer, openFile, toFile } from '../src/file.ts';
 import { toFolder } from '../src/folder.ts';
@@ -41,6 +41,23 @@ function box(): Project {
           : n,
     ),
   });
+}
+
+function withMovie(): Project {
+  const p = box();
+  const movie: Asset = {
+    id: 'v0',
+    type: 'video',
+    path: 'media/originals/v0.mp4',
+    originalName: 'VID_20150704_120000.mp4',
+    width: 1280,
+    height: 720,
+    durationSec: 30,
+    capturedAt: '2015-07-04T12:00:00.000Z',
+    dateSource: 'exif',
+    contentHash: 'cd'.repeat(32),
+  };
+  return buildStory({ ...p, assets: [...p.assets, movie] });
 }
 
 describe('the keepsake as a file', () => {
@@ -94,6 +111,111 @@ describe('the keepsake as a file', () => {
     expect(file.keepsake.project.assets.every((a) => a.path === `media/${a.id}.jpg`)).toBe(true);
   });
 
+  describe('with everything a box can know written in it', () => {
+    // Each of these is in the box, and none of it is ever shown.
+    const SECRETS = {
+      when: 'the summer Dad left',
+      birthday: '2008-05-12',
+      since: '1999-06-05',
+      until: '2025-02-03',
+      made: '2026-12-21',
+      saved: '2026-12-22',
+      second: ':14.159',
+      box: 'Surprise for Emma',
+      caption: 'at 12 Elm Street',
+      skin: '#8a5a3c',
+      note: 'Kept between us.',
+      author: 'Aunt Vera',
+      written: '2026-11-30',
+      name: 'IMG_',
+      hash: 'ab'.repeat(32),
+      mark: '0123456789abcdef',
+      later: 'not thought of yet',
+    };
+    const later = { later: SECRETS.later };
+
+    function full(favoriteId?: string): Project {
+      const p = withMovie();
+      return {
+        ...p,
+        ...later,
+        meta: {
+          ...p.meta,
+          title: SECRETS.box,
+          since: SECRETS.since,
+          until: SECRETS.until,
+          updatedAt: `${SECRETS.saved}T09:00:00.000Z`,
+          ...later,
+        },
+        theme: {
+          ...p.theme,
+          ...(favoriteId ? { favoriteId } : {}),
+          dress: { skin: SECRETS.skin },
+          ...later,
+        },
+        assets: p.assets.map((a, i) => ({
+          ...a,
+          capturedAt: `${a.capturedAt?.slice(0, 16)}${SECRETS.second}Z`,
+          ...(i % 3 ? {} : { when: { words: SECRETS.when } }),
+          look: { sharp: 412.5, mark: SECRETS.mark },
+          bundle: 3,
+          ...later,
+        })),
+        groups: p.groups.map((g) => ({ ...g, ...later })),
+        chapters: p.chapters.map((c) => ({ ...c, named: true, ...later })),
+        nodes: p.nodes.map((n): Node => {
+          const back = n.back && {
+            ...n.back,
+            writtenAt: SECRETS.written,
+            ...(n.back.inStory ? {} : { author: SECRETS.author }),
+            ...later,
+          };
+          return { ...n, caption: SECRETS.caption, ...(back ? { back } : {}), ...later };
+        }),
+      } as Project;
+    }
+
+    it.each([
+      ['celebration', undefined],
+      ['family-table', undefined],
+      ['remembrance', undefined],
+      // Drawn by a ball, which has nobody in it whose skin could be seen.
+      ['celebration', 'soccer'],
+    ])('says none of what stays home, and plays the very same story: %s %s', (look, favorite) => {
+      const { keepsake: laid, timeline } = prepare(full(favorite), themeFor(look));
+      expect(Boolean(laid.line)).toBe(Boolean(favorite));
+      const text = JSON.stringify(toFile(laid, (a) => `media/${a.id}.jpg`));
+      expect(Object.entries(SECRETS).filter(([, secret]) => text.includes(secret))).toEqual([]);
+
+      const opened = openFile(JSON.parse(text));
+      if (!opened.ok) throw new Error(opened.problem);
+      const { played } = opened;
+      const times = ({ duration, stopTimes, chapterTimes, movies }: Timeline) => {
+        return { duration, stopTimes, chapterTimes, movies };
+      };
+      expect(times(played.timeline)).toEqual(times(timeline));
+      expect(timeline.movies).toHaveLength(1);
+      for (let t = 0; t <= timeline.duration; t += 0.7) {
+        expect(seekTo(played.timeline, t)).toEqual(seekTo(timeline, t));
+      }
+      // Every print is in its place, the same way up, with the same words on it.
+      const seen = ({ project }: Keepsake) =>
+        project.nodes.map((n) => [
+          n.id,
+          n.quarterTurns,
+          n.kind === 'note' ? [n.text, n.style] : n.assetId,
+          n.back?.inStory ? [n.back.note, n.back.author] : null,
+          project.chapters.find((c) => c.id === n.chapterId)?.title,
+          project.chapters.find((c) => c.id === n.chapterId)?.subtitle,
+        ]);
+      expect(seen(played.keepsake)).toEqual(seen(laid));
+      expect(placements(played.keepsake.project)).toEqual(placements(laid.project));
+      expect(played.keepsake.words).toEqual(laid.words);
+      // As it is written down, where -0 is 0.
+      expect(played.keepsake.line).toEqual(laid.line && JSON.parse(JSON.stringify(laid.line)));
+    });
+  });
+
   it('turns away anything that is not a keepsake, in plain words', () => {
     expect(openFile(null)).toEqual({ ok: false, problem: "This keepsake can't be opened." });
     expect(openFile({ format: 9, keepsake: file.keepsake }).ok).toBe(false);
@@ -126,23 +248,6 @@ describe('the keepsake as a file', () => {
 });
 
 describe('a keepsake with a home movie', () => {
-  function withMovie(): Project {
-    const p = box();
-    const movie: Asset = {
-      id: 'v0',
-      type: 'video',
-      path: 'media/originals/v0.mp4',
-      originalName: 'VID_20150704_120000.mp4',
-      width: 1280,
-      height: 720,
-      durationSec: 30,
-      capturedAt: '2015-07-04T12:00:00.000Z',
-      dateSource: 'exif',
-      contentHash: 'cd'.repeat(32),
-    };
-    return buildStory({ ...p, assets: [...p.assets, movie] });
-  }
-
   const keepsake = layoutKeepsake(withMovie(), themeFor('family-table'));
   const file = toFile(
     keepsake,
