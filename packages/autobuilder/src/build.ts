@@ -243,7 +243,9 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     }
   }
 
-  return retell(withoutGhosts({ ...project, groups, chapters, nodes }, oldChapters));
+  return retell(withoutGhosts({ ...project, groups, chapters, nodes }, oldChapters), {
+    afresh: true,
+  });
 }
 
 interface Layout {
@@ -377,6 +379,8 @@ function keepHandWork(
     quarterTurns: old?.quarterTurns ?? 0,
     ...(old?.caption ? { caption: old.caption } : {}),
     ...(old?.back ? { back: old.back } : {}),
+    ...(old && old.kind !== 'note' && old.picked ? { picked: true } : {}),
+    ...(old && old.kind !== 'note' && old.under !== undefined ? { under: old.under } : {}),
     ...(pinned ? { pinned: true } : {}),
     ...(old?.seriesId ? { seriesId: old.seriesId } : {}),
     ...(old?.pairId ? { pairId: old.pairId } : {}),

@@ -21,6 +21,11 @@ import { lineBox } from './lineBox.ts';
 
 const celebration = themeFor('celebration');
 
+const allPicked = (box: Project): Project => ({
+  ...box,
+  nodes: box.nodes.map((n) => (n.kind === 'note' ? n : { ...n, picked: true })),
+});
+
 function lay(box: Project): { keepsake: Keepsake; line: LinePlan } {
   const favoriteFor = favoritesOf(box);
   const keepsake = layoutKeepsake(box, celebration, favoriteFor ? { favoriteFor } : {});
@@ -122,7 +127,8 @@ describe('a box with a whole life in it', () => {
   // It takes under a second here. GitHub's machines are sometimes seven times slower at everything.
   const limit = process.env.CI ? 20_000 : 6000;
   it('is laid out in a few seconds, with nothing on top of anything else', () => {
-    const box = lineBox(['Emma'], 1500, { movies: 20, favorite: 'soccer' });
+    // Every one of them picked by hand, or only about 240 would be shown.
+    const box = allPicked(lineBox(['Emma'], 1500, { movies: 20, favorite: 'soccer' }));
     const from = performance.now();
     const laid = lay(box);
     expect(performance.now() - from).toBeLessThan(limit);
@@ -240,7 +246,10 @@ describe('a keepsake drawn as one line', () => {
   const boxes: [string, Project][] = [
     ['a small box', lineBox(['Jo'], 12, { movies: 1, favorite: 'soccer', birthday: null })],
     ['a usual box', lineBox(['Emma'], 60, { movies: 3, favorite: 'guitar' })],
-    ['a big box', lineBox(['Christopher'], 240, { movies: 4, favorite: 'basketball' })],
+    [
+      'a big box, all of it picked',
+      allPicked(lineBox(['Christopher'], 240, { movies: 4, favorite: 'basketball' })),
+    ],
     [
       'parts with their own',
       lineBox(['Jackson'], 60, {

@@ -35,9 +35,14 @@ export function revealWord(project: Project): string {
 
 /** About ten photos per letter are needed for the letters to read from across the room. */
 export function canSpell(project: Project): boolean {
-  const letters = revealWord(project).replace(/\s/g, '').length;
+  const need = lettersNeed(project);
   const photos = storyOnly(project).nodes.filter((n) => n.kind !== 'note').length;
-  return letters > 0 && photos >= letters * 10;
+  return need > 0 && photos >= need;
+}
+
+/** How many photos the name takes. */
+export function lettersNeed(project: Project): number {
+  return revealWord(project).replace(/\s/g, '').length * 10;
 }
 
 export interface NameChapter {

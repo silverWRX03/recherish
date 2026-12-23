@@ -150,6 +150,19 @@ export function turnPrint(project: Project, nodeId: string): Project {
   };
 }
 
+/** Picked, so that it is always shown, and a little longer. Once more, and it is chosen like the others. */
+export function showLonger(project: Project, nodeId: string): Project {
+  if (!printOf(project, nodeId)) return project;
+  return retell({
+    ...project,
+    nodes: project.nodes.map((n) => {
+      if (n.id !== nodeId || n.kind === 'note') return n;
+      const { picked, ...rest } = n;
+      return (picked ? rest : { ...rest, picked: true }) as Node;
+    }),
+  });
+}
+
 /** Another name on a part's card. With nothing written, it keeps the one it had. */
 export function renamePart(project: Project, chapterId: string, words: string): Project {
   const title = [...words.replace(/\s+/g, ' ').trim()].slice(0, LONGEST_NAME).join('').trim();

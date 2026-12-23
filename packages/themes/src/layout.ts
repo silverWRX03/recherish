@@ -23,8 +23,9 @@ import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { type LinePlan, lineLayout } from './lineLayout.ts';
-import { canSpell, type Letters, NAME_CELL, planName, revealWord } from './name.ts';
+import { canSpell, type Letters, lettersNeed, NAME_CELL, planName, revealWord } from './name.ts';
 import { type Part, partsOf, yearsOf } from './parts.ts';
+import { paced, shownIn } from './shown.ts';
 
 export { yearsOf } from './parts.ts';
 
@@ -78,7 +79,10 @@ export function layoutKeepsake(
   theme: Theme,
   options: KeepsakeOptions = {},
 ): Keepsake {
-  const story = storyOnly(project);
+  const story = paced(
+    shownIn(storyOnly(project), project.reveal.kind === 'name' ? lettersNeed(project) : 0),
+    theme.motion.hold,
+  );
   if (story.chapters.length === 0) {
     return {
       theme,

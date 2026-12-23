@@ -11,6 +11,7 @@ import {
   readAgain,
   renamePart,
   retell,
+  showLonger,
   toItsPlace,
   turnPrint,
   UNSURE,
@@ -406,9 +407,19 @@ export function TableScreen({ project }: { project: Project }) {
         ? []
         : [
             ...turnTools(node),
+            ...(isLeftOut(node) || node.kind === 'note'
+              ? []
+              : [
+                  {
+                    label: 'Show longer',
+                    on: node.picked === true,
+                    onPress: () =>
+                      commit('Show longer', () => showLonger(projectNow.current, node.id)),
+                  },
+                ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
-    [turnTools, setAside],
+    [turnTools, setAside, commit],
   );
 
   const onBackChange = useCallback(

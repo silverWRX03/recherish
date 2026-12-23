@@ -271,6 +271,22 @@ describe('the Celebration page', () => {
     expect(scale(box)).toBeLessThan(1.8);
   });
 
+  it('shows one that was picked bigger, but never half of them', () => {
+    const photos = box.nodes.filter((n) => n.kind === 'photo' && n.chapterId);
+    const bigger = (p: Project) =>
+      layoutKeepsake(p, celebration)
+        .project.nodes.filter((n) => n.kind === 'photo' && n.transform.scale > 1.8)
+        .map((n) => n.id);
+    const id = photos[0]?.id as string;
+    expect(bigger(box)).not.toContain(id);
+    expect(bigger(withNode(box, id, (n) => ({ ...n, picked: true }) as typeof n))).toContain(id);
+    const all = photos.reduce(
+      (p, { id }) => withNode(p, id, (n) => ({ ...n, picked: true }) as typeof n),
+      box,
+    );
+    expect(bigger(all).length).toBeLessThan(photos.length / 2);
+  });
+
   it('lays each spread out in the order the photos were taken, left to right', () => {
     const place = placements(k.project);
     for (const c of box.chapters) {
