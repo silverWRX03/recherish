@@ -376,10 +376,46 @@ describe('a sound that takes its time to set off', () => {
     expect(w.of('message-0').moves).toEqual([]);
   });
 
-  it('never makes the story wait for a song along the way', () => {
+  it('never makes the story wait for a song along the way, which is silent until it is in its place', () => {
     const w = watch(allHeard([], [song(20, 80)]), 90, { make: slow });
-    w.run(25);
-    expect(w.t).toBeCloseTo(25, 1);
+    let heardAt = 0;
+    w.run(30, (t) => {
+      const el = w.of('song-0');
+      if (t < 20 || el.volume === 0) return;
+      heardAt ||= t;
+      expect(Math.abs(el.currentTime - (t - 20))).toBeLessThan(0.13);
+    });
+    expect(w.t).toBeCloseTo(30, 1);
+    expect(heardAt).toBeLessThan(21);
+    expect(leaps(w.of('song-0'))).toEqual([]);
+  });
+
+  it('is in its place after a leap into the middle of a loud song', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90, { make: slow });
+    w.until(5);
+    w.jump(40);
+    w.run(3);
+    const el = w.of('song-0');
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(el.volume).toBeCloseTo(0.8, 5);
+    expect(leaps(el)).toEqual([]);
+  });
+
+  it('is put right in a loud place when it was held up for long, but not time and again', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    el.pace = 0;
+    w.run(0.7);
+    el.pace = 1;
+    w.run(1);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
+    // A PC that can't keep up at all: the song isn't in and out the whole time.
+    const before = el.moves.length;
+    el.pace = 0.8;
+    w.run(20);
+    expect(el.moves.length - before).toBeLessThanOrEqual(3);
   });
 });
 
