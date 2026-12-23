@@ -290,6 +290,8 @@ export function TableScreen({ project }: { project: Project }) {
   );
   const turnedNow = useRef(turned);
   turnedNow.current = turned;
+  const namingNow = useRef(naming);
+  namingNow.current = naming;
   const projectNow = useRef(project);
   projectNow.current = project;
 
@@ -630,6 +632,24 @@ export function TableScreen({ project }: { project: Project }) {
       const cam = cameraNow.current;
       const from =
         cam && vp ? screenToWorld(vp.width / 2, vp.height - 90, cam, vp, cam.zoom) : { x: 0, y: 0 };
+      const placed = placeAll(built);
+      const [one, ...more] = [
+        ...turnedNow.current,
+        ...(namingNow.current ? [namingNow.current] : []),
+      ];
+      const [lay, lies] = [placementsNow.current.get(one ?? ''), placed.get(one ?? '')];
+      const at = goal.current ?? cam;
+      if (lay && lies && !more.length && at && vp) {
+        // They are writing on one: it stays before them, and the rest are there when it is put down.
+        commit('Add photos', () => built);
+        flight.current += 1;
+        goal.current = { ...at, x: at.x + lies.x - lay.x, y: at.y + lies.y - lay.y };
+        setCamera(goal.current);
+        beforeTurn.current = { pose: wholeTable(placed, vp), view: 'all' };
+        return;
+      }
+      forget();
+      emptyHand();
       const fresh = built.nodes.filter((n) => !before.has(n.id));
       // A handful flies out; with a whole life in the box, some of every pile do and the rest lie there.
       const flying = fresh.filter((_, i) => i % Math.ceil(fresh.length / FLYING) === 0);
@@ -643,11 +663,11 @@ export function TableScreen({ project }: { project: Project }) {
       commit('Add photos', () => built);
       setTimeout(() => {
         const now = viewportNow.current;
-        if (now) flyTo(wholeTable(placeAll(built), now), 1400);
+        if (now) flyTo(wholeTable(placed, now), 1400);
       }, 250);
       setTimeout(() => setArrivals(new Map()), 3200);
     },
-    [commit, flyTo, slide],
+    [commit, flyTo, slide, forget, emptyHand],
   );
   const adding = useAdding(media, watching || lidOpen, onArrived);
   const { busy, addFiles } = adding;

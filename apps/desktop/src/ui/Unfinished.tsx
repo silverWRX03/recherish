@@ -2,14 +2,14 @@ import { closeAllTheSame, finishVideo, keepGoing, leaveVideo, useSaving } from '
 import { useApp } from '../app/store.ts';
 import { Closing } from './Closing.tsx';
 
-/** What is asked about a video that isn't finished: on closing the window, and when its box is opened. */
-export function VideoQuestions() {
+/** What is asked about what isn't finished: on closing the window, and of a video when its box is opened. */
+export function Unfinished() {
   const { now, unfinished, closing } = useSaving();
   const { notSaved } = useApp();
   if (closing !== null) {
     return (
       <Closing
-        words="The video isn’t finished."
+        words={now?.as === 'folder' ? 'The keepsake isn’t saved yet.' : 'The video isn’t finished.'}
         stay="Keep going"
         onStay={keepGoing}
         onClose={closeAllTheSame}

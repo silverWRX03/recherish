@@ -171,7 +171,8 @@ export function BoxesScreen() {
       return;
     }
     setOpening(id);
-    openTimer.current = setTimeout(() => void openBox(id), 430);
+    // One that can't be opened is put down again, or none of the others could be taken up.
+    openTimer.current = setTimeout(() => void openBox(id).then(() => setOpening(null)), 430);
   };
 
   const byId = new Map(boxes.map((b) => [b.id, b]));

@@ -223,12 +223,26 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   expect(files(stick)).toEqual([]);
   await expect(app.locator('.gentle')).toHaveCount(0);
 
-  // Closing the window stops it too.
+  // Closing the window asks first: they may think it is saved. Then it stops it too.
   await app.getByRole('button', { name: /For Emma/ }).click();
   await saves(app);
   await expect(line).toBeVisible();
-  await pc.close();
-  expect(files(stick)).toEqual([]);
+  const asks = app.getByRole('alertdialog', { name: 'The keepsake isn’t saved yet.' });
+  pc.pressesX();
+  await expect(asks).toBeVisible();
+  await button(app, 'Keep going').click();
+  await expect(asks).toHaveCount(0);
+  await expect(line).toContainText('Saved.', { timeout: 60_000 });
+  const whole = files(stick);
+  expect(whole).toEqual(['For Emma']);
+
+  await saves(app);
+  await expect(line).toContainText('Saving the keepsake…');
+  pc.pressesX();
+  await expect(asks).toBeVisible();
+  await button(app, 'Close').click();
+  await pc.ended();
+  expect(files(stick)).toEqual(whole);
 });
 
 test('a photo gone from the box goes along as the table still shows it', async ({ pc }) => {

@@ -182,7 +182,7 @@ pub async fn make_video(
         let Some(ffmpeg) = &filming.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can make a video"));
         };
-        let _going = Going::begin(&filming);
+        let _going = Going::begin(&filming.going);
         let _awake = Awake::begin();
         let asked = Asked::new(
             story,
@@ -249,13 +249,13 @@ pub fn forget_video(id: &str, app: AppHandle) -> Answer<()> {
     Ok(work_of(&app, BoxId::parse(id)?)?.clear()?)
 }
 
-/// While this is kept, a video is being made.
-struct Going<'a>(&'a AtomicBool);
+/// While this is kept, a video is being made, or a keepsake folder filled.
+pub struct Going<'a>(&'a AtomicBool);
 
 impl<'a> Going<'a> {
-    fn begin(filming: &'a Filming) -> Self {
-        filming.going.store(true, Relaxed);
-        Self(&filming.going)
+    pub fn begin(going: &'a AtomicBool) -> Self {
+        going.store(true, Relaxed);
+        Self(going)
     }
 }
 
