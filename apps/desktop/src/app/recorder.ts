@@ -66,8 +66,8 @@ const PIECE = RATE / 4;
 const SILENT_SEC = 4;
 /** A voice is louder than this, however soft (-50 dB). Hiss isn't. */
 const VOICE = 0.003;
-/** The last few words are on their way still when they press "Done". Longer than this they never take. */
-const LAST_MS = 500;
+/** The last word is on its way still when they press "Done". Longer than this it never takes. */
+const LAST_MS = 1000;
 
 // ---- The microphone ----------------------------------------------------------------------------------
 
@@ -82,8 +82,8 @@ async function switchOn(
   gone: () => void,
 ): Promise<Microphone> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: HOW });
-  // No speakers are opened, and with half a second to spare nothing is lost on a busy PC (spikes/microphone).
-  const quietly = { sampleRate: RATE, latencyHint: 0.5, sinkId: { type: 'none' } };
+  // No speakers are opened, and with a little time to spare nothing is lost on a busy PC (spikes/microphone).
+  const quietly = { sampleRate: RATE, latencyHint: 0.2, sinkId: { type: 'none' } };
   const context = new AudioContext(quietly as AudioContextOptions);
   const off = () => {
     for (const track of stream.getTracks()) track.stop();
@@ -191,6 +191,8 @@ let turn = 0;
 /** Whoever switched it on. */
 let owner: object | null = null;
 
+/** How loud each fiftieth of a second was, and when to show it: eight of them come at once. */
+let coming: { at: number; loud: number }[] = [];
 let loud = 0;
 let shown = 0;
 let shownAt = 0;
@@ -218,6 +220,7 @@ function letGo(): void {
   turn += 1;
   microphone?.off();
   microphone = null;
+  coming = [];
   loud = 0;
   keepAwake(false);
 }
@@ -227,7 +230,11 @@ function hear(piece: Int16Array<ArrayBuffer>): void {
     message.waiting.push(piece);
     if (longOf(message.waiting) >= PIECE) void send(message);
   }
-  loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
+  const loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
+  const next = (coming.at(-1)?.at ?? 0) + (piece.length / RATE) * 1000;
+  // Nobody has looked for a while, or it was held up: from now on again.
+  if (coming.length > 25) coming = [];
+  coming.push({ at: Math.max(performance.now(), coming.length ? next : 0), loud });
   heardOne ||= loud > VOICE;
   // Whoever has spoken already may have to think, or swallow, and the room is heard all the same. Nothing at
   // all is heard only by a microphone that was switched off, on its cable or its headset.
@@ -337,6 +344,9 @@ function level(): number {
   const at = performance.now();
   const sec = Math.min(0.25, (at - shownAt) / 1000);
   shownAt = at;
+  const due = coming.filter((c) => c.at <= at);
+  if (due.length) loud = Math.max(...due.map((c) => c.loud));
+  coming = coming.slice(due.length);
   const dB = 20 * Math.log10(loud + 1e-6);
   const to = Math.max(0, Math.min(1, (dB + 55) / 45));
   // Up with the voice, and down again more slowly, as a needle does.

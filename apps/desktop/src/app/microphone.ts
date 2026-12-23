@@ -10,19 +10,22 @@ declare function registerProcessor(name: string, kind: new () => AudioWorkletPro
 
 /** Fiftieths of a second or so: often enough for a level that moves with the voice. */
 const PIECE = 1024;
+/** So many numbers come at once: Edge's own rule. */
+const STEP = 128;
+/** What was heard comes here up to a fifth of a second late (docs/measurements/microphone.md), or a little more. */
+const LATE = 14_400;
 
 class Microphone extends AudioWorkletProcessor {
   private piece = new Int16Array(PIECE);
   private filled = 0;
-  private over = false;
+  /** How much is still to come. */
+  private left = Number.POSITIVE_INFINITY;
 
   constructor() {
     super();
-    // They are done: what has been heard so far, and then nothing, which says that it was all.
+    // They are done, and their last word is on its way still.
     this.port.onmessage = () => {
-      this.over = true;
-      this.hand(this.piece.slice(0, this.filled));
-      this.port.postMessage(null);
+      this.left = LATE;
     };
   }
 
@@ -32,7 +35,12 @@ class Microphone extends AudioWorkletProcessor {
       this.piece[this.filled++] = Math.round(loud * 32767);
       if (this.filled === PIECE) this.hand(this.piece);
     }
-    return !this.over;
+    this.left -= STEP;
+    if (this.left > 0) return true;
+    this.hand(this.piece.slice(0, this.filled));
+    // Nothing: that was all.
+    this.port.postMessage(null);
+    return false;
   }
 
   private hand(piece: Int16Array<ArrayBuffer>): void {

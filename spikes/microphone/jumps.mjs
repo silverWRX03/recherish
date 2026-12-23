@@ -31,11 +31,13 @@ function whereIs(few, at, noise, from, to) {
   return best[1];
 }
 
+/** Where in the noise the recording begins. Taking noise away needs a moment to get to know it. */
+export const beginsAt = (few, noise) => whereIs(few, 16000, noise, 0, 80000) - 16000;
+
 /** `[second, thousandths lost]` of every jump. */
 export function jumpsIn(few, noise) {
   const jumps = [];
-  // Taking noise away needs a moment to get to know it.
-  let before = whereIs(few, 16000, noise, 0, 80000) - 16000;
+  let before = beginsAt(few, noise);
   for (let at = 16000 + LONG; at + LONG < few.length; at += LONG) {
     if (at + before + LONG > noise.length) break;
     const now = whereIs(few, at, noise, at + before - 200, at + before + 2400) - at;

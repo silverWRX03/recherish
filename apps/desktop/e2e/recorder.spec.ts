@@ -112,6 +112,40 @@ test('what is said is kept, and the microphone is off as soon as they are done',
   expect(loudest).toBeGreaterThan(0.01);
 });
 
+test('the last word is there, however soon after it they are done', async ({ page }) => {
+  await ready(page);
+  // A tone that falls silent just as they press. How much of it is missing, in thousandths of a second?
+  const missing = await page.evaluate(async (box) => {
+    const { recorder, storage, me } = window.here;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const voice = new AudioContext({ sampleRate: 48_000 });
+    const says = new GainNode(voice, { gain: 0 });
+    const heard = voice.createMediaStreamDestination();
+    const tone = new OscillatorNode(voice, { frequency: 300 });
+    tone.connect(says).connect(heard);
+    tone.start();
+    navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+    const all: number[] = [];
+    for (let n = 0; n < 6; n++) {
+      await recorder.start(box, 'n1', me);
+      await wait(400 + n * 30);
+      says.gain.value = 0.5;
+      const from = performance.now();
+      await wait(600);
+      says.gain.value = 0;
+      const long = performance.now() - from;
+      const asset = await recorder.done();
+      const url = await storage.sound(box, asset?.path.split('/').at(-1) as string);
+      const bytes = await (await fetch(url as string)).arrayBuffer();
+      const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
+      const loud = sound.getChannelData(0).map((v) => (Math.abs(v) > 0.05 ? 1 : 0));
+      all.push(Math.round(long - (loud.lastIndexOf(1) - loud.indexOf(1)) / 48));
+    }
+    return all;
+  }, BOX);
+  for (const ms of missing) expect(ms, `${missing}`).toBeLessThan(60);
+});
+
 test('the page is gone in the middle of a word, and what was said is found', async ({ page }) => {
   await ready(page);
   await start(page);

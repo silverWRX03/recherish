@@ -1,13 +1,14 @@
 /**
  * Whether every bit of what the microphone hears reaches the page, by several ways at once. The microphone is
  * Edge's pretend one, fed with a noise that is nowhere the same, so each moment that arrives says where in the
- * file it is from. Most telling on a PC that is busy with other things.
+ * file it is from. Most telling on a PC that is busy with other things. Also how much of what was just heard is
+ * still on its way at any moment: whoever presses "Done" then has said it already.
  *
  *   node spikes/microphone/gaps.mjs <noise below 2,500 Hz.wav> [seconds]
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import { jumpsIn, THIN, thinOf } from './jumps.mjs';
+import { beginsAt, jumpsIn, THIN, thinOf } from './jumps.mjs';
 
 const noise = resolve(process.argv[2]);
 const seconds = Number(process.argv[3] ?? 55);
@@ -51,7 +52,9 @@ const got = await page.evaluate(
     const ways = {};
     for (const [name, how] of [
       ['worklet, no speakers', { sinkId: { type: 'none' } }],
-      ['worklet, no speakers, half a second', { sinkId: { type: 'none' }, latencyHint: 0.5 }],
+      ['worklet, no speakers, 0.1 s', { sinkId: { type: 'none' }, latencyHint: 0.1 }],
+      ['worklet, no speakers, 0.2 s', { sinkId: { type: 'none' }, latencyHint: 0.2 }],
+      ['worklet, no speakers, 0.5 s', { sinkId: { type: 'none' }, latencyHint: 0.5 }],
       ['worklet, speakers', {}],
       ['worklet, speakers, roomy', { latencyHint: 'playback' }],
     ]) {
@@ -70,7 +73,17 @@ const got = await page.evaluate(
       here.pieces.push(piece);
       here.rate = rate;
     });
-    await new Promise((r) => setTimeout(r, seconds * 1000));
+    // Pressed a hundred times: how long is what each of them has by then?
+    const presses = [];
+    await new Promise((r) => setTimeout(r, 3000));
+    for (let n = 0; n < 100; n++) {
+      await new Promise((r) => setTimeout(r, (seconds - 3) * (5 + Math.random() * 10)));
+      const has = Object.entries(ways).map(([name, { pieces, rate }]) => [
+        name,
+        pieces.reduce((sum, p) => sum + p.length, 0) / rate,
+      ]);
+      presses.push(Object.fromEntries(has));
+    }
     const said = {};
     for (const [name, { pieces, rate, wait }] of Object.entries(ways)) {
       const all = new Float32Array(await new Blob(pieces).arrayBuffer());
@@ -79,7 +92,8 @@ const got = await page.evaluate(
         const a = Math.floor(at);
         return Math.round((all[a] + ((all[a + 1] ?? 0) - all[a]) * (at - a)) * 9999);
       });
-      said[name] = { rate, wait, few, lasts: all.length / rate };
+      const at = presses.map((has) => has[name]);
+      said[name] = { rate, wait, few, lasts: all.length / rate, at };
     }
     return said;
   },
@@ -88,11 +102,17 @@ const got = await page.evaluate(
 await browser.close();
 
 const file = thinOf(noise);
-for (const [name, { rate, wait, few, lasts }] of Object.entries(got)) {
+const begins = (few) => beginsAt(few, file) / THIN;
+const newest = got['the track itself'];
+for (const [name, { rate, wait, few, lasts, at: has }] of Object.entries(got)) {
   const jumps = jumpsIn(few, file);
   const lost = jumps.reduce((sum, [, ms]) => sum + ms, 0);
+  // Behind the track itself, which has everything after a hundredth of a second.
+  const behind = has
+    .map((sec, i) => newest.at[i] + begins(newest.few) - sec - begins(few))
+    .sort((a, b) => a - b);
   console.log(
-    `${name}: ${lasts.toFixed(2)} s at ${rate}, waits ${wait.toFixed(3)} s, ${jumps.length} jumps, ${lost.toFixed(0)} ms lost  ${jumps
+    `${name}: ${lasts.toFixed(2)} s at ${rate}, waits ${wait.toFixed(3)} s, ${jumps.length} jumps, ${lost.toFixed(0)} ms lost, behind by ${behind[50].toFixed(2)} s, at most ${behind[99].toFixed(2)}  ${jumps
       .slice(0, 10)
       .map(([at, ms]) => `${at.toFixed(1)}s:${ms.toFixed(0)}`)
       .join(' ')}`,
