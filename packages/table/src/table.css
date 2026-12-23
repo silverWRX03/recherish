@@ -423,6 +423,9 @@
   color: inherit;
   cursor: text;
   user-select: text;
+  /* Longer words are moved along by a thin line of the same ink, not by a gray bar over the paper. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(43, 36, 29, 0.26) transparent;
 }
 .back-input:focus-visible {
   outline: none;
