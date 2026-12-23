@@ -4,7 +4,7 @@
  * muted.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { type Heard, loudnessOf, roundLength } from '@recherish/engine';
+import { type Heard, loudnessOf, REST, roundLength } from '@recherish/engine';
 import { sheetsOf } from '../../../packages/themes/test/songSets.ts';
 import { faultsHeard, heardSoFar, leaveMessages, listen, type Spoken, tone } from './heard.ts';
 import { openStandInBox, seek } from './helpers.ts';
@@ -218,6 +218,46 @@ test('a home movie is as loud as the list says, and one that is turned off is si
   expect(off.movies).toEqual(movies);
   await seek(page, film.start + 1);
   await expect.poll(volume).toBe(0);
+});
+
+test('in Party the last note is over before the balloon, and the songs begin anew behind it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await withSongs(page);
+  await openSpokenBox(page, { photos: 20, seconds: [1.5, 1] });
+  await button(page, 'Settings').click();
+  await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
+  await page.keyboard.press('Escape');
+  const { duration, sounds } = await watch(page);
+  await expect(page.locator('.watch .show')).toHaveAttribute('data-look', 'party');
+  const songs = sounds.filter((s) => s.kind === 'song');
+  const [first, last] = [songs[0] as Heard, songs.at(-1) as Heard];
+  expect(last.end).toBeGreaterThan(duration);
+  expect(last.end).toBeLessThanOrEqual(duration + REST.still + REST.down);
+  await page.mouse.move(400, 400);
+  await page.mouse.move(420, 410);
+  await button(page, 'Keep playing').click();
+  await listen(page);
+  await playFrom(page, duration - 6);
+  const again = roundLength(duration) + first.start;
+  await expect.poll(() => clock(page), { timeout: 60_000 }).toBeGreaterThan(again + 4);
+  const ears = await heardSoFar(page);
+  expect(faultsHeard(ears, sounds, duration)).toEqual([]);
+  // To its last note, though the light has begun to go down.
+  const ending = ears.flatMap((e) => e.sounds.filter((s) => s.id === last.id && s.round === 0));
+  const heard = Math.max(...ending.filter((s) => !s.paused).map((s) => s.time));
+  expect(heard).toBeGreaterThan(last.from + last.end - last.start - 0.6);
+  // Behind the balloon it is quiet.
+  const behind = ears.filter(
+    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.1,
+  );
+  expect(behind.length).toBeGreaterThan(5);
+  expect(behind.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+  const anew = ears.flatMap((e) => e.sounds.filter((s) => s.id === first.id && s.round === 1));
+  const played = anew.filter((s) => !s.paused);
+  expect((played[0]?.time ?? Number.NaN) - first.from).toBeLessThan(0.5);
+  expect((played.at(-1)?.time ?? Number.NaN) - first.from).toBeGreaterThan(3);
 });
 
 test('an evening of rounds keeps no more messages and songs than one round', async ({ page }) => {
