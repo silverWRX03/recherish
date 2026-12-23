@@ -251,6 +251,25 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   expect(await kept(page, id)).toBeTruthy();
   // The microphone is off.
   expect(await page.evaluate(() => window.__stream?.active)).toBe(false);
+
+  // Opened again it is there, once, and it can be heard. Removed, it doesn't come back by itself.
+  const open = async () => {
+    await page.getByRole('button', { name: /^For Emma/ }).click();
+    await expect(page.locator('.table')).toBeVisible();
+    await settle(page);
+  };
+  await open();
+  await expect(page.locator('.print-voice')).toHaveCount(1);
+  await pickUp(page, id);
+  await button(page, 'Listen').click();
+  await expect(buttons(page).first()).toHaveText('Stop');
+  await button(page, 'Remove').click();
+  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await button(page, 'Boxes').click();
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+  await open();
+  await page.waitForTimeout(800);
+  await expect(page.locator('.print-voice')).toHaveCount(0);
 });
 
 test('getting ready keeps nothing, however it ends', async ({ page }) => {
@@ -314,7 +333,13 @@ test('when the microphone doesn’t work, one thing is said, and it goes on by i
   await button(page, 'Leave a message').click();
   await expect(words(page)).toHaveText('We can’t hear anything yet.');
   await expect(buttons(page)).toHaveText(['Start', 'Not now']);
-  await button(page, 'Not now').click();
+  // Pressed all the same, it goes on saying so.
+  await button(page, 'Start').click();
+  await expect(buttons(page)).toHaveText(['Done']);
+  await expect(words(page)).toHaveText('We can’t hear anything yet.');
+  await button(page, 'Done').click();
+  await button(page, 'Remove').or(button(page, 'Leave a message')).first().waitFor();
+  if (await button(page, 'Remove').count()) await button(page, 'Remove').click();
 
   // Pulled out halfway: what was said is there.
   await mic(page, 'on');

@@ -753,11 +753,22 @@ function useSmallerHand(
         size = Math.max(least, size - 0.5);
         el.style.fontSize = `${size}px`;
       }
+      moved();
+    };
+    // Lines that don't fit fade out at the edge, and none is cut through the middle.
+    const moved = () => {
+      const below = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+      el.classList.toggle('back-input--above', el.scrollTop > 2);
+      el.classList.toggle('back-input--below', below);
     };
     fit();
     const seen = new ResizeObserver(fit);
     seen.observe(el);
-    return () => seen.disconnect();
+    el.addEventListener('scroll', moved);
+    return () => {
+      seen.disconnect();
+      el.removeEventListener('scroll', moved);
+    };
   }, [ref, words, on]);
 }
 
@@ -790,18 +801,23 @@ function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
 
 /** A paper much wider than it is high has the words on the left and the rest beside them. */
 const WIDE = 2;
-/** A narrow one, such as a picture of a phone's screen, has smaller margins. */
+/** One that is higher than wide has smaller margins, and a picture of a phone's screen the smallest. */
+const TALL = 0.8;
 const NARROW = 0.62;
-const shapeOf = ({ width, height }: Size) =>
-  width / height > WIDE ? ' back-face--wide' : width / height < NARROW ? ' back-face--narrow' : '';
+const shapeOf = ({ width, height }: Size) => {
+  const shape = width / height;
+  if (shape > WIDE) return ' back-face--wide';
+  return shape < NARROW ? ' back-face--narrow' : shape < TALL ? ' back-face--tall' : '';
+};
 
 /**
  * Buttons are as large on the screen whatever the zoom, but never larger than the paper has room for: this is
  * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
  */
 function roomOn({ width, height }: Size): React.CSSProperties {
-  const wide = width / height > WIDE;
-  const most = Math.min((width - 28) / 108, wide ? (height - 20) / 100 : (height - 101) / 86);
+  const [wide, narrow] = [width / height > WIDE, width / height < NARROW];
+  const across = (width - 28) / (wide ? 108 : narrow ? 120 : 170);
+  const most = Math.min(across, wide ? (height - 20) / 100 : (height - 110) / 104);
   return {
     ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
     ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),

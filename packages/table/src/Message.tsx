@@ -2,7 +2,7 @@
  * A message on the back of a print: getting ready, talking, and hearing it again. It knows nothing of
  * microphones or files. It is told how things are, and says what was pressed.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 export type MessageTrouble =
   | 'no microphone'
@@ -48,6 +48,9 @@ interface Press {
   off?: boolean;
 }
 
+/** Louder than this is somebody's voice, and not the room. */
+const HEARD = 0.15;
+
 const WORDS: Record<MessageTrouble, string> = {
   'no microphone': 'No microphone found. Plug one in.',
   'not allowed': 'Windows has the microphone turned off.',
@@ -59,10 +62,12 @@ const WORDS: Record<MessageTrouble, string> = {
   'nothing heard': 'We didn’t hear anything.',
 };
 
-function wordsFor({ now, has, trouble, silent }: MessageProps): string {
+function wordsFor({ now, has, trouble, silent }: MessageProps, spoke: boolean): string {
   if (trouble) return WORDS[trouble];
   if (now !== 'ready' && now !== 'talking') return '';
-  if (silent) return 'We can’t hear anything yet.';
+  if (silent && !spoke) return 'We can’t hear anything yet.';
+  // They may be swallowing hard. Or the microphone was switched off by hand, and they should know.
+  if (now === 'talking' && silent) return 'It’s quiet just now. Take your time.';
   if (now === 'talking') return 'We’re listening. Take your time.';
   return has ? 'The old one stays until you’re done.' : 'Say something. Nothing is kept yet.';
 }
@@ -107,6 +112,16 @@ export function Message(props: MessageProps) {
     all.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [comes]);
 
+  // Whether they have been heard since the microphone came on.
+  const spoke = useRef(false);
+  if (now === 'asking' || !open) spoke.current = false;
+  const { level } = props;
+  const hears = useCallback(() => {
+    const loud = level();
+    if (loud > HEARD) spoke.current = true;
+    return loud;
+  }, [level]);
+
   const line = open ? 'live' : (has || now === 'keeping') && !cant ? 'kept' : null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a box and a legend of its own.
@@ -120,7 +135,7 @@ export function Message(props: MessageProps) {
       {line ? (
         <InkLine
           wet={now === 'talking'}
-          level={line === 'live' ? props.level : undefined}
+          level={line === 'live' ? hears : undefined}
           played={played}
         />
       ) : null}
@@ -129,7 +144,7 @@ export function Message(props: MessageProps) {
         className="message-words"
         aria-live={now === 'talking' && !props.silent ? 'off' : 'polite'}
       >
-        {wordsFor(props)}
+        {wordsFor(props, spoke.current)}
       </p>
       <div className="message-presses">
         {presses.map((p, i) => (
@@ -194,7 +209,7 @@ function InkLine({
     if (!level && !played) return;
     let frame = 0;
     const draw = (ms: number) => {
-      if (level) live.current?.setAttribute('d', drawn(Math.min(1, level()) ** 0.7, ms / 1000));
+      if (level) live.current?.setAttribute('d', drawn(Math.min(1, level()), ms / 1000));
       if (played) over.current?.setAttribute('stroke-dashoffset', String(1 - played()));
       frame = requestAnimationFrame(draw);
     };
