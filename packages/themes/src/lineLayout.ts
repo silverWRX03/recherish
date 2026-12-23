@@ -166,6 +166,8 @@ export interface LinePlan {
 const X_HEIGHT = 980;
 /** Room kept clear either side of the line's middle, at scale 1. */
 const CLEAR = 135;
+/** A marker is broader than chalk, and all of a map is seen for long at the end. */
+const ON_MAP = 230;
 /** How far apart photos lie. */
 const GAP = 64;
 /** Room under a framed photo for its strip, as a share of its width. */
@@ -175,6 +177,8 @@ const END_Y = -640;
 const LEAN: LinePlan['lean'] = { deg: 29, far: 0.17, near: 0.5 };
 /** Letter height of a part's title. */
 const TITLE = 172;
+/** Beside a date stamp it is larger, so that it is read first. */
+const STAMPED = 224;
 /** How wide a title's letters run, as a share of their height. */
 const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.64, fine: 0.46 } as const;
 /** And how much more when they are set wide apart. */
@@ -269,7 +273,7 @@ export function lineLayout(
   sets.forEach((set, i) => {
     const fav = favs[i] as Favorite;
     if (theme.motion.chapterTurn !== 'stamp' || fav.ground.surface !== 'map') return;
-    set.stamp = dateStamp(story, set.part.prints);
+    set.stamp = dateStamp(story, set.part.prints, set.part.chapter.title);
     if (!set.part.chapter.subtitle?.trim()) set.title.sub = daysOf(story, set.part.prints);
     relay(set, fav, i);
   });
@@ -280,9 +284,15 @@ export function lineLayout(
 
   // The writing grows with the box, so a tall pile of photos never makes the name small in the last
   // view; but no more than it has to, or the photos would look lost beside it.
-  const worth = (q: Placed) => (q.share / q.scale ** 0.5) * (1 - q.tight * 0.6);
+  // On a map there is country round everything: once the name is half as wide as the view, the photos
+  // had better be larger beside it.
+  const onMap = favs.every((f) => f.ground.surface === 'map');
+  const worth = (q: Placed) =>
+    (onMap ? Math.min(q.share, 0.5) / q.scale ** 0.35 : q.share / q.scale ** 0.5) *
+    (1 - q.tight * 0.6);
   let best: Placed | null = null;
-  for (const scale of [1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
+  const smaller = onMap ? [0.6, 0.7, 0.8, 0.9] : [];
+  for (const scale of [...smaller, 1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
     const placed = place(story, theme, sets, favs, scale);
     if (!placed) return null;
     if (!best || worth(placed) > worth(best)) best = placed;
@@ -406,18 +416,23 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   const across = Math.min(Math.max(Math.floor(room / 640), room < 1800 ? 2 : 3), 6);
   const each = Math.ceil(front.length / Math.max(1, Math.ceil(front.length / across)));
   const rows = rowsOf(front, each);
-  const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), 1300);
+  const width = Math.max(...rows.map((row) => rowWidth(row, GAP)), set.stamp ? 1850 : 1300);
   // The title, no wider than its photos. One too long to be read across a room goes on more lines.
   const t = set.title;
   const face = advanceOf(fav);
   const inked = set.stamp ? STAMP : { w: 0, h: 0 };
   const beside = width * 0.94 - inked.w;
-  const one = lettered(t.text, face, beside, TITLE, 1);
-  const best = one.size < TITLE * 0.55 ? lettered(t.text, face, beside, TITLE, 3) : one;
+  const largest = set.stamp ? STAMPED : TITLE;
+  const one = lettered(t.text, face, beside, largest, 1);
+  const best = one.size < largest * 0.55 ? lettered(t.text, face, beside, largest, 3) : one;
   t.lines = best.lines;
   t.size = best.size;
   t.w = Math.max(...t.lines.map((l) => runs(l, face) * t.size), t.sub.length * 30 + 60) + inked.w;
-  t.h = Math.max(t.lines.length * t.size * 1.02 + (t.sub ? 92 : 0), inked.h);
+  const bent = fav.titles.enters === 'spaced';
+  const wide = t.w - inked.w;
+  // On a bend the lines need more room between them, and the ends hang lower than the middle.
+  const lines = t.lines.length * t.size * (bent ? 1.24 : 1.02) + (bent ? wide * 0.057 : 0);
+  t.h = Math.max(lines + (t.sub ? 92 : 0), inked.h);
 
   let y = 0;
   t.x = 0;
@@ -847,7 +862,8 @@ function place(
     stretches.push({ favorite: act, ...span, act, part: i });
   });
 
-  const ground = new Ground(CLEAR * scale);
+  const onMap = favs.every((f) => f.ground.surface === 'map');
+  const ground = new Ground((onMap ? ON_MAP : CLEAR) * scale);
   for (let i = 0; i < rough.points.length; i += 8) {
     ground.points.push([rough.points[i] as number, rough.points[i + 1] as number]);
   }
@@ -1515,6 +1531,7 @@ function finish(
 ): Keepsake {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const quiet = theme.world.light === 'soft';
+  const mapped = p.drawnBy.every((f) => f.ground.surface === 'map');
   const favorites = p.drawnBy;
   const stretches = p.stretches.map((q) => ({ ...q }));
   const stretchOf = (setIndex: number) => stretches[p.stretchOf[setIndex] as number] as Stretch;
@@ -1608,7 +1625,13 @@ function finish(
     });
 
     const own = groupStop.get(set.part.chapter.groupId);
-    const view = viewOf(set.front, spot, set.turn, 0.9);
+    // On a map whoever draws the line is seen beside every part, with the way it came.
+    const front =
+      fav.ground.surface === 'map'
+        ? withRunner(set.front, spot, set.turn, p.course.at(s), fav.runner.size * p.scale ** 0.6)
+        : set.front;
+    const looks = mapped ? MAP_LEAN : LEAN;
+    const view = viewOf(front, spot, set.turn, 0.9, looks);
     stop(
       id,
       view,
@@ -1660,7 +1683,7 @@ function finish(
     // A part with many more photos: step back and see them all.
     if (set.others.length >= 6) {
       const all = `k-all-${set.part.chapter.id}`;
-      stop(all, viewOf(set.all, spot, set.turn, 0.94), s, hold(1.9), flight(1.7));
+      stop(all, viewOf(set.all, spot, set.turn, 0.94, looks), s, hold(1.9), flight(1.7));
       stopChapters.set(all, set.part.chapter.id);
     }
   });
@@ -1844,7 +1867,6 @@ function finish(
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };
-  const mapped = favorites.every((f) => f.ground.surface === 'map');
   const lean = mapped ? MAP_LEAN : LEAN;
   // Everything there is, by its own corners: the last view comes as close as it can.
   let seenAtLast: [number, number][] = [
@@ -2019,8 +2041,37 @@ function finishBoxes(fav: Favorite, x: number, y: number, size: number, tall: nu
   return out;
 }
 
+/** A set and whoever waits beside it, when that isn't too far away. */
+function withRunner(
+  b: Bounds,
+  spot: { x: number; y: number },
+  turn: number,
+  at: { x: number; y: number },
+  size: number,
+): Bounds {
+  const a = (-turn * Math.PI) / 180;
+  const [dx, dy] = [at.x - spot.x, at.y - spot.y];
+  const [x, y] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
+  const half = size * 0.6;
+  const both = unionBounds([
+    b,
+    { minX: x - half, maxX: x + half, minY: y - half, maxY: y + half },
+  ]) as Bounds;
+  const grown = Math.max(
+    (both.maxX - both.minX) / Math.max(b.maxX - b.minX, 1900),
+    (both.maxY - both.minY) / Math.max(b.maxY - b.minY, 1000),
+  );
+  return grown < 1.75 ? both : b;
+}
+
 /** A view of a set, turned with it. */
-function viewOf(b: Bounds, spot: { x: number; y: number }, turn: number, fill: number): Pose {
+function viewOf(
+  b: Bounds,
+  spot: { x: number; y: number },
+  turn: number,
+  fill: number,
+  lean = LEAN,
+): Pose {
   // Never closer than this: a part is seen with the line beside it.
   const cx = (b.minX + b.maxX) / 2;
   const cy = (b.minY + b.maxY) / 2;
@@ -2031,7 +2082,7 @@ function viewOf(b: Bounds, spot: { x: number; y: number }, turn: number, fill: n
     STAGE,
     fill,
     0,
-    LEAN,
+    lean,
   );
   const a = (turn * Math.PI) / 180;
   return {

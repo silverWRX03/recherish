@@ -14,9 +14,13 @@ export const WIDE = {
   fine: 0.46,
 } as const;
 
-/** Letters set wide apart have this much more between them, and stand on a circle this big, in ems. */
+/**
+ * Letters set wide apart have this much more between them, and stand on a circle: this big at least, in
+ * ems, and for long words so many times as large as they are wide, so that no end hangs too low.
+ */
 const APART = 0.17;
 const BEND = 14;
+const FLAT = 2.2;
 
 type Enters = Favorite['titles']['enters'];
 
@@ -81,6 +85,8 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const lines: HTMLElement[] = [];
   const letters: HTMLElement[] = [];
   const stands: string[] = [];
+  const longest = Math.max(...title.lines.map((l) => lettersOf(l).length));
+  const bend = Math.max(BEND, longest * (WIDE[titles.face] + APART) * FLAT);
   for (const line of title.lines) {
     const b = document.createElement('b');
     // Hebrew and Arabic run from the right.
@@ -101,8 +107,8 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         letters.push(i);
         if (spaced) {
           const x = (at - (across - 1) / 2) * (WIDE[titles.face] + APART);
-          const turn = x / BEND;
-          const drop = BEND * (1 - Math.cos(turn));
+          const turn = x / bend;
+          const drop = bend * (1 - Math.cos(turn));
           stands.push(`translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`);
         }
         at++;

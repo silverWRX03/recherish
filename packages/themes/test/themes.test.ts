@@ -91,7 +91,12 @@ function withNode(p: Project, id: string, change: (n: Node) => Node): Project {
 
 describe('theme files', () => {
   it('loads every built-in look', () => {
-    expect(THEMES.map((t) => t.id)).toEqual(['family-table', 'celebration', 'remembrance']);
+    expect(THEMES.map((t) => t.id)).toEqual([
+      'family-table',
+      'celebration',
+      'remembrance',
+      'postcards',
+    ]);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);
   });
 
@@ -124,7 +129,7 @@ describe('theme files', () => {
     expect(lookFor('birthday').id).toBe('celebration');
     expect(lookFor('memorial').id).toBe('remembrance');
     expect(lookFor('retirement').id).toBe('family-table');
-    expect(lookFor('family_trip').id).toBe('family-table');
+    expect(lookFor('family_trip').id).toBe('postcards');
     expect(themeFor('no-such-look').id).toBe('family-table');
   });
 });
