@@ -5,6 +5,7 @@
  */
 import { CARD_SIZE, PRINT_LONG_EDGE, rng, storyOnly } from '@recherish/engine';
 import type { Project, Transform } from '@recherish/schema';
+import { canWrite } from './script.ts';
 
 /** One cell of a word drawn on a grid: which column and row, and which letter it belongs to. */
 export interface LetterCell {
@@ -31,6 +32,78 @@ export function revealWord(project: Project): string {
   if (project.reveal.word) return project.reveal.word;
   const names = project.meta.subjects;
   return names.length === 1 ? (names[0] as string) : names.join(' & ');
+}
+
+/** The longest name there is room for beside the age, in capitals on a strip. */
+const STRIP_LETTERS = 11;
+
+/** The longest name the line writes: with more letters than this they are too small on the page. */
+const PEN_LETTERS = 24;
+
+/**
+ * A name as a hand writes it. One typed all in capitals gets its small letters back, since capitals
+ * joined in one stroke are a thicket nobody can read; initials (DJ, J.T.) and numbers (III) stay. Little
+ * pictures typed into it are left out: no line can write them.
+ */
+export function asHandwritten(name: string): string {
+  const plain = name
+    .replace(
+      /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]|\u200d|\ufe0f|\u20e3/gu,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/\p{Ll}/u.test(plain)) return plain;
+  return plain.replace(/[\p{Lu}\p{M}]+/gu, (word, at: number) => {
+    const letters = [...word.normalize('NFD').replace(/\p{M}/gu, '')];
+    // What follows an apostrophe on its own: KAREN'S.
+    if (letters.length === 1 && /\p{Lu}['\u2019]$/u.test(plain.slice(0, at)) && at > 2) {
+      return word.toLowerCase();
+    }
+    if (letters.length < 3 || !letters.some((c) => 'AEIOUY'.includes(c))) return word;
+    if (letters.every((c) => 'IVX'.includes(c))) return word;
+    if (word === 'AND' && at > 0) return 'and';
+    const [first, ...rest] = [...word.normalize('NFC')] as [string, ...string[]];
+    if (/^MC\p{Lu}{3}/u.test(word)) return `Mc${rest[1]}${rest.slice(2).join('').toLowerCase()}`;
+    return first + rest.join('').toLowerCase();
+  });
+}
+
+/** Two people, or "The Johnson family": no one word of it stands for the whole. */
+const MORE_THAN_ONE = /[&+,]|(^|\s)(and|y|e|et|und|og|och|en|i|the|our|my)(\s|$)/i;
+
+/** The first of one person's names, when they gave more than one and it can stand on its own. */
+function firstName(project: Project): string | null {
+  const name = asHandwritten(revealWord(project));
+  if (project.reveal.word || project.meta.subjects.length !== 1 || MORE_THAN_ONE.test(name)) {
+    return null;
+  }
+  const first = name.split(' ')[0] as string;
+  return first.length > 2 && first !== name && !first.endsWith('.') ? first : null;
+}
+
+/**
+ * What the line writes: the whole name or, when one person's is too long for that, the first of their
+ * names. Null when it can write neither.
+ */
+export function penName(project: Project): { text: string; whole: boolean } | null {
+  // Words chosen for the ending are written just as they were typed.
+  const text = project.reveal.word?.trim() || asHandwritten(revealWord(project));
+  const fits = (t: string) => [...t].length <= PEN_LETTERS && canWrite(t);
+  if (fits(text)) return { text, whole: true };
+  const first = firstName(project);
+  return first && fits(first) ? { text: first, whole: false } : null;
+}
+
+/**
+ * The name on the strip under a photo, which is short: the first name when the whole one would be cut
+ * off, and none at all when a couple's or a family's would be.
+ */
+export function shortName(project: Project): string {
+  const fits = (name: string) => [...name].length <= STRIP_LETTERS;
+  const word = revealWord(project);
+  const first = firstName(project);
+  return fits(word) ? word : first && fits(first) ? first : '';
 }
 
 /** About ten photos per letter are needed for the letters to read from across the room. */

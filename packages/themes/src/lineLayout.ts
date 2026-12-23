@@ -29,7 +29,7 @@ import { ageUnder } from './ages.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import type { Keepsake } from './layout.ts';
-import { revealWord } from './name.ts';
+import { penName, revealWord, shortName } from './name.ts';
 import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
 
@@ -127,6 +127,56 @@ const LEAN: LinePlan['lean'] = { deg: 29, far: 0.17, near: 0.5 };
 const TITLE = 172;
 /** How wide a title's letters run, as a share of their height. */
 const ADVANCE = { block: 0.71, serif: 0.53, hand: 0.43 } as const;
+
+/**
+ * How wide words run, as a share of their height. Chinese, Japanese, Korean and little pictures are
+ * square, and letters our own faces don't have come in a wider one.
+ */
+function runs(text: string, face: keyof typeof ADVANCE): number {
+  let wide = 0;
+  for (const c of text) {
+    if (/\p{M}|\u200d|\ufe0f/u.test(c)) continue;
+    if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{Extended_Pictographic}]/u.test(c))
+      wide += 1.08;
+    else if (/\p{L}/u.test(c) && !/\p{sc=Latin}/u.test(c)) wide += 0.8;
+    else wide += ADVANCE[face];
+  }
+  return wide;
+}
+
+/** Words as large as they fit in `room`, on more than one line (up to `most`) if that makes them larger. */
+function lettered(
+  text: string,
+  face: keyof typeof ADVANCE,
+  room: number,
+  size: number,
+  most: number,
+): { lines: string[]; size: number } {
+  const words = text.split(/\s+/);
+  let best = { lines: [text], size: 0 };
+  for (let count = 1; count <= Math.min(most, words.length); count++) {
+    // The most even way to break them.
+    let least = Number.POSITIVE_INFINITY;
+    let lines: string[] = [];
+    const go = (from: number, done: string[], longest: number) => {
+      if (longest >= least) return;
+      if (done.length === count) {
+        least = longest;
+        lines = done;
+        return;
+      }
+      const left = count - done.length - 1;
+      for (let to = left ? from + 1 : words.length; to <= words.length - left; to++) {
+        const line = words.slice(from, to).join(' ');
+        go(to, [...done, line], Math.max(longest, runs(line, face)));
+      }
+    };
+    go(0, [], 0);
+    const fits = Math.min(size, room / Math.max(least, 0.1));
+    if (fits > best.size * 1.15) best = { lines, size: fits };
+  }
+  return best;
+}
 
 /** A box turned about its middle. */
 interface Box {
@@ -548,7 +598,10 @@ interface Placed {
   tight: number;
   scale: number;
   word: PenWord;
+  /** Whether the line wrote the name whole; if not, it is lettered under it. */
   written: boolean;
+  /** It couldn't write any of it, and runs on in waves. */
+  waves: boolean;
   start: readonly [number, number];
   curves: Cubic[];
   course: LineCourse;
@@ -577,8 +630,8 @@ function place(
   favs: readonly Favorite[],
   scale: number,
 ): Placed | null {
-  const name = revealWord(story).trim();
-  const own = [...name].length <= 16 ? writeWord(name, X_HEIGHT * scale) : null;
+  const name = penName(story);
+  const own = name && writeWord(name.text, X_HEIGHT * scale);
   // A name we can't write in one stroke: the line runs on in waves, and the name is lettered under it.
   const word = own ?? waves(sets.length, scale);
   const firstFav = favs[0] as Favorite;
@@ -763,7 +816,8 @@ function place(
     tight,
     scale,
     word,
-    written: own !== null,
+    written: own !== null && name?.whole === true,
+    waves: own === null,
     start,
     curves: upTo,
     course: rough,
@@ -1419,18 +1473,23 @@ function finish(
       ? (own.from + own.to) / 2
       : clamp(middle, own.from + 1850, own.to - 1850);
   const last = { act: own.act, x: wordsAt, rotationDeg: 0, stop: 'k-all' };
+  const { face } = (favorites[own.act] as Favorite).titles;
+  let reach = 1500;
   if (!p.written) {
+    // As large as its ground has room for, on two or three lines when that makes it larger. Under a
+    // first name that the line did write, it is the smaller of the two.
+    const room = Math.max(own.to - own.from - 900, 2600);
+    const t = lettered(revealWord(story).trim(), face, room, p.waves ? 900 : 560, 3);
     titles.push({
       ...last,
       id: 'name',
       kind: 'name',
-      lines: [revealWord(story)],
-      y: foot + 520,
-      size: 900,
+      ...t,
+      y: foot + 70 + (t.lines.length * t.size) / 2,
     });
-    foot += 1240;
+    foot += 340 + t.lines.length * t.size;
+    reach = Math.max(reach, ...t.lines.map((l) => (runs(l, face) * t.size) / 2 + 100));
   }
-  const { face } = (favorites[own.act] as Favorite).titles;
   // A bookish dash is a hair's breadth, and is lost across a room.
   const years = face === 'serif' ? yearsOf(story)?.replace('–', 'to') : yearsOf(story);
   if (years) {
@@ -1460,8 +1519,8 @@ function finish(
     [endX + Math.max(260, past), endY - 300 * p.scale],
     [endX + Math.max(260, past), endY + 300 * p.scale],
     [p.leaves.x - 160, p.leaves.y],
-    [last.x - 1500, foot],
-    [last.x + 1500, foot],
+    [last.x - reach, foot],
+    [last.x + reach, foot],
   ];
   for (let i = 0; i < course.points.length; i += 40) {
     seenAtLast.push([course.points[i] as number, course.points[i + 1] as number]);
@@ -1661,7 +1720,7 @@ function drawingsFor(
 /** The name and the age (or the year) under each photo. */
 function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
-  const name = revealWord(story);
+  const name = shortName(story);
   return nodes.flatMap((n): LinePlan['feet'] => {
     if (n.kind === 'note') return [];
     const asset = assets.get(n.assetId);
