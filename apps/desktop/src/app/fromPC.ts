@@ -54,7 +54,9 @@ type Added = Omit<ImportResult, 'came'> & { assets: Asset[]; came: Omit<Came, 'a
 /** What the app says while it adds photos, or saves a keepsake (`Told` in adding.rs). */
 export type Told =
   | { kind: 'done'; id?: string; done: number; total: number }
-  | { kind: 'show'; number: number; movie: boolean; seconds?: number };
+  | { kind: 'show'; number: number; movie: boolean; seconds?: number }
+  /** About so many seconds more, for a TV video. */
+  | { kind: 'left'; seconds: number };
 
 /** Adds what is held to a box, asking first where the person has a say (S4, V6). */
 export async function addFromPC(
@@ -132,7 +134,7 @@ export async function addFromPC(
 
     const tell = new Channel<Told>((told) => {
       if (told.kind === 'show') void showPicture(told.number, told.movie, told.seconds);
-      else {
+      else if (told.kind === 'done') {
         how.onCount?.(told.done, told.total);
         if (told.id) void landed(boxId, told.id, how);
       }

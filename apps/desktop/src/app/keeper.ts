@@ -62,7 +62,15 @@ export interface Keeper {
 }
 
 /** Why something couldn't be done, when it matters to the person. */
-export type Trouble = 'no room' | 'newer' | 'not recycled' | 'already here' | 'gone' | 'failed';
+export type Trouble =
+  | 'no room'
+  /** On this PC itself, where a video is made before it goes to the place that was chosen. */
+  | 'pc full'
+  | 'newer'
+  | 'not recycled'
+  | 'already here'
+  | 'gone'
+  | 'failed';
 
 export class KeepError extends Error {
   readonly kind: Trouble;

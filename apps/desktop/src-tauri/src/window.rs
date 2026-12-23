@@ -1,8 +1,9 @@
 //! The one window.
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{
     AppHandle, CloseRequestApi, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
@@ -13,6 +14,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
+
+use crate::filming::Filming;
+use crate::keepsakes::lock;
 
 pub const MAIN: &str = "main";
 /// Where the TV video is drawn. Nobody ever sees it (`filming.rs`).
@@ -210,8 +214,18 @@ fn unlisted(window: &WebviewWindow) -> tauri::Result<()> {
 const PATIENCE: Duration = Duration::from_secs(5);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 
+/// When the page was asked whether to close, until it says something.
+static ASKED: Mutex<Option<Instant>> = Mutex::new(None);
+/// Some people press everything twice. Two presses this near each other are one.
+const ONE_PRESS: Duration = Duration::from_secs(1);
+
 pub fn on_event(window: &Window, event: &WindowEvent) {
     if window.label() != MAIN {
+        // Whoever asks all of the app's windows to close, as Windows does, means the one they see. The one
+        // that draws goes when the video is done or stopped.
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+        }
         return;
     }
     if matches!(event, WindowEvent::Destroyed) {
@@ -226,32 +240,77 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     };
     match event {
         WindowEvent::DragDrop(drag) => crate::adding::on_drag(&page, drag),
-        WindowEvent::CloseRequested { api, .. } => close(page, api),
+        WindowEvent::CloseRequested { api, .. } => close(&page, api),
         _ => {}
     }
 }
 
-/// The X closes the window at once to look at, and for real when the last change is on the disk.
-fn close(page: WebviewWindow, api: &CloseRequestApi) {
-    if CLOSING.swap(true, Ordering::Relaxed) {
+/// The window's X. While a video is being made it only asks, once.
+fn close(page: &WebviewWindow, api: &CloseRequestApi) {
+    if CLOSING.load(Ordering::Relaxed) {
         return;
+    }
+    if (page.state::<Filming>().going() && ask_first(page)) || close_now(page) {
+        api.prevent_close();
+    }
+}
+
+/// Has the page ask whether to close all the same. Pressed again while it asks, the page closes the window
+/// itself (`saving.ts`). False when the window is to close now: the page can't be asked, or doesn't answer.
+fn ask_first(page: &WebviewWindow) -> bool {
+    let before = *lock(&ASKED);
+    if let Some(when) = before {
+        return when.elapsed() < ONE_PRESS;
+    }
+    *lock(&ASKED) = Some(Instant::now());
+    let own = page.clone();
+    let asked = page.eval_with_callback(
+        "window.__recherishAskClose?.() ?? false",
+        move |will_ask: String| {
+            *lock(&ASKED) = None;
+            // It has no video to ask about any more, or isn't all there.
+            if will_ask != "true" && !close_now(&own) {
+                let _ = own.destroy();
+            }
+        },
+    );
+    if asked.is_err() {
+        *lock(&ASKED) = None;
+        return false;
+    }
+    // Closed from the taskbar it may be put away, and nobody would see what it asks.
+    if !out_of_sight() && page.is_minimized().unwrap_or(false) {
+        let _ = page.unminimize();
+        let _ = page.set_focus();
+    }
+    true
+}
+
+/// Closes the window at once to look at, and for real when the last change is on the disk. False when the
+/// page can't be told.
+fn close_now(page: &WebviewWindow) -> bool {
+    if CLOSING.swap(true, Ordering::Relaxed) {
+        return true;
     }
     if page.eval("window.__recherishClosing?.()").is_err() {
-        return;
+        return false;
     }
-    api.prevent_close();
     let _ = page.hide();
+    let page = page.clone();
     std::thread::spawn(move || {
         std::thread::sleep(PATIENCE);
         let _ = page.destroy();
     });
+    true
 }
 
 /// The page has asked about the video that isn't finished, and they want to close all the same.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
 pub fn close_anyway(window: WebviewWindow) {
-    let _ = window;
+    if !close_now(&window) {
+        let _ = window.destroy();
+    }
 }
 
 /// The page has saved its last change.
