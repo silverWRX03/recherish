@@ -4,6 +4,8 @@
  */
 import type { Favorite, Theme } from '@recherish/themes';
 import { dusk } from './dusk.ts';
+import { onMap } from './map.ts';
+import { marker } from './marker.ts';
 import {
   balloonsBeside,
   foilBalloon,
@@ -15,10 +17,12 @@ import {
 } from './party.ts';
 import { plaster } from './plaster.ts';
 import type { GroundBuild, Material, OpeningBuild, SceneBuild, TurnBuild } from './stage.ts';
+import { lastStamp, partStamp } from './stamp.ts';
 import { strands } from './strands.ts';
 import { strokes } from './strokes.ts';
 import { sun } from './sun.ts';
 import { onBoards, onClay, onGrass, onPaper, onWater } from './surfaces.ts';
+import { unfolds } from './unfold.ts';
 import { window } from './window.ts';
 
 export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
@@ -30,7 +34,7 @@ export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
   paper: (stage, spec) =>
     stage.fav(spec.act).ground.parts ? onSheets(stage, spec) : onPaper(stage, spec),
   plaster,
-  map: onPaper, // a stand-in
+  map: onMap,
 };
 
 /** Built stretch by stretch, or `{ whole: ... }` for one that is built in one go. */
@@ -38,7 +42,7 @@ export const MATERIALS: Record<Favorite['line']['material'], Material> = {
   strokes,
   foil: { whole: foilBalloon },
   strands,
-  marker: strokes, // a stand-in
+  marker,
 };
 
 /** The look's own light, over everything. `clear` and `soft` have none of their own here. */
@@ -46,18 +50,21 @@ export const LIGHTS: Partial<Record<Theme['world']['light'], SceneBuild>> = { wi
 
 /** What the look does as a part of the life begins. Confetti is the air's work. */
 export const TURNS: Partial<Record<Theme['motion']['chapterTurn'], TurnBuild>> = {
+  stamp: partStamp,
   race: balloonsBeside,
   sun,
 };
 
 /** What the look ends with, over the pull-back. */
 export const ENDINGS: Partial<Record<Theme['motion']['ending'], SceneBuild>> = {
+  whole: lastStamp,
   dusk,
   'lights-down': lightsDown,
 };
 
 /** What a sheet opens with, besides its words. */
 export const OPENINGS: Partial<Record<Favorite['opening']['kind'], OpeningBuild>> = {
+  unfolds,
   numbers: goldNumbers,
 };
 

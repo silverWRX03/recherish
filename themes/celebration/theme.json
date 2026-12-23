@@ -4,7 +4,7 @@
   "name": "Celebration",
   "version": "1",
   "description": "One big sheet of hand-made paper in bright light: the name lettered across it, each chapter a spread held by photo corners, and confetti as every chapter begins.",
-  "suits": ["graduation", "birthday"],
+  "suits": ["graduation"],
   "license": { "name": "CC0-1.0", "credits": [] },
   "world": { "surface": "paper", "lean": 18, "grain": 0.45, "confetti": true },
   "layout": { "kind": "spreads", "rows": 4, "pickedScale": 2.05, "tiltDeg": 3.2 },

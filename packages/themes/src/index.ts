@@ -27,6 +27,8 @@ import goldThread from '../../../themes/golden-hour/line.json' with { type: 'jso
 import goldenHour from '../../../themes/golden-hour/theme.json' with { type: 'json' };
 import balloon from '../../../themes/party/line.json' with { type: 'json' };
 import party from '../../../themes/party/theme.json' with { type: 'json' };
+import marker from '../../../themes/postcards/line.json' with { type: 'json' };
+import postcards from '../../../themes/postcards/theme.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
@@ -46,6 +48,7 @@ export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
 export * from './script.ts';
+export * from './trip.ts';
 
 function builtIn(json: unknown): Theme {
   const loaded = loadTheme(json);
@@ -57,9 +60,10 @@ function builtIn(json: unknown): Theme {
 export const THEMES: readonly Theme[] = [
   builtIn(familyTable),
   builtIn(celebration),
-  builtIn(remembrance),
-  builtIn(goldenHour),
   builtIn(party),
+  builtIn(goldenHour),
+  builtIn(postcards),
+  builtIn(remembrance),
 ];
 
 /**
@@ -117,6 +121,7 @@ const LINES: Readonly<Record<string, Favorite>> = {
   celebration: builtInFavorite(streamer),
   'golden-hour': builtInFavorite(goldThread),
   party: builtInFavorite(balloon),
+  postcards: builtInFavorite(marker),
 };
 
 /** Sheets already dressed, so asking twice for the same one gives the very same one. */
