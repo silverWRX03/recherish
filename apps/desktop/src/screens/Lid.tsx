@@ -131,7 +131,10 @@ export function Lid({
   }, [onCancel, throwing]);
 
   const throwIt = async () => {
+    if (busy) return;
+    setBusy(true);
     const thrown = await onThrowAway?.(throwing !== 'to the bin');
+    setBusy(false);
     if (thrown === false) setThrowing('past the bin');
     else onCancel();
   };
@@ -146,6 +149,8 @@ export function Lid({
     return (
       <div className="lid-scrim">
         <div
+          // Asked again, it is another question: the second press of a double-click doesn't answer it.
+          key={throwing}
           className="lid lid--asking"
           style={board}
           role="alertdialog"
