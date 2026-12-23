@@ -1,5 +1,5 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
-import { flipAt, holdToRead } from './backs.ts';
+import { flipAt, type Telling, tell } from './backs.ts';
 import {
   type FlyPath,
   fitPose,
@@ -23,7 +23,7 @@ import {
 import { clamp, smoothstep } from './math.ts';
 import { type MovieState, type MovieWindow, moviePart, moviesAt } from './movies.ts';
 import type { PlacedSong } from './songs.ts';
-import { allHeard, type Heard, movieSounds } from './sound.ts';
+import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
 import {
   type Bounds,
   type Placement,
@@ -69,7 +69,9 @@ type HoldSeg = {
   /** Leaving: the start of the flight out, gathering pace towards the end of the hold. */
   leave?: Drift;
   nodeId?: string;
+  /** It is turned over for the words on its back, from `turns` seconds into the hold. */
   flip: boolean;
+  turns?: number;
   chapter: number;
 };
 type MoveSeg = {
@@ -103,6 +105,8 @@ export interface Timeline {
   chapterTimes: readonly number[];
   /** When each home movie plays, and which part of it, in story order. */
   movies: readonly MovieWindow[];
+  /** When each message on a back is heard, in story order. Its photo is held, face up, all the while. */
+  messages: readonly MessageWindow[];
   /** All that is heard, when and how loud, in order of time. Watch, the folder and the video follow it. */
   sounds: readonly Heard[];
   /** One line through the story: its course, and every leg the runner travels, in order. */
@@ -159,11 +163,6 @@ export function compile(
   );
   const nodeChapter = new Map(project.nodes.map((n) => [n.id, n.chapterId]));
   const groupChapter = new Map(project.chapters.map((c) => [c.groupId, c.id]));
-  const hasStoryBack = new Set(
-    project.nodes
-      .filter((n) => n.back?.inStory && (n.back.note?.trim() || n.back.voiceAssetId))
-      .map((n) => n.id),
-  );
   // Home movies, and the part of each that plays. The camera holds on a movie for its part, and
   // never for less than it would hold on a photo.
   const assets = new Map(project.assets.map((a) => [a.id, a]));
@@ -174,16 +173,23 @@ export function compile(
         : [],
     ),
   );
-  // And on the words on a back, for as long as they take to read.
-  const notes = new Map(
-    project.nodes.flatMap((n) =>
-      hasStoryBack.has(n.id) && !movieParts.has(n.id) ? [[n.id, n.back?.note ?? ''] as const] : [],
-    ),
-  );
-  const partLength = (nodeId: string | undefined) => {
-    const m = nodeId === undefined ? undefined : movieParts.get(nodeId);
+  const partLength = (nodeId: string) => {
+    const m = movieParts.get(nodeId);
     return m ? m.part.endSec - m.part.startSec : 0;
   };
+  // And on what is on a back: a message until it has been heard, words until they have been read. A
+  // message nobody knows the length of can't be waited for, so it isn't heard rather than cut short.
+  const backs = new Map(
+    project.nodes.flatMap((n) => {
+      const note = n.back?.inStory ? (n.back.note ?? '') : '';
+      const voice = n.back?.inStory ? n.back.voiceAssetId : undefined;
+      const voiceSec = (voice && assets.get(voice)?.durationSec) || 0;
+      if (!note.trim() && voiceSec <= 0) return [];
+      return [
+        [n.id, { voice, voiceSec, telling: tell(partLength(n.id), voiceSec, note) }] as const,
+      ];
+    }),
+  );
 
   const all = unionBounds([
     ...[...place.values()].map(placementBounds),
@@ -252,6 +258,7 @@ export function compile(
       stopTimes,
       chapterTimes: [],
       movies: [],
+      messages: [],
       sounds: [],
     };
   }
@@ -259,6 +266,7 @@ export function compile(
   // Every view, then every flight between them (the last one into the ending).
   const views = stops.map((s, i) => {
     const nodeId = s.target.kind === 'node' ? s.target.nodeId : undefined;
+    const telling = nodeId === undefined ? undefined : backs.get(nodeId)?.telling;
     return {
       stop: s,
       pose: poseFor(s),
@@ -266,11 +274,11 @@ export function compile(
       hold: Math.max(
         s.holdSec,
         i === 0 ? OPENING_SEC : 0,
-        partLength(nodeId),
-        holdToRead(notes.get(nodeId ?? '') ?? ''),
+        telling?.lasts ?? partLength(nodeId ?? ''),
       ),
-      // Whoever is reading isn't carried off: the camera drifts no further than in any other hold.
-      drifts: notes.has(nodeId ?? '') ? s.holdSec : undefined,
+      telling,
+      // Whoever reads or listens isn't carried off: the camera drifts no further than in any other hold.
+      drifts: telling ? s.holdSec : undefined,
     };
   });
   const chapters: number[] = [];
@@ -391,8 +399,8 @@ export function compile(
       ...(arrive ? { arrive } : {}),
       ...(leave ? { leave } : {}),
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
-      // A home movie stays face up: it is playing.
-      flip: notes.has(v.nodeId ?? ''),
+      flip: v.telling?.turns !== undefined,
+      ...(v.telling?.turns ? { turns: v.telling.turns } : {}),
       chapter: chapters[i] as number,
     });
     t += v.hold;
@@ -423,15 +431,27 @@ export function compile(
     if (c >= 0 && Number.isNaN(chapterTimes[c] as number)) chapterTimes[c] = stopTimes[i] as number;
   });
 
-  // Each movie plays through its hold: the whole hold when the part fills it, else in its middle.
-  // It is shown from the flight towards it to the flight away, so it is ready when the camera lands.
+  // Each movie plays through its hold: the whole hold when the part fills it, else in its middle, or
+  // first of all when there is something on its back. It is shown from the flight towards it to the
+  // flight away, so it is ready when the camera lands.
   const movies: MovieWindow[] = [];
+  const messages: MessageWindow[] = [];
   segments.forEach((seg, k) => {
     if (seg.kind !== 'hold' || seg.nodeId === undefined) return;
+    const back = backs.get(seg.nodeId);
+    if (back?.voice && back.telling.message !== undefined) {
+      const from = seg.start + back.telling.message;
+      messages.push({
+        nodeId: seg.nodeId,
+        assetId: back.voice,
+        start: from,
+        end: from + back.voiceSec,
+      });
+    }
     const m = movieParts.get(seg.nodeId);
     if (!m) return;
     const length = m.part.endSec - m.part.startSec;
-    const start = seg.start + Math.max(0, (seg.dur - length) / 2);
+    const start = seg.start + (back?.telling.movie ?? Math.max(0, (seg.dur - length) / 2));
     const before = segments[k - 1];
     const after = segments[k + 1];
     movies.push({
@@ -452,7 +472,8 @@ export function compile(
     stopTimes,
     chapterTimes,
     movies,
-    sounds: allHeard(movieSounds(movies, project)),
+    messages,
+    sounds: allHeard([...movieSounds(movies, project), ...messageSounds(messages, project)]),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }
@@ -471,6 +492,8 @@ type View = {
   pose: Pose;
   nodeId: string | undefined;
   hold: number;
+  /** What is told on its back, and when. */
+  telling: Telling | undefined;
   /** For how much of the hold the camera drifts on, when that isn't all of it, in seconds. */
   drifts: number | undefined;
 };
@@ -531,7 +554,9 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
 
   if (seg.kind === 'hold') {
     if (seg.nodeId !== undefined) {
-      nodes[seg.nodeId] = { lift: 1, flip: seg.flip ? flipAt(t - seg.start, seg.dur) : 0 };
+      const turns = seg.turns ?? 0;
+      const flip = seg.flip ? flipAt(t - seg.start - turns, seg.dur - turns) : 0;
+      nodes[seg.nodeId] = { lift: 1, flip };
     }
     // Easing in along the flight that arrived, at rest for an instant at the middle, then leaning
     // away along the next.
