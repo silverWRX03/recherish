@@ -420,6 +420,7 @@ const ShownPrint = memo(function ShownPrint({
           arrival={undefined}
           movie={movie}
           foot={q.foot}
+          {...q.card}
         />
       </div>
     </div>
