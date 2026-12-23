@@ -3,7 +3,7 @@
  * and cuts the files (`apps/desktop/src-tauri/src/keepsakes.rs`); this says which, and what each is
  * called there.
  */
-import { gainOf } from '@recherish/engine';
+import { defaultPart, gainOf } from '@recherish/engine';
 import type { Asset } from '@recherish/schema';
 import type { Keepsake } from '@recherish/themes';
 import { cutMovies, fillPlayer, type KeepsakeFile, toFile } from './file.ts';
@@ -16,7 +16,9 @@ type Louder = { louder?: number };
  * what it is called there.
  */
 export type Beside =
-  | { kind: 'photo' | 'still'; name: string; to: string }
+  | { kind: 'photo'; name: string; to: string }
+  /** The movie's usual one, or of a chosen scene: the moment it begins, in thousandths of a second. */
+  | { kind: 'still'; name: string; to: string; scene?: number }
   /**
    * Only from `from` to `to`, in whole thousandths of a second. A `silent` one is cut without its sound: what
    * was said in it may be nobody's business.
@@ -60,6 +62,7 @@ export function layOut(keepsake: Keepsake): {
     short.project.nodes.flatMap((n) => (n.kind === 'video' && !n.silent ? [n.assetId] : [])),
   );
   const assets = new Map(short.project.assets.map((a) => [a.id, a]));
+  const whole = new Map(keepsake.project.assets.map((a) => [a.path, a.durationSec]));
   let songs = 0;
   const file = toFile(
     short,
@@ -71,10 +74,13 @@ export function layOut(keepsake: Keepsake): {
       }
       const part = parts.get(a.id);
       if (part) {
-        const [from, to] = [Math.round(part.startSec * 1000), Math.round(part.endSec * 1000)];
+        const [from, end] = [Math.round(part.startSec * 1000), Math.round(part.endSec * 1000)];
         const sound = heard.has(a.id) ? louder(a) : { silent: true as const };
-        beside.push({ kind: 'movie', name, from, to, file: `${a.id}.mp4`, ...sound });
-        beside.push({ kind: 'still', name, to: `${a.id}-still.jpg` });
+        beside.push({ kind: 'movie', name, from, to: end, file: `${a.id}.mp4`, ...sound });
+        const usual = defaultPart(whole.get(a.path), keepsake.theme.motion.moviePart).startSec;
+        const chosen = from !== Math.floor(usual * 1000);
+        const to = `${a.id}-still.jpg`;
+        beside.push({ kind: 'still', name, to, ...(chosen ? { scene: from } : {}) });
         return `media/${a.id}.mp4`;
       }
       // Whatever kind of photo it was, it is pressed as a JPEG for the folder.
