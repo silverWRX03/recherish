@@ -73,6 +73,24 @@ export function leanOf(sheets: readonly Sheet[], i: number, scale: number, seed:
   return best;
 }
 
+/**
+ * How far a sheet has to reach under the one before it, so that no gap opens between the two where their
+ * edges lean apart: right at the top and at the bottom of all the ground there is.
+ */
+export function gapUnder(
+  { sheets, whole }: SheetsPlan,
+  leans: readonly number[],
+  i: number,
+): number {
+  const [before, own] = [sheets[i - 1] as Sheet, sheets[i] as Sheet];
+  const sin = (n: number) => Math.sin(((leans[n] as number) * Math.PI) / 180);
+  // How far left of its place each edge is, that far down: they lean about places of their own.
+  const at = (y: number) => sin(i - 1) * (y - before.y) - sin(i) * (y - own.y);
+  // A sheet that leans isn't quite as wide as it is long, either.
+  const less = (own.right - own.left) * 1.5 * (1 - Math.cos(Math.asin(sin(i))));
+  return Math.max(at(whole.y), at(whole.y + whole.h)) + less + 60;
+}
+
 /** The grain goes with the camera in whole tiles, so it never seems to move. */
 const GRAIN = { tile: 620, across: 9, down: 7 };
 
@@ -86,13 +104,14 @@ export class Sheets {
     const { sheets, whole, scale: k } = plan;
     this.night = plan.night;
     const last = sheets.length - 1;
+    const leans = sheets.map((_, i) => (i < last ? leanOf(sheets, i, k, plan.seed) : 0));
     // From the last to the first, as they were laid down.
     for (let i = last; i >= 0; i--) {
       const s = sheets[i] as Sheet;
-      const from = i ? s.left - UNDER * k : whole.x;
+      const lean = leans[i] as number;
+      const from = i ? s.left - Math.max(UNDER * k, gapUnder(plan, leans, i)) : whole.x;
       const to = i < last ? s.right : whole.x + whole.w;
       const w = to - from;
-      const lean = i < last ? leanOf(sheets, i, k, plan.seed) : 0;
       // It leans about the place where the line crosses its edge, and that is at 0, 0.
       const y = i < last ? s.y : whole.y + whole.h / 2;
       const high = (whole.h / 2 + Math.abs(whole.y + whole.h / 2 - y)) * 2.1;
