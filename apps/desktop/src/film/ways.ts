@@ -23,6 +23,11 @@ export interface Way {
   begin(): void;
   /** What the page shows now. A picture of the window is taken twice as fast if it needn't be exact. */
   take(how?: 'exactly'): Promise<CanvasImageSource & (HTMLCanvasElement | ImageBitmap)>;
+  /**
+   * Whether the graphics card has let go of what was drawn, as it can when the PC wakes up. A picture taken
+   * since may be black.
+   */
+  lost?(): boolean;
 }
 
 /** The page drawn into a canvas. Null when this Edge can't. */
@@ -34,7 +39,13 @@ export function drawn(stage: HTMLElement): Way | null {
   canvas.setAttribute('content', 'drawable');
   const to = canvas.getContext('2d', { alpha: false }) as DrawsPage | null;
   if (!to?.drawElementImage || !canvas.requestPaint) return null;
+  let gone = false;
+  // It is given back by itself, but a new window is surer.
+  canvas.addEventListener('contextlost', () => {
+    gone = true;
+  });
   return {
+    lost: () => gone || to.isContextLost(),
     begin() {
       stage.setAttribute('drawable', '');
       canvas.append(stage);

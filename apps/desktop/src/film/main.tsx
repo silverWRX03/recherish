@@ -15,6 +15,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { FilmFiles } from './files.ts';
+import { THROWN_AWAY, timed } from './timing.ts';
 import { apart, drawn, type Patches, patches, pictured, type Way } from './ways.ts';
 
 interface Job {
@@ -36,8 +37,6 @@ interface Edge {
   };
 }
 
-/** Pictures drawn and thrown away before the first: after a jump, a few dots may still be on their way. */
-const THROWN_AWAY = 3;
 /** So many moments from all over the story are taken both ways, the first and the last among them. */
 const LOOKS = 7;
 /**
@@ -83,14 +82,30 @@ async function film() {
 
   const shared = new Uint8Array(await memory);
   const way = await better(job, played.timeline.movies[0]);
+  const took = await timed(
+    job.first,
+    job.pictures,
+    async (number) => {
+      files.tidy();
+      await jumpTo(number / PICTURES_A_SECOND, way);
+    },
+    make,
+  );
+  await invoke('film_timed', { took });
   await jumpTo(job.first / PICTURES_A_SECOND, way);
   for (let number = job.first; number < job.pictures; number++) {
+    await make(number);
+    await invoke('film_picture', { number });
+    files.tidy();
+  }
+
+  /** Puts a picture in the memory the app reads it from. */
+  async function make(number: number) {
     await show(number / PICTURES_A_SECOND);
     const picture = new VideoFrame(await way.take(), { timestamp: 0 });
     await picture.copyTo(shared, { format: 'BGRX' });
     picture.close();
-    await invoke('film_picture', { number });
-    files.tidy();
+    if (way.lost?.()) throw new Error('the graphics card lost the picture');
   }
 
   /** The faster way, if it gives what the slower one does wherever we look. */
@@ -121,6 +136,7 @@ async function film() {
     return slower;
   }
 
+  /** After a jump a few dots may still be on their way, so the first pictures there are thrown away. */
   async function jumpTo(t: number, way?: Way) {
     for (let i = 0; i < THROWN_AWAY; i++) {
       await show(t);
