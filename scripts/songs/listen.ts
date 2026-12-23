@@ -29,8 +29,8 @@ export function listen(sound: Float32Array): Heard {
   const onsets = onsetsIn(looks);
   const length = sound.length / RATE;
   const lastNote = lastNoteIn(onsets, looks, length);
-  const period = periodOf(onsets);
-  const beats = beatsIn(onsets, period).filter((b) => b <= lastNote + 0.05);
+  const { period, beats: all } = beatOf(onsets);
+  const beats = all.filter((b) => b <= lastNote + 0.05);
   const { doors, inBar } = doorsIn(beats, onsets, looks, lastNote);
   return { length, tempo: tempoOf(beats, period), beats, lastNote, doors, inBar };
 }
@@ -97,7 +97,7 @@ function lookThrough(sound: Float32Array): Looks {
     p < low || p >= high ? -1 : Math.floor((Math.log(p / low) / Math.log(high / low)) * BANDS),
   );
   const noteOf = pitches.map((p) =>
-    p < 180 || p > 2500 ? -1 : (((Math.round(12 * Math.log2(p / 440)) % 12) + 12) % 12),
+    p < 180 || p > 2500 ? -1 : ((Math.round(12 * Math.log2(p / 440)) % 12) + 12) % 12,
   );
   const [re, im] = [new Float64Array(LOOK), new Float64Array(LOOK)];
   let most = 1e-9;
@@ -185,8 +185,9 @@ function lastNoteIn(onsets: Float32Array, { loud }: Looks, length: number): numb
   );
   // A last note is often a soft one, but more than the breath of a room.
   const usual = share(loud, 0.95);
+  // Nor is it where the file breaks off.
   const last = hillsIn(onsets, strong * 0.12).findLast(
-    (f) => Math.max(...loud.subarray(f, f + 12)) > usual - 45,
+    (f) => f < onsets.length - 15 && Math.max(...loud.subarray(f, f + 12)) > usual - 45,
   );
   return last === undefined ? length : Math.max(0, topOf(onsets, last) / PER_SEC);
 }
@@ -196,8 +197,15 @@ function lastNoteIn(onsets: Float32Array, { loud }: Looks, length: number): numb
 /** People tap along most easily about this fast, in seconds from beat to beat. */
 const EASY_SEC = 0.55;
 
-/** How long a beat lasts, in looks: how far the sound can be moved and still be most like itself. */
-function periodOf(onsets: Float32Array): number {
+/** 1 at the easiest pace, less the further from it. */
+const easy = (period: number) =>
+  Math.exp(-0.5 * (Math.log2(period / (PER_SEC * EASY_SEC)) / 0.9) ** 2);
+
+/**
+ * The beat: how far the sound can be moved and still be like itself. More than one step fits most songs, such
+ * as every beat and every other one, so each is tried, and the one kept whose beats are struck hardest.
+ */
+function beatOf(onsets: Float32Array): { period: number; beats: number[] } {
   const [least, most] = [Math.floor(PER_SEC * 0.25), Math.ceil(PER_SEC * 1.5)];
   const like = new Float64Array(most * 2 + 3);
   for (let by = 1; by < like.length; by++) {
@@ -207,15 +215,38 @@ function periodOf(onsets: Float32Array): number {
     }
     like[by] = sum / Math.max(1, onsets.length - by);
   }
-  const scores = new Float64Array(most + 2);
-  let best = Math.round(PER_SEC * EASY_SEC);
+  const fits = new Float64Array(most + 2);
   for (let by = least; by <= most; by++) {
-    const easy = Math.exp(-0.5 * (Math.log2(by / (PER_SEC * EASY_SEC)) / 0.9) ** 2);
     const twice = Math.max(...[-1, 0, 1].map((d) => like[by * 2 + d] ?? 0));
-    scores[by] = easy * ((like[by] as number) + 0.5 * twice);
-    if ((scores[by] as number) > (scores[best] as number)) best = by;
+    fits[by] = easy(by) * ((like[by] as number) + 0.5 * twice);
   }
-  return topOf(scores, best);
+  const top = Math.max(...fits);
+  const steps = [...fits.keys()].filter((by) => {
+    const v = fits[by] as number;
+    return v > top * 0.4 && v >= (fits[by - 1] ?? 0) && v > (fits[by + 1] ?? 0);
+  });
+  const tried = (steps.length ? steps : [PER_SEC * EASY_SEC]).map((by) =>
+    withBeats(onsets, topOf(fits, Math.round(by))),
+  );
+  let best = tried.reduce((a, b) => (easy(b.period) * b.each > easy(a.period) * a.each ? b : a));
+  // Three beats are easily taken for two long ones: the three have it when they catch more in all.
+  const inThree = withBeats(onsets, (best.period * 2) / 3);
+  if (inThree.period > least && inThree.all > best.all) best = inThree;
+  // And a fast song for one half as fast, when what lies between the beats is struck as hard as they are.
+  const twice = withBeats(onsets, best.period / 2);
+  if (twice.period > PER_SEC * 0.3 && twice.each > best.each * 0.78) best = twice;
+  return best;
+}
+
+/** The beats at one pace, how hard they are struck on average, and how much they catch in all. */
+function withBeats(onsets: Float32Array, period: number) {
+  const beats = beatsIn(onsets, period);
+  const struck = beats.reduce((sum, b) => {
+    const f = Math.round(b * PER_SEC);
+    return sum + Math.max(...onsets.subarray(Math.max(0, f - 2), f + 3));
+  }, 0);
+  const many = Math.max(1, beats.length);
+  return { period, beats, each: struck / many, all: struck / Math.sqrt(many) };
 }
 
 /**
@@ -349,25 +380,38 @@ function doorsIn(
   }
   const { inBar, phase } = bar;
 
+  // How much begins in the last beats before each bar, after the first of them.
+  const news = beats.map((_, i) => {
+    let sum = 0;
+    for (let k = Math.max(0, i - inBar + 1); k < i; k++) {
+      sum += (hit[k] as number) + (between[k] as number);
+    }
+    return sum;
+  });
+  const bars = beats.map((_, i) => i).filter((i) => i > inBar && i % inBar === phase);
+  const usualNews =
+    share(
+      bars.map((i) => news[i] as number),
+      0.5,
+    ) || 1;
   const scores = beats.map((b, i) => {
-    if (i % inBar !== phase || b > lastNote - 4) return 0;
-    // Nothing new in the last two beats: the tune rests on its last note.
-    const news = [between[i - 2], hit[i - 1], between[i - 1]].map((v) => (v ?? 0) / usualHit);
-    const still = Math.max(0, 1 - Math.max(...news) * 1.5);
+    if (i <= inBar || i % inBar !== phase || b > lastNote - 4) return 0;
+    // Little new: the tune rests on its last note, whatever the drummer does.
+    const still = Math.max(0, Math.min(1, (1 - (news[i] as number) / usualNews) * 1.6));
     const around = share(before.slice(Math.max(0, i - 16), i + 16), 0.5);
     const quieter = Math.max(0, Math.min(1, (around - (before[i] as number)) / 12));
     const two = step(i) * inBar * 2;
     const other = Math.min(1, unlike(chord(b - two, b - 0.03), chord(b + 0.03, b + two)) * 2.5);
-    const begins = Math.min(1, (hit[i] as number) / usualHit);
-    return (0.45 * still + 0.25 * quieter + 0.2 * other + 0.1 * begins) * (begins > 0.15 ? 1 : 0.5);
+    return 0.55 * still + 0.25 * quieter + 0.2 * other;
   });
-  // Tunes of one length: what each place is worth together with those 4, 8 or 16 bars away.
+  // Tunes of one length: which places so many bars apart stand out most from the rest.
   let grid = { every: 0, offset: -1, score: 0 };
-  for (const bars of [4, 8, 16]) {
-    const every = bars * inBar;
+  for (const many of [4, 8, 16]) {
+    const every = many * inBar;
     for (let offset = phase; offset < every; offset += inBar) {
-      const on = scores.filter((_, i) => i > 0 && i % every === offset);
-      const score = mean(on) * (bars === 4 ? 0.9 : 1);
+      const on = bars.filter((i) => i % every === offset).map((i) => scores[i] as number);
+      const off = bars.filter((i) => i % every !== offset).map((i) => scores[i] as number);
+      const score = (mean(on) - mean(off)) * Math.sqrt(on.length);
       if (on.length >= 2 && score > grid.score) grid = { every, offset, score };
     }
   }
@@ -375,9 +419,9 @@ function doorsIn(
   const likely = scores
     .map((s, i) => ({
       at: beats[i] as number,
-      sure: Math.min(1, s + (i % grid.every === grid.offset ? 0.15 : 0)),
+      sure: Math.min(1, s + (i % grid.every === grid.offset ? 0.25 : 0)),
     }))
-    .filter(({ at, sure }) => sure >= 0.45 && at >= DOORS_APART_SEC / 2)
+    .filter(({ at, sure }) => sure >= 0.5 && at >= DOORS_APART_SEC / 2)
     .sort((a, b) => b.sure - a.sure);
   for (const p of likely) {
     if (doors.every((d) => Math.abs(d.at - p.at) >= DOORS_APART_SEC)) doors.push(p);
