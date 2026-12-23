@@ -399,6 +399,7 @@ export class LastOne {
 
   constructor(parent: HTMLElement, color: string) {
     this.e = balloon(color, 5, 420);
+    this.e.classList.add('show-balloon--last');
     this.all = document.createElement('div');
     this.all.className = 'show-balloon-all';
     this.all.style.background = color;

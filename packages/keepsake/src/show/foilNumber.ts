@@ -1,6 +1,6 @@
 /**
- * How old they are, in numbers of gold foil: each comes up flat out of nothing, fills on its own beat and
- * settles. A number is painted once at every breath it takes to fill, never while the story plays.
+ * How old they are, in numbers of gold foil: they lie there flat, as they come out of the packet, until each
+ * fills on its own beat. A number is painted once at every breath it takes to fill, never while the story plays.
  */
 import { clamp, layLine, lerp } from '@recherish/engine';
 import { writeNumber } from '@recherish/themes';
@@ -24,7 +24,7 @@ export interface NumberPlan {
 /** Half as wide as the foil is, for one 1 high. */
 const GIRTH = 0.128;
 /** How full it is at each breath, and how large: it shoots a little past, and comes back. */
-const BREATHS = [0.16, 0.42, 0.68, 0.9, 1.06, 1] as const;
+const BREATHS = [0.5, 0.58, 0.67, 0.77, 0.87, 0.96, 1.04, 1.07, 1.04, 1] as const;
 const FILLS_SEC = 0.42;
 
 /** How wide a number runs with its foil, for one 1 high. */
@@ -66,7 +66,7 @@ export class FoilNumber {
         return { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
       };
       const painted = (full: number, q: number) => {
-        const R = girth * lerp(0.3, 1, full);
+        const R = girth * lerp(0.62, 1, full);
         const o: Stretch = {
           from: 0,
           to: L + more,
@@ -88,7 +88,7 @@ export class FoilNumber {
       // The picture shows about one of the world's units to a dot as it opens. On the way there it is only
       // seen for a moment, and half the dots will do.
       const breaths = BREATHS.map((full, n) => {
-        const { canvas, on } = painted(full, n === BREATHS.length - 1 ? 1 : 0.5);
+        const { canvas, on } = painted(full, n === 0 || n === BREATHS.length - 1 ? 1 : 0.5);
         return this.place(canvas, on, 1);
       });
       fulls.push(...breaths);
@@ -148,15 +148,13 @@ export class FoilNumber {
     for (const d of this.digits) {
       const k = (t - d.at) / FILLS_SEC;
       // Which breath it is at; the last one stays.
-      const n =
-        k < 0 || t >= goes
-          ? -1
-          : Math.min(Math.floor(k * (BREATHS.length - 1)), BREATHS.length - 1);
+      const last = BREATHS.length - 1;
+      const n = t >= goes ? -1 : clamp(Math.floor(k * last), 0, last);
       d.breaths.forEach((e, i) => {
         show(e, i === n);
       });
       show(d.shade, n >= 0);
-      style(d.shade, 'opacity', clamp(k * 1.4, 0, 1).toFixed(3));
+      style(d.shade, 'opacity', lerp(0.3, 1, clamp(k, 0, 1)).toFixed(3));
     }
   }
 }

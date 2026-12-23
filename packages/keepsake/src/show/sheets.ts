@@ -244,11 +244,16 @@ function lit(
   };
   spread(under + seen * 0.8, h / 2 + 2600 * k, reach * 1.2, reach, [
     [0, dark],
+    [0.35, `${dark}b8`],
+    [0.7, `${dark}30`],
     [1, `${dark}00`],
   ]);
   spread(under + Math.min(seen * 0.3, 1800 * k), h / 2 - 2100 * k, reach, reach * 0.8, [
-    [0, pool(0.62)],
-    [0.4, pool(0.3)],
+    [0, pool(0.6)],
+    [0.2, pool(0.51)],
+    [0.4, pool(0.33)],
+    [0.6, pool(0.15)],
+    [0.8, pool(0.035)],
     [1, pool(0)],
   ]);
 }
