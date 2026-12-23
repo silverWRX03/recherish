@@ -292,3 +292,15 @@ describe('a whole pile put into another', () => {
     expect(printsIn(one, b.groupId)).toHaveLength(60);
   });
 });
+
+it('is still a box when a photo with a date was put in "Not sure when", and the last of the others left', () => {
+  const start = box(60, 4);
+  const waiting = printsIn(start, UNSURE);
+  const [part] = start.chapters as [Project['chapters'][number]];
+  const [doubted] = printsIn(start, part.groupId) as [string];
+  const sorted = putAllIn(putIn(start, doubted, UNSURE), waiting, part.groupId);
+  assertProject(sorted);
+  const next = buildStory(sorted);
+  assertProject(next);
+  for (const id of waiting) expect(groupOf(next, id)).toBe(part.groupId);
+});
