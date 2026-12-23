@@ -784,6 +784,7 @@ export const strands: Material = {
     const line = box('show-lay', stage.under);
     const sharp = STAGE.width / plan.follow;
     const people = plan.threads ?? 2;
+    line.dataset.threads = String(people);
     const threadsOf = ({ strokes }: LineSpec) => {
       const all = strokes.map(({ color, width }) => ({ color, width }));
       return people === 1
