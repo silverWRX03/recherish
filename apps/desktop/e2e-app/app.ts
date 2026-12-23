@@ -34,6 +34,8 @@ export interface HomePC {
   open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
+  /** The number Windows has for the program. */
+  pid(): number | undefined;
   /** Closes it, as with the window's own X. */
   close(): Promise<void>;
   /** Only presses the X. The app may have something to ask first. */
@@ -108,6 +110,7 @@ export const test = base.extend<{ pc: HomePC }>({
       },
       drops: (page, ...paths) => dropsAt(page, { x: 0, y: 0 }, ...paths),
       dropsAt,
+      pid: () => app?.pid,
       close,
       pressesX() {
         const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
