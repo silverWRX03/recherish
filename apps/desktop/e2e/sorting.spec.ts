@@ -361,6 +361,31 @@ test('photos that came together go together, by their slip of paper', async ({ p
   expect((await box(page)).lay).toEqual(before.lay);
 });
 
+test('after a whole lot is put away, the next photo put down stays where they are', async ({
+  page,
+}) => {
+  await openStandInBox(page, 60, { undated: 20, bundles: '12,8' });
+  await visit(page);
+  const [, second, third] = (await box(page)).parts;
+  if (!second || !third) throw new Error('parts wanted');
+  await slip(page, 1).click({ position: { x: 20, y: 10 } });
+  await expect(page.locator('.pills')).toHaveAccessibleName('Put them in');
+  await settle(page);
+  await pill(page, second.title).click();
+  await settle(page);
+
+  // Off to another part, one of its photos in the hand, and down again.
+  await pill(page, third.title).click();
+  await settle(page);
+  await expect(pill(page, third.title)).toHaveAttribute('aria-current', 'true');
+  const [one] = (await box(page)).pile(third.groupId);
+  await page.locator(`[data-node-id="${one}"]`).click();
+  await settle(page);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  await expect(pill(page, third.title)).toHaveAttribute('aria-current', 'true');
+});
+
 test("a part's card takes its whole pile along, and Undo brings back its name", async ({
   page,
 }) => {
