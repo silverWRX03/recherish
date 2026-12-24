@@ -181,6 +181,10 @@ struct Scanned {
     home_is_away: bool,
 }
 
+/// Places that gave no answer. They are asked before the boxes are locked: whoever is busy with another box, or
+/// wants a photo of it, never waits for a drive that is asleep.
+type Silent = HashSet<PathBuf>;
+
 /// What a place answered.
 enum Answer {
     Folders(Vec<(String, PathBuf)>),
@@ -237,8 +241,9 @@ impl Library {
     /// Clears what a crash or a power cut left half done: boxes half copied in, boxes half thrown
     /// away, photos half added. Call it once, when the app starts and nothing else is going on.
     pub fn sweep(&self) {
+        let silent = self.silent(self.all_places(), ANSWERS_AT_ONCE);
         for place in self.places() {
-            let Answer::Folders(folders) = self.ask_for(&place.boxes, ANSWERS_AT_ONCE) else {
+            let Answer::Folders(folders) = self.ask(&place.boxes, &silent) else {
                 continue;
             };
             for (name, folder) in folders {
@@ -262,7 +267,8 @@ impl Library {
     /// A box folder someone copied by hand in Explorer has the same id as the first; it is given its
     /// own here, so that saving one never writes over the other.
     pub fn list(&self) -> Shelf {
-        let now = self.scan(&mut self.lock());
+        let silent = self.silent(self.all_places(), self.answers_within);
+        let now = self.scan(&mut self.lock(), &silent);
         let mut boxes: Vec<BoxSummary> = now.found.iter().map(|(h, r)| summary(h, r)).collect();
         boxes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         // Nobody knows when those were last changed, so they stand after the others.
@@ -276,8 +282,9 @@ impl Library {
     /// Makes a new box from its first file, in a folder named after its lid: "Emma", then "Emma 2".
     pub fn create(&self, project_json: &str, now: OffsetDateTime) -> Result<BoxId> {
         let new = check(project_json)?;
+        let silent = self.silent(self.all_places(), self.answers_within);
         let mut index = self.lock();
-        let there = self.scan(&mut index);
+        let there = self.scan(&mut index, &silent);
         if index.contains_key(&new.id) {
             return Err(Error::AlreadyHere);
         }
@@ -303,9 +310,10 @@ impl Library {
     /// Opens a box. If its file is missing or fails its check, the newest good backup takes its
     /// place, and a damaged file is kept aside in the box's folder.
     pub fn open(&self, id: BoxId, now: OffsetDateTime) -> Result<Opened> {
+        let silent = self.silent_for(id);
         // Held to the end, so a save can't land in between and be taken for the damaged file.
         let mut index = self.lock();
-        let (home, mut reading) = self.find(&mut index, id)?;
+        let (home, mut reading) = self.find(&mut index, id, &silent)?;
         self.opened().insert(id, home.folder.clone());
         self.saw(&reading.checked, &home.folder);
         if let Some(earlier) = &mut reading.earlier {
@@ -330,6 +338,7 @@ impl Library {
         if new.id != id {
             return Err(Error::AnotherBox);
         }
+        let silent = self.silent_for(id);
         let mut index = self.lock();
         // Another box may have this number, too, and be the only one there while the one they changed was on a drive
         // that is away. What they changed goes back where it came from: that one is waited for.
@@ -337,12 +346,12 @@ impl Library {
         if let Some(from) = from
             && index.get(&id).is_none_or(|home| home.folder != from)
         {
-            if self.is_out_of_reach(&from) {
+            if self.is_out_of_reach(&from, &silent) {
                 return Err(Error::Away);
             }
-            self.scan(&mut index);
+            self.scan(&mut index, &silent);
         }
-        let (home, whole) = match self.find(&mut index, id) {
+        let (home, whole) = match self.find(&mut index, id, &silent) {
             Ok((home, reading)) => (home, reading.earlier.is_none()),
             // Nothing good is left on the disk, but the app holds a good box: this is what saves it.
             Err(Error::Damaged(problems)) => {
@@ -403,8 +412,9 @@ impl Library {
 
     /// Gives a box that has been copied whole its name, and its own id if this one is taken.
     fn take_in(&self, arriving: &Path) -> Result<Arrived> {
+        let silent = self.silent(self.all_places(), self.answers_within);
         let mut index = self.lock();
-        let now = self.scan(&mut index);
+        let now = self.scan(&mut index, &silent);
         let checked = read_box(arriving)?.checked;
         let is_away = |k: &Known| k.id == checked.id.to_string();
         let second = index.contains_key(&checked.id) || now.away.iter().any(is_away);
@@ -428,8 +438,9 @@ impl Library {
     /// Throws a box away, whole, into `bin`. If the bin doesn't take it, the box stays, and the app
     /// can ask whether to [remove it for good](Self::remove_for_good).
     pub fn throw_away(&self, id: BoxId, bin: &dyn Bin) -> Result<()> {
+        let silent = self.silent_for(id);
         let mut index = self.lock();
-        let (home, _) = self.find(&mut index, id)?;
+        let (home, _) = self.find(&mut index, id, &silent)?;
         bin.take(&home.folder).map_err(Error::NotRecycled)?;
         if fs::symlink_metadata(&home.folder).is_ok() {
             return Err(Error::NotRecycled(io::Error::other(
@@ -446,8 +457,9 @@ impl Library {
     /// Removes a box and everything in it, with no way back. A link in it is removed; what it leads
     /// to is not touched.
     pub fn remove_for_good(&self, id: BoxId) -> Result<()> {
+        let silent = self.silent_for(id);
         let mut index = self.lock();
-        let (home, _) = self.find(&mut index, id)?;
+        let (home, _) = self.find(&mut index, id, &silent)?;
         // Off the shelf in one move, so half a box is never left on it.
         let leaving = home
             .folder
@@ -569,7 +581,8 @@ impl Library {
     /// What was said and is on no photo yet, as the PC stopped before the box was saved with it. It is
     /// finished here if need be, and found again until the box has been saved with it.
     pub fn messages_found(&self, id: BoxId) -> Result<Vec<Message>> {
-        let (home, reading) = self.find(&mut self.lock(), id)?;
+        let silent = self.silent_for(id);
+        let (home, reading) = self.find(&mut self.lock(), id, &silent)?;
         messages::found(
             &self.disk,
             &home.folder,
@@ -582,9 +595,10 @@ impl Library {
     /// removed go into `bin`. Those that an earlier copy of the box still names stay, and so do all of them
     /// where there is no bin. Says which files are gone.
     pub fn close(&self, id: BoxId, bin: &dyn Bin) -> Result<Vec<String>> {
+        let silent = self.silent_for(id);
         let unused = {
             let mut known = self.sounds.lock();
-            let (home, reading) = self.find(&mut self.lock(), id)?;
+            let (home, reading) = self.find(&mut self.lock(), id, &silent)?;
             if reading.earlier.is_some() {
                 return Ok(Vec::new());
             }
@@ -627,7 +641,46 @@ impl Library {
         (self.drive_of)(&self.remembered, folder)
     }
 
-    fn ask(&self, folder: &Path) -> Answer {
+    fn all_places(&self) -> impl Iterator<Item = &Path> {
+        self.places().map(|place| place.boxes.as_path())
+    }
+
+    /// Which of these places give no answer. They are asked all at once.
+    fn silent<'a>(&self, places: impl Iterator<Item = &'a Path>, long: Duration) -> Silent {
+        // The app's own drive is always there.
+        let places = places.filter(|place| self.drive_of(place) != Drive::Own);
+        thread::scope(|all| {
+            let ask = |place: &'a Path| {
+                let asked = move || matches!(self.ask_for(place, long), Answer::Away);
+                (place, all.spawn(asked))
+            };
+            let asked: Vec<_> = places.map(ask).collect();
+            asked
+                .into_iter()
+                .filter_map(|(place, asked)| asked.join().ok()?.then(|| place.to_owned()))
+                .collect()
+        })
+    }
+
+    /// The same before something is done with one box. The other places matter only when it isn't where it was.
+    fn silent_for(&self, id: BoxId) -> Silent {
+        let last = self.lock().get(&id).map(|home| home.folder.clone());
+        let opened = self.opened().get(&id).cloned();
+        if let Some(folder) = last
+            && opened.is_none_or(|opened| opened == folder)
+        {
+            let silent = self.silent(folder.parent().into_iter(), self.answers_within);
+            if !silent.is_empty() || folder.join(FILE).is_file() {
+                return silent;
+            }
+        }
+        self.silent(self.all_places(), self.answers_within)
+    }
+
+    fn ask(&self, folder: &Path, silent: &Silent) -> Answer {
+        if silent.contains(folder) {
+            return Answer::Away;
+        }
         self.ask_for(folder, self.answers_within)
     }
 
@@ -666,11 +719,11 @@ impl Library {
     }
 
     /// Whether a box's folder is where nobody can look just now.
-    fn is_out_of_reach(&self, folder: &Path) -> bool {
+    fn is_out_of_reach(&self, folder: &Path, silent: &Silent) -> bool {
         let Some(place) = folder.parent() else {
             return false;
         };
-        match self.ask(place) {
+        match self.ask(place, silent) {
             Answer::Away => true,
             Answer::Folders(there) => {
                 !there.iter().any(|(_, f)| f == folder) && self.drive_of(place) == Drive::Stick
@@ -681,7 +734,7 @@ impl Library {
     }
 
     /// Reads every box there is, and remembers where each one lies.
-    fn scan(&self, index: &mut Index) -> Scanned {
+    fn scan(&self, index: &mut Index, silent: &Silent) -> Scanned {
         let mut found = Vec::new();
         let mut unreadable = Vec::new();
         let earlier = self.remembered.boxes();
@@ -691,7 +744,7 @@ impl Library {
             let drive = self.drive_of(&place.boxes);
             let here = |k: &&Known| k.folder.parent() == Some(&place.boxes);
             let known: Vec<&Known> = earlier.iter().filter(here).collect();
-            let folders = match self.ask(&place.boxes) {
+            let folders = match self.ask(&place.boxes, silent) {
                 Answer::Folders(folders) => folders,
                 // The first box makes the folder. But where there were boxes, another stick may be in its place.
                 Answer::NoFolder if known.is_empty() || drive == Drive::Own => continue,
@@ -804,11 +857,11 @@ impl Library {
 
     /// Finds a box and reads it. Always looks inside: folders can be renamed or swapped in Explorer
     /// while the app is open, and one box must never be saved over another.
-    fn find(&self, index: &mut Index, id: BoxId) -> Result<(Home, Reading)> {
+    fn find(&self, index: &mut Index, id: BoxId, silent: &Silent) -> Result<(Home, Reading)> {
         let mut why = Error::NoSuchBox;
         if let Some(home) = index.get(&id) {
             if let Some(place) = home.folder.parent()
-                && matches!(self.ask(place), Answer::Away)
+                && matches!(self.ask(place, silent), Answer::Away)
             {
                 return Err(Error::Away);
             }
@@ -818,7 +871,7 @@ impl Library {
                 Err(e) => why = e,
             }
         }
-        let now = self.scan(index);
+        let now = self.scan(index, silent);
         let is_it = |(_, reading): &(Home, Reading)| reading.checked.id == id;
         now.found.into_iter().find(is_it).ok_or_else(|| {
             if now.away.iter().any(|k| k.id == id.to_string()) {
@@ -833,13 +886,19 @@ impl Library {
     /// that the folder is still there. Photos are named after what is in them, so the wrong one can't
     /// be shown.
     fn place_of(&self, id: BoxId) -> Result<Home> {
-        let mut index = self.lock();
-        if let Some(home) = index.get(&id)
+        // Looked at without the lock, too: a drive may take its time over this.
+        let last = self.lock().get(&id).cloned();
+        if let Some(home) = &last
             && is_real_folder(&home.folder)
         {
             return Ok(home.clone());
         }
-        let now = self.scan(&mut index);
+        let silent = self.silent_for(id);
+        if last.is_some_and(|home| home.folder.parent().is_some_and(|p| silent.contains(p))) {
+            return Err(Error::Away);
+        }
+        let mut index = self.lock();
+        let now = self.scan(&mut index, &silent);
         let is_away = || now.away.iter().any(|k| k.id == id.to_string());
         index.get(&id).cloned().ok_or_else(|| {
             if is_away() {

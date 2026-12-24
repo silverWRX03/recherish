@@ -15,16 +15,23 @@ let comesBack = true;
 let gone = false;
 /** The one box on the shelf, and the drive it is on when that can't be reached. */
 let shelf: { id: string; away?: { drive: string } }[] = [];
+/** The box whose drive is away, and whether it is only asleep: then it says nothing at all for now. */
+let away: { id: string; asleep: boolean } | null = null;
+/** Every box as it is on its disk, by its number. */
+let kept: Record<string, string> = {};
 
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
   convertFileSrc: () => 'http://box/',
   Channel: class {},
-  invoke: async (what: string, more?: { text?: string }) => {
+  invoke: async (what: string, more?: { id?: string; text?: string }) => {
     if (gone) return new Promise(() => undefined);
+    while (away?.asleep && more?.id === away.id) await new Promise((r) => setTimeout(r, 50));
+    if (away && more?.id === away.id) throw { kind: 'away', more: 'not there' };
+    if (what === 'open_box' && more?.id && kept[more.id]) return { text: kept[more.id] };
     if (what === 'list_boxes') {
-      const away = shelf.some((b) => b.away);
-      return { boxes: structuredClone(shelf), unreadable: 0, away };
+      const some = shelf.some((b) => b.away);
+      return { boxes: structuredClone(shelf), unreadable: 0, away: some };
     }
     if (what === 'bring_in') return [];
     if (what === 'save_box') {
@@ -32,6 +39,7 @@ vi.mock('@tauri-apps/api/core', () => ({
         asked.push('save failed');
         throw { kind: trouble.kind, more: 'held' };
       }
+      kept[more?.id as string] = more?.text as string;
       onDisk = (JSON.parse(more?.text as string) as { meta: { title: string } }).meta.title;
     }
     if (what === 'stay_open') {
@@ -54,18 +62,24 @@ function closes() {
 /** The app, loaded afresh for each test: it remembers what isn't saved yet, and who is talking. */
 let app: typeof import('./store.ts');
 
-async function boxOpen() {
-  const { useApp } = app;
-  const project = createProject({
-    projectId: '7d8f6a3e-52c1-4b8e-9f0d-3c1a2b4d5e6f',
+const EMMA = '7d8f6a3e-52c1-4b8e-9f0d-3c1a2b4d5e6f';
+const LIAM = '0b8e6f0c-5a3d-4c1e-9f27-3d1a5b7c9e20';
+
+const boxFor = (name: string, projectId: string) =>
+  createProject({
+    projectId,
     seed: 7,
-    title: 'For Emma',
-    subjects: ['Emma'],
+    title: `For ${name}`,
+    subjects: [name],
     occasion: 'graduation',
     themeId: 'family-table',
     themeVersion: 1,
     now: '2026-12-23T00:00:00.000Z',
   } as Parameters<typeof createProject>[0]);
+
+async function boxOpen() {
+  const { useApp } = app;
+  const project = boxFor('Emma', EMMA);
   useApp.setState({ project, screen: 'table', past: [], future: [], notSaved: null });
   await pass(700);
   asked = [];
@@ -94,6 +108,8 @@ beforeEach(async () => {
   asked = [];
   gone = false;
   shelf = [];
+  away = null;
+  kept = {};
   onDisk = null;
   inSight = true;
   comesBack = true;
@@ -298,3 +314,55 @@ it('what they changed waits for a drive that is away, and says so', async () => 
   await pass(60_000);
   expect(onDisk).toBe('For Em');
 });
+
+it.each([false, true])(
+  'the window is closed while the drive is away: it comes back and asks (only asleep: %s)',
+  async (asleep) => {
+    const { useApp, rename } = await boxOpen();
+    away = { id: EMMA, asleep };
+    rename('For Em');
+    void closes();
+    await pass(3_500);
+    expect(inSight).toBe(true);
+    expect(useApp.getState().notSaved?.words).toBe('Your last change isn’t saved.');
+    expect(asked).not.toContain('all_saved');
+    // The stick is in again: it is saved, and the window closes as they wanted.
+    away = null;
+    await pass(30_000);
+    expect(JSON.parse(kept[EMMA] as string).meta.title).toBe('For Em');
+    expect(asked.at(-1)).toBe('all_saved');
+  },
+);
+
+it.each([false, true])(
+  'another box is opened while a change waits for its drive (only asleep: %s)',
+  async (asleep) => {
+    const { useApp, rename } = await boxOpen();
+    kept[LIAM] = JSON.stringify(boxFor('Liam', LIAM));
+    away = { id: EMMA, asleep };
+    rename('For Em');
+    await useApp.getState().closeBox();
+    // The other box opens and is saved at once: nobody waits for a drive it isn't on.
+    await useApp.getState().openBox(LIAM);
+    expect(useApp.getState().project?.meta.title).toBe('For Liam');
+    rename('For Li');
+    await pass(1_000);
+    expect(JSON.parse(kept[LIAM]).meta.title).toBe('For Li');
+    if (!asleep) {
+      expect(useApp.getState().problem).toBe('“For Em” can’t be reached. Your last change waits.');
+    }
+
+    // Then they close the window. It isn't lost without a word.
+    void closes();
+    await pass(3_500);
+    expect(inSight).toBe(true);
+    expect(useApp.getState().notSaved?.words).toBe('Your last change isn’t saved.');
+    app.stayHere();
+    away = null;
+    await pass(30_000);
+    expect(JSON.parse(kept[EMMA] as string).meta.title).toBe('For Em');
+    expect(JSON.parse(kept[LIAM]).meta.title).toBe('For Li');
+    expect(useApp.getState().project?.projectId).toBe(LIAM);
+    expect(asked).not.toContain('all_saved');
+  },
+);

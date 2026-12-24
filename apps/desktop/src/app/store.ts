@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import { bringIn } from './fromPC.ts';
 import type { Trouble } from './keeper.ts';
 import { lastChanges } from './lastChange.ts';
-import type { NotOpened } from './notOpened.ts';
+import { type NotOpened, short } from './notOpened.ts';
 import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
@@ -366,20 +366,22 @@ let throwing: string | null = null;
 /** What the line said when it couldn't be saved. */
 let said: string | null = null;
 
-const wordsFor = (why: Trouble | null) =>
+/** `box`: the one it is about, by name when it isn't the one on the table. */
+const wordsFor = (why: Trouble | null, box = 'This box') =>
   why === 'no room'
     ? 'This PC is full. Your last change isn’t saved.'
     : why === 'newer'
-      ? 'This box needs a newer Recherish.'
+      ? `${box} needs a newer Recherish.`
       : why === 'away'
-        ? 'This box can’t be reached. Your last change waits.'
+        ? `${box} can’t be reached. Your last change waits.`
         : 'Your last change could not be saved.';
 
 const changes = lastChanges(saveBox, {
-  failed(why) {
-    const { notSaved, setProblem } = useApp.getState();
+  failed(why, { projectId, meta }) {
+    const { notSaved, project, setProblem } = useApp.getState();
     if (notSaved) return;
-    said = wordsFor(why);
+    const onTheTable = project?.projectId === projectId;
+    said = wordsFor(why, onTheTable ? undefined : `“${short(meta.title)}”`);
     setProblem(said);
   },
   saved(after) {

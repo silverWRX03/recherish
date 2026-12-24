@@ -43,7 +43,7 @@ export function inGroups(all: NotOpened[]): { words: string; these: NotOpened[] 
 
 /** As much of a name as fits on the one line; all of it is in the list. */
 const LONGEST = 28;
-const short = (name: string) =>
+export const short = (name: string) =>
   name.length > LONGEST ? `${name.slice(0, LONGEST - 1).trimEnd()}…` : name;
 
 /** “IMG_2041” and 2 more couldn’t be opened. The one it names is the first in the list. */

@@ -21,6 +21,8 @@ enum Is {
     Away,
     /// It takes so many thousandths of a second to answer.
     Slow(u64),
+    /// It answers when it is something else again.
+    Asleep,
 }
 
 /// Boxes at home, and others on a stick.
@@ -63,6 +65,12 @@ impl Desk {
                 Is::Away => Err(std::io::ErrorKind::NotFound.into()),
                 Is::Slow(ms) => {
                     thread::sleep(Duration::from_millis(ms));
+                    Ok(())
+                }
+                Is::Asleep => {
+                    while *stick.lock().unwrap() == Is::Asleep {
+                        thread::sleep(Duration::from_millis(5));
+                    }
                     Ok(())
                 }
             }
@@ -186,6 +194,78 @@ fn a_drive_that_is_asleep_holds_nobody_up() {
     app.answers_within = Duration::from_secs(60);
     assert!(emma(&app).away.is_none());
     assert_eq!(app.open(id(EMMA), NOW).unwrap().project_json, a_box("Emma"));
+}
+
+#[test]
+fn nobody_with_another_box_waits_for_a_drive_that_is_asleep() {
+    let desk = Desk::new().with_boxes();
+    let app = desk.app();
+    for one in [EMMA, LIAM] {
+        app.open(id(one), NOW).unwrap();
+    }
+    // The shelf is looked at, or a change to Emma's box is tried again. Liam's is on the table meanwhile.
+    let look = || drop(app.list());
+    let save = || drop(app.save(id(EMMA), &a_box("Emily"), NOW).unwrap());
+    let photo = || drop(app.folders(id(EMMA)).unwrap());
+    let jobs: [&(dyn Fn() + Sync); 3] = [&look, &save, &photo];
+    for (n, job) in jobs.into_iter().enumerate() {
+        *desk.asked.lock().unwrap() = 0;
+        if n == 2 {
+            // It has to be looked for: the folder has another name now.
+            let boxes = desk.at("stick/boxes");
+            fs::rename(boxes.join("Emma"), boxes.join("Our girl")).unwrap();
+        }
+        desk.is(Is::Asleep);
+        thread::scope(|s| {
+            let waits = s.spawn(job);
+            while *desk.asked.lock().unwrap() == 0 {
+                thread::sleep(Duration::from_millis(5));
+            }
+            let liams = a_box_with(LIAM, &["Liam"], "");
+            app.save(id(LIAM), &liams, NOW).unwrap();
+            app.folders(id(LIAM)).unwrap();
+            app.open(id(LIAM), NOW).unwrap();
+            assert!(!waits.is_finished(), "{n}: Liam's box had to wait");
+            desk.is(Is::Here);
+        });
+    }
+    let text = fs::read_to_string(desk.at("stick/boxes/Our girl/project.json")).unwrap();
+    assert_eq!(text, a_box("Emily"));
+}
+
+#[test]
+fn all_drives_are_asked_at_once() {
+    let desk = Desk::new();
+    let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    // Neither answers before the other has been asked, too.
+    let drives = {
+        let asked = Arc::clone(&asked);
+        move |folder: &Path| {
+            asked.lock().unwrap().push(folder.to_owned());
+            let begun = Instant::now();
+            while begun.elapsed() < Duration::from_secs(60) {
+                let asked = asked.lock().unwrap();
+                if asked.iter().any(|f| f != folder) {
+                    break;
+                }
+                drop(asked);
+                thread::sleep(Duration::from_millis(5));
+            }
+            Ok(())
+        }
+    };
+    let disk = Disk {
+        drives: Some(Arc::new(drives)),
+        ..Disk::default()
+    };
+    let [stick, nas] = ["stick", "nas"].map(|drive| place_in(&desk.at(drive)));
+    for place in [&stick, &nas] {
+        fs::create_dir_all(&place.boxes).unwrap();
+    }
+    let mut app = Library::on(disk, stick, vec![nas]);
+    app.answers_within = Duration::from_secs(10);
+    app.drive_of = |_, _| Drive::Other;
+    assert!(app.list().unreadable.is_empty());
 }
 
 #[test]
