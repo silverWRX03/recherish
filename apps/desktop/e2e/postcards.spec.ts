@@ -1,6 +1,14 @@
 /** The look Postcards: a road map that unfolds, a marker driven over it, and what the box knows of its days. */
 import { expect, type Page } from '@playwright/test';
-import { BANNED, pixelDiff, seek, surfaceText, test, watchDuration } from './helpers.ts';
+import {
+  BANNED,
+  frameState,
+  pixelDiff,
+  seek,
+  surfaceText,
+  test,
+  watchDuration,
+} from './helpers.ts';
 
 /** Opens the made-up family trip: ten days in June, in the look a trip begins with. */
 async function openTrip(page: Page, photos: number, asked = ''): Promise<string[]> {
@@ -133,6 +141,7 @@ test('the same moment is the same picture, and a held one stands still', async (
   for (const t of [1, 5.2, (chapters[0] as number) + 1.2, duration - 0.5]) {
     await seek(page, t);
     await drawn(page);
+    const lies = await frameState(page);
     const once = await page.locator('.show').screenshot();
     await page.waitForTimeout(300);
     const still = await pixelDiff(page, once, await page.locator('.show').screenshot());
@@ -142,7 +151,11 @@ test('the same moment is the same picture, and a held one stands still', async (
     await seek(page, t);
     await drawn(page);
     const again = await pixelDiff(page, once, await page.locator('.show').screenshot());
-    expect(again.apart, `back at ${t}`).toBe(0);
+    // Nothing lies otherwise. But the browser may draw the soft edge of a shadow anew or keep the one it had:
+    // up to 700 dots then differ, by 5 of 255 at most, and nobody can see it.
+    expect(await frameState(page), `back at ${t}`).toEqual(lies);
+    expect(again.largest, `back at ${t}`).toBeLessThan(9);
+    expect(again.apart / again.total, `back at ${t}`).toBeLessThan(0.002);
   }
 });
 
