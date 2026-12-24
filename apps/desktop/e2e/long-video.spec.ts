@@ -64,8 +64,13 @@ test('who goes to bed at once is told to leave the PC on, and then for as long a
 }) => {
   await makesVideo(page);
   await expect(line(page)).toContainText(PC);
-  await tellsOfVideo(page, { kind: 'left', seconds: 25 * 60 });
+  // Nobody knows yet how long.
+  await expect(line(page)).not.toContainText('About');
+  await tellsOfVideo(page, { kind: 'left', seconds: 21 * 60 });
   await expect(line(page)).toContainText('About 25 minutes');
+  // The PC got busy.
+  await tellsOfVideo(page, { kind: 'left', seconds: 38 * 60 });
+  await expect(line(page)).toContainText('About 40 minutes');
   await expect(line(page)).toContainText(PC);
   await tellsOfVideo(page, { kind: 'left', seconds: 4 * 60 });
   await expect(line(page)).toContainText('About 4 minutes');

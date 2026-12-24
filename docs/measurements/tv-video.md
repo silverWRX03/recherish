@@ -149,7 +149,30 @@ else running, and other stories than the two those numbers came from:
 - The 3.7 minutes are put together from the two halves of a video that was stopped in between.
 - **On a busy PC it is rougher.** With every core kept busy by other work, the first answer for the last part of a story
   (66 seconds of making) was 35% too low, and later ones between 16% too low and 36% too high.
-- Joining the pieces isn't counted. With 240 photos "Less than a minute" was up for 53 seconds, the joining included.
+- Joining the pieces wasn't counted. With 240 photos "Less than a minute" was up for 53 seconds, the joining included.
+
+**On a full PC it was not to be believed, so it is reckoned anew (2026-12-24).** The pace of two whole videos was written
+down while other programs worked beside them (the processor at 21% as the first was begun, at 96 to 100% later). Golden
+Hour's pictures took between 90 and 990 ms each, changing from one half minute to the next. The same pace, put through
+both ways of reckoning:
+
+| After pressing | Really left | Said before | Said now |
+|---|---|---|---|
+| Golden Hour (25 min 12 s in all), 1 min | 24 min | 7 | 10 |
+| 2 min | 23 min | 12 | 15 |
+| 5 min | 20 min | 9 | 20 |
+| 10 min | 15 min | 20 | 20 |
+| 15 min | 10 min | 6 | 15 |
+| 20 min | 5 min | 5 | 4 |
+| Celebration (9 min 9 s in all), 1 min | 8 min | 5 | 15 |
+| 2 min | 7 min | 5 | 9 |
+| 5 min | 4 min | 3 | 5 |
+
+- **To and fro:** Golden Hour's time got longer 16 times before, and 4 times now; Celebration's 4 times, and not once now.
+- **What is new:** nothing is said for the first half minute of drawing. The last five minutes count, and all of it so far,
+  whichever is slower. A fifth is added, and a minute for joining. What was said runs down with the clock, and is
+  put right only when it is clearly wrong.
+- **Not to be known:** that a PC will get busier. Golden Hour's first word was still less than half of what it took.
 
 ## About an hour (milestone 4e, 2026-12-23)
 
@@ -243,6 +266,8 @@ movies left blank):
   0.06 seconds of work done in 100 seconds. It is waited for all the same. It is given up on when it has itself worked for
   too long, or stands still for four minutes while the PC has something to spare. Copies of up to 30 seconds of film run
   at normal priority.
+  "Stop" ends it within a second or so whatever it does (2026-12-24). Once ended, it first took up to 20 seconds to go
+  on a full PC, as it still came after everything else; now it goes first, and was gone in 0.7 seconds at most in eight tries.
 - **A movie that lost its pictures within its first second** is taken for a song sent as a movie, so nobody is told that it
   went along as a photo. Anything longer is told of.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.

@@ -81,7 +81,7 @@ pub(crate) fn run_and_take(
         let complaints = s.spawn(|| last_of(err));
         let ended = wait(&mut child, patience, stopped);
         if ended.is_err() {
-            let _ = child.kill();
+            job::end(&mut child);
             let _ = child.wait();
         }
         (ended, complaints.join().unwrap_or_default())
@@ -128,8 +128,9 @@ impl Pressing {
     pub(crate) fn start(
         program: &Path,
         how: impl IntoIterator<Item = OsString>,
+        stopped: impl Fn() -> bool + Send + 'static,
     ) -> Result<Self, Failed> {
-        Self::start_and_watch(program, how, HANGS, job::idle)
+        Self::start_and_watch(program, how, HANGS, job::idle, stopped)
     }
 
     /// It has so much `patience` with every single bit, on a PC whose cores have been `idle` for so long.
@@ -138,6 +139,7 @@ impl Pressing {
         how: impl IntoIterator<Item = OsString>,
         patience: Duration,
         idle: fn() -> Duration,
+        stopped: impl Fn() -> bool + Send + 'static,
     ) -> Result<Self, Failed> {
         let mut child = Command::new(program)
             .args(how)
@@ -154,10 +156,11 @@ impl Pressing {
             child: Mutex::new(child),
             bits: AtomicU64::new(0),
             given_up: AtomicBool::new(false),
+            stopped: AtomicBool::new(false),
             over: AtomicBool::new(false),
         });
         let watched = Arc::clone(&taking);
-        let watcher = thread::spawn(move || watched.watch(patience, idle));
+        let watcher = thread::spawn(move || watched.watch(patience, idle, &stopped));
         Ok(Self {
             takes,
             complaints: Some(thread::spawn(move || last_of(err))),
@@ -166,7 +169,8 @@ impl Pressing {
         })
     }
 
-    /// Hands it the next bit, and waits until it has taken it. One that hangs is given up on.
+    /// Hands it the next bit, and waits until it has taken it. One that hangs is given up on, and nobody who
+    /// has stopped it waits for it.
     pub fn feed(&mut self, bit: &[u8]) -> Result<(), Failed> {
         self.taking.bits.fetch_add(1, SeqCst);
         let taken = self.takes.as_mut().map(|to| to.write_all(bit));
@@ -175,6 +179,9 @@ impl Pressing {
             return Ok(());
         }
         self.end();
+        if self.taking.stopped.load(SeqCst) {
+            return Err(Failed::Stopped);
+        }
         if self.taking.given_up.load(SeqCst) {
             return Err(Failed::TooLong);
         }
@@ -198,7 +205,7 @@ impl Pressing {
         drop(self.takes.take());
         self.unwatch();
         let mut child = self.taking.child();
-        let _ = child.kill();
+        job::end(&mut child);
         let _ = child.wait();
     }
 
@@ -226,6 +233,8 @@ struct Taking {
     /// One more as a bit is handed to it, and one more once that is taken: while it is odd, somebody waits.
     bits: AtomicU64,
     given_up: AtomicBool,
+    /// Whoever wanted it doesn't any more.
+    stopped: AtomicBool,
     over: AtomicBool,
 }
 
@@ -234,9 +243,9 @@ impl Taking {
         self.child.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Ends it if it doesn't get on with the bit before it. Only then does whoever hands it over come away.
-    /// How long it waits for a bit itself is no fault of its own, and doesn't count.
-    fn watch(&self, patience: Duration, idle: fn() -> Duration) {
+    /// Ends it if it doesn't get on with the bit before it, or once it is `stopped`. Only then does whoever hands it
+    /// over come away. How long it waits for a bit itself is no fault of its own, and doesn't count.
+    fn watch(&self, patience: Duration, idle: fn() -> Duration, stopped: &dyn Fn() -> bool) {
         let mut bit = 0;
         let mut before = Duration::ZERO;
         let mut course = Course::default();
@@ -244,6 +253,11 @@ impl Taking {
         loop {
             thread::park_timeout(A_MOMENT);
             if self.over.load(SeqCst) {
+                return;
+            }
+            if stopped() {
+                self.stopped.store(true, SeqCst);
+                job::end(&mut self.child());
                 return;
             }
             let passed = looked.elapsed().min(A_MOMENT);
@@ -261,7 +275,7 @@ impl Taking {
             course.goes_on(passed, worked.saturating_sub(before), idle());
             if course.is_hopeless(patience) {
                 self.given_up.store(true, SeqCst);
-                let _ = self.child().kill();
+                job::end(&mut self.child());
                 return;
             }
         }
@@ -394,11 +408,16 @@ mod tests {
 
     /// Something to hand pictures to: this program itself, doing nothing but one of the two tests below.
     fn handed_to(which: &str, idle: fn() -> Duration) -> Pressing {
+        stopped_when(which, idle, || false)
+    }
+
+    fn stopped_when(which: &str, idle: fn() -> Duration, stopped: fn() -> bool) -> Pressing {
         let ourselves = std::env::current_exe().unwrap();
         let which = format!("run::tests::{which}");
         let how = ["--exact", &which, HANDED, "--nocapture"].map(OsString::from);
         // Standing still for a second, it is given up on.
-        Pressing::start_and_watch(&ourselves, how, Duration::from_millis(250), idle).unwrap()
+        Pressing::start_and_watch(&ourselves, how, Duration::from_millis(250), idle, stopped)
+            .unwrap()
     }
 
     const HANDED: &str = "handed-pictures";
@@ -437,6 +456,23 @@ mod tests {
         let taken = press.feed(&A_PICTURE);
         assert!(matches!(taken, Err(Failed::TooLong)), "{taken:?}");
         // And it is gone.
+        assert!(matches!(press.taking.child().try_wait(), Ok(Some(_))));
+    }
+
+    #[test]
+    fn whoever_stops_it_doesnt_wait_until_it_is_given_up_on() {
+        static STOPPED: AtomicBool = AtomicBool::new(false);
+        // On a full PC nobody would ever give up on it.
+        let mut press = stopped_when("it_hangs", || Duration::ZERO, || STOPPED.load(SeqCst));
+        let stops = thread::spawn(|| {
+            thread::sleep(Duration::from_secs(2));
+            STOPPED.store(true, SeqCst);
+            Instant::now()
+        });
+        let taken = press.feed(&A_PICTURE);
+        assert!(matches!(taken, Err(Failed::Stopped)), "{taken:?}");
+        let waited = stops.join().unwrap().elapsed();
+        assert!(waited < Duration::from_secs(10), "{waited:?}");
         assert!(matches!(press.taking.child().try_wait(), Ok(Some(_))));
     }
 
