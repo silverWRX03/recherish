@@ -333,7 +333,10 @@ test('a keepsake folder plays a home movie from the PC itself, with its sound', 
 }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const movie = await recordMovie(page);
+  let movie = await recordMovie(page);
+  // On a full PC the browser may have had no turn to record anything.
+  for (let again = 0; again < 2 && movie.length < 10_000; again++) movie = await recordMovie(page);
+  expect(movie.length, 'the made-up movie has something in it').toBeGreaterThan(10_000);
   const { index, movies } = saveFolder(info.outputPath('folder'), 'family-table', movie);
   const w = movies[0];
   if (!w) throw new Error('the movie should be in the story');

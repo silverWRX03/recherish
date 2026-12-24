@@ -11,9 +11,11 @@ describe('2,000 photos and 60 movies', () => {
     (_, theme) => {
       const box = lineBox(['Emma'], 2000, { movies: 60 });
       box.theme.themeId = theme.id;
-      const from = performance.now();
+      // What the processor worked at it, not how long it took: on a full PC it has to wait its turn.
+      const from = process.cpuUsage();
       const { keepsake, timeline } = prepare(box, theme);
-      const took = performance.now() - from;
+      const { user, system } = process.cpuUsage(from);
+      const took = (user + system) / 1000;
       // The birthdays are there a second time, for growing up in seconds.
       const prints = keepsake.project.nodes.filter(
         (n) => n.kind !== 'note' && n.groupId !== GROWING,
