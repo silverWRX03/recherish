@@ -199,8 +199,35 @@ played while the PC was busy to the full, and its page was held up on purpose: t
 - **So each moment is told together with when it was true,** and the sounds reckon from that. Held up in the same
   places, nothing fell silent in Edge any more, and the last note rang on for 1.9 s.
 - **Firefox tells an old place.** After it was held up it says for one or two more pictures where a sound was before
-  that, so a song seems to be behind by all that time. Its place counts only in a picture that comes in time, and only
-  once it has moved. After a second of doubt it counts anyway, as a song can really stand still.
+  that, so a song seems to be behind by all that time. After a late picture its place is therefore doubted until it has
+  moved, and for a second at most, as a song can really stand still. While the pictures come in time nothing is
+  doubted.
+- **Edge's sound falls asleep.** After some six seconds of silence the next song set off, stood still at its first note
+  and needed 0.7 to 1.4 s to wake, on the full PC. It is put right as soon as that is seen.
+- **A late picture can swallow a song's first note.** When it comes more than 0.25 s after it, the story goes back to
+  that note, so that the song begins at its beginning.
+
+**On a full PC.** The processor stood at 100% all the while, with two of these pages and other tests at once. The
+folder was played three times in each browser with nothing held up on purpose. How far each sound was from its place
+while it was heard:
+
+| | Latest picture | Message | First song | Second song |
+|---|---|---|---|---|
+| Edge, 1 | 0.52 s | 0.01 s | 0.45 s | 0.43 s |
+| Edge, 2 | 0.33 s | 0.05 s | 0.10 s | 0.71 s, over 0.45 s for 2.6 s |
+| Edge, 3 | 0.18 s | 0.02 s | 0.10 s | 0.07 s |
+| Firefox, 1 | 0.95 s | 0.21 s | 0.77 s, over 0.45 s for 3.6 s | 0.60 s, over 0.45 s for 0.7 s |
+| Firefox, 2 | 0.85 s | 0.16 s | 1.34 s, over 0.45 s for 4.7 s | 0.42 s |
+| Firefox, 3 | 0.25 s | 0.26 s | 0.33 s | 0.12 s |
+
+- The message was never further out than 0.26 s, and it was never cut off.
+- In the second round of Edge the sound took 1.4 s to wake, so putting the song right at once didn't help; it was put
+  right again 3 s later, and fell silent for a moment both times.
+- In the second round of Firefox the song itself stood still twice near its end, for up to 2.1 s.
+- In Firefox the song also falls silent for 0.3 to 0.7 s as the message begins. That is meant: more than 0.1 s out, it is
+  put right while it is quiet under a voice.
+- In a round with the four hold-ups Firefox was once held up by the PC itself, for 9.3 s. The story waited, the song
+  played on, and was put right within 2 s.
 
 ## What this means for Phase 3
 

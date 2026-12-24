@@ -16,17 +16,15 @@ export async function openStandInBox(
     undated ? `undated=${undated}` : '',
     bundles ? `bundles=${bundles}` : '',
   ];
-  await page.goto(`/?${asked.filter(Boolean).join('&')}`);
-  await expect(page.locator('.table')).toBeVisible();
-  // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
-  // takes a while. The sample notes are written once every one has been added, so they mark the end.
-  // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
-  await expect
-    .poll(() => page.locator('.back-note').count(), {
-      timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
-    })
-    .toBeGreaterThan(0);
-  await expect(page.getByText('Adding photos…')).toBeHidden();
+  const address = `/?${asked.filter(Boolean).join('&')}`;
+  await tipOut(page, address, count, movies);
+  // On a full PC the browser may have had no turn to record anything, and the app rightly turns an empty
+  // movie away. That isn't what is tried here, so it begins again with a new box.
+  for (let again = 0; again < 2 && movies && (await anyTurnedAway(page, movies)); again++) {
+    base.setTimeout(base.info().timeout + 60_000);
+    await forgetEverything(page);
+    await tipOut(page, address, count, movies);
+  }
   await expect(page.locator('.print--video'), 'every stand-in movie is in the box').toHaveCount(
     movies,
   );
@@ -47,6 +45,40 @@ export async function openStandInBox(
       { timeout: 20_000 },
     )
     .toBe(true);
+}
+
+async function anyTurnedAway(page: Page, movies: number): Promise<boolean> {
+  const there = page.locator('.print--video');
+  const words = page.getByRole('status').filter({ hasText: /movies? couldn’t be opened/ });
+  await expect
+    .poll(async () => (await there.count()) >= movies || (await words.count()) > 0)
+    .toBe(true);
+  return (await there.count()) < movies;
+}
+
+/** The boxes kept in this browser, which only this test has seen. */
+async function forgetEverything(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    sessionStorage.clear();
+    const kept = await navigator.storage.getDirectory();
+    // One that is still being written to stays, and nobody minds.
+    for await (const [name] of kept.entries())
+      await kept.removeEntry(name, { recursive: true }).catch(() => undefined);
+  });
+}
+
+async function tipOut(page: Page, address: string, count: number, movies: number): Promise<void> {
+  await page.goto(address);
+  await expect(page.locator('.table')).toBeVisible();
+  // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
+  // takes a while. The sample notes are written once every one has been added, so they mark the end.
+  // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
+  await expect
+    .poll(() => page.locator('.back-note').count(), {
+      timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
+    })
+    .toBeGreaterThan(0);
+  await expect(page.getByText('Adding photos…')).toBeHidden();
 }
 
 /** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
