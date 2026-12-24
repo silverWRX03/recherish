@@ -113,9 +113,13 @@ for (const { look, name, photos, box, scale = 1 } of LOOKS) {
   });
 }
 
-test('the picture stays as it is when the window goes to a screen of another scale', async ({
-  page,
+test('the picture stays as it is when the window goes to a screen at 200 %, and back', async ({
+  playwright,
 }) => {
+  const browser = await playwright.chromium.launch({
+    args: ['--mute-audio', '--screen-info={1920x1080}{3840x2160 devicePixelRatio=2.0}'],
+  });
+  const page = await browser.newPage({ viewport: null });
   await sameBox(page);
   await page.goto('/?standins=12&loves=soccer');
   await expect.poll(() => page.locator('.print--photo').count()).toBeGreaterThanOrEqual(12);
@@ -127,19 +131,21 @@ test('the picture stays as it is when the window goes to a screen of another sca
   await seek(page, 14);
   const was = await picture(page);
 
-  // Nothing plays, and the page is as large as before: only the scale tells.
+  // The window itself moves, while nothing plays: a page that is only told another scale doesn't hear of it.
   const client = await page.context().newCDPSession(page);
-  for (const scale of [2, 1.5, 1]) {
-    await client.send('Emulation.setDeviceMetricsOverride', {
-      width: 1920,
-      height: 1080,
-      deviceScaleFactor: scale,
-      mobile: false,
-    });
+  const { windowId } = await client.send('Browser.getWindowForTarget');
+  for (const [scale, left] of [
+    [2, 2100],
+    [1, 100],
+  ] as const) {
+    await client.send('Browser.setWindowBounds', { windowId, bounds: { left, top: 60 } });
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(scale);
     // Laid out in the screen's own dots, or the ground alone takes four times the memory at 200 %.
-    await expect.poll(() => show.evaluate((e) => e.clientWidth)).toBe(1920 * scale);
+    const dots = await page.evaluate(() => innerWidth * devicePixelRatio);
+    await expect.poll(() => show.evaluate((e) => e.clientWidth)).toBe(dots);
     expect(missing(await picture(page), was), `squares changed at ${scale * 100} %`).toBeLessThan(
       5,
     );
   }
+  await browser.close();
 });
