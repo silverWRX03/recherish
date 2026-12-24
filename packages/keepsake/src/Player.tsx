@@ -74,7 +74,7 @@ export function Player({
   const { timeline } = played;
   const [keeping, setKeeping] = useState(false);
   const movies = useMovies(timeline, keeping, movieFor);
-  const sounds = useSounds(timeline, keeping);
+  const sounds = useSounds(timeline, keeping, movies.shown);
   const holdAt = useCallback(
     (from: number, to: number, waited: number) => {
       const [a, b] = [movies.holdAt(from, to, waited), sounds.holdAt(from, to, waited)];
@@ -139,6 +139,7 @@ export function Player({
     else play();
   };
   const stop = () => {
+    sounds.leave();
     setKeeping(false);
     // Where there is a table to go back to, that happens now; a page stands on its opening again.
     seek(0);
@@ -179,7 +180,6 @@ export function Player({
         onMovieElement={movies.onMovieElement}
         mediaVersion={mediaVersion}
       />
-      <div ref={sounds.host} hidden />
       {keeping ? (
         <>
           <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>

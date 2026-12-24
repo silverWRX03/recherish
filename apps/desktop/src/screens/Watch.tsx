@@ -39,6 +39,8 @@ declare global {
       play: () => void;
       /** Runs the clock this many times as fast: an evening of rounds in a minute. */
       hurry: (times: number) => void;
+      /** Where the story is at this very moment, between two pictures, as its sounds reckon. */
+      now: () => number;
     };
   }
 }
@@ -70,6 +72,7 @@ export function Watch({
   const seek = useRef<(t: number) => void>(() => undefined);
   const playOn = useRef<() => void>(() => undefined);
   const hurry = useRef<(times: number) => void>(() => undefined);
+  const now = useRef<() => number>(() => 0);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
   useEffect(() => media.readyMovies(timeline.movies.map((m) => m.nodeId)), [media, timeline]);
@@ -101,6 +104,8 @@ export function Watch({
     seek.current = p.seek;
     playOn.current = p.play;
     hurry.current = p.hurry;
+    const goes = p.playing && !p.waiting;
+    now.current = () => p.t + (goes ? (performance.now() - p.asOf) / 1000 : 0);
   }, []);
 
   useEffect(() => {
@@ -129,6 +134,7 @@ export function Watch({
       seek: (t) => seek.current(t),
       play: () => playOn.current(),
       hurry: (times) => hurry.current(times),
+      now: () => now.current(),
     };
     return () => {
       delete window.__recherishWatch;
