@@ -141,6 +141,7 @@ export function Watch({
       played={played}
       light={light}
       srcFor={media.srcFor}
+      fetchFor={media.fetchFor}
       movieFor={media.movieFor}
       onMovieFail={media.movieFailed}
       soundFor={media.soundFor}
