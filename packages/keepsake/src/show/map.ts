@@ -3,12 +3,13 @@
  * an opening can really unfold it (`unfold.ts`). Painted once (`mapPaint.ts`), then only moved.
  */
 import { rng, smoothstep } from '@recherish/engine';
-import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
+import { type ActPlan, type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
 import { box, show, style } from './draw.ts';
 import { behindPhotos, shine } from './dusk.ts';
 import { canvas, paintMap, TALL, type Words } from './mapPaint.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
+import { standsAt } from './titles.ts';
 import './postcards.css';
 
 /** The map in its panels, for whoever folds it. Its layers are built in pixels of their own. */
@@ -87,11 +88,15 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
 
   const unit = sheet.h / TALL;
   const share = alone(act) ? 1 : 0.55;
-  const words = lettering(plan).map((o) => ({
+  const words = lettering(stage).map((o) => ({
     x: (o.x - sheet.x) / unit,
     y: (o.y - sheet.y) / unit,
     w: o.w / unit,
     h: o.h / unit,
+    lines: (o.lines ?? []).map(({ through, high }) => ({
+      through: through.map(([x, y]) => [(x - sheet.x) / unit, (y - sheet.y) / unit] as const),
+      high: high / unit,
+    })),
   }));
   const { image, q, closer } = paintMap(
     sheet.w / unit,
@@ -216,15 +221,17 @@ function looks({ plan, keepsake }: Stage): { x: number; y: number; w: number; h:
 }
 
 /** Everything that is lettered or stamped on it: its middle, and how far it reaches to each side. */
-function lettering({ titles, stamps = [] }: LinePlan): Words[] {
+function lettering(stage: Stage): Words[] {
+  const { titles, stamps = [], acts } = stage.plan;
   return [
     ...titles
       .filter((t) => t.kind !== 'opening')
-      .map(({ x, y, size, lines, sub }) => ({
-        x,
-        y,
-        w: Math.max(...lines.map((l) => l.length)) * size * 0.48,
-        h: lines.length * size * 0.62 + (sub ? 50 : 0),
+      .map((t) => ({
+        x: t.x,
+        y: t.y,
+        w: Math.max(...t.lines.map((l) => l.length)) * t.size * 0.48,
+        h: t.lines.length * t.size * 0.62 + (t.sub ? 50 : 0),
+        lines: standsAt(t, stage.fav(acts[t.act] as ActPlan).titles),
       })),
     ...stamps.map(({ x, y, r }) => ({ x, y, w: r, h: r })),
   ];
