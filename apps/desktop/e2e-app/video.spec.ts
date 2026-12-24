@@ -493,39 +493,48 @@ test('every look comes out right the faster way, in the memory a family has', as
   }
 });
 
-test('the page that draws ends by itself: it goes on from there, the slower way', async ({
-  pc,
-}) => {
-  const port = await freePort();
-  process.env.RECHERISH_TEST_FILM = LOOKING_IN(port);
-  pieceOf(30);
-  const { app, place } = await boxWithMovie(pc, 1);
-  const { first, last, ...asked } = aroundMovie(pc);
-  const there = unfinished(pc, asked.id);
-  const making = makeVideo(app, asked);
-  const { film, page } = await lookIn(port);
-  await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
-  // As with too little memory. No answer ever comes to this.
-  const edge = await page.context().newCDPSession(page);
-  void edge.send('Page.crash').catch(() => undefined);
-  const says = () => readFileSync(test.info().outputPath('app says.txt'), 'utf8');
-  // Nobody waits a minute and a half for a page that is gone.
-  await expect.poll(says, { timeout: 20_000 }).toMatch(/broke down at picture \d+: the page ended/);
-  await film.close().catch(() => undefined);
+for (const when of ['before its first picture', 'halfway']) {
+  test(`the page that draws ends by itself ${when}: the slower way goes on from there`, async ({
+    pc,
+  }) => {
+    const port = await freePort();
+    process.env.RECHERISH_TEST_FILM = LOOKING_IN(port);
+    pieceOf(30);
+    const { app, place } = await boxWithMovie(pc, 1);
+    const { first, last, ...asked } = aroundMovie(pc);
+    const there = unfinished(pc, asked.id);
+    const making = makeVideo(app, asked);
+    const { film, page } = await lookIn(port);
+    // Both ways are held side by side by now, or the first piece is whole.
+    if (when === 'halfway') await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
+    else await page.waitForSelector('.film-stage *', { state: 'attached' });
+    // As with too little memory. No answer ever comes to this.
+    const edge = await page.context().newCDPSession(page);
+    void edge.send('Page.crash').catch(() => undefined);
+    const says = () => readFileSync(test.info().outputPath('app says.txt'), 'utf8');
+    // Nobody waits a minute and a half for a page that is gone.
+    const heard = /broke down at picture (\d+): the page ended/;
+    await expect.poll(says, { timeout: 20_000 }).toMatch(heard);
+    const at = Number(heard.exec(says())?.[1]);
+    if (when === 'halfway') expect(at).toBeGreaterThan(first);
+    else expect(at).toBe(first);
+    await film.close().catch(() => undefined);
 
-  const again = await lookIn(port);
-  const slower = () =>
-    document.documentElement.dataset.apart &&
-    document.querySelector('.film-stage') &&
-    !document.querySelector('canvas .film-stage');
-  await again.page.waitForFunction(slower, undefined, { timeout: PATIENCE / 3 });
-  expect(await making).toBe(true);
-  await again.film.close().catch(() => undefined);
-  expect(says().match(/broke down/g)).toHaveLength(1);
-  const made = join(place, 'Emma.mp4');
-  runsEvenly(made, last - first);
-  showsMovie(made, asked);
-});
+    const again = await lookIn(port);
+    // Drawn by itself, and not in the canvas. Before its first picture there is nothing to compare for.
+    const slower = (compares: boolean) =>
+      'apart' in document.documentElement.dataset === compares &&
+      document.querySelector('.film-stage *') &&
+      !document.querySelector('canvas .film-stage');
+    await again.page.waitForFunction(slower, at > first, { timeout: PATIENCE / 3 });
+    expect(await making).toBe(true);
+    await again.film.close().catch(() => undefined);
+    expect(says().match(/broke down/g)).toHaveLength(1);
+    const made = join(place, 'Emma.mp4');
+    runsEvenly(made, last - first);
+    showsMovie(made, asked);
+  });
+}
 
 test('ended in Task Manager, and the PC asleep, it still comes out whole', async ({ pc }) => {
   const port = await freePort();
