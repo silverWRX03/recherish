@@ -66,9 +66,11 @@ describe('how much is shown', () => {
     expect(sharp / p.nodes.length).toBeGreaterThan(0.4);
   });
 
-  it('what is written on, picked or stopped at is always in, even past 240', () => {
-    const p = story([600], (i) => (i % 2 ? { picked: true } : {}));
-    expect(shownIn(p).nodes.length).toBe(300);
+  it('what is written on, picked or stopped at is always in, on top of the 240', () => {
+    const plain = shownIn(story([600])).nodes.map((n) => n.id);
+    const some = shownIn(story([600], (i) => (i % 2 ? { picked: true } : {})));
+    const odd = Array.from({ length: 300 }, (_, i) => `n${2 * i + 1}`);
+    expect(new Set(some.nodes.map((n) => n.id))).toEqual(new Set([...plain, ...odd]));
     const q = withStops(story([600]), ['n1', 'n599']);
     const ids = shownIn(q).nodes.map((n) => n.id);
     expect(ids).toEqual(expect.arrayContaining(['n1', 'n599']));

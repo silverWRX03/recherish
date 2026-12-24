@@ -165,6 +165,13 @@ export function withStack(p: Project): Project {
   };
 }
 
+/** The box with a stop that is only there because somebody asked for its photo. */
+export function withAsked(p: Project): Project {
+  const q = withPrint(p);
+  const stops = q.camera.stops.map((s) => ({ ...s, asked: true }));
+  return { ...q, camera: { ...q.camera, stops } };
+}
+
 /** The box with everything Phase 3 can write in it (docs/phases/phase-3.md, "The box's file"). */
 export function withSound(p: Project): Project {
   const q = withMovie(p, { startSec: 3, endSec: 11.5 });
@@ -271,6 +278,7 @@ export function samples() {
       },
       { what: 'a stack, a part someone named and dates in words', box: withStack(box()) },
       { what: 'a message, songs and a movie with its sound off', box: withSound(box()) },
+      { what: 'a photo somebody asked for', box: withAsked(box()) },
     ],
     broken: broken.map(([what, breakIt]) => {
       const bad = JSON.parse(JSON.stringify(breakIt(withPrint(box()))));

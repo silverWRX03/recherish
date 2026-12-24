@@ -19,7 +19,10 @@ export function wholeTable(placed: ReadonlyMap<string, Placement>, vp: Size): Po
 }
 
 /** What stays free at the top: the bar, and in a narrow window the box's name under it. */
-const topOf = (vp: Size) => (vp.width <= 1040 ? 122 : 84);
+const BAR = 84;
+const topOf = (vp: Size) => (vp.width <= 1040 ? 122 : BAR);
+/** Where the longest name begins there, from the left (`.box-name`), and a little air before it. */
+const nameFrom = (vp: Size) => vp.width * 0.64 - 18 - 6;
 /** And at the bottom: the row of names, and with something to sort in the hand, the words above it. */
 const ROW = 84;
 const ROW_AND_WORDS = 138;
@@ -84,14 +87,19 @@ export function inHand(p: Placement, vp: Size): Pose {
 
 /** A print held up to be sorted: a little smaller, so the row of parts stays in sight under it. */
 export function toSort(p: Placement, vp: Size): Pose {
-  const top = topOf(vp);
-  const high = Math.max(vp.height - top - ROW_AND_WORDS, vp.height * 0.4);
-  const zoom = Math.min(
-    (high * 0.97) / (p.base.height * p.scale),
-    (vp.width * 0.8) / (p.base.width * p.scale),
-  );
-  const down = top + high / 2 - vp.height / 2;
-  return { x: p.x, y: p.y - down / zoom, zoom, rotationDeg: p.rotationDeg };
+  const under = (top: number) => {
+    const high = Math.max(vp.height - top - ROW_AND_WORDS, vp.height * 0.4);
+    const zoom = Math.min(
+      (high * 0.97) / (p.base.height * p.scale),
+      (vp.width * 0.8) / (p.base.width * p.scale),
+    );
+    const down = top + high / 2 - vp.height / 2;
+    return { x: p.x, y: p.y - down / zoom, zoom, rotationDeg: p.rotationDeg };
+  };
+  // A phone's picture is narrow enough to stand beside the box's name, and small enough to need the room.
+  const beside = under(BAR);
+  const right = vp.width / 2 + (p.base.width * p.scale * beside.zoom) / 2;
+  return right <= nameFrom(vp) ? beside : under(topOf(vp));
 }
 
 /** What a strip takes at the bottom of the window, with the words under it. */

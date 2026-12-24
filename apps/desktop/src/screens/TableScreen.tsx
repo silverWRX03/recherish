@@ -48,7 +48,15 @@ import {
   screenToWorld,
   Table,
 } from '@recherish/table';
-import { FAVORITES, type Favorite, lookFor, THEMES, themeFor, wearing } from '@recherish/themes';
+import {
+  FAVORITES,
+  type Favorite,
+  lookFor,
+  notShown,
+  THEMES,
+  themeFor,
+  wearing,
+} from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
@@ -536,31 +544,6 @@ export function TableScreen({ project }: { project: Project }) {
     ],
     [turnPicture, fanOut, project],
   );
-  /**
-   * Under the print itself; for one to be sorted they lie above the row of parts instead. They are gone
-   * while someone talks: "Done" is all there is to press.
-   */
-  const handTools = useCallback(
-    (node: Node): HandTool[] =>
-      talking || scenes.open || node.groupId === UNSURE
-        ? []
-        : [
-            ...turnTools(node),
-            ...scenes.tools(node),
-            ...(isLeftOut(node) || node.kind === 'note'
-              ? []
-              : [
-                  {
-                    label: 'Show longer',
-                    on: node.picked === true,
-                    onPress: () =>
-                      commit('Show longer', () => showLonger(projectNow.current, node.id)),
-                  },
-                ]),
-            { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
-          ],
-    [turnTools, setAside, commit, talking, scenes.open, scenes.tools],
-  );
 
   const onBackChange = useCallback(
     (nodeId: string, change: BackChange) => {
@@ -708,6 +691,48 @@ export function TableScreen({ project }: { project: Project }) {
   const adding = useAdding(media, watching || lidOpen, onArrived, onSounds);
   const music = useMusic(project);
   const { busy, addFiles } = adding;
+
+  /**
+   * A very full box has more in it than its keepsake shows. Whoever misses a photo looks for it here and picks
+   * it up: then it says so, and can be shown. Until all of them are in, nobody knows which ones those are.
+   */
+  const inTheHand = turned.size > 0;
+  const outside = useMemo(
+    () => (inTheHand && !busy ? notShown(project) : new Set<string>()),
+    [project, inTheHand, busy],
+  );
+  const handSays = useCallback(
+    (node: Node) => (outside.has(node.id) ? 'This one isn’t in the story yet.' : undefined),
+    [outside],
+  );
+
+  /**
+   * Under the print itself; for one to be sorted they lie above the row of parts instead. They are gone
+   * while someone talks: "Done" is all there is to press.
+   */
+  const handTools = useCallback(
+    (node: Node): HandTool[] =>
+      talking || scenes.open || node.groupId === UNSURE
+        ? []
+        : [
+            ...turnTools(node),
+            ...scenes.tools(node),
+            ...(isLeftOut(node) || node.kind === 'note'
+              ? []
+              : [
+                  {
+                    id: 'show',
+                    ...(outside.has(node.id)
+                      ? { label: 'Show it' }
+                      : { label: 'Show longer', on: node.picked === true }),
+                    onPress: () =>
+                      commit('Show longer', () => showLonger(projectNow.current, node.id)),
+                  },
+                ]),
+            { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
+          ],
+    [turnTools, setAside, commit, talking, scenes.open, scenes.tools, outside],
+  );
 
   useStandIns(project, addFiles, busy);
 
@@ -961,6 +986,7 @@ export function TableScreen({ project }: { project: Project }) {
           turned={turned}
           faceUp={faceUp}
           handTools={handTools}
+          handSays={handSays}
           glide={glide === 'all' && !drag}
           glideIds={glide && glide !== 'all' && !drag ? glide : undefined}
           slips={sorting.slips}

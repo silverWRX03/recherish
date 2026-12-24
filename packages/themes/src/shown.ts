@@ -1,7 +1,7 @@
 /**
  * How much of a very full box is in its keepsake. Thousands of photos would each be the size of a stamp,
- * and take minutes to open: about 240 are shown, and the rest stay on the table. Everything a person
- * wrote on or picked is always in, and so is everything the camera stops at.
+ * and take minutes to open: 240 are shown, and the rest stay on the table. What a person asked for comes on
+ * top of those. It never takes the place of another, and nobody else comes or goes with it.
  */
 import { type Node, type Project, takenAt } from '@recherish/schema';
 
@@ -20,10 +20,12 @@ export function shownIn(story: Project, atLeast = 0): Project {
   const prints = story.nodes.filter((n): n is Print => n.kind !== 'note');
   if (prints.length <= most) return story;
 
-  const stops = new Set(
-    story.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+  const stops = new Map(
+    story.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [[s.target.nodeId, s]] : [])),
   );
-  const keep = new Set(prints.filter((n) => stops.has(n.id) || asked(n)).map((n) => n.id));
+  // First as if nobody had asked for anything.
+  const own = (n: Print) => stops.has(n.id) && !stops.get(n.id)?.asked;
+  const keep = new Set(prints.filter(own).map((n) => n.id));
   // Movies before photos: there are few of them, and each took someone the trouble to film.
   for (const kind of ['video', 'photo'] as const) {
     const rest = prints.filter((n) => n.kind === kind && !keep.has(n.id));
@@ -31,15 +33,16 @@ export function shownIn(story: Project, atLeast = 0): Project {
     if (room <= 0) break;
     for (const n of spread(story, rest, room)) keep.add(n.id);
   }
+  for (const n of prints) if (stops.has(n.id) || asked(n)) keep.add(n.id);
   return { ...story, nodes: story.nodes.filter((n) => n.kind === 'note' || keep.has(n.id)) };
 }
 
-/** The story with as many stops as there is time for at this look's pace. */
+/** The story with as many stops as there is time for at this look's pace, and those that were asked for. */
 export function paced(story: Project, slowness: number): Project {
   if (slowness < SLOW) return story;
   const at = new Map(story.nodes.map((n) => [n.id, n]));
   const stops = story.camera.stops.flatMap((stop) => {
-    const n = stop.target.kind === 'node' ? at.get(stop.target.nodeId) : undefined;
+    const n = stop.target.kind === 'node' && !stop.asked ? at.get(stop.target.nodeId) : undefined;
     return n && n.kind !== 'note' ? [{ stop, kind: n.kind, free: !asked(n) }] : [];
   });
   const drop = new Set<(typeof stops)[number]>();
@@ -65,9 +68,11 @@ export function paced(story: Project, slowness: number): Project {
   };
 }
 
-/** Written on for everyone to read, or picked. */
+/** Written or spoken on, picked, or a movie whose scene somebody chose. */
 function asked(n: Print): boolean {
-  return Boolean(n.picked || n.back?.note?.trim() || n.back?.voiceAssetId);
+  return Boolean(
+    n.picked || n.back?.note?.trim() || n.back?.voiceAssetId || (n.kind === 'video' && n.videoPart),
+  );
 }
 
 /** So many of these, from every part and all through its years, the sharpest of its neighbors each time. */

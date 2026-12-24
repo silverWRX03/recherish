@@ -96,15 +96,22 @@ interface Plan {
   name?: NamePlan;
 }
 
+/** What of a box is in its keepsake, whatever its look. */
+const inKeepsake = (project: Project): Project =>
+  shownIn(storyOnly(project), project.reveal.kind === 'name' ? lettersNeed(project) : 0);
+
+/** The photos and movies that belong to the story and aren't in its keepsake: the box has more than it shows. */
+export function notShown(project: Project): ReadonlySet<string> {
+  const there = new Set(inKeepsake(project).nodes);
+  return new Set(storyOnly(project).nodes.flatMap((n) => (there.has(n) ? [] : [n.id])));
+}
+
 export function layoutKeepsake(
   project: Project,
   theme: Theme,
   options: KeepsakeOptions = {},
 ): Keepsake {
-  const story = paced(
-    shownIn(storyOnly(project), project.reveal.kind === 'name' ? lettersNeed(project) : 0),
-    theme.motion.hold,
-  );
+  const story = paced(inKeepsake(project), theme.motion.hold);
   if (story.chapters.length === 0) {
     return {
       theme,

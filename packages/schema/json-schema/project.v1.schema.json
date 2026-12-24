@@ -1112,6 +1112,9 @@
                     "maxItems": 4
                   }
                 ]
+              },
+              "asked": {
+                "type": "boolean"
               }
             },
             "required": [

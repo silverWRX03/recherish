@@ -5,7 +5,7 @@
 import type { Asset, Chapter, Mood, Node, Occasion, Project, Stop } from '@recherish/schema';
 import { takenAt } from '@recherish/schema';
 import { withBirthdays } from './birthdays.ts';
-import { choose, tells } from './choose.ts';
+import { asked, choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
 import { under } from './stacks.ts';
@@ -58,22 +58,24 @@ export function retell(project: Project, { afresh = false } = {}): Project {
       easing: 'gentle',
     },
   ];
-  const now = project.camera.stops.flatMap((s) =>
-    s.target.kind === 'node' ? [s.target.nodeId] : [],
-  );
-  const chosen = choose(
-    told.map((c, i) => ({
-      id: c.id,
-      prints: piles.get(c.groupId) ?? [],
-      rate: PACE[moods[i] as Mood].rate,
-    })),
-    {
-      seed: project.seed,
-      birthday: project.meta.birthday,
-      assets,
-      ...(afresh ? {} : { now: new Set(now) }),
-    },
-  );
+  const stories = told.map((c, i) => ({
+    id: c.id,
+    prints: piles.get(c.groupId) ?? [],
+    rate: PACE[moods[i] as Mood].rate,
+  }));
+  const how = { seed: project.seed, birthday: project.meta.birthday, assets };
+  // The stops there would be if nobody had asked for anything. One that was only asked for goes with the asking.
+  const had = new Set<string>();
+  if (afresh) {
+    if (stories.some((s) => s.prints.some(asked))) {
+      const plain = stories.map((s) => ({ ...s, prints: s.prints.map(unasked) }));
+      for (const prints of choose(plain, how).values()) for (const n of prints) had.add(n.id);
+    }
+  } else {
+    for (const s of project.camera.stops)
+      if (s.target.kind === 'node' && !s.asked) had.add(s.target.nodeId);
+  }
+  const chosen = choose(stories, afresh ? how : { ...how, now: had });
   // The camera: each chapter, then some of its prints.
   told.forEach((c, i) => {
     const mood = moods[i] as Mood;
@@ -95,6 +97,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
           (n.kind !== 'note' && n.picked ? PICKED_EXTRA_HOLD : 0),
         transitionSec: pace.transition,
         easing: mood === 'quiet' ? 'drift' : 'gentle',
+        ...(asked(n) && !had.has(n.id) ? { asked: true } : {}),
       });
     }
   });
@@ -109,6 +112,17 @@ export function retell(project: Project, { afresh = false } = {}): Project {
       endingSec: project.camera.endingSec || 12,
     },
   };
+}
+
+/** The same print, had nobody written on it, picked it or chosen its scene. */
+function unasked(n: Node): Node {
+  if (n.kind === 'note' || !asked(n)) return n;
+  if (n.kind === 'photo') {
+    const { back: _, picked: __, ...rest } = n;
+    return rest;
+  }
+  const { back: _, picked: __, videoPart: ___, ...rest } = n;
+  return rest;
 }
 
 /**

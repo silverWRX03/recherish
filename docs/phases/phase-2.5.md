@@ -189,6 +189,10 @@ A scan whose date is only the day it was scanned counts as undated (left open in
 - The camera's stops are kept in the box. One change by hand (a note, a photo left out) changes that stop only and
   never shuffles the others; adding photos chooses afresh.
 - Which 240 are shown is chosen as the keepsake is laid out, so the box itself still holds every photo.
+- *Since 2026-12-24:* what is asked for ("Show longer", a note, a message, a movie's chosen scene) comes on top of the
+  240, with a moment of its own, and moves nobody else, neither when it is brought in nor when it is taken back.
+  Before, one photo brought in made 3 to 33 others leave. The camera's stop remembers that it is only there because
+  somebody asked (`asked`).
 
 ### 2.5f Sorting "Not sure when"
 
