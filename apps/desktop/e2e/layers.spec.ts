@@ -4,6 +4,9 @@
  * seen from its width and height: so these tests go through a story step by step, as one watches it, and read in
  * the browser's own notes how many tiles it wants. It may be 320 MB at most, 80 million dots, at the highest
  * moment there is, wherever that turns out to be.
+ *
+ * Counting tiles takes minutes a story, so it only runs when asked for, with RECHERISH_TILES=1; see
+ * docs/measurements/looks-on-the-card.md. The other tests here always run.
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { sameBox, seek, watchDuration } from './helpers.ts';
@@ -103,6 +106,7 @@ for (const [box, look] of [
     page,
     browser,
   }) => {
+    test.skip(!process.env.RECHERISH_TILES, 'only when asked for: RECHERISH_TILES=1');
     test.setTimeout(400_000);
     const duration = await play(page, box, look);
     const wantedAt = await tilesOf(browser, page);
