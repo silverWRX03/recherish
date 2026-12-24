@@ -22,6 +22,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { FilmFiles } from './files.ts';
 import { THROWN_AWAY, timed } from './timing.ts';
+import { begins, isThere, waitsFor, watch } from './waiting.ts';
 import { apart, drawn, type Patches, patches, pictured, type Way, withPicture } from './ways.ts';
 import { whereToLook } from './whereToLook.ts';
 
@@ -113,12 +114,14 @@ async function film() {
     },
     make,
   );
+  isThere();
   await invoke('film_timed', { took });
   goOn(job.first);
   await jumpTo(moment(job.first), way);
   for (let number = job.first; number < all; number++) {
     if (goOn(number)) await jumpTo(moment(number), way);
     await make(number);
+    isThere();
     await invoke('film_picture', { number });
     files.tidy();
   }
@@ -134,6 +137,7 @@ async function film() {
 
   /** Puts a picture in the memory the app reads it from. */
   async function make(number: number) {
+    begins(`picture ${number}`);
     await show(moment(number));
     await withPicture(way, async (taken) => {
       const picture = new VideoFrame(taken, { timestamp: 0 });
@@ -148,7 +152,7 @@ async function film() {
     const faster = drawn(stage);
     if (!faster) return slower;
     // Beyond where the faster way came to grief nothing is drawn with it.
-    const last = (Math.min(job.pictures, slowerFrom) - 1) / PICTURES_A_SECOND;
+    const last = Math.min(played.timeline.duration, (slowerFrom - 1) / PICTURES_A_SECOND);
     const looks = whereToLook(played.timeline, last);
     slower.begin();
     const exact: Patches[] = [];
@@ -169,6 +173,7 @@ async function film() {
 
   /** After a jump a few dots may still be on their way, so the first pictures there are thrown away. */
   async function jumpTo(moment: Moment, way?: Way) {
+    begins(`the picture at ${moment.at.toFixed(2)} s`);
     for (let i = 0; i < THROWN_AWAY; i++) {
       await show(moment);
       if (way) await withPicture(way, () => undefined);
@@ -193,43 +198,47 @@ async function film() {
         ),
       );
       const waits = [...files.waits(), ...unready()];
-      if (!waits.length) return;
-      await Promise.all(waits);
+      if (!waits.length) return waitsFor('the drawing of it');
+      waitsFor(waits.map(([what]) => what).join(', '));
+      await Promise.all(waits.map(([, there]) => there));
     }
   }
 }
 
 const opened = new WeakMap<HTMLImageElement, string>();
 
-/** What on the page isn't ready to be drawn. */
-function unready(): Promise<unknown>[] {
-  const waits: Promise<unknown>[] = [];
+/** What on the page isn't ready to be drawn, by name. */
+function unready(): [string, Promise<unknown>][] {
+  const waits: [string, Promise<unknown>][] = [];
   const until = (movie: HTMLVideoElement, ...any: string[]) =>
     new Promise((done, fail) => {
       for (const what of any) movie.addEventListener(what, done, { once: true });
       const failed = () => fail(new Error('a movie does not play'));
       movie.addEventListener('error', failed, { once: true });
     });
-  if (document.fonts.status === 'loading') waits.push(document.fonts.ready);
+  if (document.fonts.status === 'loading') waits.push(['the letters', document.fonts.ready]);
   for (const img of stage.querySelectorAll('img')) {
     if (opened.get(img) === img.src) continue;
     const { src } = img;
-    waits.push(img.decode().then(() => opened.set(img, src)));
+    waits.push(['a photo to open', img.decode().then(() => opened.set(img, src))]);
   }
   for (const movie of stage.querySelectorAll('video')) {
     if (!movie.src) continue;
     if (movie.error) throw new Error('a movie does not play');
     // On its way to another picture it also says it has none, and it says that it has loaded only once.
-    if (movie.seeking) waits.push(until(movie, 'seeked'));
-    else if (movie.readyState < 2) waits.push(until(movie, 'loadeddata', 'canplay'));
+    const at = `a movie at ${movie.currentTime.toFixed(3)} s`;
+    if (movie.seeking) waits.push([at, until(movie, 'seeked')]);
+    else if (movie.readyState < 2) waits.push([at, until(movie, 'loadeddata', 'canplay')]);
   }
   // The wood or the paper under everything, painted once.
   const table = stage.querySelector('.table[data-wood="painting"]');
-  if (table) waits.push(new Promise((done) => setTimeout(done, 50)));
+  if (table) waits.push(['the table', new Promise((done) => setTimeout(done, 50))]);
   return waits;
 }
 
-film().catch((err: unknown) => {
-  console.error(err);
-  void invoke('film_trouble', { what: String(err) });
-});
+const trouble = (what: unknown) => {
+  console.error(what);
+  void invoke('film_trouble', { what: String(what) });
+};
+watch(trouble);
+film().catch(trouble);

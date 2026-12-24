@@ -20,9 +20,9 @@ export class FilmFiles {
     this.media = media;
   }
 
-  /** What is on its way. The picture isn't ready before all of it is here. */
-  waits(): Promise<void>[] {
-    return [...this.coming.values()];
+  /** What is on its way, by name. The picture isn't ready before all of it is here. */
+  waits(): [string, Promise<void>][] {
+    return [...this.coming];
   }
 
   /** The photo at the size it is shown: a whole table of them at full size is more than a PC can hold. */
