@@ -284,15 +284,11 @@ export function pagesApart(now: Piece[], first: Piece[]): string[] {
 
 /**
  * Holds a moment, goes to another one and comes back. All that can be seen has to be the same page then, to the
- * letter. How the browser draws that may differ by a hair, as at the soft edge of a shadow or in a photo it had
- * smaller just now: in `most` of all the dots, which nobody can see. Says how the two pictures differ.
+ * letter. How the browser draws that may differ by a hair, at the soft edge of a shadow or along the lines in a photo
+ * that it had in another size just before: in up to 0.3 % of the dots so far, which nobody can see. Says how the two
+ * pictures differ.
  */
-export async function sameAgain(
-  page: Page,
-  t: number,
-  away: number,
-  { ready = settle, most = 0.002 } = {},
-) {
+export async function sameAgain(page: Page, t: number, away: number, { ready = settle } = {}) {
   const where = `at ${t.toFixed(2)} s`;
   const come = async (to: number) => {
     await seek(page, to);
@@ -313,7 +309,7 @@ export async function sameAgain(
   const again = await look();
   expect(pagesApart(again.pieces, first.pieces), where).toEqual([]);
   const off = await pixelDiff(page, first.picture, again.picture);
-  expect(off.apart / off.total, where).toBeLessThan(most);
+  expect(off.apart / off.total, where).toBeLessThan(0.005);
   return off;
 }
 

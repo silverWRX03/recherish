@@ -101,9 +101,7 @@ for (const { look, id, surface, frame } of OWN) {
     expect((await show.innerText()).toLowerCase()).not.toContain('recherish');
 
     for (const t of [2, photo, part - 0.9, duration - 5, duration - 0.5]) {
-      // The browser may only scale a photo, or the pin it hangs on, from the size it last drew it at: fine edges
-      // come out a shade apart, and nothing has moved.
-      const off = await sameAgain(page, t, (t + duration / 2) % duration, { most: 0.005 });
+      const off = await sameAgain(page, t, (t + duration / 2) % duration);
       expect(off.largest, `at ${t.toFixed(2)} s`).toBeLessThan(40);
     }
     expect(wrong).toEqual([]);

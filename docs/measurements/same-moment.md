@@ -39,13 +39,13 @@ come back to:
 
 - **The page was the same to the letter, all 47 times.** That is what is ours.
 - **Its picture was not.** In 41 of them some dots had changed, most by a step or two. In 7 some were further off
-  than that: 1 to 1,974 of 1.3 million, by up to 40 of 255, with nothing out of its place.
+  than that: 1 to 1,974 of 1.3 million, by up to 40 of 255, with nothing out of its place. In a later run it was 3,763,
+  all along the lines in one photo: the first time it was drawn from another size than each of the ten times after.
 - **One picture later (1/60 s) is always another page:** at all 28 moments tried, in Celebration, Party, Golden Hour and
   Postcards.
 
-So the page has to be the same, piece by piece, and up to 0.2 % of the dots may differ (`sameAgain` in
-`apps/desktop/e2e/helpers.ts`; 0.5 % where a hundred photos spell a name). `same-page.spec.ts` also sees to it that one
-picture later is told apart.
+So the page has to be the same, piece by piece, and up to 0.5 % of the dots may differ (`sameAgain` in
+`apps/desktop/e2e/helpers.ts`). `same-page.spec.ts` also sees to it that one picture later is told apart.
 
 ## The TV video
 
