@@ -771,7 +771,8 @@ export function Table(props: TableProps) {
               const larger = k > 1 ? ` scale(${k})` : '';
               return (
                 <div
-                  key={w.id}
+                  // Put down anew at another size, or the browser may keep it as fine as it had it before.
+                  key={`${w.id} ${k}`}
                   className={`lettering lettering--${w.role}`}
                   style={{
                     left: w.x,
@@ -854,7 +855,7 @@ export function Table(props: TableProps) {
               const k = farBuilt(p.x, p.y, p.scale);
               return (
                 <div
-                  key={n.id}
+                  key={`${n.id} ${k}`}
                   className="table-far-words"
                   style={k > 1 ? { transform: `scale(${k})`, zoom: 1 / k } : undefined}
                 >

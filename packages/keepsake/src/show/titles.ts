@@ -78,13 +78,19 @@ export function buildTitles(stage: Stage): Drawn {
   };
 }
 
-/** Built `k` times smaller, and enlarged again: up close they are as they are. */
+/**
+ * Built `k` times smaller, and enlarged again: up close they are as they are. They are put down anew, or the
+ * browser may keep them as fine as it had them before, and a moment come back to would look a little different.
+ */
 function build(q: Title, k: number) {
   if (k === q.k) return;
   q.k = k;
+  const { parentNode, nextSibling } = q.e;
+  q.e.remove();
   const larger = k === 1 ? '' : ` scale(${k.toFixed(4)})`;
   q.e.style.transform = `translate(-50%,-50%) rotate(${q.deg}deg)${larger} translateZ(0)`;
   q.built.style.zoom = k === 1 ? '' : (1 / k).toFixed(5);
+  parentNode?.insertBefore(q.e, nextSibling);
 }
 
 function buildTitle(stage: Stage, title: TitlePlan): Title {
