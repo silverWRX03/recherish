@@ -227,6 +227,41 @@ describe('a sound that takes its time to set off', () => {
     expect(Math.abs(Math.max(...out) + Math.min(...out))).toBeLessThan(0.03);
   });
 
+  // As the last song nearly always does, which is fitted from its last note backwards.
+  it.each([
+    [0.3, false],
+    [0.3, true],
+    [0.6, false],
+    [0.6, true],
+  ])(
+    'is there with its first beat where it comes in at a door: %f s, sent anywhere %s',
+    (slow, slowToFind) => {
+      const door: PlacedSong = {
+        ...{ song: 'tone', start: 20, end: 80, from: 23.6 },
+        loud: [
+          [20, 0],
+          [20.4, 0.8],
+          [77, 0.8],
+          [80, 0],
+        ],
+      };
+      const [heard] = allHeard([], [door]) as [Heard];
+      const make = () => Object.assign(new Loudspeaker(), { slow, slowToFind });
+      const w = watch([heard], 90, { make });
+      w.run(24, (t) => {
+        const el = w.of('song-0');
+        if (!el) return;
+        expect(Math.abs(el.volume - loudnessOf(heard, t)), `${t}`).toBeLessThan(0.05);
+        if (el.volume > 0) expect(Math.abs(el.currentTime - (3.6 + t)), `${t}`).toBeLessThan(0.13);
+      });
+      expect(w.t).toBeCloseTo(24, 1);
+      // And again when they go back to it.
+      w.jump(19);
+      w.run(5);
+      expect(w.of('song-0').volume).toBeCloseTo(0.8, 5);
+    },
+  );
+
   it('is in its place after a leap into the middle of a loud song', () => {
     const w = watch(allHeard([], [song(0, 80)]), 90, { make: slow });
     w.until(5);
@@ -726,6 +761,34 @@ describe('somebody who leaves in the middle of it', () => {
       steps.push(said.volume);
     }
     expect(steps).toEqual([1, 1 - STEP, 1 - 2 * STEP, 1 - 3 * STEP, 0]);
+  });
+
+  it('never hears a song that was running unheard, on its way to a door', () => {
+    const door: PlacedSong = {
+      ...{ song: 'tone', start: 20, end: 80, from: 23.6 },
+      loud: [
+        [20, 0.8],
+        [77, 0.8],
+        [80, 0],
+      ],
+    };
+    const w = watch(allHeard([], [door]), 90);
+    w.until(19);
+    const el = w.of('song-0');
+    expect([el.paused, el.volume]).toEqual([false, 0]);
+    let most = 0;
+    let loud = 0;
+    Object.defineProperty(el, 'volume', {
+      get: () => loud,
+      set: (to: number) => {
+        loud = to;
+        most = Math.max(most, to);
+      },
+    });
+    w.sounds.leave();
+    expect([el.paused, el.gone]).toEqual([true, true]);
+    vi.advanceTimersByTime(1000);
+    expect(most).toBe(0);
   });
 
   it('hears nothing more of a page that is put away', () => {

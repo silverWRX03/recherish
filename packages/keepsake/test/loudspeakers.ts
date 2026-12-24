@@ -115,8 +115,7 @@ export class Loudspeaker {
     if (this.paused) return;
     this.setsOff -= dt;
     if (this.setsOff > 0) return;
-    const went = Math.min(dt, -this.setsOff);
-    this.place = Math.min(this.lasts, this.place + went * this.pace);
+    this.place = Math.min(this.lasts, this.place + dt * this.pace);
     if (this.place >= this.lasts) {
       this.ended = true;
       this.paused = true;
@@ -176,7 +175,9 @@ export function watch(
     if (on.length > 50) on = on.filter((el) => !el.gone);
     for (const el of on) {
       el.tellPlace(since);
-      for (let left = gap; left > 1e-9; left -= step) el.go(Math.min(left, step));
+      // What is heard goes on in small steps, however far apart the pictures are.
+      const bit = Math.min(step, FRAME);
+      for (let left = gap; left > 1e-9; left -= bit) el.go(Math.min(left, bit));
     }
     if (playing) {
       asOf = now;
