@@ -90,9 +90,9 @@ recorder knows when it has everything that was said before "Done", and whether s
   worklet is used, and now waits after "Done" for as long as it is behind.
 - **It is read whatever its rate,** and brought to 48,000 by ourselves (`ourRate.ts`). At first any other rate went to
   the worklet, and there a gap is never known: while nothing comes, Edge gives the worklet zeros, so the message is as
-  long as it was and nobody is told. The tests at GitHub showed it: that PC has no sound device, and by Chromium's source
-  it then makes its sound at 44,100. By the same source a microphone whose loudness is evened out comes at 48,000 whatever its own rate, so a
-  real one should seldom have been hit.
+  long as it was and nobody is told. The tests at GitHub showed it: that PC has no sound device, and by Chromium's
+  source it then makes its sound at 44,100. By the same source a microphone whose loudness is evened out comes at
+  48,000 whatever its own rate, so a real one should seldom have been hit.
 - **What never comes is silence,** as long as it was (`unbroken.ts`). Otherwise two words would run into one. The
   worklet can't tell exactly: of 0.36 s that were lost, it noticed 0.22, and of a microphone that itself stands still
   it notices little or nothing.
