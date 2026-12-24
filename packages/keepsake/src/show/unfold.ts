@@ -4,7 +4,7 @@
  */
 import { clamp, rng, smoothstep } from '@recherish/engine';
 import { box, show, style } from './draw.ts';
-import { type Fold, foldOf, pinned, spread, weave } from './map.ts';
+import { eyeOver, type Fold, foldOf, pinned, spread, weave } from './map.ts';
 import { bumps, canvas } from './mapPaint.ts';
 import type { OpeningBuild, Stage } from './stage.ts';
 import { clear } from './textures.ts';
@@ -26,6 +26,16 @@ export function openAt(t: number, leaves: number, long: number) {
   };
 }
 
+/**
+ * Whether the inside of a leaf is seen, or its back. The eye is `up` over its hinge and `aside` of it, to
+ * where the inside leans once it is turned. Worked out here, as the way most of the TV video is drawn takes
+ * no notice of `backface-visibility`, and laid the outside of the cover over the open map.
+ */
+export function insideSeen(deg: number, aside: number, up: number): boolean {
+  const rad = (deg * Math.PI) / 180;
+  return aside * Math.sin(rad) + up * Math.cos(rad) > 0;
+}
+
 export const unfolds: OpeningBuild = (stage) => {
   const fold = foldOf(stage.plan);
   if (!fold?.sheet.folded) return { draw: () => undefined };
@@ -36,6 +46,7 @@ export const unfolds: OpeningBuild = (stage) => {
 
   // What is seen of the two flaps while they are closed: they lie over the car, which waits inside.
   const flaps = pinned(stage.over, sheet, k);
+  const eye = eyeOver(sheet, k);
   const flap = (row: number, face: HTMLElement) => {
     const e = box('show-flap', flaps, {
       left: `${sheet.cover * panel.w}px`,
@@ -47,15 +58,24 @@ export const unfolds: OpeningBuild = (stage) => {
     face.classList.add('show-under');
     e.append(face);
     const tone = box('show-tone show-under', e);
-    return { e, tone };
+    const inside = first.panels[row] as HTMLElement;
+    inside.style.transformOrigin = row < middle ? '50% 100%' : '50% 0';
+    const aside = Math.max(row, middle) * panel.h - eye.y;
+    return {
+      tone,
+      turn(deg: number, up: number, how: string, flat: boolean) {
+        style(e, 'transform', how);
+        style(inside, 'transform', flat ? 'none' : how);
+        const seen = insideSeen(deg, aside, eye.z - up);
+        show(inside, seen);
+        show(face, !seen);
+        show(tone, !seen);
+      },
+    };
   };
+  const first = cols[sheet.cover] as Fold['cols'][number];
   const text = flap(middle + 1, legend(panel, stage.seed));
   const cover = flap(middle - 1, front(stage, fold));
-  const first = cols[sheet.cover] as Fold['cols'][number];
-  for (const row of [middle - 1, middle + 1]) {
-    const p = first.panels[row] as HTMLElement;
-    p.style.transformOrigin = row < middle ? '50% 100%' : '50% 0';
-  }
 
   // The blanket up close, for as long as the picture is close to it.
   const around = sheet.h * 0.66;
@@ -77,17 +97,15 @@ export const unfolds: OpeningBuild = (stage) => {
       const open = pulled >= 1;
       const turnUp = -179.6 * (1 - lifted);
       const turnDown = 179.2 * (1 - dropped);
-      const lift = `translateZ(${((1 - lifted) * panel.h * 0.02).toFixed(1)}px) rotateX(${turnUp.toFixed(2)}deg)`;
-      const drop = `rotateX(${turnDown.toFixed(2)}deg)`;
+      const up = (1 - lifted) * panel.h * 0.02;
       show(flaps, dropped < 1 || lifted < 1);
-      style(cover.e, 'transform', lift);
-      style(text.e, 'transform', drop);
+      const lift = `translateZ(${up.toFixed(1)}px) rotateX(${turnUp.toFixed(2)}deg)`;
+      cover.turn(turnUp, up, lift, lifted >= 1);
+      text.turn(turnDown, 0, `rotateX(${turnDown.toFixed(2)}deg)`, dropped >= 1);
       // Turned from the light, a flap goes darker.
       const shade = (deg: number) => (Math.sin((Math.abs(deg) * Math.PI) / 180) * 0.34).toFixed(3);
       style(cover.tone, 'opacity', shade(turnUp));
       style(text.tone, 'opacity', shade(turnDown));
-      style(first.panels[middle - 1] as HTMLElement, 'transform', lifted >= 1 ? 'none' : lift);
-      style(first.panels[middle + 1] as HTMLElement, 'transform', dropped >= 1 ? 'none' : drop);
 
       // The others stand on edge, between the first and wherever the last has been pulled to.
       const a = (1 - pulled) * 90;
@@ -100,13 +118,16 @@ export const unfolds: OpeningBuild = (stage) => {
         const right = i > sheet.cover;
         show(c.e, a < 89.5);
         const x = sheet.cover * panel.w + (right ? panel.w + (away - 1) * wide : -away * wide);
+        const [z, turned] = falls === right ? [0, a] : [-deep, -a];
         style(
           c.e,
           'transform',
           open
             ? `translate(${(i * panel.w).toFixed(2)}px,0)`
-            : `translate3d(${x.toFixed(1)}px,0,${(falls === right ? 0 : -deep).toFixed(1)}px) rotateY(${(falls === right ? a : -a).toFixed(2)}deg)`,
+            : `translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${turned.toFixed(2)}deg)`,
         );
+        const seen = open || insideSeen(turned, eye.x - x, eye.z - z);
+        for (const p of c.panels) show(p, seen);
         style(c.tone, 'opacity', (Math.sin(rad) * (falls ? 0.62 : 0.2)).toFixed(3));
       });
       const row = sheet.h / sheet.rows;
