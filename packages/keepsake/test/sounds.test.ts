@@ -364,7 +364,18 @@ describe('a picture that comes late', () => {
       const { w, el } = begin(old);
       el.pace = 0;
       while (w.t < 22 && !el.moves.length) w.run(FRAME);
-      expect(w.t).toBeLessThan(21.4);
+      // Every picture came in time, so there is nothing to doubt.
+      expect(w.t).toBeLessThan(20.9);
+      el.pace = 1;
+      isPutRight({ w, el });
+    });
+
+    it.each([0, 2])('as it stands still from a late picture on (the old place %i times)', (old) => {
+      const { w, el } = begin(old);
+      el.pace = 0;
+      w.hitch(0.9);
+      while (w.t < 24 && !el.moves.length) w.run(FRAME);
+      expect(w.t).toBeLessThan(22.3);
       el.pace = 1;
       isPutRight({ w, el });
     });
