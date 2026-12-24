@@ -88,7 +88,7 @@ test('movies that can’t be opened are turned away gently, in plain words', asy
     { name: 'Christmas 1998.avi', mimeType: 'video/x-msvideo', buffer: Buffer.alloc(4096, 7) },
     { name: 'Lake day.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(4096, 9) },
   ]);
-  await expect(page.getByText('Some movies couldn’t be opened.')).toBeVisible();
+  await expect(page.getByText('2 movies couldn’t be opened.')).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await expect(page.locator('.print')).toHaveCount(before);
 });

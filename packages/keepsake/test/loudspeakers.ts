@@ -1,6 +1,7 @@
 /** Made-up loudspeakers, and a clock that is moved by hand: what a page does, without a page. */
 import { type Heard, holdInRounds, roundAt, roundLength } from '@recherish/engine';
 import { type Moment, Sounds } from '../src/sounds.ts';
+import { stepFor } from '../src/usePlayback.ts';
 
 export const FRAME = 1 / 60;
 
@@ -34,6 +35,9 @@ export class Loudspeaker {
   slow = 0;
   /** And as long again wherever it is sent while it plays. */
   slowToFind = false;
+  /** As Firefox does: a page that was held up is first told where the sound was before that. */
+  tellsLate = false;
+  private told = 0;
   private setsOff = 0;
 
   constructor(lasts = 1000, loads = 0.05) {
@@ -53,11 +57,12 @@ export class Loudspeaker {
       this.lasts = file === 'voice-0.m4a' ? 4 : 3;
   }
   get currentTime() {
-    return this.place;
+    return this.tellsLate ? this.told : this.place;
   }
   set currentTime(to: number) {
     if (!this.paused || to !== this.place) this.moves.push({ to, loud: this.volume });
     this.place = Math.min(to, this.lasts);
+    this.told = this.place;
     this.ended = false;
     this.seeking = true;
     this.finds = 0.03;
@@ -90,6 +95,10 @@ export class Loudspeaker {
     this.gone = true;
   }
   gone = false;
+  /** A new picture begins. */
+  tellPlace() {
+    this.told = this.place;
+  }
   go(dt: number) {
     if (this.readyState < 4) {
       this.loads -= dt;
@@ -114,7 +123,10 @@ export class Loudspeaker {
   }
 }
 
-/** Watch without a screen: the same clock, which waits for whatever `holdAt` names. */
+/**
+ * Watch without a screen: the same clock, which waits for whatever `holdAt` names. As in the page, the sounds
+ * hear of each picture only at the next one, once it is drawn.
+ */
 export function watch(
   list: Heard[],
   duration: number,
@@ -135,24 +147,38 @@ export function watch(
   let waited = 0;
   let playing = true;
   let waiting = false;
-  const look = () => {
+  /** When the story was at `t`. */
+  let asOf = 0;
+  const drawn = (): Moment => {
     const round = keeping ? roundAt(duration, t).round : 0;
     const over = !keeping && t >= duration;
-    const moment: Moment = {
+    return {
       round,
       at: t - (round && round * roundLength(duration)),
       clock: waiting ? 'waits' : playing || over ? 'goes' : 'stands',
       over,
+      asOf: asOf * 1000,
     };
-    sounds.step(now * 1000, moment);
   };
-  const frame = (each?: (t: number) => void) => {
-    now += step;
+  let told = drawn();
+  const look = () => {
+    sounds.step(now * 1000, told);
+    told = drawn();
+  };
+  const frame = (each?: (t: number) => void, gap = step) => {
+    now += gap;
     // An evening is many hundreds of them.
     if (on.length > 50) on = on.filter((el) => !el.gone);
-    for (const el of on) el.go(step);
+    for (const el of on) {
+      el.tellPlace();
+      for (let left = gap; left > 1e-9; left -= step) el.go(Math.min(left, step));
+    }
     if (playing) {
-      const to = Math.min(t + step, keeping ? Number.POSITIVE_INFINITY : duration);
+      asOf = now;
+      const to = Math.min(
+        t + stepFor(gap * 1000, false) / 1000,
+        keeping ? Number.POSITIVE_INFINITY : duration,
+      );
       const ask = (a: number, b: number, round = 0) => sounds.holdAt(a, b, waited, round);
       const hold = keeping ? holdInRounds(duration, t, to, ask) : ask(t, to);
       waiting = hold !== null;
@@ -172,8 +198,14 @@ export function watch(
     until(at: number, each?: (t: number) => void) {
       for (let i = 0; i < 1e6 && t < at; i++) frame(each);
     },
+    /** One picture that is this many seconds late. What is heard plays on meanwhile. */
+    hitch(seconds: number) {
+      frame(undefined, seconds);
+    },
     jump(to: number) {
       t = to;
+      asOf = now;
+      told = drawn();
       waited = 0;
       waiting = false;
     },

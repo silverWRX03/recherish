@@ -14,7 +14,7 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
-import { faultsHeard, heardOut, heardSoFar, listen, tone } from './heard.ts';
+import { afterTheEnd, faultsHeard, heardOut, heardSoFar, listen, tone } from './heard.ts';
 
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const KEPT_SEC = 7.75;
@@ -105,11 +105,22 @@ function saveFolder(dir: string): { index: string; timeline: Timeline } {
   return { index, timeline: opened.played.timeline };
 }
 
-/** Told once to the last note, and then round and round until the message is heard again. */
+/** If it fails, all that was heard is written down beside the folder. */
 async function hearIt(page: Page, dir: string, slow = false) {
+  const { index, timeline } = saveFolder(dir);
+  try {
+    await toldTwice(page, index, timeline, slow);
+  } catch (err) {
+    const ears = await heardSoFar(page).catch(String);
+    writeFileSync(`${dir}-heard.json`, JSON.stringify({ sounds: timeline.sounds, ears }));
+    throw err;
+  }
+}
+
+/** Told once to the last note, and then round and round until the message is heard again. */
+async function toldTwice(page: Page, index: string, timeline: Timeline, slow: boolean) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const { index, timeline } = saveFolder(dir);
   const { duration, sounds } = timeline;
   expect(sounds.map((s) => s.kind)).toContain('song');
   const said = sounds.find((s) => s.kind === 'message');
@@ -122,12 +133,13 @@ async function hearIt(page: Page, dir: string, slow = false) {
 
   await button('Play').click();
   await expect.poll(now, { timeout: 120_000 }).toBeCloseTo(duration, 2);
-  const song = page.locator('audio');
-  expect(
-    await song.evaluateAll((all) => all.filter((e) => !(e as HTMLAudioElement).paused).length),
-  ).toBe(1);
-  // It rings out over the last picture, and nothing is left of it.
-  await expect(song).toHaveCount(0, { timeout: 8000 });
+  // The last note rings out over the last picture, and nothing is left of it.
+  await expect(page.locator('audio')).toHaveCount(0, { timeout: 8000 });
+  const last = sounds.findLast((s) => s.kind === 'song');
+  const rings = afterTheEnd(await heardSoFar(page), duration, 1);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const playing of rings) expect(playing.map((s) => s.id)).toEqual([last?.id]);
+  expect(rings.some(([s]) => s && s.volume > 0.1)).toBe(true);
 
   await button('Keep playing').click();
   const again = roundLength(duration) + said.end + 1;

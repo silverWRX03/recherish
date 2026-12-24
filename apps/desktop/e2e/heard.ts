@@ -160,6 +160,14 @@ export const heardSoFar = (page: Page): Promise<Ear[]> =>
 export const heardOut = (page: Page): Promise<{ id: string; round: number }[]> =>
   page.evaluate(() => (window as unknown as { __out: { id: string; round: number }[] }).__out);
 
+/** What was playing from the last picture on, for so many seconds: the last note rings on over it. */
+export function afterTheEnd(ears: readonly Ear[], duration: number, seconds: number) {
+  const end = ears.find((e) => e.t > duration - 0.001);
+  return ears
+    .filter((e) => end && e.now >= end.now && e.now < end.now + seconds * 1000)
+    .map((e) => e.sounds.filter((s) => !s.paused).map(({ id, volume }) => ({ id, volume })));
+}
+
 /**
  * Where what was heard and what the list says differ, in words. Only while the story goes steadily: not while
  * it waits or stands. As a sound begins or ends it has a moment to do so. A song that was held up is left
@@ -180,8 +188,10 @@ export function faultsHeard(
   ears.forEach((ear, i) => {
     const lately = ears.slice(Math.max(0, i - 5), i + 1);
     const before = lately[0] as Ear;
-    const went = ear.t - before.t - (ear.now - before.now) / 1000;
-    if (i < 5 || Math.abs(went) > 0.1 || lately.some((e) => e.waiting)) return;
+    const passed = (ear.now - before.now) / 1000;
+    const went = ear.t - before.t - passed;
+    // After the page was held up several looks come at once, and say nothing about how it went before.
+    if (i < 5 || passed < 0.3 || Math.abs(went) > 0.1 || lately.some((e) => e.waiting)) return;
     looked++;
     const at = ear.t - ear.round * roundLength(duration);
     const say = (what: string) => faults.push(`${ear.round}: ${at.toFixed(2)} s: ${what}`);

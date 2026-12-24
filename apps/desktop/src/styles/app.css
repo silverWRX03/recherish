@@ -1043,22 +1043,23 @@ textarea:focus-visible {
   box-shadow: var(--shadow);
   font-size: 15px;
   z-index: 60;
-  /* It is there for six seconds, and then gone (App.tsx): it comes and goes softly. */
-  animation: gentle 6s ease both;
+  animation: gentle-comes 240ms ease both;
 }
-@keyframes gentle {
-  0% {
+/* Somebody is there (App.tsx): six seconds to read it, and then it goes as softly as it came. */
+.gentle--seen {
+  animation:
+    gentle-comes 240ms ease both,
+    gentle-goes 360ms 5.6s ease forwards;
+}
+@keyframes gentle-comes {
+  from {
     opacity: 0;
     transform: translate(-50%, 8px);
   }
-  4%,
-  94% {
-    opacity: 1;
-    transform: translateX(-50%);
-  }
-  100% {
+}
+@keyframes gentle-goes {
+  to {
     opacity: 0;
-    transform: translateX(-50%);
   }
 }
 /* While something is being asked down there, it speaks from the top instead. */
