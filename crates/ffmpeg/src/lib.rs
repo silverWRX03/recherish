@@ -129,11 +129,16 @@ impl Ffmpeg {
         })
     }
 
-    /// Starts FFmpeg on something it is to be fed through `pipe:0`.
-    pub fn press(&self, how: impl IntoIterator<Item = OsString>) -> Result<Pressing, Failed> {
+    /// Starts FFmpeg on something it is to be fed through `pipe:0`. Once it is `stopped`, it ends within a second or
+    /// so, whatever it is doing.
+    pub fn press(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        stopped: impl Fn() -> bool + Send + 'static,
+    ) -> Result<Pressing, Failed> {
         let first = ["-hide_banner", "-v", "error", "-n"];
         let all = first.into_iter().map(OsString::from).chain(how);
-        Pressing::start(&self.folder.join("ffmpeg.exe"), all)
+        Pressing::start(&self.folder.join("ffmpeg.exe"), all, stopped)
     }
 
     /// What a movie says about itself.

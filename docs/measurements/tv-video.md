@@ -266,6 +266,8 @@ movies left blank):
   0.06 seconds of work done in 100 seconds. It is waited for all the same. It is given up on when it has itself worked for
   too long, or stands still for four minutes while the PC has something to spare. Copies of up to 30 seconds of film run
   at normal priority.
+  "Stop" ends it within a second or so whatever it does (2026-12-24). Once ended, it first took up to 20 seconds to go
+  on a full PC, as it still came after everything else; now it goes first, and was gone in 0.7 seconds at most in eight tries.
 - **A movie that lost its pictures within its first second** is taken for a song sent as a movie, so nobody is told that it
   went along as a photo. Anything longer is told of.
 - **Whether Edge mends its lines.** The older way of drawing will go away one day. Step 5 catches it either way.

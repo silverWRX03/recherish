@@ -477,7 +477,9 @@ impl Making<'_> {
             self.work
                 .whole(&self.work.piece(*whole), self.stop, |half| {
                     let begins = pictures.start - self.video.first;
-                    let mut press = self.ffmpeg.press(pressing::piece(begins, half))?;
+                    let stop = self.stop.clone();
+                    let how = pressing::piece(begins, half);
+                    let mut press = self.ffmpeg.press(how, move || stop.asked())?;
                     for number in pictures.clone() {
                         press.feed(&window.next(&said, number)?)?;
                         if sleeps.slept() {

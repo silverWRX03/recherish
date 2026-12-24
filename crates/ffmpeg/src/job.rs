@@ -14,7 +14,9 @@ use windows_sys::Win32::System::JobObjects::{
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
-use windows_sys::Win32::System::Threading::{GetProcessTimes, GetSystemTimes};
+use windows_sys::Win32::System::Threading::{
+    GetProcessTimes, GetSystemTimes, HIGH_PRIORITY_CLASS, SetPriorityClass,
+};
 
 /// A job that ends everything in it when the last hold on it is let go, which is when we end.
 struct Job(usize);
@@ -65,6 +67,15 @@ pub(crate) fn idle() -> Duration {
 fn long(t: FILETIME) -> Duration {
     let all = (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
     Duration::from_nanos(all.saturating_mul(100))
+}
+
+/// Ends it. It has to have a turn for that too: behind everything else on a full PC it took up to 20 seconds to go.
+pub(crate) fn end(child: &mut Child) {
+    // SAFETY: the child is open for as long as it is borrowed. Should Windows refuse, it goes when it can.
+    unsafe {
+        SetPriorityClass(child.as_raw_handle(), HIGH_PRIORITY_CLASS);
+    }
+    let _ = child.kill();
 }
 
 #[cfg(test)]
