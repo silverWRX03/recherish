@@ -1,12 +1,12 @@
 //! Makes the TV video (Phase 4): every moment of the keepsake drawn in a window nobody sees, handed over in
-//! memory the page and the app share, and pressed by FFmpeg with the home movies' sound.
+//! memory the page and the app share, and pressed by FFmpeg with everything that is heard in it.
 //!
 //! What is drawn is made ready first, just as for a keepsake folder (`keepsakes.rs`), so the two show the
 //! same. The page (`src/film/main.tsx`) draws one picture, says so, and waits until it is taken.
 //!
 //! It is made in pieces of a minute (`pieces.rs`), so whatever stops it costs one of them at most. At the end
-//! they are joined, and the sound is made for all of it at once (`pressing.rs`). For about an hour the same
-//! pieces are used over and over, with a rest between two rounds as when a keepsake keeps playing.
+//! they are joined, and the sound is made for all of it at once (`mixing.rs`, `pressing.rs`). For about an hour
+//! the same pieces are used over and over, with a rest between two rounds as when a keepsake keeps playing.
 
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use boxes::{BoxId, safe_name};
+use boxes::{BoxId, safe_name, safely_there};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{Pc, Stop};
 use serde::{Deserialize, Serialize};
@@ -39,9 +39,10 @@ use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
 use crate::film_room;
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
+use crate::mixing::{Mix, Sound};
 use crate::pace::Pace;
 use crate::pieces::{Asked, Plays, Work};
-use crate::pressing::{self, OnFilm, SIZE};
+use crate::pressing::{self, EACH_SECOND, OnFilm, SIZE};
 use crate::resting::{Awake, Patience, Sleeps, awake_time, locked};
 use crate::window::{FILM, mind_filming, open_for_filming};
 
@@ -75,8 +76,27 @@ pub struct Video {
     pictures: u32,
     /// So many more are the rest between two rounds. None when it is told once.
     rest: u32,
+    /// For so many more the last one stands still, until the last note is over. Only when it is told once.
+    #[serde(default)]
+    stands: u32,
     beside: Vec<Beside>,
     movies: Vec<OnFilm>,
+    /// Everything that is heard: the movies, the messages and the songs.
+    sounds: Vec<Sound>,
+}
+
+impl Video {
+    /// So many pictures of the rest the last round goes without: those in which nothing is heard any more. The
+    /// light goes down with the last note.
+    fn quiet(&self) -> u32 {
+        let ends = self.sounds.iter().map(Sound::ends);
+        let ends = ends.fold(0.0, f64::max) * f64::from(EACH_SECOND);
+        // A hair more than a whole picture is no picture.
+        let rings = (ends - 0.01).ceil() - f64::from(self.pictures);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Between the two.
+        let rings = rings.clamp(0.0, f64::from(self.rest)) as u32;
+        self.rest - rings
+    }
 }
 
 /// What the page that draws is told.
@@ -88,6 +108,7 @@ pub struct Job {
     first: u32,
     pictures: u32,
     rest: u32,
+    stands: u32,
     movies: Vec<(String, f64)>,
 }
 
@@ -163,8 +184,9 @@ pub async fn make_video(
     app: AppHandle,
     window: WebviewWindow,
 ) -> Answer<bool> {
-    if plays == Plays::Once {
-        video.rest = 0;
+    match plays {
+        Plays::Once => video.rest = 0,
+        Plays::Hour => video.stands = 0,
     }
     let made = aside(move || {
         let state = app.state::<Saving>();
@@ -188,6 +210,7 @@ pub async fn make_video(
             story,
             video.first..video.pictures,
             video.rest,
+            video.stands,
             place.clone(),
         );
         let making = Making {
@@ -303,12 +326,21 @@ struct Making<'a> {
 impl Making<'_> {
     /// Makes what is still missing of it.
     fn make(&self) -> Answer<()> {
+        // The page hears that it has begun. Looking through what there is already takes its time on a busy PC.
+        let _ = self.tell.send(Told::Done {
+            id: None,
+            done: 0,
+            total: self.video.beside.len(),
+        });
         let mut whole = 0;
         if !self.work.joined().exists() {
             whole = self.there()?;
             self.has_room(whole)?;
         }
         self.make_ready()?;
+        if let Some(movies) = self.work.as_photos() {
+            let _ = self.tell.send(Told::AsPhotos { movies });
+        }
         if self.work.joined().exists() {
             return Ok(());
         }
@@ -358,25 +390,21 @@ impl Making<'_> {
         let all = self.all();
         let next = self.pieces.get(whole).map_or(all.end, |piece| piece.start);
         let round = pressing::length(&all);
-        let rounds = pressing::rounds(round, self.video.rest, film_room::at_most(round));
+        let rounds = pressing::rounds(round, self.video.quiet(), film_room::at_most(round));
         let to_make = all.end - next;
         film_room::check(&self.work.folder, self.place, to_make, round, rounds, &Pc)
     }
 
-    /// Every picture that is drawn: the story's, and those of the rest after it.
+    /// Every picture that is drawn: the story's, and those after it.
     fn all(&self) -> Range<u32> {
-        self.video.first..self.video.pictures + self.video.rest
+        let Video { pictures, rest, .. } = *self.video;
+        self.video.first..pictures + rest + self.video.stands
     }
 
-    /// Makes the photos and movies ready, unless they are. The page hears that it has begun.
+    /// Makes the photos and movies ready, unless they are.
     fn make_ready(&self) -> Answer<()> {
         let (media, total) = (self.work.media(), self.video.beside.len());
         if media.exists() || self.work.joined().exists() {
-            let _ = self.tell.send(Told::Done {
-                id: None,
-                done: total,
-                total,
-            });
             return Ok(());
         }
         self.work.whole(&media, self.stop, |half| {
@@ -397,20 +425,22 @@ impl Making<'_> {
             total,
             done: AtomicUsize::new(0),
         };
-        filling.fill(&self.video.beside)?;
+        let as_photos = filling.fill(&self.video.beside)?;
         for movie in &self.video.movies {
             let (from, to) = (half.join(plain(&movie.movie)?), plain(&movie.file)?);
             let to = half.join(to);
             film_room::check_exact(&self.work.folder, movie.pictures, &Pc)?;
             let how = pressing::exact(movie, &from, &to);
-            self.ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
-            fs::File::options().write(true).open(&to)?.sync_all()?;
+            let lasts = f64::from(movie.pictures) / f64::from(EACH_SECOND);
+            let ffmpeg = self.ffmpeg.waited_for(lasts);
+            ffmpeg.run(how, LAST_WORK, &|| self.stop.asked())?;
+            safely_there(&to, &|| self.stop.asked())?;
         }
         // Stopped, it filled in only as much as there was until then.
         if self.stop.asked() {
             return Err(broken("stopped"));
         }
-        Ok(())
+        Ok(Work::note_as_photos(half, as_photos)?)
     }
 
     /// Makes pieces, one after another, for as long as the window draws. `whole` counts them.
@@ -444,23 +474,18 @@ impl Making<'_> {
     /// Joins the pieces, and puts the sound to them.
     fn join(&self) -> Answer<()> {
         let stopped = || self.stop.asked();
-        let media = self.work.media();
-        let mut sounds = Vec::new();
-        for movie in &self.video.movies {
-            let from = media.join(plain(&movie.movie)?);
-            if self.ffmpeg.record(&from, &stopped)?.sound.is_some() {
-                sounds.push((movie, from));
-            }
-        }
+        let heard = self.work.fresh("heard.pcm")?;
+        self.mix(&heard)
+            .map_err(|why| film_room::or_full(why, &self.work.folder, &Pc))?;
         let count = self.pieces.len();
         let pieces: Vec<_> = (0..count).map(|n| self.work.piece(n)).collect();
         self.work.whole(&self.work.joined(), self.stop, |half| {
             let pictures = if self.video.rest == 0 {
-                let how = pressing::joined(&self.all(), &sounds, &pieces, half);
+                let how = pressing::joined(&pieces, &heard, half);
                 self.ffmpeg.run(how, LAST_WORK, &stopped)?;
                 pressing::length(&self.all())
             } else {
-                self.go_round(&sounds, &pieces, half)?
+                self.go_round(&heard, &pieces, half)?
             };
             let there = self.ffmpeg.pictures(half, &stopped)?;
             if there == pictures {
@@ -473,32 +498,37 @@ impl Making<'_> {
             )))
         })?;
         // It is all in there now, and the copy of it needs the room.
-        Ok(self.work.drop_from(0, count)?)
+        self.work.done_with(&heard);
+        (0..count).for_each(|n| self.work.done_with(&self.work.piece(n)));
+        Ok(())
     }
 
-    /// Joins the pieces to one round, its sound apart, and that as often as it goes into an hour and into one
-    /// file. Gives how many pictures there are then.
-    fn go_round(
-        &self,
-        sounds: &[(&OnFilm, PathBuf)],
-        pieces: &[PathBuf],
-        to: &Path,
-    ) -> Answer<u32> {
+    /// Adds up everything that is heard, from the first picture to the last.
+    fn mix(&self, to: &Path) -> Answer<()> {
+        let media = self.work.media();
+        let mut mix = Mix::new(to, self.all())?;
+        for sound in &self.video.sounds {
+            let from = media.join(plain(&sound.file)?);
+            let track = self.work.fresh("loud.pcm")?;
+            mix.add(self.ffmpeg, sound, &from, &track, &|| self.stop.asked())?;
+        }
+        Ok(())
+    }
+
+    /// Joins the pieces to one round, and that and what is `heard` in it as often as it goes into an hour and
+    /// into one file. Gives how many pictures there are then.
+    fn go_round(&self, heard: &Path, pieces: &[PathBuf], to: &Path) -> Answer<u32> {
         let stopped = || self.stop.asked();
-        let (all, rest) = (self.all(), self.video.rest);
+        let (all, rest) = (self.all(), self.video.quiet());
         let shown = self.work.fresh("round.mp4")?;
-        let heard = self.work.fresh("round.pcm")?;
         let how = pressing::round_shown(pieces, &shown);
-        self.ffmpeg.run(how, LAST_WORK, &stopped)?;
-        let how = pressing::round_heard(&all, sounds, &heard);
         self.ffmpeg.run(how, LAST_WORK, &stopped)?;
         let round = pressing::length(&all);
         let bytes = fs::metadata(&shown)?.len() + pressing::sound_of(round);
         let rounds = pressing::rounds(round, rest, bytes);
-        let how = pressing::over_and_over(&shown, &heard, round, rest, rounds, to);
+        let how = pressing::over_and_over(&shown, heard, round, rest, rounds, to);
         self.ffmpeg.run(how, HOUR_WORK, &stopped)?;
-        fs::remove_file(shown)?;
-        fs::remove_file(heard)?;
+        self.work.done_with(&shown);
         Ok(round * rounds - rest)
     }
 
@@ -538,6 +568,7 @@ impl<'a> Drawing<'a> {
                 first,
                 pictures: video.pictures,
                 rest: video.rest,
+                stands: video.stands,
                 movies: movies.collect(),
             },
             media: making.work.media(),
@@ -814,4 +845,35 @@ pub fn film_trouble(
         let _ = say.send(Said::Trouble(what));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_round_ends_when_the_last_note_is_over() {
+        let quiet = |sounds: &str| {
+            let video = format!(
+                r#"{{ "keepsake": null, "pictures": 300, "rest": 210, "beside": [], "movies": [],
+                    "sounds": [{sounds}] }}"#
+            );
+            let video: Video = serde_json::from_str(&video).unwrap();
+            video.quiet()
+        };
+        let until = |sec: f64| {
+            format!(
+                r#"{{ "file": "a.m4a", "from": 0, "start": 2, "lasts": {}, "loud": [[2, 1]] }}"#,
+                sec - 2.0
+            )
+        };
+        // Without music, or with a song that is over before the story is, it goes without any rest.
+        assert_eq!(quiet(""), 210);
+        assert_eq!(quiet(&until(9.5)), 210);
+        assert_eq!(quiet(&until(10.0)), 210);
+        // Two seconds more are sixty pictures, whichever sound it is that ends last.
+        assert_eq!(quiet(&until(12.0)), 150);
+        assert_eq!(quiet(&format!("{}, {}", until(12.0), until(4.0))), 150);
+        assert_eq!(quiet(&until(60.0)), 0);
+    }
 }

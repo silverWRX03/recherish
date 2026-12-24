@@ -1,34 +1,56 @@
-import { compile, type LineTrack, layLine, STAGE, type Timeline } from '@recherish/engine';
+import {
+  compile,
+  type LineTrack,
+  layLine,
+  type SongSheet,
+  STAGE,
+  type Timeline,
+} from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import type { WorldSpec } from '@recherish/table';
 import {
   favoritesOf,
+  groundOf,
   type Keepsake,
   type Letters,
   type LinePlan,
   layoutKeepsake,
   type Theme,
 } from '@recherish/themes';
+import { inTime } from './inTime.ts';
 
 export interface Played {
   keepsake: Keepsake;
   timeline: Timeline;
 }
 
-/** The box laid out in its theme's world, and the timeline that plays it. Pure: same in, same out. */
-export function prepare(project: Project, theme: Theme, letters?: Letters): Played {
+/**
+ * The box laid out in its theme's world, and the timeline that plays it, to these songs. Pure: same in, same
+ * out.
+ */
+export function prepare(
+  project: Project,
+  theme: Theme,
+  letters?: Letters,
+  songs?: readonly SongSheet[],
+): Played {
   const favoriteFor = favoritesOf(project);
-  return play(
-    layoutKeepsake(project, theme, {
-      ...(letters ? { letters } : {}),
-      ...(favoriteFor ? { favoriteFor } : {}),
-    }),
-  );
+  const keepsake = layoutKeepsake(project, theme, {
+    ...(letters ? { letters } : {}),
+    ...(favoriteFor ? { favoriteFor } : {}),
+    ground: groundOf(theme),
+  });
+  return play(songs?.length ? { ...keepsake, songs } : keepsake);
 }
 
 /** The timeline of a keepsake already laid out: in the app, or read back from a keepsake folder. */
 export function play(keepsake: Keepsake): Played {
-  if (keepsake.line) return { keepsake, timeline: compileLine(keepsake, keepsake.line) };
+  if (keepsake.line) {
+    const timeline = compileLine(keepsake, keepsake.line);
+    if (keepsake.theme.motion.ending !== 'dusk') return { keepsake, timeline };
+    const lands = inTime(keepsake, keepsake.line, timeline);
+    return { keepsake: { ...keepsake, line: { ...keepsake.line, lands } }, timeline };
+  }
   const timeline = compile(keepsake.project, STAGE, {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
@@ -36,6 +58,7 @@ export function play(keepsake: Keepsake): Played {
     ...(keepsake.growing ? { growing: keepsake.growing } : {}),
     // In soft light the light goes down over the ending, whichever ending the story has.
     lightAtEveryEnding: keepsake.theme.world.light === 'soft',
+    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
   });
   return { keepsake, timeline };
 }
@@ -57,6 +80,11 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     rests: new Map(plan.rests),
     follow: plan.follow,
     ...(plan.alone === undefined ? {} : { alone: plan.alone }),
+    ...(ending === 'dusk' ? { bridges: true } : {}),
+    // From the open map to where the line begins: with a long name that is far to the left.
+    ...(plan.sheet?.folded
+      ? { keeps: plan.rests.find(([, s]) => s > plan.home + 1)?.[1] ?? 0 }
+      : {}),
   };
   // From photo to photo inside a part; where the line has to be drawn the camera still flies.
   const photos = keepsake.project.camera.stops.filter((s) => s.target.kind === 'node');
@@ -71,6 +99,7 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     ...(plan.alone !== undefined && ending === 'lights-down'
       ? { rises: new Map([[plan.endStop, 1.9]]) }
       : {}),
+    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
     ...(between === 'cut' && beat ? { cuts: new Set(photos.map((s) => s.id)), beat } : {}),
   });
 }
@@ -78,7 +107,8 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
 /** The table's drawing of a theme's world. */
 export function worldOf(theme: Theme): WorldSpec {
   return {
-    surface: theme.world.surface,
+    // A look with a ground of its own is drawn there (`LineShow`); the table has only wood and paper.
+    surface: theme.world.surface === 'wood' ? 'wood' : 'paper',
     maxTiltDeg: theme.world.lean,
     confetti: theme.world.confetti,
     grain: theme.world.grain,

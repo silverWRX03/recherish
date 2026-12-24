@@ -14,7 +14,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
-use windows_sys::Win32::System::Threading::GetProcessTimes;
+use windows_sys::Win32::System::Threading::{GetProcessTimes, GetSystemTimes};
 
 /// A job that ends everything in it when the last hold on it is let go, which is when we end.
 struct Job(usize);
@@ -48,9 +48,29 @@ pub(crate) fn worked(child: &Child) -> Duration {
     unsafe {
         GetProcessTimes(child.as_raw_handle(), begun, ended, for_windows, itself);
     }
-    // Windows counts tenths of a microsecond.
-    let long = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
-    Duration::from_nanos((long(times[2]) + long(times[3])).saturating_mul(100))
+    long(times[2]).saturating_add(long(times[3]))
+}
+
+/// How long the PC's cores have had nothing to do since it was started, all of them together.
+pub(crate) fn idle() -> Duration {
+    let mut idle = FILETIME::default();
+    // SAFETY: it is there to be filled in, and the others needn't be. Should Windows refuse, it stays zero.
+    unsafe {
+        GetSystemTimes(&raw mut idle, std::ptr::null_mut(), std::ptr::null_mut());
+    }
+    long(idle)
+}
+
+/// Windows counts tenths of a microsecond.
+fn long(t: FILETIME) -> Duration {
+    let all = (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    Duration::from_nanos(all.saturating_mul(100))
+}
+
+#[cfg(test)]
+pub(crate) fn priority(child: &Child) -> u32 {
+    // SAFETY: the child is open for as long as it is borrowed.
+    unsafe { windows_sys::Win32::System::Threading::GetPriorityClass(child.as_raw_handle()) }
 }
 
 pub(crate) fn end_with_us(child: &Child) {

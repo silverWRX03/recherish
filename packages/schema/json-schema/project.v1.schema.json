@@ -355,6 +355,11 @@
               },
               "even": {
                 "type": "boolean"
+              },
+              "until": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
               }
             },
             "additionalProperties": false

@@ -2,7 +2,9 @@
 import type { Rng } from '@recherish/engine';
 import type { Node, Occasion, Project } from '@recherish/schema';
 import {
+  anotherScene,
   changeLid,
+  chooseScene,
   isLeftOut,
   leaveOut,
   moveAbout,
@@ -16,6 +18,7 @@ import {
   readAgain,
   renamePart,
   showLonger,
+  soundOff,
   takeOut,
   toItsPlace,
   turnPrint,
@@ -28,6 +31,7 @@ type Print = Exclude<Node, { kind: 'note' }>;
 const READING = { today: TODAY, dayFirst: false };
 
 const prints = (p: Project) => p.nodes.filter((n): n is Print => n.kind !== 'note' && !under(n));
+const movies = (p: Project) => prints(p).filter((n) => n.kind === 'video');
 const any = <T>(r: Rng, all: readonly T[]): T | undefined => all[r.int(0, all.length - 1)];
 
 type Move = (p: Project, r: Rng) => Project;
@@ -72,6 +76,16 @@ const MOVES: Record<string, Move> = {
   'puts one back': (p, r) => putBack(p, any(r, prints(p).filter(isLeftOut))?.id ?? ''),
   'turns one': (p, r) => turnPrint(p, any(r, prints(p))?.id ?? ''),
   'shows one longer': (p, r) => showLonger(p, any(r, prints(p))?.id ?? ''),
+  'chooses a scene': (p, r) => {
+    const startSec = r.range(-5, 60);
+    return chooseScene(p, any(r, movies(p))?.id ?? '', {
+      startSec,
+      endSec: startSec + r.next() * 40,
+    });
+  },
+  'lays another scene beside it': (p, r) =>
+    anotherScene(p, any(r, movies(p))?.id ?? '')?.project ?? p,
+  'turns its sound off': (p, r) => soundOff(p, any(r, movies(p))?.id ?? ''),
   'gives a part a name': (p, r) =>
     renamePart(p, any(r, p.chapters)?.id ?? '', `The ${r.int(1, 9999)} house`),
   'gives a part a favorite': (p, r) => {
@@ -149,6 +163,8 @@ export function lostFrom(was: Project, now: Project): string[] {
       out.push(`${n.id} is gone`);
       continue;
     }
+    const scene = (q: Print) => JSON.stringify(q.kind === 'video' && [q.videoPart, q.silent]);
+    if (scene(n) !== scene(m)) out.push(`${n.id} has lost its scene`);
     if (n.picked !== m.picked) out.push(`${n.id} was to be shown longer`);
     if (n.quarterTurns !== m.quarterTurns) out.push(`${n.id} was turned`);
     if (JSON.stringify(n.back) !== JSON.stringify(m.back)) out.push(`${n.id} had words on it`);

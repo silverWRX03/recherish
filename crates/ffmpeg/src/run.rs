@@ -8,17 +8,30 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+use windows_sys::Win32::System::Threading::{
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, NORMAL_PRIORITY_CLASS,
+};
 
 use crate::job;
 
 /// How often it is asked whether it is done, and whoever wants it whether they still do.
 const LOOK_AGAIN: Duration = Duration::from_millis(15);
-/// How much longer it gets, at most, while everything else on the PC comes first.
-const FOR_THE_OTHERS: Duration = Duration::from_secs(4 * 60);
+/// After standing still for so long it hangs.
+const HANGS: Duration = Duration::from_secs(4 * 60);
+/// It gets on if it has worked for as much as this. One that hangs still looks at the clock now and then.
+const A_LITTLE: Duration = Duration::from_millis(100);
 const A_MOMENT: Duration = Duration::from_secs(1);
 /// As much of its complaints as is worth keeping.
 const COMPLAINTS: usize = 4096;
+
+/// Whose turn it is when the PC has more to do than it can.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Turn {
+    /// Its own, like any other program's: a short look at a file, and somebody is waiting for it.
+    Now,
+    /// Everybody else's first: all that takes long.
+    After,
+}
 
 /// Why nothing came of it.
 #[derive(Debug)]
@@ -37,38 +50,68 @@ pub enum Failed {
 pub(crate) fn run(
     program: &Path,
     how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
     patience: Duration,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, Failed> {
-    let mut child = Command::new(program)
+    let mut all = Vec::new();
+    run_and_take(program, how, turn, patience, stopped, &mut |bit| {
+        all.extend_from_slice(bit);
+    })?;
+    Ok(all)
+}
+
+/// The same, but what it writes is taken bit by bit as it comes, and nothing of it is kept.
+pub(crate) fn run_and_take(
+    program: &Path,
+    how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
+    patience: Duration,
+    stopped: &dyn Fn() -> bool,
+    take: &mut (dyn FnMut(&[u8]) + Send),
+) -> Result<(), Failed> {
+    let mut child = start(program, how, turn)?;
+
+    // Both are read as they come: a full pipe would hold it up for ever.
+    let (out, err) = (child.stdout.take(), child.stderr.take());
+    let (ended, complaints) = thread::scope(|s| {
+        s.spawn(|| take_all(out, take));
+        let complaints = s.spawn(|| last_of(err));
+        let ended = wait(&mut child, patience, stopped);
+        if ended.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        (ended, complaints.join().unwrap_or_default())
+    });
+    if ended? {
+        Ok(())
+    } else {
+        Err(Failed::Refused(complaints.trim().to_owned()))
+    }
+}
+
+fn start(
+    program: &Path,
+    how: impl IntoIterator<Item = OsString>,
+    turn: Turn,
+) -> Result<Child, Failed> {
+    let priority = match turn {
+        Turn::Now => NORMAL_PRIORITY_CLASS,
+        Turn::After => BELOW_NORMAL_PRIORITY_CLASS,
+    };
+    let child = Command::new(program)
         .args(how)
         // This would have it write a report into whatever folder it is in.
         .env_remove("FFREPORT")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+        .creation_flags(CREATE_NO_WINDOW | priority)
         .spawn()
         .map_err(Failed::NotStarted)?;
     job::end_with_us(&child);
-
-    // Both are read as they come: a full pipe would hold it up for ever.
-    let (out, err) = (child.stdout.take(), child.stderr.take());
-    let written = thread::spawn(move || read_all(out));
-    let complaints = thread::spawn(move || last_of(err));
-
-    let ended = wait(&mut child, patience, stopped);
-    if ended.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    let written = written.join().unwrap_or_default();
-    let complaints = complaints.join().unwrap_or_default();
-    if ended? {
-        Ok(written)
-    } else {
-        Err(Failed::Refused(complaints.trim().to_owned()))
-    }
+    Ok(child)
 }
 
 /// FFmpeg at work on something that is handed to it bit by bit. Let go of before it is finished, it ends.
@@ -141,42 +184,80 @@ impl Drop for Pressing {
     }
 }
 
-/// It is given up on when it has been hard at work for longer than `patience`. When everything else on the
-/// PC comes first, it only gets a little done in that time, and that is no fault of the movie's: then it
-/// gets five times as long, but never more than a few minutes on top.
-fn too_long(waited: Duration, patience: Duration, worked: impl FnOnce() -> Duration) -> bool {
-    let more = (patience * 4).min(FOR_THE_OTHERS);
-    waited > patience + more || (waited > patience && worked() > patience)
+/// Whether it still gets on. It is given up on when it has been hard at work for longer than it may, or hangs. When
+/// everything else on the PC comes first it may get next to nothing done for a very long time, and that is no fault
+/// of the movie's: then it is waited for, until it is done or nobody wants it any more.
+#[derive(Default)]
+struct Course {
+    waited: Duration,
+    worked: Duration,
+    /// How much it had worked when it was last seen to get on.
+    got_on: Duration,
+    /// How long it has stood still since, not counting when it couldn't have had a turn.
+    stood: Duration,
+    /// When the PC was last looked at, and for how long its cores had had nothing to do by then.
+    looked: Duration,
+    idle: Duration,
+}
+
+impl Course {
+    /// `passed` since the last look, it has `worked` for so long, and the PC's cores have been `idle` for so long.
+    fn goes_on(&mut self, passed: Duration, worked: Duration, idle: Duration) {
+        self.waited += passed;
+        self.worked = worked;
+        if worked >= self.got_on + A_LITTLE {
+            self.got_on = worked;
+            self.stood = Duration::ZERO;
+        }
+        let since = self.waited - self.looked;
+        if since >= A_MOMENT {
+            // With half a core to spare it was held up by nobody.
+            if idle.saturating_sub(self.idle) >= since / 2 {
+                self.stood += since;
+            }
+            (self.looked, self.idle) = (self.waited, idle);
+        }
+    }
+
+    fn is_hopeless(&self, patience: Duration) -> bool {
+        self.stood >= HANGS.min(patience * 4) || (self.waited > patience && self.worked > patience)
+    }
 }
 
 /// Whether it says it went well.
 fn wait(child: &mut Child, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
-    let mut waited = Duration::ZERO;
+    let mut course = Course {
+        idle: job::idle(),
+        ..Course::default()
+    };
     let mut looked = Instant::now();
     loop {
         if stopped() {
             return Err(Failed::Stopped);
         }
         // A PC that slept in between didn't work on it: no look counts for more than a moment.
-        waited += looked.elapsed().min(A_MOMENT);
+        course.goes_on(
+            looked.elapsed().min(A_MOMENT),
+            job::worked(child),
+            job::idle(),
+        );
         looked = Instant::now();
         match child.try_wait() {
             Ok(Some(status)) => return Ok(status.success()),
-            Ok(None) if too_long(waited, patience, || job::worked(child)) => {
-                return Err(Failed::TooLong);
-            }
+            Ok(None) if course.is_hopeless(patience) => return Err(Failed::TooLong),
             Ok(None) => thread::sleep(LOOK_AGAIN),
             Err(e) => return Err(Failed::NotStarted(e)),
         }
     }
 }
 
-fn read_all(from: Option<impl Read>) -> Vec<u8> {
-    let mut all = Vec::new();
+fn take_all(from: Option<impl Read>, take: &mut dyn FnMut(&[u8])) {
     if let Some(mut from) = from {
-        let _ = from.read_to_end(&mut all);
+        let mut piece = vec![0; 1 << 16];
+        while let Ok(n @ 1..) = from.read(&mut piece) {
+            take(&piece[..n]);
+        }
     }
-    all
 }
 
 /// The end of what it complained about. A badly damaged movie can make it complain for megabytes.
@@ -196,18 +277,57 @@ fn last_of(from: Option<impl Read>) -> String {
 mod tests {
     use super::*;
 
+    /// After how many seconds it is given up on that works for so much of each, on a PC with so much of a core to
+    /// spare. None: not within three hours.
+    fn given_up_after(patience: u64, works: f64, idle: f64) -> Option<u32> {
+        let mut course = Course::default();
+        // Four looks in each.
+        let look = Duration::from_millis(250);
+        (1..=4 * 3 * 3600).find_map(|n| {
+            course.goes_on(look, (look * n).mul_f64(works), (look * n).mul_f64(idle));
+            let hopeless = course.is_hopeless(Duration::from_secs(patience));
+            hopeless.then_some(n / 4)
+        })
+    }
+
     #[test]
     fn it_is_given_up_on_for_its_own_slowness_and_not_for_the_pcs() {
-        let gives_up = |waited, worked| {
-            let long = Duration::from_secs;
-            too_long(long(waited), long(60), || long(worked))
-        };
         // Eight cores together do more in a minute than a minute's work.
-        assert!(!gives_up(59, 400));
-        assert!(gives_up(61, 61));
-        assert!(!gives_up(61, 5));
-        assert!(!gives_up(299, 60));
-        // Something that hangs isn't waited for.
-        assert!(gives_up(301, 0));
+        assert_eq!(given_up_after(60, 8.0, 0.0), Some(60));
+        assert_eq!(given_up_after(60, 0.5, 6.0), Some(120));
+        // Measured on a PC with ten other programs hard at work: it had a turn of a few thousandths of a second now
+        // and then, 60 of them in 100 seconds.
+        assert_eq!(given_up_after(60, 0.0006, 0.0), None);
+        assert_eq!(given_up_after(60, 0.0, 0.0), None);
+        // One that hangs works for as little, but had all the turns it could want.
+        assert_eq!(given_up_after(60, 0.0001, 7.0), Some(240));
+        assert_eq!(given_up_after(600, 0.0, 7.0), Some(240));
+        // Slow, as from a drive that is, but it gets on.
+        assert_eq!(given_up_after(60, 0.005, 7.0), None);
+    }
+
+    #[test]
+    fn only_long_work_lets_everybody_else_go_first() {
+        // Any program will do: this one says what tests it has, and ends.
+        let ourselves = std::env::current_exe().unwrap();
+        let priority = |turn| {
+            let mut child = start(&ourselves, ["--list".into()], turn).unwrap();
+            let is = job::priority(&child);
+            let _ = child.kill();
+            let _ = child.wait();
+            is
+        };
+        assert_eq!(priority(Turn::Now), NORMAL_PRIORITY_CLASS);
+        assert_eq!(priority(Turn::After), BELOW_NORMAL_PRIORITY_CLASS);
+    }
+
+    #[test]
+    fn a_short_copy_somebody_waits_for_has_its_turn() {
+        let ours = crate::Ffmpeg {
+            folder: std::path::PathBuf::new(),
+            turn: Turn::After,
+        };
+        assert!(matches!(ours.waited_for(9.0).turn, Turn::Now));
+        assert!(matches!(ours.waited_for(90.0).turn, Turn::After));
     }
 }

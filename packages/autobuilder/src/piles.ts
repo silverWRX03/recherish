@@ -1,8 +1,35 @@
 /** What the builder and a person's own changes both need to know about the piles on the table. */
 import { PRINT_LONG_EDGE, type Rng } from '@recherish/engine';
-import type { Asset, Node, Transform } from '@recherish/schema';
+import type { Asset, Node, Project, Transform } from '@recherish/schema';
 
 export const nodeId = (asset: Asset) => `n-${asset.id}`;
+
+/** A print, by its name on the table, and the photo or movie on it. */
+export interface Print {
+  id: string;
+  asset: Asset;
+}
+
+/**
+ * The prints of these photos and movies. Each has one, `nodeId`. A movie can have more, each with a scene of
+ * its own ("Another scene", `scenes.ts`): they stay together, as they lie, and are never counted as photos.
+ */
+export function printsOf(project: Project, assets: readonly Asset[]): Print[] {
+  const movies = new Map<string, string[]>();
+  for (const n of project.nodes) {
+    if (n.kind === 'video') movies.set(n.assetId, [...(movies.get(n.assetId) ?? []), n.id]);
+  }
+  return assets.flatMap((asset) => {
+    const own = nodeId(asset);
+    const scenes = movies.get(asset.id) ?? [];
+    return (scenes.includes(own) ? scenes : [own, ...scenes]).map((id) => ({ id, asset }));
+  });
+}
+
+/** The photos and movies on these prints, each once. */
+export const assetsOn = (prints: readonly Print[]): Asset[] => [
+  ...new Set(prints.map((p) => p.asset)),
+];
 
 /** Room for one print in a chapter's pile. */
 export const CELL_W = PRINT_LONG_EDGE * 1.02;
@@ -89,15 +116,16 @@ const spreadAt = (x: number, y: number, r: Rng): Transform => ({
  * from the others; then all the rest. In the order they lie, which is the order they are sorted in.
  */
 export function spread(
-  waiting: readonly Asset[],
+  waiting: readonly Print[],
   r: Rng,
-): { asset: Asset; transform: Transform }[] {
-  const came = new Map<number, Asset[]>();
-  for (const a of waiting) {
-    if (a.bundle !== undefined) came.set(a.bundle, [...(came.get(a.bundle) ?? []), a]);
+): { print: Print; transform: Transform }[] {
+  const came = new Map<number, Print[]>();
+  for (const p of waiting) {
+    const { bundle } = p.asset;
+    if (bundle !== undefined) came.set(bundle, [...(came.get(bundle) ?? []), p]);
   }
   // One by itself came with nobody.
-  const bundles = [...came.values()].filter((b) => b.length > 1);
+  const bundles = [...came.values()].filter((b) => assetsOn(b).length > 1);
   const together = new Set(bundles.flat());
   const rest = waiting.filter((a) => !together.has(a));
 
@@ -108,23 +136,23 @@ export function spread(
     const off = Math.abs(Math.log((wide + ASIDE_INSET) / high / PILE_ASPECT));
     if (off < shape.off - 1e-9) Object.assign(shape, { cols, off });
   }
-  return rowsOf(bundles, rest, shape.cols).at.map(({ asset, x, y }) => ({
-    asset,
+  return rowsOf(bundles, rest, shape.cols).at.map(({ print, x, y }) => ({
+    print,
     transform: spreadAt(x, y, r),
   }));
 }
 
 /** Bundles side by side in rows no wider than this many prints, and the rest in full rows under them. */
-function rowsOf(bundles: readonly Asset[][], rest: readonly Asset[], cols: number) {
-  const at: { asset: Asset; x: number; y: number }[] = [];
+function rowsOf(bundles: readonly Print[][], rest: readonly Print[], cols: number) {
+  const at: { print: Print; x: number; y: number }[] = [];
   let [left, top, tall, wide] = [0, 0, 0, 0];
-  const lay = (block: readonly Asset[], across: number) => {
+  const lay = (block: readonly Print[], across: number) => {
     if (left > 0 && left + across * SPREAD_W > cols * SPREAD_W + BUNDLE_GAP_X) {
       [left, top, tall] = [0, top + tall + BUNDLE_GAP_Y, 0];
     }
-    block.forEach((asset, k) => {
+    block.forEach((print, k) => {
       const y = top + Math.floor(k / across) * SPREAD_H;
-      at.push({ asset, x: left + (k % across) * SPREAD_W, y });
+      at.push({ print, x: left + (k % across) * SPREAD_W, y });
     });
     left += across * SPREAD_W;
     wide = Math.max(wide, left);

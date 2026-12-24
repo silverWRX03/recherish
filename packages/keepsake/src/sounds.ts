@@ -1,0 +1,421 @@
+/**
+ * The messages and the songs of a story, played as its list says (`packages/engine/src/sound.ts`). Each is
+ * a plain `<audio>` element with a volume of its own, because that is all a page opened from the disk can
+ * have (`docs/measurements/keepsake-sound.md`). The movies' own sound stays with their pictures.
+ *
+ * The story's clock leads and sound follows. A song is never hurried: if it has drifted, it is put right
+ * where it is quiet anyway. A message is never cut short: the story waits for its last word.
+ */
+import { type Heard, loudnessOf } from '@recherish/engine';
+
+/** Where a sound's file is: undefined while it is on its way, or null when it can't be had. */
+export type SoundFor = (source: string) => string | null | undefined;
+
+/** Where the story is, for whatever is heard in it. */
+export interface Moment {
+  /** Which time through the story, from 0. */
+  round: number;
+  /** Seconds into that round. It runs on past the end of the story, where the last note dies away. */
+  at: number;
+  /** The clock goes, waits for something that isn't ready yet, or stands still. */
+  clock: 'goes' | 'waits' | 'stands';
+  /** The story was told once and is over. `goes` then lets the last note ring on over its last picture. */
+  over?: boolean;
+}
+
+/** A file is fetched this long before it is heard, in seconds. */
+const AHEAD_SEC = 10;
+/** How long a sound takes to go quiet: when somebody stops it, when the story waits, and for a voice. */
+const FADE = { stop: 0.25, wait: 0.4, voice: 0.08 } as const;
+/** How long the story waits for one that isn't ready. Music is worth less of a wait than a voice. */
+const PATIENCE = { message: 10, song: 1.5 } as const;
+/** Less than this out of place, a sound is left alone, in seconds. */
+const NEAR = 0.06;
+/** So far out of place, a song is put right wherever it is: something has held it up. */
+const FAR = 0.5;
+/** But not again within this many seconds: on a PC that can't keep up it would come and go all the time. */
+const LEFT_ALONE_SEC = 10;
+/** A song that begins this late is still let be, as its first note matters more. */
+const LATE = 0.25;
+/** So often its place is looked for before a song is heard. */
+const TRIES = 3;
+/** As loud as this against its fullest, a song is quiet enough to be put right unheard. */
+const QUIET = 0.3;
+
+interface Speaker {
+  heard: Heard;
+  round: number;
+  el: HTMLAudioElement;
+  src: string;
+  /** Its own share of its loudness, 0..1: how it fades in and out when the story is stopped. */
+  share: number;
+  /** Its turn has come, and it was asked to play. */
+  begun: boolean;
+  /** It has played to its end. */
+  done: boolean;
+  /** It is on its way and in its place. Until then a song is silent, and nothing is lost by putting it right. */
+  there: boolean;
+  /** Where it was last asked to play from, how often since it was silent, and how much later than asked it came. */
+  from: number;
+  tries: number;
+  lag: number;
+  /** Where it was when it was put right although it could be heard. */
+  righted: number;
+  /** The story has leapt, so this one belongs somewhere else in its file. */
+  astray: boolean;
+  /** On its way to its place: going quiet first, then finding it. */
+  moving: 'no' | 'down' | 'finding';
+  /** It was put right in this quiet stretch already. */
+  tried: boolean;
+  /** The browser lets nothing be heard until somebody presses something. */
+  refused: boolean;
+  broken: boolean;
+}
+
+const isVoice = (h: Heard) => h.kind === 'message';
+/** A message that was begun and hasn't come to its end, nor been stopped by anything but the story. */
+const unfinished = (s: Speaker) =>
+  isVoice(s.heard) && s.begun && !s.done && !s.refused && !s.broken;
+/**
+ * Asked to play, and not on its way yet: that takes a fiftieth of a second in Edge, and at times most of one in
+ * Firefox.
+ */
+const setsOff = (s: Speaker) =>
+  s.begun && !s.done && !s.refused && !s.broken && s.el.currentTime <= s.heard.from + 0.01;
+const fullest = (h: Heard) => Math.max(...h.loud.map(([, loud]) => loud));
+const toward = (from: number, to: number, by: number) =>
+  from < to ? Math.min(to, from + by) : Math.max(to, from - by);
+
+export class Sounds {
+  /** What is heard. The movies in it are left to their pictures. */
+  list: readonly Heard[] = [];
+  /** From one opening to the next, in seconds, or Infinity when the story is told once. */
+  whole = Number.POSITIVE_INFINITY;
+  soundFor: SoundFor = () => null;
+  onFail: ((source: string) => void) | undefined;
+
+  private readonly speakers = new Map<string, Speaker>();
+  private readonly host: Pick<HTMLElement, 'append'>;
+  private readonly make: () => HTMLAudioElement;
+  private last: { now: number; place: number; clock: Moment['clock'] } | undefined;
+  /** How long the last note has rung on over the last picture. */
+  private rung = -1;
+  /** Those the story has waited for long enough. */
+  private readonly passed = new Set<string>();
+
+  constructor(host: Pick<HTMLElement, 'append'>, make = () => document.createElement('audio')) {
+    this.host = host;
+    this.make = make;
+  }
+
+  /**
+   * Brings every sound to this moment; `now` is a clock that only runs forward, in milliseconds. Says
+   * whether anything is still to be done, also if the story stands still.
+   */
+  step(now: number, moment: Moment): boolean {
+    const gap = this.last ? Math.max(0, now - this.last.now) / 1000 : 0;
+    const place = this.placeOf(moment);
+    const went = this.last ? place - this.last.place : 0;
+    const leapt = went < -0.05 || went > gap + 0.5;
+    const m = this.ringing(moment, gap, leapt);
+    this.last = { now, place, clock: m.clock };
+
+    for (const h of this.list) {
+      if (h.kind === 'movie') continue;
+      this.ready(h, m.round, m);
+      if (Number.isFinite(this.whole)) this.ready(h, m.round + 1, m);
+    }
+    let busy = false;
+    for (const [key, s] of this.speakers) {
+      this.follow(s, m, gap, leapt);
+      const at = this.timeFor(s, m);
+      const near =
+        at >= s.heard.start - AHEAD_SEC &&
+        (at < s.heard.end || (unfinished(s) && at < s.heard.end + PATIENCE.message));
+      if (!near && s.el.paused) {
+        this.letGo(s);
+        this.speakers.delete(key);
+      }
+      busy ||= !s.el.paused;
+    }
+    return busy || m.clock !== 'stands';
+  }
+
+  /**
+   * The first moment from `from` to `to`, in this round, that has to be waited at: a sound is to begin that
+   * isn't there yet, or somebody is still speaking. Null when the story can go on.
+   */
+  holdAt(from: number, to: number, waited: number, round: number): number | null {
+    let hold: number | null = null;
+    const wait = (at: number, key: string, patience: number) => {
+      if (this.passed.has(key)) return;
+      if (waited >= patience) this.passed.add(key);
+      else if (hold === null || at < hold) hold = at;
+    };
+    for (const h of this.list) {
+      if (h.kind === 'movie') continue;
+      const key = keyOf(h, round);
+      const s = this.speakers.get(key);
+      const begins = Math.max(h.start, from);
+      if (!s?.begun && begins <= to && begins < h.end && (isVoice(h) || begins < h.start + 0.3)) {
+        if (this.isLate(h, s)) wait(begins, key, PATIENCE[isVoice(h) ? 'message' : 'song']);
+      }
+      // Its first word and the story together, and the first song and the opening. Only there: the picture
+      // is as good as still, so nobody sees it wait.
+      if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || h.start < 0.05))
+        wait(begins, `${key} sets off`, PATIENCE.song);
+      // The last word: a voice that was held up isn't cut off for it.
+      if (s && unfinished(s) && !s.el.paused && h.end <= to && from <= h.end + 0.001) {
+        const left = s.el.duration - s.el.currentTime;
+        if (left > 0.25) wait(Math.max(h.end, from), `${key} end`, PATIENCE.message);
+      }
+    }
+    return hold;
+  }
+
+  /** Nobody sees the page: everything stops at once, as nothing could turn it down any more. */
+  hush() {
+    for (const s of this.speakers.values()) {
+      s.el.pause();
+      s.share = 0;
+      s.moving = 'no';
+    }
+  }
+
+  /** Somebody pressed something: what the browser held back may be heard now. */
+  pressed() {
+    for (const s of this.speakers.values()) {
+      if (!s.refused) continue;
+      s.refused = false;
+      if (s.begun && !s.done && this.last?.clock === 'goes') this.play(s);
+    }
+  }
+
+  /** Lets go of everything. */
+  close() {
+    for (const s of this.speakers.values()) this.letGo(s);
+    this.speakers.clear();
+    this.passed.clear();
+    this.last = undefined;
+    this.rung = -1;
+  }
+
+  private placeOf({ round, at }: Moment): number {
+    return round > 0 ? round * this.whole + at : at;
+  }
+
+  /** Told once, the story's clock stops with the last picture, and the last note rings on over it. */
+  private ringing(m: Moment, gap: number, leapt: boolean): Moment {
+    if (!m.over) {
+      this.rung = -1;
+      return m;
+    }
+    if (this.rung < 0 && this.last && this.last.clock === 'goes' && !leapt) this.rung = 0;
+    if (this.rung < 0) return { ...m, clock: 'stands' };
+    if (m.clock === 'goes') this.rung += gap;
+    const end = Math.max(0, ...this.list.map((h) => h.end));
+    const at = m.at + this.rung;
+    return { ...m, at, clock: m.clock === 'goes' && at < end ? 'goes' : 'stands' };
+  }
+
+  /** The time in the round a sound belongs to. */
+  private timeFor(s: { round: number }, m: Moment): number {
+    return s.round === m.round ? m.at : m.at - (s.round - m.round) * this.whole;
+  }
+
+  private isLate(h: Heard, s: Speaker | undefined): boolean {
+    const src = this.soundFor(h.source);
+    if (src === null) return false;
+    // On its way, or another copy of one that didn't play.
+    if (!src || !s || s.src !== src) return true;
+    return !s.broken && (s.el.seeking || s.el.readyState < 3);
+  }
+
+  /** Fetches a sound that is heard soon. */
+  private ready(h: Heard, round: number, m: Moment) {
+    const at = this.timeFor({ round }, m);
+    if (at < h.start - AHEAD_SEC || at >= h.end) return;
+    const src = this.soundFor(h.source);
+    if (!src) return;
+    const key = keyOf(h, round);
+    const was = this.speakers.get(key);
+    if (was) {
+      was.heard = h;
+      if (was.src === src) return;
+      // It didn't play, and here is another copy.
+      this.letGo(was);
+    }
+    const el = this.make();
+    const s: Speaker = {
+      heard: h,
+      round,
+      el,
+      src,
+      share: 0,
+      begun: false,
+      done: false,
+      there: false,
+      from: h.from,
+      tries: 0,
+      lag: 0,
+      righted: Number.NEGATIVE_INFINITY,
+      astray: at > h.start + 0.3 && !this.passed.has(key),
+      moving: 'no',
+      tried: false,
+      refused: false,
+      broken: false,
+    };
+    el.preload = 'auto';
+    el.volume = 0;
+    el.dataset.sound = h.id;
+    el.dataset.round = String(round);
+    el.addEventListener('loadedmetadata', () => {
+      if (!s.begun || !s.there) el.currentTime = h.from;
+    });
+    el.addEventListener('error', () => {
+      if (s.broken || this.speakers.get(key) !== s) return;
+      s.broken = true;
+      this.onFail?.(h.source);
+    });
+    el.src = src;
+    this.host.append(el);
+    this.speakers.set(key, s);
+  }
+
+  private follow(s: Speaker, m: Moment, gap: number, leapt: boolean) {
+    const { el, heard: h } = s;
+    const voice = isVoice(h);
+    const at = this.timeFor(s, m);
+    if (leapt) {
+      s.done = false;
+      s.righted = Number.NEGATIVE_INFINITY;
+      s.astray = s.begun || at > h.start + 0.3;
+    } else if (s.begun && el.ended) s.done = true;
+    const due = at >= h.start && (at < h.end || unfinished(s));
+    // While the story waits, for a movie or for the last word, whoever is speaking speaks on.
+    const goes = m.clock === 'goes' || (m.clock === 'waits' && ((voice && s.begun) || setsOff(s)));
+    const want = h.from + at - h.start;
+    // Past the end of its file there is nothing to play, and it would begin anew.
+    const over = !voice && want >= el.duration;
+    const plays = due && goes && !over && !s.done && !s.broken;
+    // A voice that was held up speaks on past its time, as loud as it was.
+    const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : at);
+
+    if (plays && el.paused) this.begin(s, want);
+    else if (plays) this.keepUp(s, want, loud <= QUIET * fullest(h));
+    else if (at < h.start && s.begun && el.paused) {
+      s.begun = false;
+      s.there = false;
+      s.astray = false;
+      el.currentTime = h.from;
+    }
+
+    const heard = plays && !el.paused && s.moving === 'no' && (voice || s.there);
+    const fade = voice ? FADE.voice : m.clock === 'waits' ? FADE.wait : FADE.stop;
+    s.share = toward(s.share, heard ? 1 : 0, gap / fade);
+    if (!plays && s.share === 0) {
+      s.moving = 'no';
+      if (!el.paused) el.pause();
+    }
+    const volume = Math.min(1, Math.max(0, loud * s.share));
+    if (el.volume !== volume) el.volume = volume;
+  }
+
+  /** Its turn has come, or the story goes on. */
+  private begin(s: Speaker, want: number) {
+    const { el, heard: h } = s;
+    if (s.refused) return;
+    // At its beginning it only has to be let go. A message begins with its first word, however late.
+    const fresh = !s.begun && (want - h.from < 0.3 || (isVoice(h) && !s.astray));
+    if (fresh) {
+      // The story waits for it, up to a point.
+      if (this.isLate(h, s) && !this.passed.has(keyOf(h, s.round))) return;
+    } else {
+      if (el.readyState < 1 || el.seeking) return;
+      // And it goes on from the word it was stopped at.
+      const moves = isVoice(h) ? s.astray : Math.abs(el.currentTime - want) > NEAR;
+      if (moves && s.moving !== 'finding') {
+        el.currentTime = want;
+        s.moving = 'finding';
+        return;
+      }
+    }
+    s.moving = 'no';
+    s.astray = false;
+    s.there = isVoice(h);
+    s.from = el.currentTime;
+    // The first note of a song is as loud as the rest, once it is there.
+    s.tries = fresh ? 0 : 1;
+    s.share = fresh && isVoice(h) ? 1 : 0;
+    s.begun = true;
+    this.play(s);
+  }
+
+  private play(s: Speaker) {
+    s.el.play().catch((err: unknown) => {
+      if ((err as { name?: string } | null)?.name === 'NotAllowedError') s.refused = true;
+    });
+  }
+
+  /** It plays. A song that is out of place is put right, but only where nobody hears it. */
+  private keepUp(s: Speaker, want: number, quiet: boolean) {
+    const { el } = s;
+    if (s.moving === 'finding') {
+      if (!el.seeking) s.moving = 'no';
+      return;
+    }
+    if (s.moving === 'down') {
+      if (s.share > 0) return;
+      // Where it is missed it is looked for once: a hole in the music is worse than a song a little late.
+      s.tries = quiet ? 0 : TRIES - 1;
+      this.find(s, want);
+      return;
+    }
+    const off = Math.abs(el.currentTime - want);
+    const { astray } = s;
+    s.astray = false;
+    if (isVoice(s.heard)) {
+      if (astray) s.moving = 'down';
+      return;
+    }
+    if (!s.there) {
+      if (el.readyState < 3 || el.currentTime <= s.from + 0.01) return;
+      const first = s.tries === 0;
+      if (off > (first ? LATE : 2 * NEAR) && s.tries < TRIES) {
+        // It takes about as long to come every time, so it is sent ahead by that much.
+        s.lag = Math.min(FAR, Math.max(0, s.lag + want - el.currentTime));
+        this.find(s, want + s.lag);
+        return;
+      }
+      s.there = true;
+      if (first) s.share = 1;
+      return;
+    }
+    const held = off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
+    if (held) s.righted = want;
+    if (held || (astray && off > 2 * NEAR) || (quiet && !s.tried && off > NEAR)) {
+      s.moving = 'down';
+      s.tried = true;
+    }
+    if (!quiet) s.tried = false;
+  }
+
+  /** Sends a silent song to a place in its file. */
+  private find(s: Speaker, to: number) {
+    s.el.currentTime = to;
+    s.from = to;
+    s.tries++;
+    s.there = false;
+    s.moving = 'finding';
+  }
+
+  /** An evening is hundreds of sounds: each gives its file and its memory back at once. */
+  private letGo({ el }: Speaker) {
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+    el.remove();
+  }
+}
+
+const keyOf = (h: Heard, round: number) => `${round} ${h.id}`;

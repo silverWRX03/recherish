@@ -31,6 +31,8 @@ interface Job {
   first: number;
   pictures: number;
   rest: number;
+  /** Told once, the last picture stands for so many more instead. */
+  stands?: number;
   /** For each time a movie plays: the file with its exact pictures, and where in the movie they begin. */
   movies: [file: string, at: number][];
 }
@@ -90,7 +92,8 @@ async function film() {
   stage.className = 'film-stage';
   const root = createRoot(stage);
   let looks = 0;
-  const all = job.pictures + job.rest;
+  const all = job.pictures + job.rest + (job.stands ?? 0);
+  const moment = (number: number) => momentOf(job.pictures, number, job.stands);
 
   const shared = new Uint8Array(await memory);
   const way = await better(job, played.timeline.movies[0]);
@@ -99,12 +102,12 @@ async function film() {
     all,
     async (number) => {
       files.tidy();
-      await jumpTo(momentOf(job.pictures, number), way);
+      await jumpTo(moment(number), way);
     },
     make,
   );
   await invoke('film_timed', { took });
-  await jumpTo(momentOf(job.pictures, job.first), way);
+  await jumpTo(moment(job.first), way);
   for (let number = job.first; number < all; number++) {
     await make(number);
     await invoke('film_picture', { number });
@@ -113,7 +116,7 @@ async function film() {
 
   /** Puts a picture in the memory the app reads it from. */
   async function make(number: number) {
-    await show(momentOf(job.pictures, number));
+    await show(moment(number));
     const picture = new VideoFrame(await way.take(), { timestamp: 0 });
     await picture.copyTo(shared, { format: 'BGRX' });
     picture.close();

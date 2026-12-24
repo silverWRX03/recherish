@@ -254,7 +254,7 @@ export const lightsDown: SceneBuild = (stage) => {
   return {
     draw(frame) {
       grounds.draw(frame);
-      last.draw(frame.dark, frame.t < stage.timeline.duration / 2);
+      last.draw(frame.dark, frame.t < stage.timeline.duration / 2, frame.down);
     },
   };
 };
@@ -303,11 +303,18 @@ export const theDrop: SceneBuild = (stage) => {
   const it = new Drop(
     stage.grounds,
     stage.close,
-    { ...view, taken, words, from: stage.revealAt - 0.9, until: stage.timeline.duration },
+    {
+      ...view,
+      taken,
+      words,
+      from: stage.revealAt - 0.9,
+      until: stage.timeline.duration,
+      across: stage.sight.across,
+    },
     stage.lastFav.colors,
     stage.seed,
   );
-  return { draw: ({ t }) => it.draw(t) };
+  return { draw: ({ t, down }) => it.draw(t, down) };
 };
 
 // ---- Where things are ------------------------------------------------------------------------------
@@ -326,11 +333,14 @@ function seenFrom(
     const p = toPicture(pose, pose.zoom, lens, x, y);
     return { x: 960 + p.x, y: 540 + p.y, scale: p.scale * pose.zoom };
   };
+  // Ground that leans back ends in the distance: above that a very tall window sees none.
+  const tilt = (lens.tiltDeg * Math.PI) / 180;
+  const far = tilt ? (lens.distance * (Math.cos(tilt) - 0.05)) / Math.sin(tilt) : 1e9;
   return {
     rotationDeg: pose.rotationDeg,
     picture,
     ground(x, y) {
-      const p = fromPicture(pose, pose.zoom, lens, x - 960, y - 540);
+      const p = fromPicture(pose, pose.zoom, lens, x - 960, Math.max(y - 540, -far));
       return { ...p, size: picture(p.x, p.y).scale };
     },
   };

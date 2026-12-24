@@ -1,9 +1,10 @@
 /** The ground of every look reaches as far as a window can see, whatever its shape. */
 import { fromPicture, lensFor, STAGE, seekTo } from '@recherish/engine';
-import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
+import { favoritesOf, groundOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
-import { play } from '../src/keepsake.ts';
+import { spell, spelledBox, withBirthdays } from '../../themes/test/spelledBox.ts';
+import { type Played, play } from '../src/keepsake.ts';
 import { veilOf } from '../src/show/dusk.ts';
 import { groundSeen } from '../src/show/party.ts';
 import { wallOf } from '../src/show/plaster.ts';
@@ -50,11 +51,32 @@ function laid(stage: Stage): Record<string, Area> {
 }
 
 const looks = THEMES.map((t) => t.id).filter((id) => told(id, ['Emma'], 5, {}).keepsake.line);
+/** The looks in which photos that spell the name lie on the look's own ground. */
+const own = THEMES.filter((t) => groundOf(t)).map((t) => t.id);
 
-describe.each(Object.entries(WINDOWS))('in %s', (_, [width, height]) => {
+/** Every moment at which a corner of a window like this sees past the end of something. */
+function shortIn({ keepsake, timeline }: Played, width: number, height: number): string[] {
   const fit = Math.min(width / STAGE.width, height / STAGE.height);
   const [across, down] = [width / fit / 2, height / fit / 2];
+  const stage = new Stage({} as Layers, keepsake, timeline, sightOf(width, height));
+  const { lean } = stage.plan;
+  const short: string[] = [];
+  for (const [name, area] of Object.entries(laid(stage)))
+    for (let t = 0; t <= timeline.duration; t += t < stage.revealFrom ? 0.31 : 0.05) {
+      const { camera } = seekTo(timeline, t);
+      const lens = lensFor(camera.zoom, STAGE.height, lean);
+      for (const x of [-across, across])
+        for (const y of [-down, down]) {
+          const p = fromPicture(camera, camera.zoom, lens, x, y);
+          const out = [area.x - p.x, p.x - area.x - area.w, area.y - p.y, p.y - area.y - area.h];
+          if (Math.max(...out) > 0)
+            short.push(`${name}: ${Math.max(...out).toFixed(0)} short at ${t.toFixed(2)} s`);
+        }
+    }
+  return short;
+}
 
+describe.each(Object.entries(WINDOWS))('in %s', (_, [width, height]) => {
   it.each(
     looks.flatMap((look) => [
       { look, who: ['Emma'], photos: 5, opts: {} },
@@ -64,25 +86,25 @@ describe.each(Object.entries(WINDOWS))('in %s', (_, [width, height]) => {
       { look, who: ['Emma'], photos: 24, opts: { parts: ['guitar', 'soccer', 'pencil'] } },
     ]),
   )('no ground ends: $look, $who, $photos photos, $opts', ({ look, who, photos, opts }) => {
-    const { keepsake, timeline } = told(look, who, photos, opts);
-    const stage = new Stage({} as Layers, keepsake, timeline, sightOf(width, height));
-    const { lean } = stage.plan;
-    for (const [name, area] of Object.entries(laid(stage))) {
-      const short: string[] = [];
-      for (let t = 0; t <= timeline.duration; t += t < stage.revealFrom ? 0.31 : 0.05) {
-        const { camera } = seekTo(timeline, t);
-        const lens = lensFor(camera.zoom, STAGE.height, lean);
-        for (const x of [-across, across])
-          for (const y of [-down, down]) {
-            const p = fromPicture(camera, camera.zoom, lens, x, y);
-            const out = [area.x - p.x, p.x - area.x - area.w, area.y - p.y, p.y - area.y - area.h];
-            if (Math.max(...out) > 0)
-              short.push(`${name}: ${Math.max(...out).toFixed(0)} short at ${t.toFixed(2)} s`);
-          }
-      }
-      expect(short).toEqual([]);
-    }
+    expect(shortIn(told(look, who, photos, opts), width, height)).toEqual([]);
   });
+
+  it.each(
+    own.flatMap((look) => [
+      { look, photos: 40, letters: 1, grown: false },
+      { look, photos: 90, letters: 4, grown: false },
+      { look, photos: 90, letters: 4, grown: true },
+      { look, photos: 300, letters: 9, grown: true },
+    ]),
+  )(
+    'nor under a name made of photos: $look, $photos photos, $letters letters, birthdays $grown',
+    ({ look, photos, letters, grown }) => {
+      const box = spelledBox(look, photos);
+      const keepsake = spell(look, photos, letters, grown ? withBirthdays(box) : box);
+      expect(keepsake.line).toBeDefined();
+      expect(shortIn(play(keepsake), width, height)).toEqual([]);
+    },
+  );
 });
 
 it('is larger in such windows, but never much more to hold for the browser', () => {

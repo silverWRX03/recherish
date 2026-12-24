@@ -12,6 +12,20 @@ import { clear } from './textures.ts';
 /** Off and on again softly: nought at both ends. */
 const eased = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 
+/**
+ * How far the map is open, 0..1: its cover lifted, its lower flap dropped, the rest pulled out. It begins
+ * when the camera `leaves` the folded map, and takes `long`: until the camera sees all of it.
+ */
+export function openAt(t: number, leaves: number, long: number) {
+  // Three moves, each begun before the last is over.
+  const between = (a: number, b: number) => eased(clamp((t - a) / (b - a), 0, 1));
+  return {
+    lifted: between(leaves - 0.9, leaves + long * 0.05),
+    dropped: between(leaves - 0.2, leaves + long * 0.26),
+    pulled: between(leaves + long * 0.18, leaves + long * 0.86),
+  };
+}
+
 export const unfolds: OpeningBuild = (stage) => {
   const fold = foldOf(stage.plan);
   if (!fold?.sheet.folded) return { draw: () => undefined };
@@ -19,10 +33,6 @@ export const unfolds: OpeningBuild = (stage) => {
   const middle = Math.floor(sheet.rows / 2);
   const leaves = stage.leaving('k-open');
   const long = stage.arrival('k-spread') - leaves;
-  // Three moves, each begun before the last is over.
-  const up = [leaves - 0.9, leaves + long * 0.05] as const;
-  const down = [leaves - 0.2, leaves + long * 0.26] as const;
-  const out = [leaves + long * 0.18, leaves + long * 0.86] as const;
 
   // What is seen of the two flaps while they are closed: they lie over the car, which waits inside.
   const flaps = pinned(stage.over, sheet, k);
@@ -63,8 +73,7 @@ export const unfolds: OpeningBuild = (stage) => {
 
   return {
     draw({ t }) {
-      const at = ([a, b]: readonly [number, number]) => eased(clamp((t - a) / (b - a), 0, 1));
-      const [lifted, dropped, pulled] = [at(up), at(down), at(out)];
+      const { lifted, dropped, pulled } = openAt(t, leaves, long);
       const open = pulled >= 1;
       const turnUp = -179.6 * (1 - lifted);
       const turnDown = 179.2 * (1 - dropped);

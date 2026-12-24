@@ -33,6 +33,8 @@ export interface SceneFrame {
   runner: RunnerState | undefined;
   /** Screen pixels to one of the world's, where the picture is nearest. */
   size: number;
+  /** How far down from the middle of the picture this very window sees, in the picture's dots, and as far up. */
+  down: number;
   /** 0..1 as a photo comes up to the camera. */
   resting: number;
   /** That photo, with its strip: its middle, its size and its turn in the world. */

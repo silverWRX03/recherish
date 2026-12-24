@@ -54,13 +54,14 @@ export function roundAt(duration: number, t: number): Round {
 
 /**
  * Asks about a stretch of an evening what `hold` answers about a stretch of the story: the first
- * moment from `from` to `to` that has to be waited at, or null. Nothing is ever waited for in the rest.
+ * moment from `from` to `to` that has to be waited at, or null. It is told which round it is asked about.
+ * Nothing is ever waited for in the rest.
  */
 export function holdInRounds(
   duration: number,
   from: number,
   to: number,
-  hold: (from: number, to: number) => number | null,
+  hold: (from: number, to: number, round: number) => number | null,
 ): number | null {
   const whole = roundLength(duration);
   const last = roundAt(duration, to).round;
@@ -69,7 +70,7 @@ export function holdInRounds(
     const lo = Math.max(from - begins, 0);
     const hi = Math.min(to - begins, duration);
     if (lo > hi) continue;
-    const at = hold(lo, hi);
+    const at = hold(lo, hi, round);
     if (at === null) continue;
     // A tick late rather than a hair early: the moment itself has come when it is waited at.
     return at > lo ? Math.min(begins + at + TICK, to) : from;

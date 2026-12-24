@@ -63,8 +63,23 @@ function keepsakePage(): Plugin {
   };
 }
 
+/** While developing, the songs come from the repo's own folder. The app has them beside it. */
+function songs(): Plugin {
+  const folder = fileURLToPath(new URL('../../songs/', import.meta.url)).replaceAll('\\', '/');
+  return {
+    name: 'songs',
+    configureServer(server) {
+      server.middlewares.use((ask, _, next) => {
+        const song = /^\/songs\/([a-z0-9-]+\/[a-z0-9-]+\.m4a)$/.exec(ask.url ?? '')?.[1];
+        if (song) ask.url = `/@fs/${folder}${song}`;
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), keepsakePage()],
+  plugins: [react(), keepsakePage(), songs()],
   server: { port: Number(process.env.RECHERISH_PORT ?? 5173), strictPort: true },
   // The maps are for a browser's own tools; inside the app they would only take room.
   build: {

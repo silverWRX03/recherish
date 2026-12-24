@@ -4,17 +4,22 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::fs::File;
 use std::io::{self, BufReader};
 use std::num::NonZero;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
+use boxes::{A_WHILE, is_held, patiently_for};
 use serde::Serialize;
 
 use crate::claims::{Claims, Turn};
-use crate::copy::{NotCopied, Part, asset_id, copy, fingerprint, sizes_in, sweep, write_whole};
+use crate::copy::{
+    NotCopied, Part, Wait, asset_id, copy, fingerprint, sizes_in, sweep, takes_files, write_whole,
+};
 use crate::dates::{Clock, DateSource, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
 use crate::kinds::{Kind, is_movie};
@@ -146,7 +151,8 @@ impl fmt::Debug for CameFrom {
 pub enum Why {
     /// Empty, cut off, or not a photo or movie at all.
     Damaged,
-    /// Windows couldn't read it: another program holds it, it is gone, or its download failed.
+    /// Windows couldn't read it: another program holds it, it is gone, or its download failed. Or another
+    /// program didn't let go of its copy in the box, or took that away.
     Unreadable,
     /// Larger than any real photo.
     TooLarge,
@@ -231,6 +237,8 @@ pub struct Adding<'a> {
     pub clock: Clock,
     /// How many files are worked on at once.
     pub threads: usize,
+    /// How long another program may hold a file that was just written. After that its photo is left out.
+    pub patience: Duration,
     /// How much memory open pictures may take between them, in bytes.
     pub memory: u64,
     /// Leave out the little movie of a Live Photo. Off, as today, until 2.4.
@@ -307,6 +315,7 @@ impl<'a> Adding<'a> {
             clock: Clock::here(),
             // One is left for the table, so prints can be moved while more land.
             threads: cores.saturating_sub(1).max(1),
+            patience: A_WHILE,
             memory: MEMORY,
             leave_out_live_movies: false,
         }
@@ -395,7 +404,8 @@ impl<'a> Adding<'a> {
                     Kind::Movie => self.movie(turn, file, note, run),
                 }
             }))
-            .unwrap_or(Err(NotAdded::Away(Why::Damaged)));
+            .unwrap_or(Err(NotAdded::Away(Why::Damaged)))
+            .map_err(|not| self.whose_fault(not, run));
             // Each is counted before it is told, and told without holding anyone else up.
             let count = |what: &dyn Fn(&mut Tally)| {
                 let mut tally = run.tally();
@@ -454,6 +464,35 @@ impl<'a> Adding<'a> {
         }
     }
 
+    /// A virus checker may hold a new file for good, or take it away. That is about this one photo as long as others
+    /// can still be put there, and then the rest go on.
+    fn whose_fault(&self, not: NotAdded, run: &Run) -> NotAdded {
+        match not {
+            NotAdded::CantWrite(e) if is_held(&e) || e.kind() == io::ErrorKind::NotFound => {
+                let stopped = || run.over();
+                let wait = self.wait(&stopped);
+                let folders = [&self.places.originals, &self.places.cache];
+                let others_can =
+                    !stopped() && folders.iter().all(|f| takes_files(f, self.disk, &wait));
+                if stopped() {
+                    NotAdded::Stopped
+                } else if others_can {
+                    NotAdded::Away(Why::Unreadable)
+                } else {
+                    NotAdded::CantWrite(e)
+                }
+            }
+            not => not,
+        }
+    }
+
+    fn wait<'w>(&self, stopped: &'w dyn Fn() -> bool) -> Wait<'w> {
+        Wait {
+            long: self.patience,
+            stopped,
+        }
+    }
+
     fn photo(
         &self,
         turn: Turn,
@@ -477,7 +516,7 @@ impl<'a> Adding<'a> {
             &self.clock,
         );
         let screenshot = is_screenshot(&file.name, open.size(), written);
-        self.finish(file, copied, open, taken, None, Some(screenshot))
+        self.finish(file, copied, open, taken, None, Some(screenshot), run)
     }
 
     fn movie(
@@ -516,7 +555,7 @@ impl<'a> Adding<'a> {
             note,
             &self.clock,
         );
-        self.finish(file, copied, open, taken, Some(seconds), None)
+        self.finish(file, copied, open, taken, Some(seconds), None, run)
     }
 
     /// What a movie says about itself, if it is a kind that says so at the front door; and whether that
@@ -565,15 +604,20 @@ impl<'a> Adding<'a> {
             let is_new = turn.claim(&hash);
             (hash, is_new)
         };
-        if is_new {
-            Ok((hash, part))
-        } else {
-            Err(NotAdded::Duplicate)
+        if !is_new {
+            return Err(NotAdded::Duplicate);
+        }
+        // It is opened next, here or by the helper, and may be held just now.
+        match patiently_for(self.patience, &over, || File::open(part.path())) {
+            Ok(_) => Ok((hash, part)),
+            Err(_) if over() => Err(NotAdded::Stopped),
+            Err(_) => Err(Why::Unreadable.into()),
         }
     }
 
     /// Writes the small copies, and only then gives the original its name: a photo in the box is
     /// always whole. `screenshot` is none for a movie, which isn't looked at.
+    #[allow(clippy::too_many_arguments)] // Each is something found out about the file.
     fn finish(
         &self,
         file: &Incoming,
@@ -582,18 +626,21 @@ impl<'a> Adding<'a> {
         taken: Taken,
         duration_sec: Option<f64>,
         screenshot: Option<bool>,
+        run: &Run,
     ) -> Result<Added, NotAdded> {
         let id = asset_id(&hash);
         let working_copy = open.needs_working;
         let copies = open.copies(&id, screenshot.is_some())?;
+        let stopped = || run.over();
+        let wait = self.wait(&stopped);
         let mut made = Made(Vec::new());
         for (name, bytes) in &copies.files {
             let path = self.places.cache.join(name);
-            write_whole(bytes, &path, self.disk).map_err(NotAdded::CantWrite)?;
+            write_whole(bytes, &path, self.disk, &wait).map_err(NotAdded::CantWrite)?;
             made.0.push(path);
         }
         let name = format!("{id}.{}", file.ending);
-        part.keep(&self.places.originals.join(&name))
+        part.keep(&self.places.originals.join(&name), &wait)
             .map_err(NotAdded::CantWrite)?;
         made.0.clear();
         Ok(Added {
@@ -665,8 +712,12 @@ pub fn copies_again(
     };
     let copies = open.and_then(|o| o.copies(&id, false)).map_err(cant)?;
     std::fs::create_dir_all(&places.cache)?;
+    let wait = Wait {
+        long: A_WHILE,
+        stopped: &|| false,
+    };
     for (name, bytes) in &copies.files {
-        write_whole(bytes, &places.cache.join(name), disk)?;
+        write_whole(bytes, &places.cache.join(name), disk, &wait)?;
     }
     Ok(())
 }

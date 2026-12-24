@@ -49,14 +49,16 @@ export class Scene {
     const { motion, world } = keepsake.theme;
 
     const grounds = buildGrounds(stage);
-    buildOpeningPicture(stage);
-    const line = buildLine(stage, placed);
+    // Where the photos write the name there is no line, and nobody to draw one.
+    const written = plan.curves.length > 0;
+    if (written) buildOpeningPicture(stage);
+    const line = written ? [buildLine(stage, placed)] : [];
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
-    const runners = buildRunners(stage);
+    const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
-    this.drawn = [grounds, line, runners, finish, drawings, titles];
+    this.drawn = [grounds, ...line, ...runners, finish, drawings, titles];
 
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);

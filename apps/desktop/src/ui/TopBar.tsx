@@ -2,9 +2,11 @@ import type { Plays } from '@recherish/keepsake';
 import { once } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
+import type { MusicProps } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Advanced } from './Advanced.tsx';
+import { Music } from './Music.tsx';
 import { ShareCards } from './ShareCards.tsx';
 import { Theirs, type TheirsProps } from './Theirs.tsx';
 
@@ -22,6 +24,8 @@ interface TopBarProps {
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
+  /** What it is told to. Left out while there are no songs. */
+  music?: MusicProps | undefined;
   /** What they love: the keepsake is drawn by it, all of it or part by part. */
   loves?: Loves | undefined;
   /** How what they love is dressed: team colors, figure, hair and skin. */
@@ -155,7 +159,13 @@ export function TopBar(props: TopBarProps) {
           </Popover>
         ) : null}
       </nav>
-      <Gear spell={props.spell} look={props.look} loves={props.loves} theirs={props.theirs} />
+      <Gear
+        spell={props.spell}
+        look={props.look}
+        music={props.music}
+        loves={props.loves}
+        theirs={props.theirs}
+      />
     </header>
   );
 }
@@ -163,9 +173,10 @@ export function TopBar(props: TopBarProps) {
 function Gear({
   spell,
   look,
+  music,
   loves,
   theirs,
-}: Pick<TopBarProps, 'spell' | 'look' | 'loves' | 'theirs'>) {
+}: Pick<TopBarProps, 'spell' | 'look' | 'music' | 'loves' | 'theirs'>) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -236,6 +247,7 @@ function Gear({
             ))}
           </fieldset>
         ) : null}
+        {music ? <Music music={music} close={() => setOpen(false)} /> : null}
         {keptOnPC ? <Advanced /> : null}
       </Popover>
     </div>

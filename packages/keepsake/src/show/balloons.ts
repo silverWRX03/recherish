@@ -99,13 +99,21 @@ function balloon(color: string, soft: number, dots: number): HTMLCanvasElement {
   return e;
 }
 
-/** Puts one with its middle at a place, `across` units wide, turned about its middle. */
-function set(e: HTMLCanvasElement, x: number, y: number, across: number, deg: number): void {
+/** Puts one with its middle at a place, `across` units wide, turned about its middle; `tall` stretches it. */
+function set(
+  e: HTMLCanvasElement,
+  x: number,
+  y: number,
+  across: number,
+  deg: number,
+  tall = 1,
+): void {
   const k = across / e.width;
+  const stretch = tall === 1 ? '' : ` scaleY(${tall.toFixed(3)})`;
   style(
     e,
     'transform',
-    `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(2)}deg) scale(${k.toFixed(4)}) translate(-50%,-44%)`,
+    `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${stretch} rotate(${deg.toFixed(2)}deg) scale(${k.toFixed(4)}) translate(-50%,-44%)`,
   );
 }
 
@@ -236,11 +244,13 @@ export interface LastView extends View {
   /** From when they fall, and when all of them must lie still. */
   from: number;
   until: number;
+  /** How far a wide window sees from the middle to each side. */
+  across: number;
 }
 
 interface Falling {
   e: HTMLCanvasElement;
-  /** Where it comes to lie, or null when it falls on out of the picture. */
+  /** Where it comes to lie on a TV, or null when it falls on out of the picture. */
   rest: number | null;
   x: number;
   across: number;
@@ -260,8 +270,8 @@ const RISE_SEC = 1.5;
 
 /**
  * The balloons that fall as the name stands there. Most fall behind the name and the photos and come to lie
- * along the bottom of the picture, and where words are in the way they come up from below; a few big ones
- * fall close by, only where there is no photo behind them.
+ * along the bottom of the window, however high it is, and where words are in the way they come up from
+ * below; a few big ones fall close by, only where there is no photo behind them.
  * By the end of the story all of them lie still, as the last picture is held.
  */
 export class Drop {
@@ -294,7 +304,7 @@ export class Drop {
     }
     const wordsOver = (x: number, room: number) =>
       view.words.filter((o) => Math.abs(o.x - x) < o.w + room);
-    const drop = (x: number, share: number): boolean => {
+    const drop = (r: Rng, x: number, share: number): boolean => {
       const across = r.range(118, 190);
       const rest = 1080 + across * r.range(-0.16, 0.34);
       const speed = r.range(300, 420) * (across / 150) ** 0.3;
@@ -322,11 +332,11 @@ export class Drop {
     };
     for (let i = 0; i < many; i++) {
       const x = ((lanes[i] as number) + r.range(0.15, 0.85)) * (1960 / many) - 20;
-      if (!drop(x, (i + r.next()) / many)) continue;
+      if (!drop(r, x, (i + r.next()) / many)) continue;
       // For one that doesn't fall another does, beside the words.
       const beside = Array.from({ length: 12 }, () => r.range(0, 1920));
       const free = beside.find((at) => !wordsOver(at, 150).length);
-      if (free !== undefined) drop(free, r.next());
+      if (free !== undefined) drop(r, free, r.next());
     }
     // The near ones, out of focus: down the widest gaps between what they may not cover.
     const near = lanesFree(view.taken, 380);
@@ -349,6 +359,12 @@ export class Drop {
         rises: false,
       });
     }
+    // In a wide window they lie on beside the picture too.
+    const beside = rng(seed, 'drop:beside');
+    for (let x = 1000; x < view.across; x += 1960 / many) {
+      for (const side of [-1, 1])
+        drop(beside, 960 + side * x + beside.range(-12, 12), beside.next());
+    }
   }
 
   private add(
@@ -363,29 +379,31 @@ export class Drop {
     this.all.push({ e, ...rest });
   }
 
-  draw(t: number): void {
+  /** `down` is how far the window sees from the middle of the picture. */
+  draw(t: number, down: number): void {
     const { rotationDeg } = this.view;
+    // A tall window ends this much further up and down than a TV.
+    const more = down - 540;
     for (const b of this.all) {
       const since = t - b.at;
       const top = -b.across * 0.8;
-      let y = top + b.speed * since;
+      const low = 1080 + b.across * 0.9;
+      const end = b.rest ?? low;
+      // Whatever way it has to go, it takes as long: all of them lie still when the story is over.
+      const lands = (end - top) / b.speed;
+      let y = lerp(top - more, end + more, since / lands);
       let swing = 1;
-      if (b.rest !== null && b.rises) {
+      if (b.rises) {
         const k = clamp(since / RISE_SEC, 0, 1);
-        const low = 1080 + b.across * 0.9;
-        y = low + (b.rest - low) * overshoot(k);
+        y = low + more + (end - low) * overshoot(k);
         swing = 1 - smoothstep(0.3, 1, k);
-      } else if (b.rest !== null) {
-        const lands = (b.rest - top) / b.speed;
-        const after = since - lands;
-        if (after > 0) {
-          // It weighs next to nothing: one low, slow bounce, and it lies still.
-          const k = clamp(after / 0.95, 0, 1);
-          y = b.rest - Math.sin(Math.PI * k) * b.across * 0.16 * (1 - k * 0.35);
-          swing = 1 - smoothstep(0, 0.95, after);
-        }
+      } else if (b.rest !== null && since > lands) {
+        // It weighs next to nothing: one low, slow bounce, and it lies still.
+        const k = clamp((since - lands) / 0.95, 0, 1);
+        y = end + more - Math.sin(Math.PI * k) * b.across * 0.16 * (1 - k * 0.35);
+        swing = 1 - smoothstep(0, 0.95, since - lands);
       }
-      const on = since > 0 && (b.rises || y < 1080 + b.across * 0.9);
+      const on = since > 0 && (b.rises || y < low + more);
       show(b.e, on);
       if (!on) continue;
       const wave = Math.sin(since * 1.5 + b.sway) * swing;
@@ -396,7 +414,11 @@ export class Drop {
         continue;
       }
       const p = this.view.ground(x, y);
-      set(b.e, p.x, p.y, b.across / p.size, deg + rotationDeg);
+      // On ground that leans back it is flatter the higher up it is, and longer the lower down: where only a
+      // tall window sees it, no more so than it ever is on a TV.
+      const seen = clamp(y, -160, 1260);
+      const tall = seen === y ? 1 : this.view.ground(x, seen).size / p.size;
+      set(b.e, p.x, p.y, b.across / p.size, deg + rotationDeg, tall);
     }
   }
 }
@@ -437,11 +459,16 @@ export class LastOne {
     parent.append(this.e, this.all);
   }
 
-  /** `dark` is how far the round has closed, 0 to 1; `opens` when the next one is already behind it. */
-  draw(dark: number, opens: boolean): void {
+  /**
+   * `dark` is how far the round has closed, 0 to 1; `opens` when the next one is already behind it; `down`
+   * how far the window sees from the middle of the picture.
+   */
+  draw(dark: number, opens: boolean, down: number): void {
     show(this.e, dark > 0 && !opens);
     show(this.all, dark > 0);
     if (dark <= 0) return;
+    // The color is three TVs high: in the tallest windows that is not enough.
+    style(this.all, 'transform', down > 1600 ? `scaleY(${(down / 1600).toFixed(3)})` : 'none');
     if (opens) {
       style(this.all, 'opacity', smoothstep(0, 1, dark).toFixed(3));
       return;
@@ -450,7 +477,7 @@ export class LastOne {
     set(
       this.e,
       lerp(1010, 960, dark),
-      lerp(-620, 640, dark ** 0.9),
+      lerp(-620 - (down - 540), 640, dark ** 0.9),
       lerp(900, 3300, dark ** 2),
       5 - 9 * dark,
     );

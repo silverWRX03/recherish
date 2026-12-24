@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use boxes::{A_MINUTE, patiently, patiently_for};
+use boxes::{A_MINUTE, patiently, patiently_for, safely_there};
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,7 @@ use crate::resting::awake_time;
 
 const FOLDER: &str = "filming";
 const ASKED: &str = "asked.json";
+const AS_PHOTOS: &str = "as-photos";
 /// So many pictures are in a piece: a minute.
 const EACH: u32 = 60 * 30;
 /// No piece is shorter than this, if there is another to put it to. FFmpeg gives one or two pictures by themselves
@@ -48,6 +49,9 @@ pub struct Asked {
     /// So many more for the rest between two rounds. None when it is told once.
     #[serde(default)]
     rest: u32,
+    /// So many more the last one stands for, until the last note is over. None when it goes round and round.
+    #[serde(default)]
+    stands: u32,
     each: u32,
     /// Another Recherish may draw a little differently.
     made_by: (u64, u64),
@@ -57,8 +61,14 @@ pub struct Asked {
 }
 
 impl Asked {
-    /// `pictures` are the story's.
-    pub fn new(story: String, pictures: Range<u32>, rest: u32, place: PathBuf) -> Self {
+    /// `pictures` are the story's. After them come so many of a `rest`, or so many that the last one `stands` for.
+    pub fn new(
+        story: String,
+        pictures: Range<u32>,
+        rest: u32,
+        stands: u32,
+        place: PathBuf,
+    ) -> Self {
         let test = std::env::var(EACH_ASKED).ok();
         let test = test.filter(|_| crate::window::testing());
         Self {
@@ -66,6 +76,7 @@ impl Asked {
             first: pictures.start,
             pictures: pictures.end,
             rest,
+            stands,
             each: test.and_then(|n| n.parse().ok()).unwrap_or(EACH).max(1),
             made_by: this_app(),
             place,
@@ -92,15 +103,16 @@ impl Asked {
         }
     }
 
-    /// Which pictures are in each piece. The story's are the same however often it is told; the rest is one more.
+    /// Which pictures are in each piece. The story's are the same however often it is told; what comes after it is
+    /// one more.
     pub fn pieces(&self) -> Vec<Range<u32>> {
         let begins = (self.first..self.pictures).step_by(self.each as usize);
         let mut begins: Vec<u32> = begins.collect();
         if begins.len() > 1 && begins.last().is_some_and(|b| self.pictures - b < LEAST) {
             begins.pop();
         }
-        let end = self.pictures + self.rest;
-        if self.rest > 0 {
+        let end = self.pictures + self.rest + self.stands;
+        if end > self.pictures {
             begins.push(self.pictures);
         }
         let ends = begins.iter().copied().skip(1).chain([end]);
@@ -132,18 +144,26 @@ impl Work {
 
     /// The video that was begun here, if there is one.
     pub fn asked(&self) -> Option<Asked> {
-        let text = fs::read(self.folder.join(ASKED)).ok()?;
+        let text = patiently(|| fs::read(self.folder.join(ASKED))).ok()?;
         serde_json::from_slice(&text).ok()
     }
 
     /// Goes on with what there is, if it is of the same story; or else lets it go, and begins.
     pub fn begin(&self, asked: &Asked) -> io::Result<()> {
         // Joined already, it is one or the other: told once, or for about an hour.
-        let goes_on =
-            |was: Asked| was.fits(asked) && (was.rest == asked.rest || !self.joined().exists());
-        if !self.asked().is_some_and(goes_on) {
-            self.clear()?;
-            fs::create_dir_all(&self.folder)?;
+        let ends = |asked: &Asked| (asked.rest, asked.stands);
+        let was = self.asked().filter(|was| was.fits(asked));
+        match was {
+            Some(was) if ends(&was) == ends(asked) => {}
+            Some(was) if !self.joined().exists() => {
+                // The story's pieces are the same, but not what comes after it.
+                let many = was.pieces().len().max(asked.pieces().len());
+                self.drop_from(many - 1, many)?;
+            }
+            _ => {
+                self.clear()?;
+                fs::create_dir_all(&self.folder)?;
+            }
         }
         self.tidy()?;
         self.write(asked)
@@ -159,7 +179,7 @@ impl Work {
 
     fn write(&self, asked: &Asked) -> io::Result<()> {
         let new = self.folder.join("asked.json.new");
-        let mut file = File::create(&new)?;
+        let mut file = patiently(|| File::create(&new))?;
         file.write_all(&serde_json::to_vec(asked).map_err(io::Error::other)?)?;
         file.sync_all()?;
         drop(file);
@@ -191,6 +211,22 @@ impl Work {
         self.folder.join("media")
     }
 
+    /// Notes with them how many movies couldn't be played and are there as photos: the video may be finished another
+    /// day.
+    pub fn note_as_photos(media: &Path, movies: usize) -> io::Result<()> {
+        if movies == 0 {
+            return Ok(());
+        }
+        fs::write(media.join(AS_PHOTOS), movies.to_string())
+    }
+
+    /// How many that were, if any.
+    pub fn as_photos(&self) -> Option<usize> {
+        let noted = self.media().join(AS_PHOTOS);
+        let noted = patiently(|| fs::read_to_string(&noted)).ok()?;
+        noted.parse().ok()
+    }
+
     /// Piece `n`. Only there when it is whole.
     pub fn piece(&self, n: usize) -> PathBuf {
         self.folder.join(format!("piece-{n:03}.ts"))
@@ -199,6 +235,14 @@ impl Work {
     /// The pieces joined, with their sound. Only there when it is whole.
     pub fn joined(&self) -> PathBuf {
         self.folder.join("video.mp4")
+    }
+
+    /// Lets go of a file that isn't needed any more, for its room. One that is held goes with the rest at the end: it
+    /// must never cost a video that took an hour.
+    pub fn done_with(&self, file: &Path) {
+        if let Err(why) = remove(file) {
+            eprintln!("{} stays for now: {why}", file.display());
+        }
     }
 
     /// A file only needed while the pieces are joined, begun anew each time.
@@ -228,7 +272,7 @@ impl Work {
         }
         made?;
         if half.is_file() {
-            File::options().write(true).open(&half)?.sync_all()?;
+            safely_there(&half, &|| stop.asked())?;
         }
         let named = patiently_for(A_MINUTE, &|| stop.asked(), || fs::rename(&half, to));
         Ok(named?)
@@ -246,7 +290,7 @@ impl Work {
         let mut asked = self.asked().ok_or(io::ErrorKind::NotFound)?;
         let to = free_name(&asked.place, name)?;
         let half = half_of(&to);
-        let mut from = File::open(self.joined())?;
+        let mut from = patiently(|| File::open(self.joined()))?;
         // Never over something of theirs, should there be one of that name.
         let mut copy = File::create_new(&half)?;
         asked.half = Some(half.clone());
@@ -375,7 +419,7 @@ mod tests {
     }
 
     fn asked(pc: &Pc, story: &str) -> Asked {
-        Asked::new(story.into(), 0..4000, 0, pc.place.clone())
+        Asked::new(story.into(), 0..4000, 0, 0, pc.place.clone())
     }
 
     fn names(folder: &Path) -> Vec<String> {
@@ -392,7 +436,7 @@ mod tests {
         let pc = pc();
         assert_eq!(asked(&pc, "a").pieces(), [0..1800, 1800..3600, 3600..4000]);
         let pieces = |pictures, rest| {
-            let asked = Asked::new("a".into(), pictures, rest, pc.place.clone());
+            let asked = Asked::new("a".into(), pictures, rest, 0, pc.place.clone());
             asked.pieces()
         };
         assert_eq!(pieces(100..1900, 0), vec![100..1900; 1]);
@@ -407,7 +451,7 @@ mod tests {
     #[test]
     fn told_once_or_for_an_hour_the_pieces_are_the_same_until_they_are_joined() {
         let pc = pc();
-        let hour = Asked::new("a".into(), 0..4000, 210, pc.place.clone());
+        let hour = Asked::new("a".into(), 0..4000, 210, 0, pc.place.clone());
         pc.work.begin(&hour).unwrap();
         assert_eq!(pc.work.asked().unwrap().plays(), Plays::Hour);
         fs::write(pc.work.piece(0), "a minute").unwrap();
@@ -423,11 +467,43 @@ mod tests {
     }
 
     #[test]
+    fn what_comes_after_the_story_is_made_anew_when_it_ends_in_another_way() {
+        let pc = pc();
+        // Told once, the last picture stands until the last note is over.
+        let once = Asked::new("a".into(), 0..4000, 0, 120, pc.place.clone());
+        assert_eq!(once.pieces()[2..], [3600..4000, 4000..4120]);
+        assert_eq!(once.plays(), Plays::Once);
+        pc.work.begin(&once).unwrap();
+        for n in 0..4 {
+            fs::write(pc.work.piece(n), "a minute").unwrap();
+        }
+        pc.work.begin(&once).unwrap();
+        assert!(pc.work.piece(3).exists());
+        let hour = Asked::new("a".into(), 0..4000, 210, 0, pc.place.clone());
+        pc.work.begin(&hour).unwrap();
+        assert!(pc.work.piece(2).exists());
+        assert!(!pc.work.piece(3).exists());
+    }
+
+    #[test]
     fn how_long_the_copying_takes_comes_from_how_long_it_took() {
         let spent = Duration::from_secs(30);
         assert!((still(4000, 1000, spent) - 90.0).abs() < 1e-9);
         assert!(still(4000, 4000, spent).abs() < 1e-9);
         assert!(still(4000, 0, spent).is_finite());
+    }
+
+    #[test]
+    fn it_is_known_another_day_that_a_movie_is_there_as_a_photo() {
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::create_dir(pc.work.media()).unwrap();
+        Work::note_as_photos(&pc.work.media(), 0).unwrap();
+        assert_eq!(pc.work.as_photos(), None);
+        assert!(names(&pc.work.media()).is_empty());
+        Work::note_as_photos(&pc.work.media(), 2).unwrap();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        assert_eq!(pc.work.as_photos(), Some(2));
     }
 
     #[test]
@@ -509,6 +585,33 @@ mod tests {
         made.unwrap();
         assert_eq!(fs::read(&piece).unwrap(), b"a minute");
         assert_eq!(names(&pc.work.folder), ["asked.json", "piece-000.ts"]);
+    }
+
+    #[test]
+    fn a_piece_somebody_reads_already_is_whole_when_they_are_done() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        let piece = pc.work.piece(0);
+        let made = pc.work.whole(&piece, &Stop::default(), |half| {
+            fs::write(half, "a minute")?;
+            // Others may read it, but not write to it.
+            let held = File::options().read(true).share_mode(1).open(half)?;
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1500));
+                drop(held);
+            });
+            Ok::<_, io::Error>(())
+        });
+        made.unwrap();
+        assert_eq!(names(&pc.work.folder), ["asked.json", "piece-000.ts"]);
+        // What isn't needed any more may stay for now, and costs nothing.
+        let held = File::options().read(true).share_mode(1).open(&piece);
+        pc.work.done_with(&piece);
+        assert!(piece.exists());
+        drop(held);
+        pc.work.done_with(&piece);
+        assert!(!piece.exists());
     }
 
     #[test]

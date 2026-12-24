@@ -12,6 +12,13 @@ export function film(name: string, seconds: number, picture: string, how: string
   return made(name, () => [...from.flatMap((f) => ['-f', 'lavfi', '-i', f]), ...how.split(' ')]);
 }
 
+/** A movie that says it lasts 20 seconds, and broke off within the first on its way here. */
+export function brokenOff(name: string): MadeUpFile {
+  const how = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart';
+  const whole = film(name, 20, 'size=640x360:rate=30', how);
+  return { ...whole, buffer: whole.buffer.subarray(0, whole.buffer.length / 25) };
+}
+
 /** The app's own FFmpeg, and what it says. */
 export const ffmpeg = (...how: string[]) =>
   execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
