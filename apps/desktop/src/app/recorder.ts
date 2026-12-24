@@ -9,6 +9,7 @@ import type { Speaking } from './keeper.ts';
 import type { Heard } from './microphone.ts';
 import worklet from './microphone.ts?worker&url';
 import { openMicrophoneSettingsOnPC, stayAwakeOnPC } from './onPC.ts';
+import { OurRate } from './ourRate.ts';
 import { bringSound, keptOnPC, speak, troubleOf } from './storage.ts';
 import { EDGE_GIVES_MS, EDGE_KEEPS_MS, Unbroken } from './unbroken.ts';
 
@@ -175,8 +176,8 @@ type Reads = new (how: {
 }) => { readable: ReadableStream<AudioData> };
 
 /**
- * The microphone's own track, read as it is. A full PC makes it late, never less, and it catches up
- * (docs/measurements/microphone.md). Null where this can't be done.
+ * The microphone's own track, read as it is, whatever its rate. A full PC makes it late, never less, and it
+ * catches up (docs/measurements/microphone.md). Null where this can't be done.
  */
 async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null> {
   const { MediaStreamTrackProcessor: Reads } = window as { MediaStreamTrackProcessor?: Reads };
@@ -190,13 +191,13 @@ async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null
     console.error(err);
     return null;
   }
-  if (!first || first.done || first.value.sampleRate !== RATE) {
-    first?.value?.close();
+  if (!first || first.done) {
     void reader.cancel();
     return null;
   }
   let next: ReadableStreamReadResult<AudioData> = first;
   const whole = new Unbroken();
+  let ours = new OurRate(first.value.sampleRate);
   /** What is heard after this isn't wanted any more. */
   let until = Number.POSITIVE_INFINITY;
   /** How long it takes to get here with nothing in its way: Edge's clock isn't the page's. */
@@ -206,7 +207,9 @@ async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null
       const at = next.value.timestamp / 1000;
       quickest = Math.min(quickest, performance.now() - at);
       if (at + quickest > until) return next.value.close();
-      const heard = inWhole(next.value);
+      // Another rate all at once: the last thousandth of a second before it isn't missed.
+      if (next.value.sampleRate !== ours.rate) ours = new OurRate(next.value.sampleRate);
+      const heard = inWhole(next.value, ours);
       hear(whole.takes(heard, at), heard);
     }
   };
@@ -219,16 +222,16 @@ async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null
   };
 }
 
-/** What Edge heard, in 16 bits, as it is kept. */
-function inWhole(heard: AudioData): Piece {
+/** What Edge heard, at our rate and in 16 bits, as it is kept. */
+function inWhole(heard: AudioData, ours: OurRate): Piece {
   const loud = new Float32Array(heard.numberOfFrames);
   heard.copyTo(loud, { planeIndex: 0, format: 'f32-planar' });
   heard.close();
-  return Int16Array.from(loud, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+  return Int16Array.from(ours.takes(loud), (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
 }
 
 /**
- * For a track that can't be read, or has a rate of its own: Edge makes it ours, beside the page (microphone.ts).
+ * For a track that can't be read: Edge brings it to us beside the page (microphone.ts).
  * On a full PC it stays behind, and with more than a second on its way Edge throws some away.
  */
 async function beside(stream: MediaStream, hear: Hear, offs: (() => void)[]): Promise<Way> {
@@ -366,7 +369,7 @@ function hear(keep: Piece[], piece?: Piece): void {
     message.waiting.push(...keep);
     if (longOf(message.waiting) >= PIECE) void send(message);
   }
-  if (!piece) return;
+  if (!piece?.length) return;
   const loud = Math.sqrt(piece.reduce((sum, n) => sum + n * n, 0) / piece.length) / 32768;
   const next = (coming.at(-1)?.at ?? 0) + (piece.length / RATE) * 1000;
   // Nobody has looked for a while, or it was held up: from now on again.
