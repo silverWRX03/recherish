@@ -21,6 +21,11 @@ export interface Moment {
   clock: 'goes' | 'waits' | 'stands';
   /** The story was told once and is over. `goes` then lets the last note ring on over its last picture. */
   over?: boolean;
+  /**
+   * When the story was there, by the clock of `step`; now, if it isn't said. A page tells of each picture only
+   * once it is drawn, and if that took long the sound has played on meanwhile.
+   */
+  asOf?: number;
 }
 
 /** A file is fetched this long before it is heard, in seconds. */
@@ -29,18 +34,24 @@ const AHEAD_SEC = 10;
 const FADE = { stop: 0.25, wait: 0.4, voice: 0.08 } as const;
 /** How long the story waits for one that isn't ready. Music is worth less of a wait than a voice. */
 const PATIENCE = { message: 10, song: 1.5 } as const;
-/** Less than this out of place, a sound is left alone, in seconds. */
-const NEAR = 0.06;
+/** Less than this out of place, a sound is left alone, in seconds: that can't be heard, and putting it right can. */
+const NEAR = 0.1;
+/** Where its place is looked for anyway, it is to be as near as this. */
+const FOUND = 0.12;
 /** So far out of place, a song is put right wherever it is: something has held it up. */
 const FAR = 0.5;
 /** But not again within this many seconds: on a PC that can't keep up it would come and go all the time. */
 const LEFT_ALONE_SEC = 10;
 /** A song that begins this late is still let be, as its first note matters more. */
 const LATE = 0.25;
+/** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
+const LONGEST_SEC = 1;
 /** So often its place is looked for before a song is heard. */
 const TRIES = 3;
 /** As loud as this against its fullest, a song is quiet enough to be put right unheard. */
 const QUIET = 0.3;
+/** But not when so little of it is left, in seconds: a hole in its last note is heard, and nothing comes after. */
+const LAST_NOTE_SEC = 2;
 
 interface Speaker {
   heard: Heard;
@@ -61,6 +72,8 @@ interface Speaker {
   lag: number;
   /** Where it was when it was put right although it could be heard. */
   righted: number;
+  /** How far out of place it was when it was last looked at. */
+  off: number;
   /** The story has leapt, so this one belongs somewhere else in its file. */
   astray: boolean;
   /** On its way to its place: going quiet first, then finding it. */
@@ -97,7 +110,11 @@ export class Sounds {
   private readonly speakers = new Map<string, Speaker>();
   private readonly host: Pick<HTMLElement, 'append'>;
   private readonly make: () => HTMLAudioElement;
-  private last: { now: number; place: number; clock: Moment['clock'] } | undefined;
+  private last: { now: number; asOf: number; place: number; clock: Moment['clock'] } | undefined;
+  /** When the clock was last seen not to go. */
+  private stood = 0;
+  /** How far the story has got since the picture we were told of, in seconds. */
+  private since = 0;
   /** How long the last note has rung on over the last picture. */
   private rung = -1;
   /** Those the story has waited for long enough. */
@@ -114,11 +131,17 @@ export class Sounds {
    */
   step(now: number, moment: Moment): boolean {
     const gap = this.last ? Math.max(0, now - this.last.now) / 1000 : 0;
+    const { asOf = now } = moment;
     const place = this.placeOf(moment);
     const went = this.last ? place - this.last.place : 0;
-    const leapt = went < -0.05 || went > gap + 0.5;
+    // Between two pictures it goes on by as much as lies between them, however late we hear of it.
+    const between = this.last ? Math.max(0, asOf - this.last.asOf) / 1000 : 0;
+    const most = this.last?.clock === 'goes' ? between : Math.min(between, LONGEST_SEC);
+    const leapt = went < -0.05 || went > most + 0.5;
+    if (moment.clock !== 'goes' || this.last?.clock !== 'goes') this.stood = now;
+    this.since = Math.min(Math.max(0, now - Math.max(asOf, this.stood)) / 1000, LONGEST_SEC);
     const m = this.ringing(moment, gap, leapt);
-    this.last = { now, place, clock: m.clock };
+    this.last = { now, asOf, place, clock: m.clock };
 
     for (const h of this.list) {
       if (h.kind === 'movie') continue;
@@ -197,6 +220,8 @@ export class Sounds {
     this.speakers.clear();
     this.passed.clear();
     this.last = undefined;
+    this.stood = 0;
+    this.since = 0;
     this.rung = -1;
   }
 
@@ -210,9 +235,13 @@ export class Sounds {
       this.rung = -1;
       return m;
     }
-    if (this.rung < 0 && this.last && this.last.clock === 'goes' && !leapt) this.rung = 0;
-    if (this.rung < 0) return { ...m, clock: 'stands' };
-    if (m.clock === 'goes') this.rung += gap;
+    const { since } = this;
+    // How long it has rung on is counted here, and is always up to now.
+    this.since = 0;
+    if (this.rung < 0) {
+      if (!this.last || this.last.clock === 'stands' || leapt) return { ...m, clock: 'stands' };
+      this.rung = since;
+    } else if (m.clock === 'goes') this.rung += gap;
     const end = Math.max(0, ...this.list.map((h) => h.end));
     const at = m.at + this.rung;
     return { ...m, at, clock: m.clock === 'goes' && at < end ? 'goes' : 'stands' };
@@ -259,6 +288,7 @@ export class Sounds {
       tries: 0,
       lag: 0,
       righted: Number.NEGATIVE_INFINITY,
+      off: 0,
       astray: at > h.start + 0.3 && !this.passed.has(key),
       moving: 'no',
       tried: false,
@@ -292,9 +322,10 @@ export class Sounds {
       s.astray = s.begun || at > h.start + 0.3;
     } else if (s.begun && el.ended) s.done = true;
     const due = at >= h.start && (at < h.end || unfinished(s));
-    // While the story waits, for a movie or for the last word, whoever is speaking speaks on.
-    const goes = m.clock === 'goes' || (m.clock === 'waits' && ((voice && s.begun) || setsOff(s)));
-    const want = h.from + at - h.start;
+    // While the story waits, for a movie or for the last word, whoever is speaking speaks on. And a song that
+    // it waits for isn't stopped as it sets off: that the story goes on again we only hear a picture later.
+    const goes = m.clock === 'goes' || (m.clock === 'waits' && s.begun && (voice || !s.there));
+    const want = h.from + at - h.start + this.since;
     // Past the end of its file there is nothing to play, and it would begin anew.
     const over = !voice && want >= el.duration;
     const plays = due && goes && !over && !s.done && !s.broken;
@@ -302,7 +333,7 @@ export class Sounds {
     const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : at);
 
     if (plays && el.paused) this.begin(s, want);
-    else if (plays) this.keepUp(s, want, loud <= QUIET * fullest(h));
+    else if (plays) this.keepUp(s, want, loud <= QUIET * fullest(h) && h.end - at > LAST_NOTE_SEC);
     else if (at < h.start && s.begun && el.paused) {
       s.begun = false;
       s.there = false;
@@ -381,19 +412,26 @@ export class Sounds {
     if (!s.there) {
       if (el.readyState < 3 || el.currentTime <= s.from + 0.01) return;
       const first = s.tries === 0;
-      if (off > (first ? LATE : 2 * NEAR) && s.tries < TRIES) {
+      if (off > (first ? LATE : FOUND) && s.tries < TRIES) {
         // It takes about as long to come every time, so it is sent ahead by that much.
         s.lag = Math.min(FAR, Math.max(0, s.lag + want - el.currentTime));
         this.find(s, want + s.lag);
         return;
       }
       s.there = true;
-      if (first) s.share = 1;
+      if (first) {
+        s.share = 1;
+        // Nor is it put right while it is still quiet from its beginning.
+        s.tried = true;
+      }
       return;
     }
-    const held = off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
+    // Asked right after the page was held up, Firefox says where the sound was before that. So one look isn't enough.
+    const stays = Math.min(off, s.off);
+    s.off = off;
+    const held = stays > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
     if (held) s.righted = want;
-    if (held || (astray && off > 2 * NEAR) || (quiet && !s.tried && off > NEAR)) {
+    if (held || (astray && off > FOUND) || (quiet && !s.tried && stays > NEAR)) {
       s.moving = 'down';
       s.tried = true;
     }

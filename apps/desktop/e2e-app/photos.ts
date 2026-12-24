@@ -60,6 +60,9 @@ export function madeUpMovie(): Promise<MadeUpFile> {
         return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
       });
       const buffer = Buffer.from(bytes);
+      // On a full PC the browser may have had no turn to record anything. That isn't for the app to mend.
+      if (buffer.length < 10_000)
+        throw new Error(`the made-up movie has only ${buffer.length} bytes`);
       return { name: 'VID_20100704_150000.mp4', mimeType: 'video/mp4', buffer };
     } finally {
       await browser.close();
