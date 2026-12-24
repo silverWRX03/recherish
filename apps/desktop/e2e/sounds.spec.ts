@@ -6,7 +6,15 @@
 import { expect, type Page, test } from '@playwright/test';
 import { type Heard, loudnessOf, REST, roundLength } from '@recherish/engine';
 import { sheetsOf } from '../../../packages/themes/test/songSets.ts';
-import { faultsHeard, heardSoFar, leaveMessages, listen, type Spoken, tone } from './heard.ts';
+import {
+  faultsHeard,
+  goesOut,
+  heardSoFar,
+  leaveMessages,
+  listen,
+  type Spoken,
+  tone,
+} from './heard.ts';
 import { openStandInBox, seek } from './helpers.ts';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -218,6 +226,56 @@ test('a home movie is as loud as the list says, and one that is turned off is si
   expect(off.movies).toEqual(movies);
   await seek(page, film.start + 1);
   await expect.poll(volume).toBe(0);
+});
+
+test('leaving in the middle of it: the picture goes, and what is heard goes out in a breath', async ({
+  page,
+}) => {
+  await withSongs(page);
+  await openSpokenBox(page, { movies: 1, seconds: [6, 2.5] });
+  const { sounds } = await watch(page);
+  const said = sounds.find((s) => s.kind === 'message') as Heard;
+  const first = sounds.find((s) => s.kind === 'song') as Heard;
+  const film = sounds.find((s) => s.kind === 'movie') as Heard;
+  const loud = (h: Heard) =>
+    page
+      .locator(
+        h.kind === 'movie'
+          ? `.watch [data-node-id="${h.nodeId}"] video`
+          : `audio[data-sound="${h.id}"]`,
+      )
+      .evaluateAll((all) => {
+        const [el] = all as HTMLMediaElement[];
+        return el && !el.paused && el.currentTime > 0.3 ? el.volume : 0;
+      });
+  const under = sounds.find(
+    (s) => s.kind === 'song' && s.start < said.start && s.end > said.end,
+  ) as Heard;
+  const leave = async () => {
+    const heard = await goesOut(page, '.watch', () => page.keyboard.press('Escape'));
+    await expect(page.locator('audio, body > div[hidden]')).toHaveCount(0);
+    return heard.toSorted();
+  };
+  await playFrom(page, said.start - 1);
+  await expect.poll(() => loud(said)).toBeGreaterThan(0.4);
+  await expect.poll(() => loud(under)).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  expect(await leave()).toEqual([under.id, said.id].toSorted());
+
+  // And there at once again: the story begins as ever.
+  await watch(page);
+  await expect.poll(() => clock(page), { timeout: 60_000 }).toBeGreaterThan(first.start + 2);
+  const place = await page.evaluate((id) => {
+    const own = [...document.querySelectorAll<HTMLAudioElement>(`audio[data-sound="${id}"]`)];
+    const t = Number(document.querySelector<HTMLElement>('.watch')?.dataset.t);
+    return own.map((el) => ({ paused: el.paused, off: el.currentTime - t }));
+  }, first.id);
+  expect(place).toEqual([{ paused: false, off: expect.closeTo(first.from - first.start, 0) }]);
+
+  await seek(page, film.start + 0.2);
+  await page.evaluate(() => window.__recherishWatch?.play());
+  await expect.poll(() => loud(film)).toBeGreaterThan(0.4);
+  expect(await leave()).toContain('movie');
 });
 
 test('in Party the last note is over before the balloon, and the songs begin anew behind it', async ({

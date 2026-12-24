@@ -7,6 +7,7 @@
  * where it is quiet anyway. A message is never cut short: the story waits for its last word.
  */
 import { type Heard, loudnessOf } from '@recherish/engine';
+import { goOut, letGo } from './breath.ts';
 
 /** Where a sound's file is: undefined while it is on its way, or null when it can't be had. */
 export type SoundFor = (source: string) => string | null | undefined;
@@ -170,7 +171,7 @@ export class Sounds {
         at >= s.heard.start - AHEAD_SEC &&
         (at < s.heard.end || (unfinished(s) && at < s.heard.end + PATIENCE.message));
       if (!near && s.el.paused) {
-        this.letGo(s);
+        letGo(s.el);
         this.speakers.delete(key);
       }
       busy ||= !s.el.paused;
@@ -232,9 +233,22 @@ export class Sounds {
     }
   }
 
-  /** Lets go of everything. */
-  close() {
-    for (const s of this.speakers.values()) this.letGo(s);
+  /**
+   * Somebody leaves the story, or it is stopped and stands on its opening again. What is heard goes out in one
+   * breath, by itself, and `movies` with it; `done` is told once nothing of it is left. All else is let go of now,
+   * and what comes next begins anew.
+   */
+  leave(movies: readonly HTMLMediaElement[] = [], done?: () => void) {
+    const heard: HTMLMediaElement[] = [...movies];
+    for (const s of this.speakers.values()) {
+      if (s.el.paused || s.el.volume === 0 || setsOff(s)) letGo(s.el);
+      else {
+        // It is none of the story's any more, should another be playing already.
+        delete s.el.dataset.sound;
+        heard.push(s.el);
+      }
+    }
+    goOut(heard, done);
     this.speakers.clear();
     this.passed.clear();
     this.last = undefined;
@@ -290,7 +304,7 @@ export class Sounds {
       was.heard = h;
       if (was.src === src) return;
       // It didn't play, and here is another copy.
-      this.letGo(was);
+      letGo(was.el);
     }
     const el = this.make();
     const s: Speaker = {
@@ -480,14 +494,6 @@ export class Sounds {
     s.tries++;
     s.there = false;
     s.moving = 'finding';
-  }
-
-  /** An evening is hundreds of sounds: each gives its file and its memory back at once. */
-  private letGo({ el }: Speaker) {
-    el.pause();
-    el.removeAttribute('src');
-    el.load();
-    el.remove();
   }
 }
 

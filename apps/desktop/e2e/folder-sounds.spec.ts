@@ -14,7 +14,7 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
-import { afterTheEnd, faultsHeard, heardOut, heardSoFar, listen, tone } from './heard.ts';
+import { afterTheEnd, faultsHeard, goesOut, heardOut, heardSoFar, listen, tone } from './heard.ts';
 
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const KEPT_SEC = 7.75;
@@ -154,6 +154,15 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
     (e) => e.round === 0 && e.t > duration + REST.still + REST.down + 0.4,
   );
   expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+
+  // Stopped in the middle of a song, the page stands on its opening again, and the song goes out in a breath.
+  const heard = await goesOut(page, '.player--keeping', async () => {
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.player--keeping')).toHaveCount(0);
+    await page.keyboard.up('Escape');
+  });
+  expect(heard.length).toBeGreaterThan(0);
+  expect(await now()).toBe(0);
   expect(errors).toEqual([]);
 }
 

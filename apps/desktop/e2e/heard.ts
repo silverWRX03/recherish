@@ -6,6 +6,7 @@
 import { expect, type Page } from '@playwright/test';
 import { type Heard, loudnessOf, roundLength } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
+import { STEP } from '../../../packages/keepsake/src/breath.ts';
 
 const RATE = 8000;
 
@@ -232,4 +233,48 @@ export function faultsHeard(
   });
   if (looked < ears.length / 2) faults.push(`it went steadily at only ${looked} of ${ears.length}`);
   return faults;
+}
+
+/**
+ * Leaves in the middle of a story, until what is `shown` of it is gone, and gives what was heard until then: the
+ * sounds by their ids, and movies. All of that has to go out from as loud as it was, in small steps, and then stop.
+ */
+export async function goesOut(page: Page, shown: string, leave: () => Promise<unknown>) {
+  await page.evaluate((shown) => {
+    const seen = { heard: [] as string[], looks: [] as number[][] };
+    Object.assign(window, { __goesOut: seen });
+    let all: HTMLMediaElement[] = [];
+    const id = setInterval(() => {
+      if (document.querySelector(shown)) {
+        const here = document.querySelectorAll<HTMLMediaElement>('audio, .player video');
+        all = [...here].filter((el) => !el.paused && el.volume > 0);
+        seen.heard = all.map((el) => el.dataset.sound ?? 'movie');
+        seen.looks = [];
+      }
+      seen.looks.push(all.map((el) => (el.paused ? 0 : el.volume)));
+      if (seen.looks.length > 2000) clearInterval(id);
+    }, 5);
+  }, shown);
+  await leave();
+  await expect(page.locator(shown)).toHaveCount(0);
+  const seen = () =>
+    page.evaluate(
+      () => (window as unknown as { __goesOut: { heard: string[]; looks: number[][] } }).__goesOut,
+    );
+  await expect
+    .poll(async () => (await seen()).looks.at(-1), { timeout: 3000 })
+    .toEqual((await seen()).heard.map(() => 0));
+  const { heard, looks } = await seen();
+  for (const [i, id] of heard.entries()) {
+    const loud = looks.map((look) => look[i] ?? Number.NaN);
+    const [first = 0] = loud;
+    // One step more than the first look and nothing: it was still heard when the picture was gone.
+    expect(loud.filter((v) => v > 0 && v < first).length, id).toBeGreaterThan(1);
+    for (const [k, v] of loud.entries()) {
+      const before = loud[k - 1] ?? first;
+      expect(v, id).toBeLessThanOrEqual(before);
+      expect(before - v, id).toBeLessThan(first * (STEP + 0.02));
+    }
+  }
+  return heard;
 }

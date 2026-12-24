@@ -7,7 +7,8 @@ import {
   REST,
   roundLength,
 } from '@recherish/engine';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BREATH_SEC, STEP } from '../src/breath.ts';
 import { FRAME, Loudspeaker, watch } from './loudspeakers.ts';
 
 const song = (start: number, end: number, from = 0, loud = 0.8): PlacedSong => ({
@@ -642,4 +643,92 @@ it('twenty rounds take no more loudspeakers than two', () => {
   };
   expect(most(20)).toBe(most(2));
   expect(most(2)).toBeLessThanOrEqual(4);
+});
+
+describe('somebody who leaves in the middle of it', () => {
+  const page = { visibilityState: 'visible' };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', page);
+    page.visibilityState = 'visible';
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** A song under a voice, and a second voice that is on its way. */
+  const amidst = () => {
+    const w = watch(allHeard([voice(18, 4), voice(25, 3, 1)], [song(0, 80)]), 90);
+    w.until(20);
+    const [music, said, next] = ['song-0', 'message-0', 'message-1'].map((id) => w.of(id));
+    return { w, music, said, next } as Record<'music' | 'said' | 'next', Loudspeaker> & {
+      w: typeof w;
+    };
+  };
+
+  it('hears it go out in a breath, and nothing after that', () => {
+    const { w, music, said, next } = amidst();
+    const before = { music: music.volume, said: said.volume };
+    expect(before.music).toBeGreaterThan(0.1);
+    expect(before.said).toBe(1);
+    const done = vi.fn();
+    w.sounds.leave([], done);
+    // Still as it was, and what wasn't heard yet is gone.
+    expect([music.paused, said.paused, next.gone]).toEqual([false, false, true]);
+    let last = 1;
+    for (let ms = 0; ms < BREATH_SEC * 1000 - 20; ms += 5) {
+      vi.advanceTimersByTime(5);
+      expect(last - said.volume).toBeLessThan(0.08);
+      expect(said.volume).toBeLessThanOrEqual(last);
+      expect(music.volume / before.music).toBeCloseTo(said.volume, 5);
+      last = said.volume;
+    }
+    expect([music.paused, said.paused]).toEqual([false, false]);
+    expect(last).toBeLessThan(0.15);
+    expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(40);
+    expect([music.paused, said.paused, music.gone, said.gone]).toEqual([true, true, true, true]);
+    expect(said.volume).toBe(0);
+    expect(done).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('hears it go out even on a page that is busy with the table', () => {
+    const { w, said } = amidst();
+    w.sounds.leave();
+    // The page comes to it only long after it should have been over.
+    const busy = performance.now() + 900;
+    vi.spyOn(performance, 'now').mockImplementation(() => busy);
+    const steps = [said.volume];
+    while (!said.gone && steps.length < 20) {
+      vi.advanceTimersToNextTimer();
+      steps.push(said.volume);
+    }
+    expect(steps).toEqual([1, 1 - STEP, 1 - 2 * STEP, 1 - 3 * STEP, 0]);
+  });
+
+  it('hears nothing more of a page that is put away', () => {
+    const { w, music, said } = amidst();
+    w.sounds.leave();
+    vi.advanceTimersByTime(50);
+    page.visibilityState = 'hidden';
+    vi.advanceTimersByTime(20);
+    expect([music.gone, said.gone]).toEqual([true, true]);
+  });
+
+  it('and comes back at once hears the story from its beginning, as ever', () => {
+    const { w, music } = amidst();
+    w.sounds.leave();
+    w.jump(0);
+    w.run(1);
+    const anew = w.of('song-0');
+    expect(anew).not.toBe(music);
+    expect(Math.abs(anew.currentTime - w.t)).toBeLessThan(0.06);
+    expect(anew.volume).toBeGreaterThan(0.3);
+    // What goes out is none of the story's any more.
+    expect(music.dataset.sound).toBeUndefined();
+    vi.advanceTimersByTime(400);
+    expect([music.gone, anew.gone, anew.paused]).toEqual([true, false, false]);
+  });
 });
