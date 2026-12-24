@@ -118,6 +118,12 @@ export function standsAt(
   ];
 }
 
+/**
+ * How much of the small line under a part's title is seen as the camera pulls back at the end. All seen at
+ * once it would be a few dots high, and there isn't the room to letter it larger, so it goes on the way.
+ */
+const readable = (reveal: number) => 1 - smoothstep(0.08, 0.5, reveal);
+
 const standing = ({ drop, turn }: { drop: number; turn: number }) =>
   `translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`;
 
@@ -154,7 +160,7 @@ export function buildTitles(stage: Stage): Drawn {
       const foot = fromPicture(camera, camera.zoom, lens, 0, down);
       const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
       for (const q of all) {
-        drawTitle(q, t, beat, resting);
+        drawTitle(q, t, beat, resting, reveal);
         const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
         build(q, wordsBuilt(far * near));
         if (!q.inks) continue;
@@ -299,7 +305,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   };
 }
 
-function drawTitle(q: Title, t: number, beat: number, resting: number) {
+function drawTitle(q: Title, t: number, beat: number, resting: number, reveal: number) {
   const seen = q.makesWay ? 1 - smoothstep(0.1, 0.8, resting) : 1;
   const on = t > q.at && t < q.goes + 1.4 && seen > 0;
   show(q.e, on);
@@ -339,5 +345,8 @@ function drawTitle(q: Title, t: number, beat: number, resting: number) {
       style(e, 'transform', k >= 1 ? 'none' : rise(k));
     });
   }
-  if (q.sub) style(q.sub, 'opacity', clamp((t - q.at - whole) / 0.6, 0, 1).toFixed(3));
+  if (q.sub) {
+    const come = clamp((t - q.at - whole) / 0.6, 0, 1);
+    style(q.sub, 'opacity', (come * readable(reveal)).toFixed(3));
+  }
 }
