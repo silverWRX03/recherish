@@ -55,6 +55,8 @@ async function drawn(page: Page) {
     const all = [...document.querySelectorAll<HTMLImageElement>('.watch img')];
     await Promise.all(all.map((i) => i.decode().catch(() => undefined)));
   });
+  // A sharper copy of one may still be on its way.
+  await expect.poll(() => page.evaluate(() => window.__recherishMedia?.pending ?? 0)).toBe(0);
   await page.waitForTimeout(250);
 }
 
@@ -152,15 +154,19 @@ test('the same moment is the same picture, and a held one stands still', async (
       await seek(page, t);
       await drawn(page);
       expect(await frameState(page), `back at ${t}`).toEqual(lies);
-      return page.locator('.show').screenshot();
+      return {
+        page: await page.locator('.show').evaluate((e) => e.outerHTML),
+        picture: await page.locator('.show').screenshot(),
+      };
     };
-    const again = await back();
-    const anew = await pixelDiff(page, again, await back());
-    expect(anew.apart, `back at ${t} once more`).toBe(0);
-    // The page is the same the first time too, to the letter. But the browser may draw the soft edge of a
-    // shadow otherwise that first time, by a hair: up to 700 dots, which nobody can see.
-    const first = await pixelDiff(page, once, again);
-    expect(first.apart / first.total, `back at ${t}`).toBeLessThan(0.002);
+    const [again, anew] = [await back(), await back()];
+    // What is ours is the same to the letter. The browser may still draw the soft edge of a shadow by a hair
+    // otherwise, in up to 1,800 dots of 1.3 million so far: nobody can see it.
+    expect(anew.page === again.page, `the page at ${t}, once more`).toBe(true);
+    for (const picture of [again.picture, anew.picture]) {
+      const off = await pixelDiff(page, once, picture);
+      expect(off.apart / off.total, `back at ${t}`).toBeLessThan(0.002);
+    }
   }
 });
 

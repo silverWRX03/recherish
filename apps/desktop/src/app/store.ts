@@ -162,10 +162,15 @@ export const useApp = create<AppState>((set, get) => ({
     set({ bringing: true });
     try {
       const ids = await bringIn(held);
-      if (!ids.length) get().setProblem('Open a box first, then drop photos there.');
       const [only] = ids;
+      if (!only) {
+        // Ready first, then said: what they let go right after reading it must not be passed over.
+        set({ bringing: false });
+        get().setProblem('Open a box first, then drop photos there.');
+        return void get().refreshBoxes();
+      }
       // They may have opened another one while it was copied.
-      if (only && ids.length === 1 && get().screen === 'boxes') await get().openBox(only);
+      if (ids.length === 1 && get().screen === 'boxes') await get().openBox(only);
       else await get().refreshBoxes();
     } catch (err) {
       console.error(err);
