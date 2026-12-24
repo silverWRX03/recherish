@@ -183,14 +183,15 @@ test('said again, or taken away, the one before goes into the bin when the box i
   pc,
 }) => {
   const { page, folder, id, print } = await emmasBox(pc);
-  const say = async () => {
-    await speak(page, id, print, 1);
+  // Edge's made-up voice begins anew every time: for as long, it would be the same sound, and so one file.
+  const say = async (seconds: number) => {
+    await speak(page, id, print, seconds);
     const asset = (await done(page)) as Asset;
     await lay(page, id, print, asset);
     return asset.path.split('/').at(-1) as string;
   };
-  const first = await say();
-  const second = await say();
+  const first = await say(1);
+  const second = await say(2);
   // Undo could bring it back until now.
   expect(sounds(folder).sort()).toEqual([first, second].sort());
   await page.evaluate((id) => window.talking.boxClosed(id), id);
