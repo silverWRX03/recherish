@@ -24,6 +24,7 @@ mod places;
 mod pressing;
 mod resting;
 mod showing;
+mod shutting_down;
 mod songs;
 mod strip;
 mod window;

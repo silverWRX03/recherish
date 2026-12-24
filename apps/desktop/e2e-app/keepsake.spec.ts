@@ -328,9 +328,13 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   const asks = app.getByRole('alertdialog', { name: 'The keepsake isn’t saved yet.' });
   pc.pressesX();
   await expect(asks).toBeVisible();
+  // Windows is told the same when it wants to shut down.
+  const reason = 'The keepsake isn’t saved yet.';
+  expect(pc.asksToShutDown()).toEqual({ may: false, reason });
   await button(app, 'Keep going').click();
   await expect(asks).toHaveCount(0);
   await expect(line).toContainText('The keepsake is saved.', { timeout: 60_000 });
+  expect(pc.asksToShutDown()).toEqual({ may: true, reason: '' });
   const whole = files(stick);
   expect(whole).toEqual(['For Emma']);
 

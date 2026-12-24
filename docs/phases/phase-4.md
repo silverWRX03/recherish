@@ -139,8 +139,9 @@ In build order. Each is one pull request, and the app is whole after each one.
   window, as the graphics card may have lost what it held. If drawing stops while the PC is locked, it waits and tries again.
 - Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full.
   Make some room." is said about the PC itself, "That place is too full. Choose another." about the place that was chosen.
-- **Not known yet:** a real night's sleep, a locked PC, a flat battery and a Windows update were only imitated in the
-  tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when it is opened.
+- **Not known yet:** a real night's sleep, a locked PC, a flat battery, shutting down and a Windows update were only
+  imitated in the tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when
+  it is opened.
 
 *For who starts it late and goes to bed, 2026-12-24.*
 
@@ -151,6 +152,9 @@ In build order. Each is one pull request, and the app is whole after each one.
   go to bed at once. It goes when the time turns out to be under ten minutes. A laptop has to stay open and plugged in,
   and is told so: on its battery, newer ones go to sleep whatever an app asks for. When it isn't certain that it is a
   laptop (a lid, and a battery that isn't only for power cuts), it says "PC".
+- **Shutting the PC down before bed, out of habit:** while a video or a keepsake folder is being written, Windows gives the
+  reason on its own screen, "The video isn't finished.", and waits for their answer. They can always shut down all the
+  same, and what was made is kept. When Windows says that it is critical, nothing is in the way.
 - **All went well:** in the morning it says "The video is saved.", not only "Saved."
 - **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 

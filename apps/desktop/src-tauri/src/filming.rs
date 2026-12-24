@@ -47,6 +47,7 @@ use crate::pace::Pace;
 use crate::pieces::{Asked, Plays, Work};
 use crate::pressing::{self, EACH_SECOND, OnFilm, SIZE};
 use crate::resting::{Awake, Patience, Sleeps, awake_time, locked};
+use crate::shutting_down::NotYet;
 use crate::window::{FILM, mind_filming, open_for_filming};
 
 const BYTES: usize = 1920 * 1080 * 4;
@@ -213,6 +214,7 @@ pub async fn make_video(
         };
         let _going = Going::begin(&filming.going);
         let _awake = Awake::begin();
+        let _not_yet = NotYet::begin(&app, w!("The video isn’t finished."));
         let asked = Asked::new(
             story,
             video.first..video.pictures,
