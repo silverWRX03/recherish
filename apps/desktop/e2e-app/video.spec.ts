@@ -500,6 +500,14 @@ test('every look comes out right the faster way, in the memory a family has', as
     if (again) console.log(`${asked.name}: looked at again, ${again}, in the end ${apart}`);
     // Where the page is once a way is chosen: in the canvas, or by itself.
     await page.waitForSelector('canvas .film-stage', { state: 'attached', timeout: 5000 });
+    // What is painted once is an image by now, under a canvas of one dot: the video is made far sooner.
+    const grounds = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLCanvasElement>('canvas.show-ground')].map(
+        (c) => c.width === 1 && c.style.backgroundImage.startsWith('url("blob:'),
+      ),
+    );
+    if (look === 'postcards' || look === 'golden-hour') expect(grounds).toContain(true);
+    expect(grounds).not.toContain(false);
     expect(await making).toBe(true);
     await film.close().catch(() => undefined);
     const took = (await memory) ?? [];

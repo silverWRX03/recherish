@@ -281,10 +281,10 @@ All approved with the plan (Decided #32).
 8. The UI Audit Gate in `AGENTS.md` passes for every milestone.
 
 *Checked 2026-12-24, with made-up photos.* Number 1: with nothing else running, a story of 4 min 16 s with 240 photos
-took 1.7 times as long as it plays. On a PC kept busy by other programs, 5 min 8 s with 300 photos took 8.1 times as
-long, so 300 on a quiet PC still have to be tried. Number 2 isn't met on a full PC, where the first word was less than
-half of what it took, nor for short videos, where it errs on the long side; on a quiet PC it was right to within a
-quarter in two of three stories, and since it is reckoned anew nobody has timed it there
+took 1.7 times as long as it plays, and 5 min 7 s with 300 photos 2.01 times, after the video was made three times as
+fast that day. On a PC kept busy by other programs it had been 8.1 times before that. Number 2 isn't met on a full PC,
+where the first word was less than half of what it took, nor for short videos, where it errs on the long side; on a
+quiet PC the first word for those 300 photos was a fifth too long
 (`docs/measurements/tv-video.md`). Number 4 is in the tests. Number 5: with 300 photos the table was as smooth during
 a video as without one, but for one frame of 200 ms; the PC was full of other work then, so the video got little of
 it, and a quiet one is still to be tried. Number 6: the tests open a folder from the disk in Edge, and in Firefox for

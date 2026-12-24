@@ -6,6 +6,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { Patches } from './alike.ts';
+import { hideUnseen, showAll } from './outOfSight.ts';
 
 export const WIDE = 1920;
 export const HIGH = 1080;
@@ -57,6 +58,7 @@ export function drawn(stage: HTMLElement): Way | null {
     },
     take: () =>
       new Promise((done, fail) => {
+        hideUnseen(stage);
         canvas.onpaint = () => {
           canvas.onpaint = null;
           try {
@@ -76,6 +78,7 @@ export function pictured(stage: HTMLElement): Way {
   return {
     begin() {
       stage.removeAttribute('drawable');
+      showAll(stage);
       document.body.replaceChildren(stage);
     },
     async take(how) {

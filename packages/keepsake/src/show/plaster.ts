@@ -97,6 +97,8 @@ export function layWall(
 ): HTMLElement {
   const c = paintWall(whole, colors, seed, u);
   c.classList.add('show-ground');
+  // Never painted again: the TV video keeps it as an image (`film/stills.ts`).
+  c.dataset.still = '';
   return laid(c, parent, whole.x, whole.y, whole.w / c.width);
 }
 
