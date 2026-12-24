@@ -198,6 +198,8 @@ test('when the bin can’t take a box, it asks again before it is gone for good'
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('Throw this box away for good?')).toBeVisible();
   expect(files(pc.home, 'Recherish')).toEqual(['Emma']);
+  // They read it first. Pressed at once, it would be the second half of a double-click (twice.ts).
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   expect(files(pc.home, 'Recherish')).toEqual([]);
