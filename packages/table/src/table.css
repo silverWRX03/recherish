@@ -674,6 +674,26 @@
   .message:has(.message-words:not(:empty)) .message-line--kept {
     display: none;
   }
+  /* The buttons stay as large as they are anywhere, and stand closer and under each other instead. */
+  :is(.back-face--tall, .back-face--narrow) :is(.message-press, .back-choice) {
+    min-height: calc(32 * var(--px));
+    font-size: var(--least);
+  }
+  .back-face--narrow .back-actions {
+    margin-inline: -6px;
+  }
+  .back-face--narrow .back-choice {
+    margin-inline: 0;
+  }
+  .back-face--narrow .message-press {
+    padding-inline: calc(5 * var(--px));
+  }
+  .back-face--narrow .message-press--warm {
+    padding-inline: calc(12 * var(--px));
+  }
+  .back-face--narrow .message-words {
+    margin-inline: 6px 0;
+  }
 }
 
 /*
