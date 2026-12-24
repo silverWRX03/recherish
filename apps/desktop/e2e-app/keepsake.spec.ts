@@ -74,7 +74,7 @@ async function saves(page: Page) {
 
 /** As it is written: "couldn’t be saved." isn't it. */
 const isSaved = (page: Page) =>
-  expect(page.locator('.saving')).toContainText('Saved.', { timeout: 60_000 });
+  expect(page.locator('.saving')).toContainText('The keepsake is saved.', { timeout: 60_000 });
 
 /** A stick with nothing on it. */
 function stickIn(pc: HomePC): string {
@@ -302,14 +302,16 @@ test('messages and songs go along small, and a private message stays at home', a
 test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => {
   const app = await pc.open();
   await emptyBox(app, 'Emma');
-  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(32)));
-  await expect(prints(app)).toHaveCount(32, { timeout: 120_000 });
+  // Enough that it isn't saved yet when the X has been pressed: that alone takes a second.
+  const many = 96;
+  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(many)));
+  await expect.poll(() => theBox(pc).project.assets.length, { timeout: 120_000 }).toBe(many);
   await added(app);
   const stick = stickIn(pc);
 
   await saves(app);
   const line = app.locator('.saving');
-  await expect(line).toContainText(/Saving the keepsake….* of 32/);
+  await expect(line).toContainText(/Saving the keepsake….* of 96/);
   await expect(share(app)).toBeDisabled();
   await app.screenshot({ path: info.outputPath('saving.png') });
   expect(files(stick)).toEqual(['For Emma (saving)']);
@@ -321,8 +323,17 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   expect(files(stick)).toEqual([]);
   await expect(app.locator('.gentle')).toHaveCount(0);
 
-  // Closing the window asks first: they may think it is saved. Then it stops it too.
+  // Windows is told why when it wants to shut down meanwhile, and only then.
   await app.getByRole('button', { name: /For Emma/ }).click();
+  await saves(app);
+  await expect(line).toBeVisible();
+  const reason = 'The keepsake isn’t saved yet.';
+  expect(pc.asksToShutDown()).toEqual({ may: false, reason });
+  await button(app, 'Stop').click();
+  await expect(line).toHaveCount(0);
+  expect(pc.asksToShutDown()).toEqual({ may: true, reason: '' });
+
+  // Closing the window asks first: they may think it is saved. Then it stops it too.
   await saves(app);
   await expect(line).toBeVisible();
   const asks = app.getByRole('alertdialog', { name: 'The keepsake isn’t saved yet.' });
@@ -330,7 +341,7 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   await expect(asks).toBeVisible();
   await button(app, 'Keep going').click();
   await expect(asks).toHaveCount(0);
-  await expect(line).toContainText('Saved.', { timeout: 60_000 });
+  await expect(line).toContainText('The keepsake is saved.', { timeout: 60_000 });
   const whole = files(stick);
   expect(whole).toEqual(['For Emma']);
 
