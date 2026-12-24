@@ -52,12 +52,6 @@
   transform-origin: 0 0;
   will-change: transform;
 }
-.show-stand-dark {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  will-change: opacity;
-}
 .show-clip {
   position: absolute;
   overflow: hidden;
