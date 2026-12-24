@@ -35,6 +35,8 @@ export interface SceneFrame {
   size: number;
   /** How far down from the middle of the picture this very window sees, in the picture's dots, and as far up. */
   down: number;
+  /** And to either side of it. */
+  across: number;
   /** 0..1 as a photo comes up to the camera. */
   resting: number;
   /** That photo, with its strip: its middle, its size and its turn in the world. */

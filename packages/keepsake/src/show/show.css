@@ -565,9 +565,6 @@
 .show-pass .show-glow {
   display: none;
 }
-.air-shade {
-  filter: brightness(0.8);
-}
 .show-horizon {
   background: #fff4dc;
 }

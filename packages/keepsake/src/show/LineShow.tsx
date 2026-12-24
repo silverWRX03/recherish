@@ -258,6 +258,7 @@ export function LineShow({
       runner: frame.runner,
       size: zoom * nearest,
       down: fit > 0 ? size.height / fit / 2 : STAGE.height / 2,
+      across: fit > 0 ? size.width / fit / 2 : STAGE.width / 2,
       resting,
       held: held && {
         x: held.place.x,
