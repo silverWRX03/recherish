@@ -1,5 +1,48 @@
 import type { Page } from '@playwright/test';
-import { createProject } from '@recherish/schema';
+import { buildStory } from '@recherish/autobuilder';
+import { type Asset, createProject, type Project } from '@recherish/schema';
+
+/** So many photos, two months apart. */
+const photosOf = (many: number): Asset[] =>
+  Array.from({ length: many }, (_, i) => ({
+    id: `a${i.toString(16).padStart(4, '0')}`,
+    type: 'image',
+    path: `media/originals/IMG_${1000 + i}.jpg`,
+    originalName: `IMG_${1000 + i}.jpg`,
+    width: i % 3 ? 4032 : 3024,
+    height: i % 3 ? 3024 : 4032,
+    capturedAt: new Date(Date.UTC(2009, i * 2, 3, 14)).toISOString(),
+    dateSource: 'exif',
+  }));
+
+/** What the made-up PC was asked to make a video of, and what the test has it say about that. */
+interface Making {
+  asked: { id: string; name: string; plays: string; again: boolean };
+  tell(told: object): void;
+  done(saved: boolean): void;
+  broke(kind: string): void;
+}
+
+const making = (page: Page) =>
+  page.waitForFunction(() => (window as unknown as { __making?: Making }).__making);
+
+/** Waits until the page asks for a video, and gives how it asked. */
+export const videoAsked = async (page: Page) =>
+  (await making(page)).evaluate((making) => (making as Making).asked);
+
+/** The video is being made, and the page hears this about it. */
+export const tellsOfVideo = async (page: Page, ...told: object[]) =>
+  (await making(page)).evaluate((making, told) => {
+    for (const one of told) (making as Making).tell(one);
+  }, told);
+
+/** The video is there, or it broke off, and why. */
+export const endsVideo = async (page: Page, broke?: string) =>
+  (await making(page)).evaluate((making, broke) => {
+    Object.assign(window, { __making: undefined });
+    if (broke) (making as Making).broke(broke);
+    else (making as Making).done(true);
+  }, broke);
 
 type Away = Record<string, { drive?: string; computer?: string }>;
 
@@ -19,16 +62,23 @@ export async function onMadeUpPC(
     throw_away?: 'no bin' | 'slowly';
     /** Boxes that can't be reached, and where they are. The test changes it with `putAway`. */
     away?: Away;
+    /** So many photos are in the first box. */
+    photos?: number;
+    /** Simple answers to anything else it is asked. */
+    other?: Record<string, unknown>;
   } = {},
 ): Promise<void> {
-  const box = (n: number, name: string) =>
-    createProject({
+  const box = (n: number, name: string): Project => {
+    const empty = createProject({
       projectId: `6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4${n}`,
       seed: n,
       subjects: [name],
       occasion: 'graduation',
       now: '2026-12-22T21:00:00.000Z',
     });
+    const assets = n === 1 ? photosOf(answers.photos ?? 0) : [];
+    return assets.length ? buildStory({ ...empty, assets }) : empty;
+  };
   const boxes = [box(1, 'Emma'), box(2, 'Jonas')].map((p) => ({
     id: p.projectId,
     title: p.meta.title,
@@ -38,7 +88,9 @@ export async function onMadeUpPC(
     ({ boxes, answers }) => {
       const asked: string[] = [];
       const gone = new Set<string>();
-      const invoke = async (what: string, args: { id?: string; forGood?: boolean } = {}) => {
+      const heard = new Map<number, (message: object) => void>();
+      type Args = { id?: string; forGood?: boolean; tell?: { id: number } };
+      const invoke = async (what: string, args: Args = {}) => {
         const id = args.id as string;
         asked.push(what === 'throw_away' ? `${what}${args.forGood ? ' for good' : ''}` : what);
         const { __away: away } = window as unknown as { __away: Away };
@@ -72,7 +124,21 @@ export async function onMadeUpPC(
             throw { kind: 'not recycled', more: 'made up' };
           gone.add(id);
         }
-        return null;
+        if (what === 'make_video') {
+          const { tell, ...how } = args as Args & { video?: object };
+          delete how.video;
+          let index = 0;
+          return new Promise((done, fail) => {
+            const __making = {
+              asked: how,
+              tell: (message: object) => heard.get(tell?.id ?? 0)?.({ index: index++, message }),
+              done,
+              broke: (kind: string) => fail({ kind, more: 'made up' }),
+            };
+            Object.assign(window, { __making });
+          });
+        }
+        return answers.other?.[what] ?? null;
       };
       let next = 0;
       Object.assign(window, {
@@ -81,7 +147,10 @@ export async function onMadeUpPC(
         __away: answers.away ?? {},
         __TAURI_INTERNALS__: {
           invoke,
-          transformCallback: () => ++next,
+          transformCallback: (hear: (message: object) => void) => {
+            heard.set(++next, hear);
+            return next;
+          },
           unregisterCallback: () => undefined,
           convertFileSrc: (path: string, kind: string) => `http://${kind}.localhost/${path}`,
         },

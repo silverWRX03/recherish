@@ -663,7 +663,7 @@ test('closing asks once, and the box asks to finish it when it is opened again',
 
   // All of it would take ten minutes there.
   if (process.env.CI) return;
-  await expect(line(again)).toContainText('Saved.', { timeout: PATIENCE / 2 });
+  await expect(line(again)).toContainText('The video is saved.', { timeout: PATIENCE / 2 });
   console.log(`${video.pictures} pictures, twice begun, in ${(Date.now() - began) / 1000} s`);
   expect(existsSync(there.folder)).toBe(false);
   expect(files(place)).toEqual(['Emma.mp4']);
@@ -755,6 +755,37 @@ test('stopped it goes on where it was, and a story that has changed begins anew'
   expect(files(place)).toEqual([]);
 });
 
+test('shutting down waits for a video that isn’t finished, and costs nothing', async ({ pc }) => {
+  pieceOf(process.env.CI ? 20 : 120);
+  const { app, place } = await boxWithMovie(pc, 1);
+  const there = unfinished(pc, videoOf(pc).id);
+  const nothing = { may: true, reason: '' };
+  expect(pc.asksToShutDown()).toEqual(nothing);
+  await presses(app);
+  await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
+  expect(pc.asksToShutDown()).toEqual({ may: false, reason: CLOSING });
+  // When it is critical, nobody is asked anything any more.
+  expect(pc.asksToShutDown('critical').may).toBe(true);
+  // They stayed, and it goes on.
+  const soFar = there.pieces().length;
+  await expect.poll(() => there.pieces().length, FIRST_PIECE).toBeGreaterThan(soFar);
+  await button(app, 'Stop').click();
+  await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
+  expect(pc.asksToShutDown()).toEqual(nothing);
+
+  // They shut down all the same.
+  const kept = there.pieces().length;
+  await presses(app);
+  await expect.poll(() => there.has(kept), FIRST_PIECE).toBe(true);
+  pc.shutsDown();
+  await pc.ended();
+  expect(there.pieces().length).toBeGreaterThan(kept);
+  expect(files(place)).toEqual([]);
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  await expect(slip(again, OPENING)).toContainText('What’s made so far is kept.');
+});
+
 test('a movie that broke off is told of, also when the video is finished later', async ({ pc }) => {
   test.skip(Boolean(process.env.CI), 'the whole story would take ten minutes there');
   pieceOf(60);
@@ -774,7 +805,7 @@ test('a movie that broke off is told of, also when the video is finished later',
   await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
 
   await presses(app);
-  const words = 'Saved. One movie went along as a photo.';
+  const words = 'The video is saved. One movie went along as a photo.';
   await expect(line(app)).toContainText(words, { timeout: PATIENCE / 2 });
 });
 

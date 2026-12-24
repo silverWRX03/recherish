@@ -14,7 +14,6 @@ import type { Pose } from '@recherish/schema';
 import type { ActPlan, Stretch, TitlePlan } from '@recherish/themes';
 import { Bunch, Drop, LastOne, type Taken, type View } from './balloons.ts';
 import { groundColors } from './colors.ts';
-import { evening } from './evening.ts';
 import { FoilLine } from './foilLine.ts';
 import { FoilNumber } from './foilNumber.ts';
 import { Mirror } from './mirror.ts';
@@ -250,13 +249,11 @@ export const balloonsBeside: TurnBuild = (stage, { at, chapter }) => {
 // ---- The lights go down ----------------------------------------------------------------------------
 
 export const lightsDown: SceneBuild = (stage) => {
-  const grounds = evening(stage);
   // Between two rounds a last balloon fills the picture, and the next begins out of its color.
   const first = stage.fav(stage.plan.acts[0] as ActPlan);
   const last = new LastOne(stage.close, groundColors(first.ground, 0)[0]);
   return {
     draw(frame) {
-      grounds.draw(frame);
       last.draw(frame.dark, frame.t < stage.timeline.duration / 2, frame.down);
     },
   };

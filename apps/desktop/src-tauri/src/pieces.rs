@@ -237,6 +237,11 @@ impl Work {
         self.folder.join("video.mp4")
     }
 
+    /// Whether there is anything of the video itself to go on with.
+    pub fn has_some(&self) -> bool {
+        self.joined().exists() || self.piece(0).exists()
+    }
+
     /// Lets go of a file that isn't needed any more, for its room. One that is held goes with the rest at the end: it
     /// must never cost a video that took an hour.
     pub fn done_with(&self, file: &Path) {
@@ -454,12 +459,15 @@ mod tests {
         let hour = Asked::new("a".into(), 0..4000, 210, 0, pc.place.clone());
         pc.work.begin(&hour).unwrap();
         assert_eq!(pc.work.asked().unwrap().plays(), Plays::Hour);
+        assert!(!pc.work.has_some());
         fs::write(pc.work.piece(0), "a minute").unwrap();
         pc.work.begin(&asked(&pc, "a")).unwrap();
         assert_eq!(pc.work.asked().unwrap().plays(), Plays::Once);
-        assert!(pc.work.piece(0).exists());
+        assert!(pc.work.piece(0).exists() && pc.work.has_some());
 
         fs::write(pc.work.joined(), "her story").unwrap();
+        pc.work.done_with(&pc.work.piece(0));
+        assert!(pc.work.has_some());
         pc.work.begin(&asked(&pc, "a")).unwrap();
         assert!(pc.work.joined().exists());
         pc.work.begin(&hour).unwrap();
