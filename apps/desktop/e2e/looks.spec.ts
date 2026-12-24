@@ -4,15 +4,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
-import {
-  frameState,
-  openStandInBox,
-  pixelDiff,
-  seek,
-  settle,
-  test,
-  watchDuration,
-} from './helpers.ts';
+import { openStandInBox, sameAgain, seek, test, watchDuration } from './helpers.ts';
 
 type Which = keyof typeof MADE_UP;
 
@@ -58,19 +50,8 @@ for (const which of Object.keys(MADE_UP) as Which[]) {
   }) => {
     const wrong = await dressed(page, which);
     const duration = await watch(page);
-    for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5]) {
-      await seek(page, t);
-      await settle(page);
-      const state = await frameState(page);
-      const shot = await page.screenshot();
-      await page.waitForTimeout(200);
-      expect((await pixelDiff(page, shot, await page.screenshot())).changed).toBe(0);
-      await seek(page, (t + duration / 2) % duration);
-      await settle(page);
-      await seek(page, t);
-      await settle(page);
-      expect(await frameState(page), `at ${t.toFixed(2)} s`).toEqual(state);
-    }
+    for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5])
+      await sameAgain(page, t, (t + duration / 2) % duration);
     expect(wrong).toEqual([]);
   });
 
