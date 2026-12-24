@@ -253,35 +253,60 @@ export function faultsHeard(
  */
 export async function goesOut(page: Page, shown: string, leave: () => Promise<unknown>) {
   await page.evaluate((shown) => {
-    const seen = { heard: [] as string[], looks: [] as number[][] };
-    Object.assign(window, { __goesOut: seen });
     let all: HTMLMediaElement[] = [];
+    let heard: string[] = [];
+    // Every loudness as it is set. Looked at now and then, a song that was just coming up seemed to go out
+    // in larger steps than it did.
+    const set = new Map<HTMLMediaElement, number[]>();
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+    if (!own?.set) throw new Error('no loudness to be set');
+    const its = own.set;
+    Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+      ...own,
+      set(this: HTMLMediaElement, v: number) {
+        its.call(this, v);
+        if (document.querySelector(shown)) set.set(this, [v]);
+        else set.get(this)?.push(v);
+      },
+    });
     const look = () => {
-      if (document.querySelector(shown)) {
-        const here = document.querySelectorAll<HTMLMediaElement>('audio, .player video');
-        all = [...here].filter((el) => !el.paused && el.volume > 0.001);
-        seen.heard = all.map((el) => el.dataset.sound ?? 'movie');
-        seen.looks = [];
-      }
-      seen.looks.push(all.map((el) => (el.paused ? 0 : el.volume)));
-      if (seen.looks.length > 2000) clearInterval(id);
+      if (!document.querySelector(shown)) return;
+      const here = document.querySelectorAll<HTMLMediaElement>('audio, .player video');
+      all = [...here].filter((el) => !el.paused && el.volume > 0.001);
+      // Now, as once it has gone out it has no name any more.
+      heard = all.map((el) => el.dataset.sound ?? 'movie');
+      for (const el of all) if (!set.has(el)) set.set(el, [el.volume]);
     };
     const id = setInterval(look, 5);
     // The first now: on a busy page the key that leaves can come before the first turn of a timer.
     look();
+    Object.assign(window, {
+      __goesOut: {
+        now: () => ({
+          heard,
+          loud: all.map((el) => set.get(el) ?? []),
+          over: all.every((el) => el.paused),
+        }),
+        done: () => {
+          clearInterval(id);
+          Object.defineProperty(HTMLMediaElement.prototype, 'volume', own);
+        },
+      },
+    });
   }, shown);
   await leave();
   await expect(page.locator(shown)).toHaveCount(0);
-  const seen = () =>
-    page.evaluate(
-      () => (window as unknown as { __goesOut: { heard: string[]; looks: number[][] } }).__goesOut,
-    );
-  await expect
-    .poll(async () => (await seen()).looks.at(-1), { timeout: 3000 })
-    .toEqual((await seen()).heard.map(() => 0));
-  const { heard, looks } = await seen();
+  interface Ear {
+    now(): { heard: string[]; loud: number[][]; over: boolean };
+    done(): void;
+  }
+  const seen = () => page.evaluate(() => (window as unknown as { __goesOut: Ear }).__goesOut.now());
+  await expect.poll(async () => (await seen()).over, { timeout: 3000 }).toBe(true);
+  const { heard, loud: all } = await seen();
+  await page.evaluate(() => (window as unknown as { __goesOut: Ear }).__goesOut.done());
   for (const [i, id] of heard.entries()) {
-    const loud = looks.map((look) => look[i] ?? Number.NaN);
+    // Stopped, it is silent, whatever was set last.
+    const loud = [...(all[i] ?? []), 0];
     const [first = 0] = loud;
     // One step more than the first look and nothing: it was still heard when the picture was gone.
     expect(loud.filter((v) => v > 0 && v < first).length, id).toBeGreaterThan(1);
