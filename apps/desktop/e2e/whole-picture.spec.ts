@@ -4,27 +4,13 @@
  * evening, and jumped to it was whole. No count of what lies on the page shows that, only the picture.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { seek } from './helpers.ts';
+import { sameBox, seek } from './helpers.ts';
 
 // As on a large screen: the more there is to draw, the sooner something goes missing.
 test.use({ viewport: { width: 1920, height: 1080 } });
 
 /** So few are enough: each is another size for the browser to keep. */
 const STEPS = 4;
-
-/** The same box every time: its name for itself and its seed are drawn by lot otherwise. */
-const sameBox = (page: Page) =>
-  page.addInitScript(() => {
-    let n = 0;
-    const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-    Object.defineProperty(crypto, 'randomUUID', { value: id });
-    Object.defineProperty(crypto, 'getRandomValues', {
-      value: (into: Uint32Array) => {
-        for (let i = 0; i < into.length; i++) into[i] = 1234567 + i;
-        return into;
-      },
-    });
-  });
 
 /** The picture as it is now, once every photo in it is there, as squares of 40 dots, each one color. */
 async function picture(page: Page): Promise<number[]> {
