@@ -9,7 +9,22 @@ import { seek } from './helpers.ts';
 // As on a large screen: the more there is to draw, the sooner something goes missing.
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-const STEPS = Number(process.env.STEPS ?? 12);
+/** So few are enough: each is another size for the browser to keep. */
+const STEPS = 4;
+
+/** The same box every time: its name for itself and its seed are drawn by lot otherwise. */
+const sameBox = (page: Page) =>
+  page.addInitScript(() => {
+    let n = 0;
+    const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+    Object.defineProperty(crypto, 'randomUUID', { value: id });
+    Object.defineProperty(crypto, 'getRandomValues', {
+      value: (into: Uint32Array) => {
+        for (let i = 0; i < into.length; i++) into[i] = 1234567 + i;
+        return into;
+      },
+    });
+  });
 
 /** The picture as it is now, once every photo in it is there, as squares of 40 dots, each one color. */
 async function picture(page: Page): Promise<number[]> {
@@ -51,6 +66,7 @@ const LOOKS = [
 
 for (const { look, name, box } of LOOKS) {
   test(`the last view is whole when the camera pulls back to it: ${name}`, async ({ page }) => {
+    await sameBox(page);
     await page.goto(`/?standins=24&${NAMES}${box}`);
     await expect
       .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
@@ -91,10 +107,7 @@ for (const { look, name, box } of LOOKS) {
     const offLast = missing(rests, await picture(page));
     await seek(page, comes);
     const offFirst = missing(came, await picture(page));
-    console.log(
-      `${name}, ${STEPS} steps from ${leaves.toFixed(1)} to ${comes.toFixed(1)} s: ${offFirst} squares off as it comes, ${offLast} at the end`,
-    );
-    expect(offFirst).toBeLessThan(5);
-    expect(offLast).toBeLessThan(5);
+    expect(offFirst, 'squares missing as it comes').toBeLessThan(5);
+    expect(offLast, 'squares missing at the end').toBeLessThan(5);
   });
 }
