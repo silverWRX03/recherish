@@ -33,6 +33,9 @@ Only Party climbed, and only while the camera pulls back and the evening falls.
 - **`will-change: transform` keeps a layer as large as it was in the close-up.** The pieces of the foil line were up to
   25 times too large when the camera pulled back and all of them were seen at once: the browser wanted 4,529 MB of tiles
   and has room for 512, so it left most of the picture out. Without it: 75 MB.
+- **The same goes for a small picture enlarged with a big `scale()`:** with `will-change: transform` the browser keeps it
+  at the enlarged size, not at its own. The shadow of Golden Hour's gold thread is painted small and enlarged 17 times, and
+  took 317 MB of tiles in the last view; with `will-change: opacity` it takes 9 MB.
 - Counting the size of the layers (`LayerTree`) doesn't show this, only a trace of the tiles or the picture itself does.
   `whole-picture.spec.ts` compares the picture.
 - `layers.spec.ts` counts the tiles of six whole stories step by step. That takes minutes a story, so it only runs when
