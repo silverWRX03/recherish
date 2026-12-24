@@ -255,14 +255,21 @@ interface WordBox {
 
 /** Where words are written on the ground: painted lines stop short of them. */
 function wordBoxes(stage: Stage): WordBox[] {
-  return stage.plan.titles.map((t) => {
+  return stage.plan.titles.flatMap((t) => {
     const { face } = stage.fav(stage.plan.acts[t.act] as ActPlan).titles;
-    const longest = Math.max(...t.lines.map((l) => l.length));
-    const wide = Math.max(longest * WIDE[face] * t.size, t.sub ? t.sub.length * 30 + 70 : 0);
-    const high = t.lines.length * t.size + (t.sub ? 92 : 0);
+    const longest = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
+    const wide = Math.max(longest, t.sub ? t.sub.length * 30 + 70 : 0);
+    const high = t.lines.length * t.size;
     const a = (t.rotationDeg * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
     const room = 34 + t.size * 0.16;
-    return { ...t, c: Math.cos(a), s: Math.sin(a), hw: wide / 2 + room, hh: high / 2 + room };
+    const own = { ...t, c, s, hw: wide / 2 + room, hh: (high + (t.sub ? 92 : 0)) / 2 + room };
+    if (!t.grows) return [own];
+    // In the last view it is larger, without the small line under it.
+    const { by, x, y } = t.grows;
+    const down = y - (t.sub ? 40 : 0);
+    const last = { x: t.x + x * c - down * s, y: t.y + x * s + down * c };
+    return [own, { ...last, c, s, hw: (longest * by) / 2 + room, hh: (high * by) / 2 + room }];
   });
 }
 

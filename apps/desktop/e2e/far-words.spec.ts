@@ -50,8 +50,11 @@ const partTitles = (page: Page) =>
         const high = (q: Element) =>
           Number.parseFloat(getComputedStyle(q).fontSize) * q.currentCSSZoom * seen;
         const small = e.querySelector('em');
+        const { x, y, width, height } = e.getBoundingClientRect();
+        const [across, down] = [x + width / 2, y + height / 2];
         return {
           words: e.textContent,
+          inPicture: across > 0 && across < innerWidth && down > 0 && down < innerHeight,
           high: high(e.querySelector('b') as Element),
           small: small && { high: high(small), shown: Number(getComputedStyle(small).opacity) },
         };
@@ -112,5 +115,72 @@ for (const name of ['Celebration', 'Golden Hour', 'Postcards']) {
     const between = there.filter(([, now]) => now > 0 && now < 1);
     expect(between.length).toBeGreaterThan(1);
     for (const [t, now] of between.reverse()) expect(await shown(t)).toBe(now);
+  });
+}
+
+for (const loves of ['', 'loves=soccer']) {
+  test(`the titles get larger beside the photos as the camera pulls back, all alike: ${loves || 'the look itself'}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await sameBox(page);
+    await page.goto(`/?standins=40&${loves}`);
+    // The notes come when every photo is there.
+    await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 90_000 });
+    await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('menuitemradio', { name: 'Celebration', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    await expect(page.locator('.watch')).toBeVisible();
+    // What they love comes a moment after the photos.
+    await expect(page.locator('.watch .show-title--part').first()).toHaveClass(
+      loves ? /show-title--block/ : /show-title--serif/,
+    );
+    const end = await watchDuration(page);
+    const parts = await page.evaluate(() => window.__recherishWatch?.chapterTimes ?? []);
+    expect(parts.length).toBeGreaterThan(2);
+    /** How high each title is seen at a moment, and how many times as large as it was lettered. */
+    const at = async (t: number) => {
+      await seek(page, t);
+      const titles = await partTitles(page);
+      const grown = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.watch .show-title--part')].map((e) => {
+          const enlarged = Number(/scale\(([\d.]+)\)/.exec(e.style.transform)?.[1] ?? 1);
+          return enlarged * Number((e.firstElementChild as HTMLElement).style.zoom || 1);
+        }),
+      );
+      return { titles, grown };
+    };
+
+    // At the parts, and until the camera sets off, they are as they were lettered.
+    for (const t of [...parts.map((p) => p + 1.9), end - 13.5])
+      for (const g of (await at(t)).grown) expect(g).toBeCloseTo(1, 3);
+
+    // On the way every one of them gets smaller all the time, only less so than the photos.
+    const way: Awaited<ReturnType<typeof at>>[] = [];
+    const times = Array.from({ length: 36 }, (_, i) => end - 13.5 + i * 0.2);
+    for (const t of times) way.push(await at(t));
+    let seen = 0;
+    for (const [i, now] of way.entries()) {
+      const before = way[i - 1];
+      expect(now.titles).toHaveLength(parts.length);
+      expect(Math.max(...now.grown) - Math.min(...now.grown), `at ${times[i]}`).toBeLessThan(0.002);
+      for (const [n, title] of now.titles.entries()) {
+        const was = before?.titles[n];
+        expect(now.grown[n]).toBeGreaterThanOrEqual((before?.grown[n] ?? 1) - 0.002);
+        // Outside the picture one may be right under the camera, and seem as large as anything.
+        if (!was?.inPicture || !title.inPicture) continue;
+        expect(title.high, `title ${n + 1} at ${times[i]}`).toBeLessThan(was.high + 0.15);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(30);
+    const last = await at(end - 1);
+    for (const g of last.grown) expect(g).toBeGreaterThan(1.19);
+
+    // And a moment is the same from whichever side it is come to.
+    for (const i of [30, 22, 16]) expect(await at(times[i] as number)).toEqual(way[i]);
   });
 }

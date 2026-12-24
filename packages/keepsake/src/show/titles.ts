@@ -1,5 +1,5 @@
 /** Words lettered on the ground: the opening, each part's title and what goes with the name. */
-import { clamp, fromPicture, smoothstep, toPicture } from '@recherish/engine';
+import { clamp, fromPicture, seekTo, smoothstep, toPicture } from '@recherish/engine';
 import { wordsBuilt } from '@recherish/table';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
@@ -124,6 +124,21 @@ export function standsAt(
  */
 const readable = (reveal: number) => 1 - smoothstep(0.08, 0.5, reveal);
 
+/**
+ * How far the camera is on its way to the last view, 0..1, by how much smaller it shows the world: a title
+ * that grows by this loses the same share of what the photos lose at every moment, and seems to shrink less
+ * than they do instead of moving by itself.
+ */
+function pullingBack({
+  timeline,
+  revealFrom,
+  revealAt,
+}: Stage): (t: number, zoom: number) => number {
+  const from = seekTo(timeline, revealFrom).camera.zoom;
+  const far = Math.log(from / seekTo(timeline, revealAt).camera.zoom);
+  return (t, zoom) => (t <= revealFrom || far <= 0 ? 0 : clamp(Math.log(from / zoom) / far, 0, 1));
+}
+
 const standing = ({ drop, turn }: { drop: number; turn: number }) =>
   `translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`;
 
@@ -137,6 +152,8 @@ interface Title {
   x: number;
   y: number;
   deg: number;
+  /** How much larger it is in the last view. */
+  grows: TitlePlan['grows'];
   /** Its colors by day, and the one color of all words at dusk. */
   inks: { ink: string; accent: string; dusk: string } | null;
   lines: HTMLElement[];
@@ -154,15 +171,18 @@ interface Title {
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const beat = stage.keepsake.theme.motion.beat ?? 0.3;
+  const pulled = pullingBack(stage);
   return {
     draw({ t, reveal, resting, camera, lens, size, down }) {
       // `size` is at the foot of the window, and the ground there is nearer than where a title lies.
       const foot = fromPicture(camera, camera.zoom, lens, 0, down);
       const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
+      const back = pulled(t, camera.zoom);
       for (const q of all) {
         drawTitle(q, t, beat, resting, reveal);
         const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
-        build(q, wordsBuilt(far * near));
+        const larger = q.grows ? q.grows.by ** back : 1;
+        build(q, wordsBuilt(far * near * larger), larger);
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -181,12 +201,16 @@ export function buildTitles(stage: Stage): Drawn {
   };
 }
 
-/** Built `k` times smaller, and enlarged again: up close they are as they are. */
-function build(q: Title, k: number) {
+/** Built `k` times smaller, and enlarged again: up close they are as they are. And `larger` than planned. */
+function build(q: Title, k: number, larger: number) {
+  const { by, x, y } = q.grows ?? { by: 1, x: 0, y: 0 };
+  const gone = larger === 1 ? 0 : (larger - 1) / (by - 1);
+  const aside = gone ? ` translate(${(x * gone).toFixed(2)}px,${(y * gone).toFixed(2)}px)` : '';
+  const size = k * larger === 1 ? '' : ` scale(${(k * larger).toFixed(4)})`;
+  const turned = `translate(-50%,-50%) rotate(${q.deg}deg)${aside}${size} translateZ(0)`;
+  style(q.e, 'transform', turned);
   if (k === q.k) return;
   q.k = k;
-  const larger = k === 1 ? '' : ` scale(${k.toFixed(4)})`;
-  q.e.style.transform = `translate(-50%,-50%) rotate(${q.deg}deg)${larger} translateZ(0)`;
   q.built.style.zoom = k === 1 ? '' : (1 / k).toFixed(5);
 }
 
@@ -293,6 +317,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     x: title.x,
     y: title.y,
     deg: title.rotationDeg,
+    grows: title.grows,
     inks,
     lines,
     letters,
