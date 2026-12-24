@@ -57,3 +57,31 @@ test('a double-click throws a box away once, and nothing is said to have gone wr
   await expect(page.getByRole('button', { name: /Emma/ })).toBeHidden();
   await expect(page.getByText('This box could not be thrown away.')).toBeHidden();
 });
+
+test('under the mouse the lid comes all the way off, and stays on where nobody can look', async ({
+  page,
+}) => {
+  await onMadeUpPC(page, { away: { [EMMA]: { drive: 'E' } } });
+  // The box never finishes opening, so there is time to look.
+  await page.addInitScript(() => {
+    type Asking = {
+      __TAURI_INTERNALS__: { invoke(what: string, args?: object): Promise<unknown> };
+    };
+    const inside = (window as unknown as Asking).__TAURI_INTERNALS__;
+    const { invoke } = inside;
+    inside.invoke = (what, args) =>
+      what === 'open_box' ? new Promise(() => undefined) : invoke(what, args);
+  });
+  await page.goto('/');
+  /** How far a box's lid is above it. */
+  const lifted = (name: RegExp) =>
+    page
+      .getByRole('button', { name })
+      .locator('.sb-lid')
+      .evaluate((lid) => new DOMMatrix(getComputedStyle(lid).transform).m43);
+  await page.getByRole('button', { name: /Emma/ }).hover();
+  await page.waitForTimeout(500);
+  expect(await lifted(/Emma/)).toBe(0);
+  await page.getByRole('button', { name: /Jonas/ }).click();
+  await expect.poll(() => lifted(/Jonas/)).toBeGreaterThan(150);
+});

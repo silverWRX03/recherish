@@ -2,7 +2,15 @@
  * Boxes as folders on the PC (Phase 2, milestone 2.1): what a family makes is in a folder of its own,
  * saved safely, and still there whatever happens to the rest.
  */
-import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText, visiblePoint } from '../e2e/helpers.ts';
@@ -190,6 +198,8 @@ test('when the bin can’t take a box, it asks again before it is gone for good'
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('Throw this box away for good?')).toBeVisible();
   expect(files(pc.home, 'Recherish')).toEqual(['Emma']);
+  // They read it first. Pressed at once, it would be the second half of a double-click (twice.ts).
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   expect(files(pc.home, 'Recherish')).toEqual([]);
@@ -224,6 +234,48 @@ test('boxes can be kept in another folder, and the first ones still open', async
   await page.getByRole('button', { name: 'Boxes' }).click();
   await openBox(page, 'Sam');
   await expect.poll(() => drawn(page)).toBe(1);
+});
+
+test('a box on a drive that is away stays on the shelf, and nothing is written over', async ({
+  pc,
+}) => {
+  let page = await pc.open();
+  await newBox(page, pc, 'Emma', 2);
+  await pc.close();
+  const usual = join(pc.home, 'Recherish');
+  const { projectId } = read(join(usual, 'Emma'));
+  const shelf = join(pc.home, 'shelf.json');
+  const known = () => JSON.parse(readFileSync(shelf, 'utf8'));
+  // The folder, the name and the number, and nothing from inside.
+  const emma = { id: projectId, title: 'For Emma', folder: join(usual, 'Emma') };
+  expect(known()).toEqual({ version: 1, boxes: [emma] });
+
+  // Another box was on a stick that isn't in now.
+  const letter = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`));
+  const stick = `${letter}:\\Recherish`;
+  const jonas = {
+    id: '0b8e6f0c-5a3d-4c1e-9f27-3d1a5b7c9e20',
+    title: 'For Jonas',
+    folder: `${stick}\\Jonas`,
+  };
+  writeFileSync(join(pc.home, 'settings.json'), JSON.stringify({ boxes: [usual, stick] }));
+  writeFileSync(shelf, JSON.stringify({ version: 1, boxes: [emma, jonas] }));
+
+  page = await pc.open();
+  const away = page.getByRole('button', { name: /Jonas/ });
+  await expect(away).toContainText('Can’t be reached', { timeout: 20_000 });
+  await away.click();
+  const slip = page.locator('.cant-reach');
+  await expect(slip).toContainText(`It’s on drive ${letter}. Is it plugged in?`);
+  await slip.getByRole('button', { name: 'Look again' }).click();
+  await expect(slip).toContainText('It still can’t be reached.');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  // The other one opens as ever.
+  await openBox(page, 'Emma');
+  await expect.poll(() => drawn(page)).toBe(2);
+  await pc.close();
+  const folders = known().boxes.map((b: { folder: string }) => b.folder);
+  expect(folders.sort()).toEqual([emma.folder, jonas.folder].sort());
 });
 
 test('a box renamed in Explorer still opens, and a copy of it is a box of its own', async ({

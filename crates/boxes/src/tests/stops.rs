@@ -80,6 +80,7 @@ fn the_process_that_stops() {
     let library = Library::on(
         Disk {
             hook: Some(Arc::new(hook)),
+            ..Disk::default()
         },
         place_in(&dir),
         Vec::new(),
@@ -174,6 +175,7 @@ fn a_save_that_the_disk_refuses_leaves_the_old_box_or_the_new_one() {
         };
         let disk = Disk {
             hook: Some(Arc::new(hook)),
+            ..Disk::default()
         };
         let library = Library::on(disk, place_in(dir.path()), Vec::new());
         let done = work("save", &library, dir.path());

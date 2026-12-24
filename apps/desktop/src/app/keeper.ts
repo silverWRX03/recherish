@@ -56,13 +56,15 @@ export interface BoxSummary {
   coverAssetId?: string | undefined;
   /** Quarter turns the person gave that photo. */
   coverTurns: number;
+  /** It can't be reached just now, and this is where it is. Only its name is known then. */
+  away?: { drive?: string; computer?: string };
 }
 
 export interface Shelf {
   boxes: BoxSummary[];
   /** How many boxes are there but can't be read. */
   unreadable: number;
-  /** A drive that boxes are kept on isn't there. */
+  /** A drive that boxes are kept on can't be reached just now. */
   away: boolean;
 }
 
@@ -134,6 +136,8 @@ export type Trouble =
   | 'not recycled'
   | 'already here'
   | 'gone'
+  /** It is on a drive that can't be reached just now. */
+  | 'away'
   /** It is let go of, as nothing shows it any more. */
   | 'stopped'
   | 'failed';

@@ -8,6 +8,7 @@ import type { Came } from './bundles.ts';
 import { readWritten, type Taken, whenFilmed, whenTaken } from './dates.ts';
 import type { MediaCache } from './media.ts';
 import { playableNow, readerFor, readMovie } from './movieFile.ts';
+import type { NotOpened, Why } from './notOpened.ts';
 import { grayOf, markOf, sharpness } from './seeing.ts';
 import { fingerprint } from './sha256.ts';
 import { makeSmallCopies, stillOf } from './smallCopies.ts';
@@ -23,16 +24,10 @@ const PARALLEL = 3;
 export interface ImportResult {
   /** What was added, in the order it was found, each with what its place on the PC says about it. */
   came: Came[];
-  /** Files that look like photos but can't be opened yet (HEIC until Phase 2, damaged files). */
-  notYet: number;
-  /** Movies that can't be played yet (other kinds of movie, until Phase 2's working copies). */
-  moviesNotYet: number;
+  /** Whatever couldn't be opened, by name: those that hold the most first. */
+  notOpened: NotOpened[];
   /** Photos and movies already in the box. */
   duplicates: number;
-  /** Folders Windows wouldn't let us look into. */
-  closedFolders?: number;
-  /** Zipped downloads that couldn’t be opened, most often because they were cut off. */
-  closedZips?: number;
   /** How it ended. Whatever stopped it, everything in `came` is whole and in the box. */
   ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
 }
@@ -62,10 +57,12 @@ export function isMovieFile(f: File): boolean {
   return MOVIE_EXT.test(f.name) || f.type === 'video/mp4' || f.type === 'video/quicktime';
 }
 
-/** Photos that need Phase 2's working copies. */
-const PHOTOS_LATER = /\.(heic|heif|dng|cr2|nef|arw)$/i;
-/** Movies that need Phase 2's working copies: tapes, camcorders, DVDs and other old kinds. */
-const MOVIES_LATER = /\.(avi|mts|m2ts|3gp|wmv|mpe?g|vob|mkv|webm|flv|dv|mod|tod)$/i;
+/** An iPhone's photos (milestone 2.4). */
+const PHOTOS_LATER = /\.(heic|heif)$/i;
+/** What cameras write when they are asked to keep everything. */
+const OTHER_PHOTOS = /\.(dng|cr2|nef|arw)$/i;
+/** Movies only the app opens: tapes, camcorders, DVDs and other old kinds. */
+const OTHER_MOVIES = /\.(avi|mts|m2ts|3gp|wmv|mpe?g|vob|mkv|webm|flv|dv|mod|tod)$/i;
 
 /** A file the person dropped, and what it is. */
 type Incoming = { file: File; kind: 'photo' | 'movie' };
@@ -81,15 +78,21 @@ export async function importFiles(
   const folders = new Map<string, number>();
   /** By their place in the queue, as they aren't finished in order. */
   const came: (Came | undefined)[] = [];
-  let notYet = 0;
-  let moviesNotYet = 0;
+  const wontOpen: (NotOpened | undefined)[] = [];
+  /** Those nobody had to try. */
+  const byName: NotOpened[] = [];
   let duplicates = 0;
   const queue: Incoming[] = [];
   for (const file of files) {
     if (isPhotoFile(file)) queue.push({ file, kind: 'photo' });
     else if (isMovieFile(file)) queue.push({ file, kind: 'movie' });
-    else if (PHOTOS_LATER.test(file.name)) notYet += 1;
-    else if (MOVIES_LATER.test(file.name) || file.type.startsWith('video/')) moviesNotYet += 1;
+    else if (PHOTOS_LATER.test(file.name)) byName.push(named(file, 'later'));
+    else if (
+      OTHER_PHOTOS.test(file.name) ||
+      OTHER_MOVIES.test(file.name) ||
+      file.type.startsWith('video/')
+    )
+      byName.push(named(file, 'otherKind'));
   }
 
   /** The small copies, straight onto the table without being read back. */
@@ -150,13 +153,10 @@ export async function importFiles(
     };
   };
 
-  const addMovie = async (file: File): Promise<Asset | undefined> => {
+  const addMovie = async (file: File): Promise<Asset | 'wontOpen' | undefined> => {
     // What the movie says about itself: if it isn't a kind every browser plays, it waits.
     const record = await readMovie(readerFor(file), file.size);
-    if (!record || !playableNow(record)) {
-      moviesNotYet += 1;
-      return;
-    }
+    if (!record || !playableNow(record)) return 'wontOpen';
     const hash = await fingerprint(file);
     if (seen.has(hash)) {
       duplicates += 1;
@@ -171,8 +171,7 @@ export async function importFiles(
     URL.revokeObjectURL(url);
     if (!still) {
       seen.delete(hash);
-      moviesNotYet += 1;
-      return;
+      return 'wontOpen';
     }
     const id = `a${hash.slice(0, 20)}`;
     const ext = (MOVIE_EXT.exec(file.name)?.[1] ?? 'mp4').toLowerCase();
@@ -204,28 +203,51 @@ export async function importFiles(
   const work = async ({ file, kind }: Incoming, place: number) => {
     try {
       const asset = await (kind === 'photo' ? addPhoto(file) : addMovie(file));
-      if (asset) came[place] = { asset, ...folderOf(file), fileYear: fileYear(asset, file) };
+      if (asset === 'wontOpen') wontOpen[place] = named(file, asset);
+      else if (asset) came[place] = { asset, ...folderOf(file), fileYear: fileYear(asset, file) };
     } catch (err) {
-      console.warn('could not add', file.name, err);
-      if (kind === 'photo') notYet += 1;
-      else moviesNotYet += 1;
+      console.warn(`a ${kind} could not be added`, err);
+      wontOpen[place] = named(file, 'damaged');
     }
   };
 
-  let next = 0;
+  // Photos never wait for a movie that takes its time: while there are any left, one pair of hands is kept for them.
+  const left = {
+    photo: queue.flatMap((q, place) => (q.kind === 'photo' ? [place] : [])),
+    movie: queue.flatMap((q, place) => (q.kind === 'movie' ? [place] : [])),
+  };
+  let moviesUnderWay = 0;
+  const next = (): number | undefined => {
+    const [photo, movie] = [left.photo[0], left.movie[0]];
+    if (photo === undefined) return left.movie.shift();
+    const free = moviesUnderWay < PARALLEL - 1;
+    return (movie !== undefined && movie < photo && free ? left.movie : left.photo).shift();
+  };
   let done = 0;
   await Promise.all(
     Array.from({ length: PARALLEL }, async () => {
-      while (next < queue.length && !how.stop.aborted) {
-        const place = next++;
-        await work(queue[place] as Incoming, place);
+      while (!how.stop.aborted) {
+        const place = next();
+        if (place === undefined) return;
+        const incoming = queue[place] as Incoming;
+        const isMovie = incoming.kind === 'movie';
+        if (isMovie) moviesUnderWay += 1;
+        await work(incoming, place);
+        if (isMovie) moviesUnderWay -= 1;
         done += 1;
         how.onCount?.(done, queue.length);
       }
     }),
   );
   const ended = done < queue.length ? 'stopped' : 'finished';
-  return { came: came.filter((c) => c !== undefined), notYet, moviesNotYet, duplicates, ended };
+  const notOpened = [...wontOpen.filter((n) => n !== undefined), ...byName];
+  return { came: came.filter((c) => c !== undefined), notOpened, duplicates, ended };
+}
+
+/** A file by its name, without its ending, and the folder it was in. */
+function named(file: File, why: Why): NotOpened {
+  const folder = folderPath(file).split('/').at(-1);
+  return { name: file.name.replace(/(?<=.)\.[^.]*$/, ''), ...(folder ? { folder } : {}), why };
 }
 
 /** The year the file was made: of the scan, if a scanner made it, as that is noted as its date. */

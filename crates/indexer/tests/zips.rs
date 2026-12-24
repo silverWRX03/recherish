@@ -133,17 +133,14 @@ fn a_google_photos_download_in_two_parts() {
     ];
 
     let found = look(&dropped, &Pc, &Stop::default());
-    assert_eq!(
-        (found.files.len(), found.not_yet, found.closed_zips),
-        (7, 0, 0)
-    );
+    assert_eq!((found.files.len(), found.not_opened.len()), (7, 0));
     let whole: u64 = found.files.iter().map(|f| f.bytes).sum();
     let sizes = [&camera, &scan, &old, &unknown, &gone, &film, &camera];
     assert_eq!(whole, sizes.iter().map(|b| b.len() as u64).sum::<u64>());
 
     let result = add_all(&dropped, &places);
     assert_eq!(result.ended, Ended::Finished);
-    assert_eq!((result.duplicates, result.not_yet), (1, 0));
+    assert_eq!((result.duplicates, result.not_opened.len()), (1, 0));
     let want = BTreeMap::from([
         ("IMG_1.jpg", (DateSource::Exif, "2015-06-14")),
         ("MVI_1.MP4", (DateSource::Exif, "2015-06-14")),
@@ -202,7 +199,8 @@ fn an_icloud_download_with_what_a_mac_puts_in() {
     .collect::<Vec<_>>());
     let dropped = put(temp.path(), "iCloud Photos.ZIP", &bytes);
     let result = add_all(std::slice::from_ref(&dropped), &places);
-    assert_eq!((result.not_yet, result.assets.len()), (1, 5), "{result:?}");
+    assert_eq!(result.assets.len(), 5, "{result:?}");
+    assert_eq!(named(&result.not_opened), [("IMG_0002", Why::Later)]);
     assert_eq!(result.live.len(), 1);
     assert_eq!(result.live[0].photo.file_name().unwrap(), "IMG_0001.JPG");
     // The zip says nothing of when, and neither do they.
@@ -243,12 +241,23 @@ fn a_download_that_was_cut_off_is_said_and_the_rest_go_in() {
     let program = put(&folder, "Setup.zip", &program);
     let result = |dropped: PathBuf| {
         let found = look(&[dropped], &Pc, &Stop::default());
-        (found.files.len(), found.closed_zips)
+        (found.files.len(), found.not_opened)
     };
-    assert_eq!(result(folder.clone()), (2, 2));
+    let (files, not_opened) = result(folder.clone());
+    let cut_off = [("Photos-002", Why::Zip), ("Photos-003", Why::Zip)];
+    assert_eq!((files, named(&not_opened)), (2, cut_off.to_vec()));
     // Dropped itself, it is meant.
-    assert_eq!(result(program), (1, 0));
-    assert_eq!(add_all(&[folder], &places).assets.len(), 2);
+    assert_eq!(result(program), (1, vec![]));
+    // The download is told of first: it may have had hundreds of photos in it.
+    put(&folder, "A.HEIC", b"later");
+    put(&folder, "words.jpg", b"This was never a photo.");
+    let result = add_all(&[folder], &places);
+    assert_eq!(result.assets.len(), 2);
+    let others = [("words", Why::WontOpen), ("A", Why::Later)];
+    assert_eq!(named(&result.not_opened), [cut_off, others].concat());
+    let said = serde_json::to_value(&result.not_opened[2]).unwrap();
+    let want = serde_json::json!({"name": "words", "folder": "Downloads", "why": "wontOpen"});
+    assert_eq!(said, want);
 }
 
 #[test]
@@ -264,11 +273,15 @@ fn a_zip_in_a_zip_is_said_to_be_there() {
     let only = put(temp.path(), "only.zip", &only);
     let result = |dropped: PathBuf| {
         let found = look(&[dropped], &Pc, &Stop::default());
-        (found.files.len(), found.not_yet, found.closed_zips)
+        (found.files.len(), found.not_opened)
     };
-    // They can't be opened yet, and nobody is left to think that everything came in.
-    assert_eq!(result(both), (1, 1, 0));
-    assert_eq!(result(only), (0, 2, 0));
+    // Nobody is left to think that everything came in.
+    let (files, not_opened) = result(both);
+    assert_eq!(files, 1);
+    assert_eq!(named(&not_opened), [("More photos", Why::ZipInZip)]);
+    assert_eq!(not_opened[0].folder.as_deref(), Some("both"));
+    let (files, not_opened) = result(only);
+    assert_eq!((files, not_opened.len()), (0, 2));
 }
 
 /// Pretends that whatever has "online" in its path is.
@@ -307,7 +320,7 @@ fn a_zip_still_online_is_not_opened_unasked() {
     };
     let held = alone(&dropped[1]);
     let found = look(&dropped, &Cloud, &Stop::default());
-    assert_eq!((found.files.len(), found.closed_zips), (1, 0));
+    assert_eq!((found.files.len(), found.not_opened.len()), (1, 0));
     assert_eq!(
         (found.zips_online, found.zips_online_bytes),
         (1, there.len() as u64)
@@ -357,7 +370,8 @@ fn a_zip_that_lies_or_is_locked_costs_only_what_is_in_it() {
         put(temp.path(), "good.zip", &single(&good)),
     ];
     let result = add_all(&dropped, &places);
-    assert_eq!((result.assets.len(), result.not_yet), (1, 3), "{result:?}");
+    assert_eq!(result.assets.len(), 1, "{result:?}");
+    assert_eq!(result.not_opened.len(), 3);
     kept_whole(&places, &[&good]);
 }
 

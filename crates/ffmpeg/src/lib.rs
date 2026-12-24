@@ -44,6 +44,12 @@ fn long_work(movie: &Record) -> Duration {
     Duration::from_secs(20 * 60) + Duration::from_secs_f64(minutes * 30.0 * 60.0)
 }
 
+/// How much work a new movie may take that has to be read to its end, by its size in bytes. The slowest kinds were
+/// measured at 7 seconds for a gigabyte, and a slow laptop needs some times as many.
+fn work_for_new(bytes: u64) -> Duration {
+    Duration::from_secs(2 * 60) + Duration::from_secs(bytes.div_ceil(1 << 30) * 60)
+}
+
 impl Ffmpeg {
     /// None when it isn't there.
     pub fn in_folder(folder: &Path) -> Option<Self> {
@@ -116,17 +122,7 @@ impl Ffmpeg {
         stopped: &dyn Fn() -> bool,
         hear: &mut (dyn FnMut(&str) + Send),
     ) -> Result<(), Failed> {
-        let mut half = Vec::new();
-        self.run_and_take(how, patience, stopped, &mut |bit| {
-            half.extend_from_slice(bit);
-            let Some(end) = half.iter().rposition(|&b| b == b'\n') else {
-                return;
-            };
-            String::from_utf8_lossy(&half[..end])
-                .lines()
-                .for_each(&mut *hear);
-            half.drain(..=end);
-        })
+        self.run_and_take(how, patience, stopped, &mut in_lines(hear))
     }
 
     /// Starts FFmpeg on something it is to be fed through `pipe:0`. Once it is `stopped`, it ends within a second or
@@ -152,19 +148,36 @@ impl Ffmpeg {
 
     /// Looks a movie through: its record, and whether its pictures are really halves.
     pub fn look(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Movie, Failed> {
+        self.look_for(movie, long_work, stopped)
+    }
+
+    /// The same for one that is being added. Somebody waits for that, and nothing is made of it yet, so it is given
+    /// up on much sooner.
+    pub fn look_at_new(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Movie, Failed> {
+        let bytes = std::fs::metadata(movie).map_or(0, |m| m.len());
+        self.look_for(movie, |_| work_for_new(bytes), stopped)
+    }
+
+    fn look_for(
+        &self,
+        movie: &Path,
+        patience: impl Fn(&Record) -> Duration,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Movie, Failed> {
         let mut record = self.record(movie, stopped)?;
+        let patience = patience(&record);
         let no_picture = || Failed::Refused("no picture in it".to_owned());
         let picture = record.picture.clone().ok_or_else(no_picture)?;
         let mut restarts = false;
         if record.kind == "mpeg"
-            && let Some(counted) = self.count(movie, &record, &picture, stopped)?
+            && let Some(counted) = self.count(movie, &picture, patience, stopped)?
         {
             // A disc starts its clock again at every recording, so its last moment says nothing.
             let said = record.duration_sec.replace(counted);
             restarts = said.is_none_or(|said| (said - counted).abs() > 1.0);
         }
         if record.duration_sec.is_none() {
-            record.duration_sec = self.measure(movie, &record, &picture, stopped)?;
+            record.duration_sec = self.measure(movie, &picture, patience, stopped)?;
         }
         let lines = if picture.is_modern() || record.plays_as_it_is() {
             Lines::AsSaid
@@ -181,11 +194,11 @@ impl Ffmpeg {
     fn measure(
         &self,
         movie: &Path,
-        record: &Record,
         picture: &Picture,
+        patience: Duration,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
-        let reaches = self.reaches(movie, record, picture.track, stopped)?;
+        let reaches = self.reaches(movie, picture.track, patience, stopped)?;
         Ok(reaches.map(|long| long + 1.0 / picture.own_rate().per_second()))
     }
 
@@ -196,7 +209,7 @@ impl Ffmpeg {
         let (Some(picture), Some(sound)) = (&record.picture, &record.sound) else {
             return Ok(false);
         };
-        let long = |track| self.reaches(movie, &record, track, stopped);
+        let long = |track| self.reaches(movie, track, long_work(&record), stopped);
         let shown = long(picture.track)?.unwrap_or(0.0);
         let heard = long(sound.track)?.unwrap_or(0.0);
         Ok(shown <= A_MOMENT && heard > shown + A_MOMENT)
@@ -206,8 +219,8 @@ impl Ffmpeg {
     fn reaches(
         &self,
         movie: &Path,
-        record: &Record,
         track: u32,
+        patience: Duration,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
         let mut how: Vec<OsString> = words(&format!(
@@ -216,14 +229,21 @@ impl Ffmpeg {
         .collect();
         how.push(file(movie));
         let program = self.folder.join("ffprobe.exe");
-        let said = run::run(&program, how, Turn::After, long_work(record), stopped)?;
-        let said = String::from_utf8_lossy(&said);
-        // Where only one of its two times is known, it is that one.
-        let time = |line: &str| line.split(',').find_map(|t| t.trim().parse::<f64>().ok());
         let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
-        for at in said.lines().filter_map(time) {
-            (first, last) = (first.min(at), last.max(at));
-        }
+        // Where only one of its two times is known, it is that one. There can be millions, and none is kept.
+        let mut hear = |line: &str| {
+            if let Some(at) = line.split(',').find_map(|t| t.trim().parse::<f64>().ok()) {
+                (first, last) = (first.min(at), last.max(at));
+            }
+        };
+        run::run_and_take(
+            &program,
+            how,
+            Turn::After,
+            patience,
+            stopped,
+            &mut in_lines(&mut hear),
+        )?;
         Ok((last > first).then_some(last - first))
     }
 
@@ -231,12 +251,12 @@ impl Ffmpeg {
     fn count(
         &self,
         movie: &Path,
-        record: &Record,
         picture: &Picture,
+        patience: Duration,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
         let track = picture.track.to_string();
-        let pictures = self.packets(movie, &track, long_work(record), stopped)?;
+        let pictures = self.packets(movie, &track, patience, stopped)?;
         Ok(pictures.map(|n| f64::from(n) / picture.own_rate().per_second()))
     }
 
@@ -384,6 +404,21 @@ fn quietly(how: impl IntoIterator<Item = OsString>) -> impl Iterator<Item = OsSt
     first.into_iter().map(OsString::from).chain(how)
 }
 
+/// What comes bit by bit, line by line. A last line without an end isn't heard.
+fn in_lines(hear: &mut (dyn FnMut(&str) + Send)) -> impl FnMut(&[u8]) + Send {
+    let mut half = Vec::new();
+    move |bit| {
+        half.extend_from_slice(bit);
+        let Some(end) = half.iter().rposition(|&b| b == b'\n') else {
+            return;
+        };
+        String::from_utf8_lossy(&half[..=end])
+            .lines()
+            .for_each(&mut *hear);
+        half.drain(..=end);
+    }
+}
+
 /// Our own words to it, split at the spaces.
 pub fn words(all: &str) -> impl Iterator<Item = OsString> {
     all.split(' ').map(OsString::from)
@@ -395,4 +430,30 @@ pub fn file(path: &Path) -> OsString {
     let mut name = OsString::from("file:");
     name.push(path);
     name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_movie_is_given_up_on_after_a_while() {
+        let minutes = |bytes| work_for_new(bytes).as_secs() / 60;
+        assert_eq!(minutes(0), 2);
+        assert_eq!(minutes(300 << 20), 3);
+        // An evening of tape.
+        assert_eq!(minutes(26 << 30), 28);
+    }
+
+    #[test]
+    fn lines_are_heard_whole_however_they_come() {
+        let mut heard = Vec::new();
+        let mut hear = |line: &str| heard.push(line.to_owned());
+        let mut take = in_lines(&mut hear);
+        for bit in ["0.0", "4,0.04\n0.08", "\r\n", "", "0.12\n0.16\n0.2"] {
+            take(bit.as_bytes());
+        }
+        drop(take);
+        assert_eq!(heard, ["0.04,0.04", "0.08", "0.12", "0.16"]);
+    }
 }

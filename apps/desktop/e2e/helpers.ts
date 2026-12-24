@@ -63,7 +63,7 @@ export const sameBox = (page: Page): Promise<unknown> =>
 
 async function anyTurnedAway(page: Page, movies: number): Promise<boolean> {
   const there = page.locator('.print--video');
-  const words = page.getByRole('status').filter({ hasText: /movies? couldn’t be opened/ });
+  const words = page.getByRole('status').filter({ hasText: /couldn’t be opened/ });
   await expect
     .poll(async () => (await there.count()) >= movies || (await words.count()) > 0)
     .toBe(true);

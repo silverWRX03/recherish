@@ -72,6 +72,8 @@ pub(crate) fn run_and_take(
     stopped: &dyn Fn() -> bool,
     take: &mut (dyn FnMut(&[u8]) + Send),
 ) -> Result<(), Failed> {
+    let how: Vec<OsString> = how.into_iter().collect();
+    let names = names_in(&how);
     let mut child = start(program, how, turn)?;
 
     // Both are read as they come: a full pipe would hold it up for ever.
@@ -89,7 +91,7 @@ pub(crate) fn run_and_take(
     if ended? {
         Ok(())
     } else {
-        Err(Failed::Refused(complaints.trim().to_owned()))
+        Err(Failed::Refused(without(&names, &complaints)))
     }
 }
 
@@ -120,6 +122,7 @@ fn start(
 pub struct Pressing {
     takes: Option<ChildStdin>,
     complaints: Option<JoinHandle<String>>,
+    names: Vec<String>,
     taking: Arc<Taking>,
     watcher: Thread,
 }
@@ -141,6 +144,8 @@ impl Pressing {
         idle: fn() -> Duration,
         stopped: impl Fn() -> bool + Send + 'static,
     ) -> Result<Self, Failed> {
+        let how: Vec<OsString> = how.into_iter().collect();
+        let names = names_in(&how);
         let mut child = Command::new(program)
             .args(how)
             .env_remove("FFREPORT")
@@ -164,6 +169,7 @@ impl Pressing {
         Ok(Self {
             takes,
             complaints: Some(thread::spawn(move || last_of(err))),
+            names,
             taking,
             watcher: watcher.thread().clone(),
         })
@@ -216,7 +222,7 @@ impl Pressing {
 
     fn complained(&mut self) -> String {
         let said = self.complaints.take().and_then(|c| c.join().ok());
-        said.unwrap_or_default().trim().to_owned()
+        without(&self.names, &said.unwrap_or_default())
     }
 }
 
@@ -358,6 +364,21 @@ fn take_all(from: Option<impl Read>, take: &mut dyn FnMut(&[u8])) {
     }
 }
 
+/// The files it was given. It names them when it complains, and they are the family's own: none belongs in a log.
+fn names_in(how: &[OsString]) -> Vec<String> {
+    let how = how.iter().map(|word| word.to_string_lossy());
+    how.filter_map(|word| word.strip_prefix("file:").map(str::to_owned))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn without(names: &[String], complaints: &str) -> String {
+    let said = complaints.trim().to_owned();
+    names
+        .iter()
+        .fold(said, |said, name| said.replace(name, "(it)"))
+}
+
 /// The end of what it complained about. A badly damaged movie can make it complain for megabytes.
 fn last_of(from: Option<impl Read>) -> String {
     let mut last = Vec::new();
@@ -494,6 +515,19 @@ mod tests {
         thread::sleep(Duration::from_secs(5));
         assert!(!press.taking.given_up.load(SeqCst));
         press.finish(HANGS, &|| false).unwrap();
+    }
+
+    #[test]
+    fn its_complaints_name_no_file() {
+        let how = ["-i", r"file:E:\Emma\first day.mp4", "-f", "null"].map(OsString::from);
+        let said = r"[in#0] Error opening input: Invalid data
+file:E:\Emma\first day.mp4: Invalid data
+";
+        let kept = without(&names_in(&how), said);
+        assert_eq!(
+            kept,
+            "[in#0] Error opening input: Invalid data\nfile:(it): Invalid data"
+        );
     }
 
     #[test]

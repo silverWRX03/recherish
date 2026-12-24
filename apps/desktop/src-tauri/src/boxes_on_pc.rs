@@ -54,7 +54,7 @@ impl Boxes {
 
 fn library_in(places: &Places) -> Arc<Library> {
     let (home, others) = places.all();
-    Arc::new(Library::new(home, others))
+    Arc::new(Library::new(home, others).remembering(places.shelf()))
 }
 
 /// Why something didn't work: a word the page can act on, and the whole story for the log.
@@ -71,6 +71,7 @@ impl From<Error> for Why {
             Error::Newer(_) => "newer",
             Error::NotRecycled(_) => "not recycled",
             Error::NoSuchBox | Error::NoSuchFile => "gone",
+            Error::Away => "away",
             Error::AlreadyHere => "already here",
             _ => "failed",
         };
@@ -111,22 +112,24 @@ pub struct Shelf {
     boxes: Vec<BoxSummary>,
     /// How many box folders are there but can't be read.
     unreadable: usize,
-    /// A drive that boxes are kept on isn't there.
+    /// A drive that boxes are kept on can't be reached just now.
     away: bool,
 }
 
 #[tauri::command(async)]
 pub fn list_boxes(state: State<'_, Boxes>) -> Shelf {
     let shelf = state.library().list();
-    for u in &shelf.unreadable {
-        eprintln!("{}: {}", u.folder.display(), u.why);
+    let unreadable = shelf.unreadable.iter();
+    let unreadable: Vec<_> = unreadable
+        .filter(|u| !matches!(u.why, Error::Away))
+        .collect();
+    for u in &unreadable {
+        eprintln!("a box can't be read: {}", u.why);
     }
-    let away = |u: &&boxes::Unreadable| matches!(u.why, Error::Away);
-    let away = shelf.unreadable.iter().filter(away).count();
     Shelf {
+        unreadable: unreadable.len(),
+        away: unreadable.len() < shelf.unreadable.len(),
         boxes: shelf.boxes,
-        unreadable: shelf.unreadable.len() - away,
-        away: away > 0,
     }
 }
 

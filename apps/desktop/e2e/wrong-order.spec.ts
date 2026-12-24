@@ -149,7 +149,7 @@ test('what is said after adding waits until they have watched', async ({ page })
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(line).toHaveText('One movie couldn’t be opened.');
+  await expect(line).toContainText('“First steps” couldn’t be opened.');
   await button(page, 'Watch').click();
   await expect(page.locator('.watch')).toBeVisible();
   await expect(line).toBeHidden();
@@ -158,7 +158,7 @@ test('what is said after adding waits until they have watched', async ({ page })
   await page.keyboard.press('Escape');
   await expect(page.locator('.watch')).toBeHidden();
   await expect(line).toBeVisible();
-  await expect(line).toHaveCount(0, { timeout: 9000 });
+  await expect(line).toHaveCount(0, { timeout: 24_000 });
 });
 
 test('what is said after adding stays until somebody is there to read it', async ({ page }) => {
@@ -172,16 +172,16 @@ test('what is said after adding stays until somebody is there to read it', async
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(line).toHaveText('One movie couldn’t be opened.');
+  await expect(line).toContainText('“First steps” couldn’t be opened.');
   // They are in the kitchen.
   await page.waitForTimeout(9000);
   await expect(line).toHaveCSS('opacity', '1');
   // Back again: time enough to read it, and then it goes.
   await page.mouse.move(400, 300);
   await page.mouse.move(420, 310);
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(12_000);
   await expect(line).toHaveCSS('opacity', '1');
-  await expect(line).toHaveCount(0, { timeout: 4000 });
+  await expect(line).toHaveCount(0, { timeout: 12_000 });
 });
 
 test('photos that come in while a note is being written leave the writer in peace', async ({
@@ -225,7 +225,7 @@ test('what is said never lies over the buttons of the photo in the hand', async 
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(page.locator('.gentle')).toHaveText('One movie couldn’t be opened.');
+  await expect(page.locator('.gentle')).toContainText('“First steps” couldn’t be opened.');
   const [line, tools] = [page.locator('.gentle'), page.locator('.print-tools')];
   const [a, b] = [await line.boundingBox(), await tools.boundingBox()];
   if (!a || !b) throw new Error('One of them is not there.');

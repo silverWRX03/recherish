@@ -16,7 +16,8 @@ use boxes::{BoxId, Library};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{
     Adding, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places, Progress, Room, Seen,
-    Step, Stop, check_room, copies_again, look, look_and_download, playable_now, still_moment,
+    Step, Stop, Why as NotOpened, check_room, copies_again, look, look_and_download, playable_now,
+    still_moment,
 };
 use serde::Serialize;
 use tauri::ipc::{Channel, Request};
@@ -194,13 +195,6 @@ pub fn let_go(held: u32, hands: State<'_, Hands>) {
 pub struct Looked {
     /// How many photos and movies can be added.
     files: usize,
-    /// How many can't be yet.
-    not_yet: usize,
-    movies_not_yet: usize,
-    /// Folders Windows wouldn't let us look into.
-    closed_folders: usize,
-    /// Zips that couldn't be opened: most often a download that was cut off.
-    closed_zips: usize,
     /// Everything dropped is a box, not photos.
     boxes: bool,
     /// Still online: adding them would download them (S4).
@@ -286,10 +280,6 @@ fn weigh(found: &Found, places: &Places) -> Looked {
     let online = found.in_cloud();
     Looked {
         files: found.files.len(),
-        not_yet: found.not_yet,
-        movies_not_yet: found.movies_not_yet,
-        closed_folders: found.closed_folders,
-        closed_zips: found.closed_zips,
         boxes: false,
         online: Online {
             photos: online.photos,
@@ -382,7 +372,7 @@ fn add(
         let _ = tell.send(Told::Done { id, done, total });
     });
     for away in &result.turned_away {
-        eprintln!("{}: {:?}", away.path.display(), away.why);
+        eprintln!("one {:?} was turned away: {:?}", away.kind, away.why);
     }
     lock(&hands.held).remove(&held);
     Ok(result)
@@ -406,24 +396,30 @@ impl Helper for Helpers<'_> {
         self.ffmpeg.is_some() || record.is_some_and(playable_now)
     }
 
-    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen> {
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Result<Seen, NotOpened> {
         let Some(ffmpeg) = self.ffmpeg else {
-            let page = self.page.as_ref()?;
-            let (still, seconds) = page.ask(movie, true, record?.duration_sec, self.stop)?;
-            return Some(Seen {
+            let page = self.page.as_ref().ok_or(NotOpened::WontOpen)?;
+            let said = record.ok_or(NotOpened::WontOpen)?.duration_sec;
+            let shown = page.ask(movie, true, said, self.stop);
+            let (still, seconds) = shown.ok_or(NotOpened::WontOpen)?;
+            return Ok(Seen {
                 still,
                 duration_sec: (seconds > 0.0).then_some(seconds),
                 filmed_at: None,
             });
         };
-        let seen = see(ffmpeg, movie, &|| self.stop.asked());
-        seen.inspect_err(|why| eprintln!("{}: {why:?}", movie.display()))
-            .ok()
+        see(ffmpeg, movie, &|| self.stop.asked()).map_err(|why| {
+            eprintln!("a movie won't open: {why:?}");
+            match why {
+                Failed::TooLong => NotOpened::TooLong,
+                _ => NotOpened::WontOpen,
+            }
+        })
     }
 }
 
 fn see(ffmpeg: &Ffmpeg, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Seen, Failed> {
-    let movie = ffmpeg.look(movie, stopped)?;
+    let movie = ffmpeg.look_at_new(movie, stopped)?;
     let at = still_moment(movie.record.duration_sec);
     let still = match ffmpeg.still(&movie, at, stopped) {
         // A movie that is shorter than it says still has a first picture.

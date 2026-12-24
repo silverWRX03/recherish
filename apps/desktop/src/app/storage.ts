@@ -14,25 +14,31 @@ export { type BoxSummary, type Shelf, troubleOf } from './keeper.ts';
 export const keptOnPC = isTauri();
 const keeper: Keeper = keptOnPC ? onPC : inBrowser;
 
-// Saves happen one at a time, and the list of boxes waits for them, so it never reads half a save.
-let saving: Promise<unknown> = Promise.resolve();
+// What is done to a box happens one thing at a time, and the list of boxes waits for all of it, so it never reads
+// half a save. No box waits for another one: that one's drive may be asleep.
+const turns = new Map<string, Promise<unknown>>();
 
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const next = saving.catch(() => undefined).then(work);
-  saving = next;
+function inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
+  const next = saved(id).then(work);
+  const over: Promise<unknown> = next
+    .catch(() => undefined)
+    .then(() => {
+      if (turns.get(id) === over) turns.delete(id);
+    });
+  turns.set(id, over);
   return next;
 }
 
-/** When every save asked for so far is done, or has failed. */
-const saved = (): Promise<unknown> => saving.catch(() => undefined);
+/** When every save of this box asked for so far is done, or has failed. */
+const saved = (id: string): Promise<unknown> => turns.get(id) ?? Promise.resolve();
 
 export async function listBoxes(): Promise<Shelf> {
-  await saved();
+  await Promise.all(turns.values());
   return keeper.list();
 }
 
 export async function loadBox(id: string): Promise<{ project: Project; earlier: boolean }> {
-  await saved();
+  await saved(id);
   const { text, earlier } = await keeper.open(id);
   const result = parseProject(JSON.parse(text));
   if (!result.ok) {
@@ -43,11 +49,11 @@ export async function loadBox(id: string): Promise<{ project: Project; earlier: 
 }
 
 export function makeBox(project: Project): Promise<void> {
-  return inTurn(() => keeper.make(project.projectId, written(project)));
+  return inTurn(project.projectId, () => keeper.make(project.projectId, written(project)));
 }
 
 export function saveBox(project: Project): Promise<void> {
-  return inTurn(() => keeper.save(project.projectId, written(project)));
+  return inTurn(project.projectId, () => keeper.save(project.projectId, written(project)));
 }
 
 /** Every save is validated first (invariant 4). A project that fails is never written. */
@@ -67,16 +73,16 @@ function written(project: Project): string {
  * browser has no bin). Waits its turn behind any save, and whoever lists the boxes waits for it.
  */
 export const throwAway = (id: string, forGood: boolean): Promise<void> =>
-  inTurn(() => keeper.throwAway(id, forGood));
+  inTurn(id, () => keeper.throwAway(id, forGood));
 
 /**
  * The box is closed, all of it is saved, and nothing can be undone any more: messages that were replaced or
  * removed go. Whoever opens it again waits for this.
  */
-export const boxClosed = (id: string): Promise<void> => inTurn(() => keeper.closed(id));
+export const boxClosed = (id: string): Promise<void> => inTurn(id, () => keeper.closed(id));
 
 export async function messagesFound(id: string): Promise<FoundMessage[]> {
-  await saved();
+  await saved(id);
   return keeper.messagesFound(id);
 }
 

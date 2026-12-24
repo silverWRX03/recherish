@@ -4,12 +4,17 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
+use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
 use crate::backups;
 use crate::check::{Checked, check, with_id};
@@ -21,6 +26,7 @@ use crate::messages::{self, Message, Note, Recording, Sounds};
 use crate::names::{BoxId, file_name, folder_name};
 use crate::originals::{self, Incoming, Original};
 use crate::recycle::Bin;
+use crate::remembered::{Known, Remembered, Whereabouts};
 
 const FILE: &str = "project.json";
 /// Far more than any box has (the rules stop at 100,000 prints), and not enough to fill the memory.
@@ -30,6 +36,12 @@ const ARRIVING: &str = ".arriving-";
 const LEAVING: &str = ".leaving-";
 /// The pile of prints left out by hand (`LEFT_OUT` in packages/autobuilder): never on the lid.
 const LEFT_OUT: &str = "g-out";
+
+/// How long a drive may take to answer before it counts as away for now. One that is asleep takes much longer, and
+/// nobody should have to look at an empty table meanwhile.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(4);
+/// When the app starts, for what can wait until the next time.
+const ANSWERS_AT_ONCE: Duration = Duration::from_secs(1);
 
 /// A folder of boxes and the folder for their small copies.
 #[derive(Clone, Debug)]
@@ -45,7 +57,27 @@ pub struct Library {
     others: Vec<Place>,
     index: Mutex<Index>,
     sounds: Arc<Sounds>,
-    disk: Disk,
+    pub(crate) disk: Disk,
+    /// What was last seen on drives that may be away.
+    remembered: Remembered,
+    /// Where each box lay that was opened: what is changed in it goes back there and nowhere else.
+    opened: Mutex<HashMap<BoxId, PathBuf>>,
+    /// Folders on drives that have been asked and haven't answered yet, and since when.
+    asked: Arc<Mutex<HashMap<PathBuf, Instant>>>,
+    pub(crate) answers_within: Duration,
+    /// The tests say it for drives they haven't got.
+    pub(crate) drive_of: fn(&Remembered, &Path) -> Drive,
+}
+
+/// What a folder is on.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Drive {
+    /// The app's own. It is always there, so whatever is missing from it was moved or put away by the person.
+    Own,
+    /// Another disk, or another computer.
+    Other,
+    /// Another stick or card may be in its place today.
+    Stick,
 }
 
 /// Where each box was last seen.
@@ -73,6 +105,17 @@ pub struct BoxSummary {
     pub cover_turns: u8,
     /// "Emma (copy)": tells two boxes with the same lid apart.
     pub folder: String,
+    /// It can't be reached just now, and this is where it is. Only its name is known then.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub away: Option<Away>,
+}
+
+/// A drive or another computer that doesn't answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Away {
+    /// None for a path that names neither.
+    #[serde(flatten)]
+    pub at: Option<Whereabouts>,
 }
 
 /// The boxes, the last one changed first, and the folders that look like boxes but can't be read.
@@ -128,6 +171,30 @@ pub struct Arrived {
     pub links_left_out: usize,
 }
 
+/// All that a look at the places found.
+struct Scanned {
+    found: Vec<(Home, Reading)>,
+    unreadable: Vec<Unreadable>,
+    /// Boxes that can't be reached just now.
+    away: Vec<Known>,
+    /// Nor can the drive that new boxes go on.
+    home_is_away: bool,
+}
+
+/// Places that gave no answer. They are asked before the boxes are locked: whoever is busy with another box, or
+/// wants a photo of it, never waits for a drive that is asleep.
+type Silent = HashSet<PathBuf>;
+
+/// What a place answered.
+enum Answer {
+    Folders(Vec<(String, PathBuf)>),
+    /// The drive is there, but this folder isn't.
+    NoFolder,
+    Failed(io::Error),
+    /// Nothing at all, or not in time.
+    Away,
+}
+
 struct Reading {
     checked: Checked,
     earlier: Option<Earlier>,
@@ -153,14 +220,33 @@ impl Library {
             index: Mutex::default(),
             sounds: Arc::default(),
             disk,
+            remembered: Remembered::default(),
+            opened: Mutex::default(),
+            asked: Arc::default(),
+            answers_within: ANSWERS_WITHIN,
+            drive_of,
+        }
+    }
+
+    /// The same, and which boxes there are is kept in this file: those on a drive that is away when the app starts
+    /// are on the shelf all the same.
+    #[must_use]
+    pub fn remembering(self, file: PathBuf) -> Self {
+        Self {
+            remembered: Remembered::in_file(file),
+            ..self
         }
     }
 
     /// Clears what a crash or a power cut left half done: boxes half copied in, boxes half thrown
     /// away, photos half added. Call it once, when the app starts and nothing else is going on.
     pub fn sweep(&self) {
+        let silent = self.silent(self.all_places(), ANSWERS_AT_ONCE);
         for place in self.places() {
-            for (name, folder) in folders_in(&place.boxes).unwrap_or_default() {
+            let Answer::Folders(folders) = self.ask(&place.boxes, &silent) else {
+                continue;
+            };
+            for (name, folder) in folders {
                 if is_passing(&name) {
                     let _ = fs::remove_dir_all(&folder);
                     continue;
@@ -181,19 +267,29 @@ impl Library {
     /// A box folder someone copied by hand in Explorer has the same id as the first; it is given its
     /// own here, so that saving one never writes over the other.
     pub fn list(&self) -> Shelf {
-        let (found, unreadable) = self.scan(&mut self.lock());
-        let mut boxes: Vec<BoxSummary> = found.iter().map(|(h, r)| summary(h, r)).collect();
+        let silent = self.silent(self.all_places(), self.answers_within);
+        let now = self.scan(&mut self.lock(), &silent);
+        let mut boxes: Vec<BoxSummary> = now.found.iter().map(|(h, r)| summary(h, r)).collect();
         boxes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        Shelf { boxes, unreadable }
+        // Nobody knows when those were last changed, so they stand after the others.
+        boxes.extend(now.away.into_iter().map(out_of_reach));
+        Shelf {
+            boxes,
+            unreadable: now.unreadable,
+        }
     }
 
     /// Makes a new box from its first file, in a folder named after its lid: "Emma", then "Emma 2".
     pub fn create(&self, project_json: &str, now: OffsetDateTime) -> Result<BoxId> {
         let new = check(project_json)?;
+        let silent = self.silent(self.all_places(), self.answers_within);
         let mut index = self.lock();
-        self.scan(&mut index);
+        let there = self.scan(&mut index, &silent);
         if index.contains_key(&new.id) {
             return Err(Error::AlreadyHere);
+        }
+        if there.home_is_away {
+            return Err(Error::Away);
         }
         let arriving = self.passing_folder(ARRIVING)?;
         let made = self
@@ -205,6 +301,8 @@ impl Library {
         let folder = made.inspect_err(|_| {
             let _ = fs::remove_dir_all(&arriving);
         })?;
+        self.opened().insert(new.id, folder.clone());
+        self.saw(&new, &folder);
         index.insert(new.id, self.home.home_of(new.id, folder));
         Ok(new.id)
     }
@@ -212,9 +310,12 @@ impl Library {
     /// Opens a box. If its file is missing or fails its check, the newest good backup takes its
     /// place, and a damaged file is kept aside in the box's folder.
     pub fn open(&self, id: BoxId, now: OffsetDateTime) -> Result<Opened> {
+        let silent = self.silent_for(id);
         // Held to the end, so a save can't land in between and be taken for the damaged file.
         let mut index = self.lock();
-        let (home, mut reading) = self.find(&mut index, id)?;
+        let (home, mut reading) = self.find(&mut index, id, &silent)?;
+        self.opened().insert(id, home.folder.clone());
+        self.saw(&reading.checked, &home.folder);
         if let Some(earlier) = &mut reading.earlier {
             // If this can't be done now (a full disk), the box still opens, and the next save tries
             // again.
@@ -237,8 +338,20 @@ impl Library {
         if new.id != id {
             return Err(Error::AnotherBox);
         }
+        let silent = self.silent_for(id);
         let mut index = self.lock();
-        let (home, whole) = match self.find(&mut index, id) {
+        // Another box may have this number, too, and be the only one there while the one they changed was on a drive
+        // that is away. What they changed goes back where it came from: that one is waited for.
+        let from = self.opened().get(&id).cloned();
+        if let Some(from) = from
+            && index.get(&id).is_none_or(|home| home.folder != from)
+        {
+            if self.is_out_of_reach(&from, &silent) {
+                return Err(Error::Away);
+            }
+            self.scan(&mut index, &silent);
+        }
+        let (home, whole) = match self.find(&mut index, id, &silent) {
             Ok((home, reading)) => (home, reading.earlier.is_none()),
             // Nothing good is left on the disk, but the app holds a good box: this is what saves it.
             Err(Error::Damaged(problems)) => {
@@ -247,6 +360,7 @@ impl Library {
             }
             Err(e) => return Err(e),
         };
+        self.opened().insert(id, home.folder.clone());
         if !whole {
             self.set_aside(&home.folder, now)
                 .doing("keeping the damaged file aside")?;
@@ -254,6 +368,7 @@ impl Library {
         self.disk
             .write_whole(&home.folder.join(FILE), new.text.as_bytes())
             .doing("saving the box")?;
+        self.saw(&new, &home.folder);
         messages::saved(&home.folder, &new.text);
         let backup = match backups::keep(&self.disk, &home.folder, &new.text, now) {
             Ok(true) => Backup::Made,
@@ -297,10 +412,12 @@ impl Library {
 
     /// Gives a box that has been copied whole its name, and its own id if this one is taken.
     fn take_in(&self, arriving: &Path) -> Result<Arrived> {
+        let silent = self.silent(self.all_places(), self.answers_within);
         let mut index = self.lock();
-        self.scan(&mut index);
+        let now = self.scan(&mut index, &silent);
         let checked = read_box(arriving)?.checked;
-        let second = index.contains_key(&checked.id);
+        let is_away = |k: &Known| k.id == checked.id.to_string();
+        let second = index.contains_key(&checked.id) || now.away.iter().any(is_away);
         let mut name = folder_name(&checked.peek.meta.subjects);
         let mut id = checked.id;
         if second {
@@ -321,8 +438,9 @@ impl Library {
     /// Throws a box away, whole, into `bin`. If the bin doesn't take it, the box stays, and the app
     /// can ask whether to [remove it for good](Self::remove_for_good).
     pub fn throw_away(&self, id: BoxId, bin: &dyn Bin) -> Result<()> {
+        let silent = self.silent_for(id);
         let mut index = self.lock();
-        let (home, _) = self.find(&mut index, id)?;
+        let (home, _) = self.find(&mut index, id, &silent)?;
         bin.take(&home.folder).map_err(Error::NotRecycled)?;
         if fs::symlink_metadata(&home.folder).is_ok() {
             return Err(Error::NotRecycled(io::Error::other(
@@ -330,6 +448,8 @@ impl Library {
             )));
         }
         index.remove(&id);
+        self.opened().remove(&id);
+        self.remembered.forget(id);
         clear_cache(&home);
         Ok(())
     }
@@ -337,8 +457,9 @@ impl Library {
     /// Removes a box and everything in it, with no way back. A link in it is removed; what it leads
     /// to is not touched.
     pub fn remove_for_good(&self, id: BoxId) -> Result<()> {
+        let silent = self.silent_for(id);
         let mut index = self.lock();
-        let (home, _) = self.find(&mut index, id)?;
+        let (home, _) = self.find(&mut index, id, &silent)?;
         // Off the shelf in one move, so half a box is never left on it.
         let leaving = home
             .folder
@@ -347,6 +468,8 @@ impl Library {
             .move_new(&home.folder, &leaving)
             .doing("throwing the box away")?;
         index.remove(&id);
+        self.opened().remove(&id);
+        self.remembered.forget(id);
         // What can't be removed now (a movie still playing) goes at the next start.
         let _ = fs::remove_dir_all(&leaving);
         clear_cache(&home);
@@ -458,7 +581,8 @@ impl Library {
     /// What was said and is on no photo yet, as the PC stopped before the box was saved with it. It is
     /// finished here if need be, and found again until the box has been saved with it.
     pub fn messages_found(&self, id: BoxId) -> Result<Vec<Message>> {
-        let (home, reading) = self.find(&mut self.lock(), id)?;
+        let silent = self.silent_for(id);
+        let (home, reading) = self.find(&mut self.lock(), id, &silent)?;
         messages::found(
             &self.disk,
             &home.folder,
@@ -471,9 +595,10 @@ impl Library {
     /// removed go into `bin`. Those that an earlier copy of the box still names stay, and so do all of them
     /// where there is no bin. Says which files are gone.
     pub fn close(&self, id: BoxId, bin: &dyn Bin) -> Result<Vec<String>> {
+        let silent = self.silent_for(id);
         let unused = {
             let mut known = self.sounds.lock();
-            let (home, reading) = self.find(&mut self.lock(), id)?;
+            let (home, reading) = self.find(&mut self.lock(), id, &silent)?;
             if reading.earlier.is_some() {
                 return Ok(Vec::new());
             }
@@ -508,34 +633,147 @@ impl Library {
         self.index.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn opened(&self) -> MutexGuard<'_, HashMap<BoxId, PathBuf>> {
+        self.opened.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn drive_of(&self, folder: &Path) -> Drive {
+        (self.drive_of)(&self.remembered, folder)
+    }
+
+    fn all_places(&self) -> impl Iterator<Item = &Path> {
+        self.places().map(|place| place.boxes.as_path())
+    }
+
+    /// Which of these places give no answer. They are asked all at once.
+    fn silent<'a>(&self, places: impl Iterator<Item = &'a Path>, long: Duration) -> Silent {
+        // The app's own drive is always there.
+        let places = places.filter(|place| self.drive_of(place) != Drive::Own);
+        thread::scope(|all| {
+            let ask = |place: &'a Path| {
+                let asked = move || matches!(self.ask_for(place, long), Answer::Away);
+                (place, all.spawn(asked))
+            };
+            let asked: Vec<_> = places.map(ask).collect();
+            asked
+                .into_iter()
+                .filter_map(|(place, asked)| asked.join().ok()?.then(|| place.to_owned()))
+                .collect()
+        })
+    }
+
+    /// The same before something is done with one box. The other places matter only when it isn't where it was.
+    fn silent_for(&self, id: BoxId) -> Silent {
+        let last = self.lock().get(&id).map(|home| home.folder.clone());
+        let opened = self.opened().get(&id).cloned();
+        if let Some(folder) = last
+            && opened.is_none_or(|opened| opened == folder)
+        {
+            let silent = self.silent(folder.parent().into_iter(), self.answers_within);
+            if !silent.is_empty() || folder.join(FILE).is_file() {
+                return silent;
+            }
+        }
+        self.silent(self.all_places(), self.answers_within)
+    }
+
+    fn ask(&self, folder: &Path, silent: &Silent) -> Answer {
+        if silent.contains(folder) {
+            return Answer::Away;
+        }
+        self.ask_for(folder, self.answers_within)
+    }
+
+    /// Asks for the boxes in a folder. A drive that is asleep, or a network that is gone, can hold up whoever asks for
+    /// a minute, so somebody else asks, and is waited for only so `long`. Until they are back nobody asks again.
+    fn ask_for(&self, folder: &Path, long: Duration) -> Answer {
+        if self.drive_of(folder) == Drive::Own {
+            return answer(&self.disk, folder);
+        }
+        let folder = folder.to_owned();
+        loop {
+            let mut asked = locked(&self.asked);
+            match asked.get(&folder) {
+                None => {
+                    asked.insert(folder.clone(), Instant::now());
+                    break;
+                }
+                Some(since) if since.elapsed() >= long => return Answer::Away,
+                Some(_) => {}
+            }
+            drop(asked);
+            thread::sleep(Duration::from_millis(20));
+        }
+        let (tell, hear) = channel();
+        let (disk, asked) = (self.disk.clone(), Arc::clone(&self.asked));
+        thread::spawn(move || {
+            let answer = answer(&disk, &folder);
+            locked(&asked).remove(&folder);
+            let _ = tell.send(answer);
+        });
+        hear.recv_timeout(long).unwrap_or(Answer::Away)
+    }
+
+    fn saw(&self, checked: &Checked, folder: &Path) {
+        self.remembered.saw(Known::of(checked, folder));
+    }
+
+    /// Whether a box's folder is where nobody can look just now.
+    fn is_out_of_reach(&self, folder: &Path, silent: &Silent) -> bool {
+        let Some(place) = folder.parent() else {
+            return false;
+        };
+        match self.ask(place, silent) {
+            Answer::Away => true,
+            Answer::Folders(there) => {
+                !there.iter().any(|(_, f)| f == folder) && self.drive_of(place) == Drive::Stick
+            }
+            Answer::NoFolder => self.drive_of(place) != Drive::Own,
+            Answer::Failed(_) => false,
+        }
+    }
+
     /// Reads every box there is, and remembers where each one lies.
-    fn scan(&self, index: &mut Index) -> (Vec<(Home, Reading)>, Vec<Unreadable>) {
+    fn scan(&self, index: &mut Index, silent: &Silent) -> Scanned {
         let mut found = Vec::new();
         let mut unreadable = Vec::new();
+        let earlier = self.remembered.boxes();
+        let mut away = Vec::new();
+        let mut home_is_away = false;
         for place in self.places() {
-            let folders = match folders_in(&place.boxes) {
-                Ok(folders) => folders,
-                // The first box makes the folder. But a stick, an outside drive or a NAS may be away, and then its
-                // boxes aren't gone.
-                Err(e) if e.kind() == io::ErrorKind::NotFound && drive_is_here(&place.boxes) => {
-                    continue;
-                }
-                Err(source) => {
-                    let why = if drive_is_here(&place.boxes) {
-                        Error::Io {
-                            doing: "listing the boxes",
-                            source,
-                        }
-                    } else {
-                        Error::Away
-                    };
+            let drive = self.drive_of(&place.boxes);
+            let here = |k: &&Known| k.folder.parent() == Some(&place.boxes);
+            let known: Vec<&Known> = earlier.iter().filter(here).collect();
+            let folders = match self.ask(&place.boxes, silent) {
+                Answer::Folders(folders) => folders,
+                // The first box makes the folder. But where there were boxes, another stick may be in its place.
+                Answer::NoFolder if known.is_empty() || drive == Drive::Own => continue,
+                Answer::Failed(source) => {
                     unreadable.push(Unreadable {
                         folder: place.boxes.clone(),
-                        why,
+                        why: Error::Io {
+                            doing: "listing the boxes",
+                            source,
+                        },
                     });
+                    away.extend(known.into_iter().cloned());
+                    continue;
+                }
+                answer => {
+                    unreadable.push(Unreadable {
+                        folder: place.boxes.clone(),
+                        why: Error::Away,
+                    });
+                    home_is_away |=
+                        matches!(answer, Answer::Away) && place.boxes == self.home.boxes;
+                    away.extend(known.into_iter().cloned());
                     continue;
                 }
             };
+            if drive == Drive::Stick {
+                let gone = |k: &&Known| !folders.iter().any(|(_, f)| *f == k.folder);
+                away.extend(known.into_iter().filter(gone).cloned());
+            }
             for (name, folder) in folders {
                 if is_passing(&name) {
                     continue;
@@ -559,12 +797,15 @@ impl Library {
                 index.insert(*id, home.clone());
             }
         }
-        // Two folders with one id: the box we already know keeps it, or else the one made first.
+        // Two folders with one id: the box that was opened keeps it, as changes to that one may still wait to be
+        // saved, then the one we already know, or else the one made first.
+        let opened = self.opened().clone();
         found.sort_by_cached_key(|(home, reading)| {
             let id = &reading.checked.id;
+            let open = opened.get(id) == Some(&home.folder);
             let known = known.get(id).is_some_and(|k| k.folder == home.folder);
             let made = fs::metadata(&home.folder).and_then(|m| m.created()).ok();
-            (Reverse(known), made, home.folder.clone())
+            (Reverse(open), Reverse(known), made, home.folder.clone())
         });
         let mut boxes = Vec::new();
         for (mut home, mut reading) in found {
@@ -595,39 +836,77 @@ impl Library {
                 index.insert(id, home);
             }
         }
-        (boxes, unreadable)
+        // Of two with one id, the one that can be reached counts.
+        away.retain(|k| BoxId::parse(&k.id).is_ok_and(|id| !index.contains_key(&id)));
+        let seen = boxes
+            .iter()
+            .map(|(home, r)| Known::of(&r.checked, &home.folder));
+        let mut now: Vec<Known> = seen.collect();
+        // One whose file is only held, or damaged, is still there.
+        let held = |k: &&Known| unreadable.iter().any(|u| u.folder == k.folder);
+        now.extend(earlier.iter().filter(held).cloned());
+        now.extend(away.iter().cloned());
+        self.remembered.now(now);
+        Scanned {
+            found: boxes,
+            unreadable,
+            away,
+            home_is_away,
+        }
     }
 
     /// Finds a box and reads it. Always looks inside: folders can be renamed or swapped in Explorer
     /// while the app is open, and one box must never be saved over another.
-    fn find(&self, index: &mut Index, id: BoxId) -> Result<(Home, Reading)> {
+    fn find(&self, index: &mut Index, id: BoxId, silent: &Silent) -> Result<(Home, Reading)> {
         let mut why = Error::NoSuchBox;
         if let Some(home) = index.get(&id) {
+            if let Some(place) = home.folder.parent()
+                && matches!(self.ask(place, silent), Answer::Away)
+            {
+                return Err(Error::Away);
+            }
             match read_box(&home.folder) {
                 Ok(reading) if reading.checked.id == id => return Ok((home.clone(), reading)),
                 Ok(_) | Err(Error::NotABox) => {}
                 Err(e) => why = e,
             }
         }
-        let (found, _) = self.scan(index);
-        found
-            .into_iter()
-            .find(|(_, reading)| reading.checked.id == id)
-            .ok_or(why)
+        let now = self.scan(index, silent);
+        let is_it = |(_, reading): &(Home, Reading)| reading.checked.id == id;
+        now.found.into_iter().find(is_it).ok_or_else(|| {
+            if now.away.iter().any(|k| k.id == id.to_string()) {
+                Error::Away
+            } else {
+                why
+            }
+        })
     }
 
     /// Where a box lies, for its photos: asked for hundreds of times in a row, so it only makes sure
     /// that the folder is still there. Photos are named after what is in them, so the wrong one can't
     /// be shown.
     fn place_of(&self, id: BoxId) -> Result<Home> {
-        let mut index = self.lock();
-        if let Some(home) = index.get(&id)
+        // Looked at without the lock, too: a drive may take its time over this.
+        let last = self.lock().get(&id).cloned();
+        if let Some(home) = &last
             && is_real_folder(&home.folder)
         {
             return Ok(home.clone());
         }
-        self.scan(&mut index);
-        index.get(&id).cloned().ok_or(Error::NoSuchBox)
+        let silent = self.silent_for(id);
+        if last.is_some_and(|home| home.folder.parent().is_some_and(|p| silent.contains(p))) {
+            return Err(Error::Away);
+        }
+        let mut index = self.lock();
+        let now = self.scan(&mut index, &silent);
+        let is_away = || now.away.iter().any(|k| k.id == id.to_string());
+        index.get(&id).cloned().ok_or_else(|| {
+            if is_away() {
+                Error::Away
+            } else {
+                Error::NoSuchBox
+            }
+        })
     }
 
     // ---- Folders and files -------------------------------------------------------------------------
@@ -724,6 +1003,25 @@ fn summary(home: &Home, reading: &Reading) -> BoxSummary {
         cover_asset_id: cover.and_then(|n| n.asset_id.clone()),
         cover_turns: cover.map_or(0, |n| n.quarter_turns),
         folder: folder.to_string_lossy().into_owned(),
+        away: None,
+    }
+}
+
+/// A box nobody can look into just now.
+fn out_of_reach(known: Known) -> BoxSummary {
+    let folder = known.folder.file_name().unwrap_or_default();
+    BoxSummary {
+        folder: folder.to_string_lossy().into_owned(),
+        away: Some(Away {
+            at: Whereabouts::of(&known.folder),
+        }),
+        id: known.id,
+        title: known.title,
+        subjects: Vec::new(),
+        updated_at: String::new(),
+        photo_count: 0,
+        cover_asset_id: None,
+        cover_turns: 0,
     }
 }
 
@@ -740,8 +1038,17 @@ fn read_box(folder: &Path) -> Result<Reading> {
         FileState::Damaged(problems) => problems,
     };
     let backups = backups::kept(folder);
-    if problems.is_empty() && backups.is_empty() {
-        return Err(Error::NotABox);
+    if problems.is_empty() {
+        if backups.is_empty() {
+            return Err(Error::NotABox);
+        }
+        // A drive that is only just back may not have shown it, and an earlier copy must never take its place.
+        if let FileState::Good(checked) = read_file(&folder.join(FILE))? {
+            return Ok(Reading {
+                checked,
+                earlier: None,
+            });
+        }
     }
     for backup in backups.into_iter().rev() {
         let path = folder.join(backups::FOLDER).join(&backup.name);
@@ -809,7 +1116,9 @@ fn read_file(path: &Path) -> Result<FileState> {
 /// The folders in a folder, by name. Links and junctions are not among them.
 fn folders_in(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
     let mut folders = Vec::new();
-    for entry in fs::read_dir(folder)?.flatten() {
+    for entry in fs::read_dir(folder)? {
+        // A stick pulled out in the middle: half a list would look as if the others were gone.
+        let entry = entry?;
         if entry.file_type().is_ok_and(|t| t.is_dir()) {
             folders.push((
                 entry.file_name().to_string_lossy().into_owned(),
@@ -873,6 +1182,40 @@ fn is_half_written(name: &str) -> bool {
 /// Whether there is a drive, or a folder on the network, where `path` says.
 fn drive_is_here(path: &Path) -> bool {
     path.ancestors().last().is_some_and(Path::exists)
+}
+
+/// It may take as long as the drive does.
+fn answer(disk: &Disk, folder: &Path) -> Answer {
+    if disk.asked(folder).is_err() {
+        return Answer::Away;
+    }
+    match folders_in(folder) {
+        Ok(folders) => Answer::Folders(folders),
+        Err(_) if !drive_is_here(folder) => Answer::Away,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Answer::NoFolder,
+        Err(e) => Answer::Failed(e),
+    }
+}
+
+/// What Windows calls a stick or a card.
+const DRIVE_REMOVABLE: u32 = 2;
+
+fn drive_of(remembered: &Remembered, folder: &Path) -> Drive {
+    if remembered.is_beside(folder) {
+        return Drive::Own;
+    }
+    let root = folder.ancestors().last().unwrap_or(folder);
+    let wide: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: a path that ends in a zero, and it is only read.
+    if unsafe { GetDriveTypeW(wide.as_ptr()) } == DRIVE_REMOVABLE {
+        Drive::Stick
+    } else {
+        Drive::Other
+    }
+}
+
+fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn clear_cache(home: &Home) {

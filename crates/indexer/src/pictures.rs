@@ -13,9 +13,10 @@ use image::{
 };
 use moxcms::{ColorProfile, Layout, TransformOptions};
 
-use crate::add::{Helper, Why};
+use crate::add::Helper;
 use crate::camera::{Written, written};
 use crate::gate::{Gate, Permit};
+use crate::not_opened::Why;
 use crate::seeing::{Gray, Likeness};
 
 /// The long edges of the small copies.
@@ -139,7 +140,7 @@ pub(crate) fn open<'g>(path: &Path, gate: &'g Gate, helper: &dyn Helper) -> Resu
                     needs_working: true,
                     ..open
                 }),
-                Err(Why::NotYet) => from_helper(path, gate, helper, true),
+                Err(Why::WontOpen) => from_helper(path, gate, helper, true),
                 Err(why) => Err(why),
             }
         }
@@ -189,7 +190,7 @@ fn from_helper<'g>(
     needs_working: bool,
 ) -> Result<Open<'g>, Why> {
     let room = gate.enter(HELPER_NEEDS);
-    let picture = helper.photo(path).ok_or(Why::NotYet)?;
+    let picture = helper.photo(path).ok_or(Why::WontOpen)?;
     Ok(Open {
         needs_working,
         ..Open::upright(picture, room)?
@@ -200,7 +201,7 @@ fn from_helper<'g>(
 fn why(error: ImageError) -> Why {
     match error {
         ImageError::Limits(_) => Why::TooLarge,
-        ImageError::Unsupported(_) => Why::NotYet,
+        ImageError::Unsupported(_) => Why::WontOpen,
         _ => Why::Damaged,
     }
 }

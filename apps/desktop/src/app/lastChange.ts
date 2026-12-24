@@ -26,7 +26,7 @@ interface Waiting {
 
 export interface Tells {
   /** Once for each change, however often it is tried. */
-  failed(why: Trouble): void;
+  failed(why: Trouble, project: Project): void;
   /** `after`: it had failed before. */
   saved(after: boolean): void;
 }
@@ -77,7 +77,7 @@ export function lastChanges(save: (project: Project) => Promise<void>, tells: Te
         else if (why !== 'newer') {
           later(id, w, AGAIN_MS[Math.min(w.tries++, AGAIN_MS.length - 1)] as number);
         }
-        if (!told) tells.failed(why);
+        if (!told) tells.failed(why, project);
         return;
       }
       if (waiting.get(id) !== w) return;
