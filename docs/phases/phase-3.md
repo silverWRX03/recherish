@@ -262,11 +262,13 @@ to the app and at most 15 MB to a folder.
 and to a thousandth of a second. For Watch and the folder it isn't: in Edge songs began within 0.06 s of their place
 even on a slowed page, but on a full PC one was up to 0.7 s out for a while, and 1.3 s in Firefox, and the tests allow
 0.3 s for a message and 0.6 s for a song (`docs/measurements/keepsake-sound.md`). Number 2 is in the tests, with 400
-stories of up to 15 minutes. Number 3 is in the tests for messages. For home movies it isn't met: the music does go
-down under them, but nothing keeps the part that plays from ending in the middle of a word. Number 4: ended by force
-in the middle of a word, the app had all but the last second of it the next time; nobody has pulled the plug. Number
-6: 9 seconds more work for 8 minutes of story, but on a PC full of other programs that was almost three minutes by the
-clock (`docs/measurements/tv-video.md`). Number 8 is in the tests. So is number 9, and it was gone through in every
+stories of up to 15 minutes. Number 3 is in the tests for messages. For home movies the music goes down under them, and
+the part that plays by itself ends where whoever talks stops for a moment. Where nobody stops within two seconds, or
+the wind is as loud as the voice, it can still end in a word (`docs/measurements/keepsake-sound.md`). Number 4: ended
+by force in the middle of a word, the app had all but the last second of it the next time; nobody has pulled the plug.
+Number 6: 9 seconds more work for 8 minutes of story. On a PC full of other programs that was almost three minutes by
+the clock, until the sound stopped letting all of them go first; whole videos weren't timed again
+(`docs/measurements/tv-video.md`). Number 8 is in the tests. So is number 9, and it was gone through in every
 pull request. Numbers 5 and 7 need a person and an evening.
 
 ## Your check

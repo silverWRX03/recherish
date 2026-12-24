@@ -3,13 +3,14 @@
 //! after another, and nobody should have to reach for the remote.
 
 use std::path::Path;
+use std::time::Duration;
 
 use serde::Serialize;
 
 use crate::{Failed, Ffmpeg, Record, file, long_work, words};
 
 /// How loud something is, as `Loud` in `packages/schema/src/project.ts` has it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Loud {
     /// As TV stations measure it (LUFS). None when nothing can be heard in it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -24,6 +25,9 @@ pub struct Loud {
     /// The second after which nothing is heard any more. None when it is heard to its very end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub until: Option<f64>,
+    /// When whoever talks in a movie stops for a moment, in seconds, within its beginning. Said of movies alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pauses: Option<Vec<f64>>,
 }
 
 /// Quieter than this counts as silence, as it does for TV stations.
@@ -42,6 +46,43 @@ const DIED_AWAY: f64 = -50.0;
 const FAR_BELOW: f64 = 30.0;
 /// The end of a song is worth telling when so many tenths of a second of nothing come after it.
 const NOTHING_AFTER: usize = 10;
+
+/// The part of a movie that plays by itself lies within so many seconds: a look may ask for 30, it begins after
+/// one, and it may end two later.
+const BEGINNING: u32 = 34;
+/// Pauses are looked for twenty times a second.
+const LOOKS: u32 = 20;
+/// Longer than that takes on a PC full of other work.
+const WORK_FOR_PAUSES: Duration = Duration::from_secs(10 * 60);
+/// Somebody has stopped talking when it is so many dB quieter than the loud moments within a second and a half on
+/// either side, for a fifth of a second. Tried on made-up speech with hiss and wind over it (`keepsake-sound.md`).
+const HUSHED: f64 = 15.0;
+const AROUND: usize = 30;
+const A_PAUSE: usize = 4;
+
+/// Where the pauses begin, in seconds, from how loud each twentieth of a second is. One it begins with is none:
+/// nobody has said anything yet.
+fn pauses(each: &[f64]) -> Vec<f64> {
+    let hushed = |n: usize| {
+        let mut near = each[n.saturating_sub(AROUND)..each.len().min(n + AROUND + 1)].to_vec();
+        near.sort_by(f64::total_cmp);
+        each[n] < near[near.len() * 9 / 10] - HUSHED
+    };
+    let mut found = Vec::new();
+    let mut since = None;
+    for n in 0..=each.len() {
+        if n < each.len() && hushed(n) {
+            since.get_or_insert(n);
+        } else if let Some(began) = since.take()
+            && began > 0
+            && n - began >= A_PAUSE
+        {
+            #[allow(clippy::cast_precision_loss)] // Within half a minute.
+            found.push(began as f64 / f64::from(LOOKS));
+        }
+    }
+    found
+}
 
 /// What `ebur128` says as it goes along.
 #[derive(Default)]
@@ -100,6 +141,7 @@ impl Told {
             peak: (self.peak > 0.0).then(|| tenth(20.0 * self.peak.log10())),
             even: self.each.len() - begins < A_WORD,
             until,
+            pauses: None,
         }
     }
 }
@@ -125,8 +167,45 @@ impl Ffmpeg {
             told.hear(line);
         })?;
         let mut loud = told.loud();
-        loud.even &= record.picture.is_some();
+        if record.picture.is_none() {
+            loud.even = false;
+        } else if loud.lufs.is_some() {
+            // Also where the wind is so loud that nobody seems to talk: a word is a word.
+            loud.pauses = Some(self.pauses(of, sound.track, stopped)?);
+        }
         Ok(loud)
+    }
+
+    /// When whoever talks at the beginning of a movie stops for a moment. Only what is as high as a voice counts, so
+    /// that the wind doesn't fill the pauses.
+    fn pauses(
+        &self,
+        of: &Path,
+        track: u32,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Vec<f64>, Failed> {
+        let measure = format!(
+            "-map 0:{track} -af aresample=async=1:min_hard_comp=0.04:first_pts=0,aformat=channel_layouts=mono,\
+             aresample=48000,highpass=f=150,lowpass=f=3500,asetnsamples=n={}:p=0,\
+             astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,\
+             ametadata=print:file=- -f null -",
+            48_000 / LOOKS
+        );
+        let begin = format!("-t {BEGINNING} -vn -sn -dn -i");
+        let how = words(&begin).chain([file(of)]);
+        let mut each = Vec::new();
+        self.run_and_hear(
+            how.chain(words(&measure)),
+            WORK_FOR_PAUSES,
+            stopped,
+            &mut |line| {
+                let level = line.strip_prefix("lavfi.astats.Overall.RMS_level=");
+                if let Some(Ok(level)) = level.map(|l| l.trim().parse::<f64>()) {
+                    each.push(level.max(SILENT));
+                }
+            },
+        )?;
+        Ok(pauses(&each))
     }
 }
 

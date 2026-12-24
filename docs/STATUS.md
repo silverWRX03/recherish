@@ -89,8 +89,8 @@ still to come, and can happen in the app.
    - The runner going by between photos (1c.11): is it a delight, or once too often?
    - Hair and figure (1c.12): does it look like them? Are the words Female and Male right?
    - Home movies (Decided #22): the "Movie" label on the print, how long a part plays (8 seconds, 12 in
-     Remembrance), and how the camera holds on one in Watch (stills `movie-*.jpg` in
-     `docs/design/look-check/`). Try it with a few real phone movies, and with old camcorder or tape
+     Remembrance, and up to two more or less where somebody is talking, so that no word is cut off), and
+     how the camera holds on one in Watch (stills `movie-*.jpg` in `docs/design/look-check/`). Try it with a few real phone movies, and with old camcorder or tape
      files in the app (2.5).
    - Phase 2.5: look in "Left out" and under a few stacks for photos that should not be there (school
      portraits in front of the same backdrop are the likeliest to be stacked by mistake), and leave "Keep

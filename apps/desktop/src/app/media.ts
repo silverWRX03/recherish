@@ -138,6 +138,7 @@ export class MediaCache {
 
   /** The box as it is now, and how long a movie plays in its look. */
   setProject(project: Project, partSec: number) {
+    let sameParts = this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec;
     for (const a of project.assets) {
       const before = this.assets.get(a.id);
       this.assets.set(a.id, a);
@@ -146,8 +147,10 @@ export class MediaCache {
         this.movies.delete(a.id);
         this.sounds.delete(a.id);
       }
+      // And where somebody in it stops for a moment: its part ends there.
+      if (before?.loud?.pauses !== a.loud?.pauses) sameParts = false;
     }
-    if (this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec) return;
+    if (sameParts) return;
     this.scenesOf = { nodes: project.nodes, partSec };
     this.scenes.clear();
     for (const n of project.nodes) {

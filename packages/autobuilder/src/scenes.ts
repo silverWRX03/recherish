@@ -2,7 +2,7 @@
  * The scenes of a home movie (V1). A print shows one scene, and "Another scene" lays a second print of the
  * same movie beside it. The movie's file never changes: a scene is where it starts and ends, on the print.
  */
-import { type MoviePart, moviePart } from '@recherish/engine';
+import { endInAPause, type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Node, Project } from '@recherish/schema';
 import { retell } from './retell.ts';
 import { nextTo } from './room.ts';
@@ -129,7 +129,8 @@ function freeScene(
   if (!next) return undefined;
   const usual = moviePart({ ...node, videoPart: undefined } as Node, undefined, partSec);
   const lasts = Math.min(usual.endSec - usual.startSec, next.endSec - next.startSec);
-  return sceneIn(long, { startSec: next.startSec, endSec: next.startSec + lasts });
+  const ends = endInAPause(next.startSec + lasts, lasts, next.endSec, asset.loud?.pauses ?? []);
+  return sceneIn(long, { startSec: next.startSec, endSec: ends });
 }
 
 /**

@@ -553,5 +553,6 @@ file:E:\Emma\first day.mp4: Invalid data
         };
         assert!(matches!(ours.waited_for(9.0).turn, Turn::Now));
         assert!(matches!(ours.waited_for(90.0).turn, Turn::After));
+        assert!(matches!(ours.in_its_turn().turn, Turn::Now));
     }
 }

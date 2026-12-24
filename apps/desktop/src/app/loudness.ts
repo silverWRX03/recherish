@@ -40,7 +40,7 @@ export function measure(boxId: string, held: () => boolean): () => void {
   });
 
   const unwritten = () =>
-    (assetsOf(boxId) ?? []).some((asset) => !asset.loud && known.get(asset.id));
+    (assetsOf(boxId) ?? []).some((asset) => !isMeasured(asset) && known.get(asset.id));
 
   /** False when it has to wait. */
   const write = async (): Promise<boolean> => {
@@ -53,7 +53,7 @@ export function measure(boxId: string, held: () => boolean): () => void {
         project: produce(project, ({ assets }) => {
           for (const asset of assets) {
             const loud = known.get(asset.id);
-            if (loud && !asset.loud) asset.loud = loud;
+            if (loud && !isMeasured(asset)) asset.loud = loud;
           }
         }),
       };
@@ -65,7 +65,7 @@ export function measure(boxId: string, held: () => boolean): () => void {
     let written = performance.now();
     while (open) {
       const next = assetsOf(boxId)?.find(
-        ({ id, type, loud }) => type !== 'image' && !loud && !known.has(id),
+        (asset) => asset.type !== 'image' && !isMeasured(asset) && !known.has(asset.id),
       );
       if (next) {
         const loud = await howLoud(boxId, next);
@@ -91,11 +91,16 @@ export function measure(boxId: string, held: () => boolean): () => void {
   };
 }
 
+/** A movie measured by an older Recherish, which didn't listen for pauses, is measured once more. */
+const isMeasured = ({ type, loud }: Asset) =>
+  loud !== undefined && (type !== 'video' || loud.lufs === undefined || loud.pauses !== undefined);
+
 async function howLoud(id: string, asset: Asset): Promise<Loud | null> {
   try {
     const { until, ...loud } = await ask<Loud>('loudness', { id, asset: fileOf(asset) });
-    // Where a song dies away matters. A movie's part is chosen in another way.
-    return asset.type === 'audio' && until !== undefined ? { ...loud, until } : loud;
+    // Where a song dies away matters. Of a movie it matters where somebody stops for a moment.
+    if (asset.type === 'audio') return until === undefined ? loud : { ...loud, until };
+    return loud.lufs === undefined ? loud : { ...loud, pauses: loud.pauses ?? [] };
   } catch (err) {
     console.warn('could not be measured', asset.id, err);
     return null;

@@ -206,6 +206,9 @@ named below. FFmpeg lets everything else go first.
   PC with something to spare that should stay well under half a minute; that is reckoned, not timed.
 - **On a full PC it can be minutes by the clock.** The same work took between 1 min 23 s and 3 min 45 s without songs, and
   between 3 min 13 s and 6 min 3 s with them (8 minutes of story).
+- **So the last bit now takes its turn like any program** instead of letting all others go first. Pressing the sound of 8
+  minutes, four times each way by turns on the full PC: 48 to 83 s before, 19 s every time now. The hour that goes round
+  and round is minutes of work, and still lets the others go first.
 - **The difference was measured in the sound's part, and isn't proven over whole videos.** Only one was made, without
   songs: 3 min 35 s of story (6,448 pictures; 170 photos, a home movie, two messages) took 16 min 21 s from pressing to
   "Saved", the processor at 100% from beginning to end. Of that the sound took 24 s, the joining included.

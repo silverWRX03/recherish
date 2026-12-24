@@ -360,6 +360,15 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "pauses": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
               }
             },
             "additionalProperties": false

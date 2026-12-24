@@ -122,6 +122,53 @@ fn a_voice_is_told_from_hiss() {
 }
 
 #[test]
+fn it_hears_where_somebody_in_a_movie_stops_for_a_moment() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    let pauses = |name: &str, graph: &str| {
+        let graph = format!("{graph}[a];color=s=64x64:r=1:d=60");
+        let how = "-map [a] -shortest -c:v mpeg4 -c:a pcm_s16le";
+        let made = sound(&ffmpeg, &temp.path().join(name), &graph, how);
+        measured(&ffmpeg, &made).pauses.unwrap()
+    };
+    // They talk for 2.6 of every four seconds. Between two words it is quiet too, but never for long.
+    let should: Vec<f64> = (0..8).map(|n| f64::from(n) * 4.0 + 2.6).collect();
+    for (name, graph) in [
+        ("clear.avi", talk(0.5, 0.0, 40)),
+        ("old tape.avi", talk(0.1, 0.004, 40)),
+        // Wind, or a car: as loud as they are, but far lower than a voice.
+        (
+            "wind.avi",
+            format!(
+                "{}[t];aevalsrc='0.3*sin(2*PI*35*t)':s=48000:d=40[w];[t][w]amix=inputs=2:normalize=0",
+                talk(0.3, 0.001, 40).replace("220", "600")
+            ),
+        ),
+    ] {
+        let found = pauses(name, &graph);
+        println!("{name}: {found:?}");
+        assert_eq!(found.len(), should.len(), "{name}");
+        for (is, should) in found.iter().zip(&should) {
+            assert!((is - should).abs() <= 0.1, "{name}: {is}, not {should}");
+        }
+    }
+    // Nobody talks here, and here nobody stops.
+    let none: [f64; 0] = [];
+    let hiss = "anoisesrc=a=0.005:c=white:r=48000:d=30:seed=7";
+    assert_eq!(pauses("hiss.avi", hiss), none);
+    let on = "aevalsrc='0.3*sin(2*PI*600*t)*(0.6+0.4*sin(2*PI*3*t))*gt(t,1)':s=48000:d=30";
+    assert_eq!(pauses("on and on.avi", on), none);
+    // A message is heard whole, so nobody has to know.
+    let said = sound(
+        &ffmpeg,
+        &temp.path().join("said.wav"),
+        &talk(0.5, 0.0, 9),
+        "-c:a pcm_s16le",
+    );
+    assert_eq!(measured(&ffmpeg, &said).pauses, None);
+}
+
+#[test]
 fn a_message_is_never_too_short_to_be_heard() {
     let Some(ffmpeg) = ours() else { return };
     let temp = tempfile::tempdir().unwrap();
