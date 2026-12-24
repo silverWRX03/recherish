@@ -56,22 +56,25 @@ export const onSheets: GroundBuild = (stage, spec) => {
   const isOn = (s: (typeof mine)[number]) => (q: TitlePlan) =>
     q.kind === 'part' && q.act === s.act && q.part === s.part;
   const sheets = new Sheets(clipped(spec.into, spec.act.left, last.right, whole), {
-    sheets: mine.map((s, i) => ({
-      left: s.left ?? whole.x,
-      right: s.right ?? whole.x + whole.w,
-      y: s.right === null ? 0 : course.at(s.to).y,
-      words: wordsOnGround(stage, stage.plan.titles.filter(isOn(s))),
-      // At night every other one is the other color, so that they still lie over each other.
-      colors: night
-        ? [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)]
-        : (ground.parts?.[s.part % ground.parts.length] ?? spec.colors),
-    })),
+    sheets: mine.map((s, i) => {
+      const day = ground.parts?.[s.part % ground.parts.length] ?? ground.colors;
+      return {
+        left: s.left ?? whole.x,
+        right: s.right ?? whole.x + whole.w,
+        y: s.right === null ? 0 : course.at(s.to).y,
+        words: wordsOnGround(stage, stage.plan.titles.filter(isOn(s))),
+        // At night every other one is the other color, so that they still lie over each other.
+        ...(night
+          ? { colors: [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)], day }
+          : { colors: day }),
+      };
+    }),
     whole,
     scale: stage.plan.scale,
     seed: stage.seed,
     night,
   });
-  return { draw: ({ camera }) => sheets.draw(camera) };
+  return { comesUp: night, draw: ({ camera, reveal }) => sheets.draw(camera, reveal) };
 };
 
 /** All of the ground that is ever seen, also in a window that is wider or higher than a TV. */

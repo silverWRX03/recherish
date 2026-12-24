@@ -5,7 +5,8 @@
  * nothing, which are then only moved.
  */
 import { rng } from '@recherish/engine';
-import { show, style } from './draw.ts';
+import { box, style } from './draw.ts';
+import { Fading } from './fading.ts';
 
 export interface MirrorPlan {
   /** What the picture shows of the ground in the end. */
@@ -96,7 +97,7 @@ function beam(color: string): HTMLCanvasElement {
 }
 
 export class Mirror {
-  private readonly home: HTMLElement;
+  private readonly all: Fading;
   private readonly from: number;
   private readonly above: number;
   private readonly sheets: { e: HTMLElement; speed: number; k: number }[] = [];
@@ -106,31 +107,29 @@ export class Mirror {
     this.from = plan.from;
     this.above = Math.min(BEAM.from, -plan.top - 200);
     // Laid on the ground just as the picture will show it in the end, in the picture's own dots.
-    this.home = document.createElement('div');
-    this.home.className = 'show-mirror';
-    this.home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
-    parent.append(this.home);
+    const home = box('show-mirror', parent);
+    this.all = new Fading(home);
+    home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
     SHEETS.forEach((sheet, i) => {
       // The large ones are out of focus: half the dots are enough.
       const k = i ? 2 : 1;
       const e = spots(sheet, i, 1 / k, plan);
       e.className = 'show-mirror-spots';
-      this.home.append(e);
+      home.append(e);
       this.sheets.push({ e, speed: sheet.speed, k });
     });
     const tint = ['#ff9ecb', '#9fb2ff'];
     [-330, 520].forEach((x, i) => {
       const e = beam(tint[i] as string);
       e.className = 'show-mirror-beam';
-      this.home.append(e);
+      home.append(e);
       this.beams.push({ e, x, deg: i ? -9 : 8, slow: i * 2.1 });
     });
   }
 
   draw({ t, reveal }: { t: number; reveal: number }): void {
-    show(this.home, reveal > 0);
+    this.all.draw(reveal);
     if (reveal <= 0) return;
-    style(this.home, 'opacity', reveal.toFixed(3));
     const since = t - this.from;
     for (const { e, speed, k } of this.sheets) {
       const x = 1080 - SHEET.w + since * speed;
