@@ -277,7 +277,8 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   await talk(page);
   await button(page, 'Boxes').click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
-  expect(await kept(page, id)).toBeTruthy();
+  // The boxes are there at once, and this one is written a moment later.
+  await expect.poll(() => kept(page, id)).toBeTruthy();
   // The microphone is off.
   expect(await page.evaluate(() => window.__stream?.active)).toBe(false);
 
