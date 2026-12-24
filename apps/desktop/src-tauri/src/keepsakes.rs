@@ -486,7 +486,7 @@ fn give_name(
         Err(_) if stopped() => return Ok(None),
         Err(why) => why,
     };
-    eprintln!("{} can't be given its name: {why}", folder.display());
+    eprintln!("the folder can't be given its name: {why}");
     if let Ok(other) = make_free(place, name) {
         match put_too(folder, &other, stopped) {
             Ok(()) => {

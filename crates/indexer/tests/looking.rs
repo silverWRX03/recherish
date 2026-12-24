@@ -111,12 +111,10 @@ fn names_windows_itself_trips_over_are_found_and_added() {
     let found = look_at(&[&plain]);
     let mut names = found_names(&found);
     names.sort_unstable();
-    assert_eq!(
-        (names, found.closed_folders),
-        (vec!["1.jpg", "2.jpg", "3.jpg", "con.jpg"], 0)
-    );
+    assert_eq!(names, ["1.jpg", "2.jpg", "3.jpg", "con.jpg"]);
+    assert_eq!(found.not_opened, []);
     let result = add_all(std::slice::from_ref(&plain), &places(&temp));
-    assert_eq!((result.assets.len(), result.not_yet), (4, 0));
+    assert_eq!((result.assets.len(), result.not_opened.len()), (4, 0));
     // The folder each was in, as it is called.
     let mut folders: Vec<_> = result.came.iter().flat_map(|c| c.folder.clone()).collect();
     folders.sort_unstable();
@@ -166,7 +164,7 @@ fn they_come_in_the_order_they_were_dropped() {
         &root.join("gone"),
     ]);
     assert_eq!(found_names(&found), ["1.jpg", "2.jpg", "4.jpg", "3.jpg"]);
-    assert_eq!(found.closed_folders, 1);
+    assert_eq!(named(&found.not_opened), [("gone", Why::Folder)]);
     assert_eq!(
         (found.files[0].bytes, found.files[0].modified),
         (1, 1_577_836_800_000)
@@ -229,10 +227,8 @@ fn a_live_photo_is_a_photo_and_a_short_movie_of_the_same_name() {
         (result.assets.len(), result.live.as_slice()),
         (5, &pairs[..])
     );
-    assert_eq!(
-        (result.not_yet, result.movies_not_yet, result.duplicates),
-        (1, 0, 0)
-    );
+    assert_eq!(named(&result.not_opened), [("IMG_1", Why::Later)]);
+    assert_eq!(result.duplicates, 0);
     assert_eq!(result.ended, Ended::Finished);
 }
 
@@ -292,21 +288,18 @@ fn files_still_online_are_counted_without_being_opened() {
         }
     );
     assert_eq!(found.live, []);
-    assert_eq!(found.not_yet, 1);
+    assert_eq!(named(&found.not_opened), [("online 1", Why::Later)]);
 
     let skipped = found.clone().without_cloud();
     assert_eq!(found_names(&skipped), ["here.jpg"]);
     let places = places(&temp);
     let known = Default::default();
     let result = adding(&places, &known).add(&skipped, &Stop::default(), &quiet);
-    assert_eq!((result.assets.len(), result.not_yet), (1, 1));
+    assert_eq!((result.assets.len(), result.not_opened.len()), (1, 1));
 
     // A download that fails turns away only that file.
     let result = adding(&places, &known).add(&found, &Stop::default(), &quiet);
-    assert_eq!(
-        (result.assets.len(), result.not_yet, result.movies_not_yet),
-        (1, 4, 1)
-    );
+    assert_eq!((result.assets.len(), result.not_opened.len()), (1, 5));
     assert!(result.turned_away.iter().all(|a| a.why == Why::Unreadable));
     drop(held);
     // "Download them": adding opens them, and the pair is known now.

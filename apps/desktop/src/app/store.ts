@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { bringIn } from './fromPC.ts';
 import type { Trouble } from './keeper.ts';
 import { lastChanges } from './lastChange.ts';
+import type { NotOpened } from './notOpened.ts';
 import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
@@ -52,6 +53,8 @@ interface AppState {
   past: Step[];
   future: Step[];
   problem: string | null;
+  /** Which photos and movies that is about, when it is about some that couldn't be opened. */
+  notOpened: NotOpened[];
   /** They are closing the window, and their last change couldn't be saved: what they are asked, since when. */
   notSaved: { words: string; since: number } | null;
   refreshBoxes(): Promise<void>;
@@ -73,7 +76,7 @@ interface AppState {
   undo(): void;
   redo(): void;
   setLight(light: Light): void;
-  setProblem(text: string | null): void;
+  setProblem(text: string | null, notOpened?: NotOpened[]): void;
 }
 
 const LIGHT_KEY = 'recherish.light';
@@ -92,6 +95,7 @@ export const useApp = create<AppState>((set, get) => ({
   past: [],
   future: [],
   problem: null,
+  notOpened: [],
   notSaved: null,
 
   async refreshBoxes() {
@@ -143,15 +147,14 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       const { project, earlier } = await loadBox(id);
       set({ project, screen: 'table', past: [], future: [] });
-      if (earlier) set({ problem: 'Opened an earlier copy of this box.' });
+      if (earlier) get().setProblem('Opened an earlier copy of this box.');
     } catch (err) {
       console.error(err);
-      set({
-        problem:
-          troubleOf(err) === 'newer'
-            ? 'This box needs a newer Recherish.'
-            : 'This box could not be opened.',
-      });
+      get().setProblem(
+        troubleOf(err) === 'newer'
+          ? 'This box needs a newer Recherish.'
+          : 'This box could not be opened.',
+      );
     }
   },
 
@@ -188,6 +191,8 @@ export const useApp = create<AppState>((set, get) => ({
     window.dispatchEvent(new Event(SAVE_NOW));
     const p = get().project;
     set({ project: null, screen: 'boxes', past: [], future: [] });
+    // Which of its photos couldn't be opened is said at its own table.
+    if (get().notOpened.length) get().setProblem(null);
     if (!p) return void get().refreshBoxes();
     // The box is saved before the shelf is read again. If it can't be, it goes on being tried.
     changes.keep(p, false);
@@ -273,8 +278,8 @@ export const useApp = create<AppState>((set, get) => ({
     set({ light });
   },
 
-  setProblem(problem) {
-    set({ problem });
+  setProblem(problem, notOpened = []) {
+    set({ problem, notOpened });
   },
 }));
 

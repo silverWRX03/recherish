@@ -194,13 +194,6 @@ pub fn let_go(held: u32, hands: State<'_, Hands>) {
 pub struct Looked {
     /// How many photos and movies can be added.
     files: usize,
-    /// How many can't be yet.
-    not_yet: usize,
-    movies_not_yet: usize,
-    /// Folders Windows wouldn't let us look into.
-    closed_folders: usize,
-    /// Zips that couldn't be opened: most often a download that was cut off.
-    closed_zips: usize,
     /// Everything dropped is a box, not photos.
     boxes: bool,
     /// Still online: adding them would download them (S4).
@@ -286,10 +279,6 @@ fn weigh(found: &Found, places: &Places) -> Looked {
     let online = found.in_cloud();
     Looked {
         files: found.files.len(),
-        not_yet: found.not_yet,
-        movies_not_yet: found.movies_not_yet,
-        closed_folders: found.closed_folders,
-        closed_zips: found.closed_zips,
         boxes: false,
         online: Online {
             photos: online.photos,
@@ -382,7 +371,7 @@ fn add(
         let _ = tell.send(Told::Done { id, done, total });
     });
     for away in &result.turned_away {
-        eprintln!("{}: {:?}", away.path.display(), away.why);
+        eprintln!("one {:?} was turned away: {:?}", away.kind, away.why);
     }
     lock(&hands.held).remove(&held);
     Ok(result)
@@ -417,7 +406,7 @@ impl Helper for Helpers<'_> {
             });
         };
         let seen = see(ffmpeg, movie, &|| self.stop.asked());
-        seen.inspect_err(|why| eprintln!("{}: {why:?}", movie.display()))
+        seen.inspect_err(|why| eprintln!("a movie won't open: {why:?}"))
             .ok()
     }
 }

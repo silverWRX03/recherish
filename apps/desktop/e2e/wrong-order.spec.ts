@@ -149,7 +149,7 @@ test('what is said after adding waits until they have watched', async ({ page })
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(line).toHaveText('One movie couldn’t be opened.');
+  await expect(line).toContainText('“First steps” couldn’t be opened.');
   await button(page, 'Watch').click();
   await expect(page.locator('.watch')).toBeVisible();
   await expect(line).toBeHidden();
@@ -172,7 +172,7 @@ test('what is said after adding stays until somebody is there to read it', async
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(line).toHaveText('One movie couldn’t be opened.');
+  await expect(line).toContainText('“First steps” couldn’t be opened.');
   // They are in the kitchen.
   await page.waitForTimeout(9000);
   await expect(line).toHaveCSS('opacity', '1');
@@ -225,7 +225,7 @@ test('what is said never lies over the buttons of the photo in the hand', async 
       mimeType: 'video/x-msvideo',
       buffer: Buffer.from('not a movie anyone can open'),
     });
-  await expect(page.locator('.gentle')).toHaveText('One movie couldn’t be opened.');
+  await expect(page.locator('.gentle')).toContainText('“First steps” couldn’t be opened.');
   const [line, tools] = [page.locator('.gentle'), page.locator('.print-tools')];
   const [a, b] = [await line.boundingBox(), await tools.boundingBox()];
   if (!a || !b) throw new Error('One of them is not there.');

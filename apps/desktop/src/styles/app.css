@@ -1045,11 +1045,71 @@ textarea:focus-visible {
   z-index: 60;
   animation: gentle-comes 240ms ease both;
 }
+.gentle-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gentle-line p {
+  margin: 0;
+}
 /* Somebody is there (App.tsx): six seconds to read it, and then it goes as softly as it came. */
 .gentle--seen {
   animation:
     gentle-comes 240ms ease both,
     gentle-goes 360ms 5.6s ease forwards;
+}
+/* Which photos couldn't be opened is on the same paper. There is longer to reach for that, and it waits while the
+   mouse is on it. Opened, it grows away from the edge: the button stays where it was pressed. */
+.gentle--names {
+  display: flex;
+  flex-direction: column-reverse;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 2px 18px;
+  border-radius: 19px;
+}
+.gentle--names .gentle-line {
+  justify-content: space-between;
+  min-height: 34px;
+}
+.gentle--names.gentle--seen {
+  animation:
+    gentle-comes 240ms ease both,
+    gentle-goes 360ms 20s ease forwards;
+}
+.gentle--names.gentle--seen:is(:hover, :focus-within) {
+  animation-play-state: running, paused;
+}
+.gentle-names {
+  max-height: min(46vh, 380px);
+  margin: 0 -18px 4px;
+  padding: 14px 18px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid rgba(35, 31, 27, 0.1);
+}
+.gentle-names h2 {
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+}
+.gentle-names ul {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.gentle-names li {
+  max-width: 440px;
+  padding: 3px 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.gentle-folder {
+  margin-left: 10px;
+  color: var(--ink-soft);
 }
 @keyframes gentle-comes {
   from {
@@ -1069,6 +1129,16 @@ textarea:focus-visible {
 }
 .app:has(.saving) .gentle {
   bottom: 122px;
+}
+/* From the top it grows down. */
+.app:has(.ask, .print-tools) .gentle--names {
+  flex-direction: column;
+}
+.app:has(.ask, .print-tools) .gentle-names {
+  max-height: min(34vh, 380px);
+  margin: 4px -18px 0;
+  border: none;
+  border-top: 1px solid rgba(35, 31, 27, 0.1);
 }
 /* A photo in the hand has its buttons down there. What there is to say is said over it, line by line. */
 .app:has(.print-tools) :is(.incoming, .saving, .asking, .gentle) {

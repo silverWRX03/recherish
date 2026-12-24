@@ -48,7 +48,7 @@ pub fn answer(
     let range = request.headers().get(header::RANGE);
     let range = range.and_then(|v| v.to_str().ok());
     read(&path, range, stays(asked)).unwrap_or_else(|e| {
-        eprintln!("{}: {e}", path.display());
+        eprintln!("a file can't be handed over: {e}");
         empty(StatusCode::NOT_FOUND)
     })
 }

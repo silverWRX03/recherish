@@ -38,6 +38,12 @@ pub fn places(temp: &TempDir) -> Places {
 
 pub fn quiet(_: Progress) {}
 
+/// What couldn't be opened: each by its name, and why.
+pub fn named(not_opened: &[NotOpened]) -> Vec<(&str, Why)> {
+    let named = not_opened.iter().map(|n| (n.name.as_str(), n.why));
+    named.collect()
+}
+
 /// Looks and adds, as the app would, with a helper that can open movies.
 pub fn add_all(dropped: &[PathBuf], places: &Places) -> ImportResult {
     let none = HashSet::new();

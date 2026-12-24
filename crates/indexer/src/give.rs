@@ -3,9 +3,10 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
-use crate::add::{Helper, MEMORY, Why};
+use crate::add::{Helper, MEMORY};
 use crate::bare::bare_jpeg;
 use crate::gate::Gate;
+use crate::not_opened::Why;
 use crate::pictures::{GIVEN_EDGE, open};
 
 /// Presses photos to give away. Several may be asked for at once: big ones wait until there is memory.

@@ -6,7 +6,7 @@ use std::fs;
 use std::io::BufReader;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rayon::prelude::*;
@@ -18,6 +18,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use crate::dates::{Clock, js_milliseconds, windows_time};
 use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
+use crate::not_opened::{NotOpened, Why};
 use crate::notes::Notes;
 use crate::source::{InZip, Source, Zip};
 use crate::windows::{Listed, listed, to_the_letter};
@@ -125,17 +126,12 @@ pub struct InCloud {
 pub struct Found {
     /// What can be added, in order: as it was dropped, and by name inside each folder.
     pub files: Vec<Incoming>,
-    /// Photos that can't be opened yet, by their names (HEIC, camera RAW), and zips in a zip.
-    pub not_yet: usize,
-    /// Movies of other kinds, by their names.
-    pub movies_not_yet: usize,
+    /// What can't be opened, before anything was tried: folders Windows wouldn't let us look into, zips that are
+    /// broken, zips in a zip, and photos of other kinds, by their names (HEIC, camera RAW).
+    pub not_opened: Vec<NotOpened>,
     /// Live Photos. Their movies are in `files` too. A movie still online, or in a zip, isn't opened to
     /// see how long it is, so its pair is only known once it has been added (`ImportResult::live`).
     pub live: Vec<LivePair>,
-    /// Folders Windows wouldn't let us look into.
-    pub closed_folders: usize,
-    /// Zips that couldn't be opened: most often a download that was cut off.
-    pub closed_zips: usize,
     /// Zips that were dropped and are still online, so nobody can say yet what is in them. Once the
     /// person says they may be downloaded, [`look_and_download`] looks into those too.
     pub zips_online: usize,
@@ -202,8 +198,7 @@ fn look_through(
         download,
         zips_online: Mutex::default(),
         seen: Mutex::new(Vec::new()),
-        closed: AtomicUsize::new(0),
-        closed_zips: AtomicUsize::new(0),
+        closed: Mutex::default(),
         clock: Clock::here(),
         stop,
     };
@@ -239,8 +234,17 @@ fn look_through(
         .unwrap_or_else(PoisonError::into_inner);
     seen.par_sort_by(|a, b| (a.dropped, &a.path).cmp(&(b.dropped, &b.path)));
     let mut found = sort_out(seen, attributes);
-    found.closed_folders = walk.closed.into_inner();
-    found.closed_zips = walk.closed_zips.into_inner();
+    let closed = walk.closed.into_inner();
+    let mut closed = closed.unwrap_or_else(PoisonError::into_inner);
+    closed.sort();
+    let closed = closed.into_iter().map(|(_, path, is_zip)| {
+        if is_zip {
+            NotOpened::file(&path, false, Why::Zip)
+        } else {
+            NotOpened::folder(&path)
+        }
+    });
+    found.not_opened.extend(closed);
     let online = walk.zips_online.into_inner();
     let online = online.unwrap_or_else(PoisonError::into_inner);
     found.zips_online = online.len();
@@ -256,8 +260,8 @@ struct Walk<'a> {
     /// How big each of those is that may not.
     zips_online: Mutex<Vec<u64>>,
     seen: Mutex<Vec<Seen>>,
-    closed: AtomicUsize,
-    closed_zips: AtomicUsize,
+    /// Folders and zips that wouldn't open: which of the dropped things each came with, and whether it is a zip.
+    closed: Mutex<Vec<(usize, PathBuf, bool)>>,
     clock: Clock,
     stop: &'a Stop,
 }
@@ -278,6 +282,11 @@ impl Walk<'_> {
         });
     }
 
+    fn wont_open(&self, dropped: usize, path: PathBuf, is_zip: bool) {
+        let mut closed = self.closed.lock().unwrap_or_else(PoisonError::into_inner);
+        closed.push((dropped, path, is_zip));
+    }
+
     /// `itself`: this zip was dropped, not a folder with it in. In a folder there may be all sorts of
     /// zips, so it has to look like photos; and one still online is left alone, as nobody could say
     /// whether it is worth downloading.
@@ -292,7 +301,7 @@ impl Walk<'_> {
             return;
         }
         let Ok(zip) = Zip::open(path) else {
-            self.closed_zips.fetch_add(1, Relaxed);
+            self.wont_open(dropped, path.to_owned(), true);
             return;
         };
         let files = zip.files(&self.clock);
@@ -322,7 +331,7 @@ impl Walk<'_> {
     #[allow(clippy::needless_pass_by_value)] // Each folder is walked by a job of its own, which has it.
     fn folder<'s>(&'s self, s: &rayon::Scope<'s>, dropped: usize, folder: PathBuf) {
         let Ok(entries) = fs::read_dir(&folder) else {
-            self.closed.fetch_add(1, Relaxed);
+            self.wont_open(dropped, folder, false);
             return;
         };
         for entry in entries {
@@ -391,11 +400,16 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
             .to_string_lossy()
             .into_owned();
         let sorted = sort(&name);
-        if let Sorted::Add(Kind::Photo, _) | Sorted::NotYet(Kind::Photo) = sorted
+        if let Sorted::Add(Kind::Photo, _) | Sorted::Later | Sorted::OtherPhoto = sorted
             && let Some(key) = same_name(&path)
         {
             photos.entry(key).or_insert_with(|| path.clone());
         }
+        let in_zip = inside.is_some();
+        let mut not_opened = |why| {
+            let this = NotOpened::file(&path, in_zip, why);
+            found.not_opened.push(this);
+        };
         match sorted {
             Sorted::Add(kind, ending) => {
                 // A zip that was opened is all here.
@@ -426,10 +440,9 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
                     note: None,
                 });
             }
-            Sorted::NotYet(Kind::Photo) => found.not_yet += 1,
-            Sorted::NotYet(Kind::Movie) => found.movies_not_yet += 1,
-            // Nothing is unpacked, so a zip in a zip can't be looked into yet. It is said to be there.
-            Sorted::Other if inside.is_some() && is_zip(&path) => found.not_yet += 1,
+            Sorted::Later => not_opened(Why::Later),
+            Sorted::OtherPhoto => not_opened(Why::OtherKind),
+            Sorted::Other if inside.is_some() && is_zip(&path) => not_opened(Why::ZipInZip),
             Sorted::Other => {
                 if listed.attributes & ONLINE == 0 {
                     notes.keep(&Source { path, inside });

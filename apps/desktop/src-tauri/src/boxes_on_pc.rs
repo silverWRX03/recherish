@@ -119,7 +119,7 @@ pub struct Shelf {
 pub fn list_boxes(state: State<'_, Boxes>) -> Shelf {
     let shelf = state.library().list();
     for u in &shelf.unreadable {
-        eprintln!("{}: {}", u.folder.display(), u.why);
+        eprintln!("a box can't be read: {}", u.why);
     }
     let away = |u: &&boxes::Unreadable| matches!(u.why, Error::Away);
     let away = shelf.unreadable.iter().filter(away).count();

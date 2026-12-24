@@ -241,7 +241,7 @@ impl Work {
     /// must never cost a video that took an hour.
     pub fn done_with(&self, file: &Path) {
         if let Err(why) = remove(file) {
-            eprintln!("{} stays for now: {why}", file.display());
+            eprintln!("a piece stays for now: {why}");
         }
     }
 

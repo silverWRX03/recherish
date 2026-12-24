@@ -8,6 +8,7 @@ import type { Came } from '../app/bundles.ts';
 import { addFromPC, choose, letGo, onDrag } from '../app/fromPC.ts';
 import { type Importing, type ImportResult, importFiles, type Question } from '../app/importer.ts';
 import type { MediaCache } from '../app/media.ts';
+import type { NotOpened } from '../app/notOpened.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp, whileAdding } from '../app/store.ts';
 import { whatToSay } from '../app/whatToSay.ts';
@@ -56,6 +57,8 @@ export function useAdding(
       if (!box) return;
       const stop = new AbortController();
       going.current = stop;
+      // What was said of the ones before.
+      if (useApp.getState().notOpened.length) setProblem(null);
       setBusy(true);
       setPile([]);
       const known = new Set(
@@ -72,6 +75,8 @@ export function useAdding(
           stop.signal.addEventListener('abort', no);
           setQuestion({ ...q, answer });
         });
+      let said: string | null = null;
+      let which: NotOpened[] = [];
       try {
         const result = await run(box, known, {
           onPhoto: (url) => setPile((prev) => [...prev.slice(1 - PILE), url]),
@@ -80,17 +85,20 @@ export function useAdding(
           stop: stop.signal,
         });
         if (result.came.length) onArrived(result.came);
-        const said = whatToSay(result);
-        if (said) setProblem(said);
+        said = whatToSay(result);
+        // Of a full PC it would name the wrong ones.
+        if (result.ended === 'finished') which = result.notOpened;
       } catch (err) {
         console.error(err);
-        setProblem('Those photos couldn’t be added. Try again?');
+        said = 'Those photos couldn’t be added. Try again?';
       } finally {
         going.current = null;
         setBusy(false);
         setCount(null);
         setTimeout(() => setPile([]), 900);
       }
+      // Ready first, then said: they may have the next ones in their hand while they read it.
+      if (said) setProblem(said, which);
     },
     [onArrived, setProblem],
   );

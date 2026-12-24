@@ -177,7 +177,7 @@ pub async fn messages_found(id: String, app: AppHandle) -> Answer<Vec<Found>> {
                     asset: asset(said.original, said.note.original_name, seconds),
                 }),
                 // It stays in the box, and is looked at again the next time.
-                Err(why) => eprintln!("{}: {}", path.display(), why.more),
+                Err(why) => eprintln!("a message can't be measured: {}", why.more),
             }
         }
         Ok(found)

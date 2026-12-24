@@ -433,7 +433,7 @@ impl Maker for Ffmpeg {
             Ok(()) => Some(Plays::Copy),
             Err(Failed::Stopped) => None,
             Err(why) => {
-                eprintln!("{}: no working copy: {why:?}", part.original.display());
+                eprintln!("no working copy of a movie: {why:?}");
                 // Too quiet is better than not at all.
                 let there = part.is_louder() && as_it_is(self, part, stopped);
                 Some(if there {
@@ -556,10 +556,7 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
         return Err(failed(&why));
     };
     let shown = (from, end);
-    eprintln!(
-        "{} goes along as its still: {why:?}",
-        part.original.display()
-    );
+    eprintln!("a movie goes along as its still: {why:?}");
     let still = (giver.still)()?;
     let record = ffmpeg.record(&part.original, giver.stopped);
     let sound = record.ok().and_then(|r| Some((r.sound?, r.kind)));

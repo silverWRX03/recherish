@@ -292,8 +292,8 @@ fn a_messy_folder_lands_on_the_table() {
 
     let before = snapshot(&root);
     let found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
-    assert_eq!((found.not_yet, found.movies_not_yet), (2, 0));
-    assert_eq!(found.closed_folders, 0);
+    let later = [("IMG_0001", Why::Later), ("IMG_0002", Why::OtherKind)];
+    assert_eq!(common::named(&found.not_opened), later);
     assert_eq!(found.in_cloud(), InCloud::default());
     let places = places(&temp);
     let told = Told::default();
@@ -309,15 +309,25 @@ fn a_messy_folder_lands_on_the_table() {
         .map(|a| (a.path.file_name().unwrap().to_string_lossy().into(), a.why))
         .collect();
     let expected = [
-        ("empty.jpg", Why::NotYet),
-        ("words.jpg", Why::NotYet),
+        ("empty.jpg", Why::WontOpen),
+        ("words.jpg", Why::WontOpen),
         ("cut off.jpg", Why::Damaged),
         ("cut off.png", Why::Damaged),
-        ("broken.mp4", Why::NotYet),
-        ("program.ts", Why::NotYet),
+        ("broken.mp4", Why::WontOpen),
+        ("program.ts", Why::WontOpen),
     ];
     assert_eq!(away, expected.map(|(n, w)| (n.to_string(), w)).into());
-    assert_eq!((result.not_yet, result.movies_not_yet), (2 + 4, 2));
+    // The same by name, in the order they lie there, and after them those nobody could have opened.
+    let tried = result.turned_away.iter();
+    let tried = tried.map(|a| (a.path.file_stem().unwrap().to_str().unwrap(), a.why));
+    let all: Vec<_> = tried.chain(later).collect();
+    assert_eq!(common::named(&result.not_opened), all);
+    let from: HashSet<_> = result
+        .not_opened
+        .iter()
+        .map(|n| n.folder.as_deref())
+        .collect();
+    assert_eq!(from, HashSet::from([Some("From the old PC")]));
 
     let by_name: HashMap<&str, &Asset> = result
         .assets
@@ -469,10 +479,7 @@ fn an_asset_is_written_as_the_schema_has_it() {
         keys.sort();
         keys.join(" ")
     };
-    assert_eq!(
-        keys(&json),
-        "assets came duplicates ended moviesNotYet notYet"
-    );
+    assert_eq!(keys(&json), "assets came duplicates ended notOpened");
     let photo = &json["assets"][0];
     assert_eq!(
         keys(photo),
@@ -594,7 +601,7 @@ fn a_disc_in_pieces_is_one_movie_for_each_recording() {
     }
     let before = snapshot(&disc);
     let found = look(&[temp.path().join("in")], &Pc, &Stop::default());
-    assert_eq!((found.files.len(), found.movies_not_yet), (2, 0));
+    assert_eq!((found.files.len(), found.not_opened.len()), (2, 0));
     let whole = first.concat();
     assert_eq!(found.files[0].bytes, whole.len() as u64);
 
