@@ -3,7 +3,7 @@
  * a home movie and its sound in their places, whichever way the pictures are taken and however often it
  * plays, and finished whatever happens to the PC meanwhile.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { type Browser, chromium, expect, type Page } from '@playwright/test';
 import { gainOf, loudnessOf, type SongSheet } from '@recherish/engine';
 import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keepsake/video';
 import { type Asset, type Loud, parseProject } from '@recherish/schema';
-import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
+import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
 import { BEEP, brokenOff, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
@@ -265,6 +265,26 @@ async function lookIn(port: number): Promise<{ film: Browser; page: Page }> {
   return { film, page };
 }
 
+/** The memory the page that draws takes for itself, in MB, again and again from now until it has closed. */
+async function memoryOf(film: Browser): Promise<Promise<number[]>[]> {
+  const edge = await film.newBrowserCDPSession();
+  const { processInfo } = await edge.send('SystemInfo.getProcessInfo');
+  const pages = processInfo.filter((p) => p.type === 'renderer').map((p) => p.id);
+  const all = `Get-Process -Id ${pages.join(',')} -ErrorAction SilentlyContinue`;
+  const most = '($p | Measure-Object PrivateMemorySize64 -Maximum).Maximum / 1MB';
+  const look = `while ($p = ${all}) { [int](${most}); Start-Sleep -Milliseconds 200 }`;
+  const looking = spawn('powershell', ['-NoProfile', '-Command', look], { windowsHide: true });
+  let said = '';
+  looking.stdout.on('data', (more) => {
+    said += more;
+  });
+  const closed = new Promise<number[]>((done) =>
+    looking.once('close', () => done(said.split(/\s+/).filter(Boolean).map(Number))),
+  );
+  // In a list, or whoever waits for this would wait for the window to close too.
+  return [closed];
+}
+
 /** So many pictures are in a piece, instead of a minute's worth. */
 const pieceOf = (pictures: number) => {
   process.env.RECHERISH_TEST_PIECE = String(pictures);
@@ -441,26 +461,80 @@ test('movies, messages and music are heard when and as loud as the list says', a
   expect(holds(hour, story, begin, end, round / 30)).toContain('ours');
 });
 
-test('every look comes out right the faster way', async ({ pc }) => {
+test('every look comes out right the faster way, in the memory a family has', async ({ pc }) => {
+  test.setTimeout(2 * PATIENCE);
   const port = await freePort();
   process.env.RECHERISH_TEST_FILM = LOOKING_IN(port);
-  const { app } = await boxWithMovie(pc, 4);
-  const looks = [['celebration'], ['family-table'], ['remembrance'], ['celebration', 'soccer']];
-  for (const [look, favorite] of looks) {
-    const asked = videoOf(pc, look, favorite);
-    asked.video.pictures = 20;
+  const { app, place } = await boxWithMovie(pc, 4);
+  const looks: string[][] = [...THEMES.map((t) => [t.id]), ['celebration', 'soccer']];
+  // Enough for an opening, and for the memory to fill if nothing were let go of.
+  const pictures = process.env.CI ? 30 : 150;
+  for (const [look = '', favorite] of looks) {
+    const asked = { ...videoOf(pc, look, favorite), name: [look, favorite].join(' ').trim() };
+    asked.video.pictures = pictures;
+    asked.video.rest = 0;
     const making = makeVideo(app, asked);
     const { film, page } = await lookIn(port);
+    const [memory] = await memoryOf(film);
     const compared = await page.waitForSelector('html[data-apart]', { state: 'attached' });
     const apart = Number(await compared.getAttribute('data-apart'));
     // Where the page is once a way is chosen: in the canvas, or by itself.
     await page.waitForSelector('canvas .film-stage', { state: 'attached', timeout: 5000 });
-    console.log(look, favorite ?? '', apart);
     expect(await making).toBe(true);
     await film.close().catch(() => undefined);
+    const took = (await memory) ?? [];
+    const most = Math.max(...took);
+    console.log(`${asked.name}: ${apart} apart, ${most} MB at most, ${took.at(-1)} at the end`);
     expect(apart).toBeLessThan(25);
+    expect(took.length).toBeGreaterThan(5);
+    // A PC with 8 GB has about this much to spare.
+    expect(most).toBeLessThan(1500);
+    runsEvenly(join(place, `${asked.name}.mp4`), pictures);
   }
 });
+
+for (const when of ['before its first picture', 'halfway']) {
+  test(`the page that draws ends by itself ${when}: the slower way goes on from there`, async ({
+    pc,
+  }) => {
+    const port = await freePort();
+    process.env.RECHERISH_TEST_FILM = LOOKING_IN(port);
+    pieceOf(30);
+    const { app, place } = await boxWithMovie(pc, 1);
+    const { first, last, ...asked } = aroundMovie(pc);
+    const there = unfinished(pc, asked.id);
+    const making = makeVideo(app, asked);
+    const { film, page } = await lookIn(port);
+    // Both ways are held side by side by now, or the first piece is whole.
+    if (when === 'halfway') await expect.poll(() => there.has(0), FIRST_PIECE).toBe(true);
+    else await page.waitForSelector('.film-stage *', { state: 'attached' });
+    // As with too little memory. No answer ever comes to this.
+    const edge = await page.context().newCDPSession(page);
+    void edge.send('Page.crash').catch(() => undefined);
+    const says = () => readFileSync(test.info().outputPath('app says.txt'), 'utf8');
+    // Nobody waits a minute and a half for a page that is gone.
+    const heard = /broke down at picture (\d+): the page ended/;
+    await expect.poll(says, { timeout: 20_000 }).toMatch(heard);
+    const at = Number(heard.exec(says())?.[1]);
+    if (when === 'halfway') expect(at).toBeGreaterThan(first);
+    else expect(at).toBe(first);
+    await film.close().catch(() => undefined);
+
+    const again = await lookIn(port);
+    // Drawn by itself, and not in the canvas. Before its first picture there is nothing to compare for.
+    const slower = (compares: boolean) =>
+      'apart' in document.documentElement.dataset === compares &&
+      document.querySelector('.film-stage *') &&
+      !document.querySelector('canvas .film-stage');
+    await again.page.waitForFunction(slower, at > first, { timeout: PATIENCE / 3 });
+    expect(await making).toBe(true);
+    await again.film.close().catch(() => undefined);
+    expect(says().match(/broke down/g)).toHaveLength(1);
+    const made = join(place, 'Emma.mp4');
+    runsEvenly(made, last - first);
+    showsMovie(made, asked);
+  });
+}
 
 test('ended in Task Manager, and the PC asleep, it still comes out whole', async ({ pc }) => {
   const port = await freePort();

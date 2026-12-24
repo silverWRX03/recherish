@@ -29,17 +29,24 @@ export const foldOf = (plan: LinePlan): Fold | undefined => folds.get(plan);
 /** How far away the fold is seen from, as a share of the map's height. */
 const FROM = 1.35;
 
+/** Where the fold is seen from, in its own pixels: over the middle of its cover. */
+export function eyeOver(sheet: SheetPlan, k: number): { x: number; y: number; z: number } {
+  const [w, h] = [sheet.w / k, sheet.h / k];
+  return { x: (w * (sheet.cover + 0.5)) / sheet.cols, y: h / 2, z: Math.round(h * FROM) };
+}
+
 /** A place on the world for things built in the map's own pixels, seen in depth from over its cover. */
 export function pinned(parent: HTMLElement, sheet: SheetPlan, k: number): HTMLElement {
   const [w, h] = [sheet.w / k, sheet.h / k];
+  const eye = eyeOver(sheet, k);
   const e = box('show-fold', parent, {
     left: `${sheet.x}px`,
     top: `${sheet.y}px`,
     width: `${w}px`,
     height: `${h}px`,
     transform: `scale(${k})`,
-    perspective: `${(h * FROM).toFixed(0)}px`,
-    'perspective-origin': `${(w * (sheet.cover + 0.5)) / sheet.cols}px 50%`,
+    perspective: `${eye.z}px`,
+    'perspective-origin': `${eye.x}px 50%`,
   });
   return e;
 }
