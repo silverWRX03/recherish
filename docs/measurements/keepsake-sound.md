@@ -187,6 +187,35 @@ in there. In the app a movie that plays as it is has no copy: one that is too qu
 working copies (`-ac 2`) and in the TV video (`amix`). `pan=stereo|c0=c0|c1=c0` keeps it as it was. How loud browsers
 play the original was not measured.
 
+### Where somebody stops for a moment (2026-12-24)
+
+The part of a home movie that plays by itself ended eight seconds on, whatever was being said. So the app now listens
+for the pauses when it measures a movie, and the part ends in the nearest one, up to two seconds earlier or later (a
+quarter of the part, if that is less).
+
+**Tried on speech:** three texts, spoken into files by Windows' own two voices at three speeds, never played aloud. Each
+as it is, with hiss over it, and with a rumble as low as wind, 54 movies in all, measured by the app's own code
+(`loud.rs`). For parts of 8, 10 and 12 seconds, where the speech was long enough:
+
+| | It ended in a word before | A pause is near | Of those, in a word |
+|---|---|---|---|
+| As spoken | 34 of 44 | 36 | 0 |
+| With hiss | 34 of 44 | 36 | 0 |
+| With a rumble | 34 of 44 | 36 | 0 |
+
+- **A pause** is a fifth of a second, 15 dB quieter than the loud moments within a second and a half on either side.
+  At 12 dB some were found inside words. Everything under 150 Hz is left out first: with the rumble in, there were no
+  pauses at all.
+- **"In a word"** means that the voice alone, without what was laid over it, is heard on both sides of the moment a tenth
+  of a second into the pause. The sound dies away over a quarter of a second from where the pause begins, so the next
+  word can begin very faintly.
+- **Where nobody stops within reach** (8 of the 44: one text is a single breathless sentence), or where the wind or a song
+  is as loud as the voice, the part ends where it always did, and that can be in a word.
+- **Measuring one of these short movies,** its loudness and its pauses together, took one to two seconds on this full PC.
+  In a long one the pauses are looked for in the first 34 seconds only.
+- **Not known:** real people in real rooms. Several talking at once, simulated beforehand with a second voice behind the
+  first, left fewer pauses to find.
+
 ## 5. When a picture comes late
 
 Added the same evening, with the player as it is built. A saved folder (a minute with two songs and a message) was

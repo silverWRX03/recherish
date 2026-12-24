@@ -298,6 +298,8 @@ fixes might be a slower reveal, pre-softened tiles, or a higher bitrate for that
 no timeline. The auto-builder picks a short first part (length set by the theme). "Use another part"
 makes a second print from the same movie. (The first part is built: Decided #22. The picker isn't.)
 *Built 2026-12-23 (#35), milestone 3c:* on screen it says "Choose scene", with "Another scene" and "Sound off" beside the strip.
+*Added 2026-12-24:* the first part ends where whoever talks stops for a moment, up to two seconds earlier or later, so that
+no word is cut off. A scene somebody chose stays exactly as chosen.
 
 **V2. Old and odd files.** The working copy must quietly handle:
 - Tape captures (VHS, Hi8, MiniDV) that are interlaced: remove the combing lines.

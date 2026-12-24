@@ -322,6 +322,11 @@ const TONES = {
   own: { hertz: 3400, loud: 0.2 },
 };
 
+/** When whoever talks in the movie stops for a moment. A second later its part would have ended, in a word. */
+const HUSH = { from: 7.4, to: 8.1 };
+/** Its part begins here. The video gets only the part, so there this is 0. */
+const BEGINS = 1;
+
 /** The same in both ears. `-ac 2` would make it 3 dB quieter. */
 const BOTH_EARS = '-af pan=stereo|c0=c0|c1=c0';
 
@@ -341,7 +346,8 @@ test('movies, messages and music are heard when and as loud as the list says', a
   const app = await pc.open();
   await emptyBox(app, 'Emma');
   const x264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 160k';
-  const movie = film('VID_20090704_150000.mp4', 4, 'size=640x360:rate=30', x264);
+  const hush = `-af volume=0:enable='between(t,${HUSH.from},${HUSH.to})'`;
+  const movie = film('VID_20090704_150000.mp4', 14, 'size=640x360:rate=30', `${hush} ${x264}`);
   await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(3), movie]));
   await expect(prints(app)).toHaveCount(4, { timeout: 90_000 });
   await added(app);
@@ -378,12 +384,19 @@ test('movies, messages and music are heard when and as loud as the list says', a
   const louder = gainOf(loudOf(said)).copy;
   expect(louder).toBeGreaterThan(8);
 
+  // The movie plays until the last word before 9 is said, and a quarter of a second more.
+  const talks = boxOf(pc).assets.find((a) => a.type === 'video')?.loud?.pauses ?? [];
+  expect(talks).toHaveLength(1);
+  expect(Math.abs((talks[0] ?? 0) - HUSH.from)).toBeLessThan(0.11);
+
   // So short a story has one song: here their own, and one of ours in the evening below.
   const sheet = { length: 40, lastNote: 36, doors: [0, 8, 16, 24], beats: [] };
   const theirs: SongSheet = { ...sheet, id: own, lufs: loudOf(own)?.lufs ?? -14, own: true };
   const asked = videoOf(pc, undefined, undefined, [theirs]);
   const { video } = asked;
   expect(new Set(video.sounds.map((s) => s.file)).size).toBe(3);
+  const plays = video.sounds.find((s) => s.file.endsWith('.mp4'));
+  expect(plays?.lasts).toBeCloseTo((talks[0] ?? 0) + 0.25 - BEGINS, 2);
   // A machine without a graphics card takes half a second for a picture.
   if (process.env.CI) video.first = Math.max(0, video.pictures - 300);
   const place = join(pc.home, '..', 'videos');
@@ -409,7 +422,9 @@ test('movies, messages and music are heard when and as loud as the list says', a
       let all = 0;
       for (const s of sounds) {
         if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
-        if (tone === 'message' && (at - s.start + s.from) % 1 >= 0.7) continue;
+        const inIt = at - s.start + s.from;
+        if (tone === 'message' && inIt % 1 >= 0.7) continue;
+        if (tone === 'movie' && inIt >= HUSH.from - BEGINS) continue;
         const its = itsFile(s);
         const more = its && 'louder' in its ? (its.louder ?? 0) : 0;
         all += TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);

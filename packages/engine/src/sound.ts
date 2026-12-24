@@ -5,7 +5,7 @@
  */
 import type { Loud, Project } from '@recherish/schema';
 import { clamp, lerp } from './math.ts';
-import type { MovieWindow } from './movies.ts';
+import { DIES_AWAY_SEC, type MovieWindow } from './movies.ts';
 import type { PlacedSong } from './songs.ts';
 
 /** This loud at this moment of the story: seconds, and 0..1. Straight lines lie between them. */
@@ -80,9 +80,6 @@ export function gainOf(loud: Loud | undefined): { page: number; copy: number } {
   return { page: 1, copy: loud.even ? 0 : Math.min(short, MOST_LOUDER_DB) };
 }
 
-/** How long a movie's sound takes to die away at the end of its part, so that it never clicks. */
-const FADE_SEC = 0.25;
-
 /**
  * The sound of the home movies. One whose sound is off isn't in it, and neither is one in which nothing can
  * be heard: so neither hushes the music.
@@ -107,7 +104,7 @@ export function movieSounds(
         end: m.end,
         from: m.from,
         loud: [
-          [Math.max(m.start, m.end - FADE_SEC), page],
+          [Math.max(m.start, m.end - DIES_AWAY_SEC), page],
           [m.end, 0],
         ],
       },

@@ -145,6 +145,11 @@ export const Loud = z.strictObject({
   even: z.boolean().optional(),
   /** After this many seconds nothing is heard any more. None when it is heard to its very end. */
   until: z.number().nonnegative().max(1_000_000).optional(),
+  /**
+   * When whoever talks in a movie stops for a moment, in seconds, as far into it as the part that plays by
+   * itself may reach: there it can end without cutting off a word. Empty when nobody does.
+   */
+  pauses: z.array(z.number().nonnegative().max(100)).max(200).optional(),
 });
 
 export const Asset = z.strictObject({

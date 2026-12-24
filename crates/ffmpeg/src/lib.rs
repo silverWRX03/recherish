@@ -63,19 +63,27 @@ impl Ffmpeg {
     /// The same helper for somebody who has just pressed a button and waits for a copy of so many seconds. A
     /// short one doesn't let everything else on the PC go first: on a busy one it might get no turn for minutes.
     pub fn waited_for(&self, seconds: f64) -> Self {
-        let turn = if seconds <= SOON_MADE {
-            Turn::Now
-        } else {
-            Turn::After
-        };
+        if seconds <= SOON_MADE {
+            return self.in_its_turn();
+        }
         Self {
             folder: self.folder.clone(),
-            turn,
+            turn: Turn::After,
+        }
+    }
+
+    /// The same helper for the last bit of something long that somebody waits for. Letting all others go first, 14
+    /// seconds of work took a full PC three minutes.
+    pub fn in_its_turn(&self) -> Self {
+        Self {
+            folder: self.folder.clone(),
+            turn: Turn::Now,
         }
     }
 
     /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second. Everything
-    /// else on the PC goes first, unless it is [`waited_for`](Self::waited_for).
+    /// else on the PC goes first, unless it is [`waited_for`](Self::waited_for) or takes [its own
+    /// turn](Self::in_its_turn).
     pub fn run(
         &self,
         how: impl IntoIterator<Item = OsString>,
@@ -111,7 +119,7 @@ impl Ffmpeg {
         take: &mut (dyn FnMut(&[u8]) + Send),
     ) -> Result<(), Failed> {
         let program = self.folder.join("ffmpeg.exe");
-        run::run_and_take(&program, quietly(how), Turn::After, patience, stopped, take)
+        run::run_and_take(&program, quietly(how), self.turn, patience, stopped, take)
     }
 
     /// The same for something it says a great deal about: each line is heard as it comes, and none is kept.
@@ -281,7 +289,7 @@ impl Ffmpeg {
         .collect();
         how.push(file(movie));
         let program = self.folder.join("ffprobe.exe");
-        let said = run::run(&program, how, Turn::After, patience, stopped)?;
+        let said = run::run(&program, how, self.turn, patience, stopped)?;
         let said = String::from_utf8_lossy(&said);
         let counted = said.lines().find_map(|l| l.trim().parse().ok());
         Ok(counted.filter(|&n| n > 0))

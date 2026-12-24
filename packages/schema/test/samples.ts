@@ -187,7 +187,9 @@ export function withSound(p: Project): Project {
     ...q,
     theme: { ...q.theme, music: 'warm', songs: ['song1'] },
     assets: [
-      ...q.assets.map((a) => (a.type === 'video' ? { ...a, loud: { even: true } } : a)),
+      ...q.assets.map((a) =>
+        a.type === 'video' ? { ...a, loud: { even: true, pauses: [2.4, 7.95] } } : a,
+      ),
       heard('voice1', 14.2),
       heard('song1', 201.5),
     ],
@@ -260,6 +262,7 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['a song that is a photo', (p) => setSongs(p, ['a1'])],
   ['no songs, said with an empty list', (p) => setSongs(p, [])],
   ['a loudness no sound has', (p) => setAsset(p, { loud: { lufs: 90 } })],
+  ['a pause before the beginning', (p) => setAsset(p, { loud: { pauses: [-1] } })],
   ['a key we do not know in a print', (p) => setNode(p, { sparkle: true })],
 ];
 

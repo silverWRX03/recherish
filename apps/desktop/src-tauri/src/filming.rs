@@ -494,9 +494,10 @@ impl Making<'_> {
         Ok(())
     }
 
-    /// Joins the pieces, and puts the sound to them.
+    /// Joins the pieces, and puts the sound to them. It is the last bit, so it takes its turn like any program.
     fn join(&self) -> Answer<()> {
         let stopped = || self.stop.asked();
+        let ffmpeg = self.ffmpeg.in_its_turn();
         let heard = self.work.fresh("heard.pcm")?;
         self.mix(&heard)
             .map_err(|why| film_room::or_full(why, &self.work.folder, &Pc))?;
@@ -505,12 +506,12 @@ impl Making<'_> {
         self.work.whole(&self.work.joined(), self.stop, |half| {
             let pictures = if self.video.rest == 0 {
                 let how = pressing::joined(&pieces, &heard, half);
-                self.ffmpeg.run(how, LAST_WORK, &stopped)?;
+                ffmpeg.run(how, LAST_WORK, &stopped)?;
                 pressing::length(&self.all())
             } else {
                 self.go_round(&heard, &pieces, half)?
             };
-            let there = self.ffmpeg.pictures(half, &stopped)?;
+            let there = ffmpeg.pictures(half, &stopped)?;
             if there == pictures {
                 return Ok(());
             }
@@ -530,16 +531,18 @@ impl Making<'_> {
     fn mix(&self, to: &Path) -> Answer<()> {
         let media = self.work.media();
         let mut mix = Mix::new(to, self.all())?;
+        let ffmpeg = self.ffmpeg.in_its_turn();
         for sound in &self.video.sounds {
             let from = media.join(plain(&sound.file)?);
             let track = self.work.fresh("loud.pcm")?;
-            mix.add(self.ffmpeg, sound, &from, &track, &|| self.stop.asked())?;
+            mix.add(&ffmpeg, sound, &from, &track, &|| self.stop.asked())?;
         }
         Ok(())
     }
 
     /// Joins the pieces to one round, and that and what is `heard` in it as often as it goes into an hour and
-    /// into one file. Gives how many pictures there are then.
+    /// into one file. Gives how many pictures there are then. An hour of sound is minutes of work, and lets
+    /// everything else on the PC go first.
     fn go_round(&self, heard: &Path, pieces: &[PathBuf], to: &Path) -> Answer<u32> {
         let stopped = || self.stop.asked();
         let (all, rest) = (self.all(), self.video.quiet());

@@ -761,7 +761,11 @@
             "dateSource": "exif",
             "contentHash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
             "loud": {
-              "even": true
+              "even": true,
+              "pauses": [
+                2.4,
+                7.95
+              ]
             }
           },
           {
@@ -4142,6 +4146,112 @@
             "dateSource": "exif",
             "loud": {
               "lufs": 90
+            }
+          }
+        ],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [
+          {
+            "id": "c1",
+            "groupId": "root",
+            "order": 0,
+            "title": "School days",
+            "mood": "building"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "photo",
+            "assetId": "a1",
+            "groupId": "root",
+            "chapterId": "c1",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": -2.5
+            },
+            "quarterTurns": 0,
+            "back": {
+              "note": "First day of school.",
+              "author": "Dad",
+              "inStory": true
+            }
+          }
+        ],
+        "camera": {
+          "stops": [
+            {
+              "id": "s1",
+              "target": {
+                "kind": "node",
+                "nodeId": "n1"
+              },
+              "holdSec": 4,
+              "transitionSec": 2,
+              "easing": "gentle"
+            }
+          ],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
+    },
+    {
+      "what": "a pause before the beginning",
+      "onlyLinks": false,
+      "newer": false,
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [
+          {
+            "id": "a1",
+            "type": "image",
+            "path": "media/originals/a1.jpg",
+            "width": 4032,
+            "height": 3024,
+            "capturedAt": "2014-09-02T08:15:00.000Z",
+            "dateSource": "exif",
+            "loud": {
+              "pauses": [
+                -1
+              ]
             }
           }
         ],

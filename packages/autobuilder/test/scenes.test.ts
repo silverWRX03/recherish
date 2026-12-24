@@ -161,6 +161,13 @@ describe('another scene', () => {
     }
   });
 
+  it('begins where the scene before it really ends, and ends in a pause itself', () => {
+    const talk = { ...tape, loud: { lufs: -20, pauses: [9.75, 16.5, 19.25] } };
+    const said = another(box([talk, ...photos('a', 12, [2010, 2014])]), FIRST);
+    // The first one plays from 1 to 10, for the pause at 9.75. Eight seconds on somebody is in the middle of a word.
+    expect(movie(said.p, said.id).videoPart).toEqual({ startSec: 10, endSec: 16.75 });
+  });
+
   it('goes on to a third, and stops when all of the movie lies there', () => {
     const three = another(two.p, two.id);
     expect(movie(three.p, three.id).videoPart).toEqual({ startSec: 3028, endSec: 3036 });

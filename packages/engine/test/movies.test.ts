@@ -2,6 +2,7 @@ import { createProject, type Node, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import {
   compile,
+  DIES_AWAY_SEC,
   defaultPart,
   holdForMovie,
   MOVIE_PART_SEC,
@@ -118,11 +119,35 @@ describe('the part of a home movie that plays', () => {
     expect(defaultPart(60, 12)).toEqual({ startSec: 1, endSec: 13 });
   });
 
+  it('ends in the nearest pause of whoever talks, and as ever when there is none', () => {
+    const ends = (pauses: number[], length = 60, partSec?: number) =>
+      defaultPart(length, partSec, pauses).endSec;
+    // It would end at 9. The last word is said to its end, and then the sound dies away.
+    expect(ends([2.5, 7.9, 9.4, 14])).toBeCloseTo(9.4 + DIES_AWAY_SEC, 9);
+    expect(ends([2.5, 8.2, 10.3])).toBeCloseTo(8.2 + DIES_AWAY_SEC, 9);
+    expect(ends([2.5, 6.5, 11.2])).toBe(9);
+    expect(ends([])).toBe(9);
+    // In a short part, a pause has to be nearer.
+    expect(ends([2.6], 60, 3)).toBe(4);
+    expect(ends([3.4], 60, 3)).toBeCloseTo(3.4 + DIES_AWAY_SEC, 9);
+    // Shortly before the movie is over anyway it may as well go to its end, but never past it.
+    expect(ends([2.5], 10.5)).toBe(10.5);
+    expect(ends([2.5, 9.9], 10)).toBe(10);
+    expect(ends([2.5], 13)).toBe(9);
+    // One that plays whole does so whatever is said in it, and it always begins where it did.
+    expect(defaultPart(5, undefined, [2, 4.2])).toEqual({ startSec: 0, endSec: 5 });
+    expect(defaultPart(60, undefined, [0.9, 9.6]).startSec).toBe(1);
+  });
+
   it('is the part a person chose, when they chose one, kept inside the movie', () => {
     const p = withMovie({ durationSec: 30, part: [10, 16] });
     const node = p.nodes.find((n) => n.id === 'n-v0') as Node;
     const asset = p.assets.find((a) => a.id === 'v0');
     expect(moviePart(node, asset)).toEqual({ startSec: 10, endSec: 16 });
+    const talks = { ...asset, loud: { lufs: -20, pauses: [8.3, 15.2] } } as typeof asset;
+    expect(moviePart(node, talks)).toEqual({ startSec: 10, endSec: 16 });
+    const { videoPart: _chosen, ...left } = node as Extract<Node, { kind: 'video' }>;
+    expect(moviePart(left, talks)).toEqual({ startSec: 1, endSec: 8.3 + DIES_AWAY_SEC });
     // Running past the end of the movie, it stops where the movie does.
     const long = { ...node, videoPart: { startSec: 25, endSec: 40 } } as Node;
     expect(moviePart(long, asset)).toEqual({ startSec: 25, endSec: 30 });

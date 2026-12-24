@@ -17,6 +17,10 @@ export const MOVIE_PART_SEC = 8;
 const LEAD_IN_SEC = 1;
 /** A part shorter than this is no part at all. */
 const SHORTEST_SEC = 0.25;
+/** How long a movie's sound takes to die away at the end of its part, so that it never clicks. */
+export const DIES_AWAY_SEC = 0.25;
+/** A part ends so much earlier or later than it was to, at most, for the end of a word. */
+const FOR_A_WORD_SEC = 2;
 
 /** Where a part of a movie starts and ends, in seconds into the file. */
 export interface MoviePart {
@@ -25,13 +29,37 @@ export interface MoviePart {
 }
 
 /**
+ * Where a part that would end at `usual` ends, so that no word is cut off: in the nearest of the `pauses` whoever
+ * talks makes. The last word is said to its end, and what comes after it dies away. Without a pause nearby it ends
+ * at `usual`, and it is never later than `latest`. The shorter the part, the nearer a pause has to be.
+ */
+export function endInAPause(
+  usual: number,
+  lastsSec: number,
+  latest: number,
+  pauses: readonly number[],
+): number {
+  const reach = Math.min(FOR_A_WORD_SEC, lastsSec / 4);
+  const off = (at: number) => Math.abs(at - usual);
+  const ends = pauses
+    .map((at) => at + DIES_AWAY_SEC)
+    .filter((at) => at <= latest + 1e-6 && off(at) <= reach);
+  const nearest = ends.reduce((a, b) => (off(b) < off(a) ? b : a), ends[0] ?? usual);
+  return Math.min(latest, nearest);
+}
+
+/**
  * The part that plays when nobody has chosen one: a short first part, just after the opening
  * moment. Worked out afresh from the movie's length every time, never stored (only what a person
  * chose goes into `project.json`). A movie of unknown length is taken to be long enough.
+ *
+ * Where somebody talks it ends in one of the `pauses` they make, the nearest to where it would have
+ * ended, so that no word is cut off. Without one nearby it stays as it is.
  */
 export function defaultPart(
   durationSec: number | undefined,
   partSec: number = MOVIE_PART_SEC,
+  pauses: readonly number[] = [],
 ): MoviePart {
   const want = Math.max(partSec, SHORTEST_SEC);
   if (durationSec === undefined || !Number.isFinite(durationSec) || durationSec <= 0) {
@@ -39,7 +67,10 @@ export function defaultPart(
   }
   // The lead-in is skipped only when the movie has room for it and a whole part after it.
   const lead = clamp((durationSec - want) / 2, 0, LEAD_IN_SEC);
-  return { startSec: lead, endSec: Math.min(durationSec, lead + want) };
+  const usual = Math.min(durationSec, lead + want);
+  // The movie's own end is as good as a pause.
+  const all = pauses.length ? [...pauses, durationSec - DIES_AWAY_SEC] : [];
+  return { startSec: lead, endSec: endInAPause(usual, want, durationSec, all) };
 }
 
 /** The part of a home movie that plays: the one a person chose, else the default part. */
@@ -54,7 +85,7 @@ export function moviePart(
     const end = length ? Math.min(chosen.endSec, length) : chosen.endSec;
     if (end - chosen.startSec >= SHORTEST_SEC) return { startSec: chosen.startSec, endSec: end };
   }
-  return defaultPart(length, partSec);
+  return defaultPart(length, partSec, asset?.loud?.pauses);
 }
 
 /** When a home movie plays in the story, and which part of it. */
