@@ -4,18 +4,18 @@
  * even far outside the window, and makes another whenever that size changes. Close to the leaning ground that was
  * 16384 dots wide, a new one in every frame of the pull-back, and the graphics card's memory ran full.
  */
-import { box, show, style } from './draw.ts';
+import { show, style } from './draw.ts';
 
 /** Seen only from close by: while the camera is that close, as good as nothing of the evening is there yet. */
-const CLOSE = '.show-near, .show-sheet-grain';
+const CLOSE = '.show-near';
 
 export class Fading {
-  /** Its parts go in here, all of them before it is drawn. */
-  readonly home: HTMLElement;
+  private readonly home: HTMLElement;
   private parts: HTMLElement[] | null = null;
 
-  constructor(cls: string, parent: Element) {
-    this.home = box(cls, parent);
+  /** `home` holds its parts, all of them before it is first drawn. */
+  constructor(home: HTMLElement) {
+    this.home = home;
   }
 
   /** `much` is how much of it there is. */

@@ -51,6 +51,8 @@ export interface Frame extends SceneFrame {
 
 export interface Drawn {
   draw(frame: Frame): void;
+  /** An evening's ground that comes up over the day's by itself: it needn't be faded in. */
+  comesUp?: boolean;
   /** Stops whatever it still has going, such as painting ahead. What it put on the page is cleared for it. */
   dispose?(): void;
 }

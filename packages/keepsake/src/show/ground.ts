@@ -92,24 +92,27 @@ export function buildGrounds(stage: Stage): Drawn {
 
 /** The same ground in the evening's colors, coming up over the other as the camera pulls back. */
 function buildDusk(stage: Stage): Drawn {
-  const all: Drawn[] = [];
-  const evenings: Fading[] = [];
+  const all: { ground: Drawn; into: HTMLElement; fading: Fading | null }[] = [];
   stage.stretches.forEach((act, index) => {
     const { surface, dusk } = stage.fav(act).ground;
     if (!dusk) return;
-    const evening = new Fading('show-dusk-ground', stage.grounds);
+    const into = box('show-dusk-ground', stage.grounds);
     const { whole, k, u } = extentOf(stage, act);
-    const into = evening.home;
-    all.push(GROUNDS[surface](stage, { into, act, index, whole, k, u, colors: dusk.colors }));
-    evenings.push(evening);
+    const spec = { into, act, index, whole, k, u, colors: dusk.colors };
+    const ground = GROUNDS[surface](stage, spec);
+    all.push({ ground, into, fading: ground.comesUp ? null : new Fading(into) });
   });
   return {
     draw(frame) {
-      if (frame.reveal > 0) for (const d of all) d.draw(frame);
-      for (const evening of evenings) evening.draw(frame.reveal);
+      const { reveal } = frame;
+      for (const { ground, into, fading } of all) {
+        show(into, reveal > 0);
+        if (reveal > 0) ground.draw(frame);
+        fading?.draw(reveal);
+      }
     },
     dispose() {
-      for (const d of all) d.dispose?.();
+      for (const { ground } of all) ground.dispose?.();
     },
   };
 }

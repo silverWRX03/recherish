@@ -5,7 +5,7 @@
  * nothing, which are then only moved.
  */
 import { rng } from '@recherish/engine';
-import { style } from './draw.ts';
+import { box, style } from './draw.ts';
 import { Fading } from './fading.ts';
 
 export interface MirrorPlan {
@@ -107,8 +107,8 @@ export class Mirror {
     this.from = plan.from;
     this.above = Math.min(BEAM.from, -plan.top - 200);
     // Laid on the ground just as the picture will show it in the end, in the picture's own dots.
-    this.all = new Fading('show-mirror', parent);
-    const { home } = this.all;
+    const home = box('show-mirror', parent);
+    this.all = new Fading(home);
     home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
     SHEETS.forEach((sheet, i) => {
       // The large ones are out of focus: half the dots are enough.
