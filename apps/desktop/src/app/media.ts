@@ -22,6 +22,9 @@ import {
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
+/** So many small copies are fetched at a time: more would only get in each other's way. */
+const AT_ONCE = 8;
+
 export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
   return 0;
@@ -61,6 +64,16 @@ declare global {
 
 export class MediaCache {
   private urls = new Map<string, string>();
+  /**
+   * The small copies that are here, held on to. On the PC an address alone brings nothing: a print that
+   * gets one shows bare paper until its picture has come, twenty of them at once in the last pull-back.
+   */
+  private pictures = new Map<string, HTMLImageElement>();
+  /** Photos a print is on the page for, with nothing to show yet. */
+  private blank = new Set<string>();
+  private fetching = 0;
+  /** Whose turn is next: first what a print waits for, then the rest of the box. */
+  private next: { soon: (() => void)[]; later: (() => void)[] } = { soon: [], later: [] };
   private loading = new Set<string>();
   private listeners = new Set<() => void>();
   private scheduled = false;
@@ -72,7 +85,7 @@ export class MediaCache {
   /** What each home movie's print plays. */
   private scenes = new Map<string, Scene>();
   private scenesOf: { nodes: Project['nodes']; partSec: number } | undefined;
-  /** Scenes that can't be had (the file is gone, or torn): their prints keep their stills. */
+  /** Scenes and small copies that can't be had (the file is gone, or torn): their prints show what they have. */
   private missing = new Set<string>();
   /** Messages and songs that are here to play, or null for one that can't be had. */
   private sounds = new Map<string, string | null>();
@@ -81,6 +94,8 @@ export class MediaCache {
   /** Development only: movies held back, as a slow disk would, to test that Watch waits. */
   private heldBack = false;
   private held = new Map<string, Scene>();
+  /** Counts the rounds of `warm`: a box that has been put away needs no more. */
+  private round = 0;
   version = 0;
   private readonly boxId: string;
 
@@ -127,11 +142,17 @@ export class MediaCache {
     return its ?? [...this.scenes.values()].find((s) => s.assetId === assetId);
   }
 
-  /** Loads the smallest copy of every photo in the background, so no print starts out blank. */
+  /**
+   * Loads the smallest copy of every photo in the background, so no print starts out blank. A few at a
+   * time: whatever a print is waiting for goes first.
+   */
   async warm(assetIds: readonly string[]): Promise<void> {
     let next = 0;
+    const mine = ++this.round;
     const lane = async () => {
-      while (next < assetIds.length) await this.load(assetIds[next++] as string, 160);
+      while (next < assetIds.length && mine === this.round) {
+        await this.load(assetIds[next++] as string, 160, 'later');
+      }
     };
     await Promise.all([lane(), lane(), lane(), lane()]);
   }
@@ -145,6 +166,7 @@ export class MediaCache {
   prime(assetId: string, size: Bucket, blob: Blob) {
     const key = `${assetId}:${size}`;
     if (!this.urls.has(key)) this.urls.set(key, URL.createObjectURL(blob));
+    this.missing.delete(key);
     this.bump();
   }
 
@@ -168,6 +190,7 @@ export class MediaCache {
       if (u) return u;
     }
     void this.load(assetId, 160);
+    this.blank.add(assetId);
     return undefined;
   };
 
@@ -313,31 +336,54 @@ export class MediaCache {
     }
   }
 
-  private async load(assetId: string, size: Bucket) {
+  private async load(assetId: string, size: Bucket, when: 'soon' | 'later' = 'soon') {
     const key = `${assetId}:${size}`;
-    if (this.urls.has(key) || this.loading.has(key)) return;
+    if (this.urls.has(key) || this.loading.has(key) || this.missing.has(key)) return;
     this.loading.add(key);
     try {
-      const url =
-        size === 0
-          ? await this.fetchWhole(assetId)
-          : await smallCopy(this.boxId, thumbName(assetId, size));
-      if (url) {
-        this.urls.set(key, url);
-        this.bump();
-      } else if (size !== 0) {
+      let url =
+        size === 0 ? await this.fetchWhole(assetId) : await this.fetchCopy(assetId, size, when);
+      if (!url && size !== 0) {
         await this.remake(assetId);
         // Made on the PC, they are only there to be fetched; made here, they are in already.
-        const made = this.urls.has(key)
-          ? null
-          : await smallCopy(this.boxId, thumbName(assetId, size));
-        if (made) this.urls.set(key, made);
-        this.bump();
+        if (!this.urls.has(key)) url = await this.fetchCopy(assetId, size, when);
+        if (!url && !this.urls.has(key)) this.missing.add(key);
       }
+      if (url) this.urls.set(key, url);
+      // The rest of the box comes unseen: nothing on the page changes for it.
+      if (when === 'soon' || this.blank.has(assetId)) this.bump();
+      if (this.urls.has(key)) this.blank.delete(assetId);
     } catch (err) {
       console.warn('photo could not be loaded', assetId, size, err);
     } finally {
       this.loading.delete(key);
+    }
+  }
+
+  /** A small copy that is here, ready to be shown. Null: there is none, or it is torn. */
+  private async fetchCopy(
+    assetId: string,
+    size: ThumbSize,
+    when: 'soon' | 'later',
+  ): Promise<string | null> {
+    if (this.fetching < AT_ONCE) this.fetching++;
+    else await new Promise<void>((go) => this.next[when].push(go));
+    try {
+      const url = await smallCopy(this.boxId, thumbName(assetId, size));
+      if (!url) return null;
+      const picture = new Image();
+      picture.src = url;
+      const here = await picture.decode().then(
+        () => true,
+        () => false,
+      );
+      if (here) this.pictures.set(`${assetId}:${size}`, picture);
+      else URL.revokeObjectURL(url);
+      return here ? url : null;
+    } finally {
+      const go = this.next.soon.shift() ?? this.next.later.shift();
+      if (go) go();
+      else this.fetching--;
     }
   }
 
@@ -374,10 +420,12 @@ export class MediaCache {
   }
 
   dispose() {
+    this.round++;
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);
     for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
     this.urls.clear();
+    this.pictures.clear();
     this.movies.clear();
     this.sounds.clear();
     this.listeners.clear();

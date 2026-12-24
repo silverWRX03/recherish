@@ -9,6 +9,12 @@ let soon: string[] = [];
 let plays = false;
 /** The copy being made is let go of before it is there. */
 let stopped = false;
+/** Small copies that lie on the PC, and what was asked of it. Without a list, all of them. */
+let copies: Set<string> | undefined;
+let askedCopies: string[] = [];
+/** Pictures the window has begun to fetch and doesn't have yet. */
+let coming: { src: string; comes: () => void; fails: () => void }[] = [];
+let slow = false;
 const said = ({ name, startSec, endSec, louder }: PartOfMovie) =>
   `${name} ${startSec}-${endSec}${louder ? ` ${louder} dB louder` : ''}`;
 
@@ -24,7 +30,11 @@ vi.mock('./storage.ts', () => ({
     soon = parts.map(said);
   },
   sceneStill: async (_: string, name: string, sec: number) => `still of ${name} at ${sec}`,
-  smallCopy: async (_: string, name: string) => name,
+  // As on the PC: an address, with nothing fetched yet.
+  smallCopy: async (_: string, name: string) => {
+    askedCopies.push(name);
+    return !copies || copies.has(name) ? name : null;
+  },
   wholePhoto: async (_: string, name: string) => name,
   makeCopiesAgain: async () => true,
 }));
@@ -68,6 +78,22 @@ beforeEach(() => {
   soon = [];
   plays = false;
   stopped = false;
+  copies = undefined;
+  askedCopies = [];
+  coming = [];
+  slow = false;
+  vi.stubGlobal(
+    'Image',
+    class {
+      src = '';
+      decode() {
+        if (!slow) return Promise.resolve();
+        return new Promise<void>((comes, fails) => {
+          coming.push({ src: this.src, comes, fails: () => fails(new Error('torn')) });
+        });
+      }
+    },
+  );
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 0));
 });
 
@@ -174,4 +200,79 @@ it('asks again for a scene whose copy was let go of, once it is shown after all'
   expect(media.movieFor('tape', 'n-tape')).toBeUndefined();
   await settled();
   expect(media.movieFor('tape', 'n-tape')).toMatchObject({ startSec: 60 });
+});
+
+/** A box with so many photos, all of them on the table. */
+function photos(count: number): Project {
+  const p = box();
+  const [tape] = p.assets;
+  const assets = Array.from({ length: count }, (_, i) => ({
+    ...(tape as Project['assets'][number]),
+    id: `p${i}`,
+    type: 'image' as const,
+    path: `media/originals/p${i}.jpg`,
+  }));
+  return { ...p, assets };
+}
+
+const fetched = () => coming.map((c) => c.src);
+
+it('gives a print its picture only once that has come, and a smaller one until then', async () => {
+  slow = true;
+  const media = await cacheOf(photos(1));
+  void media.warm(['p0']);
+  await settled();
+  // Its address is known by now. A print that got it would be bare paper.
+  expect(fetched()).toEqual(['p0-160.jpg']);
+  expect(media.srcFor('p0', 400)).toBeUndefined();
+  coming[0]?.comes();
+  await settled();
+  expect(media.srcFor('p0', 400)).toBe('p0-160.jpg');
+  expect(fetched()).toEqual(['p0-160.jpg', 'p0-480.jpg']);
+  coming[1]?.comes();
+  await settled();
+  expect(media.srcFor('p0', 400)).toBe('p0-480.jpg');
+});
+
+it('fetches the rest of a large box a few at a time, after what a print waits for', async () => {
+  slow = true;
+  const media = await cacheOf(photos(300));
+  void media.warm(Array.from({ length: 300 }, (_, i) => `p${i}`));
+  await settled();
+  expect(fetched()).toHaveLength(4);
+  // Twenty prints come into the picture at once.
+  for (let i = 100; i < 120; i++) media.srcFor(`p${i}`, 100);
+  await settled();
+  expect(coming.length).toBeLessThanOrEqual(8);
+  for (let n = 0; n < 24; n++) {
+    coming[n]?.comes();
+    await settled();
+  }
+  const first = fetched().slice(0, 24);
+  for (let i = 100; i < 120; i++) expect(first).toContain(`p${i}-160.jpg`);
+  media.dispose();
+});
+
+it('makes a small copy again that is gone or torn, once, and then goes on without it', async () => {
+  const media = await cacheOf(photos(2));
+  copies = new Set();
+  media.srcFor('p0', 100);
+  await settled();
+  // Asked for, made again, asked for once more.
+  expect(askedCopies).toEqual(['p0-160.jpg', 'p0-160.jpg']);
+  for (let n = 0; n < 5; n++) {
+    expect(media.srcFor('p0', 100)).toBeUndefined();
+    await settled();
+  }
+  expect(askedCopies).toHaveLength(2);
+
+  copies = undefined;
+  slow = true;
+  media.srcFor('p1', 100);
+  await settled();
+  coming[0]?.fails();
+  await settled();
+  coming[1]?.comes();
+  await settled();
+  expect(media.srcFor('p1', 100)).toBe('p1-160.jpg');
 });
