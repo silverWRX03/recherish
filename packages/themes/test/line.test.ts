@@ -126,14 +126,16 @@ describe('favorites', () => {
 
 describe('a box with a whole life in it', () => {
   // It took most of a minute when every photo was held against every other. Nobody waits that long for Watch.
-  // It takes under a second here. GitHub's machines are sometimes seven times slower at everything.
-  const limit = process.env.CI ? 20_000 : 6000;
+  // It takes about a second here. GitHub's machines are sometimes seven times slower at everything.
+  const limit = process.env.CI ? 20_000 : 4000;
   it('is laid out in a few seconds, with nothing on top of anything else', () => {
     // Every one of them picked by hand, or only about 240 would be shown.
     const box = allPicked(lineBox(['Emma'], 1500, { movies: 20, favorite: 'soccer' }));
-    const from = performance.now();
+    // What the processor worked at it, not how long it took: on a full PC it has to wait its turn.
+    const from = process.cpuUsage();
     const laid = lay(box);
-    expect(performance.now() - from).toBeLessThan(limit);
+    const { user, system } = process.cpuUsage(from);
+    expect((user + system) / 1000).toBeLessThan(limit);
     const boxes = printBoxes(laid);
     expect(boxes.length).toBe(1520);
     const over = boxes.flatMap((a, i) =>

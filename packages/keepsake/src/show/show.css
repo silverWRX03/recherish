@@ -147,6 +147,7 @@
   color: var(--ink);
 }
 .show-title b > span,
+.show-title em > span,
 .show-title i {
   display: inline-block;
   font-style: inherit;
