@@ -46,6 +46,10 @@ const LEFT_ALONE_SEC = 10;
 const LATE = 0.25;
 /** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
 const LONGEST_SEC = 1;
+/** After a picture later than this, in seconds, a browser may still say where a sound was before it. */
+const HELD_UP_SEC = 0.25;
+/** But after so many seconds of doubt it is taken at its word: the song may really stand still. */
+const DOUBT_SEC = 1;
 /** So often its place is looked for before a song is heard. */
 const TRIES = 3;
 /** As loud as this against its fullest, a song is quiet enough to be put right unheard. */
@@ -72,8 +76,9 @@ interface Speaker {
   lag: number;
   /** Where it was when it was put right although it could be heard. */
   righted: number;
-  /** How far out of place it was when it was last looked at. */
-  off: number;
+  /** Where it was when it was last looked at, and for how long that has been in doubt, in seconds. */
+  place: number;
+  doubt: number;
   /** The story has leapt, so this one belongs somewhere else in its file. */
   astray: boolean;
   /** On its way to its place: going quiet first, then finding it. */
@@ -288,7 +293,8 @@ export class Sounds {
       tries: 0,
       lag: 0,
       righted: Number.NEGATIVE_INFINITY,
-      off: 0,
+      place: Number.NaN,
+      doubt: 0,
       astray: at > h.start + 0.3 && !this.passed.has(key),
       moving: 'no',
       tried: false,
@@ -333,7 +339,8 @@ export class Sounds {
     const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : at);
 
     if (plays && el.paused) this.begin(s, want);
-    else if (plays) this.keepUp(s, want, loud <= QUIET * fullest(h) && h.end - at > LAST_NOTE_SEC);
+    else if (plays)
+      this.keepUp(s, want, loud <= QUIET * fullest(h) && h.end - at > LAST_NOTE_SEC, gap);
     else if (at < h.start && s.begun && el.paused) {
       s.begun = false;
       s.there = false;
@@ -389,7 +396,7 @@ export class Sounds {
   }
 
   /** It plays. A song that is out of place is put right, but only where nobody hears it. */
-  private keepUp(s: Speaker, want: number, quiet: boolean) {
+  private keepUp(s: Speaker, want: number, quiet: boolean, gap: number) {
     const { el } = s;
     if (s.moving === 'finding') {
       if (!el.seeking) s.moving = 'no';
@@ -403,6 +410,12 @@ export class Sounds {
       return;
     }
     const off = Math.abs(el.currentTime - want);
+    // Once the page was held up, Firefox goes on for a picture or two saying where the sound was before that. So
+    // its place counts only in a picture that comes in time, and only if it has moved.
+    const news = gap <= HELD_UP_SEC && el.currentTime !== s.place;
+    s.place = el.currentTime;
+    s.doubt = news ? 0 : s.doubt + Math.min(gap, HELD_UP_SEC);
+    const sure = news || s.doubt > DOUBT_SEC;
     const { astray } = s;
     s.astray = false;
     if (isVoice(s.heard)) {
@@ -426,12 +439,9 @@ export class Sounds {
       }
       return;
     }
-    // Asked right after the page was held up, Firefox says where the sound was before that. So one look isn't enough.
-    const stays = Math.min(off, s.off);
-    s.off = off;
-    const held = stays > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
+    const held = sure && off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
     if (held) s.righted = want;
-    if (held || (astray && off > FOUND) || (quiet && !s.tried && stays > NEAR)) {
+    if (held || (astray && off > FOUND) || (sure && quiet && !s.tried && off > NEAR)) {
       s.moving = 'down';
       s.tried = true;
     }

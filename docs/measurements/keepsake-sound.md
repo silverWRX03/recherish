@@ -198,8 +198,9 @@ played while the PC was busy to the full, and its page was held up on purpose: t
   song stopped in its last note.
 - **So each moment is told together with when it was true,** and the sounds reckon from that. Held up in the same
   places, nothing fell silent in Edge any more, and the last note rang on for 1.9 s.
-- **Firefox needs a second look.** Right after it was held up it still says where a sound was before that, so a song
-  seems to be behind by all that time. Only what holds for two pictures in a row counts.
+- **Firefox tells an old place.** After it was held up it says for one or two more pictures where a sound was before
+  that, so a song seems to be behind by all that time. Its place counts only in a picture that comes in time, and only
+  once it has moved. After a second of doubt it counts anyway, as a song can really stand still.
 
 ## What this means for Phase 3
 
