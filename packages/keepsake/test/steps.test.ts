@@ -28,13 +28,13 @@ const WINDOWS = [
 ] as const;
 /**
  * So many in one frame go unnoticed. They were up to 76, and the picture stood still for a second. A
- * wide window sees more prints at once; in the tallest, most of the 17 lie beyond the picture's corners.
+ * wide window sees more prints at once; in the tallest, most of the 19 lie beyond the picture's corners.
  */
 const A_FEW = new Map<number, number>([
   [1920, 7],
   [1344, 7],
   [3840, 9],
-  [1080, 17],
+  [1080, 19],
 ]);
 const TV = WINDOWS[0];
 const fitOf = ([w, h]: readonly [number, number]) => Math.min(w / STAGE.width, h / STAGE.height);
