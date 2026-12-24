@@ -8,6 +8,7 @@ export type Why =
   | 'damaged'
   | 'unreadable'
   | 'wontOpen'
+  | 'tooLong'
   | 'tooLarge'
   | 'otherKind'
   | 'later';
@@ -27,6 +28,7 @@ const WORDS: Record<Why, string> = {
   damaged: 'Couldn’t be read',
   unreadable: 'Couldn’t be read',
   wontOpen: 'Couldn’t be read',
+  tooLong: 'Took too long',
   tooLarge: 'Too large',
   otherKind: 'Can’t be opened',
   later: 'Can’t be opened yet',

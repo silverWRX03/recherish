@@ -2,8 +2,8 @@
 //! in the order they were found, however the work happened to be shared out.
 //!
 //! Two files can only be the same if they are the same size, so a file waits only for earlier ones of
-//! its size to be fingerprinted. Files are taken up in order, so those are always under way already
-//! and nothing waits for ever.
+//! its size to be fingerprinted. Those are under way already, or are movies that have the next turns
+//! (`turns.rs`), so nothing waits for ever.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Condvar, Mutex, PoisonError};

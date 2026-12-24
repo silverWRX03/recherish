@@ -158,7 +158,7 @@ test('what is said after adding waits until they have watched', async ({ page })
   await page.keyboard.press('Escape');
   await expect(page.locator('.watch')).toBeHidden();
   await expect(line).toBeVisible();
-  await expect(line).toHaveCount(0, { timeout: 9000 });
+  await expect(line).toHaveCount(0, { timeout: 24_000 });
 });
 
 test('what is said after adding stays until somebody is there to read it', async ({ page }) => {
@@ -179,9 +179,9 @@ test('what is said after adding stays until somebody is there to read it', async
   // Back again: time enough to read it, and then it goes.
   await page.mouse.move(400, 300);
   await page.mouse.move(420, 310);
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(12_000);
   await expect(line).toHaveCSS('opacity', '1');
-  await expect(line).toHaveCount(0, { timeout: 4000 });
+  await expect(line).toHaveCount(0, { timeout: 12_000 });
 });
 
 test('photos that come in while a note is being written leave the writer in peace', async ({

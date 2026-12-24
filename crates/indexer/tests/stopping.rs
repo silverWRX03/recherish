@@ -394,6 +394,72 @@ fn stop_is_heard_while_a_file_is_waited_for() {
     assert_eq!((result.not_opened.len(), result.turned_away.len()), (0, 0));
 }
 
+/// It isn't done with any movie until so many photos have landed, and says then that it took too long.
+struct Slow {
+    photos: usize,
+    landed: AtomicUsize,
+    in_vain: AtomicUsize,
+}
+
+impl Helper for Slow {
+    fn photo(&self, _: &Path) -> Option<Picture> {
+        None
+    }
+    fn opens(&self, _: Option<&MovieRecord>) -> bool {
+        true
+    }
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Result<Seen, Why> {
+        let begun = Instant::now();
+        while self.landed.load(Relaxed) < self.photos {
+            if begun.elapsed() > Duration::from_secs(30) {
+                self.in_vain.fetch_add(1, Relaxed);
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        Err(Why::TooLong)
+    }
+}
+
+#[test]
+fn photos_go_on_while_movies_are_measured() {
+    for threads in [1, 2, 7] {
+        let temp = temp();
+        let root = temp.path().join("in");
+        for i in 0..8 {
+            // Before the photos in the order of names.
+            let old = format!("old movie|{i}");
+            put(&root, format!("0 tape {i}.avi"), old.as_bytes());
+        }
+        let found = folder_of(9, &root);
+        let (places, known) = (places(&temp), HashSet::new());
+        let helper = Slow {
+            photos: 9,
+            landed: AtomicUsize::new(0),
+            in_vain: AtomicUsize::new(0),
+        };
+        let result = Adding {
+            helper: &helper,
+            threads,
+            // As much as one of the photos needs, so that none is left over for anything else.
+            memory: 1,
+            ..adding(&places, &known)
+        }
+        .add(&found, &Stop::default(), &|p| {
+            if matches!(p.step, Step::Added { .. }) {
+                helper.landed.fetch_add(1, Relaxed);
+            }
+        });
+        assert_eq!(helper.in_vain.load(Relaxed), 0, "{threads}");
+        assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 9));
+        assert_whole(&places, &result.assets, 0);
+        // Each is said by name.
+        let names: Vec<String> = (0..8).map(|i| format!("0 tape {i}")).collect();
+        let late: Vec<_> = names.iter().map(|n| (n.as_str(), Why::TooLong)).collect();
+        assert_eq!(named(&result.not_opened), late);
+    }
+}
+
 struct Panics;
 
 impl Helper for Panics {
@@ -403,7 +469,7 @@ impl Helper for Panics {
     fn opens(&self, _: Option<&MovieRecord>) -> bool {
         true
     }
-    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Option<Seen> {
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Result<Seen, Why> {
         panic!("as a decoder might, on a strange file")
     }
 }

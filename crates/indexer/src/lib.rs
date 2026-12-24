@@ -34,6 +34,7 @@ mod room;
 mod seeing;
 mod source;
 mod tells;
+mod turns;
 mod windows;
 
 pub use add::{

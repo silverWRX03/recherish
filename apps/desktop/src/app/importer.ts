@@ -211,13 +211,29 @@ export async function importFiles(
     }
   };
 
-  let next = 0;
+  // Photos never wait for a movie that takes its time: while there are any left, one pair of hands is kept for them.
+  const left = {
+    photo: queue.flatMap((q, place) => (q.kind === 'photo' ? [place] : [])),
+    movie: queue.flatMap((q, place) => (q.kind === 'movie' ? [place] : [])),
+  };
+  let moviesUnderWay = 0;
+  const next = (): number | undefined => {
+    const [photo, movie] = [left.photo[0], left.movie[0]];
+    if (photo === undefined) return left.movie.shift();
+    const free = moviesUnderWay < PARALLEL - 1;
+    return (movie !== undefined && movie < photo && free ? left.movie : left.photo).shift();
+  };
   let done = 0;
   await Promise.all(
     Array.from({ length: PARALLEL }, async () => {
-      while (next < queue.length && !how.stop.aborted) {
-        const place = next++;
-        await work(queue[place] as Incoming, place);
+      while (!how.stop.aborted) {
+        const place = next();
+        if (place === undefined) return;
+        const incoming = queue[place] as Incoming;
+        const isMovie = incoming.kind === 'movie';
+        if (isMovie) moviesUnderWay += 1;
+        await work(incoming, place);
+        if (isMovie) moviesUnderWay -= 1;
         done += 1;
         how.onCount?.(done, queue.length);
       }

@@ -16,7 +16,8 @@ use boxes::{BoxId, Library};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{
     Adding, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places, Progress, Room, Seen,
-    Step, Stop, check_room, copies_again, look, look_and_download, playable_now, still_moment,
+    Step, Stop, Why as NotOpened, check_room, copies_again, look, look_and_download, playable_now,
+    still_moment,
 };
 use serde::Serialize;
 use tauri::ipc::{Channel, Request};
@@ -395,24 +396,30 @@ impl Helper for Helpers<'_> {
         self.ffmpeg.is_some() || record.is_some_and(playable_now)
     }
 
-    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen> {
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Result<Seen, NotOpened> {
         let Some(ffmpeg) = self.ffmpeg else {
-            let page = self.page.as_ref()?;
-            let (still, seconds) = page.ask(movie, true, record?.duration_sec, self.stop)?;
-            return Some(Seen {
+            let page = self.page.as_ref().ok_or(NotOpened::WontOpen)?;
+            let said = record.ok_or(NotOpened::WontOpen)?.duration_sec;
+            let shown = page.ask(movie, true, said, self.stop);
+            let (still, seconds) = shown.ok_or(NotOpened::WontOpen)?;
+            return Ok(Seen {
                 still,
                 duration_sec: (seconds > 0.0).then_some(seconds),
                 filmed_at: None,
             });
         };
-        let seen = see(ffmpeg, movie, &|| self.stop.asked());
-        seen.inspect_err(|why| eprintln!("a movie won't open: {why:?}"))
-            .ok()
+        see(ffmpeg, movie, &|| self.stop.asked()).map_err(|why| {
+            eprintln!("a movie won't open: {why:?}");
+            match why {
+                Failed::TooLong => NotOpened::TooLong,
+                _ => NotOpened::WontOpen,
+            }
+        })
     }
 }
 
 fn see(ffmpeg: &Ffmpeg, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Seen, Failed> {
-    let movie = ffmpeg.look(movie, stopped)?;
+    let movie = ffmpeg.look_at_new(movie, stopped)?;
     let at = still_moment(movie.record.duration_sec);
     let still = match ffmpeg.still(&movie, at, stopped) {
         // A movie that is shorter than it says still has a first picture.

@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import type { Adding } from './useAdding.ts';
 
 /** With only a few, it is over before anyone could read how many. */
 const WORTH_COUNTING = 20;
+/** But one movie can take minutes, and then they want to know that it goes on, and how to end it. */
+const A_WHILE_MS = 10_000;
 
 /**
  * Photos on their way in: a pile that grows as they land, and under it what is happening. When the
@@ -9,6 +12,15 @@ const WORTH_COUNTING = 20;
  */
 export function Incoming({ adding }: { adding: Adding }) {
   const { busy, pile, count, question, stop } = adding;
+  const [takesLong, setTakesLong] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setTakesLong(true), A_WHILE_MS);
+    return () => {
+      clearTimeout(timer);
+      setTakesLong(false);
+    };
+  }, [busy]);
   if (question) {
     return (
       <div className="incoming">
@@ -38,7 +50,7 @@ export function Incoming({ adding }: { adding: Adding }) {
     );
   }
   if (!busy && !pile.length) return null;
-  const many = count && count.total >= WORTH_COUNTING ? count : null;
+  const many = takesLong || (count && count.total >= WORTH_COUNTING);
   return (
     <div className={`incoming ${busy ? '' : 'incoming--done'}`} aria-live="polite">
       <div className="incoming-pile">
@@ -61,9 +73,11 @@ export function Incoming({ adding }: { adding: Adding }) {
           {many ? (
             <>
               {/* Not read out: it changes many times a second. */}
-              <span className="incoming-count" aria-hidden="true">
-                {many.done.toLocaleString('en-US')} of {many.total.toLocaleString('en-US')}
-              </span>
+              {count ? (
+                <span className="incoming-count" aria-hidden="true">
+                  {count.done.toLocaleString('en-US')} of {count.total.toLocaleString('en-US')}
+                </span>
+              ) : null}
               <button type="button" className="incoming-stop" onClick={stop}>
                 Stop
               </button>

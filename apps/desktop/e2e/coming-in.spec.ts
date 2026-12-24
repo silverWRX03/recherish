@@ -1,6 +1,7 @@
 /** Bringing a family's own photos in: whatever doesn't come is said calmly, and by name. */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { madeUpPhotos } from '../e2e-app/photos.ts';
 import { BANNED, openStandInBox, surfaceText } from './helpers.ts';
@@ -77,4 +78,38 @@ test('which ones they were is put away with one press, and goes when more photos
   await files.setInputFiles(madeUpPhotos(2));
   await expect(line(page)).toHaveCount(0);
   await expect(page.locator('.print--photo')).toHaveCount(14);
+});
+
+test('photos come in while a movie takes its time, and one that never opens is given up', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  // No movie ever says that it has opened.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLVideoElement.prototype, 'src', { set: () => undefined });
+  });
+  await openStandInBox(page, 12);
+  const tape = readFileSync(fileURLToPath(new URL('./files/tape.mp4', import.meta.url)));
+  // None is the same as another, or the box would have it already.
+  const movies = ['1994', '1995', '1996'].map((year) => ({
+    name: `Christmas ${year}.mp4`,
+    mimeType: 'video/mp4',
+    buffer: Buffer.concat([tape, Buffer.from([0, 0, 0, 12, ...Buffer.from(`free${year}`)])]),
+  }));
+  const files = page.locator('input[type="file"]:not([webkitdirectory])');
+  await files.setInputFiles([...movies, ...madeUpPhotos(6)]);
+
+  // All the photos are there while the movies in front of them are still being looked at.
+  const pile = page.locator('.incoming');
+  await expect(pile.locator('.incoming-photo')).toHaveCount(6, { timeout: 15_000 });
+  await expect(pile).toContainText('Adding photos…');
+  // It goes on for a while: now they are told how far it is, and can end it.
+  await expect(pile.locator('.incoming-count')).toHaveText('6 of 9', { timeout: 15_000 });
+  await expect(button(page, 'Stop')).toBeVisible();
+
+  await expect(line(page)).toContainText('“Christmas 1994” and 2 more couldn’t be opened.', {
+    timeout: 120_000,
+  });
+  await expect(page.locator('.print--photo')).toHaveCount(18);
+  await expect(pile).toHaveCount(0);
 });

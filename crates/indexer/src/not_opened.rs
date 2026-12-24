@@ -22,6 +22,8 @@ pub enum Why {
     TooLarge,
     /// It needs the helper, which isn't there or couldn't open it.
     WontOpen,
+    /// The helper was still at it after longer than any real movie takes.
+    TooLong,
     /// A kind that will be opened one day, by its name alone: nobody tried.
     Later,
     /// A kind nobody has planned to open, by its name alone.

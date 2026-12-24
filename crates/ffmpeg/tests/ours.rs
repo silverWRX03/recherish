@@ -278,10 +278,14 @@ fn a_movie_that_never_says_how_long_it_is_is_measured() {
     // them.
     let going = make("going.mkv", &format!("{FOR_TV} -live 1"));
     let bare = make("bare.m2v", "-c:v mpeg2video -an -f image2pipe");
+    let bare_too = bare.clone();
     for movie in [going, bare] {
         let long = long(&movie).unwrap();
         assert!((long - 2.0).abs() < 0.05, "{}: {long}", movie.display());
     }
+    // While it is being added, too.
+    let added = ffmpeg.look_at_new(&bare_too, &|| false).unwrap();
+    assert!((added.record.duration_sec.unwrap() - 2.0).abs() < 0.05);
     // Half of it came.
     let torn = make("torn.wmv", "-c:v wmv2 -c:a wmav2");
     let bytes = std::fs::read(&torn).unwrap();
