@@ -129,8 +129,13 @@ jobs:
         run: cargo test --workspace --release --locked
 
   app:
-    # The app itself: built, put in its installer, and driven in its own window.
+    # The app itself: built, put in its installer, and driven in its own window. The TV video takes about as long
+    # as everything else together, so the two go side by side.
     needs: ffmpeg
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [video, others]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -161,7 +166,10 @@ jobs:
       - name: Build the app and its installer
         run: npm run tauri -w @recherish/desktop -- build
       - name: The app in its own window
-        run: npm run test:app
+        shell: bash
+        run: |
+          files=$(ls apps/desktop/e2e-app/*.spec.ts | grep ${{ matrix.part == 'video' && '-e' || '-ve' }} '/video\.spec\.ts$')
+          npm run test:app -- $files
       - name: How big it is
         shell: bash
         run: ls -l target/release/recherish.exe target/release/ffmpeg target/release/bundle/nsis/*.exe
@@ -169,6 +177,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: app-test-report
+          name: app-test-report-${{ matrix.part }}
           path: test-results-app/
           retention-days: 7
