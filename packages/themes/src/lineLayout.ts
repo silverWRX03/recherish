@@ -2098,7 +2098,10 @@ function finish(
     [last.x + reach, foot],
   ];
   if (!free) {
+    // What it all leads to, whole: balloons or a flag reach well past the end of the line.
+    const end = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
     seenAtLast.push(
+      ...end.flatMap((b) => corners(b)),
       [endX + Math.max(260, past), endY - 300 * p.scale],
       [endX + Math.max(260, past), endY + 300 * p.scale],
       [p.leaves.x - 160, p.leaves.y],

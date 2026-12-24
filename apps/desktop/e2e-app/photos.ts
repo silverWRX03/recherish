@@ -1,6 +1,6 @@
 /** Photos and movies made up for the tests: never anyone's real ones. */
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import type { Gray } from '../src/app/seeing.ts';
 
 export interface MadeUpFile {
@@ -26,41 +26,10 @@ export function madeUpMovie(): Promise<MadeUpFile> {
     const browser = await chromium.launch({ channel: 'msedge', headless: true });
     try {
       const page = await browser.newPage();
-      const bytes = await page.evaluate(async () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 640;
-        canvas.height = 360;
-        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-        const recorder = new MediaRecorder(canvas.captureStream(30), {
-          mimeType: 'video/mp4;codecs=avc1.42E01E',
-        });
-        const chunks: Blob[] = [];
-        recorder.ondataavailable = (e) => chunks.push(e.data);
-        const stopped = new Promise((done) => {
-          recorder.onstop = done;
-        });
-        recorder.start();
-        const begun = performance.now();
-        await new Promise<void>((done) => {
-          const frame = () => {
-            const s = (performance.now() - begun) / 1000;
-            ctx.fillStyle = '#9cc4d8';
-            ctx.fillRect(0, 0, 640, 360);
-            ctx.fillStyle = '#c4573a';
-            ctx.beginPath();
-            ctx.arc(40 + s * 100, 180, 36, 0, 7);
-            ctx.fill();
-            if (s < 5) requestAnimationFrame(frame);
-            else done();
-          };
-          requestAnimationFrame(frame);
-        });
-        recorder.stop();
-        await stopped;
-        return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
-      });
-      const buffer = Buffer.from(bytes);
+      let buffer = await recorded(page);
       // On a full PC the browser may have had no turn to record anything. That isn't for the app to mend.
+      for (let again = 0; again < 2 && buffer.length < 10_000; again++)
+        buffer = await recorded(page);
       if (buffer.length < 10_000)
         throw new Error(`the made-up movie has only ${buffer.length} bytes`);
       return { name: 'VID_20100704_150000.mp4', mimeType: 'video/mp4', buffer };
@@ -69,6 +38,43 @@ export function madeUpMovie(): Promise<MadeUpFile> {
     }
   })();
   return movie;
+}
+
+async function recorded(page: Page): Promise<Buffer> {
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const recorder = new MediaRecorder(canvas.captureStream(30), {
+      mimeType: 'video/mp4;codecs=avc1.42E01E',
+    });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((done) => {
+      recorder.onstop = done;
+    });
+    recorder.start();
+    const begun = performance.now();
+    await new Promise<void>((done) => {
+      const frame = () => {
+        const s = (performance.now() - begun) / 1000;
+        ctx.fillStyle = '#9cc4d8';
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = '#c4573a';
+        ctx.beginPath();
+        ctx.arc(40 + s * 100, 180, 36, 0, 7);
+        ctx.fill();
+        if (s < 5) requestAnimationFrame(frame);
+        else done();
+      };
+      requestAnimationFrame(frame);
+    });
+    recorder.stop();
+    await stopped;
+    return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
+  });
+  return Buffer.from(bytes);
 }
 
 /** A photo as a phone saves it: a JPEG, with words of the phone's own beside the picture. */

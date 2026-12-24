@@ -235,6 +235,27 @@ describe('a sound that takes its time to set off', () => {
     expect(el.volume).toBeCloseTo(0.8, 5);
   });
 
+  it('and stands still for seconds where it was sent, is heard again behind, and in its place ten seconds later', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    el.slow = 5;
+    el.slowToFind = true;
+    el.pace = 0;
+    w.run(1);
+    el.pace = 1;
+    // One hole is enough: then rather a song that is behind, which nobody can tell.
+    w.until(27);
+    expect(el.moves).toHaveLength(1);
+    expect(el.volume).toBeCloseTo(0.8, 5);
+    expect(w.t - el.currentTime).toBeGreaterThan(4);
+    el.slow = 0;
+    w.until(32);
+    expect(el.moves).toHaveLength(2);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
+  });
+
   it('is put right in a loud place when it was held up for long, but not time and again', () => {
     const w = watch(allHeard([], [song(0, 80)]), 90);
     w.until(20);
