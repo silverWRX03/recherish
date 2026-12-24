@@ -142,6 +142,7 @@ fn main() {
             filming::forget_video,
             filming::film_timed,
             filming::film_trouble,
+            resting::on_laptop,
             resting::pretend_to_sleep,
             showing::fill_screen,
             showing::give_screen_back,

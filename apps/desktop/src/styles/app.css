@@ -946,6 +946,22 @@ textarea:focus-visible {
 .saving-done {
   color: var(--ink-soft);
 }
+/* What to do with the PC meanwhile, on the same slip of paper. */
+.saving:has(.saving-leave) {
+  border-radius: 19px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.saving:has(.saving-leave) .incoming-line {
+  background: none;
+  box-shadow: none;
+}
+.saving-leave {
+  margin: -4px 0 0;
+  padding: 0 16px 10px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
 /* Photos may come in meanwhile, and need the same place. */
 .app:has(.incoming) .saving {
   top: 84px;
@@ -989,6 +1005,9 @@ textarea:focus-visible {
 .app:has(.saving) .asking {
   bottom: 122px;
 }
+.app:has(.saving-leave) .asking {
+  bottom: 148px;
+}
 /* They have just pressed the X, whatever they were looking at. */
 .asking--closing {
   z-index: 70;
@@ -996,6 +1015,9 @@ textarea:focus-visible {
 .app:has(.incoming):has(.saving) .asking--closing {
   top: 138px;
   bottom: auto;
+}
+.app:has(.incoming):has(.saving-leave) .asking--closing {
+  top: 164px;
 }
 /* One thing at a time, and photos coming in go first. */
 .app:has(.incoming) .asking--unfinished {
@@ -1070,6 +1092,9 @@ textarea:focus-visible {
 .app:has(.saving) .gentle {
   bottom: 122px;
 }
+.app:has(.saving-leave) .gentle {
+  bottom: 148px;
+}
 /* A photo in the hand has its buttons down there. What there is to say is said over it, line by line. */
 .app:has(.print-tools) :is(.incoming, .saving, .asking, .gentle) {
   top: 84px;
@@ -1081,6 +1106,9 @@ textarea:focus-visible {
 .app:has(.print-tools):has(.incoming) .saving,
 .app:has(.print-tools):has(.saving) :is(.asking, .gentle) {
   top: 130px;
+}
+.app:has(.print-tools):has(.saving-leave) :is(.asking, .gentle) {
+  top: 156px;
 }
 /* Nothing lies over the story. What there was to say is said when they are back at the table. */
 .app:has(.watch) .gentle {

@@ -18,6 +18,7 @@ import {
   ask,
   closeAnyway,
   forgetVideo,
+  onLaptop,
   showSaved,
   stopSavingOnPC,
   unfinishedVideo,
@@ -36,6 +37,9 @@ declare global {
 
 export type SavedAs = 'folder' | 'video';
 
+/** From so many minutes on, nobody waits beside it. */
+const LONG = 10;
+
 export interface Saving {
   as: SavedAs;
   /** Choosing where, being written, on its way to nothing, and all there. */
@@ -45,6 +49,10 @@ export interface Saving {
   total: number;
   /** About how long a video still takes, once that is known (`howLong.ts`). */
   minutes: number | null;
+  /** They are told to leave the PC on. */
+  leave: boolean;
+  /** It is a laptop for certain, which goes to sleep when it is closed. */
+  laptop: boolean;
   /** So many movies couldn't be played, and went along as photos. */
   asPhotos: number;
 }
@@ -94,10 +102,27 @@ export function saveKeepsake(project: Project, as: SavedAs, how: How = {}): void
   if (now && now.step !== 'saved') return;
   const boxId = project.projectId;
   useSaving.setState({
-    now: { as, step: 'choosing', boxId, done: 0, total: 0, minutes: null, asPhotos: 0 },
+    now: {
+      as,
+      step: 'choosing',
+      boxId,
+      done: 0,
+      total: 0,
+      minutes: null,
+      // It may well be long: whoever goes to bed at once has to know.
+      leave: as === 'video',
+      laptop: false,
+      asPhotos: 0,
+    },
     broke: null,
   });
-  if (as === 'video') dontAsk();
+  if (as === 'video') {
+    dontAsk();
+    void onLaptop().then(
+      (laptop) => set({ laptop }),
+      (err) => console.error(err),
+    );
+  }
   const ended = save(project, as, how);
   whileSaving((of) => {
     if (of && of !== boxId) return Promise.resolve();
@@ -127,7 +152,11 @@ async function save(
       const { now } = useSaving.getState();
       if (now?.step === 'choosing') set({ step: 'saving' });
       if (told.kind === 'left') {
-        set({ minutes: steady(now?.minutes ?? null, told.seconds) });
+        const before = now?.minutes ?? null;
+        const minutes = steady(before, told.seconds);
+        // Said beside a time, it stays until the end.
+        const said = before !== null && now?.leave === true;
+        set({ minutes, leave: said || minutes >= LONG });
         return;
       }
       // Several are made at once, and may be told of out of turn.

@@ -33,7 +33,7 @@ export function SavingLine() {
       </div>
     );
   }
-  const { done, total, minutes } = now;
+  const { done, total, minutes, leave, laptop } = now;
   const stopping = now.step === 'stopping';
   return (
     <div className="saving" role="status">
@@ -54,6 +54,13 @@ export function SavingLine() {
           </button>
         )}
       </p>
+      {leave && !stopping ? (
+        <p className="saving-leave">
+          {laptop
+            ? 'Leave the laptop open and plugged in.'
+            : 'Leave the PC on. It finishes by itself.'}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -56,6 +56,53 @@ test('only what is there is said to be kept, and another place can be chosen', a
   await expect(slip(page)).toHaveCount(0);
 });
 
+const line = (page: Page) => page.locator('.saving');
+const PC = 'Leave the PC on. It finishes by itself.';
+
+test('who goes to bed at once is told to leave the PC on, and then for as long as it takes', async ({
+  page,
+}) => {
+  await makesVideo(page);
+  await expect(line(page)).toContainText(PC);
+  await tellsOfVideo(page, { kind: 'left', seconds: 25 * 60 });
+  await expect(line(page)).toContainText('About 25 minutes');
+  await expect(line(page)).toContainText(PC);
+  await tellsOfVideo(page, { kind: 'left', seconds: 4 * 60 });
+  await expect(line(page)).toContainText('About 4 minutes');
+  await expect(line(page)).toContainText(PC);
+  await endsVideo(page);
+  await expect(line(page)).toContainText('The video is saved.');
+  await expect(line(page)).not.toContainText(PC);
+});
+
+test('nobody has to leave the PC for a short one', async ({ page }) => {
+  await makesVideo(page);
+  await tellsOfVideo(page, { kind: 'left', seconds: 4 * 60 });
+  await expect(line(page)).toContainText('About 4 minutes');
+  await expect(line(page)).not.toContainText(PC);
+  // Unless it takes longer after all.
+  await tellsOfVideo(page, { kind: 'left', seconds: 12 * 60 });
+  await expect(line(page)).toContainText(PC);
+});
+
+test('a laptop has to stay open, and what is asked meanwhile lies beside the line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await makesVideo(page, { on_laptop: true });
+  await tellsOfVideo(page, { kind: 'left', seconds: 95 * 60 });
+  await expect(line(page)).toContainText('Leave the laptop open and plugged in.');
+  await expect(line(page)).not.toContainText(PC);
+  await page.evaluate(() =>
+    (window as unknown as { __recherishAskClose(): boolean }).__recherishAskClose(),
+  );
+  await expect(slip(page)).toBeInViewport({ ratio: 1 });
+  await expect(line(page)).toBeInViewport({ ratio: 1 });
+  const [asks, says] = [await slip(page).boundingBox(), await line(page).boundingBox()];
+  if (!asks || !says) throw new Error('both are there');
+  expect(asks.y + asks.height).toBeLessThanOrEqual(says.y);
+});
+
 test('opened again after the PC restarted, the box says that nothing is lost', async ({ page }) => {
   await onMadeUpPC(page, { photos: 24, other: { unfinished_video: 'hour', video_kept: true } });
   await page.goto('/');

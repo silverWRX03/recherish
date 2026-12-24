@@ -147,6 +147,10 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **It broke off in the night:** a slip of paper stays until it is answered, where one line used to go after six seconds.
   What is good comes first: "What's made so far is kept.", and then why. "Try again" goes on from there, and asks for
   another place only when that one was full. "Not now" leaves what there is for the next time the box is opened.
+- **While it is made** a second quiet line says "Leave the PC on. It finishes by itself.", from the first moment, as many
+  go to bed at once. It goes when the time turns out to be under ten minutes. A laptop has to stay open and plugged in,
+  and is told so: on its battery, newer ones go to sleep whatever an app asks for. When it isn't certain that it is a
+  laptop (a lid, and a battery that isn't only for power cuts), it says "PC".
 - **All went well:** in the morning it says "The video is saved.", not only "Saved."
 - **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 
