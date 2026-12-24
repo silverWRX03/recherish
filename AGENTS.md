@@ -3,11 +3,13 @@
 Claude Code, Google Antigravity, Cursor and any other agent: read this before doing anything.
 Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decisions/README.md`.
 
-## Current stage: PHASE 3 and THE THREE LOOKS (approved 2026-12-23)
+## Current stage: WAITING FOR THE OWNER'S SONGS AND TESTS (2026-12-23)
 
-Build what `docs/phases/phase-3.md` describes, music and voices (Decided #33), and what `docs/phases/phase-looks.md`
-describes, Golden Hour, Party and Postcards (Decided #34). Phase 4 (`docs/phases/phase-4.md`: Save & Share, the keepsake
-folder and the TV video, Decided #32) is built and merged, but for 4d (the stick), which waits for the owner's TV test.
+Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33 and #35), is built and merged, but for the songs, which
+the owner chooses (`docs/music.md`), and 3f, on the beat, which waits until they have been heard. The three looks
+(`docs/phases/phase-looks.md`, Decided #34 and #36) are built and merged. Phase 4 (`docs/phases/phase-4.md`: Save & Share,
+the keepsake folder and the TV video, Decided #32) is built and merged, but for 4d (the stick), which waits for the
+owner's TV test.
 Phase 2.5 (`docs/phases/phase-2.5.md`: the story it finds by itself, and the party) and Phase 2
 (`docs/phases/phase-2.md`: Recherish as a Windows app with boxes as folders on the PC) are built and merged, but for
 2.4 (iPhone photos), which waits for sample files.
