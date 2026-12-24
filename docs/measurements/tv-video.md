@@ -245,6 +245,21 @@ movies left blank):
   hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
   second time counts. What is made the slower way after the page has ended isn't checked for it.
 
+## The table while a video is being made (2026-12-24)
+
+A box with 300 photos in the finished app (e2689e2, 1920x1080), other programs keeping the processor at 100% all along.
+Twice each: panning, zooming, turning a photo over, dragging one across. Time from one frame to the next:
+
+| | Frames | Middle | 95 of 100 within | Longest | Over 100 ms |
+|---|---|---|---|---|---|
+| Without a video | 1,978 | 16.7 ms | 16.8 ms | 50 ms | 0 |
+| While one is being made | 1,956 | 16.7 ms | 16.8 ms | 200 ms | 1 |
+| Without one again (180 of the photos in sight) | 1,961 | 16.7 ms | 16.8 ms | 34 ms | 0 |
+
+The table stays as smooth as without a video, but for one frame of 200 ms while panning. On this full PC the video got
+only about 1.2 of the 8 cores, so it is still to be tried on a PC with nothing else to do, where it works faster and takes
+more of the processor and the graphics card.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.
