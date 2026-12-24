@@ -3,6 +3,7 @@ import { type Played, prepare } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import { themeFor } from '@recherish/themes';
 import { lettersFor } from './letters.ts';
+import { songsOf } from './songs.ts';
 
 export function storyOf(project: Project): Played {
   const spelled = project.reveal.kind === 'name';
@@ -10,5 +11,6 @@ export function storyOf(project: Project): Played {
     project,
     themeFor(project.theme.themeId),
     spelled ? lettersFor(project) : undefined,
+    songsOf(project),
   );
 }

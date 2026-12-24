@@ -1,11 +1,12 @@
 //! Runs FFmpeg, the helper program that opens home movies (`ffmpeg/` at the top of the repo says how
-//! ours is made). It never shows a window, stays out of the way of whatever else the PC is doing, and
-//! ends when it is told to, or when the app does.
+//! ours is made). It never shows a window, stays out of the way of whatever else the PC is doing unless it
+//! is only a short look at a file, and ends when it is told to, or when the app does.
 //!
 //! What it is asked is always written here, in our own code. A family's file names go in only as
 //! [`file`] writes them, so that none can be taken for an instruction.
 
 mod job;
+mod loud;
 mod movie;
 mod record;
 mod run;
@@ -15,16 +16,23 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use loud::{AS_AAC, Loud, Sounding, copied, in_both_ears};
 use movie::Combs;
 pub use movie::{Lines, Movie};
 pub use record::{Picture, Rate, Record, Sound};
+use run::Turn;
 pub use run::{Failed, Pressing};
 
 /// The helper, in the folder it was put in.
 #[derive(Clone, Debug)]
 pub struct Ffmpeg {
     folder: PathBuf,
+    /// Whose turn it is while it makes copies.
+    turn: Turn,
 }
+
+/// A copy of no more than so many seconds is soon made.
+const SOON_MADE: f64 = 30.0;
 
 /// Longer than any still or record takes, even from a slow stick.
 const SHORT_WORK: Duration = Duration::from_secs(60);
@@ -42,20 +50,83 @@ impl Ffmpeg {
         let there = |name| folder.join(name).is_file();
         (there("ffmpeg.exe") && there("ffprobe.exe")).then(|| Self {
             folder: folder.to_owned(),
+            turn: Turn::After,
         })
     }
 
-    /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second.
+    /// The same helper for somebody who has just pressed a button and waits for a copy of so many seconds. A
+    /// short one doesn't let everything else on the PC go first: on a busy one it might get no turn for minutes.
+    pub fn waited_for(&self, seconds: f64) -> Self {
+        let turn = if seconds <= SOON_MADE {
+            Turn::Now
+        } else {
+            Turn::After
+        };
+        Self {
+            folder: self.folder.clone(),
+            turn,
+        }
+    }
+
+    /// Runs FFmpeg and gives what it wrote to `pipe:1`. `stopped` is asked many times a second. Everything
+    /// else on the PC goes first, unless it is [`waited_for`](Self::waited_for).
     pub fn run(
         &self,
         how: impl IntoIterator<Item = OsString>,
         patience: Duration,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Vec<u8>, Failed> {
-        // Never a question, never a file written over, and only what went wrong is said.
-        let first = ["-nostdin", "-hide_banner", "-v", "error", "-n"];
-        let all = first.into_iter().map(OsString::from).chain(how);
-        run::run(&self.folder.join("ffmpeg.exe"), all, patience, stopped)
+        run::run(
+            &self.folder.join("ffmpeg.exe"),
+            quietly(how),
+            self.turn,
+            patience,
+            stopped,
+        )
+    }
+
+    /// The same for a short look at a file that somebody is waiting for: it doesn't let the others go first.
+    pub fn run_now(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Vec<u8>, Failed> {
+        let program = self.folder.join("ffmpeg.exe");
+        run::run(&program, quietly(how), Turn::Now, patience, stopped)
+    }
+
+    /// The same for something it writes a great deal of: it is taken bit by bit as it comes, and none is kept.
+    pub fn run_and_take(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+        take: &mut (dyn FnMut(&[u8]) + Send),
+    ) -> Result<(), Failed> {
+        let program = self.folder.join("ffmpeg.exe");
+        run::run_and_take(&program, quietly(how), Turn::After, patience, stopped, take)
+    }
+
+    /// The same for something it says a great deal about: each line is heard as it comes, and none is kept.
+    pub fn run_and_hear(
+        &self,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        stopped: &dyn Fn() -> bool,
+        hear: &mut (dyn FnMut(&str) + Send),
+    ) -> Result<(), Failed> {
+        let mut half = Vec::new();
+        self.run_and_take(how, patience, stopped, &mut |bit| {
+            half.extend_from_slice(bit);
+            let Some(end) = half.iter().rposition(|&b| b == b'\n') else {
+                return;
+            };
+            String::from_utf8_lossy(&half[..end])
+                .lines()
+                .for_each(&mut *hear);
+            half.drain(..=end);
+        })
     }
 
     /// Starts FFmpeg on something it is to be fed through `pipe:0`.
@@ -69,7 +140,8 @@ impl Ffmpeg {
     pub fn record(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<Record, Failed> {
         let how = words("-hide_banner -v error -of json -show_format -show_streams");
         let how = how.chain([file(movie)]);
-        let said = run::run(&self.folder.join("ffprobe.exe"), how, SHORT_WORK, stopped)?;
+        let program = self.folder.join("ffprobe.exe");
+        let said = run::run(&program, how, Turn::Now, SHORT_WORK, stopped)?;
         record::read(&said).ok_or_else(|| Failed::Refused("no record of it".to_owned()))
     }
 
@@ -108,22 +180,46 @@ impl Ffmpeg {
         picture: &Picture,
         stopped: &dyn Fn() -> bool,
     ) -> Result<Option<f64>, Failed> {
+        let reaches = self.reaches(movie, record, picture.track, stopped)?;
+        Ok(reaches.map(|long| long + 1.0 / picture.own_rate().per_second()))
+    }
+
+    /// Whether it is really a song: a picture, or a moment of them, and then only sound.
+    pub fn is_a_song(&self, movie: &Path, stopped: &dyn Fn() -> bool) -> Result<bool, Failed> {
+        const A_MOMENT: f64 = 1.0;
+        let record = self.record(movie, stopped)?;
+        let (Some(picture), Some(sound)) = (&record.picture, &record.sound) else {
+            return Ok(false);
+        };
+        let long = |track| self.reaches(movie, &record, track, stopped);
+        let shown = long(picture.track)?.unwrap_or(0.0);
+        let heard = long(sound.track)?.unwrap_or(0.0);
+        Ok(shown <= A_MOMENT && heard > shown + A_MOMENT)
+    }
+
+    /// From the beginning of a track's first bit to that of its last. None when there aren't two.
+    fn reaches(
+        &self,
+        movie: &Path,
+        record: &Record,
+        track: u32,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<f64>, Failed> {
         let mut how: Vec<OsString> = words(&format!(
-            "-v error -select_streams {} -show_entries packet=pts_time,dts_time -of csv=p=0",
-            picture.track
+            "-v error -select_streams {track} -show_entries packet=pts_time,dts_time -of csv=p=0"
         ))
         .collect();
         how.push(file(movie));
         let program = self.folder.join("ffprobe.exe");
-        let said = run::run(&program, how, long_work(record), stopped)?;
+        let said = run::run(&program, how, Turn::After, long_work(record), stopped)?;
         let said = String::from_utf8_lossy(&said);
-        // Where only one of a picture's two times is known, it is that one.
+        // Where only one of its two times is known, it is that one.
         let time = |line: &str| line.split(',').find_map(|t| t.trim().parse::<f64>().ok());
         let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
         for at in said.lines().filter_map(time) {
             (first, last) = (first.min(at), last.max(at));
         }
-        Ok((last > first).then(|| last - first + 1.0 / picture.own_rate().per_second()))
+        Ok((last > first).then_some(last - first))
     }
 
     /// How long a movie is, by counting its pictures. It has to be read to its end for that.
@@ -159,7 +255,8 @@ impl Ffmpeg {
         ))
         .collect();
         how.push(file(movie));
-        let said = run::run(&self.folder.join("ffprobe.exe"), how, patience, stopped)?;
+        let program = self.folder.join("ffprobe.exe");
+        let said = run::run(&program, how, Turn::After, patience, stopped)?;
         let said = String::from_utf8_lossy(&said);
         let counted = said.lines().find_map(|l| l.trim().parse().ok());
         Ok(counted.filter(|&n| n > 0))
@@ -184,7 +281,7 @@ impl Ffmpeg {
                 "-map 0:{} -vf extractplanes=y,idet,metadata=mode=print:file=- -f null -",
                 picture.track
             )));
-            match self.run(how, SHORT_WORK, stopped) {
+            match self.run_now(how, SHORT_WORK, stopped) {
                 Ok(said) => all.add(&String::from_utf8_lossy(&said)),
                 // It may not open just there; the other places tell.
                 Err(Failed::Refused(_)) => {}
@@ -209,7 +306,7 @@ impl Ffmpeg {
             vec![OsString::from(movie.put_right(false))],
             words("-pix_fmt bgr24 -c:v bmp -f image2pipe pipe:1").collect(),
         ];
-        let bmp = self.run(how.concat(), SHORT_WORK, stopped)?;
+        let bmp = self.run_now(how.concat(), SHORT_WORK, stopped)?;
         if bmp.is_empty() {
             return Err(Failed::Refused("no picture there".to_owned()));
         }
@@ -223,6 +320,7 @@ impl Ffmpeg {
         &self,
         movie: &Movie,
         part: Option<&Range<f64>>,
+        sounding: Sounding,
         to: &Path,
         stopped: &dyn Fn() -> bool,
     ) -> Result<(), Failed> {
@@ -239,13 +337,12 @@ impl Ffmpeg {
         }
         how.extend(["-i".into(), file(&movie.path)]);
         how.extend(words(&format!("-map 0:{}", picture.track)));
-        if let Some(sound) = &movie.record.sound {
-            how.extend(words(&format!("-map 0:{}", sound.track)));
-            // Silence where the sound has a hole, so that what comes after it stays in step. And the
-            // older way of finding what can be left out: 9.1's new one never ends on some sounds.
+        let sound = movie.record.sound.as_ref();
+        if let Some(sound) = sound.filter(|_| sounding != Sounding::Silent) {
             how.extend(words(&format!(
-                "-af {cut_sound}aresample=async=1:min_hard_comp=0.04:first_pts=0 \
-                 -c:a aac -aac_coder twoloop -b:a 160k -ac 2 -ar 48000",
+                "-map 0:{} -af {cut_sound}{} {AS_AAC} -b:a 160k",
+                sound.track,
+                copied(sound.channels, sounding)
             )));
         }
         how.extend(["-vf".into(), (cut + &movie.put_right(true)).into()]);
@@ -266,13 +363,20 @@ impl Ffmpeg {
         ));
         how.push(file(to));
         // Straight to the part, it takes seconds, however long the movie is.
-        let patience = if part.is_some() && !movie.restarts {
-            SHORT_WORK * 5
+        let (turn, patience) = if part.is_some() && !movie.restarts {
+            (self.turn, SHORT_WORK * 5)
         } else {
-            long_work(&movie.record)
+            (Turn::After, long_work(&movie.record))
         };
-        self.run(how, patience, stopped).map(drop)
+        let program = self.folder.join("ffmpeg.exe");
+        run::run(&program, quietly(how), turn, patience, stopped).map(drop)
     }
+}
+
+/// Never a question, never a file written over, and only what went wrong is said.
+fn quietly(how: impl IntoIterator<Item = OsString>) -> impl Iterator<Item = OsString> {
+    let first = ["-nostdin", "-hide_banner", "-v", "error", "-n"];
+    first.into_iter().map(OsString::from).chain(how)
 }
 
 /// Our own words to it, split at the spaces.

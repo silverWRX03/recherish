@@ -1,5 +1,5 @@
 //! What FFmpeg is asked for the TV video: the exact pictures of a home movie, a piece of the video, and all of
-//! it with its sound, told once or round and round for about an hour. `filming.rs` says when.
+//! it with its sound (`mixing.rs`), told once or round and round for about an hour. `filming.rs` says when.
 
 use std::ffi::OsString;
 use std::ops::Range;
@@ -9,32 +9,27 @@ use recherish_ffmpeg::{file, words};
 use serde::Deserialize;
 
 use crate::film_room::LARGEST;
+use crate::mixing::PLAIN;
 
 /// What a TV shows (V1).
 pub const SIZE: (i32, i32) = (1920, 1080);
 pub const EACH_SECOND: u32 = 30;
 /// So many pictures before the first one wanted, FFmpeg begins to look.
 const EARLY: u32 = 6;
-/// Of the sound, 48,000 a second.
-const SAMPLES: u32 = 48_000 / EACH_SECOND;
 /// So many pictures at most when it goes round and round.
 const HOUR: u32 = 60 * 60 * EACH_SECOND;
 /// What a test wants instead.
 const HOUR_ASKED: &str = "RECHERISH_TEST_HOUR";
 
-/// One home movie's part in the story. Times are in seconds.
+/// The pictures of one home movie's part in the story. Its sound is in the one list, with everything else heard.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct OnFilm {
     /// What the movie is called beside the page, and its exact pictures.
     pub movie: String,
     pub file: String,
-    /// Where in the movie its first picture lies, and how many there are.
+    /// Where in the movie the first of them lies, in seconds, and how many there are.
     pub at: f64,
     pub pictures: u32,
-    /// Its sound: from where in the movie, when in the story, and for how long.
-    pub from: f64,
-    pub start: f64,
-    pub lasts: f64,
 }
 
 pub fn length(pictures: &Range<u32>) -> u32 {
@@ -42,7 +37,7 @@ pub fn length(pictures: &Range<u32>) -> u32 {
 }
 
 /// How often a round goes into an hour and into one file: whole ones only, and one at least. `round` pictures
-/// are in it, the last `rest` of them its rest, which the last round goes without. It takes `bytes`.
+/// are in it, and the last round goes without `rest` of them. It takes `bytes`.
 pub fn rounds(round: u32, rest: u32, bytes: u64) -> u32 {
     let test = std::env::var(HOUR_ASKED).ok();
     let test = test.filter(|_| crate::window::testing());
@@ -96,18 +91,12 @@ pub fn piece(begins: u32, to: &Path) -> Vec<OsString> {
     how
 }
 
-/// The video from its pieces, just as they are, with the sound of the home movies. `all` says which pictures
-/// those are.
-pub fn joined(
-    all: &Range<u32>,
-    sounds: &[(&OnFilm, PathBuf)],
-    pieces: &[PathBuf],
-    to: &Path,
-) -> Vec<OsString> {
+/// The video from its pieces, just as they are, with everything that is `heard` in it.
+pub fn joined(pieces: &[PathBuf], heard: &Path, to: &Path) -> Vec<OsString> {
     let mut how = vec!["-i".into(), one_after_another(pieces)];
-    let mix = mixed(&mut how, 1, all, sounds);
-    how.extend(["-filter_complex".into(), (mix + "[a]").into()]);
-    how.extend(words("-map 0:v -map [a]"));
+    how.extend(words(&format!("{PLAIN} -i")));
+    how.push(file(heard));
+    how.extend(words("-map 0:v -map 1:a"));
     how.extend(as_a_tv_likes_it());
     how.push(file(to));
     how
@@ -122,19 +111,7 @@ pub fn round_shown(pieces: &[PathBuf], to: &Path) -> Vec<OsString> {
     how
 }
 
-/// The sound of one round, as plain numbers, and not one too many or too few: each round begins exactly with
-/// its first picture, the last one too.
-pub fn round_heard(all: &Range<u32>, sounds: &[(&OnFilm, PathBuf)], to: &Path) -> Vec<OsString> {
-    let mut how = Vec::new();
-    let mix = mixed(&mut how, 0, all, sounds);
-    let mix = format!("{mix},apad,atrim=end_sample={}[a]", length(all) * SAMPLES);
-    how.extend(["-filter_complex".into(), mix.into()]);
-    how.extend(words("-map [a] -ar 48000 -ac 2 -f s16le"));
-    how.push(file(to));
-    how
-}
-
-/// So many rounds in one file, but for the rest after the last one.
+/// So many rounds in one file, but for `rest` pictures after the last one.
 pub fn over_and_over(
     shown: &Path,
     heard: &Path,
@@ -147,9 +124,7 @@ pub fn over_and_over(
     let again = rounds - 1;
     let mut how: Vec<OsString> = words(&format!("-stream_loop {again} -i")).collect();
     how.push(file(shown));
-    how.extend(words(&format!(
-        "-stream_loop {again} -f s16le -ar 48000 -ac 2 -i"
-    )));
+    how.extend(words(&format!("-stream_loop {again} {PLAIN} -i")));
     how.push(file(heard));
     how.extend(words(&format!(
         "-map 0:v -map 1:a -frames:v {pictures} -t {:.6}",
@@ -171,46 +146,12 @@ fn one_after_another(pieces: &[PathBuf]) -> OsString {
     all
 }
 
-/// Silence as long as the pictures, and in it the sound of each home movie where it plays, dying away as it
-/// does in Watch (`loudnessAt`). What FFmpeg has to open for that goes into `how`, which opens `before`
-/// others first.
-fn mixed(
-    how: &mut Vec<OsString>,
-    before: usize,
-    all: &Range<u32>,
-    sounds: &[(&OnFilm, PathBuf)],
-) -> String {
-    let lasts = f64::from(all.end) / f64::from(EACH_SECOND);
-    let begins = f64::from(all.start) / f64::from(EACH_SECOND);
-    how.extend(words(&format!(
-        "-f lavfi -t {lasts:.6} -i anullsrc=r=48000:cl=stereo"
-    )));
-    let mut mix = String::new();
-    let mut heard = format!("[{before}:a]");
-    for (n, (movie, from)) in sounds.iter().enumerate() {
-        how.extend(["-i".into(), file(from)]);
-        let fade = movie.lasts.min(0.25);
-        mix += &format!(
-            "[{}:a]aresample=48000,atrim={:.6}:{:.6},asetpts=PTS-STARTPTS,\
-             afade=t=out:st={:.6}:d={fade:.6}:curve=tri,adelay={:.3}:all=1[s{n}];",
-            before + 1 + n,
-            movie.from,
-            movie.from + movie.lasts,
-            movie.lasts - fade,
-            movie.start * 1000.0,
-        );
-        heard += &format!("[s{n}]");
-    }
-    mix + &format!(
-        "{heard}amix=inputs={}:normalize=0:duration=first,\
-         atrim=start={begins:.6},asetpts=PTS-STARTPTS",
-        sounds.len() + 1
-    )
-}
-
+/// What is too loud to be kept, where a song and a voice come together, is held down for just that moment. All
+/// else stays exactly as it is.
 fn as_a_tv_likes_it() -> impl Iterator<Item = OsString> {
     words(
-        "-c:v copy -c:a aac -aac_coder twoloop -b:a 192k -ar 48000 -ac 2 \
+        "-c:v copy -af alimiter=limit=0.95:attack=5:release=50:level=0:latency=1 \
+         -c:a aac -aac_coder twoloop -b:a 192k -ar 48000 -ac 2 \
          -map_metadata -1 -movflags +faststart -f mp4",
     )
 }
@@ -222,6 +163,7 @@ mod tests {
     use recherish_ffmpeg::Ffmpeg;
 
     use super::*;
+    use crate::mixing::{Mix, Sound};
 
     const PATIENCE: Duration = Duration::from_secs(60);
     const BYTES: usize = 1920 * 1080 * 4;
@@ -294,12 +236,18 @@ mod tests {
         let how = words("-f lavfi -i sine=frequency=1000:duration=1:r=48000 -ac 1 -f wav");
         let how = how.chain([file(&beep)]);
         ffmpeg.run(how, PATIENCE, &never).unwrap();
-        let movie = OnFilm {
+        // Dying away in the second half, as a movie's does.
+        let sound = Sound {
             start: 3.0,
             lasts: 0.5,
-            ..OnFilm::default()
+            loud: vec![(3.25, 1.0), (3.5, 0.0)],
+            ..Sound::default()
         };
-        let sounds = [(&movie, beep)];
+        let heard = temp.path().join("heard.pcm");
+        let mut mix = Mix::new(&heard, first..pictures).unwrap();
+        let track = temp.path().join("loud.pcm");
+        mix.add(&ffmpeg, &sound, &beep, &track, &never).unwrap();
+        drop(mix);
 
         // One ends in the middle of what FFmpeg looks ahead, and the last is as short as they get.
         let mut pieces = Vec::new();
@@ -316,20 +264,16 @@ mod tests {
 
         // The beep is at 3 seconds of the story, and the video begins at 2.
         let once = temp.path().join("Emma.mp4");
-        let how = joined(&(first..pictures), &sounds, &pieces, &once);
+        let how = joined(&pieces, &heard, &once);
         ffmpeg.run(how, PATIENCE, &never).unwrap();
         let shown: Vec<u32> = (0..70).collect();
         let beep = 48_000..72_000;
         holds(&ffmpeg, &once, &shown, std::slice::from_ref(&beep));
 
         // Three times over, the last piece being the rest: 70 pictures and 70 and 60.
-        let (round, heard) = (temp.path().join("round.mp4"), temp.path().join("round.pcm"));
+        let round = temp.path().join("round.mp4");
         let how = round_shown(&pieces, &round);
         ffmpeg.run(how, PATIENCE, &never).unwrap();
-        let how = round_heard(&(first..pictures), &sounds, &heard);
-        ffmpeg.run(how, PATIENCE, &never).unwrap();
-        let samples = std::fs::metadata(&heard).unwrap().len() / 4;
-        assert_eq!(samples, 70 * 1600);
         let hour = temp.path().join("Emma (about an hour).mp4");
         let how = over_and_over(&round, &heard, 70, 10, 3, &hour);
         ffmpeg.run(how, PATIENCE, &never).unwrap();

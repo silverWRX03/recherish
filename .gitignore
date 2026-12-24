@@ -6,6 +6,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+test-results-app/
 
 # Rust / Tauri
 target/
@@ -17,6 +18,9 @@ ffmpeg/built/*
 # Real media must never be committed
 fixtures/media/
 *.recherish/
+
+# Short sounds for somebody to listen to (scripts/songs)
+songs-to-hear/
 
 # Env & secrets
 .env

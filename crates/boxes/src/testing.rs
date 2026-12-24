@@ -1,8 +1,11 @@
 //! What the tests share: the sample boxes made from the TypeScript side, and a library in a
 //! temporary folder.
 
-use std::fs;
+use std::fs::{self, File};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -58,6 +61,18 @@ pub fn a_box_with(id: &str, names: &[&str], note: &str) -> String {
     sample["meta"]["subjects"] = names.into();
     sample["nodes"][0]["back"]["note"] = note.into();
     sample.to_string()
+}
+
+/// Holds a file as a virus checker does, for so many thousandths of a second: others may read it, and write to it if
+/// `writing`, but nobody can rename it or take it away.
+pub fn hold(file: &Path, writing: bool, thousandths: u64) -> JoinHandle<()> {
+    let share = if writing { 3 } else { 1 };
+    let held = File::options().read(true).share_mode(share).open(file);
+    let held = held.unwrap();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(thousandths));
+        drop(held);
+    })
 }
 
 pub fn id(text: &str) -> BoxId {

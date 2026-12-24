@@ -1,18 +1,19 @@
 /** A look that cuts from photo to photo on its beat, from its two files to the timeline. */
-import { seekTo } from '@recherish/engine';
+import { fitSongs, type SongSheet, seekTo, stretchesOf } from '@recherish/engine';
 import { layoutKeepsake, loadFavorite, loadTheme } from '@recherish/themes';
 import { expect, it } from 'vitest';
+import { faultsInMusic, madeUpSet } from '../../engine/test/songSheets.ts';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { MADE_UP } from '../../themes/test/madeUpLooks.ts';
 import { play } from '../src/keepsake.ts';
 
-const laid = (which: keyof typeof MADE_UP) => {
+const laid = (which: keyof typeof MADE_UP, songs?: SongSheet[]) => {
   const theme = loadTheme(MADE_UP[which].theme);
   const fav = loadFavorite(MADE_UP[which].line);
   if (!theme.ok || !fav.ok) throw new Error('cannot be used');
-  return play(
-    layoutKeepsake(lineBox(['Emma'], 60), theme.theme, { favoriteFor: () => fav.favorite }),
-  );
+  const box = lineBox(['Emma'], 60);
+  const keepsake = layoutKeepsake(box, theme.theme, { favoriteFor: () => fav.favorite });
+  return play(songs ? { ...keepsake, songs } : keepsake);
 };
 
 it('cuts between the photos of a part, on the beat, and flies everywhere else', () => {
@@ -52,4 +53,26 @@ it('pulls back in one go while the line runs out', () => {
     }
     expect(last).toBeLessThan((pose?.zoom ?? 0) * 1.2);
   }
+});
+
+it('is told to songs that go by the times the beat has made, to the last note', () => {
+  const songs = madeUpSet(7);
+  const { keepsake, timeline } = laid('loud', songs);
+  // The same story, not on the beat: its songs belong elsewhere.
+  const { beat, ...motion } = keepsake.theme.motion;
+  const off = play({ ...keepsake, theme: { ...keepsake.theme, motion } }).timeline;
+  expect(beat).toBe(1);
+  expect(Math.abs(timeline.duration - off.duration)).toBeGreaterThan(1);
+
+  const placed = timeline.sounds.filter((h) => h.kind === 'song');
+  const fitted = fitSongs(stretchesOf(keepsake.project, timeline), songs, timeline.duration);
+  expect(placed.length).toBeGreaterThan(0);
+  expect(placed.map(({ source, start, end, from }) => [source, start, end, from])).toEqual(
+    fitted.map((p) => [p.song, p.start, p.end, p.from]),
+  );
+  expect(faultsInMusic(fitted, songs, timeline.duration)).toEqual([]);
+  const last = placed.at(-1);
+  const sheet = songs.find((s) => s.id === last?.source);
+  if (!last || !sheet) throw new Error('no song');
+  expect(last.start + sheet.lastNote - last.from).toBeCloseTo(timeline.duration, 3);
 });

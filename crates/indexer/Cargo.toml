@@ -13,6 +13,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "gif
 jiff = "1.1"
 moxcms = "0.8"
 rayon = "1.12"
+recherish-boxes = { path = "../boxes" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"

@@ -54,12 +54,12 @@ impl Disk {
 
     fn write_flushed(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         // What a crash left behind goes first, so the file is always ours and never a link.
-        match fs::remove_file(path) {
+        match patiently(|| fs::remove_file(path)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
             _ => {}
         }
         self.step("before the new file")?;
-        let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+        let mut file = patiently(|| OpenOptions::new().write(true).create_new(true).open(path))?;
         self.step("new file made")?;
         let (first, rest) = bytes.split_at(bytes.len() / 2);
         file.write_all(first)?;
@@ -155,6 +155,8 @@ pub fn patiently<T>(attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     patiently_for(Duration::from_millis(630), &|| false, attempt)
 }
 
+/// How long to be patient with one file of many, that nobody sits and waits for.
+pub const A_WHILE: Duration = Duration::from_secs(10);
 /// How long to be patient with something that took minutes to make.
 pub const A_MINUTE: Duration = Duration::from_secs(60);
 
@@ -182,7 +184,15 @@ pub fn patiently_for<T>(
     }
 }
 
-fn is_held(e: &io::Error) -> bool {
+/// Makes sure that a file another program wrote, or Windows copied, has truly reached the disk. It has to be opened
+/// to be written to for that, which can't be done while a virus checker reads it.
+pub fn safely_there(path: &Path, stopped: &dyn Fn() -> bool) -> io::Result<()> {
+    let open = || File::options().write(true).open(path);
+    patiently_for(A_MINUTE, stopped, open)?.sync_all()
+}
+
+/// Whether another program has it just now. Windows says the same of a place nobody may write to.
+pub fn is_held(e: &io::Error) -> bool {
     let held = [
         ERROR_ACCESS_DENIED,
         ERROR_SHARING_VIOLATION,
@@ -233,6 +243,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+    use crate::testing::hold;
 
     fn held<T>() -> io::Result<T> {
         Err(io::Error::from_raw_os_error(32))
@@ -261,6 +272,34 @@ mod tests {
             Err::<(), _>(io::ErrorKind::NotFound.into())
         });
         assert_eq!((gone.is_err(), tried.get()), (true, 1));
+    }
+
+    #[test]
+    fn a_save_waits_for_what_the_last_one_left_behind() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("project.json");
+        let left = beside(&path, NEW);
+        fs::write(&left, "half").unwrap();
+        let reads = hold(&left, true, 200);
+        Disk::default().write_whole(&path, b"her box").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"her box");
+        assert!(!left.exists());
+        reads.join().unwrap();
+    }
+
+    #[test]
+    fn a_file_somebody_reads_is_made_safe_when_they_are_done() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("a movie.mp4");
+        fs::write(&path, "her story").unwrap();
+        // Longer than a moment.
+        let reads = hold(&path, false, 1500);
+        assert!(File::options().write(true).open(&path).is_err());
+        safely_there(&path, &|| false).unwrap();
+        reads.join().unwrap();
+        let reads = hold(&path, false, 200);
+        assert!(safely_there(&path, &|| true).is_err());
+        reads.join().unwrap();
     }
 
     #[test]

@@ -187,6 +187,21 @@ in there. In the app a movie that plays as it is has no copy: one that is too qu
 working copies (`-ac 2`) and in the TV video (`amix`). `pan=stereo|c0=c0|c1=c0` keeps it as it was. How loud browsers
 play the original was not measured.
 
+## 5. When a picture comes late
+
+Added the same evening, with the player as it is built. A saved folder (a minute with two songs and a message) was
+played while the PC was busy to the full, and its page was held up on purpose: three times for 0.9 s, once for 0.4 s.
+
+- **A page draws first and tells the sounds of it afterwards.** When that took over half a second, the player thought
+  that somebody had leapt, or that the song was out of place. It was neither: the song had played on, 0.04 to 0.07 s
+  from where it belonged. But it was turned down and put right, the message fell silent for a moment, and at the end the
+  song stopped in its last note.
+- **So each moment is told together with when it was true,** and the sounds reckon from that. Held up in the same
+  places, nothing fell silent in Edge any more, and the last note rang on for 1.9 s.
+- **Firefox tells an old place.** After it was held up it says for one or two more pictures where a sound was before
+  that, so a song seems to be behind by all that time. Its place counts only in a picture that comes in time, and only
+  once it has moved. After a second of doubt it counts anyway, as a song can really stand still.
+
 ## What this means for Phase 3
 
 1. **One `<audio>` element for each song and voice**, files beside the page, `volume` with every picture, in the app

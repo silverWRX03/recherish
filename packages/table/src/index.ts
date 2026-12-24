@@ -1,6 +1,8 @@
 export { grainTexture } from './grain.ts';
+export { Message, type MessageProps, type MessageTrouble } from './Message.tsx';
 export {
   type Arrival,
+  type BackChange,
   type MovieFile,
   type OnMovieElement,
   Print,
@@ -10,6 +12,7 @@ export {
   SAVE_NOW,
 } from './Print.tsx';
 export type { Slip } from './Slip.tsx';
+export { Strip, type StripProps } from './Strip.tsx';
 export {
   type Light,
   type Surface,

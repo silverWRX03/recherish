@@ -5,7 +5,7 @@ import {
   type Placement,
   type Size,
 } from '@recherish/engine';
-import { type Back, LONGEST_NAME, localDay, type Node } from '@recherish/schema';
+import { LONGEST_NAME, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -38,6 +38,12 @@ export interface PrintMovie {
   follow?: MovieState;
   /** On the table: the part that plays over and over while the print is picked up. */
   loop?: MoviePart;
+  /** On the table, while its scene is chosen: the moment under the hand, over the print's own still. */
+  still?: string | undefined;
+  /** And the scene, played once whenever `turn` is another. Until it plays, the still is seen. */
+  once?: { part: MoviePart; turn: number } | undefined;
+  /** On the table: nobody is to hear it ("Sound off"). In Watch the player sees to that. */
+  silent?: boolean;
   /** Hands out the movie's element while it is shown, so Watch can wait for it. */
   onElement?: OnMovieElement | undefined;
   /** The window couldn't play the file after all. */
@@ -58,6 +64,9 @@ export interface PrintFoot {
   /** The age or the year; empty when nobody knows. */
   when: string;
 }
+
+/** What someone changed on a back; the rest of it stays as it is in the box by then. */
+export type BackChange = { note?: string | undefined; inStory?: boolean };
 
 export interface PrintProps {
   node: Node;
@@ -89,7 +98,11 @@ export interface PrintProps {
   foot?: PrintFoot | undefined;
   /** A part's card, with its name being written. */
   naming?: boolean;
-  onBackChange?: (nodeId: string, back: Back) => void;
+  onBackChange?: (nodeId: string, change: BackChange) => void;
+  /** Under the words, while the back is written on: leaving a message, and hearing it (`Message`). */
+  message?: React.ReactNode;
+  /** More classes for the back, for a look with a paper of its own. */
+  backClass?: string | undefined;
   /** What was written about when it was. */
   when?: string | undefined;
   /** When it was, as far as anyone knows: seen faintly on the line until something is written there. */
@@ -166,6 +179,8 @@ function PrintImpl(props: PrintProps) {
   return (
     <div className={cls} style={style} data-node-id={node.id}>
       <div className="print-lift" ref={lifted}>
+        {/* A strip tucked behind it, as a page is marked: a year later it is seen which photos speak. */}
+        {node.back?.voiceAssetId && editable ? <span className="print-voice">Voice</span> : null}
         <div
           className="print-card"
           style={
@@ -204,16 +219,16 @@ function PrintImpl(props: PrintProps) {
               </div>
             ) : null}
           </div>
-          {/* A home movie stays face up: it has its own sound to tell. */}
-          {node.kind === 'photo' && (
+          {node.kind !== 'note' && (
             <div
-              className="print-face print-back"
+              className={`print-face print-back${props.backClass ? ` ${props.backClass}` : ''}`}
               aria-hidden={flip < 0.5}
               style={flip < 0.5 ? HIDDEN_BACK : undefined}
             >
               <BackFace
                 node={node}
                 paper={p.base}
+                scale={p.scale}
                 editable={editable && flip > 0.5}
                 when={props.when}
                 known={props.known}
@@ -221,6 +236,7 @@ function PrintImpl(props: PrintProps) {
                 onDated={props.onDated}
                 onChange={props.onBackChange}
                 onTurn={props.onTurn}
+                message={props.message}
               />
             </div>
           )}
@@ -318,7 +334,7 @@ function Movie({
   style: React.CSSProperties;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const { follow, loop, onElement, onFail } = movie;
+  const { follow, loop, once, still, silent, onElement, onFail } = movie;
   const src = movie.file?.src;
   const start = movie.file?.startSec ?? 0;
 
@@ -353,9 +369,18 @@ function Movie({
     return () => v.removeEventListener('seeked', there);
   }, [src, start]);
 
-  // The table: play the part, and start it again at its end.
-  const from = loop && Math.max(0, loop.startSec - start);
-  const to = loop && loop.endSec - start;
+  useEffect(() => {
+    if (ref.current && silent !== undefined) ref.current.muted = silent;
+  }, [silent]);
+
+  // The table: play the part, and start it again at its end, or rest there.
+  const part = loop ?? once?.part;
+  const from = part && Math.max(0, part.startSec - start);
+  const to = part && part.endSec - start;
+  const turn = once?.turn;
+  /** The turn that is seen to play. */
+  const [begun, setBegun] = useState<number>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another turn plays the same part again.
   useEffect(() => {
     const v = ref.current;
     if (!v || !src || from === undefined || to === undefined) return;
@@ -364,7 +389,9 @@ function Movie({
       if (v.paused) playWithSound(v);
     };
     const onTime = () => {
-      if (v.currentTime >= to - 0.04 || v.ended) again();
+      if (v.currentTime < to - 0.04 && !v.ended) return;
+      if (loop) again();
+      else v.pause();
     };
     if (v.readyState >= 1) again();
     else v.addEventListener('loadedmetadata', again, { once: true });
@@ -376,14 +403,15 @@ function Movie({
       v.removeEventListener('ended', onTime);
       v.pause();
     };
-  }, [src, from, to]);
+  }, [src, from, to, turn, loop === undefined]);
 
-  return (
+  const waits = still !== undefined && (turn === undefined || begun !== turn);
+  const video = (
     // biome-ignore lint/a11y/useMediaCaption: home movies come with no captions to offer; what a family wants said is written on the backs.
     <video
       ref={ref}
       className="print-movie"
-      style={style}
+      style={waits ? { ...style, opacity: 0 } : style}
       src={src}
       preload="auto"
       playsInline
@@ -391,10 +419,17 @@ function Movie({
       disableRemotePlayback
       data-movie={nodeId}
       data-start={start}
+      onPlaying={() => setBegun(turn)}
       onError={() => onFail?.(assetId)}
       // Some kinds would play as sound alone.
       onLoadedMetadata={(e) => e.currentTarget.videoWidth || onFail?.(assetId)}
     />
+  );
+  return (
+    <>
+      {still ? <img src={still} alt="" draggable={false} decoding="sync" style={style} /> : null}
+      {video}
+    </>
   );
 }
 
@@ -580,6 +615,7 @@ function WhenLine({
 function BackFace({
   node,
   paper,
+  scale,
   editable,
   when,
   known,
@@ -587,19 +623,22 @@ function BackFace({
   onDated,
   onChange,
   onTurn,
+  message,
 }: {
   node: Exclude<Node, { kind: 'note' }>;
   paper: Size;
+  /** How large the print lies on the table: every photo has its own. */
+  scale: number;
   editable: boolean;
   when: string | undefined;
   known: string | undefined;
   onWhen: PrintProps['onWhen'];
   onDated: PrintProps['onDated'];
-  onChange: ((nodeId: string, back: Back) => void) | undefined;
+  onChange: PrintProps['onBackChange'];
   onTurn: ((nodeId: string) => void) | undefined;
+  message: React.ReactNode;
 }) {
   const back = node.back;
-  const inStory = back?.inStory ?? true;
   const [draft, setDraft] = useState(back?.note ?? '');
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -615,20 +654,11 @@ function BackFace({
     (date ?? ref.current)?.focus({ preventScroll: true });
   }, [editable, dateFirst]);
 
-  const save = (patch: Partial<Back> = {}, text = draft) => {
-    const note = text.trim() ? text : undefined;
-    const next: Back = {
-      ...(note !== undefined ? { note } : {}),
-      ...(back?.author ? { author: back.author } : {}),
-      ...(back?.voiceAssetId ? { voiceAssetId: back.voiceAssetId } : {}),
-      writtenAt: back?.writtenAt ?? localDay(new Date()),
-      inStory,
-      ...patch,
-    };
-    // One that was only looked at has no back yet, and gets none.
-    const changed =
-      next.note !== back?.note || next.inStory !== inStory || next.author !== back?.author;
-    if (changed) onChange?.(node.id, next);
+  /** Only what is different is handed over: a message may have been laid here since this was drawn. */
+  const save = (change: BackChange = {}) => {
+    const note = draft.trim() ? draft : undefined;
+    const different = note === back?.note ? change : { note, ...change };
+    if (Object.keys(different).length) onChange?.(node.id, different);
   };
 
   // Save a moment after typing stops, and on the way out, so a note is never lost.
@@ -657,6 +687,9 @@ function BackFace({
     };
   }, []);
 
+  useStayOn(all, editable);
+  useSmallerHand(ref, draft, editable, paper.width / paper.height > WIDE ? 14 : 17);
+
   if (!editable) {
     const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
     return (
@@ -673,7 +706,14 @@ function BackFace({
   }
 
   return (
-    <div ref={all} className="back-face back-face--editing">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a box and a legend of its own.
+    <div
+      ref={all}
+      role="group"
+      aria-label={node.kind === 'video' ? 'The back of this movie' : 'The back of this photo'}
+      className={`back-face back-face--editing${shapeOf(paper)}`}
+      style={roomOn(paper, scale)}
+    >
       {onWhen ? (
         <WhenLine
           was={when ?? ''}
@@ -704,21 +744,129 @@ function BackFace({
           }
         }}
       />
-      {/* Only words can be shown: with none, there is nothing to choose. */}
-      {draft.trim() || back?.voiceAssetId ? (
-        <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
-          <label className="back-choice" title="Turn this photo over during Watch">
+      <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
+        {message}
+        {/* Only words or a voice can be told: with neither, there is nothing to choose. */}
+        {draft.trim() || back?.voiceAssetId ? (
+          <label className="back-choice" title="Told during Watch, and in what you save">
             <input
               type="checkbox"
-              checked={inStory}
+              checked={back?.inStory ?? true}
               onChange={(e) => save({ inStory: e.target.checked })}
             />
-            Show words
+            In the story
           </label>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
+}
+
+/**
+ * Someone who has a lot to say writes smaller as the paper fills up, so that they see all of it. Past the
+ * smallest that reads well, the words move along instead.
+ */
+function useSmallerHand(
+  ref: React.RefObject<HTMLTextAreaElement | null>,
+  words: string,
+  on: boolean,
+  /** The smallest it gets, in pixels of the screen. */
+  smallest: number,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every letter may be the one that doesn't fit.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !on) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      const css = getComputedStyle(el);
+      let size = Number.parseFloat(css.fontSize);
+      const near = Number(css.getPropertyValue('--zoom')) * Number(css.getPropertyValue('--own'));
+      const least = smallest / (near || 1);
+      while (size > least && el.scrollHeight > el.clientHeight + 1) {
+        size = Math.max(least, size - 0.5);
+        el.style.fontSize = `${size}px`;
+      }
+      fromTheStart();
+    };
+    // With nobody writing, it is there to be read.
+    const fromTheStart = () => {
+      if (document.activeElement !== el) el.scrollTop = 0;
+      moved();
+    };
+    // Lines that don't fit fade out at the edge, and none is cut through the middle.
+    const moved = () => {
+      const below = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+      el.classList.toggle('back-input--above', el.scrollTop > 2);
+      el.classList.toggle('back-input--below', below);
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    el.addEventListener('scroll', moved);
+    el.addEventListener('blur', fromTheStart);
+    return () => {
+      seen.disconnect();
+      el.removeEventListener('scroll', moved);
+      el.removeEventListener('blur', fromTheStart);
+    };
+  }, [ref, words, on, smallest]);
+}
+
+/**
+ * Tab goes around on the back, and through what can be done with the print, for as long as the back is
+ * open. It doesn't wander off to what lies in the dark behind it.
+ */
+function useStayOn(ref: React.RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+      const at = document.activeElement;
+      const parts = [ref.current, ...document.querySelectorAll('.print-tools')];
+      const nowhere = !at || at === document.body;
+      if (!nowhere && !parts.some((part) => part?.contains(at))) return;
+      const all = parts
+        .flatMap((p) => [...(p?.querySelectorAll<HTMLElement>('input, textarea, button') ?? [])])
+        .filter((el) => el.getClientRects().length > 0);
+      const here = all.indexOf(at as HTMLElement);
+      const next = e.shiftKey ? (here > 0 ? here : all.length) - 1 : (here + 1) % all.length;
+      if (!all[next]) return;
+      e.preventDefault();
+      all[next].focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', onTab);
+    return () => window.removeEventListener('keydown', onTab);
+  }, [ref, open]);
+}
+
+/** A paper much wider than it is high has the words on the left and the rest beside them. */
+const WIDE = 2;
+/** One that is higher than wide has smaller margins, and a picture of a phone's screen the smallest. */
+const TALL = 0.8;
+const NARROW = 0.62;
+const shapeOf = ({ width, height }: Size) => {
+  const shape = width / height;
+  if (shape > WIDE) return ' back-face--wide';
+  return shape < NARROW ? ' back-face--narrow' : shape < TALL ? ' back-face--tall' : '';
+};
+
+/**
+ * Buttons are as large on the screen whatever the zoom, but never larger than the paper has room for: this is
+ * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
+ */
+
+/** In the hand a print is a little nearer (`.print-lift`). */
+const LIFTED = 1.035;
+function roomOn({ width, height }: Size, scale: number): React.CSSProperties {
+  const [wide, narrow] = [width / height > WIDE, width / height < NARROW];
+  const across = (width - 28) / (wide ? 108 : narrow ? 120 : 170);
+  const most = Math.min(across, wide ? (height - 20) / 100 : (height - 110) / 104);
+  return {
+    ['--own' as string]: String(scale * LIFTED),
+    ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
+    ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),
+  };
 }
 
 /** What the paper leaves free: the margins of the back (`.back-face`). */

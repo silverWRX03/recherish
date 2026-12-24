@@ -1,5 +1,5 @@
-//! Writes a keepsake folder (V6): the page, and beside it every photo in the story and the part of each
-//! home movie that plays. It opens on any PC, without us. Save & Share asks for it.
+//! Writes a keepsake folder (V6): the page, and beside it every photo in the story, the part of each home movie
+//! that plays, and the messages and songs that are heard. It opens on any PC, without us. Save & Share asks for it.
 //!
 //! The page of the app makes the keepsake's own page, as it knows how the story is laid out. It never
 //! learns or says where the folder goes: Windows' chooser does.
@@ -7,6 +7,7 @@
 // Tauri hands commands what they ask for by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -16,7 +17,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use boxes::{BoxId, Library, patiently, patiently_for, safe_name};
+use boxes::{BoxId, Library, patiently, patiently_for, safe_name, safely_there};
 use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
@@ -28,7 +29,9 @@ use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
 use crate::filming::Going;
-use crate::movies::{Giver, Movies, Shown};
+use crate::movies::{Giver, Movies, Said, Shown};
+use crate::songs::Songs;
+use crate::strip::Strips;
 
 /// The folder for what the page shows. The page itself has the keepsake's name: "For Emma" is what
 /// someone who is handed the folder looks for, and nobody knows what an index is.
@@ -48,11 +51,26 @@ pub enum Beside {
     Still {
         name: String,
         to: String,
+        /// Of the scene somebody chose, which begins here, in thousandths of a second.
+        #[serde(default)]
+        scene: Option<u32>,
     },
     Movie {
         #[serde(flatten)]
         shown: Shown,
         /// What it is called there. Not `to`: that is where its part ends.
+        file: String,
+    },
+    /// A message, or a song of their own. All of it, small, and as every browser plays it.
+    Sound {
+        #[serde(flatten)]
+        said: Said,
+        file: String,
+    },
+    /// One of our songs, just as it is.
+    Song {
+        set: String,
+        song: String,
         file: String,
     },
 }
@@ -146,6 +164,9 @@ pub async fn save_keepsake(
             && let Some(folder) = give_name(&saving, &place, &name, &stopped, NAME_LATER)?
         {
             state.saved(folder);
+            if let Ok(movies @ 1..) = made {
+                let _ = tell.send(Told::AsPhotos { movies });
+            }
             return Ok(true);
         }
         // Only what was just made here. A folder that isn't whole must not look like one that is.
@@ -231,8 +252,9 @@ pub struct Filling<'a> {
 }
 
 impl Filling<'_> {
-    /// Puts everything beside the page, or as much as there was before it was stopped.
-    pub fn fill(&self, beside: &[Beside]) -> Answer<()> {
+    /// Puts everything beside the page, or as much as there was before it was stopped. Gives how many movies
+    /// couldn't be played and went along as photos.
+    pub fn fill(&self, beside: &[Beside]) -> Answer<usize> {
         fs::create_dir(&self.media)?;
         self.say(0);
         // Photos take the most work and don't wait for each other. Half the PC is left to whoever goes on
@@ -264,16 +286,23 @@ impl Filling<'_> {
         if let Some(why) = trouble.into_inner().unwrap_or_else(PoisonError::into_inner) {
             return Err(why);
         }
+        let mut as_photos = HashSet::new();
         for one in others {
             if self.stop.asked() {
                 break;
             }
-            self.put(one, &giving, &helper)?;
+            if self.put(one, &giving, &helper)?
+                && let Beside::Movie { shown, .. } = one
+            {
+                as_photos.insert(&shown.name);
+            }
         }
-        Ok(())
+        Ok(as_photos.len())
     }
 
-    fn put(&self, one: &Beside, giving: &Giving, helper: &dyn Helper) -> Answer<()> {
+    /// True for a movie that can't be played and went along as a photo.
+    fn put(&self, one: &Beside, giving: &Giving, helper: &dyn Helper) -> Answer<bool> {
+        let mut as_photo = false;
         match one {
             Beside::Photo { name, to } => {
                 let to = self.media.join(plain(to)?);
@@ -281,9 +310,18 @@ impl Filling<'_> {
                 self.has_room(photo.len() as u64)?;
                 write(&to, &photo)?;
             }
-            Beside::Still { name, to } => {
+            Beside::Still { name, to, scene } => {
                 let to = self.media.join(plain(to)?);
-                let still = fs::read(self.small_copy(name)?)?;
+                let strips = self.app.state::<Strips>();
+                let stopped = || self.stop.asked();
+                let still = scene
+                    .and_then(|ms| strips.scene_still(self.library, self.id, name, ms, &stopped));
+                let still = match still {
+                    Some(still) => still,
+                    None => self.small_copy(name)?,
+                };
+                // It may have been made only just now.
+                let still = patiently(|| fs::read(&still))?;
                 self.has_room(still.len() as u64)?;
                 write(&to, &still)?;
             }
@@ -301,12 +339,31 @@ impl Filling<'_> {
                     stopped: &|| self.stop.asked(),
                 };
                 let movies = self.app.state::<Movies>();
-                movies.give(self.library, self.id, shown, &to, &giver)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                as_photo = movies.give(self.library, self.id, shown, &to, &giver)?;
+                safely_there(&to, &|| self.stop.asked())?;
+            }
+            Beside::Sound { said, file } => {
+                let to = self.media.join(plain(file)?);
+                // Its copy is smaller, or not much larger.
+                let original = self.library.original(self.id, &said.name)?;
+                self.has_room(fs::metadata(original)?.len())?;
+                let movies = self.app.state::<Movies>();
+                let stopped = || self.stop.asked();
+                movies.give_sound(self.library, self.id, said, &to, &stopped)?;
+                safely_there(&to, &stopped)?;
+            }
+            Beside::Song { set, song, file } => {
+                let to = self.media.join(plain(file)?);
+                let gone = || Why::asked_wrong("no such song");
+                let from = self.app.state::<Songs>().find(set, song);
+                let from = from.ok_or_else(gone)?;
+                self.has_room(fs::metadata(&from)?.len())?;
+                fs::copy(from, &to)?;
+                safely_there(&to, &|| self.stop.asked())?;
             }
         }
         self.say(self.done.fetch_add(1, Relaxed) + 1);
-        Ok(())
+        Ok(as_photo)
     }
 
     fn say(&self, done: usize) {
@@ -465,7 +522,7 @@ fn put_too(from: &Path, to: &Path, stopped: &dyn Fn() -> bool) -> io::Result<()>
             let to = to.join(part).join(file.file_name());
             if fs::hard_link(file.path(), &to).is_err() {
                 fs::copy(file.path(), &to)?;
-                File::options().write(true).open(&to)?.sync_all()?;
+                safely_there(&to, stopped)?;
             }
         }
     }

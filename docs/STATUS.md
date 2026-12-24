@@ -185,8 +185,8 @@ still to come, and can happen in the app.
   with no click needed. It stamps the moment of recording into the movie as its date, so the stand-ins
   write their own dates in. `webkitAudioDecodedByteCount` on a `<video>` shows its sound was played
   (the test browser is muted, but still decodes).
-- **A Playwright run with another config wipes the root `test-results/` folder.** Copy anything you need
-  out of it first.
+- **A Playwright run empties its results folder first:** `test-results/`, or `test-results-app/` for the tests
+  of the app itself. For two runs of one kind side by side, give each its own `--output=`.
 - **Importing a theme's JSON in Node** (Playwright tests) needs `with { type: 'json' }`.
 - **Every asset path must start with `media/`** (`BoxPath` in `packages/schema/src/project.ts`). This
   includes the photos inside a keepsake folder.

@@ -621,6 +621,40 @@ textarea:focus-visible {
 .menu-item--more[aria-expanded="true"]::before {
   transform: translateY(-2px) rotate(45deg);
 }
+/* A song of their own, under the ones that come with the app. */
+.menu-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 300px;
+  padding: 8px 14px 2px;
+  font-size: 15px;
+}
+.menu-song span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-song button {
+  flex: none;
+  padding: 5px 12px;
+  border: 1.5px solid rgba(35, 31, 27, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+.menu-song button:hover {
+  border-color: rgba(35, 31, 27, 0.4);
+}
+.menu-aside {
+  margin: 0;
+  padding: 2px 14px 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
 /* Settings → Advanced: where boxes are kept. */
 .menu-kept {
   display: flex;
@@ -1009,22 +1043,23 @@ textarea:focus-visible {
   box-shadow: var(--shadow);
   font-size: 15px;
   z-index: 60;
-  /* It is there for six seconds, and then gone (App.tsx): it comes and goes softly. */
-  animation: gentle 6s ease both;
+  animation: gentle-comes 240ms ease both;
 }
-@keyframes gentle {
-  0% {
+/* Somebody is there (App.tsx): six seconds to read it, and then it goes as softly as it came. */
+.gentle--seen {
+  animation:
+    gentle-comes 240ms ease both,
+    gentle-goes 360ms 5.6s ease forwards;
+}
+@keyframes gentle-comes {
+  from {
     opacity: 0;
     transform: translate(-50%, 8px);
   }
-  4%,
-  94% {
-    opacity: 1;
-    transform: translateX(-50%);
-  }
-  100% {
+}
+@keyframes gentle-goes {
+  to {
     opacity: 0;
-    transform: translateX(-50%);
   }
 }
 /* While something is being asked down there, it speaks from the top instead. */

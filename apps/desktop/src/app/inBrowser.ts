@@ -8,6 +8,8 @@
 import { isLeftOut } from '@recherish/autobuilder';
 import { type Project, parseProject } from '@recherish/schema';
 import type { BoxSummary, Keeper } from './keeper.ts';
+import { savedInBrowser, spokenInBrowser } from './spokenInBrowser.ts';
+import { leaveFilms, stillsFrom } from './stillsFromVideo.ts';
 
 const FILE = 'project.json';
 
@@ -17,14 +19,14 @@ function root(): Promise<FileSystemDirectoryHandle> {
   return rootPromise;
 }
 
-async function dir(path: string[], create = true): Promise<FileSystemDirectoryHandle> {
+export async function dir(path: string[], create = true): Promise<FileSystemDirectoryHandle> {
   let d = await root();
   for (const part of path) d = await d.getDirectoryHandle(part, { create });
   return d;
 }
 
 /** Writes a whole file and swaps it in only when complete, so nothing ever sees half a file (S7). */
-async function writeFile(d: FileSystemDirectoryHandle, name: string, data: Blob | string) {
+export async function writeFile(d: FileSystemDirectoryHandle, name: string, data: Blob | string) {
   const fh = await d.getFileHandle(name, { create: true });
   const w = await fh.createWritable();
   await w.write(data);
@@ -36,7 +38,7 @@ async function readFile(d: FileSystemDirectoryHandle, name: string): Promise<Fil
   return fh.getFile();
 }
 
-async function read(id: string): Promise<string> {
+export async function read(id: string): Promise<string> {
   return (await readFile(await dir(['boxes', id], false), FILE)).text();
 }
 
@@ -76,7 +78,10 @@ export const inBrowser: Keeper = {
   },
   make: save,
   open: async (id) => ({ text: await read(id), earlier: false }),
-  save,
+  async save(id, text) {
+    await save(id, text);
+    await savedInBrowser(id, text);
+  },
   /** The browser has no bin: it is always for good. */
   async throwAway(id) {
     await (await dir(['boxes'])).removeEntry(id, { recursive: true });
@@ -93,6 +98,28 @@ export const inBrowser: Keeper = {
     return src ? { src, startSec: 0, endSec: Number.POSITIVE_INFINITY } : null;
   },
   moviesSoon: () => undefined,
+  strip: (id, name, { moments, sharp }, tell, stop) =>
+    stillsFrom(
+      () => inBrowser.original(id, name),
+      `strip ${id} ${name}`,
+      moments,
+      sharp ? 720 : 160,
+      tell,
+      stop,
+    ),
+  leaveStrip: () => leaveFilms('strip'),
+  async sceneStill(id, name, sec) {
+    let still: string | null = null;
+    const movie = () => inBrowser.original(id, name);
+    const tell = (_: number, src: string) => {
+      still = src;
+    };
+    const key = `scene ${id} ${name} ${sec}`;
+    await stillsFrom(movie, key, [sec], 720, tell, new AbortController().signal);
+    leaveFilms(key);
+    return still;
+  },
+  sound: async (id, { name }, anyway) => (anyway ? null : inBrowser.original(id, name)),
   makeCopiesAgain: async () => false,
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);
@@ -104,6 +131,7 @@ export const inBrowser: Keeper = {
       return null;
     }
   },
+  ...spokenInBrowser,
 };
 
 // ---- For moving boxes out of here, into folders (onPC.ts) ----------------------------------------

@@ -1,18 +1,29 @@
 /** Starts the built app where nobody sees it, and hands the test its page. */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import {
+  closeSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { type Browser, test as base, chromium, expect, type Page } from '@playwright/test';
+import { basename, dirname, join, resolve } from 'node:path';
+import {
+  type Browser,
+  test as base,
+  chromium,
+  expect,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
 /** A made-up family's PC: its own place for everything the app keeps. */
@@ -25,10 +36,17 @@ export interface HomePC {
   puts(folder: string, files: MadeUpFile[]): string;
   /** Drops files and folders on the window. */
   drops(page: Page, ...paths: string[]): Promise<void>;
-  /** Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. */
-  open(how?: { inSight?: boolean }): Promise<Page>;
+  /** The same at a place on the page. */
+  dropsAt(page: Page, at: { x: number; y: number }, ...paths: string[]): Promise<void>;
+  /**
+   * Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. `says`: a sound
+   * file with what its pretend microphone hears, over and over. Without it, it hears a beep every second.
+   */
+  open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
+  /** The number Windows has for the program. */
+  pid(): number | undefined;
   /** Closes it, as with the window's own X. */
   close(): Promise<void>;
   /** Only presses the X. The app may have something to ask first. */
@@ -46,12 +64,14 @@ export const EXE = process.env.RECHERISH_EXE ?? built.find((path) => existsSync(
 
 export const test = base.extend<{ pc: HomePC }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a fixture needs from here.
-  pc: async ({}, use) => {
+  pc: async ({}, use, info) => {
     if (!existsSync(EXE)) throw new Error('Build the app first: npm run build:app');
     const kept = mkdtempSync(join(tmpdir(), 'recherish-app-'));
     let app: ChildProcess | undefined;
     let inside: Browser | undefined;
     let env = process.env;
+    /** What the app itself has to say about it: why a photo was turned away, say. */
+    const says = info.outputPath('app says.txt');
 
     const close = async () => {
       await inside?.close().catch(() => undefined);
@@ -80,6 +100,15 @@ export const test = base.extend<{ pc: HomePC }>({
     const home = join(kept, 'home');
     const answer = join(kept, 'picks.txt');
     const picks = (...paths: string[]) => writeFileSync(answer, paths.join('\n'));
+    const dropsAt: HomePC['dropsAt'] = async (page, at, ...paths) => {
+      picks(...paths);
+      await page.evaluate((at) => {
+        type Asking = {
+          __TAURI_INTERNALS__: { invoke(command: string, args: object): Promise<void> };
+        };
+        return (window as unknown as Asking).__TAURI_INTERNALS__.invoke('pretend_to_drop', at);
+      }, at);
+    };
     await use({
       home,
       picks,
@@ -92,13 +121,9 @@ export const test = base.extend<{ pc: HomePC }>({
         }
         return there;
       },
-      async drops(page, ...paths) {
-        picks(...paths);
-        await page.evaluate(() => {
-          type Asking = { __TAURI_INTERNALS__: { invoke(command: string): Promise<void> } };
-          return (window as unknown as Asking).__TAURI_INTERNALS__.invoke('pretend_to_drop');
-        });
-      },
+      drops: (page, ...paths) => dropsAt(page, { x: 0, y: 0 }, ...paths),
+      dropsAt,
+      pid: () => app?.pid,
       close,
       pressesX() {
         const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
@@ -112,7 +137,7 @@ export const test = base.extend<{ pc: HomePC }>({
           const second = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
           second.once('error', fail).once('exit', done);
         }),
-      async open({ inSight = false } = {}) {
+      async open({ inSight = false, says: heard } = {}) {
         // Nobody's screen is taken over by a test: only the machines at GitHub show the window.
         if (inSight && !process.env.CI) throw new Error('this would show a window');
         await close();
@@ -122,22 +147,29 @@ export const test = base.extend<{ pc: HomePC }>({
           RECHERISH_TEST_EDGE: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
           RECHERISH_TEST_PICKS: answer,
+          ...(heard ? { RECHERISH_TEST_MICROPHONE: heard } : {}),
           [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),
         };
-        app = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
+        const log = openSync(says, 'a');
+        app = spawn(EXE, [], { windowsHide: true, stdio: ['ignore', 'ignore', log], env });
+        closeSync(log);
         inside = await attach(port, app);
         const context = inside.contexts()[0];
         if (!context) throw new Error('the window has nothing in it');
         // It can be reached a moment before it has its page.
         const page = context.pages()[0] ?? (await context.waitForEvent('page'));
         await page.waitForURL('https://tauri.localhost/**');
+        await page.evaluate(hearWhatIsSaid);
         return page;
       },
     });
 
+    const failed = info.status !== info.expectedStatus;
+    if (failed) await writeDown(inside?.contexts()[0]?.pages()[0], info);
     await close();
-    // Windows lets go of the files a moment after the programs that used them have ended.
-    rmSync(kept, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    if (failed) keepIt(kept, info);
+    else rmSync(says, { force: true });
+    await tidy(kept);
   },
 });
 
@@ -147,6 +179,75 @@ function end(pid: number, ...how: string[]): void {
   } catch {
     // It has ended already.
   }
+}
+
+/** In the page: writes down each of the few words that fade on their own, and when they came. */
+function hearWhatIsSaid(): void {
+  const said: string[] = [];
+  Object.assign(window, { __said: said });
+  let last: string | undefined;
+  new MutationObserver(() => {
+    const words = document.querySelector('.gentle')?.textContent ?? undefined;
+    if (words && words !== last) said.push(`${(performance.now() / 1000).toFixed(1)} s: ${words}`);
+    last = words;
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+}
+
+/** A test failed: what is on the page now, and what was said before. */
+async function writeDown(page: Page | undefined, info: TestInfo): Promise<void> {
+  const seen = page?.evaluate(() => ({
+    said: (window as unknown as { __said?: string[] }).__said,
+    now: `${(performance.now() / 1000).toFixed(1)} s`,
+    prints: [...document.querySelectorAll('.print')].map((p) => p.className),
+    camera: document.querySelector<HTMLElement>('.table-world')?.style.transform,
+    window: [innerWidth, innerHeight],
+    words: document.body.innerText,
+  }));
+  const late = new Promise((r) => setTimeout(r, 10_000, 'the page gave no answer'));
+  const found = await Promise.race([seen, late]).catch(String);
+  writeFileSync(info.outputPath('page.json'), JSON.stringify(found ?? 'no page', null, 2));
+}
+
+/** And everything the app kept, and the photos it was given, but for long movies. */
+function keepIt(kept: string, info: TestInfo): void {
+  const small = (path: string) => {
+    const it = statSync(path, { throwIfNoEntry: false });
+    return it !== undefined && (it.isDirectory() || it.size < 20 * 2 ** 20);
+  };
+  for (const what of ['home', 'pictures']) {
+    try {
+      cpSync(join(kept, what), info.outputPath(what), { recursive: true, filter: small });
+    } catch (err) {
+      console.warn(`${what} couldn't be kept`, err);
+    }
+  }
+}
+
+/** Windows lets go of the files a moment after the programs that used them have ended; on a full PC, much later. */
+async function tidy(kept: string): Promise<void> {
+  const until = Date.now() + 30_000;
+  for (let tries = 1; ; tries++) {
+    try {
+      rmSync(kept, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (Date.now() > until) throw err;
+      if (tries % 10 === 0) endEdge(kept);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
+
+/** On a full PC Edge takes a minute and more to end once the app has. Only the one with its things in here. */
+function endEdge(folder: string): void {
+  const theirs = `$_.CommandLine -like '*${basename(folder)}*'`;
+  const all = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"`;
+  const end = 'Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue';
+  const how = `${all} | Where-Object { ${theirs} } | ForEach-Object { ${end} }`;
+  execFileSync('powershell', ['-NoProfile', '-Command', how], {
+    windowsHide: true,
+    stdio: 'ignore',
+  });
 }
 
 async function attach(port: number, app: ChildProcess): Promise<Browser> {

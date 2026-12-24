@@ -115,7 +115,9 @@ test('eighteen years of folders: the good ones come in, and one line says the re
   const before = files(folder).map(about);
 
   await pc.drops(page, folder);
-  await expect(words(page)).toHaveText('Some photos and movies couldn\u2019t be opened.', {
+  // The torn one, the empty one, the web page called photo.jpg, the raw one, and the zip inside a zip, which
+  // counts as one.
+  await expect(words(page)).toHaveText('5 photos and one movie couldn\u2019t be opened.', {
     timeout: 60_000,
   });
   await expect(prints(page)).toHaveCount(7);
@@ -192,7 +194,7 @@ test('photos already in the box are not added twice, and it says so', async ({ p
   const torn = { ...(madeUpPhotos(1)[0] as MadeUpFile), name: 'IMG_20150203_101500.jpg' };
   torn.buffer = torn.buffer.subarray(0, 900);
   await pc.drops(page, pc.puts('Damaged', [torn]));
-  await expect(words(page)).toHaveText('Some photos couldn’t be opened yet.');
+  await expect(words(page)).toHaveText('One photo couldn’t be opened yet.');
   await expect(prints(page)).toHaveCount(3);
 
   await pc.drops(page, pc.puts('Only words', [text('letter.txt', 'Dear June')]));
@@ -241,7 +243,7 @@ test('a download is dropped as it came, in two zips', async ({ pc }) => {
   const whole = readFileSync(zips[0] as string);
   const cut = { name: 'cut.zip', mimeType: '', buffer: whole.subarray(0, whole.length / 2) };
   await pc.drops(page, join(pc.puts('More', [cut]), 'cut.zip'));
-  await expect(words(page)).toHaveText('A download couldn’t be opened. Download it again?');
+  await expect(words(page)).toHaveText('One download couldn’t be opened. Download it again?');
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await expect(prints(page)).toHaveCount(4);
   await pc.close();

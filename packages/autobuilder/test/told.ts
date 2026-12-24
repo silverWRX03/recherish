@@ -29,7 +29,11 @@ function places(p: Project): string[] {
   const lying = new Map<string, number>();
   for (const n of printsOf(p)) lying.set(n.assetId, (lying.get(n.assetId) ?? 0) + 1);
   for (const a of p.assets) {
-    if (lying.get(a.id) !== 1) out.push(`${a.id} lies in ${lying.get(a.id) ?? 0} places`);
+    const many = lying.get(a.id) ?? 0;
+    // A movie may have more, each with a scene somebody chose.
+    const scenes = printsOf(p).filter((n) => n.kind === 'video' && n.assetId === a.id);
+    const chosen = scenes.filter((n) => n.kind === 'video' && n.videoPart).length;
+    if (many !== 1 && !(many > 1 && chosen >= many - 1)) out.push(`${a.id} lies in ${many} places`);
   }
   const chapterOf = new Map(p.chapters.map((c) => [c.groupId, c.id]));
   const at = new Map(p.nodes.map((n) => [n.id, n]));

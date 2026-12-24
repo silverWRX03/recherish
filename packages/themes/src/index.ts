@@ -48,6 +48,7 @@ export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
 export * from './script.ts';
+export * from './songs.ts';
 export * from './trip.ts';
 
 function builtIn(json: unknown): Theme {
