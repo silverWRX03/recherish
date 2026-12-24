@@ -22,6 +22,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { ALIKE, type Patches, sideBySide } from './alike.ts';
 import { FilmFiles } from './files.ts';
+import { stills } from './stills.ts';
 import { THROWN_AWAY, timed } from './timing.ts';
 import { begins, isThere, waitsFor, watch } from './waiting.ts';
 import { drawn, patches, pictured, type Way, withPicture } from './ways.ts';
@@ -223,6 +224,7 @@ function unready(): [string, Promise<unknown>][] {
       movie.addEventListener('error', failed, { once: true });
     });
   if (document.fonts.status === 'loading') waits.push(['the letters', document.fonts.ready]);
+  waits.push(...stills(stage));
   for (const img of stage.querySelectorAll('img')) {
     if (opened.get(img) === img.src) continue;
     const { src } = img;

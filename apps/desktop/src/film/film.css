@@ -17,3 +17,9 @@ body {
   position: relative;
   overflow: hidden;
 }
+
+/* Outside the picture just now (`outOfSight.ts`), whatever the show itself says of it. */
+.film-stage canvas[data-unseen] {
+  /* biome-ignore lint/complexity/noImportantStyles: a canvas may have its own on it */
+  visibility: hidden !important;
+}

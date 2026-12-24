@@ -24,8 +24,10 @@ const LETTERS = 'Arial, sans-serif';
 type G = CanvasRenderingContext2D;
 type P = readonly [number, number];
 
+/** Painted here and never again: the TV video keeps it as an image (`film/stills.ts`). */
 export function canvas(w: number, h: number, paint?: (g: G) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
+  c.dataset.still = '';
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
   paint?.(c.getContext('2d') as G);

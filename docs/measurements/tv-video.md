@@ -271,6 +271,54 @@ movies left blank):
   though nothing was wrong with it; the next run was fine. Here it couldn't be made to happen, 17 times without the
   card. As a precaution a moment that differs is now taken again up to three times, the page given longer each time.
 
+## Canvases are sent over for every picture (2026-12-24)
+
+With 300 photos on a quiet PC, Postcards took six times as long as it plays. Timed step by step in the app, most of
+a picture's 150 to 200 ms went into one thing: Edge sends every canvas on the page to the graphics card anew for each
+picture, whether it has changed or not, and also those far outside the picture. An image it keeps there. Two things are
+done about it, both only in the window that draws the video:
+
+1. **What is painted once becomes an image** before the first picture (`film/stills.ts`): the road map, its blanket, the wall in
+   Golden Hour. The canvas stays where it is, one dot large, with what was painted on it as its background, so the show
+   goes on moving it as before.
+2. **Of the others, whatever lies outside the picture is hidden** while it is drawn (`film/outOfSight.ts`): Golden Hour's garlands
+   and Party's foil, hundreds of small ones.
+
+| One picture, 300 photos, quiet PC | Before | The second alone | Both |
+|---|---|---|---|
+| Postcards, three tenths into the story | not timed | 95 ms | 48 ms |
+| in the middle | 185 ms | 86 ms | not timed |
+| at seven tenths | not timed | 103 ms | 37 ms |
+| near the end | not timed | 135 to 168 ms | 105 ms |
+| Golden Hour, in the middle | 155 ms | 55 ms | 32 ms |
+
+Party took 33 ms with and without. Celebration, Family Table and Remembrance have no canvases, and took 32 to 49 ms.
+
+The whole video of Postcards with 300 made-up photos, no movies and no sound, on the PC with nothing else to do (the
+processor at 3 to 13% before and after). It plays 5 min 7 s:
+
+| | From pressing to "Saved" | Times as long as it plays | Memory at most |
+|---|---|---|---|
+| Before | 30 min 51 s | 6.0 | 1,044 MB |
+| With the second alone | 17 min 19 s | 3.4 | 833 MB |
+| With both | **10 min 19 s** | **2.0** | 382 MB |
+
+All 9,225 pictures are in the file. The app's first word, after 65 seconds, was 11 minutes, and 9 min 14 s were left: a
+fifth too long. After that it was between a fifth and a half too long, and more in the last two minutes, where the
+minute for joining weighs most.
+
+- **Not everything outside may be hidden.** The wall in Golden Hour is so large that it reaches past the camera, and of such a
+  thing the page says a place that is nonsense: far above the picture, though the picture is full of it. Hidden, it took the
+  evening's color with it, 49 apart, and the app would have gone over to the slower way. So only what is too small to be in
+  the picture and reach the camera at once is ever hidden. How large that is follows from how far the world leans.
+- **The picture stays the same, or gets a little better.** Two runs, one with both and one with neither, held side by side in
+  Edge without a window (120 photos): Golden Hour nowhere more than 0.2 of 255 apart in 82 moments; Postcards more than 3
+  apart in 3 of 76, 9.3 at most. Those are where the whole map is seen: its thin borders and folds were broken
+  into dots, and are even now, as Edge shrinks an image more carefully than a canvas. With the second alone nothing was
+  more than 0.1 apart in 567 moments, 342 of them close together, in the openings and as the camera pulls back.
+- **What is left near the end of Postcards** is no single thing: leaving out the photos, the light, the drawings, the map or
+  the blanket by turns changed little.
+
 ## The table while a video is being made (2026-12-24)
 
 A box with 300 photos in the finished app (e2689e2, 1920x1080), other programs keeping the processor at 100% all along.
@@ -300,11 +348,8 @@ more of the processor and the graphics card.
   home movies (2026-12-22, the finished app, nothing else running): a story of 4 min 16 s took **7 min 5 s** from
   pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
   window that draws kept under 1.2 GB from beginning to end. The sound: above.
-- **300 photos in no more than twice the time, on a PC with nothing else to do.** Tried on a full one only (2026-12-24,
-  Postcards, e2689e2, 300 made-up photos, no sound): 5 min 8 s of story, 9,229 pictures, took 41 min 29 s, **8.1 times as
-  long as it plays**. Other programs kept 4 to 6 of the 8 cores busy; those that make the video got about 1. All
-  pictures are in the file (164 MB), and in 20 taken from it nothing is missing. The page that draws took 1,080 MB at
-  most and 576 MB usually, a little more towards the end than at the beginning (about 630 and 490).
+- ~~300 photos in no more than twice the time, on a PC with nothing else to do.~~ 2.0 times (2026-12-24, above). On a
+  PC kept busy by other programs, before it was made faster, it had been 8.1 times: 41 min 29 s for 5 min 8 s.
 - **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
   goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
   after a sleep; both were only imitated.
