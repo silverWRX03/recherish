@@ -122,6 +122,10 @@ for (const name of LOOKS) {
       const leaves = table ? last : close;
       return { from: leaves.start + leaves.dur, end: w.duration };
     });
+    // The story takes minutes to get there: by then all that the table asked for has come.
+    await expect
+      .poll(() => app.evaluate(() => window.__recherishMedia?.pending), { timeout: 60_000 })
+      .toBe(0);
     await watchPrints(app);
     await forgetFetched(app);
     await seek(app, from - BEFORE_SEC);

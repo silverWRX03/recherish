@@ -23,10 +23,10 @@ import {
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
 /**
- * So many small copies are fetched at a time. With fewer, a table of a thousand photos fills more slowly
- * (measured with 8, 16 and 32); without an end, a photo wanted now would stand behind all the others.
+ * So many small copies are fetched at a time. With fewer, a table of a thousand photos fills more slowly;
+ * with more, a photo that Watch wants now stands behind the table's when each is long on its way.
  */
-const AT_ONCE = 32;
+const AT_ONCE = 16;
 /** Photos that come this close together are told of together: a full table takes a while to draw anew. */
 const TOGETHER_MS = 100;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
@@ -63,6 +63,12 @@ function louderOf(asset: Asset): { louder?: number } {
   return copy > 0 ? { louder: copy } : {};
 }
 
+/** A small copy that waits until there is room for it. */
+interface Turn {
+  key: string;
+  go: () => void;
+}
+
 declare global {
   interface Window {
     __recherishMedia?: MediaCache;
@@ -79,8 +85,11 @@ export class MediaCache {
   /** Photos a print is on the page for, with nothing to show yet. */
   private blank = new Set<string>();
   private fetching = 0;
-  /** Whose turn is next: first what a print waits for, then the rest of the box. */
-  private next: { soon: (() => void)[]; later: (() => void)[] } = { soon: [], later: [] };
+  /** Small copies whose turn is still to come: what a print waits for, and the rest of the box. */
+  private next: Record<'soon' | 'later', Turn[]> = { soon: [], later: [] };
+  /** Photos that are on their way, or wait for their turn. */
+  private photos = new Map<string, Promise<void>>();
+  /** Movies, stills and sounds that are. */
   private loading = new Set<string>();
   private listeners = new Set<() => void>();
   private scheduled = false;
@@ -114,7 +123,7 @@ export class MediaCache {
 
   /** How many photos are still on their way. */
   get pending(): number {
-    return this.loading.size;
+    return this.loading.size + this.photos.size;
   }
 
   /** The box as it is now, and how long a movie plays in its look. */
@@ -358,10 +367,24 @@ export class MediaCache {
     }
   }
 
-  private async load(assetId: string, size: Bucket, when: 'soon' | 'later' = 'soon') {
+  /** Brings a photo, or waits for one that is on its way. */
+  private load(assetId: string, size: Bucket, when: 'soon' | 'later' = 'soon'): Promise<void> {
     const key = `${assetId}:${size}`;
-    if (this.urls.has(key) || this.loading.has(key) || this.missing.has(key)) return;
-    this.loading.add(key);
+    if (this.urls.has(key) || this.missing.has(key)) return Promise.resolve();
+    let coming = this.photos.get(key);
+    if (!coming) {
+      coming = this.bring(assetId, size, when).finally(() => this.photos.delete(key));
+      this.photos.set(key, coming);
+    } else if (when === 'soon') {
+      // The rest of the box was to have it in its own time; now a print waits for it.
+      const at = this.next.later.findIndex((turn) => turn.key === key);
+      if (at >= 0) this.next.soon.push(...this.next.later.splice(at, 1));
+    }
+    return coming;
+  }
+
+  private async bring(assetId: string, size: Bucket, when: 'soon' | 'later') {
+    const key = `${assetId}:${size}`;
     try {
       let url =
         size === 0 ? await this.fetchWhole(assetId) : await this.fetchCopy(assetId, size, when);
@@ -377,8 +400,6 @@ export class MediaCache {
       if (this.urls.has(key)) this.blank.delete(assetId);
     } catch (err) {
       console.warn('photo could not be loaded', assetId, size, err);
-    } finally {
-      this.loading.delete(key);
     }
   }
 
@@ -388,15 +409,17 @@ export class MediaCache {
     size: ThumbSize,
     when: 'soon' | 'later',
   ): Promise<string | null | undefined> {
+    const key = `${assetId}:${size}`;
     if (this.fetching < AT_ONCE) this.fetching++;
-    else await new Promise<void>((go) => this.next[when].push(go));
+    else await new Promise<void>((go) => this.next[when].push({ key, go }));
     try {
       const url = await smallCopy(this.boxId, thumbName(assetId, size));
-      const here = url !== null && (await this.comes(`${assetId}:${size}`, url));
+      const here = url !== null && (await this.comes(key, url));
       return here ? url : here === undefined ? undefined : null;
     } finally {
-      const go = this.next.soon.shift() ?? this.next.later.shift();
-      if (go) go();
+      // What was asked for last is in the picture now; what was asked for before it may be out of it.
+      const turn = this.next.soon.pop() ?? this.next.later.shift();
+      if (turn) turn.go();
       else this.fetching--;
     }
   }

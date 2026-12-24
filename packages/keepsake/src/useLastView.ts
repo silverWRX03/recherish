@@ -7,7 +7,7 @@ import { stopMoments } from './show/stage.ts';
 const BEFORE_SEC = 12;
 /** So many at a time: the photos shown meanwhile come first. */
 const AT_ONCE = 3;
-/** So long at most one of them is waited for before the next. */
+/** So long at most a lane waits for one of them before the next. */
 const LONGEST_MS = 5000;
 /** A picture of fewer dots than this is one of the app's small copies. */
 const SMALL = 1_000_000;
@@ -49,14 +49,23 @@ export function lastView({ keepsake, timeline }: Played): { from: number; wanted
   return { from, wanted: wanted.map(({ away: _, ...rest }) => rest) };
 }
 
-/** Waits until a picture has come or can't be had, but not for ever: the others are to come too. */
-function comes(picture: HTMLImageElement, src: string): Promise<void> {
+/** Waits for something, but not for ever: the others are to come too. */
+function atMost(what: Promise<void> | undefined): Promise<void> {
+  if (!what) return Promise.resolve();
   return new Promise((done) => {
     const end = setTimeout(done, LONGEST_MS);
-    picture.onload = picture.onerror = () => {
+    const now = () => {
       clearTimeout(end);
       done();
     };
+    what.then(now, now);
+  });
+}
+
+/** Resolves once a picture has come, or can't be had. */
+function comes(picture: HTMLImageElement, src: string): Promise<void> {
+  return new Promise((done) => {
+    picture.onload = picture.onerror = () => done();
     picture.src = src;
   });
 }
@@ -86,23 +95,25 @@ export function useLastView(
     let next = 0;
     let over = false;
     const fit = Math.min(innerWidth / STAGE.width, innerHeight / STAGE.height) * devicePixelRatio;
+    // Every photo small first, as it is seen at the end, and only then the sharper ones: if there isn't
+    // time for all, none is bare.
+    const turns = [1, 0].flatMap((which) =>
+      wanted.map((one) => ({ ...one, size: (one.sizes[which] as number) * fit })),
+    );
     const lane = async () => {
       while (!over) {
-        const one = wanted[next++];
+        const one = turns[next++];
         if (!one) return;
-        for (const size of one.sizes) {
-          await ask.current.fetchFor?.(one.assetId, size * fit, one.nodeId);
-          const src = over ? undefined : ask.current.srcFor(one.assetId, size * fit, one.nodeId);
-          if (!src || held.has(src)) continue;
-          const picture = new Image();
-          held.set(src, picture);
-          await comes(picture, src);
-          // A small copy is unpacked too, to be there with the first frame that shows it. A folder's
-          // large photos would fill the memory.
-          if (picture.naturalWidth * picture.naturalHeight < SMALL) {
-            await picture.decode().catch(() => undefined);
-          }
-        }
+        await atMost(ask.current.fetchFor?.(one.assetId, one.size, one.nodeId));
+        const src = over ? undefined : ask.current.srcFor(one.assetId, one.size, one.nodeId);
+        if (!src || held.has(src)) continue;
+        const picture = new Image();
+        held.set(src, picture);
+        await atMost(comes(picture, src));
+        // A small copy is unpacked too, to be there with the first frame that shows it. A folder's
+        // large photos would fill the memory.
+        const dots = picture.naturalWidth * picture.naturalHeight;
+        if (dots > 0 && dots < SMALL) await picture.decode().catch(() => undefined);
       }
     };
     for (let i = 0; i < AT_ONCE; i++) void lane();
