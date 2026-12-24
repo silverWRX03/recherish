@@ -1,5 +1,14 @@
 /** The name made of photos on a look's own ground: a plan with no line in it, for the line's own show. */
-import { lensFor, type Placement, placementBounds, placements, STAGE } from '@recherish/engine';
+import {
+  compile,
+  lensFor,
+  type Placement,
+  placementBounds,
+  placements,
+  STAGE,
+  seekTo,
+  toPicture,
+} from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
 import {
   type Favorite,
@@ -72,6 +81,55 @@ describe.each([...OWN, ...REST])('the cards in a name made of photos in %s', (lo
     );
     // The edge of the photo beside it, no more.
     expect(Math.max(...covered)).toBeLessThan(0.16);
+  });
+});
+
+describe.each(REST)('the end of a name made of photos in %s', (look) => {
+  const { world } = themeFor(look);
+
+  it.each([
+    [40, 4],
+    [90, 4],
+    [200, 6],
+    [300, 11],
+  ])('is all of it, with air round it: %i photos, %i letters', (photos, letters) => {
+    const k = spell(look, photos, letters);
+    const { bounds } = k;
+    if (!bounds) throw new Error('nothing to see');
+    const timeline = compile(k.project, STAGE, { maxTiltDeg: world.lean, bounds });
+    const { camera } = seekTo(timeline, timeline.duration - 1);
+    for (const [wide, high] of [
+      [1920, 1080],
+      [1440, 900],
+      [900, 1400],
+    ] as const) {
+      // As Watch fits the picture into a window (Table.tsx).
+      const fit = Math.min(wide / STAGE.width, high / STAGE.height);
+      const lens = lensFor(camera.zoom * fit, STAGE.height * fit, world.lean);
+      const air = [bounds.minX, bounds.maxX].flatMap((x) =>
+        [bounds.minY, bounds.maxY].map((y) => {
+          const p = toPicture(camera, camera.zoom * fit, lens, x, y);
+          return Math.min(0.5 - Math.abs(p.x) / wide, 0.5 - Math.abs(p.y) / high);
+        }),
+      );
+      expect(Math.min(...air), `${wide} x ${high}`).toBeGreaterThan(0.05);
+    }
+    // And there it stays: it has come to rest.
+    const end = seekTo(timeline, timeline.duration).camera;
+    expect(Math.abs(end.x - camera.x) * end.zoom).toBeLessThan(12);
+    expect(Math.abs(end.zoom / camera.zoom - 1)).toBeLessThan(0.02);
+  });
+
+  it('is still the open horizon when the photos write nothing', () => {
+    const own = box(look, 90);
+    const plain = layoutKeepsake(
+      { ...own, reveal: { kind: 'none' } } as typeof own,
+      themeFor(look),
+    );
+    expect(own.camera.ending).toBe('open_horizon');
+    expect(plain.project.camera.ending).toBe(
+      themeFor(look).motion.ending === 'story' ? 'open_horizon' : 'gentle_settle',
+    );
   });
 });
 

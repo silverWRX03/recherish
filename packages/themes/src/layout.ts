@@ -196,6 +196,9 @@ export function layoutKeepsake(
       easing: 'drift',
     });
   }
+  // A name the photos write is what the story comes back to: the open horizon would leave it behind.
+  const settles =
+    theme.motion.ending !== 'story' || (spelled && story.camera.ending === 'open_horizon');
   const laid: Project = {
     ...story,
     groups,
@@ -203,7 +206,7 @@ export function layoutKeepsake(
     camera: {
       ...story.camera,
       stops,
-      ...(theme.motion.ending === 'story' ? {} : { ending: 'gentle_settle' as const }),
+      ...(settles ? { ending: 'gentle_settle' as const } : {}),
     },
   };
   const bounds = unionBounds([

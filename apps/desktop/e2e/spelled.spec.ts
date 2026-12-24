@@ -138,7 +138,7 @@ for (const { look, id, surface, frame } of OWN) {
 for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
   test(`${look} keeps its name on paper or wood`, async ({ page }) => {
     test.setTimeout(240_000);
-    const { wrong, part } = await spelled(page, look, 60);
+    const { wrong, duration, part } = await spelled(page, look, 60);
     await seek(page, 2);
     await expect(page.locator('.watch .table')).toBeVisible();
     await expect(page.locator('.watch .show')).toHaveCount(0);
@@ -147,7 +147,7 @@ for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
     await page.addStyleTag({
       content: '.watch .print,.watch .print *{pointer-events:auto!important}',
     });
-    for (const t of [2, part + 1.6]) {
+    for (const t of [2, part + 1.6, duration - 1]) {
       await seek(page, t);
       await settle(page);
       const cards = await page.evaluate(() =>
@@ -177,5 +177,42 @@ for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
       ).toEqual([]);
     }
     expect(wrong).toEqual([]);
+  });
+
+  test(`${look} comes to rest on the whole name, in any window`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const { duration } = await spelled(page, look, 60);
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 900],
+      [900, 1400],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await seek(page, duration - 1);
+      await settle(page);
+      const { count, air } = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.watch .print')].map((e) =>
+          e.getBoundingClientRect(),
+        );
+        return {
+          count: all.length,
+          air: Math.min(
+            ...all.map((r) =>
+              Math.min(
+                r.left / innerWidth,
+                1 - r.right / innerWidth,
+                r.top / innerHeight,
+                1 - r.bottom / innerHeight,
+              ),
+            ),
+          ),
+        };
+      });
+      expect(count).toBeGreaterThan(50);
+      expect(air, `${width} x ${height}`).toBeGreaterThan(0.05);
+      // And no light has gone over it, but for the evening of the look that has one.
+      if (look !== 'Remembrance')
+        await expect(page.locator('.watch .table-horizon')).toHaveCSS('opacity', '0');
+    }
   });
 }
