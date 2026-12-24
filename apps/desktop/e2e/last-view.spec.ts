@@ -91,7 +91,9 @@ async function forgetFetched(p: Page) {
   await cdp.detach();
 }
 
-for (const name of ['Celebration', 'Party', 'Family Table']) {
+const LOOKS = ['Celebration', 'Golden Hour', 'Party', 'Postcards', 'Family Table', 'Remembrance'];
+
+for (const name of LOOKS) {
   test(`no print is bare when the camera pulls back, in Watch: ${name}`, async ({ page: app }) => {
     await app.goto('/?standins=40');
     await expect(app.locator('.print--photo')).toHaveCount(40, { timeout: 90_000 });

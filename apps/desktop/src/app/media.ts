@@ -24,6 +24,8 @@ export type Bucket = ThumbSize | 0; // 0 = the original file
 
 /** So many small copies are fetched at a time: more would only get in each other's way. */
 const AT_ONCE = 8;
+/** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
+const TOO_LATE_MS = 10_000;
 
 export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
@@ -337,8 +339,9 @@ export class MediaCache {
     this.loading.add(key);
     try {
       const url = await sceneStill(this.boxId, fileOf(asset), scene.part.startSec);
-      if (url && (await this.comes(key, url))) this.urls.set(key, url);
-      else this.missing.add(key);
+      const here = url !== null && (await this.comes(key, url));
+      if (url && here) this.urls.set(key, url);
+      else if (here === false) this.missing.add(key);
     } catch (err) {
       console.warn('no still of a scene', scene.assetId, err);
       this.missing.add(key);
@@ -355,11 +358,11 @@ export class MediaCache {
     try {
       let url =
         size === 0 ? await this.fetchWhole(assetId) : await this.fetchCopy(assetId, size, when);
-      if (!url && size !== 0) {
+      if (url === null && size !== 0) {
         await this.remake(assetId);
         // Made on the PC, they are only there to be fetched; made here, they are in already.
         if (!this.urls.has(key)) url = await this.fetchCopy(assetId, size, when);
-        if (!url && !this.urls.has(key)) this.missing.add(key);
+        if (url === null && !this.urls.has(key)) this.missing.add(key);
       }
       if (url) this.urls.set(key, url);
       // The rest of the box comes unseen: nothing on the page changes for it.
@@ -372,17 +375,18 @@ export class MediaCache {
     }
   }
 
-  /** A small copy that is here, ready to be shown. Null: there is none, or it is torn. */
+  /** A small copy that is here, ready to be shown. Null: there is none, or it is torn. Undefined: not now. */
   private async fetchCopy(
     assetId: string,
     size: ThumbSize,
     when: 'soon' | 'later',
-  ): Promise<string | null> {
+  ): Promise<string | null | undefined> {
     if (this.fetching < AT_ONCE) this.fetching++;
     else await new Promise<void>((go) => this.next[when].push(go));
     try {
       const url = await smallCopy(this.boxId, thumbName(assetId, size));
-      return url && (await this.comes(`${assetId}:${size}`, url)) ? url : null;
+      const here = url !== null && (await this.comes(`${assetId}:${size}`, url));
+      return here ? url : here === undefined ? undefined : null;
     } finally {
       const go = this.next.soon.shift() ?? this.next.later.shift();
       if (go) go();
@@ -390,16 +394,23 @@ export class MediaCache {
     }
   }
 
-  /** Waits until a picture has come, and holds on to it. False: it can't be had. */
-  private async comes(key: string, url: string): Promise<boolean> {
+  /** Waits until a picture has come, and holds on to it. False: it can't be had. Undefined: not now. */
+  private async comes(key: string, url: string): Promise<boolean | undefined> {
     const picture = new Image();
-    const here = await new Promise<boolean>((done) => {
+    let end: ReturnType<typeof setTimeout> | undefined;
+    const here = await new Promise<boolean | undefined>((done) => {
       picture.onload = () => done(true);
       picture.onerror = () => done(false);
+      end = setTimeout(() => done(undefined), TOO_LATE_MS);
       picture.src = url;
     });
+    clearTimeout(end);
     if (here) this.pictures.set(key, picture);
-    else URL.revokeObjectURL(url);
+    else {
+      // Let go of, so that the next time really asks anew.
+      picture.src = '';
+      URL.revokeObjectURL(url);
+    }
     return here;
   }
 

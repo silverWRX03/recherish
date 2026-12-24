@@ -88,6 +88,7 @@ beforeEach(() => {
       onload = () => {};
       onerror = () => {};
       set src(src: string) {
+        if (!src) return;
         if (slow) coming.push({ src, comes: () => this.onload(), fails: () => this.onerror() });
         else queueMicrotask(() => this.onload());
       }
@@ -274,4 +275,30 @@ it('makes a small copy again that is gone or torn, once, and then goes on withou
   coming[1]?.comes();
   await settled();
   expect(media.srcFor('p1', 100)).toBe('p1-160.jpg');
+});
+
+it('gives the place of a copy that never comes to the next, and may ask for it again', async () => {
+  slow = true;
+  vi.useFakeTimers();
+  try {
+    const media = await cacheOf(photos(10));
+    // More than are fetched at a time, and no answer comes to any of the first.
+    for (let i = 0; i < 10; i++) media.srcFor(`p${i}`, 100);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetched()).toHaveLength(8);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetched()).toEqual(Array.from({ length: 10 }, (_, i) => `p${i}-160.jpg`));
+    coming[8]?.comes();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(media.srcFor('p8', 100)).toBe('p8-160.jpg');
+    // It isn't taken for one that is gone: nothing is made again, and the next time it may come.
+    expect(askedCopies).toHaveLength(10);
+    expect(media.srcFor('p0', 100)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(100);
+    coming[10]?.comes();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(media.srcFor('p0', 100)).toBe('p0-160.jpg');
+  } finally {
+    vi.useRealTimers();
+  }
 });

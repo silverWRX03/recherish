@@ -7,6 +7,8 @@ import { stopMoments } from './show/stage.ts';
 const BEFORE_SEC = 12;
 /** So many at a time: the photos shown meanwhile come first. */
 const AT_ONCE = 3;
+/** So long at most one of them is waited for before the next. */
+const LONGEST_MS = 5000;
 /** A picture of fewer dots than this is one of the app's small copies. */
 const SMALL = 1_000_000;
 /** Where only the name is left at last, the photos are gone by this share of the way. */
@@ -47,6 +49,18 @@ export function lastView({ keepsake, timeline }: Played): { from: number; wanted
   return { from, wanted: wanted.map(({ away: _, ...rest }) => rest) };
 }
 
+/** Waits until a picture has come or can't be had, but not for ever: the others are to come too. */
+function comes(picture: HTMLImageElement, src: string): Promise<void> {
+  return new Promise((done) => {
+    const end = setTimeout(done, LONGEST_MS);
+    picture.onload = picture.onerror = () => {
+      clearTimeout(end);
+      done();
+    };
+    picture.src = src;
+  });
+}
+
 /**
  * In the last view all the photos come into the picture within a second or two, most of them long out of
  * sight by then. Fetched only then, they would be bare paper on a slow stick or a busy PC, at the moment
@@ -82,11 +96,7 @@ export function useLastView(
           if (!src || held.has(src)) continue;
           const picture = new Image();
           held.set(src, picture);
-          await new Promise((done) => {
-            picture.onload = done;
-            picture.onerror = done;
-            picture.src = src;
-          });
+          await comes(picture, src);
           // A small copy is unpacked too, to be there with the first frame that shows it. A folder's
           // large photos would fill the memory.
           if (picture.naturalWidth * picture.naturalHeight < SMALL) {
