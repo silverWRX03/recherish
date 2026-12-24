@@ -663,7 +663,7 @@ test('closing asks once, and the box asks to finish it when it is opened again',
 
   // All of it would take ten minutes there.
   if (process.env.CI) return;
-  await expect(line(again)).toContainText('Saved.', { timeout: PATIENCE / 2 });
+  await expect(line(again)).toContainText('The video is saved.', { timeout: PATIENCE / 2 });
   console.log(`${video.pictures} pictures, twice begun, in ${(Date.now() - began) / 1000} s`);
   expect(existsSync(there.folder)).toBe(false);
   expect(files(place)).toEqual(['Emma.mp4']);
@@ -774,7 +774,7 @@ test('a movie that broke off is told of, also when the video is finished later',
   await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
 
   await presses(app);
-  const words = 'Saved. One movie went along as a photo.';
+  const words = 'The video is saved. One movie went along as a photo.';
   await expect(line(app)).toContainText(words, { timeout: PATIENCE / 2 });
 });
 

@@ -14,11 +14,13 @@ const asPhotos = (movies: number) =>
 export function SavingLine() {
   const now = useSaving((s) => s.now);
   if (!now || now.step === 'choosing') return null;
+  const video = now.as === 'video';
   if (now.step === 'saved') {
     return (
       <div className="saving" role="status">
         <p className="incoming-line">
-          Saved.{now.asPhotos > 0 ? ` ${asPhotos(now.asPhotos)}` : null}
+          {video ? 'The video is saved.' : 'The keepsake is saved.'}
+          {now.asPhotos > 0 ? ` ${asPhotos(now.asPhotos)}` : null}
           <span className="saving-next">
             <button type="button" className="incoming-stop" onClick={() => void showMe()}>
               Show me
@@ -33,7 +35,6 @@ export function SavingLine() {
   }
   const { done, total, minutes } = now;
   const stopping = now.step === 'stopping';
-  const video = now.as === 'video';
   return (
     <div className="saving" role="status">
       <p className="incoming-line">

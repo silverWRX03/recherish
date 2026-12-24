@@ -74,7 +74,7 @@ async function saves(page: Page) {
 
 /** As it is written: "couldn’t be saved." isn't it. */
 const isSaved = (page: Page) =>
-  expect(page.locator('.saving')).toContainText('Saved.', { timeout: 60_000 });
+  expect(page.locator('.saving')).toContainText('The keepsake is saved.', { timeout: 60_000 });
 
 /** A stick with nothing on it. */
 function stickIn(pc: HomePC): string {
@@ -330,7 +330,7 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   await expect(asks).toBeVisible();
   await button(app, 'Keep going').click();
   await expect(asks).toHaveCount(0);
-  await expect(line).toContainText('Saved.', { timeout: 60_000 });
+  await expect(line).toContainText('The keepsake is saved.', { timeout: 60_000 });
   const whole = files(stick);
   expect(whole).toEqual(['For Emma']);
 

@@ -57,7 +57,7 @@ In build order. Each is one pull request, and the app is whole after each one.
 - That also closes a gap: today only JPEGs leave behind where they were taken. PNG, WebP, GIF and AVIF go as they
   are, with whatever they say. Pressed afresh, none of them says anything.
 - While it is written, one quiet line at the bottom, as when adding photos: "Saving the keepsake…" and "Stop". Then
-  "Saved." and "Show me", which opens the folder.
+  "The keepsake is saved." and "Show me", which opens the folder.
 - The licenses of the free code and fonts in the page go into the page, where nobody sees them. Today's page leaves
   them out, and MIT asks for them.
 
@@ -147,6 +147,7 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **It broke off in the night:** a slip of paper stays until it is answered, where one line used to go after six seconds.
   What is good comes first: "What's made so far is kept.", and then why. "Try again" goes on from there, and asks for
   another place only when that one was full. "Not now" leaves what there is for the next time the box is opened.
+- **All went well:** in the morning it says "The video is saved.", not only "Saved."
 - **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 
 ### 4d Onto the stick

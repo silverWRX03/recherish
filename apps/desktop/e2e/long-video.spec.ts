@@ -39,6 +39,7 @@ test('why it broke off stays until they have answered, and trying again goes on'
   await tellsOfVideo(page, { kind: 'done', done: 0, total: 24 });
   await expect(page.locator('.saving')).toContainText('Making the video…');
   await endsVideo(page);
+  await expect(page.locator('.saving')).toContainText('The video is saved.');
   await expect(slip(page)).toHaveCount(0);
 });
 
