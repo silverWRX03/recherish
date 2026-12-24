@@ -215,8 +215,17 @@ played while the PC was busy to the full, and its page was held up on purpose: t
   0.05 s. In an evening of rounds it was up to 0.2 s behind. Now such a song is played for a moment between three
   seconds and one before its time, and set back: in four rounds after a silence, two of them on a slowed page, it was
   at most 0.05 s from its place. That moment is played at 0.0001 of full (-80 dB), far too low to hear. At 0 it would be
-  no use: by its source, Chromium leaves the PC's sound alone then. Not tried in Firefox, nor by ear. A song in the
-  first second after Watch is pressed has no moment before it, and may still be late.
+  no use: by its source, Chromium leaves the PC's sound alone then. Not tried by ear. A song in the first second after
+  Watch is pressed has no moment before it, and may still be late.
+- **In Firefox that waking brings nothing that could be measured, but it could keep the story waiting.** (2026-12-24,
+  a saved folder, three runs with it and three without by turns, the processor at 72 to 100%.) After a silence a song
+  was first heard 0.07, 0.17 and 0.11 s after its place with it, and 0.09, 0.10 and 0.09 s without; at a door 0.20,
+  0.79 and 0.20 s with it, and 0.61 and 0.27 s without. In one more run without it Firefox took six seconds to set off
+  at the door, and the song was heard ten seconds late. But on the fullest PC the waking itself could take more than
+  two seconds, with the next picture a second after that: then the song was set back only as its turn came, and the
+  story stood for two seconds and waited for it. Now a clock of its own sets it back in time. Three runs with that:
+  first heard 0.07 to 0.14 s after its place after a silence, and 0.12 to 0.19 s at a door. In Edge, in the same three
+  runs, 0.08 s and 0.02 to 0.05 s.
 - **A song that comes in at a door has no time to lose.** (Found on 2026-12-24, when a test at GitHub passed only the
   second time.) It begins at once with a beat, in the middle of its file, as the last song nearly always does. A song
   that took 0.28 s to set off, and as long again wherever it was sent, was first heard 0.65 s after its place, when
