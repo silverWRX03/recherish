@@ -1,6 +1,7 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
 import { big, box, show, style } from './draw.ts';
+import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, water } from './textures.ts';
 
@@ -19,7 +20,7 @@ export const onGrass: GroundBuild = (stage, spec) => {
   }
   layers.push(light);
   big(spec.into, 'show-ground', whole, k, { background: layers.join(',') });
-  return detail(stage, spec, grass(), 640 * u, 640 * u, 9, 8, 1.25 * u);
+  return detail(stage, spec, grass(), { w: 640 * u, h: 640 * u, k: 1.25 * u });
 };
 
 export const onBoards: GroundBuild = (stage, spec) => {
@@ -32,7 +33,7 @@ export const onBoards: GroundBuild = (stage, spec) => {
   big(spec.into, 'show-ground', whole, k, {
     background: `url(${mottle('#ffffff', deep, 0.28)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
-  return detail(stage, spec, image, w, h, 3, 4, 1.5 * u);
+  return detail(stage, spec, image, { w, h, k: 1.5 * u });
 };
 
 export const onClay: GroundBuild = (stage, spec) => {
@@ -41,7 +42,7 @@ export const onClay: GroundBuild = (stage, spec) => {
   big(spec.into, 'show-ground', whole, k, {
     background: `url(${mottle('#ffe2bd', dark, 0.55)}) 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
   });
-  return detail(stage, spec, clay(light, dark), 1000 * u, 1000 * u, 6, 5, 1.3 * u);
+  return detail(stage, spec, clay(light, dark), { w: 1000 * u, h: 1000 * u, k: 1.3 * u });
 };
 
 export const onWater: GroundBuild = (_stage, { into, whole, k, colors: [light, dark] }) => {
@@ -57,54 +58,48 @@ export const onPaper: GroundBuild = (stage, spec) => {
   big(spec.into, 'show-ground', whole, k, {
     background: `url(${mottle('#ffffff', dark, 0.4)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
   });
-  return detail(stage, spec, paper(light, dark), 900 * u, 900 * u, 7, 6, 1.18 * u);
+  return detail(stage, spec, paper(light, dark), { w: 900 * u, h: 900 * u, k: 1.18 * u });
 };
 
-/**
- * The close-up surface: a patch of `nx` by `ny` tiles that goes with the camera in whole tiles, so it
- * never seems to move. It is seen only from close by.
- */
+/** The close-up surface, seen only from close by: a patch of tiles that goes with the camera (`patch.ts`). */
 export function detail(
   stage: Stage,
   { act, whole, into }: GroundSpec,
   image: string,
-  tw: number,
-  th: number,
-  nx: number,
-  ny: number,
-  k: number,
+  tile: Tile,
 ): Drawn {
   const { field, follow } = stage.plan;
   const from = whole.x;
   const to = whole.x + whole.w;
-  const top = field.minY - 4200;
+  const top = Math.min(field.minY - 4200, whole.y);
+  const bottom = Math.max(field.maxY + 4200, whole.y + whole.h);
   const clip = box('show-clip', into, {
     left: `${from}px`,
     top: `${top}px`,
     width: `${to - from}px`,
-    height: `${field.maxY - field.minY + 8400}px`,
+    height: `${bottom - top}px`,
   });
   if (act.left === null && act.right === null) clip.style.overflow = 'visible';
-  const w = tw * nx;
-  const h = th * ny;
-  const e = big(clip, 'show-near', { x: 0, y: 0, w, h }, k, {
-    background: `url(${image}) 0 0/${tw / k}px ${th / k}px`,
+  const e = big(clip, 'show-near', { x: 0, y: 0, w: 0, h: 0 }, tile.k, {
+    background: `url(${image})`,
   });
+  const patch = patchOf(tile, stage.plan, stage.sight, from, to);
   return {
-    draw({ camera }) {
-      const reach = 1100 / camera.zoom;
+    draw({ camera, view }) {
       const seen = smoothstep(0.2, 0.34, camera.zoom * (follow / 3060));
-      const here = camera.x + reach > from && camera.x - reach < to;
-      show(e, seen > 0.001 && here);
-      if (seen <= 0.001 || !here) return;
-      // Tiles are counted from the world's own middle, so they never seem to move.
-      const y = camera.y - 130 / camera.zoom;
-      const x0 = (Math.round(camera.x / tw) - Math.floor(w / tw / 2)) * tw;
-      const y0 = (Math.round(y / th) - Math.floor(h / th / 2)) * th;
+      // There a little before the first of it is in the picture.
+      const room = 150 / camera.zoom;
+      const here = seen > 0.001 && from < view.maxX + room && to > view.minX - room;
+      show(e, here);
+      if (!here) return;
+      const { x, y, cols, rows, k } = patch(view);
+      style(e, 'width', `${(cols * tile.w) / k}px`);
+      style(e, 'height', `${(rows * tile.h) / k}px`);
+      style(e, 'background-size', `${tile.w / k}px ${tile.h / k}px`);
       style(
         e,
         'transform',
-        `translate(${(x0 - from).toFixed(1)}px,${(y0 - top).toFixed(1)}px) scale(${k})`,
+        `translate(${(x * tile.w - from).toFixed(1)}px,${(y * tile.h - top).toFixed(1)}px) scale(${k})`,
       );
       style(e, 'opacity', seen.toFixed(3));
     },
