@@ -73,8 +73,8 @@ the window and get darker as one, took 1,625 MB: it doesn't climb, so it stays a
   the confetti a filter, and each of those makes the browser hold a picture by itself: 68 MB in the last view at
   3456x2160. With `will-change: opacity` over it all it was 108; now it is 51.
 - With both, the last 11 s of that story at the most: 340 of 786 MB at 3456x2160 (43 %), 175 of 512 at 1920x1080 (34 %).
-- **Count without taking pictures.** With screenshots in between, every tile was now and then there twice, without them
-  never.
+- **Count without taking pictures, and in one trace.** With screenshots in between, and in the first notes after a trace is
+  started, every tile can be there twice. A story that seemed to want 532 MB at 82.8 s wanted 316 in one unbroken trace.
 - A page that is only told another scale (`Emulation.setDeviceMetricsOverride`) gets no `resize`; a window that moves to
   another screen does. `whole-picture.spec.ts` moves a real one, still headless, with `--screen-info`.
 - **The pull-back at 200 % has a test of its own**, every 0.1 s of the last 12 s, against the same box at 100 %. On the
@@ -86,6 +86,67 @@ the window and get darker as one, took 1,625 MB: it doesn't climb, so it stays a
   ```
 
   Always there: `dots.test.ts`, and the window that moves to a 200 % screen and back.
+
+### In the middle of the story
+
+The same story from beginning to end, a moment every 1.5 s, without screenshots, in megabytes of 874:
+
+| 3840x2160 at 200 % | before | after |
+|---|---|---|
+| the most, at rest | 760 (87 %), at 63.3 s | 359 (41 %), at 135.3 s |
+| moments out of room | 4 of 126 | 0 of 126 |
+| jumped to 56 s and played on for 10 s: the most | 935 | 326 |
+| the same: moments out of room | 13 of 20 | 0 of 20 |
+
+- **The grain close to the camera held 537 of the 760.** With `will-change: transform` a layer keeps the scale at which it
+  first came in. If the camera leans then, the browser holds it at the size it is built; if it looks straight down at a
+  photo, as large as it looks: 6.4 times too large for the grain, 16 for the ground, up to 27 for the pool. It stays so
+  when the camera leans back and three grounds are seen at once.
+- **What that looked like:** played up to 63.3 s, the dark piano floor was soft, without its grain and the light edges
+  of its seams. Jumped to, it was whole. Photos and words were not touched.
+- **So everything that is enlarged leans by 0.01 degrees** (`OWN_SIZE` in `show/draw.ts`). It moves nothing by a tenth of
+  a dot. `layers.spec.ts` ("held as large as it is built") keeps watch over it and over the light below: without the
+  mends it finds the grain at 2.37 times and the light at 7.21.
+- **It is as sharp as before.** Thirteen straight looks at photos in two stories, each at 100 and 200 %, one saved box
+  shown by both states: no square of the picture differs by more than 1.3 of 255. Specks, scratches, lines and seams are
+  the same; on the ice a faint weave of at most 6 of 255 is gone.
+- **Compare one saved box, never two new ones.** The photos are read in side by side, so every new box numbers them in
+  another order, and the lines painted on a court lie elsewhere. That looked like differences of up to 50 of 255.
+- Two other ways were tried and dropped: canvases (44 to 53 MB each, several at once, and the TV video copies every
+  canvas anew for each picture), and `will-change: opacity` (then the grain is built anew, five to seven times too large,
+  at every step of a straight look).
+
+### The light at a torn edge
+
+Golden Hour with soccer, piano and basketball, 60 photos, a moment every second. Where the window's light lies on two
+grounds, each has a masked layer of its own, meant to be built at a quarter of the size.
+
+| 3840x2160 at 200 % | before | after |
+|---|---|---|
+| the most, at rest | 575 of 874 MB | 378 |
+| the most on the way | 1,031 | 518 (59 %) |
+| moments out of room | 11 of 238 | 0 of 238 |
+| the masks from 57 to 64 s, in one trace | up to 1,021 MB, at 20 scales, 531 tiles | 43 MB, at one scale, 6 tiles |
+
+- **Played up to 70.3 s, the photo in its own close-up was missing.** Jumped to, it was there. The masks were built as large
+  as they looked, twelve times too large, and anew at every small change of zoom. They go through `big()` now.
+- The light looks the same: 12 moments at 1920x1080 and at 3840x2160, no square off by more than 1 of 255.
+- One thing is left as it is: where the masked light runs out of the window, the last 4 dots of 1920 (8 of 3840) along part
+  of that edge can be darker, by 16 of 255 at the most (at 3 of the 12 moments). Probably the light, put together at a
+  coarser size, fades out over its last coarse dot there; that is not proven.
+
+### Other stories, and the TV video
+
+- 3840x2160 at 200 %, whole stories, the most at rest after the mend: Celebration with soccer, basketball and hockey 360 MB
+  (592 before), Party 332 (once 529 on the way, 61 %), Golden Hour for a couple 225. None was ever out of room.
+- At 1920x1080 the story with gymnastics wants 229 of 512 MB in its last 11 s. One of 107 moments, at 179.7 s, was noted as
+  out of room all the same. Three walks up to it and five pictures round it each time: nothing was missing.
+- **The slower way of the TV video** draws from pictures of the window. The program takes it when Edge can't draw the page
+  into a canvas, when the look at both ways before a video finds them apart, and from the picture on at which the window
+  broke down the faster way. Compared with the faster way at 1920x1080, one run each: before, 16 of 108 moments of a
+  Celebration (gymnastics, piano, basketball) and 12 of 74 of a Golden Hour (soccer, piano, basketball) had black ground,
+  or letters and photos missing. After, none.
+- Not tried: Safari (there is none here) and Firefox.
 
 ## 6. Not settled
 

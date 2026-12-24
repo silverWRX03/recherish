@@ -8,7 +8,7 @@
  */
 import { clamp, type LineCourse, lerp, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
-import { box, overshoot, show, style } from './draw.ts';
+import { box, OWN_SIZE, overshoot, show, style } from './draw.ts';
 import {
   canvasOf,
   extent,
@@ -496,7 +496,10 @@ export class FoilLine {
   }
 
   private move(e: HTMLElement, on: { x: number; y: number }, q: number): void {
-    style(e, 'transform', `translate(${on.x.toFixed(2)}px,${on.y.toFixed(2)}px) scale(${1 / q})`);
+    // With the lean the browser holds these small enlarged pictures at most 10 times as large as they are built,
+    // and not up to 67 times.
+    const at = `translate(${on.x.toFixed(2)}px,${on.y.toFixed(2)}px) scale(${1 / q})`;
+    style(e, 'transform', `${at} ${OWN_SIZE}`);
   }
 
   private keep(piece: Piece, own: number, whole: Look): Levels {
