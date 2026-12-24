@@ -598,6 +598,7 @@ export class Strands {
       for (let y = 0; y < h; y++)
         before.set(seen.subarray((oy + y) * W + ox, (oy + y) * W + ox + w), y * w);
       const e = laid(painted(w, h, undefined, true), this.shadow, room.x, room.y, u);
+      e.classList.add('show-thread-shade');
       show(e, false);
       const s = { a, b, box: room, e, before };
       this.shades.push(s);
