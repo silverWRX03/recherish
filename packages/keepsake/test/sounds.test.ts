@@ -284,18 +284,65 @@ describe('a picture that comes late', () => {
     expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.05);
   });
 
-  it('nor one whose browser first says where it was before', () => {
-    const late = () => Object.assign(new Loudspeaker(), { tellsLate: true });
-    const w = watch(allHeard([], [song(0, 80)]), 90, { make: late });
+  it.each([
+    ['at once, as Edge does', 0],
+    ['after the old one twice, as Firefox does', 2],
+    ['after the old one three times', 3],
+  ])('nor one whose browser says the new place %s', (_, tellsOld) => {
+    const make = () => Object.assign(new Loudspeaker(), { tellsOld });
+    const w = watch(allHeard([], [song(0, 80)]), 90, { make });
     w.until(20);
     const el = w.of('song-0');
-    for (const seconds of [0.9, 0.7]) {
-      w.hitch(seconds);
-      expect(w.t - el.currentTime).toBeGreaterThan(0.5);
-      expect(silent(el)).toBe(false);
-      w.run(12, () => expect(silent(el)).toBe(false));
+    for (const late of [0.9, 0.7]) {
+      let old = 0;
+      const look = () => {
+        if (w.t - el.currentTime > 0.5) old++;
+        expect(silent(el)).toBe(false);
+      };
+      w.hitch(late, look);
+      w.run(12, look);
+      expect(old).toBe(tellsOld);
     }
+    // Late twice, with one picture between them.
+    w.hitch(0.8);
+    w.run(FRAME);
+    w.hitch(0.8);
+    w.run(3, () => expect(silent(el)).toBe(false));
     expect(el.moves).toEqual([]);
+  });
+
+  describe('is no excuse for a song that is really out of place', () => {
+    const begin = (tellsOld: number) => {
+      const make = () => Object.assign(new Loudspeaker(), { tellsOld });
+      const w = watch(allHeard([], [song(0, 80)]), 90, { make });
+      w.until(20);
+      return { w, el: w.of('song-0') };
+    };
+    const isPutRight = ({ w, el }: ReturnType<typeof begin>) => {
+      w.run(2);
+      expect(el.moves.length).toBe(1);
+      expect(leaps(el)).toEqual([]);
+      expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+      expect(el.volume).toBeCloseTo(0.8, 5);
+    };
+
+    it.each([0, 2])('as it stands still until it is sent on (the old place %i times)', (old) => {
+      const { w, el } = begin(old);
+      el.pace = 0;
+      while (w.t < 22 && !el.moves.length) w.run(FRAME);
+      expect(w.t).toBeLessThan(21.4);
+      el.pace = 1;
+      isPutRight({ w, el });
+    });
+
+    it.each([0, 2])('as not one picture comes in time (the old place %i times)', (old) => {
+      const { w, el } = begin(old);
+      el.pace = 0.5;
+      while (w.t < 30 && !el.moves.length) w.hitch(0.4);
+      expect(w.t).toBeLessThan(23);
+      el.pace = 1;
+      isPutRight({ w, el });
+    });
   });
 
   it('takes no word from whoever is speaking', () => {
@@ -370,6 +417,28 @@ describe('a picture that comes late', () => {
     expect(leaps(music)).toEqual([]);
   });
 
+  it('over the first note of a song, shows that moment after all', () => {
+    for (const early of [0.1, 0.5]) {
+      const w = watch(allHeard([], [song(12, 40)]), 60);
+      w.until(12 - early);
+      w.hitch(0.9);
+      expect(w.t).toBe(12);
+      w.run(1);
+      const el = w.of('song-0');
+      expect(el.moves).toEqual([]);
+      expect(el.starts).toBe(1);
+      expect(Math.abs(el.currentTime - (w.t - 12))).toBeLessThan(0.05);
+      expect(w.t).toBeGreaterThan(12.9);
+    }
+  });
+
+  it('time and again, still lets the story go on', () => {
+    const w = watch(allHeard([], [song(12, 40)]), 60);
+    w.until(11.9);
+    for (let i = 0; i < 6; i++) w.hitch(0.9);
+    expect(w.t).toBeGreaterThan(13);
+  });
+
   it('from one round into the next, has the opening begin as ever', () => {
     const round = roundLength(30);
     for (const early of [0.1, 0.5, 0.85]) {
@@ -380,7 +449,7 @@ describe('a picture that comes late', () => {
       const el = w.of('song-0');
       expect(el.dataset.round).toBe('1');
       expect(el.starts).toBe(1);
-      expect(leaps(el)).toEqual([]);
+      expect(el.moves).toEqual([]);
       expect(el.volume).toBeCloseTo(0.8, 5);
       expect(Math.abs(el.currentTime - (w.t - round))).toBeLessThan(0.13);
     }
