@@ -6,6 +6,7 @@ import type { Played } from './keepsake.ts';
 import type { SoundFor } from './sounds.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
+import type { FetchFor, SrcFor } from './useLastView.ts';
 import { useLoudness, useMovies } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
 import { useSoundClock, useSounds } from './useSounds.ts';
@@ -13,7 +14,8 @@ import { useSoundClock, useSounds } from './useSounds.ts';
 export interface PlayerProps {
   played: Played;
   light: Light;
-  srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
+  srcFor: SrcFor;
+  fetchFor?: FetchFor;
   /**
    * A home movie's file: undefined while it is on its way (Watch waits for it), or null when it
    * can't be had (its print keeps its still, and the story goes on).
@@ -56,6 +58,7 @@ export function Player({
   played,
   light,
   srcFor,
+  fetchFor,
   movieFor,
   onMovieFail,
   soundFor,
@@ -170,6 +173,7 @@ export function Player({
         running={running}
         light={light}
         srcFor={srcFor}
+        fetchFor={fetchFor}
         movieFor={movies.movieIn(round)}
         onMovieFail={onMovieFail}
         onMovieElement={movies.onMovieElement}

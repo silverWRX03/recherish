@@ -177,9 +177,7 @@ export class MediaCache {
       if (still) return still;
       void this.loadStill(scene);
     }
-    const fit = bucketFor(longEdgePx);
-    // A movie's print shows its still, which comes no larger than the largest small copy.
-    const want: Bucket = fit === 0 && this.assets.get(assetId)?.type === 'video' ? 1280 : fit;
+    const want = this.sizeFor(assetId, longEdgePx);
     const exact = this.urls.get(`${assetId}:${want}`);
     if (exact) return exact;
     void this.load(assetId, want);
@@ -193,6 +191,20 @@ export class MediaCache {
     this.blank.add(assetId);
     return undefined;
   };
+
+  /** Brings the picture `srcFor` will be asked for, before there is a print to show it. */
+  fetchFor = async (assetId: string, longEdgePx: number, nodeId?: string): Promise<void> => {
+    const scene = nodeId === undefined ? undefined : this.scenes.get(nodeId);
+    if (scene?.chosen && !this.urls.has(stillKeyOf(scene))) await this.loadStill(scene);
+    if (scene?.chosen && this.urls.has(stillKeyOf(scene))) return;
+    await this.load(assetId, this.sizeFor(assetId, longEdgePx));
+  };
+
+  private sizeFor(assetId: string, longEdgePx: number): Bucket {
+    const fit = bucketFor(longEdgePx);
+    // A movie's print shows its still, which comes no larger than the largest small copy.
+    return fit === 0 && this.assets.get(assetId)?.type === 'video' ? 1280 : fit;
+  }
 
   /** A home movie, to play: undefined while it is on its way (it is fetched now), or null when it
    * can't be had. Of one that lies on the table twice, `nodeId` says which print is to play. */
@@ -325,7 +337,7 @@ export class MediaCache {
     this.loading.add(key);
     try {
       const url = await sceneStill(this.boxId, fileOf(asset), scene.part.startSec);
-      if (url) this.urls.set(key, url);
+      if (url && (await this.comes(key, url))) this.urls.set(key, url);
       else this.missing.add(key);
     } catch (err) {
       console.warn('no still of a scene', scene.assetId, err);
@@ -370,21 +382,25 @@ export class MediaCache {
     else await new Promise<void>((go) => this.next[when].push(go));
     try {
       const url = await smallCopy(this.boxId, thumbName(assetId, size));
-      if (!url) return null;
-      const picture = new Image();
-      picture.src = url;
-      const here = await picture.decode().then(
-        () => true,
-        () => false,
-      );
-      if (here) this.pictures.set(`${assetId}:${size}`, picture);
-      else URL.revokeObjectURL(url);
-      return here ? url : null;
+      return url && (await this.comes(`${assetId}:${size}`, url)) ? url : null;
     } finally {
       const go = this.next.soon.shift() ?? this.next.later.shift();
       if (go) go();
       else this.fetching--;
     }
+  }
+
+  /** Waits until a picture has come, and holds on to it. False: it can't be had. */
+  private async comes(key: string, url: string): Promise<boolean> {
+    const picture = new Image();
+    const here = await new Promise<boolean>((done) => {
+      picture.onload = () => done(true);
+      picture.onerror = () => done(false);
+      picture.src = url;
+    });
+    if (here) this.pictures.set(key, picture);
+    else URL.revokeObjectURL(url);
+    return here;
   }
 
   private async fetchWhole(assetId: string): Promise<string | null> {

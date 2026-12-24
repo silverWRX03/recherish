@@ -85,12 +85,11 @@ beforeEach(() => {
   vi.stubGlobal(
     'Image',
     class {
-      src = '';
-      decode() {
-        if (!slow) return Promise.resolve();
-        return new Promise<void>((comes, fails) => {
-          coming.push({ src: this.src, comes, fails: () => fails(new Error('torn')) });
-        });
+      onload = () => {};
+      onerror = () => {};
+      set src(src: string) {
+        if (slow) coming.push({ src, comes: () => this.onload(), fails: () => this.onerror() });
+        else queueMicrotask(() => this.onload());
       }
     },
   );
