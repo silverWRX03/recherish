@@ -31,7 +31,8 @@ test.beforeEach(async ({ page }) => {
     if (!mediaDevices) return;
     const real = mediaDevices.getUserMedia.bind(mediaDevices);
     const tone = () => {
-      const voice = new AudioContext();
+      // A rate of its own, as on a PC without a sound device. Ours is 48,000.
+      const voice = new AudioContext({ sampleRate: 44_100 });
       const heard = voice.createMediaStreamDestination();
       const hum = new OscillatorNode(voice, { frequency: 200 });
       hum.connect(heard);
