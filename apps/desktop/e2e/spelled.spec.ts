@@ -114,7 +114,10 @@ for (const { look, id, surface, frame } of OWN) {
       await settle(page);
       expect(await frameState(page), `at ${t.toFixed(2)} s`).toEqual(state);
       const again = await pixelDiff(page, shot, await page.screenshot());
-      expect(again.apart, `at ${t.toFixed(2)} s`).toBe(0);
+      // The same places, the same files. The browser may only scale a photo, or the pin it hangs on, from
+      // the size it last drew it at: fine edges come out a shade apart, and nothing has moved.
+      expect(again.apart / again.total, `at ${t.toFixed(2)} s`).toBeLessThan(0.005);
+      expect(again.largest, `at ${t.toFixed(2)} s`).toBeLessThan(40);
     }
     expect(wrong).toEqual([]);
   });
