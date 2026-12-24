@@ -179,14 +179,12 @@ export function watch(
     }
     if (playing) {
       asOf = now;
-      const to = Math.min(
-        t + stepFor(gap * 1000, false) / 1000,
-        keeping ? Number.POSITIVE_INFINITY : duration,
-      );
+      const on = stepFor(gap * 1000, false) / 1000;
+      const to = Math.min(t + on, keeping ? Number.POSITIVE_INFINITY : duration);
       const ask = (a: number, b: number, round = 0) => sounds.holdAt(a, b, waited, round);
       const hold = keeping ? holdInRounds(duration, t, to, ask) : ask(t, to);
       waiting = hold !== null;
-      waited = waiting && hold === t ? waited + step : 0;
+      waited = waiting && hold === t ? waited + on : 0;
       t = hold ?? to;
       if (!keeping && t >= duration) playing = false;
     }

@@ -188,6 +188,10 @@ export class Sounds {
       if (!s?.begun && begins <= to && begins < h.end && (isVoice(h) || begins < h.start + 0.3)) {
         if (this.isLate(h, s)) wait(begins, key, PATIENCE[isVoice(h) ? 'message' : 'song']);
       }
+      // A picture that comes too late for the first note goes back to it: sent after the story, the song would lose
+      // its opening, and in Firefox it may take seconds to get there.
+      if (s && !s.begun && !s.broken && !isVoice(h) && from <= h.start && to > h.start + LATE)
+        wait(h.start, `${key} begins`, PATIENCE.song);
       // Its first word and the story together, and the first song and the opening. Only there: the picture
       // is as good as still, so nobody sees it wait.
       if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || h.start < 0.05))
