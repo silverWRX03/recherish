@@ -138,6 +138,7 @@ fn main() {
             filming::film_look,
             filming::film_clear,
             filming::unfinished_video,
+            filming::video_kept,
             filming::forget_video,
             filming::film_timed,
             filming::film_trouble,

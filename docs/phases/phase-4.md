@@ -137,10 +137,16 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **Asked once:** pressing the X a second time while "The video isn't finished." is up closes the app.
 - **While the PC sleeps or is locked, no patience runs out.** After a sleep the piece being made is begun again in a new
   window, as the graphics card may have lost what it held. If drawing stops while the PC is locked, it waits and tries again.
-- Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full
-  for the video." is said about the PC itself, "There isn't enough room there." about the place that was chosen.
+- Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full.
+  Make some room." is said about the PC itself, "That place is too full. Choose another." about the place that was chosen.
 - **Not known yet:** a real night's sleep, a locked PC, a flat battery and a Windows update were only imitated in the
   tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when it is opened.
+
+*For who starts it late and goes to bed, 2026-12-24.*
+
+- **It broke off in the night:** a slip of paper stays until it is answered, where one line used to go after six seconds.
+  What is good comes first: "What's made so far is kept.", and then why. "Try again" goes on from there, and asks for
+  another place only when that one was full. "Not now" leaves what there is for the next time the box is opened.
 
 ### 4d Onto the stick
 

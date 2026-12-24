@@ -146,6 +146,8 @@ export const stopSavingOnPC = () => ask<void>('stop_saving');
  */
 export const unfinishedVideo = (id: string, story?: string) =>
   ask<Plays | null>('unfinished_video', { id, story: story ?? null });
+/** Whether there is anything of it to go on with. */
+export const videoKept = (id: string) => ask<boolean>('video_kept', { id });
 /** Lets go of what there is of it. */
 export const forgetVideo = (id: string) => ask<void>('forget_video', { id });
 /** They want to close although the video isn't finished. What there is of it is kept. */

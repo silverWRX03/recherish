@@ -270,6 +270,12 @@ pub fn unfinished_video(id: &str, story: Option<&str>, app: AppHandle) -> Answer
     Ok(there.map(|asked| asked.plays()))
 }
 
+/// Whether there is something of a video that wasn't finished to go on with.
+#[tauri::command(async)]
+pub fn video_kept(id: &str, app: AppHandle) -> Answer<bool> {
+    Ok(work_of(&app, BoxId::parse(id)?)?.has_some())
+}
+
 /// Lets go of what there is of a video that wasn't finished.
 #[tauri::command(async)]
 pub fn forget_video(id: &str, app: AppHandle) -> Answer<()> {
