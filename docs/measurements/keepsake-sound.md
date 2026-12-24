@@ -207,6 +207,13 @@ played while the PC was busy to the full, and its page was held up on purpose: t
 - **A late picture can swallow a song's first note.** When it comes more than 0.25 s after it, the story goes back to
   that note, so that the song begins at its beginning.
 
+- **A song that comes in at a door has no time to lose.** (Found on 2026-12-24, when a test at GitHub passed only the
+  second time.) It begins at once with a beat, in the middle of its file, as the last song nearly always does. A song
+  that took 0.28 s to set off, and as long again wherever it was sent, was first heard 0.65 s after its place, when
+  its first beat was over. Now it sets off up to 2 s sooner, unheard, and is put right by then: heard from 0.1 s on,
+  within 0.02 s of its place. (Edge, a saved folder, each sound held up on purpose.) A song that begins at the very
+  beginning of its file can't set off sooner, and may still lose its first note.
+
 **On a full PC.** The processor stood at 100% all the while, with two of these pages and other tests at once. The
 folder was played three times in each browser with nothing held up on purpose. How far each sound was from its place
 while it was heard:
