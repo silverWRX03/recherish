@@ -61,7 +61,24 @@ Party's pull-back, played for real, two runs each; before, by turns, on the same
 The 2,350 ms came as the story began to play, before the pull-back. Celebration with football, whose stands are larger than
 the window and get darker as one, took 1,625 MB: it doesn't climb, so it stays as it is.
 
-## 5. Not settled
+## 5. A 4K screen at 200 %
+
+- Edge gives tiles room by the dots of the screen: 512 MB at 1920x1080, 786 at 3456x2160, 874 at 3840x2160. But what is
+  built at a size of its own and then enlarged (`big()`: the ground, the stands) takes four times the dots where Windows
+  draws everything at 200 %. A celebration with men's gymnastics, piano and basketball then wanted 615 of 874 MB in the
+  last view, and pieces of the floor stayed black.
+- **The show is laid out in the screen's own dots now** (`dots.ts`), with one `zoom` on `.show`: 348 of 874 MB, nothing
+  missing, and the same picture as at 100 %. Only in Edge, Chrome and the app; Safari and Firefox were not measured.
+- **What is in the air is one drawing** (`air.ts`). Each speck had a `transform` and an `opacity`, and the darker side of
+  the confetti a filter, and each of those makes the browser hold a picture by itself: 68 MB in the last view at
+  3456x2160. With `will-change: opacity` over it all it was 108; now it is 51.
+- With both, the last 11 s of that story at the most: 340 of 786 MB at 3456x2160 (43 %), 175 of 512 at 1920x1080 (34 %).
+- **Count without taking pictures.** With screenshots in between, every tile was now and then there twice, without them
+  never.
+- A page that is only told another scale (`Emulation.setDeviceMetricsOverride`) gets no `resize`; a window that moves to
+  another screen does. `whole-picture.spec.ts` moves a real one, still headless, with `--screen-info`.
+
+## 6. Not settled
 
 - Long frames outside the pull-back that the memory doesn't explain (933 ms at 72.8 s in Celebration, 571 ms at 64.8 s in
   Golden Hour, 767 ms at 38.1 s in Party). In a second run none over 200 ms came at the same second again, so it is
