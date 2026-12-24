@@ -35,8 +35,8 @@ export class Loudspeaker {
   slow = 0;
   /** And as long again wherever it is sent while it plays. */
   slowToFind = false;
-  /** As Firefox does: a page that was held up is first told where the sound was before that. */
-  tellsLate = false;
+  /** So often a page that was held up is told where the sound was before that: twice in Firefox, never in Edge. */
+  tellsOld = 0;
   private told = 0;
   private setsOff = 0;
 
@@ -57,7 +57,7 @@ export class Loudspeaker {
       this.lasts = file === 'voice-0.m4a' ? 4 : 3;
   }
   get currentTime() {
-    return this.tellsLate ? this.told : this.place;
+    return this.tellsOld ? this.told : this.place;
   }
   set currentTime(to: number) {
     if (!this.paused || to !== this.place) this.moves.push({ to, loud: this.volume });
@@ -95,9 +95,9 @@ export class Loudspeaker {
     this.gone = true;
   }
   gone = false;
-  /** A new picture begins. */
-  tellPlace() {
-    this.told = this.place;
+  /** A new picture begins, this many after one that was late. */
+  tellPlace(since: number) {
+    if (since >= this.tellsOld) this.told = this.place;
   }
   go(dt: number) {
     if (this.readyState < 4) {
@@ -149,6 +149,8 @@ export function watch(
   let waiting = false;
   /** When the story was at `t`. */
   let asOf = 0;
+  /** How many pictures were drawn since one was late. */
+  let pictures = 1000;
   const drawn = (): Moment => {
     const round = keeping ? roundAt(duration, t).round : 0;
     const over = !keeping && t >= duration;
@@ -167,22 +169,22 @@ export function watch(
   };
   const frame = (each?: (t: number) => void, gap = step) => {
     now += gap;
+    const since = ++pictures;
+    if (gap > 0.25) pictures = 0;
     // An evening is many hundreds of them.
     if (on.length > 50) on = on.filter((el) => !el.gone);
     for (const el of on) {
-      el.tellPlace();
+      el.tellPlace(since);
       for (let left = gap; left > 1e-9; left -= step) el.go(Math.min(left, step));
     }
     if (playing) {
       asOf = now;
-      const to = Math.min(
-        t + stepFor(gap * 1000, false) / 1000,
-        keeping ? Number.POSITIVE_INFINITY : duration,
-      );
+      const on = stepFor(gap * 1000, false) / 1000;
+      const to = Math.min(t + on, keeping ? Number.POSITIVE_INFINITY : duration);
       const ask = (a: number, b: number, round = 0) => sounds.holdAt(a, b, waited, round);
       const hold = keeping ? holdInRounds(duration, t, to, ask) : ask(t, to);
       waiting = hold !== null;
-      waited = waiting && hold === t ? waited + step : 0;
+      waited = waiting && hold === t ? waited + on : 0;
       t = hold ?? to;
       if (!keeping && t >= duration) playing = false;
     }
@@ -199,8 +201,8 @@ export function watch(
       for (let i = 0; i < 1e6 && t < at; i++) frame(each);
     },
     /** One picture that is this many seconds late. What is heard plays on meanwhile. */
-    hitch(seconds: number) {
-      frame(undefined, seconds);
+    hitch(seconds: number, each?: (t: number) => void) {
+      frame(each, seconds);
     },
     jump(to: number) {
       t = to;

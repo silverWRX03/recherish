@@ -1,0 +1,61 @@
+# What the looks ask of the graphics card
+
+Measured on 2026-12-23, on a PC with an 11 GB card that was busy to the full with other things. The finished page at
+1920x1080, really played: the middle 30 s and the last 40 s of each story, one run each. Memory is what our own browser
+held on the card (`\GPU Process Memory`), read about ten times a second.
+
+## 1. Before the mend
+
+| look, photos | most memory, and when | longest frame in the pull-back |
+|---|---|---|
+| Party, 40 | **11,560 MB** at 84.3 s | **2,083 ms** |
+| Celebration, 40 | 1,191 MB at 46.9 s | 50 ms |
+| Golden Hour, 40 | 1,211 MB at 111.1 s | 33 ms |
+| Postcards, 40 | 1,306 MB at 56.0 s | 17 ms |
+| Remembrance, 40 | 1,142 MB at 83.5 s | 17 ms |
+| Family Table, 40 | 1,066 MB at 44.2 s | 17 ms |
+| Postcards, 300 | 1,417 MB at 157.7 s | 33 ms |
+| Golden Hour, 300 | 1,423 MB at 383.9 s | 117 ms |
+
+Only Party climbed, and only while the camera pulls back and the evening falls.
+
+## 2. Why
+
+- **What fades as a group is put together first, in a picture of its own,** as large as all it covers, even far outside
+  the window. Party's evening ground was one such group: 16384 x 9344 dots up close, then 16384 x 12224, another size
+  in every frame while the old ones were still held. With the fading left out the same story stayed at 828 MB.
+- **A clip that lets only the window's part through made it worse** (15,522 MB).
+- **Each part fades by itself now** (`fading.ts`). Party's sheets of paper lie on one another and would show through that
+  way, so they turn from day to night in their own paint.
+
+## 3. What went missing in the last view
+
+- **`will-change: transform` keeps a layer as large as it was in the close-up.** The pieces of the foil line were up to
+  25 times too large when the camera pulled back and all of them were seen at once: the browser wanted 4,529 MB of tiles
+  and has room for 512, so it left most of the picture out. Without it: 75 MB.
+- Counting the size of the layers (`LayerTree`) doesn't show this, only a trace of the tiles or the picture itself does.
+  `whole-picture.spec.ts` compares the picture.
+
+## 4. After the mend
+
+Party's pull-back, played for real, two runs each; before, by turns, on the same busy PC:
+
+| story | most memory before | after | longest frame before | after |
+|---|---|---|---|---|
+| 40 photos | 9,128 and 10,988 MB | 825 and 824 MB | 450 and 700 ms | 250 and 67 ms |
+| Bartholomew & Persephone, 24 | 11,748 and 13,395 MB | 761 and 773 MB | 700 and 1,017 ms | 117 and 117 ms |
+| 300 photos | 11,803 MB (one run) | 1,140 and 1,104 MB | 833 ms | 2,350 and 83 ms |
+
+The 2,350 ms came as the story began to play, before the pull-back. Celebration with football, whose stands are larger than
+the window and get darker as one, took 1,625 MB: it doesn't climb, so it stays as it is.
+
+## 5. Not settled
+
+- Long frames outside the pull-back that the memory doesn't explain (933 ms at 72.8 s in Celebration, 571 ms at 64.8 s in
+  Golden Hour, 767 ms at 38.1 s in Party). In a second run none over 200 ms came at the same second again, so it is
+  probably the busy PC. Small ones did: Celebration at 39.4, 41.7 and 56.1 s (67 to 150 ms), Party at 46.6 s (67 and 100).
+- At 45.5 s in Postcards a thin strip can look slightly different when the moment is played up to instead of jumped to,
+  though the page itself is the same to the letter; Celebration has the same kind at 42.2 and 44.6 s, so it comes from
+  how the browser draws, not from the map. In the TV video it does not show: from 44.7 to 45.9 s at most 152 dots differ,
+  each by 1 of 255.
+- An ordinary laptop, and a card with little memory of its own, were not tried.
