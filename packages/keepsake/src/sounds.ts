@@ -92,6 +92,8 @@ interface Speaker {
   done: boolean;
   /** It is played unheard to wake the PC's sound, or was. */
   wakes: 'not yet' | 'now' | 'done';
+  /** Ends that in time, also when no picture comes to do it. */
+  sleeps?: ReturnType<typeof setTimeout>;
   /** It is on its way and in its place. Until then a song is silent, and nothing is lost by putting it right. */
   there: boolean;
   /** Where it was last asked to play from, how often since it was silent, and how much later than asked it came. */
@@ -275,6 +277,7 @@ export class Sounds {
   leave(movies: readonly HTMLMediaElement[] = [], done?: () => void) {
     const heard: HTMLMediaElement[] = [...movies];
     for (const s of this.speakers.values()) {
+      clearTimeout(s.sleeps);
       if (s.el.paused || s.el.volume <= WAKES_AT || setsOff(s)) letGo(s.el);
       else {
         // It is none of the story's any more, should another be playing already.
@@ -339,6 +342,7 @@ export class Sounds {
       was.heard = h;
       if (was.src === src) return;
       // It didn't play, and here is another copy.
+      clearTimeout(was.sleeps);
       letGo(was.el);
     }
     const el = this.make();
@@ -457,11 +461,15 @@ export class Sounds {
     el.play().catch(() => {
       if (s.wakes === 'now') this.woken(s, true);
     });
+    // On a full PC it takes seconds to set off, and so may the next picture. Set back no sooner than with that, it
+    // would still be on its way to its beginning when its turn comes, and the story would stand and wait for it.
+    s.sleeps = setTimeout(() => this.woken(s, true), (before - last) * 1000);
     return true;
   }
 
   /** It stands at its beginning again, as if nothing had been. */
   private woken(s: Speaker, awake: boolean) {
+    clearTimeout(s.sleeps);
     s.wakes = awake ? 'done' : 'not yet';
     s.el.pause();
     s.el.volume = 0;

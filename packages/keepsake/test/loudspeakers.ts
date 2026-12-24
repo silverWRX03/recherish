@@ -37,6 +37,8 @@ export class Loudspeaker {
   pace = 1;
   /** How long it takes to set off once it is asked to play. */
   slow = 0;
+  /** How long it takes to find a place, and to be ready there. */
+  findsIn = 0.03;
   /** And as long again wherever it is sent while it plays. */
   slowToFind = false;
   /** So often a page that was held up is told where the sound was before that: twice in Firefox, never in Edge. */
@@ -69,7 +71,7 @@ export class Loudspeaker {
     this.told = this.place;
     this.ended = false;
     this.seeking = true;
-    this.finds = 0.03;
+    this.finds = this.findsIn;
     if (this.slowToFind) this.setsOff = this.slow;
   }
   addEventListener(name: string, then: () => void) {
