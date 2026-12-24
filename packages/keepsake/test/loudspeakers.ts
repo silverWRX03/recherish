@@ -8,6 +8,10 @@ export const FRAME = 1 / 60;
 /** An `<audio>` element that takes its time to load and to find a place, and may fall behind. */
 export class Loudspeaker {
   static all: Loudspeaker[] = [];
+  /** After so many seconds with nothing louder than 0 the PC's own sound sleeps, and then takes this much longer to set off. */
+  static sleepsAfter = 6;
+  static wakesIn = 0;
+  static silence = 0;
   /** How long some files are, by their address. */
   static files: Record<string, number> = {};
   private file = '';
@@ -81,7 +85,8 @@ export class Loudspeaker {
     this.paused = false;
     if (this.place >= this.lasts) this.place = 0;
     this.ended = false;
-    this.setsOff = this.slow;
+    const asleep = Loudspeaker.silence > Loudspeaker.sleepsAfter;
+    this.setsOff = this.slow + (asleep ? Loudspeaker.wakesIn : 0);
     return Promise.resolve();
   }
   pause() {
@@ -133,6 +138,7 @@ export function watch(
   { keeping = false, make = (): Loudspeaker => new Loudspeaker(), step = FRAME } = {},
 ) {
   Loudspeaker.all = [];
+  Loudspeaker.silence = 0;
   let on: Loudspeaker[] = [];
   const sounds = new Sounds({ append: () => undefined }, () => {
     const el = make();
@@ -175,8 +181,13 @@ export function watch(
     if (on.length > 50) on = on.filter((el) => !el.gone);
     for (const el of on) {
       el.tellPlace(since);
-      for (let left = gap; left > 1e-9; left -= step) el.go(Math.min(left, step));
+      // What is heard goes on in small steps, however far apart the pictures are.
+      const bit = Math.min(step, FRAME);
+      for (let left = gap; left > 1e-9; left -= bit) el.go(Math.min(left, bit));
     }
+    Loudspeaker.silence = on.some((el) => !el.paused && el.volume > 0)
+      ? 0
+      : Loudspeaker.silence + gap;
     if (playing) {
       asOf = now;
       const on = stepFor(gap * 1000, false) / 1000;

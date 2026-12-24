@@ -14,7 +14,7 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
-import { afterTheEnd, faultsHeard, heardOut, heardSoFar, listen, tone } from './heard.ts';
+import { afterTheEnd, faultsHeard, goesOut, heardOut, heardSoFar, listen, tone } from './heard.ts';
 
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const KEPT_SEC = 7.75;
@@ -149,11 +149,21 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
   // To its last word, both times.
   const out = (await heardOut(page)).filter((s) => s.id === said.id);
   expect(out).toEqual([0, 1].map((round) => ({ id: said.id, round })));
-  // Nothing of one round is still there in the rest before the next.
+  // Nothing of one round is still there in the rest before the next, which may begin with the picture before its time.
   const resting = ears.filter(
-    (e) => e.round === 0 && e.t > duration + REST.still + REST.down + 0.4,
+    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.3,
   );
-  expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+  // One may be played far too low to be heard, to wake the PC's sound for the next round.
+  expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused && s.volume > 0.001))).toEqual([]);
+
+  // Stopped in the middle of a song, the page stands on its opening again, and the song goes out in a breath.
+  const heard = await goesOut(page, '.player--keeping', async () => {
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.player--keeping')).toHaveCount(0);
+    await page.keyboard.up('Escape');
+  });
+  expect(heard.length).toBeGreaterThan(0);
+  expect(await now()).toBe(0);
   expect(errors).toEqual([]);
 }
 

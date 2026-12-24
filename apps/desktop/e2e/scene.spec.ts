@@ -94,18 +94,28 @@ const playing = (page: Page, id: string) =>
     return { time, paused, muted, seen: getComputedStyle(v).opacity !== '0' };
   }, id);
 
-/** Which moment of the tape a picture is from, by its light. */
+/**
+ * Which moment of the tape a picture is from, by its light. A sharper one may take its place just then: the one
+ * before is seen until that is there (tried in Edge), and so it is looked at again.
+ */
 const momentIn = (page: Page, picture: string) =>
   page.evaluate(async (wanted) => {
-    const all = [...document.querySelectorAll<HTMLImageElement>(wanted)];
-    const img = all.at(-1);
-    if (!img) return Number.NaN;
-    await img.decode();
-    const ctx = new OffscreenCanvas(1, 1).getContext('2d');
-    if (!ctx) return Number.NaN;
-    ctx.drawImage(img, 0, 0, 1, 1);
-    const light = ctx.getImageData(0, 0, 1, 1).data[1] as number;
-    return (light / 1.164 + 16 - 30) * 40;
+    for (;;) {
+      const img = [...document.querySelectorAll<HTMLImageElement>(wanted)].at(-1);
+      if (!img) return Number.NaN;
+      const { src } = img;
+      try {
+        await img.decode();
+      } catch (err) {
+        if (img.src === src && img.isConnected) throw err;
+        continue;
+      }
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+      if (!ctx) return Number.NaN;
+      ctx.drawImage(img, 0, 0, 1, 1);
+      const light = ctx.getImageData(0, 0, 1, 1).data[1] as number;
+      return (light / 1.164 + 16 - 30) * 40;
+    }
   }, picture);
 
 test('an end is dragged, the scene plays once, and one Undo takes it back', async ({ page }) => {
