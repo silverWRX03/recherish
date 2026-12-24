@@ -251,6 +251,40 @@ describe('a sound that takes its time to set off', () => {
     el.pace = 0.8;
     w.run(20);
     expect(el.moves.length - before).toBeLessThanOrEqual(3);
+    // Nor when it stumbles all the time.
+    for (let i = 0; i < 25; i++) {
+      el.pace = 0;
+      w.run(0.3);
+      el.pace = 1;
+      w.run(0.5);
+    }
+    expect(el.moves.length - before).toBeLessThanOrEqual(6);
+  });
+
+  it('is put right again as soon as that helps', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    const holdUp = (seconds: number) => {
+      el.pace = 0;
+      w.run(seconds);
+      el.pace = 1;
+    };
+    // Hardly in its place, it stands still once more. When it goes again, it keeps pace, but far behind.
+    holdUp(0.7);
+    w.run(0.4);
+    holdUp(1.8);
+    expect(el.moves.length).toBe(1);
+    w.run(3);
+    expect(el.moves.length).toBe(2);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    // It has been in its place for a while, so the next time nothing is waited for.
+    w.run(2);
+    holdUp(0.7);
+    w.run(1);
+    expect(el.moves.length).toBe(3);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
   });
 });
 
