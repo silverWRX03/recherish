@@ -281,4 +281,5 @@ while it was heard:
 - **Edge and Chrome with their sound on.** Muted, they may treat a hidden page more harshly than one that is heard.
 - **A hidden page in Firefox:** Playwright's own takes every page for seen, and there is no other on this PC.
 - **Real songs, tapes and phone movies.** Everything was made up, and the made-up voice is more even than a real one.
-- **Other and slower PCs,** and how long any of this takes.
+- **Other and slower PCs,** and how long any of this takes. For the video see
+  [`tv-video.md`](tv-video.md), "What music adds".

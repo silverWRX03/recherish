@@ -190,6 +190,26 @@ they are, the sound once more from the untouched samples of one round, so that n
 - **Odd times at a seam** came from a last piece of one or two pictures. The last piece is now never shorter than ten: a
   shorter one is made together with the one before it.
 
+## What music adds (2026-12-24)
+
+Only the sound's part of a video was measured, with the app's own commands given to our FFmpeg one by one: a home movie
+and two messages, and the same with songs all through the story. Three times each by turns, medians, the sound made up.
+The PC was very full: the processor at 100% in the second half, the only one it was watched in, partly from the video
+named below. FFmpeg lets everything else go first.
+
+| Story | The processor's work, without songs | With songs | By the clock, without songs | With songs |
+|---|---|---|---|---|
+| 3 min 30 s | 3.0 s | 6.4 s | 2 min 41 s | 2 min 58 s |
+| 8 min | 5.0 s | 13.7 s | 2 min 1 s | 4 min 57 s |
+
+- **Music is 9 seconds more work for 8 minutes of story,** most of it in pressing the sound as the pieces are joined. On a
+  PC with something to spare that should stay well under half a minute; that is reckoned, not timed.
+- **On a full PC it can be minutes by the clock.** The same work took between 1 min 23 s and 3 min 45 s without songs, and
+  between 3 min 13 s and 6 min 3 s with them (8 minutes of story).
+- **The difference was measured in the sound's part, and isn't proven over whole videos.** Only one was made, without
+  songs: 3 min 35 s of story (6,448 pictures; 170 photos, a home movie, two messages) took 16 min 21 s from pressing to
+  "Saved", the processor at 100% from beginning to end. Of that the sound took 24 s, the joining included.
+
 ## What a picture leaves behind (2026-12-24)
 
 Postcards' video couldn't be made: three times the page that draws ended by itself, out of memory. For every picture
