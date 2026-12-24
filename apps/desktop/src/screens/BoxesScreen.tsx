@@ -133,14 +133,16 @@ export function BoxesScreen() {
 
   // A box folder from a stick or another PC, dropped on the shelf (S8).
   const [dropping, setDropping] = useState(false);
-  const away = lidOpen || bringing || opening !== null;
+  const busy = lidOpen || opening !== null;
   useEffect(() => {
     if (!keptOnPC) return;
     return onDrag(({ over, held }) => {
+      // Asked of the store itself: this page may not have been drawn again since the last one was copied.
+      const away = busy || useApp.getState().bringing;
       setDropping(over && !away);
       if (held !== undefined) void (away ? letGo(held) : bringIn(held));
     });
-  }, [away, bringIn]);
+  }, [busy, bringIn]);
 
   const { shelf, scale } = useMemo(
     () => fitShelf([...boxes.map((b) => b.id), NEW], viewport),

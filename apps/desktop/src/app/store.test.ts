@@ -21,6 +21,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (what: string, more?: { text?: string }) => {
     if (gone) return new Promise(() => undefined);
     if (what === 'list_boxes') return { boxes: [], unreadable: 0 };
+    if (what === 'bring_in') return [];
     if (what === 'save_box') {
       if (trouble.times-- > 0) {
         asked.push('save failed');
@@ -246,4 +247,18 @@ it('someone still talking is heard out before the box closes, the window closes,
   await closed;
   expect(onDisk).toBe('What they said');
   expect(useApp.getState().screen).toBe('boxes');
+});
+
+it('photos dropped among the boxes: it is ready for the next drop before it says where they go', async () => {
+  const { useApp } = app;
+  const ready: boolean[] = [];
+  const stop = useApp.subscribe(({ problem, bringing }) => {
+    if (problem?.startsWith('Open a box first')) ready.push(!bringing);
+  });
+  const done = useApp.getState().bringIn(1);
+  expect(useApp.getState().bringing).toBe(true);
+  await done;
+  stop();
+  expect(ready.length).toBeGreaterThan(0);
+  expect(ready).not.toContain(false);
 });
