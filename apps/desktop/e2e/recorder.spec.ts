@@ -255,12 +255,13 @@ for (const [way, so] of WAYS) {
     await ready(page);
     await withCounted(page);
     for (const holds of [0, 3, 6]) {
-      const { kept, from, said, missing } = await page.evaluate(
+      const { kept, from, said, missing, stood, turn, usual } = await page.evaluate(
         async ([box, holds]) => {
           const { recorder, me, storage } = window.here;
           const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
           await recorder.start(box, 'n1', me);
           const from = window.counts();
+          const began = performance.now();
           for (let n = 0; n < holds; n++) {
             await wait(700);
             // The page, and whatever listens beside it.
@@ -270,22 +271,31 @@ for (const [way, so] of WAYS) {
           }
           await wait(700);
           const said = window.counts();
+          // On a PC that is too full the voice itself stands still at times. So does a microphone.
+          const stood = Math.round(performance.now() - began - (said - from) / 48);
+          // Two things that may differ on a PC without a sound device, for whoever reads this there.
+          const turn = window.places[0]?.place.baseLatency;
           const asset = await recorder.done();
           const name = asset?.path.split('/').at(-1) as string;
           const url = (await storage.sound(box, { name }, false)) as string;
           const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
-          return { kept: [...all], from, said, missing: recorder.missing() };
+          const usual = new AudioContext().sampleRate;
+          return { kept: [...all], from, said, missing: recorder.missing(), stood, turn, usual };
         },
         [BOX, holds] as const,
       );
       const { first, last, jumps, off } = counted(kept, from);
-      const what = JSON.stringify({ way, holds, first, last, said, missing, jumps, off });
+      // How much longer it is than what was said.
+      const more = Math.round((kept.length - kept.findIndex((n) => n !== 0) - (last - first)) / 48);
+      const all = { first, last, said, missing, jumps, off, more, stood, turn, usual };
+      const what = JSON.stringify({ way, holds, ...all });
       console.log(what);
       // Whatever was said before they pressed is in there.
       expect(last, what).toBeGreaterThanOrEqual(said);
-      // The first way has all of it. The second is as long as it was, to what Edge hands on at a time.
-      const long = kept.length - kept.findIndex((n) => n !== 0);
-      expect(Math.abs(long - (last - first)) / 48, what).toBeLessThan(250);
+      // The first way has all of it. The second is as long as it was, to what Edge hands on at a time. Where the
+      // voice itself stood still, silence may be in its place.
+      expect(more, what).toBeGreaterThan(-250);
+      expect(more, what).toBeLessThan(250 + Math.max(0, stood));
       if (way === 'the track itself')
         expect({ jumps, missing }, what).toEqual({ jumps: [], missing: 0 });
     }
@@ -338,18 +348,80 @@ for (const how of ['done', 'pulled out before that'])
     expect(kept.indexOf(0, begins + long * 48), what).toBe(-1);
   });
 
+// Edge gives most microphones 48,000 numbers a second. On a PC without a sound device it takes 44,100.
+for (const rate of [16_000, 44_100, 96_000])
+  test(`a microphone with a rate of its own is no different: ${rate}`, async ({ page }) => {
+    await ready(page);
+    const { kept, away, missing, beside } = await page.evaluate(
+      async ([box, rate]) => {
+        const { recorder, me, storage } = window.here;
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        const quietly = { sampleRate: rate, sinkId: { type: 'none' } };
+        const voice = new AudioContext(quietly as AudioContextOptions);
+        const heard = voice.createMediaStreamDestination();
+        const tone = new OscillatorNode(voice, { frequency: 300 });
+        tone.connect(heard);
+        tone.start();
+        navigator.mediaDevices.getUserMedia = async () => heard.stream.clone();
+        while (voice.currentTime === 0) await wait(20);
+        let beside = false;
+        const { resume } = AudioContext.prototype;
+        AudioContext.prototype.resume = function () {
+          beside ||= this !== voice;
+          return resume.call(this);
+        };
+        await recorder.start(box, 'n1', me);
+        await wait(300);
+        // The page is held up, and nothing is lost by that.
+        const till = performance.now() + 600;
+        while (performance.now() < till);
+        await wait(500);
+        // The microphone itself is.
+        const from = performance.now();
+        await voice.suspend();
+        await wait(800);
+        await voice.resume();
+        const away = performance.now() - from;
+        await wait(700);
+        const asset = await recorder.done();
+        const name = asset?.path.split('/').at(-1) as string;
+        const url = (await storage.sound(box, { name }, false)) as string;
+        const all = new Int16Array(await (await fetch(url)).arrayBuffer(), 44);
+        return { kept: [...all], away, missing: recorder.missing(), beside };
+      },
+      [BOX, rate] as const,
+    );
+    // One silence, and as many waves as there have to be in the rest.
+    const silences: number[] = [];
+    let waves = 0;
+    let zeros = 0;
+    for (const [at, n] of kept.entries()) {
+      if (n > 0 && (kept[at - 1] ?? 0) <= 0) waves += 1;
+      if (n === 0) zeros += 1;
+      else {
+        if (zeros > 480) silences.push(zeros / 48);
+        zeros = 0;
+      }
+    }
+    const silence = silences[0] ?? 0;
+    const hertz = waves / (kept.length / 48_000 - silence / 1000);
+    const what = JSON.stringify({ rate, away, missing, silences, hertz, beside });
+    console.log(what);
+    expect(beside, what).toBe(false);
+    expect(silences, what).toHaveLength(1);
+    expect(Math.abs(missing * 1000 - away), what).toBeLessThan(200);
+    expect(Math.abs(silence - missing * 1000), what).toBeLessThan(5);
+    expect(Math.abs(hertz - 300), what).toBeLessThan(3);
+  });
+
 test('a track that can’t be read is listened to beside the page', async ({ page }) => {
   await ready(page);
-  for (const [n, strange] of ['throws', 'gives nothing', 'has a rate of its own'].entries()) {
+  for (const [n, strange] of ['throws', 'gives nothing'].entries()) {
     await page.evaluate((strange) => {
       window.MediaStreamTrackProcessor = class {
         readable = new ReadableStream({
-          start(gives) {
+          start() {
             if (strange === 'throws') throw new TypeError('not this one');
-            if (strange !== 'has a rate of its own') return;
-            const how = { format: 'f32-planar', numberOfFrames: 160, numberOfChannels: 1 } as const;
-            const data = new Float32Array(160);
-            gives.enqueue(new AudioData({ ...how, sampleRate: 16_000, timestamp: 0, data }));
           },
         });
       };

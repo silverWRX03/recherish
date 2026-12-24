@@ -86,19 +86,25 @@ at 100%, it lost nothing. In plain Edge each piece was there after a few thousan
 itself was held up for 8 seconds, all of it still came, and it caught up. Its times keep step with what comes, so the
 recorder knows when it has everything that was said before "Done", and whether something never came.
 
-- **Only Edge and Chrome have it,** and not by any standard for sound. Where it is missing, gives nothing, or has
-  another rate than 48,000, the worklet is used, and now waits after "Done" for as long as it is behind.
+- **Only Edge and Chrome have it,** and not by any standard for sound. Where it is missing or gives nothing, the
+  worklet is used, and now waits after "Done" for as long as it is behind.
+- **It is read whatever its rate,** and brought to 48,000 by ourselves (`ourRate.ts`). At first any other rate went to
+  the worklet, and there a gap is never known: while nothing comes, Edge gives the worklet zeros, so the message is as
+  long as it was and nobody is told. The tests at GitHub showed it: that PC has no sound device, and by Chromium's source
+  it then makes its sound at 44,100. By the same source a microphone whose loudness is evened out comes at 48,000 whatever its own rate, so a
+  real one should seldom have been hit.
 - **What never comes is silence,** as long as it was (`unbroken.ts`). Otherwise two words would run into one. The
-  worklet can't tell exactly: of 0.36 s that were lost, it noticed 0.22.
+  worklet can't tell exactly: of 0.36 s that were lost, it noticed 0.22, and of a microphone that itself stands still
+  it notices little or nothing.
 - **What the person is told:** from a quarter of a second missing, one line on the back once the message is kept: "A
   moment is missing. Listen to it once." It goes when they have listened, when they say it again, or when the photo is
   put down. Of less than that nothing is said, and none of it is kept in the box.
 - `recorder.spec.ts` holds both ways up, three times and six times. The recorder as it was fails there: the last half
-  second before "Done" is missing.
+  second before "Done" is missing. A microphone at 16,000, 44,100 and 96,000 is held up there too.
 
 A real microphone goes by a clock of its own, which may differ from the PC's by some hundredths of a second in ten
-minutes. That isn't taken for a gap, but it was tried only with made-up times. No real microphone was tried, nor one
-that really has another rate.
+minutes. That isn't taken for a gap, but it was tried only with made-up times. No real microphone was tried; the other
+rates are a made-up tone's.
 
 ## 3. In the app itself
 
