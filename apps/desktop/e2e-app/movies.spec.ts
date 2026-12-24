@@ -197,7 +197,7 @@ test('a torn movie is left out, and a box can go while its movies are copied', a
   const torn = { name: 'torn.avi', mimeType: '', buffer: Buffer.alloc(200_000, 7) };
   const movies = [1, 2, 3].map((n) => ({ ...tape('tape.avi', 8 + n), name: `Tape ${n}.avi` }));
   await pc.drops(page, pc.puts('Tapes', [torn, ...movies]));
-  await expect(page.locator('.gentle')).toHaveText('Some movies couldn’t be opened.', {
+  await expect(page.locator('.gentle')).toHaveText('One movie couldn’t be opened.', {
     timeout: 90_000,
   });
   await expect(prints(page)).toHaveCount(3);

@@ -21,24 +21,27 @@ describe('what is said once photos have been added', () => {
   });
 
   it('says one trouble in its own words', () => {
-    expect(said({ closedZips: 1 })).toBe('A download couldn’t be opened. Download it again?');
-    expect(said({ notYet: 2 })).toBe('Some photos couldn’t be opened yet.');
-    expect(said({ moviesNotYet: 1 })).toBe('Some movies couldn’t be opened.');
+    expect(said({ closedZips: 1 })).toBe('One download couldn’t be opened. Download it again?');
+    expect(said({ closedZips: 2 })).toBe('2 downloads couldn’t be opened. Download them again?');
+    expect(said({ notYet: 2 })).toBe('2 photos couldn’t be opened yet.');
+    expect(said({ notYet: 1 })).toBe('One photo couldn’t be opened yet.');
+    expect(said({ moviesNotYet: 1 })).toBe('One movie couldn’t be opened.');
+    expect(said({ moviesNotYet: 12 })).toBe('12 movies couldn’t be opened.');
     expect(said({ closedFolders: 1 })).toBe('Windows wouldn’t open some of the folders.');
     expect(said({ came: [], duplicates: 3 })).toBe('These are already in the box.');
     expect(said({ came: [] })).toBe('There are no photos in there.');
   });
 
   it('leaves none out when there are several', () => {
-    expect(said({ notYet: 2, moviesNotYet: 1 })).toBe('Some photos and movies couldn’t be opened.');
+    expect(said({ notYet: 2, moviesNotYet: 1 })).toBe('2 photos and one movie couldn’t be opened.');
     expect(said({ closedFolders: 1, notYet: 2 })).toBe(
-      'Some folders and photos couldn’t be opened.',
+      'One folder and 2 photos couldn’t be opened.',
     );
     expect(said({ closedZips: 1, notYet: 40 })).toBe(
-      'Some photos and a download couldn’t be opened. Download it again?',
+      '40 photos and one download couldn’t be opened. Download it again?',
     );
     expect(said({ closedZips: 2, closedFolders: 1, notYet: 4, moviesNotYet: 1 })).toBe(
-      'Some folders, photos, movies and a download couldn’t be opened. Download it again?',
+      'One folder, 4 photos, one movie and 2 downloads couldn’t be opened. Download them again?',
     );
   });
 
@@ -46,7 +49,7 @@ describe('what is said once photos have been added', () => {
     const came = [print(), print(true)];
     expect(said({ came })).toBe('Screenshots are in Left out.');
     expect(said({ came, closedZips: 1, moviesNotYet: 1 })).toBe(
-      'Some movies and a download couldn’t be opened. Download it again? Screenshots are in Left out.',
+      'One movie and one download couldn’t be opened. Download it again? Screenshots are in Left out.',
     );
   });
 });
