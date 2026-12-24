@@ -24,6 +24,8 @@ export type Bucket = ThumbSize | 0; // 0 = the original file
 
 /** So many small copies are fetched at a time: more would only get in each other's way. */
 const AT_ONCE = 8;
+/** Photos that come this close together are told of together: a full table takes a while to draw anew. */
+const TOGETHER_MS = 100;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
 const TOO_LATE_MS = 10_000;
 
@@ -79,6 +81,8 @@ export class MediaCache {
   private loading = new Set<string>();
   private listeners = new Set<() => void>();
   private scheduled = false;
+  private gathering: ReturnType<typeof setTimeout> | undefined;
+  private toldAt = Number.NEGATIVE_INFINITY;
   private assets = new Map<string, Asset>();
   /** Photos whose small copies are being made again. */
   private remaking = new Map<string, Promise<void>>();
@@ -366,7 +370,7 @@ export class MediaCache {
       }
       if (url) this.urls.set(key, url);
       // The rest of the box comes unseen: nothing on the page changes for it.
-      if (when === 'soon' || this.blank.has(assetId)) this.bump();
+      if (when === 'soon' || this.blank.has(assetId)) this.bumpTogether();
       if (this.urls.has(key)) this.blank.delete(assetId);
     } catch (err) {
       console.warn('photo could not be loaded', assetId, size, err);
@@ -436,11 +440,26 @@ export class MediaCache {
     return making;
   }
 
+  /** The first of many at once, the others with whatever else has come by a moment later. */
+  private bumpTogether() {
+    if (this.gathering) return;
+    const wait = this.toldAt + TOGETHER_MS - performance.now();
+    if (wait <= 0) {
+      this.bump();
+      return;
+    }
+    this.gathering = setTimeout(() => {
+      this.gathering = undefined;
+      this.bump();
+    }, wait);
+  }
+
   private bump() {
     if (this.scheduled) return;
     this.scheduled = true;
     requestAnimationFrame(() => {
       this.scheduled = false;
+      this.toldAt = performance.now();
       this.version += 1;
       for (const fn of this.listeners) fn();
     });
@@ -448,6 +467,7 @@ export class MediaCache {
 
   dispose() {
     this.round++;
+    clearTimeout(this.gathering);
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);
     for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
