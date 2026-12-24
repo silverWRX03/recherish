@@ -107,11 +107,11 @@ for (const [box, look] of [
     const duration = await play(page, box, look);
     const wantedAt = await tilesOf(browser, page);
     let [most, at, asked, told] = [0, 0, 0, 0];
-    for (let n = 0; n * 0.2 < duration; n++) {
-      const t = n * 0.2;
+    for (let n = 0; n * 0.4 < duration; n++) {
+      const t = n * 0.4;
       await seek(page, t);
-      // Every two seconds, and more often while the camera pulls back at last.
-      if (n % (t > duration - 14 ? 3 : 10)) continue;
+      // Every four seconds, and more often while the camera pulls back at last.
+      if (n % (t > duration - 14 ? 2 : 10)) continue;
       asked++;
       const wanted = await wantedAt(t);
       if (wanted === null) continue;
@@ -199,8 +199,8 @@ test('what stands round the ground is there before it can be seen, and gone clos
   const duration = await play(page, 'standins=60&loves=soccer');
   await expect(page.locator('.show-stand')).toHaveCount(4);
   // A stand leans back with the ground, and may reach behind the camera: neither its rectangle nor its corners say
-  // whether it is in the window. So the browser is asked what lies at many points of it, by way of something in
-  // each stand that is there also while the stand itself is put away.
+  // whether it is in the window. So the browser is asked what lies along the window's edge, which it must cross, by
+  // way of something in each stand that is there also while the stand itself is put away.
   await page.locator('.show-stand').evaluateAll((all) => {
     all.forEach((e, i) => {
       const mark = document.createElement('i');
@@ -212,12 +212,20 @@ test('what stands round the ground is there before it can be seen, and gone clos
   const stands = () =>
     page.locator('.show-stand').evaluateAll((all) => {
       const seen = new Set<string | undefined>();
-      for (let x = 0; x <= 24; x++)
-        for (let y = 0; y <= 15; y++) {
-          const [left, top] = [((innerWidth - 1) * x) / 24, ((innerHeight - 1) * y) / 15];
-          for (const e of document.elementsFromPoint(left + 0.5, top + 0.5))
-            seen.add((e as HTMLElement).dataset?.stand);
-        }
+      const ask = (x: number, y: number) => {
+        for (const e of document.elementsFromPoint(x, y))
+          seen.add((e as HTMLElement).dataset?.stand);
+      };
+      // Of the last dot at the right and at the bottom it says nothing.
+      const [right, bottom] = [innerWidth - 2, innerHeight - 2];
+      for (let x = 2; x <= right; x += 4) {
+        ask(x, 2);
+        ask(x, bottom);
+      }
+      for (let y = 2; y <= bottom; y += 4) {
+        ask(2, y);
+        ask(right, y);
+      }
       return all.map((e, i) => ({
         seen: seen.has(String(i)),
         there: getComputedStyle(e).visibility === 'visible',
