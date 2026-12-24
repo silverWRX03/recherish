@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
@@ -16,17 +16,15 @@ export async function openStandInBox(
     undated ? `undated=${undated}` : '',
     bundles ? `bundles=${bundles}` : '',
   ];
-  await page.goto(`/?${asked.filter(Boolean).join('&')}`);
-  await expect(page.locator('.table')).toBeVisible();
-  // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
-  // takes a while. The sample notes are written once every one has been added, so they mark the end.
-  // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
-  await expect
-    .poll(() => page.locator('.back-note').count(), {
-      timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
-    })
-    .toBeGreaterThan(0);
-  await expect(page.getByText('Adding photos…')).toBeHidden();
+  const address = `/?${asked.filter(Boolean).join('&')}`;
+  await tipOut(page, address, count, movies);
+  // On a full PC the browser may have had no turn to record anything, and the app rightly turns an empty
+  // movie away. That isn't what is tried here, so it begins again with a new box.
+  for (let again = 0; again < 2 && movies && (await anyTurnedAway(page, movies)); again++) {
+    base.setTimeout(base.info().timeout + 60_000);
+    await forgetEverything(page);
+    await tipOut(page, address, count, movies);
+  }
   await expect(page.locator('.print--video'), 'every stand-in movie is in the box').toHaveCount(
     movies,
   );
@@ -47,6 +45,54 @@ export async function openStandInBox(
       { timeout: 20_000 },
     )
     .toBe(true);
+}
+
+/** The same box every time: its name for itself and its seed are drawn by lot otherwise. Call it before the page opens. */
+export const sameBox = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    let n = 0;
+    const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+    Object.defineProperty(crypto, 'randomUUID', { value: id });
+    Object.defineProperty(crypto, 'getRandomValues', {
+      value: (into: Uint32Array) => {
+        for (let i = 0; i < into.length; i++) into[i] = 1234567 + i;
+        return into;
+      },
+    });
+  });
+
+async function anyTurnedAway(page: Page, movies: number): Promise<boolean> {
+  const there = page.locator('.print--video');
+  const words = page.getByRole('status').filter({ hasText: /movies? couldn’t be opened/ });
+  await expect
+    .poll(async () => (await there.count()) >= movies || (await words.count()) > 0)
+    .toBe(true);
+  return (await there.count()) < movies;
+}
+
+/** The boxes kept in this browser, which only this test has seen. */
+async function forgetEverything(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    sessionStorage.clear();
+    const kept = await navigator.storage.getDirectory();
+    // One that is still being written to stays, and nobody minds.
+    for await (const [name] of kept.entries())
+      await kept.removeEntry(name, { recursive: true }).catch(() => undefined);
+  });
+}
+
+async function tipOut(page: Page, address: string, count: number, movies: number): Promise<void> {
+  await page.goto(address);
+  await expect(page.locator('.table')).toBeVisible();
+  // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
+  // takes a while. The sample notes are written once every one has been added, so they mark the end.
+  // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
+  await expect
+    .poll(() => page.locator('.back-note').count(), {
+      timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
+    })
+    .toBeGreaterThan(0);
+  await expect(page.getByText('Adding photos…')).toBeHidden();
 }
 
 /** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
@@ -122,6 +168,21 @@ export async function whenSaved<T>(page: Page, read: () => Promise<T>): Promise<
     }
   }
 }
+
+/**
+ * `test`, with one more kind of page: `still`, for a test in which not one dot may differ while a moment is held.
+ * The page is the same each time, but a graphics card may round a few dots one step (of 255) up or down each
+ * time it lays tilted, half-clear layers over each other. Windows' own drawing, which `still` has, doesn't:
+ * docs/measurements/same-moment.md. It is slow, so only for those tests.
+ */
+export const test = base.extend<{ still: Page }>({
+  still: async ({ playwright, channel, headless, baseURL, viewport }, use) => {
+    const args = ['--use-angle=d3d11-warp'];
+    const browser = await playwright.chromium.launch({ channel, headless, args });
+    await use(await browser.newPage({ baseURL, viewport }));
+    await browser.close();
+  },
+});
 
 /** The browser may round a soft shade one step up or down (of 255) when it joins its layers. */
 const ROUNDING = 2;

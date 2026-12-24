@@ -4,9 +4,10 @@
  */
 import { type Rng, rng, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
+import type { Stretch } from '@recherish/themes';
 import { blend, laid, painted, penOf } from './brush.ts';
 import { big, show, style } from './draw.ts';
-import type { GroundBuild } from './stage.ts';
+import { extentOf, type GroundBuild, type Stage } from './stage.ts';
 
 export interface Whole {
   x: number;
@@ -100,19 +101,17 @@ export function layWall(
 }
 
 /** A wall is never seen to end: where nothing lies beside it, it goes on past what the last view leans over. */
-function goingOn(whole: Whole, left: boolean, right: boolean): Whole {
-  const [out, up, down] = [whole.w * 0.45, whole.h * 0.9, whole.h * 0.4];
-  return {
-    x: whole.x - (left ? out : 0),
-    y: whole.y - up,
-    w: whole.w + (left ? out : 0) + (right ? out : 0),
-    h: whole.h + up + down,
-  };
+export function wallOf(stage: Stage, act: Pick<Stretch, 'left' | 'right'>): Whole {
+  const { usual } = extentOf(stage, act);
+  const [out, up, down] = [usual.w * 0.45, usual.h * 0.9, usual.h * 0.4];
+  const [left, right] = [act.left === null ? out : 0, act.right === null ? out : 0];
+  const { x, y, w, h } = usual;
+  return stage.covering({ x: x - left, y: y - up, w: w + left + right, h: h + up + down }, act);
 }
 
 /** The wall for a look or a sheet that asks for one. */
-export const plaster: GroundBuild = (stage, { into, act, whole: part, u, colors }) => {
-  const whole = goingOn(part, act.left === null, act.right === null);
+export const plaster: GroundBuild = (stage, { into, act, u, colors }) => {
+  const whole = wallOf(stage, act);
   if (into !== stage.under) {
     // Dusk: the same marks in other colors. By then the camera is too far away for the relief.
     layWall(into, whole, colors, stage.seed, u);

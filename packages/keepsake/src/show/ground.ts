@@ -6,14 +6,39 @@ import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite } from '@recherish/themes';
 import { groundColors } from './colors.ts';
 import { big, box, poly, show, style, svg } from './draw.ts';
+import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
-import { type Drawn, extentOf, type Stage } from './stage.ts';
+import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
+
+/** What stands round the ground, and where. */
+interface Round {
+  e: HTMLElement;
+  at: Area;
+}
+
+/**
+ * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
+ * not. So each is put away, and is back a second before the first of it is seen.
+ */
+function away(stage: Stage, round: readonly Round[]): Drawn {
+  const all = round.map(({ e, at }) => ({ e, when: nearly(at, stage.views) }));
+  return {
+    draw({ t }) {
+      for (const { e, when } of all)
+        show(
+          e,
+          when.some(([from, to]) => t >= from && t <= to),
+        );
+    },
+  };
+}
 
 export function buildGrounds(stage: Stage): Drawn {
   const { plan, stretches } = stage;
   const all: Drawn[] = [];
+  const round: Round[] = [];
   plan.acts.forEach((act, i) => {
     const { ground } = stage.fav(act);
     const build = GROUNDS[ground.surface];
@@ -23,19 +48,28 @@ export function buildGrounds(stage: Stage): Drawn {
       const colors = groundColors(ground, own.part);
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
-    const { whole, k, margin } = extentOf(stage, act);
-    if (ground.around === 'stands' && !plan.quiet) all.push(buildStands(stage, whole, act));
+    const { whole, usual, k, coarser, margin } = extentOf(stage, act);
+    if (ground.around === 'stands' && !plan.quiet)
+      all.push(buildStands(stage, whole, act, coarser, round));
     if (ground.around === 'dark') {
-      const fade = (at: { x: number; y: number; w: number; h: number }, side: string) =>
-        big(stage.under, '', at, k, {
-          background: `linear-gradient(to ${side}, rgba(8,4,12,.94), rgba(8,4,12,.62) 45%, rgba(8,4,12,0))`,
+      // Past the usual ground it is dark all the way: `past` is how much of that there is on this side.
+      const fade = (at: Area, side: string, past: number, long: number) => {
+        const from = (100 * past) / long;
+        const e = big(stage.under, '', at, k, {
+          background: `linear-gradient(to ${side}, rgba(8,4,12,.94) ${from}%, rgba(8,4,12,.62) ${from + (100 - from) * 0.45}%, rgba(8,4,12,0))`,
         });
+        round.push({ e, at });
+      };
       const reach = margin * 1.05;
       const { x, y, w, h } = whole;
-      fade({ x, y, w, h: reach }, 'bottom');
-      fade({ x, y: y + h - reach, w, h: reach }, 'top');
-      if (act.left === null) fade({ x, y, w: reach, h }, 'right');
-      if (act.right === null) fade({ x: x + w - reach, y, w: reach, h }, 'left');
+      const [up, left] = [usual.y - y, usual.x - x];
+      const down = y + h - usual.y - usual.h;
+      const right = x + w - usual.x - usual.w;
+      fade({ x, y, w, h: reach + up }, 'bottom', up, reach + up);
+      fade({ x, y: y + h - reach - down, w, h: reach + down }, 'top', down, reach + down);
+      if (act.left === null) fade({ x, y, w: reach + left, h }, 'right', left, reach + left);
+      if (act.right === null)
+        fade({ x: x + w - reach - right, y, w: reach + right, h }, 'left', right, reach + right);
     }
     if (ground.marks) buildMarks(stage, act, ground.marks);
     if (ground.light === 'stage') all.push(buildPools(stage, act, i));
@@ -43,6 +77,7 @@ export function buildGrounds(stage: Stage): Drawn {
   plan.acts.forEach((act, i) => {
     if (i > 0) buildSeam(stage, act, i);
   });
+  all.push(away(stage, round));
   stage.grounds = box('show-grounds', stage.under);
   all.push(buildDusk(stage));
   return {
@@ -57,26 +92,27 @@ export function buildGrounds(stage: Stage): Drawn {
 
 /** The same ground in the evening's colors, coming up over the other as the camera pulls back. */
 function buildDusk(stage: Stage): Drawn {
-  const all: Drawn[] = [];
-  const holds: HTMLElement[] = [];
+  const all: { ground: Drawn; into: HTMLElement; fading: Fading | null }[] = [];
   stage.stretches.forEach((act, index) => {
     const { surface, dusk } = stage.fav(act).ground;
     if (!dusk) return;
     const into = box('show-dusk-ground', stage.grounds);
     const { whole, k, u } = extentOf(stage, act);
-    all.push(GROUNDS[surface](stage, { into, act, index, whole, k, u, colors: dusk.colors }));
-    holds.push(into);
+    const spec = { into, act, index, whole, k, u, colors: dusk.colors };
+    const ground = GROUNDS[surface](stage, spec);
+    all.push({ ground, into, fading: ground.comesUp ? null : new Fading(into) });
   });
   return {
     draw(frame) {
-      for (const e of holds) {
-        show(e, frame.reveal > 0);
-        style(e, 'opacity', frame.reveal.toFixed(3));
+      const { reveal } = frame;
+      for (const { ground, into, fading } of all) {
+        show(into, reveal > 0);
+        if (reveal > 0) ground.draw(frame);
+        fading?.draw(reveal);
       }
-      if (frame.reveal > 0) for (const d of all) d.draw(frame);
     },
     dispose() {
-      for (const d of all) d.dispose?.();
+      for (const { ground } of all) ground.dispose?.();
     },
   };
 }
@@ -85,8 +121,10 @@ function buildDusk(stage: Stage): Drawn {
 
 function buildStands(
   stage: Stage,
-  whole: { x: number; y: number; w: number; h: number },
+  whole: Area,
   act: ActPlan,
+  coarser: number,
+  round: Round[],
 ): Drawn {
   const { field, follow } = stage.plan;
   const fav = stage.fav(act);
@@ -96,14 +134,17 @@ function buildStands(
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
   const image = crowd((fav.wears.team ?? []).map((shades) => shades[0] as string));
-  const k = Math.max(3, whole.w / 6000);
+  // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
+  const { usual } = extentOf(stage, { left: null, right: null });
+  const k = Math.max(3, usual.w / 6000) * coarser;
   const stands: HTMLElement[] = [];
-  const stand = (x: number, y: number, w: number, h: number, side: string) =>
-    stands.push(
-      big(stage.under, 'show-stand', { x, y, w, h }, k, {
-        background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
-      }),
-    );
+  const stand = (x: number, y: number, w: number, h: number, side: string) => {
+    const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
+      background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
+    });
+    stands.push(e);
+    round.push({ e, at: { x, y, w, h } });
+  };
   stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
   stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
   if (act.left === null) stand(whole.x, T, L - whole.x, D - T, 'right');
@@ -286,8 +327,13 @@ function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
 function buildSeam(stage: Stage, act: ActPlan, index: number): void {
   const { field } = stage.plan;
   const x = act.left as number;
-  const top = field.minY - 6000;
-  const bottom = field.maxY + 6000;
+  const { y: top, h } = stage.covering({
+    x,
+    y: field.minY - 6000,
+    w: 0,
+    h: field.maxY - field.minY + 12000,
+  });
+  const bottom = top + h;
   const r = rng(0x7ea2, `seam:${index}`);
   const edge = (rough: number, off: number) => {
     const pts: [number, number][] = [];

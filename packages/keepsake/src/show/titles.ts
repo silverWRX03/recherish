@@ -1,5 +1,6 @@
 /** Words lettered on the ground: the opening, each part's title and what goes with the name. */
-import { clamp, smoothstep } from '@recherish/engine';
+import { clamp, fromPicture, smoothstep, toPicture } from '@recherish/engine';
+import { wordsBuilt } from '@recherish/table';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
@@ -22,11 +23,62 @@ export const WIDE = {
 const APART = 0.17;
 const BEND = 14;
 const FLAT = 2.2;
+/** The small line under such a title, as postcards.css sets it: how large it is, and how wide its letters run. */
+const UNDER = { most: 70, share: 0.62, wide: 0.43 };
+/** The deeper the line over it hangs, the farther down it stands: by this much of that depth. */
+const CLEAR = 1 / 3;
+
+/** On a circle this big, where something stands that is `x` from the middle of its line. */
+function onBend(x: number, bend: number): { x: number; drop: number; turn: number } {
+  const turn = x / bend;
+  return { x, drop: bend * (1 - Math.cos(turn)), turn };
+}
+
+/**
+ * A title on a bend: where each letter of its lines stands, in its own ems, and each word of the small line
+ * under it, in that line's ems. That line takes the same bend, so it is as far from the title at its ends as
+ * in the middle; set straight, it runs into the letters that hang down on either side. Words that can't be
+ * taken apart lie flat, and what is under them does too.
+ */
+export function bent(lines: readonly string[], face: keyof typeof WIDE, size: number, sub = '') {
+  const each = WIDE[face] + APART;
+  const small = Math.min(UNDER.most, UNDER.share * size);
+  const across = lines.map((l) => lettersOf(l).length);
+  const below = lettersOf(sub).length;
+  const longest = Math.max(Math.max(...across) * each, (below * UNDER.wide * small) / size);
+  const bend = Math.max(BEND, longest * FLAT);
+  const flat = below < 2 || Math.max(...across) < 2;
+  const letters = across.map((n) =>
+    Array.from({ length: n }, (_, i) => onBend((i - (n - 1) / 2) * each, bend)),
+  );
+  const lower = ((letters.at(-1)?.at(-1)?.drop ?? 0) * CLEAR * size) / small;
+  let at = 0;
+  return {
+    letters,
+    under: sub.split(' ').map((word) => {
+      const n = lettersOf(word).length;
+      const x = (at + (n - below) / 2) * UNDER.wide;
+      at += n + 1;
+      if (flat) return { x, drop: 0, turn: 0 };
+      const on = onBend(x, (bend * size) / small);
+      return { ...on, drop: on.drop + lower };
+    }),
+  };
+}
+
+const standing = ({ drop, turn }: { drop: number; turn: number }) =>
+  `translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`;
 
 type Enters = Favorite['titles']['enters'];
 
 interface Title {
   e: HTMLElement;
+  /** Its words, built `k` times smaller than they are and enlarged again by `e`. */
+  built: HTMLElement;
+  k: number;
+  x: number;
+  y: number;
+  deg: number;
   /** Its colors by day, and the one color of all words at dusk. */
   inks: { ink: string; accent: string; dusk: string } | null;
   lines: HTMLElement[];
@@ -45,9 +97,14 @@ export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   return {
-    draw({ t, reveal, resting }) {
+    draw({ t, reveal, resting, camera, lens, size, down }) {
+      // `size` is at the foot of the window, and the ground there is nearer than where a title lies.
+      const foot = fromPicture(camera, camera.zoom, lens, 0, down);
+      const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
       for (const q of all) {
         drawTitle(q, t, beat, resting);
+        const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
+        build(q, wordsBuilt(far * near));
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -64,6 +121,15 @@ export function buildTitles(stage: Stage): Drawn {
       }
     },
   };
+}
+
+/** Built `k` times smaller, and enlarged again: up close they are as they are. */
+function build(q: Title, k: number) {
+  if (k === q.k) return;
+  q.k = k;
+  const larger = k === 1 ? '' : ` scale(${k.toFixed(4)})`;
+  q.e.style.transform = `translate(-50%,-50%) rotate(${q.deg}deg)${larger} translateZ(0)`;
+  q.built.style.zoom = k === 1 ? '' : (1 / k).toFixed(5);
 }
 
 function buildTitle(stage: Stage, title: TitlePlan): Title {
@@ -94,17 +160,17 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     },
   );
   e.style.transform = `translate(-50%,-50%) rotate(${title.rotationDeg}deg) translateZ(0)`;
+  const built = document.createElement('div');
+  e.append(built);
   const lines: HTMLElement[] = [];
   const letters: HTMLElement[] = [];
   const stands: string[] = [];
-  const longest = Math.max(...title.lines.map((l) => lettersOf(l).length));
-  const bend = Math.max(BEND, longest * (WIDE[titles.face] + APART) * FLAT);
-  for (const line of title.lines) {
+  const places = spaced ? bent(title.lines, titles.face, title.size, title.sub) : null;
+  for (const [n, line] of title.lines.entries()) {
     const b = document.createElement('b');
     // Hebrew and Arabic run from the right.
     b.dir = 'auto';
     const words = (titles.face === 'block' ? inCapitals(line) : line).split(' ');
-    const across = lettersOf(line).length;
     let at = 0;
     for (const word of words) {
       if (b.childNodes.length) {
@@ -117,24 +183,26 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         i.textContent = ch;
         w.append(i);
         letters.push(i);
-        if (spaced) {
-          const x = (at - (across - 1) / 2) * (WIDE[titles.face] + APART);
-          const turn = x / bend;
-          const drop = bend * (1 - Math.cos(turn));
-          stands.push(`translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`);
-        }
+        if (places) stands.push(standing(places.letters[n]?.[at] ?? { drop: 0, turn: 0 }));
         at++;
       }
       b.append(w);
     }
-    e.append(b);
+    built.append(b);
     lines.push(b);
   }
   let sub: HTMLElement | null = null;
   if (title.sub) {
     sub = document.createElement('em');
-    sub.textContent = title.sub;
-    e.append(sub);
+    if (places) {
+      for (const [n, word] of title.sub.split(' ').entries()) {
+        const w = document.createElement('span');
+        w.textContent = word;
+        w.style.transform = standing(places.under[n] as { drop: number; turn: number });
+        sub.append(n ? ' ' : '', w);
+      }
+    } else sub.textContent = title.sub;
+    built.append(sub);
   }
   // Beside their age in figures the words come after the last of them.
   const { number } = stage.plan.opening;
@@ -162,6 +230,11 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const inks = words ? { ink, accent, dusk: words } : null;
   return {
     e,
+    built,
+    k: 1,
+    x: title.x,
+    y: title.y,
+    deg: title.rotationDeg,
     inks,
     lines,
     letters,

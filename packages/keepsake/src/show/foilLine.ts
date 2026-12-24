@@ -358,7 +358,9 @@ export class FoilLine {
     return ending > 0 ? lerp(filled(back), roundEnd(back / 0.757), ending) : filled(back);
   }
 
-  private drawShade(q: Shade, tip: number, ending: number): void {
+  private drawShade(q: Shade, end: number, ending: number): void {
+    // Soft as it is, larger steps are enough.
+    const tip = Math.min(rounded(end, 10), this.length);
     const last = q.spans[q.spans.length - 1] as [number, number];
     const first = q.spans[0] as [number, number];
     const full = this.plan.girth * FILLING;
@@ -582,8 +584,10 @@ export class FoilLine {
     const { girth, free, ends, runs } = this.plan;
     this.at = s;
     this.gone = free && t >= free.after ? free.from : 0;
-    const tip = Math.min(s, this.length);
-    const ending = tip >= this.length - 0.5 ? smoothstep(ends, ends + 0.8, t) : 0;
+    // In steps too small to see, as the end is painted anew only when it has come to another step: painted
+    // from anything finer, it would look a hair different depending on which moment came first.
+    const tip = Math.min(rounded(s, 100), this.length);
+    const ending = tip >= this.length - 0.5 ? rounded(smoothstep(ends, ends + 0.8, t), 1000) : 0;
     const begun = tip > (runs[0] as FoilRun).from + 1;
     // The camera leans, so it sees further than its zoom says.
     const reach = (1500 / camera.zoom) * 1.2;
@@ -698,6 +702,9 @@ export class FoilLine {
     this.move(canvas, at, at.q);
   }
 }
+
+/** In steps of one part in so many. */
+const rounded = (v: number, parts: number) => Math.round(v * parts) / parts;
 
 /** Places along the line as stretches of it. */
 function spansOf(all: readonly number[], step: number): [number, number][] {

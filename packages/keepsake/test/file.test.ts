@@ -4,6 +4,7 @@ import { type Asset, createProject, type Node, type Project } from '@recherish/s
 import { type Keepsake, layoutKeepsake, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { CHOSEN, madeUpSheet } from '../../engine/test/songSheets.ts';
+import { spell } from '../../themes/test/spelledBox.ts';
 import { cutMovies, fillPlayer, openFile, toFile } from '../src/file.ts';
 import { type Beside, toFolder } from '../src/folder.ts';
 import { play, prepare } from '../src/keepsake.ts';
@@ -92,6 +93,22 @@ describe('the keepsake as a file', () => {
     expect(again.keepsake).toEqual(keepsake);
     expect(seekTo(again.timeline, 12.5)).toEqual(seekTo(watched.timeline, 12.5));
   });
+
+  it.each(['party', 'golden-hour', 'postcards'])(
+    'plays a name made of photos on the ground of %s, as Watch did',
+    (look) => {
+      const spelled = spell(look);
+      const opened = openFile(
+        JSON.parse(JSON.stringify(toFile(spelled, (a) => `media/${a.id}.jpg`))),
+      );
+      if (!opened.ok) throw new Error(opened.problem);
+      const { line } = opened.played.keepsake;
+      expect(line).toEqual(JSON.parse(JSON.stringify(spelled.line)));
+      const watched = play(spelled).timeline;
+      for (const t of [0, 4, watched.duration * 0.6, watched.duration])
+        expect(seekTo(opened.played.timeline, t)).toEqual(seekTo(watched, t));
+    },
+  );
 
   it('carries what they love, and checks it again when it is opened', () => {
     const b = box();

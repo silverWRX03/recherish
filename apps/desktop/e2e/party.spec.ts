@@ -2,19 +2,27 @@
  * The look Party (L.3): a foil balloon writes the name over sheets of bright paper, the lights go down on
  * it, and a last balloon fills the picture between two rounds.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  test,
+  watchDuration,
+} from './helpers.ts';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** A box of stand-ins in this look, and with this favorite when there is one. */
-async function party(page: Page, photos = 24, loves?: string): Promise<string[]> {
+async function party(page: Page, photos = 24, loves?: string, movies = 0): Promise<string[]> {
   const wrong: string[] = [];
   page.on('pageerror', (e) => wrong.push(String(e)));
   // Made in the spring of their last year, so that the box can tell the class year.
   await page.clock.setFixedTime('2026-05-20T10:00:00Z');
-  await openStandInBox(page, photos);
+  await openStandInBox(page, photos, { movies });
   await button(page, 'Settings').click();
   await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
   await page.keyboard.press('Escape');
@@ -60,7 +68,7 @@ const over = (a: Seen, b: Seen) =>
   a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
 test('it plays from the first moment to the last, and a moment always looks the same', async ({
-  page,
+  still: page,
 }) => {
   const wrong = await party(page);
   const duration = await watch(page);
@@ -209,5 +217,50 @@ test('with something they love it plays on that ground, and still ends as a part
   await settle(page);
   expect((await boxes(page, '.watch .show-balloon')).length).toBeGreaterThan(10);
   expect((await boxes(page, '.watch .show-mirror-spots')).length).toBe(3);
+  expect(wrong).toEqual([]);
+});
+
+test('a home movie plays at a party with its own sound, and nothing falls in front of it', async ({
+  page,
+}) => {
+  const wrong = await party(page, 24, undefined, 2);
+  await watch(page);
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const windows = await page.evaluate(() => window.__recherishWatch?.movies ?? []);
+  expect(windows).toHaveLength(2);
+  for (const w of windows) {
+    const video = page.locator(`.show [data-node-id="${w.nodeId}"] video`);
+    const now = () =>
+      video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => ({
+        t: Number(document.querySelector<HTMLElement>('.watch')?.dataset.t),
+        time: v.currentTime,
+        paused: v.paused,
+        muted: v.muted,
+        volume: v.volume,
+        heard: v.webkitAudioDecodedByteCount ?? 0,
+      }));
+    await seek(page, w.start - 1);
+    await page.evaluate(() => window.__recherishWatch?.play());
+    await expect(video).toHaveCount(1);
+    await expect
+      .poll(async () => (await now()).t, { timeout: 20_000 })
+      .toBeGreaterThan(w.start + 1);
+    const first = await now();
+    let last = first;
+    while (last.t < Math.min(w.end - 0.5, w.start + 5)) {
+      expect(last).toMatchObject({ paused: false, muted: false, volume: 1 });
+      expect(Math.abs(last.time - (w.from + last.t - w.start))).toBeLessThan(0.3);
+      const [movie] = await boxes(page, `.show [data-node-id="${w.nodeId}"] video`);
+      if (!movie) throw new Error(`no movie to be seen at ${last.t.toFixed(1)} s`);
+      expect(Math.min(movie.left, movie.top)).toBeGreaterThanOrEqual(0);
+      expect(movie.right).toBeLessThanOrEqual(width);
+      expect(movie.bottom).toBeLessThanOrEqual(height);
+      for (const b of await boxes(page, '.watch .show-balloon'))
+        expect(over(b, movie), `a balloon on the movie at ${last.t.toFixed(1)} s`).toBe(false);
+      await page.waitForTimeout(250);
+      last = await now();
+    }
+    expect(last.heard).toBeGreaterThan(first.heard);
+  }
   expect(wrong).toEqual([]);
 });

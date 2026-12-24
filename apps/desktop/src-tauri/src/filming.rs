@@ -17,7 +17,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,12 +27,15 @@ use recherish_indexer::{Pc, Stop};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_REASON,
     COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_WRITE, ICoreWebView2_17, ICoreWebView2Controller3,
-    ICoreWebView2Environment12, ICoreWebView2SharedBuffer,
+    ICoreWebView2Environment12, ICoreWebView2ProcessFailedEventArgs,
+    ICoreWebView2ProcessFailedEventArgs2, ICoreWebView2SharedBuffer,
 };
-use windows_core::{Interface, w};
+use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, ProcessFailedEventHandler};
+use windows_core::{Interface, PCWSTR, w};
 
 use crate::adding::{Told, aside};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
@@ -110,6 +113,8 @@ pub struct Job {
     rest: u32,
     stands: u32,
     movies: Vec<(String, f64)>,
+    /// From this picture on it is drawn the slower way: the faster one came to grief there.
+    slower: Option<u32>,
 }
 
 enum Said {
@@ -135,6 +140,8 @@ struct Film {
     memory: Option<Memory>,
     next: u32,
     say: SyncSender<Said>,
+    /// What Edge says when the page has ended by itself. The page can't say so any more.
+    ended: Arc<OnceLock<String>>,
 }
 
 /// The one video being made, if there is one.
@@ -290,8 +297,11 @@ impl Drop for Going<'_> {
 
 /// Why no more pictures come.
 enum Broke {
-    /// The window that draws. A new one may do better.
-    Window(String),
+    /// The window that draws, and at which picture. A new one may do better.
+    Window {
+        what: String,
+        at: u32,
+    },
     /// The PC slept. What the graphics card held may be gone, so the piece is begun again in a new window.
     Slept,
     Otherwise(Why),
@@ -345,15 +355,18 @@ impl Making<'_> {
             return Ok(());
         }
         let mut tries = 0;
+        let mut slower = None;
         while whole < self.pieces.len() {
             let before = whole;
-            match self.film(&mut whole) {
+            match self.film(&mut whole, slower) {
                 Ok(()) => {}
                 Err(Broke::Slept) => eprintln!("the PC slept: piece {whole} is begun again"),
                 Err(Broke::Otherwise(why)) => return Err(why),
-                Err(Broke::Window(what)) => {
-                    eprintln!("the window that draws broke down: {what}");
+                Err(Broke::Window { what, at }) => {
+                    eprintln!("the window that draws broke down at picture {at}: {what}");
                     tries = if whole > before { 1 } else { tries + 1 };
+                    let begins = self.pieces.get(whole).map_or(at, |piece| piece.start);
+                    slower = Some(slower_from(slower, at, begins, tries));
                     if tries >= TRIES || self.stop.asked() {
                         return Err(broken(what));
                     }
@@ -444,13 +457,13 @@ impl Making<'_> {
     }
 
     /// Makes pieces, one after another, for as long as the window draws. `whole` counts them.
-    fn film(&self, whole: &mut usize) -> Result<(), Broke> {
+    fn film(&self, whole: &mut usize, slower: Option<u32>) -> Result<(), Broke> {
         let Some(begin) = self.pieces.get(*whole) else {
             return Ok(());
         };
         let mut sleeps = Sleeps::new();
         let (say, said) = sync_channel(WAITING);
-        let mut window = Drawing::begin(self, begin.start, say)?;
+        let mut window = Drawing::begin(self, begin.start, slower, say)?;
         while let Some(pictures) = self.pieces.get(*whole) {
             self.has_room(*whole)?;
             self.work
@@ -458,7 +471,7 @@ impl Making<'_> {
                     let begins = pictures.start - self.video.first;
                     let mut press = self.ffmpeg.press(pressing::piece(begins, half))?;
                     for number in pictures.clone() {
-                        press.feed(&window.next(&said)?)?;
+                        press.feed(&window.next(&said, number)?)?;
                         if sleeps.slept() {
                             return Err(Broke::Slept);
                         }
@@ -543,10 +556,18 @@ impl Making<'_> {
 
 // ---- The window that draws --------------------------------------------------------------------------
 
+/// From which picture on it is drawn the slower way, once the window has broken down `at` one of them. That is
+/// tried from there on first. If it doesn't help, the whole piece is drawn that way, from where it `begins`.
+fn slower_from(before: Option<u32>, at: u32, begins: u32, tries: u32) -> u32 {
+    let from = if tries > 1 { begins } else { at };
+    before.map_or(from, |before| before.min(from))
+}
+
 /// The window, open for as long as this is kept.
 struct Drawing<'a> {
     making: &'a Making<'a>,
     first: u32,
+    ended: Arc<OnceLock<String>>,
     /// When it was last seen to be in its place.
     minded: Cell<Instant>,
     /// It has said something.
@@ -558,9 +579,15 @@ struct Drawing<'a> {
 
 impl<'a> Drawing<'a> {
     /// Opens it, to draw every picture from `first` on.
-    fn begin(making: &'a Making<'_>, first: u32, say: SyncSender<Said>) -> Result<Self, Broke> {
+    fn begin(
+        making: &'a Making<'_>,
+        first: u32,
+        slower: Option<u32>,
+        say: SyncSender<Said>,
+    ) -> Result<Self, Broke> {
         let Making { app, video, .. } = *making;
         let movies = video.movies.iter().map(|m| (m.file.clone(), m.at));
+        let ended = Arc::default();
         *lock(&app.state::<Filming>().now) = Some(Film {
             job: Job {
                 box_id: making.id.to_string(),
@@ -570,15 +597,18 @@ impl<'a> Drawing<'a> {
                 rest: video.rest,
                 stands: video.stands,
                 movies: movies.collect(),
+                slower,
             },
             media: making.work.media(),
             memory: None,
             next: first,
             say,
+            ended: Arc::clone(&ended),
         });
         let window = Self {
             making,
             first,
+            ended,
             minded: Cell::new(Instant::now()),
             ready: false,
             pace: None,
@@ -590,14 +620,22 @@ impl<'a> Drawing<'a> {
             thread::sleep(Duration::from_millis(50));
         }
         let opened = open_for_filming(app, keeps(app)?, SIZE);
-        opened.map_err(|err| Broke::Window(err.to_string()))?;
+        opened.map_err(|err| Broke::Window {
+            what: err.to_string(),
+            at: first,
+        })?;
         Ok(window)
     }
 
-    /// The next picture the page has drawn.
-    fn next(&mut self, said: &Receiver<Said>) -> Result<Vec<u8>, Broke> {
+    /// The next picture the page has drawn. It is to be picture `number`.
+    fn next(&mut self, said: &Receiver<Said>, number: u32) -> Result<Vec<u8>, Broke> {
         let mut patience = Patience::new();
-        let trouble = |what: &str| Err(Broke::Window(what.to_owned()));
+        let trouble = |what: &str| {
+            Err(Broke::Window {
+                what: what.to_owned(),
+                at: number,
+            })
+        };
         loop {
             if self.making.stop.asked() {
                 return trouble("stopped");
@@ -617,8 +655,15 @@ impl<'a> Drawing<'a> {
                     self.timed(&took);
                 }
                 Ok(Said::Trouble(what)) => return trouble(&what),
-                Err(RecvTimeoutError::Timeout) if patience.waited() < self.patience() => {}
-                Err(_) => return trouble("no more pictures came"),
+                Err(why) => {
+                    // Only once every picture it had still drawn is taken.
+                    if let Some(what) = self.ended.get() {
+                        return trouble(what);
+                    }
+                    if why != RecvTimeoutError::Timeout || patience.waited() >= self.patience() {
+                        return trouble("no more pictures came");
+                    }
+                }
             }
         }
     }
@@ -716,14 +761,18 @@ pub fn film_timed(
 #[tauri::command(async)]
 pub fn film_job(window: WebviewWindow, filming: State<'_, Filming>) -> Answer<Job> {
     let gone = || Why::asked_wrong("there is no video to draw");
-    let job = on_film(&window, &filming)?
+    let (job, ended) = on_film(&window, &filming)?
         .as_ref()
-        .map(|film| film.job.clone())
+        .map(|film| (film.job.clone(), Arc::clone(&film.ended)))
         .ok_or_else(gone)?;
     let (made, memory) = channel();
     let shared = window.with_webview(move |page| {
         // SAFETY: on the window's own thread, with what Tauri has open there.
-        let _ = made.send(unsafe { one_to_one(&page).and_then(|()| share(&page)) });
+        let _ = made.send(unsafe {
+            one_to_one(&page)
+                .and_then(|()| hear_its_end(&page, ended))
+                .and_then(|()| share(&page))
+        });
     });
     shared.map_err(broken)?;
     let memory = memory.recv().map_err(broken)?.map_err(broken)?;
@@ -742,6 +791,42 @@ unsafe fn one_to_one(page: &tauri::webview::PlatformWebview) -> windows_core::Re
         let window: ICoreWebView2Controller3 = page.controller().cast()?;
         window.SetShouldDetectMonitorScaleChanges(false)?;
         window.SetRasterizationScale(1.0)
+    }
+}
+
+/// Edge says when a page has ended by itself, as it does with too little memory. Nothing comes from it any more.
+///
+/// # Safety
+/// Only on the thread the page's window belongs to.
+unsafe fn hear_its_end(
+    page: &tauri::webview::PlatformWebview,
+    ended: Arc<OnceLock<String>>,
+) -> windows_core::Result<()> {
+    let hear = Box::new(move |_, how: Option<ICoreWebView2ProcessFailedEventArgs>| {
+        let Some(how) = how else { return Ok(()) };
+        let mut what = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        let mut why = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
+        // SAFETY: Edge has just handed it over, and waits for the answer.
+        unsafe {
+            how.ProcessFailedKind(&raw mut what)?;
+            if let Ok(how) = how.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+                how.Reason(&raw mut why)?;
+            }
+        }
+        // Edge starts its other helpers again by itself.
+        if what == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+            || what == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+        {
+            let _ = ended.set(format!("the page ended by itself ({}, {})", what.0, why.0));
+        }
+        Ok(())
+    });
+    let mut token = 0;
+    // SAFETY: as whoever calls this has made sure.
+    unsafe {
+        page.controller()
+            .CoreWebView2()?
+            .add_ProcessFailed(&ProcessFailedEventHandler::create(hear), &raw mut token)
     }
 }
 
@@ -793,43 +878,60 @@ pub fn film_look(
     filming: State<'_, Filming>,
 ) -> Answer<Response> {
     drop(on_film(&window, &filming)?);
-    let (made, look) = channel();
-    let asked = window.with_webview(move |page| {
-        // SAFETY: on the window's own thread, with what Tauri has open there.
-        if let Err(err) = unsafe { look_at(&page, exactly, made.clone()) } {
-            let _ = made.send(Err(err));
-        }
-    });
-    asked.map_err(broken)?;
-    let look = look.recv_timeout(PATIENCE).map_err(broken)?;
-    Ok(Response::new(look.map_err(broken)?))
-}
-
-/// # Safety
-/// Only on the thread the page's window belongs to.
-unsafe fn look_at(
-    page: &tauri::webview::PlatformWebview,
-    exactly: bool,
-    made: Sender<windows_core::Result<String>>,
-) -> windows_core::Result<()> {
-    let answer = Box::new(move |went: windows_core::Result<()>, look: String| {
-        let _ = made.send(went.map(|()| look));
-        Ok(())
-    });
     let how = if exactly {
         w!(r#"{"format":"png","optimizeForSpeed":true}"#)
     } else {
         w!(r#"{"format":"jpeg","quality":100,"optimizeForSpeed":true}"#)
     };
+    tell_edge(&window, Asks(w!("Page.captureScreenshot"), how)).map(Response::new)
+}
+
+/// Lets go of what the page has no more use for. For each picture Edge copies all the canvases in it, and left
+/// to itself it keeps the copies until they are gigabytes (`docs/measurements/tv-video.md`).
+#[tauri::command(async)]
+pub fn film_clear(window: WebviewWindow, filming: State<'_, Filming>) -> Answer<()> {
+    drop(on_film(&window, &filming)?);
+    let clear = Asks(w!("HeapProfiler.collectGarbage"), w!("{}"));
+    tell_edge(&window, clear).map(drop)
+}
+
+/// What Edge is asked about the window's page, and how, in its own words.
+struct Asks(PCWSTR, PCWSTR);
+
+// SAFETY: both are written in the program itself, and never change.
+unsafe impl Send for Asks {}
+
+/// Asks Edge, and waits for the answer.
+fn tell_edge(window: &WebviewWindow, what: Asks) -> Answer<String> {
+    let (made, said) = channel();
+    let asked = window.with_webview(move |page| {
+        // SAFETY: on the window's own thread, with what Tauri has open there.
+        if let Err(err) = unsafe { ask_edge(&page, &what, made.clone()) } {
+            let _ = made.send(Err(err));
+        }
+    });
+    asked.map_err(broken)?;
+    let said = said.recv_timeout(PATIENCE).map_err(broken)?;
+    said.map_err(broken)
+}
+
+/// # Safety
+/// Only on the thread the page's window belongs to.
+unsafe fn ask_edge(
+    page: &tauri::webview::PlatformWebview,
+    what: &Asks,
+    made: Sender<windows_core::Result<String>>,
+) -> windows_core::Result<()> {
+    let answer = Box::new(move |went: windows_core::Result<()>, said: String| {
+        let _ = made.send(went.map(|()| said));
+        Ok(())
+    });
+    let answer = CallDevToolsProtocolMethodCompletedHandler::create(answer);
     // SAFETY: as whoever calls this has made sure.
     unsafe {
         page.controller()
             .CoreWebView2()?
-            .CallDevToolsProtocolMethod(
-                w!("Page.captureScreenshot"),
-                how,
-                &CallDevToolsProtocolMethodCompletedHandler::create(answer),
-            )
+            .CallDevToolsProtocolMethod(what.0, what.1, &answer)
     }
 }
 
@@ -850,6 +952,17 @@ pub fn film_trouble(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_goes_on_the_slower_way_from_where_it_broke_down() {
+        // A piece of the pictures 1800 to 3600 breaks down at 2100, and the next time before it is there.
+        let once = slower_from(None, 2100, 1800, 1);
+        assert_eq!(once, 2100);
+        assert_eq!(slower_from(Some(once), 1950, 1800, 2), 1800);
+        assert_eq!(slower_from(None, 1800, 1800, 1), 1800);
+        // It never goes back to the faster way, whatever a later piece does.
+        assert_eq!(slower_from(Some(2100), 4000, 3600, 1), 2100);
+    }
 
     #[test]
     fn the_last_round_ends_when_the_last_note_is_over() {

@@ -9,13 +9,7 @@ import {
   storyOnly,
   unionBounds,
 } from '@recherish/engine';
-import {
-  type Asset,
-  createProject,
-  type Node,
-  type Occasion,
-  type Project,
-} from '@recherish/schema';
+import { type Asset, createProject, type Node, Occasion, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import {
   BURST_LEAD_SEC,
@@ -94,10 +88,10 @@ describe('theme files', () => {
     expect(THEMES.map((t) => t.id)).toEqual([
       'family-table',
       'celebration',
-      'remembrance',
-      'golden-hour',
       'party',
+      'golden-hour',
       'postcards',
+      'remembrance',
     ]);
     for (const t of THEMES) expect(t.name.split(' ').length).toBeLessThanOrEqual(2);
   });
@@ -128,12 +122,20 @@ describe('theme files', () => {
 
   it('starts a new box in the look made for its occasion', () => {
     expect(lookFor('graduation').id).toBe('celebration');
-    expect(lookFor('birthday').id).toBe('celebration');
+    expect(lookFor('birthday').id).toBe('party');
     expect(lookFor('anniversary').id).toBe('golden-hour');
     expect(lookFor('memorial').id).toBe('remembrance');
     expect(lookFor('retirement').id).toBe('family-table');
     expect(lookFor('family_trip').id).toBe('postcards');
+    expect(lookFor('custom').id).toBe('family-table');
     expect(themeFor('no-such-look').id).toBe('family-table');
+  });
+
+  it('has at most one look made for an occasion, so their order in the menu never decides', () => {
+    for (const occasion of Occasion.options) {
+      const made = THEMES.filter((t) => t.id !== 'family-table' && t.suits.includes(occasion));
+      expect(made.map((t) => t.id).length).toBeLessThanOrEqual(1);
+    }
   });
 });
 

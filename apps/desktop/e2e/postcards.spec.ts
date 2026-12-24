@@ -1,6 +1,14 @@
 /** The look Postcards: a road map that unfolds, a marker driven over it, and what the box knows of its days. */
-import { expect, type Page, test } from '@playwright/test';
-import { BANNED, pixelDiff, seek, surfaceText, watchDuration } from './helpers.ts';
+import { expect, type Page } from '@playwright/test';
+import {
+  BANNED,
+  frameState,
+  pixelDiff,
+  seek,
+  surfaceText,
+  test,
+  watchDuration,
+} from './helpers.ts';
 
 /** Opens the made-up family trip: ten days in June, in the look a trip begins with. */
 async function openTrip(page: Page, photos: number, asked = ''): Promise<string[]> {
@@ -47,6 +55,8 @@ async function drawn(page: Page) {
     const all = [...document.querySelectorAll<HTMLImageElement>('.watch img')];
     await Promise.all(all.map((i) => i.decode().catch(() => undefined)));
   });
+  // A sharper copy of one may still be on its way.
+  await expect.poll(() => page.evaluate(() => window.__recherishMedia?.pending ?? 0)).toBe(0);
   await page.waitForTimeout(250);
 }
 
@@ -122,7 +132,9 @@ test('each part has its name and its day, and the end says how long it was', asy
   expect((await page.locator('.show').innerText()).toLowerCase()).not.toContain('recherish');
 });
 
-test('the same moment is the same picture, and a held one stands still', async ({ page }) => {
+test('the same moment is the same picture, and a held one stands still', async ({
+  still: page,
+}) => {
   await openTrip(page, 20);
   const duration = await watchDuration(page);
   const { chapters } = await plan(page);
@@ -131,16 +143,30 @@ test('the same moment is the same picture, and a held one stands still', async (
   for (const t of [1, 5.2, (chapters[0] as number) + 1.2, duration - 0.5]) {
     await seek(page, t);
     await drawn(page);
+    const lies = await frameState(page);
     const once = await page.locator('.show').screenshot();
     await page.waitForTimeout(300);
     const still = await pixelDiff(page, once, await page.locator('.show').screenshot());
     expect(still.changed, `held at ${t}`).toBe(0);
-    await seek(page, duration * 0.6);
-    await drawn(page);
-    await seek(page, t);
-    await drawn(page);
-    const again = await pixelDiff(page, once, await page.locator('.show').screenshot());
-    expect(again.apart, `back at ${t}`).toBe(0);
+    const back = async () => {
+      await seek(page, duration * 0.6);
+      await drawn(page);
+      await seek(page, t);
+      await drawn(page);
+      expect(await frameState(page), `back at ${t}`).toEqual(lies);
+      return {
+        page: await page.locator('.show').evaluate((e) => e.outerHTML),
+        picture: await page.locator('.show').screenshot(),
+      };
+    };
+    const [again, anew] = [await back(), await back()];
+    // What is ours is the same to the letter. The browser may still draw the soft edge of a shadow by a hair
+    // otherwise, in up to 1,800 dots of 1.3 million so far: nobody can see it.
+    expect(anew.page === again.page, `the page at ${t}, once more`).toBe(true);
+    for (const picture of [again.picture, anew.picture]) {
+      const off = await pixelDiff(page, once, picture);
+      expect(off.apart / off.total, `back at ${t}`).toBeLessThan(0.002);
+    }
   }
 });
 

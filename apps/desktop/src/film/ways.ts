@@ -18,11 +18,14 @@ interface Paints extends HTMLCanvasElement {
   onpaint: (() => void) | null;
 }
 
+/** What a way gives. It is good until the next one is taken. */
+type Taken = CanvasImageSource & (HTMLCanvasElement | ImageBitmap);
+
 export interface Way {
   /** Puts the page where this way finds it. */
   begin(): void;
   /** What the page shows now. A picture of the window is taken twice as fast if it needn't be exact. */
-  take(how?: 'exactly'): Promise<CanvasImageSource & (HTMLCanvasElement | ImageBitmap)>;
+  take(how?: 'exactly'): Promise<Taken>;
   /**
    * Whether the graphics card has let go of what was drawn, as it can when the PC wakes up. A picture taken
    * since may be black.
@@ -83,18 +86,42 @@ export function pictured(stage: HTMLElement): Way {
   };
 }
 
+/** So often, counted in pictures taken, the page is told to let go of what it has no more use for. */
+const CLEAR_EVERY = 5;
+let taken = 0;
+
+/**
+ * Takes a picture and does something with it, and lets go of it at once. What Edge itself keeps of each, a
+ * copy of every canvas in it, goes only when it clears up, and left to itself it does that far too late.
+ */
+export async function withPicture<T>(
+  way: Way,
+  use: (picture: Taken) => T | Promise<T>,
+  how?: 'exactly',
+): Promise<T> {
+  const picture = await way.take(how);
+  const got = await use(picture);
+  if (picture instanceof ImageBitmap) picture.close();
+  taken++;
+  // Without it the video is made all the same, as long as the PC has the memory.
+  if (taken % CLEAR_EVERY === 0) await invoke('film_clear').catch(console.error);
+  return got;
+}
+
 /** So many dots wide and high is one patch that is compared. */
 const PATCH = 24;
+const toRead = new OffscreenCanvas(WIDE, HIGH).getContext('2d', {
+  alpha: false,
+  willReadFrequently: true,
+});
 
 export type Patches = Float32Array;
 
 /** The picture as patches, each the average color of its dots. */
 export function patches(picture: CanvasImageSource): Patches {
-  const canvas = new OffscreenCanvas(WIDE, HIGH);
-  const to = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-  if (!to) throw new Error('no picture can be read here');
-  to.drawImage(picture, 0, 0);
-  const { data } = to.getImageData(0, 0, WIDE, HIGH);
+  if (!toRead) throw new Error('no picture can be read here');
+  toRead.drawImage(picture, 0, 0);
+  const { data } = toRead.getImageData(0, 0, WIDE, HIGH);
   const across = WIDE / PATCH;
   const sums = new Float32Array(across * (HIGH / PATCH) * 3);
   for (let y = 0; y < HIGH; y++) {

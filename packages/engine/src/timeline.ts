@@ -167,6 +167,8 @@ export interface CompileOptions {
   songs?: readonly SongSheet[];
   /** Stops that are cut to, not flown to. One that the line has to be drawn to is still flown to. */
   cuts?: ReadonlySet<string>;
+  /** How high the camera rises on its way to a stop, where that is not as whoever draws the line has it. */
+  rises?: ReadonlyMap<string, number>;
   /** Seconds from beat to beat: every view and every flight lasts whole beats, so changes fall on them. */
   beat?: number;
 }
@@ -334,10 +336,11 @@ export function compile(
     (rest[i] as number) <= (rest[i - 1] as number) + 1;
   const flights: FlyPath[] = [];
   for (let i = 1; i < views.length; i++) {
-    const rho = track
-      ? (track.acts[actAt(track.acts, rest[i] as number)] as LineAct).feel.rise
-      : undefined;
-    flights.push(flyPath((views[i - 1] as View).pose, (views[i] as View).pose, stage, rho));
+    const to = views[i] as View;
+    const rho =
+      options.rises?.get(to.stop.id) ??
+      (track ? (track.acts[actAt(track.acts, rest[i] as number)] as LineAct).feel.rise : undefined);
+    flights.push(flyPath((views[i - 1] as View).pose, to.pose, stage, rho));
   }
   const legs: Leg[] = [];
   const last = views[views.length - 1] as View;

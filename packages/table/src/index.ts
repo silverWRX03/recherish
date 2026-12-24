@@ -1,3 +1,4 @@
+export { wordsBuilt } from './farAway.ts';
 export { grainTexture } from './grain.ts';
 export { Message, type MessageProps, type MessageTrouble } from './Message.tsx';
 export {

@@ -147,6 +147,7 @@
   color: var(--ink);
 }
 .show-title b > span,
+.show-title em > span,
 .show-title i {
   display: inline-block;
   font-style: inherit;
@@ -316,6 +317,11 @@
 .show .print--framed .print-face {
   bottom: calc(var(--foot) * -1);
 }
+/* The wide shadow of a lifted print can't be seen under one that lies flat, but the browser would keep room
+   for it: twice as much for every photo in the picture. It is back before the photo comes up. */
+.show-print--flat .print-face::after {
+  display: none;
+}
 .show .print-face {
   box-shadow:
     0 0 0 0.5px rgba(20, 14, 8, 0.25),
@@ -465,6 +471,46 @@
   display: none;
 }
 
+/*
+ * A part's card, among the photos where they spell the name: the look's own paper, with the part's name
+ * in the lettering its titles have along a line.
+ */
+.show .print--chapter_card .print-face {
+  border-radius: 2px;
+}
+.show .print--chapter_card .card-face {
+  color: var(--card-ink);
+}
+.show .print--chapter_card .card-title {
+  font:
+    italic 560 min(66px, var(--most, 66px) * 0.96) / 1.02 "Fraunces Variable",
+    Georgia,
+    serif;
+  text-wrap: balance;
+}
+.show .print--chapter_card .card-subtitle {
+  color: inherit;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.show[data-face="block"] .print--chapter_card .card-title {
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  font-weight: 800;
+  font-size: min(58px, var(--most, 58px) * 0.84);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+.show[data-face="round"] .print--chapter_card .card-title {
+  font-style: normal;
+  font-weight: 900;
+}
+.show[data-face="fine"] .print--chapter_card .card-title {
+  font-weight: 340;
+  font-size: min(72px, var(--most, 72px));
+}
+
 /* ---- The light over it all, and what is in the air ---------------------------------------------------- */
 
 .show-lights,
@@ -473,6 +519,10 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+/* It hardly ever changes: held by itself, it isn't painted again with every speck that moves over it. */
+.show-lights {
+  will-change: transform;
 }
 .show-light--evening {
   background:
@@ -519,9 +569,6 @@
 .show-pass .show-glow {
   display: none;
 }
-.air-shade {
-  filter: brightness(0.8);
-}
 .show-horizon {
   background: #fff4dc;
 }
@@ -538,13 +585,23 @@
   position: absolute;
   z-index: 0;
 }
+/*
+ * Not `will-change: transform`: the browser then keeps each piece in the size it first had for it, up to 25
+ * times too large on the leaning ground. When the camera pulls back and all of them are seen at once, that
+ * is more than it has room for, and it leaves out most of the picture.
+ */
 .show-foil-part {
   position: absolute;
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  will-change: transform;
+  will-change: opacity;
   pointer-events: none;
+}
+
+/* The gold thread's shadow, small pictures enlarged: for the same reason, or they take 300 MB at the end. */
+.show-thread-shade {
+  will-change: opacity;
 }
 
 /* Huge sheets of paper: each turned about the foot of its own edge. */

@@ -31,7 +31,7 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
 gone through for weak spots, and what was found is mended (PR #41 to #50). **On 2026-12-23 Phase 3, music and voices, and
-the three missing looks were approved** (Decided #33 and #34), and are being built. The owner's feel check with real photos and home movies is
+the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57), but for the songs, which nobody has chosen yet. The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -65,13 +65,15 @@ still to come, and can happen in the app.
 | The child's name can be read from across the room, in every favorite: a bolder line from afar, first letters written from the top | `main`, PR #49 | Merged 2026-12-23; CI passed. Locally: 1,205 unit tests |
 | A whole evening lived through in the real program, with 435 made-up files: sorting, three notes, the keepsake folder, a TV video of 8 minutes, "Keep playing". Nothing was lost; three small faults mended. No test is heard any more (PR #48) | `main`, PR #50 | Merged 2026-12-23; CI passed |
 | 4b, the TV video, and 4c, leaving it alone: how long it takes, made in pieces, gone on with after a break | `main`, PR #37 and #38 (merge `4e7f142`) | Merged 2026-12-23; CI passed. Locally: 1,042 unit tests and 78 browser tests |
+| The three missing looks: Party, Golden Hour and Postcards, on an engine that can change the ground for the ending and give each part its own color or place; and each occasion starts in its own look (Decided #36) | `main`, PR #53 (shared ground), #54 (Party), #55 (Golden Hour), #56 (Postcards) and #58 (all six side by side) | Merged 2026-12-23; CI passed on each. Locally: 2,849 unit tests, and a test that goes through whole stories frame by frame so that the camera never leaps |
+| Growing up in seconds (3e), and room for sound in the box's file | `main`, PR #51 and #52 | Merged 2026-12-23; CI passed |
+| Phase 3, music and voices (Decided #35): "Leave a message" on the back of a photo or movie, "Choose scene", home movies with a back, one list of what is heard for Watch, the folder and the video, loudness evened out, and songs fitted to the story | `main`, PR #57 | Merged 2026-12-23; CI passed. Tried with made-up voices and made-up songs only |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33). Built so far: room for sound in the box's file
-  (PR #51), and 3e, growing up in seconds. The songs are not chosen; until they are, the menu has no "Music".
-- The three looks, Golden Hour, Party and Postcards (`docs/phases/phase-looks.md`, Decided #34).
+- Phase 3 (`docs/phases/phase-3.md`): the songs, which the owner chooses (below), and 3f, cuts on the beat, once 3d has
+  been heard with real songs. Until there are songs, the menu has no "Music".
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
   merged. Still to come: 4d, onto a stick, and a lighter video for older TVs if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
@@ -105,7 +107,7 @@ still to come, and can happen in the app.
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
    ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are merged. 4d, onto a stick, waits for the TV test.
-   Phase 3 and the three missing looks are approved and being built, the looks before the music (Decided #33 and #34).
+   Phase 3 and the three looks are built; what is left of them is choosing songs, and then 3f.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
@@ -125,17 +127,16 @@ still to come, and can happen in the app.
   makes the finish the slowest part, are in `phase-1c.md`, "The hard parts". Try it on a plain laptop.
 - Photos are left out one at a time. In a real folder with a hundred screenshots that is slow; see how it
   feels before adding a way to take several.
-- A memorial's years end with the newest photo, which may not be the year they died. The lid has nowhere to
-  write that year; it needs a new field in the schema (ST4 in the decision log).
 - Photos and movies dated only by their file wait in "Not sure when" (fixed 2026-12-21; they used to land
   in the newest chapter). A box made before the fix sorts itself again the next time photos are added.
 - A box saved before Phase 1b, with its table arranged into the spelled name, keeps that arrangement
   until it is rearranged. Only development boxes have this.
 - The keepsake page (`packages/keepsake/dist/keepsake.html`) is about 2.4 MB, much of it the fonts written
   inside it. Fine next to the photos; it could shrink by dropping font subsets later.
-- A home movie has no back yet: nothing can be written on it, and Watch never turns it over.
 - The TV video's speed (2.8 and 4b) is measured only on this PC, which has a fast graphics card. Run `spikes/tv-video/` on a
   plain laptop when there is one; Phase 4's plan no longer waits for it.
+- The pull-back over everything at the end is the heaviest moment in every look. With 300 photos single frames were late on
+  a busy PC; see it on a plain laptop.
 - Everything a messy folder can hold was tried with made-up files. Real OneDrive, a real virus checker, a real NAS, a stick
   really pulled out and a disk really full were not.
 - A clock that starts on another day than 1970, 1980 or 2000 (some start in 2002, 2005 or 2008) is believed, and Live

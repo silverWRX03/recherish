@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Burst } from './Burst.tsx';
 import { type Played, worldOf } from './keepsake.ts';
 import { LineShow } from './show/LineShow.tsx';
+import { type FetchFor, type SrcFor, useLastView } from './useLastView.ts';
 import './keepsake.css';
 
 export interface KeepsakeViewProps {
@@ -16,7 +17,9 @@ export interface KeepsakeViewProps {
   running?: boolean;
   light: Light;
   /** Returns the best photo URL already loaded for a wanted size; asks for the rest. */
-  srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
+  srcFor: SrcFor;
+  /** Brings a photo before a print asks for it, where the best one here may be a smaller one. */
+  fetchFor?: FetchFor | undefined;
   /** A home movie's file: undefined while on its way, or null when it can't be had. */
   /** `nodeId` says which print asks: a movie may have a print for each of two scenes. */
   movieFor?: ((assetId: string, nodeId?: string) => MovieFile | null | undefined) | undefined;
@@ -31,6 +34,7 @@ export interface KeepsakeViewProps {
 /** One moment of the keepsake, drawn from seekTo(t) alone (invariant 1). */
 export function KeepsakeView(props: KeepsakeViewProps) {
   const { dark = 0, played } = props;
+  useLastView(played, props.t, props.running ?? false, props.srcFor, props.fetchFor);
   if (closesItself(played.keepsake)) return <LineShow {...props} />;
   return (
     <>

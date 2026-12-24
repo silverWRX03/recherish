@@ -18,6 +18,8 @@ export interface Sheet {
   y: number;
   /** Its own color, and what it falls off to away from the light. */
   colors: readonly [string, string];
+  /** What it was by day: with the lights going down it turns from that into its own color. */
+  day?: readonly [string, string];
   /** The words that belong on it: a middle, and half of how wide and high they are. */
   words?: readonly { x: number; y: number; w: number; h: number }[];
 }
@@ -73,6 +75,24 @@ export function leanOf(sheets: readonly Sheet[], i: number, scale: number, seed:
   return best;
 }
 
+/**
+ * How far a sheet has to reach under the one before it, so that no gap opens between the two where their
+ * edges lean apart: right at the top and at the bottom of all the ground there is.
+ */
+export function gapUnder(
+  { sheets, whole }: SheetsPlan,
+  leans: readonly number[],
+  i: number,
+): number {
+  const [before, own] = [sheets[i - 1] as Sheet, sheets[i] as Sheet];
+  const sin = (n: number) => Math.sin(((leans[n] as number) * Math.PI) / 180);
+  // How far left of its place each edge is, that far down: they lean about places of their own.
+  const at = (y: number) => sin(i - 1) * (y - before.y) - sin(i) * (y - own.y);
+  // A sheet that leans isn't quite as wide as it is long, either.
+  const less = (own.right - own.left) * 1.5 * (1 - Math.cos(Math.asin(sin(i))));
+  return Math.max(at(whole.y), at(whole.y + whole.h)) + less + 60;
+}
+
 /** The grain goes with the camera in whole tiles, so it never seems to move. */
 const GRAIN = { tile: 620, across: 9, down: 7 };
 
@@ -81,18 +101,22 @@ export class Sheets {
   private readonly tile: number;
   private readonly small: number;
   private readonly night: boolean;
+  /** Each paints a part again on its way from day to night. */
+  private readonly turning: ((night: number) => void)[] = [];
+  private turned = '';
 
   constructor(parent: HTMLElement, plan: SheetsPlan) {
     const { sheets, whole, scale: k } = plan;
     this.night = plan.night;
     const last = sheets.length - 1;
+    const leans = sheets.map((_, i) => (i < last ? leanOf(sheets, i, k, plan.seed) : 0));
     // From the last to the first, as they were laid down.
     for (let i = last; i >= 0; i--) {
       const s = sheets[i] as Sheet;
-      const from = i ? s.left - UNDER * k : whole.x;
+      const lean = leans[i] as number;
+      const from = i ? s.left - Math.max(UNDER * k, gapUnder(plan, leans, i)) : whole.x;
       const to = i < last ? s.right : whole.x + whole.w;
       const w = to - from;
-      const lean = i < last ? leanOf(sheets, i, k, plan.seed) : 0;
       // It leans about the place where the line crosses its edge, and that is at 0, 0.
       const y = i < last ? s.y : whole.y + whole.h / 2;
       const high = (whole.h / 2 + Math.abs(whole.y + whole.h / 2 - y)) * 2.1;
@@ -102,11 +126,13 @@ export class Sheets {
       const at = { x: -w, y: -high / 2, w, h: high };
       if (i < last) this.shadow(home, high, k);
       const small = Math.max(w, high) / 480;
-      painted(home, at, w / small, high / small, (g) => {
+      const sheet = (colors: Sheet['colors']) => (g: CanvasRenderingContext2D) => {
         g.scale(1 / small, 1 / small);
-        lit(g, s.colors, s.left - from, w, high, k);
-      });
-      if (i < last) this.lip(home, high, k, plan.night ? 0.55 : 1);
+        lit(g, colors, s.left - from, w, high, k);
+      };
+      const before = s.day && sheet(s.day);
+      this.turns(painted(home, at, w / small, high / small, sheet(s.colors)), before);
+      if (i < last) this.lip(home, high, k);
     }
     this.tile = GRAIN.tile * k ** 0.5;
     const [w, h] = [this.tile * GRAIN.across, this.tile * GRAIN.down];
@@ -120,34 +146,75 @@ export class Sheets {
   }
 
   /** The cut edge: the paper curls up a little, and the edge itself is as bright as paper gets. */
-  private lip(home: HTMLElement, high: number, k: number, light: number): void {
+  private lip(home: HTMLElement, high: number, k: number): void {
     const w = LIP * k;
-    strip(home, -w, w, high, [
-      [0, 'rgba(255,255,255,0)'],
-      [0.38, 'rgba(40,0,30,.1)'],
-      [0.62, 'rgba(40,0,30,.05)'],
-      [0.88, `rgba(255,250,236,${0.2 * light})`],
-      [0.97, `rgba(255,250,236,${0.34 * light})`],
-      [0.976, `rgba(255,252,244,${0.85 * light})`],
-      [1, `rgba(255,252,244,${0.85 * light})`],
-    ]);
+    const edge = (light: number) =>
+      across([
+        [0, 'rgba(255,255,255,0)'],
+        [0.38, 'rgba(40,0,30,.1)'],
+        [0.62, 'rgba(40,0,30,.05)'],
+        [0.88, `rgba(255,250,236,${0.2 * light})`],
+        [0.97, `rgba(255,250,236,${0.34 * light})`],
+        [0.976, `rgba(255,252,244,${0.85 * light})`],
+        [1, `rgba(255,252,244,${0.85 * light})`],
+      ]);
+    const at = { x: -w, y: -high / 2, w, h: high };
+    this.turns(painted(home, at, 256, 2, edge(this.night ? 0.55 : 1)), this.night && edge(1));
   }
 
   /** What it throws on the sheet below: dark right at the edge, and gone a hand's width on. */
   private shadow(home: HTMLElement, high: number, k: number): void {
-    strip(home, -4, FALL * k, high, [
-      [0, 'rgba(30,0,34,.56)'],
-      [0.07, 'rgba(30,0,34,.42)'],
-      [0.24, 'rgba(30,0,34,.24)'],
-      [0.52, 'rgba(30,0,34,.1)'],
-      [0.78, 'rgba(30,0,34,.03)'],
-      [1, 'rgba(30,0,34,0)'],
-    ]);
+    painted(
+      home,
+      { x: -4, y: -high / 2, w: FALL * k, h: high },
+      256,
+      2,
+      across([
+        [0, 'rgba(30,0,34,.56)'],
+        [0.07, 'rgba(30,0,34,.42)'],
+        [0.24, 'rgba(30,0,34,.24)'],
+        [0.52, 'rgba(30,0,34,.1)'],
+        [0.78, 'rgba(30,0,34,.03)'],
+        [1, 'rgba(30,0,34,0)'],
+      ]),
+    );
   }
 
-  draw(camera: Pose): void {
+  /**
+   * Night comes into the paint itself. Sheets that only faded in over those of the day would show through one
+   * another where they overlap, and faded in together they fill the graphics card (see fading.ts).
+   */
+  private turns(
+    canvas: HTMLCanvasElement,
+    before: ((g: CanvasRenderingContext2D) => void) | false | undefined,
+  ): void {
+    if (!before) return;
+    const { width, height } = canvas;
+    const [day, d] = canvasOf(width, height);
+    before(d);
+    const [night, n] = canvasOf(width, height);
+    n.drawImage(canvas, 0, 0);
+    const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+    this.turning.push((much) => {
+      g.resetTransform();
+      g.globalCompositeOperation = 'copy';
+      g.globalAlpha = 1 - much;
+      g.drawImage(day, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = much;
+      g.drawImage(night, 0, 0);
+    });
+  }
+
+  /** `night` is how far the lights have gone down; the sheets of the day don't ask. */
+  draw(camera: Pose, night: number): void {
+    const turned = night.toFixed(3);
+    if (this.turned !== turned) {
+      this.turned = turned;
+      for (const turn of this.turning) turn(Number(turned));
+    }
     // From further off it is too fine to see, and would only shimmer.
-    const seen = smoothstep(0.34, 0.5, camera.zoom) * (this.night ? 0.5 : 1);
+    const seen = smoothstep(0.34, 0.5, camera.zoom) * (this.night ? 1 - night * 0.5 : 1);
     show(this.grain, seen > 0);
     if (seen <= 0) return;
     const { tile } = this;
@@ -170,29 +237,22 @@ function painted(
   across: number,
   down: number,
   paint: (g: CanvasRenderingContext2D) => void,
-): void {
+): HTMLCanvasElement {
   const [canvas, g] = canvasOf(across, down);
   paint(g);
   canvas.className = 'show-painted';
   canvas.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) scale(${at.w / canvas.width},${at.h / canvas.height})`;
   home.append(canvas);
+  return canvas;
 }
 
-/** A long strip that changes only from side to side: a few dots of its length are enough. */
-function strip(
-  home: HTMLElement,
-  x: number,
-  w: number,
-  high: number,
-  stops: readonly (readonly [number, string])[],
-) {
-  painted(home, { x, y: -high / 2, w, h: high }, 256, 2, (g) => {
-    const across = g.createLinearGradient(0, 0, 256, 0);
-    for (const [at, color] of stops) across.addColorStop(at, color);
-    g.fillStyle = across;
-    g.fillRect(0, 0, 256, 2);
-  });
-}
+/** The paint of a long strip that changes only from side to side: a few dots of its length are enough. */
+const across = (stops: readonly (readonly [number, string])[]) => (g: CanvasRenderingContext2D) => {
+  const paint = g.createLinearGradient(0, 0, 256, 0);
+  for (const [at, color] of stops) paint.addColorStop(at, color);
+  g.fillStyle = paint;
+  g.fillRect(0, 0, 256, 2);
+};
 
 let grain = '';
 

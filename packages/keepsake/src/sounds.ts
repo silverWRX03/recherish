@@ -42,6 +42,10 @@ const FOUND = 0.12;
 const FAR = 0.5;
 /** But not again within this many seconds: on a PC that can't keep up it would come and go all the time. */
 const LEFT_ALONE_SEC = 10;
+/** Unless that brought it to its place, and it has kept pace for so many seconds since, wherever it is by now. */
+const KEPT_PACE_SEC = 2;
+/** It keeps pace as long as it gets no further off or nearer than this, in seconds. */
+const PACE = 0.2;
 /** A song that begins this late is still let be, as its first note matters more. */
 const LATE = 0.25;
 /** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
@@ -76,6 +80,11 @@ interface Speaker {
   lag: number;
   /** Where it was when it was put right although it could be heard. */
   righted: number;
+  /** That brought it to its place. */
+  helped: boolean;
+  /** How far out of place it has been lately, and for how long, in seconds. */
+  off: number;
+  steady: number;
   /** Where it was when it was last looked at, and for how long that has been in doubt, in seconds. */
   place: number;
   doubt: number;
@@ -188,6 +197,10 @@ export class Sounds {
       if (!s?.begun && begins <= to && begins < h.end && (isVoice(h) || begins < h.start + 0.3)) {
         if (this.isLate(h, s)) wait(begins, key, PATIENCE[isVoice(h) ? 'message' : 'song']);
       }
+      // A picture that comes too late for the first note goes back to it: sent after the story, the song would lose
+      // its opening, and in Firefox it may take seconds to get there.
+      if (s && !s.begun && !s.broken && !isVoice(h) && from <= h.start && to > h.start + LATE)
+        wait(h.start, `${key} begins`, PATIENCE.song);
       // Its first word and the story together, and the first song and the opening. Only there: the picture
       // is as good as still, so nobody sees it wait.
       if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || h.start < 0.05))
@@ -293,6 +306,9 @@ export class Sounds {
       tries: 0,
       lag: 0,
       righted: Number.NEGATIVE_INFINITY,
+      helped: true,
+      off: 0,
+      steady: 0,
       place: Number.NaN,
       doubt: 0,
       astray: at > h.start + 0.3 && !this.passed.has(key),
@@ -411,11 +427,14 @@ export class Sounds {
     }
     const off = Math.abs(el.currentTime - want);
     // Once the page was held up, Firefox goes on for a picture or two saying where the sound was before that. So
-    // its place counts only in a picture that comes in time, and only if it has moved.
-    const news = gap <= HELD_UP_SEC && el.currentTime !== s.place;
+    // after a late picture its place counts only once it has moved. While they come in time, one that stands
+    // still really does: Edge's sound takes most of a second to wake on a full PC.
+    const moved = el.currentTime !== s.place;
     s.place = el.currentTime;
-    s.doubt = news ? 0 : s.doubt + Math.min(gap, HELD_UP_SEC);
-    const sure = news || s.doubt > DOUBT_SEC;
+    if (gap > HELD_UP_SEC) s.doubt += HELD_UP_SEC;
+    else if (moved) s.doubt = 0;
+    else if (s.doubt > 0) s.doubt += gap;
+    const sure = s.doubt === 0 || s.doubt > DOUBT_SEC;
     const { astray } = s;
     s.astray = false;
     if (isVoice(s.heard)) {
@@ -432,6 +451,7 @@ export class Sounds {
         return;
       }
       s.there = true;
+      s.helped = off <= FOUND;
       if (first) {
         s.share = 1;
         // Nor is it put right while it is still quiet from its beginning.
@@ -439,6 +459,11 @@ export class Sounds {
       }
       return;
     }
+    if (Math.abs(off - s.off) > PACE) {
+      s.off = off;
+      s.steady = 0;
+    } else s.steady += gap;
+    if (s.helped && s.steady > KEPT_PACE_SEC) s.righted = Number.NEGATIVE_INFINITY;
     const held = sure && off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
     if (held) s.righted = want;
     if (held || (astray && off > FOUND) || (sure && quiet && !s.tried && off > NEAR)) {

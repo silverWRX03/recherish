@@ -13,14 +13,17 @@ import type { Node } from '@recherish/schema';
 import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
 import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LAND_SEC } from '../inTime.ts';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
-import { builtSmaller, overshoot } from './draw.ts';
+import { useOwnDots } from './dots.ts';
+import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
-import { pulledBack, stopMoments, stretchAt } from './stage.ts';
+import { pulledBack, sightOf, stopMoments, stretchAt } from './stage.ts';
+import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from './steps.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -34,13 +37,13 @@ interface Shown {
   /** Which side it comes in from. */
   side: number;
   foot: PrintFoot | undefined;
+  /** What is written on a part's card, where the photos spell the name with their cards among them. */
+  card: { title: string; subtitle?: string | undefined } | undefined;
   /** Half its corner-to-corner length, strip and shadow included. */
   reach: number;
   act: number;
 }
 
-/** Seconds a photo takes to come to rest. */
-const LAND_SEC = { dealt: 0.62, dropped: 0.8, set: 0.9, popped: 0.5 } as const;
 /** Photos are fetched this long before they are seen. */
 const AHEAD_SEC = 4;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
@@ -70,8 +73,11 @@ export function LineShow({
   const close = useRef<HTMLDivElement>(null);
   const air = useRef<SVGSVGElement>(null);
   const scene = useRef<Scene | null>(null);
-  const [size, setSize] = useState({ width: STAGE.width, height: STAGE.height });
+  const [measured, setSize] = useState<{ width: number; height: number }>();
+  const size = measured ?? STAGE;
 
+  const { own, dpr } = useOwnDots();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another zoom is another size
   useLayoutEffect(() => {
     const el = root.current as HTMLDivElement;
     const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
@@ -79,14 +85,23 @@ export function LineShow({
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [own]);
 
   const { arrives, leaves } = useMemo(() => stopMoments(keepsake, timeline), [keepsake, timeline]);
+  /** When the camera sets off from the last stop, and when it sees it all. */
+  const pull = useMemo(
+    () => ({
+      from: leaves.get(plan.endStop) ?? timeline.duration,
+      at: arrives.get(plan.revealStop) ?? timeline.duration,
+    }),
+    [arrives, leaves, plan, timeline],
+  );
 
   const shown = useMemo((): Shown[] => {
     const places = placeAll(keepsake.project);
     const lands = new Map(plan.lands);
     const feet = new Map(plan.feet);
+    const parts = new Map(keepsake.project.chapters.map((c) => [c.id, c]));
     return keepsake.project.nodes.flatMap((node, i): Shown[] => {
       const place = places.get(node.id);
       if (!place) return [];
@@ -99,6 +114,7 @@ export function LineShow({
         (plan.acts[act] as (typeof plan.acts)[number]).favorite
       ] as Favorite;
       const words = feet.get(node.id);
+      const part = node.kind === 'note' ? parts.get(node.chapterId ?? '') : undefined;
       const { frame } = fav.prints;
       const height = node.kind === 'note' ? 0 : footOf(fav, place.base);
       return [
@@ -118,6 +134,7 @@ export function LineShow({
                   name: frame === 'card' ? inCapitals(words.name) : words.name,
                 }
               : undefined,
+          card: part && { title: part.title, subtitle: part.subtitle },
           reach:
             (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
           act,
@@ -125,8 +142,13 @@ export function LineShow({
       ];
     });
   }, [keepsake, arrives, plan]);
+  const aheadAt = useMemo(() => aheadOf(timeline, pull), [timeline, pull]);
 
+  // The ground is laid once the window has been measured, and anew for one that sees more or less of it.
+  const ready = measured !== undefined;
+  const { across, down } = sightOf(size.width, size.height);
   useLayoutEffect(() => {
+    if (!ready) return;
     const made = new Scene(
       {
         under: under.current as HTMLDivElement,
@@ -138,6 +160,7 @@ export function LineShow({
       keepsake,
       timeline,
       shown.map((q) => ({ x: q.place.x, y: q.place.y, r: q.reach })),
+      { across, down },
     );
     scene.current = made;
     return () => {
@@ -147,7 +170,7 @@ export function LineShow({
       (air.current as SVGSVGElement | null)?.replaceChildren();
       scene.current = null;
     };
-  }, [keepsake, timeline, shown]);
+  }, [keepsake, timeline, shown, ready, across, down]);
 
   // The picture is framed for a TV and fills whatever window it is given.
   const fit = Math.min(size.width / STAGE.width, size.height / STAGE.height);
@@ -163,6 +186,18 @@ export function LineShow({
   );
   const lens = useMemo(() => lensFor(camera.zoom, STAGE.height, plan.lean), [camera.zoom, plan]);
   const seen = { ...lens, distance: lens.distance * fit };
+  /** How many times smaller each print is built when it comes down: it waits built like that. */
+  const landed = useMemo(
+    () =>
+      shown.map(({ place, land }, i) => {
+        const { camera: c } = seekTo(timeline, land);
+        const l = lensFor(c.zoom, STAGE.height, plan.lean);
+        const there = { ...l, distance: l.distance * fit };
+        const near = toPicture(c, c.zoom * fit, there, place.x, place.y).scale;
+        return builtPrint(place.scale * c.zoom * fit * near, ownShare(i), aheadAt(land, c.zoom));
+      }),
+    [shown, timeline, plan, fit, aheadAt],
+  );
   const act = frame.runner?.act ?? 0;
   const ground = plan.favorites[act]?.ground;
   /** The ground's light color at a place: a part's own, when parts have them. */
@@ -206,11 +241,8 @@ export function LineShow({
 
   // Behind an endless ground lies its own color, by day and at dusk.
   const day = ground && ENDLESS.has(ground.surface) ? colorAt(camera.x) : undefined;
-  const reveal = pulledBack(
-    t,
-    leaves.get(plan.endStop) ?? timeline.duration,
-    arrives.get(plan.revealStop) ?? timeline.duration,
-  );
+  const reveal = pulledBack(t, pull.from, pull.at);
+  const ahead = aheadAt(t, camera.zoom);
   const behind =
     day && ground?.dusk && reveal > 0
       ? `color-mix(in srgb, ${ground.dusk.colors[0]} ${(reveal * 100).toFixed(1)}%, ${day})`
@@ -222,8 +254,11 @@ export function LineShow({
       dark,
       camera,
       lens,
+      view,
       runner: frame.runner,
       size: zoom * nearest,
+      down: fit > 0 ? size.height / fit / 2 : STAGE.height / 2,
+      across: fit > 0 ? size.width / fit / 2 : STAGE.width / 2,
       resting,
       held: held && {
         x: held.place.x,
@@ -235,7 +270,6 @@ export function LineShow({
     });
   });
 
-  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
   /** The photo the camera is on its way to: fetched sharp before it gets there. */
   const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
   const coming =
@@ -266,10 +300,12 @@ export function LineShow({
       data-chapter={frame.chapter}
       data-act={frame.runner?.act ?? 0}
       data-surface={ground?.surface}
+      data-face={plan.favorites[act]?.titles.face}
       data-zoom={zoom.toFixed(4)}
       style={{
         perspective: `${seen.distance}px`,
         backgroundColor: behind,
+        ...(own < 1 ? { zoom: own } : {}),
       }}
     >
       <div
@@ -290,7 +326,7 @@ export function LineShow({
               }}
             />
           )}
-          {shown.map((q) => {
+          {shown.map((q, i) => {
             const { place, node } = q;
             const inView =
               place.x + q.reach > view.minX &&
@@ -308,9 +344,17 @@ export function LineShow({
             const onScreen = long * zoom * near * dpr;
             const wanted = soon ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
-            const landing = moved ? { ...moved, opacity: moved.shown } : comeDown(q, k);
+            const lies = moved ? moved.shown > 0 && moved.lift <= 0 : k >= 1;
+            const waits = !moved && inView && waitsAt(t, q.land, ownShare(i));
+            const landing = moved
+              ? { ...moved, opacity: moved.shown }
+              : waits
+                ? { ...comeDown(q, 0), opacity: 1, lift: comeDown(q, 1e-6).lift }
+                : comeDown(q, k);
+            const spot = waits ? besidePicture(camera, zoom, seen, place, q.reach, hw) : place;
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
-            const smaller = builtSmaller(place.scale * zoom * near, 0.5);
+            const smaller =
+              (waits && landed[i]) || builtPrint(place.scale * zoom * near, ownShare(i), ahead);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
@@ -325,9 +369,10 @@ export function LineShow({
                 key={node.id}
                 q={q}
                 paper={fav.prints}
-                transform={`translate(${(place.x + landing.x).toFixed(2)}px,${(place.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
+                transform={`translate(${(spot.x + landing.x).toFixed(2)}px,${(spot.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
+                flat={lies && lift <= 0 && node.id !== coming}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
                 lift={Math.max(lift, landing.lift)}
@@ -367,6 +412,7 @@ const ShownPrint = memo(function ShownPrint({
   transform,
   opacity,
   raised,
+  flat,
   smaller,
   src,
   lift,
@@ -378,6 +424,8 @@ const ShownPrint = memo(function ShownPrint({
   transform: string;
   opacity: number;
   raised: boolean;
+  /** It lies still, and isn't about to come up: it needs no lifted shadow. */
+  flat: boolean;
   smaller: number;
   src: string | undefined;
   lift: number;
@@ -386,7 +434,7 @@ const ShownPrint = memo(function ShownPrint({
 }) {
   return (
     <div
-      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}`}
+      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}`}
       style={{
         transform,
         opacity,
@@ -414,6 +462,7 @@ const ShownPrint = memo(function ShownPrint({
           arrival={undefined}
           movie={movie}
           foot={q.foot}
+          {...q.card}
         />
       </div>
     </div>

@@ -24,6 +24,7 @@ import {
   type Placed,
   pulledBack,
   type SceneFrame,
+  type Sight,
   Stage,
 } from './stage.ts';
 import { buildTitles } from './titles.ts';
@@ -40,21 +41,24 @@ export class Scene {
     keepsake: Keepsake,
     timeline: Timeline,
     placed: readonly Placed[],
+    sight: Sight,
   ) {
-    const stage = new Stage(layers, keepsake, timeline);
+    const stage = new Stage(layers, keepsake, timeline, sight);
     this.stage = stage;
     const { plan } = stage;
     const { motion, world } = keepsake.theme;
 
     const grounds = buildGrounds(stage);
-    buildOpeningPicture(stage);
-    const line = buildLine(stage, placed);
+    // Where the photos write the name there is no line, and nobody to draw one.
+    const written = plan.curves.length > 0;
+    if (written) buildOpeningPicture(stage);
+    const line = written ? [buildLine(stage, placed)] : [];
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
-    const runners = buildRunners(stage);
+    const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
-    this.drawn = [grounds, line, runners, finish, drawings, titles];
+    this.drawn = [grounds, ...line, ...runners, finish, drawings, titles];
 
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);
@@ -124,6 +128,8 @@ export class Scene {
       reveal,
       resting: frame.resting,
       camera,
+      across: now.across,
+      down: now.down,
       at: (x, y) => {
         const p = toPicture(camera, camera.zoom, lens, x, y);
         return { x: 960 + p.x, y: 540 + p.y, scale: p.scale };

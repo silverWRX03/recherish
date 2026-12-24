@@ -16,6 +16,7 @@ import type { Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { knownDate } from './days.ts';
+import { wordsBuilt } from './farAway.ts';
 import { grainTexture } from './grain.ts';
 import {
   type Arrival,
@@ -677,6 +678,11 @@ export function Table(props: TableProps) {
     backgroundSize: `${tileW}px ${tileH}px`,
     backgroundPosition: `${drawn.side / 2 - drawn.x * drawn.zoom}px ${drawn.side / 2 - drawn.y * drawn.zoom}px`,
   };
+  /** How many times smaller words lying at a place are built. On the sheet they are drawn as seen anyway. */
+  const farBuilt = (x: number, y: number, scale: number) =>
+    editing || together
+      ? 1
+      : wordsBuilt(scale * zoom * (tilt > 0.01 ? toPicture(camera, zoom, lens, x, y).scale : 1));
   // The prints on their sheet slide and stretch along with the wood they lie on.
   const slid = together && drawn !== exact;
   const turn = `rotate(${-camera.rotationDeg}deg)`;
@@ -758,20 +764,26 @@ export function Table(props: TableProps) {
           ) : null}
           <div className="table-world" style={{ transform: worldTransform }}>
             {world.confetti ? <Confetti view={view} zoom={zoom} /> : null}
-            {props.words?.map((w) => (
-              <div
-                key={w.id}
-                className={`lettering lettering--${w.role}`}
-                style={{
-                  left: w.x,
-                  top: w.y,
-                  fontSize: w.size,
-                  transform: `translate(${w.align === 'center' ? '-50%' : '0'}, -50%) rotate(${w.rotationDeg}deg)`,
-                }}
-              >
-                {w.text}
-              </div>
-            ))}
+            {props.words?.map((w) => {
+              const k = farBuilt(w.x, w.y, 1);
+              // Enlarged around its middle: what is set from the left has to come back by half of that.
+              const left = w.align === 'center' ? '-50%' : k > 1 ? `${(k - 1) * 50}%` : '0';
+              const larger = k > 1 ? ` scale(${k})` : '';
+              return (
+                <div
+                  key={w.id}
+                  className={`lettering lettering--${w.role}`}
+                  style={{
+                    left: w.x,
+                    top: w.y,
+                    fontSize: w.size / k,
+                    transform: `translate(${left}, -50%) rotate(${w.rotationDeg}deg)${larger}`,
+                  }}
+                >
+                  {w.text}
+                </div>
+              );
+            })}
             {props.slips?.map((s) => (
               <SlipOfPaper
                 key={s.id}
@@ -806,7 +818,7 @@ export function Table(props: TableProps) {
               const asset = n.kind === 'note' ? undefined : assetInfo.get(n.assetId);
               const chapter =
                 n.kind === 'note' && n.chapterId ? chapterInfo.get(n.chapterId) : undefined;
-              return (
+              const print = (
                 <Print
                   key={n.id}
                   node={n}
@@ -837,6 +849,17 @@ export function Table(props: TableProps) {
                   onTurn={onToggleTurn}
                   onName={props.onName}
                 />
+              );
+              if (editing || n.kind !== 'note') return print;
+              const k = farBuilt(p.x, p.y, p.scale);
+              return (
+                <div
+                  key={n.id}
+                  className="table-far-words"
+                  style={k > 1 ? { transform: `scale(${k})`, zoom: 1 / k } : undefined}
+                >
+                  {print}
+                </div>
               );
             })}
           </div>

@@ -167,6 +167,56 @@ they are, the sound once more from the untouched samples of one round, so that n
 - **Odd times at a seam** came from a last piece of one or two pictures. The last piece is now never shorter than ten: a
   shorter one is made together with the one before it.
 
+## What a picture leaves behind (2026-12-24)
+
+Postcards' video couldn't be made: three times the page that draws ended by itself, out of memory. For every picture
+Edge copies each canvas that is in it, some 50 MB for the road map, and lets go of the copies only when the page's
+JavaScript is cleared up. Left to itself it did that far too late. The app now asks Edge for it every five pictures, by the
+same door it takes its own pictures of the window (`HeapProfiler.collectGarbage`).
+
+| Memory of the page that draws, first 250 pictures, Edge without a window | Before | Now |
+|---|---|---|
+| Postcards | 11.1 GB | 0.74 GB |
+
+Whole videos of one box (30 photos, a movie; no songs), in the finished app, other programs working beside it:
+
+| | Pictures | From pressing to "Saved" | Memory at most |
+|---|---|---|---|
+| Postcards, processor at 100% at the beginning | 3,935 | 14 min 11 s | 995 MB |
+| Golden Hour, processor at 77% and more | 4,542 | 24 min 9 s | 637 MB |
+| Party | 3,555 | 3 min 12 s | 583 MB |
+| Party, before | 3,555 | 3 min 48 s | 2,448 MB |
+
+- **It takes no longer.** The two of Party were made one soon after the other, on a PC that was not idle. Earlier that
+  night, on a very full PC and with Watch playing beside it, Party had taken 12 minutes.
+- **Both ways are now held side by side at 14 moments,** not 8: also as a look opens, and as the camera pulls back. That
+  took 11 s instead of 7. It was needed: for a second of Postcards' opening the faster way had the cover upside down
+  over the open map, 106 apart, as it takes no notice of `backface-visibility`. The show now works out itself which side of
+  a flap is seen, and both ways are at most 6 apart there.
+- **If the page ends all the same,** the app hears of it at once instead of after 90 seconds, and draws the slower way from
+  that picture on. Tried by ending the page on purpose, before its first picture and halfway: the video is whole.
+- **A picture that doesn't come within 30 seconds** says what it waits for.
+
+**Both ways all through six stories,** a moment every half second, in Edge without a window and on a very full PC (home
+movies left blank):
+
+| | Moments | Most apart, out of 255 | Over 25 |
+|---|---|---|---|
+| Family Table | 226 | 22.5 | none |
+| Celebration | 243 | 150 | 3: the slower way lacked pieces |
+| Party | 237 | 212 | 4: at three the slower way lacked pieces, one was 25.5 |
+| Golden Hour | 302 | 7.8 | none |
+| Postcards | 262 | 9.9 | none |
+| Remembrance | 300 | 13.5 | none |
+
+- **Nowhere was the faster way seen to be wrong.** The 22.5 and the 25.5 are thin writing on a card that is just turning
+  over, right both ways to the eye.
+- **On a full PC a picture of the window can lack pieces:** of the streamer in Celebration (31 to 33 s), of the foil line and
+  the ground in Party (32 to 34 s), both while the camera flies. Taken again, both stretches were right, also picture after
+  picture as a video is made (85 and 78 in a row). The likely reason, not proved: right after a jump the graphics card
+  hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
+  second time counts. What is made the slower way after the page has ended isn't checked for it.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.

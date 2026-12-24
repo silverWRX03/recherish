@@ -5,6 +5,7 @@
 import { rng, smoothstep } from '@recherish/engine';
 import { type LinePlan, type SheetPlan, sheetFor } from '@recherish/themes';
 import { box, show, style } from './draw.ts';
+import { behindPhotos, shine } from './dusk.ts';
 import { canvas, paintMap, TALL, type Words } from './mapPaint.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { clear } from './textures.ts';
@@ -28,17 +29,24 @@ export const foldOf = (plan: LinePlan): Fold | undefined => folds.get(plan);
 /** How far away the fold is seen from, as a share of the map's height. */
 const FROM = 1.35;
 
+/** Where the fold is seen from, in its own pixels: over the middle of its cover. */
+export function eyeOver(sheet: SheetPlan, k: number): { x: number; y: number; z: number } {
+  const [w, h] = [sheet.w / k, sheet.h / k];
+  return { x: (w * (sheet.cover + 0.5)) / sheet.cols, y: h / 2, z: Math.round(h * FROM) };
+}
+
 /** A place on the world for things built in the map's own pixels, seen in depth from over its cover. */
 export function pinned(parent: HTMLElement, sheet: SheetPlan, k: number): HTMLElement {
   const [w, h] = [sheet.w / k, sheet.h / k];
+  const eye = eyeOver(sheet, k);
   const e = box('show-fold', parent, {
     left: `${sheet.x}px`,
     top: `${sheet.y}px`,
     width: `${w}px`,
     height: `${h}px`,
     transform: `scale(${k})`,
-    perspective: `${(h * FROM).toFixed(0)}px`,
-    'perspective-origin': `${(w * (sheet.cover + 0.5)) / sheet.cols}px 50%`,
+    perspective: `${eye.z}px`,
+    'perspective-origin': `${eye.x}px 50%`,
   });
   return e;
 }
@@ -148,11 +156,25 @@ export const onMap: GroundBuild = (stage, { into, act, index, whole, colors }) =
       home.append(c);
       return { c, ...p };
     });
+  // Photos that write the name lie in a shade of their own, or from afar the land would read into them.
+  const shade = plan.curves.length
+    ? undefined
+    : shine(behindPhotos(stage, cloth, false), home, [
+        [16, 2.6, 0.42, 0],
+        [6, 2, 0.62, 0],
+      ]);
+  const far = plan.framing.find(([id]) => id === plan.revealStop)?.[1].zoom ?? 0;
   const sky = index === 0 ? clouds(stage, sheet, seed) : undefined;
   return {
     draw(frame) {
       sky?.draw(frame);
       const { x, y, zoom } = frame.camera;
+      if (shade) {
+        // Up close they need none.
+        const much = 1 - 0.75 * smoothstep(far * 1.2, far * 3.5, zoom);
+        show(shade, true);
+        style(shade, 'opacity', much.toFixed(3));
+      }
       if (!alone(act)) {
         // While all of the picture is the other ground, this one is put away.
         const reach = 1500 / zoom;

@@ -238,8 +238,17 @@ test('in Party the last note is over before the balloon, and the songs begin ane
   await page.mouse.move(400, 400);
   await page.mouse.move(420, 410);
   await button(page, 'Keep playing').click();
+  // It is sent into the middle of the song, which takes a moment to be there, and longer on a full PC.
+  const from = duration - 8;
+  await playFrom(page, from);
+  await expect
+    .poll(() =>
+      page
+        .locator('audio')
+        .evaluateAll((all) => Math.max(0, ...all.map((e) => (e as HTMLAudioElement).volume))),
+    )
+    .toBeCloseTo(loudnessOf(last, from), 2);
   await listen(page);
-  await playFrom(page, duration - 6);
   const again = roundLength(duration) + first.start;
   await expect.poll(() => clock(page), { timeout: 60_000 }).toBeGreaterThan(again + 4);
   const ears = await heardSoFar(page);

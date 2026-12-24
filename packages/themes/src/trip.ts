@@ -7,7 +7,7 @@ import { type Bounds, clamp, fitPoints, type Lean, STAGE } from '@recherish/engi
 import type { Asset, Node, Pose, Project, Stop } from '@recherish/schema';
 import type { Favorite } from './favorite.ts';
 import { type LinePlan, numberWord } from './lineLayout.ts';
-import { takenFor } from './parts.ts';
+import { takenFor, yearSpan } from './parts.ts';
 
 /** Where a map lies, its white edge included, and how it was folded. */
 export interface SheetPlan {
@@ -189,11 +189,13 @@ export function wholeStamp(story: Project): StampWords | undefined {
       : { ...nothing, top: 'ONE DAY', over: short(from), main: dayOf(from), foot };
   }
   const [from, to] = [yearOf(all.first), yearOf(all.last)];
-  if (!to) return from ? { ...nothing, main: from } : undefined;
   // A wedding and years of trips have both; under anyone else's name two years read like a headstone.
+  // They are the same two as everywhere else: a marriage counts from its day, not from the oldest photo.
   const spans = ['anniversary', 'family_trip'].includes(story.meta.occasion);
-  const both = spans && from !== undefined && from < to;
-  return both ? { ...nothing, main: from, under: `TO ${to}` } : { ...nothing, main: to };
+  const both = spans ? yearSpan(story) : undefined;
+  if (both) return { ...nothing, main: both[0], under: `TO ${both[1]}` };
+  const last = to ?? from;
+  return last ? { ...nothing, main: last } : undefined;
 }
 
 /** The first words, on the cover: with the number of days, when there is one to tell. */
@@ -376,7 +378,8 @@ export function ontoMap(
   const { favorites, field, acts } = plan;
   const first = favorites[0] as Favorite;
   const start = { x: plan.opening.x, y: plan.opening.y };
-  const folded = acts.length === 1 && first.opening.kind === 'unfolds';
+  // It is folded round whoever draws the line: where the photos write the name it lies open.
+  const folded = acts.length === 1 && first.opening.kind === 'unfolds' && plan.curves.length > 0;
   // Room for the car that waits there, in the thickness it has at this size.
   const reach = first.runner.size * plan.scale ** 0.6 * 0.62;
   // The car stops at the end of the line, and still on the map.

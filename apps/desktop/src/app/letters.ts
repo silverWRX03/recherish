@@ -21,7 +21,8 @@ const SPACING = '0.1em';
 export async function loadLetters(): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
   await Promise.race([
-    document.fonts.load(FONT, 'EMMA'),
+    // Without them the names come out in a stand-in font. The table and the show still start.
+    document.fonts.load(FONT, 'EMMA').catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
 }

@@ -21,6 +21,7 @@ import { Mirror } from './mirror.ts';
 import { hsl } from './shade.ts';
 import { Sheets } from './sheets.ts';
 import {
+  type Area,
   type Drawn,
   type GroundBuild,
   type OpeningBuild,
@@ -55,26 +56,29 @@ export const onSheets: GroundBuild = (stage, spec) => {
   const isOn = (s: (typeof mine)[number]) => (q: TitlePlan) =>
     q.kind === 'part' && q.act === s.act && q.part === s.part;
   const sheets = new Sheets(clipped(spec.into, spec.act.left, last.right, whole), {
-    sheets: mine.map((s, i) => ({
-      left: s.left ?? whole.x,
-      right: s.right ?? whole.x + whole.w,
-      y: s.right === null ? 0 : course.at(s.to).y,
-      words: wordsOnGround(stage, stage.plan.titles.filter(isOn(s))),
-      // At night every other one is the other color, so that they still lie over each other.
-      colors: night
-        ? [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)]
-        : (ground.parts?.[s.part % ground.parts.length] ?? spec.colors),
-    })),
+    sheets: mine.map((s, i) => {
+      const day = ground.parts?.[s.part % ground.parts.length] ?? ground.colors;
+      return {
+        left: s.left ?? whole.x,
+        right: s.right ?? whole.x + whole.w,
+        y: s.right === null ? 0 : course.at(s.to).y,
+        words: wordsOnGround(stage, stage.plan.titles.filter(isOn(s))),
+        // At night every other one is the other color, so that they still lie over each other.
+        ...(night
+          ? { colors: [spec.colors[i % 2] as string, deeper(spec.colors[i % 2] as string)], day }
+          : { colors: day }),
+      };
+    }),
     whole,
     scale: stage.plan.scale,
     seed: stage.seed,
     night,
   });
-  return { draw: ({ camera }) => sheets.draw(camera) };
+  return { comesUp: night, draw: ({ camera, reveal }) => sheets.draw(camera, reveal) };
 };
 
 /** All of the ground that is ever seen, also in a window that is wider or higher than a TV. */
-function groundSeen(stage: Stage): { x: number; y: number; w: number; h: number } {
+export function groundSeen(stage: Stage): Area {
   const { field } = stage.plan;
   const margin = Math.max(3300, (field.maxX - field.minX) * 0.3);
   const box = {
@@ -99,7 +103,7 @@ function groundSeen(stage: Stage): { x: number; y: number; w: number; h: number 
       box.y1 = Math.max(box.y1, p.y);
     }
   }
-  return { x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 };
+  return stage.covering({ x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 });
 }
 
 /** Where another favorite's ground begins, the sheets end. */
@@ -253,7 +257,7 @@ export const lightsDown: SceneBuild = (stage) => {
   return {
     draw(frame) {
       grounds.draw(frame);
-      last.draw(frame.dark, frame.t < stage.timeline.duration / 2);
+      last.draw(frame.dark, frame.t < stage.timeline.duration / 2, frame.down);
     },
   };
 };
@@ -261,8 +265,11 @@ export const lightsDown: SceneBuild = (stage) => {
 export const mirrorBall: SceneBuild = (stage) => {
   const pose = poseAt(stage, stage.plan.revealStop);
   if (!pose) return NOTHING;
+  const lens = lensFor(pose.zoom, STAGE.height, stage.plan.lean);
+  const top = fromPicture(pose, pose.zoom, lens, 0, -stage.sight.down);
   const it = new Mirror(stage.grounds, {
     ...pose,
+    top: (pose.y - top.y) * pose.zoom,
     from: stage.revealFrom,
     colors: stage.lastFav.colors.map((c) => {
       const [h] = hsl(c);
@@ -299,11 +306,18 @@ export const theDrop: SceneBuild = (stage) => {
   const it = new Drop(
     stage.grounds,
     stage.close,
-    { ...view, taken, words, from: stage.revealAt - 0.9, until: stage.timeline.duration },
+    {
+      ...view,
+      taken,
+      words,
+      from: stage.revealAt - 0.9,
+      until: stage.timeline.duration,
+      across: stage.sight.across,
+    },
     stage.lastFav.colors,
     stage.seed,
   );
-  return { draw: ({ t }) => it.draw(t) };
+  return { draw: ({ t, down }) => it.draw(t, down) };
 };
 
 // ---- Where things are ------------------------------------------------------------------------------
@@ -322,11 +336,14 @@ function seenFrom(
     const p = toPicture(pose, pose.zoom, lens, x, y);
     return { x: 960 + p.x, y: 540 + p.y, scale: p.scale * pose.zoom };
   };
+  // Ground that leans back ends in the distance: above that a very tall window sees none.
+  const tilt = (lens.tiltDeg * Math.PI) / 180;
+  const far = tilt ? (lens.distance * (Math.cos(tilt) - 0.05)) / Math.sin(tilt) : 1e9;
   return {
     rotationDeg: pose.rotationDeg,
     picture,
     ground(x, y) {
-      const p = fromPicture(pose, pose.zoom, lens, x - 960, y - 540);
+      const p = fromPicture(pose, pose.zoom, lens, x - 960, Math.max(y - 540, -far));
       return { ...p, size: picture(p.x, p.y).scale };
     },
   };

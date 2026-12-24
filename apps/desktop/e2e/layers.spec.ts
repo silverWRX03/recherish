@@ -1,0 +1,288 @@
+/**
+ * The browser draws every layer of the show in tiles and has room for 512 MB of them; what comes after that is
+ * left out of the picture, and stays out. How large a layer is drawn is the browser's own choice, and not to be
+ * seen from its width and height: so these tests go through a story step by step, as one watches it, and read in
+ * the browser's own notes how many tiles it wants. It may be 320 MB at most, 80 million dots, at the highest
+ * moment there is, wherever that turns out to be.
+ *
+ * Counting tiles takes minutes a story, so it only runs when asked for, with RECHERISH_TILES=1; see
+ * docs/measurements/looks-on-the-card.md. The other tests here always run.
+ */
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { sameBox, seek, watchDuration } from './helpers.ts';
+
+// As on a TV: the larger the picture, the more there is to keep.
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+/** Opens a made-up box, picks a look if asked to, and Watch on it. */
+async function play(page: Page, asked: string, look?: string) {
+  await sameBox(page);
+  await page.goto(`/?${asked}`);
+  await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
+  if (look) {
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('menuitemradio', { name: look, exact: true }).click();
+    await page.keyboard.press('Escape');
+  }
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.watch .print').first()).toBeAttached();
+  // What they love comes a moment after the photos.
+  const loves = new URLSearchParams(asked).get('loves')?.split(',') ?? [];
+  const grounds = page.locator('.show-ground');
+  await expect.poll(() => grounds.count()).toBeGreaterThanOrEqual(loves.length);
+  return watchDuration(page);
+}
+
+interface Tile {
+  content_rect: [number, number, number, number];
+  combined_priority: { priority_bin: string };
+  draw_info?: { is_solid_color?: boolean };
+}
+interface Note {
+  name: string;
+  args?: { snapshot?: { active_tiles?: Tile[] } };
+}
+
+/** A way to ask the browser how many megabytes of tiles it wants for the picture at a moment; null if it won't say. */
+async function tilesOf(browser: Browser, page: Page) {
+  const client = await browser.newBrowserCDPSession();
+  const ask = async (t: number, wait: number): Promise<number | null> => {
+    await client.send('Tracing.start', {
+      transferMode: 'ReturnAsStream',
+      traceConfig: {
+        includedCategories: ['disabled-by-default-cc.debug'],
+        excludedCategories: ['*'],
+      },
+    });
+    // Only a picture that changes is noted down.
+    await seek(page, t);
+    await page.waitForTimeout(wait);
+    const ended = new Promise<{ stream?: string }>((done) => {
+      client.once('Tracing.tracingComplete', done);
+    });
+    await client.send('Tracing.end');
+    const handle = (await ended).stream as string;
+    let all = '';
+    for (let eof = false; !eof; ) {
+      const part = await client.send('IO.read', { handle, size: 1 << 22 });
+      all += part.base64Encoded ? Buffer.from(part.data, 'base64').toString() : part.data;
+      eof = part.eof;
+    }
+    await client.send('IO.close', { handle });
+    const notes = (JSON.parse(all) as { traceEvents: Note[] }).traceEvents;
+    const wanted = notes.flatMap(({ name, args }) => {
+      const tiles =
+        name === 'LayerTreeHostImpl:snapshot' ? args?.snapshot?.active_tiles : undefined;
+      if (!tiles) return [];
+      const now = tiles.filter(
+        (q) => q.combined_priority.priority_bin === 'NOW' && !q.draw_info?.is_solid_color,
+      );
+      return [now.reduce((sum, q) => sum + q.content_rect[2] * q.content_rect[3] * 4, 0)];
+    });
+    return wanted.length ? Math.max(...wanted) / 2 ** 20 : null;
+  };
+  // On a busy computer the picture may take its time, and in a still one nothing changes: so it asks again.
+  return async (t: number) => {
+    for (const [i, wait] of [120, 400, 1200].entries()) {
+      const wanted = await ask(t + 0.004 * (i + 1), wait);
+      if (wanted !== null) return wanted;
+    }
+    return null;
+  };
+}
+
+for (const [box, look] of [
+  // One after the other, as most children love more than one thing: where three grounds meet all of them are seen.
+  ['standins=60&loves=soccer,basketball,hockey'],
+  ['standins=60&loves=mens-gymnastics,piano,basketball'],
+  // The longer the names, the further the camera pulls back at last.
+  ['standins=24&name=Bartholomew %26 Persephone', 'Party'],
+  ['standins=40&life=couple', 'Party'],
+  ['standins=40&life=couple', 'Golden Hour'],
+  ['standins=60&life=trip', 'Postcards'],
+] as const) {
+  test(`the browser can hold a whole story: ${look ?? 'Celebration'}, ${box}`, async ({
+    page,
+    browser,
+  }) => {
+    test.skip(!process.env.RECHERISH_TILES, 'only when asked for: RECHERISH_TILES=1');
+    test.setTimeout(400_000);
+    const duration = await play(page, box, look);
+    const wantedAt = await tilesOf(browser, page);
+    let [most, at, asked, told] = [0, 0, 0, 0];
+    for (let n = 0; n * 0.4 < duration; n++) {
+      const t = n * 0.4;
+      await seek(page, t);
+      // Every four seconds, and more often while the camera pulls back at last.
+      if (n % (t > duration - 14 ? 2 : 10)) continue;
+      asked++;
+      const wanted = await wantedAt(t);
+      if (wanted === null) continue;
+      told++;
+      if (wanted > most) [most, at] = [wanted, t];
+    }
+    console.log(`${most.toFixed(0)} MB at ${at.toFixed(1)} s, ${told} of ${asked} moments`);
+    expect(told, `of ${asked} moments`).toBeGreaterThan(asked * 0.9);
+    expect(most, `at ${at.toFixed(1)} of ${duration.toFixed(1)} s`).toBeLessThan(320);
+    expect(most).toBeGreaterThan(10);
+  });
+}
+
+/** What the browser must first put together in a picture of its own, and how many windows large each of them is. */
+const putTogether = (page: Page) =>
+  page.locator('.watch').evaluate((watch) => {
+    const draws = (e: Element) => {
+      const c = getComputedStyle(e);
+      if (c.visibility === 'hidden') return false;
+      if (['CANVAS', 'IMG', 'VIDEO', 'svg'].includes(e.tagName)) return true;
+      return c.backgroundImage !== 'none' || !/, 0\)$|^transparent$/.test(c.backgroundColor);
+    };
+    const all: { what: string; windows: number }[] = [];
+    for (const e of watch.querySelectorAll('*')) {
+      const c = getComputedStyle(e);
+      if ((e as SVGElement).ownerSVGElement || c.visibility === 'hidden') continue;
+      // Known, and measured: with the stands round a football field darkened by a filter, the graphics card held
+      // 1625 MB at most, where the evening faded as one took it past 9000.
+      if (e.classList.contains('show-stand')) continue;
+      const faded = Number(c.opacity) > 0 && Number(c.opacity) < 1;
+      const changed =
+        c.filter !== 'none' || c.mixBlendMode !== 'normal' || !['', 'none'].includes(c.maskImage);
+      if (!faded && !changed) continue;
+      const parts = [e, ...e.querySelectorAll('*')].filter(
+        (q) => !(q as SVGElement).ownerSVGElement && draws(q),
+      );
+      // One thing by itself is only laid down fainter.
+      if (!parts.length || (!changed && parts.length < 2)) continue;
+      const at = parts.map((q) => q.getBoundingClientRect());
+      const [left, top] = [Math.min(...at.map((r) => r.left)), Math.min(...at.map((r) => r.top))];
+      const right = Math.max(...at.map((r) => r.right));
+      const bottom = Math.max(...at.map((r) => r.bottom));
+      if (right < 0 || bottom < 0 || left > innerWidth || top > innerHeight) continue;
+      // All of it counts, seen or not: on leaning ground the browser doesn't leave out what is outside.
+      const windows = ((right - left) * (bottom - top)) / (innerWidth * innerHeight);
+      all.push({ what: e.getAttribute('class') ?? e.tagName, windows });
+    }
+    return all;
+  });
+
+for (const [asked, look] of [
+  ['standins=40&life=couple', 'Party'],
+  ['standins=40&loves=soccer,basketball,hockey', 'Party'],
+  ['standins=40&life=couple', 'Golden Hour'],
+  ['standins=40&life=trip', 'Postcards'],
+  ['standins=40&loves=football', 'Celebration'],
+  ['standins=40', 'Remembrance'],
+  ['standins=40', 'Family Table'],
+] as const) {
+  test(`nothing far larger than the window is faded or filtered as one: ${look}, ${asked}`, async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const duration = await play(page, asked, look);
+    let most = { what: '', windows: 0, t: 0 };
+    let found = 0;
+    // The camera pulls back quickly at last, and what fades then is soon there.
+    for (let t = 0.2; t < duration; t += t > duration - 14 ? 0.2 : 0.8) {
+      await seek(page, t);
+      for (const it of await putTogether(page)) {
+        found++;
+        if (it.windows > most.windows) most = { ...it, t };
+      }
+    }
+    expect(found, 'something fades in every look').toBeGreaterThan(0);
+    // Eight windows are 64 MB on a TV. What once filled a graphics card was seventy windows large.
+    expect(most.windows, `${most.what} at ${most.t.toFixed(1)} s`).toBeLessThan(8);
+  });
+}
+
+test('what stands round the ground is there before it can be seen, and gone close to a photo', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const duration = await play(page, 'standins=60&loves=soccer');
+  await expect(page.locator('.show-stand')).toHaveCount(4);
+  // A stand leans back with the ground, and may reach behind the camera: neither its rectangle nor its corners say
+  // whether it is in the window. So the browser is asked what lies along the window's edge, which it must cross, by
+  // way of something in each stand that is there also while the stand itself is put away.
+  await page.locator('.show-stand').evaluateAll((all) => {
+    all.forEach((e, i) => {
+      const mark = document.createElement('i');
+      mark.dataset.stand = String(i);
+      mark.style.cssText = 'position:absolute;inset:0;visibility:visible;pointer-events:auto';
+      e.append(mark);
+    });
+  });
+  const stands = () =>
+    page.locator('.show-stand').evaluateAll((all) => {
+      const seen = new Set<string | undefined>();
+      const ask = (x: number, y: number) => {
+        for (const e of document.elementsFromPoint(x, y))
+          seen.add((e as HTMLElement).dataset?.stand);
+      };
+      // Of the last dot at the right and at the bottom it says nothing.
+      const [right, bottom] = [innerWidth - 2, innerHeight - 2];
+      for (let x = 2; x <= right; x += 4) {
+        ask(x, 2);
+        ask(x, bottom);
+      }
+      for (let y = 2; y <= bottom; y += 4) {
+        ask(2, y);
+        ask(right, y);
+      }
+      return all.map((e, i) => ({
+        seen: seen.has(String(i)),
+        there: getComputedStyle(e).visibility === 'visible',
+      }));
+    });
+  let before = await seek(page, 0).then(stands);
+  let away = 0;
+  const came = new Set<number>();
+  for (let t = 0.4; t < duration; t += 0.4) {
+    await seek(page, t);
+    const now = await stands();
+    now.forEach((s, i) => {
+      if (!s.there) away++;
+      if (!s.seen) return;
+      came.add(i);
+      // Seen now: then it was there 0.4 seconds ago already.
+      expect(s.there && before[i]?.there, `stand ${i} at ${t.toFixed(1)} s`).toBe(true);
+    });
+    before = now;
+  }
+  expect(away).toBeGreaterThan(200);
+  expect(came.size, 'each of them is seen at some time').toBe(4);
+  // All of them in the last view.
+  await seek(page, duration - 0.5);
+  expect((await stands()).every((s) => s.there)).toBe(true);
+});
+
+test('a photo has its wide shadow ready before it comes up', async ({ page }) => {
+  test.setTimeout(240_000);
+  const duration = await play(page, 'standins=60');
+  const prints = () =>
+    page.locator('.show-print').evaluateAll((all) =>
+      all.map((e) => ({
+        id: e.querySelector<HTMLElement>('.print')?.dataset.nodeId ?? '',
+        lift: Number(e.querySelector<HTMLElement>('.print')?.style.getPropertyValue('--lift')),
+        flat: e.classList.contains('show-print--flat'),
+        hidden: (e as HTMLElement).style.visibility === 'hidden',
+      })),
+    );
+  let before = await seek(page, 0).then(prints);
+  let came = 0;
+  for (let t = 0.3; t < duration * 0.6; t += 0.3) {
+    await seek(page, t);
+    const now = await prints();
+    for (const p of now) {
+      if (p.lift <= 0) continue;
+      expect(p.flat, `${p.id} at ${t.toFixed(1)} s`).toBe(false);
+      const was = before.find((q) => q.id === p.id);
+      if (!was || was.hidden || was.lift > 0) continue;
+      came++;
+      expect(was.flat, `${p.id} just before ${t.toFixed(1)} s`).toBe(false);
+    }
+    before = now;
+  }
+  expect(came).toBeGreaterThan(5);
+});

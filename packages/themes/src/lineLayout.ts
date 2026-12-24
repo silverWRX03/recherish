@@ -185,7 +185,11 @@ const GAP = 64;
 export const FOOT = 0.115;
 /** How high the line ends, at scale 1. */
 const END_Y = -640;
-const leanOf = (fav: Favorite): LinePlan['lean'] => ({ deg: fav.move.lean, far: 0.17, near: 0.5 });
+export const leanOf = (fav: Favorite): LinePlan['lean'] => ({
+  deg: fav.move.lean,
+  far: 0.17,
+  near: 0.5,
+});
 /** Letter height of a part's title. */
 const TITLE = 172;
 /** Beside a date stamp it is larger, so that it is read first. */
@@ -1912,6 +1916,8 @@ function finish(
   );
   const wordStop = p.curves[p.curves.length - 1] as Cubic;
   const free = endsFree(lastFav);
+  // With nothing there to look at, the line runs out while the camera pulls back.
+  const bare = lastFav.finish.kind === 'none' && lastFav.runner.shape.kind === 'none';
   let endX = Math.max(p.wordEnd + 2250, farRight + 760);
   let closed: Box | undefined;
   const endY = free ? wordStop[5] + FREE_END.y * p.scale : END_Y * p.scale;
@@ -1930,7 +1936,9 @@ function finish(
     closed = at;
     places.set(closing.node.id, { x, y, scale: closing.scale, rotationDeg: closing.deg });
     endX = Math.max(endX, x + box.w / 2 + 620);
-    lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after: -1.6 }]);
+    // Where the camera flies straight to it, it is there before the camera sets off.
+    const after = bare && theme.motion.ending === 'lights-down' ? -3 : -1.6;
+    lands.push([closing.node.id, { stop: `k-${closing.node.id}`, after }]);
   }
   if (free) endX = p.wordEnd + FREE_END.x * p.scale;
   const tail = splineThrough([
@@ -1962,8 +1970,6 @@ function finish(
   const [, top, , high] = lastFav.pictures[lastFav.finish.picture ?? '']?.box ?? [0, 0, 0, 0];
   const flag = -top > (top + high) * 1.2 ? -top * p.scale ** 0.6 : 0;
   const zoom = STAGE.width / (1780 * Math.max(1, p.scale * 0.9));
-  // With nothing there to look at, the line runs out while the camera pulls back.
-  const bare = lastFav.finish.kind === 'none' && lastFav.runner.shape.kind === 'none';
   if (!bare) {
     stop(
       'k-end',
@@ -2092,7 +2098,10 @@ function finish(
     [last.x + reach, foot],
   ];
   if (!free) {
+    // What it all leads to, whole: balloons or a flag reach well past the end of the line.
+    const end = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
     seenAtLast.push(
+      ...end.flatMap((b) => corners(b)),
       [endX + Math.max(260, past), endY - 300 * p.scale],
       [endX + Math.max(260, past), endY + 300 * p.scale],
       [p.leaves.x - 160, p.leaves.y],
@@ -2437,7 +2446,7 @@ function drawingsFor(
 }
 
 /** The name and the age (or the year) under each photo. */
-function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
+export function feetOf(story: Project, nodes: readonly Node[]): LinePlan['feet'] {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const name = shortName(story);
   return nodes.flatMap((n): LinePlan['feet'] => {

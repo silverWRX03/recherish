@@ -1119,6 +1119,14 @@
   color: #2b2533;
 }
 
+/* Holds a card that is built smaller while it is seen from far away (`farAway.ts`). */
+.table-far-words {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
 /* The name, lettered by hand in ink: big, warm, a little wonky. */
 .lettering--name {
   font-style: italic;

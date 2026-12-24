@@ -235,6 +235,27 @@ describe('a sound that takes its time to set off', () => {
     expect(el.volume).toBeCloseTo(0.8, 5);
   });
 
+  it('and stands still for seconds where it was sent, is heard again behind, and in its place ten seconds later', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    el.slow = 5;
+    el.slowToFind = true;
+    el.pace = 0;
+    w.run(1);
+    el.pace = 1;
+    // One hole is enough: then rather a song that is behind, which nobody can tell.
+    w.until(27);
+    expect(el.moves).toHaveLength(1);
+    expect(el.volume).toBeCloseTo(0.8, 5);
+    expect(w.t - el.currentTime).toBeGreaterThan(4);
+    el.slow = 0;
+    w.until(32);
+    expect(el.moves).toHaveLength(2);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
+  });
+
   it('is put right in a loud place when it was held up for long, but not time and again', () => {
     const w = watch(allHeard([], [song(0, 80)]), 90);
     w.until(20);
@@ -251,6 +272,40 @@ describe('a sound that takes its time to set off', () => {
     el.pace = 0.8;
     w.run(20);
     expect(el.moves.length - before).toBeLessThanOrEqual(3);
+    // Nor when it stumbles all the time.
+    for (let i = 0; i < 25; i++) {
+      el.pace = 0;
+      w.run(0.3);
+      el.pace = 1;
+      w.run(0.5);
+    }
+    expect(el.moves.length - before).toBeLessThanOrEqual(6);
+  });
+
+  it('is put right again as soon as that helps', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    const holdUp = (seconds: number) => {
+      el.pace = 0;
+      w.run(seconds);
+      el.pace = 1;
+    };
+    // Hardly in its place, it stands still once more. When it goes again, it keeps pace, but far behind.
+    holdUp(0.7);
+    w.run(0.4);
+    holdUp(1.8);
+    expect(el.moves.length).toBe(1);
+    w.run(3);
+    expect(el.moves.length).toBe(2);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    // It has been in its place for a while, so the next time nothing is waited for.
+    w.run(2);
+    holdUp(0.7);
+    w.run(1);
+    expect(el.moves.length).toBe(3);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
   });
 });
 
@@ -330,7 +385,18 @@ describe('a picture that comes late', () => {
       const { w, el } = begin(old);
       el.pace = 0;
       while (w.t < 22 && !el.moves.length) w.run(FRAME);
-      expect(w.t).toBeLessThan(21.4);
+      // Every picture came in time, so there is nothing to doubt.
+      expect(w.t).toBeLessThan(20.9);
+      el.pace = 1;
+      isPutRight({ w, el });
+    });
+
+    it.each([0, 2])('as it stands still from a late picture on (the old place %i times)', (old) => {
+      const { w, el } = begin(old);
+      el.pace = 0;
+      w.hitch(0.9);
+      while (w.t < 24 && !el.moves.length) w.run(FRAME);
+      expect(w.t).toBeLessThan(22.3);
       el.pace = 1;
       isPutRight({ w, el });
     });
@@ -417,6 +483,28 @@ describe('a picture that comes late', () => {
     expect(leaps(music)).toEqual([]);
   });
 
+  it('over the first note of a song, shows that moment after all', () => {
+    for (const early of [0.1, 0.5]) {
+      const w = watch(allHeard([], [song(12, 40)]), 60);
+      w.until(12 - early);
+      w.hitch(0.9);
+      expect(w.t).toBe(12);
+      w.run(1);
+      const el = w.of('song-0');
+      expect(el.moves).toEqual([]);
+      expect(el.starts).toBe(1);
+      expect(Math.abs(el.currentTime - (w.t - 12))).toBeLessThan(0.05);
+      expect(w.t).toBeGreaterThan(12.9);
+    }
+  });
+
+  it('time and again, still lets the story go on', () => {
+    const w = watch(allHeard([], [song(12, 40)]), 60);
+    w.until(11.9);
+    for (let i = 0; i < 6; i++) w.hitch(0.9);
+    expect(w.t).toBeGreaterThan(13);
+  });
+
   it('from one round into the next, has the opening begin as ever', () => {
     const round = roundLength(30);
     for (const early of [0.1, 0.5, 0.85]) {
@@ -427,7 +515,7 @@ describe('a picture that comes late', () => {
       const el = w.of('song-0');
       expect(el.dataset.round).toBe('1');
       expect(el.starts).toBe(1);
-      expect(leaps(el)).toEqual([]);
+      expect(el.moves).toEqual([]);
       expect(el.volume).toBeCloseTo(0.8, 5);
       expect(Math.abs(el.currentTime - (w.t - round))).toBeLessThan(0.13);
     }

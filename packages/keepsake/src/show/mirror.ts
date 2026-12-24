@@ -5,7 +5,8 @@
  * nothing, which are then only moved.
  */
 import { rng } from '@recherish/engine';
-import { show, style } from './draw.ts';
+import { box, style } from './draw.ts';
+import { Fading } from './fading.ts';
 
 export interface MirrorPlan {
   /** What the picture shows of the ground in the end. */
@@ -13,6 +14,8 @@ export interface MirrorPlan {
   y: number;
   zoom: number;
   rotationDeg: number;
+  /** How high above its middle the window sees, in dots of the picture on the ground. */
+  top: number;
   /** When it begins to be seen. */
   from: number;
   colors: readonly string[];
@@ -67,8 +70,11 @@ function spots(
   return c;
 }
 
-/** Where the beams begin: far above the picture, as on a ground that leans back more of it is seen. */
-const ABOVE = -1300;
+/**
+ * Where the beams begin and end: far above the picture, as on a ground that leans back more of it is seen,
+ * and from further up still in a tall window, so that nobody sees where they come from.
+ */
+const BEAM = { from: -1300, to: 1092, long: 520 };
 
 /** One soft beam from above, with its narrow end at the top in the middle. */
 function beam(color: string): HTMLCanvasElement {
@@ -91,39 +97,39 @@ function beam(color: string): HTMLCanvasElement {
 }
 
 export class Mirror {
-  private readonly home: HTMLElement;
+  private readonly all: Fading;
   private readonly from: number;
+  private readonly above: number;
   private readonly sheets: { e: HTMLElement; speed: number; k: number }[] = [];
   private readonly beams: { e: HTMLElement; x: number; deg: number; slow: number }[] = [];
 
   constructor(parent: HTMLElement, plan: MirrorPlan) {
     this.from = plan.from;
+    this.above = Math.min(BEAM.from, -plan.top - 200);
     // Laid on the ground just as the picture will show it in the end, in the picture's own dots.
-    this.home = document.createElement('div');
-    this.home.className = 'show-mirror';
-    this.home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
-    parent.append(this.home);
+    const home = box('show-mirror', parent);
+    this.all = new Fading(home);
+    home.style.transform = `translate(${plan.x}px,${plan.y}px) rotate(${plan.rotationDeg}deg) scale(${1 / plan.zoom})`;
     SHEETS.forEach((sheet, i) => {
       // The large ones are out of focus: half the dots are enough.
       const k = i ? 2 : 1;
       const e = spots(sheet, i, 1 / k, plan);
       e.className = 'show-mirror-spots';
-      this.home.append(e);
+      home.append(e);
       this.sheets.push({ e, speed: sheet.speed, k });
     });
     const tint = ['#ff9ecb', '#9fb2ff'];
     [-330, 520].forEach((x, i) => {
       const e = beam(tint[i] as string);
       e.className = 'show-mirror-beam';
-      this.home.append(e);
+      home.append(e);
       this.beams.push({ e, x, deg: i ? -9 : 8, slow: i * 2.1 });
     });
   }
 
   draw({ t, reveal }: { t: number; reveal: number }): void {
-    show(this.home, reveal > 0);
+    this.all.draw(reveal);
     if (reveal <= 0) return;
-    style(this.home, 'opacity', reveal.toFixed(3));
     const since = t - this.from;
     for (const { e, speed, k } of this.sheets) {
       const x = 1080 - SHEET.w + since * speed;
@@ -131,12 +137,13 @@ export class Mirror {
       const y = -SHEET.h / 2 + Math.sin(since * 0.12 + speed) * 26;
       style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${k})`);
     }
+    const long = ((BEAM.to - this.above) / BEAM.long).toFixed(3);
     for (const b of this.beams) {
       const deg = b.deg + Math.sin(since * 0.28 + b.slow) * 4;
       style(
         b.e,
         'transform',
-        `translate(${b.x}px,${ABOVE}px) rotate(${deg.toFixed(3)}deg) scale(3.6,4.6) translate(-50%,0)`,
+        `translate(${b.x}px,${this.above.toFixed(0)}px) rotate(${deg.toFixed(3)}deg) scale(3.6,${long}) translate(-50%,0)`,
       );
     }
   }

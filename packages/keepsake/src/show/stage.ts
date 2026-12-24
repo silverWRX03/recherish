@@ -4,12 +4,17 @@
  * (invariant 1), so any moment can be shown at any time, in any order.
  */
 import {
+  type Bounds,
   clamp,
+  fromPicture,
   type Leg,
   type Lens,
   type LineCourse,
   type LineTrack,
+  lensFor,
   type RunnerState,
+  STAGE,
+  seekTo,
   smoothstep,
   type Timeline,
 } from '@recherish/engine';
@@ -23,9 +28,15 @@ export interface SceneFrame {
   dark: number;
   camera: Pose;
   lens: Lens;
+  /** The part of the world that the window sees. */
+  view: Bounds;
   runner: RunnerState | undefined;
   /** Screen pixels to one of the world's, where the picture is nearest. */
   size: number;
+  /** How far down from the middle of the picture this very window sees, in the picture's dots, and as far up. */
+  down: number;
+  /** And to either side of it. */
+  across: number;
   /** 0..1 as a photo comes up to the camera. */
   resting: number;
   /** That photo, with its strip: its middle, its size and its turn in the world. */
@@ -42,6 +53,8 @@ export interface Frame extends SceneFrame {
 
 export interface Drawn {
   draw(frame: Frame): void;
+  /** An evening's ground that comes up over the day's by itself: it needn't be faded in. */
+  comesUp?: boolean;
   /** Stops whatever it still has going, such as painting ahead. What it put on the page is cleared for it. */
   dispose?(): void;
 }
@@ -53,6 +66,38 @@ export interface Placed {
   r: number;
 }
 
+/** A piece of the world. */
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** How far a window sees from the middle of the picture, in the picture's dots: across, and up and down. */
+export interface Sight {
+  across: number;
+  down: number;
+}
+
+/** A TV sees the picture and no more; the widest screens there are 32 to 9, the tallest phones 9 to 21. */
+const SIGHTS = { across: [960, 1290, 1920], down: [540, 720, 1100, 1710, 2250] };
+
+/**
+ * The picture is made for a TV, and in any other window more of the world is seen: beside it in a wide one,
+ * above and below it in a tall one. In a few steps, as the ground is laid anew for each.
+ */
+export function sightOf(width: number, height: number): Sight {
+  const fit = Math.min(width / STAGE.width, height / STAGE.height);
+  const step = (all: readonly number[], half: number) =>
+    all.find((s) => s >= half - 1) ?? (all[all.length - 1] as number);
+  if (!(fit > 0)) return { across: STAGE.width / 2, down: STAGE.height / 2 };
+  return {
+    across: step(SIGHTS.across, width / fit / 2),
+    down: step(SIGHTS.down, height / fit / 2),
+  };
+}
+
 /** One part's ground: `whole` is all of it, best built `k` times smaller (see `big`). */
 export interface GroundSpec {
   /** Where it goes: the world, or what comes up over it at dusk. */
@@ -60,7 +105,7 @@ export interface GroundSpec {
   act: Stretch;
   /** Which stretch it is. */
   index: number;
-  whole: { x: number; y: number; w: number; h: number };
+  whole: Area;
   k: number;
   /** Sizes on the ground, times this: a big story is seen from further away. */
   u: number;
@@ -169,8 +214,19 @@ export class Stage {
   private readonly arrives: ReadonlyMap<string, number>;
   private readonly leaves: ReadonlyMap<string, number>;
   private readonly inks: Ink[] = [];
+  /** How far the window sees. */
+  readonly sight: Sight;
+  /** What the window sees of the world, all through the story. */
+  readonly views: readonly View[];
+  /** All of the world that the window shows, from the first moment to the last. */
+  private readonly seen: Bounds;
 
-  constructor(layers: Layers, keepsake: Keepsake, timeline: Timeline) {
+  constructor(
+    layers: Layers,
+    keepsake: Keepsake,
+    timeline: Timeline,
+    sight: Sight = sightOf(STAGE.width, STAGE.height),
+  ) {
     const plan = keepsake.line as LinePlan;
     const line = timeline.line as NonNullable<Timeline['line']>;
     this.keepsake = keepsake;
@@ -193,6 +249,26 @@ export class Stage {
     this.endAt = arrives.get(plan.endStop) ?? timeline.duration;
     this.revealFrom = leaves.get(plan.endStop) ?? timeline.duration;
     this.revealAt = arrives.get(plan.revealStop) ?? timeline.duration;
+    this.sight = sight;
+    this.views = viewsOf(timeline, plan, sight);
+    this.seen = around(this.views);
+  }
+
+  /**
+   * As much ground as is usual, or more where this window sees past it: whatever covers the world has to
+   * come through here, or a tall window shows where it ends. Beside another's ground it ends all the same.
+   */
+  covering(usual: Area, act: Pick<Stretch, 'left' | 'right'> = { left: null, right: null }): Area {
+    const { minX: x0, minY: y0, maxX: x1, maxY: y1 } = this.seen;
+    const x = act.left === null ? Math.min(usual.x, x0) : usual.x;
+    const right = usual.x + usual.w;
+    const y = Math.min(usual.y, y0);
+    return {
+      x,
+      y,
+      w: (act.right === null ? Math.max(right, x1) : right) - x,
+      h: Math.max(usual.y + usual.h, y1) - y,
+    };
   }
 
   fav(act: ActPlan): Favorite {
@@ -238,21 +314,84 @@ export class Stage {
   }
 }
 
+/** What is seen of the world at a moment. */
+export interface View extends Bounds {
+  t: number;
+}
+
+const around = (all: readonly Bounds[]): Bounds => ({
+  minX: Math.min(...all.map((q) => q.minX)),
+  minY: Math.min(...all.map((q) => q.minY)),
+  maxX: Math.max(...all.map((q) => q.maxX)),
+  maxY: Math.max(...all.map((q) => q.maxY)),
+});
+
+/** What the window sees of the ground, moment by moment, and a little more. */
+function viewsOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight): View[] {
+  const spare = 40;
+  const look = (t: number): View => {
+    const { camera } = seekTo(timeline, t);
+    const lens = lensFor(camera.zoom, STAGE.height, plan.lean);
+    const tilt = (lens.tiltDeg * Math.PI) / 180;
+    // On ground that leans far back a very tall window would see its horizon: it ends well before that.
+    const far = tilt ? (lens.distance * (Math.cos(tilt) - NEAR_HORIZON)) / Math.sin(tilt) : 1e9;
+    const corners = [-across - spare, across + spare].flatMap((x) =>
+      [-Math.min(down + spare, far), down + spare].map((y) => {
+        const p = fromPicture(camera, camera.zoom, lens, x, y);
+        return { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
+      }),
+    );
+    return { t, ...around(corners) };
+  };
+  // While it rests the camera only drifts; on its way it may be highest at any moment.
+  return timeline.segments.flatMap(({ kind, start, dur }) => {
+    const n = kind === 'hold' ? 1 : Math.ceil(dur / 0.2);
+    return Array.from({ length: n + 1 }, (_, i) => look(start + (dur * i) / n));
+  });
+}
+
+/** From when to when a piece of the world is in the picture, or will be a second later. */
+export function nearly({ x, y, w, h }: Area, views: readonly View[]): [number, number][] {
+  const all: [number, number][] = [];
+  views.forEach((view, i) => {
+    const next = views[i + 1] ?? view;
+    const { minX, minY, maxX, maxY } = around([view, next]);
+    if (x > maxX || x + w < minX || y > maxY || y + h < minY) return;
+    const last = all[all.length - 1];
+    if (last && view.t - 1 <= last[1]) last[1] = next.t + 0.3;
+    else all.push([view.t - 1, next.t + 0.3]);
+  });
+  return all;
+}
+
+/** Ground this small a share of its size, by the lens, is as good as at the horizon. */
+const NEAR_HORIZON = 0.12;
+
+/** Ground this much larger than usual is still built as sharp. */
+const LARGER = 1.25;
+
 /** How far a part's ground goes, and how much smaller it is built. */
-export function extentOf(stage: Stage, act: ActPlan) {
+export function extentOf(stage: Stage, act: Pick<Stretch, 'left' | 'right'>) {
   const { field, follow } = stage.plan;
   const wide = field.maxX - field.minX;
   const margin = Math.max(3300, wide * 0.3);
   const x = act.left ?? field.minX - margin;
   const y = field.minY - margin * 0.9;
+  /** What a TV needs. */
+  const usual: Area = {
+    x,
+    y,
+    w: (act.right ?? field.maxX + margin) - x,
+    h: field.maxY + margin * 0.9 - y,
+  };
+  const whole = stage.covering(usual, act);
+  // Larger, not sharper: the browser holds only so many pixels, whatever the window.
+  const coarser = Math.max(1, Math.sqrt((whole.w * whole.h) / (usual.w * usual.h * LARGER)));
   return {
-    whole: {
-      x,
-      y,
-      w: (act.right ?? field.maxX + margin) - x,
-      h: field.maxY + margin * 0.9 - y,
-    },
-    k: Math.max(5, (wide + margin * 2) / 3800),
+    whole,
+    usual,
+    coarser,
+    k: Math.max(5, (wide + margin * 2) / 3800) * coarser,
     u: follow / 3060,
     margin,
   };
