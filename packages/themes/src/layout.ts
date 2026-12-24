@@ -125,7 +125,7 @@ export function layoutKeepsake(
   const own = spelled ? options.ground : undefined;
   const grown = growingUpIn(project, GROWN, own && ((base) => footOf(own, base)));
   const plan = spelled
-    ? nameLayout(parts, story, theme, options.letters as Letters, own)
+    ? nameLayout(parts, story, theme, options.letters as Letters)
     : theme.layout.kind === 'spreads'
       ? spreadsLayout(parts, story, theme, grown)
       : pilesLayout(parts, story, theme, grown);
@@ -508,13 +508,7 @@ function chapterTitle(
 
 // ---- The name made of photos ----------------------------------------------------------------------
 
-function nameLayout(
-  parts: Part[],
-  story: Project,
-  theme: Theme,
-  letters: Letters,
-  own?: Favorite,
-): Plan {
+function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letters): Plan {
   const wanted = parts.reduce((n, p) => n + (p.card ? 1 : 0) + p.prints.length, 0);
   const plan = planName(
     parts.map((p) => ({
@@ -524,7 +518,6 @@ function nameLayout(
     })),
     story.seed,
     letters(wanted),
-    own !== undefined,
   );
   const words: Word[] = [];
   const years = yearsOf(story);

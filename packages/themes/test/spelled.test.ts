@@ -40,32 +40,7 @@ describe('which looks have a ground of their own under the name', () => {
   });
 });
 
-describe.each(OWN)('the name made of photos in %s', (look) => {
-  const fav = groundOf(themeFor(look)) as Favorite;
-
-  it('has no line, nobody who draws one, and no second name', () => {
-    const plan = planOf(spell(look));
-    expect(plan.favorites).toEqual([fav]);
-    expect([plan.curves, plan.marks, plan.drawings]).toEqual([[], [], []]);
-    expect(plan.name).toBeUndefined();
-    expect(plan.titles.filter((t) => t.kind !== 'years')).toEqual([]);
-  });
-
-  it.each([
-    [40, 4],
-    [90, 4],
-    [200, 6],
-    [300, 4],
-  ])('has every photo inside its letter: %i photos, %i letters', (photos, letters) => {
-    const k = spell(look, photos, letters);
-    const wide = (letters * 5 - 2) * NAME_CELL;
-    for (const p of placements(k.project).values()) {
-      const column = (p.x + wide / 2) / NAME_CELL;
-      // Three cells of letter, then a gap of two: no photo has its middle in the gap.
-      expect(column % 5, p.id).toBeLessThan(3.3);
-    }
-  });
-
+describe.each([...OWN, ...REST])('the cards in a name made of photos in %s', (look) => {
   it.each([
     [50, 4],
     [90, 4],
@@ -97,6 +72,33 @@ describe.each(OWN)('the name made of photos in %s', (look) => {
     );
     // The edge of the photo beside it, no more.
     expect(Math.max(...covered)).toBeLessThan(0.16);
+  });
+});
+
+describe.each(OWN)('the name made of photos in %s', (look) => {
+  const fav = groundOf(themeFor(look)) as Favorite;
+
+  it('has no line, nobody who draws one, and no second name', () => {
+    const plan = planOf(spell(look));
+    expect(plan.favorites).toEqual([fav]);
+    expect([plan.curves, plan.marks, plan.drawings]).toEqual([[], [], []]);
+    expect(plan.name).toBeUndefined();
+    expect(plan.titles.filter((t) => t.kind !== 'years')).toEqual([]);
+  });
+
+  it.each([
+    [40, 4],
+    [90, 4],
+    [200, 6],
+    [300, 4],
+  ])('has every photo inside its letter: %i photos, %i letters', (photos, letters) => {
+    const k = spell(look, photos, letters);
+    const wide = (letters * 5 - 2) * NAME_CELL;
+    for (const p of placements(k.project).values()) {
+      const column = (p.x + wide / 2) / NAME_CELL;
+      // Three cells of letter, then a gap of two: no photo has its middle in the gap.
+      expect(column % 5, p.id).toBeLessThan(3.3);
+    }
   });
 
   it.each([40, 90, 300])('sees every stop, and all of it at the end, with %i photos', (n) => {

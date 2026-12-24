@@ -138,10 +138,44 @@ for (const { look, id, surface, frame } of OWN) {
 for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
   test(`${look} keeps its name on paper or wood`, async ({ page }) => {
     test.setTimeout(240_000);
-    const { wrong } = await spelled(page, look, 60);
+    const { wrong, part } = await spelled(page, look, 60);
     await seek(page, 2);
     await expect(page.locator('.watch .table')).toBeVisible();
     await expect(page.locator('.watch .show')).toHaveCount(0);
+
+    // A part's card lies over the photos that touch it, from far away and from close by.
+    await page.addStyleTag({
+      content: '.watch .print,.watch .print *{pointer-events:auto!important}',
+    });
+    for (const t of [2, part + 1.6]) {
+      await seek(page, t);
+      await settle(page);
+      const cards = await page.evaluate(() =>
+        [...document.querySelectorAll('.watch .print--chapter_card')].flatMap((card) => {
+          // Points on the card itself: on leaning ground the box round it is larger than it is.
+          const on = [6, 30, 50, 70, 94].flatMap((left) =>
+            [8, 50, 92].map((top) => {
+              const e = document.createElement('i');
+              e.style.cssText = `position:absolute;left:${left}%;top:${top}%`;
+              card.append(e);
+              const { x, y } = e.getBoundingClientRect();
+              e.remove();
+              return [x, y] as const;
+            }),
+          );
+          if (on.some(([a, b]) => a < 0 || b < 0 || a >= innerWidth || b >= innerHeight)) return [];
+          const over = on.filter(
+            ([a, b]) => document.elementFromPoint(a, b)?.closest('.print') !== card,
+          );
+          return [{ words: card.textContent, under: over.length }];
+        }),
+      );
+      expect(cards.length, `at ${t.toFixed(1)} s`).toBeGreaterThan(0);
+      expect(
+        cards.filter((c) => c.under > 0),
+        `at ${t.toFixed(1)} s`,
+      ).toEqual([]);
+    }
     expect(wrong).toEqual([]);
   });
 }
