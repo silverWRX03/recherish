@@ -115,8 +115,9 @@ test('eighteen years of folders: the good ones come in, and one line says the re
   const before = files(folder).map(about);
 
   await pc.drops(page, folder);
-  // The torn one, the web page called photo.jpg, the raw one, and the zip inside a zip, which counts as one.
-  await expect(words(page)).toHaveText('4 photos and one movie couldn\u2019t be opened.', {
+  // The torn one, the empty one, the web page called photo.jpg, the raw one, and the zip inside a zip, which
+  // counts as one.
+  await expect(words(page)).toHaveText('5 photos and one movie couldn\u2019t be opened.', {
     timeout: 60_000,
   });
   await expect(prints(page)).toHaveCount(7);
