@@ -89,7 +89,9 @@ export async function makeStandInMovies(n: number): Promise<File[]> {
     for (let tries = 0; tries < 2; tries++) {
       const missing = s.seconds - (await lastsFor(recorded[i] as Uint8Array<ArrayBuffer>));
       if (missing < 2) break;
-      console.info(`A stand-in movie came out ${missing.toFixed(1)} s too short, and is made again.`);
+      console.info(
+        `A stand-in movie came out ${missing.toFixed(1)} s too short, and is made again.`,
+      );
       recorded[i] = await record(s, i, missing);
     }
   }
