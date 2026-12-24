@@ -259,6 +259,35 @@ describe('a sound that takes its time to set off', () => {
     }
   });
 
+  it('is set back in time after it was woken, also when pictures come a second apart', () => {
+    // As in Firefox on a full PC: it hadn't set off after two seconds, and took one to go back to its beginning.
+    vi.useFakeTimers();
+    try {
+      const make = () => {
+        const el = Object.assign(new Loudspeaker(), { slow: 2.5, findsIn: 0.9 });
+        const { go } = el;
+        el.go = (dt) => {
+          vi.advanceTimersByTime(dt * 1000);
+          go.call(el, dt);
+        };
+        return el;
+      };
+      const w = watch(allHeard([], [song(20, 80)]), 90, { make });
+      w.until(18.1);
+      const el = w.of('song-0');
+      expect([el.paused, el.volume]).toEqual([false, 0.0001]);
+      for (const late of [0.85, 0.02, 0.95]) w.hitch(late);
+      expect(w.t).toBeLessThan(20);
+      expect([el.paused, el.volume, el.currentTime, el.seeking]).toEqual([true, 0, 0, false]);
+      // Nothing has to wait for it, and its turn comes as ever.
+      w.run(0.2, () => expect(w.waiting).toBe(false));
+      expect([el.paused, el.starts]).toEqual([false, 2]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // As the last song nearly always does, which is fitted from its last note backwards.
   it.each([
     [0.3, false],

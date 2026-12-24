@@ -2,71 +2,11 @@
  * The same moment is the same page, however one got there: played up to it, jumped to it, or come back from
  * later. Pixels can't say that alone, as the browser may keep a photo as sharp as it was a moment ago.
  */
-import { expect, type Page, test } from '@playwright/test';
-import { seek, watchDuration } from './helpers.ts';
+import { expect, test } from '@playwright/test';
+import { type Piece, pageNow, pagesApart, seek, watchDuration } from './helpers.ts';
 
 // A graphics card paints a canvas a hair differently each time.
 test.use({ launchOptions: { args: ['--use-angle=d3d11-warp'] } });
-
-/** One thing on the page: what is said of it, and for a canvas how its picture looks from afar. */
-interface Piece {
-  says: string;
-  ink?: number[];
-}
-
-/**
- * Everything that can be seen, piece by piece, from the back to the front. What is hidden is left out: the
- * show leaves it as it last was, and sets it anew before it is seen again.
- */
-const pageNow = (page: Page): Promise<Piece[]> =>
-  page.evaluate(async () => {
-    const pictures = [...document.querySelectorAll<HTMLImageElement>('.watch .show img')];
-    await Promise.all(pictures.map((i) => i.decode().catch(() => undefined)));
-    const small = document.createElement('canvas');
-    [small.width, small.height] = [24, 24];
-    const g = small.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
-    const inkOf = (c: HTMLCanvasElement) => {
-      g.clearRect(0, 0, 24, 24);
-      if (c.width && c.height) g.drawImage(c, 0, 0, 24, 24);
-      // As it lies there: what is clear has no color.
-      const d = g.getImageData(0, 0, 24, 24).data;
-      return Array.from(d, (v, i) => (i % 4 === 3 ? v : (v * (d[i | 3] as number)) / 255));
-    };
-    const out: Piece[] = [];
-    const depthOf = (e: Element) => Number.parseInt(getComputedStyle(e).zIndex, 10) || 0;
-    const add = (e: Element, depth: number): void => {
-      const all = [e, ...e.querySelectorAll('*')];
-      if (all.every((q) => getComputedStyle(q).visibility === 'hidden')) return;
-      if (e.hasAttribute('hidden') || getComputedStyle(e).opacity === '0') return;
-      if (e.getAttribute('d') === '') return;
-      const said = [...e.attributes].map(({ name, value }) => {
-        if (name !== 'style') return `${name}=${value}`;
-        // The order in which a style says things means nothing, and an empty one is none.
-        const things = value.split(/; */).filter(Boolean).sort();
-        return things.length ? `style=${things.join('; ')}` : '';
-      });
-      const words = e.childElementCount ? '' : (e.textContent ?? '');
-      const says = `${' '.repeat(depth)}${e.tagName} ${said.filter(Boolean).sort().join(' ')} ${words}`;
-      out.push(e instanceof HTMLCanvasElement ? { says, ink: inkOf(e) } : { says });
-      const children = [...e.children].sort((a, b) => depthOf(a) - depthOf(b));
-      for (const child of children) add(child, depth + 1);
-    };
-    const show = document.querySelector('.watch .show');
-    if (show) add(show, 0);
-    return out;
-  });
-
-/** What is on one page and not on the other, or painted otherwise (by more than rounding). */
-function apart(now: Piece[], first: Piece[]): string[] {
-  const off = now.flatMap(({ says, ink }, i) => {
-    const was = first[i];
-    if (says !== was?.says) return [`${says.slice(0, 600)}\n  was: ${was?.says.slice(0, 600)}`];
-    const most = Math.max(0, ...(ink ?? []).map((v, n) => Math.abs(v - (was.ink?.[n] ?? 0))));
-    return most > 6 ? [`painted otherwise, by ${most.toFixed(0)}: ${says.slice(0, 300)}`] : [];
-  });
-  if (now.length !== first.length) off.push(`${now.length} pieces, not ${first.length}`);
-  return off.slice(0, 5);
-}
 
 const LOOKS = [
   { look: 'celebration', name: 'Celebration', box: '' },
@@ -102,8 +42,14 @@ for (const { look, name, box } of LOOKS) {
     const same = async (i: number, how: string) => {
       const t = moments[i] as number;
       const now = await pageNow(page);
-      expect(apart(now, jumped[i] as Piece[]), `${how}, at ${t.toFixed(2)} s`).toEqual([]);
+      expect(pagesApart(now, jumped[i] as Piece[]), `${how}, at ${t.toFixed(2)} s`).toEqual([]);
     };
+    // One picture later (60 a second) is another page already: a moment that is off by one would be told apart.
+    for (const [i, t] of moments.entries()) {
+      await seek(page, t + 1 / 60);
+      const off = pagesApart(await pageNow(page), jumped[i] as Piece[]);
+      expect(off, `just after ${t.toFixed(2)} s`).not.toEqual([]);
+    }
     // Then from the end, backwards.
     await seek(page, end);
     for (let i = moments.length - 1; i >= 0; i--) {

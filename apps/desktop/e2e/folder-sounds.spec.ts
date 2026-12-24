@@ -156,6 +156,13 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
   // One may be played far too low to be heard, to wake the PC's sound for the next round.
   expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused && s.volume > 0.001))).toEqual([]);
 
+  // While it fills the screen Firefox keeps Esc to itself, and gives the screen back with it. Then it can be held.
+  if (
+    await page.evaluate(() => document.fullscreenElement !== null && !('keyboard' in navigator))
+  ) {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  }
   // Stopped in the middle of a song, the page stands on its opening again, and the song goes out in a breath.
   const heard = await goesOut(page, '.player--keeping', async () => {
     await page.keyboard.down('Escape');

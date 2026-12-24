@@ -31,6 +31,22 @@ road in both; only what drew at the end was another: the card, or Windows' own (
 - **GitHub's PCs for the tests** (`windows-latest`) have no such card, which fits that it never showed there.
 - **Not found:** what inside the card or its driver does it. One lifted print over the tilted ground is enough.
 
+## Coming back to a moment
+
+Added on 2026-12-24, when a test at GitHub passed only the second time because of one dot. Windows' own drawing holds
+a moment to the dot, but not once something else was shown in between. 47 moments in nine made-up stories, left and
+come back to:
+
+- **The page was the same to the letter, all 47 times.** That is what is ours.
+- **Its picture was not.** In 41 of them some dots had changed, most by a step or two. In 7 some were further off
+  than that: 1 to 1,974 of 1.3 million, by up to 40 of 255, with nothing out of its place. In a later run it was 3,763,
+  all along the lines in one photo: the first time it was drawn from another size than each of the ten times after.
+- **One picture later (1/60 s) is always another page:** at all 28 moments tried, in Celebration, Party, Golden Hour and
+  Postcards.
+
+So the page has to be the same, piece by piece, and up to 0.5 % of the dots may differ (`sameAgain` in
+`apps/desktop/e2e/helpers.ts`). `same-page.spec.ts` also sees to it that one picture later is told apart.
+
 ## The TV video
 
 Its pictures are taken in the real program, so with the card. It can carry the same single steps. They can't be seen,

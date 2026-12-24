@@ -3,7 +3,7 @@
  * story, a thread for each of the two goes along it, and at the end their names glow in the dusk.
  */
 import { expect, type Page } from '@playwright/test';
-import { BANNED, frameState, pixelDiff, seek, settle, surfaceText, test } from './helpers.ts';
+import { BANNED, sameAgain, seek, settle, surfaceText, test } from './helpers.ts';
 
 /** A made-up life on the table (apps/desktop/src/dev/standInLives.ts), and Watch on its first moment. */
 async function watchLife(page: Page, asked: string, photos: number, pick?: string) {
@@ -91,21 +91,8 @@ test('a moment holds still, and looks the same whatever was shown before it', as
   const { duration, parts, wrong } = await watchLife(page, 'life=couple', 40);
   await page.addStyleTag({ content: '.player-chrome{display:none!important}' });
   const [, second = 0] = parts;
-  for (const t of [3, 9, second - 1.4, second + 5, duration * 0.6, duration - 6, duration - 0.5]) {
-    await seek(page, t);
-    await settle(page);
-    const state = await frameState(page);
-    const shot = await page.screenshot();
-    await page.waitForTimeout(250);
-    expect((await pixelDiff(page, shot, await page.screenshot())).changed).toBe(0);
-    await seek(page, (t + duration / 2) % duration);
-    await settle(page);
-    await seek(page, t);
-    await settle(page);
-    expect(await frameState(page), `at ${t.toFixed(2)} s`).toEqual(state);
-    const again = await pixelDiff(page, shot, await page.screenshot());
-    expect(again.apart, `at ${t.toFixed(2)} s`).toBe(0);
-  }
+  for (const t of [3, 9, second - 1.4, second + 5, duration * 0.6, duration - 6, duration - 0.5])
+    await sameAgain(page, t, (t + duration / 2) % duration);
   expect(wrong).toEqual([]);
 });
 

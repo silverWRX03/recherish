@@ -5,9 +5,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   BANNED,
-  frameState,
   openStandInBox,
-  pixelDiff,
+  sameAgain,
   seek,
   settle,
   surfaceText,
@@ -102,22 +101,8 @@ for (const { look, id, surface, frame } of OWN) {
     expect((await show.innerText()).toLowerCase()).not.toContain('recherish');
 
     for (const t of [2, photo, part - 0.9, duration - 5, duration - 0.5]) {
-      await seek(page, t);
-      await settle(page);
-      const state = await frameState(page);
-      const shot = await page.screenshot();
-      await page.waitForTimeout(250);
-      expect((await pixelDiff(page, shot, await page.screenshot())).changed).toBe(0);
-      await seek(page, (t + duration / 2) % duration);
-      await settle(page);
-      await seek(page, t);
-      await settle(page);
-      expect(await frameState(page), `at ${t.toFixed(2)} s`).toEqual(state);
-      const again = await pixelDiff(page, shot, await page.screenshot());
-      // The same places, the same files. The browser may only scale a photo, or the pin it hangs on, from
-      // the size it last drew it at: fine edges come out a shade apart, and nothing has moved.
-      expect(again.apart / again.total, `at ${t.toFixed(2)} s`).toBeLessThan(0.005);
-      expect(again.largest, `at ${t.toFixed(2)} s`).toBeLessThan(40);
+      const off = await sameAgain(page, t, (t + duration / 2) % duration);
+      expect(off.largest, `at ${t.toFixed(2)} s`).toBeLessThan(40);
     }
     expect(wrong).toEqual([]);
   });

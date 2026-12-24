@@ -222,6 +222,97 @@ export function pixelDiff(page: Page, a: Buffer, b: Buffer) {
   );
 }
 
+/** One thing on the page: what is said of it, and for a canvas how its picture looks from afar. */
+export interface Piece {
+  says: string;
+  ink?: number[];
+}
+
+/**
+ * Everything that can be seen, piece by piece, from the back to the front. What is hidden is left out: the
+ * show leaves it as it last was, and sets it anew before it is seen again.
+ */
+export const pageNow = (page: Page): Promise<Piece[]> =>
+  page.evaluate(async () => {
+    const pictures = [...document.querySelectorAll<HTMLImageElement>('.watch .show img')];
+    await Promise.all(pictures.map((i) => i.decode().catch(() => undefined)));
+    const small = document.createElement('canvas');
+    [small.width, small.height] = [24, 24];
+    const g = small.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    const inkOf = (c: HTMLCanvasElement) => {
+      g.clearRect(0, 0, 24, 24);
+      if (c.width && c.height) g.drawImage(c, 0, 0, 24, 24);
+      // As it lies there: what is clear has no color.
+      const d = g.getImageData(0, 0, 24, 24).data;
+      return Array.from(d, (v, i) => (i % 4 === 3 ? v : (v * (d[i | 3] as number)) / 255));
+    };
+    const out: Piece[] = [];
+    const depthOf = (e: Element) => Number.parseInt(getComputedStyle(e).zIndex, 10) || 0;
+    const add = (e: Element, depth: number): void => {
+      const all = [e, ...e.querySelectorAll('*')];
+      if (all.every((q) => getComputedStyle(q).visibility === 'hidden')) return;
+      if (e.hasAttribute('hidden') || getComputedStyle(e).opacity === '0') return;
+      if (e.getAttribute('d') === '') return;
+      const said = [...e.attributes].map(({ name, value }) => {
+        if (name !== 'style') return `${name}=${value}`;
+        // The order in which a style says things means nothing, and an empty one is none.
+        const things = value.split(/; */).filter(Boolean).sort();
+        return things.length ? `style=${things.join('; ')}` : '';
+      });
+      const words = e.childElementCount ? '' : (e.textContent ?? '');
+      const says = `${' '.repeat(depth)}${e.tagName} ${said.filter(Boolean).sort().join(' ')} ${words}`;
+      out.push(e instanceof HTMLCanvasElement ? { says, ink: inkOf(e) } : { says });
+      const children = [...e.children].sort((a, b) => depthOf(a) - depthOf(b));
+      for (const child of children) add(child, depth + 1);
+    };
+    const show = document.querySelector('.watch .show');
+    if (show) add(show, 0);
+    return out;
+  });
+
+/** What is on one page and not on the other, or painted otherwise (by more than rounding). */
+export function pagesApart(now: Piece[], first: Piece[]): string[] {
+  const off = now.flatMap(({ says, ink }, i) => {
+    const was = first[i];
+    if (says !== was?.says) return [`${says.slice(0, 600)}\n  was: ${was?.says.slice(0, 600)}`];
+    const most = Math.max(0, ...(ink ?? []).map((v, n) => Math.abs(v - (was.ink?.[n] ?? 0))));
+    return most > 6 ? [`painted otherwise, by ${most.toFixed(0)}: ${says.slice(0, 300)}`] : [];
+  });
+  if (now.length !== first.length) off.push(`${now.length} pieces, not ${first.length}`);
+  return off.slice(0, 5);
+}
+
+/**
+ * Holds a moment, goes to another one and comes back. All that can be seen has to be the same page then, to the
+ * letter. How the browser draws that may differ by a hair, at the soft edge of a shadow or along the lines in a photo
+ * that it had in another size just before: in up to 0.3 % of the dots so far, which nobody can see. Says how the two
+ * pictures differ.
+ */
+export async function sameAgain(page: Page, t: number, away: number, { ready = settle } = {}) {
+  const where = `at ${t.toFixed(2)} s`;
+  const come = async (to: number) => {
+    await seek(page, to);
+    await ready(page);
+  };
+  const look = async () => ({
+    pieces: await pageNow(page),
+    picture: await page.screenshot(),
+  });
+  await come(t);
+  const first = await look();
+  expect(first.pieces.length, where).toBeGreaterThan(5);
+  await page.waitForTimeout(250);
+  const held = await pixelDiff(page, first.picture, await page.screenshot());
+  expect(held.changed, `held ${where}`).toBe(0);
+  await come(away);
+  await come(t);
+  const again = await look();
+  expect(pagesApart(again.pieces, first.pieces), where).toEqual([]);
+  const off = await pixelDiff(page, first.picture, again.picture);
+  expect(off.apart / off.total, where).toBeLessThan(0.005);
+  return off;
+}
+
 /** Every word a person can see or hear from a screen reader, plus the page title. */
 export async function surfaceText(page: Page): Promise<string> {
   return page.evaluate(() => {
