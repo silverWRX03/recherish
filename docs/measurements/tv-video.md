@@ -267,9 +267,48 @@ movies left blank):
   picture as a video is made (85 and 78 in a row). The likely reason, not proved: right after a jump the graphics card
   hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
   second time counts. What is made the slower way after the page has ended isn't checked for it.
-- **Once more wasn't always enough.** On GitHub's machine, which has no graphics card, Celebration once took the slower way
-  though nothing was wrong with it; the next run was fine. Here it couldn't be made to happen, 17 times without the
-  card. As a precaution a moment that differs is now taken again up to three times, the page given longer each time.
+- **Once more wasn't always enough.** On GitHub's machine, which has no graphics card, Celebration took the slower way
+  in three runs though nothing was wrong with it. A moment that differs is now taken again up to three times, the page
+  given longer each time. That helps against pieces that come late, but it was not the reason here: see below.
+
+## Chalk drawings lost a strip without a graphics card (2026-12-24)
+
+Each new box gets a number of its own, by which its photos and drawings lie a little differently. With 20 such numbers
+Celebration was held side by side in the app, each at the same 14 moments:
+
+| | Most apart, out of 255 | Over 25 |
+|---|---|---|
+| Drawn without the graphics card, as on GitHub's machine | 9.7 in 17 of them; 25.2, 32.1 and 34.7 in the other three | 3 of 20 |
+| Drawn with it | 7.8, and once 9.1 | none |
+
+- **It was the slower way that was wrong.** In the picture of the window, the chalk drawing of a present lacks the lower edge
+  of its lid, up to 7 dots high, as if cut off with scissors. The faster way has it whole. It is the same each time, so
+  waiting longer doesn't help. A plain color instead of the chalk is drawn whole.
+- **Why:** Edge paints a drawing in squares, and seems to choose what goes into a square by the bare line, without its
+  thickness. So a stroke with a pattern is left out of a square that only its outer half reaches into. With the squares
+  moved on purpose, the strip was missing at the top of the lid instead.
+- **What was done:** every chalk stroke now also has a point at two corners a little further out than it is thick, where it
+  can't be seen (`corners` in `show/draw.ts`). With the squares in eight places close together, the drawing as it was
+  lacked a strip in two of them, and now in none.
+- **The chalk line of a favorite had it too:** a pencil's was 34.4 apart without the card, in each of four boxes, and is 12.3 now.
+
+| 40 boxes, four moments each, in Edge without a window and without the card | Before | Now |
+|---|---|---|
+| Most apart | 34.7 | 7.9 |
+| Over 12 | 5 | none |
+| Over 25 | 4 | none |
+
+One of the five was looked at closely, the 34.7.
+
+- **The line of 25 stays, for a single patch too.** To let a small spot pass was tried and taken back: with Edge's newest way of
+  drawing switched on, the faster way lacked half an "o" in a title of Remembrance, and that was one patch, 41 apart.
+- **What it means for a family:** no video came out wrong the faster way. On a PC without a working graphics card, about
+  one box in seven with this look would have been made the slower way, with the strip missing. Watch shows the same
+  window, so it very likely lacked it too; that wasn't tried.
+- **Left alone:** also without the card, the big lettering of Running stands a few dots off in the opening (35 apart), and
+  Soccer's is a trace off (25.0). Nothing is missing, but Running is made the slower way there. With the card all 21 favorites
+  are at most 19.6 apart.
+- The video tests now always use the box in which it was found, not another one each time, and look at the pencil's too.
 
 ## Canvases are sent over for every picture (2026-12-24)
 

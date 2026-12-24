@@ -167,7 +167,7 @@ async function film() {
       },
     });
     // For whoever looks in: a test, or someone who wants to know why it takes so long.
-    document.documentElement.dataset.again = again.join(', ');
+    document.documentElement.dataset.again = again.join('; ');
     document.documentElement.dataset.apart = most.toFixed(1);
     return most <= ALIKE ? faster : slower;
   }

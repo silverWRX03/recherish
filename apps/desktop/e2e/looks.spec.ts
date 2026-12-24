@@ -48,6 +48,8 @@ for (const which of Object.keys(MADE_UP) as Which[]) {
   test(`every new choice plays, and a moment always looks the same: ${which}`, async ({
     still: page,
   }) => {
+    // At GitHub it takes up to two minutes.
+    test.setTimeout(300_000);
     const wrong = await dressed(page, which);
     const duration = await watch(page);
     for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5])
