@@ -44,12 +44,20 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise((done) => server.close(done)));
 
-/** Notes with every frame how many prints in the picture are bare paper. */
+/**
+ * Notes with every frame how many prints in the picture are bare paper. One that has shown its photo and
+ * changes to another size of it isn't: the browser leaves the one in sight until the other has come. This
+ * goes by the element, not by the photo: a print that was taken off the page and comes back begins anew.
+ */
 const watchPrints = (p: Page) =>
   p.evaluate(() => {
     const seen: { t: number; prints: number; bare: number }[] = [];
     Object.assign(window, { seen });
+    const shown = new WeakSet<HTMLImageElement>();
     const look = () => {
+      for (const img of document.querySelectorAll<HTMLImageElement>('.player .print--photo img')) {
+        if (img.complete && img.naturalWidth > 0) shown.add(img);
+      }
       const photos = [...document.querySelectorAll<HTMLElement>('.player .print--photo')].filter(
         (e) => {
           const r = e.getBoundingClientRect();
@@ -58,7 +66,7 @@ const watchPrints = (p: Page) =>
       );
       const bare = photos.filter((e) => {
         const img = e.querySelector('img');
-        return !(img?.complete && img.naturalWidth > 0);
+        return !img || !shown.has(img);
       });
       const t = Number(document.querySelector<HTMLElement>('.player')?.dataset.t);
       seen.push({ t, prints: photos.length, bare: bare.length });
