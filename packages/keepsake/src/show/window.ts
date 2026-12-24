@@ -8,7 +8,7 @@ import type { Pose } from '@recherish/schema';
 import type { ActPlan } from '@recherish/themes';
 import { blend, type Paint, painted, sheet } from './brush.ts';
 import { groundColors } from './colors.ts';
-import { box, show, style } from './draw.ts';
+import { big, box, show, style } from './draw.ts';
 import type { SceneBuild, Stage } from './stage.ts';
 
 /** A stretch of the story that has the light to itself. */
@@ -272,13 +272,7 @@ export class WindowLight {
           let into = under;
           let inside = WORLD;
           if (on.length > 1) {
-            into = box('show-clip show-half-light', under, {
-              left: `${all.x}px`,
-              top: `${all.y}px`,
-              width: `${all.w / SMALLER}px`,
-              height: `${all.h / SMALLER}px`,
-              transform: `scale(${SMALLER})`,
-              'transform-origin': '0 0',
+            into = big(under, 'show-clip show-half-light', all, SMALLER, {
               'mask-image': onlyOn(g, all.x),
             });
             inside = { x: all.x, y: all.y, smaller: SMALLER };
