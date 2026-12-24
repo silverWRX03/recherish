@@ -192,7 +192,7 @@ they are, the sound once more from the untouched samples of one round, so that n
 
 ## What music adds (2026-12-24)
 
-Only the sound's part of a video was measured, with the app's own commands given to our FFmpeg one by one: a home movie
+First only the sound's part of a video was measured, with the app's own commands given to our FFmpeg one by one: a home movie
 and two messages, and the same with songs all through the story. Three times each by turns, medians, the sound made up.
 The PC was very full: the processor at 100% in the second half, the only one it was watched in, partly from the video
 named below. FFmpeg lets everything else go first.
@@ -203,15 +203,25 @@ named below. FFmpeg lets everything else go first.
 | 8 min | 5.0 s | 13.7 s | 2 min 1 s | 4 min 57 s |
 
 - **Music is 9 seconds more work for 8 minutes of story,** most of it in pressing the sound as the pieces are joined. On a
-  PC with something to spare that should stay well under half a minute; that is reckoned, not timed.
+  PC with something to spare that should stay well under half a minute; for 8 minutes that is reckoned, not timed.
 - **On a full PC it can be minutes by the clock.** The same work took between 1 min 23 s and 3 min 45 s without songs, and
   between 3 min 13 s and 6 min 3 s with them (8 minutes of story).
 - **So the last bit now takes its turn like any program** instead of letting all others go first. Pressing the sound of 8
   minutes, four times each way by turns on the full PC: 48 to 83 s before, 19 s every time now. The hour that goes round
   and round is minutes of work, and still lets the others go first.
-- **The difference was measured in the sound's part, and isn't proven over whole videos.** Only one was made, without
-  songs: 3 min 35 s of story (6,448 pictures; 170 photos, a home movie, two messages) took 16 min 21 s from pressing to
-  "Saved", the processor at 100% from beginning to end. Of that the sound took 24 s, the joining included.
+- **Whole videos were timed later that day, on the PC with nothing else to do** (the processor at 14 to 15%). The same box
+  each time: 170 photos, a home movie and two messages, with songs and without, by turns:
+
+  | | Plays | From pressing to "Saved" |
+  |---|---|---|
+  | Without songs | 3 min 35 s | 5 min 13 s, both times |
+  | With songs | 3 min 38 s | 5 min 28 s, 5 min 31 s |
+
+  Songs cost 14 to 18 seconds. About 4 of them are for the 3 seconds that the song's last note makes the video longer, and
+  6 are for the end, where the sound is pressed as the pieces are joined. What the others are for wasn't looked into.
+- On the full PC only one whole video was made, without songs: 3 min 35 s of story (6,448 pictures; 170 photos, a home
+  movie, two messages) took 16 min 21 s from pressing to "Saved", the processor at 100% from beginning to end. Of that the
+  sound took 24 s, the joining included.
 
 ## What a picture leaves behind (2026-12-24)
 
@@ -370,8 +380,16 @@ Twice each: panning, zooming, turning a photo over, dragging one across. Time fr
 | Without one again (180 of the photos in sight) | 1,961 | 16.7 ms | 16.8 ms | 34 ms | 0 |
 
 The table stays as smooth as without a video, but for one frame of 200 ms while panning. On this full PC the video got
-only about 1.2 of the 8 cores, so it is still to be tried on a PC with nothing else to do, where it works faster and takes
-more of the processor and the graphics card.
+only about 1.2 of the 8 cores. So it was tried again on the same day with nothing else to do (the processor at 6%, the app
+after the mend above), once each:
+
+| | Frames | Middle | 95 of 100 within | Longest | Over 100 ms |
+|---|---|---|---|---|---|
+| Without a video | 1,963 | 16.7 ms | 16.8 ms | 34 ms | 0 |
+| While one is being made | 1,944 | 16.7 ms | 16.8 ms | 167 ms | 1 |
+| Without one again | 1,953 | 16.7 ms | 16.8 ms | 67 ms | 0 |
+
+Just as smooth, again but for one frame while panning.
 
 ## Not known yet
 

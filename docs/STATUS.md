@@ -1,6 +1,6 @@
 # Where Recherish stands
 
-Checked against the repo, GitHub and test runs on **2026-12-23**. This page goes stale: before relying on
+Checked against the repo, GitHub and test runs on **2026-12-24**. This page goes stale: before relying on
 any line, check it again with the commands at the end. If this page and the repo disagree, the repo wins;
 fix this page.
 
@@ -31,7 +31,7 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
 gone through for weak spots, and what was found is mended (PR #41 to #50). **On 2026-12-23 Phase 3, music and voices, and
-the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57), but for the songs, which nobody has chosen yet. The owner's feel check with real photos and home movies is
+the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57), but for the songs, which nobody has chosen yet. **On 2026-12-24 what the plans promise was measured** and mended where it fell short (PR #58 to #66); what isn't met or not proven stands under "Done when" in `phase-3.md` and `phase-4.md`. The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -68,6 +68,11 @@ still to come, and can happen in the app.
 | The three missing looks: Party, Golden Hour and Postcards, on an engine that can change the ground for the ending and give each part its own color or place; and each occasion starts in its own look (Decided #36) | `main`, PR #53 (shared ground), #54 (Party), #55 (Golden Hour), #56 (Postcards) and #58 (all six side by side) | Merged 2026-12-23; CI passed on each. Locally: 2,849 unit tests, and a test that goes through whole stories frame by frame so that the camera never leaps |
 | Growing up in seconds (3e), and room for sound in the box's file | `main`, PR #51 and #52 | Merged 2026-12-23; CI passed |
 | Phase 3, music and voices (Decided #35): "Leave a message" on the back of a photo or movie, "Choose scene", home movies with a back, one list of what is heard for Watch, the folder and the video, loudness evened out, and songs fitted to the story | `main`, PR #57 | Merged 2026-12-23; CI passed. Tried with made-up voices and made-up songs only |
+| All six looks side by side: a last view that comes whole, names that stand free, larger titles, room for it all on a 4K screen | `main`, PR #58, #59 and #62 | Merged 2026-12-24; CI passed |
+| A calm evening and night: what the app says while a video is made, names, first notes, drives that are away | `main`, PR #60 and #61 | Merged 2026-12-24; CI passed |
+| No word of a home movie is cut off where somebody stops for a moment nearby; the end of a video no longer waits for every other program | `main`, PR #64 | Merged 2026-12-24; CI passed. Tried on 54 made-up spoken movies |
+| The TV video is surer of its faster way, and made three times as fast with a full box: 300 photos in Postcards in 10 min 19 s, twice as long as it plays | `main`, PR #65 and #66 | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
+| Chalk is painted whole on a PC without a graphics card: a thin strip was missing in some drawings and in a pencil's line | `main`, PR #68 (merge `1a58d4d`) | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
@@ -101,7 +106,12 @@ still to come, and can happen in the app.
    each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers. Try "About an hour" on one
    of them too, for as long as you like.
 
-4. **Ten songs to listen to**, in [`docs/music.md`](music.md): which may stay? Music is being built with made-up tones.
+4. **Ten songs to listen to**, in [`docs/music.md`](music.md): which may stay? Three are enough to begin with: a light one, a
+   full one and a quiet one. Until then the menu has no "Music".
+5. **A real message**: record one on the back of a photo and listen to it in Watch and in a video. Only made-up voices
+   were ever tried.
+6. **Two small questions.** Should a box leave the shelf by a button when its stick was given away for good? And should Save &
+   Share say a word when a very full box shows about 240 of its photos and not all?
 
 ## The plan, in order
 
@@ -143,6 +153,21 @@ still to come, and can happen in the app.
   Photos land as a photo and a short movie side by side (belongs to 2.4).
 - Sleep and a locked PC are only imitated in the tests of the TV video. Try both by hand: lock the PC while one is made,
   and close a laptop's lid.
+- Small things seen on 2026-12-23 and 24, and left alone:
+  - Opening Recherish again right after closing it can take 20 to 30 seconds on a very full PC.
+  - "Stop" in a keepsake folder stops a home movie at once, without fading; closing the window and "Watch again" cut the last
+    note too. A song in the first second after pressing Watch may come late, and one that begins at the very start of its file
+    may lose its first note.
+  - On a very full PC songs were up to 0.7 s from their place in Edge and 1.3 s in Firefox. The video is exact.
+  - A page that draws the video and never answers is waited for for 90 seconds. What is made the slower way after a breakdown
+    isn't compared with anything.
+  - Asking for a hundred photos more than the story has room for makes it 18 to 28 minutes long.
+  - A zip inside a zip, a `.tgz` from Google and files without an ending aren't opened.
+  - A movie that lost its pictures in its first second counts as a song.
+  - Letters of 250 words are small on a TV. A thin dotted line shows along Party's sheets in a very tall window. In Postcards
+    a road can still run under a postmark.
+  - Two USB disks that take turns at one letter, and a drive that vanishes in the very moment it is asked, can hold the
+    app up for some seconds.
 - The app's main script is 521 kB, over Vite's 500 kB warning (it was 507 kB before 1.8). Only a
   warning; splitting it can wait.
 

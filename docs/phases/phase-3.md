@@ -266,8 +266,9 @@ stories of up to 15 minutes. Number 3 is in the tests for messages. For home mov
 the part that plays by itself ends where whoever talks stops for a moment. Where nobody stops within two seconds, or
 the wind is as loud as the voice, it can still end in a word (`docs/measurements/keepsake-sound.md`). Number 4: ended
 by force in the middle of a word, the app had all but the last second of it the next time; nobody has pulled the plug.
-Number 6: 9 seconds more work for 8 minutes of story. On a PC full of other programs that was almost three minutes by
-the clock, until the sound stopped letting all of them go first; whole videos weren't timed again
+Number 6: over whole videos of 3 min 35 s on a quiet PC, songs took 14 to 18 seconds more. For 8 minutes of story they
+are 9 seconds more work. On a PC full of other programs that was almost three minutes by the clock, until the sound
+stopped letting all of them go first; whole videos weren't timed again on a full one
 (`docs/measurements/tv-video.md`). Number 8 is in the tests. So is number 9, and it was gone through in every
 pull request. Numbers 5 and 7 need a person and an evening.
 

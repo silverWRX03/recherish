@@ -286,8 +286,7 @@ fast that day. On a PC kept busy by other programs it had been 8.1 times before 
 where the first word was less than half of what it took, nor for short videos, where it errs on the long side; on a
 quiet PC the first word for those 300 photos was a fifth too long
 (`docs/measurements/tv-video.md`). Number 4 is in the tests. Number 5: with 300 photos the table was as smooth during
-a video as without one, but for one frame of 200 ms; the PC was full of other work then, so the video got little of
-it, and a quiet one is still to be tried. Number 6: the tests open a folder from the disk in Edge, and in Firefox for
+a video as without one, but for a single frame of about a fifth of a second, on a full PC and on a quiet one. Number 6: the tests open a folder from the disk in Edge, and in Firefox for
 its sound; nobody has tried a computer that never saw Recherish. Number 7: a second video or folder of the same name
 is called "Emma 2", and the tests compare the originals before and after a folder is saved. Number 8 is in the tests
 and was gone through in every pull request. Number 3 waits for the TV test.
