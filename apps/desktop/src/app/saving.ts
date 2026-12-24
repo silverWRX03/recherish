@@ -64,8 +64,8 @@ interface Asking {
   now: Saving | null;
   /** Until they have answered: it may be hours before anybody is there to read it. */
   broke: BrokeOff | null;
-  /** The open box has a video that was begun and not finished, and it was to play so often. */
-  unfinished: Plays | null;
+  /** The open box has a video that was begun and not finished, and perhaps some of it is there. */
+  unfinished: { plays: Plays; kept: boolean } | null;
   /** Since when they are asked whether to close although it isn't finished. */
   closing: number | null;
 }
@@ -224,7 +224,7 @@ export function letBe(): void {
 export function finishVideo(): void {
   window.dispatchEvent(new Event(SAVE_NOW));
   const { project } = useApp.getState();
-  const plays = useSaving.getState().unfinished ?? 'once';
+  const plays = useSaving.getState().unfinished?.plays ?? 'once';
   if (project) saveKeepsake(project, 'video', { plays, again: true });
 }
 
@@ -257,8 +257,9 @@ async function lookForUnfinished(project: Project): Promise<void> {
     if (mine !== looking) return;
     const story = await fingerprintOf(toVideo(storyOf(project).keepsake));
     if (mine !== looking) return;
-    const unfinished = await unfinishedVideo(projectId, story);
-    if (mine === looking) useSaving.setState({ unfinished });
+    const plays = await unfinishedVideo(projectId, story);
+    const kept = plays !== null && (await videoKept(projectId));
+    if (mine === looking) useSaving.setState({ unfinished: plays && { plays, kept } });
   } catch (err) {
     console.error(err);
   }

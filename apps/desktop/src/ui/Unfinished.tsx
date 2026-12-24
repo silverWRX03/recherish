@@ -43,6 +43,7 @@ export function Unfinished() {
   return (
     <Slip
       words="Finish the video?"
+      more={unfinished.kept ? KEPT : undefined}
       no="No thanks"
       onNo={leaveVideo}
       yes="Finish"

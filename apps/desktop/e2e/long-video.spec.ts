@@ -55,6 +55,15 @@ test('only what is there is said to be kept, and another place can be chosen', a
   await expect(slip(page)).toHaveCount(0);
 });
 
+test('opened again after the PC restarted, the box says that nothing is lost', async ({ page }) => {
+  await onMadeUpPC(page, { photos: 24, other: { unfinished_video: 'hour', video_kept: true } });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Emma/ }).click();
+  await expect(slip(page)).toHaveText(/^Finish the video\?What’s made so far is kept\./);
+  await press(page, 'Finish');
+  expect(await videoAsked(page)).toMatchObject({ plays: 'hour', again: true });
+});
+
 test('thrown away with its box, nothing asks about the video any more', async ({ page }) => {
   await makesVideo(page, { video_kept: true });
   await endsVideo(page, 'failed');

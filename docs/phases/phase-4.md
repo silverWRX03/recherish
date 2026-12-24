@@ -147,6 +147,7 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **It broke off in the night:** a slip of paper stays until it is answered, where one line used to go after six seconds.
   What is good comes first: "What's made so far is kept.", and then why. "Try again" goes on from there, and asks for
   another place only when that one was full. "Not now" leaves what there is for the next time the box is opened.
+- **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 
 ### 4d Onto the stick
 
