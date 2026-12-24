@@ -417,6 +417,28 @@ describe('a picture that comes late', () => {
     expect(leaps(music)).toEqual([]);
   });
 
+  it('over the first note of a song, shows that moment after all', () => {
+    for (const early of [0.1, 0.5]) {
+      const w = watch(allHeard([], [song(12, 40)]), 60);
+      w.until(12 - early);
+      w.hitch(0.9);
+      expect(w.t).toBe(12);
+      w.run(1);
+      const el = w.of('song-0');
+      expect(el.moves).toEqual([]);
+      expect(el.starts).toBe(1);
+      expect(Math.abs(el.currentTime - (w.t - 12))).toBeLessThan(0.05);
+      expect(w.t).toBeGreaterThan(12.9);
+    }
+  });
+
+  it('time and again, still lets the story go on', () => {
+    const w = watch(allHeard([], [song(12, 40)]), 60);
+    w.until(11.9);
+    for (let i = 0; i < 6; i++) w.hitch(0.9);
+    expect(w.t).toBeGreaterThan(13);
+  });
+
   it('from one round into the next, has the opening begin as ever', () => {
     const round = roundLength(30);
     for (const early of [0.1, 0.5, 0.85]) {
@@ -427,7 +449,7 @@ describe('a picture that comes late', () => {
       const el = w.of('song-0');
       expect(el.dataset.round).toBe('1');
       expect(el.starts).toBe(1);
-      expect(leaps(el)).toEqual([]);
+      expect(el.moves).toEqual([]);
       expect(el.volume).toBeCloseTo(0.8, 5);
       expect(Math.abs(el.currentTime - (w.t - round))).toBeLessThan(0.13);
     }
