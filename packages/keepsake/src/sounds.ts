@@ -427,11 +427,14 @@ export class Sounds {
     }
     const off = Math.abs(el.currentTime - want);
     // Once the page was held up, Firefox goes on for a picture or two saying where the sound was before that. So
-    // its place counts only in a picture that comes in time, and only if it has moved.
-    const news = gap <= HELD_UP_SEC && el.currentTime !== s.place;
+    // after a late picture its place counts only once it has moved. While they come in time, one that stands
+    // still really does: Edge's sound takes most of a second to wake on a full PC.
+    const moved = el.currentTime !== s.place;
     s.place = el.currentTime;
-    s.doubt = news ? 0 : s.doubt + Math.min(gap, HELD_UP_SEC);
-    const sure = news || s.doubt > DOUBT_SEC;
+    if (gap > HELD_UP_SEC) s.doubt += HELD_UP_SEC;
+    else if (moved) s.doubt = 0;
+    else if (s.doubt > 0) s.doubt += gap;
+    const sure = s.doubt === 0 || s.doubt > DOUBT_SEC;
     const { astray } = s;
     s.astray = false;
     if (isVoice(s.heard)) {
