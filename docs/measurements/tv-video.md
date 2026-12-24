@@ -184,6 +184,9 @@ Whole videos of one box (30 photos, a movie; no songs), in the finished app, oth
 |---|---|---|---|
 | Postcards, processor at 100% at the beginning | 3,935 | 14 min 11 s | 995 MB |
 | Golden Hour, processor at 77% and more | 4,542 | 24 min 9 s | 637 MB |
+| Remembrance, processor at 100% | 4,510 | 12 min 40 s | 361 MB |
+| Family Table, processor at 100% | 3,399 | 23 min 50 s | 356 MB |
+| Celebration | 3,660 | 8 min 11 s | 357 MB |
 | Party | 3,555 | 3 min 12 s | 583 MB |
 | Party, before | 3,555 | 3 min 48 s | 2,448 MB |
 
@@ -193,6 +196,8 @@ Whole videos of one box (30 photos, a movie; no songs), in the finished app, oth
   took 11 s instead of 7. It was needed: for a second of Postcards' opening the faster way had the cover upside down
   over the open map, 106 apart, as it takes no notice of `backface-visibility`. The show now works out itself which side of
   a flap is seen, and both ways are at most 6 apart there.
+- **How busy the PC is counts for more than the look.** Family Table's first minute was made in under 5 minutes and its
+  second in 17, while programs were being built beside it.
 - **If the page ends all the same,** the app hears of it at once instead of after 90 seconds, and draws the slower way from
   that picture on. Tried by ending the page on purpose, before its first picture and halfway: the video is whole.
 - **A picture that doesn't come within 30 seconds** says what it waits for.

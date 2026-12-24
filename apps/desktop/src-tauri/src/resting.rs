@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Power::{
-    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, EXECUTION_STATE, SetThreadExecutionState,
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, EXECUTION_STATE, GetPwrCapabilities,
+    SYSTEM_POWER_CAPABILITIES, SetThreadExecutionState,
 };
 use windows_sys::Win32::System::RemoteDesktop::{
     WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSFreeMemory,
@@ -39,6 +40,21 @@ impl Drop for Awake {
 fn ask(what: EXECUTION_STATE) -> EXECUTION_STATE {
     // SAFETY: it only takes flags.
     unsafe { SetThreadExecutionState(what) }
+}
+
+/// Whether this is a laptop, and certainly one. Closed, or on its battery, it goes to sleep whoever asked it not to:
+/// Windows heeds that on a battery for only five minutes more.
+#[tauri::command(async)]
+pub fn on_laptop() -> bool {
+    let mut has = SYSTEM_POWER_CAPABILITIES::default();
+    // SAFETY: `has` is there to be written to.
+    let told = unsafe { GetPwrCapabilities(&raw mut has) };
+    told != 0 && is_laptop(&has)
+}
+
+/// A battery alone may be one that only bridges a power cut, beside an ordinary PC.
+fn is_laptop(has: &SYSTEM_POWER_CAPABILITIES) -> bool {
+    has.LidPresent != 0 && has.SystemBatteriesPresent != 0 && has.BatteriesAreShortTerm == 0
 }
 
 // ---- Asleep -----------------------------------------------------------------------------------------
@@ -175,6 +191,23 @@ impl Waiting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_lid_and_a_battery_of_its_own_make_a_laptop() {
+        let has = |lid, battery, bridges| {
+            is_laptop(&SYSTEM_POWER_CAPABILITIES {
+                LidPresent: lid,
+                SystemBatteriesPresent: battery,
+                BatteriesAreShortTerm: bridges,
+                ..Default::default()
+            })
+        };
+        assert!(has(1, 1, 0));
+        // An ordinary PC, one with a battery for power cuts, and one that is only wrong about a lid.
+        assert!(!has(0, 0, 0) && !has(0, 1, 1) && !has(1, 1, 1) && !has(1, 0, 0));
+        // Windows can be asked on every PC.
+        on_laptop();
+    }
 
     const fn secs(n: u64) -> Duration {
         Duration::from_secs(n)

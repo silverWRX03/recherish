@@ -24,6 +24,7 @@ mod places;
 mod pressing;
 mod resting;
 mod showing;
+mod shutting_down;
 mod songs;
 mod strip;
 mod window;
@@ -138,9 +139,11 @@ fn main() {
             filming::film_look,
             filming::film_clear,
             filming::unfinished_video,
+            filming::video_kept,
             filming::forget_video,
             filming::film_timed,
             filming::film_trouble,
+            resting::on_laptop,
             resting::pretend_to_sleep,
             showing::fill_screen,
             showing::give_screen_back,

@@ -51,6 +51,10 @@ export interface HomePC {
   close(): Promise<void>;
   /** Only presses the X. The app may have something to ask first. */
   pressesX(): void;
+  /** Asks its window alone whether the PC may shut down, as Windows would, and reads the reason it gives. */
+  asksToShutDown(how?: 'may' | 'critical'): { may: boolean; reason: string };
+  /** Tells its window alone that the PC shuts down now. */
+  shutsDown(): void;
   /** Waits for it to end by itself. */
   ended(): Promise<void>;
   /** Ends it at once, as Task Manager does, or a power cut. */
@@ -72,6 +76,13 @@ export const test = base.extend<{ pc: HomePC }>({
     let env = process.env;
     /** What the app itself has to say about it: why a photo was turned away, say. */
     const says = info.outputPath('app says.txt');
+
+    /** What Windows would tell the window people see. */
+    const hand = (says: string) => {
+      const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
+      const script = [join(import.meta.dirname, 'x.ps1'), String(app?.pid), says];
+      return String(execFileSync('powershell', [...how, ...script], { windowsHide: true }));
+    };
 
     const close = async () => {
       await inside?.close().catch(() => undefined);
@@ -125,11 +136,12 @@ export const test = base.extend<{ pc: HomePC }>({
       dropsAt,
       pid: () => app?.pid,
       close,
-      pressesX() {
-        const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
-        const script = join(import.meta.dirname, 'x.ps1');
-        execFileSync('powershell', [...how, script, String(app?.pid)], { windowsHide: true });
+      pressesX: () => void hand('x'),
+      asksToShutDown(how = 'may') {
+        const [may, reason = ''] = hand(how).trim().split('|');
+        return { may: may === 'yes', reason };
       },
+      shutsDown: () => void hand('ends'),
       ended: () => ends(),
       endsByForce: () => ends('/F'),
       openAgain: () =>

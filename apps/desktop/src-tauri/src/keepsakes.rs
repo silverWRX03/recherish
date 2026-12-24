@@ -22,6 +22,7 @@ use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
+use windows_core::w;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -30,6 +31,7 @@ use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
 use crate::filming::Going;
 use crate::movies::{Giver, Movies, Said, Shown};
+use crate::shutting_down::NotYet;
 use crate::songs::Songs;
 use crate::strip::Strips;
 
@@ -140,6 +142,7 @@ pub async fn save_keepsake(
             return Ok(false);
         };
         let _filling = Going::begin(&state.filling);
+        let _not_yet = NotYet::begin(&app, w!("The keepsake isn’t saved yet."));
         let library = app.state::<Boxes>().library();
         let id = BoxId::parse(&id)?;
         let name = safe_name(&name);

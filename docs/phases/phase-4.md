@@ -57,7 +57,7 @@ In build order. Each is one pull request, and the app is whole after each one.
 - That also closes a gap: today only JPEGs leave behind where they were taken. PNG, WebP, GIF and AVIF go as they
   are, with whatever they say. Pressed afresh, none of them says anything.
 - While it is written, one quiet line at the bottom, as when adding photos: "Saving the keepsake…" and "Stop". Then
-  "Saved." and "Show me", which opens the folder.
+  "The keepsake is saved." and "Show me", which opens the folder.
 - The licenses of the free code and fonts in the page go into the page, where nobody sees them. Today's page leaves
   them out, and MIT asks for them.
 
@@ -137,10 +137,26 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **Asked once:** pressing the X a second time while "The video isn't finished." is up closes the app.
 - **While the PC sleeps or is locked, no patience runs out.** After a sleep the piece being made is begun again in a new
   window, as the graphics card may have lost what it held. If drawing stops while the PC is locked, it waits and tries again.
-- Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full
-  for the video." is said about the PC itself, "There isn't enough room there." about the place that was chosen.
-- **Not known yet:** a real night's sleep, a locked PC, a flat battery and a Windows update were only imitated in the
-  tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when it is opened.
+- Room is looked for before starting and before each piece, reckoned at the most the recipe allows. "This PC is too full.
+  Make some room." is said about the PC itself, "That place is too full. Choose another." about the place that was chosen.
+- **Not known yet:** a real night's sleep, a locked PC, a flat battery, shutting down and a Windows update were only
+  imitated in the tests. Closing a laptop's lid puts it to sleep whatever an app asks for; the video should go on when
+  it is opened.
+
+*For who starts it late and goes to bed, 2026-12-24.*
+
+- **It broke off in the night:** a slip of paper stays until it is answered, where one line used to go after six seconds.
+  What is good comes first: "What's made so far is kept.", and then why. "Try again" goes on from there, and asks for
+  another place only when that one was full. "Not now" leaves what there is for the next time the box is opened.
+- **While it is made** a second quiet line says "Leave the PC on. It finishes by itself.", from the first moment, as many
+  go to bed at once. It goes when the time turns out to be under ten minutes. A laptop has to stay open and plugged in,
+  and is told so: on its battery, newer ones go to sleep whatever an app asks for. When it isn't certain that it is a
+  laptop (a lid, and a battery that isn't only for power cuts), it says "PC".
+- **Shutting the PC down before bed, out of habit:** while a video or a keepsake folder is being written, Windows gives the
+  reason on its own screen, "The video isn't finished.", and waits for their answer. They can always shut down all the
+  same, and what was made is kept. When Windows says that it is critical, nothing is in the way.
+- **All went well:** in the morning it says "The video is saved.", not only "Saved."
+- **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 
 ### 4d Onto the stick
 

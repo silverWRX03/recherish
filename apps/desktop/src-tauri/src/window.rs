@@ -25,6 +25,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::filming::Filming;
 use crate::keepsakes::{Saving, lock};
+use crate::shutting_down;
 
 pub const MAIN: &str = "main";
 /// Where the TV video is drawn. Nobody ever sees it (`filming.rs`).
@@ -107,7 +108,9 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         if test {
             window = kept_apart(window);
         }
-        return answer_for_microphone(&window.build()?);
+        let window = window.build()?;
+        answer_for_microphone(&window)?;
+        return shutting_down::answer_for(&window);
     }
 
     config.maximized = false;
@@ -122,6 +125,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .initialization_script(NO_WHOLE_SCREEN)
         .build()?;
     answer_for_microphone(&window)?;
+    shutting_down::answer_for(&window)?;
     show_out_of_sight(&window, None)
 }
 
