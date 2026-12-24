@@ -183,6 +183,7 @@ Whole videos of one box (30 photos, a movie; no songs), in the finished app, oth
 | | Pictures | From pressing to "Saved" | Memory at most |
 |---|---|---|---|
 | Postcards, processor at 100% at the beginning | 3,935 | 14 min 11 s | 995 MB |
+| Golden Hour, processor at 77% and more | 4,542 | 24 min 9 s | 637 MB |
 | Party | 3,555 | 3 min 12 s | 583 MB |
 | Party, before | 3,555 | 3 min 48 s | 2,448 MB |
 
@@ -195,12 +196,26 @@ Whole videos of one box (30 photos, a movie; no songs), in the finished app, oth
 - **If the page ends all the same,** the app hears of it at once instead of after 90 seconds, and draws the slower way from
   that picture on. Tried by ending the page on purpose, before its first picture and halfway: the video is whole.
 - **A picture that doesn't come within 30 seconds** says what it waits for.
-- **On a full PC a picture of the window can lack pieces.** Taken half a second apart all through Party, both ways
-  differed at 4 of 237 moments. At three of them, between 32 and 35 s, the slower way was the wrong one: pieces of the foil
-  line and of the ground were missing. The same stretch taken three more times was right, once in 78 pictures in a row, as a
-  video is made. The likely reason, not proved: right after a jump the graphics card hasn't drawn everything yet. So a
-  moment that differs before a video is made is taken both ways once more, and only the second time counts. What is made
-  the slower way after the page has ended isn't checked for it.
+
+**Both ways all through six stories,** a moment every half second, in Edge without a window and on a very full PC (home
+movies left blank):
+
+| | Moments | Most apart, out of 255 | Over 25 |
+|---|---|---|---|
+| Family Table | 226 | 22.5 | none |
+| Celebration | 243 | 150 | 3: the slower way lacked pieces |
+| Party | 237 | 212 | 4: at three the slower way lacked pieces, one was 25.5 |
+| Golden Hour | 302 | 7.8 | none |
+| Postcards | 262 | 9.9 | none |
+| Remembrance | 300 | 13.5 | none |
+
+- **Nowhere was the faster way seen to be wrong.** The 22.5 and the 25.5 are thin writing on a card that is just turning
+  over, right both ways to the eye.
+- **On a full PC a picture of the window can lack pieces:** of the streamer in Celebration (31 to 33 s), of the foil line and
+  the ground in Party (32 to 34 s), both while the camera flies. Taken again, both stretches were right, also picture after
+  picture as a video is made (85 and 78 in a row). The likely reason, not proved: right after a jump the graphics card
+  hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
+  second time counts. What is made the slower way after the page has ended isn't checked for it.
 
 ## Not known yet
 
