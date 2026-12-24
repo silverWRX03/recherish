@@ -1,6 +1,7 @@
 import { layLine, placements } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
-import { FAVORITES, footOf, type LinePlan } from '../src/index.ts';
+import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
+import { FAVORITES, footOf, type LinePlan, loadFavorite } from '../src/index.ts';
 import { HALF, lay, seenAt } from './lay.ts';
 import { lineBox } from './lineBox.ts';
 
@@ -41,6 +42,43 @@ describe('the last stop of the line', () => {
       expect(seen(finish.x, finish.y).y, `${photos} photos`).toBeLessThan(HALF.y * 0.8);
     }
   });
+});
+
+describe('the last view', () => {
+  // And Celebration's own ribbon, which leads to a bunch of balloons.
+  const ribbon = loadFavorite(streamer);
+  if (!ribbon.ok) throw new Error(ribbon.problem);
+  const own = ribbon.favorite;
+  const leads = [own, ...FAVORITES].filter((f) => f.finish.kind === 'picture');
+  it.each(leads.map((f) => [f.id, f] as const))(
+    'shows what the line leads to whole: %s',
+    (id, f) => {
+      const picture = f.pictures[f.finish.picture ?? ''];
+      if (!picture) throw new Error(`${id} leads to no picture`);
+      const [left, top, w, h] = picture.box;
+      for (const [name, photos] of [
+        ['Emma', 12],
+        ['Emma', 60],
+        ['Emma', 240],
+        ['Christopher', 60],
+        ['Ben & Jo', 60],
+      ] as const) {
+        const box = lineBox([name], photos, f === own ? {} : { favorite: id });
+        box.theme.themeId = 'celebration';
+        const laid = lay(box);
+        const { finish, scale, nameOnly } = laid.line;
+        if (nameOnly) continue;
+        const seen = seenAt(laid, 'k-all');
+        for (const x of [left, left + w]) {
+          for (const y of [top, top + h]) {
+            const at = seen(finish.x + x * scale ** 0.6, finish.y + y * scale ** 0.6);
+            expect(Math.abs(at.x), `${name}, ${photos} photos`).toBeLessThan(HALF.x);
+            expect(Math.abs(at.y), `${name}, ${photos} photos`).toBeLessThan(HALF.y);
+          }
+        }
+      }
+    },
+  );
 });
 
 /** Everyone who stands on the line, and is seen from head to foot. */
