@@ -2,12 +2,12 @@
  * A box with more in it than its keepsake shows, and somebody asks for one that isn't there: that one comes, and
  * all the others stay. Taken back, everything is as it was.
  */
-import { retell, showLonger } from '@recherish/autobuilder';
+import { leaveOut, retell, showLonger, UNSURE } from '@recherish/autobuilder';
 import { storyOnly } from '@recherish/engine';
 import type { Node, Project } from '@recherish/schema';
-import { THEMES } from '@recherish/themes';
+import { notShown, THEMES } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
-import { box, movies, photos } from '../../autobuilder/test/lives.ts';
+import { box, movies, photos, undated } from '../../autobuilder/test/lives.ts';
 import { shownIn } from '../../themes/src/shown.ts';
 import { prepare } from '../src/keepsake.ts';
 
@@ -111,3 +111,45 @@ it.each(THEMES.map((t) => [t.name, t] as const))(
     expect(now.stopTimes.length).toBe(was.stopTimes.length + 100);
   },
 );
+
+describe('which ones say that they are not in the story yet', () => {
+  it('those the keepsake leaves out, until one is asked for', () => {
+    const p = life(620);
+    const out = notShown(p);
+    expect(out).toEqual(new Set(missing(p).map((n) => n.id)));
+    for (const theme of THEMES) {
+      const { nodes } = prepare({ ...p, theme: { ...p.theme, themeId: theme.id } }, theme).keepsake
+        .project;
+      expect(nodes.filter((n) => out.has(n.id))).toEqual([]);
+    }
+    const [id] = [...out];
+    const asked = showLonger(p, id as string);
+    expect(notShown(asked)).toEqual(new Set([...out].filter((n) => n !== id)));
+  });
+
+  it('none in a box that is shown whole', () => {
+    expect(notShown(life(240)).size).toBe(0);
+    expect(notShown(life(60)).size).toBe(0);
+  });
+
+  it('none that lies under another, waits for its date or was left out: asking alone would not help', () => {
+    let p = box({ birthday: '2008-05-12' }, [
+      ...photos('p', ['2008-05-12', '2026-06-10', 500]),
+      ...undated('u', 30),
+    ]);
+    const [top, below, away] = missing(p) as [Node, Node, Node];
+    p = {
+      ...p,
+      nodes: p.nodes.map((n) => (n.id === below.id ? ({ ...n, under: top.id } as Node) : n)),
+    };
+    p = leaveOut(p, away.id);
+    const out = notShown(p);
+    expect(out.has(below.id)).toBe(false);
+    expect(out.has(away.id)).toBe(false);
+    const unsure = p.nodes.filter((n) => n.groupId === UNSURE);
+    expect(unsure.length).toBeGreaterThan(20);
+    expect(unsure.filter((n) => out.has(n.id))).toEqual([]);
+    // The one on top is a photo like any other: asked for, it comes, and the one under it stays there.
+    if (out.has(top.id)) expect(notShown(showLonger(p, top.id)).has(top.id)).toBe(false);
+  });
+});
