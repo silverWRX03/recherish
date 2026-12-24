@@ -109,7 +109,9 @@ async function measured(pc: HomePC, many: number): Promise<Loud[]> {
 
 /** The video of the box, as the app would ask for it. */
 function videoOf(pc: HomePC, look?: string, favorite?: string, songs?: SongSheet[]): Asked {
-  const project = boxOf(pc);
+  // Photos and drawings lie as this number says. With 13 a present in Celebration lies where Edge, without a
+  // graphics card, once left out a strip of it (docs/measurements/tv-video.md).
+  const project = { ...boxOf(pc), seed: 13 };
   if (look) project.theme.themeId = look;
   if (favorite) project.theme.favoriteId = favorite;
   const favoriteFor = favoritesOf(project);
@@ -484,7 +486,12 @@ test('every look comes out right the faster way, in the memory a family has', as
   const port = await freePort();
   process.env.RECHERISH_TEST_FILM = LOOKING_IN(port);
   const { app, place } = await boxWithMovie(pc, 4);
-  const looks: string[][] = [...THEMES.map((t) => [t.id]), ['celebration', 'soccer']];
+  // A pencil's line is drawn in chalk, and was another that lacked a strip without a graphics card.
+  const favorites = [
+    ['celebration', 'soccer'],
+    ['family-table', 'pencil'],
+  ];
+  const looks: string[][] = [...THEMES.map((t) => [t.id]), ...favorites];
   // Enough for an opening, and for the memory to fill if nothing were let go of.
   const pictures = process.env.CI ? 30 : 150;
   for (const [look = '', favorite] of looks) {

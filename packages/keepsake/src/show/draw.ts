@@ -71,6 +71,34 @@ export function sized(parent: Element, cls = ''): Sized {
 }
 
 /**
+ * Two points further out than a stroke is thick, to put at the end of its path. Edge paints a drawing in squares,
+ * and without a graphics card it leaves a stroke with a pattern, such as chalk, out of a square that only its outer
+ * half reaches into: it goes by the line without its thickness. Where strokes end round, a point is a dot, and
+ * `clipped` has to hide it.
+ */
+export function corners({ x, y, width, height }: Area, weight: number): string {
+  const out = weight + 2;
+  const at = (n: number) => n.toFixed(1);
+  return `M${at(x - out)},${at(y - out)}h0M${at(x + width + out)},${at(y + height + out)}h0`;
+}
+
+/** Lets nothing of `g` be seen but the strokes in this area, and nothing of its `corners`. */
+export function clipped(g: SVGGElement, id: string, area: Area, weight: number): void {
+  const room = weight / 2 + 1;
+  const { x, y, width, height } = area;
+  const inside = { x: x - room, y: y - room, width: width + 2 * room, height: height + 2 * room };
+  svg('rect', inside, svg('clipPath', { id }, svg('defs', {}, g)));
+  g.setAttribute('clip-path', `url(#${id})`);
+}
+
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
  * How many times smaller to build something that is seen at `size` of its own size. The browser
  * keeps every layer of a tilted world at its full built size, however far away it is; a big box seen
  * whole would need more memory than it allows, and pieces of the picture would go missing. Whole

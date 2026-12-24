@@ -92,7 +92,10 @@ const lay = (page: Page, id: string, nodeId: string, asset: Asset) =>
 async function emmasBox(pc: HomePC, says?: string) {
   const page = await pc.open(says ? { says } : {});
   await newBox(page, pc, 'Emma', 2);
+  // Once a box is closed the app takes out the sounds nobody needs. Opening it waits for that, but here it stays closed.
+  const closed = page.waitForResponse(/box_closed/);
   await page.getByRole('button', { name: 'Boxes' }).click();
+  await closed;
   await expect(page.getByRole('button', { name: 'New box' })).toBeVisible();
   const folder = join(pc.home, 'Recherish', 'Emma');
   await expect.poll(() => read(folder).nodes.filter((n) => n.kind === 'photo').length).toBe(2);
