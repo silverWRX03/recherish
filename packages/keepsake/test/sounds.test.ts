@@ -206,6 +206,41 @@ describe('a sound that takes its time to set off', () => {
     expect(leaps(w.of('song-0'))).toEqual([]);
   });
 
+  // As the last song nearly always does, which is fitted from its last note backwards.
+  it.each([
+    [0.3, false],
+    [0.3, true],
+    [0.6, false],
+    [0.6, true],
+  ])(
+    'is there with its first beat where it comes in at a door: %f s, sent anywhere %s',
+    (slow, slowToFind) => {
+      const door: PlacedSong = {
+        ...{ song: 'tone', start: 20, end: 80, from: 23.6 },
+        loud: [
+          [20, 0],
+          [20.4, 0.8],
+          [77, 0.8],
+          [80, 0],
+        ],
+      };
+      const [heard] = allHeard([], [door]) as [Heard];
+      const make = () => Object.assign(new Loudspeaker(), { slow, slowToFind });
+      const w = watch([heard], 90, { make });
+      w.run(24, (t) => {
+        const el = w.of('song-0');
+        if (!el) return;
+        expect(Math.abs(el.volume - loudnessOf(heard, t)), `${t}`).toBeLessThan(0.05);
+        if (el.volume > 0) expect(Math.abs(el.currentTime - (3.6 + t)), `${t}`).toBeLessThan(0.13);
+      });
+      expect(w.t).toBeCloseTo(24, 1);
+      // And again when they go back to it.
+      w.jump(19);
+      w.run(5);
+      expect(w.of('song-0').volume).toBeCloseTo(0.8, 5);
+    },
+  );
+
   it('is in its place after a leap into the middle of a loud song', () => {
     const w = watch(allHeard([], [song(0, 80)]), 90, { make: slow });
     w.until(5);
