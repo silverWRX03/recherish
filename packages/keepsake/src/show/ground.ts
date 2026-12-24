@@ -137,12 +137,13 @@ function buildStands(
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
-  const stands: HTMLElement[] = [];
+  const darks: HTMLElement[] = [];
   const stand = (x: number, y: number, w: number, h: number, side: string) => {
     const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
       background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
     });
-    stands.push(e);
+    // A sheet of black, not a filter: that would need a picture of the whole stand first (see fading.ts).
+    darks.push(box('show-stand-dark', e));
     round.push({ e, at: { x, y, w, h } });
   };
   stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
@@ -160,8 +161,8 @@ function buildStands(
   return {
     draw({ camera }) {
       // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
-      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
-      for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
+      const dark = lerp(0.6, 0, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
+      for (const e of darks) style(e, 'opacity', dark.toFixed(2));
     },
   };
 }
