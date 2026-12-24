@@ -203,6 +203,8 @@ interface Props {
   /** How many photos are in it: a full box shows prints in the gap when its lid lifts. */
   full: boolean;
   open?: boolean;
+  /** It is on a drive that can't be reached: it stands paler, and its lid stays on. */
+  away?: boolean;
   /** The lid is coming off: the box is being opened. */
   opening?: boolean;
   colors: Board;
@@ -244,7 +246,8 @@ export function ShoeBox(props: Props) {
   return (
     <button
       type="button"
-      className={`shoebox${open ? ' shoebox--open' : ''}${colors.dark ? ' shoebox--dark' : ''}${props.opening ? ' shoebox--opening' : ''}`}
+      className={`shoebox${open ? ' shoebox--open' : ''}${colors.dark ? ' shoebox--dark' : ''}${props.opening ? ' shoebox--opening' : ''}${props.away ? ' shoebox--away' : ''}`}
+      data-box={id}
       style={{
         left: props.x - W / 2,
         top: props.y - D / 2,

@@ -9,7 +9,7 @@ import { addFromPC, choose, letGo, onDrag } from '../app/fromPC.ts';
 import { type Importing, type ImportResult, importFiles, type Question } from '../app/importer.ts';
 import type { MediaCache } from '../app/media.ts';
 import type { NotOpened } from '../app/notOpened.ts';
-import { keptOnPC } from '../app/storage.ts';
+import { keptOnPC, troubleOf } from '../app/storage.ts';
 import { useApp, whileAdding } from '../app/store.ts';
 import { whatToSay } from '../app/whatToSay.ts';
 
@@ -90,7 +90,10 @@ export function useAdding(
         if (result.ended === 'finished') which = result.notOpened;
       } catch (err) {
         console.error(err);
-        said = 'Those photos couldn’t be added. Try again?';
+        said =
+          troubleOf(err) === 'away'
+            ? 'This box can’t be reached just now.'
+            : 'Those photos couldn’t be added. Try again?';
       } finally {
         going.current = null;
         setBusy(false);

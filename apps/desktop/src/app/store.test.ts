@@ -13,6 +13,8 @@ let inSight = true;
 let comesBack = true;
 /** The window has closed for good, and the page with it. */
 let gone = false;
+/** The one box on the shelf, and the drive it is on when that can't be reached. */
+let shelf: { id: string; away?: { drive: string } }[] = [];
 
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
@@ -20,7 +22,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   Channel: class {},
   invoke: async (what: string, more?: { text?: string }) => {
     if (gone) return new Promise(() => undefined);
-    if (what === 'list_boxes') return { boxes: [], unreadable: 0 };
+    if (what === 'list_boxes') {
+      const away = shelf.some((b) => b.away);
+      return { boxes: structuredClone(shelf), unreadable: 0, away };
+    }
     if (what === 'bring_in') return [];
     if (what === 'save_box') {
       if (trouble.times-- > 0) {
@@ -88,6 +93,7 @@ beforeEach(async () => {
   trouble = { times: 0, kind: 'failed' };
   asked = [];
   gone = false;
+  shelf = [];
   onDisk = null;
   inSight = true;
   comesBack = true;
@@ -261,4 +267,34 @@ it('photos dropped among the boxes: it is ready for the next drop before it says
   stop();
   expect(ready.length).toBeGreaterThan(0);
   expect(ready).not.toContain(false);
+});
+
+it('a box that can’t be reached is never opened, and nothing on the shelf changes for asking', async () => {
+  const { useApp } = app;
+  const { refreshBoxes, openBox, lookAgain } = useApp.getState();
+  shelf = [{ id: 'emma', away: { drive: 'E' } }];
+  await refreshBoxes();
+  const { boxes, problem } = useApp.getState();
+  expect(problem).toBeNull();
+  await openBox('emma');
+  expect(useApp.getState().cantReach).toEqual({ id: 'emma', looking: false, looked: false });
+  await lookAgain();
+  expect(useApp.getState().cantReach).toEqual({ id: 'emma', looking: false, looked: true });
+  expect(useApp.getState().boxes).toBe(boxes);
+  expect(asked).not.toContain('open_box');
+
+  shelf = [{ id: 'emma' }];
+  await lookAgain();
+  expect(useApp.getState().cantReach).toBeNull();
+  expect(asked).toContain('open_box');
+});
+
+it('what they changed waits for a drive that is away, and says so', async () => {
+  const { useApp, rename } = await boxOpen();
+  trouble = { times: 3, kind: 'away' };
+  rename('For Em');
+  await pass(600);
+  expect(useApp.getState().problem).toBe('This box can’t be reached. Your last change waits.');
+  await pass(60_000);
+  expect(onDisk).toBe('For Em');
 });

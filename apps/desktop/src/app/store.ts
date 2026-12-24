@@ -55,9 +55,14 @@ interface AppState {
   problem: string | null;
   /** Which photos and movies that is about, when it is about some that couldn't be opened. */
   notOpened: NotOpened[];
+  /** The box they pressed that can't be reached: its slip is out. `looked`: they have looked again, in vain. */
+  cantReach: { id: string; looking: boolean; looked: boolean } | null;
   /** They are closing the window, and their last change couldn't be saved: what they are asked, since when. */
   notSaved: { words: string; since: number } | null;
   refreshBoxes(): Promise<void>;
+  /** Whether that box can be reached now. If so, it opens. */
+  lookAgain(): Promise<void>;
+  leaveIt(): void;
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
   /** Copies box folders dropped on the shelf onto it, and opens one that came alone (S8). */
@@ -97,14 +102,17 @@ export const useApp = create<AppState>((set, get) => ({
   problem: null,
   notOpened: [],
   notSaved: null,
+  cantReach: null,
 
   async refreshBoxes() {
     const ask = ++listing;
     const { boxes, unreadable, away } = await listBoxes();
     if (ask !== listing) return;
-    set({ boxes });
-    if (away && !awayBefore) {
-      get().setProblem('The drive with your boxes isn’t here.');
+    // It is asked again and again while one can't be reached, and nothing on the shelf may flicker for that.
+    if (JSON.stringify(boxes) !== JSON.stringify(get().boxes)) set({ boxes });
+    // Where they stand on the shelf all the same, each says so itself.
+    if (away && !awayBefore && !boxes.some((b) => b.away)) {
+      get().setProblem('Your boxes can’t be reached just now.');
     } else if (unreadable > unreadableBefore) {
       get().setProblem(
         unreadable === 1
@@ -114,6 +122,26 @@ export const useApp = create<AppState>((set, get) => ({
     }
     unreadableBefore = unreadable;
     awayBefore = away;
+  },
+
+  async lookAgain() {
+    const asked = get().cantReach;
+    if (!asked || asked.looking) return;
+    const looking = { ...asked, looking: true };
+    set({ cantReach: looking });
+    await get().refreshBoxes().catch(console.error);
+    // They have pressed something else meanwhile.
+    if (get().cantReach !== looking) return;
+    if (get().boxes.find((b) => b.id === asked.id)?.away) {
+      set({ cantReach: { ...asked, looked: true } });
+      return;
+    }
+    set({ cantReach: null });
+    await get().openBox(asked.id);
+  },
+
+  leaveIt() {
+    if (get().cantReach) set({ cantReach: null });
   },
 
   async newBox(lid) {
@@ -128,8 +156,14 @@ export const useApp = create<AppState>((set, get) => ({
       now: new Date().toISOString(),
     });
     await makeBox(project).catch((err) => {
-      const full = troubleOf(err) === 'no room';
-      get().setProblem(full ? 'This PC is full.' : 'The box could not be made.');
+      const why = troubleOf(err);
+      get().setProblem(
+        why === 'no room'
+          ? 'This PC is full.'
+          : why === 'away'
+            ? 'Your boxes can’t be reached just now.'
+            : 'The box could not be made.',
+      );
       throw err;
     });
     void keepSafe();
@@ -138,6 +172,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async openBox(id) {
+    const cantReach = { id, looking: false, looked: false };
+    const isAway = () => get().boxes.some((b) => b.id === id && b.away);
+    if (isAway()) return set({ cantReach });
     // What they did last isn't on the disk yet, and what is there is older.
     const newest = changes.newest(id);
     if (newest) {
@@ -150,10 +187,16 @@ export const useApp = create<AppState>((set, get) => ({
       if (earlier) get().setProblem('Opened an earlier copy of this box.');
     } catch (err) {
       console.error(err);
+      const why = troubleOf(err);
+      // It was there a moment ago.
+      if (why === 'away') await get().refreshBoxes().catch(console.error);
+      if (isAway()) return set({ cantReach });
       get().setProblem(
-        troubleOf(err) === 'newer'
+        why === 'newer'
           ? 'This box needs a newer Recherish.'
-          : 'This box could not be opened.',
+          : why === 'away'
+            ? 'This box can’t be reached just now.'
+            : 'This box could not be opened.',
       );
     }
   },
@@ -180,7 +223,9 @@ export const useApp = create<AppState>((set, get) => ({
           ? 'Not enough room on this PC for this box.'
           : why === 'newer'
             ? 'This box needs a newer Recherish.'
-            : 'This box could not be copied.',
+            : why === 'away'
+              ? 'Your boxes can’t be reached just now.'
+              : 'This box could not be copied.',
       );
       // Those before it may have made it.
       void get().refreshBoxes();
@@ -228,7 +273,11 @@ export const useApp = create<AppState>((set, get) => ({
       // It is still here, and so is the last change.
       changes.keep(get().project ?? p, changed);
       if (troubleOf(err) === 'not recycled') return false;
-      get().setProblem('This box could not be thrown away.');
+      get().setProblem(
+        troubleOf(err) === 'away'
+          ? 'This box can’t be reached just now.'
+          : 'This box could not be thrown away.',
+      );
       return true;
     } finally {
       throwing = null;
@@ -322,7 +371,9 @@ const wordsFor = (why: Trouble | null) =>
     ? 'This PC is full. Your last change isn’t saved.'
     : why === 'newer'
       ? 'This box needs a newer Recherish.'
-      : 'Your last change could not be saved.';
+      : why === 'away'
+        ? 'This box can’t be reached. Your last change waits.'
+        : 'Your last change could not be saved.';
 
 const changes = lastChanges(saveBox, {
   failed(why) {

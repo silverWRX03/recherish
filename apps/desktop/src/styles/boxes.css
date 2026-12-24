@@ -358,6 +358,14 @@
     rgba(20, 10, 2, var(--shade-front));
 }
 
+/* One that can't be reached just now: the same box in its own color, as if in fainter light. */
+.shoebox--away :is(.sb-side, .sb-lip, .sb-lid-top)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(222, 208, 188, 0.34);
+}
+
 /* Pencil on the lid: how many photos are inside. */
 .sb-pencil {
   position: absolute;
@@ -373,6 +381,34 @@
   color: rgba(240, 232, 218, 0.72);
 }
 
+/* Said of a box that can't be reached, on the wood in front of the boxes. */
+.cant-reach {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 20px;
+}
+/* Two lines, so that it fits in front of the boxes in the smallest window, too. */
+.cant-reach p {
+  white-space: nowrap;
+}
+.cant-reach-name {
+  display: inline-block;
+  max-width: min(215px, calc(100vw - 450px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.cant-reach .button {
+  flex: none;
+  min-width: 112px;
+  justify-content: center;
+}
+
 /* ---- Lifting the lid ---------------------------------------------------------------------------- */
 
 .sb-lid {
@@ -383,8 +419,8 @@
   transform-origin: 50% -5px;
   transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.shoebox:hover .sb-lid,
-.shoebox:focus-visible .sb-lid {
+.shoebox:not(.shoebox--away):hover .sb-lid,
+.shoebox:not(.shoebox--away):focus-visible .sb-lid {
   transform: translateZ(6px) rotateX(5.5deg);
 }
 .shoebox:hover .sb-shadow,

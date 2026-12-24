@@ -19,6 +19,8 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 #[cfg(test)]
 type Hook = Arc<dyn Fn(&'static str) -> io::Result<()> + Send + Sync>;
+#[cfg(test)]
+type Drives = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
 
 /// The ending of a file that isn't finished yet.
 pub(crate) const NEW: &str = "new";
@@ -28,6 +30,9 @@ pub(crate) const NEW: &str = "new";
 pub(crate) struct Disk {
     #[cfg(test)]
     pub hook: Option<Hook>,
+    /// Takes the place of a drive that is slow, or away.
+    #[cfg(test)]
+    pub drives: Option<Drives>,
 }
 
 impl Disk {
@@ -36,6 +41,16 @@ impl Disk {
         #[cfg(test)]
         if let Some(hook) = &self.hook {
             hook(_reached)?;
+        }
+        Ok(())
+    }
+
+    /// A drive is asked for what is in a folder.
+    #[cfg_attr(not(test), allow(clippy::unused_self, clippy::unnecessary_wraps))]
+    pub fn asked(&self, _folder: &Path) -> io::Result<()> {
+        #[cfg(test)]
+        if let Some(drives) = &self.drives {
+            drives(_folder)?;
         }
         Ok(())
     }

@@ -236,6 +236,7 @@ fn on_a_full_disk_what_was_said_until_then_stays() {
         };
         let disk = Disk {
             hook: Some(Arc::new(hook)),
+            ..Disk::default()
         };
         let library = Library::on(disk, place_in(dir.path()), Vec::new());
         let mut kept = 0;

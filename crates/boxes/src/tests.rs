@@ -1,6 +1,7 @@
 //! Whole stories, each in a temporary folder.
 
 mod arriving;
+mod away;
 mod damage;
 mod keeping;
 mod leaving;

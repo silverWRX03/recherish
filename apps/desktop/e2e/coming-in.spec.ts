@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { madeUpPhotos } from '../e2e-app/photos.ts';
 import { BANNED, openStandInBox, surfaceText } from './helpers.ts';
+import { askedFor, onMadeUpPC, putAway } from './pc.ts';
 
 const line = (page: Page) => page.locator('.gentle');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -112,4 +113,90 @@ test('photos come in while a movie takes its time, and one that never opens is g
   });
   await expect(page.locator('.print--photo')).toHaveCount(18);
   await expect(pile).toHaveCount(0);
+});
+
+const EMMA = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a41';
+const emma = (page: Page) => page.getByRole('button', { name: /Emma/ });
+const slip = (page: Page) => page.locator('.cant-reach');
+
+test('a box that can’t be reached says so, and opens once it can', async ({ page }) => {
+  await onMadeUpPC(page, { away: { [EMMA]: { drive: 'E' } } });
+  await page.goto('/');
+  await expect(emma(page)).toContainText('Can’t be reached');
+  // It says so itself, and only there.
+  await expect(line(page)).toHaveCount(0);
+
+  await emma(page).click();
+  await expect(slip(page)).toContainText('“For Emma” can’t be reached just now.');
+  await expect(slip(page)).toContainText('It’s on drive E. Is it plugged in?');
+  await expect(slip(page).getByRole('button')).toHaveText(['Look again']);
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  // It covers no box, in the smallest window either.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  for (const now of [{ width: 640, height: 480 }, size]) {
+    await page.setViewportSize(now);
+    await expect
+      .poll(async () => {
+        const paper = await slip(page).boundingBox();
+        if (!paper || paper.y + paper.height > now.height) return Number.NEGATIVE_INFINITY;
+        const boxes = await page.locator('.shoebox').all();
+        const all = await Promise.all(boxes.map((box) => box.boundingBox()));
+        return paper.y - Math.max(...all.map((b) => (b ? b.y + b.height : 0)));
+      })
+      .toBeGreaterThan(0);
+  }
+
+  // Anything else they press puts it away, and is pressed as ever.
+  await page.getByRole('button', { name: /Jonas/ }).click();
+  await expect(page.locator('.table')).toBeVisible();
+  await button(page, 'Boxes').click();
+  await expect(emma(page)).toContainText('Can’t be reached');
+  await expect(slip(page)).toHaveCount(0);
+  await emma(page).click();
+  await expect(slip(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(slip(page)).toHaveCount(0);
+  await expect(emma(page)).toBeFocused();
+
+  // Still nothing there. Then the stick is in again.
+  await emma(page).click();
+  await button(page, 'Look again').click();
+  await expect(slip(page)).toContainText('It still can’t be reached.');
+  await putAway(page, {});
+  await button(page, 'Look again').click();
+  await expect(page.locator('.table')).toBeVisible();
+  expect((await askedFor(page)).filter((what) => what === 'throw_away')).toEqual([]);
+});
+
+test('a drive that goes away and comes back: the box is there again by itself', async ({
+  page,
+}) => {
+  await onMadeUpPC(page);
+  await page.goto('/');
+  await expect(emma(page)).not.toContainText('Can’t be reached');
+  // It is asleep by the time they press.
+  await putAway(page, { [EMMA]: { computer: 'ATTIC' } });
+  await emma(page).click();
+  await expect(slip(page)).toContainText('It’s on ATTIC. Is it switched on?');
+  await expect(emma(page)).toContainText('Can’t be reached');
+  await putAway(page, {});
+  await expect(emma(page)).not.toContainText('Can’t be reached', { timeout: 20_000 });
+  await expect(slip(page)).toHaveCount(0);
+});
+
+test('what they changed waits for a drive that is away', async ({ page }) => {
+  await onMadeUpPC(page);
+  await page.goto('/');
+  await emma(page).click();
+  await expect(page.locator('.table')).toBeVisible();
+  await putAway(page, { [EMMA]: { drive: 'E' } });
+  await emma(page).click();
+  await page.getByRole('textbox').first().fill('Emma Rose');
+  await page.keyboard.press('Enter');
+  const said = page.getByText('This box can’t be reached. Your last change waits.');
+  await expect(said).toBeVisible({ timeout: 15_000 });
+  await putAway(page, {});
+  await expect(said).toBeHidden({ timeout: 15_000 });
+  const asked = await askedFor(page);
+  expect(asked.filter((what) => what === 'save_box').length).toBeGreaterThan(1);
 });
