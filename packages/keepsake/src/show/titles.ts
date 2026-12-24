@@ -1,5 +1,6 @@
 /** Words lettered on the ground: the opening, each part's title and what goes with the name. */
-import { clamp, smoothstep } from '@recherish/engine';
+import { clamp, fromPicture, smoothstep, toPicture } from '@recherish/engine';
+import { wordsBuilt } from '@recherish/table';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
@@ -27,6 +28,12 @@ type Enters = Favorite['titles']['enters'];
 
 interface Title {
   e: HTMLElement;
+  /** Its words, built `k` times smaller than they are and enlarged again by `e`. */
+  built: HTMLElement;
+  k: number;
+  x: number;
+  y: number;
+  deg: number;
   /** Its colors by day, and the one color of all words at dusk. */
   inks: { ink: string; accent: string; dusk: string } | null;
   lines: HTMLElement[];
@@ -45,9 +52,14 @@ export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   return {
-    draw({ t, reveal, resting }) {
+    draw({ t, reveal, resting, camera, lens, size, down }) {
+      // `size` is at the foot of the window, and the ground there is nearer than where a title lies.
+      const foot = fromPicture(camera, camera.zoom, lens, 0, down);
+      const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
       for (const q of all) {
         drawTitle(q, t, beat, resting);
+        const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
+        build(q, wordsBuilt(far * near));
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -64,6 +76,15 @@ export function buildTitles(stage: Stage): Drawn {
       }
     },
   };
+}
+
+/** Built `k` times smaller, and enlarged again: up close they are as they are. */
+function build(q: Title, k: number) {
+  if (k === q.k) return;
+  q.k = k;
+  const larger = k === 1 ? '' : ` scale(${k.toFixed(4)})`;
+  q.e.style.transform = `translate(-50%,-50%) rotate(${q.deg}deg)${larger} translateZ(0)`;
+  q.built.style.zoom = k === 1 ? '' : (1 / k).toFixed(5);
 }
 
 function buildTitle(stage: Stage, title: TitlePlan): Title {
@@ -94,6 +115,8 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     },
   );
   e.style.transform = `translate(-50%,-50%) rotate(${title.rotationDeg}deg) translateZ(0)`;
+  const built = document.createElement('div');
+  e.append(built);
   const lines: HTMLElement[] = [];
   const letters: HTMLElement[] = [];
   const stands: string[] = [];
@@ -127,14 +150,14 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
       }
       b.append(w);
     }
-    e.append(b);
+    built.append(b);
     lines.push(b);
   }
   let sub: HTMLElement | null = null;
   if (title.sub) {
     sub = document.createElement('em');
     sub.textContent = title.sub;
-    e.append(sub);
+    built.append(sub);
   }
   // Beside their age in figures the words come after the last of them.
   const { number } = stage.plan.opening;
@@ -162,6 +185,11 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const inks = words ? { ink, accent, dusk: words } : null;
   return {
     e,
+    built,
+    k: 1,
+    x: title.x,
+    y: title.y,
+    deg: title.rotationDeg,
     inks,
     lines,
     letters,
