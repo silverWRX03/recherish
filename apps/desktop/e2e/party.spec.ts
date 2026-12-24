@@ -2,9 +2,17 @@
  * The look Party (L.3): a foil balloon writes the name over sheets of bright paper, the lights go down on
  * it, and a last balloon fills the picture between two rounds.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  test,
+  watchDuration,
+} from './helpers.ts';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -60,7 +68,7 @@ const over = (a: Seen, b: Seen) =>
   a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
 test('it plays from the first moment to the last, and a moment always looks the same', async ({
-  page,
+  still: page,
 }) => {
   const wrong = await party(page);
   const duration = await watch(page);

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
@@ -122,6 +122,21 @@ export async function whenSaved<T>(page: Page, read: () => Promise<T>): Promise<
     }
   }
 }
+
+/**
+ * `test`, with one more kind of page: `still`, for a test in which not one dot may differ while a moment is held.
+ * The page is the same each time, but a graphics card may round a few dots one step (of 255) up or down each
+ * time it lays tilted, half-clear layers over each other. Windows' own drawing, which `still` has, doesn't:
+ * docs/measurements/same-moment.md. It is slow, so only for those tests.
+ */
+export const test = base.extend<{ still: Page }>({
+  still: async ({ playwright, channel, headless, baseURL, viewport }, use) => {
+    const args = ['--use-angle=d3d11-warp'];
+    const browser = await playwright.chromium.launch({ channel, headless, args });
+    await use(await browser.newPage({ baseURL, viewport }));
+    await browser.close();
+  },
+});
 
 /** The browser may round a soft shade one step up or down (of 255) when it joins its layers. */
 const ROUNDING = 2;

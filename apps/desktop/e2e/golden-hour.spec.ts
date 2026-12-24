@@ -2,8 +2,8 @@
  * Golden Hour, made for an anniversary (docs/phases/phase-looks.md, L.2): the evening sun goes with the
  * story, a thread for each of the two goes along it, and at the end their names glow in the dusk.
  */
-import { expect, type Page, test } from '@playwright/test';
-import { BANNED, frameState, pixelDiff, seek, settle, surfaceText } from './helpers.ts';
+import { expect, type Page } from '@playwright/test';
+import { BANNED, frameState, pixelDiff, seek, settle, surfaceText, test } from './helpers.ts';
 
 /** A made-up life on the table (apps/desktop/src/dev/standInLives.ts), and Watch on its first moment. */
 async function watchLife(page: Page, asked: string, photos: number, pick?: string) {
@@ -84,7 +84,9 @@ test('an anniversary opens with their years, and ends with their names and the t
   expect(wrong).toEqual([]);
 });
 
-test('a moment holds still, and looks the same whatever was shown before it', async ({ page }) => {
+test('a moment holds still, and looks the same whatever was shown before it', async ({
+  still: page,
+}) => {
   test.setTimeout(240_000);
   const { duration, parts, wrong } = await watchLife(page, 'life=couple', 40);
   await page.addStyleTag({ content: '.player-chrome{display:none!important}' });

@@ -6,13 +6,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
+import { test } from './helpers.ts';
 
 const PLAYER = fileURLToPath(
   new URL('../../../packages/keepsake/dist/keepsake.html', import.meta.url),
@@ -213,7 +214,7 @@ async function recordMovie(page: Page): Promise<Buffer> {
 }
 
 for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']) {
-  test(`a keepsake folder plays from the PC itself: ${look}`, async ({ page }, info) => {
+  test(`a keepsake folder plays from the PC itself: ${look}`, async ({ still: page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -274,7 +275,7 @@ for (const look of ['celebration', 'golden-hour', 'family-table', 'remembrance']
   });
 }
 
-test('Party plays from the PC itself, foil and all', async ({ page }, info) => {
+test('Party plays from the PC itself, foil and all', async ({ still: page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -372,7 +373,7 @@ test('a keepsake folder plays a home movie from the PC itself, with its sound', 
 });
 
 test('a keepsake folder built around what they love plays from the PC itself', async ({
-  page,
+  still: page,
 }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -429,7 +430,7 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   expect(errors).toEqual([]);
 });
 
-test('a keepsake folder on a map unfolds from the PC itself', async ({ page }, info) => {
+test('a keepsake folder on a map unfolds from the PC itself', async ({ still: page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
