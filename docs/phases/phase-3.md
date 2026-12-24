@@ -258,6 +258,17 @@ to the app and at most 15 MB to a folder.
 8. No original is changed, and nothing marked private leaves the box.
 9. The UI Audit Gate in `AGENTS.md` passes for every milestone.
 
+*Checked 2026-12-24, with made-up songs and voices.* Number 1 is proven for the video: the tests hold it to 0.2 dB,
+and to a thousandth of a second. For Watch and the folder it isn't: in Edge songs began within 0.06 s of their place
+even on a slowed page, but on a full PC one was up to 0.7 s out for a while, and 1.3 s in Firefox, and the tests allow
+0.3 s for a message and 0.6 s for a song (`docs/measurements/keepsake-sound.md`). Number 2 is in the tests, with 400
+stories of up to 15 minutes. Number 3 is in the tests for messages. For home movies it isn't met: the music does go
+down under them, but nothing keeps the part that plays from ending in the middle of a word. Number 4: ended by force
+in the middle of a word, the app had all but the last second of it the next time; nobody has pulled the plug. Number
+6: 9 seconds more work for 8 minutes of story, but on a PC full of other programs that was almost three minutes by the
+clock (`docs/measurements/tv-video.md`). Number 8 is in the tests. So is number 9, and it was gone through in every
+pull request. Numbers 5 and 7 need a person and an evening.
+
 ## Your check
 
 1. Watch a real box. Did you notice where one song became another? You shouldn't.
