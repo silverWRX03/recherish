@@ -1,4 +1,4 @@
-import { placements, storyOnly } from '@recherish/engine';
+import { layLine, placements, storyOnly } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
@@ -7,6 +7,7 @@ import {
   canSpell,
   canWrite,
   FAVORITES,
+  type Favorite,
   favoritesOf,
   footOf,
   type Keepsake,
@@ -122,6 +123,107 @@ describe('favorites', () => {
       });
     },
   );
+});
+
+describe('small drawings, and titles that are larger in the last view', () => {
+  type Box = Parameters<typeof boxesTouch>[0];
+  const WIDE = { block: 0.71, serif: 0.53, hand: 0.43, round: 0.52, fine: 0.46 };
+  const turned = (b: Box, x: number, y: number): Box => {
+    const a = (b.deg * Math.PI) / 180;
+    return {
+      ...b,
+      x: b.x + x * Math.cos(a) - y * Math.sin(a),
+      y: b.y + x * Math.sin(a) + y * Math.cos(a),
+    };
+  };
+  /** The letters of each part's title, as they are up close or as large as they get. */
+  const titlesOf = (line: LinePlan, atLast: boolean): Box[] =>
+    line.titles
+      .filter((t) => t.kind === 'part')
+      .map((t) => {
+        const { face } = (line.favorites[line.acts[t.act]?.favorite ?? 0] as Favorite).titles;
+        const { by, x, y } = (atLast && t.grows) || { by: 1, x: 0, y: 0 };
+        const w = Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size;
+        const box = {
+          x: t.x,
+          y: t.y,
+          w: w * by,
+          h: t.lines.length * t.size * by,
+          deg: t.rotationDeg,
+        };
+        // The small line under it goes in the last view; the letters stand above the middle of both.
+        return turned(box, x, y - (t.sub ? 40 : 0));
+      });
+  const drawingsOf = (line: LinePlan): Box[] =>
+    line.drawings.map((d) => ({
+      x: d.x,
+      y: d.y,
+      w: d.size * 0.9,
+      h: d.size * 0.9,
+      deg: d.rotationDeg,
+    }));
+  /** The line itself, as small boxes one behind another. */
+  const inkOf = (line: LinePlan): Box[] => {
+    const course = layLine(line.start, line.curves, 12, 1260 * line.scale);
+    const strokes = line.favorites.flatMap((f) => f.line.strokes.map((s) => s.width));
+    const w = Math.max(...strokes) * line.scale ** 0.6;
+    return Array.from({ length: Math.floor(course.length / 60) }, (_, i) => {
+      const { x, y } = course.at(i * 60);
+      return { x, y, w, h: w, deg: 0 };
+    });
+  };
+  const touching = (some: Box[], others: Box[], gap = 0) =>
+    some.flatMap((a, i) =>
+      others.flatMap((b, k) => (boxesTouch(a, b, gap) ? [`${i} on ${k}`] : [])),
+    );
+  const amongThemselves = (all: Box[]) =>
+    all.flatMap((a, i) => touching([a], all.slice(i + 1)).map((where) => `${i}: ${where}`));
+
+  it.each(FAVORITES.map((f) => f.id))(
+    '%s: no drawing lies on anything, and every title grows alike with nothing in its way',
+    (favorite) => {
+      let grown = 0;
+      for (const name of ['Emma', 'Christopher'])
+        for (const photos of [24, 60]) {
+          const laid = lay(lineBox([name], photos, { favorite }));
+          const { line } = laid;
+          const where = `${name}, ${photos} photos`;
+          const [prints, ink, drawings] = [printBoxes(laid), inkOf(line), drawingsOf(line)];
+          expect(drawings.length, where).toBeGreaterThan(8);
+          expect(touching(drawings, prints), `drawings on photos: ${where}`).toEqual([]);
+          expect(touching(drawings, ink), `drawings on the line: ${where}`).toEqual([]);
+          expect(amongThemselves(drawings), `drawings on drawings: ${where}`).toEqual([]);
+          expect(touching(drawings, titlesOf(line, false)), `on titles: ${where}`).toEqual([]);
+
+          const sizes = new Set(
+            line.titles.filter((t) => t.kind === 'part').map((t) => t.grows?.by ?? 1),
+          );
+          expect(sizes.size, where).toBe(1);
+          const [by] = [...sizes] as [number];
+          if (by === 1) continue;
+          grown++;
+          expect(by).toBeGreaterThanOrEqual(1.2);
+          expect(by).toBeLessThanOrEqual(1.75);
+          const titles = titlesOf(line, true);
+          for (const [what, there] of Object.entries({ prints, ink, drawings }))
+            expect(touching(titles, there, 10), `titles on ${what}: ${where}`).toEqual([]);
+          expect(amongThemselves(titles), `titles on titles: ${where}`).toEqual([]);
+        }
+      expect(grown).toBeGreaterThan(2);
+    },
+  );
+
+  it('leaves titles as they are that stand beside their photos, lie on a map or go before the end', () => {
+    for (const themeId of ['golden-hour', 'postcards', 'party']) {
+      const made = lineBox(['Emma'], 40);
+      const box = { ...made, theme: { ...made.theme, themeId } };
+      const favoriteFor = favoritesOf(box);
+      const { line } = layoutKeepsake(box, themeFor(themeId), favoriteFor ? { favoriteFor } : {});
+      const parts = line?.titles.filter((t) => t.kind === 'part') ?? [];
+      expect(parts.length, themeId).toBeGreaterThan(1);
+      expect(parts.filter((t) => t.grows)).toEqual([]);
+    }
+  });
 });
 
 describe('a box with a whole life in it', () => {
