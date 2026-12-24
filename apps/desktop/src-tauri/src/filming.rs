@@ -61,9 +61,9 @@ const GETTING_READY: Duration = Duration::from_secs(4 * 60);
 const LAST_WORK: Duration = Duration::from_secs(10 * 60);
 /// And to write about an hour of them, perhaps to an old drive.
 const HOUR_WORK: Duration = Duration::from_secs(60 * 60);
-/// Putting about an hour together and copying it takes about so many seconds, once the pictures are made. 48
-/// minutes took 55 here (`docs/measurements/tv-video.md`).
-const HOUR_TAKES: f64 = 60.0;
+/// Putting it together and copying it takes about so many seconds, once the pictures are made. Two stories took 29 and
+/// 125 on a very full PC, and 48 minutes to play took 55 (`docs/measurements/tv-video.md`).
+const JOINING: f64 = 60.0;
 /// So often a window that breaks down is opened again, if nothing comes of it in between.
 const TRIES: u32 = 3;
 /// How often the page hears how long it still takes.
@@ -694,13 +694,11 @@ impl<'a> Drawing<'a> {
             && now.saturating_sub(self.told) > TELL_EVERY
         {
             self.told = now;
-            let after = if self.making.video.rest == 0 {
-                0.0
-            } else {
-                HOUR_TAKES
-            };
-            let seconds = after + pace.left(next, now.saturating_sub(*begun).as_secs_f64());
-            let _ = self.making.tell.send(Told::Left { seconds });
+            let spent = now.saturating_sub(*begun).as_secs_f64();
+            if let Some(left) = pace.left(next, spent) {
+                let seconds = left + JOINING;
+                let _ = self.making.tell.send(Told::Left { seconds });
+            }
         }
     }
 }
