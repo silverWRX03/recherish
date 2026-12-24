@@ -42,7 +42,8 @@ describe('a song', () => {
     w.run(39, (t) => {
       const el = w.of('song-0');
       if (t < 2.1 || t > 39.9) return;
-      expect(el.volume).toBeCloseTo(loudnessOf(list[0] as Heard, t), 5);
+      // As loud as at the picture before this one: it hears of each only once it is drawn.
+      expect(Math.abs(el.volume - loudnessOf(list[0] as Heard, t))).toBeLessThan(0.01);
       expect(Math.abs(el.currentTime - (12 + t - 2))).toBeLessThan(0.05);
     });
     w.run(4);
@@ -183,6 +184,9 @@ describe('a sound that takes its time to set off', () => {
     const w = watch(allHeard([voice(20, 4)], [song(0, 80)]), 90, { make: slow });
     w.until(12);
     expect(Math.abs(w.of('song-0').currentTime - w.t)).toBeLessThan(0.05);
+    // Once is enough: the story waited for it, and it isn't stopped just as that is over.
+    expect(w.of('song-0').starts).toBe(1);
+    expect(w.of('song-0').moves).toEqual([]);
     w.until(22);
     expect(Math.abs(w.of('message-0').currentTime - (w.t - 20))).toBeLessThan(0.05);
     expect(w.of('message-0').moves).toEqual([]);
@@ -247,6 +251,152 @@ describe('a sound that takes its time to set off', () => {
     el.pace = 0.8;
     w.run(20);
     expect(el.moves.length - before).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('a picture that comes late', () => {
+  /** Loud to the last picture, and rings on for two seconds. */
+  const last: PlacedSong = {
+    ...song(0, 32),
+    loud: [
+      [0, 0.8],
+      [30, 0.8],
+      [32, 0],
+    ],
+  };
+  const silent = (el: Loudspeaker) => el.volume < 0.05 || el.paused;
+
+  it('moves no song that is in its place', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    const el = w.of('song-0');
+    let holes = 0;
+    for (const late of [0.9, 0.6, 0.3, 0.9, 0.7]) {
+      w.hitch(late);
+      if (silent(el)) holes++;
+      w.run(1.5, () => {
+        if (silent(el)) holes++;
+      });
+    }
+    expect(holes).toBe(0);
+    expect(el.moves).toEqual([]);
+    expect(el.starts).toBe(1);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.05);
+  });
+
+  it('nor one whose browser first says where it was before', () => {
+    const late = () => Object.assign(new Loudspeaker(), { tellsLate: true });
+    const w = watch(allHeard([], [song(0, 80)]), 90, { make: late });
+    w.until(20);
+    const el = w.of('song-0');
+    for (const seconds of [0.9, 0.7]) {
+      w.hitch(seconds);
+      expect(w.t - el.currentTime).toBeGreaterThan(0.5);
+      expect(silent(el)).toBe(false);
+      w.run(12, () => expect(silent(el)).toBe(false));
+    }
+    expect(el.moves).toEqual([]);
+  });
+
+  it('takes no word from whoever is speaking', () => {
+    const w = watch([voice(5, 6)], 40, { make: () => new Loudspeaker(6) });
+    w.until(7);
+    const el = w.of('message-0');
+    // It was held up before, and is behind.
+    el.pace = 0;
+    w.run(0.8);
+    el.pace = 1;
+    for (const late of [0.9, 0.7]) {
+      w.hitch(late);
+      w.run(0.5, () => expect(silent(el)).toBe(false));
+    }
+    w.run(6);
+    expect(el.moves).toEqual([]);
+    expect(el.starts).toBe(1);
+    expect(el.currentTime).toBe(6);
+  });
+
+  it('lets the last note ring on when it is the last one', () => {
+    for (const late of [0.3, 0.6, 0.9]) {
+      const w = watch(allHeard([], [last]), 30);
+      w.until(30 - late);
+      w.hitch(late + 0.05);
+      expect(w.t).toBe(30);
+      const el = w.of('song-0');
+      let before = el.volume;
+      w.run(1.5, () => {
+        expect(silent(el)).toBe(false);
+        expect(el.volume).toBeLessThanOrEqual(before);
+        before = el.volume;
+      });
+      expect(before).toBeLessThan(0.3);
+      w.run(1.5);
+      expect(w.here).toBe(0);
+    }
+  });
+
+  it('by several seconds, as the PC slept, leaves the song where the story is', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    w.until(20);
+    w.hitch(6);
+    // The story went on by one second, and the song by six.
+    expect(w.t).toBeCloseTo(21, 1);
+    w.run(1);
+    const el = w.of('song-0');
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(el)).toEqual([]);
+    expect(el.volume).toBeCloseTo(0.8, 5);
+  });
+
+  it('is nothing to a window that nobody saw for a while', () => {
+    const make = () => new Loudspeaker(20);
+    const w = watch(allHeard([voice(18, 20)], [song(0, 80)]), 90, {
+      make: () => (Loudspeaker.all.length ? make() : new Loudspeaker()),
+    });
+    w.until(22);
+    const [music, words] = [w.of('song-0'), w.of('message-0')];
+    w.pause();
+    w.run(2 * FRAME);
+    w.sounds.hush();
+    const stopped = words.currentTime;
+    w.hitch(600);
+    w.play();
+    w.hitch(0.9);
+    w.run(1);
+    expect(words.moves).toEqual([]);
+    expect(words.currentTime - stopped).toBeGreaterThan(0.8);
+    expect(words.volume).toBe(1);
+    expect(Math.abs(music.currentTime - w.t)).toBeLessThan(0.13);
+    expect(leaps(music)).toEqual([]);
+  });
+
+  it('from one round into the next, has the opening begin as ever', () => {
+    const round = roundLength(30);
+    for (const early of [0.1, 0.5, 0.85]) {
+      const w = watch(allHeard([], [last]), 30, { keeping: true });
+      w.until(round - early);
+      w.hitch(0.9);
+      w.run(3);
+      const el = w.of('song-0');
+      expect(el.dataset.round).toBe('1');
+      expect(el.starts).toBe(1);
+      expect(leaps(el)).toEqual([]);
+      expect(el.volume).toBeCloseTo(0.8, 5);
+      expect(Math.abs(el.currentTime - (w.t - round))).toBeLessThan(0.13);
+    }
+  });
+
+  it('is not mistaken for somebody who leaps, nor the other way round', () => {
+    const w = watch([voice(5, 40)], 60, { make: () => new Loudspeaker(40) });
+    w.until(10);
+    w.pause();
+    w.run(1);
+    // A minute later they press on a part further on.
+    w.hitch(60);
+    w.jump(30);
+    w.play();
+    w.run(1);
+    expect(Math.abs(w.of('message-0').currentTime - (w.t - 5))).toBeLessThan(0.13);
   });
 });
 

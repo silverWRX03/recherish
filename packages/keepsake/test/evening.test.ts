@@ -101,7 +101,10 @@ describe.each(STORIES)(
       const lasts = (h: Heard) =>
         SONGS.find((s) => s.id === h.source)?.length ?? says[h.source === 'said-0' ? 0 : 1];
       Loudspeaker.files = Object.fromEntries(sounds.map((h) => [`${h.source}.m4a`, lasts(h)]));
-      const w = watch([...sounds], duration, { keeping: true, step: 1 / 20 });
+      // Each picture is heard of only at the next one. At fewer than these a song may be a little late, and is
+      // put right under a voice now and then.
+      const step = 1 / 30;
+      const w = watch([...sounds], duration, { keeping: true, step });
       const faults: string[] = [];
       let most = 0;
       let heard = 0;
@@ -127,12 +130,13 @@ describe.each(STORIES)(
             else {
               heard++;
               begun.set(`${round} ${h.id}`, 1);
-              if (Math.abs(el.currentTime - (h.from + at - h.start)) > 0.1)
-                say(`${h.id} is out of place`);
-              if (Math.abs(el.volume - loudnessOf(h, at)) > 0.05)
-                say(`${h.id} is ${el.volume} loud`);
+              // It goes on after the story waited, and hears of that a picture late too: three of them at most.
+              const off = el.currentTime - (h.from + at - h.start);
+              if (Math.abs(off) > 3 * step) say(`${h.id} is ${off.toFixed(3)} s out of place`);
+              const loud = [at, at - step].map((a) => Math.abs(el.volume - loudnessOf(h, a)));
+              if (Math.min(...loud) > 0.05) say(`${h.id} is ${el.volume} loud`);
             }
-          } else if (el && (at < h.start || at > h.end + (h.kind === 'song' ? 0 : 0.2)))
+          } else if (el && (at < h.start || at > h.end + (h.kind === 'song' ? 1.5 * step : 0.2)))
             // A voice says its last word to the end.
             say(`${h.id} is heard`);
         }

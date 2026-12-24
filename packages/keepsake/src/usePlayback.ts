@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface Playback {
   t: number;
+  /** When the story was at `t`, by the page's own clock (`performance.now()`): a picture is drawn after that. */
+  asOf: number;
   playing: boolean;
   /** Playing, but the clock is held while a home movie gets ready. */
   waiting: boolean;
@@ -52,7 +54,7 @@ export function usePlayback(
   holdAt?: (from: number, to: number, waited: number) => number | null,
   endless = false,
 ): Playback {
-  const [t, setT] = useState(0);
+  const [{ t, asOf }, setShown] = useState({ t: 0, asOf: 0 });
   const [playing, setPlaying] = useState(autoplay);
   const [waiting, setWaiting] = useState(false);
   const clock = useRef({ startedAt: 0, from: 0 });
@@ -64,6 +66,10 @@ export function usePlayback(
   const holds = useRef(holdAt);
   holds.current = holdAt;
   const end = endless ? Number.POSITIVE_INFINITY : duration;
+  const setT = useCallback((to: number, asOf = performance.now()) => {
+    // While it stands still there is nothing to draw anew.
+    setShown((was) => (was.t === to ? was : { t: to, asOf }));
+  }, []);
 
   useEffect(() => {
     running.current = playing;
@@ -100,7 +106,7 @@ export function usePlayback(
         // Hold that moment; carry on from it, not from where the clock would have got to.
         clock.current = { startedAt: now, from: hold };
         tNow.current = hold;
-        setT(hold);
+        setT(hold, now);
         if (!held) {
           held = true;
           setWaiting(true);
@@ -114,7 +120,7 @@ export function usePlayback(
         setWaiting(false);
       }
       tNow.current = at;
-      setT(at);
+      setT(at, now);
       if (next < end) raf = requestAnimationFrame(tick);
       else setPlaying(false);
     };
@@ -123,12 +129,12 @@ export function usePlayback(
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', look);
     };
-  }, [playing, end]);
+  }, [playing, end, setT]);
 
   const play = useCallback(() => {
     if (tNow.current >= end) setT(0);
     setPlaying(true);
-  }, [end]);
+  }, [end, setT]);
   const pause = useCallback(() => {
     running.current = false;
     setPlaying(false);
@@ -137,24 +143,30 @@ export function usePlayback(
     if (running.current) pause();
     else play();
   }, [play, pause]);
-  const seek = useCallback((time: number) => {
-    running.current = false;
-    setPlaying(false);
-    tNow.current = time;
-    setT(time);
-  }, []);
-  const playFrom = useCallback((time: number) => {
-    clock.current = { startedAt: performance.now(), from: time };
-    tNow.current = time;
-    setT(time);
-    setPlaying(true);
-  }, []);
+  const seek = useCallback(
+    (time: number) => {
+      running.current = false;
+      setPlaying(false);
+      tNow.current = time;
+      setT(time);
+    },
+    [setT],
+  );
+  const playFrom = useCallback(
+    (time: number) => {
+      clock.current = { startedAt: performance.now(), from: time };
+      tNow.current = time;
+      setT(time);
+      setPlaying(true);
+    },
+    [setT],
+  );
   const restart = useCallback(() => {
     setT(0);
     tNow.current = 0;
     setPlaying(false);
     requestAnimationFrame(() => setPlaying(true));
-  }, []);
+  }, [setT]);
   const hurry = useCallback((times: number) => {
     clock.current = { startedAt: performance.now(), from: tNow.current };
     pace.current = times;
@@ -162,6 +174,7 @@ export function usePlayback(
 
   return {
     t,
+    asOf,
     playing,
     waiting,
     ended: t >= end,

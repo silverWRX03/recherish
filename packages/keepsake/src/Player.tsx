@@ -80,7 +80,8 @@ export function Player({
     [movies.holdAt, sounds.holdAt],
   );
   const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
-  const { t, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } = playback;
+  const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } =
+    playback;
   const { round, at, dark } = keeping
     ? roundAt(timeline.duration, t)
     : { round: 0, at: t, dark: 0 };
@@ -99,6 +100,7 @@ export function Player({
     at: keeping ? t - round * roundLength(timeline.duration) : at,
     clock: hidden ? 'stands' : waiting ? 'waits' : playing || over ? 'goes' : 'stands',
     over,
+    asOf,
   });
   useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);

@@ -21,7 +21,9 @@ export function useSounds(timeline: Timeline, keeping: boolean) {
     const all = new Sounds(host.current);
     sounds.current = all;
     let raf = 0;
-    const look = (at: number) => {
+    const look = () => {
+      // By the clock as it is now, not as this picture began: a sound plays on however long that takes.
+      const at = performance.now();
       // Once nobody sees the page nothing begins again, not even in the last picture before it is told so.
       const on = document.visibilityState !== 'hidden' && all.step(at, now.current);
       raf = on ? requestAnimationFrame(look) : 0;
