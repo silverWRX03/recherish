@@ -161,7 +161,7 @@ test('the same moment is the same picture, and a held one stands still', async (
     };
     const [again, anew] = [await back(), await back()];
     // What is ours is the same to the letter. The browser may still draw the soft edge of a shadow by a hair
-    // otherwise, in up to 700 dots of a million: nobody can see it.
+    // otherwise, in up to 1,800 dots of 1.3 million so far: nobody can see it.
     expect(anew.page === again.page, `the page at ${t}, once more`).toBe(true);
     for (const picture of [again.picture, anew.picture]) {
       const off = await pixelDiff(page, once, picture);
