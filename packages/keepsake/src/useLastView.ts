@@ -15,7 +15,12 @@ const SMALL = 1_000_000;
 const NAME_ONLY = 0.5;
 
 export type SrcFor = (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
-export type FetchFor = (assetId: string, longEdgePx: number, nodeId?: string) => Promise<void>;
+/** Brings a photo before a print asks for it, and says where it is. */
+export type FetchFor = (
+  assetId: string,
+  longEdgePx: number,
+  nodeId?: string,
+) => Promise<string | undefined>;
 
 /** A print of the last view, and how large it is seen as it comes into the picture and at the end. */
 export interface Wanted {
@@ -50,15 +55,14 @@ export function lastView({ keepsake, timeline }: Played): { from: number; wanted
 }
 
 /** Waits for something, but not for ever: the others are to come too. */
-function atMost(what: Promise<void> | undefined): Promise<void> {
-  if (!what) return Promise.resolve();
+function atMost<T>(what: Promise<T>): Promise<T | undefined> {
   return new Promise((done) => {
     const end = setTimeout(done, LONGEST_MS);
-    const now = () => {
+    const now = (it?: T) => {
       clearTimeout(end);
-      done();
+      done(it);
     };
-    what.then(now, now);
+    what.then(now, () => now());
   });
 }
 
@@ -104,9 +108,11 @@ export function useLastView(
       while (!over) {
         const one = turns[next++];
         if (!one) return;
-        await atMost(ask.current.fetchFor?.(one.assetId, one.size, one.nodeId));
-        const src = over ? undefined : ask.current.srcFor(one.assetId, one.size, one.nodeId);
-        if (!src || held.has(src)) continue;
+        const { srcFor, fetchFor } = ask.current;
+        const src = fetchFor
+          ? await atMost(fetchFor(one.assetId, one.size, one.nodeId))
+          : srcFor(one.assetId, one.size, one.nodeId);
+        if (over || !src || held.has(src)) continue;
         const picture = new Image();
         held.set(src, picture);
         await atMost(comes(picture, src));

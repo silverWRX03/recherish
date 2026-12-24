@@ -31,6 +31,11 @@ const AT_ONCE = 16;
 const TOGETHER_MS = 100;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
 const TOO_LATE_MS = 10_000;
+/** Whole photos that no print shows any more: so many are still held, and so long. The camera may turn back. */
+const SPARE = 2;
+const SPARE_MS = 2000;
+/** A print that hasn't asked in so many drawings of the page is out of the picture. */
+const DRAWINGS = 3;
 
 export function bucketFor(longEdgePx: number): Bucket {
   for (const s of THUMB_SIZES) if (longEdgePx <= s * 1.15) return s;
@@ -82,6 +87,11 @@ export class MediaCache {
    * gets one shows bare paper until its picture has come, twenty of them at once in the last pull-back.
    */
   private pictures = new Map<string, HTMLImageElement>();
+  /** When a print last asked for a whole photo, here or not. They are large, so few are held. */
+  private wholes = new Map<string, number>();
+  /** When the page was drawn the last few times, the newest first. */
+  private drawings: number[] = [];
+  private drawing = false;
   /** Photos a print is on the page for, with nothing to show yet. */
   private blank = new Set<string>();
   private fetching = 0;
@@ -189,6 +199,7 @@ export class MediaCache {
   }
 
   srcFor = (assetId: string, longEdgePx: number, nodeId?: string): string | undefined => {
+    this.drawn();
     const scene = nodeId === undefined ? undefined : this.scenes.get(nodeId);
     if (scene?.chosen) {
       const still = this.urls.get(stillKeyOf(scene));
@@ -196,13 +207,16 @@ export class MediaCache {
       void this.loadStill(scene);
     }
     const want = this.sizeFor(assetId, longEdgePx);
-    const exact = this.urls.get(`${assetId}:${want}`);
+    if (want === 0) this.wholes.set(`${assetId}:0`, performance.now());
+    const exact = this.here(assetId, want);
     if (exact) return exact;
     void this.load(assetId, want);
+    // The largest small copy comes sooner than the whole photo, and looks nearly the same.
+    if (want === 0) void this.load(assetId, 1280);
     // Meanwhile: the largest size already here, so a print never goes blank.
     const order: Bucket[] = [0, 1280, 480, 160];
     for (const b of order) {
-      const u = this.urls.get(`${assetId}:${b}`);
+      const u = this.here(assetId, b);
       if (u) return u;
     }
     void this.load(assetId, 160);
@@ -210,12 +224,58 @@ export class MediaCache {
     return undefined;
   };
 
-  /** Brings the picture `srcFor` will be asked for, before there is a print to show it. */
-  fetchFor = async (assetId: string, longEdgePx: number, nodeId?: string): Promise<void> => {
+  /** The picture of this size, if it has come, for a print that shows it now. */
+  private here(assetId: string, size: Bucket): string | undefined {
+    const key = `${assetId}:${size}`;
+    if (this.wholes.has(key)) this.wholes.set(key, performance.now());
+    return this.urls.get(key);
+  }
+
+  /** Every print in the picture asks whenever the page is drawn, one after the other. */
+  private drawn() {
+    if (this.drawing) return;
+    this.drawing = true;
+    queueMicrotask(() => {
+      this.drawing = false;
+    });
+    this.letGo();
+    this.drawings = [performance.now(), ...this.drawings].slice(0, DRAWINGS);
+  }
+
+  /** Lets go of whole photos nobody asks for. Should one come back, its small copy is there at once. */
+  private letGo() {
+    const now = performance.now();
+    const since = this.drawings.at(-1) ?? Number.NEGATIVE_INFINITY;
+    let spare = 0;
+    for (const [key, asked] of [...this.wholes].sort((a, b) => b[1] - a[1])) {
+      if (asked >= since || this.photos.has(key)) continue;
+      const url = this.urls.get(key);
+      if (url && ++spare <= SPARE && now - asked <= SPARE_MS) continue;
+      if (url) URL.revokeObjectURL(url);
+      this.wholes.delete(key);
+      this.pictures.delete(key);
+      this.urls.delete(key);
+    }
+  }
+
+  /**
+   * Brings the picture `srcFor` will be asked for, before there is a print to show it. Never a whole
+   * photo: those are too large to be held for later, so the largest small copy comes instead.
+   */
+  fetchFor = async (
+    assetId: string,
+    longEdgePx: number,
+    nodeId?: string,
+  ): Promise<string | undefined> => {
     const scene = nodeId === undefined ? undefined : this.scenes.get(nodeId);
-    if (scene?.chosen && !this.urls.has(stillKeyOf(scene))) await this.loadStill(scene);
-    if (scene?.chosen && this.urls.has(stillKeyOf(scene))) return;
-    await this.load(assetId, this.sizeFor(assetId, longEdgePx));
+    if (scene?.chosen) {
+      if (!this.urls.has(stillKeyOf(scene))) await this.loadStill(scene);
+      const still = this.urls.get(stillKeyOf(scene));
+      if (still) return still;
+    }
+    const size = this.sizeFor(assetId, longEdgePx) || 1280;
+    await this.load(assetId, size);
+    return this.urls.get(`${assetId}:${size}`);
   };
 
   private sizeFor(assetId: string, longEdgePx: number): Bucket {
@@ -373,7 +433,10 @@ export class MediaCache {
     if (this.urls.has(key) || this.missing.has(key)) return Promise.resolve();
     let coming = this.photos.get(key);
     if (!coming) {
-      coming = this.bring(assetId, size, when).finally(() => this.photos.delete(key));
+      coming = this.bring(assetId, size, when).finally(() => {
+        this.photos.delete(key);
+        if (size === 0) this.letGo();
+      });
       this.photos.set(key, coming);
     } else if (when === 'soon') {
       // The rest of the box was to have it in its own time; now a print waits for it.
@@ -392,8 +455,8 @@ export class MediaCache {
         await this.remake(assetId);
         // Made on the PC, they are only there to be fetched; made here, they are in already.
         if (!this.urls.has(key)) url = await this.fetchCopy(assetId, size, when);
-        if (url === null && !this.urls.has(key)) this.missing.add(key);
       }
+      if (url === null && !this.urls.has(key)) this.missing.add(key);
       if (url) this.urls.set(key, url);
       // The rest of the box comes unseen: nothing on the page changes for it.
       if (when === 'soon' || this.blank.has(assetId)) this.bumpTogether();
@@ -444,9 +507,13 @@ export class MediaCache {
     return here;
   }
 
-  private async fetchWhole(assetId: string): Promise<string | null> {
+  /** The whole photo, once it is here as `fetchCopy` says: until then its print shows a small copy. */
+  private async fetchWhole(assetId: string): Promise<string | null | undefined> {
     const asset = this.assets.get(assetId);
-    return asset ? wholePhoto(this.boxId, fileOf(asset)) : null;
+    if (!asset) return null;
+    const url = await wholePhoto(this.boxId, fileOf(asset));
+    const here = await this.comes(`${assetId}:0`, url);
+    return here ? url : here === undefined ? undefined : null;
   }
 
   /** The box came without its small copies, or they were cleared: they are made again, once. */
@@ -499,6 +566,7 @@ export class MediaCache {
     for (const s of this.sounds.values()) if (s) URL.revokeObjectURL(s);
     this.urls.clear();
     this.pictures.clear();
+    this.wholes.clear();
     this.movies.clear();
     this.sounds.clear();
     this.listeners.clear();

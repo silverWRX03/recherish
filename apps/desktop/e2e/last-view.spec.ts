@@ -35,8 +35,12 @@ test.beforeAll(async () => {
       return;
     }
     answer.setHeader('content-type', 'image/svg+xml');
-    // As the app hands out its small copies.
-    answer.setHeader('cache-control', 'private, max-age=31536000, immutable');
+    // As the app hands out its small copies; or as if the browser had long let go of them.
+    const forgotten = asked.url?.startsWith('/forgotten');
+    answer.setHeader(
+      'cache-control',
+      forgotten ? 'no-store' : 'private, max-age=31536000, immutable',
+    );
     setTimeout(() => answer.end(PHOTO), LATE_MS);
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -101,25 +105,34 @@ async function forgetFetched(p: Page) {
 
 const LOOKS = ['Celebration', 'Golden Hour', 'Party', 'Postcards', 'Family Table', 'Remembrance'];
 
+/** Opens a box of forty stand-ins in this look, whose photos come from `from`. */
+async function openBox(app: Page, name: string, from: string) {
+  await app.goto('/?standins=40');
+  await expect(app.locator('.print--photo')).toHaveCount(40, { timeout: 90_000 });
+  await expect(app.getByText('Adding photos…')).toBeHidden();
+  await app.getByRole('button', { name: 'Settings' }).click();
+  await app.getByRole('menuitemradio', { name, exact: true }).click();
+  await app.keyboard.press('Escape');
+  await app.getByRole('button', { name: 'Boxes', exact: true }).click();
+  // As in the app on the PC: a small copy has an address at once, and its picture comes later.
+  await app.evaluate((from) => {
+    const plain = URL.createObjectURL.bind(URL);
+    let n = 0;
+    URL.createObjectURL = (what) =>
+      what instanceof Blob && what.type.startsWith('image/') ? `${from}/${++n}` : plain(what);
+  }, from);
+  await app.getByRole('button', { name: /^For / }).first().click();
+}
+
+async function watch(app: Page) {
+  await app.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(app.locator('.watch')).toBeVisible();
+}
+
 for (const name of LOOKS) {
   test(`no print is bare when the camera pulls back, in Watch: ${name}`, async ({ page: app }) => {
-    await app.goto('/?standins=40');
-    await expect(app.locator('.print--photo')).toHaveCount(40, { timeout: 90_000 });
-    await expect(app.getByText('Adding photos…')).toBeHidden();
-    await app.getByRole('button', { name: 'Settings' }).click();
-    await app.getByRole('menuitemradio', { name, exact: true }).click();
-    await app.keyboard.press('Escape');
-    await app.getByRole('button', { name: 'Boxes', exact: true }).click();
-    // As in the app on the PC: a small copy has an address at once, and its picture comes later.
-    await app.evaluate((from) => {
-      const plain = URL.createObjectURL.bind(URL);
-      let n = 0;
-      URL.createObjectURL = (what) =>
-        what instanceof Blob && what.type.startsWith('image/') ? `${from}/${++n}` : plain(what);
-    }, at);
-    await app.getByRole('button', { name: /^For / }).first().click();
-    await app.getByRole('button', { name: 'Watch', exact: true }).click();
-    await expect(app.locator('.watch')).toBeVisible();
+    await openBox(app, name, at);
+    await watch(app);
     const { from, end } = await app.evaluate(() => {
       const w = window.__recherishWatch;
       const last = w?.holds.at(-1);
@@ -137,6 +150,51 @@ for (const name of LOOKS) {
     expect(await pulledBack(app, from, end)).toEqual({});
   });
 }
+
+test.describe('on a 4K screen', () => {
+  test.use({ viewport: { width: 3840, height: 2160 } });
+  /** By then the camera has come back to a photo it was near before. */
+  const UNTIL_SEC = 16;
+
+  test('a whole photo takes the place of its small copy only once it has come', async ({
+    page: app,
+  }) => {
+    test.setTimeout(180_000);
+    await openBox(app, 'Celebration', `${at}/forgotten`);
+    await expect(app.locator('.print--photo')).toHaveCount(40);
+    const pending = () => app.evaluate(() => window.__recherishMedia?.pending);
+    await expect.poll(pending, { timeout: 60_000 }).toBe(0);
+    await watch(app);
+    await watchPrints(app);
+    const cdp = await app.context().newCDPSession(app);
+    let whole = 0;
+    await expect
+      .poll(
+        async () => {
+          // What nothing on the page shows any more the browser lets go of, sooner or later.
+          await cdp.send('HeapProfiler.collectGarbage');
+          const shown = await app.evaluate(() => {
+            const media = window.__recherishMedia as unknown as { urls: Map<string, string> };
+            const wholes = new Set(
+              [...media.urls].flatMap(([k, u]) => (k.endsWith(':0') ? u : [])),
+            );
+            return [...document.querySelectorAll('.player .print--photo img')].filter((img) =>
+              wholes.has(img.getAttribute('src') ?? ''),
+            ).length;
+          });
+          whole = Math.max(whole, shown);
+          return storyAt(app);
+        },
+        { timeout: 120_000, intervals: [500] },
+      )
+      .toBeGreaterThan(UNTIL_SEC);
+    expect(whole, 'photos shown whole').toBeGreaterThan(0);
+    const bare = await app.evaluate(() =>
+      (window as unknown as { seen: { t: number; bare: number }[] }).seen.filter((s) => s.bare > 0),
+    );
+    expect(bare).toEqual([]);
+  });
+});
 
 test('no print is bare when the camera pulls back, in a keepsake folder', async ({ page: p }) => {
   const built = await build({ configFile: CONFIG, logLevel: 'silent', build: { write: false } });

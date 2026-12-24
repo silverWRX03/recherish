@@ -234,6 +234,86 @@ it('gives a print its picture only once that has come, and a smaller one until t
   expect(media.srcFor('p0', 400)).toBe('p0-480.jpg');
 });
 
+it('shows a whole photo only once it has come, and a small copy until then', async () => {
+  const media = await cacheOf(photos(1));
+  media.srcFor('p0', 1200);
+  await settled();
+  slow = true;
+  // To have it before there is a print, it is too large.
+  expect(await media.fetchFor('p0', 3000)).toBe('p0-1280.jpg');
+  expect(fetched()).toEqual([]);
+  expect(media.srcFor('p0', 3000)).toBe('p0-1280.jpg');
+  await settled();
+  expect(fetched()).toEqual(['p0.jpg']);
+  // Its address is known by now. A print that comes back into the picture would be bare paper with it.
+  expect(media.srcFor('p0', 3000)).toBe('p0-1280.jpg');
+  coming[0]?.comes();
+  await settled();
+  expect(media.srcFor('p0', 3000)).toBe('p0.jpg');
+  // One that can't be shown leaves its print what it has, and isn't asked for again and again.
+  const other = await cacheOf(photos(1));
+  other.srcFor('p0', 3000);
+  await settled();
+  coming.at(-1)?.fails();
+  coming.at(-2)?.comes();
+  await settled();
+  const before = fetched().length;
+  other.srcFor('p0', 3000);
+  await settled();
+  expect(fetched()).toHaveLength(before);
+});
+
+/** Which photos are here whole. */
+const wholes = (media: object) =>
+  [...(media as { urls: Map<string, string> }).urls.keys()]
+    .filter((key) => key.endsWith(':0'))
+    .map((key) => key.split(':')[0]);
+
+it('holds a whole photo while a print shows it, and only the last two a moment longer', async () => {
+  vi.useFakeTimers();
+  try {
+    const media = await cacheOf(photos(20));
+    /** The page is drawn, with these photos large and another one small. */
+    const drawn = async (...large: number[]) => {
+      for (const i of large) media.srcFor(`p${i}`, 3000);
+      media.srcFor('p19', 100);
+      await vi.advanceTimersByTimeAsync(20);
+    };
+    for (let n = 0; n < 9; n++) await drawn(0, 1, 2, 3);
+    expect(wholes(media)).toEqual(['p0', 'p1', 'p2', 'p3']);
+    // However long nothing is drawn, what is in the picture stays.
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (let n = 0; n < 9; n++) await drawn(0, 1, 2, 3);
+    expect(wholes(media)).toEqual(['p0', 'p1', 'p2', 'p3']);
+    // Fast from one to the next: two may wait for the camera to turn back, for two seconds.
+    for (let i = 4; i < 12; i++) for (let n = 0; n < 5; n++) await drawn(i);
+    expect(wholes(media)).toEqual(['p9', 'p10', 'p11']);
+    for (let n = 0; n < 150; n++) await drawn(11);
+    expect(wholes(media)).toEqual(['p11']);
+    for (let n = 0; n < 150; n++) await drawn();
+    expect(wholes(media)).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('holds no more of them when they come after their prints have gone', async () => {
+  const media = await cacheOf(photos(9));
+  for (let i = 0; i < 8; i++) media.srcFor(`p${i}`, 100);
+  await settled();
+  slow = true;
+  for (let i = 0; i < 8; i++) media.srcFor(`p${i}`, 3000);
+  await settled();
+  for (let n = 0; n < 5; n++) {
+    media.srcFor('p8', 100);
+    await settled();
+  }
+  for (const one of coming) one.comes();
+  await settled();
+  expect(fetched()).toContain('p7.jpg');
+  expect(wholes(media).length).toBeLessThanOrEqual(2);
+});
+
 it('fetches the rest of a large box a few at a time, after what a print waits for', async () => {
   slow = true;
   const media = await cacheOf(photos(300));
