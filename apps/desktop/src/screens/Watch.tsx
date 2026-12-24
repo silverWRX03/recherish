@@ -1,4 +1,4 @@
-import type { GrowingUp, MovieWindow } from '@recherish/engine';
+import type { GrowingUp, Heard, MovieWindow } from '@recherish/engine';
 import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
@@ -33,6 +33,8 @@ declare global {
       chapterTimes: number[];
       /** When each home movie plays, which part of it, and the print it is on. */
       movies: MovieWindow[];
+      /** All that is heard, when and how loud. */
+      sounds: Heard[];
       /** Plays on from wherever it is held. */
       play: () => void;
       /** Runs the clock this many times as fast: an evening of rounds in a minute. */
@@ -70,7 +72,7 @@ export function Watch({
   const hurry = useRef<(times: number) => void>(() => undefined);
 
   useEffect(() => media.subscribe(() => setMediaVersion(media.version)), [media]);
-  useEffect(() => media.readyMovies(timeline.movies.map((m) => m.assetId)), [media, timeline]);
+  useEffect(() => media.readyMovies(timeline.movies.map((m) => m.nodeId)), [media, timeline]);
 
   // In a browser, Esc gives the screen back before any key reaches the page: that means back to the
   // table too. Not when it keeps playing: it goes on in the window, and the next press fills the screen.
@@ -122,6 +124,7 @@ export function Watch({
       ),
       chapterTimes: [...timeline.chapterTimes],
       movies: [...timeline.movies],
+      sounds: [...timeline.sounds],
       growing: timeline.growing?.when ?? null,
       seek: (t) => seek.current(t),
       play: () => playOn.current(),
@@ -140,6 +143,8 @@ export function Watch({
       srcFor={media.srcFor}
       movieFor={media.movieFor}
       onMovieFail={media.movieFailed}
+      soundFor={media.soundFor}
+      onSoundFail={media.soundFailed}
       mediaVersion={mediaVersion}
       close={{ label: 'Back to the table', onClose }}
       keepPlaying={keepPlaying}

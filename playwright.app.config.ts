@@ -7,6 +7,8 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: 'apps/desktop/e2e-app',
+  // Every run empties its folder first, and one of the browser tests may be going on beside this one.
+  outputDir: 'test-results-app',
   timeout: 90_000,
   expect: { timeout: 15_000 },
   workers: 1,

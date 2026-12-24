@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { type Browser, test as base, chromium, expect, type Page } from '@playwright/test';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
@@ -25,10 +25,17 @@ export interface HomePC {
   puts(folder: string, files: MadeUpFile[]): string;
   /** Drops files and folders on the window. */
   drops(page: Page, ...paths: string[]): Promise<void>;
-  /** Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. */
-  open(how?: { inSight?: boolean }): Promise<Page>;
+  /** The same at a place on the page. */
+  dropsAt(page: Page, at: { x: number; y: number }, ...paths: string[]): Promise<void>;
+  /**
+   * Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. `says`: a sound
+   * file with what its pretend microphone hears, over and over. Without it, it hears a beep every second.
+   */
+  open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
+  /** The number Windows has for the program. */
+  pid(): number | undefined;
   /** Closes it, as with the window's own X. */
   close(): Promise<void>;
   /** Only presses the X. The app may have something to ask first. */
@@ -80,6 +87,15 @@ export const test = base.extend<{ pc: HomePC }>({
     const home = join(kept, 'home');
     const answer = join(kept, 'picks.txt');
     const picks = (...paths: string[]) => writeFileSync(answer, paths.join('\n'));
+    const dropsAt: HomePC['dropsAt'] = async (page, at, ...paths) => {
+      picks(...paths);
+      await page.evaluate((at) => {
+        type Asking = {
+          __TAURI_INTERNALS__: { invoke(command: string, args: object): Promise<void> };
+        };
+        return (window as unknown as Asking).__TAURI_INTERNALS__.invoke('pretend_to_drop', at);
+      }, at);
+    };
     await use({
       home,
       picks,
@@ -92,13 +108,9 @@ export const test = base.extend<{ pc: HomePC }>({
         }
         return there;
       },
-      async drops(page, ...paths) {
-        picks(...paths);
-        await page.evaluate(() => {
-          type Asking = { __TAURI_INTERNALS__: { invoke(command: string): Promise<void> } };
-          return (window as unknown as Asking).__TAURI_INTERNALS__.invoke('pretend_to_drop');
-        });
-      },
+      drops: (page, ...paths) => dropsAt(page, { x: 0, y: 0 }, ...paths),
+      dropsAt,
+      pid: () => app?.pid,
       close,
       pressesX() {
         const how = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
@@ -112,7 +124,7 @@ export const test = base.extend<{ pc: HomePC }>({
           const second = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
           second.once('error', fail).once('exit', done);
         }),
-      async open({ inSight = false } = {}) {
+      async open({ inSight = false, says } = {}) {
         // Nobody's screen is taken over by a test: only the machines at GitHub show the window.
         if (inSight && !process.env.CI) throw new Error('this would show a window');
         await close();
@@ -122,6 +134,7 @@ export const test = base.extend<{ pc: HomePC }>({
           RECHERISH_TEST_EDGE: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
           RECHERISH_TEST_PICKS: answer,
+          ...(says ? { RECHERISH_TEST_MICROPHONE: says } : {}),
           [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),
         };
         app = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
@@ -137,7 +150,14 @@ export const test = base.extend<{ pc: HomePC }>({
 
     await close();
     // Windows lets go of the files a moment after the programs that used them have ended.
-    rmSync(kept, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    const tidy = () =>
+      rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+    try {
+      tidy();
+    } catch {
+      endEdge(kept);
+      tidy();
+    }
   },
 });
 
@@ -147,6 +167,18 @@ function end(pid: number, ...how: string[]): void {
   } catch {
     // It has ended already.
   }
+}
+
+/** On a full PC Edge takes a minute and more to end once the app has. Only the one with its things in here. */
+function endEdge(folder: string): void {
+  const theirs = `$_.CommandLine -like '*${basename(folder)}*'`;
+  const all = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"`;
+  const end = 'Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue';
+  const how = `${all} | Where-Object { ${theirs} } | ForEach-Object { ${end} }`;
+  execFileSync('powershell', ['-NoProfile', '-Command', how], {
+    windowsHide: true,
+    stdio: 'ignore',
+  });
 }
 
 async function attach(port: number, app: ChildProcess): Promise<Browser> {

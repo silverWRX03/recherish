@@ -4,6 +4,12 @@ import { doneSaving, showMe, stopSaving, useSaving } from '../app/saving.ts';
 /** With only a few, it is over before anyone could read how many. */
 const WORTH_COUNTING = 20;
 
+/** Nobody should find out at the party that a movie doesn't play. */
+const asPhotos = (movies: number) =>
+  movies === 1
+    ? 'One movie went along as a photo.'
+    : `${movies.toLocaleString('en-US')} movies went along as photos.`;
+
 /** A keepsake being saved: one quiet line, whichever box is open. It stays until it has been read. */
 export function SavingLine() {
   const now = useSaving((s) => s.now);
@@ -12,7 +18,7 @@ export function SavingLine() {
     return (
       <div className="saving" role="status">
         <p className="incoming-line">
-          Saved.
+          Saved.{now.asPhotos > 0 ? ` ${asPhotos(now.asPhotos)}` : null}
           <span className="saving-next">
             <button type="button" className="incoming-stop" onClick={() => void showMe()}>
               Show me

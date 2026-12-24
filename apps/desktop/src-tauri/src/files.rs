@@ -1,5 +1,6 @@
 //! Hands photos and movies to the page, from the boxes and their small copies and nowhere else:
-//! `https://box.localhost/<box id>/original/<file>` and `/<box id>/small/<file>`.
+//! `https://box.localhost/<box id>/original/<file>` and `/<box id>/small/<file>`. Our own songs are
+//! `/songs/<set>/<song>.m4a`.
 //!
 //! A movie is asked for in ranges, and gets a few megabytes at a time however much is asked, so
 //! jumping far into a very large one is as quick as starting it.
@@ -14,6 +15,7 @@ use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
 use crate::adding::Hands;
 use crate::filming::Filming;
+use crate::songs::Songs;
 
 pub const SCHEME: &str = "box";
 const MOST_AT_ONCE: u64 = 4 << 20;
@@ -22,6 +24,7 @@ pub fn answer(
     library: &Library,
     hands: &Hands,
     filming: &Filming,
+    songs: &Songs,
     request: &Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
     if request.method() != Method::GET {
@@ -33,6 +36,9 @@ pub fn answer(
         hands.shown(number)
     } else if let Some(name) = asked.strip_prefix("/filming/") {
         filming.lies(name)
+    } else if let Some(song) = asked.strip_prefix("/songs/") {
+        let song = song.strip_suffix(".m4a").and_then(|s| s.split_once('/'));
+        song.and_then(|(set, song)| songs.find(set, song))
     } else {
         find(library, asked)
     };
@@ -49,9 +55,11 @@ pub fn answer(
 
 /// Whether what was asked for is always the same under its name, so that the window may keep it. A file in a box is
 /// called after what is in it, and so are the photos made ready for a video. But files being added are counted
-/// from one again each day, and every video has a "film-0.mp4": kept, it would be another family's movie.
+/// from one again each day, and every video has a "film-0.mp4": kept, it would be another family's movie. A song of
+/// ours may be another one in the next Recherish.
 fn stays(asked: &str) -> bool {
-    !asked.starts_with("/arriving/") && !asked.starts_with("/filming/film-")
+    let changes = ["/arriving/", "/filming/film-", "/songs/"];
+    !changes.iter().any(|begins| asked.starts_with(begins))
 }
 
 /// The library makes sure of every part: the id, the name, and that no link leads out of the box.
@@ -143,6 +151,12 @@ fn kind_of(path: &Path) -> &'static str {
         // Older phones' movies are the same kind inside.
         "mp4" | "m4v" | "3gp" | "3g2" | "3gp2" | "3gpp" => "video/mp4",
         "mov" => "video/quicktime",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "m4a" | "m4b" => "audio/mp4",
+        "ogg" | "oga" | "opus" => "audio/ogg",
+        "flac" => "audio/flac",
+        "aac" => "audio/aac",
         // On its way into the box still. Only a movie's kind has to be said: Edge looks inside a photo.
         "part" => "video/mp4",
         _ => "application/octet-stream",
@@ -174,6 +188,7 @@ mod tests {
             ("/filming/3b9e-1600.webp", true),
             ("/filming/film-0.mp4", false),
             ("/arriving/3", false),
+            ("/songs/golden-hour/porch-light.m4a", false),
         ] {
             let answer = read(&path, None, stays(asked))?;
             let said = &answer.headers()[header::CACHE_CONTROL];

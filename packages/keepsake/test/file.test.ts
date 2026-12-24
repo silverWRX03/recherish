@@ -1,12 +1,14 @@
 import { buildStory } from '@recherish/autobuilder';
-import { placements, rng, seekTo, type Timeline } from '@recherish/engine';
+import { type Heard, placements, rng, seekTo, type Timeline } from '@recherish/engine';
 import { type Asset, createProject, type Node, type Project } from '@recherish/schema';
 import { type Keepsake, layoutKeepsake, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
+import { CHOSEN, madeUpSheet } from '../../engine/test/songSheets.ts';
 import { spell } from '../../themes/test/spelledBox.ts';
 import { cutMovies, fillPlayer, openFile, toFile } from '../src/file.ts';
-import { toFolder } from '../src/folder.ts';
+import { type Beside, toFolder } from '../src/folder.ts';
 import { play, prepare } from '../src/keepsake.ts';
+import { fingerprintOf, PICTURES_A_SECOND, toVideo } from '../src/video.ts';
 
 function box(): Project {
   const r = rng(3, 'file');
@@ -60,6 +62,18 @@ function withMovie(): Project {
   };
   return buildStory({ ...p, assets: [...p.assets, movie] });
 }
+
+const PLAYER =
+  '<title>x</title><script type="application/json" id="keepsake"></script><div id="root"></div>';
+
+/** What the page of a folder has in it. */
+function openPage(page: string) {
+  const start = page.indexOf('id="keepsake">') + 'id="keepsake">'.length;
+  const opened = openFile(JSON.parse(page.slice(start, page.indexOf('</script>'))));
+  if (!opened.ok) throw new Error(opened.problem);
+  return opened;
+}
+const placeOf = (b: Beside) => `media/${'file' in b ? b.file : b.to}`;
 
 describe('the keepsake as a file', () => {
   const theme = themeFor('celebration');
@@ -310,32 +324,60 @@ describe('a keepsake with a home movie', () => {
     }
   });
 
-  it('keeps one file for a movie that is in the story twice', () => {
+  /** The movie in the story twice, a scene each time. */
+  const scenes = (...parts: [from: number, to: number][]): Keepsake => {
     const nodes = keepsake.project.nodes.flatMap((n): Project['nodes'] =>
       n.kind === 'video'
-        ? [
-            { ...n, videoPart: { startSec: 4.0004, endSec: 9 } },
-            { ...n, id: 'again', videoPart: { startSec: 20, endSec: 26.5 } },
-          ]
+        ? parts.map(([startSec, endSec], i) => ({
+            ...n,
+            id: `scene-${i}`,
+            videoPart: { startSec, endSec },
+          }))
         : [n],
     );
-    const twice = { ...keepsake, project: { ...keepsake.project, nodes } };
-    const { keepsake: cut, parts } = cutMovies(twice);
-    expect(parts.get('v0')).toEqual({ startSec: 4, endSec: 26.5 });
-    const shown = cut.project.nodes.flatMap((n) => (n.kind === 'video' ? [n.videoPart] : []));
-    expect(shown[0]?.startSec).toBeCloseTo(0.0004);
-    expect(shown[1]).toEqual({ startSec: 16, endSec: 22.5 });
-    expect(cut.project.assets.find((a) => a.id === 'v0')?.durationSec).toBe(22.5);
+    return { ...keepsake, project: { ...keepsake.project, nodes } };
+  };
+  const shownOf = (k: Keepsake) =>
+    k.project.nodes.flatMap((n) => (n.kind === 'video' ? [[n.id, n.assetId, n.videoPart]] : []));
+
+  it('keeps one file for two scenes that overlap', () => {
+    const { keepsake: cut, parts } = cutMovies(scenes([4.5, 9], [7, 26.5]));
+    expect([...parts]).toEqual([['v0', { startSec: 4.5, endSec: 26.5 }]]);
+    expect(shownOf(cut)).toEqual([
+      ['scene-0', 'v0', { startSec: 0, endSec: 4.5 }],
+      ['scene-1', 'v0', { startSec: 2.5, endSec: 22 }],
+    ]);
+    expect(cut.project.assets.find((a) => a.id === 'v0')?.durationSec).toBe(22);
+  });
+
+  it('keeps a file for each of two scenes, and nothing of what lies between them', () => {
+    // The later one comes first in the story.
+    const { keepsake: cut, parts } = cutMovies(scenes([20, 26.5], [4.0004, 9]));
+    expect([...parts]).toEqual([
+      ['v0', { startSec: 4, endSec: 9 }],
+      ['v0-2', { startSec: 20, endSec: 26.5 }],
+    ]);
+    const [late, early] = shownOf(cut);
+    expect(late).toEqual(['scene-0', 'v0-2', { startSec: 0, endSec: 6.5 }]);
+    expect(early?.[1]).toBe('v0');
+    expect(cut.project.assets.filter((a) => a.type === 'video').map((a) => a.durationSec)).toEqual([
+      5, 6.5,
+    ]);
+    const { beside } = toFolder(scenes([20, 26.5], [4.0004, 9]), PLAYER, 'For Emma');
+    expect(beside.filter((b) => b.kind !== 'photo')).toEqual([
+      { kind: 'movie', name: 'v0.mp4', from: 4000, to: 9000, file: 'v0.mp4' },
+      { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg', scene: 4000 },
+      { kind: 'movie', name: 'v0.mp4', from: 20000, to: 26500, file: 'v0-2.mp4' },
+      { kind: 'still', name: 'v0.mp4', to: 'v0-2-still.jpg', scene: 20000 },
+    ]);
   });
 
   it('says what lies beside the page, and calls it what the page does', () => {
-    const player =
-      '<title>x</title><script type="application/json" id="keepsake"></script><div id="root"></div>';
     const assets = keepsake.project.assets.map((a) =>
       a.id === 'a0003' ? { ...a, path: 'media/originals/a0003.tiff' } : a,
     );
     const scanned = { ...keepsake, project: { ...keepsake.project, assets } };
-    const { page, beside } = toFolder(scanned, player, 'For Emma');
+    const { page, beside } = toFolder(scanned, PLAYER, 'For Emma');
     expect(beside.filter((b) => b.kind !== 'photo')).toEqual([
       { kind: 'movie', name: 'v0.mp4', from: 1000, to: 9000, file: 'v0.mp4' },
       { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg' },
@@ -343,14 +385,12 @@ describe('a keepsake with a home movie', () => {
     expect(beside).toContainEqual({ kind: 'photo', name: 'a0003.tiff', to: 'a0003.jpg' });
     expect(beside).toHaveLength(new Set(beside.map((b) => JSON.stringify(b))).size);
     expect(beside.filter((b) => b.kind === 'photo' && !/^[\w-]+\.jpg$/.test(b.to))).toEqual([]);
-    const start = page.indexOf('id="keepsake">') + 'id="keepsake">'.length;
-    const opened = openFile(JSON.parse(page.slice(start, page.indexOf('</script>'))));
-    if (!opened.ok) throw new Error(opened.problem);
+    const opened = openPage(page);
     const { project } = opened.played.keepsake;
     const asked = project.assets.flatMap((a) =>
       a.type === 'video' ? [a.path, opened.media.picture(a.id)] : [a.path],
     );
-    const there = beside.map((b) => `media/${b.kind === 'movie' ? b.file : b.to}`);
+    const there = beside.map(placeOf);
     expect(asked.sort()).toEqual(there.sort());
   });
 
@@ -360,5 +400,237 @@ describe('a keepsake with a home movie', () => {
       (a) => `media/${a.id}.jpg`,
     );
     expect(openFile(JSON.parse(JSON.stringify(older))).ok).toBe(true);
+  });
+});
+
+describe('what is heard in a keepsake', () => {
+  const HEARD = 41.25;
+  const KEPT = 37.625;
+  const TOO_FAINT = -29.5;
+
+  /** Emma's box: a message for everybody, one that is kept, one of unknown length, and three home movies. */
+  function spoken(): Project {
+    const p = box();
+    const [, , a, b, c, d] = p.nodes.filter((n) => n.kind === 'photo' && n.chapterId);
+    const voice = (id: string, more: Partial<Asset>): Asset => ({
+      id,
+      type: 'audio',
+      path: `media/originals/${id}.wav`,
+      originalName: `${id} from Aunt Vera.wav`,
+      dateSource: 'unknown',
+      contentHash: 'ef'.repeat(32),
+      ...more,
+    });
+    const movie = (id: string, year: number, more: Partial<Asset> = {}): Asset => ({
+      id,
+      type: 'video',
+      path: `media/originals/${id}.mp4`,
+      width: 1280,
+      height: 720,
+      durationSec: 30,
+      capturedAt: `${year}-07-04T12:00:00.000Z`,
+      dateSource: 'exif',
+      ...more,
+    });
+    const back = new Map([
+      [a?.id, { voiceAssetId: 'heard', inStory: true }],
+      [
+        b?.id,
+        { voiceAssetId: 'kept', note: 'For you alone.', author: 'Aunt Vera', inStory: false },
+      ],
+      [c?.id, { voiceAssetId: 'endless', note: 'Said by Grandpa.', inStory: true }],
+      [d?.id, { voiceAssetId: 'both', note: 'And written down too.', inStory: true }],
+    ]);
+    const told = buildStory({
+      ...p,
+      assets: [
+        ...p.assets,
+        voice('heard', { durationSec: HEARD, loud: { lufs: TOO_FAINT, peak: -8.5 } }),
+        voice('kept', { durationSec: KEPT, loud: { lufs: -23.75 } }),
+        voice('endless', {}),
+        voice('both', { durationSec: 6, loud: { lufs: -14 } }),
+        movie('loud', 2011, { loud: { lufs: -8 } }),
+        movie('faint', 2014, { loud: { lufs: -44 } }),
+        movie('off', 2017, { loud: { lufs: -44 } }),
+      ],
+      nodes: p.nodes.map((n) => (back.has(n.id) ? { ...n, back: back.get(n.id) } : n)),
+    });
+    const nodes = told.nodes.map((n) =>
+      n.kind === 'video' && n.assetId === 'off' ? { ...n, silent: true } : n,
+    );
+    return { ...told, nodes };
+  }
+
+  it.each(['celebration', 'family-table', 'remembrance'])(
+    'sounds in the folder and in the video as it does in Watch: %s',
+    (look) => {
+      const { keepsake, timeline } = prepare(spoken(), themeFor(look));
+      const { page, beside } = toFolder(keepsake, PLAYER, 'For Emma');
+      const { played, media } = openPage(page);
+      expect(timeline.messages.map((m) => m.assetId).sort()).toEqual(['both', 'heard']);
+      expect(played.timeline.messages).toEqual(timeline.messages);
+      expect(played.timeline.sounds).toHaveLength(4);
+      // A movie begins at 0 in its folder, and all else is the same.
+      const same = (list: readonly Heard[]) =>
+        list.map((h) => (h.kind === 'movie' ? { ...h, from: 0 } : h));
+      expect(same(played.timeline.sounds)).toEqual(same(timeline.sounds));
+      expect(media.sound('heard')).toBe('media/heard.m4a');
+      expect(media.sound('kept')).toBeNull();
+      expect(media.sound('a0001')).toBeNull();
+
+      const video = toVideo(keepsake);
+      expect(video.beside).toEqual(beside);
+      expect(video.stands).toBe(0);
+      expect(video.sounds).toEqual(
+        played.timeline.sounds.map((h) => ({
+          file: `${h.source}.${h.kind === 'movie' ? 'mp4' : 'm4a'}`,
+          from: h.from,
+          start: h.start,
+          lasts: h.end - h.start,
+          loud: h.loud,
+        })),
+      );
+      const there = new Set(beside.map(placeOf));
+      expect(video.sounds.filter((s) => !there.has(`media/${s.file}`))).toEqual([]);
+    },
+  );
+
+  /** Two of our songs, and one the family dropped on the table, as `songsFor` hands them in. */
+  function told(look: string) {
+    const p = spoken();
+    const own: Asset = {
+      id: 'their-song',
+      type: 'audio',
+      path: 'media/originals/their-song.mp3',
+      originalName: 'Our Wedding Dance.mp3',
+      durationSec: 200,
+      dateSource: 'unknown',
+      loud: { lufs: -26 },
+    };
+    const songs = [
+      { ...madeUpSheet(4, { ...CHOSEN, suits: ['light'] }), id: 'warm/morning' },
+      { ...madeUpSheet(5, { ...CHOSEN, suits: ['quiet'] }), id: 'warm/evening' },
+      { ...madeUpSheet(6, { ...CHOSEN, own: true }), id: own.id, madeBy: 'Somebody' },
+    ];
+    const box = { ...p, assets: [...p.assets, own] };
+    return prepare(box, themeFor(look), undefined, songs);
+  }
+
+  it.each(['celebration', 'family-table', 'remembrance'])(
+    'takes the songs along that are heard, under names that say nothing: %s',
+    (look) => {
+      const { keepsake, timeline } = told(look);
+      const sung = timeline.sounds.filter((s) => s.kind === 'song');
+      expect(sung.at(-1)?.source).toBe('their-song');
+      const { page, beside } = toFolder(keepsake, PLAYER, 'For Emma');
+      const { played, media } = openPage(page);
+      expect(played.timeline.sounds.filter((s) => s.kind === 'song')).toEqual(sung);
+
+      const files = beside.flatMap((b) => ('file' in b && b.file.startsWith('song-') ? [b] : []));
+      expect(files).toHaveLength(new Set(sung.map((s) => s.source)).size);
+      expect(files.at(-1)).toEqual({
+        kind: 'sound',
+        name: 'their-song.mp3',
+        file: `song-${files.length}.m4a`,
+        louder: 6,
+      });
+      for (const b of files.slice(0, -1)) {
+        expect(b).toEqual({ kind: 'song', set: 'warm', song: expect.any(String), file: b.file });
+      }
+      const there = new Set(beside.map(placeOf));
+      for (const s of sung) expect(there).toContain(media.sound(s.source));
+      expect(page).not.toContain('Wedding Dance');
+      expect(page).not.toContain('Somebody');
+
+      // In the video the last picture stands until the last note has rung out.
+      const { pictures, stands, sounds } = toVideo(keepsake);
+      const end = Math.max(...sounds.map((s) => s.start + s.lasts));
+      expect(stands === 0 || stands >= 10).toBe(true);
+      expect((pictures + stands) / PICTURES_A_SECOND).toBeGreaterThanOrEqual(end);
+      expect(stands / PICTURES_A_SECOND).toBeLessThan(5);
+      expect(sounds.filter((s) => !there.has(`media/${s.file}`))).toEqual([]);
+    },
+  );
+
+  it('opens a folder made before there was any sound', () => {
+    const { keepsake } = prepare(box(), themeFor('celebration'));
+    const { page } = toFolder(keepsake, PLAYER, 'For Emma');
+    expect(page).not.toMatch(/"songs"|"loud"|"silent"/);
+    expect(openPage(page).played.timeline.sounds).toEqual([]);
+  });
+
+  it('has louder copies of what is too faint, and none of the sound of a movie that is off', () => {
+    const { beside } = toFolder(prepare(spoken(), themeFor('family-table')).keepsake, PLAYER, '');
+    expect(beside.filter((b) => b.kind === 'sound' || b.kind === 'movie')).toEqual(
+      expect.arrayContaining([
+        { kind: 'sound', name: 'heard.wav', file: 'heard.m4a', louder: 9.5 },
+        { kind: 'sound', name: 'both.wav', file: 'both.m4a' },
+        expect.objectContaining({ kind: 'movie', file: 'faint.mp4', louder: 12 }),
+        expect.objectContaining({ kind: 'movie', file: 'off.mp4', silent: true }),
+      ]),
+    );
+    expect(beside.filter((b) => b.kind === 'sound')).toHaveLength(2);
+    const plain = beside.find((b) => b.kind === 'movie' && b.file === 'loud.mp4');
+    expect(plain).not.toHaveProperty('louder');
+    expect(plain).not.toHaveProperty('silent');
+  });
+
+  it.each(['celebration', 'family-table', 'remembrance'])(
+    'leaves nothing of a message that is kept: no name, no path, no length: %s',
+    async (look) => {
+      const p = spoken();
+      const { keepsake } = prepare(p, themeFor(look));
+      const folder = toFolder(keepsake, PLAYER, 'For Emma');
+      const video = toVideo(keepsake);
+      for (const text of [JSON.stringify(folder), JSON.stringify(video)]) {
+        expect(text).toContain('heard');
+        for (const secret of ['kept', String(KEPT), '-23.75', 'For you alone', 'Aunt Vera'])
+          expect(text).not.toContain(secret);
+        // Nor of one that can't be played, or whatever else is known about them.
+        for (const known of ['endless', 'ef'.repeat(32), '-8.5']) expect(text).not.toContain(known);
+        expect(text).toContain('Said by Grandpa.');
+      }
+      // And whether there is one at all makes no difference.
+      const without: Project = {
+        ...p,
+        assets: p.assets.filter((a) => a.id !== 'kept'),
+        nodes: p.nodes.map((n) => {
+          if (n.back?.voiceAssetId !== 'kept') return n;
+          const { voiceAssetId: _, ...back } = n.back;
+          return { ...n, back };
+        }),
+      };
+      const other = prepare(without, themeFor(look)).keepsake;
+      expect(toFolder(other, PLAYER, 'For Emma')).toEqual(folder);
+      expect(await fingerprintOf(toVideo(other))).toBe(await fingerprintOf(video));
+    },
+  );
+
+  it('is another video once anything that is heard is changed', async () => {
+    const of = (change: (p: Project) => void) => {
+      const p = structuredClone(spoken());
+      change(p);
+      return fingerprintOf(toVideo(prepare(p, themeFor('family-table')).keepsake));
+    };
+    const back = (p: Project, voice: string) =>
+      p.nodes.find((n) => n.back?.voiceAssetId === voice)?.back;
+    const all = await Promise.all([
+      of(() => undefined),
+      of((p) => {
+        const said = back(p, 'heard');
+        if (said) said.inStory = false;
+      }),
+      of((p) => {
+        const said = back(p, 'heard');
+        if (said) said.voiceAssetId = 'both';
+      }),
+      of((p) => {
+        for (const n of p.nodes) if (n.kind === 'video') n.silent = true;
+      }),
+      of((p) => {
+        for (const a of p.assets) if (a.id === 'loud') a.loud = { lufs: -9 };
+      }),
+    ]);
+    expect(new Set(all).size).toBe(all.length);
   });
 });

@@ -5,7 +5,7 @@
 import { type Project, parseProject } from '@recherish/schema';
 import { isTauri } from '@tauri-apps/api/core';
 import { inBrowser } from './inBrowser.ts';
-import { KeepError, type Keeper, type Shelf } from './keeper.ts';
+import { type FoundMessage, KeepError, type Keeper, type Shelf } from './keeper.ts';
 import { onPC } from './onPC.ts';
 
 export { type BoxSummary, type Shelf, troubleOf } from './keeper.ts';
@@ -69,15 +69,32 @@ function written(project: Project): string {
 export const throwAway = (id: string, forGood: boolean): Promise<void> =>
   inTurn(() => keeper.throwAway(id, forGood));
 
+/**
+ * The box is closed, all of it is saved, and nothing can be undone any more: messages that were replaced or
+ * removed go. Whoever opens it again waits for this.
+ */
+export const boxClosed = (id: string): Promise<void> => inTurn(() => keeper.closed(id));
+
+export async function messagesFound(id: string): Promise<FoundMessage[]> {
+  await saved();
+  return keeper.messagesFound(id);
+}
+
 export const {
   putOriginal,
   original,
   wholePhoto,
   movie,
   moviesSoon,
+  strip,
+  leaveStrip,
+  sceneStill,
+  sound,
   makeCopiesAgain,
   putSmallCopy,
   smallCopy,
+  speak,
+  bringSound,
 } = keeper;
 
 /** Asks the browser to keep boxes even when space runs low. A folder on the PC needs no asking. */

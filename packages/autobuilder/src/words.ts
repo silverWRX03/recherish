@@ -187,12 +187,14 @@ const MONTH = `(?:${MONTHS.join('|')})`;
 const OURS: { looks: RegExp; again?: Again }[] = [
   {
     looks: /^Ages? \d+(?: to \d+)?$/,
-    again: ({ ages, oldest }) => ages && agesOf(ages, oldest),
+    // Without a birthday on the lid there is nothing to count from: then the years say when it was.
+    again: ({ ages, oldest, days, birthday }) =>
+      birthday ? ages && agesOf(ages, oldest) : yearsTitle(days),
   },
   { looks: /^\d{4}(?: to \d{4})?$/, again: ({ days }) => yearsTitle(days) },
   {
     looks: /^(?:Newborn|(?:Up to )?\d+(?: to \d+)? months? old)$/,
-    again: ({ days, birthday }) => birthday && monthsOld(birthday, days),
+    again: ({ days, birthday }) => (birthday ? monthsOld(birthday, days) : monthsOf(days)),
   },
   {
     looks: new RegExp(`^${MONTH}(?: (?:and|to) ${MONTH})?$`),
@@ -213,6 +215,11 @@ type Again = (now: {
   oldest: number;
   birthday: string | undefined;
 }) => string | undefined;
+
+/** Whether a line says how old someone was, which only a birthday can tell. */
+export const saysHowOld = (subtitle: string): boolean =>
+  /^(?:Ages? \d|Newborn$|(?:Up to )?\d+(?: to \d+)? months? old$)/.test(subtitle) &&
+  isOurs(subtitle);
 
 export const isOurs = (subtitle: string): boolean => OURS.some((o) => o.looks.test(subtitle));
 

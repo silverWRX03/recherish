@@ -16,6 +16,7 @@ import {
   placementBounds,
   placements,
   rng,
+  type SongSheet,
   STAGE,
   storyOnly,
   unionBounds,
@@ -69,6 +70,8 @@ export interface Keepsake {
   growing?: GrowingPlan;
   /** Drawn as one line by what they love (Decided #23). */
   line?: LinePlan;
+  /** The songs it is told to, in order. Without any there is no music. */
+  songs?: readonly SongSheet[];
 }
 
 export interface KeepsakeOptions {

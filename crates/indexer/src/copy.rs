@@ -5,7 +5,9 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::time::Duration;
 
+use boxes::{patiently, patiently_for};
 use sha2::{Digest, Sha256};
 
 use crate::room::Disk;
@@ -22,6 +24,12 @@ pub(crate) enum NotCopied {
     /// The copy couldn't be written: the disk is full or gone, and nothing more will go in.
     Writing(io::Error),
     Stopped,
+}
+
+/// How long to wait for a virus checker, or a program that keeps the folder online, to let go of a new file.
+pub(crate) struct Wait<'a> {
+    pub long: Duration,
+    pub stopped: &'a dyn Fn() -> bool,
 }
 
 /// A file on its way in, under a name of its own. It is thrown away unless it is kept, so a stop
@@ -45,9 +53,9 @@ impl Part {
         &self.path
     }
 
-    /// Swaps it in under its real name.
-    pub fn keep(mut self, name: &Path) -> io::Result<()> {
-        fs::rename(&self.path, name)?;
+    /// Swaps it in under its real name. Another program may hold it, as it is new: that is waited for.
+    pub fn keep(mut self, name: &Path, wait: &Wait) -> io::Result<()> {
+        patiently_for(wait.long, wait.stopped, || fs::rename(&self.path, name))?;
         self.kept = true;
         Ok(())
     }
@@ -56,7 +64,7 @@ impl Part {
 impl Drop for Part {
     fn drop(&mut self) {
         if !self.kept {
-            let _ = fs::remove_file(&self.path);
+            let _ = patiently(|| fs::remove_file(&self.path));
         }
     }
 }
@@ -135,12 +143,24 @@ fn read_through(
 }
 
 /// Writes a file that can always be made again, whole or not at all.
-pub(crate) fn write_whole(bytes: &[u8], name: &Path, disk: &dyn Disk) -> io::Result<()> {
+pub(crate) fn write_whole(
+    bytes: &[u8],
+    name: &Path,
+    disk: &dyn Disk,
+    wait: &Wait,
+) -> io::Result<()> {
     let part = Part::in_folder(name.parent().unwrap_or(Path::new("")));
     let mut file = disk.create(part.path())?;
     file.write_all(bytes)?;
     file.finish(false)?;
-    part.keep(name)
+    part.keep(name, wait)
+}
+
+/// Whether new files can be put in a folder at all: one is, and taken away again.
+pub(crate) fn takes_files(folder: &Path, disk: &dyn Disk, wait: &Wait) -> bool {
+    // It isn't kept under this name, so it goes again.
+    let name = Part::in_folder(folder);
+    write_whole(b"-", name.path(), disk, wait).is_ok()
 }
 
 /// A file's id in the box, from its fingerprint.
@@ -192,7 +212,11 @@ mod tests {
                 assert_eq!(fingerprint(&pieces, &|| false).unwrap(), hash);
             }
             let kept = folder.path().join("kept");
-            part.keep(&kept).unwrap();
+            let wait = Wait {
+                long: Duration::ZERO,
+                stopped: &|| false,
+            };
+            part.keep(&kept, &wait).unwrap();
             assert!(fs::read(&kept).unwrap() == bytes, "{length} bytes");
         }
     }

@@ -52,7 +52,8 @@
     "license": "GPL-3.0-or-later",
     "resources": {
       "../../../LICENSE": "LICENSE.txt",
-      "../../../ffmpeg/built/*": "ffmpeg/"
+      "../../../ffmpeg/built/*": "ffmpeg/",
+      "../../../songs/": "songs/"
     },
     "icon": ["icons/icon.ico"],
     "shortDescription": "Photo and voice keepsakes for your family",

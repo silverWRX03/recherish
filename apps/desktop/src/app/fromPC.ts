@@ -14,6 +14,11 @@ import { type Still, stillOf, thumbName } from './smallCopies.ts';
 export interface Drag {
   over: boolean;
   held?: number;
+  /** Where on the page it was let go. */
+  x?: number;
+  y?: number;
+  /** How many sound files it is. None when there is anything else among it. */
+  sounds?: number;
 }
 
 declare global {
@@ -56,7 +61,9 @@ export type Told =
   | { kind: 'done'; id?: string; done: number; total: number }
   | { kind: 'show'; number: number; movie: boolean; seconds?: number }
   /** About so many seconds more, for a TV video. */
-  | { kind: 'left'; seconds: number };
+  | { kind: 'left'; seconds: number }
+  /** So many movies couldn't be played, and are in the keepsake as photos. */
+  | { kind: 'asPhotos'; movies: number };
 
 /** Adds what is held to a box, asking first where the person has a say (S4, V6). */
 export async function addFromPC(

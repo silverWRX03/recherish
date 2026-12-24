@@ -45,8 +45,11 @@ function closes() {
   return (window as unknown as { __recherishClosing: () => Promise<void> }).__recherishClosing();
 }
 
+/** The app, loaded afresh for each test: it remembers what isn't saved yet, and who is talking. */
+let app: typeof import('./store.ts');
+
 async function boxOpen() {
-  const { useApp } = await import('./store.ts');
+  const { useApp } = app;
   const project = createProject({
     projectId: '7d8f6a3e-52c1-4b8e-9f0d-3c1a2b4d5e6f',
     seed: 7,
@@ -70,7 +73,9 @@ async function boxOpen() {
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-beforeEach(() => {
+// Loading the app takes seconds on a busy PC. Inside a test that would count as its time, and one that runs out
+// of it goes on and writes into the next one's lists.
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -85,7 +90,8 @@ beforeEach(() => {
   onDisk = null;
   inSight = true;
   comesBack = true;
-});
+  app = await import('./store.ts');
+}, 120_000);
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -124,7 +130,6 @@ it('tries again while it closes, and nobody is asked', async () => {
 
 it('comes back and asks when it can’t be saved, and goes on trying when they stay', async () => {
   const { useApp, rename } = await boxOpen();
-  const { stayHere } = await import('./store.ts');
   trouble.times = 1000;
   rename('For Em');
   void closes();
@@ -132,7 +137,7 @@ it('comes back and asks when it can’t be saved, and goes on trying when they s
   expect(inSight).toBe(true);
   expect(useApp.getState().notSaved?.words).toBe('Your last change isn’t saved.');
   expect(asked).not.toContain('all_saved');
-  stayHere();
+  app.stayHere();
   trouble.times = 0;
   await pass(30_000);
   expect(onDisk).toBe('For Em');
@@ -154,27 +159,25 @@ it('closes by itself when it could be saved while they were asked', async () => 
   expect(asked.at(-1)).toBe('all_saved');
 });
 
-it('closes without it when they say so, or press the X again', async () => {
-  for (const how of ['Close', 'X']) {
+it.each(['Close', 'X'])(
+  'closes without it when they say so, or press the X again: %s',
+  async (how) => {
     const { useApp, rename } = await boxOpen();
-    const { closeUnsaved } = await import('./store.ts');
     trouble = { times: 1000, kind: 'no room' };
-    rename(`For ${how}`);
+    rename('For Em');
     void closes();
     await pass(3_500);
     expect(useApp.getState().notSaved?.words).toBe(
       'This PC is full. Your last change isn’t saved.',
     );
     await pass(1_500);
-    if (how === 'Close') closeUnsaved();
+    if (how === 'Close') app.closeUnsaved();
     else void closes();
     await pass(3_500);
     expect(asked.at(-1)).toBe('all_saved');
     expect(asked.filter((a) => a === 'stay_open')).toHaveLength(1);
-    vi.resetModules();
-    gone = false;
-  }
-});
+  },
+);
 
 it('closes as before when the window can’t come back', async () => {
   const { rename } = await boxOpen();
@@ -209,4 +212,38 @@ it('writes nothing back into a box that was thrown away', async () => {
   await useApp.getState().throwAwayBox(false);
   await pass(60_000);
   expect(asked).toEqual(['save failed', 'throw_away']);
+});
+
+it('someone still talking is heard out before the box closes, the window closes, or Undo', async () => {
+  const { useApp, rename } = await boxOpen();
+  const { whileTalking } = app;
+  /** As "Done" does: what they said is in the box a moment later. */
+  const talk = () =>
+    whileTalking(async () => {
+      await new Promise((r) => setTimeout(r, 120));
+      rename('What they said');
+      whileTalking(null);
+    });
+
+  rename('Before');
+  talk();
+  useApp.getState().undo();
+  await pass(200);
+  expect(useApp.getState().project?.meta.title).toBe('What they said');
+  // Nobody is talking now, and Undo is itself again.
+  useApp.getState().undo();
+  expect(useApp.getState().project?.meta.title).toBe('Before');
+
+  talk();
+  void closes();
+  await pass(1000);
+  expect(onDisk).toBe('What they said');
+
+  useApp.getState().undo();
+  talk();
+  const closed = useApp.getState().closeBox();
+  await pass(1000);
+  await closed;
+  expect(onDisk).toBe('What they said');
+  expect(useApp.getState().screen).toBe('boxes');
 });
