@@ -315,9 +315,9 @@ test('in Party the last note is over before the balloon, and the songs begin ane
   const ending = ears.flatMap((e) => e.sounds.filter((s) => s.id === last.id && s.round === 0));
   const heard = Math.max(...ending.filter((s) => !s.paused).map((s) => s.time));
   expect(heard).toBeGreaterThan(last.from + last.end - last.start - 0.6);
-  // Behind the balloon it is quiet.
+  // Behind the balloon it is quiet, until the first song begins with the picture nearest to its first note.
   const behind = ears.filter(
-    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.1,
+    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.3,
   );
   expect(behind.length).toBeGreaterThan(5);
   expect(behind.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
@@ -386,7 +386,8 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
         .poll(() => clock(page), { timeout: 300_000, intervals: [100] })
         .toBeGreaterThan(begins + at);
       const now = await page.evaluate(() => ({
-        t: Number(document.querySelector<HTMLElement>('.player')?.dataset.t),
+        // Not the picture on the page: where they come slowly, that is a tenth of a second old and more.
+        t: window.__recherishWatch?.now() ?? Number.NaN,
         songs: [...document.querySelectorAll('audio')]
           .filter((el) => el.dataset.sound?.startsWith('song'))
           .map((el) => ({
@@ -408,7 +409,8 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
     return most;
   };
   // On a very busy PC a song may come in up to a quarter of a second late, and is left there while it is loud.
-  // That is chance, and the next round has its own. One that slips from round to round is late in all of them.
+  // That is chance, and the next round has its own. One that slips from round to round is late in all of them. So
+  // would every song be where pictures are far apart, if it began with the first one after its time.
   const goOnTo = async (round: number) => {
     let now = round;
     while ((await begin(now)) > 0.1) expect(++now, 'late in three rounds').toBeLessThan(round + 3);

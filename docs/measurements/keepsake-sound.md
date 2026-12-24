@@ -206,6 +206,12 @@ played while the PC was busy to the full, and its page was held up on purpose: t
   and needed 0.7 to 1.4 s to wake, on the full PC. It is put right as soon as that is seen.
 - **A late picture can swallow a song's first note.** When it comes more than 0.25 s after it, the story goes back to
   that note, so that the song begins at its beginning.
+- **Where pictures are far apart, every song was late** (found on 2026-12-24). A song can only begin with a picture, and
+  it began with the first one after its time. At GitHub, where no graphics card draws them, it was 0.03 to 0.17 s behind
+  in each of 23 rounds; on a page slowed 6 and 14 times on this PC, up to 0.20 s behind. Now it begins with the picture
+  nearest to its first note, and on the same slowed page 18 songs were at most 0.06 s out, some early and some late.
+- **The first sound after a silence** set off 0.12 to 0.16 s after it was asked for, in two of six runs on this PC, and
+  every later one within 0.03 s. That is as it was: a song that begins the evening may still be that much late.
 
 **On a full PC.** The processor stood at 100% all the while, with two of these pages and other tests at once. The
 folder was played three times in each browser with nothing held up on purpose. How far each sound was from its place

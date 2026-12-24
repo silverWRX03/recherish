@@ -227,7 +227,8 @@ export function faultsHeard(
         if (Math.abs(off) > (slow ? 0.8 : most))
           say(`${h.id} is ${off.toFixed(2)} s from its place`);
       } else if (s && !s.paused && !s.ended && s.volume > 0.005) {
-        if (at < h.start - 0.2 || at > h.end + 0.5) say(`${h.id} is heard`);
+        // A song may begin with the picture before its time, and what is written on the page is the one before that.
+        if (at < h.start - 0.3 || at > h.end + 0.5) say(`${h.id} is heard`);
       }
     }
   });

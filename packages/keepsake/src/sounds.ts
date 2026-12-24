@@ -49,6 +49,10 @@ const KEPT_PACE_SEC = 2;
 const PACE = 0.2;
 /** A song that begins this late is still let be, as its first note matters more. */
 const LATE = 0.25;
+/** It takes about this long to set off, once it is asked to play. */
+const SETS_OFF_SEC = 0.02;
+/** It begins no sooner than this before its time. Pictures so far apart that it would are a hitch, and no pace. */
+const SOONEST_SEC = 0.12;
 /** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
 const LONGEST_SEC = 1;
 /** After a picture later than this, in seconds, a browser may still say where a sound was before it. */
@@ -130,6 +134,9 @@ export class Sounds {
   private stood = 0;
   /** How far the story has got since the picture we were told of, in seconds. */
   private since = 0;
+  /** How long it was from the picture before to this one, and how much sooner than it says a song begins with it. */
+  private gap = 0;
+  private sooner = 0;
   /** How long the last note has rung on over the last picture. */
   private rung = -1;
   /** Those the story has waited for long enough. */
@@ -155,6 +162,12 @@ export class Sounds {
     const leapt = went < -0.05 || went > most + 0.5;
     if (moment.clock !== 'goes' || this.last?.clock !== 'goes') this.stood = now;
     this.since = Math.min(Math.max(0, now - Math.max(asOf, this.stood)) / 1000, LONGEST_SEC);
+    // It can only begin with a picture. Where these are far apart, as without a graphics card, the first one after
+    // its time comes late, and so would every song. So it begins with the one nearest to its first note. But after a
+    // hitch nobody knows where the story is before the next one: it may have gone back to that note.
+    const near = this.since + Math.min(SOONEST_SEC, SETS_OFF_SEC + Math.min(gap, this.gap) / 2);
+    this.sooner = this.since > HELD_UP_SEC ? 0 : near;
+    this.gap = gap;
     const m = this.ringing(moment, gap, leapt);
     this.last = { now, asOf, place, clock: m.clock };
 
@@ -254,6 +267,7 @@ export class Sounds {
     this.last = undefined;
     this.stood = 0;
     this.since = 0;
+    this.gap = 0;
     this.rung = -1;
   }
 
@@ -357,7 +371,12 @@ export class Sounds {
       s.righted = Number.NEGATIVE_INFINITY;
       s.astray = s.begun || at > h.start + 0.3;
     } else if (s.begun && el.ended) s.done = true;
-    const due = at >= h.start && (at < h.end || unfinished(s));
+    const soon =
+      !voice &&
+      at < h.start &&
+      (at + this.sooner >= h.start ||
+        (!leapt && !el.paused && at > h.start - HELD_UP_SEC - SOONEST_SEC));
+    const due = soon || (at >= h.start && (at < h.end || unfinished(s)));
     // While the story waits, for a movie or for the last word, whoever is speaking speaks on. And a song that
     // it waits for isn't stopped as it sets off: that the story goes on again we only hear a picture later.
     const goes = m.clock === 'goes' || (m.clock === 'waits' && s.begun && (voice || !s.there));
@@ -366,7 +385,7 @@ export class Sounds {
     const over = !voice && want >= el.duration;
     const plays = due && goes && !over && !s.done && !s.broken;
     // A voice that was held up speaks on past its time, as loud as it was.
-    const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : at);
+    const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : soon ? h.start : at);
 
     if (plays && el.paused) this.begin(s, want);
     else if (plays)

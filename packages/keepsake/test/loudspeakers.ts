@@ -115,7 +115,8 @@ export class Loudspeaker {
     if (this.paused) return;
     this.setsOff -= dt;
     if (this.setsOff > 0) return;
-    this.place = Math.min(this.lasts, this.place + dt * this.pace);
+    const went = Math.min(dt, -this.setsOff);
+    this.place = Math.min(this.lasts, this.place + went * this.pace);
     if (this.place >= this.lasts) {
       this.ended = true;
       this.paused = true;

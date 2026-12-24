@@ -149,9 +149,9 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
   // To its last word, both times.
   const out = (await heardOut(page)).filter((s) => s.id === said.id);
   expect(out).toEqual([0, 1].map((round) => ({ id: said.id, round })));
-  // Nothing of one round is still there in the rest before the next.
+  // Nothing of one round is still there in the rest before the next, which may begin with the picture before its time.
   const resting = ears.filter(
-    (e) => e.round === 0 && e.t > duration + REST.still + REST.down + 0.4,
+    (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.3,
   );
   expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
 

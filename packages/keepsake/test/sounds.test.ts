@@ -207,6 +207,26 @@ describe('a sound that takes its time to set off', () => {
     expect(leaps(w.of('song-0'))).toEqual([]);
   });
 
+  it('is no later for pictures that are far apart', () => {
+    // As at GitHub, where no graphics card draws them.
+    const step = 0.07;
+    const out: number[] = [];
+    for (let start = 20; start < 20 + step; start += 0.005) {
+      const w = watch(allHeard([], [song(start, 80)]), 90, {
+        step,
+        make: () => Object.assign(new Loudspeaker(), { slow: 0.02 }),
+      });
+      w.until(start + 3);
+      const el = w.of('song-0');
+      expect(el.moves).toEqual([]);
+      expect(el.volume).toBeCloseTo(0.8, 5);
+      out.push(el.currentTime - (w.t - start));
+    }
+    // By a picture at most from the first to the last, and not one more behind the story than before it.
+    expect(Math.max(...out.map(Math.abs))).toBeLessThan(0.05);
+    expect(Math.abs(Math.max(...out) + Math.min(...out))).toBeLessThan(0.03);
+  });
+
   it('is in its place after a leap into the middle of a loud song', () => {
     const w = watch(allHeard([], [song(0, 80)]), 90, { make: slow });
     w.until(5);
