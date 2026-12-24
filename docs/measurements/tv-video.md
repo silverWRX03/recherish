@@ -259,6 +259,11 @@ movies left blank):
   home movies (2026-12-22, the finished app, nothing else running): a story of 4 min 16 s took **7 min 5 s** from
   pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
   window that draws kept under 1.2 GB from beginning to end. The sound: above.
+- **300 photos in no more than twice the time, on a PC with nothing else to do.** Tried on a full one only (2026-12-24,
+  Postcards, e2689e2, 300 made-up photos, no sound): 5 min 8 s of story, 9,229 pictures, took 41 min 29 s, **8.1 times as
+  long as it plays**. Other programs kept 4 to 6 of the 8 cores busy; those that make the video got about 1. All
+  pictures are in the file (164 MB), and in 20 taken from it nothing is missing. The page that draws took 1,080 MB at
+  most and 576 MB usually, a little more towards the end than at the beginning (about 630 and 490).
 - **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
   goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
   after a sleep; both were only imitated.
