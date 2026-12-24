@@ -683,7 +683,9 @@
     margin-inline: -6px;
   }
   .back-face--narrow .back-choice {
+    gap: 0.35em;
     margin-inline: 0;
+    padding-inline: calc(5 * var(--px)) 0;
   }
   .back-face--narrow .message-press {
     padding-inline: calc(5 * var(--px));
