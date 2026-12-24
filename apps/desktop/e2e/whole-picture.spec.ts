@@ -4,7 +4,7 @@
  * evening, and jumped to it was whole. No count of what lies on the page shows that, only the picture.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { sameBox, seek } from './helpers.ts';
+import { sameBox, seek, watchDuration } from './helpers.ts';
 
 // As on a large screen: the more there is to draw, the sooner something goes missing.
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -44,33 +44,19 @@ const missing = (now: number[], whole: number[]): number => {
 const NAMES = 'name=Bartholomew %26 Persephone';
 
 const LOOKS = [
-  { look: 'celebration', name: 'Celebration', photos: 24, box: NAMES },
-  { look: 'party', name: 'Party', photos: 24, box: NAMES },
-  { look: 'golden-hour', name: 'Golden Hour', photos: 24, box: `${NAMES}&life=couple` },
-  { look: 'postcards', name: 'Postcards', photos: 24, box: `${NAMES}&life=trip` },
-  // Three grounds with their stands, on a 4K screen where Windows draws everything at 200 %: once the floor of
-  // the last one was black.
-  {
-    look: 'celebration',
-    name: 'Celebration',
-    photos: 60,
-    box: 'loves=mens-gymnastics,piano,basketball',
-    scale: 2,
-  },
+  { look: 'celebration', name: 'Celebration', box: '' },
+  { look: 'party', name: 'Party', box: '' },
+  { look: 'golden-hour', name: 'Golden Hour', box: '&life=couple' },
+  { look: 'postcards', name: 'Postcards', box: '&life=trip' },
 ];
 
-for (const { look, name, photos, box, scale = 1 } of LOOKS) {
-  const on = scale > 1 ? `, on a screen at ${scale * 100} %` : '';
-  test(`the last view is whole when the camera pulls back to it: ${name}${on}`, async ({
-    browser,
-  }) => {
-    if (scale > 1) test.setTimeout(240_000);
-    const page = await browser.newPage({ deviceScaleFactor: scale });
+for (const { look, name, box } of LOOKS) {
+  test(`the last view is whole when the camera pulls back to it: ${name}`, async ({ page }) => {
     await sameBox(page);
-    await page.goto(`/?standins=${photos}&${box}`);
+    await page.goto(`/?standins=24&${NAMES}${box}`);
     await expect
       .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
-      .toBeGreaterThanOrEqual(photos);
+      .toBeGreaterThanOrEqual(24);
     await expect(page.getByText('Adding photos…')).toBeHidden();
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('menuitemradio', { name, exact: true }).click();
@@ -109,9 +95,62 @@ for (const { look, name, photos, box, scale = 1 } of LOOKS) {
     const offFirst = missing(came, await picture(page));
     expect(offFirst, 'squares missing as it comes').toBeLessThan(5);
     expect(offLast, 'squares missing at the end').toBeLessThan(5);
-    await page.close();
   });
 }
+
+test('nothing goes missing on a 4K screen at 200 % while the camera pulls back', async ({
+  playwright,
+}) => {
+  test.setTimeout(240_000);
+  // Room for tiles goes by the dots of the screen, so there has to be such a screen.
+  const browser = await playwright.chromium.launch({
+    args: ['--mute-audio', '--screen-info={3840x2160 devicePixelRatio=2.0}'],
+  });
+  const size = { width: 1920, height: 1080 };
+  const page = await browser.newPage({ viewport: size, screen: size, deviceScaleFactor: 2 });
+  await sameBox(page);
+  // Three grounds with their stands. Once the floor of the last one was black, and letters were in pieces.
+  await page.goto('/?standins=60&loves=mens-gymnastics,piano,basketball');
+  await expect
+    .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
+    .toBeGreaterThanOrEqual(60);
+  await expect(page.getByText('Adding photos…')).toBeHidden();
+  const show = page.locator('.watch .show');
+  const watch = async () => {
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    await expect(show).toBeVisible();
+    await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important; }' });
+  };
+
+  await watch();
+  const duration = await watchDuration(page);
+  const seen: { left: number; as: number[] }[] = [];
+  // In tenths of a second, with the confetti falling, as it is played: jumped to, all of it was there.
+  for (let tenths = 120; tenths > 0; tenths--) {
+    await seek(page, duration - tenths / 10);
+    if (tenths < 80 && tenths % 8 === 4) seen.push({ left: tenths, as: await picture(page) });
+  }
+
+  // And the same box at 100 %.
+  await page.keyboard.press('Escape');
+  await expect(show).toHaveCount(0);
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    ...size,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await watch();
+  const off: string[] = [];
+  for (const { left, as } of seen) {
+    await seek(page, duration - left / 10);
+    const squares = missing(as, await picture(page));
+    if (squares >= 5) off.push(`${squares} squares, ${left / 10} s before the end`);
+  }
+  expect(await page.evaluate(() => devicePixelRatio)).toBe(1);
+  expect(off, 'missing at 200 %').toEqual([]);
+  await browser.close();
+});
 
 test('the picture stays as it is when the window goes to a screen at 200 %, and back', async ({
   playwright,
