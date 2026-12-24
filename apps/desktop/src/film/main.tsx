@@ -20,10 +20,11 @@ import type { MovieFile } from '@recherish/table';
 import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { ALIKE, type Patches, sideBySide } from './alike.ts';
 import { FilmFiles } from './files.ts';
 import { THROWN_AWAY, timed } from './timing.ts';
 import { begins, isThere, waitsFor, watch } from './waiting.ts';
-import { apart, drawn, type Patches, patches, pictured, type Way, withPicture } from './ways.ts';
+import { drawn, patches, pictured, type Way, withPicture } from './ways.ts';
 import { whereToLook } from './whereToLook.ts';
 
 interface Job {
@@ -53,12 +54,6 @@ interface Edge {
     ): void;
   };
 }
-
-/**
- * Two pictures this near each other, out of 255, are the same one. Measured at 21 moments of eight
- * keepsakes: at most 11 when drawn right, and with the lines too thick at least 119 somewhere in each.
- */
-const ALIKE = 25;
 
 const stage = document.createElement('div');
 
@@ -161,26 +156,24 @@ async function film() {
       exact.push(await withPicture(slower, patches, 'exactly'));
     }
     faster.begin();
-    let most = 0;
-    for (const [n, t] of looks.entries()) {
-      let far = apart(await look(t, faster), exact[n] as Patches);
-      if (far > ALIKE) {
-        // On a full PC a picture of the window can lack what the graphics card hadn't drawn yet.
+    const { most, again } = await sideBySide(looks, exact, {
+      faster: (at, longer) => look(at, faster, longer),
+      slower: async (at, longer) => {
         slower.begin();
-        const again = await look(t, slower);
+        const picture = await look(at, slower, longer);
         faster.begin();
-        far = apart(await look(t, faster), again);
-      }
-      most = Math.max(most, far);
-      if (most > ALIKE) break;
-    }
+        return picture;
+      },
+    });
     // For whoever looks in: a test, or someone who wants to know why it takes so long.
+    document.documentElement.dataset.again = again.join(', ');
     document.documentElement.dataset.apart = most.toFixed(1);
     return most <= ALIKE ? faster : slower;
   }
 
-  async function look(at: number, way: Way): Promise<Patches> {
+  async function look(at: number, way: Way, longer = 0): Promise<Patches> {
     await jumpTo({ at, dark: 0 }, way);
+    if (longer) await new Promise((later) => setTimeout(later, longer));
     return withPicture(way, patches, 'exactly');
   }
 
