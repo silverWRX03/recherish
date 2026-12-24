@@ -54,8 +54,8 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   const box = join(pc.home, 'Recherish', 'Emma');
   const cache = () => files(join(pc.home, 'cache', read(box).projectId));
   const tiles = page.locator('.strip-tile');
+  await expect.poll(() => tiles.count()).toBeGreaterThan(5);
   const all = await tiles.count();
-  expect(all).toBeGreaterThan(5);
   await expect
     .poll(() => cache().filter((f) => /-strip-160-\d+\.jpg$/.test(f)).length, { timeout: 120_000 })
     .toBeGreaterThanOrEqual(all);
