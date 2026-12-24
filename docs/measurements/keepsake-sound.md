@@ -206,6 +206,32 @@ played while the PC was busy to the full, and its page was held up on purpose: t
   and needed 0.7 to 1.4 s to wake, on the full PC. It is put right as soon as that is seen.
 - **A late picture can swallow a song's first note.** When it comes more than 0.25 s after it, the story goes back to
   that note, so that the song begins at its beginning.
+- **Where pictures are far apart, every song was late** (found on 2026-12-24). A song can only begin with a picture, and
+  it began with the first one after its time. At GitHub, where no graphics card draws them, it was 0.03 to 0.17 s behind
+  in each of 23 rounds; on a page slowed 6 and 14 times on this PC, up to 0.20 s behind. Now it begins with the picture
+  nearest to its first note, and on the same slowed page 18 songs were at most 0.06 s out, some early and some late.
+- **The first song after a silence was late too** (2026-12-24, Edge). The PC's own sound falls asleep after some
+  seconds, and the next song set off 0.12 to 0.16 s after it was asked for in three of six runs, every later one within
+  0.05 s. In an evening of rounds it was up to 0.2 s behind. Now such a song is played for a moment between three
+  seconds and one before its time, and set back: in four rounds after a silence, two of them on a slowed page, it was
+  at most 0.05 s from its place. That moment is played at 0.0001 of full (-80 dB), far too low to hear. At 0 it would be
+  no use: by its source, Chromium leaves the PC's sound alone then. Not tried by ear. A song in the first second after
+  Watch is pressed has no moment before it, and may still be late.
+- **In Firefox that waking brings nothing that could be measured, but it could keep the story waiting.** (2026-12-24,
+  a saved folder, three runs with it and three without by turns, the processor at 72 to 100%.) After a silence a song
+  was first heard 0.07, 0.17 and 0.11 s after its place with it, and 0.09, 0.10 and 0.09 s without; at a door 0.20,
+  0.79 and 0.20 s with it, and 0.61 and 0.27 s without. In one more run without it Firefox took six seconds to set off
+  at the door, and the song was heard ten seconds late. But on the fullest PC the waking itself could take more than
+  two seconds, with the next picture a second after that: then the song was set back only as its turn came, and the
+  story stood for two seconds and waited for it. Now a clock of its own sets it back in time. Three runs with that:
+  first heard 0.07 to 0.14 s after its place after a silence, and 0.12 to 0.19 s at a door. In Edge, in the same three
+  runs, 0.08 s and 0.02 to 0.05 s.
+- **A song that comes in at a door has no time to lose.** (Found on 2026-12-24, when a test at GitHub passed only the
+  second time.) It begins at once with a beat, in the middle of its file, as the last song nearly always does. A song
+  that took 0.28 s to set off, and as long again wherever it was sent, was first heard 0.65 s after its place, when
+  its first beat was over. Now it sets off up to 2 s sooner, unheard, and is put right by then: heard from 0.1 s on,
+  within 0.02 s of its place. (Edge, a saved folder, each sound held up on purpose.) A song that begins at the very
+  beginning of its file can't set off sooner, and may still lose its first note.
 
 **On a full PC.** The processor stood at 100% all the while, with two of these pages and other tests at once. The
 folder was played three times in each browser with nothing held up on purpose. How far each sound was from its place

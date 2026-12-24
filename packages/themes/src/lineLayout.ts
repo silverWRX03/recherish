@@ -29,6 +29,7 @@ import { ageUnder } from './ages.ts';
 import { classYear } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
+import { roomToGrow } from './grow.ts';
 import { GROWING, GROWN, type Growing, growingUpIn } from './growing.ts';
 import type { Keepsake } from './layout.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
@@ -85,6 +86,8 @@ export interface TitlePlan {
   part?: number;
   /** It stands beside its photos, set from the left. */
   beside?: true;
+  /** How many times as large its letters are in the last view, and how far they move then, along and down. */
+  grows?: { by: number; x: number; y: number };
 }
 
 export interface DrawingPlan {
@@ -181,6 +184,9 @@ const clearOf = (favs: readonly Favorite[]) =>
   Math.max(CLEAR, ...favs.flatMap((f) => f.line.strokes.map((s) => s.width * 0.56)));
 /** How far apart photos lie. */
 const GAP = 64;
+/** How close to anything a title comes that is larger in the last view, and how far out past all of it. */
+const CLOSE = 34;
+const OUT = 120;
 /** Room under a framed photo for its strip, as a share of its width. */
 export const FOOT = 0.115;
 /** How high the line ends, at scale 1. */
@@ -1997,7 +2003,10 @@ function finish(
     deg: 0,
   });
   // They keep off the finish too, and off whoever stands there with their arms in the air.
-  const kept = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
+  const goal = finishBoxes(lastFav, endX, endY, p.scale ** 0.6, tallest);
+  // Whoever waits beside a part is gone in the last view, and so isn't among what lies there then.
+  const atLast = [...p.ground.boxes, ...goal];
+  const kept = [...goal];
   // And off whoever waits beside a part.
   sets.forEach((set, i) => {
     kept.push(standingAt(favs[i] as Favorite, p.scale, course.at(p.rests[i] as number), set.turn));
@@ -2018,6 +2027,22 @@ function finish(
       ),
     );
   });
+  // In the last view the parts' titles are larger, and a drawing in the way of that stands a little aside.
+  const larger =
+    theme.motion.ending === 'lights-down' ? null : growAtLast(titles, drawings, p, atLast);
+  if (larger) {
+    const views = new Map(framing);
+    const near = sets.map((set, i): [string, Near] => [
+      `k-${set.part.chapter.id}`,
+      {
+        set,
+        spot: p.spots[i] as { x: number; y: number },
+        own: stretchOf(i),
+        view: views.get(`k-${set.part.chapter.id}`) as Pose,
+      },
+    ]);
+    standAside(drawings, larger, new Map(near), p.ground, rng(story.seed, 'aside'));
+  }
   // How far the page reaches past the finish has a rule of its own, below.
   for (const b of kept) p.ground.boxes.splice(p.ground.boxes.indexOf(b), 1);
 
@@ -2094,6 +2119,7 @@ function finish(
   const seenAtLast: [number, number][] = [
     ...p.ground.boxes.slice(free ? p.photosFrom : 1).flatMap((b) => corners(b)),
     ...(alone?.boxes ?? []).flatMap((b) => corners(b)),
+    ...(larger ?? []).flatMap((b) => corners(b)),
     [last.x - reach, foot],
     [last.x + reach, foot],
   ];
@@ -2381,6 +2407,153 @@ function viewOf(
     zoom: local.zoom,
     rotationDeg: turn - 1.5,
   };
+}
+
+/** What a part's title says, without the small line under it: that is gone in the last view. */
+function lettersOf(t: TitlePlan, fav: Favorite): Box {
+  const down = t.sub ? -40 : 0;
+  return {
+    ...turned({ x: 0, y: down, w: 0, h: 0, deg: 0 }, t.x, t.y, t.rotationDeg),
+    w: Math.max(...t.lines.map((l) => runs(l, advanceOf(fav)))) * t.size,
+    h: t.lines.length * 1.02 * t.size,
+  };
+}
+
+/** The room a small drawing takes. */
+const drawingBox = (d: Pick<DrawingPlan, 'x' | 'y' | 'size' | 'rotationDeg'>): Box => ({
+  x: d.x,
+  y: d.y,
+  w: d.size * 0.9,
+  h: d.size * 0.92,
+  deg: d.rotationDeg,
+});
+
+/**
+ * Lets the titles of the parts be larger in the last view, where only small drawings lie in the way of any
+ * of them. Returns the room they take then.
+ */
+function growAtLast(
+  titles: TitlePlan[],
+  drawings: readonly DrawingPlan[],
+  p: Placed,
+  atLast: readonly Box[],
+): Box[] | null {
+  const parts = titles.filter((t) => t.kind === 'part');
+  const favOf = (t: TitlePlan) => p.drawnBy[(p.acts[t.act] as ActPlan).favorite] as Favorite;
+  // Beside their photos they are large already, and on a map or a bend they have no room.
+  const apart = (t: TitlePlan) =>
+    t.beside || favOf(t).titles.enters === 'spaced' || favOf(t).ground.surface === 'map';
+  if (parts.some(apart)) return null;
+  const small = drawings.map(drawingBox);
+  const lies = atLast.filter((b) => !parts.some((t) => t.x === b.x && t.y === b.y));
+  const ground = new Ground(p.ground.clear);
+  ground.points.push(...p.ground.points);
+  ground.boxes.push(...lies);
+  // The first is the way out to the finish, which may run past everything.
+  const all = unionBounds(lies.slice(1).map(boundsOf)) as Bounds;
+  const inside = (b: Box) => {
+    const { minX, maxX, minY, maxY } = boundsOf(b);
+    return (
+      minX > all.minX - OUT &&
+      maxX < all.maxX + OUT &&
+      minY > all.minY - OUT &&
+      maxY < all.maxY + OUT
+    );
+  };
+  const room = roomToGrow(
+    parts.map((t) => lettersOf(t, favOf(t))),
+    (b, others) =>
+      inside(b) && ground.free([b], CLOSE) && !others.some((o) => boxesTouch(b, o, CLOSE)),
+    (b) => small.reduce((sum, d) => sum + (boxesTouch(b, d, CLOSE) ? d.w : 0), 0),
+  );
+  if (!room) return null;
+  parts.forEach((t, i) => {
+    t.grows = { by: room.by, ...(room.to[i] as { x: number; y: number }) };
+  });
+  return room.boxes;
+}
+
+/** A part's photos, where they lie, on whose ground, and how it is seen when the camera comes to it. */
+interface Near {
+  set: PhotoSet;
+  spot: { x: number; y: number };
+  own: Stretch;
+  view: Pose;
+}
+
+/**
+ * Drawings that stand where a title will be larger move to a free place close by, still beside their part and
+ * still in the picture there, if need be a little smaller; one that finds none is left out. All the others
+ * stay where they are.
+ */
+function standAside(
+  drawings: DrawingPlan[],
+  larger: readonly Box[],
+  parts: ReadonlyMap<string, Near>,
+  ground: Ground,
+  r: Rng,
+): void {
+  const moving = drawings.filter((d) =>
+    larger.some((room) => boxesTouch(drawingBox(d), room, CLOSE)),
+  );
+  const isOf = (d: DrawingPlan) => (b: Box) => b.x === d.x && b.y === d.y;
+  const taken = new Ground(ground.clear);
+  taken.points.push(...ground.points);
+  taken.boxes.push(...ground.boxes.filter((b) => !moving.some((d) => isOf(d)(b))), ...larger);
+  for (const d of moving) {
+    const near = parts.get(d.stop) as Near;
+    const at = ground.boxes.findIndex(isOf(d));
+    const seen = inPicture(d, near.view);
+    let best: DrawingPlan | null = null;
+    let least = Number.POSITIVE_INFINITY;
+    for (const [smaller, k] of [1, 0.8, 0.62].entries()) {
+      for (let n = 0; n < 400; n++) {
+        const way = r.range(0, Math.PI * 2);
+        const far = r.range(40, 1700);
+        const rotationDeg = near.set.turn + r.range(-13, 13);
+        const to = { ...d, size: d.size * k, rotationDeg };
+        to.x += Math.cos(way) * far;
+        to.y += Math.sin(way) * far;
+        // No farther than it has to, but not all of them right along the edge of that room either.
+        const lost = seen && !inPicture(to, near.view) ? 1500 : 0;
+        const cost = far * r.range(1, 1.5) + smaller * 90 + lost;
+        if (cost >= least || !besidePart(to, near)) continue;
+        if (!taken.free([drawingBox(to)], 46)) continue;
+        best = to;
+        least = cost;
+      }
+    }
+    if (best) {
+      Object.assign(d, best);
+      ground.boxes[at] = drawingBox(best);
+      taken.boxes.push(drawingBox(best));
+    } else {
+      drawings.splice(drawings.indexOf(d), 1);
+      ground.boxes.splice(at, 1);
+    }
+  }
+}
+
+/** Whether most of a drawing is in the picture when the camera is there. */
+function inPicture({ x, y, size }: DrawingPlan, view: Pose): boolean {
+  const a = (-view.rotationDeg * Math.PI) / 180;
+  const [dx, dy] = [x - view.x, y - view.y];
+  const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) + size * 0.25;
+  const v = Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) + size * 0.25;
+  return u * view.zoom < STAGE.width / 2 && v * view.zoom < STAGE.height / 2;
+}
+
+/** Whether a drawing is close to a part's photos, and on that part's own ground. */
+function besidePart({ x, y, size }: DrawingPlan, { set, spot, own }: Near): boolean {
+  const { front, turn } = set;
+  if (own.left !== null && x - size * 0.6 < own.left) return false;
+  if (own.right !== null && x + size * 0.6 > own.right) return false;
+  const a = (-turn * Math.PI) / 180;
+  const u = (x - spot.x) * Math.cos(a) - (y - spot.y) * Math.sin(a);
+  const v = (x - spot.x) * Math.sin(a) + (y - spot.y) * Math.cos(a);
+  return (
+    u > front.minX - 720 && u < front.maxX + 720 && v > front.minY - 420 && v < front.maxY + 420
+  );
 }
 
 /** Two big drawings and a few little ones, in the free room around a part. */

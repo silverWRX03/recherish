@@ -38,6 +38,12 @@ pub fn places(temp: &TempDir) -> Places {
 
 pub fn quiet(_: Progress) {}
 
+/// What couldn't be opened: each by its name, and why.
+pub fn named(not_opened: &[NotOpened]) -> Vec<(&str, Why)> {
+    let named = not_opened.iter().map(|n| (n.name.as_str(), n.why));
+    named.collect()
+}
+
 /// Looks and adds, as the app would, with a helper that can open movies.
 pub fn add_all(dropped: &[PathBuf], places: &Places) -> ImportResult {
     let none = HashSet::new();
@@ -200,19 +206,19 @@ impl Helper for Pretend {
     }
 
     /// A movie of an old kind is here only words: what it is, how long, and when it was filmed.
-    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen> {
-        let bytes = fs::read(movie).ok()?;
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Result<Seen, Why> {
+        let bytes = fs::read(movie).map_err(|_| Why::WontOpen)?;
         let mut words = bytes.split(|b| *b == b'|').map(String::from_utf8_lossy);
         let (duration_sec, filmed_at) = match record {
             Some(record) => (record.duration_sec, None),
-            None if words.next()? == "old movie" => {
-                let seconds = words.next()?.parse().ok();
+            None if words.next().is_some_and(|w| w == "old movie") => {
+                let seconds = words.next().and_then(|s| s.parse().ok());
                 (seconds, words.next().map(String::from))
             }
-            None => return None,
+            None => return Err(Why::WontOpen),
         };
         assert!(still_moment(duration_sec) <= 1.0);
-        Some(Seen {
+        Ok(Seen {
             still: Picture {
                 image: picture(2, 1920, 1080).into(),
                 profile: None,

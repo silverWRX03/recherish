@@ -72,6 +72,11 @@ impl Places {
         (home, all.collect())
     }
 
+    /// Which boxes there are, for when the drive they are on can't be reached.
+    pub fn shelf(&self) -> PathBuf {
+        self.file.with_file_name("shelf.json")
+    }
+
     /// New boxes go in `folder` from now on.
     pub fn choose(&self, folder: &Path) -> io::Result<()> {
         let folder = if folder

@@ -81,6 +81,16 @@ export function builtSmaller(size: number, least: number, most = 16): number {
   return Math.min(Math.max(k, least), most);
 }
 
+/**
+ * Put at the end of an enlarged picture's `transform`: a lean of 0.01 degrees, seen from a million dots away.
+ * It is no slip. Nobody can see it (it moves nothing by a tenth of a dot), but the browser goes by it: what
+ * leans is held at the size it is built, what doesn't is held as large as it looks. With `will-change: transform`
+ * it stays the way it first came in, so a ground that came in while the camera looked straight down at a photo was
+ * still six times enlarged when the camera leaned back. On a 4K screen that was 537 MB for the grain alone, there
+ * was no room left, and pieces of the picture went missing (`docs/measurements/looks-on-the-card.md`).
+ */
+export const OWN_SIZE = 'perspective(1000000px) rotateX(0.01deg)';
+
 /** Something huge, built `k` times smaller and enlarged: the browser keeps it at its built size. */
 export function big(
   parent: Element,
@@ -94,7 +104,7 @@ export function big(
     top: `${at.y}px`,
     width: `${at.w / k}px`,
     height: `${at.h / k}px`,
-    transform: `scale(${k})`,
+    transform: `scale(${k}) ${OWN_SIZE}`,
     ...css,
   });
 }

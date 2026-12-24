@@ -155,6 +155,9 @@ In build order. Each is one pull request, and the app is whole after each one.
 - **Shutting the PC down before bed, out of habit:** while a video or a keepsake folder is being written, Windows gives the
   reason on its own screen, "The video isn't finished.", and waits for their answer. They can always shut down all the
   same, and what was made is kept. When Windows says that it is critical, nothing is in the way.
+- **How long:** nothing is said for the first half minute, as nobody can know yet how busy the PC is. Then rather too long
+  than too short. It runs down with the clock, and is put right only when it is clearly wrong: when the PC gets busy,
+  "About 25 minutes" may turn into "About 40 minutes" (`docs/measurements/tv-video.md`).
 - **All went well:** in the morning it says "The video is saved.", not only "Saved."
 - **The PC restarted:** "Finish the video?" says too that what was made is kept, if some of it is.
 

@@ -277,7 +277,8 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   await talk(page);
   await button(page, 'Boxes').click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
-  expect(await kept(page, id)).toBeTruthy();
+  // The boxes are there at once, and this one is written a moment later.
+  await expect.poll(() => kept(page, id)).toBeTruthy();
   // The microphone is off.
   expect(await page.evaluate(() => window.__stream?.active)).toBe(false);
 
@@ -627,9 +628,11 @@ const faults = (page: Page) =>
       if (Math.min(left, right, top, bottom) < 4) out.push(`${name}: over the edge`);
       if (el.offsetWidth) {
         const size = (Number.parseFloat(getComputedStyle(el).fontSize) * r.width) / el.offsetWidth;
-        // What there is to read is as large as the words under the print.
-        const read = el.matches('.message-words, .back-choice');
+        // What there is to read or to press is as large as the words under the print.
+        const read = el.matches('.message-words, .back-choice, .message-press');
         if (size < (read ? 14.6 : 9.5)) out.push(`${name}: ${size.toFixed(1)} pixels small`);
+        if (el.matches('.back-choice, .message-press') && r.height < 31)
+          out.push(`${name}: hard to hit, ${r.height.toFixed(0)} pixels high`);
         if (!el.matches('input, textarea') && el.scrollWidth > el.clientWidth + 1)
           out.push(`${name}: cut off`);
       }

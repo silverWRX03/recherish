@@ -43,10 +43,6 @@ export const bringIn = (held: number) => ask<string[]>('bring_in', { held });
 
 interface Looked {
   files: number;
-  notYet: number;
-  moviesNotYet: number;
-  closedFolders: number;
-  closedZips: number;
   boxes: boolean;
   online: { photos: number; movies: number; bytes: number; zips: number; zipBytes: number };
   room: 'fits' | 'big' | 'only photos' | 'none';
@@ -73,19 +69,12 @@ export async function addFromPC(
   how: Importing,
 ): Promise<ImportResult> {
   const stop = () => void letGo(held);
-  const none = { came: [], notYet: 0, moviesNotYet: 0, duplicates: 0 };
+  const none = { came: [], notOpened: [], duplicates: 0 };
   how.stop.addEventListener('abort', stop);
   try {
     const look = (download: boolean) => ask<Looked>('look_through', { held, id: boxId, download });
     let found = await look(false);
-    const nothing = (why: ImportResult['ended']): ImportResult => ({
-      ...none,
-      notYet: found.notYet,
-      moviesNotYet: found.moviesNotYet,
-      closedFolders: found.closedFolders,
-      closedZips: found.closedZips,
-      ended: why,
-    });
+    const nothing = (why: ImportResult['ended']): ImportResult => ({ ...none, ended: why });
     if (found.boxes) return nothing('a box');
 
     // Nobody can say what is in a zip before it is here.
@@ -148,13 +137,7 @@ export async function addFromPC(
     });
     const adding = { held, id: boxId, known: [...known], tell };
     const { assets, came, ...result } = await ask<Added>('add_held', adding);
-    const { closedFolders, closedZips } = found;
-    return {
-      ...result,
-      came: assets.map((asset, i) => ({ asset, ...came[i] })),
-      closedFolders,
-      closedZips,
-    };
+    return { ...result, came: assets.map((asset, i) => ({ asset, ...came[i] })) };
   } catch (err) {
     // Stopped between two steps: what was held is let go of already.
     if (how.stop.aborted) return { ...none, ended: 'stopped' };

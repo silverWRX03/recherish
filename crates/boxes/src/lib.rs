@@ -20,6 +20,7 @@ mod messages;
 mod names;
 mod originals;
 mod recycle;
+mod remembered;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -28,11 +29,12 @@ mod tests;
 pub use disk::{A_MINUTE, A_WHILE, is_held, patiently, patiently_for, safely_there};
 pub use error::{Error, Result};
 pub use library::{
-    Arrived, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
+    Arrived, Away, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
 };
 pub use messages::{Message, Note, Recording, is_sound, recorded_here, seconds_of};
 pub use names::{BoxId, safe_name};
 pub use originals::{Incoming, Original};
 pub use recycle::{Bin, RecycleBin};
+pub use remembered::Whereabouts;
 /// The time a caller passes in: `now_local()`, so that a day is the family's day.
 pub use time::OffsetDateTime;

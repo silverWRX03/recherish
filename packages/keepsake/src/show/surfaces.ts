@@ -1,6 +1,6 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
-import { big, box, show, style } from './draw.ts';
+import { big, box, OWN_SIZE, show, style } from './draw.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, water } from './textures.ts';
@@ -99,7 +99,7 @@ export function detail(
       style(
         e,
         'transform',
-        `translate(${(x * tile.w - from).toFixed(1)}px,${(y * tile.h - top).toFixed(1)}px) scale(${k})`,
+        `translate(${(x * tile.w - from).toFixed(1)}px,${(y * tile.h - top).toFixed(1)}px) scale(${k}) ${OWN_SIZE}`,
       );
       style(e, 'opacity', seen.toFixed(3));
     },

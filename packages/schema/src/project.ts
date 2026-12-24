@@ -286,6 +286,11 @@ export const Stop = z.strictObject({
   holdSec: z.number().nonnegative().max(600),
   transitionSec: z.number().nonnegative().max(120),
   easing: z.union([EasingName, CubicBezier]),
+  /**
+   * It is only here because somebody asked for this print: they wrote on it, chose its scene or picked it. It
+   * goes when that is taken back, and nobody else had to make room for it.
+   */
+  asked: z.boolean().optional(),
 });
 
 export const Camera = z.strictObject({

@@ -83,6 +83,18 @@ export async function makeStandInMovies(n: number): Promise<File[]> {
   await document.fonts.load('24px "Plus Jakarta Sans Variable"').catch(() => {});
   const scenes = SCENES.slice(0, n);
   const recorded = await Promise.all(scenes.map((s, i) => record(s, i)));
+  // On a full PC the browser may begin to record seconds late, and of a movie of 12 seconds 5 are left: too
+  // short for what the tests try. It is made again then, by itself and with as much more time.
+  for (const [i, s] of scenes.entries()) {
+    for (let tries = 0; tries < 2; tries++) {
+      const missing = s.seconds - (await lastsFor(recorded[i] as Uint8Array<ArrayBuffer>));
+      if (missing < 2) break;
+      console.info(
+        `A stand-in movie came out ${missing.toFixed(1)} s too short, and is made again.`,
+      );
+      recorded[i] = await record(s, i, missing);
+    }
+  }
   return recorded.map((bytes, i) => {
     const s = scenes[i] as Scene;
     stampFilmedAt(bytes, s.date);
@@ -90,7 +102,26 @@ export async function makeStandInMovies(n: number): Promise<File[]> {
   });
 }
 
-async function record(scene: Scene, index: number): Promise<Uint8Array<ArrayBuffer>> {
+/** How many seconds of a movie there really are. */
+async function lastsFor(bytes: Uint8Array<ArrayBuffer>): Promise<number> {
+  const v = document.createElement('video');
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+  try {
+    return await new Promise<number>((resolve) => {
+      v.onloadedmetadata = () => resolve(Number.isFinite(v.duration) ? v.duration : 0);
+      v.onerror = () => resolve(0);
+      setTimeout(() => resolve(0), 10_000);
+      v.src = url;
+    });
+  } finally {
+    v.removeAttribute('src');
+    v.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Films the scene. Its first picture is held for `late` seconds, for a browser that begins that much late. */
+async function record(scene: Scene, index: number, late = 0): Promise<Uint8Array<ArrayBuffer>> {
   const canvas = document.createElement('canvas');
   canvas.width = scene.width;
   canvas.height = scene.height;
@@ -111,11 +142,11 @@ async function record(scene: Scene, index: number): Promise<Uint8Array<ArrayBuff
   draw(ctx, scene, index, 0);
   const begun = performance.now();
   recorder.start();
-  sound?.start();
+  sound?.start(late);
   await new Promise<void>((resolve) => {
     const frame = () => {
-      const s = (performance.now() - begun) / 1000;
-      draw(ctx, scene, index, Math.min(s, scene.seconds));
+      const s = (performance.now() - begun) / 1000 - late;
+      draw(ctx, scene, index, Math.min(Math.max(s, 0), scene.seconds));
       if (s < scene.seconds) requestAnimationFrame(frame);
       else resolve();
     };
@@ -156,8 +187,8 @@ async function tune(scene: Scene) {
   const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
   return {
     stream: out.stream,
-    start() {
-      const t0 = ac.currentTime + 0.05;
+    start(late: number) {
+      const t0 = ac.currentTime + 0.05 + late;
       const step = 0.5;
       const count = Math.floor(scene.seconds / step);
       for (let i = 0; i < count; i++) {

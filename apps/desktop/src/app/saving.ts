@@ -11,7 +11,7 @@ import { SAVE_NOW } from '@recherish/table';
 import { Channel } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import { showPicture, type Told } from './fromPC.ts';
-import { steady } from './howLong.ts';
+import { roughly } from './howLong.ts';
 import type { Trouble } from './keeper.ts';
 import { loadLetters } from './letters.ts';
 import {
@@ -153,7 +153,7 @@ async function save(
       if (now?.step === 'choosing') set({ step: 'saving' });
       if (told.kind === 'left') {
         const before = now?.minutes ?? null;
-        const minutes = steady(before, told.seconds);
+        const minutes = roughly(told.seconds);
         // Said beside a time, it stays until the end.
         const said = before !== null && now?.leave === true;
         set({ minutes, leave: said || minutes >= LONG });

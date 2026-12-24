@@ -47,6 +47,8 @@ export interface HandTool {
   onPress: () => void;
   /** For one that stays pressed until it is pressed again: whether it is now. */
   on?: boolean;
+  /** For one that reads differently once it is pressed, and is still the same button. */
+  id?: string;
 }
 
 /** A double-click is one press: the second would take back what the first has done, or do it again. */
@@ -109,6 +111,8 @@ export interface TableProps {
   faceUp?: boolean;
   /** What can be done with a picked-up print: a few plain words under it. */
   handTools?: (node: Node) => readonly HandTool[];
+  /** What there is to know about it first: one quiet line over those words. */
+  handSays?: (node: Node) => string | undefined;
   draggingId?: string | null;
   arrivals?: ReadonlyMap<string, Arrival>;
   /** Prints glide to new places instead of jumping (when the whole table is rearranged). */
@@ -329,6 +333,7 @@ export function Table(props: TableProps) {
   const inHand =
     editing && props.handTools ? visible.find((n) => props.turned?.has(n.id)) : undefined;
   const handTools = inHand ? (props.handTools?.(inHand) ?? []) : [];
+  const says = inHand && handTools.length ? props.handSays?.(inHand) : undefined;
   const under = inHand ? lowerEdge(placements.get(inHand.id) as Placement) : undefined;
   const toolsAt = under && toPicture(camera, zoom, lens, under.x, under.y);
 
@@ -878,12 +883,18 @@ export function Table(props: TableProps) {
           style={{ left: hwv + toolsAt.x, top: hhv + toolsAt.y }}
           onPointerDown={(e) => e.stopPropagation()}
         >
+          {says ? (
+            <p id="hand-says" className="print-says">
+              {says}
+            </p>
+          ) : null}
           {handTools.map((tool) => (
             <button
-              key={tool.label}
+              key={tool.id ?? tool.label}
               type="button"
               className="print-tool"
               aria-pressed={tool.on}
+              aria-describedby={says && tool.id ? 'hand-says' : undefined}
               onClick={once(tool.onPress)}
             >
               {tool.label}

@@ -5,9 +5,9 @@
 import { expect, type Page } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
 import {
-  frameState,
   openStandInBox,
   pixelDiff,
+  sameAgain,
   seek,
   settle,
   test,
@@ -72,22 +72,8 @@ test('it plays from the first moment to the last, and a moment always looks the 
 }) => {
   const wrong = await party(page);
   const duration = await watch(page);
-  for (const t of [0, 1.3, duration * 0.31, duration * 0.62, duration - 6, duration - 0.5]) {
-    await seek(page, t);
-    await settle(page);
-    const state = await frameState(page);
-    const shot = await page.screenshot();
-    await page.waitForTimeout(200);
-    expect((await pixelDiff(page, shot, await page.screenshot())).changed).toBe(0);
-    await seek(page, (t + duration / 2) % duration);
-    await settle(page);
-    await seek(page, t);
-    await settle(page);
-    const where = `at ${t.toFixed(2)} s`;
-    expect(await frameState(page), where).toEqual(state);
-    const again = await pixelDiff(page, shot, await page.screenshot());
-    expect(again.apart / again.total, where).toBeLessThan(0.002);
-  }
+  for (const t of [0, 1.3, duration * 0.31, duration * 0.62, duration - 6, duration - 0.5])
+    await sameAgain(page, t, (t + duration / 2) % duration);
   expect(wrong).toEqual([]);
 });
 

@@ -4,15 +4,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
-import {
-  frameState,
-  openStandInBox,
-  pixelDiff,
-  seek,
-  settle,
-  test,
-  watchDuration,
-} from './helpers.ts';
+import { openStandInBox, sameAgain, seek, test, watchDuration } from './helpers.ts';
 
 type Which = keyof typeof MADE_UP;
 
@@ -58,19 +50,8 @@ for (const which of Object.keys(MADE_UP) as Which[]) {
   }) => {
     const wrong = await dressed(page, which);
     const duration = await watch(page);
-    for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5]) {
-      await seek(page, t);
-      await settle(page);
-      const state = await frameState(page);
-      const shot = await page.screenshot();
-      await page.waitForTimeout(200);
-      expect((await pixelDiff(page, shot, await page.screenshot())).changed).toBe(0);
-      await seek(page, (t + duration / 2) % duration);
-      await settle(page);
-      await seek(page, t);
-      await settle(page);
-      expect(await frameState(page), `at ${t.toFixed(2)} s`).toEqual(state);
-    }
+    for (const t of [1.5, duration * 0.31, duration * 0.72, duration - 6.5, duration - 0.5])
+      await sameAgain(page, t, (t + duration / 2) % duration);
     expect(wrong).toEqual([]);
   });
 
@@ -135,3 +116,105 @@ for (const look of ['Party', 'Golden Hour']) {
     await expect(page.locator('.watch .show-grounds > .show-night').first()).toBeVisible();
   });
 }
+
+test('each ground has its own light from the window, turning softly into the other at the torn edge', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  // The first part is the look's own wall, and the rest a field.
+  await page.goto('/?standins=24&loves=,soccer');
+  await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitemradio', { name: 'Golden Hour', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await watch(page);
+  const edges = page.locator('.watch .show-seam path[fill]');
+  await expect(edges.first()).toBeAttached();
+  // Light has its place from when it is first seen.
+  const parts = await page.evaluate(() => window.__recherishWatch?.chapterTimes ?? []);
+  for (const t of [1, ...parts.flatMap((p) => [p + 1, p + 4])]) await seek(page, t);
+  const { edge, pieces } = await page.evaluate(async () => {
+    const seam = document.querySelector<SVGPathElement>('.watch .show-seam path[fill]');
+    if (!seam) throw new Error('no edge');
+    const { x, width } = seam.getBBox();
+    /** How much greener than red a picture of the light is: leaves are on a field, and not on the wall. */
+    const known = new Map<string, Promise<number>>();
+    const green = (address: string) => {
+      const read = async () => {
+        const image = new Image();
+        image.src = address;
+        await image.decode();
+        const g = new OffscreenCanvas(60, 50).getContext('2d') as OffscreenCanvasRenderingContext2D;
+        g.drawImage(image, 0, 0, 60, 50);
+        const { data } = g.getImageData(0, 0, 60, 50);
+        let [more, all] = [0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+          const there = data[i + 3] as number;
+          more += ((data[i + 1] as number) - (data[i] as number)) * there;
+          all += there;
+        }
+        return more / all;
+      };
+      const now = known.get(address) ?? read();
+      known.set(address, now);
+      return now;
+    };
+    const scaled = (e: HTMLElement) => new DOMMatrix(getComputedStyle(e).transform).a;
+    const lights = document.querySelectorAll<HTMLElement>('.watch .show-grounds .show-sunlight');
+    const all = await Promise.all(
+      [...lights].map(async (e, i) => {
+        const half = e.closest<HTMLElement>('.show-half-light');
+        const set = /translate\((-?[\d.]+)px.*scale\(([\d.]+)\)/.exec(e.style.transform);
+        const [, at = 0, k = 1] = (set ?? []).map(Number);
+        // What holds a half is built smaller, and enlarged again.
+        const times = half ? scaled(half) : 1;
+        const from = at * times + (half?.offsetLeft ?? 0);
+        const image = e.style.background.match(/url\("(.+?)"\)/)?.[1] as string;
+        return {
+          // The sun, and the shade of far and near leaves in it.
+          sun: i % 3 === 0,
+          green: await green(image),
+          placed: e.style.transform !== '',
+          from,
+          to: from + e.offsetWidth * k * times,
+          half: half && { from: half.offsetLeft, times, mask: getComputedStyle(half).maskImage },
+        };
+      }),
+    );
+    return { edge: x + width / 2, pieces: all };
+  });
+  // Both kinds are there, each on its own side.
+  const whole = pieces.filter((p) => !p.half && p.placed);
+  for (const p of whole) {
+    const where = `from ${p.from.toFixed(0)} to ${p.to.toFixed(0)}, sun: ${p.sun}`;
+    expect(p.from > edge || p.to < edge, `on two grounds in one piece: ${where}`).toBe(true);
+    if (p.sun) continue;
+    if (p.from > edge) expect(p.green, `on the field, ${where}`).toBeGreaterThan(0);
+    else expect(p.green, `on the wall, ${where}`).toBeLessThan(0);
+  }
+  expect(whole.some((p) => p.from > edge)).toBe(true);
+  expect(whole.some((p) => p.to < edge)).toBe(true);
+  // Over the edge there are two, the wall's and the field's, and each goes on its own side, little by little.
+  const halves = pieces.flatMap((p) => (p.half ? [{ sun: p.sun, green: p.green, ...p.half }] : []));
+  const leaves = halves.filter((p) => !p.sun);
+  expect(leaves.length).toBeGreaterThan(0);
+  expect(leaves.filter((p) => p.green > 0).length).toBe(leaves.length / 2);
+  const suns = halves.filter((p) => p.sun);
+  for (let i = 0; i < suns.length; i += 2) {
+    const [wall, field] = suns.slice(i, i + 2);
+    expect(field?.from).toBe(wall?.from);
+    expect(field?.green, 'the sun on the field').toBeGreaterThan((wall?.green ?? 0) + 10);
+  }
+  for (const { green, from, times, mask } of leaves) {
+    const stops = [...mask.matchAll(/rgba?\(([^)]+)\) (-?[\d.]+)px/g)].map(
+      ([, color = '', at]) => ({
+        much: Number(color.split(',')[3] ?? 1),
+        at: from + Number(at) * times,
+      }),
+    );
+    expect(stops.map((s) => s.much)).toEqual(green > 0 ? [0, 0.7, 1] : [1, 0.7, 0]);
+    expect(Math.abs((stops[1]?.at ?? 0) - edge)).toBeLessThan(40);
+    expect((stops[2]?.at ?? 0) - (stops[0]?.at ?? 0)).toBeGreaterThan(150);
+  }
+});

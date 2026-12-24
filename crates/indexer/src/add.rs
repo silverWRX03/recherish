@@ -9,7 +9,6 @@ use std::io::{self, BufReader};
 use std::num::NonZero;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -23,13 +22,15 @@ use crate::copy::{
 use crate::dates::{Clock, DateSource, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
 use crate::kinds::{Kind, is_movie};
-use crate::look::{Found, Incoming, LivePair, Pc, Stop, is_zip, live_pair};
+use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
 use crate::movie::{MovieRecord, read_movie};
+use crate::not_opened::{NotOpened, Why, folder_of};
 use crate::notes::Note;
 use crate::pictures::{Open, Picture, open};
 use crate::room::Disk;
 use crate::source::open_source;
 use crate::tells::{is_scan, is_screenshot};
+use crate::turns::Turns;
 
 /// How much memory open pictures may take between them.
 pub(crate) const MEMORY: u64 = 1 << 30;
@@ -53,9 +54,9 @@ pub trait Helper: Sync {
     /// Whether it is worth copying a movie to show it to the helper. `record` is what an MP4 or a
     /// QuickTime movie says about itself; other kinds have none that this crate can read.
     fn opens(&self, record: Option<&MovieRecord>) -> bool;
-    /// A movie looked through, with a still taken at [`crate::still_moment`]. None if it won't open or
-    /// never shows a picture: then it isn't added, so that no print is ever blank.
-    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Option<Seen>;
+    /// A movie looked through, with a still taken at [`crate::still_moment`]. One that won't open, never shows
+    /// a picture or never comes to an end isn't added, so that no print is ever blank. It may take minutes.
+    fn movie(&self, movie: &Path, record: Option<&MovieRecord>) -> Result<Seen, Why>;
 }
 
 /// What the helper saw of a movie.
@@ -78,8 +79,8 @@ impl Helper for NoHelper {
     fn opens(&self, _: Option<&MovieRecord>) -> bool {
         false
     }
-    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Option<Seen> {
-        None
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Result<Seen, Why> {
+        Err(Why::WontOpen)
     }
 }
 
@@ -145,21 +146,6 @@ impl fmt::Debug for CameFrom {
     }
 }
 
-/// Why a file was turned away.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Why {
-    /// Empty, cut off, or not a photo or movie at all.
-    Damaged,
-    /// Windows couldn't read it: another program holds it, it is gone, or its download failed. Or another
-    /// program didn't let go of its copy in the box, or took that away.
-    Unreadable,
-    /// Larger than any real photo.
-    TooLarge,
-    /// A kind that needs the helper, which isn't there or couldn't open it.
-    NotYet,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnedAway {
     pub path: PathBuf,
@@ -188,10 +174,9 @@ pub struct ImportResult {
     pub assets: Vec<Asset>,
     /// Where each of them came from, in the same order.
     pub came: Vec<CameFrom>,
-    /// Files that look like photos but can't be opened yet, or are damaged.
-    pub not_yet: usize,
-    /// Movies that can't be played yet.
-    pub movies_not_yet: usize,
+    /// Everything that couldn't be opened, by name: whole downloads and folders first, as the most is in those, and
+    /// then what was tried, before what nobody could have opened.
+    pub not_opened: Vec<NotOpened>,
     /// Photos and movies already in the box.
     pub duplicates: usize,
     pub ended: Ended,
@@ -280,7 +265,7 @@ struct Run<'a> {
     stop: &'a Stop,
     claims: Claims,
     gate: Gate,
-    next: AtomicUsize,
+    turns: Turns,
     tally: Mutex<Tally>,
 }
 
@@ -330,6 +315,7 @@ impl<'a> Adding<'a> {
         tell: &(dyn Fn(Progress) + Sync),
     ) -> ImportResult {
         let files = &found.files;
+        let threads = self.threads.clamp(1, files.len().max(1));
         let run = Run {
             stop,
             claims: Claims::new(
@@ -338,7 +324,7 @@ impl<'a> Adding<'a> {
                 files.iter().map(|f| f.bytes),
             ),
             gate: Gate::new(self.memory),
-            next: AtomicUsize::new(0),
+            turns: Turns::new(files.iter().map(|f| f.kind), threads),
             tally: Mutex::default(),
         };
         let folders = [&self.places.originals, &self.places.cache];
@@ -346,7 +332,7 @@ impl<'a> Adding<'a> {
             Ok(()) => {
                 folders.into_iter().for_each(|f| sweep(f));
                 std::thread::scope(|s| {
-                    for _ in 0..self.threads.clamp(1, files.len().max(1)) {
+                    for _ in 0..run.turns.threads {
                         s.spawn(|| self.work(files, &run, tell));
                     }
                 });
@@ -369,10 +355,14 @@ impl<'a> Adding<'a> {
             self.came_from(file, asset, number)
         });
         let came = came.collect();
-        let away = |kind| tally.away.iter().filter(|(_, a)| a.kind == kind).count();
+        let tried = tally.away.iter().map(|(place, a)| {
+            let file = &files[*place];
+            NotOpened::file(&file.path, file.inside.is_some(), a.why)
+        });
+        let known = found.not_opened.iter().cloned();
+        let (first, last): (Vec<_>, Vec<_>) = known.partition(|n| n.why.is_of_many());
         ImportResult {
-            not_yet: found.not_yet + away(Kind::Photo),
-            movies_not_yet: found.movies_not_yet + away(Kind::Movie),
+            not_opened: first.into_iter().chain(tried).chain(last).collect(),
             duplicates: tally.duplicates,
             ended: tally.failed.unwrap_or(if tally.done < files.len() {
                 Ended::Stopped
@@ -386,13 +376,13 @@ impl<'a> Adding<'a> {
         }
     }
 
-    /// Takes the files one after another, in order (`Claims` counts on that), until none are left.
+    /// Takes the files one after another, as [`Turns`] deals them out, until none are left.
     fn work(&self, files: &[Incoming], run: &Run, tell: &(dyn Fn(Progress) + Sync)) {
         while !run.over() {
-            let place = run.next.fetch_add(1, Relaxed);
-            let Some(file) = files.get(place) else {
+            let Some(place) = run.turns.next() else {
                 return;
             };
+            let file = &files[place];
             // Taken before anything can go wrong with this file, as later ones may wait for it.
             let turn = run.claims.turn(place, file.bytes);
             // A decoder that panics on a strange file costs that file and nothing else.
@@ -406,6 +396,7 @@ impl<'a> Adding<'a> {
             }))
             .unwrap_or(Err(NotAdded::Away(Why::Damaged)))
             .map_err(|not| self.whose_fault(not, run));
+            run.turns.done(file.kind);
             // Each is counted before it is told, and told without holding anyone else up.
             let count = |what: &dyn Fn(&mut Tally)| {
                 let mut tally = run.tally();
@@ -535,13 +526,17 @@ impl<'a> Adding<'a> {
             let record = self.record(&file.path, file, place, run)?;
             (record, self.copy_in(turn, file, run)?)
         };
-        // Then the proof: it opens, and shows a picture.
+        // Then the proof: it opens, and shows a picture. That may take minutes, and a photo that needs a lot of room
+        // must not have to wait for it, so it takes none until then.
+        let seen = match self.helper.movie(copied.1.path(), record.as_ref()) {
+            Ok(seen) => seen,
+            Err(_) if run.over() => return Err(NotAdded::Stopped),
+            Err(why) => return Err(why.into()),
+        };
         let room = run.gate.enter(STILL_NEEDS);
-        let seen = self.helper.movie(copied.1.path(), record.as_ref());
-        let seen = seen.ok_or(Why::NotYet)?;
         let said = record.as_ref().and_then(|r| r.duration_sec);
         let seconds = seen.duration_sec.or(said).filter(|s| *s > 0.0);
-        let seconds = (seconds.ok_or(Why::NotYet)? * 1000.0).round() / 1000.0;
+        let seconds = (seconds.ok_or(Why::WontOpen)? * 1000.0).round() / 1000.0;
         let filmed_at = match &record {
             Some(record) => record.filmed_at,
             None => seen.filmed_at.and_then(|t| said_moment(&t, &self.clock)),
@@ -579,7 +574,7 @@ impl<'a> Adding<'a> {
         if self.helper.opens(record.as_ref()) {
             Ok(record)
         } else {
-            Err(Why::NotYet.into())
+            Err(Why::WontOpen.into())
         }
     }
 
@@ -671,20 +666,13 @@ impl<'a> Adding<'a> {
     }
 
     fn came_from(&self, file: &Incoming, asset: &Asset, folder_number: usize) -> CameFrom {
-        let folder = file.path.parent();
-        // At the front of a zip, the zip itself is the folder.
-        let of_zip = |f: &&Path| file.inside.is_some() && is_zip(f);
-        let name = match folder.filter(of_zip) {
-            Some(zip) => zip.file_stem(),
-            None => folder.and_then(Path::file_name),
-        };
         let own = || Clock::file_date(file.modified).map(|at| self.clock.written(at));
         let made = match &asset.taken {
             taken if taken.date_source == DateSource::FileDate => taken.captured_at.clone(),
             _ => own(),
         };
         CameFrom {
-            folder: name.map(|n| n.to_string_lossy().into_owned()),
+            folder: folder_of(&file.path, file.inside.is_some()),
             folder_number,
             file_year: made.and_then(|day| day.get(..4)?.parse().ok()),
         }
@@ -705,7 +693,7 @@ pub fn copies_again(
     let ending = path.extension().unwrap_or_default().to_string_lossy();
     let gate = Gate::new(MEMORY);
     let open = if is_movie(&ending) {
-        let seen = helper.movie(&path, None).ok_or_else(|| cant(Why::NotYet))?;
+        let seen = helper.movie(&path, None).map_err(cant)?;
         Open::upright(seen.still, gate.enter(STILL_NEEDS))
     } else {
         open(&path, &gate, helper)

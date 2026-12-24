@@ -130,7 +130,10 @@ someone moves into OneDrive themselves still works, thanks to safe saves (S7). *
 chosen in Settings → Advanced, "Where boxes are kept" (milestone 2.1): new boxes go there, and boxes
 already made stay where they are and still open. The cache then goes to that drive too, in a folder of its
 own beside the boxes. It is in Phase 2, not later, because a box with old home movies can pass 10 GB, and
-many PCs have a small main drive and a big second one.
+many PCs have a small main drive and a big second one. While that drive is away (a
+stick pulled out, a network drive asleep), its boxes stay on the shelf and say that they can't be reached:
+`shelf.json`, beside the app's settings, holds each box's folder, name and number for that, and nothing from
+inside. What was changed meanwhile waits, and nothing is written anywhere else.
 
 **S4. Photos still in the cloud.** (In OneDrive and iCloud for Windows, a file can be listed on the PC
 while its contents are still online; opening it downloads it.) *Recommended:* before opening anything,

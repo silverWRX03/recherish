@@ -253,7 +253,7 @@ mod tests {
         let mut pieces = Vec::new();
         for part in [60..90, 90..120, 120..130] {
             let to = temp.path().join(format!("{}.ts", part.start));
-            let mut press = ffmpeg.press(piece(part.start - first, &to)).unwrap();
+            let mut press = ffmpeg.press(piece(part.start - first, &to), never).unwrap();
             for number in part.clone() {
                 press.feed(&vec![gray(number - first); BYTES]).unwrap();
             }

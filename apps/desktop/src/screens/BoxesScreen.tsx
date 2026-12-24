@@ -5,6 +5,7 @@ import { letGo, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
 import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
+import { CantReach } from './CantReach.tsx';
 import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
 import '../styles/boxes.css';
@@ -115,9 +116,12 @@ function useViewport() {
 }
 
 const NEW = '\u0000new';
+/** How often it is looked again, by itself, for a box that can't be reached. */
+const LOOK_AGAIN_MS = 10_000;
 
 export function BoxesScreen() {
-  const { boxes, refreshBoxes, openBox, newBox, bringing, bringIn, light } = useApp();
+  const { boxes, refreshBoxes, openBox, newBox, bringing, bringIn, light, cantReach, leaveIt } =
+    useApp();
   const [lidOpen, setLidOpen] = useState(false);
   const closeLid = useCallback(() => setLidOpen(false), []);
   const [opening, setOpening] = useState<string | null>(null);
@@ -130,6 +134,21 @@ export function BoxesScreen() {
     void refreshBoxes();
   }, [refreshBoxes]);
   useEffect(() => () => clearTimeout(openTimer.current), []);
+  // The slip doesn't wait here for them while they are at the table.
+  useEffect(() => leaveIt, [leaveIt]);
+
+  // A stick is put in again, or the drive wakes up: the box is there without anybody asking.
+  const someAway = boxes.some((b) => b.away);
+  useEffect(() => {
+    if (!someAway) return;
+    const look = () => void refreshBoxes().catch(console.error);
+    const timer = setInterval(look, LOOK_AGAIN_MS);
+    window.addEventListener('focus', look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', look);
+    };
+  }, [someAway, refreshBoxes]);
 
   // A box folder from a stick or another PC, dropped on the shelf (S8).
   const [dropping, setDropping] = useState(false);
@@ -165,8 +184,11 @@ export function BoxesScreen() {
     backgroundSize: `${tileW}px ${tileH}px`,
   };
 
+  const byId = new Map(boxes.map((b) => [b.id, b]));
   const open = (id: string) => {
     if (opening) return;
+    // The lid stays on one that can't be reached: nobody may think that it is empty.
+    if (byId.get(id)?.away) return void openBox(id);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still) {
       void openBox(id);
@@ -177,7 +199,12 @@ export function BoxesScreen() {
     openTimer.current = setTimeout(() => void openBox(id).then(() => setOpening(null)), 430);
   };
 
-  const byId = new Map(boxes.map((b) => [b.id, b]));
+  const pressed = cantReach && byId.get(cantReach.id);
+  // It is back by itself: there is nothing left to say. (Looking again, the slip opens the box itself.)
+  const isBack = cantReach !== null && !cantReach.looking && !pressed?.away;
+  useEffect(() => {
+    if (isBack) leaveIt();
+  }, [isBack, leaveIt]);
 
   return (
     <div className={`boxes-screen boxes-screen--${light}${lidOpen ? ' boxes-screen--lid' : ''}`}>
@@ -226,12 +253,15 @@ export function BoxesScreen() {
                 key={b.id}
                 id={b.id}
                 name={b.title}
+                away={b.away !== undefined}
                 note={
-                  b.photoCount === 0
-                    ? undefined
-                    : b.photoCount === 1
-                      ? '1 photo'
-                      : `${b.photoCount} photos`
+                  b.away
+                    ? 'Can’t be reached'
+                    : b.photoCount === 0
+                      ? undefined
+                      : b.photoCount === 1
+                        ? '1 photo'
+                        : `${b.photoCount} photos`
                 }
                 peek={covers.get(b.id)}
                 peekTurns={b.coverTurns}
@@ -251,6 +281,9 @@ export function BoxesScreen() {
       <div className="desk-far" />
       <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       <h1 className="boxes-heading">Your boxes</h1>
+      {pressed?.away && !opening && !lidOpen ? (
+        <CantReach box={{ ...pressed, away: pressed.away }} />
+      ) : null}
       {dropping ? <div className="drop-glow">Drop a box here</div> : null}
       {bringing ? (
         <div className="incoming" role="status">

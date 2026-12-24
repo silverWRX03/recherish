@@ -44,7 +44,7 @@ fn a_stop_midway_leaves_what_was_added_whole() {
     assert_eq!(result.ended, Ended::Stopped);
     let added = result.assets.len();
     assert!((9..40).contains(&added), "{added}");
-    assert_eq!((result.not_yet, result.duplicates), (0, 0));
+    assert_eq!((result.not_opened.len(), result.duplicates), (0, 0));
     assert_whole(&places, &result.assets, 0);
     // Going on later adds the rest.
     let known: HashSet<String> = result
@@ -151,7 +151,7 @@ fn a_full_disk_ends_it_and_keeps_what_was_added() {
         assert!(result.assets.len() < 30);
         assert_eq!(told.sorted().len(), result.assets.len());
         assert_eq!(
-            (result.not_yet, result.turned_away.len()),
+            (result.not_opened.len(), result.turned_away.len()),
             (0, 0),
             "no photo is to blame"
         );
@@ -188,7 +188,7 @@ fn a_file_another_program_holds_is_turned_away_alone() {
         .open(root.join("002.jpg"))
         .unwrap();
     let result = adding(&places(&temp), &HashSet::new()).add(&found, &Stop::default(), &quiet);
-    assert_eq!((result.assets.len(), result.not_yet), (2, 1));
+    assert_eq!((result.assets.len(), result.not_opened.len()), (2, 1));
     assert_eq!(result.turned_away[0].why, Why::Unreadable);
 }
 
@@ -323,7 +323,11 @@ fn a_photo_that_is_never_let_go_of_is_left_out_alone() {
             let result = adding.add(&found, &Stop::default(), &tell);
             let case = format!("{kind} {which} {what:?}");
             assert_eq!(result.ended, Ended::Finished, "{case}");
-            assert_eq!((result.assets.len(), result.not_yet), (7, 1), "{case}");
+            assert_eq!(
+                (result.assets.len(), result.not_opened.len()),
+                (7, 1),
+                "{case}"
+            );
             assert_eq!(result.turned_away[0].why, Why::Unreadable, "{case}");
             assert_eq!(done.into_inner(), 8, "{case}");
             // Those after it went in.
@@ -357,7 +361,7 @@ fn where_nothing_can_be_renamed_it_ends_and_blames_no_photo() {
     };
     let result = adding.add(&found, &Stop::default(), &quiet);
     assert_eq!((result.ended, result.assets.len()), (Ended::CantWrite, 0));
-    assert_eq!((result.not_yet, result.turned_away.len()), (0, 0));
+    assert_eq!((result.not_opened.len(), result.turned_away.len()), (0, 0));
 }
 
 #[test]
@@ -387,7 +391,73 @@ fn stop_is_heard_while_a_file_is_waited_for() {
     });
     assert!(begun.elapsed() < Duration::from_secs(60));
     assert_eq!((result.ended, result.assets.len()), (Ended::Stopped, 0));
-    assert_eq!((result.not_yet, result.turned_away.len()), (0, 0));
+    assert_eq!((result.not_opened.len(), result.turned_away.len()), (0, 0));
+}
+
+/// It isn't done with any movie until so many photos have landed, and says then that it took too long.
+struct Slow {
+    photos: usize,
+    landed: AtomicUsize,
+    in_vain: AtomicUsize,
+}
+
+impl Helper for Slow {
+    fn photo(&self, _: &Path) -> Option<Picture> {
+        None
+    }
+    fn opens(&self, _: Option<&MovieRecord>) -> bool {
+        true
+    }
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Result<Seen, Why> {
+        let begun = Instant::now();
+        while self.landed.load(Relaxed) < self.photos {
+            if begun.elapsed() > Duration::from_secs(30) {
+                self.in_vain.fetch_add(1, Relaxed);
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        Err(Why::TooLong)
+    }
+}
+
+#[test]
+fn photos_go_on_while_movies_are_measured() {
+    for threads in [1, 2, 7] {
+        let temp = temp();
+        let root = temp.path().join("in");
+        for i in 0..8 {
+            // Before the photos in the order of names.
+            let old = format!("old movie|{i}");
+            put(&root, format!("0 tape {i}.avi"), old.as_bytes());
+        }
+        let found = folder_of(9, &root);
+        let (places, known) = (places(&temp), HashSet::new());
+        let helper = Slow {
+            photos: 9,
+            landed: AtomicUsize::new(0),
+            in_vain: AtomicUsize::new(0),
+        };
+        let result = Adding {
+            helper: &helper,
+            threads,
+            // As much as one of the photos needs, so that none is left over for anything else.
+            memory: 1,
+            ..adding(&places, &known)
+        }
+        .add(&found, &Stop::default(), &|p| {
+            if matches!(p.step, Step::Added { .. }) {
+                helper.landed.fetch_add(1, Relaxed);
+            }
+        });
+        assert_eq!(helper.in_vain.load(Relaxed), 0, "{threads}");
+        assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 9));
+        assert_whole(&places, &result.assets, 0);
+        // Each is said by name.
+        let names: Vec<String> = (0..8).map(|i| format!("0 tape {i}")).collect();
+        let late: Vec<_> = names.iter().map(|n| (n.as_str(), Why::TooLong)).collect();
+        assert_eq!(named(&result.not_opened), late);
+    }
 }
 
 struct Panics;
@@ -399,7 +469,7 @@ impl Helper for Panics {
     fn opens(&self, _: Option<&MovieRecord>) -> bool {
         true
     }
-    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Option<Seen> {
+    fn movie(&self, _: &Path, _: Option<&MovieRecord>) -> Result<Seen, Why> {
         panic!("as a decoder might, on a strange file")
     }
 }
@@ -420,10 +490,7 @@ fn a_decoder_that_panics_costs_one_file() {
         ..adding(&places, &known)
     }
     .add(&found, &Stop::default(), &quiet);
-    assert_eq!(
-        (result.assets.len(), result.not_yet, result.movies_not_yet),
-        (3, 2, 1)
-    );
+    assert_eq!((result.assets.len(), result.not_opened.len()), (3, 3));
     assert_eq!(result.ended, Ended::Finished);
     assert_whole(&places, &result.assets, 0);
 }
