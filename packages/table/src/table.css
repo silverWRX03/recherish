@@ -1119,9 +1119,11 @@
   color: #2b2533;
 }
 
-/* Holds a card that is built smaller while it is seen from far away (`farAway.ts`). */
+/* Holds a card that is built smaller while it is seen from far away (`farAway.ts`). Enlarged, it is a
+   stack of its own, so it is what lies over the photos, as the card does (`Print.tsx`). */
 .table-far-words {
   position: absolute;
+  z-index: 4;
   left: 0;
   top: 0;
   transform-origin: 0 0;

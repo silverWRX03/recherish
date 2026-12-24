@@ -138,10 +138,81 @@ for (const { look, id, surface, frame } of OWN) {
 for (const look of ['Celebration', 'Remembrance', 'Family Table']) {
   test(`${look} keeps its name on paper or wood`, async ({ page }) => {
     test.setTimeout(240_000);
-    const { wrong } = await spelled(page, look, 60);
+    const { wrong, duration, part } = await spelled(page, look, 60);
     await seek(page, 2);
     await expect(page.locator('.watch .table')).toBeVisible();
     await expect(page.locator('.watch .show')).toHaveCount(0);
+
+    // A part's card lies over the photos that touch it, from far away and from close by.
+    await page.addStyleTag({
+      content: '.watch .print,.watch .print *{pointer-events:auto!important}',
+    });
+    for (const t of [2, part + 1.6, duration - 1]) {
+      await seek(page, t);
+      await settle(page);
+      const cards = await page.evaluate(() =>
+        [...document.querySelectorAll('.watch .print--chapter_card')].flatMap((card) => {
+          // Points on the card itself: on leaning ground the box round it is larger than it is.
+          const on = [6, 30, 50, 70, 94].flatMap((left) =>
+            [8, 50, 92].map((top) => {
+              const e = document.createElement('i');
+              e.style.cssText = `position:absolute;left:${left}%;top:${top}%`;
+              card.append(e);
+              const { x, y } = e.getBoundingClientRect();
+              e.remove();
+              return [x, y] as const;
+            }),
+          );
+          if (on.some(([a, b]) => a < 0 || b < 0 || a >= innerWidth || b >= innerHeight)) return [];
+          const over = on.filter(
+            ([a, b]) => document.elementFromPoint(a, b)?.closest('.print') !== card,
+          );
+          return [{ words: card.textContent, under: over.length }];
+        }),
+      );
+      expect(cards.length, `at ${t.toFixed(1)} s`).toBeGreaterThan(0);
+      expect(
+        cards.filter((c) => c.under > 0),
+        `at ${t.toFixed(1)} s`,
+      ).toEqual([]);
+    }
     expect(wrong).toEqual([]);
+  });
+
+  test(`${look} comes to rest on the whole name, in any window`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const { duration } = await spelled(page, look, 60);
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 900],
+      [900, 1400],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await seek(page, duration - 1);
+      await settle(page);
+      const { count, air } = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.watch .print')].map((e) =>
+          e.getBoundingClientRect(),
+        );
+        return {
+          count: all.length,
+          air: Math.min(
+            ...all.map((r) =>
+              Math.min(
+                r.left / innerWidth,
+                1 - r.right / innerWidth,
+                r.top / innerHeight,
+                1 - r.bottom / innerHeight,
+              ),
+            ),
+          ),
+        };
+      });
+      expect(count).toBeGreaterThan(50);
+      expect(air, `${width} x ${height}`).toBeGreaterThan(0.05);
+      // And no light has gone over it, but for the evening of the look that has one.
+      if (look !== 'Remembrance')
+        await expect(page.locator('.watch .table-horizon')).toHaveCSS('opacity', '0');
+    }
   });
 }

@@ -4,8 +4,10 @@
  */
 import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite } from '@recherish/themes';
+import { blend } from './brush.ts';
 import { groundColors } from './colors.ts';
-import { big, box, poly, show, style, svg } from './draw.ts';
+import { big, box, poly, put, show, style, svg } from './draw.ts';
+import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
@@ -74,12 +76,13 @@ export function buildGrounds(stage: Stage): Drawn {
     if (ground.marks) buildMarks(stage, act, ground.marks);
     if (ground.light === 'stage') all.push(buildPools(stage, act, i));
   });
-  plan.acts.forEach((act, i) => {
-    if (i > 0) buildSeam(stage, act, i);
-  });
   all.push(away(stage, round));
   stage.grounds = box('show-grounds', stage.under);
-  all.push(buildDusk(stage));
+  all.push(buildDusk(stage), evening(stage));
+  // Over the evening of both grounds, or each would cover its own half of the edge in its own way.
+  plan.acts.forEach((act, i) => {
+    if (i > 0) all.push(buildSeam(stage, act, i));
+  });
   return {
     draw(frame) {
       for (const d of all) d.draw(frame);
@@ -323,8 +326,11 @@ function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
   };
 }
 
+/** The paper itself, where it is torn. */
+const TORN = '#f3ebdb';
+
 /** Where one ground ends and the next begins: a torn edge, as if one sheet lay over the other. */
-function buildSeam(stage: Stage, act: ActPlan, index: number): void {
+function buildSeam(stage: Stage, act: ActPlan, index: number): Drawn {
   const { field } = stage.plan;
   const x = act.left as number;
   const { y: top, h } = stage.covering({
@@ -344,16 +350,23 @@ function buildSeam(stage: Stage, act: ActPlan, index: number): void {
     }
     return pts;
   };
-  big(stage.under, 'show-seam-shade', { x: x - 420, y: top, w: 420, h: bottom - top }, 6);
+  big(stage.grounds, 'show-seam-shade', { x: x - 420, y: top, w: 420, h: bottom - top }, 6);
   const left = edge(15, -52);
   const right = edge(11, 46);
+  const pieces: SVGPathElement[] = [];
   for (let i = 0; i < left.length - 1; i += 40) {
-    const a = left.slice(i, i + 41);
-    const b = right.slice(i, i + 41).reverse();
-    svg(
-      'path',
-      { d: `${poly([...a, ...b])}Z`, fill: '#f3ebdb', stroke: '#503a2259', 'stroke-width': 3 },
-      stage.ink('', 2),
-    );
+    const g = stage.ink('show-seam', 2, '', 1, stage.grounds);
+    // Each piece reaches a little under the next, and only the torn sides are drawn: no line runs across.
+    const all = [...left.slice(i, i + 42), ...right.slice(i, i + 42).reverse()];
+    pieces.push(svg('path', { d: `${poly(all)}Z`, fill: TORN }, g));
+    const sides = [left, right].map((side) => poly(side.slice(i, i + 41))).join('');
+    svg('path', { d: sides, stroke: '#503a2259', 'stroke-width': 3, 'stroke-linecap': 'butt' }, g);
   }
+  // It gets as dark as the darker of the two, in its own color: a shade over it would show past the tears.
+  const deep = Math.max(nightOver(stage, index - 1), nightOver(stage, index));
+  return {
+    draw({ reveal }) {
+      for (const e of pieces) put(e, 'fill', blend(TORN, NIGHT, reveal * deep));
+    },
+  };
 }

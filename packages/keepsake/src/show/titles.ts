@@ -66,6 +66,64 @@ export function bent(lines: readonly string[], face: keyof typeof WIDE, size: nu
   };
 }
 
+/**
+ * Where a title's letters are on its ground, line by line and the small one last: a line through the middle
+ * of each, and how high it is with the room it wants to itself. For ground that leaves that room free.
+ */
+export function standsAt(
+  { lines, sub, size, x, y, rotationDeg }: TitlePlan,
+  { face, enters }: Favorite['titles'],
+): { through: [number, number][]; high: number }[] {
+  // As postcards.css sets them: how high a line is, and the small one under it.
+  const LINE = 1.24 * size;
+  const small = Math.min(UNDER.most, UNDER.share * size);
+  const gap = Math.max(0, 30 - 0.13 * size) + 12;
+  const spaced = enters === 'spaced';
+  const places = bent(lines, face, size, sub);
+  const top = -(lines.length * LINE + (sub ? gap + 1.2 * small : 0)) / 2;
+  const turn = (rotationDeg * Math.PI) / 180;
+  const at = (dx: number, dy: number): [number, number] => [
+    x + dx * Math.cos(turn) - dy * Math.sin(turn),
+    y + dx * Math.sin(turn) + dy * Math.cos(turn),
+  ];
+  /** Words that can't be taken apart lie flat, and are about as wide as others with so many letters. */
+  const whole = (text: string, each: number, y: number) => {
+    const half = Math.max(0.1, (([...text].length - 1) / 2) * each);
+    return [at(-half, y), at(half, y)];
+  };
+  const each = spaced ? 1 : WIDE[face] / (WIDE[face] + APART);
+  const out = places.letters.map((row, n) => {
+    const middle = top + (n + 0.5) * LINE;
+    return {
+      through:
+        row.length < 2
+          ? whole(lines[n] as string, WIDE[face] * size, middle)
+          : row.map((l) => at(l.x * each * size, middle + (spaced ? l.drop * size : 0))),
+      high: size * 1.2,
+    };
+  });
+  if (!sub) return out;
+  const under = top + lines.length * LINE + gap + 0.6 * small;
+  const words = sub.split(' ').flatMap((word, n) => {
+    const { x: mid, drop, turn: leans } = places.under[n] as (typeof places.under)[number];
+    const half = ((lettersOf(word).length - 1) / 2) * UNDER.wide;
+    return [-half, half].map((d) =>
+      at((mid + d) * small, under + (spaced ? (drop + d * Math.sin(leans)) * small : 0)),
+    );
+  });
+  const apart = lettersOf(sub).length > 1;
+  return [
+    ...out,
+    { through: apart ? words : whole(sub, UNDER.wide * small, under), high: small * 1.6 },
+  ];
+}
+
+/**
+ * How much of the small line under a part's title is seen as the camera pulls back at the end. All seen at
+ * once it would be a few dots high, and there isn't the room to letter it larger, so it goes on the way.
+ */
+const readable = (reveal: number) => 1 - smoothstep(0.08, 0.5, reveal);
+
 const standing = ({ drop, turn }: { drop: number; turn: number }) =>
   `translateY(${drop.toFixed(4)}em) rotate(${turn.toFixed(4)}rad)`;
 
@@ -102,7 +160,7 @@ export function buildTitles(stage: Stage): Drawn {
       const foot = fromPicture(camera, camera.zoom, lens, 0, down);
       const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
       for (const q of all) {
-        drawTitle(q, t, beat, resting);
+        drawTitle(q, t, beat, resting, reveal);
         const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
         build(q, wordsBuilt(far * near));
         if (!q.inks) continue;
@@ -247,7 +305,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   };
 }
 
-function drawTitle(q: Title, t: number, beat: number, resting: number) {
+function drawTitle(q: Title, t: number, beat: number, resting: number, reveal: number) {
   const seen = q.makesWay ? 1 - smoothstep(0.1, 0.8, resting) : 1;
   const on = t > q.at && t < q.goes + 1.4 && seen > 0;
   show(q.e, on);
@@ -287,5 +345,8 @@ function drawTitle(q: Title, t: number, beat: number, resting: number) {
       style(e, 'transform', k >= 1 ? 'none' : rise(k));
     });
   }
-  if (q.sub) style(q.sub, 'opacity', clamp((t - q.at - whole) / 0.6, 0, 1).toFixed(3));
+  if (q.sub) {
+    const come = clamp((t - q.at - whole) / 0.6, 0, 1);
+    style(q.sub, 'opacity', (come * readable(reveal)).toFixed(3));
+  }
 }

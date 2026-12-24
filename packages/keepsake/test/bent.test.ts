@@ -1,6 +1,6 @@
 /** Titles on a bend: the small line under one stays clear of its letters, however long either is. */
 import { describe, expect, it } from 'vitest';
-import { bent } from '../src/show/titles.ts';
+import { bent, standsAt } from '../src/show/titles.ts';
 
 /** How large the small line is, and half of how wide a letter of the title runs. */
 const small = (size: number) => Math.min(70, 0.62 * size);
@@ -69,5 +69,61 @@ describe('the small line under a bent title', () => {
     expect(bent(['Growing up'], 'block', 172, 'שרה כהן').under.every((w) => w.turn === 0)).toBe(
       true,
     );
+  });
+});
+
+describe('where the map is left free for a title', () => {
+  const look = { face: 'block', enters: 'spaced' } as Parameters<typeof standsAt>[1];
+  const title = (lines: string[], rotationDeg = 0, sub = 'Ages 10 to 13') =>
+    standsAt(
+      {
+        id: 't',
+        act: 0,
+        kind: 'part',
+        lines,
+        sub,
+        x: 5000,
+        y: 2000,
+        size: 172,
+        rotationDeg,
+        stop: 'k',
+      },
+      look,
+    );
+
+  it('goes with its bend and its turn, line by line, the small one last', () => {
+    const flat = title(['Growing', 'up']);
+    expect(flat).toHaveLength(3);
+    const [first, second, small] = flat as [
+      (typeof flat)[number],
+      (typeof flat)[number],
+      (typeof flat)[number],
+    ];
+    // Its ends hang, and the lines are one under the other round its middle.
+    expect(first.through[0]?.[1]).toBeGreaterThan(first.through[3]?.[1] as number);
+    expect(first.through[3]?.[0]).toBeCloseTo(5000, 6);
+    expect(first.through[3]?.[1]).toBeLessThan(2000);
+    expect(second.through[0]?.[1]).toBeGreaterThan(first.through[0]?.[1] as number);
+    expect(small.through[0]?.[1]).toBeGreaterThan(second.through[0]?.[1] as number);
+    expect(small.high).toBeLessThan(first.high);
+    // Turned, everything is as far from its middle as it was.
+    for (const [n, line] of title(['Growing', 'up'], 20).entries())
+      for (const [i, [x, y]] of line.through.entries()) {
+        const [x0, y0] = (flat[n]?.through[i] ?? [0, 0]) as [number, number];
+        const turned = Math.atan2(y - 2000, x - 5000) - Math.atan2(y0 - 2000, x0 - 5000);
+        expect(Math.hypot(x - 5000, y - 2000)).toBeCloseTo(Math.hypot(x0 - 5000, y0 - 2000), 6);
+        expect(((turned * 180) / Math.PI + 360) % 360).toBeCloseTo(20, 6);
+      }
+  });
+
+  it('is as wide as the words where they are written whole, and there for one letter too', () => {
+    const wide = (lines: string[], sub?: string) =>
+      title(lines, 0, sub).map(({ through }) => {
+        const xs = through.map(([x]) => x);
+        return Math.max(...xs) - Math.min(...xs);
+      });
+    expect(wide(['שרה כהן'], 'גיל שלוש')[0]).toBeGreaterThan(4 * 172);
+    expect(wide(['שרה כהן'], 'גיל שלוש')[1]).toBeGreaterThan(150);
+    expect(wide(['J'])[0]).toBeGreaterThan(0);
   });
 });

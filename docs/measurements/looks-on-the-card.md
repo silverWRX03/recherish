@@ -77,6 +77,15 @@ the window and get darker as one, took 1,625 MB: it doesn't climb, so it stays a
   never.
 - A page that is only told another scale (`Emulation.setDeviceMetricsOverride`) gets no `resize`; a window that moves to
   another screen does. `whole-picture.spec.ts` moves a real one, still headless, with `--screen-info`.
+- **The pull-back at 200 % has a test of its own**, every 0.1 s of the last 12 s, against the same box at 100 %. On the
+  state before this it finds 73 to 312 squares missing at all ten moments it looks at; jumped to, the same moments were
+  whole. It takes a minute and a half, so it runs only when asked for:
+
+  ```
+  $env:RECHERISH_TILES = '1'; npx playwright test whole-picture.spec -g "4K screen"; Remove-Item Env:RECHERISH_TILES
+  ```
+
+  Always there: `dots.test.ts`, and the window that moves to a 200 % screen and back.
 
 ## 6. Not settled
 

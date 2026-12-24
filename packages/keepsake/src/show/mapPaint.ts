@@ -85,6 +85,14 @@ export interface Words {
   y: number;
   w: number;
   h: number;
+  /** Its letters as they stand, line by line: no road and no river runs through them. */
+  lines?: readonly Lettered[];
+}
+
+/** One line of a name: from letter to letter through the middle of each, and how high it is with its room. */
+export interface Lettered {
+  through: readonly P[];
+  high: number;
 }
 
 /**
@@ -280,6 +288,64 @@ function relief({ wide, shore }: Country, seed: number, land: string): HTMLCanva
   });
 }
 
+/** How softly a road ends beside a name, as a share of how high the letters are. */
+const SOFT = 0.09;
+
+/**
+ * What this prints breaks off softly round the letters of every name, as map makers do it: the land as it was
+ * before is kept there, and laid over it again. So a name stands free, and the way itself is not another one.
+ */
+function clearOfNames(g: G, words: readonly Words[], print: () => void) {
+  const m = g.getTransform();
+  const kept = words.flatMap(({ lines = [] }) => {
+    if (!lines.length) return [];
+    const reach = lines.flatMap(({ through, high }) =>
+      through.flatMap(([x, y]) => [
+        [m.a * (x - high) + m.e, m.d * (y - high) + m.f],
+        [m.a * (x + high) + m.e, m.d * (y + high) + m.f],
+      ]),
+    ) as [number, number][];
+    const x0 = Math.max(0, Math.floor(Math.min(...reach.map(([x]) => x))));
+    const y0 = Math.max(0, Math.floor(Math.min(...reach.map(([, y]) => y))));
+    const x1 = Math.min(g.canvas.width, Math.ceil(Math.max(...reach.map(([x]) => x))));
+    const y1 = Math.min(g.canvas.height, Math.ceil(Math.max(...reach.map(([, y]) => y))));
+    if (x1 <= x0 || y1 <= y0) return [];
+    const land = canvas(x1 - x0, y1 - y0, (c) => {
+      c.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+      c.lineCap = c.lineJoin = 'round';
+      for (const { through, high } of lines) {
+        c.filter = `blur(${(SOFT * high * m.a).toFixed(2)}px)`;
+        trace(c, through, high, '#000');
+      }
+      c.filter = 'none';
+      c.resetTransform();
+      c.globalCompositeOperation = 'source-in';
+      c.drawImage(g.canvas, -x0, -y0);
+    });
+    return [{ land, x0, y0 }];
+  });
+  print();
+  g.save();
+  g.resetTransform();
+  for (const { land, x0, y0 } of kept) g.drawImage(land, x0, y0);
+  g.restore();
+}
+
+/** Whether a small thing drawn there would touch the letters of a name. */
+const amongLetters = (words: readonly Words[], p: P) =>
+  words.some(({ lines = [] }) =>
+    lines.some(({ through, high }) =>
+      through.some((a, i) => fromLine(p, a, through[i + 1] ?? a) < high / 2 + 30),
+    ),
+  );
+
+/** How far a place is from a line between two others. */
+function fromLine([x, y]: P, [ax, ay]: P, [bx, by]: P): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+}
+
 function trace(g: G, pts: readonly P[], width: number, color: string) {
   g.strokeStyle = color;
   g.lineWidth = width;
@@ -387,8 +453,8 @@ function compass(g: G, x: number, y: number, size: number) {
 }
 
 /** Rivers from the high ground to the sea, and lakes. */
-function paintWater(g: G, { wide, shore, r }: Country, seed: number) {
-  for (let i = 0; i < 5; i++) {
+function paintWater(g: G, { wide, shore, words, r }: Country, seed: number) {
+  const rivers = Array.from({ length: 5 }, (_, i) => {
     const n = bumps(rng(seed, `map:river:${i}`));
     const y0 = ((i + 0.3 + r.next() * 0.4) * TALL) / 5;
     const y1 = clamp(y0 + r.range(-500, 500), 500, TALL - 500);
@@ -400,11 +466,16 @@ function paintWater(g: G, { wide, shore, r }: Country, seed: number) {
         lerp(y0, y1, t) + (n(t * 11 + 40, 4) - 0.5) * 900 * off,
       ];
     };
+    return at;
+  });
+  clearOfNames(g, words, () => {
     const steps = Math.round(wide / 18);
-    for (let k = 1; k <= steps; k++) {
-      trace(g, [at((k - 1) / steps), at(k / steps)], lerp(5, 19, k / steps), '#7fb0b6');
+    for (const at of rivers) {
+      for (let k = 1; k <= steps; k++) {
+        trace(g, [at((k - 1) / steps), at(k / steps)], lerp(5, 19, k / steps), '#7fb0b6');
+      }
     }
-  }
+  });
   g.fillStyle = '#8fbdc2';
   g.strokeStyle = '#4f8088';
   g.lineWidth = 6;
@@ -414,12 +485,15 @@ function paintWater(g: G, { wide, shore, r }: Country, seed: number) {
     const x = wide * (0.34 + (0.56 * (i + r.next() * 0.8)) / lakes);
     const y = r.range(700, TALL - 700);
     const [rx, ry] = [r.range(90, 210), r.range(80, 150)];
-    g.beginPath();
-    for (let k = 0; k <= 72; k++) {
+    const round = Array.from({ length: 73 }, (_, k): P => {
       const a = (k / 72) * TAU;
       const e = 0.62 + 0.62 * n(9 + 1.5 * Math.cos(a), 9 + 1.5 * Math.sin(a));
-      g.lineTo(x + Math.cos(a) * rx * e, y + Math.sin(a) * ry * e);
-    }
+      return [x + Math.cos(a) * rx * e, y + Math.sin(a) * ry * e];
+    });
+    // Half a lake behind a name is a blot on it.
+    if (round.some((p) => amongLetters(words, p))) continue;
+    g.beginPath();
+    for (const p of round) g.lineTo(...p);
     g.fill();
     g.stroke();
   }
@@ -461,12 +535,13 @@ function paintRoads(g: G, { wide, shore, words, r }: Country, seed: number) {
     });
   }
   // A road goes straight to the next town, and never past one that is nearer to both.
+  const small: P[][] = [];
   towns.forEach(({ at: a }, i) => {
     towns.slice(i + 1).forEach(({ at: b }, j) => {
       const d = apart(a, b);
       if (towns.some(({ at: c }) => c !== a && c !== b && apart(a, c) < d && apart(b, c) < d))
         return;
-      trace(g, road(a, b, `${i}:${i + 1 + j}`), 7, 'rgba(126,112,96,.75)');
+      small.push(road(a, b, `${i}:${i + 1 + j}`));
     });
   });
   // One along the coast, one from left to right above and one below, and some across them.
@@ -495,11 +570,14 @@ function paintRoads(g: G, { wide, shore, words, r }: Country, seed: number) {
     ]);
   }
   const main = ways.map(([a, b], i) => road(a, b, `main:${i}`));
-  for (const p of main) trace(g, p, 30, '#8c6a44');
-  for (const p of main) trace(g, p, 19, '#f6dc8e');
+  clearOfNames(g, words, () => {
+    for (const p of small) trace(g, p, 7, 'rgba(126,112,96,.75)');
+    for (const p of main) trace(g, p, 30, '#8c6a44');
+    for (const p of main) trace(g, p, 19, '#f6dc8e');
+  });
 
   for (const { at, size } of towns) {
-    if (lettered(at)) continue;
+    if (lettered(at) || amongLetters(words, at)) continue;
     g.fillStyle = '#fbf7e8';
     g.strokeStyle = INK;
     g.lineWidth = 6;
@@ -518,7 +596,7 @@ function paintRoads(g: G, { wide, shore, words, r }: Country, seed: number) {
   for (let i = 0; i < wide / 460; i++) {
     const x = r.range(wide * 0.66, wide - 300);
     const y = r.range(300, TALL - 300);
-    if (lettered([x, y])) continue;
+    if (lettered([x, y]) || amongLetters(words, [x, y])) continue;
     g.beginPath();
     g.moveTo(x, y - 24);
     g.lineTo(x + 21, y + 14);

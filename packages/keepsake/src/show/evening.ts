@@ -7,7 +7,7 @@ import { big, show, style } from './draw.ts';
 import { hsl } from './shade.ts';
 import { extentOf, type SceneBuild, type Stage } from './stage.ts';
 
-const NIGHT = '#1a1030';
+export const NIGHT = '#1a1030';
 /** How deep it gets: under a dark line the ground has to stay light, or the name would be lost on it. */
 const DEEP = { light: 0.62, dark: 0.24 };
 
@@ -58,11 +58,19 @@ export function shaded(stage: Stage, act: number): { deep: number; words: string
   return fav.ground.dusk ? null : nightOf(fav);
 }
 
+/** How dark it gets on this act's ground. Evening colors of its own count as the full shade. */
+export function nightOver(stage: Stage, act: number): number {
+  const fav = stage.fav(stage.plan.acts[act] as Stage['plan']['acts'][number]);
+  return fav.ground.dusk ? DEEP.light : (shaded(stage, act)?.deep ?? 0);
+}
+
 export const evening: SceneBuild = (stage) => {
   const shades = stage.plan.acts.flatMap((act, i) => {
     const s = shaded(stage, i);
     if (!s) return [];
-    const e = big(stage.grounds, '', extentOf(stage, act).whole, 100, { background: NIGHT });
+    const e = big(stage.grounds, 'show-night', extentOf(stage, act).whole, 100, {
+      background: NIGHT,
+    });
     return [{ e, deep: s.deep }];
   });
   return {
