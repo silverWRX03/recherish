@@ -163,12 +163,25 @@ async function film() {
     faster.begin();
     let most = 0;
     for (const [n, t] of looks.entries()) {
-      await jumpTo({ at: t, dark: 0 }, faster);
-      most = Math.max(most, apart(await withPicture(faster, patches), exact[n] as Patches));
+      let far = apart(await look(t, faster), exact[n] as Patches);
+      if (far > ALIKE) {
+        // On a full PC a picture of the window can lack what the graphics card hadn't drawn yet.
+        slower.begin();
+        const again = await look(t, slower);
+        faster.begin();
+        far = apart(await look(t, faster), again);
+      }
+      most = Math.max(most, far);
+      if (most > ALIKE) break;
     }
     // For whoever looks in: a test, or someone who wants to know why it takes so long.
     document.documentElement.dataset.apart = most.toFixed(1);
     return most <= ALIKE ? faster : slower;
+  }
+
+  async function look(at: number, way: Way): Promise<Patches> {
+    await jumpTo({ at, dark: 0 }, way);
+    return withPicture(way, patches, 'exactly');
   }
 
   /** After a jump a few dots may still be on their way, so the first pictures there are thrown away. */
