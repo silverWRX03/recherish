@@ -251,6 +251,7 @@ export function LineShow({
       dark,
       camera,
       lens,
+      view,
       runner: frame.runner,
       size: zoom * nearest,
       down: fit > 0 ? size.height / fit / 2 : STAGE.height / 2,
@@ -339,6 +340,7 @@ export function LineShow({
             const onScreen = long * zoom * near * dpr;
             const wanted = soon ? Math.max(onScreen, STAGE.height * fit * dpr * 1.05) : onScreen;
             const k = Math.min(Math.max((t - q.land) / LAND_SEC[q.how], 0), 1);
+            const lies = moved ? moved.shown > 0 && moved.lift <= 0 : k >= 1;
             const waits = !moved && inView && waitsAt(t, q.land, ownShare(i));
             const landing = moved
               ? { ...moved, opacity: moved.shown }
@@ -366,6 +368,7 @@ export function LineShow({
                 transform={`translate(${(spot.x + landing.x).toFixed(2)}px,${(spot.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
+                flat={lies && lift <= 0 && node.id !== coming}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
                 lift={Math.max(lift, landing.lift)}
@@ -405,6 +408,7 @@ const ShownPrint = memo(function ShownPrint({
   transform,
   opacity,
   raised,
+  flat,
   smaller,
   src,
   lift,
@@ -416,6 +420,8 @@ const ShownPrint = memo(function ShownPrint({
   transform: string;
   opacity: number;
   raised: boolean;
+  /** It lies still, and isn't about to come up: it needs no lifted shadow. */
+  flat: boolean;
   smaller: number;
   src: string | undefined;
   lift: number;
@@ -424,7 +430,7 @@ const ShownPrint = memo(function ShownPrint({
 }) {
   return (
     <div
-      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}`}
+      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}`}
       style={{
         transform,
         opacity,

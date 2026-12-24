@@ -316,6 +316,11 @@
 .show .print--framed .print-face {
   bottom: calc(var(--foot) * -1);
 }
+/* The wide shadow of a lifted print can't be seen under one that lies flat, but the browser would keep room
+   for it: twice as much for every photo in the picture. It is back before the photo comes up. */
+.show-print--flat .print-face::after {
+  display: none;
+}
 .show .print-face {
   box-shadow:
     0 0 0 0.5px rgba(20, 14, 8, 0.25),
@@ -578,12 +583,17 @@
   position: absolute;
   z-index: 0;
 }
+/*
+ * Not `will-change: transform`: the browser then keeps each piece in the size it first had for it, up to 25
+ * times too large on the leaning ground. When the camera pulls back and all of them are seen at once, that
+ * is more than it has room for, and it leaves out most of the picture.
+ */
 .show-foil-part {
   position: absolute;
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  will-change: transform;
+  will-change: opacity;
   pointer-events: none;
 }
 
