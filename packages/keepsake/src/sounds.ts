@@ -42,6 +42,10 @@ const FOUND = 0.12;
 const FAR = 0.5;
 /** But not again within this many seconds: on a PC that can't keep up it would come and go all the time. */
 const LEFT_ALONE_SEC = 10;
+/** Unless that brought it to its place, and it has kept pace for so many seconds since, wherever it is by now. */
+const KEPT_PACE_SEC = 2;
+/** It keeps pace as long as it gets no further off or nearer than this, in seconds. */
+const PACE = 0.2;
 /** A song that begins this late is still let be, as its first note matters more. */
 const LATE = 0.25;
 /** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
@@ -76,6 +80,11 @@ interface Speaker {
   lag: number;
   /** Where it was when it was put right although it could be heard. */
   righted: number;
+  /** That brought it to its place. */
+  helped: boolean;
+  /** How far out of place it has been lately, and for how long, in seconds. */
+  off: number;
+  steady: number;
   /** Where it was when it was last looked at, and for how long that has been in doubt, in seconds. */
   place: number;
   doubt: number;
@@ -297,6 +306,9 @@ export class Sounds {
       tries: 0,
       lag: 0,
       righted: Number.NEGATIVE_INFINITY,
+      helped: true,
+      off: 0,
+      steady: 0,
       place: Number.NaN,
       doubt: 0,
       astray: at > h.start + 0.3 && !this.passed.has(key),
@@ -436,6 +448,7 @@ export class Sounds {
         return;
       }
       s.there = true;
+      s.helped = off <= FOUND;
       if (first) {
         s.share = 1;
         // Nor is it put right while it is still quiet from its beginning.
@@ -443,6 +456,11 @@ export class Sounds {
       }
       return;
     }
+    if (Math.abs(off - s.off) > PACE) {
+      s.off = off;
+      s.steady = 0;
+    } else s.steady += gap;
+    if (s.helped && s.steady > KEPT_PACE_SEC) s.righted = Number.NEGATIVE_INFINITY;
     const held = sure && off > FAR && Math.abs(want - s.righted) > LEFT_ALONE_SEC;
     if (held) s.righted = want;
     if (held || (astray && off > FOUND) || (sure && quiet && !s.tried && off > NEAR)) {
