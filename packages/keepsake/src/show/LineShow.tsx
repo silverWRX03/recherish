@@ -16,6 +16,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LAND_SEC } from '../inTime.ts';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { groundColors } from './colors.ts';
+import { useOwnDots } from './dots.ts';
 import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
@@ -75,6 +76,8 @@ export function LineShow({
   const [measured, setSize] = useState<{ width: number; height: number }>();
   const size = measured ?? STAGE;
 
+  const { own, dpr } = useOwnDots();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another zoom is another size
   useLayoutEffect(() => {
     const el = root.current as HTMLDivElement;
     const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
@@ -82,7 +85,7 @@ export function LineShow({
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [own]);
 
   const { arrives, leaves } = useMemo(() => stopMoments(keepsake, timeline), [keepsake, timeline]);
   /** When the camera sets off from the last stop, and when it sees it all. */
@@ -255,6 +258,7 @@ export function LineShow({
       runner: frame.runner,
       size: zoom * nearest,
       down: fit > 0 ? size.height / fit / 2 : STAGE.height / 2,
+      across: fit > 0 ? size.width / fit / 2 : STAGE.width / 2,
       resting,
       held: held && {
         x: held.place.x,
@@ -266,7 +270,6 @@ export function LineShow({
     });
   });
 
-  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
   /** The photo the camera is on its way to: fetched sharp before it gets there. */
   const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
   const coming =
@@ -302,6 +305,7 @@ export function LineShow({
       style={{
         perspective: `${seen.distance}px`,
         backgroundColor: behind,
+        ...(own < 1 ? { zoom: own } : {}),
       }}
     >
       <div

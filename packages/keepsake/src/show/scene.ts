@@ -128,6 +128,8 @@ export class Scene {
       reveal,
       resting: frame.resting,
       camera,
+      across: now.across,
+      down: now.down,
       at: (x, y) => {
         const p = toPicture(camera, camera.zoom, lens, x, y);
         return { x: 960 + p.x, y: 540 + p.y, scale: p.scale };

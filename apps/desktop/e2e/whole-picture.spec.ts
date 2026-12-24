@@ -44,19 +44,33 @@ const missing = (now: number[], whole: number[]): number => {
 const NAMES = 'name=Bartholomew %26 Persephone';
 
 const LOOKS = [
-  { look: 'celebration', name: 'Celebration', box: '' },
-  { look: 'party', name: 'Party', box: '' },
-  { look: 'golden-hour', name: 'Golden Hour', box: '&life=couple' },
-  { look: 'postcards', name: 'Postcards', box: '&life=trip' },
+  { look: 'celebration', name: 'Celebration', photos: 24, box: NAMES },
+  { look: 'party', name: 'Party', photos: 24, box: NAMES },
+  { look: 'golden-hour', name: 'Golden Hour', photos: 24, box: `${NAMES}&life=couple` },
+  { look: 'postcards', name: 'Postcards', photos: 24, box: `${NAMES}&life=trip` },
+  // Three grounds with their stands, on a 4K screen where Windows draws everything at 200 %: once the floor of
+  // the last one was black.
+  {
+    look: 'celebration',
+    name: 'Celebration',
+    photos: 60,
+    box: 'loves=mens-gymnastics,piano,basketball',
+    scale: 2,
+  },
 ];
 
-for (const { look, name, box } of LOOKS) {
-  test(`the last view is whole when the camera pulls back to it: ${name}`, async ({ page }) => {
+for (const { look, name, photos, box, scale = 1 } of LOOKS) {
+  const on = scale > 1 ? `, on a screen at ${scale * 100} %` : '';
+  test(`the last view is whole when the camera pulls back to it: ${name}${on}`, async ({
+    browser,
+  }) => {
+    if (scale > 1) test.setTimeout(240_000);
+    const page = await browser.newPage({ deviceScaleFactor: scale });
     await sameBox(page);
-    await page.goto(`/?standins=24&${NAMES}${box}`);
+    await page.goto(`/?standins=${photos}&${box}`);
     await expect
       .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
-      .toBeGreaterThanOrEqual(24);
+      .toBeGreaterThanOrEqual(photos);
     await expect(page.getByText('Adding photos…')).toBeHidden();
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('menuitemradio', { name, exact: true }).click();
@@ -95,5 +109,43 @@ for (const { look, name, box } of LOOKS) {
     const offFirst = missing(came, await picture(page));
     expect(offFirst, 'squares missing as it comes').toBeLessThan(5);
     expect(offLast, 'squares missing at the end').toBeLessThan(5);
+    await page.close();
   });
 }
+
+test('the picture stays as it is when the window goes to a screen at 200 %, and back', async ({
+  playwright,
+}) => {
+  const browser = await playwright.chromium.launch({
+    args: ['--mute-audio', '--screen-info={1920x1080}{3840x2160 devicePixelRatio=2.0}'],
+  });
+  const page = await browser.newPage({ viewport: null });
+  await sameBox(page);
+  await page.goto('/?standins=12&loves=soccer');
+  await expect.poll(() => page.locator('.print--photo').count()).toBeGreaterThanOrEqual(12);
+  await expect(page.getByText('Adding photos…')).toBeHidden();
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  const show = page.locator('.watch .show');
+  await expect(show).toBeVisible();
+  await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important; }' });
+  await seek(page, 14);
+  const was = await picture(page);
+
+  // The window itself moves, while nothing plays: a page that is only told another scale doesn't hear of it.
+  const client = await page.context().newCDPSession(page);
+  const { windowId } = await client.send('Browser.getWindowForTarget');
+  for (const [scale, left] of [
+    [2, 2100],
+    [1, 100],
+  ] as const) {
+    await client.send('Browser.setWindowBounds', { windowId, bounds: { left, top: 60 } });
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(scale);
+    // Laid out in the screen's own dots, or the ground alone takes four times the memory at 200 %.
+    const dots = await page.evaluate(() => innerWidth * devicePixelRatio);
+    await expect.poll(() => show.evaluate((e) => e.clientWidth)).toBe(dots);
+    expect(missing(await picture(page), was), `squares changed at ${scale * 100} %`).toBeLessThan(
+      5,
+    );
+  }
+  await browser.close();
+});

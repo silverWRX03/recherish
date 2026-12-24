@@ -2,6 +2,9 @@
  * What is in the air over the picture: turf as the ball is struck, dust in the stage lights, camera
  * flashes, beams and confetti. Every bit comes from `t` and a stored seed alone (invariant 1), and
  * all of it is drawn as a few shapes, so hundreds of pieces cost no more than a handful.
+ *
+ * No shape has a `transform`, an `opacity` or a filter of its own, only a place, a size and a fill: with one, the
+ * browser holds each as a picture by itself, and seven of them were as large as the window.
  */
 import { clamp, rng } from '@recherish/engine';
 import { confettiAt, throwAt } from '@recherish/themes';
@@ -11,6 +14,9 @@ import { clear } from './textures.ts';
 export interface AirView {
   /** Where a place in the world is on the 1920 by 1080 picture, and its size there. */
   at: (x: number, y: number) => { x: number; y: number; scale: number };
+  /** How far the window sees from the middle of that picture, to either side and up and down. */
+  across: number;
+  down: number;
   camera: { x: number; y: number; zoom: number };
   t: number;
   /** 0..1 as the finished name is shown. */
@@ -42,6 +48,18 @@ const PIECES = 320;
 const FIRST = 130;
 /** Widths of the cones that make up one stage light. */
 const BEAM = [1, 0.8, 0.6, 0.4] as const;
+/** How large a camera's flash is on the picture. */
+const FLASH = 40;
+
+/** The far side of a piece of paper, a little darker, as it turns over. */
+const farSide = (color: string): string =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(Number.parseInt(color.slice(i, i + 2), 16) * 0.8)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}${color.slice(7)}`;
 
 export class Air {
   private readonly confetti: SVGPathElement[] = [];
@@ -86,23 +104,25 @@ export class Air {
     }
     if (plan.dust) {
       for (let i = 0; i < 64; i++) {
-        this.dust.push({ e: svg('circle', { r: 1, fill: 'url(#air-dust)' }, root), f: row(5) });
+        this.dust.push({ e: svg('circle', { fill: 'url(#air-dust)' }, root), f: row(5) });
       }
     }
     if (plan.flashes) {
       for (let i = 0; i < 90; i++) {
-        this.flashes.push({ e: svg('circle', { r: 1, fill: 'url(#air-flash)' }, root), f: row(4) });
+        this.flashes.push({
+          e: svg('circle', { r: FLASH, fill: 'url(#air-flash)' }, root),
+          f: row(4),
+        });
       }
     }
     for (let i = 0; i < 4; i++) this.scuffs.push(svg('path', {}, root));
     for (const color of plan.confetti?.colors ?? []) {
       this.confetti.push(svg('path', { fill: color }, root));
-      // The far side of each piece, a little darker, as it turns over.
-      this.confetti.push(svg('path', { fill: color, class: 'air-shade' }, root));
+      this.confetti.push(svg('path', { fill: farSide(color) }, root));
     }
     const most = Math.max(0, ...plan.throws.colors.map((c) => c.length));
     for (let i = 0; i < most * 2; i++) {
-      this.thrown.push(svg('path', { class: `air-throw${i % 2 ? ' air-shade' : ''}` }, root));
+      this.thrown.push(svg('path', { class: 'air-throw' }, root));
     }
   }
 
@@ -126,13 +146,13 @@ export class Air {
         around(f1 * 1300 - v.camera.y * v.camera.zoom * depth * 0.25 - v.t * 12 * depth, 1300) -
         110;
       const a = (near ? 0.13 : 0.42) * (0.55 + 0.45 * Math.sin(v.t * (0.6 + f4) + f0 * 9));
-      put(
-        e,
-        'transform',
-        `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(4.5 + f3 * (near ? 57 : 13)).toFixed(1)})`,
-      );
+      put(e, 'cx', x.toFixed(1));
+      put(e, 'cy', y.toFixed(1));
+      put(e, 'r', (4.5 + f3 * (near ? 57 : 13)).toFixed(1));
       // None of it lies over a photo that is up close: on a face it looks like dirt.
-      put(e, 'opacity', (a * this.stage * (1 - v.resting)).toFixed(3));
+      const seen = a * this.stage * (1 - v.resting);
+      put(e, 'fill-opacity', seen.toFixed(3));
+      show(e, seen >= 0.0005);
     });
   }
 
@@ -151,7 +171,7 @@ export class Air {
       const cone = (w: number) =>
         `M${x - 18 * w},-20L${x + 18 * w},-20L${(x + lean + 230 * w).toFixed(0)},1130L${(x + lean - 230 * w).toFixed(0)},1130Z`;
       put(e, 'd', cone(BEAM[n % BEAM.length] as number));
-      put(e, 'opacity', a.toFixed(3));
+      put(e, 'fill-opacity', a.toFixed(3));
     });
   }
 
@@ -160,16 +180,22 @@ export class Air {
     for (const { e, f } of this.flashes) {
       const [f0, f1, f2, f3] = f as [number, number, number, number];
       const phase = (v.t * 0.55 + f3 * 3) % 3;
-      const on = v.reveal > 0.2 && phase < 0.16 && field !== null;
-      show(e, on);
-      if (!on || !field) continue;
+      if (v.reveal <= 0.2 || phase >= 0.16 || !field) {
+        show(e, false);
+        continue;
+      }
       const above = f2 > 0.35;
       const p = v.at(
         field.minX + f0 * (field.maxX - field.minX),
         above ? field.minY - 250 - f1 * 1500 : field.maxY + 250 + f1 * 900,
       );
-      put(e, 'transform', `translate(${p.x.toFixed(0)} ${p.y.toFixed(0)}) scale(40)`);
-      put(e, 'opacity', ((1 - phase / 0.16) * v.reveal).toFixed(3));
+      const inWindow =
+        Math.abs(p.x - 960) < v.across + FLASH && Math.abs(p.y - 540) < v.down + FLASH;
+      show(e, inWindow);
+      if (!inWindow) continue;
+      put(e, 'cx', p.x.toFixed(0));
+      put(e, 'cy', p.y.toFixed(0));
+      put(e, 'fill-opacity', ((1 - phase / 0.16) * v.reveal).toFixed(3));
     }
   }
 
@@ -271,8 +297,8 @@ export class Air {
       put(e, 'd', paths[i] as string);
       const color = colors[i >> 1];
       if (!now || !color) return;
-      put(e, 'fill', color);
-      put(e, 'opacity', (1 - v.resting).toFixed(2));
+      put(e, 'fill', i % 2 ? farSide(color) : color);
+      put(e, 'fill-opacity', (1 - v.resting).toFixed(2));
     });
   }
 }
