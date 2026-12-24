@@ -35,19 +35,25 @@ async function play(page: Page, asked: string, look?: string) {
 }
 
 interface Tile {
+  layer_id: number;
+  contents_scale: number;
   content_rect: [number, number, number, number];
   combined_priority: { priority_bin: string };
   draw_info?: { is_solid_color?: boolean };
 }
+interface Snapshot {
+  active_tiles?: Tile[];
+  active_tree?: { layers?: { layer_id: number; layer_name?: string }[] };
+}
 interface Note {
   name: string;
-  args?: { snapshot?: { active_tiles?: Tile[] } };
+  args?: { snapshot?: Snapshot };
 }
 
-/** A way to ask the browser how many megabytes of tiles it wants for the picture at a moment; null if it won't say. */
-async function tilesOf(browser: Browser, page: Page) {
+/** A way to ask the browser for what it notes down about its tiles while something is done. */
+async function notesOf(browser: Browser) {
   const client = await browser.newBrowserCDPSession();
-  const ask = async (t: number, wait: number): Promise<number | null> => {
+  return async (act: () => Promise<void>): Promise<Snapshot[]> => {
     await client.send('Tracing.start', {
       transferMode: 'ReturnAsStream',
       traceConfig: {
@@ -55,9 +61,7 @@ async function tilesOf(browser: Browser, page: Page) {
         excludedCategories: ['*'],
       },
     });
-    // Only a picture that changes is noted down.
-    await seek(page, t);
-    await page.waitForTimeout(wait);
+    await act();
     const ended = new Promise<{ stream?: string }>((done) => {
       client.once('Tracing.tracingComplete', done);
     });
@@ -71,14 +75,26 @@ async function tilesOf(browser: Browser, page: Page) {
     }
     await client.send('IO.close', { handle });
     const notes = (JSON.parse(all) as { traceEvents: Note[] }).traceEvents;
-    const wanted = notes.flatMap(({ name, args }) => {
-      const tiles =
-        name === 'LayerTreeHostImpl:snapshot' ? args?.snapshot?.active_tiles : undefined;
-      if (!tiles) return [];
+    return notes.flatMap(({ name, args }) =>
+      name === 'LayerTreeHostImpl:snapshot' && args?.snapshot?.active_tiles ? [args.snapshot] : [],
+    );
+  };
+}
+
+/** How many megabytes of tiles it wants for the picture at a moment; null if it won't say. */
+async function tilesOf(browser: Browser, page: Page) {
+  const notes = await notesOf(browser);
+  const ask = async (t: number, wait: number): Promise<number | null> => {
+    const all = await notes(async () => {
+      // Only a picture that changes is noted down.
+      await seek(page, t);
+      await page.waitForTimeout(wait);
+    });
+    const wanted = all.map(({ active_tiles: tiles = [] }) => {
       const now = tiles.filter(
         (q) => q.combined_priority.priority_bin === 'NOW' && !q.draw_info?.is_solid_color,
       );
-      return [now.reduce((sum, q) => sum + q.content_rect[2] * q.content_rect[3] * 4, 0)];
+      return now.reduce((sum, q) => sum + q.content_rect[2] * q.content_rect[3] * 4, 0);
     });
     return wanted.length ? Math.max(...wanted) / 2 ** 20 : null;
   };
@@ -126,6 +142,80 @@ for (const [box, look] of [
     expect(told, `of ${asked} moments`).toBeGreaterThan(asked * 0.9);
     expect(most, `at ${at.toFixed(1)} of ${duration.toFixed(1)} s`).toBeLessThan(320);
     expect(most).toBeGreaterThan(10);
+  });
+}
+
+for (const [what, names, most, box, look] of [
+  ['the ground', ['show-ground', 'show-near'], 1, 'standins=12&loves=soccer', undefined],
+  // It lies on two grounds at once. What has a mask is always built twice as fine.
+  [
+    'the light at a torn edge',
+    ['show-half-light'],
+    2,
+    'standins=24&loves=soccer,piano',
+    'Golden Hour',
+  ],
+] as const) {
+  test(`${what} is held as large as it is built, also when it first comes in at a photo`, async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const duration = await play(page, box, look);
+    // Straight down and close by. In the last view it looks straight down too, but there all of it is small.
+    const atPhoto = () =>
+      page.locator('.show-world').evaluate((e, all) => {
+        const { transform } = (e as HTMLElement).style;
+        const [, lean, zoom] = /rotateX\(([\d.]+)deg\).* scale\(([\d.]+)\)/.exec(transform) ?? [];
+        // In the window too: nothing is held of what lies outside it.
+        const there = (name: string) =>
+          [...e.querySelectorAll(`.${name}`)].some((q) => {
+            const { left, right, top, bottom } = q.getBoundingClientRect();
+            const inside = left < innerWidth && right > 0 && top < innerHeight && bottom > 0;
+            return inside && q.checkVisibility();
+          });
+        return Number(lean) === 0 && Number(zoom) > 1.2 && all.every(there);
+      }, names);
+    let t = 5;
+    await seek(page, t);
+    while (!(await atPhoto())) {
+      t += 0.5;
+      expect(t, 'a moment that looks straight down at a photo').toBeLessThan(duration);
+      await seek(page, t);
+    }
+    const go = async (to: number) => {
+      await seek(page, to);
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))),
+      );
+    };
+    const notes = await notesOf(browser);
+    const all = await notes(async () => {
+      // Put away and back, as something that comes into the picture only now. A picture has to be drawn
+      // without it, or the browser keeps what it had.
+      const away = await page.addStyleTag({ content: '.show-big { display: none !important; }' });
+      await go(t + 0.02);
+      await away.evaluate((e) => (e as Element).remove());
+      for (let i = 1; i <= 10; i++) await go(t + 0.02 + i * 0.05);
+      await page.waitForTimeout(300);
+    });
+    // The first notes don't know the layers' names yet.
+    const called = new Map<number, string>();
+    for (const { layer_id: id, layer_name: layer = '' } of all.flatMap(
+      (q) => q.active_tree?.layers ?? [],
+    )) {
+      const name = names.find((n) => layer.split(/[ ']/).includes(n));
+      if (name) called.set(id, name);
+    }
+    const held = new Map<string, number>();
+    for (const { layer_id: id, contents_scale: scale } of all.flatMap(
+      (q) => q.active_tiles ?? [],
+    )) {
+      const name = called.get(id);
+      if (name) held.set(name, Math.max(held.get(name) ?? 0, scale));
+    }
+    expect([...held.keys()].sort()).toEqual([...names]);
+    for (const [name, scale] of held) expect(scale, name).toBeLessThanOrEqual(most);
   });
 }
 

@@ -4,7 +4,7 @@
  */
 import { clamp, layLine, lerp } from '@recherish/engine';
 import { writeNumber } from '@recherish/themes';
-import { show, style } from './draw.ts';
+import { OWN_SIZE, show, style } from './draw.ts';
 import { canvasOf, foilPicture, type Painted, rampOf, roundEnd, type Stretch } from './foil.ts';
 
 export interface NumberPlan {
@@ -103,7 +103,9 @@ export class FoilNumber {
     e.className = 'show-foil-part';
     e.style.visibility = 'hidden';
     e.style.zIndex = String(z);
-    e.style.transform = `translate(${on.x.toFixed(2)}px,${on.y.toFixed(2)}px) scale(${1 / on.q})`;
+    // The lean for the same reason as in the line (`foilLine.ts`).
+    const at = `translate(${on.x.toFixed(2)}px,${on.y.toFixed(2)}px) scale(${1 / on.q})`;
+    e.style.transform = `${at} ${OWN_SIZE}`;
     this.home.append(e);
     return e;
   }
