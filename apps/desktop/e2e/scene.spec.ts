@@ -97,10 +97,21 @@ const playing = (page: Page, id: string) =>
 /** Which moment of the tape a picture is from, by its light. */
 const momentIn = (page: Page, picture: string) =>
   page.evaluate(async (wanted) => {
-    const all = [...document.querySelectorAll<HTMLImageElement>(wanted)];
-    const img = all.at(-1);
+    const last = () => [...document.querySelectorAll<HTMLImageElement>(wanted)].at(-1);
+    let img = last();
+    // A sharper picture may take its place at this very moment: then that one is looked at.
+    for (let again = 0; img; again++) {
+      const src = img.src;
+      try {
+        await img.decode();
+        break;
+      } catch (err) {
+        await new Promise((r) => setTimeout(r, 50));
+        img = last();
+        if (again >= 5 || img?.src === src) throw err;
+      }
+    }
     if (!img) return Number.NaN;
-    await img.decode();
     const ctx = new OffscreenCanvas(1, 1).getContext('2d');
     if (!ctx) return Number.NaN;
     ctx.drawImage(img, 0, 0, 1, 1);
