@@ -121,15 +121,26 @@ export async function listen(page: Page) {
       __out?: { id: string; round: number }[];
     };
     w.__ear = [];
-    if (!w.__out)
+    if (!w.__out) {
+      const told = new WeakSet<HTMLAudioElement>();
+      const out = (el: HTMLAudioElement) => {
+        told.add(el);
+        w.__out?.push({ id: el.dataset.sound ?? '', round: Number(el.dataset.round) });
+      };
       document.addEventListener(
         'ended',
         ({ target }) => {
-          if (target instanceof HTMLAudioElement)
-            w.__out?.push({ id: target.dataset.sound ?? '', round: Number(target.dataset.round) });
+          if (target instanceof HTMLAudioElement) out(target);
         },
         true,
       );
+      // One that is over is let go of at once: on a slow PC that is before anybody hears that it ended.
+      const { load } = HTMLMediaElement.prototype;
+      HTMLMediaElement.prototype.load = function () {
+        if (this instanceof HTMLAudioElement && this.ended && !told.has(this)) out(this);
+        load.call(this);
+      };
+    }
     w.__out = [];
     clearInterval(w.__ears);
     w.__ears = setInterval(() => {
