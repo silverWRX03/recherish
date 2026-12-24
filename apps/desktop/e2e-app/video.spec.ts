@@ -496,6 +496,8 @@ test('every look comes out right the faster way, in the memory a family has', as
     const [memory] = await memoryOf(film);
     const compared = await page.waitForSelector('html[data-apart]', { state: 'attached' });
     const apart = Number(await compared.getAttribute('data-apart'));
+    const again = await compared.getAttribute('data-again');
+    if (again) console.log(`${asked.name}: looked at again, ${again}, in the end ${apart}`);
     // Where the page is once a way is chosen: in the canvas, or by itself.
     await page.waitForSelector('canvas .film-stage', { state: 'attached', timeout: 5000 });
     expect(await making).toBe(true);

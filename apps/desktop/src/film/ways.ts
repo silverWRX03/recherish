@@ -5,6 +5,7 @@
  * (`docs/measurements/tv-video.md`), so a change in Edge can never quietly spoil a family's video.
  */
 import { invoke } from '@tauri-apps/api/core';
+import type { Patches } from './alike.ts';
 
 export const WIDE = 1920;
 export const HIGH = 1080;
@@ -115,8 +116,6 @@ const toRead = new OffscreenCanvas(WIDE, HIGH).getContext('2d', {
   willReadFrequently: true,
 });
 
-export type Patches = Float32Array;
-
 /** The picture as patches, each the average color of its dots. */
 export function patches(picture: CanvasImageSource): Patches {
   if (!toRead) throw new Error('no picture can be read here');
@@ -132,9 +131,4 @@ export function patches(picture: CanvasImageSource): Patches {
     }
   }
   return sums.map((sum) => sum / PATCH ** 2);
-}
-
-/** How far apart two pictures are where they differ most, out of 255. */
-export function apart(one: Patches, other: Patches): number {
-  return one.reduce((most, v, i) => Math.max(most, Math.abs(v - (other[i] ?? 0))), 0);
 }

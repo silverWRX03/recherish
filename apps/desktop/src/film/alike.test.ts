@@ -1,0 +1,45 @@
+import { expect, it, vi } from 'vitest';
+import { ALIKE, sideBySide } from './alike.ts';
+
+const LOOKS = [0, 5, 10];
+const picture = (light: number) => new Float32Array([100, light, 100]);
+const right = LOOKS.map(() => picture(80));
+
+it('takes each moment once when both ways give the same', async () => {
+  const faster = vi.fn(async () => picture(86));
+  const slower = vi.fn(async () => picture(80));
+  expect(await sideBySide(LOOKS, right, { faster, slower })).toEqual({ most: 6, again: [] });
+  expect(faster.mock.calls).toEqual(LOOKS.map((at) => [at, 0]));
+  expect(slower).not.toHaveBeenCalled();
+});
+
+it('gives a page that is late more time, whichever way it was late in', async () => {
+  // A photo is there only after a third of a second in one, and only after a second in the other.
+  for (const [there, slow] of [
+    [300, 0],
+    [0, 1000],
+    [300, 1000],
+  ] as const) {
+    const faster = vi.fn(async (at: number, longer: number) =>
+      picture(at === 5 && longer < there ? 180 : 80),
+    );
+    const slower = async (_: number, longer: number) => picture(longer < slow ? 240 : 80);
+    const first = [picture(80), slow ? picture(240) : picture(80), picture(80)];
+    const { most, again } = await sideBySide(LOOKS, first, { faster, slower });
+    expect(most).toBe(0);
+    expect(again.length).toBeGreaterThan(0);
+    expect(faster.mock.lastCall?.[0]).toBe(10);
+  }
+});
+
+it('believes a real difference in the end, and looks no further', async () => {
+  const faster = vi.fn(async (at: number) => picture(at === 5 ? 80 + ALIKE + 1 : 80));
+  const { most, again } = await sideBySide(LOOKS, right, {
+    faster,
+    slower: async () => picture(80),
+  });
+  expect(most).toBe(ALIKE + 1);
+  expect(again).toEqual(Array(3).fill('26.0 at 5.00 s'));
+  expect(faster.mock.lastCall?.[0]).toBe(5);
+  expect(faster).toHaveBeenCalledTimes(5);
+});

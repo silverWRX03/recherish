@@ -267,6 +267,9 @@ movies left blank):
   picture as a video is made (85 and 78 in a row). The likely reason, not proved: right after a jump the graphics card
   hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
   second time counts. What is made the slower way after the page has ended isn't checked for it.
+- **Once more wasn't always enough.** On GitHub's machine, which has no graphics card, Celebration once took the slower way
+  though nothing was wrong with it; the next run was fine. Here it couldn't be made to happen, 17 times without the
+  card. As a precaution a moment that differs is now taken again up to three times, the page given longer each time.
 
 ## The table while a video is being made (2026-12-24)
 
