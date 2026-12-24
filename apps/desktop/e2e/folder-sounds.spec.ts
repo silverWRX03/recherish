@@ -157,7 +157,9 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
   expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused && s.volume > 0.001))).toEqual([]);
 
   // While it fills the screen Firefox keeps Esc to itself, and gives the screen back with it. Then it can be held.
-  if (await page.evaluate(() => document.fullscreenElement !== null && !('keyboard' in navigator))) {
+  if (
+    await page.evaluate(() => document.fullscreenElement !== null && !('keyboard' in navigator))
+  ) {
     await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
   }
