@@ -262,13 +262,18 @@ function endEdge(folder: string): void {
   });
 }
 
+/** On a full PC a window that is opened again at once took over 20 seconds, perhaps until the Edge before it had ended. */
 async function attach(port: number, app: ChildProcess): Promise<Browser> {
-  for (let tries = 0; ; tries++) {
+  const began = Date.now();
+  for (;;) {
     if (app.exitCode !== null) throw new Error(`the app ended by itself (${app.exitCode})`);
     try {
-      return await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5_000 });
+      const inside = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5_000 });
+      const sec = (Date.now() - began) / 1000;
+      if (sec > 10) console.log(`the window was there after ${sec.toFixed(0)} s`);
+      return inside;
     } catch (err) {
-      if (tries >= 100) throw err;
+      if (Date.now() - began > 60_000) throw err;
       await new Promise((r) => setTimeout(r, 200));
     }
   }

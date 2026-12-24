@@ -190,6 +190,26 @@ they are, the sound once more from the untouched samples of one round, so that n
 - **Odd times at a seam** came from a last piece of one or two pictures. The last piece is now never shorter than ten: a
   shorter one is made together with the one before it.
 
+## What music adds (2026-12-24)
+
+Only the sound's part of a video was measured, with the app's own commands given to our FFmpeg one by one: a home movie
+and two messages, and the same with songs all through the story. Three times each by turns, medians, the sound made up.
+The PC was very full: the processor at 100% in the second half, the only one it was watched in, partly from the video
+named below. FFmpeg lets everything else go first.
+
+| Story | The processor's work, without songs | With songs | By the clock, without songs | With songs |
+|---|---|---|---|---|
+| 3 min 30 s | 3.0 s | 6.4 s | 2 min 41 s | 2 min 58 s |
+| 8 min | 5.0 s | 13.7 s | 2 min 1 s | 4 min 57 s |
+
+- **Music is 9 seconds more work for 8 minutes of story,** most of it in pressing the sound as the pieces are joined. On a
+  PC with something to spare that should stay well under half a minute; that is reckoned, not timed.
+- **On a full PC it can be minutes by the clock.** The same work took between 1 min 23 s and 3 min 45 s without songs, and
+  between 3 min 13 s and 6 min 3 s with them (8 minutes of story).
+- **The difference was measured in the sound's part, and isn't proven over whole videos.** Only one was made, without
+  songs: 3 min 35 s of story (6,448 pictures; 170 photos, a home movie, two messages) took 16 min 21 s from pressing to
+  "Saved", the processor at 100% from beginning to end. Of that the sound took 24 s, the joining included.
+
 ## What a picture leaves behind (2026-12-24)
 
 Postcards' video couldn't be made: three times the page that draws ended by itself, out of memory. For every picture
@@ -245,6 +265,21 @@ movies left blank):
   hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
   second time counts. What is made the slower way after the page has ended isn't checked for it.
 
+## The table while a video is being made (2026-12-24)
+
+A box with 300 photos in the finished app (e2689e2, 1920x1080), other programs keeping the processor at 100% all along.
+Twice each: panning, zooming, turning a photo over, dragging one across. Time from one frame to the next:
+
+| | Frames | Middle | 95 of 100 within | Longest | Over 100 ms |
+|---|---|---|---|---|---|
+| Without a video | 1,978 | 16.7 ms | 16.8 ms | 50 ms | 0 |
+| While one is being made | 1,956 | 16.7 ms | 16.8 ms | 200 ms | 1 |
+| Without one again (180 of the photos in sight) | 1,961 | 16.7 ms | 16.8 ms | 34 ms | 0 |
+
+The table stays as smooth as without a video, but for one frame of 200 ms while panning. On this full PC the video got
+only about 1.2 of the 8 cores, so it is still to be tried on a PC with nothing else to do, where it works faster and takes
+more of the processor and the graphics card.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.
@@ -259,6 +294,11 @@ movies left blank):
   home movies (2026-12-22, the finished app, nothing else running): a story of 4 min 16 s took **7 min 5 s** from
   pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
   window that draws kept under 1.2 GB from beginning to end. The sound: above.
+- **300 photos in no more than twice the time, on a PC with nothing else to do.** Tried on a full one only (2026-12-24,
+  Postcards, e2689e2, 300 made-up photos, no sound): 5 min 8 s of story, 9,229 pictures, took 41 min 29 s, **8.1 times as
+  long as it plays**. Other programs kept 4 to 6 of the 8 cores busy; those that make the video got about 1. All
+  pictures are in the file (164 MB), and in 20 taken from it nothing is missing. The page that draws took 1,080 MB at
+  most and 576 MB usually, a little more towards the end than at the beginning (about 630 and 490).
 - **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
   goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
   after a sleep; both were only imitated.

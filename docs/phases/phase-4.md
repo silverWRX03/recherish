@@ -280,6 +280,18 @@ All approved with the plan (Decided #32).
 7. No original is changed, and nothing on a stick or in a folder is ever written over.
 8. The UI Audit Gate in `AGENTS.md` passes for every milestone.
 
+*Checked 2026-12-24, with made-up photos.* Number 1: with nothing else running, a story of 4 min 16 s with 240 photos
+took 1.7 times as long as it plays. On a PC kept busy by other programs, 5 min 8 s with 300 photos took 8.1 times as
+long, so 300 on a quiet PC still have to be tried. Number 2 isn't met on a full PC, where the first word was less than
+half of what it took, nor for short videos, where it errs on the long side; on a quiet PC it was right to within a
+quarter in two of three stories, and since it is reckoned anew nobody has timed it there
+(`docs/measurements/tv-video.md`). Number 4 is in the tests. Number 5: with 300 photos the table was as smooth during
+a video as without one, but for one frame of 200 ms; the PC was full of other work then, so the video got little of
+it, and a quiet one is still to be tried. Number 6: the tests open a folder from the disk in Edge, and in Firefox for
+its sound; nobody has tried a computer that never saw Recherish. Number 7: a second video or folder of the same name
+is called "Emma 2", and the tests compare the originals before and after a folder is saved. Number 8 is in the tests
+and was gone through in every pull request. Number 3 waits for the TV test.
+
 ## Your check
 
 1. Save a TV video of a real box. Was the time about right? Could you go on working?
