@@ -141,13 +141,12 @@ type Spot = { x: number; y: number };
 /**
  * Fills the letters with the chapters in order. When there are more photos than cells, the rest
  * lie on top, inside their own chapter's part of the letters, so every photo is still there to find.
- * With `clear`, no card lies on a photo: the ones on top keep away from the cards.
+ * No card lies on a photo, and no photo on a card's words: the ones on top keep away from the cards.
  */
 export function planName(
   chapters: readonly NameChapter[],
   seed: number,
   mask: LetterMask,
-  clear = false,
 ): NamePlan {
   const cells = mask.cells.length ? mask.cells : [{ col: 0, row: 0, letter: 0 }];
   const world = (c: LetterCell) => ({
@@ -157,7 +156,7 @@ export function planName(
   const size = (ch: NameChapter) => (ch.card ? 1 : 0) + ch.prints.length;
   const total = chapters.reduce((n, ch) => n + size(ch), 0);
   const printScale = (NAME_CELL * 1.12) / PRINT_LONG_EDGE;
-  const cardScale = (NAME_CELL * (clear ? 1.04 : 1.2)) / CARD_SIZE.width;
+  const cardScale = (NAME_CELL * 1.04) / CARD_SIZE.width;
   const places = new Map<string, Transform>();
   let used = 0;
   let before = 0;
@@ -176,7 +175,7 @@ export function planName(
     const mine = parts[i] as Spot[];
     const away = (cell: number) =>
       mine.filter((p) => cards.every((c) => Math.hypot(p.x - c.x, p.y - c.y) > cell * NAME_CELL));
-    const open = clear ? [away(1.5), away(0.5)].find((some) => some.length) : undefined;
+    const open = [away(1.5), away(0.5)].find((some) => some.length);
     // From one to the next in strides that come past all of them.
     const stride = open && open.length % 7 === 0 ? 11 : 7;
     const at = (slot: number, spread: number, onTop = false): Transform => {
