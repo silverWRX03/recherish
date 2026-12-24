@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { ALIKE, sideBySide } from './alike.ts';
 
 const LOOKS = [0, 5, 10];
-const picture = (light: number) => new Float32Array([100, light, 100]);
+/** Eight patches of one color. */
+const picture = (light: number) => new Float32Array(Array(8).fill([100, light, 100]).flat());
 const right = LOOKS.map(() => picture(80));
 
 it('takes each moment once when both ways give the same', async () => {
@@ -39,7 +40,18 @@ it('believes a real difference in the end, and looks no further', async () => {
     slower: async () => picture(80),
   });
   expect(most).toBe(ALIKE + 1);
-  expect(again).toEqual(Array(3).fill('26.0 at 5.00 s'));
+  expect(again).toEqual(
+    Array(3).fill('26.0 at 5.00 s, 0 across, 0 down: 100 106 100 for 100 80 100'),
+  );
   expect(faster.mock.lastCall?.[0]).toBe(5);
   expect(faster).toHaveBeenCalledTimes(5);
+});
+
+it('goes by a single patch, as half a letter can be missing in no more than that', async () => {
+  const one = picture(80);
+  one[3 * 5 + 1] = 115;
+  const page = { faster: async () => one, slower: async () => picture(80) };
+  const { most, again } = await sideBySide([5], [picture(80)], page);
+  expect(most).toBe(35);
+  expect(again[0]).toBe('35.0 at 5.00 s, 120 across, 0 down: 100 115 100 for 100 80 100');
 });

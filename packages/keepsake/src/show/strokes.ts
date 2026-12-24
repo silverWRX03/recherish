@@ -4,7 +4,7 @@
  */
 import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
 import type { Favorite } from '@recherish/themes';
-import { layer, poly, put, show, style, svg } from './draw.ts';
+import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
 import type { Frame, LineBuild, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
@@ -151,7 +151,8 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
         e: svg(
           'path',
           {
-            d: poly(pts),
+            // Its ends are cut square, so the corners can't be seen.
+            d: s.texture === 'chalk' ? poly(pts) + corners(areaOf(pts), s.width * w) : poly(pts),
             stroke: paintOf(s.color, s.texture),
             'stroke-width': s.width * w,
             'stroke-linecap': 'butt',
@@ -230,6 +231,13 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
   };
 }
 
+/** The area some points lie in. */
+function areaOf(pts: readonly (readonly [number, number])[]) {
+  const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
 /** Dots, crossbars and accents: short strokes that are drawn in one go. */
 function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineSpec) {
   const w = stage.weight;
@@ -238,8 +246,20 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
   const { start, curves } = mark as NonNullable<LineSpec['mark']>;
   const d = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
   const length = markLength(start, curves);
-  const coat = (strokes: Look): MarkCoat => {
+  // A curve stays inside the four points it is made from.
+  const area = areaOf([
+    start,
+    ...curves.flatMap(([a, b, c, d, e, f]): [number, number][] => [
+      [a, b],
+      [c, d],
+      [e, f],
+    ]),
+  ]);
+  const coat = (strokes: Look, name: string): MarkCoat => {
     const g = stage.ink('show-mark', 2);
+    const thick = Math.max(...strokes.map((s) => s.width + 2 * Math.abs(s.offset))) * w;
+    const isChalk = strokes.some((s) => s.texture === 'chalk');
+    if (isChalk) clipped(g, `show-mark-${act}-${from}-${name}`, area, thick);
     const e = strokes.map((s) => ({
       dash: s.dash
         ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
@@ -247,7 +267,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
       path: svg(
         'path',
         {
-          d,
+          d: s.texture === 'chalk' ? d + corners(area, thick) : d,
           pathLength: s.dash ? length / w : 1,
           stroke: paintOf(s.color, s.texture),
           'stroke-width': s.width * w,
@@ -259,8 +279,8 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
     }));
     return { e, g: g.ownerSVGElement as SVGElement };
   };
-  const near = coat(look);
-  const far = afar ? coat(afar) : null;
+  const near = coat(look, 'near');
+  const far = afar ? coat(afar, 'afar') : null;
   return {
     draw(frame: Frame, i: number) {
       const k = clamp((i - from) / (to - from), 0, 1);

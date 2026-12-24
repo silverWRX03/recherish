@@ -1,7 +1,17 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
 import { clamp } from '@recherish/engine';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
-import { builtSmaller, put, type Sized, show, sized, style, svg } from './draw.ts';
+import {
+  builtSmaller,
+  clipped,
+  corners,
+  put,
+  type Sized,
+  show,
+  sized,
+  style,
+  svg,
+} from './draw.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
@@ -10,6 +20,9 @@ interface Doodle {
   drawn: Sized;
   k: number;
   size: number;
+  weight: number;
+  /** The name of its pattern, if it is drawn in chalk. */
+  chalk: string | null;
   strokes: SVGPathElement[];
   fills: SVGPathElement[];
   at: number;
@@ -49,8 +62,9 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const color = drawing.color ?? fav.drawings.color;
   const weight = drawing.weight ?? fav.drawings.weight;
   let stroke = color;
-  if (fav.drawings.texture === 'chalk') {
-    const id = `show-draw-${index}`;
+  const id = `show-draw-${index}`;
+  const isChalk = fav.drawings.texture === 'chalk';
+  if (isChalk) {
     const defs = svg('defs', {}, g);
     const p = svg('pattern', { id, width: 256, height: 256, patternUnits: 'userSpaceOnUse' }, defs);
     svg('image', { href: chalk(color), width: 256, height: 256 }, p);
@@ -60,6 +74,8 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     drawn,
     k: 0,
     size: d.size / 400,
+    weight,
+    chalk: isChalk ? id : null,
     strokes: drawing.strokes.map((s) =>
       svg('path', { d: s, pathLength: 1, stroke, 'stroke-width': weight }, g),
     ),
@@ -69,6 +85,13 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     alive: drawing.alive,
     beat: fav.move.beat,
   };
+}
+
+/** Makes sure all of a chalk stroke is painted, see `corners`. */
+function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
+  const area = g.getBBox();
+  for (const e of strokes) e.setAttribute('d', `${e.getAttribute('d')}${corners(area, weight)}`);
+  clipped(g, id, area, weight);
 }
 
 function drawDrawing(d: Doodle, { t, size }: Frame) {
@@ -96,6 +119,7 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
           : '';
   const k = builtSmaller(size * d.size, 0.5);
   if (k !== d.k) {
+    if (d.chalk && !d.k) reachOut(d, `${d.chalk}-in`);
     d.k = k;
     d.drawn.build(k);
   }

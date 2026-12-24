@@ -5,7 +5,7 @@
  * (`docs/measurements/tv-video.md`), so a change in Edge can never quietly spoil a family's video.
  */
 import { invoke } from '@tauri-apps/api/core';
-import type { Patches } from './alike.ts';
+import { ACROSS, PATCH, type Patches } from './alike.ts';
 import { hideUnseen, showAll } from './outOfSight.ts';
 
 export const WIDE = 1920;
@@ -112,8 +112,6 @@ export async function withPicture<T>(
   return got;
 }
 
-/** So many dots wide and high is one patch that is compared. */
-const PATCH = 24;
 const toRead = new OffscreenCanvas(WIDE, HIGH).getContext('2d', {
   alpha: false,
   willReadFrequently: true,
@@ -124,12 +122,11 @@ export function patches(picture: CanvasImageSource): Patches {
   if (!toRead) throw new Error('no picture can be read here');
   toRead.drawImage(picture, 0, 0);
   const { data } = toRead.getImageData(0, 0, WIDE, HIGH);
-  const across = WIDE / PATCH;
-  const sums = new Float32Array(across * (HIGH / PATCH) * 3);
+  const sums = new Float32Array(ACROSS * (HIGH / PATCH) * 3);
   for (let y = 0; y < HIGH; y++) {
     for (let x = 0; x < WIDE; x++) {
       const from = (y * WIDE + x) * 4;
-      const at = (Math.floor(y / PATCH) * across + Math.floor(x / PATCH)) * 3;
+      const at = (Math.floor(y / PATCH) * ACROSS + Math.floor(x / PATCH)) * 3;
       for (let c = 0; c < 3; c++) sums[at + c] = (sums[at + c] ?? 0) + (data[from + c] ?? 0);
     }
   }
