@@ -148,7 +148,31 @@ grounds, each has a masked layer of its own, meant to be built at a quarter of t
   or letters and photos missing. After, none.
 - Not tried: Safari (there is none here) and Firefox.
 
-## 6. Not settled
+## 6. Whole photos on a 4K screen
+
+Near the camera a print there shows the whole photo. Since da7066a it counts only once its picture has come, and few are
+held (`media.ts`). Measured on 2026-12-24 in the real program: all of Watch in Celebration at 3840x2160, with other work
+on the PC. Here memory is all that the page's and the graphics program take for themselves, read twice a second.
+
+| photos | program | bare prints | page, most / middle | graphics, most / middle |
+|---|---|---|---|---|
+| 300 | before | 1, for 38 ms | 466 / 330 MB | 3,562 / 1,854 MB |
+| 300 | before | none | 488 / 306 MB | 3,832 / 1,890 MB |
+| 300 | c5fd058 | none | 501 / 349 MB | 4,350 / 1,774 MB |
+| 300 | e2689e2 | none | 502 / 336 MB | 4,377 / 1,856 MB |
+| 300 | e2689e2 | none | 517 / 335 MB | 2,452 / 1,905 MB |
+| 60 of 48 megapixels | before | none | 446 / 281 MB | 2,199 / 1,865 MB |
+| 60 of 48 megapixels | c5fd058 | none | 418 / 307 MB | 2,263 / 1,880 MB |
+| 60 of 48 megapixels | e2689e2 | none | 456 / 289 MB | 2,170 / 1,672 MB |
+
+- **It usually takes as much memory as before.** At most 8 whole photos were on the page at once, or 4 of the large ones,
+  before and after.
+- **The peaks say little:** the same program came to 4,377 MB once and to 2,452 the next time. In the three runs that wrote
+  down when, it was over 3,000 MB in at most 2 of some 564 readings, not at the same place in the story.
+- **A print went bare in one of two runs before, and in none of three since.** That is few; the proof is in
+  `last-view.spec.ts` ("on a 4K screen"), where each photo takes a second to come: the old way fails it.
+
+## 7. Not settled
 
 - Long frames outside the pull-back that the memory doesn't explain (933 ms at 72.8 s in Celebration, 571 ms at 64.8 s in
   Golden Hour, 767 ms at 38.1 s in Party). In a second run none over 200 ms came at the same second again, so it is
@@ -157,4 +181,6 @@ grounds, each has a masked layer of its own, meant to be built at a quarter of t
   though the page itself is the same to the letter; Celebration has the same kind at 42.2 and 44.6 s, so it comes from
   how the browser draws, not from the map. In the TV video it does not show: from 44.7 to 45.9 s at most 152 dots differ,
   each by 1 of 255.
+- On a PC kept full on purpose (16 busy programs, 1920x1080) up to 7 prints were bare for up to 1.0 s, as small copies the
+  app held were fetched again. Why isn't known: with 24 photos and none of that load, it kept every one it held.
 - An ordinary laptop, and a card with little memory of its own, were not tried.

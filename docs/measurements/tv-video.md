@@ -245,6 +245,21 @@ movies left blank):
   hasn't drawn everything yet. So a moment that differs before a video is made is taken both ways once more, and only the
   second time counts. What is made the slower way after the page has ended isn't checked for it.
 
+## The table while a video is being made (2026-12-24)
+
+A box with 300 photos in the finished app (e2689e2, 1920x1080), other programs keeping the processor at 100% all along.
+Twice each: panning, zooming, turning a photo over, dragging one across. Time from one frame to the next:
+
+| | Frames | Middle | 95 of 100 within | Longest | Over 100 ms |
+|---|---|---|---|---|---|
+| Without a video | 1,978 | 16.7 ms | 16.8 ms | 50 ms | 0 |
+| While one is being made | 1,956 | 16.7 ms | 16.8 ms | 200 ms | 1 |
+| Without one again (180 of the photos in sight) | 1,961 | 16.7 ms | 16.8 ms | 34 ms | 0 |
+
+The table stays as smooth as without a video, but for one frame of 200 ms while panning. On this full PC the video got
+only about 1.2 of the 8 cores, so it is still to be tried on a PC with nothing else to do, where it works faster and takes
+more of the processor and the graphics card.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.
@@ -259,6 +274,11 @@ movies left blank):
   home movies (2026-12-22, the finished app, nothing else running): a story of 4 min 16 s took **7 min 5 s** from
   pressing to "Saved", 127 MB. That is 1.7 times as long as it plays, not about as long, as the experiment had it. The
   window that draws kept under 1.2 GB from beginning to end. The sound: above.
+- **300 photos in no more than twice the time, on a PC with nothing else to do.** Tried on a full one only (2026-12-24,
+  Postcards, e2689e2, 300 made-up photos, no sound): 5 min 8 s of story, 9,229 pictures, took 41 min 29 s, **8.1 times as
+  long as it plays**. Other programs kept 4 to 6 of the 8 cores busy; those that make the video got about 1. All
+  pictures are in the file (164 MB), and in 20 taken from it nothing is missing. The page that draws took 1,080 MB at
+  most and 576 MB usually, a little more towards the end than at the beginning (about 630 and 490).
 - **Using the PC meanwhile.** Moved or minimized, the window that draws is back in its place within three seconds, and
   goes on. Not tried: with the PC locked. Since 4c the app waits for as long as it is, and begins the piece again
   after a sleep; both were only imitated.
