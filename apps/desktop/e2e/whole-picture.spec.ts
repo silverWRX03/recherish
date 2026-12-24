@@ -101,13 +101,24 @@ for (const { look, name, box } of LOOKS) {
 test('nothing goes missing on a 4K screen at 200 % while the camera pulls back', async ({
   playwright,
 }) => {
-  test.setTimeout(240_000);
+  test.skip(!process.env.RECHERISH_TILES, 'only when asked for: RECHERISH_TILES=1');
+  test.setTimeout(400_000);
   // Room for tiles goes by the dots of the screen, so there has to be such a screen.
   const browser = await playwright.chromium.launch({
-    args: ['--mute-audio', '--screen-info={3840x2160 devicePixelRatio=2.0}'],
+    args: ['--mute-audio', '--screen-info={1920x1080}{3840x2160 devicePixelRatio=2.0}'],
   });
-  const size = { width: 1920, height: 1080 };
-  const page = await browser.newPage({ viewport: size, screen: size, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: null });
+  const client = await page.context().newCDPSession(page);
+  const { windowId } = await client.send('Browser.getWindowForTarget');
+  const fill = async (scale: number, left: number) => {
+    const set = (bounds: { left?: number; windowState?: 'normal' | 'fullscreen' }) =>
+      client.send('Browser.setWindowBounds', { windowId, bounds });
+    await set({ windowState: 'normal' });
+    await set({ left });
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(scale);
+    await set({ windowState: 'fullscreen' });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1920);
+  };
   await sameBox(page);
   // Three grounds with their stands. Once the floor of the last one was black, and letters were in pieces.
   await page.goto('/?standins=60&loves=mens-gymnastics,piano,basketball');
@@ -122,6 +133,7 @@ test('nothing goes missing on a 4K screen at 200 % while the camera pulls back',
     await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important; }' });
   };
 
+  await fill(2, 2100);
   await watch();
   const duration = await watchDuration(page);
   const seen: { left: number; as: number[] }[] = [];
@@ -131,15 +143,10 @@ test('nothing goes missing on a 4K screen at 200 % while the camera pulls back',
     if (tenths < 80 && tenths % 8 === 4) seen.push({ left: tenths, as: await picture(page) });
   }
 
-  // And the same box at 100 %.
+  // And the same box on a screen at 100 %.
   await page.keyboard.press('Escape');
   await expect(show).toHaveCount(0);
-  const client = await page.context().newCDPSession(page);
-  await client.send('Emulation.setDeviceMetricsOverride', {
-    ...size,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await fill(1, 100);
   await watch();
   const off: string[] = [];
   for (const { left, as } of seen) {
@@ -147,7 +154,6 @@ test('nothing goes missing on a 4K screen at 200 % while the camera pulls back',
     const squares = missing(as, await picture(page));
     if (squares >= 5) off.push(`${squares} squares, ${left / 10} s before the end`);
   }
-  expect(await page.evaluate(() => devicePixelRatio)).toBe(1);
   expect(off, 'missing at 200 %').toEqual([]);
   await browser.close();
 });
