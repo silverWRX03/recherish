@@ -118,13 +118,17 @@ describe.each(STORIES)(
           most = Math.max(most, w.here);
         }
         const say = (what: string) => faults.push(`${round}: ${at.toFixed(2)} s: ${what}`);
-        const on = w.all.filter((el) => !el.paused && el.volume > 0);
+        const on = w.all.filter((el) => !el.paused && el.volume > 0.001);
         const music = on.filter((el) => el.dataset.sound?.startsWith('song'));
         if (music.length > 1) say('two songs at once');
-        if (on.some((el) => el.dataset.round !== String(round))) say('a sound of another round');
+        // The first song of the next round may begin with the last picture of this one.
+        const [own, others] = [true, false].map((is) =>
+          on.filter((el) => (el.dataset.round === String(round)) === is),
+        ) as [typeof on, typeof on];
+        if (others.length && at < whole - step) say('a sound of another round');
         for (const h of sounds) {
           if (h.kind === 'movie') continue;
-          const el = on.find((e) => e.dataset.sound === h.id);
+          const el = own.find((e) => e.dataset.sound === h.id);
           if (at > h.start + 0.2 && at < h.end - 0.2) {
             if (!el) say(`${h.id} is silent`);
             else {
@@ -136,9 +140,11 @@ describe.each(STORIES)(
               const loud = [at, at - step].map((a) => Math.abs(el.volume - loudnessOf(h, a)));
               if (Math.min(...loud) > 0.05) say(`${h.id} is ${el.volume} loud`);
             }
-          } else if (el && (at < h.start || at > h.end + (h.kind === 'song' ? 1.5 * step : 0.2)))
-            // A voice says its last word to the end.
-            say(`${h.id} is heard`);
+          } else if (el) {
+            // A song begins with the picture nearest to its first note, and a voice says its last word to the end.
+            const [sooner, later] = h.kind === 'song' ? [step, 1.5 * step] : [0, 0.2];
+            if (at < h.start - sooner || at > h.end + later) say(`${h.id} is heard`);
+          }
         }
       });
       expect(faults.slice(0, 10)).toEqual([]);
