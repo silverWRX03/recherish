@@ -1,11 +1,13 @@
 /**
  * Evening sun through a window: its panes lie on the wall, and the tree outside moves in them. The
  * light goes with the story. It drifts as the sun does, and each part of the life finds it lower and
- * redder than the one before. Dust turns in the air.
+ * redder than the one before. On each ground it takes that ground's own color. Dust turns in the air.
  */
 import { clamp, lerp, type Rng, rng, STAGE, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
+import type { ActPlan } from '@recherish/themes';
 import { blend, type Paint, painted, sheet } from './brush.ts';
+import { groundColors } from './colors.ts';
 import { box, show, style } from './draw.ts';
 import type { SceneBuild, Stage } from './stage.ts';
 
@@ -22,15 +24,23 @@ export interface Lit {
   also: readonly { x: number; y: number }[];
 }
 
-export interface WindowPlan {
-  lit: readonly Lit[];
-  seed: number;
-  /** The shade of the leaves on the wall. */
+/** What the light is like on one stretch of ground, from its left edge to its right one. */
+export interface Falls {
+  left: number | null;
+  right: number | null;
+  /** The shade of the leaves there. */
   shade: string;
   /** What the light lies on takes some of its color: the ground's own, or none on a wall made for it. */
   tint: string | null;
   /** How strong it all is, 0..1. */
   strong: number;
+}
+
+export interface WindowPlan {
+  lit: readonly Lit[];
+  seed: number;
+  /** From left to right. */
+  grounds: readonly Falls[];
   /** When the first light comes in. */
   opens: number;
 }
@@ -47,6 +57,8 @@ const PATCH = { x: -0.13, y: 0.03, w: 1.03 } as const;
 const DRIFT = { x: 0.1, y: -0.075 } as const;
 /** How long a change of light takes. */
 const CHANGE = 1.5;
+/** How far on either side of the torn edge between two grounds the light of one turns into the other's. */
+const SOFT = 120;
 
 /** The light of an hour, 0 when the sun first comes in and 1 when it is about to go. */
 const panes = (hour: number, tint: string | null) =>
@@ -158,6 +170,16 @@ const boughs = (seed: number, shade: string, far: boolean) =>
     }
   }).toDataURL('image/png');
 
+/** Where the layer that a picture is in begins, and how many times smaller that is built. */
+interface Inside {
+  x: number;
+  y: number;
+  smaller: number;
+}
+const WORLD: Inside = { x: 0, y: 0, smaller: 1 };
+/** What holds one ground's light is wider than the picture, and only has to be soft at its edge. */
+const SMALLER = 4;
+
 interface Patch {
   lit: Lit;
   x: number;
@@ -165,7 +187,36 @@ interface Patch {
   /** World units to a pixel of the pictures. */
   k: number;
   hour: number;
-  e: { e: HTMLElement; far: number; much: number; dx: number; dy: number; over: boolean }[];
+  e: {
+    e: HTMLElement;
+    far: number;
+    much: number;
+    dx: number;
+    dy: number;
+    over: boolean;
+    inside: Inside;
+  }[];
+  /** Where it lies on two grounds at once: what shows only one ground's light, and where that begins. */
+  halves: HTMLElement[];
+}
+
+/** How far a patch reaches while the sun moves and the leaves sway. */
+function reachOf(x: number, y: number, w: number, lit: Lit) {
+  const more = { x: DRIFT.x * lit.w + w * 0.12, y: -DRIFT.y * lit.w + w * 0.22 };
+  return { x: x - more.x, y: y - more.y, w: w + more.x * 2, h: (w * H) / W + more.y * 2 };
+}
+
+/**
+ * Only what lies on one ground, going softly at its torn edges. Halfway each of the two still has more than
+ * half of its light: one lies over the other, and by halves there would be a dark band between them.
+ */
+function onlyOn({ left, right }: Falls, from: number): string {
+  const at = (x: number, a: number) => `rgba(0,0,0,${a}) ${((x - from) / SMALLER).toFixed(1)}px`;
+  const stops = [
+    ...(left === null ? [] : [at(left - SOFT, 0), at(left, 0.7), at(left + SOFT, 1)]),
+    ...(right === null ? [] : [at(right - SOFT, 1), at(right, 0.7), at(right + SOFT, 0)]),
+  ];
+  return `linear-gradient(90deg,${stops.join(',')})`;
 }
 
 export class WindowLight {
@@ -174,15 +225,17 @@ export class WindowLight {
 
   constructor(plan: WindowPlan, under: HTMLElement, over: HTMLElement) {
     this.plan = plan;
-    const far = boughs(3, plan.shade, true);
-    const near = [11, 21].map((s) => boughs(s, plan.shade, false));
-    // On photos and words it is shade, and never lighter than what it falls on.
-    const shade = [11, 21].map((s) => boughs(s, SHADE, false));
-    const lights = new Map<number, string>();
+    const made = new Map<string, string>();
+    const once = (key: string, paint: () => string) => {
+      const image = made.get(key) ?? paint();
+      made.set(key, image);
+      return image;
+    };
+    const leaves = (seed: number, color: string, far = false) =>
+      once(`${seed} ${color}`, () => boughs(seed, color, far));
     plan.lit.forEach((lit, n) => {
       const hour = plan.lit.length > 1 ? n / (plan.lit.length - 1) : 0;
       const tone = Math.round(hour * 4) / 4;
-      if (!lights.has(tone)) lights.set(tone, panes(tone, plan.tint));
       const w = lit.w * PATCH.w;
       const cell = { w: w * 1.2, h: (w * 1.15 * H) / W };
       const taken = new Set<string>();
@@ -195,40 +248,59 @@ export class WindowLight {
         const k = w / W;
         const x = lit.x + i * cell.w + PATCH.x * lit.w - w / 2;
         const y = lit.y + j * cell.h + PATCH.y * lit.w - (k * H) / 2;
-        const which = (n + i + 64) % 2;
-        const leaves = near[which] as string;
+        const which = [11, 21][(n + i + 64) % 2] as number;
+        const patch: Patch = { lit, x, y, k, hour, e: [], halves: [] };
         const add = (
+          into: HTMLElement,
           image: string,
           depth: number,
           much: number,
-          dx: number,
-          dy: number,
-          top = false,
+          [dx, dy]: readonly [number, number],
+          inside = WORLD,
         ) => {
-          const e = sheet(top ? over : under, 'show-sunlight', image, W, H);
-          return { e, far: depth, much, dx: dx * w, dy: dy * w, over: top };
+          const e = sheet(into, 'show-sunlight', image, W, H);
+          const at = { dx: dx * w, dy: dy * w, inside };
+          patch.e.push({ e, far: depth, much, ...at, over: into === over });
         };
-        this.patches.push({
-          lit,
-          x,
-          y,
-          k,
-          hour,
-          e: [
-            add(lights.get(tone) as string, 0, 1, 0, 0),
-            add(far, 1, 0.95, -0.08, 0.05),
-            add(leaves, 2, 0.95, 0.02, 0.01),
-            // The same leaves again, faintly, over the photos on the wall.
-            add(shade[which] as string, 2, 0.24, 0.02, 0.01, true),
-          ],
-        });
+        const all = reachOf(x, y, w, lit);
+        const on = plan.grounds.filter(
+          (g) =>
+            (g.left ?? Number.NEGATIVE_INFINITY) - SOFT < all.x + all.w &&
+            (g.right ?? Number.POSITIVE_INFINITY) + SOFT > all.x,
+        );
+        for (const g of on) {
+          let into = under;
+          let inside = WORLD;
+          if (on.length > 1) {
+            into = box('show-clip show-half-light', under, {
+              left: `${all.x}px`,
+              top: `${all.y}px`,
+              width: `${all.w / SMALLER}px`,
+              height: `${all.h / SMALLER}px`,
+              transform: `scale(${SMALLER})`,
+              'transform-origin': '0 0',
+              'mask-image': onlyOn(g, all.x),
+            });
+            inside = { x: all.x, y: all.y, smaller: SMALLER };
+            patch.halves.push(into);
+          }
+          const sun = once(`${tone} ${g.tint}`, () => panes(tone, g.tint));
+          add(into, sun, 0, g.strong, [0, 0], inside);
+          add(into, leaves(3, g.shade, true), 1, 0.95 * g.strong, [-0.08, 0.05], inside);
+          add(into, leaves(which, g.shade), 2, 0.95 * g.strong, [0.02, 0.01], inside);
+        }
+        // The same leaves again, faintly, over the photos on the wall. On photos and words it is shade, and
+        // never lighter than what it falls on.
+        const strong = on.reduce((sum, g) => sum + g.strong * shareOn(g, x, w), 0);
+        add(over, leaves(which, SHADE), 2, 0.24 * strong, [0.02, 0.01]);
+        this.patches.push(patch);
       }
     });
   }
 
   /** `gone` is how far the sun has set, `resting` how close a photo is held up to the eye. */
   draw(t: number, camera: Pose, gone: number, resting: number): void {
-    const { strong, opens } = this.plan;
+    const { opens } = this.plan;
     // Not all dark at first: this is the picture a saved keepsake waits on until someone presses Play.
     const come = lerp(0.42, 1, smoothstep(opens, opens + 2.6, t));
     for (const p of this.patches) {
@@ -238,12 +310,13 @@ export class WindowLight {
       const here =
         (first ? 1 : smoothstep(lit.from - CHANGE / 2, lit.from + CHANGE / 2, t)) *
         (last ? 1 : 1 - smoothstep(lit.till - CHANGE / 2, lit.till + CHANGE / 2, t));
-      const a = here * come * (1 - gone) * lerp(0.95, 0.78, p.hour) * strong;
+      const a = here * come * (1 - gone) * lerp(0.95, 0.78, p.hour);
       const reach = 1200 / camera.zoom + p.k * W * 0.7;
       const seen =
         a > 0.002 &&
         Math.abs(camera.x - p.x - (p.k * W) / 2) < reach &&
         Math.abs(camera.y - p.y - (p.k * H) / 2) < reach;
+      for (const half of p.halves) show(half, seen);
       // Never faster than the sun seems to go, however short the part.
       const k = (t - (lit.from + lit.till) / 2) / Math.max(22, lit.till - lit.from);
       const x = p.x + clamp(k, -0.8, 0.8) * DRIFT.x * lit.w;
@@ -257,10 +330,15 @@ export class WindowLight {
           ? Math.sin(t * (0.45 + q.far * 0.17) + q.far * 2) + 0.5 * Math.sin(t * 1.37 + q.far)
           : 0;
         const sway = 0.0074 * lit.w;
+        const { smaller } = q.inside;
+        const left = (x + q.dx + w * sway - q.inside.x) / smaller;
+        const top = (y + q.dy + w * sway * 0.47 - q.inside.y) / smaller;
+        // A quarter as large, a tenth of a dot is seen as four.
+        const [a1, a2] = smaller === 1 ? [1, 4] : [2, 5];
         style(
           q.e,
           'transform',
-          `translate(${(x + q.dx + w * sway).toFixed(1)}px,${(y + q.dy + w * sway * 0.47).toFixed(1)}px) scale(${p.k.toFixed(4)}) rotate(${(w * 0.7).toFixed(3)}deg)`,
+          `translate(${left.toFixed(a1)}px,${top.toFixed(a1)}px) scale(${(p.k / smaller).toFixed(a2)}) rotate(${(w * 0.7).toFixed(3)}deg)`,
         );
         style(q.e, 'opacity', much.toFixed(3));
       }
@@ -317,20 +395,38 @@ export function litBy(stage: Stage): Lit[] {
   });
 }
 
-/** Evening sun over a whole keepsake. On a favorite's own ground it is as faint as sun on a lawn is. */
-export const window: SceneBuild = (stage) => {
-  const { ground } = stage.fav(stage.plan.acts[0] as Parameters<Stage['fav']>[0]);
-  const wall = ground.surface === 'plaster';
-  const sun = new WindowLight(
-    {
-      lit: litBy(stage),
-      seed: stage.seed,
+/** How much of a patch lies on one ground, 0..1. */
+function shareOn({ left, right }: Falls, x: number, w: number): number {
+  return Math.max(0, Math.min(right ?? x + w, x + w) - Math.max(left ?? x, x)) / w;
+}
+
+/** The light on each ground of a story. On a favorite's own it is as faint as sun on a lawn is. */
+export function fallsOn(stage: Stage): Falls[] {
+  const out: Falls[] = [];
+  for (const { act, part, left, right } of stage.stretches) {
+    const { ground } = stage.fav(stage.plan.acts[act] as ActPlan);
+    const wall = ground.surface === 'plaster';
+    const [light, dark] = groundColors(ground, part);
+    const falls: Falls = {
+      left,
+      right,
       // Where a leaf keeps the sun off, the ground looks as it always does: anything darker is a stain.
-      shade: wall ? LEAVES : blend(ground.colors[0], ground.colors[1], 0.7),
-      tint: wall ? null : ground.colors[0],
+      shade: wall ? LEAVES : blend(light, dark, 0.7),
+      tint: wall ? null : light,
       strong: wall ? 1 : 0.55,
-      opens: 0.2,
-    },
+    };
+    const last = out.at(-1);
+    // No change where the next ground is the same.
+    if (last && last.shade === falls.shade && last.tint === falls.tint) last.right = right;
+    else out.push(falls);
+  }
+  return out;
+}
+
+/** Evening sun over a whole keepsake. */
+export const window: SceneBuild = (stage) => {
+  const sun = new WindowLight(
+    { lit: litBy(stage), seed: stage.seed, grounds: fallsOn(stage), opens: 0.2 },
     stage.grounds,
     stage.over,
   );
