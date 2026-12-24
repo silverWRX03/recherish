@@ -5,7 +5,9 @@ use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::thread::{self, JoinHandle};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::{self, JoinHandle, Thread};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Threading::{
@@ -116,15 +118,26 @@ fn start(
 
 /// FFmpeg at work on something that is handed to it bit by bit. Let go of before it is finished, it ends.
 pub struct Pressing {
-    child: Child,
     takes: Option<ChildStdin>,
     complaints: Option<JoinHandle<String>>,
+    taking: Arc<Taking>,
+    watcher: Thread,
 }
 
 impl Pressing {
     pub(crate) fn start(
         program: &Path,
         how: impl IntoIterator<Item = OsString>,
+    ) -> Result<Self, Failed> {
+        Self::start_and_watch(program, how, HANGS, job::idle)
+    }
+
+    /// It has so much `patience` with every single bit, on a PC whose cores have been `idle` for so long.
+    fn start_and_watch(
+        program: &Path,
+        how: impl IntoIterator<Item = OsString>,
+        patience: Duration,
+        idle: fn() -> Duration,
     ) -> Result<Self, Failed> {
         let mut child = Command::new(program)
             .args(how)
@@ -136,29 +149,45 @@ impl Pressing {
             .spawn()
             .map_err(Failed::NotStarted)?;
         job::end_with_us(&child);
-        let err = child.stderr.take();
+        let (takes, err) = (child.stdin.take(), child.stderr.take());
+        let taking = Arc::new(Taking {
+            child: Mutex::new(child),
+            bits: AtomicU64::new(0),
+            given_up: AtomicBool::new(false),
+            over: AtomicBool::new(false),
+        });
+        let watched = Arc::clone(&taking);
+        let watcher = thread::spawn(move || watched.watch(patience, idle));
         Ok(Self {
-            takes: child.stdin.take(),
+            takes,
             complaints: Some(thread::spawn(move || last_of(err))),
-            child,
+            taking,
+            watcher: watcher.thread().clone(),
         })
     }
 
-    /// Hands it the next bit, and waits until it has taken it.
+    /// Hands it the next bit, and waits until it has taken it. One that hangs is given up on.
     pub fn feed(&mut self, bit: &[u8]) -> Result<(), Failed> {
+        self.taking.bits.fetch_add(1, SeqCst);
         let taken = self.takes.as_mut().map(|to| to.write_all(bit));
+        self.taking.bits.fetch_add(1, SeqCst);
         if matches!(taken, Some(Ok(()))) {
             return Ok(());
         }
-        // It has gone, and only its complaints can say why.
         self.end();
+        if self.taking.given_up.load(SeqCst) {
+            return Err(Failed::TooLong);
+        }
+        // It has gone, and only its complaints can say why.
         Err(Failed::Refused(self.complained()))
     }
 
     /// There is no more. Waits until it has written everything.
     pub fn finish(mut self, patience: Duration, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
         drop(self.takes.take());
-        if wait(&mut self.child, patience, stopped)? {
+        self.unwatch();
+        let ended = wait(&mut self.taking.child(), patience, stopped);
+        if ended? {
             Ok(())
         } else {
             Err(Failed::Refused(self.complained()))
@@ -167,8 +196,15 @@ impl Pressing {
 
     fn end(&mut self) {
         drop(self.takes.take());
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.unwatch();
+        let mut child = self.taking.child();
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    fn unwatch(&self) {
+        self.taking.over.store(true, SeqCst);
+        self.watcher.unpark();
     }
 
     fn complained(&mut self) -> String {
@@ -181,6 +217,54 @@ impl Drop for Pressing {
     fn drop(&mut self) {
         // Nothing happens to one that has ended by itself.
         self.end();
+    }
+}
+
+/// Whoever hands it a bit stands there until it is taken, so somebody else has to see that it is.
+struct Taking {
+    child: Mutex<Child>,
+    /// One more as a bit is handed to it, and one more once that is taken: while it is odd, somebody waits.
+    bits: AtomicU64,
+    given_up: AtomicBool,
+    over: AtomicBool,
+}
+
+impl Taking {
+    fn child(&self) -> MutexGuard<'_, Child> {
+        self.child.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Ends it if it doesn't get on with the bit before it. Only then does whoever hands it over come away.
+    /// How long it waits for a bit itself is no fault of its own, and doesn't count.
+    fn watch(&self, patience: Duration, idle: fn() -> Duration) {
+        let mut bit = 0;
+        let mut before = Duration::ZERO;
+        let mut course = Course::default();
+        let mut looked = Instant::now();
+        loop {
+            thread::park_timeout(A_MOMENT);
+            if self.over.load(SeqCst) {
+                return;
+            }
+            let passed = looked.elapsed().min(A_MOMENT);
+            looked = Instant::now();
+            let worked = job::worked(&self.child());
+            let now = self.bits.load(SeqCst);
+            if now.is_multiple_of(2) || now != bit {
+                (bit, before) = (now, worked);
+                course = Course {
+                    idle: idle(),
+                    ..Course::default()
+                };
+                continue;
+            }
+            course.goes_on(passed, worked.saturating_sub(before), idle());
+            if course.is_hopeless(patience) {
+                self.given_up.store(true, SeqCst);
+                let _ = self.child().kill();
+                return;
+            }
+        }
     }
 }
 
@@ -275,6 +359,8 @@ fn last_of(from: Option<impl Read>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::OnceLock;
+
     use super::*;
 
     /// After how many seconds it is given up on that works for so much of each, on a PC with so much of a core to
@@ -304,6 +390,74 @@ mod tests {
         assert_eq!(given_up_after(600, 0.0, 7.0), Some(240));
         // Slow, as from a drive that is, but it gets on.
         assert_eq!(given_up_after(60, 0.005, 7.0), None);
+    }
+
+    /// Something to hand pictures to: this program itself, doing nothing but one of the two tests below.
+    fn handed_to(which: &str, idle: fn() -> Duration) -> Pressing {
+        let ourselves = std::env::current_exe().unwrap();
+        let which = format!("run::tests::{which}");
+        let how = ["--exact", &which, HANDED, "--nocapture"].map(OsString::from);
+        // Standing still for a second, it is given up on.
+        Pressing::start_and_watch(&ourselves, how, Duration::from_millis(250), idle).unwrap()
+    }
+
+    const HANDED: &str = "handed-pictures";
+    /// More than fits between two programs.
+    static A_PICTURE: [u8; 1 << 20] = [7; 1 << 20];
+
+    /// Among the other tests these two do nothing.
+    fn is_handed_pictures() -> bool {
+        std::env::args().any(|word| word == HANDED)
+    }
+
+    #[test]
+    fn it_hangs() {
+        if is_handed_pictures() {
+            thread::sleep(Duration::from_secs(120));
+        }
+    }
+
+    #[test]
+    fn it_takes_them_but_not_at_once() {
+        if is_handed_pictures() {
+            thread::sleep(Duration::from_secs(4));
+            let _ = io::copy(&mut io::stdin(), &mut io::sink());
+        }
+    }
+
+    /// As on a PC with nothing else to do, from when it is first asked.
+    fn at_rest() -> Duration {
+        static SINCE: OnceLock<Instant> = OnceLock::new();
+        SINCE.get_or_init(Instant::now).elapsed()
+    }
+
+    #[test]
+    fn one_that_takes_no_more_pictures_is_given_up_on() {
+        let mut press = handed_to("it_hangs", at_rest);
+        let taken = press.feed(&A_PICTURE);
+        assert!(matches!(taken, Err(Failed::TooLong)), "{taken:?}");
+        // And it is gone.
+        assert!(matches!(press.taking.child().try_wait(), Ok(Some(_))));
+    }
+
+    #[test]
+    fn a_full_pc_may_take_as_long_as_it_needs_over_a_picture() {
+        let mut press = handed_to("it_takes_them_but_not_at_once", || Duration::ZERO);
+        press.feed(&A_PICTURE).unwrap();
+        press.finish(HANGS, &|| false).unwrap();
+    }
+
+    #[test]
+    fn while_it_waits_for_a_picture_itself_nobody_gives_up_on_it() {
+        static WAITS: OnceLock<Instant> = OnceLock::new();
+        let idle = || WAITS.get().map_or(Duration::ZERO, Instant::elapsed);
+        let mut press = handed_to("it_takes_them_but_not_at_once", idle);
+        press.feed(&A_PICTURE).unwrap();
+        // From here on nothing holds it up but us.
+        WAITS.set(Instant::now()).unwrap();
+        thread::sleep(Duration::from_secs(5));
+        assert!(!press.taking.given_up.load(SeqCst));
+        press.finish(HANGS, &|| false).unwrap();
     }
 
     #[test]
