@@ -597,6 +597,11 @@
   pointer-events: none;
 }
 
+/* The gold thread's shadow, small pictures enlarged: for the same reason, or they take 300 MB at the end. */
+.show-thread-shade {
+  will-change: opacity;
+}
+
 /* Huge sheets of paper: each turned about the foot of its own edge. */
 .show-sheet {
   position: absolute;

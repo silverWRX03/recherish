@@ -35,6 +35,15 @@ Only Party climbed, and only while the camera pulls back and the evening falls.
   and has room for 512, so it left most of the picture out. Without it: 75 MB.
 - Counting the size of the layers (`LayerTree`) doesn't show this, only a trace of the tiles or the picture itself does.
   `whole-picture.spec.ts` compares the picture.
+- `layers.spec.ts` counts the tiles of six whole stories step by step. That takes minutes a story, so it only runs when
+  asked for, at a quiet hour, in PowerShell from the project folder:
+
+  ```
+  $env:RECHERISH_TILES = '1'; npx playwright test layers.spec -g "hold a whole story"; Remove-Item Env:RECHERISH_TILES
+  ```
+
+  At GitHub two others keep watch: `whole-picture.spec.ts` (nothing left out of the last view), and in `layers.spec.ts`
+  "nothing far larger than the window is faded or filtered as one".
 
 ## 4. After the mend
 

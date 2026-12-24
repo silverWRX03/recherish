@@ -47,6 +47,20 @@ export async function openStandInBox(
     .toBe(true);
 }
 
+/** The same box every time: its name for itself and its seed are drawn by lot otherwise. Call it before the page opens. */
+export const sameBox = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    let n = 0;
+    const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+    Object.defineProperty(crypto, 'randomUUID', { value: id });
+    Object.defineProperty(crypto, 'getRandomValues', {
+      value: (into: Uint32Array) => {
+        for (let i = 0; i < into.length; i++) into[i] = 1234567 + i;
+        return into;
+      },
+    });
+  });
+
 async function anyTurnedAway(page: Page, movies: number): Promise<boolean> {
   const there = page.locator('.print--video');
   const words = page.getByRole('status').filter({ hasText: /movies? couldn’t be opened/ });
