@@ -3,7 +3,7 @@
 #
 # Or says to that one window what Windows says to all of them before it shuts down. Nothing shuts down by it: it is
 # only a message to the app that is tested. "may" and "critical" ask, and write down its answer and its reason;
-# "ends" says that it is so.
+# "ends" says that it is so, to every window of that app.
 param([int]$Of, [ValidateSet('x', 'may', 'critical', 'ends')][string]$Says = 'x')
 
 Add-Type -TypeDefinition @'
@@ -46,6 +46,8 @@ public static class Hand
             uint of;
             GetWindowThreadProcessId(window, out of);
             if (of != app) return true;
+            // Like Windows, to every window of the app: it is one that nobody sees that ends it.
+            if (says == "ends") { Say(window, says); done = 1; return true; }
             var title = new StringBuilder(64);
             GetWindowText(window, title, title.Capacity);
             // GWL_EXSTYLE, WS_EX_TOOLWINDOW
