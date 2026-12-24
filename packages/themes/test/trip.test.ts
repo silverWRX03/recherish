@@ -143,6 +143,9 @@ describe('the days of a trip', () => {
     // Two years under a name read like a headstone: only where they are a wedding's.
     const wed = { ...life, meta: { ...life.meta, occasion: 'anniversary' as const } };
     expect(wholeStamp(wed)).toMatchObject({ main: '2008', under: 'TO 2026' });
+    // The marriage counts, not the oldest photo: they knew each other before.
+    const since = { ...wed, meta: { ...wed.meta, since: '2011-09-10' } };
+    expect(wholeStamp(since)).toMatchObject({ main: '2011', under: 'TO 2026' });
     expect(wholeStamp({ ...life, meta: { ...life.meta, occasion: 'memorial' } })).toBeUndefined();
   });
 });
