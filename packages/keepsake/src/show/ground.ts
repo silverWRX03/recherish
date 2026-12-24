@@ -6,6 +6,7 @@ import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite } from '@recherish/themes';
 import { groundColors } from './colors.ts';
 import { big, box, poly, show, style, svg } from './draw.ts';
+import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { crowd } from './textures.ts';
@@ -92,22 +93,20 @@ export function buildGrounds(stage: Stage): Drawn {
 /** The same ground in the evening's colors, coming up over the other as the camera pulls back. */
 function buildDusk(stage: Stage): Drawn {
   const all: Drawn[] = [];
-  const holds: HTMLElement[] = [];
+  const evenings: Fading[] = [];
   stage.stretches.forEach((act, index) => {
     const { surface, dusk } = stage.fav(act).ground;
     if (!dusk) return;
-    const into = box('show-dusk-ground', stage.grounds);
+    const evening = new Fading('show-dusk-ground', stage.grounds);
     const { whole, k, u } = extentOf(stage, act);
+    const into = evening.home;
     all.push(GROUNDS[surface](stage, { into, act, index, whole, k, u, colors: dusk.colors }));
-    holds.push(into);
+    evenings.push(evening);
   });
   return {
     draw(frame) {
-      for (const e of holds) {
-        show(e, frame.reveal > 0);
-        style(e, 'opacity', frame.reveal.toFixed(3));
-      }
       if (frame.reveal > 0) for (const d of all) d.draw(frame);
+      for (const evening of evenings) evening.draw(frame.reveal);
     },
     dispose() {
       for (const d of all) d.dispose?.();
