@@ -286,9 +286,10 @@ test('a two-hour tape opens up around the place that is pressed', async ({ page 
 
   // An end held at the edge lets more of the movie in, up to ten minutes.
   await drag(page, 'End', 1.04, async () => {
-    await expect
-      .poll(async () => Number(await end(page, 'End').getAttribute('aria-valuenow')))
-      .toBeGreaterThan(TAPE_SEC / 2 + 590);
+    // Let go of any sooner, it stays as long as it is by then.
+    const now = async (which: 'Start' | 'End') =>
+      Number(await end(page, which).getAttribute('aria-valuenow'));
+    await expect.poll(async () => (await now('End')) - (await now('Start'))).toBeGreaterThan(599);
   });
   await expect
     .poll(async () => {

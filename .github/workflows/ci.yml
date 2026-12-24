@@ -34,11 +34,11 @@ jobs:
         run: npm run build
 
   browser:
-    # Every browser test and the UI audit gate, in two halves side by side: Playwright deals them out.
+    # Every browser test and the UI audit gate, in three groups side by side: Playwright deals them out.
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        group: [1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -51,12 +51,12 @@ jobs:
       - name: Build
         run: npm run build
       - name: Browser tests and the UI audit gate
-        run: npm run test:browser -- --shard=${{ matrix.half }}/2
+        run: npm run test:browser -- --shard=${{ matrix.group }}/3
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.half }}
+          name: playwright-report-${{ matrix.group }}
           path: test-results/
           retention-days: 7
 
