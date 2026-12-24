@@ -195,6 +195,12 @@ Whole videos of one box (30 photos, a movie; no songs), in the finished app, oth
 - **If the page ends all the same,** the app hears of it at once instead of after 90 seconds, and draws the slower way from
   that picture on. Tried by ending the page on purpose, before its first picture and halfway: the video is whole.
 - **A picture that doesn't come within 30 seconds** says what it waits for.
+- **On a full PC a picture of the window can lack pieces.** Taken half a second apart all through Party, both ways
+  differed at 4 of 237 moments. At three of them, between 32 and 35 s, the slower way was the wrong one: pieces of the foil
+  line and of the ground were missing. The same stretch taken three more times was right, once in 78 pictures in a row, as a
+  video is made. The likely reason, not proved: right after a jump the graphics card hasn't drawn everything yet. So a
+  moment that differs before a video is made is taken both ways once more, and only the second time counts. What is made
+  the slower way after the page has ended isn't checked for it.
 
 ## Not known yet
 
