@@ -100,3 +100,38 @@ test('each part has its own ground, and all of it turns to evening at the end', 
   await seek(page, duration - 0.5);
   await expect(evening).toHaveCSS('opacity', '1');
 });
+
+for (const look of ['Party', 'Golden Hour']) {
+  test(`the torn edge between two grounds is whole in the evening, and as dark as they are: ${look}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.goto('/?standins=24&loves=soccer,basketball');
+    await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('menuitemradio', { name: look, exact: true }).click();
+    await page.keyboard.press('Escape');
+    const duration = await watch(page);
+    // What they love comes a moment after the photos.
+    const edge = page.locator('.watch .show-seam path[fill]');
+    await expect(edge.first()).toBeAttached();
+    await seek(page, 1);
+    await expect(edge.first()).toHaveAttribute('fill', 'rgb(243,235,219)');
+    await seek(page, duration - 0.5);
+    const { light, over } = await edge.first().evaluate((e) => {
+      const grounds = e.closest('.show-grounds') as Element;
+      const all = [...grounds.children];
+      const first = all.findIndex((q) => q.classList.contains('show-seam'));
+      // Each ground's evening is as wide as that ground: any of them over the edge would cut it in half.
+      const evenings = '.show-dusk-ground, .show-night';
+      return {
+        light: Math.max(...(e.getAttribute('fill')?.match(/\d+/g) ?? []).map(Number)),
+        over: all.slice(first).filter((q) => q.matches(evenings)).length,
+      };
+    });
+    expect(over).toBe(0);
+    expect(light).toBeLessThan(130);
+    await expect(page.locator('.watch .show-grounds > .show-night').first()).toBeVisible();
+  });
+}

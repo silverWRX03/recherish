@@ -6,7 +6,6 @@ import { clamp, type LineCourse, layLine, placements, smoothstep } from '@recher
 import { NAME_CELL } from '@recherish/themes';
 import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
-import { evening } from './evening.ts';
 import type { Whole } from './plaster.ts';
 import type { Area, SceneBuild, Stage } from './stage.ts';
 
@@ -147,8 +146,6 @@ export const dusk: SceneBuild = (stage) => {
   const at = (s: number) => clamp(Math.round(s / course.step), 0, last);
   const [from, to] = plan.name ?? [plan.meets?.s ?? 0, course.length];
   const { strokes, glows } = lastFav.line;
-  // A ground with no evening colors of its own is only shaded.
-  const night = evening(stage);
   const end = new Dusk(
     {
       whole: veilOf(stage),
@@ -171,7 +168,6 @@ export const dusk: SceneBuild = (stage) => {
   );
   return {
     draw(frame) {
-      night.draw(frame);
       end.draw(frame.reveal, glowAt(frame.t, stage.revealAt));
     },
   };
