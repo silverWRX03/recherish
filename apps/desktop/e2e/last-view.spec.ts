@@ -14,6 +14,9 @@ import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 import { seek } from './helpers.ts';
 
+// As on a large screen, where the table shows another size of a photo than the last view does.
+test.use({ viewport: { width: 1920, height: 1080 } });
+
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
 const LATE_MS = 1000;
 /** So long before the camera pulls back the story is picked up. */
@@ -74,8 +77,18 @@ async function pulledBack(p: Page, from: number, end: number) {
   );
   const back = seen.filter((s) => s.t >= from);
   expect(Math.max(...back.map((s) => s.prints)), 'photos in the last view').toBeGreaterThan(15);
-  const bare = back.filter((s) => s.bare > 0);
-  return bare.map((s) => `${s.t.toFixed(1)} s: ${s.bare} of ${s.prints}`);
+  const most = new Map<string, string>();
+  for (const s of back.toSorted((a, b) => a.bare - b.bare)) {
+    if (s.bare > 0) most.set(s.t.toFixed(0), `${s.bare} of ${s.prints}`);
+  }
+  return Object.fromEntries(most);
+}
+
+/** The browser keeps what it fetched for a while, which neither the app nor a stick does. */
+async function forgetFetched(p: Page) {
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Network.clearBrowserCache');
+  await cdp.detach();
 }
 
 for (const name of ['Celebration', 'Party', 'Family Table']) {
@@ -108,9 +121,10 @@ for (const name of ['Celebration', 'Party', 'Family Table']) {
       return { from: leaves.start + leaves.dur, end: w.duration };
     });
     await watchPrints(app);
+    await forgetFetched(app);
     await seek(app, from - BEFORE_SEC);
     await app.evaluate(() => window.__recherishWatch?.play());
-    expect(await pulledBack(app, from, end)).toEqual([]);
+    expect(await pulledBack(app, from, end)).toEqual({});
   });
 }
 
@@ -179,5 +193,6 @@ test('no print is bare when the camera pulls back, in a keepsake folder', async 
   );
   await expect.poll(() => storyAt(p), { timeout: 60_000 }).toBeGreaterThan(from - BEFORE_SEC);
   await watchPrints(p);
-  expect(await pulledBack(p, from, duration)).toEqual([]);
+  await forgetFetched(p);
+  expect(await pulledBack(p, from, duration)).toEqual({});
 });
