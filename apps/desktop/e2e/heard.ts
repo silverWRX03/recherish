@@ -245,16 +245,19 @@ export async function goesOut(page: Page, shown: string, leave: () => Promise<un
     const seen = { heard: [] as string[], looks: [] as number[][] };
     Object.assign(window, { __goesOut: seen });
     let all: HTMLMediaElement[] = [];
-    const id = setInterval(() => {
+    const look = () => {
       if (document.querySelector(shown)) {
         const here = document.querySelectorAll<HTMLMediaElement>('audio, .player video');
-        all = [...here].filter((el) => !el.paused && el.volume > 0);
+        all = [...here].filter((el) => !el.paused && el.volume > 0.001);
         seen.heard = all.map((el) => el.dataset.sound ?? 'movie');
         seen.looks = [];
       }
       seen.looks.push(all.map((el) => (el.paused ? 0 : el.volume)));
       if (seen.looks.length > 2000) clearInterval(id);
-    }, 5);
+    };
+    const id = setInterval(look, 5);
+    // The first now: on a busy page the key that leaves can come before the first turn of a timer.
+    look();
   }, shown);
   await leave();
   await expect(page.locator(shown)).toHaveCount(0);

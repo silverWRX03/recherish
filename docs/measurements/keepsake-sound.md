@@ -210,8 +210,13 @@ played while the PC was busy to the full, and its page was held up on purpose: t
   it began with the first one after its time. At GitHub, where no graphics card draws them, it was 0.03 to 0.17 s behind
   in each of 23 rounds; on a page slowed 6 and 14 times on this PC, up to 0.20 s behind. Now it begins with the picture
   nearest to its first note, and on the same slowed page 18 songs were at most 0.06 s out, some early and some late.
-- **The first sound after a silence** set off 0.12 to 0.16 s after it was asked for, in three of six runs on this PC,
-  and every later one within 0.05 s. That is as it was: a song that begins the evening may still be that much late.
+- **The first song after a silence was late too** (2026-12-24, Edge). The PC's own sound falls asleep after some
+  seconds, and the next song set off 0.12 to 0.16 s after it was asked for in three of six runs, every later one within
+  0.05 s. In an evening of rounds it was up to 0.2 s behind. Now such a song is played for a moment between three
+  seconds and one before its time, and set back: in four rounds after a silence, two of them on a slowed page, it was
+  at most 0.05 s from its place. That moment is played at 0.0001 of full (-80 dB), far too low to hear. At 0 it would be
+  no use: by its source, Chromium leaves the PC's sound alone then. Not tried in Firefox, nor by ear. A song in the
+  first second after Watch is pressed has no moment before it, and may still be late.
 - **A song that comes in at a door has no time to lose.** (Found on 2026-12-24, when a test at GitHub passed only the
   second time.) It begins at once with a beat, in the middle of its file, as the last song nearly always does. A song
   that took 0.28 s to set off, and as long again wherever it was sent, was first heard 0.65 s after its place, when

@@ -118,7 +118,7 @@ describe.each(STORIES)(
           most = Math.max(most, w.here);
         }
         const say = (what: string) => faults.push(`${round}: ${at.toFixed(2)} s: ${what}`);
-        const on = w.all.filter((el) => !el.paused && el.volume > 0);
+        const on = w.all.filter((el) => !el.paused && el.volume > 0.001);
         const music = on.filter((el) => el.dataset.sound?.startsWith('song'));
         if (music.length > 1) say('two songs at once');
         // The first song of the next round may begin with the last picture of this one.

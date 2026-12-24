@@ -153,7 +153,8 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
   const resting = ears.filter(
     (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.3,
   );
-  expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+  // One may be played far too low to be heard, to wake the PC's sound for the next round.
+  expect(resting.flatMap((e) => e.sounds.filter((s) => !s.paused && s.volume > 0.001))).toEqual([]);
 
   // Stopped in the middle of a song, the page stands on its opening again, and the song goes out in a breath.
   const heard = await goesOut(page, '.player--keeping', async () => {

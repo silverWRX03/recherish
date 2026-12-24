@@ -320,7 +320,8 @@ test('in Party the last note is over before the balloon, and the songs begin ane
     (e) => e.t > duration + REST.still + REST.down + 0.4 && e.t < roundLength(duration) - 0.3,
   );
   expect(behind.length).toBeGreaterThan(5);
-  expect(behind.flatMap((e) => e.sounds.filter((s) => !s.paused))).toEqual([]);
+  // One may be played far too low to be heard, to wake the PC's sound for the next round.
+  expect(behind.flatMap((e) => e.sounds.filter((s) => !s.paused && s.volume > 0.001))).toEqual([]);
   const anew = ears.flatMap((e) => e.sounds.filter((s) => s.id === first.id && s.round === 1));
   const played = anew.filter((s) => !s.paused);
   expect((played[0]?.time ?? Number.NaN) - first.from).toBeLessThan(0.5);
@@ -394,7 +395,7 @@ test('an evening of rounds keeps no more messages and songs than one round', asy
             id: el.dataset.sound,
             round: Number(el.dataset.round),
             time: el.currentTime,
-            heard: !el.paused && el.volume > 0,
+            heard: !el.paused && el.volume > 0.001,
           })),
       }));
       const heard = now.songs.filter((s) => s.heard);

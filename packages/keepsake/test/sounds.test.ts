@@ -168,7 +168,7 @@ describe('a song', () => {
     const whole = roundLength(30);
     w.until(whole * 3 + 5, (t) => {
       const at = t % whole;
-      const heard = Loudspeaker.all.filter((el) => el.volume > 0 && !el.paused);
+      const heard = Loudspeaker.all.filter((el) => el.volume > 0.001 && !el.paused);
       expect(heard.length).toBeLessThanOrEqual(1);
       if (at > 1 && at < 33)
         expect(Math.abs((heard[0]?.currentTime ?? -9) - at)).toBeLessThan(0.05);
@@ -218,13 +218,45 @@ describe('a sound that takes its time to set off', () => {
       });
       w.until(start + 3);
       const el = w.of('song-0');
-      expect(el.moves).toEqual([]);
+      expect(leaps(el)).toEqual([]);
       expect(el.volume).toBeCloseTo(0.8, 5);
       out.push(el.currentTime - (w.t - start));
     }
     // By a picture at most from the first to the last, and not one more behind the story than before it.
     expect(Math.max(...out.map(Math.abs))).toBeLessThan(0.05);
     expect(Math.abs(Math.max(...out) + Math.min(...out))).toBeLessThan(0.03);
+  });
+
+  it('is no later after a silence, in which the PC’s own sound fell asleep', () => {
+    Loudspeaker.wakesIn = 0.17;
+    try {
+      const w = watch(allHeard([], [song(12, 25)]), 30, { keeping: true });
+      const begins = [0, 1, 2].map((round) => round * roundLength(30) + 12);
+      for (const start of begins) {
+        w.until(start - 0.1, (t) => {
+          const el = w.of('song-0');
+          if (el && t > start - 5) expect(el.volume, `${t}`).toBeLessThan(0.001);
+        });
+        w.run(3);
+        const el = w.of('song-0');
+        expect(Math.abs(el.currentTime - (w.t - start)), `${start}`).toBeLessThan(0.05);
+        expect(leaps(el)).toEqual([]);
+        // Once unheard before that, and set back.
+        expect(el.starts).toBe(2);
+      }
+      // Nor does it go on by itself when they stop just then, or leave, or put the page away.
+      for (const stop of [w.pause, () => w.sounds.leave(), () => w.sounds.hush()]) {
+        w.play();
+        w.until((Math.floor(w.t / roundLength(30)) + 1) * roundLength(30) + 9.05);
+        const el = w.of('song-0');
+        expect([el.paused, el.volume, el.currentTime]).toEqual([false, 0.0001, 0]);
+        stop();
+        if (stop === w.pause) w.run(0.1);
+        expect([el.paused, el.currentTime]).toEqual([true, 0]);
+      }
+    } finally {
+      Loudspeaker.wakesIn = 0;
+    }
   });
 
   // As the last song nearly always does, which is fitted from its last note backwards.
@@ -252,7 +284,8 @@ describe('a sound that takes its time to set off', () => {
         const el = w.of('song-0');
         if (!el) return;
         expect(Math.abs(el.volume - loudnessOf(heard, t)), `${t}`).toBeLessThan(0.05);
-        if (el.volume > 0) expect(Math.abs(el.currentTime - (3.6 + t)), `${t}`).toBeLessThan(0.13);
+        if (el.volume > 0.001)
+          expect(Math.abs(el.currentTime - (3.6 + t)), `${t}`).toBeLessThan(0.13);
       });
       expect(w.t).toBeCloseTo(24, 1);
       // And again when they go back to it.
@@ -547,8 +580,9 @@ describe('a picture that comes late', () => {
       expect(w.t).toBe(12);
       w.run(1);
       const el = w.of('song-0');
-      expect(el.moves).toEqual([]);
-      expect(el.starts).toBe(1);
+      expect(leaps(el)).toEqual([]);
+      // Once before that, unheard, to wake the PC's sound.
+      expect(el.starts).toBe(2);
       expect(Math.abs(el.currentTime - (w.t - 12))).toBeLessThan(0.05);
       expect(w.t).toBeGreaterThan(12.9);
     }
@@ -570,8 +604,8 @@ describe('a picture that comes late', () => {
       w.run(3);
       const el = w.of('song-0');
       expect(el.dataset.round).toBe('1');
-      expect(el.starts).toBe(1);
-      expect(el.moves).toEqual([]);
+      expect(el.starts).toBe(2);
+      expect(leaps(el)).toEqual([]);
       expect(el.volume).toBeCloseTo(0.8, 5);
       expect(Math.abs(el.currentTime - (w.t - round))).toBeLessThan(0.13);
     }

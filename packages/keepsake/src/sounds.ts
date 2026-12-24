@@ -58,6 +58,14 @@ const SOONEST_SEC = 0.12;
  * takes most of one to come and may have to be sent on once more: its first beat would be gone by then.
  */
 const SOONER_SEC = 2;
+/**
+ * After some seconds of silence the PC's own sound has fallen asleep, and what comes next sets off a tenth of a second
+ * late and more. So a song that can't set off sooner is played for a moment, unheard, and set back again: not longer
+ * before its time than the first of these, in seconds, and no later than the second.
+ */
+const WAKES_SEC = [3, 1] as const;
+/** And this loud: nobody hears it, but at nothing at all Edge and Chrome leave the PC's sound asleep. */
+const WAKES_AT = 0.0001;
 /** The story never goes on further than this between two pictures (`stepFor`), in seconds. */
 const LONGEST_SEC = 1;
 /** After a picture later than this, in seconds, a browser may still say where a sound was before it. */
@@ -82,6 +90,8 @@ interface Speaker {
   begun: boolean;
   /** It has played to its end. */
   done: boolean;
+  /** It is played unheard to wake the PC's sound, or was. */
+  wakes: 'not yet' | 'now' | 'done';
   /** It is on its way and in its place. Until then a song is silent, and nothing is lost by putting it right. */
   there: boolean;
   /** Where it was last asked to play from, how often since it was silent, and how much later than asked it came. */
@@ -241,6 +251,7 @@ export class Sounds {
   /** Nobody sees the page: everything stops at once, as nothing could turn it down any more. */
   hush() {
     for (const s of this.speakers.values()) {
+      if (s.wakes === 'now') this.woken(s, false);
       s.el.pause();
       s.share = 0;
       s.moving = 'no';
@@ -264,7 +275,7 @@ export class Sounds {
   leave(movies: readonly HTMLMediaElement[] = [], done?: () => void) {
     const heard: HTMLMediaElement[] = [...movies];
     for (const s of this.speakers.values()) {
-      if (s.el.paused || s.el.volume === 0 || setsOff(s)) letGo(s.el);
+      if (s.el.paused || s.el.volume <= WAKES_AT || setsOff(s)) letGo(s.el);
       else {
         // It is none of the story's any more, should another be playing already.
         delete s.el.dataset.sound;
@@ -339,6 +350,7 @@ export class Sounds {
       share: 0,
       begun: false,
       done: false,
+      wakes: 'not yet',
       there: false,
       from: firstPlace(h, at),
       tries: 0,
@@ -397,6 +409,7 @@ export class Sounds {
     // Past the end of its file there is nothing to play, and it would begin anew.
     const over = !voice && want >= el.duration;
     const plays = due && goes && !over && !s.done && !s.broken;
+    if (this.wake(s, begins - at, m.clock === 'goes' && !leapt)) return;
     // A voice that was held up speaks on past its time, as loud as it was.
     const loud = loudnessOf(h, voice ? Math.min(at, h.end - 1e-6) : soon && !sooner ? h.start : at);
 
@@ -420,6 +433,39 @@ export class Sounds {
     }
     const volume = Math.min(1, Math.max(0, loud * s.share));
     if (el.volume !== volume) el.volume = volume;
+  }
+
+  /** Whether it is being played unheard just now, `before` its time. */
+  private wake(s: Speaker, before: number, goes: boolean): boolean {
+    const { el } = s;
+    const [first, last] = WAKES_SEC;
+    const inTime = goes && before > last;
+    if (s.wakes === 'now') {
+      const awake = el.currentTime > s.from + 0.01;
+      if (inTime && !awake) return true;
+      this.woken(s, awake);
+      return false;
+    }
+    if (!inTime || before > first || s.wakes === 'done' || s.begun || isVoice(s.heard))
+      return false;
+    if (el.readyState < 3 || el.seeking || s.broken) return false;
+    // While another is heard nothing falls asleep.
+    for (const other of this.speakers.values()) if (!other.el.paused) return false;
+    s.wakes = 'now';
+    el.volume = WAKES_AT;
+    // Where a browser wants somebody to press something first, that is seen when its turn comes.
+    el.play().catch(() => {
+      if (s.wakes === 'now') this.woken(s, true);
+    });
+    return true;
+  }
+
+  /** It stands at its beginning again, as if nothing had been. */
+  private woken(s: Speaker, awake: boolean) {
+    s.wakes = awake ? 'done' : 'not yet';
+    s.el.pause();
+    s.el.volume = 0;
+    s.el.currentTime = s.from;
   }
 
   /** Its turn has come, or the story goes on. */
