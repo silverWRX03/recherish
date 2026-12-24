@@ -6,7 +6,7 @@ import { type Rng, rng, smoothstep } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import type { Stretch } from '@recherish/themes';
 import { blend, laid, painted, penOf } from './brush.ts';
-import { big, show, style } from './draw.ts';
+import { big, OWN_SIZE, show, style } from './draw.ts';
 import { extentOf, type GroundBuild, type Stage } from './stage.ts';
 
 export interface Whole {
@@ -272,7 +272,7 @@ export class Wall {
     style(
       this.near,
       'transform',
-      `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${this.tile / FINE})`,
+      `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${this.tile / FINE}) ${OWN_SIZE}`,
     );
     style(this.near, 'opacity', seen.toFixed(3));
   }
