@@ -240,16 +240,16 @@ it('fetches the rest of a large box a few at a time, after what a print waits fo
   void media.warm(Array.from({ length: 300 }, (_, i) => `p${i}`));
   await settled();
   expect(fetched()).toHaveLength(4);
-  // Twenty prints come into the picture at once.
-  for (let i = 100; i < 120; i++) media.srcFor(`p${i}`, 100);
+  // Fifty prints come into the picture at once.
+  for (let i = 100; i < 150; i++) media.srcFor(`p${i}`, 100);
   await settled();
-  expect(coming.length).toBeLessThanOrEqual(8);
-  for (let n = 0; n < 24; n++) {
+  expect(coming.length).toBe(32);
+  for (let n = 0; n < 54; n++) {
     coming[n]?.comes();
     await settled();
   }
-  const first = fetched().slice(0, 24);
-  for (let i = 100; i < 120; i++) expect(first).toContain(`p${i}-160.jpg`);
+  const first = fetched().slice(0, 54);
+  for (let i = 100; i < 150; i++) expect(first).toContain(`p${i}-160.jpg`);
   media.dispose();
 });
 
@@ -281,21 +281,21 @@ it('gives the place of a copy that never comes to the next, and may ask for it a
   slow = true;
   vi.useFakeTimers();
   try {
-    const media = await cacheOf(photos(10));
+    const media = await cacheOf(photos(40));
     // More than are fetched at a time, and no answer comes to any of the first.
-    for (let i = 0; i < 10; i++) media.srcFor(`p${i}`, 100);
+    for (let i = 0; i < 40; i++) media.srcFor(`p${i}`, 100);
     await vi.advanceTimersByTimeAsync(100);
-    expect(fetched()).toHaveLength(8);
+    expect(fetched()).toHaveLength(32);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(fetched()).toEqual(Array.from({ length: 10 }, (_, i) => `p${i}-160.jpg`));
-    coming[8]?.comes();
+    expect(fetched()).toEqual(Array.from({ length: 40 }, (_, i) => `p${i}-160.jpg`));
+    coming[32]?.comes();
     await vi.advanceTimersByTimeAsync(100);
-    expect(media.srcFor('p8', 100)).toBe('p8-160.jpg');
+    expect(media.srcFor('p32', 100)).toBe('p32-160.jpg');
     // It isn't taken for one that is gone: nothing is made again, and the next time it may come.
-    expect(askedCopies).toHaveLength(10);
+    expect(askedCopies).toHaveLength(40);
     expect(media.srcFor('p0', 100)).toBeUndefined();
     await vi.advanceTimersByTimeAsync(100);
-    coming[10]?.comes();
+    coming[40]?.comes();
     await vi.advanceTimersByTimeAsync(100);
     expect(media.srcFor('p0', 100)).toBe('p0-160.jpg');
   } finally {

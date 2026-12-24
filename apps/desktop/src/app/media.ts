@@ -22,8 +22,11 @@ import {
 
 export type Bucket = ThumbSize | 0; // 0 = the original file
 
-/** So many small copies are fetched at a time: more would only get in each other's way. */
-const AT_ONCE = 8;
+/**
+ * So many small copies are fetched at a time. With fewer, a table of a thousand photos fills more slowly
+ * (measured with 8, 16 and 32); without an end, a photo wanted now would stand behind all the others.
+ */
+const AT_ONCE = 32;
 /** Photos that come this close together are told of together: a full table takes a while to draw anew. */
 const TOGETHER_MS = 100;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
