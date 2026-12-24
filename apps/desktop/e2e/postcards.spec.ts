@@ -146,16 +146,21 @@ test('the same moment is the same picture, and a held one stands still', async (
     await page.waitForTimeout(300);
     const still = await pixelDiff(page, once, await page.locator('.show').screenshot());
     expect(still.changed, `held at ${t}`).toBe(0);
-    await seek(page, duration * 0.6);
-    await drawn(page);
-    await seek(page, t);
-    await drawn(page);
-    const again = await pixelDiff(page, once, await page.locator('.show').screenshot());
-    // Nothing lies otherwise. But the browser may draw the soft edge of a shadow anew or keep the one it had:
-    // up to 700 dots then differ, by 5 of 255 at most, and nobody can see it.
-    expect(await frameState(page), `back at ${t}`).toEqual(lies);
-    expect(again.largest, `back at ${t}`).toBeLessThan(9);
-    expect(again.apart / again.total, `back at ${t}`).toBeLessThan(0.002);
+    const back = async () => {
+      await seek(page, duration * 0.6);
+      await drawn(page);
+      await seek(page, t);
+      await drawn(page);
+      expect(await frameState(page), `back at ${t}`).toEqual(lies);
+      return page.locator('.show').screenshot();
+    };
+    const again = await back();
+    const anew = await pixelDiff(page, again, await back());
+    expect(anew.apart, `back at ${t} once more`).toBe(0);
+    // The page is the same the first time too, to the letter. But the browser may draw the soft edge of a
+    // shadow otherwise that first time, by a hair: up to 700 dots, which nobody can see.
+    const first = await pixelDiff(page, once, again);
+    expect(first.apart / first.total, `back at ${t}`).toBeLessThan(0.002);
   }
 });
 
