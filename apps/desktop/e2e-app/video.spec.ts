@@ -256,13 +256,16 @@ const CANT_DRAW_PAGES = '--disable-blink-features=CanvasDrawElement';
 
 /** The window that draws, once it is there. */
 async function lookIn(port: number): Promise<{ film: Browser; page: Page }> {
-  let film: Browser | undefined;
+  let there: { film: Browser; page: Page } | undefined;
+  // It opens once the photos and the movie are made ready, and can be asked before it has its page.
   await expect(async () => {
-    film = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 });
-  }).toPass(FIRST_PIECE); // It opens once the photos and the movie are made ready.
-  const page = film?.contexts()[0]?.pages()[0];
-  if (!film || !page) throw new Error('the window that draws has a page');
-  return { film, page };
+    const film = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 });
+    const page = film.contexts()[0]?.pages()[0];
+    if (!page) await film.close();
+    else there = { film, page };
+    expect(page, 'the window that draws has a page').toBeDefined();
+  }).toPass(FIRST_PIECE);
+  return there as { film: Browser; page: Page };
 }
 
 /** The memory the page that draws takes for itself, in MB, again and again from now until it has closed. */
