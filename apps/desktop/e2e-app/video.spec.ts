@@ -320,9 +320,13 @@ for (const way of ['faster', 'slower']) {
 const TONES = {
   movie: { hertz: 440, loud: 0.125 },
   message: { hertz: 1000, loud: 0.03 },
+  voice: { hertz: 1700, loud: 0.03 },
   ours: { hertz: 2500, loud: 0.25 },
   own: { hertz: 3400, loud: 0.2 },
 };
+
+/** Somebody on the back of a photo, and somebody over the show. */
+const SPOKEN = new Set<keyof typeof TONES>(['message', 'voice']);
 
 /** When whoever talks in the movie stops for a moment. A second later its part would have ended, in a word. */
 const HUSH = { from: 7.4, to: 8.1 };
@@ -335,12 +339,14 @@ const BOTH_EARS = '-af pan=stereo|c0=c0|c1=c0';
 /** A file with a tone in it. A voice stops for a moment every second, as people do. */
 function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string) {
   const { hertz, loud } = TONES[tone];
-  const speaks = tone === 'message' ? '*lt(mod(t,1),0.7)' : '';
+  const speaks = SPOKEN.has(tone) ? '*lt(mod(t,1),0.7)' : '';
   const what = `aevalsrc=${loud}*sin(2*PI*${hertz}*t)${speaks}:s=48000:d=${sec}`;
   ffmpeg('-f', 'lavfi', '-i', what.replaceAll(',', '\\,'), ...how.split(' '), to);
 }
 
-test('movies, messages and music are heard when and as loud as the list says', async ({ pc }) => {
+test('movies, messages, voices over the show and music are heard when and as loud as the list says', async ({
+  pc,
+}) => {
   // It makes two videos, and on a busy PC measuring waits until there is nothing else to do.
   test.setTimeout(6 * PATIENCE);
   const songs = join(pc.home, '..', 'songs');
@@ -355,23 +361,25 @@ test('movies, messages and music are heard when and as loud as the list says', a
   await added(app);
   await pc.close();
 
-  // A message that is far too quiet, and a song of their own, as they would be put in the box.
+  // A message and a voice over the show, both far too quiet, and a song of their own, as they would be put in the box.
   const box = boxOf(pc);
   const sounds: Asset[] = [];
-  const put = (tone: 'message' | 'own', ending: string, sec: number, how: string) => {
-    const id = `a${(tone === 'own' ? '0' : '1').repeat(20)}`;
+  const put = (tone: 'message' | 'voice' | 'own', ending: string, sec: number, how: string) => {
+    const id = `a${String(Object.keys(TONES).indexOf(tone)).repeat(20)}`;
     const path = `media/originals/${id}.${ending}`;
     toneFile(join(boxFile(pc), '..', path), tone, sec, how);
     sounds.push({ id, type: 'audio', path, durationSec: sec, dateSource: 'unknown' });
     return id;
   };
   const said = put('message', 'wav', 6, '-ac 1 -c:a pcm_s16le');
+  const over = put('voice', 'wav', 4, '-ac 1 -c:a pcm_s16le');
   const own = put('own', 'wav', 40, `${BOTH_EARS} -c:a pcm_s16le`);
   // Written in from outside, it is only heard on a photo the story stops at already.
   const stops = box.camera.stops.map(({ target }) => target.kind === 'node' && target.nodeId);
-  const photo = box.nodes.find((n) => n.kind === 'photo' && stops.includes(n.id));
-  if (photo?.kind !== 'photo') throw new Error('the story stops at a photo');
+  const [photo, another] = box.nodes.filter((n) => n.kind === 'photo' && stops.includes(n.id));
+  if (photo?.kind !== 'photo' || !another) throw new Error('the story stops at two photos');
   photo.back = { voiceAssetId: said, inStory: true };
+  box.voiceOvers = [{ id: 'over-1', voiceAssetId: over, nodeId: another.id, afterSec: 1 }];
   box.assets.push(...sounds);
   box.theme.songs = [own];
   writeFileSync(boxFile(pc), JSON.stringify(box));
@@ -380,7 +388,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
 
   const again = await pc.open();
   await openBox(again, 'Emma');
-  await measured(pc, 3);
+  await measured(pc, 4);
   const loudOf = (type: string) => boxOf(pc).assets.find((a) => a.id === type)?.loud;
   // Quiet by 12 dB and more: its copy is made louder by as much as they ever are.
   const louder = gainOf(loudOf(said)).copy;
@@ -396,7 +404,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
   const theirs: SongSheet = { ...sheet, id: own, lufs: loudOf(own)?.lufs ?? -14, own: true };
   const asked = videoOf(pc, undefined, undefined, [theirs]);
   const { video } = asked;
-  expect(new Set(video.sounds.map((s) => s.file)).size).toBe(3);
+  expect(new Set(video.sounds.map((s) => s.file)).size).toBe(4);
   const plays = video.sounds.find((s) => s.file.endsWith('.mp4'));
   expect(plays?.lasts).toBeCloseTo((talks[0] ?? 0) + 0.25 - BEGINS, 2);
   // A machine without a graphics card takes half a second for a picture.
@@ -417,6 +425,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
     const toneOf = (s: Sounding): keyof typeof TONES => {
       if (s.file.endsWith('.mp4')) return 'movie';
       if (s.file.startsWith(said)) return 'message';
+      if (s.file.startsWith(over)) return 'voice';
       return itsFile(s)?.kind === 'song' ? 'ours' : 'own';
     };
     /** How loud a tone is to be then: that of every sound made of it, added up. */
@@ -425,7 +434,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
       for (const s of sounds) {
         if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
         const inIt = at - s.start + s.from;
-        if (tone === 'message' && inIt % 1 >= 0.7) continue;
+        if (SPOKEN.has(tone) && inIt % 1 >= 0.7) continue;
         if (tone === 'movie' && inIt >= HUSH.from - BEGINS) continue;
         const its = itsFile(s);
         const more = its && 'louder' in its ? (its.louder ?? 0) : 0;
@@ -459,7 +468,7 @@ test('movies, messages and music are heard when and as loud as the list says', a
   // The last note rings on after the last picture.
   expect(stands).toBeGreaterThan(0);
   const heard = holds(made, video, first / 30, (pictures + stands) / 30);
-  expect(heard).toEqual(new Set(['movie', 'message', 'own']));
+  expect(heard).toEqual(new Set(['movie', 'message', 'voice', 'own']));
   if (process.env.CI) return;
 
   // Round and round: in the second round just the same, and at the very end the last note isn't cut off.

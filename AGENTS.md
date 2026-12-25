@@ -3,10 +3,10 @@
 Claude Code, Google Antigravity, Cursor and any other agent: read this before doing anything.
 Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decisions/README.md`.
 
-## Current stage: WAITING FOR THE OWNER'S SONGS AND TESTS (2026-12-23)
+## Current stage: TOWARDS THE FIRST RELEASE (2026-12-25)
 
-Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33 and #35), is built and merged, but for the songs, which
-the owner chooses (`docs/music.md`), and 3f, on the beat, which waits until they have been heard. The three looks
+Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on
+the beat, which waits until somebody has listened to the songs (`docs/music.md`). The three looks
 (`docs/phases/phase-looks.md`, Decided #34 and #36) are built and merged. Phase 4 (`docs/phases/phase-4.md`: Save & Share,
 the keepsake folder and the TV video, Decided #32) is built and merged, but for 4d (the stick), which waits for the
 owner's TV test.
@@ -14,7 +14,7 @@ Phase 2.5 (`docs/phases/phase-2.5.md`: the story it finds by itself, and the par
 (`docs/phases/phase-2.md`: Recherish as a Windows app with boxes as folders on the PC) are built and merged, but for
 2.4 (iPhone photos), which waits for sample files.
 The plan for the first release (`docs/phases/phase-release.md`) is approved, with the Microsoft Store as the way in, because it is
-free (Decided #39 and #40). Only the owner opens the account and says "go"; anything that would cost money is asked first.
+free (Decided #39 and #40); its steps 1 to 4 are built. Only the owner opens the account and says "go"; anything that would cost money is asked first.
 Tauri, Rust and FFmpeg work is allowed from here on. Every later phase needs its own plan in
 `docs/phases/`, approved by the owner, before any of its code is written. Phase 1 (the Family Table in a
 browser), 1b (the keepsake in its own world) and 1c (a keepsake built around what they love) are built;
