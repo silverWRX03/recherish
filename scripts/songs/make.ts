@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AIM_LUFS } from '../../packages/engine/src/sound.ts';
 import { loadSong, type SongFile } from '../../packages/themes/src/songs.ts';
 import { listen, RATE } from './listen.ts';
 import { ffmpeg, loudness, read, sha256, write } from './sound.ts';
@@ -32,6 +33,18 @@ export interface About {
 
 const to = (digits: number) => (v: number) => Number(v.toFixed(digits));
 
+/** The loudest a song may get, in dB: storing it as AAC adds a little. */
+const HIGHEST = -1.5;
+
+/**
+ * By how many dB a song is made louder: one that is softer than all the rest, as far as nothing in it is cut off. A page
+ * can only turn songs down, so what is too loud stays as it is.
+ */
+function louder(source: string): number {
+  const { lufs, peak } = loudness(source);
+  return Math.max(0, Math.min(AIM_LUFS - lufs, HIGHEST - peak));
+}
+
 /** Makes the song and its sheet. `songs` is the folder it goes into. */
 export function makeSong(source: string, about: About, songs = SONGS): SongFile {
   const { set, id, title, words, place, by, from, checked, playful } = about;
@@ -40,7 +53,18 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
   // No pictures and none of what a file says of itself: a keepsake has nobody's name in it (Decided #18).
   ffmpeg(
     ['-i', source, '-map', '0:a:0', '-map_metadata', '-1', '-ar', '48000', '-ac', '2'].concat(
-      ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-f', 'mp4'],
+      [
+        '-af',
+        `volume=${louder(source).toFixed(1)}dB`,
+        '-c:a',
+        'aac',
+        '-b:a',
+        '160k',
+        '-movflags',
+        '+faststart',
+        '-f',
+        'mp4',
+      ],
       file,
     ),
   );
