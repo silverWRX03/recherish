@@ -5,7 +5,7 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 
 ## Current stage: MORE OF WHAT THEY LOVE, THEN THE FIRST RELEASE (2026-12-25)
 
-Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 30 more favorites, a page to pick
+Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 31 more favorites, a page to pick
 from, and the styles Clay and Watercolor on three favorites. Its step 8, the styles on all of them, needs the owner's second yes.
 What is left of the first release waits for the owner.
 
