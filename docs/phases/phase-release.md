@@ -80,6 +80,17 @@ In build order. Each is one pull request, and the app is whole after each one.
 
 **Stop here if** any of these can't be made to work, and ask the owner about the other way.
 
+*Built and tried 2026-12-25, on GitHub's machine:* it holds. `scripts/package.ts` makes a package of 25 MB from the built
+app. Installed as the Store would, it passes the tests of the real program: the microphone (a pretend one), FFmpeg, the
+window that draws the TV video, keeping awake, shutting down. A trial goes the whole way with nothing told to the app
+(`apps/desktop/store/trial.spec.ts`): boxes made in the try-out on two drives are found by the package, photos are added
+through Windows' own window, both are taken off, and installed again it finds all three boxes and their photos. The place
+somebody chose is noted in `%USERPROFILE%\Recherish\places.json`, once they chose one. That trial runs with every change;
+all other tests run on the package when `store.yml` is started by hand, before a release.
+*Not tried:* dropping from Explorer onto the installed package by hand, a real microphone, and a PC with Windows 10. The
+name, the publisher and the version in the package are stand-ins until there is an account (`apps/desktop/store/identity.json`);
+the Store takes no version below 1.0.0.
+
 ### Step 2 Fit to be given away
 
 *You'd see:* "About" in the gear menu.

@@ -1,10 +1,17 @@
-name: The Store's package (being tried)
+name: The whole app from its package
+
+# Before a release (docs/phases/phase-release.md): all tests of the real program, on the package the Store gets,
+# installed. Every change has a shorter trial of the package in ci.yml. The package isn't kept: whoever is signed in at
+# GitHub could fetch it, and nothing is given away before the owner says so.
 on:
-  push:
-    branches: [store-package]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   ffmpeg:
-    # Its name is worked out on the same kind of machine as in ci.yml: on Windows it comes out another one.
+    # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
     runs-on: ubuntu-24.04
     outputs:
       kept: ${{ steps.recipe.outputs.kept }}
@@ -18,9 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [trial]
+        part: [video, others]
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,26 +51,21 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: npm ci
-      - name: The app and its setup file
-        run: npm run tauri -w @recherish/desktop -- build
+      - run: npm run build:app
       - run: node scripts/package.ts target/release target/store
       - name: Installed as the Store would
         shell: pwsh
         run: ./apps/desktop/store/install.ps1 (Get-Item target/store/*.msix).FullName
       - name: The app from its package, in its own window
-        if: matrix.part == 'tests'
         shell: bash
         run: |
           export RECHERISH_FFMPEG="$(cygpath -w "$PWD/target/release/ffmpeg/ffmpeg.exe")"
-          npm run test:app -- about keepsake messages movies scene video
-      - name: From the try-out to the package, and off again
-        if: matrix.part == 'trial'
-        run: npx playwright test -c playwright.store.config.ts
-      - if: failure()
+          files=$(ls apps/desktop/e2e-app/*.spec.ts | grep ${{ matrix.part == 'video' && '-e' || '-ve' }} '/video\.spec\.ts$')
+          npm run test:app -- $files
+      - name: Keep the test report
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: store-report-${{ matrix.part }}
-          path: |
-            test-results-app/
-            test-results-store/
-          retention-days: 3
+          name: package-test-report-${{ matrix.part }}
+          path: test-results-app/
+          retention-days: 7
