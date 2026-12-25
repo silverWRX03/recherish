@@ -211,6 +211,45 @@ test('a part takes another name, written on its card', async ({ page }) => {
   await expect(undo).toHaveAttribute('title', before);
 });
 
+test('a part’s card says that it can be renamed, to the mouse and to the keyboard', async ({
+  page,
+}) => {
+  await openStandInBox(page, 60);
+  const card = page.locator('.print--chapter_card', { hasText: 'School days' });
+  const says = card.getByRole('button', { name: 'Rename' });
+  const seen = () => says.evaluate((e) => Number(getComputedStyle(e).opacity));
+  expect(await seen()).toBe(0);
+  await card.locator('.card-title').hover();
+  await expect.poll(seen).toBe(1);
+  // Only on the card under the hand. It is large enough to read from far away, and hides none of the name.
+  const all = await page
+    .locator('.card-rename')
+    .evaluateAll((of) => of.map((e) => Number(getComputedStyle(e).opacity)));
+  expect(all.filter((o) => o > 0)).toHaveLength(1);
+  const [word, name] = [await says.boundingBox(), await card.locator('.card-title').boundingBox()];
+  // The table is tilted, so what lies farther off is a little smaller.
+  expect(word?.height).toBeGreaterThan(17);
+  expect(word?.height).toBeLessThan(32);
+  expect(word?.y).toBeGreaterThanOrEqual((name?.y ?? 0) + (name?.height ?? 0) - 2);
+  await page.mouse.move(5, 500);
+  await expect.poll(seen).toBe(0);
+
+  await says.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(says).toBeFocused();
+  await expect.poll(seen).toBe(1);
+  await page.keyboard.press('Enter');
+  const line = page.getByRole('textbox', { name: 'Name' });
+  await expect(line).toBeFocused();
+  await expect(line).toHaveValue('School days');
+  // While it is written there is nothing to say about it.
+  await expect(card.locator('.card-rename')).toHaveCount(0);
+  await line.pressSequentially('The lake house');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pills')).toContainText('The lake house');
+});
+
 test('the picture is clean: no grain over the photos and cards', async ({ page }) => {
   await openStandInBox(page, 24);
   await page.getByRole('button', { name: 'The early years' }).click();

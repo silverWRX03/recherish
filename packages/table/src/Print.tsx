@@ -195,6 +195,7 @@ function PrintImpl(props: PrintProps) {
                 title={props.title}
                 subtitle={props.subtitle}
                 onName={props.naming ? props.onName : undefined}
+                onRename={editable && !props.naming ? props.onTurn : undefined}
               />
             ) : (
               <PhotoFace src={props.src} quarterTurns={node.quarterTurns} bw={bw} bh={bh}>
@@ -478,12 +479,15 @@ function NoteFace({
   title,
   subtitle,
   onName,
+  onRename,
 }: {
   node: Extract<Node, { kind: 'note' }>;
   title: string | undefined;
   subtitle: string | undefined;
   /** Given while its name is being written. */
   onName: PrintProps['onName'];
+  /** On the table: a press on the card is for writing its name again, and it says so. */
+  onRename: PrintProps['onTurn'];
 }) {
   if (node.style === 'chapter_card') {
     return (
@@ -496,6 +500,12 @@ function NoteFace({
           </div>
         )}
         {subtitle ? <div className="card-subtitle">{subtitle}</div> : null}
+        {onRename ? (
+          // For the keyboard. The mouse goes through it, to the card: that takes a press anywhere on it.
+          <button type="button" className="card-rename" onClick={() => onRename(node.id)}>
+            Rename
+          </button>
+        ) : null}
       </div>
     );
   }
