@@ -81,14 +81,17 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   expect(files(box, 'media', 'originals').length).toBe(7);
 });
 
+/** An MP3 in which nothing is heard. Our FFmpeg reads them and makes none, and an empty one is always the same. */
+function silentMp3(sec: number): Buffer {
+  // One channel at 44.1 kHz and 128 kbit/s: 1152 samples in 417 bytes.
+  const part = Buffer.alloc(417);
+  part.set([0xff, 0xfb, 0x90, 0xc4]);
+  return Buffer.concat(new Array<Buffer>(Math.ceil((sec * 44100) / 1152)).fill(part));
+}
+
 test('a song chosen in Windows’ own chooser comes in the same way', async ({ pc }, info) => {
-  const song = standIn(TONES[4], { bars: 40 });
   const file = info.outputPath('Wonderful Day.mp3');
-  write(
-    song.sound.map((v) => v * 0.004),
-    song.rate,
-    file,
-  );
+  writeFileSync(file, silentMp3(90));
   const locked = info.outputPath('Bought.m4p');
   writeFileSync(locked, 'only its shop can open it');
 
