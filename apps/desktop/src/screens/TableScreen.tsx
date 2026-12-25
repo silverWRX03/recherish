@@ -743,6 +743,16 @@ export function TableScreen({ project }: { project: Project }) {
    */
   const { askWhere } = sorting;
   const toMove = sorting.sorting === 'move';
+  const [heldId] = turned;
+  /**
+   * To the only part there is, there is nowhere to go. Settled as it comes to the hand: photos that come in
+   * meanwhile may bring another part, and the buttons don't slide along under whoever is writing on its back.
+   */
+  const movable = useMemo(() => {
+    const { nodes, chapters } = projectNow.current;
+    const here = nodes.find((n) => n.id === heldId)?.groupId;
+    return chapters.some((c) => c.groupId !== here);
+  }, [heldId]);
   const handTools = useCallback(
     (node: Node): HandTool[] =>
       talking || scenes.open || toMove || node.groupId === UNSURE
@@ -761,10 +771,7 @@ export function TableScreen({ project }: { project: Project }) {
                     onPress: () =>
                       commit('Show longer', () => showLonger(projectNow.current, node.id)),
                   },
-                  // To the only part there is, there is nowhere to go.
-                  ...(project.chapters.some((c) => c.groupId !== node.groupId)
-                    ? [{ label: 'Move', onPress: () => askWhere(node.id) }]
-                    : []),
+                  ...(movable ? [{ label: 'Move', onPress: () => askWhere(node.id) }] : []),
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
@@ -778,7 +785,7 @@ export function TableScreen({ project }: { project: Project }) {
       scenes.open,
       scenes.tools,
       outside,
-      project.chapters,
+      movable,
     ],
   );
 
