@@ -5,7 +5,7 @@ members = ["apps/desktop/src-tauri", "crates/boxes", "crates/ffmpeg", "crates/in
 
 [workspace.package]
 # The one place it is written in: the program, its setup file and "About" all take it from here.
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-or-later"
