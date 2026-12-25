@@ -3,7 +3,11 @@
 Claude Code, Google Antigravity, Cursor and any other agent: read this before doing anything.
 Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decisions/README.md`.
 
-## Current stage: TOWARDS THE FIRST RELEASE (2026-12-25)
+## Current stage: MORE OF WHAT THEY LOVE, THEN THE FIRST RELEASE (2026-12-25)
+
+Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 30 more favorites, a page to pick
+from, and the styles Clay and Watercolor on three favorites. Its step 8, the styles on all of them, needs the owner's second yes.
+What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on
 the beat, which waits until somebody has listened to the songs (`docs/music.md`). The three looks

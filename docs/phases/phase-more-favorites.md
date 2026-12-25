@@ -1,6 +1,7 @@
 # More of what they love: activities, instruments, and what it is made of
 
-**Status:** written 2026-12-25, waiting for the owner's yes. Nothing of it is built.
+**Status:** approved by the owner on 2026-12-25 (Decided #43), who added the baritone, the oboe and the bassoon. Nothing
+of it is built yet. Step 8, the two styles on every favorite, needs a second yes, after step 7 has been watched.
 **Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on), theatre,
 e-sports, "the big ten sports and high school activities", and the styles from their idea of 2026-12-21 (TH9 in the
 decision log).
@@ -10,7 +11,7 @@ comes as updates.
 
 ## What you'd see
 
-**1. 27 more things to love, 48 in all.** Each with its own ground, its own way of moving and its own ending, like the
+**1. 30 more things to love, 51 in all.** Each with its own ground, its own way of moving and its own ending, like the
 21 there now. This is a trumpet, tried out for this plan: its tube runs on, writes the name and ends in the bell.
 
 ![A name written by the tube of a trumpet](../design/concepts/more-favorites/trumpet.jpg)
@@ -28,8 +29,8 @@ In the order they'd be built. Numbers are American high school students in 2025â
 
 | | Favorite | What draws the name | To get right |
 |---|---|---|---|
-| **Winds** (7) | Trumpet, Trombone, French horn, Tuba | The instrument's own brass tube, ending in the bell | How each is wound; the trombone's slide |
-| | Saxophone, Clarinet, Flute | The same: brass with keys, black wood with silver keys, a silver tube | A clarinet and a flute have no big bell; they end in their own way |
+| **Winds** (10) | Trumpet, Trombone, French horn, Baritone, Tuba | The instrument's own brass tube, ending in the bell | How each is wound; the trombone's slide; the baritone is no small tuba: its tube is thinner. On the list it says "Baritone, euphonium", because school bands use both words for it |
+| | Flute, Clarinet, Oboe, Saxophone, Bassoon | The same: a silver tube, black wood with silver keys, brass with keys, red-brown maple | Oboe and bassoon are played with a double reed, the bassoon's on a curved metal pipe. The oboe's bell is small and round, the clarinet's is flared, the flute has none; each ends in its own way |
 | **Sports** (5) | Softball (331,000) | The yellow ball, pitched underhand | Its own field: bases 60 feet apart, a circle to pitch from. Not baseball in another color |
 | | Cheer (254,000 girls) | Someone tumbling across the mat | Real positions of the arms; hair tied back, no jewelry; boys and girls |
 | | Lacrosse (211,000) | The ball, from stick to stick, into the net | Boys wear a helmet with a mask, gloves and pads; girls wear goggles, and no helmet. The figure chosen decides the gear and the field |
@@ -48,7 +49,8 @@ In the order they'd be built. Numbers are American high school students in 2025â
 | | Farm | A tractor, plowing the name into a field | FFA alone has a million members. No club's emblem |
 
 **Every instrument stands in the list under its own name.** A parent looks for "Cello", not for "Strings", and what
-isn't found doesn't exist. Behind it they share their drawings (see "What the engine needs").
+isn't found doesn't exist.
+Behind it they share their drawings (see "What the engine needs").
 
 **"Running" becomes "Running, cross country".** 440,000 students run it, and today nothing says that it's for them.
 
@@ -78,7 +80,7 @@ Rules:
 - Everything is painted once, before it plays, and then only moved, as the foil and the map are today.
 
 **Two on three favorites first:** Clay and Watercolor on Soccer, Dance and Guitar, a whole keepsake each. The owner
-watches them. Only after a second yes do the other 45 follow.
+watches them. Only after a second yes do the other 48 follow.
 
 ## What the engine needs
 
@@ -88,7 +90,7 @@ What is known to be missing, each as a choice any sheet can use:
 
 | New | For |
 |---|---|
-| `like`: a sheet takes everything from another one and says only what is different | Four strings, four brasses, softball beside baseball. One mended drawing mends all four |
+| `like`: a sheet takes everything from another one and says only what is different | Four strings, five brasses, five woodwinds, softball beside baseball. A drawing mended once is mended in all of them |
 | A thing that lies across the line and goes to and fro as it moves | The bow |
 | A mark left where each hop comes down | Drumsticks |
 | A curtain that opens, and closes at the end | Theatre |
@@ -107,7 +109,7 @@ Each ends in a pull request, with a keepsake to watch.
 | # | Step | Done when |
 |---|---|---|
 | 1 | Getting ready: the page to pick from, in groups; `like`; room for `madeOf`; and in "Choose songs" one line that says a recording of their own playing can go there too | Every one of the 21 is found in its group with at most one press more than today; the smallest window still shows it all |
-| 2 | The seven winds | Each looked at from the first memory to the last |
+| 2 | The ten winds | Each looked at from the first memory to the last |
 | 3 | The five sports | The same, for both figures, with a light and a dark skin and three teams' colors |
 | 4 | Strings, drums and singing | The same; the bow and the sticks keep the beat |
 | 5 | Theatre, marching band, color guard | The same; the curtain in Watch and in the TV video |
@@ -119,29 +121,30 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 
 ## The hard parts
 
-1. **One hand.** 27 drawings by several helpers end up in several hands. One of them draws the first of each family, the
+1. **One hand.** 30 drawings by several helpers end up in several hands. One of them draws the first of each family, the
    others follow it, and all are laid side by side before a step is done.
 2. **Names that can be read from across the room.** A tube is thick, a bow's four strings are thin. Each line gets its
    bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
    last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed.
-4. **How big the app gets.** The 21 sheets are 0.9 MB. 27 more may add 1 MB; with `like`, less. A keepsake
+4. **How big the app gets.** The 21 sheets are 0.9 MB. 30 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses.
 
 ## Tests
 
 - Every sheet: loads, plays in a box of 12, 60 and 240 photos, ends with the whole name in the picture, no photo and no
-  title under the line. These are the tests of the 21, run over all 48.
+  title under the line. These are the tests of the 21, run over all 51.
 - The page to pick from: every favorite is there once, in one group, reached with the keyboard too.
 - Styles: the same moment twice is the same picture; a chosen skin color is still that color; photos are the same to the
   dot with and without a style.
 - The TV video of one favorite of each step, and of each style.
 
-## Only the owner can say
+## What the owner said, and what only they can still say
 
-1. **Is the list right?** What is missing for the graduates they know, and what can go.
-2. **Clay and Watercolor, and no Chalk?** Recommended, for the reasons above.
-3. **Yes to building it.** And later a second yes, after watching the styles on three favorites.
+- The list, with the baritone, the oboe and the bassoon added, and that it is to be built (2026-12-25).
+- Clay and Watercolor, without Chalk, were recommended to them in the same breath, and they had nothing against it.
+- **Still theirs:** after watching Soccer, Dance and Guitar in Clay and in Watercolor, whether the styles are good enough to
+  go on every favorite, and whether Chalk is missed.
 
 ## Where the order comes from
 
@@ -151,7 +154,11 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
   Lacrosse, field hockey and the boys in cheer and flag football were added up by hand from its table of states, so they
   are near, not exact.
 - **Instruments:** no count of who plays what in American schools was found. The list is what stands in a school's band
-  and orchestra; the winds come first because they are proven.
+  and orchestra; the winds come first because they are proven. [Baritone and
+  euphonium](https://hub.yamaha.com/winds/brass/whats-the-difference-between-baritone-horn-and-euphonium),
+  [oboe and clarinet](https://www.gear4music.com/blog/clarinet-vs-oboe) and the
+  [bassoon](https://www.yamaha.com/en/musical_instrument_guide/bassoon/mechanism) were looked up in short; look at pictures of
+  each before drawing it, and at how a bassoon is held.
 - **Theatre, debate, robotics, e-sports, chess:** only clubs' own numbers, not to be compared with each other. There are
   about 20,000 high school marching bands. The million members of the
   [FFA](https://drgnews.com/2026/08/17/national-ffa-membership-reaches-record-high/) are not all in high school.
