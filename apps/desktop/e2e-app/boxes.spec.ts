@@ -226,8 +226,11 @@ test('boxes can be kept in another folder, and the first ones still open', async
   await newBox(page, pc, 'Sam', 1);
   await pc.close();
   expect(files(other, 'Recherish').sort()).toEqual(['Sam', 'cache']);
-  expect(files(pc.home, 'Recherish')).toEqual(['Emma']);
+  expect(files(pc.home, 'Recherish').sort()).toEqual(['Emma', 'places.json']);
 
+  // Uninstalled and installed again: what the app keeps for itself is gone, and the boxes are found.
+  rmSync(join(pc.home, 'settings.json'));
+  rmSync(join(pc.home, 'shelf.json'));
   page = await pc.open();
   await openBox(page, 'Emma');
   await expect.poll(() => drawn(page)).toBe(1);

@@ -15,6 +15,10 @@ jobs:
 
   package:
     needs: ffmpeg
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, trial]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -40,17 +44,26 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: npm ci
-      - run: npm run build:app
+      - name: The app and its setup file
+        run: npm run tauri -w @recherish/desktop -- build
       - run: node scripts/package.ts target/release target/store
       - name: Installed as the Store would
         shell: pwsh
         run: ./apps/desktop/store/install.ps1 (Get-Item target/store/*.msix).FullName
       - name: The app from its package, in its own window
+        if: matrix.part == 'tests'
         shell: bash
-        run: npm run test:app -- about app boxes leaving
+        run: |
+          export RECHERISH_FFMPEG="$(cygpath -w "$PWD/target/release/ffmpeg/ffmpeg.exe")"
+          npm run test:app -- about keepsake messages movies scene video
+      - name: From the try-out to the package, and off again
+        if: matrix.part == 'trial'
+        run: npx playwright test -c playwright.store.config.ts
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: store-test-report
-          path: test-results-app/
+          name: store-report-${{ matrix.part }}
+          path: |
+            test-results-app/
+            test-results-store/
           retention-days: 3

@@ -81,6 +81,9 @@ fn main() {
             app.manage(Saving::default());
             app.manage(Songs::of(app.handle())?);
             let places = places::Places::of(app.handle())?;
+            if let Err(err) = places.note_down() {
+                eprintln!("where boxes are kept isn't noted: {err}");
+            }
             let (home, others) = places.all();
             std::thread::spawn(move || {
                 let caches = others.iter().chain([&home]).map(|place| &place.cache);

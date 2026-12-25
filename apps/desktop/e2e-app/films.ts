@@ -19,9 +19,12 @@ export function brokenOff(name: string): MadeUpFile {
   return { ...whole, buffer: whole.buffer.subarray(0, whole.buffer.length / 25) };
 }
 
+/** Windows lets nobody but the app start what is inside an installed package: then it is the one that went into it. */
+const FFMPEG = process.env.RECHERISH_FFMPEG ?? join(FOLDER, 'ffmpeg', 'ffmpeg.exe');
+
 /** The app's own FFmpeg, and what it says. */
 export const ffmpeg = (...how: string[]) =>
-  execFileSync(join(FOLDER, 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
+  execFileSync(FFMPEG, ['-v', 'error', ...how], {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 2 ** 28,
