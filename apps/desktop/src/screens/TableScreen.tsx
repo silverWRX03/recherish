@@ -75,7 +75,7 @@ import { useStandIns } from '../dev/standIns.ts';
 import { About } from '../ui/About.tsx';
 import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { Songs } from '../ui/Songs.tsx';
-import { TopBar, type ToRead } from '../ui/TopBar.tsx';
+import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
@@ -124,7 +124,7 @@ export function TableScreen({ project }: { project: Project }) {
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
   const [lidOpen, setLidOpen] = useState(false);
   /** The sheet of paper they are reading. */
-  const [reading, setReading] = useState<ToRead | null>(null);
+  const [reading, setReading] = useState<SheetOnTable | null>(null);
   /** The part's card whose name is being written. */
   const [naming, setNaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);

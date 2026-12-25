@@ -239,6 +239,58 @@ test('boxes can be kept in another folder, and the first ones still open', async
   await expect.poll(() => drawn(page)).toBe(1);
 });
 
+test('where the boxes are kept can be shown, and a box is brought by its folder', async ({
+  pc,
+}) => {
+  // One made on another PC, as it came on a stick.
+  let page = await pc.open();
+  await newBox(page, pc, 'Emma', 2);
+  await pc.close();
+  const stick = join(pc.home, 'Stick', 'Emma');
+  cpSync(join(pc.home, 'Recherish', 'Emma'), stick, { recursive: true });
+  for (const name of ['Recherish', 'settings.json', 'shelf.json'])
+    rmSync(join(pc.home, name), { recursive: true, force: true });
+  const was = readFileSync(join(stick, 'project.json'));
+
+  page = await pc.open();
+  const heading = page.getByRole('heading', { name: 'Your boxes' });
+  await expect(heading).toBeVisible();
+  // Before the first box: nothing opens under a test, the app only says what it would have shown.
+  type Asking = { __TAURI_INTERNALS__: { invoke(command: string): Promise<string | null> } };
+  const shown = await page.evaluate(() =>
+    (window as unknown as Asking).__TAURI_INTERNALS__.invoke('show_kept'),
+  );
+  expect(shown).toBe(join(pc.home, 'Recherish'));
+  expect(existsSync(join(pc.home, 'Recherish'))).toBe(true);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Advanced' }).click();
+  await expect(page.locator('.menu-path')).toHaveText(join(pc.home, 'Recherish'));
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  await page.waitForTimeout(600);
+  await expect(page.locator('.popover-panel [role=alert], .popover-panel .gentle')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  const bring = page.getByRole('button', { name: 'Bring box' });
+  // They look, and choose nothing; then the folder their box lies in.
+  pc.picks();
+  await bring.click();
+  await expect(bring).toBeEnabled();
+  await expect(heading).toBeVisible();
+  pc.picks(join(pc.home, 'Stick'));
+  await page.waitForTimeout(600);
+  await bring.click();
+  await expect(page.getByText('That’s no box. Choose the box’s own folder.')).toBeVisible();
+
+  pc.picks(stick);
+  await page.waitForTimeout(600);
+  await bring.click();
+  await expect.poll(() => drawn(page)).toBe(2);
+  expect(files(pc.home, 'Recherish')).toContain('Emma');
+  // The one on the stick is as it was.
+  expect(readFileSync(join(stick, 'project.json'))).toEqual(was);
+});
+
 test('a box on a drive that is away stays on the shelf, and nothing is written over', async ({
   pc,
 }) => {

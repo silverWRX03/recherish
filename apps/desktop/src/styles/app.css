@@ -455,6 +455,12 @@ textarea:focus-visible {
   border: none;
   border-top: 1px solid rgba(35, 31, 27, 0.1);
 }
+/* At the top of a menu there is nothing to be told apart from. */
+.menu-group:first-child {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
 .menu-heading {
   float: left;
   width: calc(100% - 28px);
@@ -684,6 +690,7 @@ textarea:focus-visible {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
 .menu-part {
   display: flex;
   align-items: center;
