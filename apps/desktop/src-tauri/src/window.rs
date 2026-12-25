@@ -50,6 +50,11 @@ const MICROPHONE: &str = "RECHERISH_TEST_MICROPHONE";
 /// What a test has told Edge instead of `FOR_FILMING`: how to look in, or to draw some other way.
 const FILM_ASKED: &str = "RECHERISH_TEST_FILM";
 
+/// The folder in which Edge writes down, for a test, all that each of our windows wants of the internet.
+const NOTES: &str = "RECHERISH_TEST_NET";
+/// Set by the test that shows what Edge would send if nobody told it not to.
+const LET_THROUGH: &str = "RECHERISH_TEST_LET_THROUGH";
+
 /// What Tauri always tells Edge, and that a movie may be heard before anyone has pressed anything (O13):
 /// after a night's sleep a keepsake that keeps playing goes on by itself. Telling Edge anything at all
 /// replaces what Tauri says, so both are said here.
@@ -65,6 +70,9 @@ const DRAW_ANYWAY: &str = "--disable-features=CalculateNativeWinOcclusion,msWebO
 const FOR_FILMING: &str = "--disable-features=SkiaGraphite,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --autoplay-policy=no-user-gesture-required --force-device-scale-factor=1 \
      --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
+
+/// What every window of ours is told besides.
+const SENDS_NOTHING: &str = "";
 
 /// The page itself never asks for the whole screen in the app (`showing.rs` fills it). If it did, Tauri
 /// would give it the nearest one, and a test would be seen.
@@ -93,6 +101,25 @@ fn driven(ways: &str, port: &str) -> Option<String> {
     ))
 }
 
+/// All that Edge is told about the window called `label`.
+fn told(ways: &str, label: &str) -> String {
+    static WINDOWS: AtomicU32 = AtomicU32::new(0);
+    let mut told = ways.to_owned();
+    if !testing() || std::env::var_os(LET_THROUGH).is_none() {
+        told += " ";
+        told += SENDS_NOTHING;
+    }
+    if let Some(folder) = std::env::var_os(NOTES).filter(|_| testing()) {
+        let (this, n) = (std::process::id(), WINDOWS.fetch_add(1, Ordering::Relaxed));
+        let notes = PathBuf::from(folder).join(format!("{label}-{this}-{n}.json"));
+        told += &format!(
+            " --log-net-log=\"{}\" --net-log-capture-mode=IncludeSensitive",
+            notes.display()
+        );
+    }
+    told
+}
+
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
     let Some(config) = app.config().app.windows.iter().find(|w| w.label == MAIN) else {
         return Err(tauri::Error::WindowNotFound);
@@ -104,7 +131,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     if !out_of_sight() {
         let driven = driven(AS_ALWAYS, IN_SIGHT);
         let test = driven.is_some();
-        config.additional_browser_args = driven.or_else(|| Some(AS_ALWAYS.into()));
+        config.additional_browser_args = Some(told(driven.as_deref().unwrap_or(AS_ALWAYS), MAIN));
         let mut window = WebviewWindowBuilder::from_config(app, &config)?;
         if test {
             window = kept_apart(window);
@@ -120,7 +147,8 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     config.focus = false;
     config.skip_taskbar = true;
     (config.width, config.height) = (1440.0, 900.0);
-    config.additional_browser_args = driven(DRAW_ANYWAY, OUT_OF_SIGHT);
+    let driven = driven(DRAW_ANYWAY, OUT_OF_SIGHT);
+    config.additional_browser_args = driven.map(|ways| told(&ways, MAIN));
     let window = WebviewWindowBuilder::from_config(app, &config)?;
     let window = kept_apart(window)
         .initialization_script(NO_WHOLE_SCREEN)
@@ -200,7 +228,7 @@ pub fn open_for_filming(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> ta
     let window = WebviewWindowBuilder::new(app, FILM, page)
         .title("Recherish")
         .data_directory(keeps)
-        .additional_browser_args(asked.as_deref().unwrap_or(FOR_FILMING))
+        .additional_browser_args(&told(asked.as_deref().unwrap_or(FOR_FILMING), FILM))
         .use_https_scheme(true)
         .browser_accelerator_keys(false)
         .inner_size(f64::from(size.0), f64::from(size.1))

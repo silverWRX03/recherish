@@ -1,0 +1,131 @@
+/**
+ * A whole evening with Recherish, from its first start on: a box is made, photos, a home movie and a song go into
+ * it, a back is written on, a message is left, it is watched, saved as a keepsake folder and as a TV video, left
+ * open for a while, closed, and opened once more. `sends-nothing.spec.ts` watches the internet meanwhile.
+ */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page, type TestInfo } from '@playwright/test';
+import { toVideo } from '@recherish/keepsake/video';
+import { parseProject } from '@recherish/schema';
+import { layoutKeepsake, themeFor } from '@recherish/themes';
+import { write } from '../../../scripts/songs/sound.ts';
+import { standIn, TONES } from '../../../scripts/songs/standIn.ts';
+import { visiblePoint } from '../e2e/helpers.ts';
+import { files, type HomePC, newBox, openBox, prints, read } from './app.ts';
+import { counted } from './films.ts';
+
+const PATIENCE = { timeout: 200_000 };
+const NOTE = 'The day the kite finally flew.';
+
+type Asking = {
+  __TAURI_INTERNALS__: {
+    invoke<T>(command: string, what?: unknown): Promise<T>;
+    transformCallback(hear: () => void): number;
+  };
+};
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** Two presses at one spot within half a second would be one press of someone who presses twice. */
+async function press(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(600);
+  await button(page, name).click();
+}
+
+/** Does all of it, and says when each part began. `idle`: for so many seconds nobody touches anything. */
+export async function evening(
+  pc: HomePC,
+  info: TestInfo,
+  idle: number,
+  part: (name: string) => void,
+): Promise<void> {
+  const box = join(pc.home, 'Recherish', 'Emma');
+
+  part('opened for the first time');
+  const page = await pc.open();
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+
+  part('a box, photos and a home movie');
+  await newBox(page, pc, 'Emma', 3, [counted('VID_20090704_150000.mp4', 3)]);
+
+  part('a song');
+  const song = standIn(TONES[2], { bars: 4 });
+  const file = info.outputPath('Wonderful Day.m4a');
+  write(
+    song.sound.map((v) => v * 0.004),
+    song.rate,
+    file,
+  );
+  await pc.dropsAt(page, { x: 30, y: 500 }, file);
+  const sounds = () => files(box, 'media', 'originals').filter((f) => /\.(m4a|wav)$/.test(f));
+  await expect.poll(() => sounds().length, PATIENCE).toBe(1);
+
+  part('a note and a message on the back');
+  const { id, x, y } = await visiblePoint(page, prints(page).first());
+  await page.mouse.click(x, y);
+  await page.locator(`[data-node-id="${id}"] textarea`).pressSequentially(NOTE, { delay: 15 });
+  await press(page, 'Leave a message');
+  await press(page, 'Start');
+  await expect(button(page, 'Done')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await press(page, 'Done');
+  await expect(button(page, 'Listen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => sounds().length).toBe(2);
+  await expect.poll(() => read(box).nodes.find((n) => n.id === id)?.back?.note).toBe(NOTE);
+
+  part('watched');
+  await button(page, 'Watch').click();
+  await expect(page.locator('.watch')).toBeVisible();
+  await page.waitForTimeout(8000);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.watch')).toBeHidden();
+
+  part('a keepsake folder');
+  const stick = join(pc.home, '..', 'stick');
+  mkdirSync(stick);
+  pc.picks(stick);
+  await button(page, 'Save & Share').click();
+  await page.getByRole('button', { name: /^Keepsake folder/ }).click();
+  await expect(page.locator('.saving')).toContainText('The keepsake is saved.', PATIENCE);
+
+  part('a TV video');
+  expect(await shortVideo(page, box)).toBe(true);
+  expect(files(stick).sort()).toEqual(['Emma.mp4', 'For Emma']);
+
+  part(`left open for ${idle} s`);
+  await page.waitForTimeout(idle * 1000);
+
+  part('closed, and opened again');
+  await pc.close();
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  await expect(prints(again)).toHaveCount(4);
+  await pc.close();
+}
+
+/** A second of the story, as the button would ask for all of it: GitHub's machine takes half a second a picture. */
+async function shortVideo(page: Page, box: string): Promise<unknown> {
+  const opened = parseProject(read(box));
+  if (!opened.ok) throw new Error('the box can be read');
+  const { project } = opened;
+  const video = toVideo(layoutKeepsake(project, themeFor(project.theme.themeId), {}));
+  const [movie] = video.sounds;
+  if (!movie) throw new Error('the movie is in the story');
+  const first = Math.floor(movie.start * 30) - 5;
+  const asked = {
+    id: project.projectId,
+    name: 'Emma',
+    story: 'an evening',
+    video: { ...video, first, pictures: first + 30 },
+    plays: 'once',
+    again: false,
+  };
+  return page.evaluate(async (what) => {
+    const { invoke, transformCallback } = (window as unknown as Asking).__TAURI_INTERNALS__;
+    const tell = `__CHANNEL__:${transformCallback(() => undefined)}`;
+    const answer = invoke<boolean>('make_video', { ...what, tell });
+    return answer.catch((e: { kind: string; more: string }) => ({ trouble: e }));
+  }, asked);
+}

@@ -1,0 +1,60 @@
+name: Trying what is sent
+
+on:
+  push:
+    branches: [sends-nothing]
+
+permissions:
+  contents: read
+
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-24.04
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+  net:
+    needs: ffmpeg
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { how: before, let: 1, idle: 600 }
+          - { how: quick, let: 1, idle: 30 }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      - run: npm run build:app
+      - name: ${{ matrix.how }}
+        shell: bash
+        env:
+          RECHERISH_IDLE: ${{ matrix.idle }}
+          RECHERISH_TEST_LET_THROUGH: ${{ matrix.let }}
+        run: |
+          [ -n "$RECHERISH_TEST_LET_THROUGH" ] || unset RECHERISH_TEST_LET_THROUGH
+          npm run test:app -- sends-nothing
