@@ -6,7 +6,15 @@
  * places where it is on a real PC. So this only runs on a machine that is thrown away afterwards.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type Browser, chromium, expect, type Page, test } from '@playwright/test';
@@ -27,9 +35,13 @@ const powershell = (...how: string[]) =>
   String(
     execFileSync('pwsh', ['-NoProfile', ...how], { windowsHide: true, encoding: 'utf8' }),
   ).trim();
+/** The newest: what GitHub's machine kept from earlier builds may lie beside it. */
 const found = (folder: string, end: string) => {
-  const [file] = readdirSync(folder).filter((f) => f.endsWith(end));
+  const files = readdirSync(folder).filter((f) => f.endsWith(end));
+  const made = (f: string) => statSync(join(folder, f)).mtimeMs;
+  const [file] = files.sort((a, b) => made(b) - made(a));
   if (!file) throw new Error(`no ${end} in ${folder}`);
+  console.log(`it is ${file}`);
   return resolve(folder, file);
 };
 /** Everything in a folder, for whoever reads what came of this. */
@@ -66,6 +78,9 @@ async function close(): Promise<void> {
   execFileSync('taskkill', ['/PID', String(app?.pid)], { windowsHide: true, stdio: 'ignore' });
   await gone;
   app = undefined;
+  // Its Edge ends a moment later. Until then the next one couldn't be reached.
+  const answers = () => fetch(`http://127.0.0.1:${PORT}/json/version`).then(Boolean, () => false);
+  await expect.poll(answers, { timeout: 60_000 }).toBe(false);
 }
 
 /** Presses something that asks for a folder, and answers in Windows' own window. */
@@ -106,6 +121,7 @@ test('from the try-out to the package, and off again: every box is still there',
 
   const [one, two] = ['one', 'two'].map((drive) => join(elsewhere, drive)) as [string, string];
   const fromStore = join(LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'recherish.exe');
+  const tryOut = join(LOCALAPPDATA, 'Recherish', 'recherish.exe');
   const packages = resolve('target/store');
   const install = () => powershell('-Command', `Add-AppxPackage '${found(packages, '.msix')}'`);
   const uninstall = () => powershell('-Command', `Get-AppxPackage ${name} | Remove-AppxPackage`);
@@ -114,7 +130,7 @@ test('from the try-out to the package, and off again: every box is still there',
   await test.step('the try-out', async () => {
     uninstall();
     execFileSync(found('target/release/bundle/nsis', '.exe'), ['/S'], { windowsHide: true });
-    page = await open(join(LOCALAPPDATA, 'Recherish', 'recherish.exe'));
+    page = await open(tryOut);
     await emptyBox(page, 'Emma');
     await addPhotos(page, 'Emma', 3);
     await keepIn(page, one);
@@ -124,6 +140,7 @@ test('from the try-out to the package, and off again: every box is still there',
     lies('Emma', usual);
     lies('Sam', join(one, 'Recherish'));
     // The first try-outs wrote no note.
+    expect(existsSync(note), 'the note').toBe(true);
     rmSync(note);
     say('The try-out keeps', own);
   });
@@ -149,11 +166,14 @@ test('from the try-out to the package, and off again: every box is still there',
 
   await test.step('both are taken off', async () => {
     execFileSync(join(LOCALAPPDATA, 'Recherish', 'uninstall.exe'), ['/S'], { windowsHide: true });
+    // It goes on from a copy of itself.
+    await expect.poll(() => existsSync(tryOut), { timeout: 60_000 }).toBe(false);
     uninstall();
     // Whoever never had a try-out has nothing there.
     rmSync(own, { recursive: true, force: true });
-    const left = readdirSync(join(LOCALAPPDATA, 'Packages')).filter((f) => f.startsWith(name));
-    expect(left, 'what the package kept for itself').toEqual([]);
+    const left = () =>
+      readdirSync(join(LOCALAPPDATA, 'Packages')).filter((f) => f.startsWith(name));
+    await expect.poll(left, 'what the package kept for itself').toEqual([]);
     lies('Emma', usual);
     lies('Sam', join(one, 'Recherish'));
     lies('Noah', join(two, 'Recherish'));
