@@ -147,6 +147,11 @@ export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
       ...p,
       shapes: p.shapes.filter((s) => s.figure === undefined || s.figure === figure),
     }));
+    const { marks } = out.ground;
+    if (marks) {
+      const shapes = marks.shapes.filter((s) => s.figure === undefined || s.figure === figure);
+      out = { ...out, ground: { ...out.ground, marks: { ...marks, shapes } } };
+    }
   }
   if (now.size) {
     const change = (hex: string) => {

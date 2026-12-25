@@ -120,6 +120,28 @@ describe("what is new in a look's line", () => {
       'needs a "picture" with some of the line "ready" on it',
     ],
     [{ finish: { falls: 'balloons', confetti: false } }, 'for the balloons to fall'],
+    [
+      {
+        line: { beads: { picture: 'stick', size: 90, at: 'leaps', goes: 'after' } },
+        pictures: {
+          stick: { box: [0, 0, 9, 9], shapes: [{ d: 'M0,0 L9,9', stroke: '#ffffff', width: 2 }] },
+        },
+      },
+      'only what stands at "landings" can go again',
+    ],
+    [
+      {
+        ground: {
+          marks: {
+            color: '#ffffff',
+            width: 30,
+            opacity: 0.4,
+            shapes: [{ at: 'half', figure: 'male' }],
+          },
+        },
+      },
+      'say in "wears" which figure is drawn at first',
+    ],
   ])('turns %j away in plain words', (change, says) => {
     expect(problem(sheet(change))).toMatch(/^This favorite can't be used: /);
     expect(problem(sheet(change))).toContain(says);

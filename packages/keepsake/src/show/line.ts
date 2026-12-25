@@ -2,7 +2,7 @@
  * The line: each stretch of it in its own material, what springs up beside it, and the dots and
  * crossbars of the name.
  */
-import { clamp, hopsIn, layLine, rng } from '@recherish/engine';
+import { clamp, hopsIn, landingsIn, layLine, rng, smoothstep, whenAt } from '@recherish/engine';
 import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put } from './draw.ts';
 import { MATERIALS } from './looks.ts';
@@ -26,6 +26,25 @@ interface Bead {
   i: number;
   base: string;
   size: number;
+  /** When it is hit, for one that comes and goes instead of staying. */
+  hit?: number;
+  goes: 'never' | 'rings' | 'after';
+}
+
+/** How large and how clear something that comes and goes is, so many seconds after it was hit. */
+export function comeAndGo(
+  goes: 'rings' | 'after',
+  since: number,
+): { size: number; clear: number } | null {
+  if (goes === 'rings') {
+    // As a sound does: there at once, spreading, and fainter all the time.
+    const l = since / 0.9;
+    return l >= 0 && l < 1 ? { size: 1 - 0.6 * (1 - l) ** 3, clear: 1 - l ** 1.6 } : null;
+  }
+  // Held out in time, and taken away once it has been used.
+  if (since < -0.85 || since > 0.75) return null;
+  const come = clamp((since + 0.85) / 0.4, 0, 1);
+  return { size: overshoot(come), clear: 1 - smoothstep(0.3, 0.75, since) };
 }
 
 export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
@@ -79,8 +98,9 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
     });
     if (typeof material === 'function') lines.push(...runs.map((run) => material(stage, run)));
     else lines.push(material.whole(stage, { runs, marks: marks.filter((m) => m.act.act === i) }));
-    if (fav.line.beads?.at === 'leaps') buildLeaps(stage, fav, i, placed, beads);
-    else if (fav.line.beads) {
+    const { at } = fav.line.beads ?? {};
+    if (at === 'leaps' || at === 'landings') buildHops(stage, fav, i, placed, beads);
+    else if (at) {
       const from = Math.round(act.from / course.step);
       const to = Math.min(last, Math.round(act.to / course.step));
       buildBeads(stage, fav, from, to, placed, beads);
@@ -101,6 +121,14 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
       for (const l of lines) l.draw(frame, i);
       for (const { spec, drawn } of short) drawn.draw(frame, markDrawn(spec, s) * spec.to);
       for (const b of beads) {
+        if (b.goes !== 'never' && b.hit !== undefined) {
+          const now = comeAndGo(b.goes, frame.t - b.hit);
+          put(b.e, 'visibility', now ? 'inherit' : 'hidden');
+          if (!now) continue;
+          put(b.e, 'opacity', now.clear.toFixed(3));
+          put(b.e, 'transform', `${b.base} scale(${(b.size * now.size).toFixed(4)})`);
+          continue;
+        }
         const k = clamp((s / course.step - b.i) / 22, 0, 1);
         const size = b.size * (k > 0 ? overshoot(k) : 0);
         put(b.e, 'transform', `${b.base} scale(${size.toFixed(4)})`);
@@ -156,12 +184,16 @@ function buildBeads(
       i,
       base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
       size: size / Math.max(picture.box[2], picture.box[3]),
+      goes: 'never',
     });
   }
 }
 
-/** What it leaps over: across the line under each leap, wherever nothing else is in the way. */
-function buildLeaps(
+/**
+ * What stands under each hop: what it leaps over, or what it comes down on. Across the line, wherever nothing else
+ * is in the way.
+ */
+function buildHops(
   stage: Stage,
   fav: Favorite,
   act: number,
@@ -175,12 +207,22 @@ function buildLeaps(
   const picture = fav.pictures[beads.picture] as FavoritePicture;
   const size = beads.size * stage.weight;
   const last = act === acts.length - 1 && fav.finish.thrown ? THROWN * stage.weight : 0;
+  const { shape } = fav.runner;
+  const whole =
+    shape.kind === 'thing' &&
+    (shape.turns === 'tumbles' || shape.turns === 'swings' || shape.steps?.every === 'hop');
   for (const leg of stage.legs) {
     const way = Math.min(leg.to, course.length - last) - leg.from;
     if (leg.act !== act || way <= 0) continue;
     const hops = hopsIn(feel, way);
-    for (let k = 0; k < hops; k++) {
-      const s = leg.from + ((k + 0.5) * way) / hops;
+    const places =
+      beads.at === 'landings'
+        ? landingsIn(feel, way, whole)
+        : Array.from({ length: hops }, (_, k) => ((k + 0.5) * way) / hops);
+    // It is thrown at the finish from one, too.
+    if (beads.at === 'landings' && last && leg.to > course.length - last) places.push(way);
+    for (const gone of places) {
+      const s = leg.from + gone;
       const p = course.at(s);
       const h = course.heading(s);
       if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
@@ -191,7 +233,7 @@ function buildLeaps(
         const dy = (course.points[j * 2 + 1] as number) - p.y;
         clash = dx * dx + dy * dy < (size * 0.5 + 60 * stage.weight) ** 2;
       }
-      if (clash) continue;
+      if (clash && beads.goes === 'never') continue;
       const g = stage.ink();
       drawPicture(g, picture, `bead${out.length}`);
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
@@ -201,6 +243,8 @@ function buildLeaps(
         i: Math.max(0, (s - 620 * stage.weight) / course.step),
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
+        goes: beads.goes,
+        hit: whenAt(leg, feel, s),
       });
     }
   }

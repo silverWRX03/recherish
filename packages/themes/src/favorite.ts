@@ -301,6 +301,8 @@ export const FavoriteFile = z
                 fill: z.boolean().default(false),
                 /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`. */
                 every: z.number().min(200).max(6000).optional(),
+                /** Painted only when this is the figure chosen, where each plays on a field of its own. */
+                figure: Figure.optional(),
                 /** For one shape that is painted differently from the others. */
                 color: Color.optional(),
                 width: z.number().positive().max(120).optional(),
@@ -342,14 +344,20 @@ export const FavoriteFile = z
       hum: z.number().min(0).max(40).default(0),
       /**
        * A small drawing that springs up beside the line every so often; or, with `leaps`, one that
-       * stands across the line under each leap, facing the way it goes, there before the runner is.
+       * stands across the line under each leap, facing the way it goes, there before the runner is;
+       * or, with `landings`, one that stands where each hop comes down.
        */
       beads: z
         .strictObject({
           picture: Name,
-          at: z.enum(['aside', 'leaps']).default('aside'),
+          at: z.enum(['aside', 'leaps', 'landings']).default('aside'),
+          /**
+           * Whether it is there for good. With `landings` it can also come with the hit, spread and fade as a sound
+           * does (`rings`), or be there in time for the runner and go again `after` it.
+           */
+          goes: z.enum(['never', 'rings', 'after']).default('never'),
           every: z.number().min(200).max(6000).default(2000),
-          size: z.number().positive().max(400),
+          size: z.number().positive().max(1200),
           /** How far from the line. */
           off: z.number().min(0).max(600).default(0),
         })
@@ -515,6 +523,12 @@ export const FavoriteFile = z
       wrong('only a map can unfold', 'opening', 'kind');
     }
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
+    if (f.line.beads && f.line.beads.goes !== 'never' && f.line.beads.at !== 'landings') {
+      wrong('only what stands at "landings" can go again', 'line', 'beads');
+    }
+    if (!f.wears.figure && f.ground.marks?.shapes.some((s) => s.figure)) {
+      wrong('say in "wears" which figure is drawn at first', 'ground', 'marks');
+    }
     if (f.finish.kind === 'picture') {
       need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
     }

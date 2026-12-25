@@ -381,34 +381,66 @@ describe('the first view', () => {
   );
 });
 
-describe('an instrument that lies there at the start', () => {
+/** Every place a path reaches, near enough: the ends of its curves and how far its circles go. */
+function reachOf(d: string): [number, number][] {
+  const out: [number, number][] = [];
+  let [x, y] = [0, 0];
+  for (const [, c = '', rest = ''] of d.matchAll(/([MLCQZAa])([^MLCQZAa]*)/g)) {
+    const v = [...rest.matchAll(/-?[\d.]+/g)].map(Number);
+    if (c.toUpperCase() === 'A') {
+      for (let i = 0; i < v.length; i += 7) {
+        const [r = 0, , , , , dx = 0, dy = 0] = v.slice(i, i + 7);
+        const to: [number, number] = c === 'a' ? [x + dx, y + dy] : [dx, dy];
+        // A half or a whole circle reaches as far from its middle on every side; a short bend hardly past its ends.
+        const middle = [(x + to[0]) / 2, (y + to[1]) / 2] as const;
+        if (Math.hypot(to[0] - x, to[1] - y) > 1.9 * r) {
+          out.push([middle[0] - r, middle[1] - r], [middle[0] + r, middle[1] + r]);
+        }
+        [x, y] = to;
+        out.push(to);
+      }
+    } else {
+      for (let i = 0; i + 1 < v.length; i += 2) {
+        [x, y] = [v[i] as number, v[i + 1] as number];
+        out.push([x, y]);
+      }
+    }
+  }
+  return out;
+}
+
+describe('what lies or stands there at the start', () => {
   const lying = FAVORITES.filter((f) => f.opening.view);
-  /** Every place a picture's shapes reach, but for soft shadows. */
+  /** Every place a picture's shapes reach, but for soft shadows and the sweep of a swing. */
   const reaches = (f: Favorite, name: string | undefined) =>
     (name ? (f.pictures[name]?.shapes ?? []) : [])
-      .filter((s) => !s.blur)
+      .filter((s) => !s.blur && (s.opacity ?? 1) > 0.5)
       .flatMap((s) => {
-        expect(s.d, `${f.id}: ${name}`).toMatch(/^[MLCQZ\d\s.,-]+$/);
-        return [...s.d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map((m) => [
-          Number(m[1]),
-          Number(m[2]),
-        ]);
+        expect(s.d, `${f.id}: ${name}`).toMatch(/^[MLCQZAa\d\s.,-]+$/);
+        return reachOf(s.d);
       });
-  it.each(lying.map((f) => f.id))('%s is seen whole, however big the story is drawn', (id) => {
+  it.each(lying.map((f) => f.id))('is seen whole in %s, however big the story is drawn', (id) => {
     const f = lying.find((q) => q.id === id) as Favorite;
     const { shape, size } = f.runner;
-    if (shape.kind !== 'thing') throw new Error('something leads the line');
-    const { box } = f.pictures[shape.picture] as Favorite['pictures'][string];
-    const k = size / Math.max(box[2], box[3]);
-    const places = [
-      ...reaches(f, f.opening.picture),
-      ...reaches(f, f.opening.cover),
-      // What leads waits where the line leaves, pointing the way it goes: up, in the picture.
-      ...reaches(f, shape.picture).map(([x = 0, y = 0]) => [
-        (y - shape.tip[1]) * k,
-        -(x - shape.tip[0]) * k,
-      ]),
-    ];
+    const places = [...reaches(f, f.opening.picture), ...reaches(f, f.opening.cover)];
+    if (shape.kind === 'thing') {
+      const { box } = f.pictures[shape.picture] as Favorite['pictures'][string];
+      const k = size / Math.max(box[2], box[3]);
+      // What leads waits where the line leaves. It points the way that goes, up in the picture; whoever stands on
+      // the line stands upright on the screen instead.
+      const a =
+        shape.turns === 'points' ? -Math.PI / 2 : ((-90 - f.opening.heading) * Math.PI) / 180;
+      for (const [x, y] of reaches(f, shape.picture)) {
+        const [u, v] = [(x - shape.tip[0]) * k, (y - shape.tip[1]) * k];
+        // The line that is there already lies behind that place, and whoever waits can stand back on it.
+        const behind = f.opening.ready * (1 - f.opening.waitsAt);
+        places.push([
+          u * Math.cos(a) - v * Math.sin(a),
+          u * Math.sin(a) + v * Math.cos(a) + behind,
+        ]);
+      }
+    }
+    expect(places.length).toBeGreaterThan(20);
     for (const photos of [3, 60, 240]) {
       const { line, keepsake } = lay(lineBox(['Eli'], photos, { favorite: id }));
       const { target } = keepsake.project.camera.stops[0] as Project['camera']['stops'][number];
@@ -416,7 +448,7 @@ describe('an instrument that lies there at the start', () => {
       const { pose } = target;
       const turn = (line.opening.rotationDeg * Math.PI) / 180;
       const back = (-pose.rotationDeg * Math.PI) / 180;
-      const seen = places.map(([x = 0, y = 0]) => {
+      const seen = places.map(([x, y]) => {
         const [px, py] = [x * line.opening.scale, y * line.opening.scale];
         const dx = line.opening.x + px * Math.cos(turn) - py * Math.sin(turn) - pose.x;
         const dy = line.opening.y + px * Math.sin(turn) + py * Math.cos(turn) - pose.y;
