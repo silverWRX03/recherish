@@ -32,7 +32,12 @@ interface TopBarProps {
   loves?: Loves | undefined;
   /** How what they love is dressed: team colors, figure, hair and skin. */
   theirs?: TheirsProps | undefined;
+  /** Puts a sheet of paper on the table, to read. */
+  onRead: (sheet: ToRead) => void;
 }
+
+/** What there is to read: how to get the photos here, and who made this. */
+export type ToRead = 'photos' | 'about';
 
 interface Loves {
   current: string | undefined;
@@ -168,6 +173,7 @@ export function TopBar(props: TopBarProps) {
         music={props.music}
         loves={props.loves}
         theirs={props.theirs}
+        onRead={props.onRead}
       />
     </header>
   );
@@ -179,9 +185,14 @@ function Gear({
   music,
   loves,
   theirs,
-}: Pick<TopBarProps, 'spell' | 'look' | 'music' | 'loves' | 'theirs'>) {
+  onRead,
+}: Pick<TopBarProps, 'spell' | 'look' | 'music' | 'loves' | 'theirs' | 'onRead'>) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
+  const read = (sheet: ToRead) => {
+    setOpen(false);
+    onRead(sheet);
+  };
   return (
     <div className="gear">
       <Popover
@@ -251,6 +262,14 @@ function Gear({
           </fieldset>
         ) : null}
         {music ? <Music music={music} close={() => setOpen(false)} /> : null}
+        <fieldset className="menu-group" aria-label="To read">
+          <button type="button" className="menu-item" onClick={() => read('photos')}>
+            Getting your photos
+          </button>
+          <button type="button" className="menu-item" onClick={() => read('about')}>
+            About
+          </button>
+        </fieldset>
         {keptOnPC ? <Advanced /> : null}
       </Popover>
     </div>

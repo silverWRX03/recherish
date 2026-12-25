@@ -72,7 +72,9 @@ import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
-import { TopBar } from '../ui/TopBar.tsx';
+import { About } from '../ui/About.tsx';
+import { GettingPhotos } from '../ui/GettingPhotos.tsx';
+import { TopBar, type ToRead } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
@@ -120,6 +122,8 @@ export function TableScreen({ project }: { project: Project }) {
   /** Prints sliding to new places: some of them, or the whole table. */
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
   const [lidOpen, setLidOpen] = useState(false);
+  /** The sheet of paper they are reading. */
+  const [reading, setReading] = useState<ToRead | null>(null);
   /** The part's card whose name is being written. */
   const [naming, setNaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -689,7 +693,7 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [messages.lay, showBack],
   );
-  const adding = useAdding(media, watching || lidOpen, onArrived, onSounds);
+  const adding = useAdding(media, watching || lidOpen || reading !== null, onArrived, onSounds);
   const music = useMusic(project);
   const { busy, addFiles } = adding;
 
@@ -801,6 +805,7 @@ export function TableScreen({ project }: { project: Project }) {
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(false), []);
+  const closeSheet = useCallback(() => setReading(null), []);
   const writeLid = useCallback(
     async (lid: LidWords) => {
       setLidOpen(false);
@@ -860,7 +865,7 @@ export function TableScreen({ project }: { project: Project }) {
   // ---- Keys -------------------------------------------------------------------------------------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (watching || lidOpen) return;
+      if (watching || lidOpen || reading) return;
       const typing = (e.target as HTMLElement).closest('input, textarea');
       if (typing) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -893,6 +898,7 @@ export function TableScreen({ project }: { project: Project }) {
     scenes.key,
     watching,
     lidOpen,
+    reading,
     undo,
     redo,
     viewport,
@@ -1073,6 +1079,7 @@ export function TableScreen({ project }: { project: Project }) {
               }
             : undefined
         }
+        onRead={setReading}
       />
       <button
         type="button"
@@ -1091,6 +1098,9 @@ export function TableScreen({ project }: { project: Project }) {
         <div className="empty">
           <p className="empty-line">Tip your photos onto the table.</p>
           <p className="empty-hint">Drop a folder here, or press Add Photos.</p>
+          <button type="button" className="empty-help" onClick={() => setReading('photos')}>
+            Getting your photos
+          </button>
         </div>
       ) : null}
 
@@ -1142,6 +1152,9 @@ export function TableScreen({ project }: { project: Project }) {
       />
 
       {watching ? <Watch project={project} media={media} light={light} onClose={endWatch} /> : null}
+
+      {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
+      {reading === 'about' ? <About onClose={closeSheet} /> : null}
 
       {lidOpen ? (
         <Lid
