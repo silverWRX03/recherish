@@ -14,7 +14,7 @@ import {
   unionBounds,
 } from '@recherish/engine';
 import type { Node, Pose, Project, Stop } from '@recherish/schema';
-import { classYear } from './classYear.ts';
+import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Keepsake } from './layout.ts';
 import {
@@ -27,7 +27,7 @@ import {
   type TitlePlan,
 } from './lineLayout.ts';
 import type { NamePlan } from './name.ts';
-import { type Part, yearsOf } from './parts.ts';
+import type { Part } from './parts.ts';
 import { ontoMap } from './trip.ts';
 
 /** As wide as everything is in a story the line writes at scale 1: what lies on the ground keeps its size. */
@@ -73,7 +73,7 @@ export function onOwnGround(
 
   // The years under all of it, large enough to read on a small picture of the whole. A dash between
   // them is a hair's breadth in thin letters, and is lost across a room.
-  const when = motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
+  const when = yearsUnder(story);
   const years = when?.replace('–', 'to');
   const wide = name.right - name.left;
   const size = Math.min(wide * 0.06, 800);

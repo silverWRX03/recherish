@@ -1,15 +1,19 @@
-/**
- * "Class of 2026", for the end of a graduate's party. Nobody can put it right on the screen, so it is only
- * said when the box really tells: a wrong year under their name is worse than none.
- */
 import type { Project } from '@recherish/schema';
-import { daysShown } from './parts.ts';
+import { daysShown, yearsOf } from './parts.ts';
 
 /** From this month on, whoever makes a graduate's box makes it for the summer that is coming. */
 const SCHOOL_BEGINS = 9;
 /** Someone younger finished some other school, and those have no class year. */
 const LEAST_AGE = 17;
 
+/** What stands under their name: a graduate's class, or the years of a couple or of a life. */
+export const yearsUnder = (project: Project): string | undefined =>
+  classYear(project) ?? yearsOf(project);
+
+/**
+ * "Class of 2026". Nobody can put it right on the screen, so it is only said when the box really tells: a wrong
+ * year under their name is worse than none.
+ */
 export function classYear(project: Project): string | undefined {
   const { occasion, birthday, createdAt } = project.meta;
   if (occasion !== 'graduation') return undefined;

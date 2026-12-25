@@ -22,6 +22,7 @@ import {
   unionBounds,
 } from '@recherish/engine';
 import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/schema';
+import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
@@ -35,7 +36,7 @@ import {
   planName,
   revealWord,
 } from './name.ts';
-import { type Part, partsOf, yearsOf } from './parts.ts';
+import { type Part, partsOf } from './parts.ts';
 import { paced, shownIn } from './shown.ts';
 import { onOwnGround } from './spelled.ts';
 
@@ -530,7 +531,7 @@ function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letter
     letters(wanted),
   );
   const words: Word[] = [];
-  const years = yearsOf(story);
+  const years = yearsUnder(story);
   if (theme.opening.years && years) {
     const width = plan.right - plan.left;
     words.push({
@@ -568,7 +569,7 @@ function titleWords(story: Project, theme: Theme, plan: Plan): Word[] {
   const name = revealWord(story);
   const width = b.maxX - b.minX;
   const nameSize = Math.min(width * 0.62, (width * 0.55) / Math.max(name.length * 0.55, 1), 2600);
-  const years = theme.opening.years ? yearsOf(story) : undefined;
+  const years = theme.opening.years ? yearsUnder(story) : undefined;
   const yearsSize = nameSize * 0.24;
   const gap = nameSize * 0.42;
   const yearsY = b.minY - gap - yearsSize * 0.6;
