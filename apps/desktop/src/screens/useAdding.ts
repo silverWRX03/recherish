@@ -158,7 +158,7 @@ export function useAdding(
     ),
     chooseOnPC: useCallback(
       (folders) => {
-        void choose(folders).then((held) => {
+        void choose(folders ? 'folders' : 'photos').then((held) => {
           if (held !== null) void addHeld(held);
         });
       },

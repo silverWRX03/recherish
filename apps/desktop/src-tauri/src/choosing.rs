@@ -16,9 +16,15 @@ const PHOTOS_AND_MOVIES: &[&str] = &[
     "mp4", "m4v", "mov", "avi", "mts", "m2ts", "3gp", "wmv", "mpg", "mpeg", "mkv", "dv", "zip",
 ];
 
+/// A bought song that is locked to its shop's own player. Nothing here can open it, and then that is said: nobody
+/// should have to wonder why it isn't in the chooser.
+const LOCKED: &str = "m4p";
+
 #[derive(Clone, Copy)]
 pub enum Pick {
     Photos,
+    /// One song.
+    Song,
     /// One folder.
     Folder,
     Folders,
@@ -37,6 +43,11 @@ pub fn pick(app: &AppHandle, window: &WebviewWindow, what: Pick) -> Vec<PathBuf>
         Pick::Photos => chooser
             .add_filter("Photos and movies", PHOTOS_AND_MOVIES)
             .blocking_pick_files(),
+        Pick::Song => {
+            let songs: Vec<&str> = boxes::SOUNDS.into_iter().chain([LOCKED]).collect();
+            let one = chooser.add_filter("Songs", &songs).blocking_pick_file();
+            one.map(|f| vec![f])
+        }
         Pick::Folder => chooser.blocking_pick_folder().map(|f| vec![f]),
         Pick::Folders => chooser.blocking_pick_folders(),
     };
