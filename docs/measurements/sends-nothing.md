@@ -52,6 +52,8 @@ One evening at GitHub, left open for ten minutes. How often each was asked for:
   the evening were searched for in all of it and weren't there, and neither was Recherish's own name.
 - **On the PC** it was the same before, but Edge fetched the parts itself, where at GitHub Windows' own download service
   did it for Edge. After: nothing, by Edge's notes.
+- **For longer:** another evening at GitHub ended with half an hour in the window a family has, in sight. Nothing, both
+  ways.
 
 ## What it is told now
 
