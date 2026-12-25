@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import type { Asset } from '@recherish/schema';
+import type { Asset, VoiceOver } from '@recherish/schema';
 import { build, type Rollup } from 'vite';
-import { files, type HomePC, newBox, read, test } from './app.ts';
+import { files, type HomePC, newBox, openBox, read, test } from './app.ts';
 import { ffmpeg } from './films.ts';
 import type { Talking } from './talking.ts';
 
@@ -180,6 +180,58 @@ test('the app is ended in the middle of a word, and what was said lies there the
   expect(await found(again, id)).toEqual([]);
   expect(files(folder, 'media', 'recording')).toEqual([]);
   expect(sounds(folder)).toHaveLength(1);
+});
+
+test('somebody talks over the show, the app is ended in the middle of a word, and it is there again', async ({
+  pc,
+}) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 4);
+  const folder = join(pc.home, 'Recherish', 'Emma');
+  const button = (on: Page, name: string) => on.getByRole('button', { name, exact: true });
+  const overs = () => (read(folder) as { voiceOvers?: VoiceOver[] }).voiceOvers ?? [];
+  /** Watch is held after some seconds, and they talk from there. */
+  const talkFrom = async (on: Page, seconds: number) => {
+    await button(on, 'Watch').click();
+    await on.waitForTimeout(seconds * 1000);
+    await on.keyboard.press('Space');
+    await button(on, 'Add voice').click();
+    await button(on, 'Start').click();
+    await expect(button(on, 'Done')).toBeVisible();
+    await on.waitForTimeout(4000);
+  };
+  await talkFrom(page, 5);
+  const begun = files(folder, 'media', 'recording').find((f) => f.endsWith('.wav')) as string;
+  await pc.endsByForce();
+  const { seconds } = lookInto(join(folder, 'media', 'recording', begun));
+  expect(seconds).toBeGreaterThan(3);
+  expect(overs()).toEqual([]);
+
+  // Opened again, it lies over the show, in its place.
+  const again = await pc.open();
+  await openBox(again, 'Emma');
+  await expect.poll(() => overs().length).toBe(1);
+  const [first] = overs();
+  const place = first?.nodeId;
+  expect(read(folder).nodes.map((n) => n.id)).toContain(place);
+  expect(first?.afterSec).toBeGreaterThan(0);
+  const lasts = (id?: string) => read(folder).assets.find((a) => a.id === id)?.durationSec;
+  expect(lasts(first?.voiceAssetId)).toBeCloseTo(seconds, 2);
+
+  // Another one, further on, and "Done".
+  await talkFrom(again, 14);
+  await button(again, 'Done').click();
+  await expect.poll(() => overs().length).toBe(2);
+  await again.keyboard.press('Escape');
+  await expect.poll(() => files(folder, 'media', 'recording')).toEqual([]);
+  expect(sounds(folder)).toHaveLength(2);
+
+  // Undo takes the second one away, and once the box is closed its recording is in the bin.
+  await button(again, 'Undo').click();
+  await expect.poll(() => overs().length).toBe(1);
+  await button(again, 'Boxes').click();
+  await expect.poll(() => sounds(folder)).toEqual([`${first?.voiceAssetId}.wav`]);
+  expect(files(pc.home, 'bin')).toHaveLength(1);
 });
 
 test('said again, or taken away, the one before goes into the bin when the box is closed', async ({

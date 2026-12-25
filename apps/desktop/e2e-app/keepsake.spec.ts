@@ -233,8 +233,8 @@ test('messages and songs go along small, and a private message stays at home', a
   await added(app);
   await pc.close();
 
-  // Two messages that are far too quiet, one of a single second and one only for the family, and a song of
-  // their own.
+  // Two messages that are far too quiet, one of a single second and one only for the family, a voice over the
+  // show, and a song of their own.
   const { project: box, originals } = theBox(pc);
   const put = (n: number, sec: number, tone: string): Asset => {
     const id = `a${String(n).repeat(20)}`;
@@ -247,11 +247,13 @@ test('messages and songs go along small, and a private message stays at home', a
   const told = put(1, 1, `0.03*sin(6283*t)${speaks}`);
   const hidden = put(2, 5, `0.03*sin(9000*t)${speaks}`);
   const own = put(3, 20, '0.1*sin(3000*t)');
+  const over = put(4, 3, `0.03*sin(5000*t)${speaks}`);
   const [one, other] = box.nodes.flatMap((n) => (n.kind === 'photo' ? [n] : []));
   if (!one || !other) throw new Error('there are photos');
   one.back = { voiceAssetId: told.id, inStory: true };
   other.back = { voiceAssetId: hidden.id, inStory: false };
-  box.assets.push(told, hidden, own);
+  box.voiceOvers = [{ id: 'over-1', voiceAssetId: over.id, nodeId: one.id, afterSec: 0.5 }];
+  box.assets.push(told, hidden, own, over);
   box.theme.songs = [own.id];
   writeFileSync(join(originals, '..', '..', 'project.json'), JSON.stringify(box));
   mkdirSync(join(songs, 'warm'), { recursive: true });
@@ -262,7 +264,7 @@ test('messages and songs go along small, and a private message stays at home', a
   await openBox(again, 'Emma');
   const now = () => theBox(pc).project;
   const loud = () => now().assets.filter((a) => a.loud).length;
-  await expect.poll(loud, { timeout: 600_000 }).toBe(3);
+  await expect.poll(loud, { timeout: 600_000 }).toBe(4);
   const sheet = { length: 20, lastNote: 18, doors: [0, 8], beats: [] };
   const before = files(originals).map((f) => hash(join(originals, f)));
   const stick = stickIn(pc);
@@ -275,7 +277,7 @@ test('messages and songs go along small, and a private message stays at home', a
     const media = join(stick, folder, 'media');
     // What was said only for the family is in no folder.
     const names = files(media).filter((f) => !f.endsWith('.jpg'));
-    expect(names.sort()).toEqual([`${told.id}.m4a`, 'song-1.m4a']);
+    expect(names.sort()).toEqual([`${told.id}.m4a`, `${over.id}.m4a`, 'song-1.m4a']);
     return { media, beside };
   };
   // Ours is the very file.
@@ -284,7 +286,7 @@ test('messages and songs go along small, and a private message stays at home', a
   // Theirs is a small copy of it, as long, and as loud as was asked. So is what they said.
   const { media, beside } = await saved({ ...sheet, id: own.id, own: true }, 'For Emma 2');
   const sounds = beside.flatMap((b) => (b.kind === 'sound' ? [b] : []));
-  expect(sounds).toHaveLength(2);
+  expect(sounds).toHaveLength(3);
   for (const { name, file, louder } of sounds) {
     const [is, was] = [heardOf(join(media, file)), heardOf(join(originals, name))];
     expect(Math.abs(is.db - was.db - (louder ?? 0)), file).toBeLessThan(0.3);
