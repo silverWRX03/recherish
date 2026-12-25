@@ -1,6 +1,8 @@
 # The first release — getting it onto a family's PC
 
-**Status:** Draft, 2026-12-24. Waiting for the owner's yes. No code for it is written, and nothing is published, until then.
+**Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 2, 3 and
+4 are built first, then step 1. The owner opens the account themselves, after step 1 has worked. If anything turns out to
+cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 2 to 4 at the end.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.
 Everything marked *Proposed* can be changed before it is built, or after.
@@ -262,8 +264,7 @@ What only you can do, in the order it is needed. None of it holds up steps 1 to 
 
 ## Only the owner can decide
 
-1. **Do you approve this plan, with the Microsoft Store as the way in?** Recommended: yes. It is free, and the only way
-   without a warning on the first day.
+1. **Do you approve this plan, with the Microsoft Store as the way in?** *Yes, 2026-12-24 (Decided #40).*
 2. **May the first release go out without music?** Recommended: yes, if the songs aren't chosen by then. It has voices and
    the home movies' own sound, and music comes as an update. Waiting is the other choice: music is much of the feeling, and
    people judge once.

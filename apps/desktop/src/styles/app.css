@@ -862,6 +862,24 @@ textarea:focus-visible {
   font-size: 16px;
   opacity: 0.85;
 }
+/* The words around it let a press through to the table; this one is for pressing. */
+.empty-help {
+  margin-top: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.empty-help:hover {
+  background: rgba(248, 238, 223, 0.14);
+}
 
 /* Photos coming out of the box while they're added. */
 .incoming {

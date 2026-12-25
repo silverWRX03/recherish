@@ -52,6 +52,7 @@
     "license": "GPL-3.0-or-later",
     "resources": {
       "../../../LICENSE": "LICENSE.txt",
+      "../public/licenses.txt": "licenses.txt",
       "../../../ffmpeg/built/*": "ffmpeg/",
       "../../../songs/": "songs/"
     },

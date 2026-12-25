@@ -25,7 +25,7 @@ Occasions: graduation, anniversary, retirement, memorial, milestone birthday, fa
 
 - **Made at the family table.** The app feels like going through a shoebox of old photos to make something for someone you love.
 - **Made for the weight of the moment.** Every theme fits its occasion — joyful for a party, gentle for a memorial — and nothing looks generic.
-- **Local-first.** Your photos never leave your computer. No accounts, no cloud storage.
+- **Local-first.** Your photos never leave your computer. No accounts, no cloud storage ([privacy](PRIVACY.md)).
 - **Your originals are never touched.** Photos are copied into the project; every edit is stored as a recipe, not baked into files.
 - **Built for parents, not editors.** No timelines, no codecs, no settings walls.
 - **Keepsakes that outlast the app.** Plain MP4, photo and web files that still play in 20 years.
@@ -90,3 +90,5 @@ change must pass.
 
 [GNU General Public License v3.0 or later](LICENSE). Keepsakes you make with Recherish are yours, to
 share on any terms: [the exception for keepsakes](LICENSE-KEEPSAKES.md).
+The name isn't part of it: [a changed version needs another one](TRADEMARKS.md). Reports of anything that doesn't work are
+welcome ([how](CONTRIBUTING.md)).
