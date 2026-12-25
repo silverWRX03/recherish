@@ -25,6 +25,7 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
+import { visiblePoint } from '../e2e/helpers.ts';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
 /** A made-up family's PC: its own place for everything the app keeps. */
@@ -408,6 +409,20 @@ async function settled(page: Page): Promise<void> {
       return before === (await where());
     })
     .toBe(true);
+}
+
+/** Turns the photo in front over and writes on its back. The words are still under the pen. */
+export async function writeOnABack(page: Page, words: string): Promise<void> {
+  const { id, x, y } = await visiblePoint(page, page.locator('.print--photo').first());
+  await page.mouse.click(x, y);
+  await page.locator(`[data-node-id="${id}"] textarea`).first().fill(words);
+}
+
+/** Begins to write another name on the first part's card, and doesn't put the pen down. */
+export async function renames(page: Page, words: string): Promise<void> {
+  await page.getByRole('button', { name: 'Rename' }).first().focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Name' }).fill(words);
 }
 
 /** How many prints show their picture. */

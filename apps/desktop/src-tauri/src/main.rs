@@ -160,6 +160,7 @@ fn main() {
             showing::fill_screen,
             showing::give_screen_back,
             showing::stay_awake,
+            shutting_down::saved_for_now,
             window::close_anyway,
             window::stay_open,
             window::all_saved,
@@ -187,6 +188,9 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         diary::note("where boxes are kept isn't noted", [(&err).into()]);
     }
     let (home, others) = places.all();
+    if let Some(what) = filming::drawn_by(app) {
+        pieces::drawn_by(what);
+    }
     std::thread::spawn(move || {
         let caches = others.iter().chain([&home]).map(|place| &place.cache);
         caches.for_each(|cache| pieces::let_old_go(cache));

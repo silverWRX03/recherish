@@ -31,6 +31,8 @@ use crate::window::testing;
 ///   date, by a program of its own: this is only about lists and extras, for websites we never show.
 /// - It doesn't ask the network for a proxy, nor use one: that would look names up behind the wall.
 /// - There is no other PC, whatever its name or number. Our own page and `npm run dev` are on this one.
+///
+/// None of it changes a picture, so `window::how_it_draws` leaves it out: a video that was begun is gone on with.
 const SENDS_NOTHING: &str = "--disable-background-networking \
      --disable-component-update \
      --no-proxy-server \

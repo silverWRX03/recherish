@@ -8,6 +8,8 @@ playwright-report/
 test-results/
 test-results-app/
 test-results-store/
+test-results-pcs/
+two-versions/
 
 # Rust / Tauri
 target/

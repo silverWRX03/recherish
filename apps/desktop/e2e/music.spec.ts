@@ -16,13 +16,16 @@ const faint = (song: StandIn) =>
     song.sound.map((v) => v * 0.004),
     RATE,
   );
-const SONGS: Record<string, StandIn> = {
-  one: standIn(TONES[0], { bars: 64, rate: RATE }),
-  two: standIn(TONES[1], { bars: 72, rate: RATE }),
-  three: standIn(TONES[2], { bars: 80, rate: RATE }),
-  four: standIn(TONES[3], { bars: 68, rate: RATE }),
-  five: standIn(TONES[4], { bars: 76, rate: RATE }),
-};
+const five = (...bars: number[]): Record<string, StandIn> =>
+  Object.fromEntries(
+    ['one', 'two', 'three', 'four', 'five'].map((name, i) => [
+      name,
+      standIn(TONES[i] as (typeof TONES)[number], { bars: bars[i] as number, rate: RATE }),
+    ]),
+  );
+const SONGS = five(64, 72, 80, 68, 76);
+/** So short that a small box plays all three its look suggests. */
+const SHORT_SONGS = five(20, 24, 24, 20, 24);
 
 /** As if no songs came with the app. */
 const withoutSongs = (page: Page) =>
@@ -31,10 +34,10 @@ const withoutSongs = (page: Page) =>
   });
 
 /** Five songs, and a set for each of three looks. What was asked for is written down. */
-async function withSongs(page: Page): Promise<string[]> {
+async function withSongs(page: Page, all = SONGS): Promise<string[]> {
   const sheets = sheetsOf(['warm', 'bright', 'quiet']);
   for (const path of Object.keys(sheets)) {
-    const song = SONGS[/(\w+)\.json$/.exec(path)?.[1] ?? ''];
+    const song = all[/(\w+)\.json$/.exec(path)?.[1] ?? ''];
     if (!song) continue;
     const { length, lastNote, doors, beats, tempo } = song;
     sheets[path] = { ...(sheets[path] as object), length, lastNote, doors, beats, tempo };
@@ -43,7 +46,7 @@ async function withSongs(page: Page): Promise<string[]> {
     window.__recherishSongs = songs;
   }, sheets);
   const asked: string[] = [];
-  const files = new Map(Object.entries(SONGS).map(([name, song]) => [name, faint(song)]));
+  const files = new Map(Object.entries(all).map(([name, song]) => [name, faint(song)]));
   await page.route('**/songs/**/*.m4a', (route) => {
     const [, set, name] = /songs\/(\w+)\/(\w+)\.m4a/.exec(route.request().url()) ?? [];
     asked.push(`${set}/${name}`);
@@ -77,6 +80,19 @@ async function openList(page: Page) {
   await settings(page).click();
   await music(page).getByRole('button', { name: 'Choose songs' }).click();
   await expect(list(page)).toBeVisible();
+  // It lies there before it knows which songs the story has room for, and counts them again then.
+  let was: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const now = (await numbered(page)).join();
+        const same = now === was;
+        was = now;
+        return same;
+      },
+      { intervals: [500] },
+    )
+    .toBe(true);
 }
 async function closeList(page: Page) {
   await page.keyboard.press('Escape');
@@ -113,6 +129,20 @@ async function chooseLook(page: Page, name: string) {
 
 const WARM = ['First Light', 'School Days', 'Porch Light'];
 const BRIGHT = ['Garden Party', 'School Days', 'Last Dance'];
+
+const NAMES: Record<string, string> = {
+  'ours/one': 'First Light',
+  'ours/two': 'School Days',
+  'ours/three': 'Porch Light',
+  'ours/four': 'Garden Party',
+  'ours/five': 'Last Dance',
+};
+/** Their own songs come last, after those the look suggests that the story has room for. */
+async function endsWith(page: Page, own: string[]) {
+  await expect.poll(async () => (await numbered(page)).slice(-own.length)).toEqual(own);
+  const ours = (await numbered(page)).slice(0, -own.length);
+  expect(ours).toEqual(WARM.filter((name) => ours.includes(name)));
+}
 
 /** The songs of the story, and when it ends. */
 async function songsInWatch(page: Page) {
@@ -175,8 +205,8 @@ test('while the app holds no songs, nothing says so and nothing is heard', async
 test('each look suggests its own songs, and what somebody picked stays, in their order', async ({
   page,
 }) => {
-  await withSongs(page);
-  await openStandInBox(page, 12);
+  await withSongs(page, SHORT_SONGS);
+  await openStandInBox(page, 40);
   await chooseLook(page, 'Family Table');
   await settings(page).click();
   // One entry in the menu, whatever there is to choose from.
@@ -241,8 +271,15 @@ test('a song the story has no room for says so', async ({ page }) => {
   await withSongs(page);
   await openStandInBox(page, 6);
   await openList(page);
-  await way(page, 'No music').click();
+  // What is only suggested is passed over in silence: what has a number is what plays.
+  const suggested = await numbered(page);
   await expect(list(page).getByText('too short')).toHaveCount(0);
+  await closeList(page);
+  const { songs } = await songsInWatch(page);
+  expect(suggested).toEqual([...new Set(songs.map((s) => NAMES[s.source]))]);
+  await backToTable(page);
+  await openList(page);
+  await way(page, 'No music').click();
   for (const title of ['Last Dance', 'First Light', 'Garden Party'])
     await inList(page, title).click();
   await expect(list(page).getByText('The story is too short for this one.')).toHaveCount(2);
@@ -335,7 +372,7 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
 test('a song of their own is dropped on the table, ends the story, and is taken out again', async ({
   page,
 }, info) => {
-  await withSongs(page);
+  await withSongs(page, SHORT_SONGS);
   await openStandInBox(page, 60);
   await chooseLook(page, 'Family Table');
   await openList(page);
@@ -348,7 +385,7 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
   await openList(page);
   // The sheet says it from here on, and nothing lies over its buttons.
   await expect(page.locator('.gentle')).toHaveCount(0);
-  expect(await numbered(page)).toEqual([...WARM, 'Wonderful Day']);
+  await endsWith(page, ['Wonderful Day']);
   await expect(list(page)).toContainText('Online, a song of yours may be muted.');
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await closeList(page);
@@ -377,17 +414,15 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
 
   // Theirs can go anywhere among ours: pressed out and in again, another comes after it.
   await openList(page);
-  await inList(page, 'Porch Light').click();
-  await inList(page, 'Porch Light').click();
-  expect(await numbered(page)).toEqual([
-    'First Light',
-    'School Days',
-    'Wonderful Day',
-    'Porch Light',
-  ]);
+  const before = await numbered(page);
+  const moved = before.at(-2) as string;
+  expect(WARM).toContain(moved);
+  await inList(page, moved).click();
+  await inList(page, moved).click();
+  expect(await numbered(page)).toEqual([...before.slice(0, -2), 'Wonderful Day', moved]);
   await closeList(page);
   const mixed = (await songsInWatch(page)).songs.map((s) => s.source);
-  expect(mixed.at(-1)).toBe('ours/three');
+  expect(NAMES[mixed.at(-1) as string]).toBe(moved);
 });
 
 test('several songs are dropped at once, and all of them come in', async ({ page }, info) => {
@@ -408,7 +443,7 @@ test('several songs are dropped at once, and all of them come in', async ({ page
   await dropAll(page, all);
   await expect(line(page)).toHaveText('Not every song could be opened.');
   await openList(page);
-  expect(await numbered(page)).toEqual([...WARM, ...names]);
+  await endsWith(page, names);
 });
 
 test('a song of their own is chosen on the list, and what comes of it is said there', async ({
@@ -425,6 +460,7 @@ test('a song of their own is chosen on the list, and what comes of it is said th
     await (await chooser).setFiles(files);
   };
   const says = list(page).getByRole('status');
+  const suggested = await numbered(page);
 
   // Nothing chosen, nothing said.
   await choose();
@@ -436,7 +472,7 @@ test('a song of their own is chosen on the list, and what comes of it is said th
     writeFileSync(file, 'no music');
     await choose(file);
     await expect(says).toHaveText('That song can’t be opened.');
-    expect(await numbered(page)).toEqual(WARM);
+    expect(await numbered(page)).toEqual(suggested);
   }
 
   const theirs = info.outputPath('Wonderful Day.wav');
@@ -444,7 +480,7 @@ test('a song of their own is chosen on the list, and what comes of it is said th
   await choose(theirs);
   await expect(says).toHaveText('Your song ends the story.');
   await expect(page.locator('.gentle')).toHaveCount(0);
-  expect(await numbered(page)).toEqual([...WARM, 'Wonderful Day']);
+  await endsWith(page, ['Wonderful Day']);
   await expect(add).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
   await closeList(page);

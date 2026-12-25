@@ -47,9 +47,9 @@ One evening at GitHub, left open for ten minutes. How often each was asked for:
 - **When:** the settings as soon as a window with nothing kept yet opens, the new parts 60 seconds after the start, then
   one after the other for three minutes.
 - **What was in it:** on the PC, Edge was told once to write down all it asked and sent, as it was before it was made
-  unreadable for the way. The settings: a number (by its name, one that stands for this Edge), the version of
-  Edge and of Windows, the kind of PC. The new parts: which ones it has, the language, how much memory the PC has. The names, words and files of
-  the evening were searched for in all of it and weren't there, and neither was Recherish's own name.
+  unreadable for the way. The settings: a number (by its name, one that stands for this Edge), the version of Edge and of
+  Windows, the kind of PC. The new parts: which ones it has, the language, how much memory the PC has. The names, words
+  and files of the evening were searched for in all of it and weren't there, and neither was Recherish's own name.
 - **On the PC** it was the same before, but Edge fetched the parts itself, where at GitHub Windows' own download service
   did it for Edge. After: nothing, by Edge's notes.
 - **For longer:** another evening at GitHub ended with half an hour in the window a family has, in sight. Nothing, both
@@ -79,9 +79,10 @@ the next two together.
 
 **The report of a breakdown** was not seen, only read about. Microsoft writes that
 [the memory of a WebView2 that breaks down is sent to it](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy),
-and it can hold a name or words. The page was broken on purpose at GitHub, before and after, and watched for three
-minutes: a report of 6 MB was written both times, and nothing sent either time. GitHub's Windows may be set not to. The
-setting is there because of what Microsoft writes.
+and it can hold a name or words. At GitHub the page was broken on purpose, then Edge as a whole, both before and after,
+and each was watched for three minutes. A report of 6 to 8 MB was written every time, into Edge's own folder, and none
+was sent. That proves nothing: GitHub's Windows is set to send Microsoft nothing of the kind (`AllowTelemetry` is 0).
+The setting is there because of what Microsoft writes.
 
 **When the app itself breaks down,** Windows can send a report, as of every program. Where somebody lets Windows send
 "optional diagnostic data", [it may hold what was in
@@ -120,4 +121,4 @@ Windows took note; no such report was looked into.
 - Windows 10, and a PC with a proxy or a VPN.
 - What Windows sees on a family's own PC: that takes an administrator. There it was only Edge's own notes.
 - More than half an hour in one go.
-- A breakdown of Edge as a whole; only its page was broken.
+- A breakdown on a PC whose Windows does send reports.

@@ -339,7 +339,7 @@ For the owner. The songs in the app lie in one list, "Choose songs" in the gear 
    - **door 01, door 02, ...** You hear the end of a tune, a breath of silence, and how the song goes on. Does the tune sound finished before the silence? Does it begin cleanly after it, not in the middle of something? If not, write down the number.
    - **last note.** You hear the end of the song, with one tick. Does the tick fall on the very last note? If not, say whether it comes before or after.
    - **beats.** Half a minute with ticks. Would you tap your foot with the ticks? Twice as fast or half as fast is fine; beside the beat isn't.
-7. **Tell Claude the numbers.** "Great Aunt Henrietta: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this. It is already in the app, so that you can try it there, but the check before a release (`node scripts/songs/all-heard.ts`, a step of its own in `store.yml`) names every song that nobody has listened to, and stops.
+7. **Tell Claude the numbers.** "Great Aunt Henrietta: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this. It is already in the app, so that you can try it there, but the check before a release (`node scripts/release-ready.ts`, which `store.yml` runs) names every song that nobody has listened to, and stops.
 8. **Press Watch**, with your own box, and with a memorial. Is it music for that story? If a song is wrong, only its file and its sheet are changed.
 
 ### Where the ten can be had without a sign-in

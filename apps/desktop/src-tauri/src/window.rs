@@ -233,6 +233,11 @@ fn film_window(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> tauri::Resu
     show_out_of_sight(&window, Some(size))
 }
 
+/// How Edge draws in it. Another way makes another picture.
+pub fn how_it_draws() -> &'static str {
+    FOR_FILMING
+}
+
 /// Where Edge keeps the main window's things: in the app's own folder, as Tauri has it. A test has a folder of its own.
 fn edge_keeps(app: &AppHandle) -> tauri::Result<PathBuf> {
     match std::env::var_os(EDGE_KEEPS).filter(|_| testing()) {

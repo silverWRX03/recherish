@@ -1,18 +1,24 @@
-name: The whole app from its package
+name: A version that goes out
 
-# Before a release (docs/phases/phase-release.md): all tests of the real program, on the package the Store gets,
-# installed. Every change has a shorter trial of the package in ci.yml. The package isn't kept: whoever is signed in at
-# GitHub could fetch it, and nothing is given away before the owner says so.
+# docs/release.md says when, and by whose word.
+#
+# From a version's tag (v1.0.0): FFmpeg is built from the packages that are given away with it, the package for the
+# Store is built once, every test runs on that very file, and two drafts are laid out on GitHub. A draft is seen by
+# nobody but us. Nothing here sends anything to anybody: a person does.
+#
+# By hand: the same without the drafts, to see whether all of it works.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  songs:
-    # No song goes out that nobody has listened to (docs/music.md).
+  ready:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,25 +26,87 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Somebody has listened to every song
-        run: node scripts/songs/all-heard.ts
+      - name: Licenses are GPLv3-compatible, and all of them are told
+        run: npm run license-check
+      - name: Is anything still missing?
+        # Started by hand it only says what. A version that goes out is stopped by it.
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/release-ready.ts $TAG
 
   ffmpeg:
-    # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
+    # Always from its sources, so that what is given away beside a version is what is inside it.
     runs-on: ubuntu-24.04
-    outputs:
-      kept: ${{ steps.recipe.outputs.kept }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - id: recipe
-        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+      - name: Build it from its sources
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends $(cat ffmpeg/tools.txt)
+          ffmpeg/build.sh "$RUNNER_TEMP/ffmpeg" ffmpeg/built
+          mkdir -p handed/sources
+          cp "$RUNNER_TEMP"/ffmpeg/packages/* handed/sources/
+      - name: Its fingerprints
+        run: cd ffmpeg/built && sha256sum *.exe *.dll | tee ../../handed/ffmpeg-fingerprints.txt
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ffmpeg/built
+            handed
+          key: goes-out-ffmpeg-${{ github.run_id }}-${{ github.run_attempt }}
+          enableCrossOsArchive: true
+    outputs:
+      kept: goes-out-ffmpeg-${{ github.run_id }}-${{ github.run_attempt }}
 
   package:
     needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      kept: ${{ steps.made.outputs.kept }}
+      sha: ${{ steps.made.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ffmpeg/built
+            handed
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      # Nothing that was built before is used: what goes out is made from its source alone.
+      # The setup file is only for the trial, which comes from a try-out to the package.
+      - run: npm run tauri -w @recherish/desktop -- build
+      - run: node scripts/package.ts target/release target/store
+      - id: made
+        shell: bash
+        run: |
+          sha=$(sha256sum target/store/*.msix | cut -d' ' -f1)
+          ls -l target/store
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "kept=goes-out-package-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      # Handed on in the cache, not as an artifact: whoever is signed in at GitHub could fetch one.
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            target/store
+            target/release/bundle/nsis
+          key: ${{ steps.made.outputs.kept }}
+          enableCrossOsArchive: true
+
+  tests:
+    needs: [ffmpeg, package]
     strategy:
       fail-fast: false
       matrix:
-        part: [video, others]
+        part: [trial, video, others]
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -50,35 +118,88 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-          key: rust-app-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            rust-app-
-            rust-
-      - uses: actions/cache/restore@v4
-        with:
-          path: ffmpeg/built
+            ffmpeg/built
+            handed
           key: ${{ needs.ffmpeg.outputs.kept }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/store
+            target/release/bundle/nsis
+          key: ${{ needs.package.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: It is the very file
+        shell: bash
+        run: echo "${{ needs.package.outputs.sha }}  $(ls target/store/*.msix)" | sha256sum --check
       - run: npm ci
-      - run: npm run build:app
-      - run: node scripts/package.ts target/release target/store
+      # This puts a seal on the file, one made for this run. The one that goes out has none: the Store puts on its own.
       - name: Installed as the Store would
         shell: pwsh
         run: ./apps/desktop/store/install.ps1 (Get-Item target/store/*.msix).FullName
+      - name: From the try-out to the package, and off again
+        if: matrix.part == 'trial'
+        run: npx playwright test -c playwright.store.config.ts
       - name: The app from its package, in its own window
+        if: matrix.part != 'trial'
         shell: bash
         run: |
-          export RECHERISH_FFMPEG="$(cygpath -w "$PWD/target/release/ffmpeg/ffmpeg.exe")"
+          export RECHERISH_FFMPEG="$(cygpath -w "$PWD/ffmpeg/built/ffmpeg.exe")"
           files=$(ls apps/desktop/e2e-app/*.spec.ts | grep ${{ matrix.part == 'video' && '-e' || '-ve' }} '/video\.spec\.ts$')
           npm run test:app -- $files
       - name: Keep the test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: package-test-report-${{ matrix.part }}
-          path: test-results-app/
+          name: goes-out-report-${{ matrix.part }}
+          path: |
+            test-results-app/
+            test-results-store/
           retention-days: 7
+
+  drafts:
+    needs: [ready, ffmpeg, package, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ffmpeg/built
+            handed
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/store
+            target/release/bundle/nsis
+          key: ${{ needs.package.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: What lies in them
+        run: |
+          echo "${{ needs.package.outputs.sha }}  $(ls target/store/*.msix)" | sha256sum --check
+          (cd handed/sources && sha256sum *) | tee handed/sources-fingerprints.txt
+          tar -czf handed/ffmpeg-recipe.tar.gz ffmpeg/{README.md,sources.txt,tools.txt,build.sh,release-key.asc,fingerprints.txt}
+          ls -l handed handed/sources target/store
+      - name: Two drafts, seen by nobody but us
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          sed "s/{version}/$version/g" docs/release-notes.md > notes.md
+          gh release create "$TAG" --draft --verify-tag --title "Recherish $version, the source" --notes-file notes.md \
+            handed/sources/* handed/*.txt handed/ffmpeg-recipe.tar.gz
+          gh release create "for-the-store-$TAG" --draft --target "$GITHUB_SHA" \
+            --title "Recherish $version for the Store. Never publish this one" \
+            --notes "For whoever sends it in (docs/release.md). Delete this draft afterwards. SHA-256: ${{ needs.package.outputs.sha }}" \
+            target/store/*.msix
