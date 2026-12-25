@@ -1,9 +1,9 @@
 /**
- * Songs in the app itself (Phase 3, 3d): one of the family's own, dropped on the table, lies in the box, ends the
- * story, and is played from there. The page is muted, and the song is 50 dB down besides.
+ * Songs in the app itself (Phase 3, 3d): one of the family's own, dropped on the table or chosen, lies in the box,
+ * ends the story, and is played from there. The page is muted, and the song is 50 dB down besides.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Project } from '@recherish/schema';
 import { write } from '../../../scripts/songs/sound.ts';
@@ -79,4 +79,49 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   await expect.poll(() => saved().theme.songs).toBeUndefined();
   expect(existsSync(join(box, asset?.path ?? ''))).toBe(true);
   expect(files(box, 'media', 'originals').length).toBe(7);
+});
+
+test('a song chosen in Windows’ own chooser comes in the same way', async ({ pc }, info) => {
+  const song = standIn(TONES[4], { bars: 40 });
+  const file = info.outputPath('Wonderful Day.mp3');
+  write(
+    song.sound.map((v) => v * 0.004),
+    song.rate,
+    file,
+  );
+  const locked = info.outputPath('Bought.m4p');
+  writeFileSync(locked, 'only its shop can open it');
+
+  const app = await pc.open();
+  await newBox(app, pc, 'Emma', 6);
+  const box = join(pc.home, 'Recherish', 'Emma');
+  const text = () => readFileSync(join(box, 'project.json'), 'utf8');
+  const saved = () => JSON.parse(text()) as Project;
+  await app.getByRole('button', { name: 'Settings' }).click();
+  await app.getByRole('button', { name: 'Choose songs' }).click();
+  const list = app.getByRole('dialog', { name: 'Songs' });
+  const add = list.getByRole('button', { name: 'Add song' });
+  const says = list.getByRole('status');
+
+  // They look, and choose nothing.
+  pc.picks();
+  await add.click();
+  await expect(says).toHaveText('');
+  pc.picks(locked);
+  await add.click();
+  await expect(says).toHaveText('That song can’t be opened.', PATIENCE);
+  expect(saved().theme.songs).toBeUndefined();
+
+  pc.picks(file);
+  await add.click();
+  await expect(says).toHaveText('Your song ends the story.', PATIENCE);
+  await expect(list).toContainText('Wonderful Day');
+  await expect.poll(() => saved().theme.songs?.length).toBe(1);
+  const asset = saved().assets.find((a) => a.id === saved().theme.songs?.[0]);
+  expect(asset).toMatchObject({ type: 'audio', originalName: 'Wonderful Day.mp3' });
+  expect(readFileSync(join(box, asset?.path ?? ''))).toEqual(readFileSync(file));
+  // Its name is all that is known of where it was: neither the box nor the page has its path.
+  const folder = basename(dirname(file));
+  expect(text()).not.toContain(folder);
+  expect(await app.content()).not.toContain(folder);
 });

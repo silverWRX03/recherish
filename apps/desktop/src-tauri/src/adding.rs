@@ -19,7 +19,7 @@ use recherish_indexer::{
     Step, Stop, Why as NotOpened, check_room, copies_again, look, look_and_download, playable_now,
     still_moment,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Request};
 use tauri::{AppHandle, DragDropEvent, Manager, State, WebviewWindow};
 
@@ -92,7 +92,7 @@ impl Hands {
         lock(&self.shown).get(&number).map(|s| s.path.clone())
     }
 
-    /// The sound that was dropped, for a message or a song. It is no longer held after this.
+    /// The sound that was dropped or chosen, for a message or a song. It is no longer held after this.
     pub fn one_sound(&self, number: u32) -> Answer<PathBuf> {
         let held = lock(&self.held).remove(&number).ok_or_else(gone)?;
         let sound = held.paths.into_iter().find(|p| is_a_sound(p));
@@ -168,10 +168,23 @@ pub fn pretend_to_drop(
     Ok(())
 }
 
-/// Opens Windows' chooser. Nothing if nothing was chosen.
+/// What the page may ask the person to choose.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Asked {
+    Photos,
+    Folders,
+    Song,
+}
+
+/// Opens Windows' chooser. Nothing if nothing was chosen. The page only gets the number it is held under.
 #[tauri::command]
-pub async fn choose(folders: bool, app: AppHandle, window: WebviewWindow) -> Answer<Option<u32>> {
-    let what = if folders { Pick::Folders } else { Pick::Photos };
+pub async fn choose(what: Asked, app: AppHandle, window: WebviewWindow) -> Answer<Option<u32>> {
+    let what = match what {
+        Asked::Photos => Pick::Photos,
+        Asked::Folders => Pick::Folders,
+        Asked::Song => Pick::Song,
+    };
     aside(move || {
         let paths = pick(&app, &window, what);
         (!paths.is_empty()).then(|| app.state::<Hands>().hold(paths))

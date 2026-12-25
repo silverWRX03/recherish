@@ -31,7 +31,7 @@ pub use error::{Error, Result};
 pub use library::{
     Arrived, Away, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
 };
-pub use messages::{Message, Note, Recording, is_sound, recorded_here, seconds_of};
+pub use messages::{Message, Note, Recording, SOUNDS, is_sound, recorded_here, seconds_of};
 pub use names::{BoxId, safe_name};
 pub use originals::{Incoming, Original};
 pub use recycle::{Bin, RecycleBin};

@@ -387,6 +387,46 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
   expect(mixed.at(-1)).toBe('ours/three');
 });
 
+test('a song of their own is chosen on the list, and what comes of it is said there', async ({
+  page,
+}, info) => {
+  await withSongs(page);
+  await openStandInBox(page, 24);
+  await chooseLook(page, 'Family Table');
+  await openList(page);
+  const add = list(page).getByRole('button', { name: 'Add song' });
+  const choose = async (...files: string[]) => {
+    const chooser = page.waitForEvent('filechooser');
+    await add.click();
+    await (await chooser).setFiles(files);
+  };
+  const says = list(page).getByRole('status');
+
+  // Nothing chosen, nothing said.
+  await choose();
+  await expect(says).toHaveText('');
+  // Bought and locked, or not a song at all inside.
+  const locked = info.outputPath('Bought.m4p');
+  const broken = info.outputPath('Broken.mp3');
+  for (const file of [locked, broken]) {
+    writeFileSync(file, 'no music');
+    await choose(file);
+    await expect(says).toHaveText('That song can’t be opened.');
+    expect(await numbered(page)).toEqual(WARM);
+  }
+
+  const theirs = info.outputPath('Wonderful Day.wav');
+  writeFileSync(theirs, faint(standIn(TONES[4], { bars: 40, rate: RATE })));
+  await choose(theirs);
+  await expect(says).toHaveText('Your song ends the story.');
+  await expect(page.locator('.gentle')).toHaveCount(0);
+  expect(await numbered(page)).toEqual([...WARM, 'Wonderful Day']);
+  await expect(add).toBeVisible();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await closeList(page);
+  expect((await songsInWatch(page)).songs.at(-1)?.source).toMatch(/^a[0-9a-f]{20}$/);
+});
+
 test('a song of their own is enough when the app holds none', async ({ page }, info) => {
   await withoutSongs(page);
   await openStandInBox(page, 24);

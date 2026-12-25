@@ -203,7 +203,7 @@ describe('a song dropped on the table', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const before = now();
     brought = () => Promise.reject(new KeepError('failed', 'nothing can be heard in it'));
-    expect(await drop()).toBe('That song couldn’t be added.');
+    expect(await drop()).toBe('That song can’t be opened.');
     brought = () => Promise.reject(new KeepError('no room', ''));
     expect(await drop()).toBe('This PC is full.');
     expect(now()).toBe(before);

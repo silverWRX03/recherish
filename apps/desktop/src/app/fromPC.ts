@@ -36,7 +36,8 @@ export function onDrag(hear: (drag: Drag) => void): () => void {
 }
 
 /** Opens Windows' own chooser. Null when nothing was chosen. */
-export const choose = (folders: boolean) => ask<number | null>('choose', { folders });
+export const choose = (what: 'photos' | 'folders' | 'song') =>
+  ask<number | null>('choose', { what });
 export const letGo = (held: number) => ask<void>('let_go', { held });
 /** Copies the boxes among what was dropped onto the shelf. Empty when none of it was a box. */
 export const bringIn = (held: number) => ask<string[]>('bring_in', { held });

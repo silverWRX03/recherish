@@ -51,9 +51,15 @@ export const MOST_SONGS = 12;
 export const NO_MORE_SONGS = `There’s room for ${MOST_SONGS} songs.`;
 export const SONG_ADDED = 'Your song ends the story. Online, this song may be muted.';
 
-/** Brings in a song they dropped on the table: a file in a browser, what is held in the app. */
-export async function addSong(from: File | number): Promise<void> {
-  const { project: box, setProblem } = useApp.getState();
+/**
+ * Brings in a song they dropped on the table or chose: a file in a browser, what is held in the app. `say` is for
+ * what came of it, in a line.
+ */
+export async function addSong(
+  from: File | number,
+  say: (line: string) => void = useApp.getState().setProblem,
+): Promise<void> {
+  const box = useApp.getState().project;
   if (!box) return;
   let asset: Asset;
   try {
@@ -61,7 +67,7 @@ export async function addSong(from: File | number): Promise<void> {
   } catch (err) {
     console.error(err);
     const full = troubleOf(err) === 'no room';
-    setProblem(full ? 'This PC is full.' : 'That song couldn’t be added.');
+    say(full ? 'This PC is full.' : 'That song can’t be opened.');
     return;
   }
   const { project, commit } = useApp.getState();
@@ -69,13 +75,13 @@ export async function addSong(from: File | number): Promise<void> {
   if (project?.projectId !== box.projectId) return;
   const songs = project.theme.songs ?? [];
   if (songs.length >= MOST_SONGS && !songs.includes(asset.id)) {
-    setProblem(NO_MORE_SONGS);
+    say(NO_MORE_SONGS);
     return;
   }
   commit('Add a song', (draft) => {
     laySong(draft, asset);
   });
-  setProblem(SONG_ADDED);
+  say(SONG_ADDED);
 }
 
 /** Lays a song they brought at the end of the story, or of what they picked. Whoever brings one wants music. */
