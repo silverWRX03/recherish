@@ -48,8 +48,8 @@ export function Songs({
   const commit = useApp((s) => s.commit);
   /** Said on the sheet itself: what is said on the table would lie over its buttons. */
   const [said, setSaid] = useState('');
-  const rows = useMemo(() => songRows(project), [project]);
   const room = useRoom(project);
+  const rows = useMemo(() => songRows(project, room), [project, room]);
   const how = howChosen(project);
   const own = rows.filter((r) => r.own);
   const ours = rows.filter((r) => !r.own);
@@ -75,7 +75,9 @@ export function Songs({
       setSaid(NO_MORE_SONGS);
       return;
     }
-    change(row.number ? 'Leave out a song' : 'Pick a song', (draft) => pickSong(draft, row.id));
+    change(row.number ? 'Leave out a song' : 'Pick a song', (draft) =>
+      pickSong(draft, row.id, room),
+    );
   };
   const hear = (row: SongRow, plays: boolean) => {
     setSaid('');

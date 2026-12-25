@@ -1,7 +1,7 @@
 # The first release — getting it onto a family's PC
 
 **Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 1 to
-4 are merged since 2026-12-25 (PR #71 to #73). The owner opens the account themselves, now that step 1 has worked. If anything turns out to
+4 are merged since 2026-12-25 (PR #71 to #73), and what step 8 needs before the word "go" is ready. The owner opens the account themselves, now that step 1 has worked. If anything turns out to
 cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 2 to 4 at the end.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.
@@ -188,6 +188,12 @@ Recherish ever said to them. The way around it, "Most Compatible" on iCloud.com,
   and a person sends it in. *Proposed:* the owner says "go" for each one.
 - **Going public is one press, and it is yours.**
 
+*Prepared 2026-12-25:* `docs/release.md`; the words and the eight pictures (`apps/desktop/store/listing`), with a script that
+makes the pictures from a made-up family and one that finds what the form would turn away; `scripts/release-ready.ts`, which
+names what is still missing before a version may go out; and a run on GitHub (`store.yml`) that builds FFmpeg from its sources
+and the package once, tests that very file, and lays out two drafts only we can see. Today five things are missing: the
+number 1.0.0, the names the Store gives us, the letter, somebody who has heard every song, and a box to remember 1.0.0 by.
+
 ## The hard parts
 
 **1. A package our tools don't make.** Tauri makes setup files only, and its own advice for the Store is to link to one,
@@ -199,7 +205,8 @@ reason. It is usual for desktop programs, but it is Microsoft's decision. If the
 
 **3. The GPL in a shop.** Our license and x264's forbid adding rules on top. The Store has standard terms, but takes the
 maker's own instead. Krita and Inkscape, both under the GPL, have been there since 2017. So the listing carries the GPL
-itself, and a link to the source. *To check in step 8:* the exact words of that day's terms. In 2022 Microsoft planned a
+itself, and a link to the source. *Read 2026-12-25* (App Developer Agreement 8.11): free software is allowed by name (4c), we
+answer for keeping to its license, and our own license stands in the listing instead of Microsoft's terms (4i). In 2022 Microsoft planned a
 rule against selling free software there and took it back; ours costs nothing either way.
 
 **4. An update in the middle of an evening.** Two things to find out in step 6. Does Windows always wait until the app is

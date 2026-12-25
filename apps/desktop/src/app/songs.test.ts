@@ -122,6 +122,25 @@ describe('picking songs', () => {
     expect(chosenSongs(now())).toEqual(['ours/two', 'ours/three', 'ours/five', 'ours/one']);
   });
 
+  it('counts what is suggested only when the story has room for it', () => {
+    const room = new Set(['ours/two', 'ours/three']);
+    const numbers = () =>
+      songRows(now(), room).flatMap((r) => (r.number ? [[r.id, r.number]] : []));
+    expect(chosenSongs(now(), room)).toEqual(['ours/two', 'ours/three']);
+    expect(numbers()).toEqual([
+      ['ours/two', 1],
+      ['ours/three', 2],
+    ]);
+    // The one left out can be pressed, and then it is one they asked for: it stays, room or not.
+    step((d) => pickSong(d, 'ours/one', room));
+    expect(now().theme.songs).toEqual(['ours/two', 'ours/three', 'ours/one']);
+    expect(numbers()).toHaveLength(3);
+    // A song of their own is never passed over in silence.
+    step((d) => suggestSongs(d));
+    step((d) => laySong(d, song('s1')));
+    expect(chosenSongs(now(), room)).toEqual(['ours/two', 'ours/three', 's1']);
+  });
+
   it('ends with no music when the last one is taken out, and begins again from there', () => {
     step((d) => noMusic(d));
     expect(chosenSongs(now())).toEqual([]);

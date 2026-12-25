@@ -31,7 +31,7 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
 gone through for weak spots, and what was found is mended (PR #41 to #50). **On 2026-12-23 Phase 3, music and voices, and
-the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57). **On 2026-12-24 what the plans promise was measured** and mended where it fell short (PR #58 to #66); what isn't met or not proven stands under "Done when" in `phase-3.md` and `phase-4.md`. **The first release was approved the same day** (Decided #39 and #40, `docs/phases/phase-release.md`): steps 1 to 4 are built (PR #71 to #73). On 2026-12-25 came the songs (PR #74), a button for everything that was hard to find (PR #75) and a voice over any part of the show (PR #76). The owner's feel check with real photos and home movies is
+the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57). **On 2026-12-24 what the plans promise was measured** and mended where it fell short (PR #58 to #66); what isn't met or not proven stands under "Done when" in `phase-3.md` and `phase-4.md`. **The first release was approved the same day** (Decided #39 and #40, `docs/phases/phase-release.md`): steps 1 to 4 are built (PR #71 to #73). On 2026-12-25 came the songs (PR #74), a button for everything that was hard to find (PR #75) and a voice over any part of the show (PR #76), and then what the Store's page needs and how a version goes out (`docs/release.md`). The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -78,13 +78,14 @@ still to come, and can happen in the app.
 | Songs: 14 come with the app, any of them for any keepsake, and "Add song" for their own (Decided #41) | `main`, PR #74 | CI, and the real program locally. Nobody has listened to them yet |
 | Easy to find: "Look & songs", "Keep playing" beside Watch, "Move", "Change", "Add recording", "Rename", "Open folder", "Bring box", and a line on where songs go in | `main`, PR #75 | CI, and the real program locally |
 | Talk over any part of the show: "Add voice" in Watch (3g, Decided #42) | `main`, PR #76 | CI, and the real program locally: ended by force in the middle of a word, saved as a folder, and measured in a TV video. Tried with made-up voices only |
+| The Store's page and how a version goes out: words, pictures, a checklist, and one run that builds the package once and tests that very file (step 8 of `phase-release.md`) | `docs/release.md`, `apps/desktop/store/listing`, `store.yml` | Tried by hand on GitHub, without the drafts at its end, which only a version's tag makes |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
 - Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; step 6, strange PCs; step 7, a few
-  families; step 8, the Store's page and the word "go".
+  families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
   merged. Still to come: 4d, onto a stick, and a lighter video for older TVs if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
