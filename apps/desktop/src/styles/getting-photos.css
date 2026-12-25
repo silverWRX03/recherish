@@ -1,0 +1,150 @@
+/* "Getting your photos" (ui/GettingPhotos.tsx): four pages on one sheet of paper. */
+
+/* They stay in sight while a long page is scrolled under them. */
+.getting-pills {
+  position: sticky;
+  /* Above it the sheet has 14 pixels of its own, where words would show again. */
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* As wide as the sheet, so nothing shows beside them. */
+  margin: -14px -36px 0;
+  padding: 18px 36px 12px;
+  background: linear-gradient(var(--paper) 82%, transparent);
+}
+
+.getting-pages {
+  display: grid;
+}
+.getting-page {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.getting-page--open {
+  visibility: visible;
+}
+.getting-page:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.getting-lead {
+  margin: 4px 0 14px;
+  color: var(--ink-soft);
+}
+.getting-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.getting-steps li {
+  position: relative;
+  /* Two steps are as high as the drawing beside them. */
+  min-height: 56px;
+  padding: 0 142px 10px 32px;
+  line-height: 1.45;
+  counter-increment: step;
+}
+.getting-steps--own li {
+  min-height: 106px;
+}
+.getting-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 2px;
+  color: var(--terracotta);
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 23px;
+}
+.getting-more {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.getting-aside {
+  margin: 8px 0 0;
+  padding-left: 32px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.getting-checked {
+  margin: 14px 0 6px;
+  padding-left: 32px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* ---- The drawings ------------------------------------------------------------------------------- */
+
+.drawing {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 122px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drawing-shade {
+  fill: var(--ink);
+  opacity: 0.09;
+}
+.drawing-sheet {
+  fill: #fcf9f3;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.drawing-ink {
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+.drawing-fine {
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  opacity: 0.6;
+}
+.drawing-dots {
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-dasharray: 0.1 5;
+}
+.drawing-ring {
+  stroke: var(--terracotta);
+  stroke-width: 2.6;
+}
+.drawing-solid {
+  fill: var(--ink);
+}
+.drawing-clay {
+  fill: var(--terracotta);
+  opacity: 0.6;
+}
+.drawing-leaf {
+  fill: var(--sage);
+  opacity: 0.5;
+}
+.drawing-straw {
+  fill: #d8a648;
+  opacity: 0.5;
+}
+.drawing-sky {
+  fill: #7f9fae;
+  opacity: 0.55;
+}
+
+/* In a low window the sheet is as high as it can be anyway, and a short page needn't scroll. */
+@media (max-height: 780px) {
+  .getting-page {
+    display: none;
+  }
+  .getting-page--open {
+    display: block;
+  }
+}
