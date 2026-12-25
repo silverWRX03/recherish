@@ -62,13 +62,6 @@ function table(all: { at: number; who: string; how: string; to: string; what?: s
     const line = [who, how, to, what].join('  ').trim();
     lines.set(line, [...(lines.get(line) ?? []), at]);
   }
-  return [...lines]
-    .map(
-      ([line, times]) =>
-        `  ${times.length} x ${line}  (${times
-          .map((t) => t.at)
-          .join(', ')
-          .slice(0, 60)} s)`,
-    )
-    .join('\n');
+  const when = (times: number[]) => times.join(', ').slice(0, 60);
+  return [...lines].map(([line, t]) => `  ${t.length} x ${line}  (${when(t)} s)`).join('\n');
 }
