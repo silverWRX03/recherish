@@ -172,6 +172,18 @@ export function withAsked(p: Project): Project {
   return { ...q, camera: { ...q.camera, stops } };
 }
 
+/** The box with a voice over the show, from a photo on, and one from its very beginning. */
+export function withVoiceOver(p: Project): Project {
+  const q = withSound(p);
+  return {
+    ...q,
+    voiceOvers: [
+      { id: 'o1', voiceAssetId: 'voice1', nodeId: 'n1', afterSec: 2.5 },
+      { id: 'o2', voiceAssetId: 'voice1', afterSec: 0 },
+    ],
+  };
+}
+
 /** The box with songs somebody picked: ours by their names, and one of their own among them. */
 export function withPicked(p: Project): Project {
   const q = withSound(p);
@@ -273,6 +285,10 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['no songs, said with an empty list', (p) => setSongs(p, [])],
   ['a loudness no sound has', (p) => setAsset(p, { loud: { lufs: 90 } })],
   ['a pause before the beginning', (p) => setAsset(p, { loud: { pauses: [-1] } })],
+  [
+    'a voice over the show that is a photo',
+    (p) => ({ ...p, voiceOvers: [{ id: 'o1', voiceAssetId: 'a1', afterSec: 0 }] }),
+  ],
   ['a key we do not know in a print', (p) => setNode(p, { sparkle: true })],
 ];
 
@@ -293,6 +309,7 @@ export function samples() {
       { what: 'a message, songs and a movie with its sound off', box: withSound(box()) },
       { what: 'songs somebody picked, ours and theirs', box: withPicked(box()) },
       { what: 'a photo somebody asked for', box: withAsked(box()) },
+      { what: 'a voice over the show', box: withVoiceOver(box()) },
     ],
     broken: broken.map(([what, breakIt]) => {
       const bad = JSON.parse(JSON.stringify(breakIt(withPrint(box()))));

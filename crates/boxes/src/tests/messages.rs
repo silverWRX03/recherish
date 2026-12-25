@@ -23,6 +23,7 @@ const PRINT: &str = "n1";
 fn note(node: &str) -> Note {
     Note {
         node_id: node.to_owned(),
+        after_ms: None,
         original_name: None,
     }
 }
@@ -272,6 +273,34 @@ fn on_a_full_disk_what_was_said_until_then_stays() {
             return;
         }
     }
+}
+
+#[test]
+fn a_voice_over_the_show_is_found_with_its_place() {
+    let room = a_room();
+    let (library, emma) = (&room.library, id(EMMA));
+    let bin = ABin(room.dir.path().join("bin"));
+    // The second began before the first photo came.
+    for (n, node, after_ms) in [(0, PRINT, 2500), (2, "", 400)] {
+        let place = Note {
+            after_ms: Some(after_ms),
+            ..note(node)
+        };
+        let mut voice = library.begin_message(emma, &place).unwrap();
+        voice.add(&piece(n)).unwrap();
+        // The power goes.
+        drop(voice);
+        let found = library.messages_found(emma).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].note, place);
+        // Laid over the show, and taken away again before the box was ever saved with it.
+        let name = found[0].original.file_name.clone();
+        assert_eq!(library.close(emma, &bin).unwrap(), [name]);
+        assert!(library.messages_found(emma).unwrap().is_empty());
+    }
+    // One on a back says nothing of a show, as before there were any.
+    let text = serde_json::to_string(&note(PRINT)).unwrap();
+    assert_eq!(text, r#"{"nodeId":"n1"}"#);
 }
 
 #[test]

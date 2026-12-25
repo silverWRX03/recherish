@@ -11,6 +11,7 @@ import type { Draft } from 'immer';
 import { fault } from './faults.ts';
 import { bringSound, keptOnPC, troubleOf } from './storage.ts';
 import { useApp } from './store.ts';
+import { isSaid } from './voices.ts';
 
 declare global {
   interface Window {
@@ -110,14 +111,13 @@ export function laySong(draft: Draft<Project>, asset: Asset) {
   if (draft.theme.music === NO_MUSIC) delete draft.theme.music;
 }
 
-/** Takes one out again, and its file with it unless it is also a message on a photo. */
+/** Takes one out again, and its file with it unless somebody also talks in it. */
 export function takeOutSong(draft: Draft<Project>, id: string) {
   put(
     draft,
     (draft.theme.songs ?? []).filter((s) => s !== id),
   );
-  const said = draft.nodes.some((n) => n.back?.voiceAssetId === id);
-  if (!said) draft.assets = draft.assets.filter((a) => a.id !== id);
+  if (!isSaid(draft as Project, id)) draft.assets = draft.assets.filter((a) => a.id !== id);
 }
 
 // ---- Picking them ------------------------------------------------------------------------------------
@@ -180,9 +180,8 @@ const nameOf = (asset: Asset) => asset.originalName?.replace(/\.[^.]*$/, '').tri
 export function songRows(project: Project): SongRow[] {
   const chosen = chosenSongs(project);
   const numberOf = (id: string) => chosen.indexOf(id) + 1 || undefined;
-  const said = new Set(project.nodes.map((n) => n.back?.voiceAssetId));
   const own = project.assets.filter(
-    (a) => a.type === 'audio' && (project.theme.songs?.includes(a.id) || !said.has(a.id)),
+    (a) => a.type === 'audio' && (project.theme.songs?.includes(a.id) || !isSaid(project, a.id)),
   );
   return [
     ...ourMusic().songs.map(

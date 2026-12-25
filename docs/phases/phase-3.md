@@ -148,6 +148,29 @@ write an age under a photo, the ages count up. Eighteen birthdays take 26 second
 - The kick, the strum and the net can be heard, softly: at the start, as a part begins, and at the finish.
 - **Only after you have heard 3d with real songs.** If it feels like a trick, it is left out, and nothing is missing.
 
+### 3g Talk over the show
+
+*Asked for by the owner on 2026-12-25: "you should be able to add a voice over at any part of the show. It should lower
+the music volume and feature your voice."*
+
+*You'd see:* in Watch, stop anywhere and press "Add voice", then "Start". The show goes on while you talk. When you press
+"Done", it plays from just before your first word, and the music is down under your voice.
+
+- **A message belongs to a photo, and the show waits for it. A voice over the show doesn't stop it:** it goes on under
+  the voice, over as many photos as they like. Two voices never talk at once, and a message on a photo waits until the
+  voice before it is done. After the last picture they can talk on, and the show then lasts until their last word.
+- **While they talk the show has no sound**, or the microphone would hear the music from the speakers too.
+- **The music goes down to a fifth, as under a message, and a home movie's own sound with it.** Both come back after the
+  last word.
+- **It goes with its photo.** It is kept as "so many seconds after this photo came", so it stays with what they were
+  talking about when photos are added or a look is changed. Its photo always has its moment in the show. If that photo is
+  put away or thrown away, the voice stays, with the photo told before it.
+- **Within a voice the button says "Change voice":** "Listen", "Again" and "Remove", as on a back. Undo brings it back.
+- **It is as safe as a message:** every second goes into the box at once, with its place in the show. After a power cut
+  it lies over the show again.
+- **The folder and the video have it too.** The folder's own page has no such button: it has no microphone.
+- No line of voices along the show, and nothing to drag: that would be the editor this isn't.
+
 ## What keeps this from becoming a video editor
 
 - The top bar stays as it is. The gear menu gets four words; a movie in the hand gets two, a photo none.
@@ -226,7 +249,7 @@ light stretch, 55% in the quiet one and 70% at the end.
 ## The box's file
 
 A message, a scene, a back on a movie, the birthdays (`seriesId`) and then and now (`pairId`) already have their place.
-New, all optional, all added in 3a:
+New, all optional, all added in 3a but the last:
 
 | Field | For |
 |---|---|
@@ -234,6 +257,7 @@ New, all optional, all added in 3a:
 | `nodes[].silent` | "Sound off" |
 | `theme.music` | the set chosen by hand, or none; empty means the look's own |
 | `theme.songs` | songs of their own (only if you say yes to question 2) |
+| `voiceOvers` | voices over the show: which recording, after which photo came, and how many seconds after (3g) |
 
 Boxes made before open unchanged. The other way round, today's app says that a box with these fields is from a newer
 Recherish and leaves it as it is (built in 2.5a). Nothing is published, so that hurts nobody. A song we have shipped is

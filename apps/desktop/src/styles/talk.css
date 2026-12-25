@@ -1,0 +1,33 @@
+/* A slip of paper over the show, while somebody talks over it (screens/useVoiceOver.tsx). What is on it is the same
+   as on the back of a photo (packages/table). */
+.talk-slip {
+  --px: 1px;
+  --u: 1px;
+  --least: 15px;
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 32px));
+  padding: 16px 20px 14px;
+  translate: -50% 0;
+  background: #f6efe2;
+  border-radius: 3px;
+  box-shadow:
+    0 1px 2px rgba(20, 12, 6, 0.3),
+    0 14px 34px rgba(20, 12, 6, 0.42);
+  color: #2b241d;
+  font-family: "Newsreader Variable", Georgia, serif;
+  font-size: 18px;
+  font-style: italic;
+}
+/* While they talk there is nothing under it, and the show has the room. */
+.talk-slip:has([data-now="talking"]) {
+  bottom: 28px;
+}
+.talk-slip .message-presses {
+  justify-content: center;
+}
+.talk-slip .message-words {
+  text-align: center;
+}

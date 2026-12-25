@@ -11,4 +11,5 @@ export * from './songs.ts';
 export * from './sound.ts';
 export * from './spline.ts';
 export * from './timeline.ts';
+export * from './voices.ts';
 export * from './world.ts';

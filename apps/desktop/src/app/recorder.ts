@@ -44,8 +44,11 @@ export interface Recorder {
   level(): number;
   /** Switches the microphone on. Nothing is kept yet. */
   listen(): Promise<void>;
-  /** From now on it is kept, for this photo. Switches the microphone on if need be. */
-  start(nodeId: string): Promise<void>;
+  /**
+   * From now on it is kept, for this photo, or over the show from `afterSec` after this photo came. Switches the
+   * microphone on if need be.
+   */
+  start(nodeId: string, afterSec?: number): Promise<void>;
   /** They are done, and the microphone is off. Null when nothing was said, or it could not be kept. */
   done(): Promise<Asset | null>;
   /** They changed their mind: the microphone is off, and nothing of it is kept. */
@@ -422,12 +425,18 @@ async function listen(who: object): Promise<void> {
   }
 }
 
-async function start(boxId: string, nodeId: string, who: object): Promise<void> {
+async function start(boxId: string, nodeId: string, who: object, afterSec?: number): Promise<void> {
   await listen(who);
   if (now.state !== 'hearing') return;
   microphone?.begins();
   missed = 0;
-  message = { to: speak(boxId, nodeId), waiting: [], sending: null, over: false, broken: false };
+  message = {
+    to: speak(boxId, nodeId, afterSec),
+    waiting: [],
+    sending: null,
+    over: false,
+    broken: false,
+  };
   // Seen to when the first piece is sent.
   message.to.catch(() => undefined);
   say('recording');
@@ -523,7 +532,7 @@ export function useRecorder(boxId: string): Recorder {
     () => ({
       level,
       listen: () => listen(me),
-      start: (nodeId: string) => start(boxId, nodeId, me),
+      start: (nodeId: string, afterSec?: number) => start(boxId, nodeId, me, afterSec),
       done,
       stop,
       missing,

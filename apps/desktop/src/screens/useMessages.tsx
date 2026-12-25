@@ -12,10 +12,12 @@ import {
   messageFromFile,
   messagesFound,
   openMicrophoneSettings,
+  type RecorderState,
   useRecorder,
 } from '../app/recorder.ts';
 import { sound as soundOf } from '../app/storage.ts';
 import { saveNow, useApp, whileTalking } from '../app/store.ts';
+import { layVoice, type Place } from '../app/voices.ts';
 
 export interface Messages {
   /** For the back of this print. */
@@ -39,7 +41,7 @@ interface Heard {
 }
 
 /** Nobody hears that less than this is missing, in seconds. */
-const TOLD_FROM = 0.25;
+export const TOLD_FROM = 0.25;
 
 const nameOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
 
@@ -51,10 +53,13 @@ export function useMessages(
   const commit = useApp((s) => s.commit);
   const setProblem = useApp((s) => s.setProblem);
   const project = useApp((s) => s.project);
-  const { state, silent, level, listen, start, done, stop, missing } = useRecorder(boxId);
+  const recorder = useRecorder(boxId);
+  const { silent, level, listen, start, done, stop, missing } = recorder;
 
   /** The back the microphone was asked for. */
   const [onto, setOnto] = useState<string | null>(null);
+  // Somebody may be talking over the show meanwhile, and that is none of this.
+  const state = onto === null ? 'off' : recorder.state;
   /** What was said is on its way into the box. */
   const [keeping, setKeeping] = useState(false);
   /** Whether anything came of the last one. */
@@ -123,6 +128,17 @@ export function useMessages(
     [boxId, commit],
   );
 
+  /** Said over the show. */
+  const putOver = useCallback(
+    (place: Place, asset: Asset) => {
+      const p = useApp.getState().project;
+      if (p?.projectId !== boxId) return;
+      commit('Add a voice', () => layVoice(p, place, asset));
+      saveNow();
+    },
+    [boxId, commit],
+  );
+
   const going = useRef<Promise<void> | null>(null);
   const finish = useCallback((): Promise<void> => {
     const nodeId = now.current.onto;
@@ -179,33 +195,25 @@ export function useMessages(
     return () => whileTalking(null);
   }, [talking, keeping, finish]);
 
-  // Back from Windows' settings, or with a microphone plugged in: it is tried again by itself.
-  useEffect(() => {
-    if (state === 'not-allowed') {
-      const back = () => void listen();
-      window.addEventListener('focus', back);
-      return () => window.removeEventListener('focus', back);
-    }
-    if (state === 'none') {
-      const plugged = () => void listen();
-      navigator.mediaDevices.addEventListener('devicechange', plugged);
-      return () => navigator.mediaDevices.removeEventListener('devicechange', plugged);
-    }
-  }, [state, listen]);
+  useTriesAgain(state, listen);
 
-  // What was said just before the power went lies on its photo again.
+  // What was said just before the power went lies on its photo again, or over the show.
   useEffect(() => {
     let here = true;
     messagesFound(boxId).then(
       (found) => {
-        if (here) for (const { nodeId, asset } of found) putOn(nodeId, asset);
+        if (!here) return;
+        for (const { nodeId, asset, afterSec } of found) {
+          if (afterSec === undefined) putOn(nodeId, asset);
+          else putOver({ nodeId, afterSec }, asset);
+        }
       },
       (err) => fault('messagesFound', err),
     );
     return () => {
       here = false;
     };
-  }, [boxId, putOn]);
+  }, [boxId, putOn, putOver]);
 
   const key = useCallback(
     (e: KeyboardEvent): boolean => {
@@ -305,14 +313,30 @@ export function useMessages(
   return { on, talking, key, end, lay };
 }
 
-const LIVE: Partial<Record<string, 'asking' | 'ready' | 'talking'>> = {
+/** Back from Windows' settings, or with a microphone plugged in: it is tried again by itself. */
+export function useTriesAgain(state: RecorderState, listen: () => Promise<void>) {
+  useEffect(() => {
+    if (state === 'not-allowed') {
+      const back = () => void listen();
+      window.addEventListener('focus', back);
+      return () => window.removeEventListener('focus', back);
+    }
+    if (state === 'none') {
+      const plugged = () => void listen();
+      navigator.mediaDevices.addEventListener('devicechange', plugged);
+      return () => navigator.mediaDevices.removeEventListener('devicechange', plugged);
+    }
+  }, [state, listen]);
+}
+
+export const LIVE: Partial<Record<string, 'asking' | 'ready' | 'talking'>> = {
   asking: 'asking',
   hearing: 'ready',
   recording: 'talking',
 };
 
-function troubleOf(
-  state: ReturnType<typeof useRecorder>['state'],
+export function troubleOf(
+  state: RecorderState,
   came: 'kept' | 'nothing' | null,
 ): MessageTrouble | undefined {
   if (state === 'none') return 'no microphone';

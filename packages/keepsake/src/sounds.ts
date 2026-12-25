@@ -121,7 +121,7 @@ interface Speaker {
   broken: boolean;
 }
 
-const isVoice = (h: Heard) => h.kind === 'message';
+const isVoice = (h: Heard) => h.kind === 'message' || h.kind === 'voice';
 /** A message that was begun and hasn't come to its end, nor been stopped by anything but the story. */
 const unfinished = (s: Speaker) =>
   isVoice(s.heard) && s.begun && !s.done && !s.refused && !s.broken;

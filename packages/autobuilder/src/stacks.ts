@@ -6,6 +6,7 @@
 import { rng } from '@recherish/engine';
 import { type Asset, type Node, type Project, type Transform, takenAt } from '@recherish/schema';
 import { byName, isLeftOut, nodeId } from './piles.ts';
+import { talkedAt } from './voices.ts';
 
 type Print = Exclude<Node, { kind: 'note' }>;
 
@@ -45,6 +46,7 @@ interface Photo {
 export function newStacks(project: Project, assets: readonly Asset[]): Map<string, string> {
   const nodes = new Map(project.nodes.map((n) => [n.id, n]));
   const onOthers = new Set(project.nodes.map(under));
+  const over = talkedAt(project);
   const photos = assets.flatMap((asset): Photo[] => {
     const id = nodeId(asset);
     const node = nodes.get(id);
@@ -93,7 +95,7 @@ export function newStacks(project: Project, assets: readonly Asset[]): Map<strin
     const loose = all.filter((p) => under(p.node) === undefined);
     if (!loose.some((p) => !p.node) || loose.length < 2) continue;
     const taken = new Set(all.flatMap((p) => under(p.node) ?? []));
-    const stay = loose.filter((p) => taken.has(p.id) || touched(p.node));
+    const stay = loose.filter((p) => taken.has(p.id) || over.has(p.id) || touched(p.node));
     const tops = stay.length ? stay : [best(loose, copies)];
     for (const p of loose) {
       if (tops.includes(p)) continue;

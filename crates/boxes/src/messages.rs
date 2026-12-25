@@ -109,11 +109,14 @@ impl Drop for Leaving<'_> {
     }
 }
 
-/// On which photo a message lies.
+/// Where a message belongs: on which photo, or over the show from there on.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     pub node_id: String,
+    /// Over the show, from so many thousandths of a second after the photo came. Without a photo: after its beginning.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_ms: Option<u32>,
     /// What the file was called, for one that somebody had already.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original_name: Option<String>,
@@ -438,7 +441,8 @@ pub(crate) fn unused(
             if file_name(of).is_err() || text.contains(of) {
                 continue;
             }
-            let on_a_print = read_note(&path).is_ok_and(|n| there.contains(n.node_id.as_str()));
+            let on_a_print = read_note(&path)
+                .is_ok_and(|n| n.after_ms.is_some() || there.contains(n.node_id.as_str()));
             if on_a_print && told.contains(of) {
                 // They took it away again before the box was ever saved with it.
                 let _ = fs::remove_file(&path);

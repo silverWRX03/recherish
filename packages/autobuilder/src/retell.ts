@@ -9,6 +9,7 @@ import { asked, choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
 import { under } from './stacks.ts';
+import { goneAlong, talkedAt } from './voices.ts';
 import { saysHowOld, writtenAgain } from './words.ts';
 
 const PACE: Record<Mood, { hold: number; transition: number; rate: number }> = {
@@ -63,13 +64,16 @@ export function retell(project: Project, { afresh = false } = {}): Project {
     prints: piles.get(c.groupId) ?? [],
     rate: PACE[moods[i] as Mood].rate,
   }));
-  const how = { seed: project.seed, birthday: project.meta.birthday, assets };
+  const plainly = { seed: project.seed, birthday: project.meta.birthday, assets };
+  const over = talkedAt(project);
+  const how = { ...plainly, talkedAt: over };
+  const wanted = (n: Node) => asked(n) || over.has(n.id);
   // The stops there would be if nobody had asked for anything. One that was only asked for goes with the asking.
   const had = new Set<string>();
   if (afresh) {
-    if (stories.some((s) => s.prints.some(asked))) {
+    if (stories.some((s) => s.prints.some(wanted))) {
       const plain = stories.map((s) => ({ ...s, prints: s.prints.map(unasked) }));
-      for (const prints of choose(plain, how).values()) for (const n of prints) had.add(n.id);
+      for (const prints of choose(plain, plainly).values()) for (const n of prints) had.add(n.id);
     }
   } else {
     for (const s of project.camera.stops)
@@ -97,7 +101,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
           (n.kind !== 'note' && n.picked ? PICKED_EXTRA_HOLD : 0),
         transitionSec: pace.transition,
         easing: mood === 'quiet' ? 'drift' : 'gentle',
-        ...(asked(n) && !had.has(n.id) ? { asked: true } : {}),
+        ...(wanted(n) && !had.has(n.id) ? { asked: true } : {}),
       });
     }
   });
@@ -111,6 +115,9 @@ export function retell(project: Project, { afresh = false } = {}): Project {
       ending: project.meta.occasion === 'memorial' ? 'gentle_settle' : 'open_horizon',
       endingSec: project.camera.endingSec || 12,
     },
+    ...(project.voiceOvers
+      ? { voiceOvers: goneAlong(project.voiceOvers, project.camera.stops, stops) }
+      : {}),
   };
 }
 

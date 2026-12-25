@@ -15,8 +15,9 @@ export type LoudPoint = readonly [at: number, loud: number];
 export interface Heard {
   /** Tells it from the others, and stays the same for the same story. */
   id: string;
-  kind: 'movie' | 'message' | 'song';
-  /** Whose file: the asset of a movie, a message or a song of their own, or the id of one of our songs. */
+  /** A `message` is on the back of a photo, a `voice` over the show. */
+  kind: 'movie' | 'message' | 'voice' | 'song';
+  /** Whose file: the asset of a movie, a voice or a song of their own, or the id of one of our songs. */
   source: string;
   /** The print it belongs to, for a movie or a message. */
   nodeId?: string;
@@ -121,11 +122,14 @@ export interface MessageWindow {
   end: number;
 }
 
+/** How loud the page plays a recording of somebody's voice, 0..1. */
+export const voiceLevel = (assetId: string, assets: Project['assets']): number =>
+  gainOf(assets.find((a) => a.id === assetId)?.loud).page;
+
 export function messageSounds(
   messages: readonly MessageWindow[],
   { assets }: Pick<Project, 'assets'>,
 ): Heard[] {
-  const loud = new Map(assets.map((a) => [a.id, a.loud]));
   return messages.map(({ nodeId, assetId, start, end }, n) => ({
     id: `message-${n}`,
     kind: 'message',
@@ -134,7 +138,7 @@ export function messageSounds(
     start,
     end,
     from: 0,
-    loud: [[start, gainOf(loud.get(assetId)).page]],
+    loud: [[start, voiceLevel(assetId, assets)]],
   }));
 }
 
@@ -148,14 +152,14 @@ export const ROOM = {
   up: 2,
   /** It stays down when the next voice begins sooner than this. */
   apart: 5,
-  /** What is left of it under a message. */
+  /** What is left of it under a message or a voice over the show. */
   message: 0.2,
   /** And under a home movie, which often has other music in it. */
   movie: 0.04,
 } as const;
 
 /** The music at `level` from `from` to `to`, going down before and coming back after. */
-type Dip = { from: number; to: number; level: number };
+export type Dip = { from: number; to: number; level: number };
 
 const dipAt = ({ from, to, level }: Dip, at: number): number =>
   at < from
@@ -205,12 +209,17 @@ export function withRoom(songs: readonly PlacedSong[], voices: readonly Heard[])
       from: song.from,
       loud: song.loud,
     };
-    const near = dips.filter((d) => d.to + ROOM.up > song.start && d.from - ROOM.down < song.end);
-    return near.length ? { ...own, loud: dipped(own, near) } : own;
+    return dipped(own, dips);
   });
 }
 
-function dipped(song: Heard, dips: readonly Dip[]): LoudPoint[] {
+/** A sound with room made in it. */
+export function dipped(song: Heard, all: readonly Dip[]): Heard {
+  const dips = all.filter((d) => d.to + ROOM.up > song.start && d.from - ROOM.down < song.end);
+  return dips.length ? { ...song, loud: hushed(song, dips) } : song;
+}
+
+function hushed(song: Heard, dips: readonly Dip[]): LoudPoint[] {
   const room = (at: number) => Math.min(1, ...dips.map((d) => dipAt(d, at)));
   const alone = (at: number) => levelAt(song.loud, at);
   const corners = [

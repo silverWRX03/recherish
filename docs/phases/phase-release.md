@@ -1,7 +1,7 @@
 # The first release — getting it onto a family's PC
 
-**Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 2, 3 and
-4 are built first, then step 1. The owner opens the account themselves, after step 1 has worked. If anything turns out to
+**Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 1 to
+4 are merged since 2026-12-25 (PR #71 to #73). The owner opens the account themselves, now that step 1 has worked. If anything turns out to
 cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 2 to 4 at the end.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.

@@ -9,6 +9,7 @@ import { stayAwakeOnPC } from '../app/onPC.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { storyOf } from '../app/story.ts';
 import { fillScreen } from '../app/wholeScreen.ts';
+import { useVoiceOver } from './useVoiceOver.tsx';
 
 declare global {
   interface Window {
@@ -59,7 +60,7 @@ export function Watch({
   media,
   light,
   keep,
-  onClose,
+  onClose: closed,
 }: {
   project: Project;
   media: MediaCache;
@@ -72,6 +73,9 @@ export function Watch({
   const played = useMemo(() => storyOf(project), [project]);
   const { timeline } = played;
   const [mediaVersion, setMediaVersion] = useState(media.version);
+  const { talk, onPlayback: tellVoices, end } = useVoiceOver(project.projectId, timeline);
+  // What is being said goes into the box first.
+  const onClose = useCallback(() => void end().then(closed), [end, closed]);
   const seek = useRef<(t: number) => void>(() => undefined);
   const playOn = useRef<() => void>(() => undefined);
   const hurry = useRef<(times: number) => void>(() => undefined);
@@ -104,13 +108,17 @@ export function Watch({
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, [onClose]);
 
-  const onPlayback = useCallback((p: Playback) => {
-    seek.current = p.seek;
-    playOn.current = p.play;
-    hurry.current = p.hurry;
-    const goes = p.playing && !p.waiting;
-    now.current = () => p.t + (goes ? (performance.now() - p.asOf) / 1000 : 0);
-  }, []);
+  const onPlayback = useCallback(
+    (p: Playback) => {
+      tellVoices(p);
+      seek.current = p.seek;
+      playOn.current = p.play;
+      hurry.current = p.hurry;
+      const goes = p.playing && !p.waiting;
+      now.current = () => p.t + (goes ? (performance.now() - p.asOf) / 1000 : 0);
+    },
+    [tellVoices],
+  );
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -160,6 +168,7 @@ export function Watch({
       close={{ label: 'Back to the table', onClose }}
       keepPlaying={keepPlaying}
       stayAwake={stayAwake}
+      talk={talk}
       onPlayback={onPlayback}
     />
   );

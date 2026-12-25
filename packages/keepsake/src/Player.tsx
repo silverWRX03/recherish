@@ -1,6 +1,6 @@
 import { REST, roundAt, roundLength } from '@recherish/engine';
 import type { Light, MovieFile } from '@recherish/table';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
 import type { SoundFor } from './sounds.ts';
@@ -10,6 +10,17 @@ import type { FetchFor, SrcFor } from './useLastView.ts';
 import { useLoudness, useMovies } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
 import { useSoundClock, useSounds } from './useSounds.ts';
+
+/** Talking over the show. Only the app has it: a keepsake folder has no microphone. */
+export interface Talk {
+  /** What its button says at this moment of the show. */
+  label: string;
+  onPress: () => void;
+  /** What lies over the show while somebody gets ready, or talks. The button is away as long. */
+  slip: ReactNode;
+  /** Somebody gets ready or talks: nothing of the show is heard, and no key or click stops it. */
+  hushed: boolean;
+}
 
 export interface PlayerProps {
   played: Played;
@@ -39,6 +50,7 @@ export interface PlayerProps {
   keepPlaying?: KeepPlaying;
   /** The app's own way to keep the PC awake. Without it the browser is asked. */
   stayAwake?: StayAwake;
+  talk?: Talk;
   /** Extra class names for the player's root. */
   className?: string;
   /** Hands the clock out, for the app's own browser tests. */
@@ -68,19 +80,23 @@ export function Player({
   close,
   keepPlaying,
   stayAwake,
+  talk,
   className,
   onPlayback,
 }: PlayerProps) {
   const { timeline } = played;
+  const hushed = talk?.hushed ?? false;
+  const asked = Boolean(talk?.slip);
   const [keeping, setKeeping] = useState(keepPlaying?.fromStart ?? false);
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
   const holdAt = useCallback(
     (from: number, to: number, waited: number) => {
-      const [a, b] = [movies.holdAt(from, to, waited), sounds.holdAt(from, to, waited)];
+      const a = movies.holdAt(from, to, waited);
+      const b = hushed ? null : sounds.holdAt(from, to, waited);
       return a === null || b === null ? (a ?? b) : Math.min(a, b);
     },
-    [movies.holdAt, sounds.holdAt],
+    [movies.holdAt, sounds.holdAt, hushed],
   );
   const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
   const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } =
@@ -95,16 +111,20 @@ export function Player({
   const hidden = useHidden();
   const running = playing && !hidden;
 
-  useLoudness(movies.shown, timeline, at);
+  useLoudness(movies.shown, timeline, at, hushed);
   const over = ended && !keeping;
   useSoundClock(sounds, soundFor, onSoundFail, {
     round,
     // Told once, or from one opening to the next: the last note rings on after the last picture.
     at: keeping ? t - round * roundLength(timeline.duration) : at,
-    clock: hidden ? 'stands' : waiting ? 'waits' : playing || over ? 'goes' : 'stands',
+    clock: hidden || hushed ? 'stands' : waiting ? 'waits' : playing || over ? 'goes' : 'stands',
     over,
     asOf,
   });
+  // Nothing of it is heard while somebody talks, and what is heard may be another show afterwards.
+  const { leave: silence } = sounds;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these two are what it is for.
+  useLayoutEffect(silence, [timeline, hushed]);
   useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
@@ -116,7 +136,7 @@ export function Player({
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
   useEffect(() => {
-    if (keeping) return;
+    if (keeping || asked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose?.();
       if (e.key === ' ') {
@@ -128,7 +148,7 @@ export function Player({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [keeping, onClose, showChrome, toggle, restart, ended]);
+  }, [keeping, asked, onClose, showChrome, toggle, restart, ended]);
 
   const keepOn = () => {
     keepPlaying?.takeScreen();
@@ -151,7 +171,7 @@ export function Player({
     stop,
   });
 
-  const chromeOn = keeping ? !playing && !holding : chromeVisible || ended || !playing;
+  const chromeOn = keeping ? !playing && !holding : !hushed && (chromeVisible || ended || !playing);
   const root = [
     'player',
     className,
@@ -194,7 +214,10 @@ export function Player({
           <HoldToStop holding={holding} lingers={playing} />
         </>
       ) : (
-        <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>
+        <div
+          className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}
+          inert={hushed}
+        >
           {close ? (
             <button type="button" className="player-button" onClick={close.onClose}>
               {close.label}
@@ -215,8 +238,14 @@ export function Player({
               Keep playing
             </button>
           ) : null}
+          {talk && !talk.slip ? (
+            <button type="button" className="player-button" onClick={talk.onPress}>
+              {talk.label}
+            </button>
+          ) : null}
         </div>
       )}
+      {keeping ? null : talk?.slip}
     </div>
   );
 }

@@ -26,6 +26,10 @@ export interface MessageProps {
   now: 'still' | 'asking' | 'ready' | 'talking' | 'keeping';
   /** A message lies on this back. It stays until another one is done. */
   has: boolean;
+  /** What the button says that begins it. */
+  asks?: string;
+  /** What it says before they begin, once they can be heard. */
+  before?: string;
   trouble?: MessageTrouble | undefined;
   /** Nothing has been heard for a while. */
   silent: boolean;
@@ -36,7 +40,7 @@ export interface MessageProps {
   /** "Leave a message", "Again" and "Try again": the microphone is asked for, and nothing is kept. */
   onReady: () => void;
   /** A recording they have already, from a file. */
-  onAdd: () => void;
+  onAdd?: () => void;
   onStart: () => void;
   onDone: () => void;
   onNotNow: () => void;
@@ -68,13 +72,14 @@ const WORDS: Record<MessageTrouble, string> = {
   'a moment missing': 'A moment is missing. Listen to it once.',
 };
 
-function wordsFor({ now, has, trouble, silent }: MessageProps, spoke: boolean): string {
+function wordsFor({ now, has, trouble, silent, before }: MessageProps, spoke: boolean): string {
   if (trouble) return WORDS[trouble];
   if (now !== 'ready' && now !== 'talking') return '';
   if (silent && !spoke) return 'We can’t hear anything yet.';
   // They may be swallowing hard. Or the microphone was switched off by hand, and they should know.
   if (now === 'talking' && silent) return 'It’s quiet just now. Take your time.';
   if (now === 'talking') return 'We’re listening. Take your time.';
+  if (before) return before;
   return has ? 'The old one stays until you’re done.' : 'Say something. Nothing is kept yet.';
 }
 
@@ -97,8 +102,10 @@ export function Message(props: MessageProps) {
       ];
     if (!has && now !== 'keeping')
       return [
-        { label: 'Leave a message', onPress: props.onReady, look: 'plain' },
-        { label: 'Add recording', onPress: props.onAdd, look: 'quiet' },
+        { label: props.asks ?? 'Leave a message', onPress: props.onReady, look: 'plain' },
+        ...(props.onAdd
+          ? [{ label: 'Add recording', onPress: props.onAdd, look: 'quiet' } as const]
+          : []),
       ];
     return [
       { label: played ? 'Stop' : 'Listen', onPress: props.onListen, look: 'plain' },

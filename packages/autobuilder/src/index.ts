@@ -38,3 +38,4 @@ export {
   soundOff,
 } from './scenes.ts';
 export { othersOf, under } from './stacks.ts';
+export { talkedAt } from './voices.ts';

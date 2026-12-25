@@ -1,6 +1,6 @@
 # Where Recherish stands
 
-Checked against the repo, GitHub and test runs on **2026-12-24**. This page goes stale: before relying on
+Checked against the repo, GitHub and test runs on **2026-12-25**. This page goes stale: before relying on
 any line, check it again with the commands at the end. If this page and the repo disagree, the repo wins;
 fix this page.
 
@@ -31,7 +31,7 @@ photos still make a story of 5 to 8 minutes (PR #32); and 2.5d, photos that are 
 (Decided #32, `docs/phases/phase-4.md`): the keepsake folder and the TV video are merged (PR #35 to #38, and #40 for the
 whole evening); only 4d, onto a stick, is left, and waits for the TV test. In the night to 2026-12-23 all finished code was
 gone through for weak spots, and what was found is mended (PR #41 to #50). **On 2026-12-23 Phase 3, music and voices, and
-the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57), but for the songs, which nobody has chosen yet. **On 2026-12-24 what the plans promise was measured** and mended where it fell short (PR #58 to #66); what isn't met or not proven stands under "Done when" in `phase-3.md` and `phase-4.md`. The owner's feel check with real photos and home movies is
+the three missing looks were approved** (Decided #33 and #34). The looks are merged, all six of them (PR #53 to #55, #56 and #58), and so are music and voices (PR #51, #52 and #57). **On 2026-12-24 what the plans promise was measured** and mended where it fell short (PR #58 to #66); what isn't met or not proven stands under "Done when" in `phase-3.md` and `phase-4.md`. **The first release was approved the same day** (Decided #39 and #40, `docs/phases/phase-release.md`): steps 1 to 4 are built (PR #71 to #73). On 2026-12-25 came the songs (PR #74), a button for everything that was hard to find (PR #75) and a voice over any part of the show (PR #76). The owner's feel check with real photos and home movies is
 still to come, and can happen in the app.
 
 ## Done
@@ -74,12 +74,17 @@ still to come, and can happen in the app.
 | The TV video is surer of its faster way, and made three times as fast with a full box: 300 photos in Postcards in 10 min 19 s, twice as long as it plays | `main`, PR #65 and #66 | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
 | Chalk is painted whole on a PC without a graphics card: a thin strip was missing in some drawings and in a pencil's line | `main`, PR #68 (merge `1a58d4d`) | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
 | A box whose stick was given away can be removed from the boxes, and Save & Share says how many photos of a very full box are in its keepsake (Decided #38) | `main`, PR #69 | Merged 2026-12-24; CI passed. Locally: the real program too, with a drive that does not exist |
+| The first release, steps 1 to 4: the Store's kind of package, tried on GitHub's machine from putting it on to taking it off; "About" with the licenses of everything inside; "Getting your photos"; a diary that can't name anybody, and "Save report" | `main`, PR #71, #72 and #73 (merge `257df1c`) | Merged 2026-12-25; CI passed |
+| Songs: 14 come with the app, any of them for any keepsake, and "Add song" for their own (Decided #41) | `main`, PR #74 | CI, and the real program locally. Nobody has listened to them yet |
+| Easy to find: "Look & songs", "Keep playing" beside Watch, "Move", "Change", "Add recording", "Rename", "Open folder", "Bring box", and a line on where songs go in | `main`, PR #75 | CI, and the real program locally |
+| Talk over any part of the show: "Add voice" in Watch (3g, Decided #42) | `main`, PR #76 | CI, and the real program locally: ended by force in the middle of a word, saved as a folder, and measured in a TV video. Tried with made-up voices only |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- Phase 3 (`docs/phases/phase-3.md`): the songs, which the owner chooses (below), and 3f, cuts on the beat, once 3d has
-  been heard with real songs. Until there are songs, the menu has no "Music".
+- Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
+- The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; step 6, strange PCs; step 7, a few
+  families; step 8, the Store's page and the word "go".
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
   merged. Still to come: 4d, onto a stick, and a lighter video for older TVs if they need one. Both wait for the TV test.
 - Phase 2 (`docs/phases/phase-2.md`): only 2.4, which waits for the owner's iPhone photos (below).
@@ -107,13 +112,13 @@ still to come, and can happen in the app.
    each did. About six minutes a TV (`docs/phases/phase-0.md`). Milestone 4d waits for the answers. Try "About an hour" on one
    of them too, for as long as you like.
 
-4. **Ten songs to listen to**, in [`docs/music.md`](music.md): which may stay? Three are enough to begin with: a light one, a
-   full one and a quiet one. Until then the menu has no "Music".
-5. **A real message**: record one on the back of a photo and listen to it in Watch and in a video. Only made-up voices
-   were ever tried.
+4. **The 14 songs to listen to**, about 50 minutes ([`docs/music.md`](music.md)): which may stay? No release goes out before
+   somebody has heard each of them (`scripts/songs/all-heard.ts`).
+5. **A real message, and a real voice over the show**: record both, and listen to them in Watch and in a video. Only made-up
+   voices were ever tried.
 6. **The first release** ([`phase-release.md`](phases/phase-release.md), approved 2026-12-24 with the Microsoft Store, Decided #40).
-   Not yet: the account at Microsoft, which only the owner can open, once the Store's kind of package has been shown to work.
-   Three questions at the end of the plan are still open: music, iPhone photos, and where people may write to.
+   The Store's kind of package works, so the account at Microsoft can be opened, which only the owner can. Two questions at
+   the end of the plan are still open: whether to wait for iPhone photos, and where people may write to.
 7. **The letter in "About"**: why you made this, in your own words (`apps/desktop/src/ui/letter.ts`). Until then there is none.
 8. **"Getting your photos", tried for real.** Its steps come from Google's and Apple's help pages; nobody has gone through
    them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
@@ -123,15 +128,14 @@ still to come, and can happen in the app.
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
    ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are merged. 4d, onto a stick, waits for the TV test.
-   Phase 3 and the three looks are built; what is left of them is choosing songs, and then 3f.
+   Phase 3 and the three looks are built; what is left of them is listening to the songs, and then 3f.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.
 4. The TV test (`docs/phases/phase-0.md`): the videos are made; the owner tries them on real TVs and the answers go in
    `docs/tv-compatibility.md`. It settles T1 and T2 (which video files play on real TVs from a USB stick) before
    milestone 4d.
-5. CC0 songs (TH5): the first candidates are listed in [`docs/music.md`](music.md); nobody has listened to them yet.
-   Music arrives in Phase 3, and choosing it takes the longest.
+5. Songs (TH5): 14 are in the app since 2026-12-25; nobody has listened to them yet.
 
 ## Rough edges we know about
 

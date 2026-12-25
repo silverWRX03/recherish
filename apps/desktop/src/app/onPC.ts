@@ -124,8 +124,9 @@ export const onPC: Keeper = {
   },
   smallCopy: async (id, name) =>
     (await ask<boolean>('has_small_copy', { id, name })) ? address(id, 'small', name) : null,
-  async speak(id, nodeId) {
-    const message = await ask<number>('message_begin', { id, nodeId });
+  async speak(id, nodeId, afterSec) {
+    const afterMs = afterSec === undefined ? null : Math.round(afterSec * 1000);
+    const message = await ask<number>('message_begin', { id, nodeId, afterMs });
     return {
       more: (samples) =>
         ask('message_more', samples.buffer, { headers: { message: String(message) } }),
@@ -133,7 +134,15 @@ export const onPC: Keeper = {
       leftOff: () => ask('message_left_off', { message }),
     };
   },
-  messagesFound: async (id) => (await ask<FoundMessage[] | null>('messages_found', { id })) ?? [],
+  messagesFound: async (id) => {
+    type Found = FoundMessage & { afterMs: number | null };
+    const found = (await ask<Found[] | null>('messages_found', { id })) ?? [];
+    return found.map(({ nodeId, asset, afterMs }) => ({
+      nodeId,
+      asset,
+      ...(typeof afterMs === 'number' ? { afterSec: afterMs / 1000 } : {}),
+    }));
+  },
   bringSound: (id, held, nodeId) =>
     ask<Asset>('sound_from_file', { id, held, nodeId: nodeId ?? null }),
   closed: (id) => ask('box_closed', { id }),

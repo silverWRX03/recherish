@@ -43,7 +43,10 @@ export interface Speaking {
 
 /** A message that no save of the box holds yet, and the photo it was left on. */
 export interface FoundMessage {
+  /** Empty for a voice over the show that began before its first photo. */
   nodeId: string;
+  /** It is no message on a back but over the show, from so many seconds after that photo came. */
+  afterSec?: number | undefined;
   asset: Asset;
 }
 
@@ -116,8 +119,8 @@ export interface Keeper {
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */
   smallCopy(id: string, name: string): Promise<string | null>;
-  /** Somebody begins to speak, about this photo. */
-  speak(id: string, nodeId: string): Promise<Speaking>;
+  /** Somebody begins to speak: about this photo, or over the show, `afterSec` after this photo came. */
+  speak(id: string, nodeId: string, afterSec?: number): Promise<Speaking>;
   /** What was said in this box and is on no photo, as the PC stopped before the box was saved with it. */
   messagesFound(id: string): Promise<FoundMessage[]>;
   /**
