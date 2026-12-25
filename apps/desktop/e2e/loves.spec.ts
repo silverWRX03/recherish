@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { FAVORITES } from '@recherish/themes';
 import {
   BANNED,
   chooseLove,
@@ -232,6 +233,31 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
   await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
     'Light brown',
   );
+});
+
+test('the goal stands there before anyone gets to it, and the puck is in it after', async ({
+  page,
+}) => {
+  const hockey = FAVORITES.find((f) => f.id === 'hockey');
+  const { picture = '', hit = '' } = hockey?.finish ?? {};
+  const [net, puck] = [picture, hit].map((name) => hockey?.pictures[name]?.shapes[1]?.d ?? '');
+  await openStandInBox(page, 24);
+  await chooseLove(page, 'Hockey');
+  const duration = await watch(page);
+  /** How much of it can be seen, with everything it lies in. */
+  const seen = (d: string | undefined) =>
+    page.locator(`.show path[d="${d}"]`).evaluate((e) => {
+      let all = 1;
+      for (let at: Element | null = e.parentElement; at; at = at.parentElement)
+        all *= Number(getComputedStyle(at).opacity);
+      return all;
+    });
+  await seek(page, duration - 16);
+  expect(await seen(net)).toBe(1);
+  expect(await seen(puck)).toBe(0);
+  await seek(page, duration - 1);
+  expect(await seen(net)).toBe(1);
+  expect(await seen(puck)).toBe(1);
 });
 
 test('a home movie plays in its place on the line, with its own sound', async ({ page }) => {

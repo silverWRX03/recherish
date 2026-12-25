@@ -152,12 +152,17 @@ const PASSING: RunnerState = {
  * How big it is close to, in the picture's own pixels, and its way across: low enough that whoever is
  * in the photos is hidden for as little as can be.
  */
-function going(
-  shape: Favorite['runner']['shape'],
-  size: number,
-): { wanted: number; low: number; rise: number } {
+function going({ runner: { shape, size }, pictures }: Favorite): {
+  wanted: number;
+  low: number;
+  rise: number;
+} {
   const { height } = STAGE;
   if (shape.kind !== 'thing') return { wanted: 400, low: height * 0.98, rise: 330 };
+  const [, top, wide, tall] = pictures[shape.picture]?.box ?? [0, 0, 1, 1];
+  // Nobody on foot, but something thrown, such as a flag: held at its middle, half of it would be below the edge.
+  if (shape.turns === 'faces' && top + tall - shape.tip[1] > Math.max(wide, tall) / 3)
+    return { wanted: 800, low: height * 0.86, rise: 150 };
   switch (shape.turns) {
     // On foot, straight by along the bottom edge.
     case 'faces':
@@ -180,7 +185,7 @@ function going(
 function passer(parent: HTMLElement, fav: Favorite, dir: number, id: string): Passer {
   const { shape, size } = fav.runner;
   const e = box('show-pass', parent);
-  const { wanted, low, rise } = going(shape, size);
+  const { wanted, low, rise } = going(fav);
   const k = wanted / size;
   const left = dir > 0 ? -OUT : STAGE.width + OUT;
   const right = dir > 0 ? STAGE.width + OUT : -OUT;

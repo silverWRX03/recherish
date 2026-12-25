@@ -22,6 +22,9 @@ turned away in plain words. The built-in ones get no special treatment.
 | `electric-guitar`, `bass-guitar` | `like` the guitar: six bright strings into an amplifier, and four heavy ones that a glowing sound runs along |
 | `drum-kit`, `marching-drums` | Two sticks that count in and then strike all along the line, which is the drum's own shell, unrolled |
 | `singing` | Five lines leave a singer's mouth and become the staff that writes the name; a gold note hops along it and leaves a melody behind |
+| `theatre` | A follow spot walks the boards and a marquee's bulbs go on behind it. The curtain opens as it begins and closes behind the name |
+| `marching-band` | Someone who marches in step across the field, with the whole band behind them, seen from above. They wear what the marching drums wear |
+| `color-guard` | A flag thrown from one pair of hands to the next, once round in the air; its silk is the line |
 | `pencil` | Just their name: for anyone, whatever they love |
 
 ## Format 0
