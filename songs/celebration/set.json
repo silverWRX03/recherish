@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "celebration",
+  "name": "Celebration",
+  "place": 4,
+  "looks": ["celebration"],
+  "songs": {
+    "light": "ours/ouverture",
+    "full": "ours/heres-to-you",
+    "quiet": "ours/tender-moment"
+  }
+}

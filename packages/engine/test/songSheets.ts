@@ -17,6 +17,7 @@ export interface Kind {
   open?: readonly number[];
   suits?: SongSheet['suits'];
   own?: boolean;
+  picked?: boolean;
 }
 
 export function madeUpSheet(seed: number, kind: Kind = {}): SongSheet {
@@ -41,6 +42,7 @@ export function madeUpSheet(seed: number, kind: Kind = {}): SongSheet {
     lufs: r.range(-24, -8),
     ...(kind.suits ? { suits: kind.suits } : {}),
     ...(kind.own ? { own: true } : {}),
+    ...(kind.picked ? { picked: true } : {}),
   };
 }
 
@@ -64,6 +66,11 @@ export function faultsInMusic(
   const out: string[] = [];
   if (!placed.length) return ['no music'];
   const own = sheets.filter((s) => s.own);
+  const picked = sheets.filter((s) => s.picked).map((s) => s.id);
+  const order = placed.map((p) => picked.indexOf(p.song));
+  if (picked.length && order.some((at, i) => at < (order[i - 1] ?? 0))) {
+    out.push('what was picked is out of order');
+  }
   placed.forEach((p, i) => {
     const s = sheets.find((x) => x.id === p.song) as SongSheet;
     const name = `${i + 1}. ${p.song}`;
@@ -78,7 +85,9 @@ export function faultsInMusic(
     if (last) {
       if (!near(note, ending)) out.push(`the last note falls at ${note}, not ${ending}`);
       if (!near(leaves, s.lastNote + rings)) out.push('the last note is cut off');
-      if (own.length && !s.own) out.push('the story ends without their own song');
+      if (picked.length ? p.song !== picked.at(-1) : own.length && !s.own) {
+        out.push('the story ends without their own song');
+      }
     } else if (![...s.doors, s.lastNote + rings].some((d) => near(d, leaves))) {
       out.push(`${name} stops within a tune, at ${leaves}`);
     }

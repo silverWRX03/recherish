@@ -122,7 +122,7 @@ export interface Keeper {
   messagesFound(id: string): Promise<FoundMessage[]>;
   /**
    * Copies a sound into the box as it is: a message for this photo, or without one a song of their own.
-   * `from`: the number of what was dropped (`Drag.held`) in the app, the file itself in a browser.
+   * `from`: the number of what was dropped (`Drag.held`) or chosen in the app, the file itself in a browser.
    */
   bringSound(id: string, from: number | File, nodeId?: string): Promise<Asset>;
   /** The box is closed and saved: sounds that were replaced or removed go into the Recycle Bin. */

@@ -1,10 +1,11 @@
 /**
- * Song format v0 (Phase 3, 3d): what is known about each song that comes with the app, and which songs belong
- * together. Data only, never code, so that a song goes in as a file and a sheet of facts:
+ * Song format v0 (Phase 3, 3d): what is known about each song that comes with the app, and which three a look
+ * suggests. People pick any of them for any look (Decided #41). Data only, never code, so that a song goes in as
+ * a file and a sheet of facts:
  *
- *   songs/<set>/set.json       a set: its name in the gear menu, the looks it goes with, a song for each stretch
- *   songs/<set>/<song>.json    a song's sheet: made by scripts/songs/new.ts, and checked by ear
- *   songs/<set>/<song>.m4a     the song itself
+ *   songs/ours/<song>.json     a song's sheet: made by scripts/songs/new.ts, and checked by ear
+ *   songs/ours/<song>.m4a      the song itself
+ *   songs/<set>/set.json       a set: the looks that suggest it, and a song for each stretch
  *
  * Who made a song is kept here, and never goes into a keepsake (Decided #18): `songsFor` leaves it behind.
  */
@@ -35,6 +36,10 @@ export const SongFile = z
     format: z.literal(SONG_FORMAT),
     id: Name,
     title: z.string().min(1).max(120),
+    /** What it is like, for whoever picks songs: a few plain words ("Slow, peaceful piano, by Bach"). */
+    words: z.string().min(1).max(40).optional(),
+    /** Its place in the list they pick from. Those without one come last, by their titles. */
+    place: z.number().int().min(1).max(99).optional(),
     license: License,
     /** SHA-256 of the sound file: a song is never swapped for another under the same name. */
     sha256: z.string().regex(/^[0-9a-f]{64}$/, 'use 64 letters and numbers'),
@@ -67,27 +72,50 @@ export const SongFile = z
     if ((s.beats.at(-1) ?? 0) > s.length) say('beats', 'a beat comes after the end of the song');
   });
 
+/** No music, chosen by hand (`theme.music`). */
+export const NO_MUSIC = 'none';
+/** Just the songs in `theme.songs`, in their order (`theme.music`, Decided #41). */
+export const PICKED_MUSIC = 'picked';
+
+/** A song of a set: by its name, in the set's own folder, or by its folder and its name (`ours/aria`). */
+const SongName = z
+  .string()
+  .regex(/^([a-z0-9][a-z0-9-]{0,30}\/)?[a-z0-9][a-z0-9-]{0,30}$/, 'use a name such as "ours/aria"');
+
 export const SetFile = z.strictObject({
   format: z.literal(SONG_FORMAT),
-  id: Name.refine((id) => id !== 'none', '"none" means no music, use another name'),
-  /** What the parent sees in the gear menu: one plain word. */
+  id: Name.refine(
+    (id) => id !== NO_MUSIC && id !== PICKED_MUSIC,
+    '"none" and "picked" mean something else, use another name',
+  ),
+  /** What it is called among ourselves. Nobody sees it in the app. */
   name: z.string().min(1).max(16),
-  /** Its place in the menu. */
+  /** The first of them is for a look that no set names. */
   place: z.number().int().min(1).max(99),
-  /** The looks that bring it, and the occasions that ask for it whatever the look. */
+  /** The looks that suggest it, and the occasions that ask for it whatever the look. */
   looks: z.array(Name).max(40),
   occasions: z.array(Occasion).max(12).default([]),
   /** Which song for which stretch of a story. One song can be for more than one. */
-  songs: z.strictObject({ light: Name, full: Name, quiet: Name }),
+  songs: z.strictObject({ light: SongName, full: SongName, quiet: SongName }),
 });
 
 export type SongFile = z.infer<typeof SongFile>;
 
-export interface SongSet extends Omit<z.infer<typeof SetFile>, 'songs'> {
-  songs: Readonly<Record<StretchMood, SongFile>>;
+/** One of our songs: its sheet, and where it lies (`ours/aria`). By that a box and a keepsake know it. */
+export interface OurSong extends SongFile {
+  key: string;
 }
 
-export type LoadedSet = { ok: true; set: SongSet } | { ok: false; problem: string };
+export interface SongSet extends Omit<z.infer<typeof SetFile>, 'songs'> {
+  songs: Readonly<Record<StretchMood, OurSong>>;
+}
+
+/** All that comes with the app. */
+export interface OurMusic {
+  /** Every song, in the order of the list people pick from. */
+  songs: readonly OurSong[];
+  sets: readonly SongSet[];
+}
 
 /** The first thing wrong with it, in plain words: one thing to fix at a time. */
 function problemIn(what: string, error: z.ZodError): string {
@@ -96,83 +124,84 @@ function problemIn(what: string, error: z.ZodError): string {
   return `${what} can't be used: ${where}: ${issue?.message ?? 'something is missing'}.`;
 }
 
-/** Checks a song's sheet before it is used. */
+/** Checks a song's sheet before it is used. `name` is what its file is called. */
 export function loadSong(
   json: unknown,
-  name = 'song',
+  name: string,
 ): { ok: true; song: SongFile } | { ok: false; problem: string } {
   const read = SongFile.safeParse(json);
-  return read.success
-    ? { ok: true, song: read.data }
-    : { ok: false, problem: problemIn(`The song "${name}"`, read.error) };
+  if (!read.success) return { ok: false, problem: problemIn(`The song "${name}"`, read.error) };
+  if (read.data.id !== name) {
+    return { ok: false, problem: `The song "${name}" calls itself "${read.data.id}".` };
+  }
+  return { ok: true, song: read.data };
 }
 
-/**
- * Checks a set and the songs it names before it is used. `folder` is what its folder is called, and
- * `sheets` holds the songs' sheets in it, by their files' names without the ending.
- */
-export function loadSet(
+/** Checks a set, and finds its songs. `folder` is what its folder is called. */
+function loadSet(
   folder: string,
   json: unknown,
-  sheets: Readonly<Record<string, unknown>>,
-): LoadedSet {
-  const no = (problem: string): LoadedSet => ({ ok: false, problem });
+  songs: ReadonlyMap<string, OurSong>,
+): { ok: true; set: SongSet } | { ok: false; problem: string } {
+  const no = (problem: string) => ({ ok: false, problem }) as const;
   const read = SetFile.safeParse(json);
   if (!read.success) return no(problemIn(`The songs in "${folder}"`, read.error));
   const { songs: names, ...set } = read.data;
   if (set.id !== folder) return no(`The songs in "${folder}" call themselves "${set.id}".`);
-  const loaded = new Map<string, SongFile>();
-  for (const name of new Set(Object.values(names))) {
-    if (!(name in sheets)) {
-      return no(`The songs in "${folder}" ask for "${name}", and it isn't there.`);
-    }
-    const read = loadSong(sheets[name], name);
-    if (!read.ok) return read;
-    if (read.song.id !== name) return no(`The song "${name}" calls itself "${read.song.id}".`);
-    loaded.set(name, read.song);
-  }
-  const the = (mood: StretchMood) => loaded.get(names[mood]) as SongFile;
-  const songs = { light: the('light'), full: the('full'), quiet: the('quiet') };
-  return { ok: true, set: { ...set, songs } };
+  const find = (name: string) => songs.get(name.includes('/') ? name : `${folder}/${name}`);
+  const { light, full, quiet } = names;
+  const [l, f, q] = [find(light), find(full), find(quiet)];
+  if (l && f && q) return { ok: true, set: { ...set, songs: { light: l, full: f, quiet: q } } };
+  const missing = l ? (f ? quiet : full) : light;
+  return no(`The songs in "${folder}" ask for "${missing}", and it isn't there.`);
 }
 
+const byPlace = (a: OurSong, b: OurSong) =>
+  (a.place ?? 100) - (b.place ?? 100) || (a.title < b.title ? -1 : 1);
+
 /**
- * Every set in a folder of songs, from the text files in it by path (`warm/set.json`), in the order of the
- * menu. A broken one is left out, and `problems` says why: a keepsake without music is better than none.
+ * Every song and every set in a folder of songs, from the text files in it by path (`ours/aria.json`,
+ * `warm/set.json`). A broken one is left out, and `problems` says why: a keepsake without music is better than
+ * none.
  */
-export function loadSets(files: Readonly<Record<string, unknown>>): {
-  sets: SongSet[];
-  problems: string[];
-} {
-  const folders = new Map<string, Record<string, unknown>>();
+export function loadSongs(
+  files: Readonly<Record<string, unknown>>,
+): OurMusic & { problems: string[] } {
+  const songs = new Map<string, OurSong>();
+  const found: [folder: string, json: unknown][] = [];
+  const problems: string[] = [];
   for (const [path, json] of Object.entries(files)) {
-    const [name, folder] = path.split('/').reverse();
-    if (!folder || !name?.endsWith('.json')) continue;
-    folders.set(folder, { ...folders.get(folder), [name.slice(0, -'.json'.length)]: json });
+    const [file, folder] = path.split('/').reverse();
+    if (!folder || !file?.endsWith('.json')) continue;
+    const name = file.slice(0, -'.json'.length);
+    if (name === 'set') {
+      found.push([folder, json]);
+      continue;
+    }
+    const read = loadSong(json, name);
+    const key = `${folder}/${name}`;
+    if (read.ok) songs.set(key, { ...read.song, key });
+    else problems.push(read.problem);
   }
   const sets: SongSet[] = [];
-  const problems: string[] = [];
-  for (const [folder, { set, ...sheets }] of folders) {
-    const loaded = loadSet(folder, set, sheets);
-    if (loaded.ok) sets.push(loaded.set);
-    else problems.push(loaded.problem);
+  for (const [folder, json] of found) {
+    const read = loadSet(folder, json, songs);
+    if (read.ok) sets.push(read.set);
+    else problems.push(read.problem);
   }
   sets.sort((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1));
-  return { sets, problems };
+  return { songs: [...songs.values()].sort(byPlace), sets, problems };
 }
 
-/** No music, chosen by hand (`theme.music`). */
-export const NO_MUSIC = 'none';
-
 /**
- * The set a box has: the one chosen by hand, else the one its occasion asks for, else its look's own. None
- * when there are no songs, or no music is wanted.
+ * The set a box is suggested: the one its file names, else the one its occasion asks for, else its look's own.
+ * None when there are no songs, or somebody picked songs or no music.
  */
 export function setFor(
   { theme, meta }: Pick<Project, 'theme' | 'meta'>,
   sets: readonly SongSet[],
 ): SongSet | undefined {
-  if (theme.music === NO_MUSIC) return undefined;
+  if (theme.music === NO_MUSIC || theme.music === PICKED_MUSIC) return undefined;
   return (
     sets.find((s) => s.id === theme.music) ??
     sets.find((s) => s.occasions.includes(meta.occasion)) ??
@@ -182,19 +211,36 @@ export function setFor(
 }
 
 /**
- * The songs of a box, in order, for `fitSongs`: its set's, and after them the family's own. Pure, and it
- * takes along only what the player needs.
+ * The songs of a box, in order, for `fitSongs`: the ones somebody picked, or else its set's, and after them
+ * the family's own. Pure, and it takes along only what the player needs.
  */
 export function songsFor(
   project: Pick<Project, 'theme' | 'meta' | 'assets'>,
-  sets: readonly SongSet[],
+  { songs, sets }: OurMusic,
 ): SongSheet[] {
-  if (project.theme.music === NO_MUSIC) return [];
+  const { theme, meta, assets } = project;
+  if (theme.music === NO_MUSIC) return [];
+  if (theme.music === PICKED_MUSIC) {
+    return (theme.songs ?? []).flatMap((id): SongSheet[] => {
+      const ours = songs.find((s) => s.key === id);
+      const sheet = ours ? toldOf(ours) : ownSong(id, assets);
+      return sheet ? [{ ...sheet, picked: true }] : [];
+    });
+  }
   const set = setFor(project, sets);
-  return [...(set ? ofSet(set, project.meta.occasion === 'memorial') : []), ...ownSongs(project)];
+  return [...(set ? ofSet(set, meta.occasion === 'memorial') : []), ...ownSongs(project)];
 }
 
-function ofSet({ id, songs }: SongSet, memorial: boolean): SongSheet[] {
+const toldOf = ({ key, length, lastNote, doors, beats, lufs }: OurSong): SongSheet => ({
+  id: key,
+  length,
+  lastNote,
+  doors,
+  beats,
+  lufs,
+});
+
+function ofSet({ songs }: SongSet, memorial: boolean): SongSheet[] {
   const { light, full, quiet } = songs;
   // The quiet one comes last, whatever else it is for: the last song ends the story.
   const inOrder = [light, full].filter((s) => s !== quiet);
@@ -206,31 +252,25 @@ function ofSet({ id, songs }: SongSet, memorial: boolean): SongSheet[] {
     if (calm.length) for (const s of suits.keys()) if (s.playful) suits.delete(s);
     suits.get(light)?.add('quiet');
   }
-  return [...suits].map(([s, moods]) => ({
-    id: `${id}/${s.id}`,
-    length: s.length,
-    lastNote: s.lastNote,
-    doors: s.doors,
-    beats: s.beats,
-    lufs: s.lufs,
-    suits: [...moods],
-  }));
+  return [...suits].map(([s, moods]) => ({ ...toldOf(s), suits: [...moods] }));
 }
 
 /** What is heard last in a song is its last note dying away, for about so long. */
 const DIES_AWAY_SEC = 3;
 
-/** The family's own songs (Decided #33). Nobody knows where their tunes end, so they have no doors. */
-export function ownSongs({ theme, assets }: Pick<Project, 'theme' | 'assets'>): SongSheet[] {
-  return (theme.songs ?? []).flatMap((id): SongSheet[] => {
-    const asset = assets.find((a) => a.id === id);
-    if (!asset?.durationSec || isSilent(asset)) return [];
-    const { lufs, until } = asset.loud ?? {};
-    const length = Math.min(until ?? asset.durationSec, asset.durationSec);
-    const lastNote = Math.max(length - DIES_AWAY_SEC, length / 2);
-    return [{ id, length, lastNote, doors: [0], beats: [], lufs, own: true }];
-  });
+/** One of the family's own (Decided #33). Nobody knows where its tunes end, so it has no doors. */
+function ownSong(id: string, assets: readonly Asset[]): SongSheet | undefined {
+  const asset = assets.find((a) => a.id === id);
+  if (!asset?.durationSec || isSilent(asset)) return undefined;
+  const { lufs, until } = asset.loud ?? {};
+  const length = Math.min(until ?? asset.durationSec, asset.durationSec);
+  const lastNote = Math.max(length - DIES_AWAY_SEC, length / 2);
+  return { id, length, lastNote, doors: [0], beats: [], lufs, own: true };
 }
+
+/** All of the family's own songs that can be heard. */
+export const ownSongs = ({ theme, assets }: Pick<Project, 'theme' | 'assets'>): SongSheet[] =>
+  (theme.songs ?? []).flatMap((id) => ownSong(id, assets) ?? []);
 
 /** Measured, and nothing can be heard in it. */
 const isSilent = (asset: Asset) => asset.loud !== undefined && asset.loud.lufs === undefined;

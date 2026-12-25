@@ -12,6 +12,13 @@
 import * as z from 'zod';
 
 const Id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ids use letters, digits, _ and - (max 64)');
+/** A song: one that comes with the app by its folder and name (`ours/aria`), or an audio asset by its id. */
+const SongId = z
+  .string()
+  .regex(
+    /^([A-Za-z0-9_-]{1,64}|[a-z0-9-]{1,31}\/[a-z0-9-]{1,31})$/,
+    'a song is an id, or a folder and a name with one / between',
+  );
 const Text = (max: number) => z.string().max(max);
 const Finite = z.number().refine(Number.isFinite, 'must be a finite number');
 
@@ -94,10 +101,13 @@ export const ThemeRef = z.strictObject({
   /** What they love: the favorite the keepsake is built around (Decided #23). */
   favoriteId: Id.optional(),
   dress: Dress.optional(),
-  /** The set of songs chosen by hand, or `none`. Without it the keepsake has the look's own. */
+  /**
+   * `picked`: just the songs in `songs`, in their order. `none`: no music. Or a set of songs that come with the
+   * app. Without it the keepsake has the songs its look suggests, and after them the family's own in `songs`.
+   */
   music: Id.optional(),
-  /** Songs of the family's own, as audio assets. The last one ends the story. */
-  songs: z.array(Id).min(1).max(12).optional(),
+  /** The family's own songs, as audio assets, and once somebody picked them ours as well. The last one ends the story. */
+  songs: z.array(SongId).min(1).max(12).optional(),
 });
 
 export const Reveal = z.strictObject({
@@ -344,7 +354,8 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
   const assetType = new Map(p.assets.map((a) => [a.id, a.type]));
 
   p.theme.songs?.forEach((id, i) => {
-    if (assetType.get(id) !== 'audio') {
+    // One that comes with the app is no asset, and an app that doesn't have it leaves it out.
+    if (!id.includes('/') && assetType.get(id) !== 'audio') {
       issue(`song "${id}" must be an audio asset`, ['theme', 'songs', i]);
     }
   });

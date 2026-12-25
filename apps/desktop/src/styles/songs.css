@@ -1,0 +1,134 @@
+/* The songs of a keepsake (ui/Songs.tsx): a list on a sheet of paper, with a number by hand for each that plays. */
+
+/* The list goes on under the heading, and never into it. */
+.sheet:has(.songs) .sheet-title {
+  padding-bottom: 10px;
+}
+.sheet:has(.songs) .sheet-body {
+  padding-top: 2px;
+}
+.songs-lead {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+}
+.songs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid rgba(35, 31, 27, 0.1);
+}
+.song:first-child {
+  border-top: none;
+}
+.song-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 6px 9px 2px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.song-pick:hover {
+  background: rgba(35, 31, 27, 0.05);
+}
+/* An empty ring, and in it the number, as somebody would write it there. */
+.song-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.6px solid rgba(35, 31, 27, 0.28);
+  border-radius: 50%;
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1;
+}
+.song--picked .song-number {
+  border-color: var(--terracotta);
+  color: var(--terracotta-deep);
+}
+.song-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.song-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.song--picked .song-title {
+  font-weight: 600;
+}
+.song-words {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.song-length {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.song-button {
+  flex: none;
+  min-width: 68px;
+  padding: 6px 12px;
+  border: 1px solid rgba(35, 31, 27, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+.song-button:hover {
+  border-color: rgba(35, 31, 27, 0.4);
+}
+/* Whose songs they are, and where one of theirs comes in. */
+.songs-whose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  margin-top: 12px;
+}
+.songs-whose h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 500;
+}
+.song-button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.songs-aside {
+  margin: 12px 0 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.songs-said {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.songs-ways {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+  padding-left: 8px;
+}

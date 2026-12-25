@@ -44,7 +44,7 @@ const LONGEST: u32 = (u32::MAX - HEAD) / SAMPLE * SAMPLE;
 const OTHERS_READ: u32 = 1;
 
 /// What a sound in a box can end in. Only these are ever taken away ([`unused`]).
-const SOUNDS: [&str; 18] = [
+pub const SOUNDS: [&str; 18] = [
     "wav", "mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "amr", "awb", "wma", "flac", "aif",
     "aiff", "caf", "mp2", "3ga", "weba",
 ];

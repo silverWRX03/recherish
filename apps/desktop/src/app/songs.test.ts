@@ -14,7 +14,20 @@ const storage = await import('./storage.ts');
 vi.doMock('./storage.ts', () => ({ ...storage, bringSound: () => brought() }));
 const { KeepError } = await import('./keeper.ts');
 const { useApp } = await import('./store.ts');
-const { addSong, laySong, MOST_SONGS, songAddress, takeOutSong } = await import('./songs.ts');
+const {
+  addSong,
+  chosenSongs,
+  howChosen,
+  laySong,
+  MOST_SONGS,
+  noMusic,
+  pickSong,
+  songAddress,
+  songRows,
+  suggestSongs,
+  takeOutSong,
+} = await import('./songs.ts');
+const { sheetsOf } = await import('../../../../packages/themes/test/songSets.ts');
 
 const song = (id: string): Asset => ({
   id,
@@ -32,6 +45,8 @@ function step(change: (draft: Parameters<typeof laySong>[0]) => void) {
   });
   expect(parseProject(now())).toMatchObject({ ok: true });
 }
+
+Object.assign(window, { __recherishSongs: sheetsOf(['warm', 'bright']) });
 
 beforeEach(() => useApp.setState({ project: withPrint(box()), past: [], future: [] }));
 
@@ -82,12 +97,92 @@ it('a recording that is also a message on a photo stays in the box', () => {
   expect(now().assets.map((a) => a.id)).toEqual(['a1', 's1']);
 });
 
-it('has an address for the songs it knows, and for no others', async () => {
-  const { sheetsOf } = await import('../../../../packages/themes/test/songSets.ts');
-  Object.assign(window, { __recherishSongs: sheetsOf(['warm']) });
-  expect(songAddress('warm/one')).toBe('/songs/warm/one.m4a');
-  for (const id of ['warm/seven', 'cold/one', 's1', '../secret'])
+it('has an address for the songs it knows, and for no others', () => {
+  expect(songAddress('ours/one')).toBe('/songs/ours/one.m4a');
+  for (const id of ['ours/seven', 'warm/one', 's1', '../secret'])
     expect(songAddress(id)).toBeNull();
+});
+
+describe('picking songs', () => {
+  it('begins with what the look suggests: a press puts one at the end, or takes it out', () => {
+    expect(howChosen(now())).toBe('suggested');
+    expect(chosenSongs(now())).toEqual(['ours/one', 'ours/two', 'ours/three']);
+    step((d) => pickSong(d, 'ours/five'));
+    expect(howChosen(now())).toBe('picked');
+    expect(now().theme.songs).toEqual(['ours/one', 'ours/two', 'ours/three', 'ours/five']);
+    step((d) => pickSong(d, 'ours/one'));
+    step((d) => pickSong(d, 'ours/one'));
+    expect(chosenSongs(now())).toEqual(['ours/two', 'ours/three', 'ours/five', 'ours/one']);
+    // Another look changes nothing any more.
+    step((d) => {
+      d.theme.themeId = 'party';
+    });
+    expect(chosenSongs(now())).toEqual(['ours/two', 'ours/three', 'ours/five', 'ours/one']);
+  });
+
+  it('ends with no music when the last one is taken out, and begins again from there', () => {
+    step((d) => noMusic(d));
+    expect(chosenSongs(now())).toEqual([]);
+    step((d) => pickSong(d, 'ours/four'));
+    expect(chosenSongs(now())).toEqual(['ours/four']);
+    step((d) => pickSong(d, 'ours/four'));
+    expect(howChosen(now())).toBe('none');
+    expect(now().theme.songs).toBeUndefined();
+    step((d) => suggestSongs(d));
+    expect(now()).toEqual(withPrint(box()));
+  });
+
+  it('knows their own songs too, wherever they are in the order', () => {
+    step((d) => laySong(d, { ...song('s1'), originalName: 'Our Song.mp3' }));
+    step((d) => pickSong(d, 'ours/two'));
+    // One that is dropped on the table now comes last.
+    step((d) => laySong(d, song('s2')));
+    expect(howChosen(now())).toBe('picked');
+    expect(chosenSongs(now())).toEqual(['ours/one', 'ours/three', 's1', 's2']);
+    step((d) => pickSong(d, 's1'));
+    const own = songRows(now()).filter((r) => r.own);
+    // Left out, it is still there to be picked again.
+    expect(own.map((r) => [r.title, r.number])).toEqual([
+      ['Our Song', undefined],
+      ['Your song', 3],
+    ]);
+    step((d) => takeOutSong(d, 's1'));
+    expect(songRows(now()).filter((r) => r.own)).toHaveLength(1);
+    // What is suggested, and after it the songs of theirs that were picked.
+    step((d) => suggestSongs(d));
+    expect(chosenSongs(now())).toEqual(['ours/one', 'ours/two', 'ours/three', 's2']);
+    step((d) => noMusic(d));
+    expect(songRows(now()).map((r) => r.id)).toContain('s2');
+    step((d) => pickSong(d, 's2'));
+    step((d) => takeOutSong(d, 's2'));
+    expect(howChosen(now())).toBe('none');
+    expect(now().assets.map((a) => a.id)).toEqual(['a1']);
+  });
+
+  it('never writes more than the file holds, and theirs are the ones that stay', () => {
+    for (let i = 1; i <= MOST_SONGS; i++) step((d) => laySong(d, song(`s${i}`)));
+    expect(chosenSongs(now())).toHaveLength(15);
+    step((d) => pickSong(d, 'ours/two'));
+    expect(chosenSongs(now())).toEqual(
+      now()
+        .assets.slice(1)
+        .map((a) => a.id),
+    );
+  });
+
+  it('lists all of ours with what they are like, and no message as a song', () => {
+    step((d) => {
+      d.assets.push(song('said'));
+      for (const n of d.nodes) n.back = { voiceAssetId: 'said', inStory: true };
+    });
+    expect(songRows(now()).map((r) => [r.title, r.words, r.number])).toEqual([
+      ['First Light', 'What one is like', 1],
+      ['School Days', 'What two is like', 2],
+      ['Porch Light', 'What three is like', 3],
+      ['Garden Party', 'What four is like', undefined],
+      ['Last Dance', 'What five is like', undefined],
+    ]);
+  });
 });
 
 describe('a song dropped on the table', () => {
@@ -108,7 +203,7 @@ describe('a song dropped on the table', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const before = now();
     brought = () => Promise.reject(new KeepError('failed', 'nothing can be heard in it'));
-    expect(await drop()).toBe('That song couldn’t be added.');
+    expect(await drop()).toBe('That song can’t be opened.');
     brought = () => Promise.reject(new KeepError('no room', ''));
     expect(await drop()).toBe('This PC is full.');
     expect(now()).toBe(before);

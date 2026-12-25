@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadSets } from '../../packages/themes/src/songs.ts';
+import { loadSongs } from '../../packages/themes/src/songs.ts';
 import { set } from '../../packages/themes/test/songSets.ts';
 import { RATE } from './listen.ts';
 import { heard, makeSong, readSheet, toHear } from './make.ts';
@@ -18,6 +18,7 @@ describe.skipIf(!hasFFmpeg())('bringing a song in', { timeout: 120_000 }, () => 
     set: 'warm',
     id: 'first-light',
     title: 'First Light',
+    words: 'Slow, calm piano',
     by: 'Somebody Kind',
     from: 'https://example.org/first-light',
     checked: '2026-12-23',
@@ -47,12 +48,13 @@ describe.skipIf(!hasFFmpeg())('bringing a song in', { timeout: 120_000 }, () => 
     expect(sheet.heard).toBeUndefined();
     const songJson = JSON.parse(readFileSync(join(songs, 'warm', 'first-light.json'), 'utf8'));
     const one = { songs: { light: 'first-light', full: 'first-light', quiet: 'first-light' } };
-    const { sets, problems } = loadSets({
+    const { sets, problems, ...read } = loadSongs({
       'warm/set.json': set('warm', 1, one),
       'warm/first-light.json': songJson,
     });
     expect(problems).toEqual([]);
     expect(sets).toHaveLength(1);
+    expect(read.songs).toMatchObject([{ key: 'warm/first-light', words: 'Slow, calm piano' }]);
   });
 
   it('leaves nothing in the song of what its file said of itself', () => {

@@ -115,6 +115,13 @@ you choose by hand stays when the look changes. *All proposed:*
 - **Building it doesn't wait for the songs.** It is built and tested with made-up tones. Until yours are chosen, the menu
   doesn't show "Music" and keepsakes sound as before. A song then goes in as a file and a sheet of facts, without code.
 
+*Changed 2026-12-25 (Decided #41):* the songs aren't tied to the looks. Under "Music" there is one entry, "Choose
+songs", and it opens a list of them all, with a number for each that plays, in its order, and "Listen". People pick any,
+in any order, their own among ours; the last one ends the story. The looks only suggest three, until somebody picks, and
+"Suggested" brings those back. "None" is now "No music". Everything else above stands. What somebody picked is played
+in their order whatever the stretch, also at a memorial, and a song the story has no room for says so in the list.
+"Add song" on it opens Windows' chooser for one of their own, which until then could only be dropped on the table.
+
 ### 3e Growing up in seconds
 
 *You'd see:* one to eighteen in about twenty seconds, just before the quiet last part. *All proposed:*

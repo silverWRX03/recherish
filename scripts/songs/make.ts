@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AIM_LUFS } from '../../packages/engine/src/sound.ts';
 import { loadSong, type SongFile } from '../../packages/themes/src/songs.ts';
 import { listen, RATE } from './listen.ts';
 import { ffmpeg, loudness, read, sha256, write } from './sound.ts';
@@ -15,9 +16,14 @@ export const SONGS = join(root, 'songs');
 export const TO_HEAR = join(root, 'songs-to-hear');
 
 export interface About {
+  /** The folder in `songs/` it goes into: `ours`. */
   set: string;
   id: string;
   title: string;
+  /** What it is like, in a few plain words, for whoever picks songs. */
+  words: string;
+  /** Its place in their list. */
+  place?: number;
   by: string;
   /** The page that says the song is free (CC0), and the day somebody read it. */
   from: string;
@@ -27,15 +33,38 @@ export interface About {
 
 const to = (digits: number) => (v: number) => Number(v.toFixed(digits));
 
+/** The loudest a song may get, in dB: storing it as AAC adds a little. */
+const HIGHEST = -1.5;
+
+/**
+ * By how many dB a song is made louder: one that is softer than all the rest, as far as nothing in it is cut off. A page
+ * can only turn songs down, so what is too loud stays as it is.
+ */
+function louder(source: string): number {
+  const { lufs, peak } = loudness(source);
+  return Math.max(0, Math.min(AIM_LUFS - lufs, HIGHEST - peak));
+}
+
 /** Makes the song and its sheet. `songs` is the folder it goes into. */
 export function makeSong(source: string, about: About, songs = SONGS): SongFile {
-  const { set, id, title, by, from, checked, playful } = about;
+  const { set, id, title, words, place, by, from, checked, playful } = about;
   mkdirSync(join(songs, set), { recursive: true });
   const file = join(songs, set, `${id}.m4a`);
   // No pictures and none of what a file says of itself: a keepsake has nobody's name in it (Decided #18).
   ffmpeg(
     ['-i', source, '-map', '0:a:0', '-map_metadata', '-1', '-ar', '48000', '-ac', '2'].concat(
-      ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-f', 'mp4'],
+      [
+        '-af',
+        `volume=${louder(source).toFixed(1)}dB`,
+        '-c:a',
+        'aac',
+        '-b:a',
+        '160k',
+        '-movflags',
+        '+faststart',
+        '-f',
+        'mp4',
+      ],
       file,
     ),
   );
@@ -46,6 +75,8 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
     format: 0,
     id,
     title,
+    words,
+    ...(place === undefined ? {} : { place }),
     license: { name: 'CC0-1.0', by, from, checked },
     sha256: sha256(file),
     length: to(3)(heard.length),
@@ -71,7 +102,7 @@ export function readSheet(set: string, id: string, songs = SONGS): SongFile {
   return check(JSON.parse(readFileSync(join(songs, set, `${id}.json`), 'utf8')));
 }
 
-function writeSheet(sheet: SongFile, set: string, songs: string) {
+export function writeSheet(sheet: SongFile, set: string, songs: string) {
   const { beats, doors, playful, ...rest } = sheet;
   const shown = { ...rest, ...(playful ? { playful } : {}), doors: '#doors', beats: '#beats' };
   // Its many numbers on few lines, so that a person can read the rest.

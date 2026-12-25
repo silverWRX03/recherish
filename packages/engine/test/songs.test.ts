@@ -11,7 +11,7 @@ import {
   stretchesOf,
   withRoom,
 } from '../src/index.ts';
-import { faultsInMusic, madeUpSet, madeUpSheet } from './songSheets.ts';
+import { CHOSEN, faultsInMusic, madeUpSet, madeUpSheet } from './songSheets.ts';
 
 type Told = Parameters<typeof stretchesOf>[0];
 const story = (occasion: string, ...moods: string[]) =>
@@ -192,6 +192,69 @@ describe("a song of the family's own", () => {
     const got = fitSongs(SIX_AND_A_HALF, sheets, 390);
     expect(faultsInMusic(got, sheets, 390)).toEqual([]);
     expect(got.slice(-2).map((p) => p.song)).toEqual(['first', 'second']);
+  });
+});
+
+describe('songs somebody picked', () => {
+  const told = (songs: SongSheet[], ending = 390) => {
+    const part = ending / 390;
+    const stretches = SIX_AND_A_HALF.map((s) => ({
+      ...s,
+      start: s.start * part,
+      end: s.end * part,
+      turns: s.turns?.map((t) => t * part) ?? [],
+    }));
+    const placed = fitSongs(stretches, songs, ending);
+    expect(faultsInMusic(placed, songs, ending)).toEqual([]);
+    return [...new Set(placed.map((p) => p.song))];
+  };
+  const [light, full, quiet] = SET.map(({ suits: _, ...s }) => ({ ...s, picked: true })) as [
+    SongSheet,
+    SongSheet,
+    SongSheet,
+  ];
+  const theirs = tune('theirs', 200, 1000, { own: true, picked: true });
+
+  it('are heard in their order, whatever the story feels like there', () => {
+    expect(told([quiet, light, full])).toEqual(['set/quiet', 'set/light', 'set/full']);
+    expect(told([theirs, quiet])).toEqual(['theirs', 'set/quiet']);
+    expect(told([full])).toEqual(['set/full']);
+  });
+
+  it('are never cut to snatches: a story too short for them all leaves some out', () => {
+    const twelve = Array.from({ length: 12 }, (_, i) =>
+      madeUpSheet(i + 40, { ...CHOSEN, picked: true }),
+    );
+    const some = told(twelve, 200);
+    expect(some.length).toBeGreaterThan(1);
+    expect(some.length).toBeLessThan(6);
+    // The last one ends every story, and is all there is of a short one.
+    expect(some.at(-1)).toBe(twelve.at(-1)?.id);
+    expect(told(twelve, 100)).toEqual([twelve.at(-1)?.id]);
+    expect(told(twelve, 900)).toHaveLength(12);
+  });
+
+  it('are fitted while somebody waits for the list', () => {
+    const twelve = (n: number) =>
+      Array.from({ length: 12 }, (_, i) => madeUpSheet(n * 12 + i, { ...CHOSEN, picked: true }));
+    const took = [0, 1, 2, 3, 4].map((n) => {
+      const before = performance.now();
+      told(twelve(n), 900);
+      return performance.now() - before;
+    });
+    // About 40 ms on a desk PC. This is only for a way of looking that has got out of hand.
+    expect(Math.min(...took)).toBeLessThan(400);
+  });
+
+  it('always find a way, whatever they are', () => {
+    for (let n = 0; n < 60; n++) {
+      const songs = Array.from({ length: 1 + (n % 9) }, (_, i) =>
+        madeUpSheet(n * 10 + i, { ...(n % 2 ? CHOSEN : {}), picked: true, own: (n + i) % 3 === 0 }),
+      );
+      const ending = 8 + ((n * 53) % 900);
+      const placed = fitSongs([{ start: 0, end: ending, mood: 'light' }], songs, ending);
+      expect(faultsInMusic(placed, songs, ending), `story ${n}`).toEqual([]);
+    }
   });
 });
 

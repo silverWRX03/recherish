@@ -3,12 +3,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Asset, createProject, type Occasion, type Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { loadSet, loadSets, ownSongs, setFor, songsFor, THEMES } from '../src/index.ts';
-import { SHEETS, set, sheet, sheetsOf } from './songSets.ts';
+import { loadSongs, ownSongs, setFor, songsFor, THEMES } from '../src/index.ts';
+import { set, sheet, sheetsOf } from './songSets.ts';
 
-const sheets = SHEETS;
 const files = sheetsOf(['quiet', 'bright', 'warm']);
-const { sets, problems } = loadSets(files);
+const music = loadSongs(files);
+const { sets, songs } = music;
+const NO_SONGS = { songs: [], sets: [] };
 
 const box = (occasion: Occasion, theme: Partial<Project['theme']> = {}, assets: Asset[] = []) => {
   const p = createProject({
@@ -29,43 +30,79 @@ const theirs = (id: string, more: Partial<Asset> = {}): Asset => ({
   ...more,
 });
 
-describe('the sets of songs', () => {
-  it('are read from their folder, in the order of the menu', () => {
-    expect(problems).toEqual([]);
+describe('the songs and the sets that suggest them', () => {
+  it('are read from their folders, in the order of the list', () => {
+    expect(music.problems).toEqual([]);
+    expect(songs.map((s) => s.key)).toEqual([
+      'ours/one',
+      'ours/two',
+      'ours/three',
+      'ours/four',
+      'ours/five',
+    ]);
     expect(sets.map((s) => s.id)).toEqual(['warm', 'bright', 'quiet']);
-    expect(sets[0]?.songs.quiet.id).toBe('three');
+    // The same song in two of them is one song.
+    expect(sets[0]?.songs.full).toBe(sets[1]?.songs.full);
+    expect(sets[1]?.songs.quiet).toMatchObject({ key: 'ours/five', title: 'Last Dance' });
+    // One without a place comes after those that have one.
+    const more = loadSongs({ ...files, 'songs/ours/ah.json': sheet('ah', { title: 'Ah' }) });
+    expect(more.songs.at(-1)?.title).toBe('Ah');
   });
 
-  it('say what is wrong in plain words, and only that set is left out', () => {
-    const problem = (json: unknown, songs: Record<string, unknown> = sheets) => {
-      const loaded = loadSet('warm', json, songs);
-      return loaded.ok ? '' : loaded.problem;
-    };
-    const warm = set('warm', 1);
-    expect(problem(undefined)).toMatch(/^The songs in "warm" can't be used/);
-    expect(problem(set('cold', 1))).toBe('The songs in "warm" call themselves "cold".');
-    expect(problem(warm, { one: sheets.one, two: sheets.two })).toBe(
-      'The songs in "warm" ask for "three", and it isn\'t there.',
-    );
-    const broken = (more: object) => problem(warm, { ...sheets, two: sheet('two', more) });
+  it('may lie in the folder of a set, too', () => {
+    const own = { light: 'one', full: 'ours/two', quiet: 'one' };
+    const read = loadSongs({
+      'mine/set.json': set('mine', 1, { songs: own }),
+      'mine/one.json': sheet('one'),
+      'ours/two.json': sheet('two'),
+    });
+    expect(read.problems).toEqual([]);
+    expect(read.sets[0]?.songs).toMatchObject({
+      light: { key: 'mine/one' },
+      full: { key: 'ours/two' },
+    });
+  });
+
+  it('say what is wrong in plain words, and only that is left out', () => {
+    const problems = (more: Record<string, unknown>) => loadSongs({ ...files, ...more }).problems;
+    const ofSet = (json: unknown) => problems({ 'songs/warm/set.json': json });
+    expect(ofSet(undefined)[0]).toMatch(/^The songs in "warm" can't be used/);
+    expect(ofSet(set('cold', 1))).toEqual(['The songs in "warm" call themselves "cold".']);
+    const asks = (full: string) =>
+      ofSet(set('warm', 1, { songs: { light: 'ours/one', full, quiet: 'ours/one' } }));
+    expect(asks('ours/six')).toEqual([
+      'The songs in "warm" ask for "ours/six", and it isn\'t there.',
+    ]);
+    // By itself a name is one in the set's own folder, and none can lead out of `songs/`.
+    expect(asks('two')).toHaveLength(1);
+    expect(asks('../ours/two')[0]).toContain('use a name such as "ours/aria"');
+    for (const id of ['none', 'picked']) {
+      expect(problems({ [`songs/${id}/set.json`]: set(id, 9) })[0]).toContain('use another name');
+    }
+
+    const broken = (more: object) => problems({ 'songs/ours/four.json': sheet('four', more) })[0];
     expect(broken({ doors: [4, 32] })).toBe(
-      'The song "two" can\'t be used: doors: the first door is the beginning, 0.',
+      'The song "four" can\'t be used: doors: the first door is the beginning, 0.',
     );
     expect(broken({ doors: [0, 32, 20] })).toContain('put the doors in order');
     expect(broken({ doors: [0, 175] })).toContain('the last door comes before the last note');
     expect(broken({ lastNote: 190 })).toContain('after the end of the song');
     expect(broken({ beats: [2, 1] })).toContain('put the beats in order');
-    expect(broken({ license: { ...sheets.one.license, name: 'CC BY 4.0' } })).toContain('only CC0');
-    expect(broken({ id: 'other' })).toBe('The song "two" calls itself "other".');
+    expect(broken({ license: { ...sheet('four').license, name: 'CC BY 4.0' } })).toContain(
+      'only CC0',
+    );
+    expect(broken({ id: 'other' })).toBe('The song "four" calls itself "other".');
 
-    const some = loadSets({ ...files, 'songs/bright/two.json': { format: 7 } });
+    // Without a song, neither it nor the set that asks for it is there. The others are.
+    const some = loadSongs({ ...files, 'songs/ours/four.json': { format: 7 } });
+    expect(some.songs).toHaveLength(4);
     expect(some.sets.map((s) => s.id)).toEqual(['warm', 'quiet']);
-    expect(some.problems).toHaveLength(1);
+    expect(some.problems).toHaveLength(2);
   });
 });
 
 describe('the music of a box', () => {
-  it("is its look's own, until one is chosen by hand", () => {
+  it('is what its look suggests, or what its file names', () => {
     expect(setFor(box('graduation'), sets)?.id).toBe('warm');
     expect(setFor(box('graduation', { themeId: 'celebration' }), sets)?.id).toBe('bright');
     // A look nobody chose songs for has the first.
@@ -80,43 +117,78 @@ describe('the music of a box', () => {
 
   it('is none at all when they want none, and when there are no songs', () => {
     const own = box('birthday', { music: 'none', songs: ['a1'] }, [theirs('a1')]);
-    expect(songsFor(own, sets)).toEqual([]);
+    expect(songsFor(own, music)).toEqual([]);
     expect(setFor(own, sets)).toBeUndefined();
-    expect(songsFor(box('birthday'), [])).toEqual([]);
+    expect(songsFor(box('birthday'), NO_SONGS)).toEqual([]);
   });
 
   it('is calm at a memorial, whatever its look', () => {
     const p = box('memorial', { themeId: 'celebration' });
     expect(setFor(p, sets)?.id).toBe('quiet');
-    expect(songsFor(p, sets).map((s) => s.id)).toEqual(['quiet/two', 'quiet/three']);
+    expect(songsFor(p, music).map((s) => s.id)).toEqual(['ours/two', 'ours/three']);
     // Only a playful song there is: better than none.
-    const merry = loadSet(
-      'bright',
-      set('bright', 1, { songs: { light: 'one', full: 'one', quiet: 'one' } }),
-      sheets,
-    );
-    expect(merry.ok && songsFor(p, [merry.set])).toHaveLength(1);
+    const all = { light: 'ours/one', full: 'ours/one', quiet: 'ours/one' };
+    const merrySet = set('quiet', 1, { occasions: ['memorial'], songs: all });
+    const merry = loadSongs({ ...files, 'songs/quiet/set.json': merrySet });
+    expect(songsFor(p, merry)).toHaveLength(1);
   });
 
   it('goes to the player with what it needs, and nobody can read who made it', () => {
-    const songs = songsFor(box('graduation'), sets);
-    expect(songs.map((s) => [s.id, s.suits])).toEqual([
-      ['warm/one', ['light']],
-      ['warm/two', ['full']],
-      ['warm/three', ['quiet']],
+    const told = songsFor(box('graduation'), music);
+    expect(told.map((s) => [s.id, s.suits])).toEqual([
+      ['ours/one', ['light']],
+      ['ours/two', ['full']],
+      ['ours/three', ['quiet']],
     ]);
-    expect(JSON.stringify(songs)).not.toMatch(/Somebody|example|The one|CC0/);
+    const picked = box('graduation', { music: 'picked', songs: ['ours/four'] });
+    for (const songs of [told, songsFor(picked, music)]) {
+      expect(JSON.stringify(songs)).not.toMatch(/Somebody|example|First Light|Garden|is like|CC0/);
+    }
   });
 
   it('ends with the quiet song, also when that opens it as well', () => {
-    const two = loadSet(
-      'warm',
-      set('warm', 1, { songs: { light: 'one', full: 'two', quiet: 'one' } }),
-      sheets,
-    );
-    const songs = two.ok ? songsFor(box('graduation'), [two.set]) : [];
-    expect(songs.map((s) => s.id)).toEqual(['warm/two', 'warm/one']);
-    expect(songs[1]?.suits).toEqual(['light', 'quiet']);
+    const twice = { light: 'ours/one', full: 'ours/two', quiet: 'ours/one' };
+    const two = loadSongs({ ...files, 'songs/warm/set.json': set('warm', 1, { songs: twice }) });
+    const told = songsFor(box('graduation'), two);
+    expect(told.map((s) => s.id)).toEqual(['ours/two', 'ours/one']);
+    expect(told[1]?.suits).toEqual(['light', 'quiet']);
+  });
+});
+
+describe('songs somebody picked', () => {
+  const assets = [theirs('a1'), theirs('a2')];
+  const picked = (songs: string[], occasion: Occasion = 'graduation', themeId = 'family-table') =>
+    songsFor(box(occasion, { music: 'picked', songs, themeId }, assets), music);
+
+  it('are all there is, in their order, ours and theirs mixed, whatever the look', () => {
+    const songs = ['ours/five', 'a2', 'ours/one'];
+    for (const look of ['family-table', 'party', 'remembrance']) {
+      expect(picked(songs, 'graduation', look).map((s) => s.id)).toEqual(songs);
+    }
+    // At a memorial as well: they know best.
+    expect(picked(songs, 'memorial').map((s) => s.id)).toEqual(songs);
+    expect(setFor(box('graduation', { music: 'picked', songs }), sets)).toBeUndefined();
+    const told = picked(songs);
+    expect(told.map((s) => [s.picked, s.own, s.suits])).toEqual([
+      [true, undefined, undefined],
+      [true, true, undefined],
+      [true, undefined, undefined],
+    ]);
+  });
+
+  it('leave out what this app or this box has none of', () => {
+    expect(picked(['ours/later', 'a1', 'gone']).map((s) => s.id)).toEqual(['a1']);
+    expect(songsFor(box('birthday', { music: 'picked' }), music)).toEqual([]);
+  });
+
+  it('are no songs of the family, when the look suggests again', () => {
+    const p = box('graduation', { songs: ['ours/five', 'a1'] }, assets);
+    expect(songsFor(p, music).map((s) => s.id)).toEqual([
+      'ours/one',
+      'ours/two',
+      'ours/three',
+      'a1',
+    ]);
   });
 });
 
@@ -125,13 +197,13 @@ describe("a song of the family's own", () => {
     const p = box('anniversary', { songs: ['a1'] }, [
       theirs('a1', { loud: { lufs: -9, peak: 0, until: 190.5 } }),
     ]);
-    expect(songsFor(p, sets).map((s) => s.id)).toEqual([
-      'warm/one',
-      'warm/two',
-      'warm/three',
+    expect(songsFor(p, music).map((s) => s.id)).toEqual([
+      'ours/one',
+      'ours/two',
+      'ours/three',
       'a1',
     ]);
-    expect(songsFor(p, [])).toEqual([
+    expect(songsFor(p, NO_SONGS)).toEqual([
       { id: 'a1', length: 190.5, lastNote: 187.5, doors: [0], beats: [], lufs: -9, own: true },
     ]);
   });
@@ -153,21 +225,21 @@ describe('the songs that come with the app', () => {
     p.replaceAll('\\', '/'),
   );
   const read = (path: string): unknown => JSON.parse(readFileSync(join(folder, path), 'utf8'));
-  const built = loadSets(
+  const built = loadSongs(
     Object.fromEntries(paths.filter((p) => p.endsWith('.json')).map((p) => [p, read(p)])),
   );
 
-  it('are whole: every set can be used, and every song is the one that was chosen', () => {
+  it('are whole: each can be used, is the one that was brought in, and says what it is like', () => {
     expect(built.problems).toEqual([]);
-    const known = new Set(THEMES.map((t) => t.id));
-    for (const { id, looks, songs } of built.sets) {
-      for (const look of looks) expect(known, id).toContain(look);
-      for (const song of Object.values(songs)) {
-        const file = join(folder, id, `${song.id}.m4a`);
-        expect(existsSync(file), file).toBe(true);
-        expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(song.sha256);
-        expect(song.heard, `somebody has to listen to ${id}/${song.id}`).toBeDefined();
-      }
+    for (const song of built.songs) {
+      const file = join(folder, `${song.key}.m4a`);
+      expect(existsSync(file), file).toBe(true);
+      expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(song.sha256);
+      expect(song.words, `what ${song.key} is like`).toBeDefined();
     }
+    const known = THEMES.map((t) => t.id).sort();
+    const looks = built.sets.flatMap((s) => s.looks).sort();
+    // Every look suggests songs, and none twice.
+    if (built.sets.length) expect(looks).toEqual(known);
   });
 });

@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "postcards",
+  "name": "Postcards",
+  "place": 3,
+  "looks": ["postcards"],
+  "songs": {
+    "light": "ours/long-way-home",
+    "full": "ours/morning",
+    "quiet": "ours/tender-moment"
+  }
+}

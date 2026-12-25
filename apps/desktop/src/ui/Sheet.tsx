@@ -3,18 +3,21 @@ import { useOnlyHere } from './useOnlyHere.ts';
 import '../styles/sheet.css';
 
 /**
- * A sheet of paper to read, over the table until it is put down: by its button, by Esc, or by a press
- * beside it. It asks nothing and changes nothing.
+ * A sheet of paper over the table until it is put down: by its button, by Esc, or by a press beside it. It asks
+ * nothing. Most are only to read; what is changed on one (`Songs.tsx`) is changed at once.
  */
 export function Sheet({
   title,
   done = 'Done',
+  foot,
   onClose,
   children,
 }: {
   title: string;
   /** The word on the button that puts it down. */
   done?: string;
+  /** Beside that button. */
+  foot?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -58,6 +61,7 @@ export function Sheet({
           {children}
         </div>
         <div className="sheet-foot">
+          {foot}
           <button type="button" className="button button--warm" ref={down} onClick={onClose}>
             {done}
           </button>
