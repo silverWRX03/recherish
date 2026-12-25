@@ -118,7 +118,13 @@ pub async fn loudness(id: String, asset: String, app: AppHandle) -> Answer<Loud>
             let file = app.state::<Boxes>().library().original(id, &asset)?;
             Ok::<_, Why>(ffmpeg.loudness(&file, &|| stop.asked())?)
         });
-        loud.unwrap_or_else(|| Err(Why::asked_wrong("the box was closed")))
+        // That is no fault, and nobody waits for it any more.
+        loud.unwrap_or_else(|| {
+            Err(Why {
+                kind: "stopped",
+                more: "the box was closed".into(),
+            })
+        })
     });
     measured.await?
 }

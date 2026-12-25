@@ -1,16 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { keepElsewhere, whereKept } from '../app/onPC.ts';
+import { fault } from '../app/faults.ts';
+import { keepElsewhere, saveReport, whereKept } from '../app/onPC.ts';
 import { useApp } from '../app/store.ts';
 
 /**
- * Settings → Advanced, the trapdoor (AGENTS.md): only in the app, closed until asked for. For now it
- * holds one thing, the folder new boxes go in. Boxes made before a change stay where they are.
+ * Settings → Advanced, the trapdoor (AGENTS.md): only in the app, closed until asked for. It holds the
+ * folder new boxes go in (boxes made before a change stay where they are), and a report of what went
+ * wrong, for whoever helps them.
  */
 export function Advanced() {
   const setProblem = useApp((s) => s.setProblem);
   const [open, setOpen] = useState(false);
   const [folder, setFolder] = useState('');
   const [choosing, setChoosing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** What the report is called that was just saved. */
+  const [report, setReport] = useState('');
   const kept = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -18,10 +23,10 @@ export function Advanced() {
   }, [open]);
 
   // In a small window the menu is longer than there is room for, and this is at its end: it would open unseen.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the folder takes a line or two when it is known.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these takes a line or two when it is known.
   useLayoutEffect(() => {
     kept.current?.scrollIntoView({ block: 'nearest' });
-  }, [open, folder]);
+  }, [open, folder, report]);
 
   const change = async () => {
     setChoosing(true);
@@ -29,10 +34,22 @@ export function Advanced() {
       const chosen = await keepElsewhere();
       if (chosen) setFolder(chosen);
     } catch (err) {
-      console.error(err);
+      fault('elsewhere', err);
       setProblem('Boxes can’t be kept there.');
     } finally {
       setChoosing(false);
+    }
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      setReport(await saveReport());
+    } catch (err) {
+      fault('report', err);
+      setProblem('The report couldn’t be saved.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -58,6 +75,13 @@ export function Advanced() {
           >
             Change
           </button>
+          <span className="menu-heading">When something goes wrong</span>
+          <button type="button" className="menu-item" disabled={saving} onClick={() => void save()}>
+            Save report
+          </button>
+          <span className="menu-said" role="status">
+            {report ? `“${report}” is on your desktop.` : null}
+          </span>
         </div>
       ) : null}
     </fieldset>

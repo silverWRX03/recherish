@@ -10,6 +10,7 @@
 mod adding;
 mod boxes_on_pc;
 mod choosing;
+mod diary;
 mod files;
 mod film_room;
 mod filming;
@@ -18,19 +19,24 @@ mod loudness;
 mod messages;
 mod mixing;
 mod movies;
+#[cfg(test)]
+mod nobody_named;
 mod pace;
+mod page_faults;
 mod pieces;
 mod places;
 mod pressing;
+mod report;
 mod resting;
 mod showing;
 mod shutting_down;
 mod songs;
+mod starting;
 mod strip;
 mod window;
 
-use tauri::Manager;
 use tauri::http::StatusCode;
+use tauri::{AppHandle, Manager};
 
 use adding::Hands;
 use boxes_on_pc::Boxes;
@@ -44,6 +50,18 @@ use songs::Songs;
 use strip::Strips;
 
 fn main() {
+    let context = tauri::generate_context!();
+    if let Some(own) = places::own_folder(&context.config().identifier) {
+        let version = context.package_info().version.to_string();
+        diary::begin(own.join(diary::NAME), version);
+    }
+    let as_always = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |what| {
+        as_always(what);
+        starting::gave_up(what);
+    }));
+    starting::needs_edge();
+
     let mut app = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // Two windows must never write the same box. Opening Recherish again shows the one already open.
     if !window::out_of_sight() {
@@ -71,23 +89,11 @@ fn main() {
             });
         })
         .setup(|app| {
-            let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
-            app.manage(Hands::new(ffmpeg.clone()));
-            app.manage(Filming::new(ffmpeg.clone()));
-            app.manage(Listening::new(ffmpeg.clone()));
-            app.manage(Strips::new(ffmpeg.clone()));
-            app.manage(Messages::new(ffmpeg.clone()));
-            app.manage(Movies::new(ffmpeg));
-            app.manage(Saving::default());
-            app.manage(Songs::of(app.handle())?);
-            let places = places::Places::of(app.handle())?;
-            let (home, others) = places.all();
-            std::thread::spawn(move || {
-                let caches = others.iter().chain([&home]).map(|place| &place.cache);
-                caches.for_each(|cache| pieces::let_old_go(cache));
-            });
-            app.manage(Boxes::new(places));
-            window::open(app.handle())?;
+            // Tauri would only give up at an error from here.
+            match open(app.handle()) {
+                Ok(()) => starting::is_open(),
+                Err(err) => starting::cant_open(&err),
+            }
             Ok(())
         })
         .on_window_event(window::on_event)
@@ -134,6 +140,8 @@ fn main() {
             keepsakes::save_keepsake,
             keepsakes::stop_saving,
             keepsakes::show_saved,
+            page_faults::note_fault,
+            report::save_report,
             filming::make_video,
             filming::film_job,
             filming::film_picture,
@@ -153,10 +161,29 @@ fn main() {
             window::stay_open,
             window::all_saved,
         ])
-        .run(tauri::generate_context!());
-    // Nothing on screen yet to say it in, so the reason goes where a developer will find it.
+        .run(context);
     if let Err(err) = run {
-        eprintln!("Recherish could not start: {err}");
-        std::process::exit(1);
+        starting::cant_open(&err);
     }
+}
+
+/// Gets everything ready that the page may ask for, and opens the window.
+fn open(app: &AppHandle) -> tauri::Result<()> {
+    let ffmpeg = Ffmpeg::in_folder(&app.path().resource_dir()?.join("ffmpeg"));
+    app.manage(Hands::new(ffmpeg.clone()));
+    app.manage(Filming::new(ffmpeg.clone()));
+    app.manage(Listening::new(ffmpeg.clone()));
+    app.manage(Strips::new(ffmpeg.clone()));
+    app.manage(Messages::new(ffmpeg.clone()));
+    app.manage(Movies::new(ffmpeg));
+    app.manage(Saving::default());
+    app.manage(Songs::of(app)?);
+    let places = places::Places::of(app)?;
+    let (home, others) = places.all();
+    std::thread::spawn(move || {
+        let caches = others.iter().chain([&home]).map(|place| &place.cache);
+        caches.for_each(|cache| pieces::let_old_go(cache));
+    });
+    app.manage(Boxes::new(places));
+    window::open(app)
 }

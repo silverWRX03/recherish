@@ -40,6 +40,7 @@ use windows_core::{Interface, PCWSTR, w};
 use crate::adding::{Told, aside};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
+use crate::diary::{self, Fact};
 use crate::film_room;
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
 use crate::mixing::{Mix, Sound};
@@ -323,6 +324,9 @@ impl<E: Into<Why>> From<E> for Broke {
 
 impl From<Failed> for Why {
     fn from(failed: Failed) -> Self {
+        if !matches!(failed, Failed::Stopped) {
+            diary::note("FFmpeg's work couldn't be done", [(&failed).into()]);
+        }
         broken(format!("{failed:?}"))
     }
 }
@@ -368,10 +372,18 @@ impl Making<'_> {
             let before = whole;
             match self.film(&mut whole, slower) {
                 Ok(()) => {}
-                Err(Broke::Slept) => eprintln!("the PC slept: piece {whole} is begun again"),
+                Err(Broke::Slept) => {
+                    eprintln!("the PC slept: piece {whole} is begun again");
+                    let piece = Fact::count("piece", whole as u64);
+                    diary::note("the PC slept while a video was made", [piece]);
+                }
                 Err(Broke::Otherwise(why)) => return Err(why),
                 Err(Broke::Window { what, at }) => {
                     eprintln!("the window that draws broke down at picture {at}: {what}");
+                    if !self.stop.asked() {
+                        let picture = Fact::count("picture", at.into());
+                        diary::note("the window that draws broke down", [picture]);
+                    }
                     tries = if whole > before { 1 } else { tries + 1 };
                     let begins = self.pieces.get(whole).map_or(at, |piece| piece.start);
                     slower = Some(slower_from(slower, at, begins, tries));
@@ -517,6 +529,11 @@ impl Making<'_> {
             }
             // Something is wrong with one of them, and nobody can say which.
             self.work.drop_from(0, count)?;
+            let counted = [
+                Fact::count("there are", there.into()),
+                Fact::count("not", pictures.into()),
+            ];
+            diary::note("a video joined has the wrong number of pictures", counted);
             Err(broken(format!(
                 "joined, there are {there} pictures, not {pictures}"
             )))
@@ -633,9 +650,12 @@ impl<'a> Drawing<'a> {
             thread::sleep(Duration::from_millis(50));
         }
         let opened = open_for_filming(app, keeps(app)?, SIZE);
-        opened.map_err(|err| Broke::Window {
-            what: err.to_string(),
-            at: first,
+        opened.map_err(|err| {
+            diary::note("the window that draws can't open", [(&err).into()]);
+            Broke::Window {
+                what: err.to_string(),
+                at: first,
+            }
         })?;
         Ok(window)
     }
@@ -725,6 +745,15 @@ impl Drop for Drawing<'_> {
     }
 }
 
+/// The same of something Windows or Tauri said, which goes into the diary while it is known what it was.
+fn refused<E: std::fmt::Display>(err: E) -> Why
+where
+    Fact: for<'a> From<&'a E>,
+{
+    diary::note("the window that draws can't be reached", [(&err).into()]);
+    broken(err)
+}
+
 fn broken(err: impl std::fmt::Display) -> Why {
     Why {
         kind: "failed",
@@ -738,7 +767,7 @@ fn keeps(app: &AppHandle) -> Answer<PathBuf> {
     if let Some(home) = std::env::var_os(crate::places::TEST_HOME) {
         return Ok(PathBuf::from(home).join(FOLDER));
     }
-    let ours = app.path().app_local_data_dir().map_err(broken)?;
+    let ours = app.path().app_local_data_dir()?;
     Ok(ours.join(FOLDER))
 }
 
@@ -771,7 +800,11 @@ pub fn film_timed(
 /// What to draw. The memory to put it in reaches the page by itself.
 #[tauri::command(async)]
 pub fn film_job(window: WebviewWindow, filming: State<'_, Filming>) -> Answer<Job> {
-    let gone = || Why::asked_wrong("there is no video to draw");
+    // It was stopped just now.
+    let gone = || Why {
+        kind: "stopped",
+        more: "there is no video to draw".into(),
+    };
     let (job, ended) = on_film(&window, &filming)?
         .as_ref()
         .map(|film| (film.job.clone(), Arc::clone(&film.ended)))
@@ -785,8 +818,8 @@ pub fn film_job(window: WebviewWindow, filming: State<'_, Filming>) -> Answer<Jo
                 .and_then(|()| share(&page))
         });
     });
-    shared.map_err(broken)?;
-    let memory = memory.recv().map_err(broken)?.map_err(broken)?;
+    shared.map_err(refused)?;
+    let memory = memory.recv().map_err(broken)?.map_err(refused)?;
     let mut now = on_film(&window, &filming)?;
     now.as_mut().ok_or_else(gone)?.memory = Some(memory);
     Ok(job)
@@ -921,9 +954,9 @@ fn tell_edge(window: &WebviewWindow, what: Asks) -> Answer<String> {
             let _ = made.send(Err(err));
         }
     });
-    asked.map_err(broken)?;
+    asked.map_err(refused)?;
     let said = said.recv_timeout(PATIENCE).map_err(broken)?;
-    said.map_err(broken)
+    said.map_err(refused)
 }
 
 /// # Safety

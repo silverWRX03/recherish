@@ -27,6 +27,7 @@ use tauri::async_runtime::{Receiver, Sender, channel};
 use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes, Why};
+use crate::diary;
 
 /// A movie in a box, and the part of it that plays; or a message or a song, all of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -434,6 +435,7 @@ impl Maker for Ffmpeg {
             Err(Failed::Stopped) => None,
             Err(why) => {
                 eprintln!("no working copy of a movie: {why:?}");
+                diary::note("a movie has no working copy", [(&why).into()]);
                 // Too quiet is better than not at all.
                 let there = part.is_louder() && as_it_is(self, part, stopped);
                 Some(if there {
@@ -526,9 +528,14 @@ fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(),
 /// its part lasts and with its sound: one odd movie must never cost a family the whole keepsake. True if that is a
 /// loss, as it isn't with a song.
 fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<bool> {
-    let failed = |why: &Failed| Why {
-        kind: "failed",
-        more: format!("{}: {why:?}", part.original.display()),
+    let failed = |why: &Failed| {
+        if !matches!(why, Failed::Stopped) {
+            diary::note("a movie can't go along", [why.into()]);
+        }
+        Why {
+            kind: "failed",
+            more: format!("{}: {why:?}", part.original.display()),
+        }
     };
     // Why nothing came of it, if that may be the movie's own doing.
     let tried = |done: Result<(), Failed>| -> Answer<Option<Failed>> {
@@ -557,6 +564,7 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
     };
     let shown = (from, end);
     eprintln!("a movie goes along as its still: {why:?}");
+    diary::note("a movie goes along as its still", [(&why).into()]);
     let still = (giver.still)()?;
     let record = ffmpeg.record(&part.original, giver.stopped);
     let sound = record.ok().and_then(|r| Some((r.sound?, r.kind)));

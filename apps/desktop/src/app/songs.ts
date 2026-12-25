@@ -8,6 +8,7 @@ import { loadSets, NO_MUSIC, type SongSet, setFor, songsFor } from '@recherish/t
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Draft } from 'immer';
 import { useCallback, useMemo } from 'react';
+import { fault } from './faults.ts';
 import { bringSound, keptOnPC, troubleOf } from './storage.ts';
 import { useApp } from './store.ts';
 
@@ -28,7 +29,7 @@ export function songSets(): readonly SongSet[] {
   let sets = loaded.get(files);
   if (!sets) {
     const read = loadSets(files);
-    for (const problem of read.problems) console.error(problem);
+    for (const problem of read.problems) fault('songSheet', problem);
     sets = read.sets;
     loaded.set(files, sets);
   }
@@ -59,7 +60,7 @@ export async function addSong(from: File | number): Promise<void> {
   try {
     asset = await bringSound(box.projectId, from);
   } catch (err) {
-    console.error(err);
+    fault('song', err);
     const full = troubleOf(err) === 'no room';
     setProblem(full ? 'This PC is full.' : 'That song couldn’t be added.');
     return;

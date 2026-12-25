@@ -21,6 +21,11 @@ impl Songs {
         }))
     }
 
+    #[cfg(test)]
+    pub fn in_folder(folder: PathBuf) -> Self {
+        Self(folder)
+    }
+
     /// The song's file, if there is one. Neither name can lead out of the folder.
     pub fn find(&self, set: &str, song: &str) -> Option<PathBuf> {
         let song = format!("{song}.m4a");

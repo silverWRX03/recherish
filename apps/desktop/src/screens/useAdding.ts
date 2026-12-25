@@ -5,6 +5,7 @@
 import type { Project } from '@recherish/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Came } from '../app/bundles.ts';
+import { fault } from '../app/faults.ts';
 import { addFromPC, choose, letGo, onDrag } from '../app/fromPC.ts';
 import { type Importing, type ImportResult, importFiles, type Question } from '../app/importer.ts';
 import type { MediaCache } from '../app/media.ts';
@@ -89,7 +90,7 @@ export function useAdding(
         // Of a full PC it would name the wrong ones.
         if (result.ended === 'finished') which = result.notOpened;
       } catch (err) {
-        console.error(err);
+        fault('add', err);
         said =
           troubleOf(err) === 'away'
             ? 'This box can’t be reached just now.'
