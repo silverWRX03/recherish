@@ -5,7 +5,7 @@
  * since: docs/measurements/sends-nothing.md.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -24,6 +24,9 @@ test('an evening long nothing leaves the PC', async ({ pc }, info) => {
     evening(pc, info, IDLE, (seconds, name) => console.log(`${seconds} s: ${name}`)),
   );
   expect(edge, 'what Edge wanted of the internet').toEqual([]);
+  // If Edge can't be started our way, Tauri starts it, and nobody asks it to keep back what is in memory (`edge.rs`).
+  const faults = join(pc.home, 'faults.txt');
+  expect(existsSync(faults) ? readFileSync(faults, 'utf8') : '').not.toContain('our way');
   if (!process.env.CI) return;
   expect(windows, 'what Windows saw our programs do on the internet').toEqual([]);
   const ours = ['recherish.exe', 'msedgewebview2.exe', 'ffmpeg.exe'];

@@ -19,6 +19,7 @@ use windows_core::{HSTRING, Interface, PCWSTR};
 use windows_sys::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
 };
+use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 
 use crate::diary;
 use crate::window::testing;
@@ -102,8 +103,10 @@ fn start(told: &str, keeps: &Path) -> webview2_com::Result<ICoreWebView2Environm
             let _ = tell.send(how.map(|()| edge));
             Ok(())
         }));
-    // SAFETY: on the window's own thread, and all of it is there until this returns.
+    // SAFETY: on the window's own thread, and all of it is there until this returns. For the first window nobody has
+    // said yet how this thread works with parts of Windows. Tauri says the same a moment later; twice does no harm.
     unsafe {
+        CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
         CreateCoreWebView2EnvironmentWithOptions(
             PCWSTR::null(),
             &HSTRING::from(keeps),
