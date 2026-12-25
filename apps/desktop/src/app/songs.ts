@@ -122,8 +122,18 @@ export function takeOutSong(draft: Draft<Project>, id: string) {
 
 // ---- Picking them ------------------------------------------------------------------------------------
 
-/** The songs a box is told to, by their names, in order: picked, or suggested by its look. */
-export const chosenSongs = (project: Project): string[] => songsOf(project).map((s) => s.id);
+/** The songs the story has room for, once that is worked out. */
+type Room = ReadonlySet<string> | null;
+
+/**
+ * The songs a box is told to, by their names, in order: picked, or suggested by its look. A suggested one that
+ * the story has no room for isn't among them: nobody asked for it.
+ */
+export function chosenSongs(project: Project, room: Room = null): string[] {
+  const all = songsOf(project).map((s) => s.id);
+  if (!room || howChosen(project) !== 'suggested') return all;
+  return all.filter((id) => room.has(id) || !id.includes('/'));
+}
 
 /** Writes down the songs of a box. Once the last of the picked ones is gone, there is no music. */
 function put(draft: Draft<Project>, songs: string[]) {
@@ -135,8 +145,8 @@ function put(draft: Draft<Project>, songs: string[]) {
 }
 
 /** Puts a song at the end of the order, or takes it out of it. From then on just these play. */
-export function pickSong(draft: Draft<Project>, id: string) {
-  const now = chosenSongs(draft as Project);
+export function pickSong(draft: Draft<Project>, id: string, room: Room = null) {
+  const now = chosenSongs(draft as Project, room);
   draft.theme.music = PICKED_MUSIC;
   const then = now.includes(id) ? now.filter((s) => s !== id) : [...now, id];
   // With twelve of their own after what is suggested there are more than the file holds. Theirs stay.
@@ -177,8 +187,8 @@ export interface SongRow {
 const nameOf = (asset: Asset) => asset.originalName?.replace(/\.[^.]*$/, '').trim() || 'Your song';
 
 /** All there are: ours, and then every one they brought, also when it isn't picked just now. */
-export function songRows(project: Project): SongRow[] {
-  const chosen = chosenSongs(project);
+export function songRows(project: Project, room: Room = null): SongRow[] {
+  const chosen = chosenSongs(project, room);
   const numberOf = (id: string) => chosen.indexOf(id) + 1 || undefined;
   const own = project.assets.filter(
     (a) => a.type === 'audio' && (project.theme.songs?.includes(a.id) || !isSaid(project, a.id)),

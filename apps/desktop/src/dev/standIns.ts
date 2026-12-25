@@ -375,6 +375,10 @@ export async function drawPhoto(
   g.fillStyle = v;
   g.fillRect(0, 0, w, h);
 
+  // For the Store's pictures: there the words beside them say that everybody in them is drawn.
+  if (new URLSearchParams(location.search).has('unmarked'))
+    return c.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+
   g.font = `600 ${Math.round(h * 0.02)}px "Plus Jakarta Sans Variable", sans-serif`;
   g.fillStyle = 'rgba(255,255,255,0.72)';
   g.shadowColor = 'rgba(0,0,0,0.45)';

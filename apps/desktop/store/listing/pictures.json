@@ -1,0 +1,56 @@
+[
+  {
+    "name": "1-their-name",
+    "says": "The line that led through eighteen years turns out to have written their name.",
+    "box": "standins=60&loves=soccer&hair=ponytail,6b3f22",
+    "look": "Celebration",
+    "at": -5
+  },
+  {
+    "name": "2-the-table",
+    "says": "Tip out the photos. They are sorted into the years of a life before you touch one.",
+    "box": "standins=60"
+  },
+  {
+    "name": "3-what-they-love",
+    "says": "It is built around what they love: a ball, a guitar, a pencil, a horse.",
+    "box": "standins=60&loves=soccer&hair=ponytail,6b3f22",
+    "look": "Celebration",
+    "at": 82.5
+  },
+  {
+    "name": "4-the-back",
+    "says": "Write on the back of a photo, or leave a message in your own voice. It becomes part of the story.",
+    "box": "standins=60&loves=soccer&hair=ponytail,6b3f22",
+    "look": "Celebration",
+    "at": 153.6
+  },
+  {
+    "name": "5-fifty-summers",
+    "says": "For an anniversary: a wedding, and all the summers since.",
+    "box": "standins=60&life=couple",
+    "look": "Golden Hour",
+    "at": 48
+  },
+  {
+    "name": "6-remembering",
+    "says": "And quiet, when it is about somebody you miss.",
+    "box": "standins=60&life=long",
+    "look": "Remembrance",
+    "at": 3.6
+  },
+  {
+    "name": "7-songs",
+    "says": "Choose from the songs that come with it, or bring your own.",
+    "box": "standins=60",
+    "press": ["Look & songs, settings", "Choose songs"]
+  },
+  {
+    "name": "8-your-voice",
+    "says": "Stop anywhere and talk. The music makes room for you.",
+    "box": "standins=60&life=couple",
+    "look": "Golden Hour",
+    "at": 28,
+    "press": ["Add voice"]
+  }
+]
