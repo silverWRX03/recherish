@@ -158,6 +158,8 @@ const Thing = z.strictObject({
     .strictObject({
       pictures: z.array(Name).min(1).max(40),
       every: z.union([z.number().min(10).max(2000), z.literal('hop')]),
+      /** With `hop`: how many hops they last, such as two for a left hand and a right one. */
+      hops: z.number().int().min(1).max(4).default(1),
       /** What it goes through instead when it is thrown at the finish. */
       thrown: z.array(Name).min(1).max(12).optional(),
     })
@@ -366,7 +368,12 @@ export const FavoriteFile = z
     runner: z.strictObject({
       shape: z.discriminatedUnion('kind', [Ball, Thing, Nobody]),
       /** Its size across, in world units. A small letter is 980 high. */
-      size: z.number().min(60).max(600),
+      size: z.number().min(60).max(1000),
+      /**
+       * It goes across the line too: how far to its side it is as each hop comes down, one place after the other,
+       * as a bow goes to and fro, or a note up and down. What stands at the `landings` stands there as well.
+       */
+      across: z.array(z.number().min(-600).max(600)).min(1).max(64).optional(),
       /** Flakes thrown up as it sets off: turf, dust. */
       scuff: z.array(Color).max(4).default([]),
     }),
@@ -452,8 +459,11 @@ export const FavoriteFile = z
       view: z.strictObject({ at: Point, wide: z.number().min(1200).max(4500) }).optional(),
       /** Which side of the picture's line the words go, where they can be read. */
       side: z.enum(['under', 'over']).default('under'),
-      /** What the runner does while it waits: nothing, strum across the strings, or hop on the beat. */
-      waits: z.enum(['still', 'strums', 'hops']).default('still'),
+      /**
+       * What the runner does while it waits: nothing, strum across the strings (or go `across` them as it will on its
+       * way), hop on the beat, or go through its `steps` in place, a hop's worth on each beat.
+       */
+      waits: z.enum(['still', 'strums', 'hops', 'steps']).default('still'),
     }),
     finish: z.strictObject({
       kind: z.enum(['goal', 'hoop', 'bars', 'picture', 'none']),
@@ -523,6 +533,12 @@ export const FavoriteFile = z
       wrong('only a map can unfold', 'opening', 'kind');
     }
     need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
+    if (f.runner.across && f.move.hop.length === 0) {
+      wrong('say in "move" how long each hop is', 'runner', 'across');
+    }
+    if (f.opening.waits === 'steps' && !(f.runner.shape.kind === 'thing' && f.runner.shape.steps)) {
+      wrong('give the runner "steps" to go through', 'opening', 'waits');
+    }
     if (f.line.beads && f.line.beads.goes !== 'never' && f.line.beads.at !== 'landings') {
       wrong('only what stands at "landings" can go again', 'line', 'beads');
     }

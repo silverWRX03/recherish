@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "electric-guitar",
+  "like": "guitar",
+  "name": "Electric guitar",
+  "version": "1",
+  "description": "Electric guitar",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

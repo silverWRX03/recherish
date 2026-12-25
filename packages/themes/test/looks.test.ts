@@ -121,6 +121,14 @@ describe("what is new in a look's line", () => {
     ],
     [{ finish: { falls: 'balloons', confetti: false } }, 'for the balloons to fall'],
     [
+      { runner: { across: [-90, 90] }, move: { hop: { height: 0, length: 0, fade: 0 } } },
+      'how long each hop is',
+    ],
+    [
+      { opening: { waits: 'steps' }, runner: { shape: { kind: 'none' } } },
+      'give the runner "steps" to go through',
+    ],
+    [
       {
         line: { beads: { picture: 'stick', size: 90, at: 'leaps', goes: 'after' } },
         pictures: {

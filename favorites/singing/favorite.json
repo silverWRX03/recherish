@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "singing",
+  "like": "guitar",
+  "name": "Singing",
+  "version": "1",
+  "description": "Singing",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

@@ -2,7 +2,16 @@
  * The line: each stretch of it in its own material, what springs up beside it, and the dots and
  * crossbars of the name.
  */
-import { clamp, hopsIn, landingsIn, layLine, rng, smoothstep, whenAt } from '@recherish/engine';
+import {
+  acrossAt,
+  clamp,
+  hopsIn,
+  landingsIn,
+  layLine,
+  rng,
+  smoothstep,
+  whenAt,
+} from '@recherish/engine';
 import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put } from './draw.ts';
 import { MATERIALS } from './looks.ts';
@@ -223,8 +232,12 @@ function buildHops(
     if (beads.at === 'landings' && last && leg.to > course.length - last) places.push(way);
     for (const gone of places) {
       const s = leg.from + gone;
-      const p = course.at(s);
+      const on = course.at(s);
       const h = course.heading(s);
+      // Where it comes down beside the line's middle, that is where this stands.
+      const each = whole ? way / hops : feel.hop.length;
+      const off = acrossAt(fav.runner.across ?? [], each, gone, way - gone) * stage.weight;
+      const p = { x: on.x - h.y * off, y: on.y + h.x * off };
       if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
       let clash = false;
       for (let j = 0; j < count && !clash; j += 4) {

@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "marching-drums",
+  "like": "guitar",
+  "name": "Marching drums",
+  "version": "1",
+  "description": "Marching drums",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

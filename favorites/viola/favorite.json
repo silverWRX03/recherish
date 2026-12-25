@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "viola",
+  "like": "guitar",
+  "name": "Viola",
+  "version": "1",
+  "description": "Viola",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

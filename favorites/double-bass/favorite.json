@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "double-bass",
+  "like": "guitar",
+  "name": "Double bass",
+  "version": "1",
+  "description": "Double bass",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "bass-guitar",
+  "like": "guitar",
+  "name": "Bass guitar",
+  "version": "1",
+  "description": "Bass guitar",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

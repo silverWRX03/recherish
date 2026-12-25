@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acrossAt,
   actAt,
   fitPoints,
   hopAt,
@@ -148,7 +149,23 @@ describe('the line', () => {
         expect(s).toBeLessThan(way);
       }
     }
-    expect(landingsIn(rolls, 1500, false)).toEqual([]);
+    expect(landingsIn({ ...rolls, hop: { ...rolls.hop, length: 0 } }, 1500, false)).toEqual([]);
+  });
+
+  it('goes across the line from place to place, and comes to rest in the middle of it', () => {
+    const places = [-90, 40, 10];
+    const way = 5210;
+    expect(acrossAt(places, 600, 0, way)).toBe(0);
+    expect(acrossAt(places, 600, way, 0)).toBeCloseTo(0, 6);
+    landingsIn({ ...hops, hop: { ...hops.hop, length: 600 } }, way, false).forEach((s, k) => {
+      if (way - s < 720) return;
+      expect(acrossAt(places, 600, s, way - s)).toBeCloseTo(places[k % 3] as number, 6);
+    });
+    // Smoothly: never a jump from one moment to the next.
+    for (let s = 0; s < way; s += 10) {
+      const step = acrossAt(places, 600, s + 10, way - s - 10) - acrossAt(places, 600, s, way - s);
+      expect(Math.abs(step)).toBeLessThan(6);
+    }
   });
 
   it('tells when the runner is at a place', () => {

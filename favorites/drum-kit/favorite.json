@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "drum-kit",
+  "like": "guitar",
+  "name": "Drum kit",
+  "version": "1",
+  "description": "Drum kit",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}
