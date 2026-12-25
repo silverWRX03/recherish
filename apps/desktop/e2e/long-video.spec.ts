@@ -1,5 +1,6 @@
 /** A video takes a while, and who started it late has gone to bed: what the screen says until the morning. */
 import { expect, type Page, test } from '@playwright/test';
+import { BANNED, surfaceText } from './helpers.ts';
 import { endsVideo, onMadeUpPC, tellsOfVideo, videoAsked } from './pc.ts';
 
 const slip = (page: Page) => page.getByRole('alertdialog');
@@ -126,4 +127,27 @@ test('thrown away with its box, nothing asks about the video any more', async ({
   await press(page, 'Throw away');
   await expect(page.getByRole('button', { name: /Jonas/ })).toBeVisible();
   await expect(slip(page)).toHaveCount(0);
+});
+
+test('of a very full box they are told how much is in it, before they choose', async ({
+  page,
+}, info) => {
+  const some = page.locator('.share-some');
+  const open = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Emma/ }).click();
+    await press(page, 'Save & Share');
+    await expect(page.locator('.share-card')).toHaveCount(2);
+  };
+  await onMadeUpPC(page, { photos: 300 });
+  await open();
+  await expect(some).toHaveText('Shows 240 of your 300 photos.');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await expect(page.locator('.popover-panel')).toHaveCSS('opacity', '1');
+  await page.screenshot({ path: info.outputPath('full-box.png') });
+  // One that is all in it says nothing.
+  await onMadeUpPC(page, { photos: 24 });
+  await open();
+  await expect(some).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('usual-box.png') });
 });

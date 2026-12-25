@@ -23,6 +23,7 @@ import {
   loadBox,
   makeBox,
   saveBox,
+  takeOff,
   throwAway,
   troubleOf,
 } from './storage.ts';
@@ -55,14 +56,19 @@ interface AppState {
   problem: string | null;
   /** Which photos and movies that is about, when it is about some that couldn't be opened. */
   notOpened: NotOpened[];
-  /** The box they pressed that can't be reached: its slip is out. `looked`: they have looked again, in vain. */
-  cantReach: { id: string; looking: boolean; looked: boolean } | null;
+  /**
+   * The box they pressed that can't be reached: its slip is out. `looked`: they have looked again, in vain.
+   * `mayGo`: then it can be taken off the shelf, unless a change of theirs still waits for it.
+   */
+  cantReach: { id: string; looking: boolean; looked: boolean; mayGo?: boolean } | null;
   /** They are closing the window, and their last change couldn't be saved: what they are asked, since when. */
   notSaved: { words: string; since: number } | null;
   refreshBoxes(): Promise<void>;
   /** Whether that box can be reached now. If so, it opens. */
   lookAgain(): Promise<void>;
   leaveIt(): void;
+  /** That box won't be reached any more: it goes off the shelf. Nothing in it is touched. */
+  takeOff(): Promise<void>;
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
   /** Copies box folders dropped on the shelf onto it, and opens one that came alone (S8). */
@@ -133,7 +139,7 @@ export const useApp = create<AppState>((set, get) => ({
     // They have pressed something else meanwhile.
     if (get().cantReach !== looking) return;
     if (get().boxes.find((b) => b.id === asked.id)?.away) {
-      set({ cantReach: { ...asked, looked: true } });
+      set({ cantReach: { ...asked, looked: true, mayGo: !changes.waitsFor(asked.id) } });
       return;
     }
     set({ cantReach: null });
@@ -142,6 +148,22 @@ export const useApp = create<AppState>((set, get) => ({
 
   leaveIt() {
     if (get().cantReach) set({ cantReach: null });
+  },
+
+  async takeOff() {
+    const { cantReach } = get();
+    if (!cantReach?.mayGo) return;
+    const { id } = cantReach;
+    set({ cantReach: null });
+    try {
+      // Opening a box saves it, too. That is no change of theirs, and nobody waits for it any more.
+      changes.forget(id);
+      await takeOff(id);
+    } catch (err) {
+      console.error(err);
+      get().setProblem('This box could not be removed.');
+    }
+    await get().refreshBoxes().catch(console.error);
   },
 
   async newBox(lid) {

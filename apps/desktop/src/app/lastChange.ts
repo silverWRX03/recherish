@@ -130,5 +130,7 @@ export function lastChanges(save: (project: Project) => Promise<void>, tells: Te
     trouble: (): Trouble | null => lost().find((w) => w.failed)?.failed?.why ?? null,
     /** Whether a change of theirs still waits. */
     waits: (): boolean => lost().length > 0,
+    /** The same of one box. */
+    waitsFor: (id: string): boolean => waiting.get(id)?.changed ?? false,
   };
 }

@@ -98,6 +98,7 @@ fn main() {
             boxes_on_pc::open_box,
             boxes_on_pc::save_box,
             boxes_on_pc::throw_away,
+            boxes_on_pc::take_off,
             boxes_on_pc::begin_original,
             boxes_on_pc::add_to_original,
             boxes_on_pc::finish_original,

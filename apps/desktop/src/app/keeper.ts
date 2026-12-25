@@ -77,6 +77,8 @@ export interface Keeper {
   save(id: string, text: string): Promise<void>;
   /** Into the Recycle Bin, or with `forGood` past it. */
   throwAway(id: string, forGood: boolean): Promise<void>;
+  /** Off the shelf, when it can't be reached and won't be. The box itself stays as it is, wherever it is. */
+  takeOff(id: string): Promise<void>;
   putOriginal(id: string, name: string, data: Blob): Promise<void>;
   /** The address of a photo or movie. The one who asked lets it go with `URL.revokeObjectURL`. */
   original(id: string, name: string): Promise<string>;

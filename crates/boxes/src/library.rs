@@ -175,7 +175,7 @@ pub struct Arrived {
 struct Scanned {
     found: Vec<(Home, Reading)>,
     unreadable: Vec<Unreadable>,
-    /// Boxes that can't be reached just now.
+    /// Boxes that can't be reached just now, those too that were taken off the shelf.
     away: Vec<Known>,
     /// Nor can the drive that new boxes go on.
     home_is_away: bool,
@@ -272,7 +272,8 @@ impl Library {
         let mut boxes: Vec<BoxSummary> = now.found.iter().map(|(h, r)| summary(h, r)).collect();
         boxes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         // Nobody knows when those were last changed, so they stand after the others.
-        boxes.extend(now.away.into_iter().map(out_of_reach));
+        let away = now.away.into_iter().filter(|k| !k.off);
+        boxes.extend(away.map(out_of_reach));
         Shelf {
             boxes,
             unreadable: now.unreadable,
@@ -416,7 +417,8 @@ impl Library {
         let mut index = self.lock();
         let now = self.scan(&mut index, &silent);
         let checked = read_box(arriving)?.checked;
-        let is_away = |k: &Known| k.id == checked.id.to_string();
+        // One that was taken off the shelf has given its number back.
+        let is_away = |k: &Known| !k.off && k.id == checked.id.to_string();
         let second = index.contains_key(&checked.id) || now.away.iter().any(is_away);
         let mut name = folder_name(&checked.peek.meta.subjects);
         let mut id = checked.id;
@@ -452,6 +454,14 @@ impl Library {
         self.remembered.forget(id);
         clear_cache(&home);
         Ok(())
+    }
+
+    /// Takes a box off the shelf that can't be reached, and won't be: its stick was given away. Nothing of the box
+    /// itself is touched. Should it be reached again after all, it is back on the shelf.
+    pub fn take_off(&self, id: BoxId) {
+        // Whoever is looking through the boxes would write down what it knew before.
+        let _index = self.lock();
+        self.remembered.take_off(id);
     }
 
     /// Removes a box and everything in it, with no way back. A link in it is removed; what it leads
@@ -760,12 +770,16 @@ impl Library {
                     continue;
                 }
                 answer => {
-                    unreadable.push(Unreadable {
-                        folder: place.boxes.clone(),
-                        why: Error::Away,
-                    });
-                    home_is_away |=
-                        matches!(answer, Answer::Away) && place.boxes == self.home.boxes;
+                    let is_home = place.boxes == self.home.boxes;
+                    // Where nothing is waited for any more, nobody is told. New boxes would go on this one, though.
+                    let let_go = !known.is_empty() && known.iter().all(|k| k.off);
+                    if is_home || !let_go {
+                        unreadable.push(Unreadable {
+                            folder: place.boxes.clone(),
+                            why: Error::Away,
+                        });
+                    }
+                    home_is_away |= matches!(answer, Answer::Away) && is_home;
                     away.extend(known.into_iter().cloned());
                     continue;
                 }

@@ -87,6 +87,8 @@ export const inBrowser: Keeper = {
     await (await dir(['boxes'])).removeEntry(id, { recursive: true });
     await (await dir(['cache'])).removeEntry(id, { recursive: true }).catch(() => undefined);
   },
+  // A browser's own storage is always there.
+  takeOff: async () => undefined,
   async putOriginal(id, name, data) {
     await writeFile(await dir(['boxes', id, 'media', 'originals']), name, data);
   },

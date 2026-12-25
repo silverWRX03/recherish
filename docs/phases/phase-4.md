@@ -13,7 +13,8 @@ milestone. Choices marked *Proposed* are what is built; any can change after the
 
 ## What you'll see at the end of Phase 4
 
-- **One new button, "Save & Share"**, the fifth and last on the top bar. It asks one thing, on two cards:
+- **One new button, "Save & Share"**, the fifth and last on the top bar. It asks one thing, on two cards (and of a very
+  full box it says under them how many of its photos are in the keepsake: Decided #38):
 
   | Card | What it says under it | Who it is for |
   |---|---|---|

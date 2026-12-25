@@ -292,6 +292,8 @@ textarea:focus-visible {
 /* What to make of the keepsake: two cards side by side. */
 .share {
   display: flex;
+  flex-wrap: wrap;
+  width: 430px;
   gap: 6px;
 }
 .share-card {
@@ -358,6 +360,13 @@ textarea:focus-visible {
   margin-top: 3px;
   font-size: 14px;
   line-height: 1.4;
+  color: var(--ink-soft);
+}
+.share-some {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 14px;
   color: var(--ink-soft);
 }
 .menu-item {

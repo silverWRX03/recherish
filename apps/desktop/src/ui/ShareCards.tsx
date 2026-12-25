@@ -1,6 +1,17 @@
 import type { Plays } from '@recherish/keepsake';
+import { useMemo } from 'react';
+
+/** Of a box that holds more than its keepsake shows: how many there are, and how many of them are in it. */
+export interface InIt {
+  shown: number;
+  all: number;
+  /** Some of them are movies. */
+  movies: boolean;
+}
 
 interface ShareCardsProps {
+  /** Null when everything is in it. */
+  inIt: () => InIt | null;
   onVideo: (plays: Plays) => void;
   onFolder: () => void;
 }
@@ -9,7 +20,9 @@ interface ShareCardsProps {
  * The one thing Save & Share asks: what to make of the keepsake. Two cards, each with what it is for in
  * a few words. The video plays once, unless they ask for about an hour of it: for a TV at a party.
  */
-export function ShareCards({ onVideo, onFolder }: ShareCardsProps) {
+export function ShareCards({ inIt, onVideo, onFolder }: ShareCardsProps) {
+  // Nobody should find out at the party that a photo isn't there.
+  const some = useMemo(inIt, [inIt]);
   return (
     <div className="share">
       <div className="share-card">
@@ -44,6 +57,12 @@ export function ShareCards({ onVideo, onFolder }: ShareCardsProps) {
         <span className="share-name">Keepsake folder</span>
         <span className="share-words">Opens on a computer. The sharpest.</span>
       </button>
+      {some ? (
+        <p className="share-some">
+          Shows {some.shown.toLocaleString('en-US')} of your {some.all.toLocaleString('en-US')}{' '}
+          {some.movies ? 'photos and movies' : 'photos'}.
+        </p>
+      ) : null}
     </div>
   );
 }

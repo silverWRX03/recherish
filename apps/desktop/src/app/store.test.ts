@@ -34,6 +34,7 @@ vi.mock('@tauri-apps/api/core', () => ({
       return { boxes: structuredClone(shelf), unreadable: 0, away: some };
     }
     if (what === 'bring_in') return [];
+    if (what === 'take_off') shelf = shelf.filter((b) => b.id !== more?.id);
     if (what === 'save_box') {
       if (trouble.times-- > 0) {
         asked.push('save failed');
@@ -295,7 +296,8 @@ it('a box that can’t be reached is never opened, and nothing on the shelf chan
   await openBox('emma');
   expect(useApp.getState().cantReach).toEqual({ id: 'emma', looking: false, looked: false });
   await lookAgain();
-  expect(useApp.getState().cantReach).toEqual({ id: 'emma', looking: false, looked: true });
+  const looked = { id: 'emma', looking: false, looked: true, mayGo: true };
+  expect(useApp.getState().cantReach).toEqual(looked);
   expect(useApp.getState().boxes).toBe(boxes);
   expect(asked).not.toContain('open_box');
 
@@ -303,6 +305,44 @@ it('a box that can’t be reached is never opened, and nothing on the shelf chan
   await lookAgain();
   expect(useApp.getState().cantReach).toBeNull();
   expect(asked).toContain('open_box');
+});
+
+it('a box that won’t be reached any more goes off the shelf, once they have looked again', async () => {
+  const { useApp } = app;
+  const { refreshBoxes, openBox, lookAgain, takeOff } = useApp.getState();
+  shelf = [{ id: 'emma', away: { drive: 'E' } }, { id: 'liam' }];
+  await refreshBoxes();
+  await openBox('emma');
+  await takeOff();
+  expect(asked).not.toContain('take_off');
+  await lookAgain();
+  await takeOff();
+  expect(asked).toContain('take_off');
+  expect(asked).not.toContain('throw_away');
+  const { boxes, cantReach, problem } = useApp.getState();
+  expect(boxes.map((b) => b.id)).toEqual(['liam']);
+  expect([cantReach, problem]).toEqual([null, null]);
+});
+
+it('a box that a change of theirs still waits for can’t be taken off the shelf', async () => {
+  const { useApp, rename } = await boxOpen();
+  away = { id: EMMA, asleep: false };
+  rename('What they said');
+  await pass(700);
+  await useApp.getState().closeBox();
+  shelf = [{ id: EMMA, away: { drive: 'E' } }];
+  await useApp.getState().refreshBoxes();
+  await useApp.getState().openBox(EMMA);
+  await useApp.getState().lookAgain();
+  expect(useApp.getState().cantReach).toMatchObject({ looked: true, mayGo: false });
+  await useApp.getState().takeOff();
+  expect(asked).not.toContain('take_off');
+
+  // The drive is back, and so is what they changed.
+  away = null;
+  shelf = [{ id: EMMA }];
+  await pass(60_000);
+  expect(onDisk).toBe('What they said');
 });
 
 it('what they changed waits for a drive that is away, and says so', async () => {

@@ -262,10 +262,10 @@ test('a box on a drive that is away stays on the shelf, and nothing is written o
   writeFileSync(shelf, JSON.stringify({ version: 1, boxes: [emma, jonas] }));
 
   page = await pc.open();
-  const away = page.getByRole('button', { name: /Jonas/ });
+  let away = page.getByRole('button', { name: /Jonas/ });
   await expect(away).toContainText('Can’t be reached', { timeout: 20_000 });
   await away.click();
-  const slip = page.locator('.cant-reach');
+  let slip = page.locator('.cant-reach');
   await expect(slip).toContainText(`It’s on drive ${letter}. Is it plugged in?`);
   await slip.getByRole('button', { name: 'Look again' }).click();
   await expect(slip).toContainText('It still can’t be reached.');
@@ -276,6 +276,27 @@ test('a box on a drive that is away stays on the shelf, and nothing is written o
   await pc.close();
   const folders = known().boxes.map((b: { folder: string }) => b.folder);
   expect(folders.sort()).toEqual([emma.folder, jonas.folder].sort());
+
+  // The stick was given away. The box is off the shelf, the next time too, and nobody is told of its drive.
+  page = await pc.open();
+  away = page.getByRole('button', { name: /Jonas/ });
+  slip = page.locator('.cant-reach');
+  await away.click();
+  await slip.getByRole('button', { name: 'Look again' }).click();
+  await slip.getByRole('button', { name: 'Remove' }).click();
+  await expect(slip).toContainText('Nothing in the box is deleted.');
+  await slip.getByRole('button', { name: 'Remove' }).click();
+  await expect(away).toHaveCount(0);
+  await pc.close();
+  page = await pc.open();
+  away = page.getByRole('button', { name: /Jonas/ });
+  await expect(page.getByRole('button', { name: /Emma/ })).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(away).toHaveCount(0);
+  await expect(page.getByText('can’t be reached')).toHaveCount(0);
+  await pc.close();
+  const left = known().boxes.find((b: { id: string }) => b.id === jonas.id);
+  expect(left).toEqual({ ...jonas, off: true });
 });
 
 test('a box renamed in Explorer still opens, and a copy of it is a box of its own', async ({

@@ -282,7 +282,7 @@ export function BoxesScreen() {
       <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       <h1 className="boxes-heading">Your boxes</h1>
       {pressed?.away && !opening && !lidOpen ? (
-        <CantReach box={{ ...pressed, away: pressed.away }} />
+        <CantReach key={pressed.id} box={{ ...pressed, away: pressed.away }} />
       ) : null}
       {dropping ? <div className="drop-glow">Drop a box here</div> : null}
       {bringing ? (

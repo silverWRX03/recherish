@@ -7,7 +7,7 @@ import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Advanced } from './Advanced.tsx';
 import { Music } from './Music.tsx';
-import { ShareCards } from './ShareCards.tsx';
+import { type InIt, ShareCards } from './ShareCards.tsx';
 import { Theirs, type TheirsProps } from './Theirs.tsx';
 
 interface TopBarProps {
@@ -20,6 +20,8 @@ interface TopBarProps {
   onSave?: ((as: SavedAs, plays?: Plays) => void) | undefined;
   /** One is being saved now. */
   saving: boolean;
+  /** How much of a very full box is in its keepsake. */
+  inIt: () => InIt | null;
   /** Offered once there are enough photos to spell the name. */
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
   /** The keepsake's look: what Watch shows. */
@@ -153,6 +155,7 @@ export function TopBar(props: TopBarProps) {
             }
           >
             <ShareCards
+              inIt={props.inIt}
               onVideo={(plays) => saveAs('video', plays)}
               onFolder={() => saveAs('folder')}
             />

@@ -18,7 +18,9 @@ function where({ drive, computer }: NonNullable<BoxSummary['away']>): string | n
  * the boxes and as near to that one as can be. It goes when they press anything else.
  */
 export function CantReach({ box }: { box: BoxSummary & Required<Pick<BoxSummary, 'away'>> }) {
-  const { cantReach, lookAgain, leaveIt } = useApp();
+  const { cantReach, lookAgain, leaveIt, takeOff } = useApp();
+  // They pressed "Remove", and are asked once more.
+  const [asking, setAsking] = useState(false);
   const paper = useRef<HTMLElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
 
@@ -61,8 +63,8 @@ export function CantReach({ box }: { box: BoxSummary & Required<Pick<BoxSummary,
     };
   }, [box.id, leaveIt]);
 
-  const { looking = false, looked = false } = cantReach ?? {};
-  const more = where(box.away);
+  const { looking = false, looked = false, mayGo = false } = cantReach ?? {};
+  const more = asking ? 'Nothing in the box is deleted.' : where(box.away);
   return (
     <section
       ref={paper}
@@ -72,7 +74,9 @@ export function CantReach({ box }: { box: BoxSummary & Required<Pick<BoxSummary,
     >
       <div>
         <p className="ask-words" role="status">
-          {looked ? (
+          {asking ? (
+            'Remove it from here?'
+          ) : looked ? (
             'It still can’t be reached.'
           ) : (
             <>
@@ -82,15 +86,44 @@ export function CantReach({ box }: { box: BoxSummary & Required<Pick<BoxSummary,
         </p>
         {more ? <p className="ask-more">{more}</p> : null}
       </div>
-      <button
-        type="button"
-        className="button button--warm"
-        // biome-ignore lint/a11y/noAutofocus: they have just pressed the box, and this is what comes next.
-        autoFocus
-        onClick={() => void lookAgain()}
-      >
-        {looking ? 'Looking…' : 'Look again'}
-      </button>
+      {asking ? (
+        <div className="cant-reach-buttons">
+          <button
+            type="button"
+            className="button button--quiet"
+            // biome-ignore lint/a11y/noAutofocus: they have just pressed "Remove", which was here.
+            autoFocus
+            onClick={() => setAsking(false)}
+          >
+            Keep it
+          </button>
+          <button type="button" className="button button--warm" onClick={() => void takeOff()}>
+            Remove
+          </button>
+        </div>
+      ) : (
+        <div className="cant-reach-buttons">
+          {mayGo ? (
+            <button
+              type="button"
+              className="button button--quiet"
+              disabled={looking}
+              onClick={() => setAsking(true)}
+            >
+              Remove
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="button button--warm"
+            // biome-ignore lint/a11y/noAutofocus: they have just pressed the box, and this is what comes next.
+            autoFocus
+            onClick={() => void lookAgain()}
+          >
+            {looking ? 'Looking…' : 'Look again'}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
