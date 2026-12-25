@@ -73,7 +73,7 @@ still to come, and can happen in the app.
 | No word of a home movie is cut off where somebody stops for a moment nearby; the end of a video no longer waits for every other program | `main`, PR #64 | Merged 2026-12-24; CI passed. Tried on 54 made-up spoken movies |
 | The TV video is surer of its faster way, and made three times as fast with a full box: 300 photos in Postcards in 10 min 19 s, twice as long as it plays | `main`, PR #65 and #66 | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
 | Chalk is painted whole on a PC without a graphics card: a thin strip was missing in some drawings and in a pencil's line | `main`, PR #68 (merge `1a58d4d`) | Merged 2026-12-24; CI passed. Measured in `docs/measurements/tv-video.md` |
-| A box whose stick was given away can be removed from the boxes, and Save & Share says how many photos of a very full box are in its keepsake (Decided #38) | Branch `shelf-and-full-boxes` | Tests pass here |
+| A box whose stick was given away can be removed from the boxes, and Save & Share says how many photos of a very full box are in its keepsake (Decided #38) | `main`, PR #69 | Merged 2026-12-24; CI passed. Locally: the real program too, with a drive that does not exist |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
