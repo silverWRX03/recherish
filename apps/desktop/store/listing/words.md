@@ -102,7 +102,7 @@ No account and no sign-in are needed, and nothing has to be bought.
 
 To try it: press "New box", type any name and a birthday, and press "Open box". Drag a folder with some photos onto the table, or press "Add Photos". Ten photos are enough. "Watch" plays the keepsake. "Save & Share" makes a video or a folder in the place you choose; a video takes a few minutes.
 
-Recherish makes no connection to the internet. The microphone is asked for when somebody presses the button to record, and not before.
+Recherish makes no connection to the internet, and tells WebView2, which shows its window, to make none for it either. The microphone is asked for when somebody presses the button to record, and not before.
 
 Boxes are kept in a folder called "Recherish" in the user's own folder. They stay there when the program is removed. That is on purpose: they hold a family's notes and voices.
 

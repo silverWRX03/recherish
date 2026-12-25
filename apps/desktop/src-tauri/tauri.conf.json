@@ -60,7 +60,10 @@
     "icon": ["icons/icon.ico"],
     "shortDescription": "Photo and voice keepsakes for your family",
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser",
+        "customLanguageFiles": { "English": "setup/English.nsh" }
+      }
     }
   }
 }

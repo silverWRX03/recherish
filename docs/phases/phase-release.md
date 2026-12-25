@@ -1,8 +1,10 @@
 # The first release — getting it onto a family's PC
 
 **Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 1 to
-4 are merged since 2026-12-25 (PR #71 to #73), and what step 8 needs before the word "go" is ready. The owner opens the account themselves, now that step 1 has worked. If anything turns out to
-cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 2 to 4 at the end.
+4 are merged since 2026-12-25 (PR #71 to #73), step 6 is tried as far as GitHub's machines go (PR #78 and #79), and what step 8
+needs before the word "go" is ready (PR #77). The owner opens the account themselves, now that step 1 has worked. If anything
+turns out to cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 3 and 4 at
+the end.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.
 Everything marked *Proposed* can be changed before it is built, or after.
@@ -109,7 +111,8 @@ the Store takes no version below 1.0.0.
 - `PRIVACY.md`: photos, voices and names never leave the PC; no account, no counting, no ads. The Store asks for such a
   page from any app that handles personal things. *Two things to say plainly in it:* Microsoft shows the maker of an app
   how many people installed it, and sometimes its crashes. And the part of Windows that shows our window is Microsoft's;
-  the test under "Done when", number 7, finds out what it sends by itself.
+  the test under "Done when", number 7, finds out what it sends by itself. *Found out 2026-12-25:* it asked Microsoft for its
+  settings and for new parts of itself. Now it is told not to ([what was measured](../measurements/sends-nothing.md)).
 
 ### Step 3 When something goes wrong at somebody else's house
 
@@ -127,8 +130,8 @@ Today the app writes what went wrong where nobody can read it. On this PC that n
 *Built 2026-12-25.* The diary is `faults.txt`, beside the settings. What could hold a name doesn't fit into it: an entry is
 one of our own phrases and a few numbers, never what an error says of itself. The report adds the versions of Recherish, of
 Windows and of WebView2. The box kept for good is `fixtures/boxes/0.0.1.json`. **Not tried:** a PC that really has no
-WebView2 (the tests only pretend), and nobody has seen that window yet: the tests read its words instead. Known: the gear is
-only on the table, so somebody whose boxes won't open has to make a new box to get to "Save report".
+WebView2 (the tests only pretend), and nobody has seen that window yet: the tests read its words instead.
+"Settings" is among the boxes too since PR #75, so "Save report" can be reached when no box opens.
 
 ### Step 4 Getting your photos
 
@@ -163,6 +166,13 @@ Recherish ever said to them. The way around it, "Most Compatible" on iCloud.com,
 | **A plain laptop** without a fast graphics card, on battery | Only the owner, or a family |
 | Windows 10 | Only a PC that has it. Microsoft no longer mends it, but many are still in use |
 | A screen set to 150% or 200%; two screens | This PC, and the laptop |
+
+*Tried 2026-12-25*, all that GitHub's machines can show: [`first-release.md`](../measurements/first-release.md). A newer version waits
+until Recherish is closed (Windows 11 24H2 and later), names with accents and other letters, nobody's administrator, no
+internet, and screens from 640 by 480 up to 200%. Mended on the way: a line still being written was lost when Windows ended
+the app, and half a TV video was begun anew by a newer version. `pcs.yml` goes through all of it again before a release.
+**Still open,** and only with somebody's own PC: the plain laptop, two screens and 200% set by Windows, Windows 10, and the
+strict setting. How the Store itself updates can be seen once the first families have a second version.
 
 ### Step 7 A few families first
 
@@ -212,7 +222,8 @@ rule against selling free software there and took it back; ours costs nothing ei
 **4. An update in the middle of an evening.** Two things to find out in step 6. Does Windows always wait until the app is
 closed? A video being made must not be ended by an update. And a video begun in pieces isn't gone on with by another
 version (4c), so half a video could be lost overnight. If so, the old pieces are used whenever nothing about the drawing
-has changed.
+has changed. *Found out 2026-12-25:* it didn't wait, until one line in the package told it to. With it, Windows 11 24H2 and
+later wait. An older Windows can't: there what was written is saved first, and the old pieces are used.
 
 **5. Who we are, in public.** An account for one person is for publishing "under your own name", and only for what isn't a
 business. *Looked up 2026-12-25:* the listing shows a "Publisher Display Name", which is typed in while signing up
@@ -264,6 +275,10 @@ isn't given away with it.
 7. Recherish sends nothing by itself. A test watches the network for a whole evening's work.
 8. The UI Audit Gate in `AGENTS.md` passes for every step.
 
+**Where it stands, 2026-12-25.** *Met:* 7, by a test at every change and a longer one before a release (`evening.yml`). *Met as
+far as it can be tried without the Store:* 3, by the trial of the package at every change, and 4. *Waiting:* 1 and 6 for the
+page in the Store, 2 for photos from a real iPhone and a real Google Photos download, 5 for the families.
+
 ## Your part
 
 What only you can do, in the order it is needed. None of it holds up steps 1 to 4.
@@ -293,7 +308,7 @@ What only you can do, in the order it is needed. None of it holds up steps 1 to 
 1. **Do you approve this plan, with the Microsoft Store as the way in?** *Yes, 2026-12-24 (Decided #40).*
 2. **May the first release go out without music?** Recommended: yes, if the songs aren't chosen by then. It has voices and
    the home movies' own sound, and music comes as an update. Waiting is the other choice: music is much of the feeling, and
-   people judge once.
+   people judge once. *Settled 2026-12-25:* 14 songs come with it (Decided #41, PR #74). The owner still has to hear them.
 3. **Do we wait for iPhone photos?** Recommended: yes, for the reason in step 5.
 4. **Where may people write to you?** Recommended: a new e-mail address only for this, not your own. It will stand in the
    listing and in "About", for anybody to see.
@@ -321,5 +336,5 @@ Read on 2026-12-24. Prices and rules change; look again before acting on one.
   [the rule of 2022, taken back](https://www.ghacks.net/2022/07/11/microsoft-store-will-allow-paid-open-source-programs/).
 
 **Not found out yet:** whether the name a listing shows may be another than the owner's; whether Microsoft wants more than a written
-reason for full trust; whether an update waits for the app to be closed, and keeps a half-made video. Each has its place
-in the steps above.
+reason for full trust; whether the Store itself, as Windows does, waits with an update until the app is closed. Each has its
+place in the steps above.
