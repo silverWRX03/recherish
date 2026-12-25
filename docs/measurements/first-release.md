@@ -19,7 +19,8 @@ Recherish 0.0.2, and the newer one the same with a higher number.
 
 ## What was tried, and where it can be seen
 
-All in one run on 2026-12-25: 51814902544.
+All in one run on 2026-12-25: 51814902544. All of it passed once more the same day (51823541673), with everything together that
+was mended: Edge told to stay off the internet, and the setup file in our own words.
 
 | What | On | What it did | Where |
 |---|---|---|---|
@@ -85,8 +86,11 @@ Nobody gets it in the first release. It was tried because the try-outs came that
 | "Do not uninstall" | Six pages | All there |
 
 "All there" is: a box in the usual place, one in another place, the note, the half-written name, lamp light, and the place chosen
-for new boxes. **Its words aren't ours:** with the app open it says "Recherish is running! Click OK to kill it". Before anybody is
-given a setup file, that has to be said kindly.
+for new boxes.
+
+**Its words are ours now** (`src-tauri/setup/English.nsh`). With the app open it said "Recherish is running! Click OK to kill it".
+Now it says "Recherish is open. Press OK to close it. What you made is kept." And its two choices are "Take that one off first"
+and "Put this one over it", with a line above them that the boxes stay, whichever it is.
 
 ## Without internet
 

@@ -54,6 +54,9 @@ One evening at GitHub, left open for ten minutes. How often each was asked for:
   did it for Edge. After: nothing, by Edge's notes.
 - **For longer:** another evening at GitHub ended with half an hour in the window a family has, in sight. Nothing, both
   ways.
+- **Once more with everything merged:** the runs above were made before it was found that the first window hadn't been started
+  in our way yet, so without the setting for breakdowns. Since that was mended, the evening with half an hour's pause was run
+  again (`evening.yml`, run 51825441393): nothing, both ways.
 
 ## What it is told now
 
