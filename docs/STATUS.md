@@ -111,8 +111,10 @@ still to come, and can happen in the app.
    full one and a quiet one. Until then the menu has no "Music".
 5. **A real message**: record one on the back of a photo and listen to it in Watch and in a video. Only made-up voices
    were ever tried.
-6. **The plan for the first release** ([`phase-release.md`](phases/phase-release.md), a draft of 2026-12-24): yes or no to it,
-   and three smaller questions at its end. Nothing of it is built before that.
+6. **How Recherish is given away** ([`phase-release.md`](phases/phase-release.md)). Steps 2 to 4 of that plan were approved on
+   2026-12-24 (Decided #39). The rest is a draft: the Microsoft Store is only one of the ways it compares, and nothing is
+   built for it, no account is opened and nothing is paid before the owner has said so.
+7. **The letter in "About"**: why you made this, in your own words (`apps/desktop/src/ui/letter.ts`). Until then there is none.
 
 ## The plan, in order
 

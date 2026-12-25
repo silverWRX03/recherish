@@ -13,6 +13,8 @@ owner's TV test.
 Phase 2.5 (`docs/phases/phase-2.5.md`: the story it finds by itself, and the party) and Phase 2
 (`docs/phases/phase-2.md`: Recherish as a Windows app with boxes as folders on the PC) are built and merged, but for
 2.4 (iPhone photos), which waits for sample files.
+Of the plan for the first release (`docs/phases/phase-release.md`) only steps 2 to 4 are approved (Decided #39): "About" and the
+licenses, the report of faults, and "Getting your photos". Build nothing for the Microsoft Store: the owner hasn't agreed to it.
 Tauri, Rust and FFmpeg work is allowed from here on. Every later phase needs its own plan in
 `docs/phases/`, approved by the owner, before any of its code is written. Phase 1 (the Family Table in a
 browser), 1b (the keepsake in its own world) and 1c (a keepsake built around what they love) are built;

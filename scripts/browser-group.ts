@@ -29,6 +29,7 @@ const MINUTES: Record<string, number> = {
   twice: 0.7,
   audit: 0.6,
   'not-saved': 0.4,
+  'to-read': 0.3,
   shelf: 0.2,
   lid: 0.2,
 };
