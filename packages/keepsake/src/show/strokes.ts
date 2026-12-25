@@ -27,8 +27,11 @@ interface Stroke {
   at: (i: number) => number;
   /** Points left to the shivering strings. */
   back: number;
+  /** From which point of the course to which: a round dash reaches a little out of its piece. */
+  a: number;
+  b: number;
   /** For a broken line: its dashes as far as a point, and all of them. */
-  dash: { upTo: (i: number) => string; whole: string } | null;
+  dash: { upTo: (i: number) => Dashes; whole: Dashes } | null;
 }
 
 /** The rounded end of the line where it is being drawn, one for each solid stroke. */
@@ -55,7 +58,7 @@ interface Piece {
 /** A dot, a crossbar or an accent in one look of the line. */
 interface MarkCoat {
   g: SVGElement;
-  e: { path: SVGPathElement; dash: ((k: number) => string) | null }[];
+  e: { path: SVGPathElement; dash: ((k: number) => Dashes) | null }[];
 }
 
 /** Paint for a stroke, by its color: chalk is a pattern, kept once for each color of it. */
@@ -114,11 +117,15 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
     const h = course.heading(i * course.step);
     return [p[0] - h.y * off * w, p[1] + h.x * off * w];
   };
-  const coat = (strokes: Look, a: number, b: number): Coat => {
+  const coat = (strokes: Look, first: number, last: number): Coat => {
     const base = Math.max(0, ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf));
     const g = stage.ink('show-piece', 2);
     const out: Stroke[] = [];
     for (const s of strokes) {
+      const round = s.dash !== undefined && s.ends === 'round';
+      // A dot at the end of a piece would be half covered by the next one, so both draw it.
+      const more = round ? Math.ceil((s.width * w) / 2 / course.step) + 1 : 0;
+      const [a, b] = [Math.max(from, first - more), Math.min(to, last + more)];
       const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s.offset));
       const lens = [0];
       for (let i = 1; i < pts.length; i++) {
@@ -146,19 +153,22 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
           ((a - from) * course.step) / w,
           ((i - from) * course.step) / w,
           (d) => along(from + (d * w) / course.step),
+          round,
         );
       out.push({
         e: svg(
           'path',
           {
-            // Its ends are cut square, so the corners can't be seen.
+            // Its ends are cut square, so the corners can't be seen. A round dash has none.
             d: s.texture === 'chalk' ? poly(pts) + corners(areaOf(pts), s.width * w) : poly(pts),
             stroke: paintOf(s.color, s.texture),
             'stroke-width': s.width * w,
-            'stroke-linecap': 'butt',
+            'stroke-linecap': round ? 'round' : 'butt',
           },
           g,
         ),
+        a,
+        b,
         length: total,
         at: along,
         dash: s.dash ? { upTo, whole: upTo(b) } : null,
@@ -206,16 +216,16 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
         const looks = looksSeen(p.near, p.afar, on, far);
         if (!on) continue;
         for (const q of looks.flatMap((c) => c.strokes)) {
-          const end = clamp(q.back && span ? Math.min(i, span[0] + 1) : i, p.a, p.b);
-          put(q.e, 'visibility', end > p.a ? 'inherit' : 'hidden');
+          const end = clamp(q.back && span ? Math.min(i, span[0] + 1) : i, q.a, q.b);
+          put(q.e, 'visibility', end > q.a ? 'inherit' : 'hidden');
           if (q.dash) {
-            put(q.e, 'stroke-dasharray', end >= p.b ? q.dash.whole : q.dash.upTo(end));
+            putDashes(q.e, end >= q.b ? q.dash.whole : q.dash.upTo(end));
             continue;
           }
           put(
             q.e,
             'stroke-dasharray',
-            end >= p.b ? 'none' : `${q.at(end).toFixed(1)} ${(q.length + 50).toFixed(0)}`,
+            end >= q.b ? 'none' : `${q.at(end).toFixed(1)} ${(q.length + 50).toFixed(0)}`,
           );
         }
       }
@@ -262,7 +272,8 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
     if (isChalk) clipped(g, `show-mark-${act}-${from}-${name}`, area, thick);
     const e = strokes.map((s) => ({
       dash: s.dash
-        ? (k: number) => dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q)
+        ? (k: number) =>
+            dashes(s.dash as number[], s.start, 0, k * (length / w), (q) => q, s.ends === 'round')
         : null,
       path: svg(
         'path',
@@ -272,7 +283,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
           stroke: paintOf(s.color, s.texture),
           'stroke-width': s.width * w,
           transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
-          'stroke-linecap': s.dash ? 'butt' : undefined,
+          'stroke-linecap': s.dash ? (s.ends === 'round' ? 'round' : 'butt') : undefined,
         },
         g,
       ),
@@ -286,7 +297,8 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
       const k = clamp((i - from) / (to - from), 0, 1);
       const seen = looksSeen(near, far, k > 0, farOff(stage, frame.t));
       for (const { path, dash } of seen.flatMap((c) => c.e)) {
-        put(path, 'stroke-dasharray', dash ? dash(k) : k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
+        if (dash) putDashes(path, dash(k));
+        else put(path, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
       }
     },
   };
@@ -385,20 +397,32 @@ function humPath(
 /** How far a stroke's edge is from the middle of the line. */
 const reachOf = (s: { offset: number; width: number }) => Math.abs(s.offset) + s.width / 2;
 
+/** A broken line's lengths as an SVG path takes them, drawn and left out in turn, and how far along they start. */
+interface Dashes {
+  array: string;
+  offset: string;
+}
+
+function putDashes(e: SVGPathElement, { array, offset }: Dashes): void {
+  put(e, 'stroke-dasharray', array);
+  put(e, 'stroke-dashoffset', offset);
+}
+
 /**
- * A broken line's dashes between two places along it, as the lengths an SVG path takes: drawn, left
- * out, and so on. `at` says how far along the path itself a place is.
+ * A broken line's dashes between two places along it. `at` says how far along the path itself a place is.
  */
-function dashes(
+export function dashes(
   pattern: readonly number[],
   start: number,
   from: number,
   to: number,
   at: (d: number) => number,
-): string {
+  round = false,
+): Dashes {
   const period = pattern.reduce((sum, d) => sum + d, 0);
   const out: string[] = [];
   let last = 0;
+  let offset = '0';
   let d = start + Math.floor((from - start) / period) * period;
   while (d < to) {
     for (let i = 0; i < pattern.length && d < to; i += 2) {
@@ -407,11 +431,17 @@ function dashes(
       if (b > a) {
         const [p, q] = [at(a), at(b)];
         // The first length is always a drawn one, so a line that starts with a gap starts with none.
-        out.push(out.length ? (p - last).toFixed(1) : `0 ${p.toFixed(1)}`, (q - p).toFixed(1));
+        // Not with round ends, where even none is a dot: there it all starts further along instead.
+        if (out.length) out.push((p - last).toFixed(1));
+        else if (round) offset = (-p).toFixed(1);
+        else out.push(`0 ${p.toFixed(1)}`);
+        out.push((q - p).toFixed(1));
         last = q;
       }
       d += (pattern[i] as number) + (pattern[i + 1] as number);
     }
   }
-  return out.length ? `${out.join(' ')} 99999` : '0 99999';
+  // With nothing to draw, not even a round end: that lies beyond the end of any path.
+  if (!out.length) return { array: '0 99999', offset: '-50000' };
+  return { array: `${out.join(' ')} 99999`, offset };
 }

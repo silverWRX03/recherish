@@ -1,12 +1,12 @@
-import { seekTo } from '@recherish/engine';
+import { layLine, seekTo } from '@recherish/engine';
 import { favoritesOf, type LinePlan, layoutKeepsake, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { play } from '../src/keepsake.ts';
 import { passesIn } from '../src/show/passes.ts';
 
-function told(look: 'celebration' | 'remembrance', photos: number) {
-  const box = lineBox(['Eli'], photos, { favorite: 'hockey' });
+function told(look: 'celebration' | 'remembrance', photos: number, favorite = 'hockey') {
+  const box = lineBox(['Eli'], photos, { favorite });
   const favoriteFor = favoritesOf(box);
   const keepsake = layoutKeepsake(box, themeFor(look), favoriteFor ? { favoriteFor } : {});
   const { timeline } = play(keepsake);
@@ -18,7 +18,7 @@ describe('going by between two photos', () => {
     for (const photos of [6, 24, 90]) {
       const { plan, timeline } = told('celebration', photos);
       const passes = passesIn(plan, timeline);
-      if (photos > 6) expect(passes.length).toBeGreaterThan(1);
+      if (photos > 6) expect(passes.length).toBeGreaterThan(0);
       const holds = timeline.segments.filter((s) => s.kind === 'hold');
       for (const p of passes) {
         for (const h of holds) {
@@ -30,6 +30,28 @@ describe('going by between two photos', () => {
       }
     }
   });
+
+  it.each(['hockey', 'soccer', 'trumpet', 'bassoon'])(
+    'is never there twice: not while the one on the line is in the picture (%s)',
+    (favorite) => {
+      for (const photos of [24, 90]) {
+        const { plan, timeline } = told('celebration', photos, favorite);
+        const course = layLine(plan.start, plan.curves);
+        for (const p of passesIn(plan, timeline)) {
+          for (let i = 0; i <= 20; i++) {
+            const { camera, runner } = seekTo(timeline, p.from + (p.dur * i) / 20);
+            const at = course.at(runner?.s ?? 0);
+            const a = (-camera.rotationDeg * Math.PI) / 180;
+            const [dx, dy] = [(at.x - camera.x) * camera.zoom, (at.y - camera.y) * camera.zoom];
+            const inside =
+              Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < 960 &&
+              Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < 540;
+            expect(inside, `${favorite}, ${photos} photos`).toBe(false);
+          }
+        }
+      }
+    },
+  );
 
   it('happens once in a part at most, and never in a quiet keepsake', () => {
     const { plan, timeline } = told('celebration', 90);

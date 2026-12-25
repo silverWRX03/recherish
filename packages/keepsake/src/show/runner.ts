@@ -188,7 +188,7 @@ export class Runner {
   private readonly course: LineCourse;
   /** Where it is now, and how far it reaches from there as it stands. */
   private at = { x: 0, y: 0 };
-  private readonly reach: { left: number; right: number; top: number; bottom: number };
+  private reach: { left: number; right: number; top: number; bottom: number };
 
   constructor(parent: Element, fav: Favorite, course: LineCourse, scale: number, id: string) {
     this.fav = fav;
@@ -416,6 +416,7 @@ export class Runner {
                   ? 0
                   : (place.s / (size / 2)) * (180 / Math.PI)
                 : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
+      if (shape.turns === 'points') this.reach = this.reachAt((turn * Math.PI) / 180);
       const { poses, faces } = this;
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
       if (shape.steps) {
@@ -461,6 +462,28 @@ export class Runner {
       );
       if (this.glow) style(this.glow, 'opacity', moving || place.strum > 0 ? '1' : '0.55');
     }
+  }
+
+  /** How far one that points along the line reaches from it, turned by `a`. */
+  private reachAt(a: number) {
+    const shape = this.fav.runner.shape as Extract<Favorite['runner']['shape'], { kind: 'thing' }>;
+    const [left, top, w, h] = (this.fav.pictures[shape.picture] as FavoritePicture).box;
+    const k = this.size / Math.max(w, h);
+    const across: number[] = [];
+    const down: number[] = [];
+    for (const px of [left, left + w]) {
+      for (const py of [top, top + h]) {
+        const [x, y] = [(px - shape.tip[0]) * k, (py - shape.tip[1]) * k];
+        across.push(x * Math.cos(a) - y * Math.sin(a));
+        down.push(x * Math.sin(a) + y * Math.cos(a));
+      }
+    }
+    return {
+      left: Math.min(...across),
+      right: Math.max(...across),
+      top: Math.min(...down),
+      bottom: Math.max(...down),
+    };
   }
 
   /**

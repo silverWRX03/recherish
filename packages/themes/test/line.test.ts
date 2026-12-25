@@ -381,6 +381,59 @@ describe('the first view', () => {
   );
 });
 
+describe('an instrument that lies there at the start', () => {
+  const lying = FAVORITES.filter((f) => f.opening.view);
+  /** Every place a picture's shapes reach, but for soft shadows. */
+  const reaches = (f: Favorite, name: string | undefined) =>
+    (name ? (f.pictures[name]?.shapes ?? []) : [])
+      .filter((s) => !s.blur)
+      .flatMap((s) => {
+        expect(s.d, `${f.id}: ${name}`).toMatch(/^[MLCQZ\d\s.,-]+$/);
+        return [...s.d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map((m) => [
+          Number(m[1]),
+          Number(m[2]),
+        ]);
+      });
+  it.each(lying.map((f) => f.id))('%s is seen whole, however big the story is drawn', (id) => {
+    const f = lying.find((q) => q.id === id) as Favorite;
+    const { shape, size } = f.runner;
+    if (shape.kind !== 'thing') throw new Error('something leads the line');
+    const { box } = f.pictures[shape.picture] as Favorite['pictures'][string];
+    const k = size / Math.max(box[2], box[3]);
+    const places = [
+      ...reaches(f, f.opening.picture),
+      ...reaches(f, f.opening.cover),
+      // What leads waits where the line leaves, pointing the way it goes: up, in the picture.
+      ...reaches(f, shape.picture).map(([x = 0, y = 0]) => [
+        (y - shape.tip[1]) * k,
+        -(x - shape.tip[0]) * k,
+      ]),
+    ];
+    for (const photos of [3, 60, 240]) {
+      const { line, keepsake } = lay(lineBox(['Eli'], photos, { favorite: id }));
+      const { target } = keepsake.project.camera.stops[0] as Project['camera']['stops'][number];
+      if (target.kind !== 'pose') throw new Error('the opening is a view');
+      const { pose } = target;
+      const turn = (line.opening.rotationDeg * Math.PI) / 180;
+      const back = (-pose.rotationDeg * Math.PI) / 180;
+      const seen = places.map(([x = 0, y = 0]) => {
+        const [px, py] = [x * line.opening.scale, y * line.opening.scale];
+        const dx = line.opening.x + px * Math.cos(turn) - py * Math.sin(turn) - pose.x;
+        const dy = line.opening.y + px * Math.sin(turn) + py * Math.cos(turn) - pose.y;
+        return [
+          (dx * Math.cos(back) - dy * Math.sin(back)) * pose.zoom,
+          (dx * Math.sin(back) + dy * Math.cos(back)) * pose.zoom,
+        ] as const;
+      });
+      const says = `${id} with ${photos}`;
+      expect(Math.min(...seen.map((q) => q[0])), `${says}: left`).toBeGreaterThan(-960 + 20);
+      expect(Math.max(...seen.map((q) => q[0])), `${says}: right`).toBeLessThan(960 - 20);
+      expect(Math.min(...seen.map((q) => q[1])), `${says}: top`).toBeGreaterThan(-540 + 20);
+      expect(Math.max(...seen.map((q) => q[1])), `${says}: foot`).toBeLessThan(540 - 20);
+    }
+  });
+});
+
 describe('writing a name in one line', () => {
   it('writes every letter and the accents names are written with', () => {
     const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

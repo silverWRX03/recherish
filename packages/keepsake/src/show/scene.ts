@@ -51,8 +51,9 @@ export class Scene {
     const grounds = buildGrounds(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
-    if (written) buildOpeningPicture(stage);
+    if (written) buildOpeningPicture(stage, 'picture');
     const line = written ? [buildLine(stage, placed)] : [];
+    if (written) buildOpeningPicture(stage, 'cover');
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);

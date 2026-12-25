@@ -4,6 +4,7 @@ import {
   layLine,
   type RunnerState,
   STAGE,
+  seekTo,
   type Timeline,
 } from '@recherish/engine';
 import type { Favorite, LinePlan } from '@recherish/themes';
@@ -37,12 +38,14 @@ interface Passer {
 
 /**
  * When the runner goes by: once in each part, as the camera goes from one photo to the next. It never
- * crosses a photo at rest, and a quiet keepsake has none.
+ * crosses a photo at rest, it is never there while the one on the line can be seen too, and a quiet
+ * keepsake has none.
  */
 export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
   if (plan.quiet || !plan.curves.length) return [];
   const nobody = plan.acts.map((a) => plan.favorites[a.favorite]?.runner.shape.kind === 'none');
   const holds = timeline.segments.filter((s) => s.kind === 'hold');
+  const course = layLine(plan.start, plan.curves);
   const parts: Pass[][] = [];
   let open = false;
   holds.forEach((a, i) => {
@@ -65,10 +68,28 @@ export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
     });
     if (nobody[act]) return;
     const dur = Math.min(PASS_SEC, free * 0.96);
-    parts.at(-1)?.push({ act, dir: across < 0 ? -1 : 1, from: from + (free - dur) / 2, dur });
+    const pass: Pass = { act, dir: across < 0 ? -1 : 1, from: from + (free - dur) / 2, dur };
+    if (!twice(pass, plan, timeline, course)) parts.at(-1)?.push(pass);
   });
   // Not at the same place in two parts running.
   return parts.flatMap((flights, n) => flights[(n * 2 + 1) % Math.max(flights.length, 1)] ?? []);
+}
+
+/** Whether the one on the line is in the picture at any time while the same one goes by. */
+function twice(pass: Pass, plan: LinePlan, timeline: Timeline, course: LineCourse): boolean {
+  for (let i = 0; i <= 6; i++) {
+    const { camera, runner } = seekTo(timeline, pass.from + (pass.dur * i) / 6);
+    if (!runner) return false;
+    const size = plan.favorites[plan.acts[runner.act]?.favorite ?? 0]?.runner.size ?? 0;
+    const room = (size / 2) * plan.scale ** 0.6 * camera.zoom;
+    const at = course.at(runner.s);
+    const a = (-camera.rotationDeg * Math.PI) / 180;
+    const [dx, dy] = [(at.x - camera.x) * camera.zoom, (at.y - camera.y) * camera.zoom];
+    const across = Math.abs(dx * Math.cos(a) - dy * Math.sin(a));
+    const down = Math.abs(dx * Math.sin(a) + dy * Math.cos(a));
+    if (across < STAGE.width / 2 + room && down < STAGE.height / 2 + room) return true;
+  }
+  return false;
 }
 
 /** The runner going by close to the camera: the ball bounces past, the skater strides through. */

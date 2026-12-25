@@ -114,6 +114,11 @@ describe("what is new in a look's line", () => {
     [{ prints: { lands: 'thrown' } }, 'prints → lands'],
     [{ prints: { back: 'lined' } }, 'prints → back'],
     [{ opening: { kind: 'song' } }, 'opening → kind'],
+    [{ opening: { cover: 'valves' } }, 'there is no "valves" in this sheet'],
+    [
+      { opening: { view: { at: [0, 0], wide: 2400 }, ready: 0 } },
+      'needs a "picture" with some of the line "ready" on it',
+    ],
     [{ finish: { falls: 'balloons', confetti: false } }, 'for the balloons to fall'],
   ])('turns %j away in plain words', (change, says) => {
     expect(problem(sheet(change))).toMatch(/^This favorite can't be used: /);
