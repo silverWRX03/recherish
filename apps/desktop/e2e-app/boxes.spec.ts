@@ -215,7 +215,7 @@ test('boxes can be kept in another folder, and the first ones still open', async
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.locator('.menu-path')).toHaveText(join(pc.home, 'Recherish'));
-  const change = page.getByRole('button', { name: 'Change' });
+  const change = page.getByRole('button', { name: 'Change', exact: true });
   await expect(change).toBeInViewport({ ratio: 1 });
   pc.picks(other);
   // Not where “Advanced” was pressed a moment ago: there it would be the second half of a double-click.

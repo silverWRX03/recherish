@@ -15,7 +15,7 @@ import {
   type Spoken,
   tone,
 } from './heard.ts';
-import { openStandInBox, seek } from './helpers.ts';
+import { gear, openStandInBox, seek } from './helpers.ts';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const clock = async (page: Page) => Number(await page.locator('.watch').getAttribute('data-t'));
@@ -284,7 +284,7 @@ test('in Party the last note is over before the balloon, and the songs begin ane
   test.setTimeout(120_000);
   await withSongs(page);
   await openSpokenBox(page, { photos: 20, seconds: [1.5, 1] });
-  await button(page, 'Settings').click();
+  await gear(page).click();
   await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
   await page.keyboard.press('Escape');
   const { duration, sounds } = await watch(page);

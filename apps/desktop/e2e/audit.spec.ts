@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { BANNED, openStandInBox, surfaceText, visiblePoint } from './helpers.ts';
+import { onMadeUpPC } from './pc.ts';
 
 test('a new box: one question, then an open table', async ({ page }) => {
   await page.goto('/');
@@ -20,7 +21,7 @@ test('a new box: one question, then an open table', async ({ page }) => {
   await page.getByRole('button', { name: 'Open box' }).click();
 
   await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
-  await expect(page.locator('.box-name')).toHaveText('For Sam and Alex');
+  await expect(page.locator('.box-name-title')).toHaveText('For Sam and Alex');
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeDisabled();
   expect(await surfaceText(page)).not.toMatch(BANNED);
 
@@ -46,7 +47,7 @@ test('the table stays open: few controls, no jargon, no panels', async ({ page }
     );
   for (const label of labels) {
     expect(label.length).toBeGreaterThan(0);
-    expect(label.split(/\s+/).length).toBeLessThanOrEqual(2);
+    expect(label.split(/\s+/).filter((w) => w !== '&').length).toBeLessThanOrEqual(2);
   }
 
   // At least 85% of the window is table.
@@ -79,6 +80,41 @@ test('the table stays open: few controls, no jargon, no panels', async ({ page }
   expect(await page.locator('video').evaluate((v: HTMLVideoElement) => v.controls)).toBe(false);
   await expect(page.locator('.topbar > *')).toHaveCount(2);
   expect(await surfaceText(page)).not.toMatch(BANNED);
+});
+
+test('the bar, the box’s name and the gear never touch, however small the window is', async ({
+  page,
+}) => {
+  // As on the PC, where there is a fifth control to find room for.
+  await onMadeUpPC(page, { photos: 24 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Emma/ }).click();
+  await expect(page.locator('.topbar-bar > *')).toHaveCount(5);
+  const words = page.locator('.gear-word');
+  for (const width of [640, 700, 820, 821, 920, 921, 1093, 1180, 1181, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 600 });
+    const parts = await page.evaluate(() =>
+      ['.topbar-bar', '.box-name', '.gear-button'].map((s) => {
+        const part = document.querySelector(s) as Element;
+        const { left, right, top, bottom } = part.getBoundingClientRect();
+        return { s, left, right, top, bottom };
+      }),
+    );
+    for (const [i, a] of parts.entries()) {
+      expect(a.left, `${a.s} at ${width}`).toBeGreaterThanOrEqual(8);
+      expect(a.right, `${a.s} at ${width}`).toBeLessThanOrEqual(width - 8);
+      for (const b of parts.slice(i + 1)) {
+        const apart =
+          a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+        expect(apart, `${a.s} and ${b.s} at ${width}`).toBe(true);
+      }
+    }
+    await expect(words).toBeVisible({ visible: width > 920 });
+  }
+  // The words on the name's own button say that it can be changed.
+  await expect(page.locator('.box-name')).toHaveText('For Emma Change');
+  await page.getByRole('button', { name: 'For Emma Change' }).click();
+  await expect(page.getByLabel('Who is it for?')).toHaveValue('Emma');
 });
 
 test('movies that can’t be opened are turned away gently, in plain words', async ({ page }) => {

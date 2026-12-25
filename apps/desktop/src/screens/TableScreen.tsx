@@ -129,7 +129,8 @@ export function TableScreen({ project }: { project: Project }) {
   const [naming, setNaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [arrivals, setArrivals] = useState<ReadonlyMap<string, Arrival>>(new Map());
-  const [watching, setWatching] = useState(false);
+  /** They are watching: once, or round and round. */
+  const [watching, setWatching] = useState<'once' | 'keep' | null>(null);
   const flight = useRef(0);
   const photosInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -159,7 +160,7 @@ export function TableScreen({ project }: { project: Project }) {
   const moviePart = look.motion.moviePart;
   // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, is found to be quiet, or they play longer.
   useEffect(() => media.readyMovies(), [media, movieCount, measuredCount, moviePart]);
-  useLoudness(project.projectId, watching);
+  useLoudness(project.projectId, watching !== null);
 
   /** Undated photos that came together, each lot with a slip of paper on it. */
   const bundles = useMemo(() => bundlesOf(project), [project]);
@@ -694,7 +695,8 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [messages.lay, showBack],
   );
-  const adding = useAdding(media, watching || lidOpen || reading !== null, onArrived, onSounds);
+  const away = watching !== null || lidOpen || reading !== null;
+  const adding = useAdding(media, away, onArrived, onSounds);
   const { busy, addFiles } = adding;
 
   /**
@@ -844,22 +846,25 @@ export function TableScreen({ project }: { project: Project }) {
     const movies = all.some((n) => n.kind === 'video');
     return { shown: all.length - size, all: all.length, movies };
   }, [project]);
-  const watch = useCallback(async () => {
-    // What is being said goes along.
-    await messages.end();
-    emptyHand();
-    forget();
-    watchingNow.current = true;
-    setWatching(true);
-    void fillScreen().then(() => {
-      // Closed again before the screen was given: hand it straight back.
-      if (!watchingNow.current) giveScreenBack();
-    });
-  }, [messages.end, emptyHand, forget]);
+  const watch = useCallback(
+    async (keep = false) => {
+      // What is being said goes along.
+      await messages.end();
+      emptyHand();
+      forget();
+      watchingNow.current = true;
+      setWatching(keep ? 'keep' : 'once');
+      void fillScreen(keep).then(() => {
+        // Closed again before the screen was given: hand it straight back.
+        if (!watchingNow.current) giveScreenBack();
+      });
+    },
+    [messages.end, emptyHand, forget],
+  );
   const endWatch = useCallback(() => {
     watchingNow.current = false;
     giveScreenBack();
-    setWatching(false);
+    setWatching(null);
   }, []);
 
   // ---- Keys -------------------------------------------------------------------------------------
@@ -1091,7 +1096,8 @@ export function TableScreen({ project }: { project: Project }) {
           setLidOpen(true);
         }}
       >
-        {project.meta.title}
+        <span className="box-name-title">{project.meta.title}</span>{' '}
+        <span className="box-name-change">Change</span>
       </button>
 
       {empty && !busy ? (
@@ -1151,7 +1157,15 @@ export function TableScreen({ project }: { project: Project }) {
         }}
       />
 
-      {watching ? <Watch project={project} media={media} light={light} onClose={endWatch} /> : null}
+      {watching ? (
+        <Watch
+          project={project}
+          media={media}
+          light={light}
+          keep={watching === 'keep'}
+          onClose={endWatch}
+        />
+      ) : null}
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
       {reading === 'about' ? <About onClose={closeSheet} /> : null}

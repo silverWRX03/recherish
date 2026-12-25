@@ -400,13 +400,13 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   // Not now: nothing changes.
   await page.getByLabel('Who is it for?').fill('Someone else');
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.locator('.box-name')).toHaveText('For Emma');
+  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
 
   await page.locator('.box-name').click();
   await page.getByLabel('Who is it for?').fill('Emmy and Jo');
   await page.getByLabel('Their birthday').fill('2003-05-12');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.box-name')).toHaveText('For Emmy and Jo');
+  await expect(page.locator('.box-name-title')).toHaveText('For Emmy and Jo');
   // Nobody was taken before that birthday, so there is no such part any more; and they are 23 by now.
   await expect(page.locator('.pills button')).toHaveText([
     'Whole table',
@@ -425,7 +425,7 @@ test('the lid is written again: the name put right, the chapters sorted, every n
 
   // One step back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.box-name')).toHaveText('For Emma');
+  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
 });
 

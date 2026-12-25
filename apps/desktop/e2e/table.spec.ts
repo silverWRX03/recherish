@@ -2,7 +2,7 @@
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
+import { gear, openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
 const savedBox = (page: Page) => whenSaved(page, () => readBox(page));
@@ -277,8 +277,9 @@ test('the whole table stays in view when the window changes size', async ({ page
   );
   expect(outside).toBe(0);
   // The bar still fits, with everything on one line.
-  for (const name of ['Boxes', 'Add Photos', 'Undo', 'Redo', 'Watch', 'Settings'])
+  for (const name of ['Boxes', 'Add Photos', 'Undo', 'Redo', 'Watch'])
     await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(gear(page)).toBeInViewport({ ratio: 1 });
 });
 
 test('photos held over an empty table: one thing is said, not two at once', async ({ page }) => {

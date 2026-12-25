@@ -21,7 +21,7 @@ import { openFile } from '@recherish/keepsake/file';
 import { type Beside, layOut } from '@recherish/keepsake/folder';
 import { type Asset, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
-import { BANNED, surfaceText } from '../e2e/helpers.ts';
+import { BANNED, gear, surfaceText } from '../e2e/helpers.ts';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
 import { brokenOff, ffmpeg, film, tape } from './films.ts';
 import { madeUpPhotos, manyBigPhotos, onlyTheWindowOpens, phonePhoto, scan } from './photos.ts';
@@ -145,8 +145,8 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
   // The smallest the window can be: all five and the gear still fit.
   const { width, height } = await app.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   await app.setViewportSize({ width: 640, height: 480 });
-  const gear = await button(app, 'Settings').boundingBox();
-  expect((gear?.x ?? 640) + (gear?.width ?? 0)).toBeLessThanOrEqual(640 - 8);
+  const at = await gear(app).boundingBox();
+  expect((at?.x ?? 640) + (at?.width ?? 0)).toBeLessThanOrEqual(640 - 8);
   await app.setViewportSize({ width, height });
 
   // Nothing chosen, nothing written, and nothing said.

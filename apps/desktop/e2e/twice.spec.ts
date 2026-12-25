@@ -1,6 +1,6 @@
 /** Some people press everything twice. A double-click does what one press does, and nothing else. */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openStandInBox, settle, visiblePoint } from './helpers.ts';
+import { gear, openStandInBox, settle, visiblePoint } from './helpers.ts';
 
 /**
  * As a hand does it: two presses at one spot, about a fifth of a second apart. Like a real mouse, it says
@@ -69,11 +69,11 @@ test('menus stay open, and one photo comes to the hand and stays there', async (
   await settle(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
 
-  for (const [name, inside] of [
-    ['Add Photos', button('Choose a folder')],
-    ['Settings', page.getByRole('menuitemcheckbox', { name: 'Lamp light' })],
+  for (const [menu, inside] of [
+    [button('Add Photos'), button('Choose a folder')],
+    [gear(page), page.getByRole('menuitemcheckbox', { name: 'Lamp light' })],
   ] as const) {
-    await twice(page, await middle(button(name)));
+    await twice(page, await middle(menu));
     await expect(inside).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(inside).toBeHidden();
