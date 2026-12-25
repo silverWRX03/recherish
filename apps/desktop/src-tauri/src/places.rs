@@ -14,6 +14,9 @@ use tauri::{AppHandle, Manager};
 pub const TEST_HOME: &str = "RECHERISH_TEST_HOME";
 /// The folder of ours inside the one a person picks, so `D:\` doesn't fill up with boxes.
 const OURS: &str = "Recherish";
+/// Lies in the usual place, once another was chosen, and says the same as our settings. Those are cleared with an app
+/// from the Store when it is uninstalled; installed again, it would find no box on the other drive.
+const NOTE: &str = "places.json";
 /// How long another program may hold the list of folders before it counts as one that can't be read.
 const PATIENCE: Duration = Duration::from_secs(2);
 
@@ -25,6 +28,8 @@ struct Chosen {
 }
 
 pub struct Places {
+    /// Our settings, in the app's own folder. It counts where there is no note: before 1.0 there was none, and
+    /// somebody may clear away a folder without boxes in it.
     file: PathBuf,
     usual: Place,
 }
@@ -101,28 +106,60 @@ impl Places {
         chosen.boxes.retain(|b| !same(b, &folder));
         chosen.boxes.insert(0, folder);
         let text = serde_json::to_vec_pretty(&chosen).map_err(io::Error::other)?;
-        if let Some(parent) = self.file.parent() {
-            fs::create_dir_all(parent)?;
+        // The note counts before the settings do. One that says something older would undo this choice.
+        match written(&self.note(), &text) {
+            Err(e) if self.note().exists() => Err(e),
+            _ => written(&self.file, &text),
         }
-        // All of it has reached the disk before it counts: after a power cut an empty one would hide every box
-        // that isn't in the usual place.
-        let new = self.file.with_extension("json.new");
-        let mut file = patiently(|| fs::File::create(&new))?;
-        file.write_all(&text)?;
-        file.sync_all()?;
-        drop(file);
-        patiently(|| fs::rename(&new, &self.file))
+    }
+
+    fn note(&self) -> PathBuf {
+        self.usual.boxes.join(NOTE)
+    }
+
+    /// Somebody chose a folder before there was a note, in a try-out: now there is one.
+    pub fn note_down(&self) -> io::Result<()> {
+        if self.note().exists() {
+            return Ok(());
+        }
+        let chosen = self.chosen()?;
+        if chosen.boxes.is_empty() {
+            return Ok(());
+        }
+        let text = serde_json::to_vec_pretty(&chosen).map_err(io::Error::other)?;
+        written(&self.note(), &text)
     }
 
     /// The folders chosen so far. That the list can't be read doesn't mean there are none: boxes would be missing
     /// from the shelf, and the next choice would forget where they are for good.
     fn chosen(&self) -> io::Result<Chosen> {
-        match patiently_for(PATIENCE, &|| false, || fs::read(&self.file)) {
-            Ok(text) => Ok(serde_json::from_slice(&text).unwrap_or_default()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Chosen::default()),
-            Err(e) => Err(e),
+        for list in [&self.note(), &self.file] {
+            match patiently_for(PATIENCE, &|| false, || fs::read(list)) {
+                Ok(text) => {
+                    if let Ok(chosen) = serde_json::from_slice(&text) {
+                        return Ok(chosen);
+                    }
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
         }
+        Ok(Chosen::default())
     }
+}
+
+/// All of it has reached the disk before it counts: after a power cut an empty list would hide every box that isn't
+/// in the usual place.
+fn written(path: &Path, text: &[u8]) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let new = path.with_extension("json.new");
+    let mut file = patiently(|| fs::File::create(&new))?;
+    file.write_all(text)?;
+    file.sync_all()?;
+    drop(file);
+    patiently(|| fs::rename(&new, path))
 }
 
 /// A chosen folder keeps its small copies on the same drive, in a folder beside the boxes: the first
@@ -186,10 +223,10 @@ mod tests {
         assert!(!one.join(".trial").exists());
 
         // The list, just after it was written.
-        let looking = held(&places.file, moment);
+        let looking = held(&places.note(), moment);
         assert_eq!(folders(&places), [one.clone(), usual.clone()]);
         looking.join().unwrap();
-        let looking = held(&places.file, moment);
+        let looking = held(&places.note(), moment);
         places.choose(&home.path().join("two")).unwrap();
         looking.join().unwrap();
         assert_eq!(folders(&places), [two, one, usual]);
@@ -200,10 +237,41 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let places = places_in(home.path());
         places.choose(&home.path().join("one")).unwrap();
-        let before = fs::read(&places.file).unwrap();
-        let looking = held(&places.file, PATIENCE * 2);
+        let before = fs::read(places.note()).unwrap();
+        let looking = held(&places.note(), PATIENCE * 2);
         assert!(places.choose(&home.path().join("two")).is_err());
         looking.join().unwrap();
-        assert_eq!(fs::read(&places.file).unwrap(), before);
+        for list in [&places.note(), &places.file] {
+            assert_eq!(fs::read(list).unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn the_folder_they_chose_outlives_our_settings_and_a_cleared_folder() {
+        let home = tempfile::tempdir().unwrap();
+        let places = places_in(home.path());
+        let [usual, one] = ["", "one"].map(|name| home.path().join(name).join(OURS));
+        // Nobody chose anything: nothing of ours lies among their boxes.
+        places.note_down().unwrap();
+        assert!(!places.note().exists());
+
+        // Uninstalled, and installed again.
+        places.choose(&home.path().join("one")).unwrap();
+        fs::remove_file(&places.file).unwrap();
+        assert_eq!(folders(&places), [one.clone(), usual.clone()]);
+
+        // Chosen in a try-out, before there was a note.
+        fs::rename(places.note(), &places.file).unwrap();
+        assert_eq!(folders(&places), [one.clone(), usual.clone()]);
+        places.note_down().unwrap();
+        fs::remove_file(&places.file).unwrap();
+        assert_eq!(folders(&places), [one.clone(), usual.clone()]);
+
+        // They threw the folder away, as there was no box in it. A note that broke is no better.
+        fs::copy(places.note(), &places.file).unwrap();
+        fs::write(places.note(), b"{").unwrap();
+        assert_eq!(folders(&places), [one.clone(), usual.clone()]);
+        fs::remove_dir_all(&usual).unwrap();
+        assert_eq!(folders(&places), [one, usual]);
     }
 }

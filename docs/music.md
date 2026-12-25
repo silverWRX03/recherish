@@ -332,7 +332,7 @@ For the owner. Until this is done, the app has no "Music" in its menu, and keeps
 
 1. **Listen.** Begin with [the ten safest](#the-ten-safest-in-order). Click each link and play the song on its page, from start to end. Write down the ones you love, and what each would be: light, full or quiet; Warm, Bright or Quiet.
 2. **Check the page the same day.** It must say "CC0". Print the page and choose "Save as PDF", so that we can show later what it said.
-3. **Get the file.** Download it from that same page, into a folder of its own, for example `D:\Songs`. Where there is a choice, take FLAC, then WAV. Some Bandcamp pages ask for money, or let you name a price; that is up to you.
+3. **Get the file.** Download it from that same page, into a folder of its own, for example `D:\Songs`. *(24 December 2026: the Free Music Archive now asks for a sign-in before it lets you download. Playing a song there still needs none. See the table below for where seven of the ten lie openly.)* Where there is a choice, take FLAC, then WAV. Some Bandcamp pages ask for money, or let you name a price; that is up to you.
 4. **Ask YouTube.** Make a video with only that song, upload it as "Private", and look the next day. If YouTube says someone claims the song, leave that song out.
 5. **Tell Claude.** For example: "The songs are in D:\Songs. For Warm: Grandpa's great escape is the light one, Great Aunt Henrietta the full one, the Aria the quiet one." Claude makes them ready, and gives you a folder of short sounds for each song.
 6. **Listen to the short sounds.** It takes about five minutes for each song.
@@ -341,6 +341,20 @@ For the owner. Until this is done, the app has no "Music" in its menu, and keeps
    - **beats.** Half a minute with ticks. Would you tap your foot with the ticks? Twice as fast or half as fast is fine; beside the beat isn't.
 7. **Tell Claude the numbers.** "Warm, light: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this: a test stops it.
 8. **Press Watch**, with your own box, and with a memorial. Is it music for that story? If a song is wrong, only its file and its sheet are changed.
+
+### Where the ten can be had without a sign-in
+
+Looked up on 24 December 2026. Each of these files was played through once by a program, without a fault. Nobody has listened to them.
+
+| Song | Open file | What is said there of its license |
+|---|---|---|
+| Aria; Variatio 16 | [archive.org](https://archive.org/details/OpenGoldbergVariations), FLAC, 24-bit/96 kHz | CC0 |
+| Great Aunt Henrietta | [archive.org](https://archive.org/details/Dreamland-21337), the Free Music Archive's own collection there, MP3 | Nothing. The song's page at the Free Music Archive says CC0 |
+| Tender Moment | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:John_Bartmann_-_19_-_Tender_Moment.ogg), Ogg | CC0 |
+| The Marriage of Figaro | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac), FLAC | Public domain. Musopen's own item says CC0; take the file from there before it goes into the app |
+| Morning, from Peer Gynt | [archive.org](https://archive.org/details/MusopenKickstarterRecordingsLossless), Apple Lossless, by itself out of the big zip | CC0 |
+| Nocturne Op. 9 No. 2 | [archive.org](https://archive.org/details/musopen-chopin), Apple Lossless | CC0 |
+| Grandpa's great escape; Garden party; Love Love Love | None found. Bandcamp turns programs away, so it has to be looked at by a person | |
 
 ## What the machine finds out, and what only an ear can
 
