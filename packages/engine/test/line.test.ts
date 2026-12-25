@@ -5,6 +5,7 @@ import {
   hopAt,
   hopsIn,
   type LineTrack,
+  landingsIn,
   layLine,
   leapAt,
   lensFor,
@@ -14,6 +15,7 @@ import {
   STAGE,
   splineThrough,
   toPicture,
+  whenAt,
 } from '../src/index.ts';
 
 const rolls: MoveFeel = {
@@ -130,6 +132,35 @@ describe('the line', () => {
     expect(leapAt(0.2, 1 / 3)).toBe(0);
     expect(leapAt(0.5, 1 / 3)).toBe(1);
     expect(leapAt(0.8, 1 / 3)).toBe(0);
+  });
+
+  it('is on the ground wherever something may stand for it to come down on', () => {
+    for (const way of [200, 700, 1500, 5210]) {
+      const each = way / hopsIn(hops, way);
+      const steps = landingsIn(hops, way, true);
+      expect(steps).toHaveLength(hopsIn(hops, way) - 1);
+      steps.forEach((s, k) => {
+        expect(s).toBeCloseTo((k + 1) * each, 6);
+      });
+      for (const s of landingsIn(hops, way, false)) {
+        expect(hopAt(hops, s, way - s)).toBeCloseTo(0, 5);
+        expect(s).toBeGreaterThan(0);
+        expect(s).toBeLessThan(way);
+      }
+    }
+    expect(landingsIn(rolls, 1500, false)).toEqual([]);
+  });
+
+  it('tells when the runner is at a place', () => {
+    const t = track();
+    const { legs } = planLegs(t, 500, 3500);
+    for (const leg of legs) {
+      const { feel } = t.acts[leg.act] as (typeof t.acts)[number];
+      for (const share of [0.1, 0.5, 0.93]) {
+        const s = leg.from + (leg.to - leg.from) * share;
+        expect(runnerAt(legs, t.acts, whenAt(leg, feel, s), 500).s).toBeCloseTo(s, 0);
+      }
+    }
   });
 });
 

@@ -135,7 +135,8 @@ describe('whoever stands on the line', () => {
   it.each(standing)('$id is as large as what they stand on, however big the story', (one) => {
     for (const photos of [12, 240]) {
       const { line } = lay(lineBox(['Emma'], photos, { favorite: one.id }));
-      const grown = one.f.opening.ready === 0 ? line.scale ** 0.6 : 1;
+      const { ready, view } = one.f.opening;
+      const grown = ready === 0 || view ? line.scale ** 0.6 : 1;
       expect(line.opening.scale).toBeCloseTo(grown, 6);
     }
   });

@@ -284,6 +284,31 @@ export function hopsIn(feel: MoveFeel, way: number): number {
   return Math.max(1, Math.round(way / Math.max(feel.hop.length, 1)));
 }
 
+/**
+ * Where it comes down along a leg, measured from where it set off, not counting where it comes to rest. One that is
+ * `whole` makes only whole hops; one that bounces along goes hop after hop, and rolls the last bit if that is short.
+ */
+export function landingsIn(feel: MoveFeel, way: number, whole: boolean): number[] {
+  const { height, length } = feel.hop;
+  if (height <= 0 || length <= 0) return [];
+  const hops = whole ? hopsIn(feel, way) : Math.ceil(way / length - 0.5);
+  const each = whole ? way / hops : length;
+  return Array.from({ length: Math.max(0, hops - 1) }, (_, k) => (k + 1) * each);
+}
+
+/** When the runner is at `s`, a place on this leg. */
+export function whenAt(leg: Leg, feel: MoveFeel, s: number): number {
+  const share = (s - leg.from) / Math.max(leg.to - leg.from, 1e-6);
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 24; i++) {
+    const middle = (low + high) / 2;
+    if (stride(feel.strike, middle) < share) low = middle;
+    else high = middle;
+  }
+  return leg.start + leg.dur * high;
+}
+
 /** How high it is, 0..1, a share `p` of the way through one hop: up only in the middle of it. */
 export function leapAt(p: number, air = 1): number {
   const q = (p - 0.5) / air + 0.5;

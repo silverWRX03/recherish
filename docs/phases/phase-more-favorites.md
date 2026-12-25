@@ -99,7 +99,8 @@ What is known to be missing, each as a choice any sheet can use:
 |---|---|
 | `like`: a sheet takes everything from another one and says only what is different | Four strings, five brasses, five woodwinds, the electric and the bass guitar beside the guitar, softball beside baseball. A drawing mended once is mended in all of them |
 | A thing that lies across the line and goes to and fro as it moves | The bow |
-| A mark left where each hop comes down | Drumsticks |
+| Something where each hop comes down: it stays, rings out, or goes again after the catch (built with step 3) | Lacrosse sticks, drumsticks |
+| Marks on the ground for one figure only (built with step 3) | Lacrosse, where girls and boys play on different fields |
 | A curtain that opens, and closes at the end | Theatre |
 | A line of bulbs that go on one by one | Theatre |
 | A ground of squares | Chess |
@@ -111,7 +112,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 and 2.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 3.
 
 | # | Step | Done when |
 |---|---|---|

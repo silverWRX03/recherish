@@ -18,6 +18,17 @@ const people = FAVORITES.filter((f) => f.wears.skin);
 const combed = FAVORITES.filter((f) => f.wears.hair);
 const shapesOf = (f: Favorite) => Object.values(f.pictures).flatMap((p) => p.shapes);
 
+/** Where a ball leads the line, whoever throws it stands at the start. */
+const THROW = ['softball', 'lacrosse'];
+
+/** The pictures someone is drawn in. */
+function whereDrawn(f: Favorite): string[] {
+  if (THROW.includes(f.id)) return [f.opening.picture ?? ''];
+  const { shape } = f.runner;
+  if (shape.kind !== 'thing') throw new Error(`${f.id}: somebody leads the line`);
+  return [shape.picture, ...(shape.steps?.pictures ?? []), ...(shape.steps?.thrown ?? [])];
+}
+
 /** How far the hair reaches from the middle of the head, the way loose hair falls just then. */
 function reach(head: FavoriteHead, worn: Worn): number {
   const { fall, top } = hairOf(head, worn, ['#000000', '#444444']);
@@ -40,10 +51,7 @@ describe('hair', () => {
     const without = people.filter((f) => !f.wears.hair).map((f) => f.id);
     expect(without).toEqual(['swimming']);
     for (const f of combed) {
-      const { shape } = f.runner;
-      if (shape.kind !== 'thing') continue;
-      const steps = [...(shape.steps?.pictures ?? []), ...(shape.steps?.thrown ?? [])];
-      for (const name of [shape.picture, ...steps]) {
+      for (const name of whereDrawn(f)) {
         expect(f.pictures[name]?.head, `${f.id} ${name}`).toBeDefined();
       }
     }
@@ -127,11 +135,7 @@ describe('the figure', () => {
     ] as const) {
       expect(shapesOf(now).some((s) => s.figure === not)).toBe(false);
     }
-    const steps = f.runner.shape.kind === 'thing' ? f.runner.shape.steps : undefined;
-    const names = steps?.pictures ?? [
-      f.runner.shape.kind === 'thing' ? f.runner.shape.picture : '',
-    ];
-    for (const name of names) {
+    for (const name of whereDrawn(f)) {
       const one = female.pictures[name]?.shapes ?? [];
       const other = male.pictures[name]?.shapes ?? [];
       expect(one.length, name).toBeGreaterThan(4);
@@ -141,6 +145,23 @@ describe('the figure', () => {
     // Until someone chooses, it is the sheet's own.
     const own = f.wears.figure === 'female' ? female : male;
     expect(dressed(f, undefined).pictures).toEqual(own.pictures);
+  });
+
+  it('plays on a field of its own where the sport has two', () => {
+    const lacrosse = sheet('lacrosse');
+    const [female, male] = FIGURES.map(
+      (figure) => dressed(lacrosse, { figure }).ground.marks?.shapes,
+    );
+    expect(female?.some((s) => s.figure === 'male')).toBe(false);
+    expect(male?.some((s) => s.figure === 'female')).toBe(false);
+    // The edge and the line across the middle are the same for both.
+    for (const shapes of [female, male]) {
+      expect(shapes?.filter((s) => s.figure === undefined).map((s) => s.at)).toEqual([
+        'edge',
+        'half',
+      ]);
+      expect(shapes?.filter((s) => s.figure).length).toBeGreaterThan(2);
+    }
   });
 
   it('brings hair that goes with it, until they choose that too', () => {
