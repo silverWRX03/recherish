@@ -1,6 +1,6 @@
 /** Things done in the wrong order, or half done: nothing is lost by it, and nothing jumps. */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
+import { gear, openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 interface Saved {
   nodes: { id: string; kind: string; groupId?: string; back?: { note?: string } }[];
@@ -52,12 +52,12 @@ test('Esc closes the menu that is open, and leaves the photo in the hand', async
     (await page.locator('.print--photo').nth(12).getAttribute('data-node-id')) as string,
   );
   const lamp = page.getByRole('menuitemcheckbox', { name: 'Lamp light' });
-  await button(page, 'Settings').press('Enter');
+  await gear(page).press('Enter');
   await page.keyboard.press('Tab');
   await expect(lamp).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(lamp).toBeHidden();
-  await expect(button(page, 'Settings')).toBeFocused();
+  await expect(gear(page)).toBeFocused();
   await page.waitForTimeout(400);
   await expect(page.locator('.print-tools')).toBeVisible();
   await page.keyboard.press('Escape');

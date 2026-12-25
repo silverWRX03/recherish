@@ -2,6 +2,7 @@
  * Sorting "Not sure when". One undated print after another comes to the hand, and goes where it is
  * told: to a part, to "Left out", or back for later. A bundle goes by its slip of paper, and a whole
  * pile by its card. Each of these is one step for Undo, and what Undo brings back is seen to come back.
+ * Any other photo in the hand can be asked for another part too, with "Move".
  */
 import {
   isLeftOut,
@@ -47,6 +48,10 @@ interface TableHands {
   pickUp: (nodeId: string, how?: { at?: Placement | undefined; next?: boolean }) => void;
   /** Puts down what is in the hand, and goes back to where the camera was. */
   putDown: () => void;
+  /** The same for a print that has just gone to a pile: the box as it was, and as it is now. */
+  putDownIn: (was: Project, next: Project) => void;
+  /** Holds what is in the hand over the row of parts, or as it is held otherwise. */
+  holdUp: (nodeId: string, overParts: boolean) => void;
   /** Nothing in the hand any more, with the camera left where it is. */
   emptyHand: () => void;
   /** Remembers where the camera is, to come back to. */
@@ -64,25 +69,29 @@ const nodeIn = (p: Project, id: string | undefined) => p.nodes.find((n) => n.id 
 export function useSorting(table: TableHands) {
   const { project, bundles, turned, drag } = table;
   const { cameraNow, viewportNow, hereNow } = table;
-  const { pickUp, putDown, emptyHand, leaveFrom, slide, flyTo } = table;
+  const { pickUp, putDown, putDownIn, holdUp, emptyHand, leaveFrom, slide, flyTo } = table;
   const commit = useApp((s) => s.commit);
 
   /** The slip whose bundle is in the hand. */
   const [taken, setTaken] = useState<string | null>(null);
+  /** "Move" was pressed for this print. */
+  const [moving, setMoving] = useState<string | null>(null);
   const [taker, setTaker] = useState<{ groupId: string; pill: boolean } | null>(null);
 
   const [held] = turned;
-  // A print picked up instead of it puts the bundle down.
+  // A print picked up instead of it puts the bundle down. And whichever comes, it is not asked to move yet.
   useEffect(() => {
     if (held) setTaken(null);
+    setMoving(null);
   }, [held]);
   const bundle = held ? undefined : bundles.find((b) => b.id === taken);
   const slips = useMemo(() => slipsOn(bundles, drag, project.seed), [bundles, drag, project.seed]);
   const one = isUnsure(nodeIn(project, held)) ? held : undefined;
+  const move = held === moving && !one ? held : undefined;
 
   // For callbacks that outlive the render they were made in.
-  const now = useRef({ one, bundle, bundles });
-  now.current = { one, bundle, bundles };
+  const now = useRef({ one, move, bundle, bundles });
+  now.current = { one, move, bundle, bundles };
 
   // ---- One after another ------------------------------------------------------------------------
   /** Put off for later in this round, and whether any was put somewhere: then those come round again. */
@@ -207,10 +216,52 @@ export function useSorting(table: TableHands) {
     return was === what && t - at < TWICE_MS;
   }, []);
 
+  // ---- "Move" ------------------------------------------------------------------------------------
+  /** The parts come back into sight under the print in the hand, to press one of them. */
+  const askWhere = useCallback(
+    (id: string) => {
+      setMoving(id);
+      holdUp(id, true);
+    },
+    [holdUp],
+  );
+  const notNow = useCallback(() => {
+    const { move: id } = now.current;
+    setMoving(null);
+    if (id) holdUp(id, false);
+  }, [holdUp]);
+
+  /** To the pile with that name. In the one it lies in already, it goes back to its place. */
+  const toPile = useCallback(
+    (p: Project, id: string, groupId: string): Project => {
+      const node = nodeIn(p, id);
+      slide({ ids: [id] });
+      if (node?.groupId === groupId) return p;
+      const next = putIn(p, id, groupId);
+      commit(isLeftOut(node) ? 'Put back' : 'Move to another pile', () => next);
+      return next;
+    },
+    [commit, slide],
+  );
+  const moveTo = useCallback(
+    (groupId: string) => {
+      const p = useApp.getState().project;
+      const { move: id } = now.current;
+      if (!p || !id) return;
+      now.current = { ...now.current, move: undefined };
+      putDownIn(p, toPile(p, id, groupId));
+    },
+    [toPile, putDownIn],
+  );
+
   /** A name along the bottom was pressed. */
   const onPill = useCallback(
     (view: View, byMouse: boolean) => {
       if (byMouse && pressedTwice(view.id)) return;
+      if (now.current.move) {
+        if (view.groupId) moveTo(view.groupId);
+        return;
+      }
       if (now.current.one || now.current.bundle) {
         if (view.groupId) put(view.groupId);
         return;
@@ -221,15 +272,18 @@ export function useSorting(table: TableHands) {
       if (first) pickUp(first);
       else if (view.pose) flyTo(view.pose);
     },
-    [put, pickUp, flyTo, pressedTwice, hereNow],
+    [put, moveTo, pickUp, flyTo, pressedTwice, hereNow],
   );
 
   const tools = useMemo(
-    (): HandTool[] => [
-      { label: 'Leave out', onPress: () => pressedTwice('out') || put(LEFT_OUT) },
-      { label: 'Later', onPress: () => pressedTwice('later') || later() },
-    ],
-    [put, later, pressedTwice],
+    (): HandTool[] =>
+      move
+        ? [{ label: 'Not now', onPress: notNow }]
+        : [
+            { label: 'Leave out', onPress: () => pressedTwice('out') || put(LEFT_OUT) },
+            { label: 'Later', onPress: () => pressedTwice('later') || later() },
+          ],
+    [move, notNow, put, later, pressedTwice],
   );
 
   // ---- A bundle, by its slip ----------------------------------------------------------------------
@@ -340,19 +394,19 @@ export function useSorting(table: TableHands) {
         return true;
       }
       if (!onto.pill) return false;
-      slide({ ids: [d.id] });
-      // On the name of the pile it is in already, it goes back to its place.
-      if (onto.groupId === node.groupId) return true;
-      if (now.current.one === d.id) {
+      if (now.current.one === d.id && onto.groupId !== node.groupId) {
         put(onto.groupId);
         return true;
       }
-      const next = putIn(p, d.id, onto.groupId);
-      commit(isLeftOut(node) ? 'Put back' : 'Move to another pile', () => next);
-      refit(next);
+      if (now.current.move === d.id) {
+        moveTo(onto.groupId);
+        return true;
+      }
+      const next = toPile(p, d.id, onto.groupId);
+      if (next !== p) refit(next);
       return true;
     },
-    [commit, slide, put, flyTo, viewOf, emptyHand, cameraNow, viewportNow, hereNow],
+    [commit, slide, put, moveTo, toPile, flyTo, viewOf, emptyHand, cameraNow, viewportNow, hereNow],
   );
 
   // ---- Undo, seen ----------------------------------------------------------------------------------
@@ -427,14 +481,15 @@ export function useSorting(table: TableHands) {
   const onKey = useCallback(
     (e: KeyboardEvent): boolean => {
       const p = useApp.getState().project;
-      if (!p || !(now.current.one || now.current.bundle) || e.ctrlKey || e.metaKey || e.altKey)
-        return false;
-      if (e.key === 'Escape') letGo();
+      const { one, move, bundle } = now.current;
+      if (!p || !(one || move || bundle) || e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (e.key === 'Escape') (move ? notNow : letGo)();
       else if (/^[1-9]$/.test(e.key)) {
         const parts = [...p.chapters].sort((a, b) => a.order - b.order);
         const part = parts[Number(e.key) - 1];
-        if (part && !e.repeat) put(part.groupId);
-      } else if (e.key === 'ArrowRight') {
+        if (part && !e.repeat) (move ? moveTo : put)(part.groupId);
+      } else if (move) return false;
+      else if (e.key === 'ArrowRight') {
         if (!e.repeat) later();
       } else if (e.key === 'ArrowLeft') {
         if (!e.repeat) before();
@@ -443,7 +498,7 @@ export function useSorting(table: TableHands) {
       } else return false;
       return true;
     },
-    [letGo, put, later, before],
+    [letGo, notNow, put, moveTo, later, before],
   );
 
   // ---- What the table shows --------------------------------------------------------------------------
@@ -460,8 +515,15 @@ export function useSorting(table: TableHands) {
     : undefined;
 
   return {
-    /** What is in the hand to be sorted: one print, or a bundle. */
-    sorting: bundle ? ('many' as const) : one ? ('one' as const) : undefined,
+    /** What is in the hand to be sorted: one print, a bundle, or one that goes from its part to another. */
+    sorting: bundle
+      ? ('many' as const)
+      : one
+        ? ('one' as const)
+        : move
+          ? ('move' as const)
+          : undefined,
+    askWhere,
     tools,
     slips,
     /** Prints that would all come along, and those that follow the hand. */

@@ -6,6 +6,7 @@ import type { Asset, Node } from '@recherish/schema';
 import { Message, type MessageTrouble } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { layMessage, messageOn, removeMessage } from '../app/backs.ts';
+import { chooseSound } from '../app/chooseSound.ts';
 import { fault } from '../app/faults.ts';
 import {
   messageFromFile,
@@ -241,6 +242,15 @@ export function useMessages(
     [boxId, end, putOn, setProblem],
   );
 
+  /** From the chooser: what letting go of a sound over the photo does. */
+  const add = useCallback(
+    async (nodeId: string) => {
+      const from = await chooseSound();
+      if (from !== null) await lay(nodeId, from);
+    },
+    [lay],
+  );
+
   const on = (node: Node): React.ReactNode => {
     const message = project ? messageOn(project, node.id) : undefined;
     const here = onto === node.id;
@@ -270,6 +280,7 @@ export function useMessages(
         level={level}
         played={heard?.nodeId === node.id ? played : null}
         onReady={then(ready)}
+        onAdd={then(() => void add(node.id).catch((err) => fault('messageFile', err)))}
         onStart={() => void start(node.id)}
         onDone={() => void finish()}
         onNotNow={leave}

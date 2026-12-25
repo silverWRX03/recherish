@@ -50,6 +50,8 @@ export function songAddress(key: string): string | null {
 /** As many as a box's file holds. */
 export const MOST_SONGS = 12;
 export const NO_MORE_SONGS = `There’s room for ${MOST_SONGS} songs.`;
+const FULL = 'This PC is full.';
+const NOT_OPENED = 'That song can’t be opened.';
 export const SONG_ADDED = 'Your song ends the story. Online, this song may be muted.';
 
 /**
@@ -67,8 +69,7 @@ export async function addSong(
     asset = await bringSound(box.projectId, from);
   } catch (err) {
     fault('song', err);
-    const full = troubleOf(err) === 'no room';
-    say(full ? 'This PC is full.' : 'That song can’t be opened.');
+    say(troubleOf(err) === 'no room' ? FULL : NOT_OPENED);
     return;
   }
   const { project, commit } = useApp.getState();
@@ -83,6 +84,22 @@ export async function addSong(
     laySong(draft, asset);
   });
   say(SONG_ADDED);
+}
+
+/** The same for all the songs that were let go of on the table at once, one after another. */
+export async function addSongs(from: (File | number)[]): Promise<void> {
+  const box = useApp.getState().project?.projectId;
+  const said: string[] = [];
+  for (const one of from) {
+    await addSong(one, (line) => said.push(line));
+    const now = useApp.getState().project?.projectId;
+    if (now !== box || said.includes(NO_MORE_SONGS) || said.includes(FULL)) break;
+  }
+  // Of several, the one that didn't come in is what they have to hear of.
+  const trouble = said.find((line) => line !== SONG_ADDED);
+  const some = trouble === NOT_OPENED && from.length > 1;
+  const line = some ? 'Not every song could be opened.' : (trouble ?? said[0]);
+  if (line) useApp.getState().setProblem(line);
 }
 
 /** Lays a song they brought at the end of the story, or of what they picked. Whoever brings one wants music. */

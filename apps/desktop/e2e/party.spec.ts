@@ -5,6 +5,7 @@
 import { expect, type Page } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
 import {
+  gear,
   openStandInBox,
   pixelDiff,
   sameAgain,
@@ -23,11 +24,11 @@ async function party(page: Page, photos = 24, loves?: string, movies = 0): Promi
   // Made in the spring of their last year, so that the box can tell the class year.
   await page.clock.setFixedTime('2026-05-20T10:00:00Z');
   await openStandInBox(page, photos, { movies });
-  await button(page, 'Settings').click();
+  await gear(page).click();
   await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
   await page.keyboard.press('Escape');
   if (loves) {
-    await button(page, 'Settings').click();
+    await gear(page).click();
     await page
       .getByRole('group', { name: 'What they love' })
       .getByRole('menuitemradio', { name: loves })

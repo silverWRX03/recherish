@@ -35,6 +35,8 @@ export interface MessageProps {
   played: (() => number) | null;
   /** "Leave a message", "Again" and "Try again": the microphone is asked for, and nothing is kept. */
   onReady: () => void;
+  /** A recording they have already, from a file. */
+  onAdd: () => void;
   onStart: () => void;
   onDone: () => void;
   onNotNow: () => void;
@@ -94,7 +96,10 @@ export function Message(props: MessageProps) {
         notNow,
       ];
     if (!has && now !== 'keeping')
-      return [{ label: 'Leave a message', onPress: props.onReady, look: 'plain' }];
+      return [
+        { label: 'Leave a message', onPress: props.onReady, look: 'plain' },
+        { label: 'Add recording', onPress: props.onAdd, look: 'quiet' },
+      ];
     return [
       { label: played ? 'Stop' : 'Listen', onPress: props.onListen, look: 'plain' },
       { label: 'Again', onPress: props.onReady, look: 'quiet' },

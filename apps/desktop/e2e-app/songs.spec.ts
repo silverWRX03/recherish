@@ -15,6 +15,30 @@ import { files, newBox, openBox, prints, test } from './app.ts';
 const PATIENCE = { timeout: 120_000 };
 test.describe.configure({ timeout: 300_000 });
 
+test('three songs are let go of at once, and all three are in the box', async ({ pc }, info) => {
+  const song = standIn(TONES[2], { bars: 4 });
+  const names = ['Our wedding.m4a', 'Road trip.m4a', 'Last summer.m4a'];
+  const all = names.map((name, i) => {
+    const file = info.outputPath(name);
+    // No two alike, or the box would keep only one.
+    write(
+      song.sound.map((v) => v * (0.004 + i * 0.001)),
+      song.rate,
+      file,
+    );
+    return file;
+  });
+  const app = await pc.open();
+  await newBox(app, pc, 'Emma', 4);
+  const box = join(pc.home, 'Recherish', 'Emma');
+  const saved = () => JSON.parse(readFileSync(join(box, 'project.json'), 'utf8')) as Project;
+  await pc.dropsAt(app, { x: 30, y: 500 }, ...all);
+  const theirs = () =>
+    (saved().theme.songs ?? []).map((id) => saved().assets.find((a) => a.id === id));
+  await expect.poll(() => theirs().map((a) => a?.originalName), PATIENCE).toEqual(names);
+  expect(files(box, 'media', 'originals').filter((f) => f.endsWith('.m4a'))).toHaveLength(3);
+});
+
 test('a song dropped on the table is in the box, and ends the story', async ({ pc }, info) => {
   const song = standIn(TONES[4], { bars: 40 });
   const file = info.outputPath('Wonderful Day.m4a');

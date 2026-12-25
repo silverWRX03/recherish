@@ -2,12 +2,13 @@
 import type { ImportResult } from './importer.ts';
 import { whichOnes } from './notOpened.ts';
 
-/** One gentle line, or none when everything went as it should. */
+/** One gentle line, or none when everything went as it should. Of what can be said it is two things at most. */
 export function whatToSay(r: ImportResult): string | null {
-  const trouble = whatWentWrong(r);
-  if (!r.came.some((c) => c.asset.look?.screenshot)) return trouble;
-  const where = 'Screenshots are in Left out.';
-  return trouble ? `${trouble} ${where}` : where;
+  const said = [whatWentWrong(r)];
+  if (r.came.some((c) => c.asset.look?.screenshot)) said.push('Screenshots are in Left out.');
+  // Until this was said, whoever had songs among their photos could only wonder where they went.
+  if (r.songs && r.ended === 'finished') said.push('Songs go in under Look & songs.');
+  return said.filter(Boolean).slice(0, 2).join(' ') || null;
 }
 
 function whatWentWrong(r: ImportResult): string | null {

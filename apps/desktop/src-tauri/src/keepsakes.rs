@@ -192,7 +192,7 @@ pub fn stop_saving(saving: State<'_, Saving>) {
 }
 
 /// Shows the last keepsake that was saved, in Windows' own window for folders: the folder opened, or the
-/// video picked out among whatever lies around it. A test only hears which one it would be.
+/// video picked out among whatever lies around it.
 #[tauri::command]
 pub async fn show_saved(app: AppHandle) -> Answer<Option<PathBuf>> {
     aside(move || {
@@ -201,24 +201,24 @@ pub async fn show_saved(app: AppHandle) -> Answer<Option<PathBuf>> {
             kind: "gone",
             more: "it isn't there any more".to_owned(),
         })?;
-        if crate::window::testing() {
-            return Ok(Some(saved));
-        }
-        show(&saved)?;
-        Ok(None)
+        Ok(show(saved)?)
     })
     .await?
 }
 
-fn show(saved: &Path) -> io::Result<()> {
+/// Shows a folder, or a file picked out in its own. A test only hears what would be shown.
+pub fn show(saved: PathBuf) -> io::Result<Option<PathBuf>> {
     use std::os::windows::ffi::OsStrExt;
+    if crate::window::testing() {
+        return Ok(Some(saved));
+    }
     let wide = |s: &OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
     let (how, path, picked) = if saved.is_dir() {
         (wide("explore".as_ref()), wide(saved.as_os_str()), None)
     } else {
         // No name on Windows has a quote in it.
         let mut picked = OsString::from("/select,\"");
-        picked.push(saved);
+        picked.push(&saved);
         picked.push("\"");
         let explorer = wide("explorer.exe".as_ref());
         (wide("open".as_ref()), explorer, Some(wide(&picked)))
@@ -237,7 +237,7 @@ fn show(saved: &Path) -> io::Result<()> {
     };
     // As Windows has it since 1993: anything above 32 is no error.
     if opened as usize > 32 {
-        Ok(())
+        Ok(None)
     } else {
         Err(io::Error::last_os_error())
     }

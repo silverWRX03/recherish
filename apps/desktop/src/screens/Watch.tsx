@@ -58,11 +58,14 @@ export function Watch({
   project,
   media,
   light,
+  keep,
   onClose,
 }: {
   project: Project;
   media: MediaCache;
   light: Light;
+  /** It keeps playing from the start, and has the screen for that already. */
+  keep: boolean;
   onClose: () => void;
 }) {
   const theme = themeFor(project.theme.themeId);
@@ -79,10 +82,11 @@ export function Watch({
 
   // In a browser, Esc gives the screen back before any key reaches the page: that means back to the
   // table too. Not when it keeps playing: it goes on in the window, and the next press fills the screen.
-  const keeping = useRef(false);
+  const keeping = useRef(keep);
   const { idleReturnSeconds } = project.partyMode;
   const keepPlaying = useMemo(
     (): KeepPlaying => ({
+      fromStart: keep,
       idleSeconds: idleReturnSeconds,
       takeScreen: () => {
         keeping.current = true;
@@ -90,7 +94,7 @@ export function Watch({
       },
       onStop: onClose,
     }),
-    [idleReturnSeconds, onClose],
+    [keep, idleReturnSeconds, onClose],
   );
   useEffect(() => {
     const onChange = () => {

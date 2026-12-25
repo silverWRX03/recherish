@@ -41,8 +41,8 @@ export function useAdding(
   away: boolean,
   /** What was added, with the folder each was in and the year of its file: known only now. */
   onArrived: (came: Came[]) => void,
-  /** Nothing but sounds was dropped on the PC, at this place of the page. True when that is taken care of. */
-  onSounds?: (held: number, x: number, y: number) => boolean,
+  /** Nothing but sounds was dropped on the PC, at this place of the page. It tells when they are taken care of. */
+  onSounds?: (held: number[], x: number, y: number) => Promise<void>,
 ): Adding {
   const setProblem = useApp((s) => s.setProblem);
   const [busy, setBusy] = useState(false);
@@ -139,7 +139,10 @@ export function useAdding(
       setDropping(over && !away);
       if (held === undefined) return;
       if (away) void letGo(held);
-      else if (!sounds || !onSounds?.(held, x, y)) void addHeld(held);
+      // Under their one number the app gives them out one after another.
+      else if (sounds && onSounds)
+        void onSounds(Array(sounds).fill(held), x, y).finally(() => letGo(held));
+      else void addHeld(held);
     });
   }, [away, addHeld, onSounds]);
 

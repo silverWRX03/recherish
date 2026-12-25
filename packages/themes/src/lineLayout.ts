@@ -26,7 +26,7 @@ import {
 } from '@recherish/engine';
 import type { Chapter, Group, Node, Pose, Project, Stop, Transform } from '@recherish/schema';
 import { ageUnder } from './ages.ts';
-import { classYear } from './classYear.ts';
+import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { roomToGrow } from './grow.ts';
@@ -35,7 +35,7 @@ import type { Keepsake } from './layout.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
-import { type Part, takenFor, yearsOf, yearsTold } from './parts.ts';
+import { type Part, takenFor, yearsTold } from './parts.ts';
 import { type PenWord, writeWord } from './script.ts';
 import {
   coverWords,
@@ -1207,7 +1207,7 @@ function byItself(
   for (const [id, text, share] of [
     ['name', whole ? '' : revealWord(story).trim(), 0.052],
     // With photos all round, the years are no larger than a photo is.
-    ['years', (at.shines ? yearsOf(story) : classYear(story)) ?? '', at.shines ? 0.04 : 0.062],
+    ['years', yearsUnder(story) ?? '', at.shines ? 0.04 : 0.062],
   ] as const) {
     if (!text) continue;
     const size = Math.min(wide * share, (wide * 0.62) / runs(text, face));
@@ -2093,7 +2093,7 @@ function finish(
     reach = Math.max(reach, ...t.lines.map((l) => (runs(l, face) * t.size) / 2 + 100));
   }
   // A bookish dash is a hair's breadth, and is lost across a room.
-  const when = theme.motion.ending === 'lights-down' ? classYear(story) : yearsOf(story);
+  const when = yearsUnder(story);
   const years = face === 'serif' ? when?.replace('–', 'to') : when;
   if (years && !alone) {
     const letters = years.length * ADVANCE[face] * 1.35;
