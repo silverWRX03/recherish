@@ -101,9 +101,9 @@ What is known to be missing, each as a choice any sheet can use:
 | A thing that lies across the line and goes to and fro as it moves (built with step 4) | The bow |
 | Something where each hop comes down: it stays, rings out, or goes again after the catch (built with step 3) | Lacrosse sticks, drumsticks |
 | Marks on the ground for one figure only (built with step 3) | Lacrosse, where girls and boys play on different fields |
-| A curtain that opens, and closes at the end | Theatre |
-| A line of bulbs that go on one by one | Theatre |
-| A ground of squares | Chess |
+| A curtain that opens, and closes at the end (built with step 5) | Theatre |
+| A line that shines on the ground behind the runner, where it is new (built with step 5) | The bulbs in Theatre, which go on one by one; E-sports |
+| A ground of squares (built with step 5) | Chess |
 | `theme.madeOf` in the box | Clay and Watercolor |
 
 **`theme.madeOf` goes into the box's file before 1.0.0.** A version of the app that doesn't know it would say "made with
@@ -112,7 +112,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 4.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 5.
 
 | # | Step | Done when |
 |---|---|---|

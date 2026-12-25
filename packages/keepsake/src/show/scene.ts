@@ -9,6 +9,7 @@
 import { clamp, seekTo, smoothstep, type Timeline, toPicture } from '@recherish/engine';
 import type { ActPlan, Keepsake } from '@recherish/themes';
 import { Air, type AirPlan, beamColors } from './air.ts';
+import { curtain } from './curtain.ts';
 import { box, style } from './draw.ts';
 import { buildDrawings, buildOpeningPicture } from './drawings.ts';
 import { buildFinish } from './finish.ts';
@@ -52,7 +53,9 @@ export class Scene {
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
     if (written) buildOpeningPicture(stage, 'picture');
+    const below = new Set(stage.under.children);
     const line = written ? [buildLine(stage, placed)] : [];
+    const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
     if (written) buildOpeningPicture(stage, 'cover');
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
@@ -66,6 +69,14 @@ export class Scene {
       this.lights.push({ e, act });
     }
     this.passes = new Passes(stage.close, plan, timeline);
+    // A curtain that closes is over the photos, but the name and whoever wrote it stand before it.
+    const before = [...stage.over.children] as HTMLElement[];
+    this.drawn.push(curtain(stage), {
+      draw: () => {
+        for (const e of name) style(e, 'z-index', stage.behind ? '5' : 'auto');
+        for (const e of before) style(e, 'z-index', stage.behind ? '6' : 'auto');
+      },
+    });
 
     // What the look adds, whoever draws the line.
     const add = (one: Drawn | undefined) => one && this.drawn.push(one);

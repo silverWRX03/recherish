@@ -79,7 +79,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
       if (name) drawPicture(e, fav.pictures[name] as FavoritePicture, id);
       return e;
     };
-    const parts = [place(g, picture, 'finish')];
+    const parts = [place(svg('g', {}, g), picture, 'finish')];
     if (post) {
       const { points, step, length } = stage.track.course;
       const stops = Math.round((length - stage.gap) / step) * 2;
@@ -91,7 +91,8 @@ export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
       const e = place(stage.ink(), post, 'finish-post');
       put(e, 'transform', `translate(${x} ${y}) rotate(${turn.toFixed(2)}) scale(${w})`);
     }
-    const struck = hit ? place(g, hit, 'finish-hit') : null;
+    // In a group of its own: the rest stands there from the start, and only this waits for the landing.
+    const struck = hit ? place(svg('g', {}, g), hit, 'finish-hit') : null;
     if (over) {
       const e = layer(stage.over);
       fore = e.ownerSVGElement;

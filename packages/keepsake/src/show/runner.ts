@@ -432,6 +432,8 @@ export class Runner {
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
       if (shape.steps) {
         const { pictures, every, thrown, hops } = shape.steps;
+        // In a big story everyone is larger, and so is each step: the feet stay where they were put down.
+        const gone = place.pass ? place.gone : place.gone / this.scale;
         const part = (names: string[], k: number) =>
           names[Math.min(names.length - 1, Math.floor(k * names.length))];
         const once = turns === 'swings' ? swung : over;
@@ -445,7 +447,7 @@ export class Runner {
               ? part(thrown, place.shot)
               : every === 'hop'
                 ? part(pictures, (once / hops) % 1)
-                : pictures[Math.floor(place.gone / every) % pictures.length];
+                : pictures[Math.floor(gone / every) % pictures.length];
         for (const [name, e] of poses) put(e, 'display', name === now ? 'inline' : 'none');
       }
       let mirror = '';

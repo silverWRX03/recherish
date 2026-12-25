@@ -58,6 +58,9 @@ describe("what is new in a look's line", () => {
         line: { parts: ['#e5352b', '#2456d6'] },
       },
     ],
+    ["a stage's curtain", { curtain: { colors: ['#b3202f', '#4f0a12'], trim: '#e0b04a' } }],
+    ['a line that shines where it is new', { line: { fresh: '#ffc652' } }],
+    ['a board of squares', { ground: { surface: 'squares', colors: ['#b98652', '#5a3723'] } }],
     ['a line nobody is seen drawing', { runner: { shape: { kind: 'none' } } }],
     ['large round words beside the photos', { titles: { face: 'round', size: 2.4, beside: true } }],
     ['thin words and no drawings', { titles: { face: 'fine' }, drawings: { big: [], small: [] } }],
@@ -95,6 +98,8 @@ describe("what is new in a look's line", () => {
 
   it.each<[Sheet, string]>([
     [{ ground: { surface: 'carpet' } }, 'ground → surface'],
+    [{ curtain: { colors: ['#b3202f'], trim: '#e0b04a' } }, 'curtain → colors'],
+    [{ line: { fresh: 'bright' } }, 'use a color such as #f1b833'],
     [{ ground: { parts: [] } }, 'ground → parts'],
     [{ ground: { parts: [['#ffffff', 'red']] } }, 'use a color such as #f1b833'],
     [{ ground: { dusk: { colors: ['#ffffff'] } } }, 'ground → dusk'],
