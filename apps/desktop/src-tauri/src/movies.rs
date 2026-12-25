@@ -595,12 +595,9 @@ fn stand_still(
 ) -> Result<(), Failed> {
     let lasts = f64::from(end.saturating_add(TAIL_MS).saturating_sub(from)) / 1000.0;
     let from = f64::from(from) / 1000.0;
-    // Or a "%" in the name of a folder would be taken for a row of pictures. How long it lasts is said here too: one that
-    // is damaged gives no picture, and would be looked at again and again for the end of the part.
-    let mut how: Vec<OsString> = words(&format!(
-        "-f image2 -pattern_type none -loop 1 -framerate 30 -t {lasts:.3} -i"
-    ))
-    .collect();
+    // Or a "%" in the name of a folder would be taken for a row of pictures. It is read once, and its picture held
+    // below: with "-loop 1" one that is damaged gives no picture, and is read again and again for ever.
+    let mut how: Vec<OsString> = words("-f image2 -pattern_type none -framerate 30 -i").collect();
     how.push(file(still));
     if let Some((sound, kind)) = sound {
         // A disc starts its clock again at every recording: the moment is only found from the beginning.
@@ -622,7 +619,8 @@ fn stand_still(
         )));
     }
     how.extend(words(&format!(
-        "-map 0:v -vf scale=w='max(2,trunc(iw/2+0.5)*2)':h='max(2,trunc(ih/2+0.5)*2)':\
+        "-map 0:v -vf loop=loop=-1:size=1,\
+         scale=w='max(2,trunc(iw/2+0.5)*2)':h='max(2,trunc(ih/2+0.5)*2)':\
          flags=bicubic+accurate_rnd:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,\
          setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv \
          -c:v libx264 -preset veryfast -crf 20 -profile:v high -g 15 -t {lasts:.3} \
@@ -1216,11 +1214,15 @@ mod tests {
         let Some(home) = Home::with("a.mp4", 0.03, 5.0) else {
             return;
         };
-        fs::write(&home.still, [&[0xff, 0xd8, 0xff][..], &[7; 9000]].concat()).unwrap();
-        let begun = Instant::now();
-        assert!(home.give().is_err());
-        // Not the five minutes it may take on a slow PC.
-        assert!(begun.elapsed() < Duration::from_secs(60), "{begun:?}");
+        let rubbish = [&[0xff, 0xd8, 0xff][..], &[7; 9000]].concat();
+        for still in [&rubbish[..], &[]] {
+            fs::write(&home.still, still).unwrap();
+            let begun = Instant::now();
+            // It never ended by itself once, and on a busy PC nobody else ends it.
+            let too_long = || begun.elapsed() > Duration::from_secs(90);
+            assert!(home.give_if(&|| Ok(()), &too_long).is_err());
+            assert!(!too_long(), "{} bytes", still.len());
+        }
     }
 
     #[test]
