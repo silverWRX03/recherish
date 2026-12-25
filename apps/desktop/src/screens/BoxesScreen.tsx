@@ -2,10 +2,13 @@ import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fault } from '../app/faults.ts';
-import { letGo, onDrag } from '../app/fromPC.ts';
+import { choose, letGo, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
 import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
+import { About } from '../ui/About.tsx';
+import { Gear, GearEnd, type ToRead } from '../ui/Gear.tsx';
+import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { CantReach } from './CantReach.tsx';
 import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
@@ -126,6 +129,9 @@ export function BoxesScreen() {
   const [lidOpen, setLidOpen] = useState(false);
   const closeLid = useCallback(() => setLidOpen(false), []);
   const [opening, setOpening] = useState<string | null>(null);
+  /** The sheet of paper they are reading. */
+  const [reading, setReading] = useState<ToRead | null>(null);
+  const closeSheet = useCallback(() => setReading(null), []);
   const wood = useWood();
   const covers = useCovers(boxes);
   const viewport = useViewport();
@@ -153,7 +159,7 @@ export function BoxesScreen() {
 
   // A box folder from a stick or another PC, dropped on the shelf (S8).
   const [dropping, setDropping] = useState(false);
-  const busy = lidOpen || opening !== null;
+  const busy = lidOpen || opening !== null || reading !== null;
   useEffect(() => {
     if (!keptOnPC) return;
     return onDrag(({ over, held }) => {
@@ -163,6 +169,19 @@ export function BoxesScreen() {
       if (held !== undefined) void (away ? letGo(held) : bringIn(held));
     });
   }, [busy, bringIn]);
+  /** The same with Windows' own chooser, for whoever has never dropped a folder anywhere. */
+  const [choosing, setChoosing] = useState(false);
+  const bring = async () => {
+    setChoosing(true);
+    try {
+      const held = await choose('folders');
+      if (held !== null) await bringIn(held, true);
+    } catch (err) {
+      fault('bringIn', err);
+    } finally {
+      setChoosing(false);
+    }
+  };
 
   const { shelf, scale } = useMemo(
     () => fitShelf([...boxes.map((b) => b.id), NEW], viewport),
@@ -282,6 +301,19 @@ export function BoxesScreen() {
       <div className="desk-far" />
       <div className="table-light" style={{ ['--grain' as string]: `url(${grainTexture()})` }} />
       <h1 className="boxes-heading">Your boxes</h1>
+      <div className="boxes-corner">
+        {keptOnPC ? (
+          <button
+            type="button"
+            className="boxes-bring"
+            disabled={busy || choosing || bringing}
+            onClick={() => void bring()}
+          >
+            Bring box
+          </button>
+        ) : null}
+        <Gear words="Settings">{(close) => <GearEnd close={close} onRead={setReading} />}</Gear>
+      </div>
       {pressed?.away && !opening && !lidOpen ? (
         <CantReach key={pressed.id} box={{ ...pressed, away: pressed.away }} />
       ) : null}
@@ -294,6 +326,8 @@ export function BoxesScreen() {
       {lidOpen ? (
         <Lid color={NEW_BOX_COLOR.lid} done="Open box" onDone={newBox} onCancel={closeLid} />
       ) : null}
+      {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
+      {reading === 'about' ? <About onClose={closeSheet} /> : null}
     </div>
   );
 }

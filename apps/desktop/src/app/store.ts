@@ -72,8 +72,8 @@ interface AppState {
   takeOff(): Promise<void>;
   newBox(lid: Lid): Promise<Project>;
   openBox(id: string): Promise<void>;
-  /** Copies box folders dropped on the shelf onto it, and opens one that came alone (S8). */
-  bringIn(held: number): Promise<void>;
+  /** Copies box folders dropped on the shelf, or chosen, onto it, and opens one that came alone (S8). */
+  bringIn(held: number, chosen?: boolean): Promise<void>;
   closeBox(): Promise<void>;
   /**
    * Throws the open box away, once the person has said so: into the Recycle Bin, or with `forGood`
@@ -225,7 +225,7 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  async bringIn(held) {
+  async bringIn(held, chosen = false) {
     set({ bringing: true });
     try {
       const ids = await bringIn(held);
@@ -233,7 +233,11 @@ export const useApp = create<AppState>((set, get) => ({
       if (!only) {
         // Ready first, then said: what they let go right after reading it must not be passed over.
         set({ bringing: false });
-        get().setProblem('Open a box first, then drop photos there.');
+        get().setProblem(
+          chosen
+            ? 'That’s no box. Choose the box’s own folder.'
+            : 'Open a box first, then drop photos there.',
+        );
         return void get().refreshBoxes();
       }
       // They may have opened another one while it was copied.

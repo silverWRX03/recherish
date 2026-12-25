@@ -67,7 +67,7 @@ import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
-import { addSong, hasSongs } from '../app/songs.ts';
+import { addSongs, hasSongs } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -75,7 +75,7 @@ import { useStandIns } from '../dev/standIns.ts';
 import { About } from '../ui/About.tsx';
 import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { Songs } from '../ui/Songs.tsx';
-import { TopBar, type ToRead } from '../ui/TopBar.tsx';
+import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
@@ -124,12 +124,13 @@ export function TableScreen({ project }: { project: Project }) {
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
   const [lidOpen, setLidOpen] = useState(false);
   /** The sheet of paper they are reading. */
-  const [reading, setReading] = useState<ToRead | null>(null);
+  const [reading, setReading] = useState<SheetOnTable | null>(null);
   /** The part's card whose name is being written. */
   const [naming, setNaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [arrivals, setArrivals] = useState<ReadonlyMap<string, Arrival>>(new Map());
-  const [watching, setWatching] = useState(false);
+  /** They are watching: once, or round and round. */
+  const [watching, setWatching] = useState<'once' | 'keep' | null>(null);
   const flight = useRef(0);
   const photosInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -159,7 +160,7 @@ export function TableScreen({ project }: { project: Project }) {
   const moviePart = look.motion.moviePart;
   // biome-ignore lint/correctness/useExhaustiveDependencies: again when a movie comes, is found to be quiet, or they play longer.
   useEffect(() => media.readyMovies(), [media, movieCount, measuredCount, moviePart]);
-  useLoudness(project.projectId, watching);
+  useLoudness(project.projectId, watching !== null);
 
   /** Undated photos that came together, each lot with a slip of paper on it. */
   const bundles = useMemo(() => bundlesOf(project), [project]);
@@ -283,6 +284,21 @@ export function TableScreen({ project }: { project: Project }) {
     const view = back?.view ? (views.find((v) => v.id === back.view) ?? views[0]) : undefined;
     if (back) flyTo(view?.pose ?? back.pose, 900);
   }, [flyTo, emptyHand]);
+  /** Puts down a print that has gone to another pile, in the box as it is now. */
+  const putDownIn = useCallback(
+    (was: Project, next: Project) => {
+      const { pose = cameraNow.current, view } = beforeTurn.current ?? {};
+      const vp = viewportNow.current;
+      emptyHand();
+      if (!pose || !vp) return;
+      // Seen whole before, the table is seen whole again, with every pile on it. So it is when the part they
+      // were looking at has gone with its last photo.
+      const partIn = (p: Project) => p.chapters.some((c) => c.id === view);
+      const whole = samePose(pose, wholeTable(placeAll(was), vp)) || (partIn(was) && !partIn(next));
+      flyTo(whole ? wholeTable(placeAll(next), vp) : pose, 900);
+    },
+    [flyTo, emptyHand],
+  );
 
   /**
    * Picks a print up, close enough to see. A photo turns over to be written on, but one to be sorted
@@ -340,6 +356,18 @@ export function TableScreen({ project }: { project: Project }) {
     putDown,
   });
 
+  /** Over the row of parts, to be put in one of them; or as it is held otherwise. */
+  const holdUp = useCallback(
+    (nodeId: string, overParts: boolean) => {
+      const placed = placementsNow.current.get(nodeId);
+      const vp = viewportNow.current;
+      if (!placed || !vp) return;
+      if (overParts) setFaceUp(true);
+      flyTo((overParts ? toSort : inHand)(placed, vp), 500);
+    },
+    [flyTo],
+  );
+
   // ---- Sorting ---------------------------------------------------------------------------------
   const sorting = useSorting({
     project,
@@ -351,6 +379,8 @@ export function TableScreen({ project }: { project: Project }) {
     hereNow,
     pickUp,
     putDown,
+    putDownIn,
+    holdUp,
     emptyHand,
     leaveFrom,
     slide,
@@ -504,22 +534,17 @@ export function TableScreen({ project }: { project: Project }) {
   const setAside = useCallback(
     (nodeId: string) => {
       const p = useApp.getState().project;
-      const vp = viewportNow.current;
       const node = p?.nodes.find((n) => n.id === nodeId);
-      if (!p || !vp || !node) return;
+      if (!p || !node) return;
       const back = isLeftOut(node);
       const next = back ? putBack(p, nodeId) : leaveOut(p, nodeId);
       const lay = new Map(p.nodes.map((n) => [n.id, n.transform]));
       const others = next.nodes.some((n) => n.id !== nodeId && lay.get(n.id) !== n.transform);
       slide(others && back ? 'all' : { id: nodeId });
-      const from = beforeTurn.current?.pose ?? cameraNow.current;
-      emptyHand();
       commit(back ? 'Put back' : 'Leave out', () => next);
-      // Seen whole before, the table is seen whole again, with every pile on it.
-      const whole = from && samePose(from, wholeTable(placeAll(p), vp));
-      if (from) flyTo(whole ? wholeTable(placeAll(next), vp) : from, 900);
+      putDownIn(p, next);
     },
-    [commit, flyTo, slide, emptyHand],
+    [commit, slide, putDownIn],
   );
 
   /** A quarter turn, seen face up. */
@@ -686,15 +711,18 @@ export function TableScreen({ project }: { project: Project }) {
    * hand to show it. On the table it is a song of their own.
    */
   const onSounds = useCallback(
-    (from: File | number, x: number, y: number): boolean => {
+    async (from: (File | number)[], x: number, y: number) => {
       const on = printAt(x, y);
-      if (on) void messages.lay(on, from).then((laid) => laid && showBack(on));
-      else void addSong(from);
-      return true;
+      const [first] = from;
+      if (!on || first === undefined) return addSongs(from);
+      if (!(await messages.lay(on, first))) return;
+      showBack(on);
+      if (from.length > 1) useApp.getState().setProblem('A photo holds one message.');
     },
     [messages.lay, showBack],
   );
-  const adding = useAdding(media, watching || lidOpen || reading !== null, onArrived, onSounds);
+  const away = watching !== null || lidOpen || reading !== null;
+  const adding = useAdding(media, away, onArrived, onSounds);
   const { busy, addFiles } = adding;
 
   /**
@@ -713,11 +741,23 @@ export function TableScreen({ project }: { project: Project }) {
 
   /**
    * Under the print itself; for one to be sorted they lie above the row of parts instead. They are gone
-   * while someone talks: "Done" is all there is to press.
+   * while someone talks: "Done" is all there is to press. A photo that is to go to another part has that row, too.
    */
+  const { askWhere } = sorting;
+  const toMove = sorting.sorting === 'move';
+  const [heldId] = turned;
+  /**
+   * To the only part there is, there is nowhere to go. Settled as it comes to the hand: photos that come in
+   * meanwhile may bring another part, and the buttons don't slide along under whoever is writing on its back.
+   */
+  const movable = useMemo(() => {
+    const { nodes, chapters } = projectNow.current;
+    const here = nodes.find((n) => n.id === heldId)?.groupId;
+    return chapters.some((c) => c.groupId !== here);
+  }, [heldId]);
   const handTools = useCallback(
     (node: Node): HandTool[] =>
-      talking || scenes.open || node.groupId === UNSURE
+      talking || scenes.open || toMove || node.groupId === UNSURE
         ? []
         : [
             ...turnTools(node),
@@ -733,10 +773,22 @@ export function TableScreen({ project }: { project: Project }) {
                     onPress: () =>
                       commit('Show longer', () => showLonger(projectNow.current, node.id)),
                   },
+                  ...(movable ? [{ label: 'Move', onPress: () => askWhere(node.id) }] : []),
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
-    [turnTools, setAside, commit, talking, scenes.open, scenes.tools, outside],
+    [
+      turnTools,
+      setAside,
+      commit,
+      askWhere,
+      toMove,
+      talking,
+      scenes.open,
+      scenes.tools,
+      outside,
+      movable,
+    ],
   );
 
   useStandIns(project, addFiles, busy);
@@ -844,22 +896,25 @@ export function TableScreen({ project }: { project: Project }) {
     const movies = all.some((n) => n.kind === 'video');
     return { shown: all.length - size, all: all.length, movies };
   }, [project]);
-  const watch = useCallback(async () => {
-    // What is being said goes along.
-    await messages.end();
-    emptyHand();
-    forget();
-    watchingNow.current = true;
-    setWatching(true);
-    void fillScreen().then(() => {
-      // Closed again before the screen was given: hand it straight back.
-      if (!watchingNow.current) giveScreenBack();
-    });
-  }, [messages.end, emptyHand, forget]);
+  const watch = useCallback(
+    async (keep = false) => {
+      // What is being said goes along.
+      await messages.end();
+      emptyHand();
+      forget();
+      watchingNow.current = true;
+      setWatching(keep ? 'keep' : 'once');
+      void fillScreen(keep).then(() => {
+        // Closed again before the screen was given: hand it straight back.
+        if (!watchingNow.current) giveScreenBack();
+      });
+    },
+    [messages.end, emptyHand, forget],
+  );
   const endWatch = useCallback(() => {
     watchingNow.current = false;
     giveScreenBack();
-    setWatching(false);
+    setWatching(null);
   }, []);
 
   // ---- Keys -------------------------------------------------------------------------------------
@@ -955,6 +1010,10 @@ export function TableScreen({ project }: { project: Project }) {
 
   const inHandToSort =
     sorting.sorting === 'one' ? project.nodes.find((n) => turned.has(n.id)) : undefined;
+  /** The part marked along the bottom: where they are, or where the photo is that they want to move. */
+  const marked = toMove
+    ? views.find((v) => v.groupId === project.nodes.find((n) => turned.has(n.id))?.groupId)?.id
+    : here;
   /** What is over all the others: a stack fanned out, and what comes along under a print. */
   const above = useMemo(
     () =>
@@ -980,8 +1039,7 @@ export function TableScreen({ project }: { project: Project }) {
         adding.setDropping(false);
         const { clientX: x, clientY: y } = e;
         void filesFromDrop(e.dataTransfer.items).then((files) => {
-          const [sound] = files.every(isSound) ? files : [];
-          if (!sound || !onSounds(sound, x, y)) return addFiles(files);
+          return files.every(isSound) ? onSounds(files, x, y) : addFiles(files);
         });
       }}
     >
@@ -1091,7 +1149,8 @@ export function TableScreen({ project }: { project: Project }) {
           setLidOpen(true);
         }}
       >
-        {project.meta.title}
+        <span className="box-name-title">{project.meta.title}</span>{' '}
+        <span className="box-name-change">Change</span>
       </button>
 
       {empty && !busy ? (
@@ -1109,7 +1168,7 @@ export function TableScreen({ project }: { project: Project }) {
         // One that waits to be sorted needs them.
         <Pills
           views={views}
-          here={here}
+          here={marked}
           away={
             talking || (!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0))
           }
@@ -1151,7 +1210,15 @@ export function TableScreen({ project }: { project: Project }) {
         }}
       />
 
-      {watching ? <Watch project={project} media={media} light={light} onClose={endWatch} /> : null}
+      {watching ? (
+        <Watch
+          project={project}
+          media={media}
+          light={light}
+          keep={watching === 'keep'}
+          onClose={endWatch}
+        />
+      ) : null}
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
       {reading === 'about' ? <About onClose={closeSheet} /> : null}

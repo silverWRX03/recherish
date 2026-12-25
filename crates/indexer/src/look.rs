@@ -136,6 +136,8 @@ pub struct Found {
     /// person says they may be downloaded, [`look_and_download`] looks into those too.
     pub zips_online: usize,
     pub zips_online_bytes: u64,
+    /// Songs among it. Nothing is done with them here.
+    pub songs: usize,
 }
 
 impl Found {
@@ -307,7 +309,7 @@ impl Walk<'_> {
         let files = zip.files(&self.clock);
         let is_photo = |path: &str| {
             let name = path.rsplit('\\').next().unwrap_or(path);
-            sort(name) != Sorted::Other
+            !matches!(sort(name), Sorted::Song | Sorted::Other)
         };
         let (photos, others): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| is_photo(&f.path));
         let not_notes = others.iter().filter(|f| !f.path.ends_with(".json"));
@@ -442,6 +444,7 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
             }
             Sorted::Later => not_opened(Why::Later),
             Sorted::OtherPhoto => not_opened(Why::OtherKind),
+            Sorted::Song => found.songs += 1,
             Sorted::Other if inside.is_some() && is_zip(&path) => not_opened(Why::ZipInZip),
             Sorted::Other => {
                 if listed.attributes & ONLINE == 0 {

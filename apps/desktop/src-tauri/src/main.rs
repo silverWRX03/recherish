@@ -112,6 +112,7 @@ fn main() {
             boxes_on_pc::has_small_copy,
             boxes_on_pc::where_kept,
             boxes_on_pc::keep_elsewhere,
+            boxes_on_pc::show_kept,
             adding::choose,
             adding::look_through,
             adding::leave_out,

@@ -7,6 +7,8 @@ const BEGINNING_MS = 700;
 
 /** What a keepsake that keeps playing needs from whatever it is shown in: the app, or a page by itself. */
 export interface KeepPlaying {
+  /** It keeps playing from its first moment. Whoever asked for that has a screen for it already. */
+  fromStart?: boolean;
   /** After a pause it goes on by itself in this many seconds. */
   idleSeconds: number;
   /**

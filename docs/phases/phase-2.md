@@ -344,7 +344,8 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   (O9), boxes made earlier come across. (Dropping a box folder, S8, moved to 2.3 on 2026-12-22: the page
   isn't told where a dropped folder is, and 2.3 brings Windows' own way of dropping. `crates/boxes` can
   copy one in already.)
-- Settings → Advanced, new in the gear menu, with one thing in it: "Where boxes are kept" (S3).
+- Settings → Advanced, new in the gear menu, with one thing in it: "Where boxes are kept" (S3). *Since
+  2026-12-25* the gear is on the Boxes screen as well, and "Open folder" shows that folder in Windows.
 - The app's file server for the boxes and the cache.
 - **Tested in Rust:** a save cut off at any point leaves either the old box or the new one, never half
   (the test stops a save at every step); backups roll as described; a damaged file opens the newest good
@@ -382,7 +383,8 @@ request runs the existing checks plus the new ones on GitHub's Windows machine.
   a fifth package.
 
 ### 2.3 Adding from the PC
-- Dropping a box folder on the Boxes screen copies it in and opens it (S8, from 2.1).
+- Dropping a box folder on the Boxes screen copies it in and opens it (S8, from 2.1). *Since 2026-12-25* "Bring box"
+  there opens the folder chooser and does the same, for whoever has never dropped a folder anywhere.
 - `crates/indexer`: folders walked in parallel, copying with fingerprints, the date order, small copies
   with orientation and color profiles, TIFF scans, the space check (V6), cloud files (S4).
 - Movies the browser already plays (MP4 with H.264) are added as in 1.8, with their still and their own

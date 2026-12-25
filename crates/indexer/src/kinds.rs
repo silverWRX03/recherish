@@ -18,7 +18,9 @@ pub(crate) enum Sorted {
     Later,
     /// A photo of a kind nobody has planned to open.
     OtherPhoto,
-    /// Anything else in the folder: documents, music, programs.
+    /// A song. It isn't added with the photos, but they are told where songs go in.
+    Song,
+    /// Anything else in the folder: documents, voice notes, programs.
     Other,
 }
 
@@ -47,6 +49,7 @@ pub(crate) fn sort(name: &str) -> Sorted {
         "vob" if is_menu(name) => Sorted::Other,
         "heic" | "heif" => Sorted::Later,
         ending if OTHER_PHOTOS.contains(&ending) => Sorted::OtherPhoto,
+        ending if SONGS.contains(&ending) => Sorted::Song,
         ending => match OLD_MOVIES.iter().find(|old| **old == ending) {
             Some(old) => Sorted::Add(Movie, old),
             None => Sorted::Other,
@@ -60,6 +63,9 @@ const OTHER_PHOTOS: [&str; 29] = [
     "srf", "raf", "orf", "ori", "rw2", "raw", "rwl", "pef", "srw", "x3f", "mrw", "erf", "dcr",
     "kdc", "3fr", "gpr",
 ];
+
+/// What music comes as. Voice notes from chats and phones (.opus, .ogg, .amr) are sounds too, and no songs.
+const SONGS: [&str; 6] = ["mp3", "m4a", "aac", "flac", "wma", "wav"];
 
 /// Camcorders, tapes copied to a PC, burned discs, old PCs and phones.
 const OLD_MOVIES: [&str; 32] = [
@@ -113,6 +119,8 @@ mod tests {
         }
         assert_eq!(sort("00012.MTS"), Sorted::Add(Kind::Movie, "mts"));
         assert_eq!(sort("Tape 3.AVI"), Sorted::Add(Kind::Movie, "avi"));
+        assert_eq!(sort("Our song.MP3"), Sorted::Song);
+        assert_eq!(sort("PTT-20190612-WA0003.opus"), Sorted::Other);
         assert_eq!(sort("letter.docx"), Sorted::Other);
         assert_eq!(sort("jpg"), Sorted::Other);
         assert_eq!(sort("photo.jpg.txt"), Sorted::Other);

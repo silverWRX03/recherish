@@ -5,7 +5,15 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { rng, roundLength } from '@recherish/engine';
-import { frameState, openStandInBox, pixelDiff, seek, settle, watchDuration } from './helpers.ts';
+import {
+  frameState,
+  gear,
+  openStandInBox,
+  pixelDiff,
+  seek,
+  settle,
+  watchDuration,
+} from './helpers.ts';
 
 const watch = (page: Page) => page.locator('.watch');
 const clock = async (page: Page) => Number(await watch(page).getAttribute('data-t'));
@@ -27,7 +35,7 @@ async function keepPlaying(
 ): Promise<number> {
   await openStandInBox(page, photos, { movies });
   if (look) {
-    await button(page, 'Settings').click();
+    await gear(page).click();
     await page.getByRole('menuitemradio', { name: look }).click();
   }
   await button(page, 'Watch').click();
@@ -50,6 +58,39 @@ const seen = (page: Page) =>
       .map((e) => e.textContent)
       .join(' | '),
   );
+
+test('from the table: beside Watch it can be asked to keep playing, from the first moment', async ({
+  page,
+}) => {
+  await openStandInBox(page, 24);
+  const items = page.locator('.bar-split .menu-item');
+  await button(page, 'More').click();
+  await expect(items).toHaveText(['Watch', 'Keep playing']);
+  // As some people always do: the second half of a double-click doesn't pause it.
+  await items.nth(1).dblclick();
+  await expect(watch(page)).toHaveAttribute('data-round', '0');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await expect.poll(() => clock(page)).toBeGreaterThan(1);
+  expect(await seen(page)).toBe('');
+  // A tap on Esc is a bump, as it is when it was asked for while watching.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await expect(watch(page)).toBeVisible();
+  await page.keyboard.down('Escape');
+  await expect(watch(page)).toHaveCount(0);
+  await page.keyboard.up('Escape');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+
+  // And the other one is Watch as it always was: once, with its own way back.
+  await expect(items).toHaveCount(0);
+  await button(page, 'More').click();
+  await items.nth(0).click();
+  await expect(watch(page)).toBeVisible();
+  await expect.poll(() => clock(page)).toBeGreaterThan(0.5);
+  expect(await round(page)).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(watch(page)).toHaveCount(0);
+});
 
 test('a minute of bumped keys and mouse changes nothing', async ({ page }) => {
   await keepPlaying(page);

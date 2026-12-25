@@ -172,6 +172,8 @@ export const openMicrophoneSettingsOnPC = () => ask<string | null>('open_microph
 
 /** Where new boxes go. */
 export const whereKept = () => ask<string>('where_kept');
+/** Opens that folder in Windows' own window for folders. A test hears which one instead. */
+export const showKept = () => ask<string | null>('show_kept');
 /** Asks for another folder. Null when none was picked. */
 export const keepElsewhere = () => ask<string | null>('keep_elsewhere');
 /** Puts what went wrong in a file on the desktop, and answers what it is called there. */

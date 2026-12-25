@@ -93,10 +93,16 @@ impl Hands {
         lock(&self.shown).get(&number).map(|s| s.path.clone())
     }
 
-    /// The sound that was dropped or chosen, for a message or a song. It is no longer held after this.
+    /// The next sound of those that were dropped or chosen, for a message or a song. It is no longer held after this,
+    /// and with the last one nothing is.
     pub fn one_sound(&self, number: u32) -> Answer<PathBuf> {
-        let held = lock(&self.held).remove(&number).ok_or_else(gone)?;
-        let sound = held.paths.into_iter().find(|p| is_a_sound(p));
+        let mut all = lock(&self.held);
+        let held = all.get_mut(&number).ok_or_else(gone)?;
+        let next = held.paths.iter().position(|p| is_a_sound(p));
+        let sound = next.map(|at| held.paths.remove(at));
+        if sound.is_none() || held.paths.is_empty() {
+            all.remove(&number);
+        }
         sound.ok_or_else(|| Why::asked_wrong("not a sound"))
     }
 
@@ -216,6 +222,8 @@ pub struct Looked {
     /// "fits", "big", "only photos" or "none" (V6).
     room: &'static str,
     bytes: u64,
+    /// Songs among it, which aren't added with the photos.
+    songs: usize,
 }
 
 #[derive(Serialize)]
@@ -305,6 +313,7 @@ fn weigh(found: &Found, places: &Places) -> Looked {
         },
         room,
         bytes,
+        songs: found.songs,
     }
 }
 

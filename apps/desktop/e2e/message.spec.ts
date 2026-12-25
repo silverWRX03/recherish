@@ -104,9 +104,18 @@ async function pickUp(page: Page, id: string): Promise<void> {
   await expect(page.locator('.print-tools')).toBeVisible();
   await settle(page);
 }
-const plain = async (page: Page, kind = 'photo') =>
-  (await saved(page)).nodes.find((n) => n.kind === kind && !n.back && n.groupId !== 'g-unsure')
-    ?.id as string;
+const plain = async (page: Page, kind = 'photo') => {
+  let id: string | undefined;
+  // On a busy PC the photos are on the table a moment before they are in the box.
+  await expect
+    .poll(async () => {
+      const { nodes } = await saved(page);
+      id = nodes.find((n) => n.kind === kind && !n.back && n.groupId !== 'g-unsure')?.id;
+      return id;
+    })
+    .toBeTruthy();
+  return id as unknown as string;
+};
 
 /** A box with a photo in the hand, its back before them. */
 async function atTheBack(page: Page): Promise<string> {
@@ -139,7 +148,7 @@ const MISSING = 'A moment is missing. Listen to it once.';
 
 test('a message is left, heard, said again, removed, and Undo brings it back', async ({ page }) => {
   const id = await atTheBack(page);
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await expect(page.getByLabel('In the story')).toHaveCount(0);
 
   // Getting ready: the line is there, and nothing is kept.
@@ -180,7 +189,7 @@ test('a message is left, heard, said again, removed, and Undo brings it back', a
   await button(page, 'Undo').click();
   await expect.poll(async () => (await kept(page, id))?.id).toBe(first?.id);
   await button(page, 'Remove').click();
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await expect.poll(async () => (await sounds(page)).length).toBe(0);
   await button(page, 'Undo').click();
   await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
@@ -248,7 +257,7 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
     throw new Error('no other photo in sight');
   }, id);
   await page.mouse.click(next.x, next.y);
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await page.keyboard.press('Escape');
   await expect(message(page)).toHaveCount(0);
   await expect.poll(() => kept(page, id)).toBeTruthy();
@@ -294,7 +303,7 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   await button(page, 'Listen').click();
   await expect(buttons(page).first()).toHaveText('Stop');
   await button(page, 'Remove').click();
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await button(page, 'Boxes').click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   await open();
@@ -306,7 +315,7 @@ test('whatever they do while they talk, what they said is kept', async ({ page }
   await talk(page);
   await button(page, 'Done').click();
   await button(page, 'Remove').click();
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await button(page, 'Boxes').click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   await open();
@@ -321,13 +330,13 @@ test('getting ready keeps nothing, however it ends', async ({ page }) => {
   await button(page, 'Leave a message').click();
   await expect(words(page)).toHaveText(/Say something/);
   await button(page, 'Not now').click();
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await off();
 
   await button(page, 'Leave a message').click();
   await expect(words(page)).toHaveText(/Say something/);
   await page.keyboard.press('Escape');
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await off();
 
   // The microphone takes its time: "Start" waits for it, and nobody is told anything is wrong.
@@ -536,7 +545,7 @@ test('a recording they already have is dropped on a photo', async ({ page }, inf
   await expect.poll(async () => (await kept(page, id))?.durationSec).toBeCloseTo(1, 1);
   expect((await saved(page)).nodes.filter((n) => n.back?.voiceAssetId)).toHaveLength(1);
   await button(page, 'Undo').click();
-  await expect(buttons(page)).toHaveText(['Leave a message']);
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
   await page.keyboard.press('Escape');
   await settle(page);
 
@@ -553,6 +562,37 @@ test('a recording they already have is dropped on a photo', async ({ page }, inf
   await expect(page.locator('.print-voice')).toHaveCount(0);
 });
 
+test('a recording they already have is added by the button beside "Leave a message"', async ({
+  page,
+}, info) => {
+  const id = await atTheBack(page);
+  const file = info.outputPath('Grandma voicemail.wav');
+  writeFileSync(file, tone());
+  const choose = async (...files: string[]) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      button(page, 'Add recording').click(),
+    ]);
+    await chooser.setFiles(files);
+  };
+  // Something else with the name of a sound: it says so, and changes nothing.
+  const broken = info.outputPath('broken.mp3');
+  writeFileSync(broken, 'not a sound');
+  await choose(broken);
+  await expect(page.getByText('That recording couldn’t be opened.')).toBeVisible();
+  expect(await kept(page, id)).toBeUndefined();
+
+  // It lies there just as one that was let go of over the photo does.
+  await choose(file);
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await expect(page.getByLabel('In the story')).toBeChecked();
+  await expect.poll(async () => (await kept(page, id))?.durationSec).toBeCloseTo(1, 1);
+  expect((await kept(page, id))?.originalName).toBe('Grandma voicemail.wav');
+  await button(page, 'Undo').click();
+  await expect(buttons(page)).toHaveText(['Leave a message', 'Add recording']);
+  await expect.poll(() => kept(page, id)).toBeUndefined();
+});
+
 test('it can all be done from the keyboard', async ({ page }) => {
   const id = await atTheBack(page);
   const at = () =>
@@ -563,19 +603,20 @@ test('it can all be done from the keyboard', async ({ page }) => {
   await expect(page.locator('.back-input')).toBeFocused();
   // Around the back and what can be done with the photo, and nowhere else.
   const around: string[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 9; i++) {
     await page.keyboard.press('Tab');
     around.push(await at());
   }
-  expect(around.slice(0, 6)).toEqual([
+  expect(around.slice(0, 7)).toEqual([
     'Leave a message',
+    'Add recording',
     'Turn over',
     'Rotate',
     'Show longer',
     'Leave out',
     'When was this?',
   ]);
-  expect(around[7]).toBe('Leave a message');
+  expect(around[8]).toBe('Leave a message');
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('.back-input')).toBeFocused();
 

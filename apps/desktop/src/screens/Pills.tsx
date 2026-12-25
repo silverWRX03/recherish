@@ -22,8 +22,8 @@ interface PillsProps {
   here: string | undefined;
   /** A print is in the hand and there is nothing to sort: they step back. */
   away: boolean;
-  /** Something to sort is in the hand: one print, or a bundle. */
-  sorting: 'one' | 'many' | undefined;
+  /** Something to sort is in the hand: one print, a bundle, or one that goes from its part to another. */
+  sorting: 'one' | 'many' | 'move' | undefined;
   /** What else can be done with it. */
   tools: readonly HandTool[];
   /** The pile that would take what is held over the table. */
@@ -31,8 +31,10 @@ interface PillsProps {
   onPress: (view: View, byMouse: boolean) => void;
 }
 
+const ASK = { one: 'Put it in', many: 'Put them in', move: 'Move it to' };
+
 export function Pills({ views, here, away, sorting, tools, taker, onPress }: PillsProps) {
-  const ask = sorting === 'many' ? 'Put them in' : 'Put it in';
+  const ask = sorting && ASK[sorting];
   const pill = (v: View) => (
     <button
       key={v.id}
@@ -74,7 +76,7 @@ export function Pills({ views, here, away, sorting, tools, taker, onPress }: Pil
       ) : null}
       <nav
         className={`pills${away ? ' pills--away' : ''}${sorting ? ' pills--sorting' : ''}`}
-        aria-label={sorting ? ask : 'Chapters'}
+        aria-label={ask ?? 'Chapters'}
       >
         <span className="pills-lead">
           {first ? pill(first) : null}

@@ -16,12 +16,14 @@ const { KeepError } = await import('./keeper.ts');
 const { useApp } = await import('./store.ts');
 const {
   addSong,
+  addSongs,
   chosenSongs,
   howChosen,
   laySong,
   MOST_SONGS,
   noMusic,
   pickSong,
+  SONG_ADDED,
   songAddress,
   songRows,
   suggestSongs,
@@ -207,6 +209,39 @@ describe('a song dropped on the table', () => {
     brought = () => Promise.reject(new KeepError('no room', ''));
     expect(await drop()).toBe('This PC is full.');
     expect(now()).toBe(before);
+  });
+
+  it('comes in with all the others that were dropped with it, in their order', async () => {
+    let next = 0;
+    brought = async () => song(`s${++next}`);
+    await addSongs([1, 1, 1]);
+    expect(now().theme.songs).toEqual(['s1', 's2', 's3']);
+    expect(useApp.getState().problem).toBe(SONG_ADDED);
+  });
+
+  it('that can’t be opened doesn’t keep the others out, and that is said', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let next = 0;
+    brought = async () => {
+      if (++next === 2) throw new KeepError('failed', 'nothing can be heard in it');
+      return song(`s${next}`);
+    };
+    await addSongs([1, 1, 1]);
+    expect(now().theme.songs).toEqual(['s1', 's3']);
+    expect(useApp.getState().problem).toBe('Not every song could be opened.');
+  });
+
+  it('is the last to come in when the box is closed meanwhile', async () => {
+    const another = { ...box(), projectId: '0f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b' };
+    let asked = 0;
+    brought = async () => {
+      asked += 1;
+      useApp.setState({ project: another });
+      return song('s1');
+    };
+    await addSongs([1, 1]);
+    expect(asked).toBe(1);
+    expect(now()).toBe(another);
   });
 
   it('never goes into a box that was opened meanwhile', async () => {

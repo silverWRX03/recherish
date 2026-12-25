@@ -281,6 +281,9 @@ A scan whose date is only the day it was scanned counts as undated (left open in
 - Twenty rounds take no more memory than two.
 - Not tried yet: a real TV cable pulled out and put back, and a second screen that is scaled differently.
 
+*Since 2026-12-25* it is on the table too, because nobody found it inside Watch: a small arrow joined to the Watch
+button opens "Watch" and "Keep playing". It is one split control, so the bar still has five.
+
 ## The hard parts
 
 **1. Judging sharpness fairly.** The usual measure (how much each pixel differs from its neighbors) calls a

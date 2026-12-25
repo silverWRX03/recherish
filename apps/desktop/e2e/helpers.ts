@@ -95,6 +95,10 @@ async function tipOut(page: Page, address: string, count: number, movies: number
   await expect(page.getByText('Adding photos…')).toBeHidden();
 }
 
+/** The gear: "Look & songs" stands on it where there is room, and it is "settings" to whoever looks for that. */
+export const gear = (page: Page): Locator =>
+  page.getByRole('button', { name: 'Look & songs, settings' });
+
 /** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
 export async function settle(page: Page): Promise<void> {
   await expect

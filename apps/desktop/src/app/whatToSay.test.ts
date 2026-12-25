@@ -12,6 +12,7 @@ const said = (r: Partial<ImportResult>) =>
     came: [print()],
     notOpened: [],
     duplicates: 0,
+    songs: 0,
     ended: 'finished',
     ...r,
   });
@@ -40,5 +41,17 @@ describe('what is said once photos have been added', () => {
     expect(said({ came, notOpened: [cut] })).toBe(
       '“Photos-002” couldn’t be opened. Download it again? Screenshots are in Left out.',
     );
+  });
+
+  it('says where songs go in, when some lay among the photos', () => {
+    const songs = 'Songs go in under Look & songs.';
+    expect(said({ songs: 2 })).toBe(songs);
+    expect(said({ came: [], songs: 12 })).toBe(`There are no photos in there. ${songs}`);
+    expect(said({ came: [print(true)], songs: 1 })).toBe(`Screenshots are in Left out. ${songs}`);
+    // Two things are enough to read, and what went wrong comes first.
+    expect(said({ came: [print(true)], notOpened: [torn], songs: 1 })).toBe(
+      '“IMG_7” couldn’t be opened. Screenshots are in Left out.',
+    );
+    expect(said({ ended: 'stopped', songs: 1 })).toBeNull();
   });
 });

@@ -209,6 +209,25 @@ test('photos already in the box are not added twice, and it says so', async ({ p
   expect(await surfaceText(page)).not.toMatch(BANNED);
 });
 
+test('songs among the photos stay where they are, and it says where songs go in', async ({
+  pc,
+}) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 2);
+  const song = text('Our song.mp3', 'only its name is looked at');
+  await pc.drops(page, pc.puts('Summer', [...madeUpPhotos(3).slice(2), song]));
+  await expect(words(page)).toHaveText('Songs go in under Look & songs.');
+  await expect(prints(page)).toHaveCount(3);
+  // A voice note from a chat is no song.
+  await pc.drops(page, pc.puts('Chat', [text('PTT-20190612-WA0003.opus', 'Hello')]));
+  await expect(words(page)).toHaveText('There are no photos in there.');
+  await pc.drops(page, pc.puts('Music', [song, text('Another.wma', 'and this one')]));
+  await expect(words(page)).toHaveText(
+    'There are no photos in there. Songs go in under Look & songs.',
+  );
+  expect(files(pc.home, 'Recherish', 'Emma', 'media', 'originals')).toHaveLength(3);
+});
+
 test('a download is dropped as it came, in two zips', async ({ pc }) => {
   const page = await pc.open();
   await emptyBox(page, 'Emma');

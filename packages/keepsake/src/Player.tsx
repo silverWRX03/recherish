@@ -87,7 +87,7 @@ export function Player({
   const { timeline } = played;
   const hushed = talk?.hushed ?? false;
   const asked = Boolean(talk?.slip);
-  const [keeping, setKeeping] = useState(false);
+  const [keeping, setKeeping] = useState(keepPlaying?.fromStart ?? false);
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
   const holdAt = useCallback(
