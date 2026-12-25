@@ -1,4 +1,4 @@
-﻿; What the setup file says, in our own words. Tauri's say "Click OK to kill it", and advise taking the older version off
+; What the setup file says, in our own words. Tauri's say "Click OK to kill it", and advise taking the older version off
 ; first, which reads as if the boxes went with it. Every line of Tauri's has to be here; `nsis/x64/English.nsh` beside a
 ; setup file that was just built has them all.
 LangString addOrReinstall ${LANG_ENGLISH} "Put it on again"
