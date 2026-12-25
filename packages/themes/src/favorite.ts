@@ -430,10 +430,16 @@ export const FavoriteFile = z
       plain: z.array(Word).max(3),
       /** A big picture the line comes out of; its own (0, 0) is where the line leaves it, going up. */
       picture: Name.optional(),
+      /** What lies over the line on that picture, such as valves or keys, in the same place. */
+      cover: Name.optional(),
       /** Which way the line leaves, in degrees; 0 is right, -90 is up. */
       heading: z.number().min(-90).max(20),
       /** How much of the line is there already, on the picture. */
       ready: z.number().min(0).max(5000).default(0),
+      /** How far along what is ready the runner waits: 1 is where the line leaves the picture. */
+      waitsAt: z.number().min(0).max(1).default(0.2),
+      /** The first view, in the picture's own measures: what is in its middle, and how much it sees across. */
+      view: z.strictObject({ at: Point, wide: z.number().min(1200).max(4500) }).optional(),
       /** Which side of the picture's line the words go, where they can be read. */
       side: z.enum(['under', 'over']).default('under'),
       /** What the runner does while it waits: nothing, strum across the strings, or hop on the beat. */
@@ -478,6 +484,7 @@ export const FavoriteFile = z
       for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
     need(f.opening.picture, f.pictures, ['opening', 'picture']);
+    need(f.opening.cover, f.pictures, ['opening', 'cover']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
         code: 'custom',
@@ -498,6 +505,9 @@ export const FavoriteFile = z
     if (f.line.meets && material !== 'strands') wrong('only threads can meet', 'line', 'meets');
     if (f.finish.falls === 'balloons' && !f.finish.confetti) {
       wrong('say "confetti": true for the balloons to fall', 'finish', 'falls');
+    }
+    if ((f.opening.cover || f.opening.view) && !(f.opening.picture && f.opening.ready)) {
+      wrong('needs a "picture" with some of the line "ready" on it', 'opening');
     }
     if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {
       wrong('only a map can unfold', 'opening', 'kind');

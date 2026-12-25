@@ -7,6 +7,7 @@ import diving from '../../../favorites/diving/favorite.json' with { type: 'json'
 import football from '../../../favorites/football/favorite.json' with { type: 'json' };
 import golf from '../../../favorites/golf/favorite.json' with { type: 'json' };
 import guitar from '../../../favorites/guitar/favorite.json' with { type: 'json' };
+import trumpet from '../../../favorites/trumpet/favorite.json' with { type: 'json' };
 import gymnastics from '../../../favorites/gymnastics/favorite.json' with { type: 'json' };
 import hockey from '../../../favorites/hockey/favorite.json' with { type: 'json' };
 import horses from '../../../favorites/horses/favorite.json' with { type: 'json' };
@@ -104,7 +105,7 @@ const SHEETS = {
     mensGymnastics,
     gymnastics,
   ],
-  music: [guitar, piano],
+  music: [guitar, piano, trumpet],
   stage: [dance],
   more: [horses, art],
 };

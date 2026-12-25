@@ -31,18 +31,19 @@ interface Doodle {
   beat: number;
 }
 
-/** The big picture the line comes out of, under the line. */
-export function buildOpeningPicture(stage: Stage): void {
+/** The big picture the line comes out of: what lies under the line, and what lies over it. */
+export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): void {
   const { opening, acts } = stage.plan;
   const fav = stage.fav(acts[0] as ActPlan);
-  const picture = fav.opening.picture ? fav.pictures[fav.opening.picture] : undefined;
+  const name = fav.opening[part];
+  const picture = name ? fav.pictures[name] : undefined;
   if (!picture) return;
   const g = stage.ink(
     '',
     1,
     `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`,
   );
-  drawPicture(g, picture, 'opening');
+  drawPicture(g, picture, `opening-${part}`);
 }
 
 export function buildDrawings(stage: Stage): Drawn {

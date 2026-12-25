@@ -914,7 +914,7 @@ function place(
     ? { x: -1600, y: -1550 * scale, deg: heading }
     : { x: way ? way.left - 420 : -2430, y: -760 * scale, deg: heading };
   const a = (heading * Math.PI) / 180;
-  const ready = way ? 0 : firstFav.opening.ready;
+  const ready = way ? 0 : firstFav.opening.ready * stoodOnSize(firstFav, scale);
   const start = way?.start ?? [leaves.x - Math.cos(a) * ready, leaves.y - Math.sin(a) * ready];
   const lead =
     way?.lead ??
@@ -1020,7 +1020,14 @@ function place(
     deg: 0,
   });
   if (picture) {
-    const [bx, by, bw, bh] = picture.box;
+    // With what lies over the line on it, which may reach further.
+    const cover = firstFav.pictures[firstFav.opening.cover ?? '']?.box ?? picture.box;
+    const [minX, minY] = [0, 1].map((i) => Math.min(picture.box[i] as number, cover[i] as number));
+    const [maxX, maxY] = [0, 1].map((i) =>
+      Math.max(...[picture.box, cover].map((b) => (b[i] as number) + (b[i + 2] as number))),
+    );
+    const [bx, by] = [minX as number, minY as number];
+    const [bw, bh] = [(maxX as number) - bx, (maxY as number) - by];
     const k = stoodOnSize(firstFav, scale);
     ground.boxes.push(
       turned(
@@ -1151,7 +1158,7 @@ function place(
     course: rough,
     marks: word.marks.map((m) => ({ start: m.start, curves: m.curves, at: endOf(m.after) })),
     ready,
-    home: way?.home ?? ready * 0.2,
+    home: way?.home ?? ready * firstFav.opening.waitsAt,
     ...(way && way.meets.apart > 0 ? { meets: way.meets } : {}),
     leaves,
     acts,
@@ -1535,8 +1542,12 @@ function covered(figure: Box, boxes: readonly Box[]): number {
   return over / 33;
 }
 
-/** How large the opening's picture is drawn: what someone stands on grows as they do. */
+/**
+ * How large the opening's picture is drawn: what someone stands on grows as they do, and one with its own
+ * view as the line does, so that the line fits it in a big story too.
+ */
 function stoodOnSize(fav: Favorite, scale: number): number {
+  if (fav.opening.view) return scale ** 0.6;
   return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
 }
 
@@ -1573,7 +1584,9 @@ function openingView(
   const deg = picture ? fav.opening.heading + (over ? -13 : 13) : -6;
   // Someone who stands tall is seen whole, so the view opens out and sits higher.
   const tall = picture ? 0 : reach;
-  const wide = picture ? 2050 : 1760 + Math.max(0, tall - 280) * 1.7;
+  const { view } = fav.opening;
+  const k = stoodOnSize(fav, scale);
+  const wide = picture ? (view?.wide ?? 2050) * k : 1760 + Math.max(0, tall - 280) * 1.7;
   const half = (wide * STAGE.height) / STAGE.width / 2;
   const a = (deg * Math.PI) / 180;
   const at = (x: number, y: number, from: { x: number; y: number }) => ({
@@ -1581,20 +1594,18 @@ function openingView(
     y: from.y + x * Math.sin(a) + y * Math.cos(a),
   });
   const up = (fav.opening.heading * Math.PI) / 180;
+  const waits = fav.opening.ready * k * fav.opening.waitsAt;
   const hold = picture
-    ? {
-        x: start[0] + Math.cos(up) * fav.opening.ready * 0.2,
-        y: start[1] + Math.sin(up) * fav.opening.ready * 0.2,
-      }
+    ? { x: start[0] + Math.cos(up) * waits, y: start[1] + Math.sin(up) * waits }
     : { x: leaves.x, y: leaves.y };
   const longest = Math.max(1, ...lines.map((l) => l.length));
   // The words grow with the view, as far as the room under the runner lets them.
-  const grow = picture ? 1 : wide / 1760;
+  const grow = wide / (picture ? 2050 : 1760);
   const room = 2 * half - Math.max(half - 215, tall + 60);
   const size = Math.min(
-    picture ? 180 : 205 * grow,
+    (picture ? 180 : 205) * grow,
     (1040 * grow) / (longest * ADVANCE[fav.titles.face]),
-    picture ? 180 : (room - 235) / Math.max(lines.length, 1),
+    picture ? 180 * grow : (room - 235) / Math.max(lines.length, 1),
   );
   const w = longest * ADVANCE[fav.titles.face] * size;
   const h = lines.length * size;
@@ -1603,7 +1614,6 @@ function openingView(
   const stoodOn = pictured && !picture && fav.opening.picture;
   if (stoodOn) {
     const [bx, by, bw, bh] = (fav.pictures[stoodOn] as Favorite['pictures'][string]).box;
-    const k = stoodOnSize(fav, scale);
     taken.push(
       boundsOf(
         turned(
@@ -1622,11 +1632,19 @@ function openingView(
   // The words go under the line, or over it when it runs down that way.
   const views = (picture ? [over ? -1 : 1] : [1, -1]).map((side) => {
     const low = Math.max(-215 * side, tall + 60 - half);
-    const middle = picture ? at(616, -34 * side, hold) : at((430 * wide) / 1760, -low, hold);
+    // A picture that says what is in the middle of the view is seen just so.
+    const middle = !picture
+      ? at((430 * wide) / 1760, -low, hold)
+      : view
+        ? {
+            x: leaves.x - (view.at[0] * Math.sin(up) + view.at[1] * Math.cos(up)) * k,
+            y: leaves.y + (view.at[0] * Math.cos(up) - view.at[1] * Math.sin(up)) * k,
+          }
+        : at(616 * grow, -34 * grow * side, hold);
     // Short words are written large, so they sit nearer the middle to stay on the picture whole.
-    const down = Math.min(330, half - 110 - h / 2);
+    const down = Math.min(330 * grow, half - 110 * grow - h / 2);
     if (picture) {
-      const spot = at(330, down * side, middle);
+      const spot = at(330 * grow, down * side, middle);
       return { middle, spot, size, box: { x: spot.x, y: spot.y, w, h, deg } };
     }
     // Beside what is there, and no wider than the picture has room for.
