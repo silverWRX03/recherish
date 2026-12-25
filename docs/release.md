@@ -27,6 +27,8 @@ version by, words the Store's form would turn away. What it can't know is done b
 - [ ] **The words** ([`words.md`](../apps/desktop/store/listing/words.md)) are read once against the app. All of it has to be true.
 - [ ] **The pictures** are made again, if anything in them looks different now, and looked at one by one:
       `npm run dev`, and beside it `node apps/desktop/store/pictures.ts <folder>`.
+- [ ] **"Strange PCs"** and **"A whole evening, and nothing sent"** are started by hand under "Actions" on GitHub, and pass. Half an
+      hour and about an hour.
 - [ ] **A try-out of this very state** has been used by the owner for an evening.
 - [ ] **What is new**, in two or three sentences, from the second version on.
 

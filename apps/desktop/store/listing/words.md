@@ -32,7 +32,7 @@ Tip your photos and home movies onto the table. They are sorted into the years o
 
 What you see isn't one photo after the other. It is one big picture that the camera travels across, from the first photo to the last, with the home movies playing in their places and music that ends when the story does. A look for the occasion, from a loud party to a quiet memorial, takes care of how it is laid out. And it can be built around what they love: a ball, a guitar, a horse, a pencil.
 
-When it is done, save it as a video for the TV, for one evening or to play for about an hour at a party. Or save it as a folder that opens on a computer, and give it away on a stick.
+When it is done, save it as a video for the TV: once through, or going on for about an hour at a party. Or save it as a folder that opens on a computer, and give it away on a stick.
 
 Your photos stay yours. Recherish works on your PC and doesn't go on the internet. There is no account, there are no ads, and nothing is counted. Your own files are never changed. Our name appears nowhere in what you make.
 
@@ -102,7 +102,7 @@ No account and no sign-in are needed, and nothing has to be bought.
 
 To try it: press "New box", type any name and a birthday, and press "Open box". Drag a folder with some photos onto the table, or press "Add Photos". Ten photos are enough. "Watch" plays the keepsake. "Save & Share" makes a video or a folder in the place you choose; a video takes a few minutes.
 
-Recherish makes no connection to the internet. The microphone is asked for when somebody presses the button to record, and not before.
+Recherish makes no connection to the internet, and tells WebView2, which shows its window, to make none for it either. The microphone is asked for when somebody presses the button to record, and not before.
 
 Boxes are kept in a folder called "Recherish" in the user's own folder. They stay there when the program is removed. That is on purpose: they hold a family's notes and voices.
 
