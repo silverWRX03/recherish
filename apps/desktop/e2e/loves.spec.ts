@@ -80,6 +80,49 @@ test('a favorite is chosen on its page, and the keepsake is drawn by it', async 
   expect(problems).toEqual([]);
 });
 
+test('it can be made of clay or watercolor, where what they love can be', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await openStandInBox(page, 24);
+  await chooseLove(page, 'Hockey');
+  const sheet = await openLoves(page);
+  const made = sheet.getByRole('group', { name: 'Made of' });
+  await expect(made).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'Soccer', exact: true }).click();
+  await expect(made.getByRole('radio', { name: 'Paper' })).toBeChecked();
+  await made.getByRole('radio', { name: 'Clay' }).check();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  let duration = await watch(page);
+  await seek(page, duration * 0.4);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'clay');
+  // The same moment is the same picture, whatever was shown before it.
+  const once = await world(page);
+  await seek(page, duration * 0.8);
+  await seek(page, duration * 0.4);
+  expect(await world(page)).toBe(once);
+  await page.keyboard.press('Escape');
+
+  await openLoves(page);
+  await made.getByRole('radio', { name: 'Watercolor' }).check();
+  await page.keyboard.press('Escape');
+  duration = await watch(page);
+  await seek(page, duration - 0.5);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'watercolor');
+  await page.keyboard.press('Escape');
+
+  // One that can only be cut from paper is, and nothing else is offered; back at the other, it is as it was.
+  await chooseLove(page, 'Hockey');
+  await watch(page);
+  await expect(page.locator('.show')).not.toHaveAttribute('data-made', /./);
+  await page.keyboard.press('Escape');
+  await chooseLove(page, 'Soccer');
+  await openLoves(page);
+  await expect(made.getByRole('radio', { name: 'Watercolor' })).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
 test('jumping away while the runner goes by leaves nothing of it behind', async ({ page }) => {
   await openStandInBox(page, 24);
   await chooseLove(page, 'Hockey');
@@ -177,7 +220,7 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
   // Only for a favorite with a team, or with someone drawn.
   const loves = await openLoves(page);
   await expect(way).toHaveCount(0);
-  await loves.getByRole('radio', { name: 'Guitar', exact: true }).click();
+  await loves.getByRole('radio', { name: 'Guitar' }).click();
   await expect(way).toHaveCount(0);
   await loves.getByRole('radio', { name: 'Diving' }).click();
   await way.click();

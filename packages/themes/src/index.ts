@@ -65,6 +65,7 @@ import remembrance from '../../../themes/remembrance/theme.json' with { type: 'j
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
+import { canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
 
 export * from './burst.ts';
@@ -76,6 +77,7 @@ export * from './growing.ts';
 export * from './hair.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
+export { MATERIALS_BESIDE_PAPER, type MadeOf } from './madeOf.ts';
 export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
@@ -258,4 +260,16 @@ export function favoritesOf(
     if (!look || (project.reveal.kind === 'name' && canSpell(project))) return undefined;
   }
   return (chapter) => byId(chapter.favoriteId) ?? story ?? look;
+}
+
+/**
+ * What the keepsake is made of now (Decided #43), or nothing when that can't be chosen: whatever draws the name, in
+ * every part of the life, has to be one that can be made of clay or watercolor.
+ */
+export function madeOfIn(project: Project): 'paper' | MadeOf | undefined {
+  const of = favoritesOf(project);
+  if (!of) return undefined;
+  const ids = project.chapters.map((c) => of(c)?.id ?? '');
+  if (!project.chapters.length) ids.push(project.theme.favoriteId ?? '');
+  return canBeMade(ids) ? (madeFrom(ids, project.theme.madeOf) ?? 'paper') : undefined;
 }

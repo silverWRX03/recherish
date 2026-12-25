@@ -300,6 +300,7 @@ export function LineShow({
       data-chapter={frame.chapter}
       data-act={frame.runner?.act ?? 0}
       data-surface={ground?.surface}
+      data-made={plan.madeOf}
       data-face={plan.favorites[act]?.titles.face}
       data-zoom={zoom.toFixed(4)}
       style={{

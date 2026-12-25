@@ -1,73 +1,88 @@
 /** Whoever draws the line, one for each act: on their way, waiting for their turn, or done. */
-import { clamp, type Leg, type RunnerState, smoothstep } from '@recherish/engine';
+import { clamp, type Leg, type RunnerState, seekTo, smoothstep } from '@recherish/engine';
+import type { ActPlan } from '@recherish/themes';
 import { THROWN } from './line.ts';
-import { Runner } from './runner.ts';
+import { Runner, type RunnerPlace } from './runner.ts';
 import type { Drawn, Stage } from './stage.ts';
 
 export function buildRunners(stage: Stage): Drawn {
   const { plan, legs, weight } = stage;
   const { course } = stage.track;
   const all = plan.acts.map(
-    (act, i) => new Runner(stage.over, stage.fav(act), course, weight, `runner${i}`),
+    (act, i) => new Runner(stage.over, stage.fav(act), course, weight, `runner${i}`, stage.made),
   );
+  /** Where each of them is at a moment, and what it is doing. */
+  const placeOf = (
+    i: number,
+    act: ActPlan,
+    t: number,
+    runner: RunnerState | undefined,
+  ): RunnerPlace => {
+    const leg = runner && runner.leg >= 0 ? (legs[runner.leg] as Leg) : undefined;
+    const fav = stage.fav(act);
+    const size = fav.runner.size * weight;
+    const mine = runner?.act === i;
+    const later = runner ? i > runner.act : i > 0;
+    let s = mine && runner ? runner.s : later ? act.from : Math.min(act.to, course.length);
+    let aside = 0;
+    if (later) aside = -(size * 0.62 + 130 * weight);
+    else if (mine && leg?.takesOver && runner) {
+      // It steps up to the line as it is handed over.
+      const k = 1 - smoothstep(0, 0.5, runner.sinceOff);
+      aside = -(size * 0.62 + 130 * weight) * k;
+    }
+    const done = mine && runner ? runner.s >= course.length - 1 : false;
+    const final = i === plan.acts.length - 1;
+    const kind = fav.finish.kind;
+    const sinceEnd = t - stage.lastArrival();
+    const throws = final && fav.finish.thrown ? THROWN * weight : 0;
+    const shot = throws ? clamp((s - (course.length - throws)) / throws, 0, 1) : 0;
+    if (final && kind === 'goal' && done) s = course.length;
+    const firstWait = i === 0 && runner ? runner.leg < 0 : false;
+    const strum =
+      firstWait && fav.opening.waits === 'strums'
+        ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
+        : 0;
+    return {
+      s,
+      aside,
+      state: mine ? (runner as RunnerState) : null,
+      gone: mine && leg ? s - leg.from : 0,
+      left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
+      strum,
+      bounce:
+        firstWait && fav.opening.waits === 'hops'
+          ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
+            (1 - smoothstep(3, 3.4, t)) *
+            // One that goes high on its way is only tapped here, or it would leave the picture.
+            Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
+          : 0,
+      // It is back in its first picture as it sets off.
+      tread:
+        firstWait && fav.opening.waits === 'steps' && t < 3
+          ? Math.min(t, Math.floor(3 / fav.move.beat) * fav.move.beat) / fav.move.beat
+          : 0,
+      dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
+      shot,
+      seen: true,
+    };
+  };
   return {
     draw({ t, camera, lens, runner, held, resting }) {
-      const look = { t, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
-      const leg = runner && runner.leg >= 0 ? (legs[runner.leg] as Leg) : undefined;
+      // Clay is moved by hand between one picture and the next, twelve of them a second. Only how it stands and
+      // turns goes in steps: along the line it stays with the camera, which is smooth.
+      const then = stage.made === 'clay' ? inSteps(t) : t;
+      const was = then === t ? runner : seekTo(stage.timeline, then).runner;
+      const look = { t: then, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
       plan.acts.forEach((act, i) => {
-        const fav = stage.fav(act);
-        const size = fav.runner.size * weight;
-        const mine = runner?.act === i;
-        const later = runner ? i > runner.act : i > 0;
-        let s = mine && runner ? runner.s : later ? act.from : Math.min(act.to, course.length);
-        let aside = 0;
-        if (later) aside = -(size * 0.62 + 130 * weight);
-        else if (mine && leg?.takesOver && runner) {
-          // It steps up to the line as it is handed over.
-          const k = 1 - smoothstep(0, 0.5, runner.sinceOff);
-          aside = -(size * 0.62 + 130 * weight) * k;
-        }
-        const done = mine && runner ? runner.s >= course.length - 1 : false;
-        const final = i === plan.acts.length - 1;
-        const kind = fav.finish.kind;
-        const sinceEnd = t - stage.lastArrival();
-        const throws = final && fav.finish.thrown ? THROWN * weight : 0;
-        const shot = throws ? clamp((s - (course.length - throws)) / throws, 0, 1) : 0;
-        if (final && kind === 'goal' && done) s = course.length;
-        const firstWait = i === 0 && runner ? runner.leg < 0 : false;
-        const strum =
-          firstWait && fav.opening.waits === 'strums'
-            ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
-            : 0;
         const one = all[i] as Runner;
-        one.draw(
-          {
-            s,
-            aside,
-            state: mine ? (runner as RunnerState) : null,
-            gone: mine && leg ? s - leg.from : 0,
-            left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
-            strum,
-            bounce:
-              firstWait && fav.opening.waits === 'hops'
-                ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
-                  (1 - smoothstep(3, 3.4, t)) *
-                  // One that goes high on its way is only tapped here, or it would leave the picture.
-                  Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
-                : 0,
-            // It is back in its first picture as it sets off.
-            tread:
-              firstWait && fav.opening.waits === 'steps' && t < 3
-                ? Math.min(t, Math.floor(3 / fav.move.beat) * fav.move.beat) / fav.move.beat
-                : 0,
-            dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
-            shot,
-            seen: true,
-          },
-          look,
-        );
+        const now = placeOf(i, act, t, runner);
+        one.draw(now, look, then === t ? now : placeOf(i, act, then, was));
         one.stepBack(resting, held, camera.rotationDeg);
       });
     },
   };
 }
+
+/** The moment of the last picture taken, twelve a second. */
+export const inSteps = (t: number): number => Math.floor(t * 12 + 1e-6) / 12;

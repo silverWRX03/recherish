@@ -10,7 +10,9 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { madeCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
+import { inMaterial } from './surfaces.ts';
 import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
 
@@ -43,7 +45,7 @@ export function buildGrounds(stage: Stage): Drawn {
   const round: Round[] = [];
   plan.acts.forEach((act, i) => {
     const { ground } = stage.fav(act);
-    const build = GROUNDS[ground.surface];
+    const build = inMaterial(GROUNDS[ground.surface]);
     stretches.forEach((own, index) => {
       if (own.act !== i) return;
       const { whole, k, u } = extentOf(stage, own);
@@ -102,7 +104,7 @@ function buildDusk(stage: Stage): Drawn {
     const into = box('show-dusk-ground', stage.grounds);
     const { whole, k, u } = extentOf(stage, act);
     const spec = { into, act, index, whole, k, u, colors: dusk.colors };
-    const ground = GROUNDS[surface](stage, spec);
+    const ground = inMaterial(GROUNDS[surface])(stage, spec);
     all.push({ ground, into, fading: ground.comesUp ? null : new Fading(into) });
   });
   return {
@@ -136,7 +138,8 @@ function buildStands(
   const T = field.minY - 260;
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
-  const image = crowd((fav.wears.team ?? []).map((shades) => shades[0] as string));
+  const team = (fav.wears.team ?? []).map((shades) => shades[0] as string);
+  const image = stage.made ? madeCrowd(team, stage.made) : crowd(team);
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
@@ -172,6 +175,25 @@ function buildStands(
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
 
+/** A painted line's coats: in clay a thin flat roll pressed into the ground, in watercolor paper that stayed dry. */
+function marked(made: Stage['made'], color: string, width: number, opacity: number) {
+  const one = { color, width, opacity, moved: '' };
+  if (!made) return [one];
+  const k = Math.min(1, opacity * 1.5);
+  const away = (n: number) =>
+    `translate(${(n * width * 0.62).toFixed(1)} ${(n * width * 0.78).toFixed(1)}) `;
+  return made === 'clay'
+    ? [
+        { color: '#1a0d06', width, opacity: k * 0.5, moved: away(0.16) },
+        { ...one, opacity: k },
+        { color: '#ffffff', width: width * 0.4, opacity: k * 0.5, moved: away(-0.16) },
+      ]
+    : [
+        { ...one, width: width * 1.25, opacity: k * 0.45 },
+        { ...one, width: width * 0.8, opacity: k * 0.75, moved: away(0.06) },
+      ];
+}
+
 function buildMarks(
   stage: Stage,
   act: ActPlan,
@@ -190,18 +212,32 @@ function buildMarks(
     const color = shape.color ?? marks.color;
     const opacity = shape.opacity ?? marks.opacity;
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
-    const e = svg(
-      'path',
-      shape.fill
-        ? { d, transform, fill: color, stroke: 'none', opacity }
-        : { d, transform, stroke: color, 'stroke-width': shape.width ?? marks.width, opacity },
-      g,
+    if (shape.fill) {
+      svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      return;
+    }
+    const all = marked(stage.made, color, shape.width ?? marks.width, opacity).map((c) =>
+      svg(
+        'path',
+        {
+          d,
+          transform: `${c.moved}${transform}`,
+          stroke: c.color,
+          'stroke-width': c.width,
+          opacity: c.opacity,
+        },
+        g,
+      ),
     );
-    if (shape.fill) return;
-    const broken = around(e, words, (p) => ({ x: x + p.x * sx, y: y + p.y * sy }));
+    const broken = around(all[0] as SVGPathElement, words, (p) => ({
+      x: x + p.x * sx,
+      y: y + p.y * sy,
+    }));
     if (!broken) return;
-    e.setAttribute('stroke-dasharray', broken);
-    e.setAttribute('stroke-linecap', 'butt');
+    for (const e of all) {
+      e.setAttribute('stroke-dasharray', broken);
+      e.setAttribute('stroke-linecap', 'butt');
+    }
   };
   const u = stage.weight;
   /** Places along the ground, from its middle outwards, clear of its ends. */

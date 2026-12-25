@@ -19,7 +19,7 @@ import {
   type Timeline,
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
-import type { ActPlan, Favorite, Keepsake, LinePlan, Stretch } from '@recherish/themes';
+import type { ActPlan, Favorite, Keepsake, LinePlan, MadeOf, Stretch } from '@recherish/themes';
 import { builtSmaller, type Sized, sized, svg } from './draw.ts';
 
 export interface SceneFrame {
@@ -191,6 +191,8 @@ export class Stage {
   readonly plan: LinePlan;
   readonly track: LineTrack;
   readonly legs: readonly Leg[];
+  /** Clay or watercolor, or nothing for paper. */
+  readonly made: MadeOf | undefined;
   /** For `rng(seed, 'your-name:...')`. */
   readonly seed: number;
   /** Bigger writing is drawn with a bigger piece of chalk: strokes and things grow by this. */
@@ -236,6 +238,7 @@ export class Stage {
     this.keepsake = keepsake;
     this.timeline = timeline;
     this.plan = plan;
+    this.made = plan.madeOf;
     this.track = line.track;
     this.legs = line.legs;
     this.seed = keepsake.project.seed;

@@ -9,7 +9,8 @@ import {
 } from '@recherish/engine';
 import type { Favorite, LinePlan } from '@recherish/themes';
 import { box, show } from './draw.ts';
-import { Runner } from './runner.ts';
+import { Runner, type RunnerPlace } from './runner.ts';
+import { inSteps } from './runners.ts';
 
 /** Seconds it takes to cross the picture. */
 const PASS_SEC = 1.25;
@@ -96,14 +97,16 @@ function twice(pass: Pass, plan: LinePlan, timeline: Timeline, course: LineCours
 export class Passes {
   private readonly list: Pass[];
   private readonly passers = new Map<string, Passer>();
+  private readonly inClay: boolean;
 
   constructor(parent: HTMLElement, plan: LinePlan, timeline: Timeline) {
+    this.inClay = plan.madeOf === 'clay';
     this.list = passesIn(plan, timeline);
     for (const p of this.list) {
       const key = keyOf(p);
       if (this.passers.has(key)) continue;
       const fav = plan.favorites[plan.acts[p.act]?.favorite ?? 0] as Favorite;
-      this.passers.set(key, passer(parent, fav, p.dir, `pass${this.passers.size}`));
+      this.passers.set(key, passer(parent, fav, p.dir, `pass${this.passers.size}`, plan.madeOf));
     }
   }
 
@@ -114,9 +117,9 @@ export class Passes {
       show(p.e, on);
       if (!on) continue;
       const long = p.course.length - 4;
-      const s = ((t - now.from) / now.dur) * long;
-      p.runner.draw(
-        {
+      const placeOf = (then: number): RunnerPlace => {
+        const s = Math.max(0, (then - now.from) / now.dur) * long;
+        return {
           s,
           aside: 0,
           state: PASSING,
@@ -129,9 +132,10 @@ export class Passes {
           shot: p.swings ? s / long : 0,
           pass: true,
           seen: true,
-        },
-        { t, rotationDeg: 0, tiltDeg: 0 },
-      );
+        };
+      };
+      const then = this.inClay ? inSteps(t) : t;
+      p.runner.draw(placeOf(t), { t: then, rotationDeg: 0, tiltDeg: 0 }, placeOf(then));
     }
   }
 }
@@ -182,7 +186,13 @@ function going({ runner: { shape, size }, pictures }: Favorite): {
   }
 }
 
-function passer(parent: HTMLElement, fav: Favorite, dir: number, id: string): Passer {
+function passer(
+  parent: HTMLElement,
+  fav: Favorite,
+  dir: number,
+  id: string,
+  made: LinePlan['madeOf'],
+): Passer {
   const { shape, size } = fav.runner;
   const e = box('show-pass', parent);
   const { wanted, low, rise } = going(fav);
@@ -193,5 +203,5 @@ function passer(parent: HTMLElement, fav: Favorite, dir: number, id: string): Pa
   const over: Cubic = [left + third, low - rise, right - third, low - rise, right, low];
   const course = layLine([left, low], [over]);
   const swings = shape.kind === 'thing' && shape.turns === 'swings';
-  return { e, k, course, swings, runner: new Runner(e, fav, course, k, id) };
+  return { e, k, course, swings, runner: new Runner(e, fav, course, k, id, made) };
 }

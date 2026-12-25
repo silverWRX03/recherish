@@ -1,9 +1,34 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
+import { madeGround } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, squares, water } from './textures.ts';
+
+/** Any ground in clay or watercolor. Its bands are part of its picture: no edge of them is quite straight. */
+const onMade: GroundBuild = (stage, spec) => {
+  const { act, whole, k, u, colors } = spec;
+  const { surface, bands } = stage.fav(act).ground;
+  const made = stage.made as NonNullable<Stage['made']>;
+  const image = madeGround(surface, colors, made, bands > 0);
+  const w = (surface === 'boards' ? 3600 : bands || 1300) * u;
+  const h = (surface === 'boards' ? 1800 : bands || 1300) * u;
+  // By day a patch in the shade has more of the ground's own color, not gray.
+  const deep = stage.fav(act).ground.light === 'day' ? colors[1] : '#000000';
+  const patches = mottle('#ffffff', deep, made === 'clay' ? 0.26 : 0.34);
+  big(spec.into, 'show-ground', whole, k, {
+    background: `url(${patches}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+  });
+  // No finer than it was painted: long boards have fewer dots to each of the world's units.
+  return detail(stage, spec, image, { w, h, k: (surface === 'boards' ? 2.2 : 1.25) * u });
+};
+
+/** The ground as the sheet has it, or as it is in what the story is made of. */
+export const inMaterial =
+  (own: GroundBuild): GroundBuild =>
+  (stage, spec) =>
+    (stage.made ? onMade : own)(stage, spec);
 
 export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
