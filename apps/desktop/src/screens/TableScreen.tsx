@@ -284,6 +284,21 @@ export function TableScreen({ project }: { project: Project }) {
     const view = back?.view ? (views.find((v) => v.id === back.view) ?? views[0]) : undefined;
     if (back) flyTo(view?.pose ?? back.pose, 900);
   }, [flyTo, emptyHand]);
+  /** Puts down a print that has gone to another pile, in the box as it is now. */
+  const putDownIn = useCallback(
+    (was: Project, next: Project) => {
+      const { pose = cameraNow.current, view } = beforeTurn.current ?? {};
+      const vp = viewportNow.current;
+      emptyHand();
+      if (!pose || !vp) return;
+      // Seen whole before, the table is seen whole again, with every pile on it. So it is when the part they
+      // were looking at has gone with its last photo.
+      const partIn = (p: Project) => p.chapters.some((c) => c.id === view);
+      const whole = samePose(pose, wholeTable(placeAll(was), vp)) || (partIn(was) && !partIn(next));
+      flyTo(whole ? wholeTable(placeAll(next), vp) : pose, 900);
+    },
+    [flyTo, emptyHand],
+  );
 
   /**
    * Picks a print up, close enough to see. A photo turns over to be written on, but one to be sorted
@@ -341,6 +356,18 @@ export function TableScreen({ project }: { project: Project }) {
     putDown,
   });
 
+  /** Over the row of parts, to be put in one of them; or as it is held otherwise. */
+  const holdUp = useCallback(
+    (nodeId: string, overParts: boolean) => {
+      const placed = placementsNow.current.get(nodeId);
+      const vp = viewportNow.current;
+      if (!placed || !vp) return;
+      if (overParts) setFaceUp(true);
+      flyTo((overParts ? toSort : inHand)(placed, vp), 500);
+    },
+    [flyTo],
+  );
+
   // ---- Sorting ---------------------------------------------------------------------------------
   const sorting = useSorting({
     project,
@@ -352,6 +379,8 @@ export function TableScreen({ project }: { project: Project }) {
     hereNow,
     pickUp,
     putDown,
+    putDownIn,
+    holdUp,
     emptyHand,
     leaveFrom,
     slide,
@@ -505,22 +534,17 @@ export function TableScreen({ project }: { project: Project }) {
   const setAside = useCallback(
     (nodeId: string) => {
       const p = useApp.getState().project;
-      const vp = viewportNow.current;
       const node = p?.nodes.find((n) => n.id === nodeId);
-      if (!p || !vp || !node) return;
+      if (!p || !node) return;
       const back = isLeftOut(node);
       const next = back ? putBack(p, nodeId) : leaveOut(p, nodeId);
       const lay = new Map(p.nodes.map((n) => [n.id, n.transform]));
       const others = next.nodes.some((n) => n.id !== nodeId && lay.get(n.id) !== n.transform);
       slide(others && back ? 'all' : { id: nodeId });
-      const from = beforeTurn.current?.pose ?? cameraNow.current;
-      emptyHand();
       commit(back ? 'Put back' : 'Leave out', () => next);
-      // Seen whole before, the table is seen whole again, with every pile on it.
-      const whole = from && samePose(from, wholeTable(placeAll(p), vp));
-      if (from) flyTo(whole ? wholeTable(placeAll(next), vp) : from, 900);
+      putDownIn(p, next);
     },
-    [commit, flyTo, slide, emptyHand],
+    [commit, slide, putDownIn],
   );
 
   /** A quarter turn, seen face up. */
@@ -715,11 +739,13 @@ export function TableScreen({ project }: { project: Project }) {
 
   /**
    * Under the print itself; for one to be sorted they lie above the row of parts instead. They are gone
-   * while someone talks: "Done" is all there is to press.
+   * while someone talks: "Done" is all there is to press. A photo that is to go to another part has that row, too.
    */
+  const { askWhere } = sorting;
+  const toMove = sorting.sorting === 'move';
   const handTools = useCallback(
     (node: Node): HandTool[] =>
-      talking || scenes.open || node.groupId === UNSURE
+      talking || scenes.open || toMove || node.groupId === UNSURE
         ? []
         : [
             ...turnTools(node),
@@ -735,10 +761,25 @@ export function TableScreen({ project }: { project: Project }) {
                     onPress: () =>
                       commit('Show longer', () => showLonger(projectNow.current, node.id)),
                   },
+                  // To the only part there is, there is nowhere to go.
+                  ...(project.chapters.some((c) => c.groupId !== node.groupId)
+                    ? [{ label: 'Move', onPress: () => askWhere(node.id) }]
+                    : []),
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
           ],
-    [turnTools, setAside, commit, talking, scenes.open, scenes.tools, outside],
+    [
+      turnTools,
+      setAside,
+      commit,
+      askWhere,
+      toMove,
+      talking,
+      scenes.open,
+      scenes.tools,
+      outside,
+      project.chapters,
+    ],
   );
 
   useStandIns(project, addFiles, busy);
@@ -960,6 +1001,10 @@ export function TableScreen({ project }: { project: Project }) {
 
   const inHandToSort =
     sorting.sorting === 'one' ? project.nodes.find((n) => turned.has(n.id)) : undefined;
+  /** The part marked along the bottom: where they are, or where the photo is that they want to move. */
+  const marked = toMove
+    ? views.find((v) => v.groupId === project.nodes.find((n) => turned.has(n.id))?.groupId)?.id
+    : here;
   /** What is over all the others: a stack fanned out, and what comes along under a print. */
   const above = useMemo(
     () =>
@@ -1115,7 +1160,7 @@ export function TableScreen({ project }: { project: Project }) {
         // One that waits to be sorted needs them.
         <Pills
           views={views}
-          here={here}
+          here={marked}
           away={
             talking || (!sorting.sorting && (turned.size > 0 || naming !== null || fanned.size > 0))
           }

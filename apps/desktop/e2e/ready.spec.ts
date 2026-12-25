@@ -370,6 +370,7 @@ test('a movie can be turned and left out too', async ({ page }) => {
     'Rotate',
     'Choose scene',
     'Show longer',
+    'Move',
     'Leave out',
   ]);
   await press(page, 'Rotate');
