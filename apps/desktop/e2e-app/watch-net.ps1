@@ -64,7 +64,12 @@ function Test-Ours([int]$Id, [datetime]$Time) {
   }
   $false
 }
-function Test-Home([string]$Address) { $Address -match '^(127\.|::1$|0\.0\.0\.0$|::$)' }
+# Windows gives an address as a number, or for the newer kind as 32 letters, and turns a port's two bytes round.
+function Format-Address([string]$Raw) {
+  $bytes = if ($Raw.Length -eq 32) { [Convert]::FromHexString($Raw) } else { [BitConverter]::GetBytes([uint32]$Raw) }
+  [System.Net.IPAddress]::new($bytes).ToString()
+}
+function Format-Port([int]$Raw) { (($Raw -band 255) -shl 8) -bor ($Raw -shr 8) }
 
 $seen = [System.Collections.Generic.List[object]]::new()
 function Add-Seen([int]$Id, [datetime]$Time, [string]$How, [string]$To) {
@@ -78,9 +83,11 @@ Read-Trace 'Microsoft-Windows-DNS-Client' 3006 | ForEach-Object {
 }
 # 12 and 28: a connection is begun. 42 and 58: something is sent without one.
 Read-Trace 'Microsoft-Windows-Kernel-Network' 12, 28, 42, 58 | ForEach-Object {
-  if (Test-Home $_.Data.daddr) { return }
+  $to = Format-Address $_.Data.daddr
+  # This PC itself.
+  if ($to -match '^127\.|^::1$') { return }
   $how = if ($_.Id -in 12, 28) { 'connects' } else { 'sends' }
-  Add-Seen ([int]$_.Data.PID) $_.Time $how "$($_.Data.daddr):$($_.Data.dport)"
+  Add-Seen ([int]$_.Data.PID) $_.Time $how "$to port $(Format-Port $_.Data.dport)"
 }
 # Downloads that Windows does for a program, in a program of its own.
 $began = [datetime](Get-Content (Join-Path $Folder 'began.txt'))

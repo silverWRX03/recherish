@@ -34,7 +34,7 @@ test('an evening long nothing leaves the PC', async ({ pc }, info) => {
   console.log(`What Windows says of others:\n${table(seen.filter((one) => !one.ours))}`);
   console.log(programs.map((p) => `${p.exe} ${p.times}`).join(', '));
   if (!process.env.KEEP_NOTES) rmSync(kept, { recursive: true });
-  expect(all).toEqual([]);
+  expect([...all, ...seen.filter((one) => one.ours)]).toEqual([]);
 });
 
 interface Seen extends Omit<Reached, 'how'> {

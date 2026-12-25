@@ -22,8 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { how: before, let: 1, idle: 600 }
-          - { how: crash, let: 1, idle: 30, crash: 1 }
+          - { how: after, idle: 600 }
+          - { how: crash before, let: 1, idle: 90, crash: 1 }
+          - { how: crash after, idle: 90, crash: 1 }
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -57,5 +58,6 @@ jobs:
           RECHERISH_TEST_LET_THROUGH: ${{ matrix.let }}
           TRY_CRASH: ${{ matrix.crash }}
         run: |
+          [ -n "$TRY_CRASH" ] || unset TRY_CRASH
           [ -n "$RECHERISH_TEST_LET_THROUGH" ] || unset RECHERISH_TEST_LET_THROUGH
           npm run test:app -- sends-nothing

@@ -11,7 +11,7 @@ export interface Reached {
   at: number;
   /** Which window's Edge it was. */
   who: string;
-  how: 'wants' | 'looks up' | 'connects';
+  how: 'wants' | 'looks up' | 'connects' | 'sends';
   to: string;
   /** More of the address, without what is asked behind the question mark: it can hold an ID. */
   what: string;
@@ -27,12 +27,15 @@ const HOW: Record<string, Reached['how']> = {
   URL_REQUEST_START_JOB: 'wants',
   HOST_RESOLVER_MANAGER_REQUEST: 'looks up',
   TCP_CONNECT_ATTEMPT: 'connects',
-  UDP_CONNECT: 'connects',
+  // Not UDP_CONNECT: Edge does that to find out which way it would go, and nothing is sent.
+  UDP_BYTES_SENT: 'sends',
 };
 
-/** Our own page has names that end in "localhost", and a test looks in through 127.0.0.1. Neither leaves the PC. */
-export const athome = (host: string) =>
-  /(^|\.)localhost$/.test(host) || /^127\./.test(host) || host === '::1' || host === '';
+/**
+ * Our own page has names that end in "localhost", and a test looks in through 127.0.0.1. Neither leaves the PC. Nor
+ * does a name for which Edge has been told that there is no such one: it looks up "~notfound" instead (`edge.rs`).
+ */
+const athome = (host: string) => /(^|\.)localhost$|^127\.|^::1$|^~notfound$|^$/i.test(host);
 
 /** All that left the PC, or would have. A window that was ended by force has no end to its notes. */
 export function notesIn(folder: string): Reached[] {

@@ -11,6 +11,7 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod diary;
+mod edge;
 mod files;
 mod film_room;
 mod filming;
