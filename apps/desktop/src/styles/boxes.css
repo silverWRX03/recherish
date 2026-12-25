@@ -146,22 +146,22 @@
   opacity: 0.5;
   cursor: default;
 }
-.boxes-bring:enabled:hover,
-.boxes-corner .gear-button:hover {
-  background: rgba(38, 23, 11, 0.7);
-  color: #fbf2e4;
+/* Here there is room for its word in every window. */
+.boxes-corner .gear-word {
+  display: inline;
+}
+.boxes-corner .gear-button {
+  width: auto;
+  padding: 0 18px 0 14px;
 }
 .boxes-bring:focus-visible,
 .boxes-corner .gear-button:focus-visible {
   outline-color: #fbf2e4;
 }
-/* Here there is room for its word in every window. */
-.boxes-corner .gear-button {
-  width: auto;
-  padding: 0 18px 0 14px;
-}
-.boxes-corner .gear-word {
-  display: inline;
+.boxes-bring:enabled:hover,
+.boxes-corner .gear-button:hover {
+  background: rgba(38, 23, 11, 0.7);
+  color: #fbf2e4;
 }
 
 /* ---- A shoe box --------------------------------------------------------------------------------- */

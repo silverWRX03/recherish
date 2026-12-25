@@ -886,13 +886,13 @@
   pointer-events: none;
   transition: opacity 140ms ease-out;
 }
-.print--chapter_card:hover .card-rename,
 .card-rename:focus-visible {
   opacity: 1;
-}
-.card-rename:focus-visible {
   outline: calc(2 * var(--px)) solid #fbf2e4;
   outline-offset: calc(-4 * var(--px));
+}
+.print--chapter_card:hover .card-rename {
+  opacity: 1;
 }
 .card-title--writing {
   width: 100%;
