@@ -3,7 +3,7 @@
  * evening, with the app open and a line half written. No box may be lost, and nothing they have set.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { gear } from '../e2e/helpers.ts';
@@ -32,6 +32,7 @@ const lamp = (page: Page) => page.getByRole('menuitemcheckbox', { name: 'Dayligh
 /** The older one, two boxes in two places, lamp light on the table, and a name half written. */
 async function anEvening(): Promise<void> {
   never();
+  rmSync(other(), { recursive: true, force: true });
   setUp('older');
   expect(number()).toBe(numberOf('older'));
   const page = await open(fromSetup);

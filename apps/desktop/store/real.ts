@@ -4,7 +4,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, release } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, chromium, expect, type Page, test } from '@playwright/test';
 import { added, drawn, prints } from '../e2e-app/app.ts';
@@ -28,12 +28,21 @@ export const { name } = JSON.parse(
 export const elsewhere = (...path: string[]) =>
   join(test.info().project.outputDir, 'drives', ...path);
 
+/** Which Windows it is: 26100 is Windows 11, 24H2. */
+export const build = Number(release().split('.')[2]);
+/** On an older one only the PowerShell that comes with it knows about packages, and it needs its own list of places. */
+const shell =
+  build < 26100
+    ? { name: 'powershell', env: { ...process.env, PSModulePath: undefined } }
+    : { name: 'pwsh', env: process.env };
+
 export const powershell = (...how: string[]) =>
   String(
-    execFileSync('pwsh', ['-NoProfile', ...how], {
+    execFileSync(shell.name, ['-NoProfile', ...how], {
       windowsHide: true,
       encoding: 'utf8',
       timeout: 300_000,
+      env: shell.env,
     }),
   ).trim();
 
