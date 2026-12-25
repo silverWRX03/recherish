@@ -27,7 +27,7 @@ Everything marked *Proposed* can be changed before it is built, or after.
 
 | Already built | Where |
 |---|---|
-| A setup file, 16 MB or so, that installs for one person and asks for no administrator. It is made and thrown away again in every check on GitHub | `apps/desktop/src-tauri/tauri.conf.json` (`bundle`), `.github/workflows/ci.yml` |
+| A setup file of 18 MB that installs for one person and asks for no administrator. It is made and thrown away again in every check on GitHub | `apps/desktop/src-tauri/tauri.conf.json` (`bundle`), `.github/workflows/ci.yml` |
 | Our own FFmpeg from pinned sources, the same bytes every time, so its source can be published beside it | `ffmpeg/` |
 | Boxes in `%USERPROFILE%\Recherish`, outside everything an uninstaller clears; the small copies in the app's own folder | `apps/desktop/src-tauri/src/places.rs` |
 | A box made by a newer Recherish is left alone: "This box needs a newer Recherish." | `crates/boxes`, `apps/desktop/src/app/store.ts` |
@@ -67,7 +67,9 @@ In build order. Each is one pull request, and the app is whole after each one.
 - What such a package does differently, each to be tried on its own:
   - Its own folder can't be written to. We write nothing there; a test makes sure.
   - What it writes in `AppData` goes to a private place that Windows clears when it is uninstalled. That is right for the
-    small copies and wrong for nothing: boxes lie elsewhere. **To prove: boxes are still there after uninstalling.**
+    small copies, and boxes lie elsewhere. **To prove: boxes are still there after uninstalling.**
+  - One thing lies there that shouldn't be lost: which other drive somebody chose for their boxes. Installed again, the app
+    wouldn't know where to look. *Proposed:* it is also noted in `%USERPROFILE%\Recherish`, which nobody clears.
   - Somebody who had a try-out from the setup file finds their boxes, and the place they chose for them.
   - The microphone, choosing a folder, dropping from Explorer, FFmpeg, the window that draws the TV video, keeping the PC
     awake, and stopping a shutdown while a video is made.
@@ -126,8 +128,8 @@ The first real hurdle isn't ours: the photos are in Google Photos, or on a phone
 *You'd see:* photos straight from an iPhone, on the table.
 
 Planned in `phase-2.md` and approved long ago; it only waits for sample files. *Proposed:* **no release without it.** Many
-families have nothing but iPhone photos, and "These couldn't be opened" would be the first thing Recherish ever said to
-them. The way around it, "Most Compatible" on iCloud.com, is one more step to lose somebody on.
+families have nothing but iPhone photos, and "IMG_2041 and 300 more couldn't be opened yet." would be the first thing
+Recherish ever said to them. The way around it, "Most Compatible" on iCloud.com, is one more step to lose somebody on.
 
 ### Step 6 Strange PCs
 
