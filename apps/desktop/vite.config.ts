@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import react from '@vitejs/plugin-react';
 import { build, defineConfig, type Plugin } from 'vite';
+import { FILE as LICENSES, partsNamed } from '../../scripts/licenses.ts';
 
 /**
  * The page a keepsake folder opens (`packages/keepsake/player`), built along with the app. It lies beside
@@ -78,8 +80,36 @@ function songs(): Plugin {
   };
 }
 
+/** Whatever gets into the page has its license in the text that goes along with it, or nothing is built. */
+function everyLicense(): Plugin {
+  return {
+    name: 'every-license',
+    apply: 'build',
+    generateBundle() {
+      const told = partsNamed(readFileSync(LICENSES, 'utf8').replaceAll('\r', ''));
+      for (const id of this.getModuleIds()) {
+        const folder = /^.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+/.exec(id)?.[0];
+        if (!folder) continue;
+        const { name, version } = JSON.parse(
+          readFileSync(join(folder.replace(/^\0/, ''), 'package.json'), 'utf8'),
+        );
+        if (!told.has(`${name} ${version}`))
+          throw new Error(`${name} ${version} has no license in the app: npm run gen:licenses`);
+      }
+    },
+  };
+}
+
+/** The one place the version is written in: the workspace's `Cargo.toml`. */
+const version = /^version = "(.+)"$/m.exec(
+  readFileSync(new URL('../../Cargo.toml', import.meta.url), 'utf8'),
+)?.[1];
+if (!version) throw new Error('Cargo.toml says no version');
+
 export default defineConfig({
-  plugins: [react(), keepsakePage(), songs()],
+  plugins: [react(), keepsakePage(), songs(), everyLicense()],
+  worker: { plugins: () => [everyLicense()] },
+  define: { 'import.meta.env.VERSION': JSON.stringify(version) },
   server: { port: Number(process.env.RECHERISH_PORT ?? 5173), strictPort: true },
   // The maps are for a browser's own tools; inside the app they would only take room.
   build: {

@@ -1,9 +1,11 @@
 // Fails if anything Recherish is built with has a license that isn't GPLv3-compatible (AGENTS.md
 // invariant 6): every package.json under node_modules, nested ones too, and every Rust library that
-// goes into the Windows app, and what our FFmpeg is made of.
+// goes into the Windows app, and what our FFmpeg is made of. And if the text with everybody's licenses, which
+// goes along with the app, isn't what `licenses.ts` gathers now; with `--write` it is written afresh instead.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { type Crates, FILE, fromNpm, fromRust, inOneText, partsNamed } from './licenses.ts';
 
 const ALLOWED = new Set([
   'MIT',
@@ -124,7 +126,7 @@ const rust = JSON.parse(
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   ),
-) as { packages: { name: string; version: string; license: string | null }[] };
+) as Crates;
 for (const { name, version, license } of rust.packages) {
   seen.set(`${name} (Rust)@${version}`, license ?? 'UNKNOWN');
 }
@@ -145,3 +147,15 @@ if (bad.length) {
   process.exit(1);
 }
 console.log(`license check: ${seen.size} packages, all GPLv3-compatible`);
+
+const now = inOneText([...fromNpm(), ...fromRust(rust)]);
+if (process.argv.includes('--write')) writeFileSync(FILE, now);
+const kept = readFileSync(FILE, 'utf8').replaceAll('\r', '');
+const [inside, told] = [partsNamed(now), partsNamed(kept)];
+if (now !== kept) {
+  console.error('The licenses that go along with the app are out of date: npm run gen:licenses');
+  for (const name of inside) if (!told.has(name)) console.error(`  missing: ${name}`);
+  for (const name of told) if (!inside.has(name)) console.error(`  not inside any more: ${name}`);
+  process.exit(1);
+}
+console.log(`license texts: ${told.size} parts, each with its own`);

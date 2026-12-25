@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { useOnlyHere } from './useOnlyHere.ts';
 import '../styles/sheet.css';
 
@@ -20,6 +20,14 @@ export function Sheet({
 }) {
   const over = useOnlyHere<HTMLDivElement>();
   const heading = useId();
+  const words = useRef<HTMLDivElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+  // What there is to read has just come, or is another text now: it begins at its beginning.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another title is another text.
+  useEffect(() => {
+    if (words.current) words.current.scrollTop = 0;
+    down.current?.focus();
+  }, [title]);
   useEffect(() => {
     // Before the table hears of the key: a photo in the hand stays there, and only the sheet goes.
     const onKey = (e: KeyboardEvent) => {
@@ -46,15 +54,11 @@ export function Sheet({
         <h2 className="sheet-title" id={heading}>
           {title}
         </h2>
-        <div className="sheet-body">{children}</div>
+        <div className="sheet-body" ref={words}>
+          {children}
+        </div>
         <div className="sheet-foot">
-          <button
-            type="button"
-            className="button button--warm"
-            // biome-ignore lint/a11y/noAutofocus: they have just asked for the sheet, and this puts it down again.
-            autoFocus
-            onClick={onClose}
-          >
+          <button type="button" className="button button--warm" ref={down} onClick={onClose}>
             {done}
           </button>
         </div>

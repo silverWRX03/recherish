@@ -24,6 +24,7 @@
     "check": "biome check .",
     "fix": "biome check --write .",
     "gen:schema": "node scripts/gen-schema.ts",
+    "gen:licenses": "node scripts/license-check.ts --write",
     "license-check": "node scripts/license-check.ts",
     "verify": "npm run check && npm run typecheck && npm run test && npm run license-check"
   },
