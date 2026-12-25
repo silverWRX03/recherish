@@ -68,6 +68,9 @@ Microsoft account, and sign in to the Store with it. Going from the list to ever
 back. Their addresses are written down in the Store and nowhere else.
 
 **When it is there:** install it from the Store on a PC that has never had it, make a box, and read the page as a stranger would.
+From then on "A whole evening, and nothing sent" runs once a week by itself: give `evening.yml` a time to start at, and have it
+build FFmpeg when GitHub no longer keeps ours. The part of Windows that shows our window goes on changing on families' PCs, also
+while we change nothing.
 
 ## When something is wrong with a version that is out
 

@@ -34,7 +34,7 @@ What you see isn't one photo after the other. It is one big picture that the cam
 
 When it is done, save it as a video for the TV: once through, or going on for about an hour at a party. Or save it as a folder that opens on a computer, and give it away on a stick.
 
-Your photos stay yours. Recherish works on your PC and doesn't go on the internet. There is no account, there are no ads, and nothing is counted. Your own files are never changed. Our name appears nowhere in what you make.
+Your photos stay yours. Recherish works on your PC and doesn't go on the internet. It has no account and no ads, and it counts nothing. Your own files are never changed. Our name appears nowhere in what you make.
 
 Recherish is free, and it is free software: anyone may use it, share it and change it.
 
