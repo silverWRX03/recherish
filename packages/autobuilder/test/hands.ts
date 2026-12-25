@@ -114,6 +114,20 @@ const MOVES: Record<string, Move> = {
     const next = { ...p, nodes: p.nodes.map((q) => (q === n ? { ...q, back } : q)) };
     return n ? turnPrint(showLonger(showLonger(next, n.id), n.id), n.id) : p;
   },
+  'talks over the show': (p, r) => {
+    const stop = any(
+      r,
+      p.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+    );
+    const id = `talk${p.voiceOvers?.length ?? 0}`;
+    const voice = { id, type: 'audio', path: `media/originals/${id}.wav`, durationSec: 9 } as const;
+    const over = { id, voiceAssetId: id, ...(stop ? { nodeId: stop } : {}), afterSec: 1 };
+    return {
+      ...p,
+      assets: [...p.assets, { ...voice, dateSource: 'unknown' }],
+      voiceOvers: [...(p.voiceOvers ?? []), over],
+    };
+  },
   'writes when it was': (p, r) => {
     const n = any(r, prints(p));
     const words = any(r, ['1994', 'summer 2012', 'age 5', '7/4/2019', 'who knows', '', 'the 90s']);

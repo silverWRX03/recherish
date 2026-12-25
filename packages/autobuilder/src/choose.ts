@@ -40,6 +40,8 @@ export interface Choosing {
   assets: ReadonlyMap<string, Asset>;
   /** Prints that have a stop now. They keep it: one change by hand never shuffles the rest. */
   now?: ReadonlySet<string> | undefined;
+  /** Prints somebody begins to talk at, over the show: they are asked for as well. */
+  talkedAt?: ReadonlySet<string> | undefined;
 }
 
 /** For each part, the prints the camera stops at, in the order they were taken. */
@@ -50,7 +52,7 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
     how,
   );
   const always = parts.map(({ prints }) =>
-    prints.filter((p) => asked(p.node) || playing.has(p.node.id)),
+    prints.filter(({ node }) => asked(node) || how.talkedAt?.has(node.id) || playing.has(node.id)),
   );
   const counts = shares(
     parts.map(({ pile, prints }, i) => {
@@ -181,7 +183,8 @@ const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 function moviesOf(parts: readonly (readonly Placed[])[], how: Choosing): Set<string> {
   const movies = parts.flat().filter(isMovie);
   const playing = new Set(movies.filter((m) => asked(m.node)).map((m) => m.node.id));
-  for (const m of movies) if (how.now?.has(m.node.id)) playing.add(m.node.id);
+  for (const { node } of movies)
+    if (how.now?.has(node.id) || how.talkedAt?.has(node.id)) playing.add(node.id);
   const waiting = movies.filter((m) => !playing.has(m.node.id));
   const home = waiting.filter((m) => (m.asset?.durationSec ?? BLINK + 1) > BLINK);
   const photos = parts.flat().length - movies.length;

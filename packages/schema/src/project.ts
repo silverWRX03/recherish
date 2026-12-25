@@ -215,6 +215,19 @@ export const Back = z.strictObject({
   inStory: z.boolean(),
 });
 
+/**
+ * A voice over the show (Phase 3g): somebody talks while the story goes on. It goes with the print the camera had
+ * come to when they began, wherever that is told.
+ */
+export const VoiceOver = z.strictObject({
+  id: Id,
+  voiceAssetId: Id,
+  /** None before the first print. */
+  nodeId: Id.optional(),
+  /** They began so many seconds after the camera came there, or after the beginning. */
+  afterSec: z.number().nonnegative().max(3600),
+});
+
 const NodeBase = {
   id: Id,
   groupId: Id,
@@ -327,6 +340,7 @@ const ProjectShape = z.strictObject({
   chapters: z.array(Chapter).max(1_000),
   nodes: z.array(Node).max(100_000),
   camera: Camera,
+  voiceOvers: z.array(VoiceOver).max(200).optional(),
 });
 
 type ProjectData = z.infer<typeof ProjectShape>;
@@ -417,6 +431,14 @@ export function crossCheck(p: ProjectData, ctx: z.RefinementCtx<ProjectData>): v
     }
   });
 
+  // Its print may be gone from the box by now: the voice stays all the same.
+  unique(p.voiceOvers ?? [], 'voiceOvers');
+  p.voiceOvers?.forEach((v, i) => {
+    if (assetType.get(v.voiceAssetId) !== 'audio') {
+      issue(`voice "${v.id}" must be an audio asset`, ['voiceOvers', i, 'voiceAssetId']);
+    }
+  });
+
   p.camera.stops.forEach((s, i) => {
     const t = s.target;
     if (t.kind === 'node' && !nodeIds.has(t.nodeId)) {
@@ -444,6 +466,7 @@ export type Loud = z.infer<typeof Loud>;
 export type Group = z.infer<typeof Group>;
 export type Chapter = z.infer<typeof Chapter>;
 export type Back = z.infer<typeof Back>;
+export type VoiceOver = z.infer<typeof VoiceOver>;
 export type Node = z.infer<typeof Node>;
 export type PhotoNode = z.infer<typeof PhotoNode>;
 export type VideoNode = z.infer<typeof VideoNode>;

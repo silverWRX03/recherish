@@ -3,6 +3,7 @@
  * and take minutes to open: 240 are shown, and the rest stay on the table. What a person asked for comes on
  * top of those. It never takes the place of another, and nobody else comes or goes with it.
  */
+import { talkedAt } from '@recherish/autobuilder';
 import { type Node, type Project, takenAt } from '@recherish/schema';
 
 /** About how many photos and movies a keepsake shows. */
@@ -33,7 +34,8 @@ export function shownIn(story: Project, atLeast = 0): Project {
     if (room <= 0) break;
     for (const n of spread(story, rest, room)) keep.add(n.id);
   }
-  for (const n of prints) if (stops.has(n.id) || asked(n)) keep.add(n.id);
+  const over = talkedAt(story);
+  for (const n of prints) if (stops.has(n.id) || over.has(n.id) || asked(n)) keep.add(n.id);
   return { ...story, nodes: story.nodes.filter((n) => n.kind === 'note' || keep.has(n.id)) };
 }
 
@@ -41,9 +43,12 @@ export function shownIn(story: Project, atLeast = 0): Project {
 export function paced(story: Project, slowness: number): Project {
   if (slowness < SLOW) return story;
   const at = new Map(story.nodes.map((n) => [n.id, n]));
+  const over = talkedAt(story);
   const stops = story.camera.stops.flatMap((stop) => {
     const n = stop.target.kind === 'node' && !stop.asked ? at.get(stop.target.nodeId) : undefined;
-    return n && n.kind !== 'note' ? [{ stop, kind: n.kind, free: !asked(n) }] : [];
+    return n && n.kind !== 'note'
+      ? [{ stop, kind: n.kind, free: !asked(n) && !over.has(n.id) }]
+      : [];
   });
   const drop = new Set<(typeof stops)[number]>();
   const dropDownTo = (most: number, of: typeof stops) => {

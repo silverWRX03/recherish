@@ -34,6 +34,7 @@ import {
 } from './series.ts';
 import { fitSongs, type PlacedSong, type SongSheet, stretchesOf } from './songs.ts';
 import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
+import { type Spoken, seat, underVoices, type VoiceWindow, voiceSounds } from './voices.ts';
 import {
   type Bounds,
   type Placement,
@@ -121,6 +122,8 @@ export interface Timeline {
   movies: readonly MovieWindow[];
   /** When each message on a back is heard, in story order. Its photo is held, face up, all the while. */
   messages: readonly MessageWindow[];
+  /** When each voice over the show is heard, in order. */
+  voices: readonly VoiceWindow[];
   /** All that is heard, when and how loud, in order of time. Watch, the folder and the video follow it. */
   sounds: readonly Heard[];
   /** The birthdays, one landing on the other (`series.ts`), when the story has them. */
@@ -285,13 +288,14 @@ export function compile(
       chapterTimes: [],
       movies: [],
       messages: [],
+      voices: [],
       sounds: [],
     };
   }
 
   // Every view, then every flight between them (the last one into the ending).
   const grows = options.growing?.prints.length ? options.growing : undefined;
-  const views = stops.map((s, i) => {
+  const views = stops.map((s, i): View => {
     const nodeId = s.target.kind === 'node' ? s.target.nodeId : undefined;
     const growing = s.id === grows?.stop ? growingUpSec(grows.prints.length) : 0;
     const telling = nodeId === undefined ? undefined : backs.get(nodeId)?.telling;
@@ -388,26 +392,63 @@ export function compile(
     return { path, share: share(path, drifting(i)) };
   };
 
+  /** The flight to a view, or nothing where it is cut to. */
+  const ways = views.map((v, i) => {
+    if (i === 0 || isCut(i)) return undefined;
+    const path = flights[i - 1] as FlyPath;
+    const leave = outOf(i - 1) as Drift;
+    const arrive = into(i) as Drift;
+    const middle = Math.max(1 - leave.share - arrive.share, 1e-6);
+    const run =
+      track && (rest[i] as number) > (rest[i - 1] as number) + 1
+        ? planLegs(track, rest[i - 1] as number, rest[i] as number)
+        : undefined;
+    // A journey along the line takes as long as the runner needs; any other, what the stop asks.
+    const dur = onBeat(
+      Math.max(run ? run.dur : v.stop.transitionSec, (path.length * middle) / MAX_PATH_SPEED, 0.1),
+      options.beat,
+    );
+    return { path, leave, arrive, middle, run, dur };
+  });
+  const farewell = ending && {
+    ...ending,
+    leave: outOf(views.length - 1) as Drift,
+    dur: onBeat(
+      Math.max(
+        endingSec,
+        (ending.path.length * Math.max(1 - (outOf(views.length - 1) as Drift).share, 1e-6)) /
+          MAX_PATH_SPEED,
+      ),
+      options.beat,
+    ),
+  };
+
+  // Who talks over the show, and what waits for them. The camera drifts no further while it waits.
+  const { windows, later, longer } = seat(
+    views.map((v, i) => {
+      const back = v.nodeId === undefined ? undefined : backs.get(v.nodeId);
+      const at = back?.telling.message;
+      return {
+        way: ways[i]?.dur ?? 0,
+        hold: v.hold,
+        print: v.nodeId !== undefined,
+        ...(back && at !== undefined ? { message: { at, lasts: back.voiceSec } } : {}),
+      };
+    }),
+    spokenOver(project, stops, chapters),
+    farewell?.dur ?? 0,
+    (sec) => onBeat(sec, options.beat),
+  );
+  views.forEach((v, i) => {
+    v.drifts = drifting(i);
+    v.hold += longer[i] as number;
+  });
+
   let t = 0;
   views.forEach((v, i) => {
-    if (i > 0 && !isCut(i)) {
-      const path = flights[i - 1] as FlyPath;
-      const leave = outOf(i - 1) as Drift;
-      const arrive = into(i) as Drift;
-      const middle = Math.max(1 - leave.share - arrive.share, 1e-6);
-      const run =
-        track && (rest[i] as number) > (rest[i - 1] as number) + 1
-          ? planLegs(track, rest[i - 1] as number, rest[i] as number)
-          : undefined;
-      // A journey along the line takes as long as the runner needs; any other, what the stop asks.
-      const dur = onBeat(
-        Math.max(
-          run ? run.dur : v.stop.transitionSec,
-          (path.length * middle) / MAX_PATH_SPEED,
-          0.1,
-        ),
-        options.beat,
-      );
+    const way = ways[i];
+    if (way) {
+      const { path, leave, arrive, middle, run, dur } = way;
       if (run) {
         // Whatever time is left over is spent before setting off.
         const spare = (dur - run.dur) / 2;
@@ -445,7 +486,7 @@ export function compile(
       ...(leave ? { leave } : {}),
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
       flip: v.telling?.turns !== undefined,
-      ...(v.telling?.turns ? { turns: v.telling.turns } : {}),
+      ...(v.telling?.turns ? { turns: v.telling.turns + (later[i] as number) } : {}),
       ...(isCut(i) || isCut(i + 1) ? { cut: { in: isCut(i), out: isCut(i + 1) } } : {}),
       chapter: chapters[i] as number,
     });
@@ -453,24 +494,20 @@ export function compile(
   });
 
   // The ending.
-  if (ending) {
-    const leave = outOf(views.length - 1) as Drift;
+  if (farewell) {
+    const { leave, dur } = farewell;
     const middle = Math.max(1 - leave.share, 1e-6);
-    const dur = onBeat(
-      Math.max(endingSec, (ending.path.length * middle) / MAX_PATH_SPEED),
-      options.beat,
-    );
     segments.push({
       kind: 'ending',
       start: t,
       dur,
-      path: ending.path,
+      path: farewell.path,
       from: leave.share,
       to: 0,
-      ease: joined(ending.ease, slopeFor(leave.share, last.hold, dur, middle), 0),
+      ease: joined(farewell.ease, slopeFor(leave.share, last.hold, dur, middle), 0),
       fromNode: last.nodeId,
       chapter,
-      light: ending.light,
+      light: farewell.light,
     });
     t += dur;
   }
@@ -485,11 +522,12 @@ export function compile(
   // flight away, so it is ready when the camera lands; with a cut, all through the hold before it.
   const movies: MovieWindow[] = [];
   const messages: MessageWindow[] = [];
+  const laterOn = new Map(views.map((v, i) => [v.nodeId, later[i] as number]));
   segments.forEach((seg, k) => {
     if (seg.kind !== 'hold' || seg.nodeId === undefined) return;
     const back = backs.get(seg.nodeId);
     if (back?.voice && back.telling.message !== undefined) {
-      const from = seg.start + back.telling.message;
+      const from = seg.start + back.telling.message + (laterOn.get(seg.nodeId) ?? 0);
       messages.push({
         nodeId: seg.nodeId,
         assetId: back.voice,
@@ -514,7 +552,12 @@ export function compile(
       shownTo: after ? after.start + after.dur : seg.start + seg.dur,
     });
   });
-  const voices = [...movieSounds(movies, project), ...messageSounds(messages, project)];
+  const over = voiceSounds(windows, project.assets);
+  const voices = [
+    ...underVoices(movieSounds(movies, project), over),
+    ...messageSounds(messages, project),
+    ...over,
+  ];
   const stretches = stretchesOf(project, { duration: t, chapterTimes });
   return {
     duration: t,
@@ -524,10 +567,49 @@ export function compile(
     chapterTimes,
     movies,
     messages,
+    voices: windows,
     sounds: allHeard(voices, fitSongs(stretches, options.songs ?? [], t)),
     ...growingIn(stops, stopTimes, segments, grows),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
+}
+
+/**
+ * The voices somebody left over the show, each at the view it began at. One nobody knows the length of isn't heard
+ * rather than cut short. Where its print has no view of its own it goes with the one it lies under, or else with its
+ * part: never lost.
+ */
+function spokenOver(
+  { voiceOvers = [], assets, nodes, chapters }: Project,
+  stops: readonly Stop[],
+  /** By view, the number of the part it is in. */
+  parts: readonly number[],
+): Spoken[] {
+  const viewOf = (nodeId: string | undefined) =>
+    stops.findIndex((s) => s.target.kind === 'node' && s.target.nodeId === nodeId);
+  const inOrder = [...chapters].sort((a, b) => a.order - b.order);
+  return voiceOvers.flatMap(({ id, voiceAssetId, nodeId, afterSec }) => {
+    const lasts = assets.find((a) => a.id === voiceAssetId)?.durationSec ?? 0;
+    if (lasts <= 0) return [];
+    const own = nodeId === undefined ? 0 : viewOf(nodeId);
+    if (own >= 0) return [{ id, assetId: voiceAssetId, lasts, stop: own, after: afterSec }];
+    const node = nodes.find((n) => n.id === nodeId);
+    const top = node && node.kind !== 'note' && node.under ? viewOf(node.under) : -1;
+    const part = parts.indexOf(inOrder.findIndex((c) => c.id === node?.chapterId));
+    const stop = Math.max(0, top >= 0 ? top : part);
+    return [{ id, assetId: voiceAssetId, lasts, stop, after: 0 }];
+  });
+}
+
+/** Where on a story's clock somebody begins to talk, as the box keeps it: `voiceOvers` in the project. */
+export function placeOf(timeline: Timeline, t: number): { nodeId?: string; afterSec: number } {
+  const at = Math.max(0, Math.round(Math.min(t, timeline.duration) * 1000) / 1000);
+  const print = timeline.segments.findLast(
+    (s): s is HoldSeg & { nodeId: string } =>
+      s.kind === 'hold' && s.nodeId !== undefined && s.start <= at + 1e-6,
+  );
+  if (!print) return { afterSec: at };
+  return { nodeId: print.nodeId, afterSec: Math.round((at - print.start) * 1000) / 1000 };
 }
 
 /**

@@ -29,6 +29,7 @@ function places(p: Project): string[] {
   const lying = new Map<string, number>();
   for (const n of printsOf(p)) lying.set(n.assetId, (lying.get(n.assetId) ?? 0) + 1);
   for (const a of p.assets) {
+    if (a.type === 'audio') continue;
     const many = lying.get(a.id) ?? 0;
     // A movie may have more, each with a scene somebody chose.
     const scenes = printsOf(p).filter((n) => n.kind === 'video' && n.assetId === a.id);
@@ -112,6 +113,9 @@ function stops(p: Project, byHand: boolean): string[] {
   for (const n of printsOf(p)) {
     if (inStory.has(n.groupId) && !under(n) && asked(n) && !held.includes(n.id))
       out.push(`${n.id} was asked for`);
+  }
+  for (const v of p.voiceOvers ?? []) {
+    if (v.nodeId && !held.includes(v.nodeId)) out.push(`${v.id} is said at a photo nobody sees`);
   }
   for (const s of p.camera.stops) {
     const n = s.target.kind === 'node' ? (at.get(s.target.nodeId) as Print) : undefined;

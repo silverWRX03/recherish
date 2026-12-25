@@ -160,6 +160,9 @@ function toldOnly(
     ),
     nodes: project.nodes.map((n) => toldNode(n, heard.has(n.id))),
     camera: only(project.camera, 'stops', 'ending', 'endingSec'),
+    ...(project.voiceOvers
+      ? { voiceOvers: project.voiceOvers.filter((v) => shown.some((a) => a.id === v.voiceAssetId)) }
+      : {}),
   };
 }
 
@@ -194,10 +197,11 @@ export function toFile(
 ): KeepsakeFile {
   const { project } = keepsake;
   // Only what is heard goes along.
-  const { messages, sounds } = play(keepsake).timeline;
+  const { messages, voices, sounds } = play(keepsake).timeline;
   const shown = new Set([
     ...project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId])),
     ...messages.map((m) => m.assetId),
+    ...voices.map((v) => v.assetId),
   ]);
   const kept = project.assets.filter((a) => shown.has(a.id));
   const stills = kept.flatMap((a): [string, string][] => {

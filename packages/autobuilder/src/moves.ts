@@ -40,6 +40,7 @@ import { retell } from './retell.ts';
 import { roomIn } from './room.ts';
 import { keyOf } from './same.ts';
 import { onTop, othersOf, tuck, under } from './stacks.ts';
+import { changedOver } from './voices.ts';
 import { withoutParts } from './whole.ts';
 import { beforeTitle, isOurs } from './words.ts';
 
@@ -111,7 +112,7 @@ function staying(project: Project, next: string): Project {
 }
 
 const insteadOf = (project: Project, was: string, now: string): Project => ({
-  ...project,
+  ...changedOver(project, was, now),
   camera: {
     ...project.camera,
     stops: project.camera.stops.map((s) =>

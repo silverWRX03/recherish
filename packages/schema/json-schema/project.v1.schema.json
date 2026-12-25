@@ -1156,6 +1156,38 @@
         "endingSec"
       ],
       "additionalProperties": false
+    },
+    "voiceOvers": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "voiceAssetId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "nodeId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "afterSec": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "id",
+          "voiceAssetId",
+          "afterSec"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
