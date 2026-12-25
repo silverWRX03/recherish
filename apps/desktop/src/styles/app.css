@@ -630,40 +630,6 @@ textarea:focus-visible {
 .menu-item--more[aria-expanded="true"]::before {
   transform: translateY(-2px) rotate(45deg);
 }
-/* A song of their own, under the ones that come with the app. */
-.menu-song {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 300px;
-  padding: 8px 14px 2px;
-  font-size: 15px;
-}
-.menu-song span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.menu-song button {
-  flex: none;
-  padding: 5px 12px;
-  border: 1.5px solid rgba(35, 31, 27, 0.18);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 14px;
-  cursor: pointer;
-}
-.menu-song button:hover {
-  border-color: rgba(35, 31, 27, 0.4);
-}
-.menu-aside {
-  margin: 0;
-  padding: 2px 14px 6px;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
 /* Settings → Advanced: where boxes are kept. */
 .menu-kept {
   display: flex;

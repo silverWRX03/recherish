@@ -1,8 +1,8 @@
 /**
- * Writes down what somebody heard who listened to a new song (`new.ts`). Until this was run for every song, a
- * test fails: no song goes out that nobody listened to.
+ * Writes down what somebody heard who listened to a new song (`new.ts`). Until this was run for every song, the
+ * check before a release fails (`all-heard.ts`): no song goes out that nobody listened to.
  *
- *   node scripts/songs/heard.ts warm/first-light [--without 2,5] [--more 64.2,128] [--last-note 171.4]
+ *   node scripts/songs/heard.ts ours/first-light [--without 2,5] [--more 64.2,128] [--last-note 171.4]
  */
 import { parseArgs } from 'node:util';
 import { heard, toHear } from './make.ts';
@@ -22,7 +22,7 @@ const numbers = (text: string) =>
     .filter((n) => n.trim())
     .map(Number);
 if (!set || !id) {
-  console.error('Needed: the song, such as warm/first-light.');
+  console.error('Needed: the song, such as ours/first-light.');
   process.exit(1);
 }
 const last = values['last-note'];

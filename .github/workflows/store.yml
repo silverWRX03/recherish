@@ -10,6 +10,19 @@ permissions:
   contents: read
 
 jobs:
+  songs:
+    # No song goes out that nobody has listened to (docs/music.md).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Somebody has listened to every song
+        run: node scripts/songs/all-heard.ts
+
   ffmpeg:
     # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
     runs-on: ubuntu-24.04

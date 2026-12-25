@@ -176,7 +176,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            "pattern": "^([A-Za-z0-9_-]{1,64}|[a-z0-9-]{1,31}\\/[a-z0-9-]{1,31})$"
           }
         }
       },

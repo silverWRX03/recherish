@@ -67,13 +67,14 @@ import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
-import { addSong, useMusic } from '../app/songs.ts';
+import { addSong, hasSongs } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { About } from '../ui/About.tsx';
 import { GettingPhotos } from '../ui/GettingPhotos.tsx';
+import { Songs } from '../ui/Songs.tsx';
 import { TopBar, type ToRead } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
@@ -694,7 +695,6 @@ export function TableScreen({ project }: { project: Project }) {
     [messages.lay, showBack],
   );
   const adding = useAdding(media, watching || lidOpen || reading !== null, onArrived, onSounds);
-  const music = useMusic(project);
   const { busy, addFiles } = adding;
 
   /**
@@ -1048,7 +1048,7 @@ export function TableScreen({ project }: { project: Project }) {
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
           choose: chooseLook,
         }}
-        music={music}
+        songs={hasSongs(project)}
         loves={
           empty
             ? undefined
@@ -1155,6 +1155,7 @@ export function TableScreen({ project }: { project: Project }) {
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
       {reading === 'about' ? <About onClose={closeSheet} /> : null}
+      {reading === 'songs' ? <Songs project={project} media={media} onClose={closeSheet} /> : null}
 
       {lidOpen ? (
         <Lid

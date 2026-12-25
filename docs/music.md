@@ -2,7 +2,7 @@
 
 For TH5 in the [decision log](decisions/README.md). Research by Claude, checked in December 2026. Nothing was downloaded, signed up for or posted.
 
-The app is ready for songs, and has none yet. What is left to do, step by step: [Your songs, step by step](#your-songs-step-by-step).
+Which songs are in the app: [`songs/`](../songs/README.md). How another one gets there, step by step: [Your songs, step by step](#your-songs-step-by-step). People choose among them in the app, freely (Decided #41). Fourteen are there now: seven of the recordings below, and seven piano pieces of our own, one for each look and "Happy Birthday" ([how they are made](../scripts/songs/own/README.md)). Ours are CC0 too.
 
 **Nobody has listened to any of these.** Mood is judged from titles, tags, instruments and descriptions, and for the classical pieces from what the piece is known to be. A person must listen to each one, start to end, before choosing it.
 
@@ -317,9 +317,9 @@ No sports track made the ten. The nearest are *In the Hall of the Mountain King*
 
 ## Your songs, step by step
 
-For the owner. Until this is done, the app has no "Music" in its menu, and keepsakes sound as they do now. One set of three songs is enough to begin with; it then plays in every look.
+For the owner. The songs in the app lie in one list, "Choose songs" in the gear menu, and **people choose any of them for any keepsake, in any order** (Decided #41, 25 December 2026). A song isn't tied to a look.
 
-**What we need.** A set is three songs: a **light** one for the name and the early years, a **full** one for the school years, and a **quiet** one for the end. Planned are three sets, Warm, Bright and Quiet, so nine songs at most. One song may do two jobs.
+**What a look still does.** Until somebody chooses, it suggests three songs: a **light** one for the name and the early years, a **full** one for the school years, and a **quiet** one for the end. That is all a set is. There is one for each look, with the piece that was written for it; a memorial is suggested the ones of Remembrance, whatever its look. One song may do two jobs, and be in two sets.
 
 **What makes a good one.**
 - It moves you. That is the only thing nobody else can check.
@@ -330,16 +330,16 @@ For the owner. Until this is done, the app has no "Music" in its menu, and keeps
 
 **What to do.**
 
-1. **Listen.** Begin with [the ten safest](#the-ten-safest-in-order). Click each link and play the song on its page, from start to end. Write down the ones you love, and what each would be: light, full or quiet; Warm, Bright or Quiet.
+1. **Listen.** Begin with [the ten safest](#the-ten-safest-in-order). Click each link and play the song on its page, from start to end. Write down the ones you love, and a few words for each that say what it is like ("Easy, gentle piano"). They stand under its title in the list. If a look should suggest it, write that down too.
 2. **Check the page the same day.** It must say "CC0". Print the page and choose "Save as PDF", so that we can show later what it said.
 3. **Get the file.** Download it from that same page, into a folder of its own, for example `D:\Songs`. *(24 December 2026: the Free Music Archive now asks for a sign-in before it lets you download. Playing a song there still needs none. See the table below for where seven of the ten lie openly.)* Where there is a choice, take FLAC, then WAV. Some Bandcamp pages ask for money, or let you name a price; that is up to you.
 4. **Ask YouTube.** Make a video with only that song, upload it as "Private", and look the next day. If YouTube says someone claims the song, leave that song out.
-5. **Tell Claude.** For example: "The songs are in D:\Songs. For Warm: Grandpa's great escape is the light one, Great Aunt Henrietta the full one, the Aria the quiet one." Claude makes them ready, and gives you a folder of short sounds for each song.
+5. **Tell Claude.** For example: "The songs are in D:\Songs. Great Aunt Henrietta is easy, gentle piano. Suggest it for Family Table, as the light one." Claude makes them ready, and gives you a folder of short sounds for each song.
 6. **Listen to the short sounds.** It takes about five minutes for each song.
    - **door 01, door 02, ...** You hear the end of a tune, a breath of silence, and how the song goes on. Does the tune sound finished before the silence? Does it begin cleanly after it, not in the middle of something? If not, write down the number.
    - **last note.** You hear the end of the song, with one tick. Does the tick fall on the very last note? If not, say whether it comes before or after.
    - **beats.** Half a minute with ticks. Would you tap your foot with the ticks? Twice as fast or half as fast is fine; beside the beat isn't.
-7. **Tell Claude the numbers.** "Warm, light: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this: a test stops it.
+7. **Tell Claude the numbers.** "Great Aunt Henrietta: doors 2 and 5 are wrong, the rest is good." No song goes out before somebody has done this. It is already in the app, so that you can try it there, but the check before a release (`node scripts/songs/all-heard.ts`, a step of its own in `store.yml`) names every song that nobody has listened to, and stops.
 8. **Press Watch**, with your own box, and with a memorial. Is it music for that story? If a song is wrong, only its file and its sheet are changed.
 
 ### Where the ten can be had without a sign-in
@@ -358,7 +358,7 @@ Looked up on 24 December 2026. Each of these files was played through once by a 
 
 ## What the machine finds out, and what only an ear can
 
-`node scripts/songs/new.ts` makes a song small enough to go along (about 1.2 MB a minute, so nine songs of three and a half minutes add some 40 MB to the app), takes out what the file says of itself, and measures it. `node scripts/songs/heard.ts` writes down what somebody heard. Both say how at their top, and neither downloads anything.
+`node scripts/songs/new.ts` makes a song small enough to go along (about 1.2 MB a minute, so nine songs of three and a half minutes add some 40 MB to the app), takes out what the file says of itself, and measures it. `node scripts/songs/heard.ts` writes down what somebody heard, and only then a song counts as checked. Both say how at their top, and neither downloads anything.
 
 | | How it is found | How far to trust it |
 |---|---|---|

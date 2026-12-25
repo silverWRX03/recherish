@@ -1,13 +1,13 @@
 /**
- * The songs that come with the app (`songs/`), which of them a box has, and the family's own (Decided #33).
- * While `songs/` is empty nothing here shows, and keepsakes sound as they did before.
+ * The songs that come with the app (`songs/`), the family's own (Decided #33), and which of them a box has.
+ * Everything a list of songs needs to know: people pick any of them, in any order (Decided #41). While `songs/`
+ * is empty and the family has none, nothing here shows, and keepsakes sound as they did before.
  */
-import type { SongSheet } from '@recherish/engine';
+import { gainOf, type SongSheet } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
-import { loadSets, NO_MUSIC, type SongSet, setFor, songsFor } from '@recherish/themes';
+import { loadSongs, NO_MUSIC, type OurMusic, PICKED_MUSIC, songsFor } from '@recherish/themes';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Draft } from 'immer';
-import { useCallback, useMemo } from 'react';
 import { bringSound, keptOnPC, troubleOf } from './storage.ts';
 import { useApp } from './store.ts';
 
@@ -21,35 +21,35 @@ declare global {
 /** Their sheets go into the app; the songs themselves lie beside it. */
 const sheets = import.meta.glob('../../../../songs/*/*.json', { eager: true, import: 'default' });
 
-const loaded = new Map<object, readonly SongSet[]>();
+const loaded = new Map<object, OurMusic>();
 
-export function songSets(): readonly SongSet[] {
+export function ourMusic(): OurMusic {
   const files = window.__recherishSongs ?? sheets;
-  let sets = loaded.get(files);
-  if (!sets) {
-    const read = loadSets(files);
-    for (const problem of read.problems) console.error(problem);
-    sets = read.sets;
-    loaded.set(files, sets);
+  let music = loaded.get(files);
+  if (!music) {
+    const { problems, ...read } = loadSongs(files);
+    for (const problem of problems) console.error(problem);
+    music = read;
+    loaded.set(files, music);
   }
-  return sets;
+  return music;
 }
 
 /** What a box is told to. */
-export const songsOf = (project: Project): SongSheet[] => songsFor(project, songSets());
+export const songsOf = (project: Project): SongSheet[] => songsFor(project, ourMusic());
 
-/** Where the file of one of our songs is ("warm/first-light"). Null when the app doesn't have it. */
-export function songAddress(id: string): string | null {
-  const [set, song] = id.split('/');
-  const known = songSets().find((s) => s.id === set);
-  if (!known || !Object.values(known.songs).some((s) => s.id === song)) return null;
-  return `${keptOnPC ? convertFileSrc('', 'box') : '/'}songs/${id}.m4a`;
+/** Where the file of one of our songs is ("ours/aria"). Null when the app doesn't have it. */
+export function songAddress(key: string): string | null {
+  if (!ourMusic().songs.some((s) => s.key === key)) return null;
+  return `${keptOnPC ? convertFileSrc('', 'box') : '/'}songs/${key}.m4a`;
 }
 
 // ---- A song of their own ----------------------------------------------------------------------------
 
 /** As many as a box's file holds. */
 export const MOST_SONGS = 12;
+export const NO_MORE_SONGS = `There’s room for ${MOST_SONGS} songs.`;
+export const SONG_ADDED = 'Your song ends the story. Online, this song may be muted.';
 
 /** Brings in a song they dropped on the table: a file in a browser, what is held in the app. */
 export async function addSong(from: File | number): Promise<void> {
@@ -69,16 +69,16 @@ export async function addSong(from: File | number): Promise<void> {
   if (project?.projectId !== box.projectId) return;
   const songs = project.theme.songs ?? [];
   if (songs.length >= MOST_SONGS && !songs.includes(asset.id)) {
-    setProblem(`There’s room for ${MOST_SONGS} songs.`);
+    setProblem(NO_MORE_SONGS);
     return;
   }
   commit('Add a song', (draft) => {
     laySong(draft, asset);
   });
-  setProblem('Your song ends the story. Online, this song may be muted.');
+  setProblem(SONG_ADDED);
 }
 
-/** Lays a song they brought at the end of the story. Whoever brings one wants to hear music. */
+/** Lays a song they brought at the end of the story, or of what they picked. Whoever brings one wants music. */
 export function laySong(draft: Draft<Project>, asset: Asset) {
   if (!draft.assets.some((a) => a.id === asset.id)) draft.assets.push(asset);
   const others = (draft.theme.songs ?? []).filter((id) => id !== asset.id);
@@ -88,58 +88,108 @@ export function laySong(draft: Draft<Project>, asset: Asset) {
 
 /** Takes one out again, and its file with it unless it is also a message on a photo. */
 export function takeOutSong(draft: Draft<Project>, id: string) {
-  const others = (draft.theme.songs ?? []).filter((s) => s !== id);
-  if (others.length) draft.theme.songs = others;
-  else delete draft.theme.songs;
+  put(
+    draft,
+    (draft.theme.songs ?? []).filter((s) => s !== id),
+  );
   const said = draft.nodes.some((n) => n.back?.voiceAssetId === id);
   if (!said) draft.assets = draft.assets.filter((a) => a.id !== id);
 }
 
-/** "Wonderful Tonight.mp3" is called "Wonderful Tonight". */
-const nameOf = (asset: Asset | undefined) =>
-  asset?.originalName?.replace(/\.[^.]*$/, '').trim() || 'Your song';
+// ---- Picking them ------------------------------------------------------------------------------------
 
-// ---- The gear menu ----------------------------------------------------------------------------------
+/** The songs a box is told to, by their names, in order: picked, or suggested by its look. */
+export const chosenSongs = (project: Project): string[] => songsOf(project).map((s) => s.id);
 
-export interface MusicProps {
-  current: string | undefined;
-  options: { id: string; name: string }[];
-  choose: (id: string) => void;
-  own: { id: string; name: string }[];
-  takeOut: (id: string) => void;
+/** Writes down the songs of a box. Once the last of the picked ones is gone, there is no music. */
+function put(draft: Draft<Project>, songs: string[]) {
+  if (songs.length) draft.theme.songs = songs;
+  else {
+    delete draft.theme.songs;
+    if (draft.theme.music === PICKED_MUSIC) draft.theme.music = NO_MUSIC;
+  }
 }
 
-/** What the gear menu says about music. Nothing, as long as there is none. */
-export function useMusic(project: Project): MusicProps | undefined {
-  const commit = useApp((s) => s.commit);
-  const choose = useCallback(
-    (id: string) =>
-      commit('Choose music', (draft) => {
-        draft.theme.music = id;
-      }),
-    [commit],
+/** Puts a song at the end of the order, or takes it out of it. From then on just these play. */
+export function pickSong(draft: Draft<Project>, id: string) {
+  const now = chosenSongs(draft as Project);
+  draft.theme.music = PICKED_MUSIC;
+  const then = now.includes(id) ? now.filter((s) => s !== id) : [...now, id];
+  // With twelve of their own after what is suggested there are more than the file holds. Theirs stay.
+  put(draft, then.slice(-MOST_SONGS));
+}
+
+/** What the look suggests again, with their own songs after it. */
+export function suggestSongs(draft: Draft<Project>) {
+  delete draft.theme.music;
+  put(
+    draft,
+    (draft.theme.songs ?? []).filter((id) => !id.includes('/')),
   );
-  const takeOut = useCallback(
-    (id: string) =>
-      commit('Take the song out', (draft) => {
-        takeOutSong(draft, id);
-      }),
-    [commit],
+}
+
+export function noMusic(draft: Draft<Project>) {
+  draft.theme.music = NO_MUSIC;
+  delete draft.theme.songs;
+}
+
+/** Which of the three it is: only the songs somebody picked, none, or what is suggested. */
+export const howChosen = ({ theme }: Project): 'picked' | 'none' | 'suggested' =>
+  theme.music === PICKED_MUSIC ? 'picked' : theme.music === NO_MUSIC ? 'none' : 'suggested';
+
+/** A song in the list they pick from. */
+export interface SongRow {
+  id: string;
+  title: string;
+  words: string | undefined;
+  /** In seconds. */
+  length: number;
+  own: boolean;
+  /** Its number in the order, from 1, when it is one of those that play. */
+  number: number | undefined;
+}
+
+/** "Wonderful Tonight.mp3" is called "Wonderful Tonight". */
+const nameOf = (asset: Asset) => asset.originalName?.replace(/\.[^.]*$/, '').trim() || 'Your song';
+
+/** All there are: ours, and then every one they brought, also when it isn't picked just now. */
+export function songRows(project: Project): SongRow[] {
+  const chosen = chosenSongs(project);
+  const numberOf = (id: string) => chosen.indexOf(id) + 1 || undefined;
+  const said = new Set(project.nodes.map((n) => n.back?.voiceAssetId));
+  const own = project.assets.filter(
+    (a) => a.type === 'audio' && (project.theme.songs?.includes(a.id) || !said.has(a.id)),
   );
-  return useMemo(() => {
-    const sets = songSets();
-    const own = (project.theme.songs ?? []).map((id) => ({
-      id,
-      name: nameOf(project.assets.find((a) => a.id === id)),
-    }));
-    if (!sets.length && !own.length) return undefined;
-    const options = sets.map(({ id, name }) => ({ id, name }));
-    return {
-      current: project.theme.music === NO_MUSIC ? NO_MUSIC : setFor(project, sets)?.id,
-      options: sets.length ? [...options, { id: NO_MUSIC, name: 'None' }] : [],
-      choose,
-      own,
-      takeOut,
-    };
-  }, [project, choose, takeOut]);
+  return [
+    ...ourMusic().songs.map(
+      ({ key, title, words, length }): SongRow => ({
+        id: key,
+        title,
+        words,
+        length,
+        own: false,
+        number: numberOf(key),
+      }),
+    ),
+    ...own.map(
+      (a): SongRow => ({
+        id: a.id,
+        title: nameOf(a),
+        words: undefined,
+        length: a.durationSec ?? 0,
+        own: true,
+        number: numberOf(a.id),
+      }),
+    ),
+  ];
+}
+
+/** Whether there is anything to pick from. Until then the app says nothing about music. */
+export const hasSongs = (project: Project): boolean => songRows(project).length > 0;
+
+/** How loud one plays by itself, 0..1: as loud as the others, as in a story. */
+export function loudnessOfSong(project: Project, id: string): number {
+  const loud =
+    ourMusic().songs.find((s) => s.key === id) ?? project.assets.find((a) => a.id === id)?.loud;
+  return gainOf(loud && { lufs: loud.lufs }).page;
 }

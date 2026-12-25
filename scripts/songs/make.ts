@@ -15,9 +15,14 @@ export const SONGS = join(root, 'songs');
 export const TO_HEAR = join(root, 'songs-to-hear');
 
 export interface About {
+  /** The folder in `songs/` it goes into: `ours`. */
   set: string;
   id: string;
   title: string;
+  /** What it is like, in a few plain words, for whoever picks songs. */
+  words: string;
+  /** Its place in their list. */
+  place?: number;
   by: string;
   /** The page that says the song is free (CC0), and the day somebody read it. */
   from: string;
@@ -29,7 +34,7 @@ const to = (digits: number) => (v: number) => Number(v.toFixed(digits));
 
 /** Makes the song and its sheet. `songs` is the folder it goes into. */
 export function makeSong(source: string, about: About, songs = SONGS): SongFile {
-  const { set, id, title, by, from, checked, playful } = about;
+  const { set, id, title, words, place, by, from, checked, playful } = about;
   mkdirSync(join(songs, set), { recursive: true });
   const file = join(songs, set, `${id}.m4a`);
   // No pictures and none of what a file says of itself: a keepsake has nobody's name in it (Decided #18).
@@ -46,6 +51,8 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
     format: 0,
     id,
     title,
+    words,
+    ...(place === undefined ? {} : { place }),
     license: { name: 'CC0-1.0', by, from, checked },
     sha256: sha256(file),
     length: to(3)(heard.length),
@@ -71,7 +78,7 @@ export function readSheet(set: string, id: string, songs = SONGS): SongFile {
   return check(JSON.parse(readFileSync(join(songs, set, `${id}.json`), 'utf8')));
 }
 
-function writeSheet(sheet: SongFile, set: string, songs: string) {
+export function writeSheet(sheet: SongFile, set: string, songs: string) {
   const { beats, doors, playful, ...rest } = sheet;
   const shown = { ...rest, ...(playful ? { playful } : {}), doors: '#doors', beats: '#beats' };
   // Its many numbers on few lines, so that a person can read the rest.

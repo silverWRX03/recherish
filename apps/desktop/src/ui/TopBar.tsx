@@ -2,11 +2,9 @@ import type { Plays } from '@recherish/keepsake';
 import { once } from '@recherish/table';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
-import type { MusicProps } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
 import { Advanced } from './Advanced.tsx';
-import { Music } from './Music.tsx';
 import { type InIt, ShareCards } from './ShareCards.tsx';
 import { Theirs, type TheirsProps } from './Theirs.tsx';
 
@@ -26,18 +24,18 @@ interface TopBarProps {
   spell?: { word: string; on: boolean; toggle: () => void } | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
-  /** What it is told to. Left out while there are no songs. */
-  music?: MusicProps | undefined;
+  /** There are songs to pick from. */
+  songs: boolean;
   /** What they love: the keepsake is drawn by it, all of it or part by part. */
   loves?: Loves | undefined;
   /** How what they love is dressed: team colors, figure, hair and skin. */
   theirs?: TheirsProps | undefined;
-  /** Puts a sheet of paper on the table, to read. */
+  /** Puts a sheet of paper on the table: to read, or to pick songs from. */
   onRead: (sheet: ToRead) => void;
 }
 
-/** What there is to read: how to get the photos here, and who made this. */
-export type ToRead = 'photos' | 'about';
+/** What there is to read: how to get the photos here, who made this, and the songs. */
+export type ToRead = 'photos' | 'about' | 'songs';
 
 interface Loves {
   current: string | undefined;
@@ -170,7 +168,7 @@ export function TopBar(props: TopBarProps) {
       <Gear
         spell={props.spell}
         look={props.look}
-        music={props.music}
+        songs={props.songs}
         loves={props.loves}
         theirs={props.theirs}
         onRead={props.onRead}
@@ -182,11 +180,11 @@ export function TopBar(props: TopBarProps) {
 function Gear({
   spell,
   look,
-  music,
+  songs,
   loves,
   theirs,
   onRead,
-}: Pick<TopBarProps, 'spell' | 'look' | 'music' | 'loves' | 'theirs' | 'onRead'>) {
+}: Pick<TopBarProps, 'spell' | 'look' | 'songs' | 'loves' | 'theirs' | 'onRead'>) {
   const { light, setLight } = useApp();
   const [open, setOpen] = useState(false);
   const read = (sheet: ToRead) => {
@@ -261,7 +259,14 @@ function Gear({
             ))}
           </fieldset>
         ) : null}
-        {music ? <Music music={music} close={() => setOpen(false)} /> : null}
+        {songs ? (
+          <fieldset className="menu-group">
+            <legend className="menu-heading">Music</legend>
+            <button type="button" className="menu-item" onClick={() => read('songs')}>
+              Choose songs
+            </button>
+          </fieldset>
+        ) : null}
         <fieldset className="menu-group" aria-label="To read">
           <button type="button" className="menu-item" onClick={() => read('photos')}>
             Getting your photos

@@ -54,8 +54,13 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   await pc.close();
   const again = await pc.open();
   await openBox(again, 'Emma');
-  await again.getByRole('button', { name: 'Settings' }).click();
-  await expect(again.getByRole('group', { name: 'Music' })).toContainText('Wonderful Day');
+  const list = again.getByRole('dialog', { name: 'Songs' });
+  const openList = async () => {
+    await again.getByRole('button', { name: 'Settings' }).click();
+    await again.getByRole('button', { name: 'Choose songs' }).click();
+  };
+  await openList();
+  await expect(list).toContainText('Wonderful Day');
   await again.keyboard.press('Escape');
   await again.getByRole('button', { name: 'Watch', exact: true }).click();
   const playing = again.locator('audio[data-sound^="song"]').first();
@@ -68,8 +73,8 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   await again.keyboard.press('Escape');
 
   // Taken out, no story has it any more. Its file stays while the box is open: Undo may bring it back.
-  await again.getByRole('button', { name: 'Settings' }).click();
-  await again.getByRole('button', { name: 'Take out Wonderful Day' }).click();
+  await openList();
+  await list.getByRole('button', { name: 'Take out Wonderful Day' }).click();
   await again.keyboard.press('Escape');
   await expect.poll(() => saved().theme.songs).toBeUndefined();
   expect(existsSync(join(box, asset?.path ?? ''))).toBe(true);

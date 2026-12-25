@@ -30,6 +30,8 @@ export interface SongSheet {
   suits?: readonly StretchMood[];
   /** One of the family's own (Decided #33): heard whatever it costs, after all of ours. */
   own?: boolean;
+  /** Somebody picked it (Decided #41), and then all of them are: heard whatever it costs, in their order. */
+  picked?: boolean;
 }
 
 /** A stretch of the story that wants a song of its own, in order. */
@@ -83,6 +85,7 @@ const ONE_SONG_SEC = 150;
 /** No song is brought in for less than this. */
 const PIECE_SEC = 10;
 const SHORT_SEC = 30;
+const SHORT_PICKED_SEC = 60;
 
 /** What a listener would mind, in points. Only how they compare matters. */
 const COST = {
@@ -109,9 +112,14 @@ const COST = {
   back: 3,
   /** Each second a song plays under half a minute. */
   short: 0.2,
-  /** A song of the family's own that isn't heard. */
+  /** Each second a picked song plays under a whole one: twelve songs in a short story are no music. */
+  shortPicked: 1,
+  /** A song of the family's own, or one somebody picked, that isn't heard. */
   unheard: 40,
 } as const;
+
+/** Songs that are heard in their order, and none of them passed over lightly. */
+const isAskedFor = (s: SongSheet | undefined) => Boolean(s?.own || s?.picked);
 
 /**
  * The light, full and quiet stretches of a story, from its parts: when the camera arrives at each, and its
@@ -181,9 +189,9 @@ export function fitSongs(
 ): PlacedSong[] {
   const songs = sheets.filter((s) => s.lastNote > 0);
   if (!(ending > 0) || !songs.length || !stretches.length) return [];
-  const own = songs.filter((s) => s.own).at(-1);
-  // One song alone: the family's own if there is one, else whichever goes best.
-  const alone = (own ? [own] : songs).map((s) => [s]);
+  const asked = songs.filter(isAskedFor).at(-1);
+  // One song alone: the last that was asked for if there is one, else whichever goes best.
+  const alone = (asked ? [asked] : songs).map((s) => [s]);
   let best: { way: Way; from: readonly SongSheet[] } | undefined;
   for (const from of ending < ONE_SONG_SEC ? alone : [songs]) {
     const way = cheapest(stretches, from, ending);
@@ -200,8 +208,13 @@ export function fitSongs(
 /** After its last note a song rings on, until its file ends or the light has gone down. */
 const ringOf = (s: SongSheet) => clamp(s.length - s.lastNote, 0, RING_SEC);
 
-/** So finely are moments told apart: of the ways to about the same one, only the cheapest is gone on with. */
-const STEP_SEC = 1;
+/**
+ * So finely are moments told apart: of the ways to about the same one, only the cheapest is gone on with. With
+ * many songs there are many more ways, and nobody would hear the difference.
+ */
+const stepOf = (songs: number) => (songs > 8 ? 3 : 1);
+/** A song that comes later may leave out a tune or two. */
+const DOORS_IN = 4;
 
 /** Coming in at a door: from a little before it, and how long the song takes to come up. */
 function inAt(door: number): [from: number, rise: number] {
@@ -220,11 +233,14 @@ function cheapest(stretches: readonly Stretch[], songs: readonly SongSheet[], en
   /** What a second of each song costs in each stretch. */
   const rates = songs.map((s) =>
     stretches.map(({ mood }) => {
+      if (s.picked) return 0;
       if (s.own) return mood === 'light' ? COST.ownEarly : 0;
       return s.suits && !s.suits.includes(mood) ? COST.wrongSong : 0;
     }),
   );
-  const wrong = ({ song, start, end }: Piece) => {
+  const suitsAll = rates.map((rate) => rate.every((r) => r === 0));
+  const wrong = (song: number, start: number, end: number) => {
+    if (suitsAll[song]) return 0;
     const rate = rates[song] as number[];
     let cost = 0;
     stretches.forEach((s, i) => {
@@ -237,35 +253,55 @@ function cheapest(stretches: readonly Stretch[], songs: readonly SongSheet[], en
   let best: Way | null = null;
   /** Nothing gets cheaper by going on: a way that can't beat one found already is left. */
   const worth = (cost: number) => !best || cost < best.cost;
+  /** What the songs after this one cost at the very least, in the time that is left. */
+  const ahead = (song: number, end: number): number => {
+    const more = songs.length - 1 - song;
+    if (!more || !songs[song]?.picked) return COST.join;
+    const each = (heard: number) =>
+      heard * COST.join +
+      (more - heard) * COST.unheard +
+      Math.max(0, heard * SHORT_PICKED_SEC - (ending - end)) * COST.shortPicked;
+    const fit = clamp(Math.floor((ending - end) / SHORT_PICKED_SEC), 1, more);
+    return Math.min(each(fit), each(Math.min(fit + 1, more)));
+  };
 
-  /** The way with this piece after it, or null where it may not follow or isn't worth it. */
-  const then = (w: Way, p: Piece, more = 0): Way | null => {
-    const s = songs[p.song] as SongSheet;
+  /**
+   * What a way costs once this song comes in after it here, wherever it leaves again. Endless where it may not
+   * follow.
+   */
+  const comesIn = (w: Way, song: number, start: number, from: number, rise: number): number => {
+    const s = songs[song] as SongSheet;
     const before = w.piece;
-    // The family's own come in their order, after ours, and none is passed over lightly.
-    if (before && songs[before.song]?.own && p.song < before.song) return null;
-    let cost = w.cost + Math.max(0, SHORT_SEC - Math.min(p.end, ending) + p.start) * COST.short;
-    if (s.own) {
-      for (let i = before ? before.song + 1 : 0; i < p.song; i++) {
-        if (songs[i]?.own) cost += COST.unheard;
+    // The family's own come in their order, after ours, and none is passed over lightly. So do picked ones.
+    if (before && isAskedFor(songs[before.song]) && song < before.song) return Infinity;
+    let cost = w.cost;
+    if (isAskedFor(s)) {
+      for (let i = before ? before.song + 1 : 0; i < song; i++) {
+        if (isAskedFor(songs[i])) cost += COST.unheard;
       }
     }
     // Before the first song every moment of silence counts: somebody has just pressed Watch.
-    const quiet = before ? p.start - before.end : p.start + PAUSE_SEC;
+    const quiet = before ? start - before.end : start + PAUSE_SEC;
     cost += Math.max(0, quiet - PAUSE_SEC) * COST.silence;
     cost += Math.max(0, quiet - HOLE_SEC) * (COST.hole - COST.silence);
-    if (p.rise === SOFT_SEC) cost += s.own ? COST.softOwn : COST.soft;
-    if (p.from > 0) cost += before ? COST.midway : COST.firstMidway;
+    if (rise === SOFT_SEC) cost += s.own ? COST.softOwn : COST.soft;
+    if (from > 0) cost += before ? COST.midway : COST.firstMidway;
     if (before) {
-      const again = before.song === p.song;
-      const off = away(before.end, p.start, again ? turns : changes);
+      const again = before.song === song;
+      const off = away(before.end, start, again ? turns : changes);
       cost += COST.join;
       cost += Math.min(off * (again ? COST.againOffTurn : COST.offTurn), COST.offTurnMost);
-      if (p.song < before.song) cost += COST.back;
+      if (song < before.song) cost += COST.back;
     }
-    if (!worth(cost + more)) return null;
-    cost += wrong(p);
-    return worth(cost + more) ? { cost, piece: p, before: w } : null;
+    return cost;
+  };
+  /** What being heard from here to there costs a song. */
+  const isHeard = (song: number, start: number, end: number): number => {
+    const heard = Math.min(end, ending) - start;
+    const short = songs[song]?.picked
+      ? Math.max(0, SHORT_PICKED_SEC - heard) * COST.shortPicked
+      : Math.max(0, SHORT_SEC - heard) * COST.short;
+    return short + wrong(song, start, end);
   };
 
   const freeAfter = (w: Way) => (w.piece ? w.piece.end + BREATH_SEC : 0);
@@ -274,9 +310,11 @@ function cheapest(stretches: readonly Stretch[], songs: readonly SongSheet[], en
     const free = freeAfter(w);
     const comeIn = (start: number, from: number, rise: number) => {
       if (start < free || (w.piece && ending - start < PIECE_SEC)) return;
+      const song = songs.length - 1;
       const end = ending + ringOf(last);
-      const way = then(w, { song: songs.length - 1, start, from, to: last.lastNote, rise, end });
-      if (way) best = way;
+      const cost = comesIn(w, song, start, from, rise) + isHeard(song, start, end);
+      if (!worth(cost)) return;
+      best = { cost, piece: { song, start, from, to: last.lastNote, rise, end }, before: w };
     };
     for (const door of last.doors) {
       const [from, rise] = inAt(door);
@@ -289,32 +327,45 @@ function cheapest(stretches: readonly Stretch[], songs: readonly SongSheet[], en
     }
   };
 
+  /** Where each song may come in, and where it may leave again: at a door, or with its last note. */
+  const comings = songs.map((s) => s.doors.slice(0, DOORS_IN).map(inAt));
+  const leavings = songs.map((s) => [
+    ...s.doors.filter((to) => to < s.lastNote).map((to) => [to, 0] as const),
+    [s.lastNote, ringOf(s)] as const,
+  ]);
+  const step = stepOf(songs.length);
   /** The cheapest way to each moment, by when its last song has died away, and which song that is. */
   const ways: (Way | undefined)[] = [];
+  /** A way that goes on with this song, from one of its doors to each where it may leave. */
+  const playOn = (w: Way, song: number, start: number, [from, rise]: [number, number]) => {
+    const base = comesIn(w, song, start, from, rise);
+    // At least one more song has to come after it.
+    if (!worth(base + COST.join)) return;
+    for (const [to, rings] of leavings[song] as [number, number][]) {
+      const end = start + to - from + rings;
+      if (to - from < PIECE_SEC) continue;
+      if (end + BREATH_SEC >= ending) return;
+      const cost = base + isHeard(song, start, end);
+      const at = Math.floor(end / step) * songs.length + song;
+      const was = ways[at];
+      if ((was && cost >= was.cost) || !worth(cost + ahead(song, end))) continue;
+      ways[at] = { cost, piece: { song, start, from, to, rise, end }, before: w };
+    }
+  };
   const goOn = (w: Way) => {
-    if (!worth(w.cost + COST.join)) return;
+    if (w.piece && !worth(w.cost + ahead(w.piece.song, w.piece.end))) return;
     close(w);
     const free = freeAfter(w);
     const starts = [free, ...turns.filter((x) => w.piece && x > free && x < free + HOLE_SEC)];
-    songs.forEach((s, song) => {
-      // The first one begins at its beginning. One that comes later may leave out a tune or two.
-      for (const door of s.doors.slice(0, w.piece ? 4 : 1)) {
-        const [from, rise] = inAt(door);
-        const leave = (start: number, to: number, rings: number) => {
-          const end = start + to - from + rings;
-          if (to - from < PIECE_SEC || end + BREATH_SEC >= ending) return;
-          const way = then(w, { song, start, from, to, rise, end }, COST.join);
-          if (!way) return;
-          const at = Math.floor(end / STEP_SEC) * songs.length + song;
-          const was = ways[at];
-          if (!was || way.cost < was.cost) ways[at] = way;
-        };
-        for (const start of starts) {
-          for (const to of s.doors) if (to < s.lastNote) leave(start, to, 0);
-          leave(start, s.lastNote, ringOf(s));
-        }
+    // Nothing goes back from a song that was asked for.
+    const first = w.piece && isAskedFor(songs[w.piece.song]) ? w.piece.song : 0;
+    for (let song = first; song < songs.length; song++) {
+      // The first one begins at its beginning.
+      const doors = comings[song] as [number, number][];
+      for (const door of w.piece ? doors : doors.slice(0, 1)) {
+        for (const start of starts) playOn(w, song, start, door);
       }
-    });
+    }
   };
   goOn({ cost: 0 });
   // A song ends later than it begins, so whatever follows from a way lies further on in the list.

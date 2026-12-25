@@ -1,0 +1,13 @@
+{
+  "format": 0,
+  "id": "remembrance",
+  "name": "Remembrance",
+  "place": 6,
+  "looks": ["remembrance"],
+  "occasions": ["memorial"],
+  "songs": {
+    "light": "ours/aria",
+    "full": "ours/always-here",
+    "quiet": "ours/nocturne"
+  }
+}

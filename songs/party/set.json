@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "party",
+  "name": "Party",
+  "place": 5,
+  "looks": ["party"],
+  "songs": {
+    "light": "ours/kitchen-dancing",
+    "full": "ours/figaro",
+    "quiet": "ours/tender-moment"
+  }
+}

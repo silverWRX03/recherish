@@ -1,44 +1,52 @@
 # songs — the music that comes with the app
 
-There is none yet: the owner hasn't chosen any. Until then the app has no "Music" in its menu, and
-keepsakes sound as before. How songs are chosen and put here, step by step: [`docs/music.md`](../docs/music.md).
+People pick any of these songs for any keepsake, in any order (Decided #41): "Choose songs" in the gear menu. As
+long as nobody has picked any, a look suggests three. While there are no songs here, and the family has brought none
+of its own, the app says nothing about music. How a song is chosen and put here, step by step:
+[`docs/music.md`](../docs/music.md).
 
 ```
-songs/<set>/
-  set.json       the set: its name in the menu, the looks that bring it, which song for which stretch
-  <song>.json    a song's sheet: length, last note, doors, beats, how loud it is, who made it
+songs/ours/
+  <song>.json    a song's sheet: its title, what it is like, length, last note, doors, beats, who made it
   <song>.m4a     the song itself (AAC, never a real song without a CC0 page behind it)
+songs/<set>/
+  set.json       a set: which looks suggest it, and a song for each stretch of the story
 ```
 
-- The formats are checked by `packages/themes/src/songs.ts`. A set that is broken is left out, and a test says
-  what is wrong with it in plain words.
-- A song and its sheet are made by `node scripts/songs/new.ts`, and checked by ear. `heard` is the day somebody
-  did that (`node scripts/songs/heard.ts`).
+- Seven of the songs are free recordings, chosen in `docs/music.md`. **The other seven are our own**: a piano piece for
+  each look, and "Happy Birthday" (`scripts/songs/own/README.md` says how they are made). All of them are CC0.
+- The formats are checked by `packages/themes/src/songs.ts`. A song or a set that is broken is left out, and a test
+  says what is wrong with it in plain words.
+- A song and its sheet are made by `node scripts/songs/new.ts`, our own by `node scripts/songs/own/new.ts`.
+- `words` is what the list says under the title: what the song is like, in a few plain words, at most 40 characters
+  ("Slow, peaceful piano, by Bach"). `place` is its place in the list; songs without one come last.
+- **`heard` is the day somebody listened to it** as `docs/music.md` says, and `node scripts/songs/heard.ts` writes it
+  down. Never write it for a song nobody has listened to. A song without it plays, so that it can be tried in the app,
+  but `node scripts/songs/all-heard.ts` names it and stops the release.
 - **Only CC0** (TH5, Decided #17). Who made a song stays in its sheet, and never goes into a keepsake
   (Decided #18).
 - **A song is never swapped for another under the same name**, so that a box sounds the same years later. A
-  better version gets a new name.
+  better version gets a new name. One that is in somebody's box is never taken away either: it would be missing there.
 
-## The three sets
+## The sets
 
-Each is a `set.json` like this one. A song may be named twice, when it does two jobs.
+A set only suggests. It is a `set.json` like this one, and names its songs by folder and name, so that two sets can
+share one. A song may be named twice in a set, when it does two jobs.
 
 ```json
 {
   "format": 0,
-  "id": "warm",
-  "name": "Warm",
-  "place": 1,
-  "looks": ["family-table", "golden-hour", "postcards"],
-  "songs": { "light": "first-light", "full": "school-days", "quiet": "porch-light" }
+  "id": "golden-hour",
+  "name": "Golden Hour",
+  "place": 2,
+  "looks": ["golden-hour"],
+  "songs": { "light": "ours/last-of-the-sun", "full": "ours/great-aunt-henrietta", "quiet": "ours/nocturne" }
 }
 ```
 
-| `id` | `name` | `place` | `looks` | `occasions` |
-|---|---|---|---|---|
-| `warm` | Warm | 1 | family-table, golden-hour, postcards | |
-| `bright` | Bright | 2 | celebration, party | |
-| `quiet` | Quiet | 3 | remembrance | `["memorial"]`, whatever its look |
+There is one for each look, with the piece that was written for it. `remembrance` also has
+`"occasions": ["memorial"]`: a memorial is suggested its songs whatever its look.
 
-- A look that no set names has the first set. With one set only, every look has that one.
-- `"playful": true` in a song's sheet keeps it out of a memorial, as long as its set has another.
+- A look that no set names is suggested the first set. Nobody sees a set's `name` in the app.
+- `"playful": true` in a song's sheet keeps it from being suggested for a memorial, as long as its set has another.
+  Somebody who picks it there by hand gets it.

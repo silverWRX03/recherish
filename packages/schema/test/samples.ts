@@ -172,6 +172,13 @@ export function withAsked(p: Project): Project {
   return { ...q, camera: { ...q.camera, stops } };
 }
 
+/** The box with songs somebody picked: ours by their names, and one of their own among them. */
+export function withPicked(p: Project): Project {
+  const q = withSound(p);
+  const songs = ['ours/aria', 'song1', 'ours/great-aunt-henrietta'];
+  return { ...q, theme: { ...q.theme, music: 'picked', songs } };
+}
+
 /** The box with everything Phase 3 can write in it (docs/phases/phase-3.md, "The box's file"). */
 export function withSound(p: Project): Project {
   const q = withMovie(p, { startSec: 3, endSec: 11.5 });
@@ -260,6 +267,9 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['a when on a made-up day', (p) => setWhen(p, '1994-02-30', '1994-06-01')],
   ['a song that is not in the box', (p) => setSongs(p, ['nope'])],
   ['a song that is a photo', (p) => setSongs(p, ['a1'])],
+  ['a song from outside our folders', (p) => setSongs(p, ['../ours/aria'])],
+  ['a song too deep in our folders', (p) => setSongs(p, ['songs/ours/aria'])],
+  ['more songs than there is room for', (p) => setSongs(p, Array(13).fill('ours/aria'))],
   ['no songs, said with an empty list', (p) => setSongs(p, [])],
   ['a loudness no sound has', (p) => setAsset(p, { loud: { lufs: 90 } })],
   ['a pause before the beginning', (p) => setAsset(p, { loud: { pauses: [-1] } })],
@@ -281,6 +291,7 @@ export function samples() {
       },
       { what: 'a stack, a part someone named and dates in words', box: withStack(box()) },
       { what: 'a message, songs and a movie with its sound off', box: withSound(box()) },
+      { what: 'songs somebody picked, ours and theirs', box: withPicked(box()) },
       { what: 'a photo somebody asked for', box: withAsked(box()) },
     ],
     broken: broken.map(([what, breakIt]) => {

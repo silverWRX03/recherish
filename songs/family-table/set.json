@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "family-table",
+  "name": "Family Table",
+  "place": 1,
+  "looks": ["family-table"],
+  "songs": {
+    "light": "ours/window-light",
+    "full": "ours/morning",
+    "quiet": "ours/aria"
+  }
+}

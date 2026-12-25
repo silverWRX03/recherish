@@ -145,8 +145,8 @@ test('the photo of a message is seen while it is heard, and turns over for its w
 }) => {
   await openSpokenBox(page);
   const { sounds } = await watch(page);
-  const [h] = sounds;
-  if (h?.kind !== 'message') throw new Error('the message comes first');
+  const h = sounds.find((s) => s.kind === 'message');
+  if (!h) throw new Error('nobody says anything');
   const card = page.locator(`.watch [data-node-id="${h.nodeId}"] .print-card`);
   const turned = () => card.evaluate((e: HTMLElement) => e.style.transform);
   await seek(page, h.start + 1);

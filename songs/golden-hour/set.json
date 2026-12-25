@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "golden-hour",
+  "name": "Golden Hour",
+  "place": 2,
+  "looks": ["golden-hour"],
+  "songs": {
+    "light": "ours/last-of-the-sun",
+    "full": "ours/great-aunt-henrietta",
+    "quiet": "ours/nocturne"
+  }
+}
