@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fault } from '../app/faults.ts';
 import { LETTER } from './letter.ts';
 import { Sheet } from './Sheet.tsx';
 
@@ -40,7 +41,10 @@ function Licenses() {
     let alive = true;
     fetch('/licenses.txt')
       .then((answer) => (answer.ok ? answer.text() : Promise.reject(answer.status)))
-      .then((all) => alive && setText(all), console.error);
+      .then(
+        (all) => alive && setText(all),
+        (err) => fault('licenses', err),
+      );
     return () => {
       alive = false;
     };

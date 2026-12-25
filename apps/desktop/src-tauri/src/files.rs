@@ -14,6 +14,7 @@ use boxes::{BoxId, Library};
 use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
 use crate::adding::Hands;
+use crate::diary;
 use crate::filming::Filming;
 use crate::songs::Songs;
 
@@ -49,6 +50,7 @@ pub fn answer(
     let range = range.and_then(|v| v.to_str().ok());
     read(&path, range, stays(asked)).unwrap_or_else(|e| {
         eprintln!("a file can't be handed over: {e}");
+        diary::note("a file can't be shown", [(&e).into()]);
         empty(StatusCode::NOT_FOUND)
     })
 }

@@ -26,6 +26,8 @@ vi.mock('@tauri-apps/api/core', () => ({
   Channel: class {},
   invoke: async (what: string, more?: { id?: string; text?: string }) => {
     if (gone) return new Promise(() => undefined);
+    // For its diary, and nothing it is asked for.
+    if (what === 'note_fault') return null;
     while (away?.asleep && more?.id === away.id) await new Promise((r) => setTimeout(r, 50));
     if (away && more?.id === away.id) throw { kind: 'away', more: 'not there' };
     if (what === 'open_box' && more?.id && kept[more.id]) return { text: kept[more.id] };

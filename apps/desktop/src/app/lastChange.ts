@@ -4,6 +4,7 @@
  * newest state of a box is ever written, one at a time, so an older one can never land on top of it.
  */
 import type { Project } from '@recherish/schema';
+import { fault } from './faults.ts';
 import { type Trouble, troubleOf } from './keeper.ts';
 
 /** Quietly, a moment after each change. */
@@ -66,7 +67,7 @@ export function lastChanges(save: (project: Project) => Promise<void>, tells: Te
       try {
         await save(project);
       } catch (err) {
-        console.error(err);
+        fault('save', err);
         // Thrown away meanwhile.
         if (waiting.get(id) !== w) return;
         const why = troubleOf(err);

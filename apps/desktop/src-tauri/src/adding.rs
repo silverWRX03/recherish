@@ -25,6 +25,7 @@ use tauri::{AppHandle, DragDropEvent, Manager, State, WebviewWindow};
 
 use crate::boxes_on_pc::{Answer, Boxes, Why, header, piece};
 use crate::choosing::{Pick, pick};
+use crate::diary;
 
 /// How long the page may take to show a movie's picture. It gives up by itself before this.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -269,6 +270,7 @@ fn weigh(found: &Found, places: &Places) -> Looked {
     // A drive that can't be asked how full it is may still have room: the copying will tell.
     let room = check_room(found, places, &Pc).unwrap_or_else(|e| {
         eprintln!("how much room there is can't be told: {e}");
+        diary::note("it isn't known how much room there is", [(&e).into()]);
         Room::Fits { bytes: 0 }
     });
     let (room, bytes) = match room {
@@ -373,6 +375,11 @@ fn add(
     });
     for away in &result.turned_away {
         eprintln!("one {:?} was turned away: {:?}", away.kind, away.why);
+        let what = match away.kind {
+            recherish_indexer::Kind::Photo => "a photo was turned away",
+            recherish_indexer::Kind::Movie => "a movie was turned away",
+        };
+        diary::note(what, [away.why.into()]);
     }
     lock(&hands.held).remove(&held);
     Ok(result)
@@ -409,7 +416,10 @@ impl Helper for Helpers<'_> {
             });
         };
         see(ffmpeg, movie, &|| self.stop.asked()).map_err(|why| {
-            eprintln!("a movie won't open: {why:?}");
+            if !matches!(why, Failed::Stopped) {
+                eprintln!("a movie won't open: {why:?}");
+                diary::note("a movie won't open", [(&why).into()]);
+            }
             match why {
                 Failed::TooLong => NotOpened::TooLong,
                 _ => NotOpened::WontOpen,

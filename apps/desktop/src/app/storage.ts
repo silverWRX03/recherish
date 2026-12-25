@@ -4,6 +4,7 @@
  */
 import { type Project, parseProject } from '@recherish/schema';
 import { isTauri } from '@tauri-apps/api/core';
+import { fault } from './faults.ts';
 import { inBrowser } from './inBrowser.ts';
 import { type FoundMessage, KeepError, type Keeper, type Shelf } from './keeper.ts';
 import { onPC } from './onPC.ts';
@@ -61,7 +62,7 @@ function written(project: Project): string {
   const stamped = { ...project, meta: { ...project.meta, updatedAt: new Date().toISOString() } };
   const result = parseProject(stamped);
   if (!result.ok) {
-    console.error('Not saved: the project failed validation', result.problems);
+    fault('invalid', result.problems);
     throw new KeepError('failed', 'invalid project');
   }
   return `${JSON.stringify(result.project, null, 2)}\n`;

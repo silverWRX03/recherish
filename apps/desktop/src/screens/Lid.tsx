@@ -7,6 +7,7 @@ import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
+import { fault } from '../app/faults.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useOnlyHere } from '../ui/useOnlyHere.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
@@ -116,7 +117,7 @@ export function Lid({
       });
     } catch (err) {
       // They have been told, and the lid is still in their hands.
-      console.error(err);
+      fault('lid', err);
     } finally {
       setBusy(false);
     }
