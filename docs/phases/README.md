@@ -15,7 +15,7 @@ One file per phase, written and approved **before** coding that phase.
 | 3 | Music and voices: leaving a message, the themes' music, growing up in seconds | [`phase-3.md`](phase-3.md) | Approved 2026-12-23 (Decided #33); 3a to 3e are merged (PR #51, #52 and #57). Waiting: the owner's songs, then 3f, on the beat |
 | 4 | Sharing a keepsake: Save & Share, the keepsake folder and the TV video | [`phase-4.md`](phase-4.md) | Approved 2026-12-22 (Decided #32); being built. 4a, Save & Share and the keepsake folder, 4b, the TV video, 4c, leaving it alone, and 4e, for the whole evening, are merged (PR #36 to #38 and #40); 4d waits for the TV test |
 | Looks | The last three looks: Party, Golden Hour and Postcards | [`phase-looks.md`](phase-looks.md) | Approved 2026-12-23 (Decided #34); built and merged the same day (PR #53 to #55, #56 and #58); feel check pending |
-| Release | The first release: about and licenses, a fault report, help with getting photos; how it is given away is still open | [`phase-release.md`](phase-release.md) | Steps 2 to 4 approved 2026-12-24 (Decided #39). The rest is a draft, the Microsoft Store above all; waiting for the owner |
+| Release | The first release: the Microsoft Store, about and licenses, a fault report, help with getting photos, and a few families first | [`phase-release.md`](phase-release.md) | Approved 2026-12-24 (Decided #39 and #40); steps 2 to 4 are being built, then step 1, the Store's kind of package |
 | 5 | Optional AI helper (MCP) | — | — |
 
 Source of truth: `docs/recherish-antigravity-spec.json` → `phased_build_roadmap`, as changed by the

@@ -36,7 +36,7 @@ export function GettingPhotos({ onClose }: { onClose: () => void }) {
       <div
         className="getting-pills"
         role="tablist"
-        aria-label="Where they are"
+        aria-label="Pages"
         ref={pills}
         onKeyDown={onKey}
       >

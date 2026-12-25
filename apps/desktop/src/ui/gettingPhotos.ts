@@ -25,10 +25,11 @@
  *   support.google.com/drive/answer/2375091 (a new folder), /answer/7166529 (sharing), /answer/2423534 (download)
  *   support.google.com/drive/thread/39709357 (nobody can add to a folder without a Google account)
  *   faq.whatsapp.com/453914586839706 (photos are made smaller)
- * At the party
+ * On the day
  *   support.microsoft.com: "Pause updates in Windows", "Fix sound or audio problems in Windows"
  *
- * "Most Compatible" is only there until Recherish opens the iPhone's own kind of photo (phase-2.md, 2.4).
+ * "Most Compatible", and what the relatives' page says about iPhones, are only there until Recherish opens the
+ * iPhone's own kind of photo (phase-2.md, 2.4).
  */
 
 import type { Drawing } from './photoDrawings.ts';
@@ -46,7 +47,7 @@ export interface Step {
 }
 
 export interface HelpPage {
-  id: 'google' | 'iphone' | 'relatives' | 'party';
+  id: 'google' | 'iphone' | 'relatives' | 'day';
   /** On its pill. */
   name: string;
   /** What it comes down to, before the steps. */
@@ -159,13 +160,14 @@ export const PAGES: readonly HelpPage[] = [
     ],
     asides: [
       IN_PIECES,
-      'To put photos in, they need a Google account. Whoever has none can bring theirs on a USB stick.',
+      'To put photos in, they need a Google account. Whoever has none can bring a USB stick. Photos from an iPhone may not open here yet.',
     ],
     checked: `From Google’s help pages and forum, ${WHEN}. Buttons move now and then.`,
   },
   {
-    id: 'party',
-    name: 'At the party',
+    // Not "the party": it may be a memorial.
+    id: 'day',
+    name: 'On the day',
     lead: 'Press “Keep playing” in Watch, and it goes round all evening by itself. Four things are up to the laptop, so see to them first.',
     steps: [
       {
