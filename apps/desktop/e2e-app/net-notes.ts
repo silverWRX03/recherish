@@ -37,6 +37,14 @@ const HOW: Record<string, Reached['how']> = {
  */
 const athome = (host: string) => /(^|\.)localhost$|^127\.|^::1$|^~notfound$|^$/i.test(host);
 
+/** Waits until Edge has ended too, which can be a while after the app: it closes its notes last of all. */
+export async function closed(folder: string): Promise<void> {
+  const until = Date.now() + 60_000;
+  const open = (name: string) => !/\]\s*\}\s*$/.test(readFileSync(join(folder, name), 'utf8'));
+  while (readdirSync(folder).some(open) && Date.now() < until)
+    await new Promise((r) => setTimeout(r, 250));
+}
+
 /** All that left the PC, or would have. A window that was ended by force has no end to its notes. */
 export function notesIn(folder: string): Reached[] {
   return readdirSync(folder).flatMap((name) => notesOf(join(folder, name)));

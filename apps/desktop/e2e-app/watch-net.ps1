@@ -100,7 +100,6 @@ Get-WinEvent -FilterHashtable $bits -ErrorAction SilentlyContinue | ForEach-Obje
   $at = [math]::Round(($_.TimeCreated - $began).TotalSeconds, 1)
   $seen.Add([pscustomobject]@{ at = $at; who = 'BITS'; ours = $ours; how = 'downloads'; to = $to })
 }
-$programs = $started.Values | ForEach-Object { $_ } | Group-Object Exe |
-  ForEach-Object { [pscustomobject]@{ exe = $_.Name; times = $_.Count } }
+$programs = $started.Values | ForEach-Object { $_.Exe } | Sort-Object -Unique
 ConvertTo-Json @{ seen = @($seen); programs = @($programs) } -Depth 4 | Set-Content (Join-Path $Folder 'seen.json') -Encoding utf8
 Remove-Item $trace

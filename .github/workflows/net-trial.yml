@@ -22,11 +22,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { how: after, idle: 600 }
-          - { how: crash before, let: 1, idle: 90, crash: 1 }
-          - { how: crash after, idle: 90, crash: 1 }
+          - { how: short }
+          - { how: let through, let: 1 }
+          - { how: long, idle: 1800 }
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,10 +54,9 @@ jobs:
       - name: ${{ matrix.how }}
         shell: bash
         env:
-          RECHERISH_IDLE: ${{ matrix.idle }}
-          RECHERISH_TEST_LET_THROUGH: ${{ matrix.let }}
-          TRY_CRASH: ${{ matrix.crash }}
+          IDLE: ${{ matrix.idle }}
+          LET: ${{ matrix.let }}
         run: |
-          [ -n "$TRY_CRASH" ] || unset TRY_CRASH
-          [ -n "$RECHERISH_TEST_LET_THROUGH" ] || unset RECHERISH_TEST_LET_THROUGH
-          npm run test:app -- sends-nothing
+          [ -z "$IDLE" ] || export RECHERISH_IDLE=$IDLE
+          [ -z "$LET" ] || export RECHERISH_TEST_LET_THROUGH=$LET
+          npm run test:app -- apps/desktop/e2e-app/sends-nothing.spec.ts

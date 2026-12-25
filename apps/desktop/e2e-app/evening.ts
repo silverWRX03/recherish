@@ -33,14 +33,19 @@ async function press(page: Page, name: string): Promise<void> {
   await button(page, name).click();
 }
 
-/** Does all of it, and says when each part began. `idle`: for so many seconds nobody touches anything. */
+/** Edge asks for new parts of itself a minute after it has started. */
+const ASKS_AFTER = 75_000;
+
+/** Does all of it, and says when each part began. `idle`: for so many seconds nobody touches anything at the end. */
 export async function evening(
   pc: HomePC,
   info: TestInfo,
   idle: number,
-  part: (name: string) => void,
+  says: (seconds: number, name: string) => void,
 ): Promise<void> {
   const box = join(pc.home, 'Recherish', 'Emma');
+  const began = Date.now();
+  const part = (name: string) => says(Math.round((Date.now() - began) / 1000), name);
 
   part('opened for the first time');
   const page = await pc.open();
@@ -94,8 +99,8 @@ export async function evening(
   expect(await shortVideo(page, box)).toBe(true);
   expect(files(stick).sort()).toEqual(['Emma.mp4', 'For Emma']);
 
-  part(`left open for ${idle} s`);
-  await page.waitForTimeout(idle * 1000);
+  part('left open for a while');
+  await page.waitForTimeout(Math.max(0, began + ASKS_AFTER - Date.now()));
 
   if (process.env.TRY_CRASH) {
     part('the page breaks down');
@@ -107,9 +112,13 @@ export async function evening(
 
   part('closed, and opened again');
   await pc.close();
-  const again = await pc.open();
+  // This time as they have it: at home the window can be seen, which nobody wants of a test on their own PC.
+  const again = await pc.open({ inSight: Boolean(process.env.CI) });
   await openBox(again, 'Emma');
   await expect(prints(again)).toHaveCount(4);
+
+  part(`left open for ${idle} s`);
+  await again.waitForTimeout(idle * 1000);
   await pc.close();
 }
 
