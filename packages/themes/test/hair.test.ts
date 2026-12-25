@@ -19,7 +19,7 @@ const combed = FAVORITES.filter((f) => f.wears.hair);
 const shapesOf = (f: Favorite) => Object.values(f.pictures).flatMap((p) => p.shapes);
 
 /** Where a ball leads the line, whoever throws it stands at the start. */
-const THROW = ['softball', 'lacrosse'];
+const THROW = ['softball', 'lacrosse', 'marching-drums', 'singing'];
 
 /** The pictures someone is drawn in. */
 function whereDrawn(f: Favorite): string[] {

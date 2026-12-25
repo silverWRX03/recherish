@@ -82,8 +82,13 @@ export function corners({ x, y, width, height }: Area, weight: number): string {
   return `M${at(x - out)},${at(y - out)}h0M${at(x + width + out)},${at(y + height + out)}h0`;
 }
 
+/** A name for what is cut out at a place: no other place has it, and nothing in it breaks off a `url(#...)`. */
+export const cutName = (name: string, { x, y }: Pick<Area, 'x' | 'y'>): string =>
+  `${name}-${Math.round(x)}-${Math.round(y)}`.replace(/[^\w-]/g, '_');
+
 /** Lets nothing of `g` be seen but the strokes in this area, and nothing of its `corners`. */
-export function clipped(g: SVGGElement, id: string, area: Area, weight: number): void {
+export function clipped(g: SVGGElement, name: string, area: Area, weight: number): void {
+  const id = cutName(name, area);
   const room = weight / 2 + 1;
   const { x, y, width, height } = area;
   const inside = { x: x - room, y: y - room, width: width + 2 * room, height: height + 2 * room };

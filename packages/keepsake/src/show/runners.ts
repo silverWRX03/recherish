@@ -55,6 +55,11 @@ export function buildRunners(stage: Stage): Drawn {
                   // One that goes high on its way is only tapped here, or it would leave the picture.
                   Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
                 : 0,
+            // It is back in its first picture as it sets off.
+            tread:
+              firstWait && fav.opening.waits === 'steps' && t < 3
+                ? Math.min(t, Math.floor(3 / fav.move.beat) * fav.move.beat) / fav.move.beat
+                : 0,
             dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
             shot,
             seen: true,

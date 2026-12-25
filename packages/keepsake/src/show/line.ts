@@ -2,7 +2,16 @@
  * The line: each stretch of it in its own material, what springs up beside it, and the dots and
  * crossbars of the name.
  */
-import { clamp, hopsIn, landingsIn, layLine, rng, smoothstep, whenAt } from '@recherish/engine';
+import {
+  acrossAt,
+  clamp,
+  hopsIn,
+  landingsIn,
+  layLine,
+  rng,
+  smoothstep,
+  whenAt,
+} from '@recherish/engine';
 import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put } from './draw.ts';
 import { MATERIALS } from './looks.ts';
@@ -190,6 +199,16 @@ function buildBeads(
 }
 
 /**
+ * How far along the line the runner is once this is there: well before it gets to it, but what it leaves behind where
+ * it comes down is there from then on.
+ */
+export const thereFrom = (
+  { at, goes }: Pick<NonNullable<Favorite['line']['beads']>, 'at' | 'goes'>,
+  s: number,
+  weight: number,
+): number => (at === 'landings' && goes === 'never' ? s : Math.max(0, s - 620 * weight));
+
+/**
  * What stands under each hop: what it leaps over, or what it comes down on. Across the line, wherever nothing else
  * is in the way.
  */
@@ -223,8 +242,12 @@ function buildHops(
     if (beads.at === 'landings' && last && leg.to > course.length - last) places.push(way);
     for (const gone of places) {
       const s = leg.from + gone;
-      const p = course.at(s);
+      const on = course.at(s);
       const h = course.heading(s);
+      // Where it comes down beside the line's middle, that is where this stands.
+      const each = whole ? way / hops : feel.hop.length;
+      const off = acrossAt(fav.runner.across ?? [], each, gone, way - gone) * stage.weight;
+      const p = { x: on.x - h.y * off, y: on.y + h.x * off };
       if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
       let clash = false;
       for (let j = 0; j < count && !clash; j += 4) {
@@ -239,8 +262,7 @@ function buildHops(
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       out.push({
         e: g,
-        // There well before the runner is.
-        i: Math.max(0, (s - 620 * stage.weight) / course.step),
+        i: thereFrom(beads, s, stage.weight) / course.step,
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
         goes: beads.goes,

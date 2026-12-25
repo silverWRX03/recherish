@@ -289,11 +289,28 @@ export function hopsIn(feel: MoveFeel, way: number): number {
  * `whole` makes only whole hops; one that bounces along goes hop after hop, and rolls the last bit if that is short.
  */
 export function landingsIn(feel: MoveFeel, way: number, whole: boolean): number[] {
-  const { height, length } = feel.hop;
-  if (height <= 0 || length <= 0) return [];
+  const { length } = feel.hop;
+  if (length <= 0) return [];
   const hops = whole ? hopsIn(feel, way) : Math.ceil(way / length - 0.5);
   const each = whole ? way / hops : length;
   return Array.from({ length: Math.max(0, hops - 1) }, (_, k) => (k + 1) * each);
+}
+
+/**
+ * How far to the side of the line's middle it is after going `gone` along a leg: from the middle to each of
+ * `places` in turn, one a hop, and back in the middle where it comes to rest.
+ */
+export function acrossAt(
+  places: readonly number[],
+  length: number,
+  gone: number,
+  left: number,
+): number {
+  if (places.length === 0 || length <= 0 || gone <= 0) return 0;
+  const n = Math.floor(gone / length);
+  const at = (k: number) => (k < 0 ? 0 : (places[k % places.length] as number));
+  const calm = smoothstep(0, length * 1.2, left);
+  return (at(n - 1) + (at(n) - at(n - 1)) * smoothstep(0, 1, gone / length - n)) * calm;
 }
 
 /** When the runner is at `s`, a place on this leg. */

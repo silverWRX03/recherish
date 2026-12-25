@@ -3,11 +3,16 @@ import art from '../../../favorites/art/favorite.json' with { type: 'json' };
 import baritone from '../../../favorites/baritone/favorite.json' with { type: 'json' };
 import baseball from '../../../favorites/baseball/favorite.json' with { type: 'json' };
 import basketball from '../../../favorites/basketball/favorite.json' with { type: 'json' };
+import bassGuitar from '../../../favorites/bass-guitar/favorite.json' with { type: 'json' };
 import bassoon from '../../../favorites/bassoon/favorite.json' with { type: 'json' };
+import cello from '../../../favorites/cello/favorite.json' with { type: 'json' };
 import cheer from '../../../favorites/cheer/favorite.json' with { type: 'json' };
 import clarinet from '../../../favorites/clarinet/favorite.json' with { type: 'json' };
 import dance from '../../../favorites/dance/favorite.json' with { type: 'json' };
 import diving from '../../../favorites/diving/favorite.json' with { type: 'json' };
+import doubleBass from '../../../favorites/double-bass/favorite.json' with { type: 'json' };
+import drumKit from '../../../favorites/drum-kit/favorite.json' with { type: 'json' };
+import electricGuitar from '../../../favorites/electric-guitar/favorite.json' with { type: 'json' };
 import fieldHockey from '../../../favorites/field-hockey/favorite.json' with { type: 'json' };
 import flagFootball from '../../../favorites/flag-football/favorite.json' with { type: 'json' };
 import flute from '../../../favorites/flute/favorite.json' with { type: 'json' };
@@ -19,12 +24,14 @@ import gymnastics from '../../../favorites/gymnastics/favorite.json' with { type
 import hockey from '../../../favorites/hockey/favorite.json' with { type: 'json' };
 import horses from '../../../favorites/horses/favorite.json' with { type: 'json' };
 import lacrosse from '../../../favorites/lacrosse/favorite.json' with { type: 'json' };
+import marchingDrums from '../../../favorites/marching-drums/favorite.json' with { type: 'json' };
 import mensGymnastics from '../../../favorites/mens-gymnastics/favorite.json' with { type: 'json' };
 import oboe from '../../../favorites/oboe/favorite.json' with { type: 'json' };
 import pencil from '../../../favorites/pencil/favorite.json' with { type: 'json' };
 import piano from '../../../favorites/piano/favorite.json' with { type: 'json' };
 import running from '../../../favorites/running/favorite.json' with { type: 'json' };
 import saxophone from '../../../favorites/saxophone/favorite.json' with { type: 'json' };
+import singing from '../../../favorites/singing/favorite.json' with { type: 'json' };
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
 import softball from '../../../favorites/softball/favorite.json' with { type: 'json' };
 import swimming from '../../../favorites/swimming/favorite.json' with { type: 'json' };
@@ -33,6 +40,8 @@ import track from '../../../favorites/track/favorite.json' with { type: 'json' }
 import trombone from '../../../favorites/trombone/favorite.json' with { type: 'json' };
 import trumpet from '../../../favorites/trumpet/favorite.json' with { type: 'json' };
 import tuba from '../../../favorites/tuba/favorite.json' with { type: 'json' };
+import viola from '../../../favorites/viola/favorite.json' with { type: 'json' };
+import violin from '../../../favorites/violin/favorite.json' with { type: 'json' };
 import volleyball from '../../../favorites/volleyball/favorite.json' with { type: 'json' };
 import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 'json' };
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
@@ -126,7 +135,16 @@ const SHEETS = {
   ],
   music: [
     guitar,
+    electricGuitar,
+    bassGuitar,
     piano,
+    drumKit,
+    marchingDrums,
+    singing,
+    violin,
+    viola,
+    cello,
+    doubleBass,
     flute,
     oboe,
     clarinet,

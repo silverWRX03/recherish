@@ -1,5 +1,6 @@
 /** The thing they love, as it draws the line: a ball that truly rolls, or a pick or pencil. */
 import {
+  acrossAt,
   clamp,
   hopAt,
   hopsIn,
@@ -159,6 +160,8 @@ export interface RunnerPlace {
   strum: number;
   /** Hopping in place while it waits, 0..1 of its own hop. */
   bounce: number;
+  /** Beats it has gone through its steps in place while it waits. */
+  tread?: number;
   /** It has gone in: through the hoop, or into the net. */
   dropped: number;
   /** 0..1 along the last throw at the finish. */
@@ -184,6 +187,7 @@ export class Runner {
   private readonly nose: { g: SVGGElement; lit: SVGElement[]; shine: SVGElement } | null = null;
   private readonly flat: Flat = round;
   private readonly size: number;
+  private readonly scale: number;
   private readonly fav: Favorite;
   private readonly course: LineCourse;
   /** Where it is now, and how far it reaches from there as it stands. */
@@ -193,6 +197,7 @@ export class Runner {
   constructor(parent: Element, fav: Favorite, course: LineCourse, scale: number, id: string) {
     this.fav = fav;
     this.course = course;
+    this.scale = scale;
     this.size = fav.runner.size * scale;
     const shape = fav.runner.shape;
     const half = this.size / 2;
@@ -316,26 +321,32 @@ export class Runner {
     const at = course.at(place.s);
     const h = course.heading(place.s);
     const moving = place.state?.moving ?? false;
-    let x = at.x - h.y * place.aside;
-    let y = at.y + h.x * place.aside;
-    if (place.strum > 0) {
-      const across = Math.sin(look.t * 5.2) * size * 0.7 * place.strum;
-      x -= h.y * across;
-      y += h.x * across;
-    }
+    const way = place.gone + place.left;
+    const steps = shape.kind === 'thing' ? shape.steps : undefined;
+    let across = 0;
+    if (fav.runner.across && !place.pass) {
+      const places = fav.runner.across;
+      // Played in place, it goes as far as it will on its way, and as fast.
+      const most = Math.max(...places.map(Math.abs));
+      const each = steps?.every === 'hop' ? way / hopsIn(feel, way) : feel.hop.length;
+      across =
+        (place.strum > 0
+          ? Math.sin((look.t * Math.PI * feel.pace) / feel.hop.length) * most * place.strum
+          : moving
+            ? acrossAt(places, each, place.gone, place.left)
+            : 0) * this.scale;
+    } else if (place.strum > 0) across = Math.sin(look.t * 5.2) * size * 0.7 * place.strum;
+    const x = at.x - h.y * (place.aside + across);
+    const y = at.y + h.x * (place.aside + across);
     this.at = { x, y };
     style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
 
     // Off the ground: hopping along, or thrown at the finish.
-    const way = place.gone + place.left;
     const ended = place.s > course.length - 1;
     // Head over heels in each hop, or right round by the hands, and the right way up again before it
     // stops.
     const turns = shape.kind === 'thing' ? shape.turns : 'none';
-    const whole =
-      turns === 'tumbles' ||
-      turns === 'swings' ||
-      (shape.kind === 'thing' && shape.steps?.every === 'hop');
+    const whole = turns === 'tumbles' || turns === 'swings' || steps?.every === 'hop';
     const rounds = whole && moving && place.shot === 0 ? (place.pass ? 1 : hopsIn(feel, way)) : 0;
     const over = rounds ? (place.gone / way) * rounds : place.shot;
     const hop = place.pass
@@ -420,18 +431,20 @@ export class Runner {
       const { poses, faces } = this;
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
       if (shape.steps) {
-        const { pictures, every, thrown } = shape.steps;
+        const { pictures, every, thrown, hops } = shape.steps;
         const part = (names: string[], k: number) =>
           names[Math.min(names.length - 1, Math.floor(k * names.length))];
         const once = turns === 'swings' ? swung : over;
         const now = ended
           ? (shape.ends ?? shape.picture)
           : !moving
-            ? shape.picture
+            ? place.tread
+              ? part(pictures, (place.tread / hops) % 1)
+              : shape.picture
             : place.shot > 0 && thrown
               ? part(thrown, place.shot)
               : every === 'hop'
-                ? part(pictures, once - Math.floor(once))
+                ? part(pictures, (once / hops) % 1)
                 : pictures[Math.floor(place.gone / every) % pictures.length];
         for (const [name, e] of poses) put(e, 'display', name === now ? 'inline' : 'none');
       }

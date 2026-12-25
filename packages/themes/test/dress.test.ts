@@ -111,7 +111,7 @@ describe('dressing a favorite', () => {
     }
   });
 
-  it('every sport has a team, and everyone drawn has a skin to choose', () => {
+  it('every sport has a team, whatever else comes in two colors can be given others, and everyone drawn has a skin to choose', () => {
     const team = FAVORITES.filter((f) => f.wears.team).map((f) => f.id);
     const people = FAVORITES.filter((f) => f.wears.skin).map((f) => f.id);
     expect(team).toEqual([
@@ -135,6 +135,10 @@ describe('dressing a favorite', () => {
       'mens-gymnastics',
       'gymnastics',
       'cheer',
+      'electric-guitar',
+      'bass-guitar',
+      'marching-drums',
+      'singing',
     ]);
     expect(people).toEqual([
       'softball',
@@ -150,6 +154,8 @@ describe('dressing a favorite', () => {
       'mens-gymnastics',
       'gymnastics',
       'cheer',
+      'marching-drums',
+      'singing',
       'dance',
     ]);
   });
