@@ -24,6 +24,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes};
+use crate::diary;
 
 /// How high they are, in dots.
 const SMALL: u32 = 160;
@@ -165,6 +166,7 @@ impl Strips {
             Err(Failed::Stopped) => None,
             Err(why) => {
                 eprintln!("{asset}: no still of a scene: {why:?}");
+                diary::note("a scene has no still", [(&why).into()]);
                 None
             }
         }
@@ -537,6 +539,7 @@ pub fn strip(
             && !matches!(why, Failed::Stopped)
         {
             eprintln!("{asset}: not all of its strip: {why:?}");
+            diary::note("a movie's strip isn't whole", [(&why).into()]);
         }
         let _ = tell.send(None);
     });
@@ -597,6 +600,7 @@ fn make(
         && let Err(why) = make_room(&pictures.cache, ROOM)
     {
         eprintln!("the strips were not cleared up: {why}");
+        diary::note("old strips couldn't be cleared up", [(&why).into()]);
     }
     made
 }

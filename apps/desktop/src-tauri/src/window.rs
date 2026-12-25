@@ -23,6 +23,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
+use crate::diary;
 use crate::filming::Filming;
 use crate::keepsakes::{Saving, lock};
 use crate::shutting_down;
@@ -141,6 +142,7 @@ fn answer_for_microphone(window: &WebviewWindow) -> tauri::Result<()> {
         // SAFETY: on the window's own thread, with what Tauri has open there.
         if let Err(err) = unsafe { answer_edge(&page, ours) } {
             eprintln!("the microphone can't be allowed: {err}");
+            diary::note("the microphone can't be allowed", [(&err).into()]);
         }
     })
 }

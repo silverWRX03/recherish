@@ -5,6 +5,7 @@
  * same thing. The show says which are finished (`data-still`), and only the TV video does this
  * (`docs/measurements/tv-video.md`).
  */
+import { fault } from '../app/faults.ts';
 
 const underWay = new WeakMap<HTMLCanvasElement, Promise<void>>();
 
@@ -15,7 +16,7 @@ export function stills(stage: HTMLElement): [string, Promise<void>][] {
     if (!there) {
       // Without it the video takes longer, and is the same.
       there = asImage(canvas)
-        .catch(console.error)
+        .catch((err) => fault('filmStill', err))
         .finally(() => canvas.removeAttribute('data-still'));
       underWay.set(canvas, there);
     }

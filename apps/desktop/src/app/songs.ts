@@ -8,6 +8,7 @@ import type { Asset, Project } from '@recherish/schema';
 import { loadSongs, NO_MUSIC, type OurMusic, PICKED_MUSIC, songsFor } from '@recherish/themes';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Draft } from 'immer';
+import { fault } from './faults.ts';
 import { bringSound, keptOnPC, troubleOf } from './storage.ts';
 import { useApp } from './store.ts';
 import { isSaid } from './voices.ts';
@@ -29,7 +30,7 @@ export function ourMusic(): OurMusic {
   let music = loaded.get(files);
   if (!music) {
     const { problems, ...read } = loadSongs(files);
-    for (const problem of problems) console.error(problem);
+    for (const problem of problems) fault('songSheet', problem);
     music = read;
     loaded.set(files, music);
   }
@@ -66,7 +67,7 @@ export async function addSong(
   try {
     asset = await bringSound(box.projectId, from);
   } catch (err) {
-    console.error(err);
+    fault('song', err);
     const full = troubleOf(err) === 'no room';
     say(full ? 'This PC is full.' : 'That song can’t be opened.');
     return;

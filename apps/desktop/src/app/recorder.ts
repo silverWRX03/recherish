@@ -5,6 +5,7 @@
  */
 import type { Asset } from '@recherish/schema';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { fault } from './faults.ts';
 import type { Speaking } from './keeper.ts';
 import type { Heard } from './microphone.ts';
 import worklet from './microphone.ts?worker&url';
@@ -191,7 +192,7 @@ async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null
     reader = new Reads({ track, maxBufferSize: KEEPS }).readable.getReader();
     first = await Promise.race([reader.read(), after(FIRST_MS)]);
   } catch (err) {
-    console.error(err);
+    fault('microphone', err);
     return null;
   }
   if (!first || first.done) {
@@ -221,7 +222,7 @@ async function straight(track: MediaStreamTrack, hear: Hear): Promise<Way | null
     end() {
       until = performance.now() + LATE_MS;
     },
-    all: read().catch((err) => console.error(err)),
+    all: read().catch((err) => fault('microphone', err)),
   };
 }
 
@@ -259,7 +260,7 @@ function whyNot(err: unknown): RecorderState {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'not-allowed';
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'none';
-  console.error(err);
+  fault('microphoneOpen', err);
   return 'failed';
 }
 
@@ -283,7 +284,7 @@ const longOf = (pieces: Int16Array[]) => pieces.reduce((n, p) => n + p.length, 0
 function send(m: Message): Promise<void> {
   m.sending ??= sendAll(m)
     .catch((err) => {
-      console.error(err);
+      fault('messageSend', err);
       m.broken = true;
       m.waiting = [];
       if (m !== message) return;
@@ -461,7 +462,7 @@ async function finish(m: Message): Promise<Asset | null> {
   try {
     return await (await m.to).done();
   } catch (err) {
-    console.error(err);
+    fault('messageDone', err);
     if (m === message && now.state === 'off') say('failed');
     return null;
   }

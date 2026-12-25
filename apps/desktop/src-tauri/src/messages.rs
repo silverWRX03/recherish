@@ -23,6 +23,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use crate::adding::{Hands, aside};
 use crate::boxes_on_pc::{Answer, Boxes, Why, bin, header, piece};
+use crate::diary;
 use crate::keepsakes::lock;
 use crate::loudness::Listening;
 use crate::movies::{Movies, forget};
@@ -259,6 +260,7 @@ fn ending_of(path: &Path) -> Option<String> {
 }
 
 fn failed(path: &Path, why: &Failed) -> Why {
+    diary::note("a sound can't be measured", [why.into()]);
     Why {
         kind: "failed",
         more: format!("{}: {why:?}", path.display()),
@@ -267,7 +269,7 @@ fn failed(path: &Path, why: &Failed) -> Why {
 
 /// How long a sound is, by going through it: what a file says of itself is often a guess, and the photo is held
 /// for exactly as long as the voice.
-fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
+pub fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
     let record = ffmpeg.record(path, &|| false);
     let record = record.map_err(|why| failed(path, &why))?;
     let track = record.sound.filter(|_| record.picture.is_none());

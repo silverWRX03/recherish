@@ -1,0 +1,1103 @@
+{
+  "schemaVersion": 1,
+  "projectId": "3d7a1f52-8c04-4b6e-9f2d-5e1b0a94c768",
+  "seed": 2026,
+  "meta": {
+    "title": "For Wren",
+    "subjects": [
+      "Wren"
+    ],
+    "birthday": "2008-06-14",
+    "occasion": "graduation",
+    "createdAt": "2026-12-24T19:00:00.000Z",
+    "updatedAt": "2026-12-24T21:14:05.000Z"
+  },
+  "theme": {
+    "themeId": "golden-hour",
+    "themeVersion": "1",
+    "favoriteId": "soccer",
+    "dress": {
+      "skin": "#c68863",
+      "hair": {
+        "worn": "up",
+        "color": "#3b2417"
+      },
+      "figure": "female",
+      "teams": {
+        "soccer": [
+          "#1f3f73",
+          "#f2c14e"
+        ]
+      },
+      "outfits": {
+        "gymnastics": "leotard"
+      }
+    },
+    "music": "warm",
+    "songs": [
+      "fa155f19dfa359a5"
+    ]
+  },
+  "reveal": {
+    "kind": "name",
+    "at": "opening"
+  },
+  "partyMode": {
+    "idleReturnSeconds": 60,
+    "loop": true
+  },
+  "assets": [
+    {
+      "id": "54f6a0ae3627b74f",
+      "type": "image",
+      "path": "media/originals/54f6a0ae3627b74f.jpg",
+      "originalName": "First day.jpg",
+      "width": 3024,
+      "height": 4032,
+      "capturedAt": "2008-06-14T09:12:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 220,
+        "mark": "77fba131fc0e132a"
+      },
+      "contentHash": "54f6a0ae3627b74f236378f673f19b2f2d108e75361e2a3afc05be464c6c01c3"
+    },
+    {
+      "id": "89cf6912f5b49b7b",
+      "type": "image",
+      "path": "media/originals/89cf6912f5b49b7b.jpg",
+      "originalName": "Bath time.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2008-08-02T18:40:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 220,
+        "mark": "f49e45094dd0a163"
+      },
+      "contentHash": "89cf6912f5b49b7b42f42a535ed52699d498b419f78d8836456b61c9bebfd736"
+    },
+    {
+      "id": "eecab4a6c0aa118d",
+      "type": "image",
+      "path": "media/originals/eecab4a6c0aa118d.png",
+      "originalName": "Scan 12.png",
+      "width": 4032,
+      "height": 3024,
+      "dateSource": "unknown",
+      "when": {
+        "words": "summer 2012",
+        "days": {
+          "from": "2012-06-01",
+          "to": "2012-08-31"
+        }
+      },
+      "look": {
+        "sharp": 64,
+        "mark": "a0dfede3249e4a76"
+      },
+      "bundle": 1,
+      "contentHash": "eecab4a6c0aa118dde31ab2e42bcb4fecbc72d6e054e17bc267d1d1aafa03e3b"
+    },
+    {
+      "id": "61db00326fcd4930",
+      "type": "image",
+      "path": "media/originals/61db00326fcd4930.png",
+      "originalName": "Scan 13.png",
+      "width": 4032,
+      "height": 3024,
+      "dateSource": "unknown",
+      "look": {
+        "sharp": 71
+      },
+      "bundle": 1,
+      "contentHash": "61db00326fcd49303cb31e20162e8a7b617e07dcac7522c597947c06e545bd44"
+    },
+    {
+      "id": "654f3b5caaac7d10",
+      "type": "image",
+      "path": "media/originals/654f3b5caaac7d10.jpg",
+      "originalName": "IMG_20110305_101500.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2011-03-05T10:15:00.000-05:00",
+      "dateSource": "filename",
+      "look": {
+        "sharp": 220,
+        "mark": "ceebc4c8358150b4"
+      },
+      "contentHash": "654f3b5caaac7d10c49ff271e12e72e7e75a2b91a3da2b14f5fdac6930e7fa11"
+    },
+    {
+      "id": "307709654c8ba1c8",
+      "type": "image",
+      "path": "media/originals/307709654c8ba1c8.jpg",
+      "originalName": "Birthday 2010.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2010-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 260,
+        "mark": "235712860943edf0"
+      },
+      "contentHash": "307709654c8ba1c83cf3f752874f4e609deab2a525dd6609ba377d49db94dcbc"
+    },
+    {
+      "id": "c5d36dcef2ada3ed",
+      "type": "image",
+      "path": "media/originals/c5d36dcef2ada3ed.jpg",
+      "originalName": "Birthday 2013.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2013-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 320,
+        "mark": "a532321bf4338b40"
+      },
+      "contentHash": "c5d36dcef2ada3ed52f85951b3a343c94e901fa9d855cc2f3ce8d1897719170b"
+    },
+    {
+      "id": "6d72c7bc5af503b8",
+      "type": "image",
+      "path": "media/originals/6d72c7bc5af503b8.jpg",
+      "originalName": "Birthday 2016.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2016-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 200,
+        "mark": "d023ad111a2689b3"
+      },
+      "contentHash": "6d72c7bc5af503b842de79c308eee1442ec28182841adb995c5a51f54f8e1e08"
+    },
+    {
+      "id": "580c8e10c74f42b7",
+      "type": "image",
+      "path": "media/originals/580c8e10c74f42b7.jpg",
+      "originalName": "Birthday 2019.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2019-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 260,
+        "mark": "2b8d16f3ad1d3e4f"
+      },
+      "contentHash": "580c8e10c74f42b7b40031b86f354fe5ee5b2e5dedcf10ddf8d35058ecd0f3bc"
+    },
+    {
+      "id": "747e2cc6d46acd73",
+      "type": "image",
+      "path": "media/originals/747e2cc6d46acd73.jpg",
+      "originalName": "Birthday 2022.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2022-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 320,
+        "mark": "8e48f67633652a87"
+      },
+      "contentHash": "747e2cc6d46acd73ad6754b035ff0b00e6d8bed8c0386bdcf13e4030dc1edf00"
+    },
+    {
+      "id": "4b1bda7671f522ea",
+      "type": "image",
+      "path": "media/originals/4b1bda7671f522ea.jpg",
+      "originalName": "Birthday 2025.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2025-06-14T15:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 200,
+        "mark": "9f9c707e5dec0f1b"
+      },
+      "contentHash": "4b1bda7671f522eaef4bafd7a7c4bf99d6829fcb9c4e6efeda4dd7c2530181fa"
+    },
+    {
+      "id": "4cc29d9b987b53d7",
+      "type": "image",
+      "path": "media/originals/4cc29d9b987b53d7.jpg",
+      "originalName": "Beach 1.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2014-07-20T11:00:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 310,
+        "mark": "0f1e2d3c4b5a6978"
+      },
+      "contentHash": "4cc29d9b987b53d72b3d0fe2b13eb7d7d045a6bb72649ad3df6850ec8998c600"
+    },
+    {
+      "id": "8648f7a76e1040bf",
+      "type": "image",
+      "path": "media/originals/8648f7a76e1040bf.jpg",
+      "originalName": "Beach 2.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2014-07-20T11:00:02.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 250,
+        "mark": "0f1e2d3c4b5a6979"
+      },
+      "contentHash": "8648f7a76e1040bf6c9f28b1c60c816b14c274610e6dcc27083e3d20a34b535f"
+    },
+    {
+      "id": "69885eda8a2e4bc9",
+      "type": "image",
+      "path": "media/originals/69885eda8a2e4bc9.jpg",
+      "originalName": "Beach 3.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2014-07-20T11:00:04.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 190,
+        "mark": "0f1e2d3c4b5a697b"
+      },
+      "contentHash": "69885eda8a2e4bc9ffdf6fd44d8f6b827aa30a5a09890e7287f7480c9d249d8d"
+    },
+    {
+      "id": "9f641a8342fd93c5",
+      "type": "image",
+      "path": "media/originals/9f641a8342fd93c5.jpg",
+      "originalName": "Goalie.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2017-10-07T14:20:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 220,
+        "mark": "8f62020347e8f233"
+      },
+      "contentHash": "9f641a8342fd93c50b6c6a795738e1ffa3bfc759b7dc2fa6863758a873a074e9"
+    },
+    {
+      "id": "50e9a60aff796ed4",
+      "type": "image",
+      "path": "media/originals/50e9a60aff796ed4.jpg",
+      "originalName": "From a chat.jpg",
+      "width": 3024,
+      "height": 4032,
+      "capturedAt": "2024-01-02T20:00:00.000-05:00",
+      "dateSource": "file_date",
+      "when": {
+        "words": "at the lake with everyone"
+      },
+      "look": {
+        "sharp": 220,
+        "mark": "6a6c3d58d27cbe2d"
+      },
+      "contentHash": "50e9a60aff796ed44947c5ff9be5bc345363fa31b5d73041e197e6ac74a0b572"
+    },
+    {
+      "id": "1576641a8d9787b0",
+      "type": "image",
+      "path": "media/originals/1576641a8d9787b0.png",
+      "originalName": "Screenshot 2021-05-01.png",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2021-05-01T08:00:00.000-04:00",
+      "dateSource": "filename",
+      "look": {
+        "sharp": 220,
+        "mark": "6b162412a16f4064",
+        "screenshot": true
+      },
+      "contentHash": "1576641a8d9787b0f1d69d040ff487c5e7f1349deeab13765da6d53973bc32eb"
+    },
+    {
+      "id": "cd33f157e5aca965",
+      "type": "image",
+      "path": "media/originals/cd33f157e5aca965.jpg",
+      "originalName": "Last game.jpg",
+      "width": 4032,
+      "height": 3024,
+      "capturedAt": "2025-10-18T16:45:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 220,
+        "mark": "4b7a8b9706c627e9"
+      },
+      "contentHash": "cd33f157e5aca965b1608dd635108be690d4d0ec6cc2a9b73f38de32351a9c2a"
+    },
+    {
+      "id": "89a3bca2fa21aa1c",
+      "type": "image",
+      "path": "media/originals/89a3bca2fa21aa1c.jpg",
+      "originalName": "Cap and gown.jpg",
+      "width": 3024,
+      "height": 4032,
+      "capturedAt": "2026-06-05T10:30:00.000-04:00",
+      "dateSource": "exif",
+      "look": {
+        "sharp": 220,
+        "mark": "cc90453407d52e7e"
+      },
+      "contentHash": "89a3bca2fa21aa1c82625edaec001524ed1d86f057e278149be5a48f149e1f3b"
+    },
+    {
+      "id": "4c7990f1a7a36e70",
+      "type": "video",
+      "path": "media/originals/4c7990f1a7a36e70.mp4",
+      "originalName": "First steps.mov",
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 48.5,
+      "capturedAt": "2009-06-01T17:05:00.000-04:00",
+      "dateSource": "exif",
+      "loud": {
+        "lufs": -27.4,
+        "peak": -6.1,
+        "pauses": [
+          3.2,
+          7.9,
+          15.4
+        ]
+      },
+      "contentHash": "4c7990f1a7a36e70c80d15035cd585a3141765088d260ef88e21631167373488"
+    },
+    {
+      "id": "1066f916d1226f69",
+      "type": "video",
+      "path": "media/originals/1066f916d1226f69.mp4",
+      "originalName": "Penalty.mov",
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 20,
+      "capturedAt": "2018-05-12T13:30:00.000-04:00",
+      "dateSource": "exif",
+      "loud": {
+        "lufs": -31,
+        "peak": -12.5,
+        "even": true,
+        "pauses": []
+      },
+      "contentHash": "1066f916d1226f697bc7d9846ef8cd11fbb111f769b65e8a2a23f1044d709350"
+    },
+    {
+      "id": "1260795eef7b5df8",
+      "type": "audio",
+      "path": "media/originals/1260795eef7b5df8.wav",
+      "durationSec": 11.42,
+      "dateSource": "unknown",
+      "loud": {
+        "lufs": -24.6,
+        "peak": -4.2,
+        "until": 10.9
+      },
+      "contentHash": "1260795eef7b5df85c89534302bdd6b503656e45f523238071b6da523d05adf3"
+    },
+    {
+      "id": "fa155f19dfa359a5",
+      "type": "audio",
+      "path": "media/originals/fa155f19dfa359a5.mp3",
+      "originalName": "Porch song.mp3",
+      "durationSec": 184.2,
+      "dateSource": "unknown",
+      "loud": {
+        "lufs": -14.2,
+        "peak": -0.8,
+        "until": 181
+      },
+      "contentHash": "fa155f19dfa359a563b29924b4b22140f13c34324949cd584d239ed3dc2c1bd4"
+    }
+  ],
+  "groups": [
+    {
+      "id": "root",
+      "parentId": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    },
+    {
+      "id": "g-age-0-4",
+      "parentId": "root",
+      "transform": {
+        "x": -870.8,
+        "y": -662.6,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    },
+    {
+      "id": "g-age-5-9",
+      "parentId": "root",
+      "transform": {
+        "x": 1430.8,
+        "y": -714.6,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    },
+    {
+      "id": "g-age-10",
+      "parentId": "root",
+      "transform": {
+        "x": 280,
+        "y": 717.6,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    },
+    {
+      "id": "g-unsure",
+      "parentId": "root",
+      "transform": {
+        "x": -1621.6,
+        "y": 1759.2,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    },
+    {
+      "id": "g-out",
+      "parentId": "root",
+      "transform": {
+        "x": 5.676285049691842,
+        "y": 1759.2,
+        "scale": 1,
+        "rotationDeg": 0
+      }
+    }
+  ],
+  "chapters": [
+    {
+      "id": "c-age-0-4",
+      "groupId": "g-age-0-4",
+      "order": 0,
+      "title": "The early years",
+      "subtitle": "Ages 0 to 4",
+      "startDate": "2008-06-14",
+      "endDate": "2012-07-16",
+      "mood": "playful"
+    },
+    {
+      "id": "c-age-5-9",
+      "groupId": "g-age-5-9",
+      "order": 1,
+      "title": "The little years",
+      "named": true,
+      "subtitle": "Ages 5 to 9",
+      "startDate": "2013-06-14",
+      "endDate": "2018-05-12",
+      "mood": "building"
+    },
+    {
+      "id": "c-age-10",
+      "groupId": "g-age-10",
+      "order": 2,
+      "title": "Growing up",
+      "subtitle": "Ages 10 to 17",
+      "startDate": "2019-06-14",
+      "endDate": "2026-06-05",
+      "mood": "quiet",
+      "favoriteId": "piano"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "card-age-0-4",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": -890.8,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": -0.771960997954011
+      },
+      "quarterTurns": 0,
+      "kind": "note",
+      "text": "",
+      "style": "chapter_card"
+    },
+    {
+      "id": "n-54f6a0ae3627b74f",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": -369.4360988590121,
+        "y": -173.72058957195284,
+        "scale": 1,
+        "rotationDeg": -3.207110457122326
+      },
+      "quarterTurns": 0,
+      "back": {
+        "note": "You were so small.\nWe counted your fingers twice.",
+        "author": "Grandma June",
+        "writtenAt": "2026-12-24",
+        "inStory": true
+      },
+      "kind": "photo",
+      "assetId": "54f6a0ae3627b74f"
+    },
+    {
+      "id": "n-89cf6912f5b49b7b",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": 45.64833562213183,
+        "y": -201.21857555723193,
+        "scale": 1,
+        "rotationDeg": -0.9413661807775497
+      },
+      "quarterTurns": 0,
+      "back": {
+        "note": "Only for us.",
+        "writtenAt": "2026-12-24",
+        "inStory": false
+      },
+      "kind": "photo",
+      "assetId": "89cf6912f5b49b7b"
+    },
+    {
+      "id": "n-4c7990f1a7a36e70",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": 400.7480014110804,
+        "y": -140.47733495396378,
+        "scale": 1,
+        "rotationDeg": 3.2294089682400227
+      },
+      "quarterTurns": 0,
+      "kind": "video",
+      "assetId": "4c7990f1a7a36e70",
+      "videoPart": {
+        "startSec": 4.25,
+        "endSec": 11.75
+      }
+    },
+    {
+      "id": "n-4c7990f1a7a36e70-2",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": 767.9480014110804,
+        "y": -115.70933495396378,
+        "scale": 1,
+        "rotationDeg": -3.2170078828930855
+      },
+      "quarterTurns": 0,
+      "kind": "video",
+      "assetId": "4c7990f1a7a36e70",
+      "videoPart": {
+        "startSec": 11.75,
+        "endSec": 19.75
+      }
+    },
+    {
+      "id": "n-307709654c8ba1c8",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": -414.0662136125564,
+        "y": 166.30994136214258,
+        "scale": 1,
+        "rotationDeg": -0.5003047939389944
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "pairId": "then-and-now",
+      "kind": "photo",
+      "assetId": "307709654c8ba1c8"
+    },
+    {
+      "id": "n-654f3b5caaac7d10",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": 25.50041049957276,
+        "y": 156.97576040267944,
+        "scale": 1,
+        "rotationDeg": -3.834772188216448
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "654f3b5caaac7d10"
+    },
+    {
+      "id": "card-age-5-9",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": -890.8,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": -1.180721741169691
+      },
+      "quarterTurns": 0,
+      "kind": "note",
+      "text": "",
+      "style": "chapter_card"
+    },
+    {
+      "id": "n-c5d36dcef2ada3ed",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": -321.57551234507554,
+        "y": -141.7592280499935,
+        "scale": 1,
+        "rotationDeg": -0.7062618881464005
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "kind": "photo",
+      "assetId": "c5d36dcef2ada3ed"
+    },
+    {
+      "id": "n-8648f7a76e1040bf",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": -790.8,
+        "y": 1134.6,
+        "scale": 1,
+        "rotationDeg": 3
+      },
+      "quarterTurns": 0,
+      "pinned": true,
+      "under": null,
+      "kind": "photo",
+      "assetId": "8648f7a76e1040bf"
+    },
+    {
+      "id": "n-69885eda8a2e4bc9",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": 42.65560240985826,
+        "y": -161.55437693580987,
+        "scale": 1,
+        "rotationDeg": 3.5152380068041387
+      },
+      "quarterTurns": 0,
+      "under": "n-4cc29d9b987b53d7",
+      "kind": "photo",
+      "assetId": "69885eda8a2e4bc9"
+    },
+    {
+      "id": "n-4cc29d9b987b53d7",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": 34.659670680463314,
+        "y": -168.66187180638315,
+        "scale": 1,
+        "rotationDeg": 0.49455268681049347
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "4cc29d9b987b53d7"
+    },
+    {
+      "id": "n-6d72c7bc5af503b8",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": 339.61131902164226,
+        "y": -125.98703008818627,
+        "scale": 1,
+        "rotationDeg": -3.8240589424967766
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "kind": "photo",
+      "assetId": "6d72c7bc5af503b8"
+    },
+    {
+      "id": "n-9f641a8342fd93c5",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": -402.01262325900785,
+        "y": 184.99604263257982,
+        "scale": 1,
+        "rotationDeg": -2.9766871724277735
+      },
+      "quarterTurns": 1,
+      "picked": true,
+      "kind": "photo",
+      "assetId": "9f641a8342fd93c5"
+    },
+    {
+      "id": "n-1066f916d1226f69",
+      "groupId": "g-age-5-9",
+      "chapterId": "c-age-5-9",
+      "transform": {
+        "x": 6.796968944191928,
+        "y": 121.70270898270607,
+        "scale": 1,
+        "rotationDeg": 3.070503616705537
+      },
+      "quarterTurns": 0,
+      "kind": "video",
+      "assetId": "1066f916d1226f69",
+      "silent": true
+    },
+    {
+      "id": "card-age-10",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": -890.8,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": 1.5394054530188441
+      },
+      "quarterTurns": 0,
+      "kind": "note",
+      "text": "",
+      "style": "chapter_card"
+    },
+    {
+      "id": "n-580c8e10c74f42b7",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": -418.23785993725056,
+        "y": -137.69928717237713,
+        "scale": 1,
+        "rotationDeg": -1.4845699146389961
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "kind": "photo",
+      "assetId": "580c8e10c74f42b7"
+    },
+    {
+      "id": "n-747e2cc6d46acd73",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": 58.16498860824108,
+        "y": -150.9571624045372,
+        "scale": 1,
+        "rotationDeg": -0.3348508533090353
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "kind": "photo",
+      "assetId": "747e2cc6d46acd73"
+    },
+    {
+      "id": "n-4b1bda7671f522ea",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": 381.76268194627767,
+        "y": -149.39411649405957,
+        "scale": 1,
+        "rotationDeg": -3.5654359124600887
+      },
+      "quarterTurns": 0,
+      "seriesId": "birthdays",
+      "pairId": "then-and-now",
+      "kind": "photo",
+      "assetId": "4b1bda7671f522ea"
+    },
+    {
+      "id": "n-cd33f157e5aca965",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": -417.1481980624794,
+        "y": 147.33015848368407,
+        "scale": 1,
+        "rotationDeg": -3.672433841973543
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "cd33f157e5aca965"
+    },
+    {
+      "id": "n-89a3bca2fa21aa1c",
+      "groupId": "g-age-10",
+      "chapterId": "c-age-10",
+      "transform": {
+        "x": 53.990535790622225,
+        "y": 158.23268354308607,
+        "scale": 1,
+        "rotationDeg": -1.636160871013999
+      },
+      "quarterTurns": 0,
+      "back": {
+        "writtenAt": "2026-12-24",
+        "voiceAssetId": "1260795eef7b5df8",
+        "inStory": true
+      },
+      "kind": "photo",
+      "assetId": "89a3bca2fa21aa1c"
+    },
+    {
+      "id": "card-unsure",
+      "groupId": "g-unsure",
+      "transform": {
+        "x": -360,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": -1.5
+      },
+      "quarterTurns": 0,
+      "kind": "note",
+      "text": "Not sure when",
+      "style": "note"
+    },
+    {
+      "id": "n-eecab4a6c0aa118d",
+      "groupId": "g-age-0-4",
+      "chapterId": "c-age-0-4",
+      "transform": {
+        "x": 320.33378638744364,
+        "y": 108.3814244427681,
+        "scale": 1,
+        "rotationDeg": 0.08942670188844204
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "eecab4a6c0aa118d"
+    },
+    {
+      "id": "n-61db00326fcd4930",
+      "groupId": "g-unsure",
+      "transform": {
+        "x": 336.30248967446386,
+        "y": 11.739061139523983,
+        "scale": 0.85,
+        "rotationDeg": 2.3926521968096495
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "61db00326fcd4930"
+    },
+    {
+      "id": "n-50e9a60aff796ed4",
+      "groupId": "g-unsure",
+      "transform": {
+        "x": 787.2762850496918,
+        "y": 4.353791680186987,
+        "scale": 0.85,
+        "rotationDeg": 1.3835478946566582
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "50e9a60aff796ed4"
+    },
+    {
+      "id": "card-out",
+      "groupId": "g-out",
+      "transform": {
+        "x": -360,
+        "y": 0,
+        "scale": 1,
+        "rotationDeg": 1.2
+      },
+      "quarterTurns": 0,
+      "kind": "note",
+      "text": "Left out",
+      "style": "note"
+    },
+    {
+      "id": "n-1576641a8d9787b0",
+      "groupId": "g-out",
+      "transform": {
+        "x": 13.857155684381723,
+        "y": -8.97384911775589,
+        "scale": 0.85,
+        "rotationDeg": -1.8958553932607174
+      },
+      "quarterTurns": 0,
+      "kind": "photo",
+      "assetId": "1576641a8d9787b0"
+    }
+  ],
+  "camera": {
+    "stops": [
+      {
+        "id": "s-open",
+        "target": {
+          "kind": "overview"
+        },
+        "holdSec": 3.5,
+        "transitionSec": 0,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-age-0-4",
+        "target": {
+          "kind": "group",
+          "groupId": "g-age-0-4"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 2.6,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-54f6a0ae3627b74f",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-54f6a0ae3627b74f"
+        },
+        "holdSec": 7.7,
+        "transitionSec": 1.7,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-n-4c7990f1a7a36e70",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-4c7990f1a7a36e70"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 1.7,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-n-4c7990f1a7a36e70-2",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-4c7990f1a7a36e70-2"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 1.7,
+        "easing": "gentle",
+        "asked": true
+      },
+      {
+        "id": "s-n-307709654c8ba1c8",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-307709654c8ba1c8"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 1.7,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-age-5-9",
+        "target": {
+          "kind": "group",
+          "groupId": "g-age-5-9"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 2.6,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-c5d36dcef2ada3ed",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-c5d36dcef2ada3ed"
+        },
+        "holdSec": 3,
+        "transitionSec": 1.5,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-n-8648f7a76e1040bf",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-8648f7a76e1040bf"
+        },
+        "holdSec": 3,
+        "transitionSec": 1.5,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-n-6d72c7bc5af503b8",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-6d72c7bc5af503b8"
+        },
+        "holdSec": 3,
+        "transitionSec": 1.5,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-n-9f641a8342fd93c5",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-9f641a8342fd93c5"
+        },
+        "holdSec": 5.5,
+        "transitionSec": 1.5,
+        "easing": "gentle",
+        "asked": true
+      },
+      {
+        "id": "s-n-1066f916d1226f69",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-1066f916d1226f69"
+        },
+        "holdSec": 3,
+        "transitionSec": 1.5,
+        "easing": "gentle"
+      },
+      {
+        "id": "s-age-10",
+        "target": {
+          "kind": "group",
+          "groupId": "g-age-10"
+        },
+        "holdSec": 3.2,
+        "transitionSec": 2.6,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-580c8e10c74f42b7",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-580c8e10c74f42b7"
+        },
+        "holdSec": 4.4,
+        "transitionSec": 2.4,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-747e2cc6d46acd73",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-747e2cc6d46acd73"
+        },
+        "holdSec": 4.4,
+        "transitionSec": 2.4,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-4b1bda7671f522ea",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-4b1bda7671f522ea"
+        },
+        "holdSec": 4.4,
+        "transitionSec": 2.4,
+        "easing": "drift"
+      },
+      {
+        "id": "s-n-89a3bca2fa21aa1c",
+        "target": {
+          "kind": "node",
+          "nodeId": "n-89a3bca2fa21aa1c"
+        },
+        "holdSec": 8.9,
+        "transitionSec": 2.4,
+        "easing": "drift",
+        "asked": true
+      }
+    ],
+    "ending": "open_horizon",
+    "endingSec": 12
+  }
+}
