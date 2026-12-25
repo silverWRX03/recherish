@@ -29,6 +29,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use crate::adding::{Hands, Told, aside, by_the_page, copies_in_box};
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::choosing::{Pick, pick};
+use crate::diary::{self, Fact};
 use crate::filming::Going;
 use crate::movies::{Giver, Movies, Said, Shown};
 use crate::shutting_down::NotYet;
@@ -391,16 +392,21 @@ impl Filling<'_> {
     /// The photo as it is given away. One that can't be opened any more is given as the small copy the
     /// table shows: a photo a little soft is better than no keepsake.
     fn photo(&self, name: &str, giving: &Giving, helper: &dyn Helper) -> Answer<Vec<u8>> {
-        let why = match self.library.original(self.id, name) {
+        let (why, fact) = match self.library.original(self.id, name) {
             Ok(file) => match giving.photo(&file, helper) {
                 Ok(photo) => return Ok(photo),
-                Err(why) => Why {
-                    kind: "failed",
-                    more: format!("{why:?}"),
-                },
+                Err(why) => {
+                    let more = format!("{why:?}");
+                    let kind = "failed";
+                    (Why { kind, more }, Fact::from(why))
+                }
             },
-            Err(why) => why.into(),
+            Err(why) => {
+                let fact = Fact::from(&why);
+                (why.into(), fact)
+            }
         };
+        diary::note("a photo can't be given as it is", [fact]);
         let small = thumb_name(stem(name), 1280);
         let Some(copy) = self.library.small_copy(self.id, &small)? else {
             return Err(why);
@@ -445,7 +451,7 @@ fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// "For Emma", or "For Emma 2" when there is one already. Nothing that is there is ever touched.
-fn names(place: &Path, name: &str) -> impl Iterator<Item = PathBuf> {
+pub fn names(place: &Path, name: &str) -> impl Iterator<Item = PathBuf> {
     let more = (2..1000).map(move |n| format!("{name} {n}"));
     let all = std::iter::once(name.to_owned()).chain(more.collect::<Vec<_>>());
     all.map(|name| place.join(name))
@@ -471,7 +477,7 @@ const NAME_LATER: Duration = Duration::from_secs(20);
 /// reads one file after another for as long as the sending takes. After so `long` its files are put in a
 /// new folder of that name instead. If that can't be done either it keeps the name it has: all of it is
 /// there, and it opens just the same.
-fn give_name(
+pub fn give_name(
     folder: &Path,
     place: &Path,
     name: &str,
@@ -490,13 +496,17 @@ fn give_name(
         Err(why) => why,
     };
     eprintln!("the folder can't be given its name: {why}");
+    diary::note("a keepsake can't be given its name", [(&why).into()]);
     if let Ok(other) = make_free(place, name) {
         match put_too(folder, &other, stopped) {
             Ok(()) => {
                 clear(folder);
                 return Ok(Some(other));
             }
-            Err(why) => eprintln!("nor can its files: {why}"),
+            Err(why) => {
+                eprintln!("nor can its files: {why}");
+                diary::note("nor can its files", [(&why).into()]);
+            }
         }
         clear(&other);
     }

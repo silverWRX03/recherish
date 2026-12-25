@@ -683,12 +683,18 @@ textarea:focus-visible {
 .menu-kept {
   display: flex;
   flex-direction: column;
+  /* Its last line isn't cut close by the menu's edge when it comes into sight. */
+  scroll-margin-bottom: 8px;
 }
-.menu-path {
+.menu-path,
+.menu-said {
   max-width: 300px;
   padding: 2px 14px 4px;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.menu-said:empty {
+  padding: 0;
 }
 
 .menu-part {

@@ -91,6 +91,8 @@ export async function onMadeUpPC(
       const heard = new Map<number, (message: object) => void>();
       type Args = { id?: string; forGood?: boolean; tell?: { id: number } };
       const invoke = async (what: string, args: Args = {}) => {
+        // For its diary, and nothing it is asked for.
+        if (what === 'note_fault') return null;
         const id = args.id as string;
         asked.push(what === 'throw_away' ? `${what}${args.forGood ? ' for good' : ''}` : what);
         const { __away: away } = window as unknown as { __away: Away };

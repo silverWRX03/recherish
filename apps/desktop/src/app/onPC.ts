@@ -167,6 +167,8 @@ export const whereKept = () => ask<string>('where_kept');
 export const showKept = () => ask<string | null>('show_kept');
 /** Asks for another folder. Null when none was picked. */
 export const keepElsewhere = () => ask<string | null>('keep_elsewhere');
+/** Puts what went wrong in a file on the desktop, and answers what it is called there. */
+export const saveReport = () => ask<string>('save_report');
 /** The window fills its screen, or the TV's when the keepsake keeps playing and there is one. */
 export const fillScreenOnPC = (keep: boolean) => ask<void>('fill_screen', { keep });
 /** The window goes back to where it was, and how it was. */

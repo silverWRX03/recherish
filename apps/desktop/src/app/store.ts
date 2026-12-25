@@ -9,6 +9,7 @@ import { type Light, SAVE_NOW } from '@recherish/table';
 import { lookFor } from '@recherish/themes';
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
+import { fault } from './faults.ts';
 import { bringIn } from './fromPC.ts';
 import type { Trouble } from './keeper.ts';
 import { lastChanges } from './lastChange.ts';
@@ -96,6 +97,7 @@ let listing = 0;
 let unreadableBefore = 0;
 let awayBefore = false;
 const HISTORY_LIMIT = 200;
+const cantList = (err: unknown) => fault('shelf', err);
 
 export const useApp = create<AppState>((set, get) => ({
   screen: 'boxes',
@@ -135,7 +137,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (!asked || asked.looking) return;
     const looking = { ...asked, looking: true };
     set({ cantReach: looking });
-    await get().refreshBoxes().catch(console.error);
+    await get().refreshBoxes().catch(cantList);
     // They have pressed something else meanwhile.
     if (get().cantReach !== looking) return;
     if (get().boxes.find((b) => b.id === asked.id)?.away) {
@@ -160,10 +162,10 @@ export const useApp = create<AppState>((set, get) => ({
       changes.forget(id);
       await takeOff(id);
     } catch (err) {
-      console.error(err);
+      fault('takeOff', err);
       get().setProblem('This box could not be removed.');
     }
-    await get().refreshBoxes().catch(console.error);
+    await get().refreshBoxes().catch(cantList);
   },
 
   async newBox(lid) {
@@ -208,10 +210,10 @@ export const useApp = create<AppState>((set, get) => ({
       set({ project, screen: 'table', past: [], future: [] });
       if (earlier) get().setProblem('Opened an earlier copy of this box.');
     } catch (err) {
-      console.error(err);
+      fault('open', err);
       const why = troubleOf(err);
       // It was there a moment ago.
-      if (why === 'away') await get().refreshBoxes().catch(console.error);
+      if (why === 'away') await get().refreshBoxes().catch(cantList);
       if (isAway()) return set({ cantReach });
       get().setProblem(
         why === 'newer'
@@ -242,7 +244,7 @@ export const useApp = create<AppState>((set, get) => ({
       if (ids.length === 1 && get().screen === 'boxes') await get().openBox(only);
       else await get().refreshBoxes();
     } catch (err) {
-      console.error(err);
+      fault('bringIn', err);
       const why = troubleOf(err);
       get().setProblem(
         why === 'no room'
@@ -277,7 +279,7 @@ export const useApp = create<AppState>((set, get) => ({
       void get().refreshBoxes();
       // Messages that were replaced or removed can go, once the box is on the disk without them.
       if (!changes.newest(id) && get().project?.projectId !== id) {
-        void boxClosed(id).catch(console.error);
+        void boxClosed(id).catch((err) => fault('closed', err));
       }
     });
   },
@@ -295,7 +297,7 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       await throwAway(p.projectId, forGood);
     } catch (err) {
-      console.error(err);
+      fault('throwAway', err);
       // It is still here, and so is the last change.
       changes.keep(get().project ?? p, changed);
       if (troubleOf(err) === 'not recycled') return false;
@@ -464,7 +466,7 @@ async function asksFirst(): Promise<boolean> {
   try {
     await stayOpen();
   } catch (err) {
-    console.error(err);
+    fault('stayOpen', err);
     useApp.setState({ notSaved: null });
     return false;
   }
@@ -483,7 +485,7 @@ export function stayHere(): void {
 export function closeUnsaved(): void {
   const { notSaved } = useApp.getState();
   if (notSaved) useApp.setState({ notSaved: { ...notSaved, since: Number.NEGATIVE_INFINITY } });
-  void closeAnyway().catch((err) => console.error(err));
+  void closeAnyway().catch((err) => fault('close', err));
 }
 
 /** It could be saved after all while they were asked: the window closes, as they wanted. */

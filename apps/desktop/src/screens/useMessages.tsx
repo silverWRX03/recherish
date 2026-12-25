@@ -7,6 +7,7 @@ import { Message, type MessageTrouble } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { layMessage, messageOn, removeMessage } from '../app/backs.ts';
 import { chooseSound } from '../app/chooseSound.ts';
+import { fault } from '../app/faults.ts';
 import {
   messageFromFile,
   messagesFound,
@@ -199,7 +200,7 @@ export function useMessages(
       (found) => {
         if (here) for (const { nodeId, asset } of found) putOn(nodeId, asset);
       },
-      (err) => console.error(err),
+      (err) => fault('messagesFound', err),
     );
     return () => {
       here = false;
@@ -233,7 +234,7 @@ export function useMessages(
         putOn(nodeId, await messageFromFile(boxId, nodeId, from));
         return true;
       } catch (err) {
-        console.error(err);
+        fault('messageFile', err);
         setProblem('That recording couldn’t be opened.');
         return false;
       }
@@ -279,7 +280,7 @@ export function useMessages(
         level={level}
         played={heard?.nodeId === node.id ? played : null}
         onReady={then(ready)}
-        onAdd={then(() => void add(node.id).catch(console.error))}
+        onAdd={then(() => void add(node.id).catch((err) => fault('messageFile', err)))}
         onStart={() => void start(node.id)}
         onDone={() => void finish()}
         onNotNow={leave}

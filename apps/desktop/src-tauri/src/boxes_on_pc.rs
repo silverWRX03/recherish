@@ -18,6 +18,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::adding::aside;
 use crate::choosing::{Pick, pick};
+use crate::diary::{self, Fact};
 use crate::keepsakes::show;
 use crate::loudness::Listening;
 use crate::messages::Messages;
@@ -67,6 +68,9 @@ pub struct Why {
     pub more: String,
 }
 
+/// What the page is only told as "failed" goes into the diary here, while it is still known what it was.
+const FAILED: &str = "something was asked for that couldn't be done";
+
 impl From<Error> for Why {
     fn from(e: Error) -> Self {
         let kind = match e {
@@ -76,7 +80,10 @@ impl From<Error> for Why {
             Error::NoSuchBox | Error::NoSuchFile => "gone",
             Error::Away => "away",
             Error::AlreadyHere => "already here",
-            _ => "failed",
+            _ => {
+                diary::note(FAILED, [(&e).into()]);
+                "failed"
+            }
         };
         let more = e.to_string();
         Self { kind, more }
@@ -87,15 +94,32 @@ impl From<io::Error> for Why {
     fn from(e: io::Error) -> Self {
         let kind = match e.kind() {
             io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "no room",
-            _ => "failed",
+            // They stopped it themselves.
+            io::ErrorKind::Interrupted => "failed",
+            _ => {
+                diary::note(FAILED, [(&e).into()]);
+                "failed"
+            }
         };
         let more = e.to_string();
         Self { kind, more }
     }
 }
 
+impl From<tauri::Error> for Why {
+    fn from(e: tauri::Error) -> Self {
+        diary::note(FAILED, [(&e).into()]);
+        Self {
+            kind: "failed",
+            more: e.to_string(),
+        }
+    }
+}
+
 impl Why {
-    pub fn asked_wrong(more: &str) -> Self {
+    /// `more` is ours alone, never what somebody asked for: it goes into the diary.
+    pub fn asked_wrong(more: &'static str) -> Self {
+        diary::note(FAILED, [Fact::word(more)]);
         Self {
             kind: "failed",
             more: more.to_owned(),
@@ -106,7 +130,7 @@ impl Why {
 pub type Answer<T> = Result<T, Why>;
 
 /// The family's own clock, so that a day is their day.
-fn now() -> OffsetDateTime {
+pub fn now() -> OffsetDateTime {
     OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc())
 }
 
@@ -128,6 +152,7 @@ pub fn list_boxes(state: State<'_, Boxes>) -> Shelf {
         .collect();
     for u in &unreadable {
         eprintln!("a box can't be read: {}", u.why);
+        diary::note("a box can't be read", [(&u.why).into()]);
     }
     Shelf {
         unreadable: unreadable.len(),
@@ -157,6 +182,11 @@ pub fn open_box(id: &str, state: State<'_, Boxes>) -> Answer<Opened> {
             "opened the copy of {}: {:?}",
             earlier.saved_at, earlier.problems
         );
+        let why = match earlier.problems.len() {
+            0 => Fact::word("its file was missing"),
+            n => Fact::count("things wrong with its file:", n as u64),
+        };
+        diary::note("an earlier copy of a box was opened", [why]);
     }
     Ok(Opened {
         text: opened.project_json,
@@ -169,6 +199,7 @@ pub fn save_box(id: &str, text: &str, state: State<'_, Boxes>) -> Answer<()> {
     let saved = state.library().save(BoxId::parse(id)?, text, now())?;
     if let boxes::Backup::Failed(why) = saved.backup {
         eprintln!("saved, but without a backup: {why}");
+        diary::note("a box was saved without a backup", [(&why).into()]);
     }
     Ok(())
 }

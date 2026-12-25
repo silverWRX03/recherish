@@ -10,6 +10,7 @@ import { type Project, together } from '@recherish/schema';
 import { SAVE_NOW } from '@recherish/table';
 import { Channel } from '@tauri-apps/api/core';
 import { create } from 'zustand';
+import { fault } from './faults.ts';
 import { showPicture, type Told } from './fromPC.ts';
 import { roughly } from './howLong.ts';
 import type { Trouble } from './keeper.ts';
@@ -120,7 +121,7 @@ export function saveKeepsake(project: Project, as: SavedAs, how: How = {}): void
     dontAsk();
     void onLaptop().then(
       (laptop) => set({ laptop }),
-      (err) => console.error(err),
+      (err) => fault('laptop', err),
     );
   }
   const ended = save(project, as, how);
@@ -183,7 +184,7 @@ async function save(
       useSaving.setState({ closing: null });
     }
   } catch (err) {
-    console.error(err);
+    fault(as, err);
     const kept = as === 'video' && (await videoKept(project.projectId).catch(() => false));
     letGo();
     useSaving.setState({ broke: { project, as, plays, why: troubleOf(err), kept } });
@@ -193,7 +194,7 @@ async function save(
 export async function stopSaving(): Promise<void> {
   if (useSaving.getState().now?.step !== 'saving') return;
   set({ step: 'stopping' });
-  await stopSavingOnPC().catch((err) => console.error(err));
+  await stopSavingOnPC().catch((err) => fault('stop', err));
 }
 
 /** Shows them what was saved. */
@@ -202,7 +203,7 @@ export async function showMe(): Promise<void> {
   try {
     await showSaved();
   } catch (err) {
-    console.error(err);
+    fault('show', err);
     say(`That ${as ?? 'folder'} isn’t there any more.`);
   }
   doneSaving();
@@ -222,7 +223,7 @@ export function keepGoing(): void {
 
 /** "Close": the window closes. What there is of a video is kept for the next time; of a folder, nothing. */
 export function closeAllTheSame(): void {
-  void closeAnyway().catch((err) => console.error(err));
+  void closeAnyway().catch((err) => fault('close', err));
 }
 
 /** They try again. What there is of a video is gone on with. */
@@ -261,7 +262,7 @@ export function finishVideo(): void {
 export function leaveVideo(): void {
   dontAsk();
   const { project } = useApp.getState();
-  if (project) void forgetVideo(project.projectId).catch((err) => console.error(err));
+  if (project) void forgetVideo(project.projectId).catch((err) => fault('forgetVideo', err));
 }
 
 /** Counts up whenever what is being looked for no longer matters. */
@@ -290,7 +291,7 @@ async function lookForUnfinished(project: Project): Promise<void> {
     const kept = plays !== null && (await videoKept(projectId));
     if (mine === looking) useSaving.setState({ unfinished: plays && { plays, kept } });
   } catch (err) {
-    console.error(err);
+    fault('unfinished', err);
   }
 }
 

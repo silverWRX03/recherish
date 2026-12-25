@@ -13,6 +13,7 @@ use boxes::{A_MINUTE, patiently, patiently_for, safely_there};
 use recherish_indexer::Stop;
 use serde::{Deserialize, Serialize};
 
+use crate::diary;
 use crate::resting::awake_time;
 
 const FOLDER: &str = "filming";
@@ -247,6 +248,7 @@ impl Work {
     pub fn done_with(&self, file: &Path) {
         if let Err(why) = remove(file) {
             eprintln!("a piece stays for now: {why}");
+            diary::note("a piece of a video stays for now", [(&why).into()]);
         }
     }
 

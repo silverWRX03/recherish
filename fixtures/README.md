@@ -17,3 +17,5 @@ license-clear sample files listed in `fixtures/SOURCES.md` (to be added).
 app always agree: dates found in file names, fingerprints, how sharp a picture is and what it looks like
 (`seeing.json`: pictures drawn from a recipe), and what gives away a screenshot or a scan (`tells.json`).
 They are made up, and are committed.
+
+`boxes/` holds one box from each version that people got. Every later Recherish has to open them.
