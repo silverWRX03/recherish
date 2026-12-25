@@ -1,0 +1,108 @@
+name: Strange PCs
+
+# Before a release (docs/phases/phase-release.md, step 6): a newer version put over an older one while somebody works, a
+# person whose name has spaces and accents, no internet, and small or enlarged screens. What came of it is in
+# docs/measurements/first-release.md.
+on:
+  workflow_dispatch:
+  push:
+    branches: [strange-pcs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pcs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ffmpeg:
+    # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
+    runs-on: ubuntu-24.04
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    # Two versions of the app, each as the Store's package and as a setup file. They are handed on in a cache, which
+    # only the runs here can read. Never as an artifact: whoever is signed in at GitHub could fetch that.
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      kept: ${{ steps.what.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: what
+        shell: bash
+        run: echo "kept=two-versions-${{ hashFiles('.github/workflows/pcs.yml', 'Cargo.*', 'package-lock.json', 'crates/**', 'packages/**', 'songs/**', 'favorites/**', 'themes/**', 'ffmpeg/**', 'scripts/package.ts', 'apps/desktop/src/**', 'apps/desktop/public/**', 'apps/desktop/*.*', 'apps/desktop/src-tauri/**', 'apps/desktop/store/AppxManifest.xml', 'apps/desktop/store/identity.json', 'apps/desktop/pcs/newer.ts') }}" >> "$GITHUB_OUTPUT"
+      - id: before
+        uses: actions/cache@v4
+        with:
+          path: two-versions
+          key: ${{ steps.what.outputs.kept }}
+      - uses: actions/setup-node@v4
+        if: steps.before.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: What was built last time
+        if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - name: Our own FFmpeg
+        if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Two versions, one after the other
+        if: steps.before.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          npm ci
+          for which in older newer; do
+            if [ $which = newer ]; then node apps/desktop/pcs/newer.ts; fi
+            rm -rf target/release/bundle target/store
+            npm run tauri -w @recherish/desktop -- build
+            node scripts/package.ts target/release target/store
+            mkdir -p two-versions/$which
+            cp target/release/bundle/nsis/*.exe two-versions/$which/setup.exe
+            cp target/store/*.msix two-versions/$which/package.msix
+          done
+          ls -l two-versions/*
+
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./apps/desktop/pcs/look.ps1
+
+  look2:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: two-versions
+          key: ${{ needs.build.outputs.kept }}
+          fail-on-cache-miss: true
+      - shell: pwsh
+        run: ./apps/desktop/pcs/look2.ps1
