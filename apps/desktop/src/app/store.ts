@@ -14,7 +14,7 @@ import { bringIn } from './fromPC.ts';
 import type { Trouble } from './keeper.ts';
 import { lastChanges } from './lastChange.ts';
 import { type NotOpened, short } from './notOpened.ts';
-import { allSaved, closeAnyway, stayOpen } from './onPC.ts';
+import { allSaved, closeAnyway, savedForNow, stayOpen } from './onPC.ts';
 import {
   type BoxSummary,
   boxClosed,
@@ -34,6 +34,8 @@ enablePatches();
 declare global {
   interface Window {
     __recherishClosing?: () => void;
+    /** Windows is about to end the app. True: it is told when everything is saved (`savedForNow`). */
+    __recherishSaveNow?: () => boolean;
   }
 }
 
@@ -494,6 +496,11 @@ function closeIfSaved(): void {
 }
 
 if (keptOnPC) {
+  // The PC is being shut down, or a newer Recherish put in the place of this one (shutting_down.rs).
+  window.__recherishSaveNow = () => {
+    void saveAll(LEAVING_MS).then(savedForNow);
+    return true;
+  };
   // Closing the app: it waits for the last change (window.rs).
   window.__recherishClosing = async () => {
     const { notSaved } = useApp.getState();

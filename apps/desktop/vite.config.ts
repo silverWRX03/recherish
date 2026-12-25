@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -65,6 +66,40 @@ function keepsakePage(): Plugin {
   };
 }
 
+/** What both of our own pages and the letters below are built for. */
+const TARGET = 'es2023';
+
+/**
+ * What draws the TV video, in a few letters: `drawn-by.txt`. For them its page is built once more by itself, so that
+ * nothing counts but what is in the picture. A video that was begun is gone on with by a newer Recherish only if they
+ * are the same (`src-tauri/src/pieces.rs`).
+ */
+function drawnBy(): Plugin {
+  return {
+    name: 'drawn-by',
+    apply: 'build',
+    async generateBundle() {
+      const built = await build({
+        configFile: false,
+        root: fileURLToPath(new URL('.', import.meta.url)),
+        publicDir: false,
+        logLevel: 'warn',
+        plugins: [react()],
+        build: { write: false, target: TARGET, rollupOptions: { input: 'film.html' } },
+      });
+      const files = [built].flat().flatMap((b) => ('output' in b ? b.output : []));
+      if (!files.some((f) => f.fileName === 'film.html'))
+        throw new Error('nothing draws the video');
+      const letters = createHash('sha256');
+      for (const file of files.sort((a, b) => (a.fileName < b.fileName ? -1 : 1))) {
+        letters.update(`${file.fileName}\n`);
+        letters.update(file.type === 'chunk' ? file.code : file.source);
+      }
+      this.emitFile({ type: 'asset', fileName: 'drawn-by.txt', source: letters.digest('hex') });
+    },
+  };
+}
+
 /** While developing, the songs come from the repo's own folder. The app has them beside it. */
 function songs(): Plugin {
   const folder = fileURLToPath(new URL('../../songs/', import.meta.url)).replaceAll('\\', '/');
@@ -107,13 +142,13 @@ const version = /^version = "(.+)"$/m.exec(
 if (!version) throw new Error('Cargo.toml says no version');
 
 export default defineConfig({
-  plugins: [react(), keepsakePage(), songs(), everyLicense()],
+  plugins: [react(), keepsakePage(), drawnBy(), songs(), everyLicense()],
   worker: { plugins: () => [everyLicense()] },
   define: { 'import.meta.env.VERSION': JSON.stringify(version) },
   server: { port: Number(process.env.RECHERISH_PORT ?? 5173), strictPort: true },
   // The maps are for a browser's own tools; inside the app they would only take room.
   build: {
-    target: 'es2023',
+    target: TARGET,
     sourcemap: !process.env.TAURI_ENV_PLATFORM,
     // The app's own page, and the one that draws the TV video where nobody sees it.
     rollupOptions: { input: ['index.html', 'film.html'] },

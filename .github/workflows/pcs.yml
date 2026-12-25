@@ -1,0 +1,138 @@
+name: Strange PCs
+
+# Before a release (docs/phases/phase-release.md, step 6): a newer version put over an older one while somebody works, a
+# person whose name has spaces and accents, no internet, and small or enlarged screens. What came of it is in
+# docs/measurements/first-release.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pcs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ffmpeg:
+    # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
+    runs-on: ubuntu-24.04
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    # Two versions of the app, each as the Store's package and as a setup file. They are handed on in a cache, which
+    # only the runs here can read. Never as an artifact: whoever is signed in at GitHub could fetch that.
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      kept: ${{ steps.what.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: what
+        shell: bash
+        run: echo "kept=two-versions-${{ hashFiles('Cargo.*', 'package-lock.json', 'crates/**', 'packages/**', 'songs/**', 'favorites/**', 'themes/**', 'ffmpeg/**', 'scripts/package.ts', 'apps/desktop/src/**', 'apps/desktop/public/**', 'apps/desktop/*.*', 'apps/desktop/src-tauri/**', 'apps/desktop/store/AppxManifest.xml', 'apps/desktop/store/identity.json', 'apps/desktop/pcs/newer.ts', 'apps/desktop/pcs/two-versions.sh') }}" >> "$GITHUB_OUTPUT"
+      - id: before
+        uses: actions/cache@v4
+        with:
+          path: two-versions
+          key: ${{ steps.what.outputs.kept }}
+      - uses: actions/setup-node@v4
+        if: steps.before.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: What was built last time
+        if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - name: Our own FFmpeg
+        if: steps.before.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Two versions, one after the other
+        if: steps.before.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          npm ci
+          bash apps/desktop/pcs/two-versions.sh
+
+  pcs:
+    needs: [ffmpeg, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: a newer version from the Store
+            tests: newer
+          - what: a newer version on an older Windows
+            tests: newer
+            on: windows-2022
+          - what: a newer version and a video that waits
+            tests: video -g finished
+          - what: a newer version and a video that is ended
+            tests: video -g pieces
+          - what: a newer setup file
+            tests: setup-file
+          - what: another person
+            tests: somebody
+          - what: no internet
+            tests: offline
+          - what: screens
+            tests: screens
+    name: ${{ matrix.what }}
+    runs-on: ${{ matrix.on || 'windows-latest' }}
+    timeout-minutes: 75
+    env:
+      RECHERISH_FFMPEG: ${{ github.workspace }}/ffmpeg/built/ffmpeg.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: two-versions
+          key: ${{ needs.build.outputs.kept }}
+          fail-on-cache-miss: true
+      - run: npm ci
+      - shell: pwsh
+        run: ./apps/desktop/pcs/ready.ps1
+      - if: matrix.tests != 'somebody'
+        run: npx playwright test -c playwright.pcs.config.ts ${{ matrix.tests }}
+      - if: matrix.tests == 'somebody'
+        shell: pwsh
+        run: ./apps/desktop/pcs/as-somebody.ps1 ${{ matrix.tests }}
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures ${{ matrix.what }}
+          path: |
+            test-results-pcs/
+            !test-results-pcs/drives/
+          retention-days: 14
