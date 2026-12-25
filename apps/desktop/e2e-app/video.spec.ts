@@ -659,6 +659,12 @@ test('for about an hour it goes round and round, from the pieces there are', asy
 test('closing asks once, and the box asks to finish it when it is opened again', async ({ pc }) => {
   pieceOf(process.env.CI ? 20 : 120);
   const { app, place } = await boxWithMovie(pc, 1);
+  // The songs a look suggests would lie over the movie's beeps, and make the story longer.
+  await button(app, 'Settings').click();
+  await button(app, 'Choose songs').click();
+  await button(app, 'No music').click();
+  await button(app, 'Done').click();
+  await expect.poll(() => boxOf(pc).theme.music).toBe('none');
   const { id, video } = videoOf(pc);
   const there = unfinished(pc, id);
   const began = Date.now();
