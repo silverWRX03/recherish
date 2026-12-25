@@ -176,7 +176,7 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
   // Only for a favorite with a team, or with someone drawn.
   const loves = await openLoves(page);
   await expect(way).toHaveCount(0);
-  await loves.getByRole('radio', { name: 'Guitar' }).click();
+  await loves.getByRole('radio', { name: 'Guitar', exact: true }).click();
   await expect(way).toHaveCount(0);
   await loves.getByRole('radio', { name: 'Diving' }).click();
   await way.click();
