@@ -6,6 +6,7 @@
 import type { Asset, Loud } from '@recherish/schema';
 import { produce } from 'immer';
 import { useEffect, useRef } from 'react';
+import { fault } from './faults.ts';
 import { ask, unfinishedVideo } from './onPC.ts';
 import { useSaving } from './saving.ts';
 import { keptOnPC } from './storage.ts';
@@ -82,12 +83,12 @@ export function measure(boxId: string, held: () => boolean): () => void {
       }
     }
   };
-  void work().catch((err) => console.error(err));
+  void work().catch((err) => fault('loudness', err));
   return () => {
     open = false;
     unsubscribe();
     wake();
-    void ask('loudness_left', { id: boxId }).catch((err) => console.error(err));
+    void ask('loudness_left', { id: boxId }).catch((err) => fault('loudnessLeft', err));
   };
 }
 

@@ -1,6 +1,7 @@
 import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fault } from '../app/faults.ts';
 import { letGo, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
 import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
@@ -141,7 +142,7 @@ export function BoxesScreen() {
   const someAway = boxes.some((b) => b.away);
   useEffect(() => {
     if (!someAway) return;
-    const look = () => void refreshBoxes().catch(console.error);
+    const look = () => void refreshBoxes().catch((err) => fault('shelf', err));
     const timer = setInterval(look, LOOK_AGAIN_MS);
     window.addEventListener('focus', look);
     return () => {
