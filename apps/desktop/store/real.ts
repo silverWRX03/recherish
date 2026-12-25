@@ -30,7 +30,11 @@ export const elsewhere = (...path: string[]) =>
 
 export const powershell = (...how: string[]) =>
   String(
-    execFileSync('pwsh', ['-NoProfile', ...how], { windowsHide: true, encoding: 'utf8' }),
+    execFileSync('pwsh', ['-NoProfile', ...how], {
+      windowsHide: true,
+      encoding: 'utf8',
+      timeout: 300_000,
+    }),
   ).trim();
 
 /** Everything in a folder, for whoever reads what came of this. */
@@ -59,7 +63,8 @@ export function letUsIn(more = ''): void {
 /** One thing Windows knows about the app, while it runs. */
 const known = (what: 'Id' | 'Path') => {
   const one = `Select-Object -First 1 -ExpandProperty ${what}`;
-  return powershell('-Command', `Get-Process recherish -ErrorAction Ignore | ${one}`);
+  // Nothing is an answer too.
+  return powershell('-Command', `Get-Process recherish -ErrorAction Ignore | ${one}; exit 0`);
 };
 /** The number Windows has for it. */
 export const running = () => Number(known('Id')) || undefined;

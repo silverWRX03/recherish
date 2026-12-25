@@ -21,7 +21,7 @@ import {
   powershell,
   usual,
 } from '../store/real.ts';
-import { never, numberOf, setupFile } from './versions.ts';
+import { never, numberOf, setUp, setupFile } from './versions.ts';
 
 test.skip(!process.env.CI, 'it would install and take off Recherish on this PC');
 
@@ -32,7 +32,7 @@ const lamp = (page: Page) => page.getByRole('menuitemcheckbox', { name: 'Dayligh
 /** The older one, two boxes in two places, lamp light on the table, and a name half written. */
 async function anEvening(): Promise<void> {
   never();
-  execFileSync(setupFile('older'), ['/S'], { windowsHide: true });
+  setUp('older');
   expect(number()).toBe(numberOf('older'));
   const page = await open(fromSetup);
   await emptyBox(page, 'Emma');
@@ -75,7 +75,7 @@ async function everythingIsThere(): Promise<void> {
 
 test('without a word', async () => {
   await anEvening();
-  execFileSync(setupFile('newer'), ['/S'], { windowsHide: true });
+  setUp('newer');
   await ended();
   await everythingIsThere();
 });
@@ -87,15 +87,16 @@ for (const [choice, says] of [
   test(`page by page, with ${says}`, async () => {
     await anEvening();
     const script = join(import.meta.dirname, 'setup.ps1');
-    const how = [
-      '-Setup',
-      setupFile('newer'),
-      '-Choice',
-      choice,
-      '-Pictures',
-      elsewhere('..', choice),
-    ];
-    console.log(powershell('-File', script, ...how));
+    const how = ['-Setup', setupFile('newer'), '-Choice', choice];
+    // What its pages say is told as they come.
+    execFileSync(
+      'pwsh',
+      ['-NoProfile', '-File', script, ...how, '-Pictures', elsewhere('..', choice)],
+      {
+        windowsHide: true,
+        stdio: 'inherit',
+      },
+    );
     await ended();
     await everythingIsThere();
   });

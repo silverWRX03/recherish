@@ -17,8 +17,8 @@ public static class Pages
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr of, Each each, IntPtr more);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint of);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder into, int most);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, uint what, IntPtr how, StringBuilder into);
-    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, uint what, IntPtr how, IntPtr more);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr window, uint what, IntPtr how, StringBuilder into, uint wait, uint ms, out IntPtr answer);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint what, IntPtr how, IntPtr more, uint wait, uint ms, out IntPtr answer);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint what, IntPtr how, IntPtr more);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int what);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
@@ -26,8 +26,13 @@ public static class Pages
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int item);
 
     static string Kind(IntPtr window) { var s = new StringBuilder(64); GetClassName(window, s, 64); return s.ToString(); }
-    /** What it says, but for the sign that marks a letter for the keyboard. */
-    public static string Words(IntPtr window) { var s = new StringBuilder(2048); SendMessage(window, 0x0D, (IntPtr)2048, s); return s.ToString().Replace("&", "").Trim(); }
+    /** What it says, but for the sign that marks a letter for the keyboard. While it waits for another program it says nothing. */
+    public static string Words(IntPtr window)
+    {
+        IntPtr answer; var s = new StringBuilder(2048);
+        SendMessageTimeout(window, 0x0D, (IntPtr)2048, s, 2, 1000, out answer);
+        return s.ToString().Replace("&", "").Trim();
+    }
 
     /** The pages in sight that belong to one of these programs. */
     public static List<IntPtr> Of(uint[] programs)
@@ -49,19 +54,34 @@ public static class Pages
     }
     /** What kind of button: 2 and 3 can be ticked, 4 and 9 are one of several. */
     public static int Button(IntPtr window) { return Kind(window) == "Button" ? GetWindowLong(window, -16) & 0xF : -1; }
-    public static bool Ticked(IntPtr window) { return SendMessage(window, 0xF0, IntPtr.Zero, IntPtr.Zero) == (IntPtr)1; }
+    public static bool Ticked(IntPtr window)
+    {
+        IntPtr answer;
+        return SendMessageTimeout(window, 0xF0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out answer) != IntPtr.Zero && answer == (IntPtr)1;
+    }
     public static void Press(IntPtr window) { PostMessage(window, 0xF5, IntPtr.Zero, IntPtr.Zero); }
 }
 '@
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 New-Item $Pictures -ItemType Directory -Force | Out-Null
+function Save-Screen([string]$As) {
+  $whole = [Windows.Forms.SystemInformation]::VirtualScreen
+  $all = [Drawing.Bitmap]::new($whole.Width, $whole.Height)
+  [Drawing.Graphics]::FromImage($all).CopyFromScreen(0, 0, 0, 0, $all.Size)
+  $all.Save((Join-Path $Pictures "$As.png"))
+}
 
 $it = Start-Process $Setup -PassThru
 $until = (Get-Date).AddMinutes(5)
 $pressed = ''
 $n = 0
 while (-not $it.HasExited) {
-  if ((Get-Date) -gt $until) { throw 'it is still there after five minutes' }
+  if ((Get-Date) -gt $until) {
+    Save-Screen 'it hangs'
+    Get-Process setup, uninstall, Un_A, Un, recherish -ErrorAction Ignore | Format-Table Id, Name, MainWindowTitle, Responding | Out-Host
+    Stop-Process $it -Force
+    throw 'it is still there after five minutes'
+  }
   Start-Sleep -Milliseconds 500
   # The one that takes the older version off is a program of its own.
   $theirs = @(Get-Process -Id $it.Id -ErrorAction Ignore) + @(Get-Process uninstall, Un_A, Un -ErrorAction Ignore)
@@ -83,9 +103,7 @@ while (-not $it.HasExited) {
       ForEach-Object { "$(if ([Pages]::Ticked($_)) { '(x)' } else { '( )' }) $([Pages]::Words($_))" }
     "$n. $($says -replace '^\d+ ', '')"
     if ($marks) { "      $($marks -join '   ')" }
-    $all = [Drawing.Bitmap]::new([Windows.Forms.SystemInformation]::VirtualScreen.Width, [Windows.Forms.SystemInformation]::VirtualScreen.Height)
-    [Drawing.Graphics]::FromImage($all).CopyFromScreen(0, 0, 0, 0, $all.Size)
-    $all.Save((Join-Path $Pictures "$n.png"))
+    Save-Screen $n
     [Pages]::Press($on)
   }
 }

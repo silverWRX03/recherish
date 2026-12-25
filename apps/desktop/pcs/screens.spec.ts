@@ -50,7 +50,7 @@ for (const { width, height, percent, edge } of [
     expect.soft(at.larger).toBeCloseTo(percent / 100, 2);
     let n = 0;
     const amiss = await walk(page, 'For Emma', (name) =>
-      page.screenshot({ path: info.outputPath(`${++n} ${name}.png`) }),
+      page.screenshot({ path: info.outputPath(`${++n} ${name}.png`), animations: 'disabled' }),
     );
     await close();
     expect(amiss).toEqual([]);

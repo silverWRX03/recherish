@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { expect, test } from '@playwright/test';
 import { fromSetup, fromStore, powershell } from '../store/real.ts';
 import { evening } from './evening.ts';
-import { install, never, packageOf, setupFile } from './versions.ts';
+import { install, never, packageOf, setUp } from './versions.ts';
 
 test.skip(!process.env.CI, 'it would install and take off Recherish on this PC');
 
@@ -22,6 +22,6 @@ test('with the app from the Store', async () => {
 
 test('with the app from the setup file', async () => {
   never();
-  powershell('-Command', `Start-Process '${setupFile('older')}' '/S' -Wait`);
+  setUp('older');
   await evening(fromSetup, 'Łucja 李');
 });

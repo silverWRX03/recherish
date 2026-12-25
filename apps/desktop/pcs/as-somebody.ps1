@@ -26,10 +26,10 @@ Set-Location '$here'
   node node_modules/@playwright/test/cli.js test -c playwright.pcs.config.ts $Tests } *> 'C:\Users\Public\said.txt'
 exit `$LASTEXITCODE
 "@
-$code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($do))
+Set-Content C:\Users\Public\do.ps1 $do -Encoding utf8BOM
 $who = [pscredential]::new("$env:COMPUTERNAME\$name", $word)
 $it = Start-Process pwsh -Credential $who -LoadUserProfile -WindowStyle Hidden -WorkingDirectory C:\Users\Public -PassThru `
-  -ArgumentList '-NoProfile', '-EncodedCommand', $code
+  -ArgumentList '-NoProfile', '-File', 'C:\Users\Public\do.ps1'
 $null = $it.Handle
 $it.WaitForExit()
 [Console]::OutputEncoding = [Text.Encoding]::UTF8

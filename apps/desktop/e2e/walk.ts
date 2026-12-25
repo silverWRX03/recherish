@@ -73,20 +73,14 @@ export async function walk(
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const look = async (name: string, within: string) => {
     await expect(page.locator(within).first()).toBeVisible();
-    // It may still be sliding in.
+    // It may still be fading or sliding in. What goes round and round is no reason to wait.
     await expect
       .poll(() =>
-        page.evaluate(
-          (within) =>
-            !document
-              .querySelector(within)
-              ?.getAnimations({ subtree: true })
-              .some(
-                (a) =>
-                  a.playState === 'running' &&
-                  a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY,
-              ),
-          within,
+        page.evaluate(() =>
+          document.getAnimations().every((a) => {
+            const rounds = a.effect?.getTiming().iterations;
+            return a.playState !== 'running' || rounds === Number.POSITIVE_INFINITY;
+          }),
         ),
       )
       .toBe(true);
