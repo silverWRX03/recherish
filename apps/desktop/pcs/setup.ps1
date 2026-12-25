@@ -60,6 +60,8 @@ public static class Pages
         return SendMessageTimeout(window, 0xF0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out answer) != IntPtr.Zero && answer == (IntPtr)1;
     }
     public static void Press(IntPtr window) { PostMessage(window, 0xF5, IntPtr.Zero, IntPtr.Zero); }
+    /** The page is told that its first button was pressed. The button itself doesn't take a press while another window is in front. */
+    public static void GoOn(IntPtr page) { PostMessage(page, 0x111, (IntPtr)1, GetDlgItem(page, 1)); }
 }
 '@
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -104,7 +106,7 @@ while (-not $it.HasExited) {
     "$n. $($says -replace '^\d+ ', '')"
     if ($marks) { "      $($marks -join '   ')" }
     Save-Screen $n
-    [Pages]::Press($on)
+    [Pages]::GoOn($page)
   }
 }
 "it ended with $($it.ExitCode)"

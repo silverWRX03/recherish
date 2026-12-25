@@ -13,17 +13,23 @@ icacls $here /grant "${name}:(OI)(CI)M" /Q | Select-Object -Last 1
 
 # Started from here it gets the places of whoever starts it. After signing in they would be its own.
 $do = @"
-`$own = [Environment]
-`$env:USERPROFILE = `$own::GetFolderPath('UserProfile')
-`$env:USERNAME = '$name'
-`$env:HOMEPATH = `$env:USERPROFILE.Substring(2)
-`$env:APPDATA = `$own::GetFolderPath('ApplicationData')
-`$env:LOCALAPPDATA = `$own::GetFolderPath('LocalApplicationData')
-`$env:TEMP = `$env:TMP = Join-Path `$env:LOCALAPPDATA 'Temp'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-Set-Location '$here'
-& { whoami; whoami /groups | Select-String 'S-1-5-32-54'; `$env:USERPROFILE
-  node node_modules/@playwright/test/cli.js test -c playwright.pcs.config.ts $Tests } *> 'C:\Users\Public\said.txt'
+& {
+  whoami
+  whoami /groups | Select-String 'S-1-5-32-54'
+  foreach (`$it in 'UserProfile', 'ApplicationData', 'LocalApplicationData') {
+    "`$it is '`$([Environment]::GetFolderPath(`$it))', or should be '`$([Environment]::GetFolderPath(`$it, 'DoNotVerify'))'"
+  }
+  `$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+  `$env:USERNAME = '$name'
+  `$env:HOMEPATH = `$env:USERPROFILE.Substring(2)
+  `$env:APPDATA = "`$env:USERPROFILE\AppData\Roaming"
+  `$env:LOCALAPPDATA = "`$env:USERPROFILE\AppData\Local"
+  `$env:TEMP = `$env:TMP = "`$env:LOCALAPPDATA\Temp"
+  New-Item `$env:TEMP -ItemType Directory -Force | Out-Null
+  Set-Location '$here'
+  node node_modules/@playwright/test/cli.js test -c playwright.pcs.config.ts $Tests
+} *> 'C:\Users\Public\said.txt'
 exit `$LASTEXITCODE
 "@
 Set-Content C:\Users\Public\do.ps1 $do -Encoding utf8BOM

@@ -16,7 +16,7 @@ import {
   runsFrom,
   usual,
 } from '../store/real.ts';
-import { install, installed, never, numberOf, packageOf } from './versions.ts';
+import { canWait, ends, install, installed, never, numberOf, packageOf } from './versions.ts';
 
 test.skip(!process.env.CI, 'it would install and take off Recherish on this PC');
 
@@ -24,6 +24,7 @@ const boxFile = () => readFileSync(join(usual, 'Emma', 'project.json'), 'utf8');
 const IN_USE = '0x80073D02';
 
 test('it waits until the app is closed, however hard Windows is asked', async () => {
+  test.skip(!canWait, 'this Windows doesn’t know how');
   never();
   expect(install(packageOf('older', 'waits'))).toBe('');
   let page = await open(fromStore);
@@ -59,19 +60,35 @@ test('it waits until the app is closed, however hard Windows is asked', async ()
 
 test('where Windows can’t wait, it ends the app, and every word is there', async () => {
   never();
-  expect(install(packageOf('older', 'ends'))).toBe('');
+  expect(install(packageOf('older', ends))).toBe('');
   let page = await open(fromStore);
   await emptyBox(page, 'Emma');
   await addPhotos(page, 'Emma', 3);
   const app = running();
-  expect(install(packageOf('newer', 'ends'))).toContain(IN_USE);
+  expect(install(packageOf('newer', ends))).toContain(IN_USE);
   expect(running()).toBe(app);
 
   await writeOnABack(page, 'The lake, that first summer.');
   await page.keyboard.press('Escape');
   await renames(page, 'The lake house');
-  expect(install(packageOf('newer', 'ends'), '-ForceTargetApplicationShutdown')).toBe('');
+  page.on('console', (said) => console.log(`   ${Date.now() - asked} ms: ${said.text()}`));
+  page.on('close', () => console.log(`   ${Date.now() - asked} ms: the page is gone`));
+  await page.evaluate(() => {
+    const all = window as unknown as Record<string, () => unknown>;
+    for (const what of ['__recherishSaveNow', '__recherishClosing', '__recherishAskClose']) {
+      const does = all[what];
+      all[what] = () => {
+        console.log(what);
+        return does?.();
+      };
+    }
+    for (const what of ['pagehide', 'visibilitychange', 'blur', 'beforeunload', 'table:save-now'])
+      addEventListener(what, () => console.log(what), true);
+  });
+  const asked = Date.now();
+  expect(install(packageOf('newer', ends), '-ForceTargetApplicationShutdown')).toBe('');
   await ended();
+  console.log(`   ${Date.now() - asked} ms: ended`);
   expect(boxFile()).toContain('The lake, that first summer.');
   expect(boxFile()).toContain('The lake house');
 

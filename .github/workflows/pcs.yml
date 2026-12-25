@@ -84,6 +84,9 @@ jobs:
         include:
           - what: a newer version from the Store
             tests: newer
+          - what: a newer version on an older Windows
+            tests: newer
+            on: windows-2022
           - what: a newer version and a video that waits
             tests: video -g finished
           - what: a newer version and a video that is ended
@@ -97,7 +100,7 @@ jobs:
           - what: screens
             tests: screens
     name: ${{ matrix.what }}
-    runs-on: windows-latest
+    runs-on: ${{ matrix.on || 'windows-latest' }}
     timeout-minutes: 75
     env:
       RECHERISH_FFMPEG: ${{ github.workspace }}/ffmpeg/built/ffmpeg.exe

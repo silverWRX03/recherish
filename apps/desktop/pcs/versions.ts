@@ -1,6 +1,7 @@
 /** Two versions of the app, one newer than the other (`two-versions.sh`), and how Windows puts one over the other. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { release } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fromSetup, name, own, ownLocal, powershell, usual } from '../store/real.ts';
 
@@ -18,6 +19,9 @@ export const setUp = (which: Which) => void execFileSync(setupFile(which), ['/S'
  */
 export const packageOf = (which: Which, kind: 'waits' | 'ends') =>
   lying(which, kind === 'waits' ? 'package.msix' : 'package-plain.msix');
+/** Whether this Windows can wait. One from before 24H2 passes over that line, so there the real package ends the app. */
+export const canWait = Number(release().split('.')[2]) >= 26100;
+export const ends = canWait ? 'ends' : 'waits';
 
 /** Has Windows install a package. Nothing when it did, or why it didn't. */
 export function install(file: string, how = ''): string {
