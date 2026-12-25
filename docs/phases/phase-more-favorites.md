@@ -1,8 +1,8 @@
 # More of what they love: activities, instruments, and what it is made of
 
 **Status:** approved by the owner on 2026-12-25 (Decided #43), who added the baritone, the oboe, the bassoon,
-the bass guitar and the electric guitar. Nothing of it is built yet. Step 8, the two styles on every favorite, needs a
-second yes, after step 7 has been watched.
+the bass guitar and the electric guitar. What is built stands under [Steps](#steps). Step 8, the two styles on every
+favorite, needs a second yes, after step 7 has been watched.
 **Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on), theatre,
 e-sports, "the big ten sports and high school activities", and the styles from their idea of 2026-12-21 (TH9 in the
 decision log).
@@ -107,7 +107,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** step 1.
 
 | # | Step | Done when |
 |---|---|---|
