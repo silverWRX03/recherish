@@ -207,7 +207,7 @@ pub async fn box_closed(id: String, app: AppHandle, window: WebviewWindow) -> An
 
 // ---- A recording somebody has already ---------------------------------------------------------------
 
-/// Copies the sound that was dropped into the box, as it is: a message for the photo `node_id`, or without one a
+/// Copies the sound that was dropped or chosen into the box, as it is: a message for the photo `node_id`, or without one a
 /// song of their own.
 #[tauri::command]
 pub async fn sound_from_file(

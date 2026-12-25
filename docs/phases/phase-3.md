@@ -120,6 +120,7 @@ songs", and it opens a list of them all, with a number for each that plays, in i
 in any order, their own among ours; the last one ends the story. The looks only suggest three, until somebody picks, and
 "Suggested" brings those back. "None" is now "No music". Everything else above stands. What somebody picked is played
 in their order whatever the stretch, also at a memorial, and a song the story has no room for says so in the list.
+"Add song" on it opens Windows' chooser for one of their own, which until then could only be dropped on the table.
 
 ### 3e Growing up in seconds
 

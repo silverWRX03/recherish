@@ -96,11 +96,23 @@
 .song-button:hover {
   border-color: rgba(35, 31, 27, 0.4);
 }
-.songs-own {
-  margin: 18px 0 2px;
+/* Whose songs they are, and where one of theirs comes in. */
+.songs-whose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  margin-top: 12px;
+}
+.songs-whose h3 {
+  margin: 0;
   font-family: var(--serif);
   font-size: 19px;
   font-weight: 500;
+}
+.song-button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
 }
 .songs-aside {
   margin: 12px 0 6px;
