@@ -3,7 +3,7 @@
  * it, a back is written on, a message is left, it is watched, saved as a keepsake folder and as a TV video, left
  * open for a while, closed, and opened once more. `sends-nothing.spec.ts` watches the internet meanwhile.
  */
-import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { toVideo } from '@recherish/keepsake/video';
@@ -102,14 +102,6 @@ export async function evening(
   part('left open for a while');
   await page.waitForTimeout(Math.max(0, began + ASKS_AFTER - Date.now()));
 
-  if (process.env.TRY_CRASH) {
-    part('the page breaks down');
-    const edge = await page.context().newCDPSession(page);
-    void edge.send('Page.crash').catch(() => undefined);
-    await new Promise((r) => setTimeout(r, 180_000));
-    dumps(join(pc.home, '..', 'window', 'EBWebView', 'Crashpad'));
-  }
-
   part('closed, and opened again');
   await pc.close();
   // This time as they have it: at home the window can be seen, which nobody wants of a test on their own PC.
@@ -145,23 +137,4 @@ async function shortVideo(page: Page, box: string): Promise<unknown> {
     const answer = invoke<boolean>('make_video', { ...what, tell });
     return answer.catch((e: { kind: string; more: string }) => ({ trouble: e }));
   }, asked);
-}
-
-/** What Edge has kept of a breakdown, and whether it tried to send it (crash_report_database_win.cc). */
-function dumps(folder: string): void {
-  for (const f of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-    if (f.isFile())
-      console.log(`  kept: ${f.name.slice(-12)} ${statSync(join(f.parentPath, f.name)).size}`);
-  }
-  const settings = readFileSync(join(folder, 'settings.dat'));
-  console.log(
-    `  settings: options ${settings.readUInt32LE(8)}, tried ${settings.readBigInt64LE(16)}`,
-  );
-  const all = readFileSync(join(folder, 'metadata'));
-  for (let n = 0; n < all.readUInt32LE(8); n++) {
-    const at = 16 + n * 56;
-    console.log(
-      `  dump ${n}: last tried ${all.readBigInt64LE(at + 32)}, times ${all.readInt32LE(at + 40)}, state ${all.readInt32LE(at + 44)}, flags ${all.readUInt8(at + 48)}`,
-    );
-  }
 }

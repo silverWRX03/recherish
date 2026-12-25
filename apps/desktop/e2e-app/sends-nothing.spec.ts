@@ -46,7 +46,8 @@ test('if something did, both ways would tell, and it would get nowhere', async (
     const open = await watched(() => asks(pc));
     expect(open.edge).toContain('main looks up nobody.invalid');
     expect(open.edge).toContain('main connects 192.0.2.1');
-    if (process.env.CI) expect(open.windows).not.toEqual([]);
+    if (process.env.CI)
+      expect(open.windows).toContain('msedgewebview2.exe looks up nobody.invalid');
   } finally {
     if (before === undefined) delete process.env[LET_THROUGH];
     else process.env[LET_THROUGH] = before;

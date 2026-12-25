@@ -89,16 +89,20 @@ Read-Trace 'Microsoft-Windows-Kernel-Network' 12, 28, 42, 58 | ForEach-Object {
   $how = if ($_.Id -in 12, 28) { 'connects' } else { 'sends' }
   Add-Seen ([int]$_.Data.PID) $_.Time $how "$to port $(Format-Port $_.Data.dport)"
 }
-# Downloads that Windows does for a program, in a program of its own.
+# Downloads that Windows does for a program, in a program of its own. 3: somebody asks for one. 59: it begins, and says
+# from where, but not for whom.
 $began = [datetime](Get-Content (Join-Path $Folder 'began.txt'))
 $bits = @{ LogName = 'Microsoft-Windows-Bits-Client/Operational'; Id = 3, 59; StartTime = $began }
-Get-WinEvent -FilterHashtable $bits -ErrorAction SilentlyContinue | ForEach-Object {
+$asked = @{}
+Get-WinEvent -FilterHashtable $bits -Oldest -ErrorAction SilentlyContinue | ForEach-Object {
   $all = @{}
   foreach ($d in ([xml]$_.ToXml()).Event.EventData.Data) { $all[$d.Name] = $d.'#text' }
-  $to = if ($_.Id -eq 3) { "a job of $(($all.processPath -split '\\')[-1])" } else { ($all.url -split '\?')[0] }
-  $ours = "$($all.processPath)" -match 'recherish|msedgewebview2'
+  if ($_.Id -eq 3) { $asked[$all.jobId] = ($all.processPath -split '\\')[-1] }
+  $by = $asked["$($all.jobId)$($all.Id)"]
+  $to = if ($_.Id -eq 3) { 'something' } else { ($all.url -split '\?')[0] }
   $at = [math]::Round(($_.TimeCreated - $began).TotalSeconds, 1)
-  $seen.Add([pscustomobject]@{ at = $at; who = 'BITS'; ours = $ours; how = 'downloads'; to = $to })
+  $ours = $by -in 'recherish.exe', 'msedgewebview2.exe'
+  $seen.Add([pscustomobject]@{ at = $at; who = "Windows for $by"; ours = $ours; how = 'downloads'; to = $to })
 }
 $programs = $started.Values | ForEach-Object { $_.Exe } | Sort-Object -Unique
 ConvertTo-Json @{ seen = @($seen); programs = @($programs) } -Depth 4 | Set-Content (Join-Path $Folder 'seen.json') -Encoding utf8
