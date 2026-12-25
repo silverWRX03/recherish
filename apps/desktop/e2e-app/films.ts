@@ -2,8 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { EXE } from './app.ts';
+import { join } from 'node:path';
+import { FOLDER } from './app.ts';
 import type { MadeUpFile } from './photos.ts';
 
 /** A test picture that counts its seconds and a tone, as `how` keeps them, by the app's own FFmpeg. */
@@ -21,7 +21,7 @@ export function brokenOff(name: string): MadeUpFile {
 
 /** The app's own FFmpeg, and what it says. */
 export const ffmpeg = (...how: string[]) =>
-  execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
+  execFileSync(join(FOLDER, 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 2 ** 28,

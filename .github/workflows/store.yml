@@ -1,0 +1,45 @@
+name: The Store's package (being tried)
+on:
+  push:
+    branches: [store-package]
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ffmpeg-${{ hashFiles('ffmpeg/**') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      - run: npm run build:app
+      - run: node scripts/package.ts target/release target/store
+      - name: Installed as the Store would
+        shell: pwsh
+        run: ./apps/desktop/store/install.ps1 (Get-Item target/store/*.msix).FullName
+      - name: The app from its package, in its own window
+        shell: bash
+        run: npm run test:app -- about app boxes leaving
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-test-report
+          path: test-results-app/
+          retention-days: 3
