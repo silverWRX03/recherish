@@ -69,11 +69,13 @@ export function useLoudness(
   shown: React.RefObject<ReadonlyMap<string, { el: HTMLVideoElement }>>,
   timeline: Timeline,
   at: number,
+  /** Nothing is to be heard. */
+  hushed: boolean,
 ) {
   useEffect(() => {
     for (const [nodeId, { el }] of shown.current) {
       const own = timeline.sounds.filter((s) => s.kind === 'movie' && s.nodeId === nodeId);
-      const loud = Math.max(0, ...own.map((s) => loudnessOf(s, at)));
+      const loud = hushed ? 0 : Math.max(0, ...own.map((s) => loudnessOf(s, at)));
       if (el.volume !== loud) el.volume = loud;
     }
   });

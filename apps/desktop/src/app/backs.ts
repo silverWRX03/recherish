@@ -6,6 +6,7 @@
 import { retell } from '@recherish/autobuilder';
 import { type Asset, type Back, localDay, type Node, type Project } from '@recherish/schema';
 import type { BackChange } from '@recherish/table';
+import { without } from './voices.ts';
 
 /** Whether a back is told to everyone during Watch. */
 export function tellsInWatch(back: Back | undefined): boolean {
@@ -56,13 +57,4 @@ export function layMessage(p: Project, nodeId: string, message: Asset): Project 
 export function removeMessage(p: Project, nodeId: string): Project {
   const before = printOf(p, nodeId)?.back?.voiceAssetId;
   return before === undefined ? p : without(change(p, nodeId, { voiceAssetId: undefined }), before);
-}
-
-/** Takes a recording out of the box, unless another back or the story's music still has it. */
-function without(p: Project, assetId: string | undefined): Project {
-  const used =
-    p.theme.songs?.includes(assetId as string) ||
-    p.nodes.some((n) => n.back?.voiceAssetId === assetId);
-  if (assetId === undefined || used) return p;
-  return { ...p, assets: p.assets.filter((a) => a.id !== assetId) };
 }

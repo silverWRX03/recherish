@@ -47,6 +47,7 @@ fn work(name: &str, library: &Library, dir: &Path) -> Result<(), Error> {
         "speak" => {
             let note = Note {
                 node_id: "n1".to_owned(),
+                after_ms: None,
                 original_name: None,
             };
             let mut voice = library.begin_message(id(EMMA), &note)?;

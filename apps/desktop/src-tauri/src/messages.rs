@@ -98,17 +98,19 @@ fn asset(original: Original, original_name: Option<String>, seconds: f64) -> Ass
 
 // ---- Speaking ---------------------------------------------------------------------------------------
 
-/// They begin to speak, about the photo `node_id`.
+/// They begin to speak: about the photo `node_id`, or over the show, `after_ms` after that photo came.
 #[tauri::command(async)]
 pub fn message_begin(
     id: &str,
     node_id: String,
+    after_ms: Option<u32>,
     boxes: State<'_, Boxes>,
     messages: State<'_, Messages>,
 ) -> Answer<u32> {
     let id = BoxId::parse(id)?;
     let note = Note {
         node_id,
+        after_ms,
         original_name: None,
     };
     let recording = boxes.library().begin_message(id, &note)?;
@@ -154,6 +156,7 @@ pub fn message_left_off(message: u32, messages: State<'_, Messages>) -> Answer<(
 #[serde(rename_all = "camelCase")]
 pub struct Found {
     node_id: String,
+    after_ms: Option<u32>,
     asset: Asset,
 }
 
@@ -174,6 +177,7 @@ pub async fn messages_found(id: String, app: AppHandle) -> Answer<Vec<Found>> {
             match seconds {
                 Ok(seconds) => found.push(Found {
                     node_id: said.note.node_id,
+                    after_ms: said.note.after_ms,
                     asset: asset(said.original, said.note.original_name, seconds),
                 }),
                 // It stays in the box, and is looked at again the next time.
@@ -242,6 +246,7 @@ fn bring(
     let original_name = Some(name.chars().take(200).collect());
     let note = node_id.map(|node_id| Note {
         node_id,
+        after_ms: None,
         original_name: original_name.clone(),
     });
     let mut sound = File::open(path)?;

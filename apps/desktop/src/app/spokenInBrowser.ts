@@ -46,8 +46,10 @@ async function keep(id: string, sound: Blob, ending: string): Promise<Asset> {
   return { id: own, type: 'audio', path, dateSource: 'unknown', contentHash };
 }
 
+type Where = Pick<FoundMessage, 'nodeId' | 'afterSec'>;
+
 /** Puts the pieces together, and remembers what came of it until the box is saved. */
-async function finish(id: string, number: string, nodeId: string): Promise<Asset | null> {
+async function finish(id: string, number: string, where: Where): Promise<Asset | null> {
   const folder = [...recording(id), number];
   const pieces = (await names(folder, 'file')).filter((n) => n !== NOTE);
   pieces.sort((a, b) => Number(a) - Number(b));
@@ -60,7 +62,7 @@ async function finish(id: string, number: string, nodeId: string): Promise<Asset
   const wav = new Blob([headOf(bytes), ...said], { type: 'audio/wav' });
   const asset = { ...(await keep(id, wav, 'wav')), durationSec: seconds(bytes / 2 / RATE) };
   const there = await dir(folder);
-  await writeFile(there, NOTE, JSON.stringify({ nodeId, asset }));
+  await writeFile(there, NOTE, JSON.stringify({ ...where, asset }));
   for (const n of pieces) await there.removeEntry(n);
   return asset;
 }
@@ -85,13 +87,34 @@ export async function savedInBrowser(id: string, text: string): Promise<void> {
 /** What is being said now. */
 const going = new Set<string>();
 
+/** The last search for what was said and is in no box. */
+let looking: Promise<unknown> = Promise.resolve();
+
+async function findIn(id: string): Promise<FoundMessage[]> {
+  const found: FoundMessage[] = [];
+  const box = await read(id);
+  for (const number of await names(recording(id), 'directory')) {
+    if (going.has(number)) continue;
+    const note = await fileIn([...recording(id), number], NOTE).then((f) => f.text());
+    const { asset, ...where } = JSON.parse(note) as Where & { asset?: Asset };
+    if (asset && box.includes(asset.path)) {
+      await forget(id, number);
+      continue;
+    }
+    const said = asset ?? (await finish(id, number, where));
+    if (said) found.push({ ...where, asset: said });
+  }
+  return found;
+}
+
 export const spokenInBrowser: Pick<Keeper, 'speak' | 'messagesFound' | 'bringSound' | 'closed'> = {
-  async speak(id, nodeId): Promise<Speaking> {
+  async speak(id, nodeId, afterSec): Promise<Speaking> {
+    const where = { nodeId, afterSec };
     // Only in a box that is there.
     await read(id);
     const number = crypto.randomUUID();
     const folder = await dir([...recording(id), number]);
-    await writeFile(folder, NOTE, JSON.stringify({ nodeId }));
+    await writeFile(folder, NOTE, JSON.stringify(where));
     going.add(number);
     let pieces = 0;
     return {
@@ -103,25 +126,15 @@ export const spokenInBrowser: Pick<Keeper, 'speak' | 'messagesFound' | 'bringSou
           throw new KeepError(full ? 'no room' : 'failed', String(err));
         }
       },
-      done: () => finish(id, number, nodeId).finally(() => going.delete(number)),
+      done: () => finish(id, number, where).finally(() => going.delete(number)),
       leftOff: () => forget(id, number).finally(() => going.delete(number)),
     };
   },
 
-  async messagesFound(id) {
-    const found: FoundMessage[] = [];
-    const box = await read(id);
-    for (const number of await names(recording(id), 'directory')) {
-      if (going.has(number)) continue;
-      const note = await fileIn([...recording(id), number], NOTE).then((f) => f.text());
-      const { nodeId, asset } = JSON.parse(note) as { nodeId: string; asset?: Asset };
-      if (asset && box.includes(asset.path)) {
-        await forget(id, number);
-        continue;
-      }
-      const said = asset ?? (await finish(id, number, nodeId));
-      if (said) found.push({ nodeId, asset: said });
-    }
+  messagesFound(id) {
+    // One after the other: in development the page asks twice at once, and each would finish what the other is at.
+    const found = looking.then(() => findIn(id));
+    looking = found.catch(() => undefined);
     return found;
   },
 
