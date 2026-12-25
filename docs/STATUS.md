@@ -111,6 +111,8 @@ still to come, and can happen in the app.
    full one and a quiet one. Until then the menu has no "Music".
 5. **A real message**: record one on the back of a photo and listen to it in Watch and in a video. Only made-up voices
    were ever tried.
+6. **The plan for the first release** ([`phase-release.md`](phases/phase-release.md), a draft of 2026-12-24): yes or no to it,
+   and three smaller questions at its end. Nothing of it is built before that.
 
 ## The plan, in order
 
