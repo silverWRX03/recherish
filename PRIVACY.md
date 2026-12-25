@@ -21,3 +21,8 @@ Two things are up to Windows, and Recherish can't turn them off. Windows keeps t
 Windows tells Microsoft how it and its programs are doing: some of it always, more if you allow "optional diagnostic
 data" in Windows, under Settings → Privacy & security → Diagnostics & feedback. With that on, a report of a program that
 broke down can hold a piece of what it was working on. Recherish asks Windows to leave out what it had in memory itself.
+
+**What Microsoft shows us**, once Recherish comes from the Microsoft Store, are the numbers it shows every maker of an app: how
+many people put it on and took it off, in which countries, on what kind of PC and Windows, how often it is opened, and when it
+broke down and at which place in the program. Microsoft gathers them, not Recherish, and we can't turn that off. By what
+Microsoft writes, there is only one name among them: the one somebody writes a review under.
