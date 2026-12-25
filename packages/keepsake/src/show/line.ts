@@ -199,6 +199,16 @@ function buildBeads(
 }
 
 /**
+ * How far along the line the runner is once this is there: well before it gets to it, but what it leaves behind where
+ * it comes down is there from then on.
+ */
+export const thereFrom = (
+  { at, goes }: Pick<NonNullable<Favorite['line']['beads']>, 'at' | 'goes'>,
+  s: number,
+  weight: number,
+): number => (at === 'landings' && goes === 'never' ? s : Math.max(0, s - 620 * weight));
+
+/**
  * What stands under each hop: what it leaps over, or what it comes down on. Across the line, wherever nothing else
  * is in the way.
  */
@@ -252,8 +262,7 @@ function buildHops(
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       out.push({
         e: g,
-        // There well before the runner is.
-        i: Math.max(0, (s - 620 * stage.weight) / course.step),
+        i: thereFrom(beads, s, stage.weight) / course.step,
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
         goes: beads.goes,

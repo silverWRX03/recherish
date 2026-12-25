@@ -4,6 +4,7 @@
  */
 import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
 import type { Favorite } from '@recherish/themes';
+import { besides, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
 import type { Frame, LineBuild, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
@@ -108,14 +109,14 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
   const w = stage.weight;
   const { afar, hum } = stage.fav(act).line;
   const paintOf = paintsOf(stage);
+  const lines = new Map<number, readonly [number, number][]>();
   const aside = (i: number, off: number): [number, number] => {
-    const p: [number, number] = [
-      course.points[i * 2] as number,
-      course.points[i * 2 + 1] as number,
-    ];
-    if (!off) return p;
-    const h = course.heading(i * course.step);
-    return [p[0] - h.y * off * w, p[1] + h.x * off * w];
+    let all = lines.get(off);
+    if (!all) {
+      all = besides(course, from, to, () => off * w);
+      lines.set(off, all);
+    }
+    return all[i - from] as [number, number];
   };
   const coat = (strokes: Look, first: number, last: number): Coat => {
     const base = Math.max(0, ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf));
@@ -179,8 +180,11 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
   };
 
   const pieces: Piece[] = [];
-  for (let a = from; a < to; a += PIECE) {
-    const b = Math.min(to, a + PIECE);
+  // Strings that turn back beside themselves are cut there: the way back lies over the way out, not between it.
+  const wide = hum ? 2 * Math.max(...look.map((s) => Math.abs(s.offset))) * w : 0;
+  const cuts = piecesOf(course, from, to, PIECE, wide);
+  for (const [n, b] of cuts.entries()) {
+    const a = cuts[n - 1] ?? from;
     pieces.push({ a, b, near: coat(look, a, b), afar: afar ? coat(afar, a, b) : null });
   }
   const capsOf = (strokes: Look): Cap[] =>
@@ -269,7 +273,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
     const g = stage.ink('show-mark', 2);
     const thick = Math.max(...strokes.map((s) => s.width + 2 * Math.abs(s.offset))) * w;
     const isChalk = strokes.some((s) => s.texture === 'chalk');
-    if (isChalk) clipped(g, `show-mark-${act}-${from}-${name}`, area, thick);
+    if (isChalk) clipped(g, `show-mark-${name}`, area, thick);
     const e = strokes.map((s) => ({
       dash: s.dash
         ? (k: number) =>

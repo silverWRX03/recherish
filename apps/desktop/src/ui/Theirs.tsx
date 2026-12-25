@@ -1,5 +1,5 @@
 import type { Dress } from '@recherish/schema';
-import type { Favorite, FavoritePicture } from '@recherish/themes';
+import { FAVORITE_GROUPS, type Favorite, type FavoritePicture } from '@recherish/themes';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 type Hair = NonNullable<Dress['hair']>;
@@ -17,6 +17,11 @@ export interface TheirsProps {
   onHair: (change: Hair) => void;
   onFigure: (figure: 'female' | 'male') => void;
 }
+
+/** What is played for a team. A guitar has colors too, but no team. */
+const PLAYED: ReadonlySet<string> = new Set(
+  FAVORITE_GROUPS.find((g) => g.id === 'sports')?.favorites.map((f) => f.id),
+);
 
 const TEAM: readonly (readonly [string, string])[] = [
   ['Red', '#c8202f'],
@@ -90,6 +95,7 @@ export function Theirs(props: TheirsProps) {
               <p className="theirs-name">{sheet.name}</p>
               {team ? (
                 <TeamColors
+                  label={PLAYED.has(sheet.id) ? 'Team colors' : 'Colors'}
                   colors={[team[0][0] as string, team[1][0] as string]}
                   onChange={(colors) => onTeam(sheet.id, colors)}
                 />
@@ -198,9 +204,11 @@ function Swatches({
 
 /** Two colors to press; pressing one lays out the colors it could be. */
 function TeamColors({
+  label,
   colors,
   onChange,
 }: {
+  label: string;
   colors: [string, string];
   onChange: (colors: [string, string]) => void;
 }) {
@@ -212,7 +220,7 @@ function TeamColors({
   return (
     <>
       <div className="theirs-line">
-        <span className="theirs-label">Team colors</span>
+        <span className="theirs-label">{label}</span>
         {([0, 1] as const).map((i) => (
           <button
             key={i}

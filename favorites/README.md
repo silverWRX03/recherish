@@ -18,6 +18,10 @@ turned away in plain words. The built-in ones get no special treatment.
 | `softball`, `cheer`, `lacrosse`, `flag-football`, `field-hockey` | Five more sports. Softball is `like` baseball, with whoever pitches at the start; cheer goes hand over hand on a mat; in lacrosse the ball flies from stick to stick, and each figure has its own gear and field; in flag football the line is one long flag; field hockey dribbles across blue turf |
 | `trumpet`, `french-horn`, `trombone`, `baritone`, `tuba` | The brasses. The whole instrument lies on a dark stage; then its bell sets off and draws the tube behind it. The other four are `like` the trumpet |
 | `flute`, `oboe`, `clarinet`, `bassoon`, `saxophone` | The woodwinds, in the same way, with keys all along the line. They are `like` the clarinet, the saxophone `like` the trumpet |
+| `violin`, `viola`, `cello`, `double-bass` | The strings: the whole instrument lies on a stage, and its bow goes to and fro across the four strings that write the name. The other three are `like` the violin |
+| `electric-guitar`, `bass-guitar` | `like` the guitar: six bright strings into an amplifier, and four heavy ones that a glowing sound runs along |
+| `drum-kit`, `marching-drums` | Two sticks that count in and then strike all along the line, which is the drum's own shell, unrolled |
+| `singing` | Five lines leave a singer's mouth and become the staff that writes the name; a gold note hops along it and leaves a melody behind |
 | `pencil` | Just their name: for anyone, whatever they love |
 
 ## Format 0

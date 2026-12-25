@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comeAndGo } from '../src/show/line.ts';
+import { comeAndGo, thereFrom } from '../src/show/line.ts';
 
 describe('what comes and goes where a hop comes down', () => {
   it('rings out: not there before the hit, then wider and fainter until it is gone', () => {
@@ -17,5 +17,12 @@ describe('what comes and goes where a hop comes down', () => {
     expect(caught?.clear).toBe(1);
     expect(comeAndGo('after', 0.6)?.clear).toBeLessThan(0.5);
     expect(comeAndGo('after', 1)).toBeNull();
+  });
+
+  it('is left behind right where it comes down, and never waits there ahead of the runner', () => {
+    expect(thereFrom({ at: 'landings', goes: 'never' }, 2000, 1)).toBe(2000);
+    expect(thereFrom({ at: 'landings', goes: 'rings' }, 2000, 1)).toBe(1380);
+    expect(thereFrom({ at: 'leaps', goes: 'never' }, 2000, 2)).toBe(760);
+    expect(thereFrom({ at: 'leaps', goes: 'never' }, 300, 1)).toBe(0);
   });
 });
