@@ -1,7 +1,8 @@
 # More of what they love: activities, instruments, and what it is made of
 
-**Status:** approved by the owner on 2026-12-25 (Decided #43), who added the baritone, the oboe, the bassoon
-and the bass guitar. Nothing of it is built yet. Step 8, the two styles on every favorite, needs a second yes, after step 7 has been watched.
+**Status:** approved by the owner on 2026-12-25 (Decided #43), who added the baritone, the oboe, the bassoon,
+the bass guitar and the electric guitar. Nothing of it is built yet. Step 8, the two styles on every favorite, needs a
+second yes, after step 7 has been watched.
 **Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on), theatre,
 e-sports, "the big ten sports and high school activities", and the styles from their idea of 2026-12-21 (TH9 in the
 decision log).
@@ -11,7 +12,7 @@ comes as updates.
 
 ## What you'd see
 
-**1. 31 more things to love, 52 in all.** Each with its own ground, its own way of moving and its own ending, like the
+**1. 32 more things to love, 53 in all.** Each with its own ground, its own way of moving and its own ending, like the
 21 there now. This is a trumpet, tried out for this plan: its tube runs on, writes the name and ends in the bell.
 
 ![A name written by the tube of a trumpet](../design/concepts/more-favorites/trumpet.jpg)
@@ -36,8 +37,8 @@ In the order they'd be built. Numbers are American high school students in 2025â
 | | Lacrosse (211,000) | The ball, from stick to stick, into the net | Boys wear a helmet with a mask, gloves and pads; girls wear goggles, and no helmet. The figure chosen decides the gear and the field |
 | | Flag football (104,000) | A runner with two flags on a belt, flying | No helmet and no pads; shirt tucked in |
 | | Field hockey (49,000) | The ball at the end of a curved stick | Sticks are right-handed only; the half-circle before the goal |
-| **More music** (8) | Violin, Viola, Cello, Double bass | The bow, going to and fro over four strings that run off the instrument | Their true sizes, about 1 : 1.15 : 2.1 : 3; four strings each |
-| | Bass guitar | Four thick strings off the neck, as the six of the guitar there now | An electric one, with a solid body of our own shape: makers own theirs. The guitar there now is an acoustic one |
+| **More music** (9) | Violin, Viola, Cello, Double bass | The bow, going to and fro over four strings that run off the instrument | Their true sizes, about 1 : 1.15 : 2.1 : 3; four strings each |
+| | Electric guitar, Bass guitar | Six strings off the neck, as with the guitar there now, which is an acoustic one; four thick ones for the bass | Solid bodies and headstocks of our own shape: makers own theirs. The bass has the longer neck. The two must be told apart at a glance, and from the acoustic one |
 | | Drum kit, Marching drums | Two sticks on the beat; each hit rings out on the line | A whole drum set; one snare worn on the shoulders |
 | | Singing | Five lines of music, and a note that goes up and down them | No words of any real song |
 | **On stage** (3) | Theatre | A spotlight that walks over the boards and lights a row of bulbs | The curtain opens, and closes behind the name. No mask or poster of a known show |
@@ -57,7 +58,7 @@ Behind it they share their drawings (see "What the engine needs").
 it's for them. "Piano" becomes "Piano, keyboard".
 
 **Later, if somebody asks:** bowling, water polo, weightlifting, skiing, rowing, badminton, skateboarding, camping and
-scouts, cooking, photography, electric guitar, ukulele, recorder.
+scouts, cooking, photography, ukulele, recorder.
 
 ## What it is made of
 
@@ -82,7 +83,7 @@ Rules:
 - Everything is painted once, before it plays, and then only moved, as the foil and the map are today.
 
 **Two on three favorites first:** Clay and Watercolor on Soccer, Dance and Guitar, a whole keepsake each. The owner
-watches them. Only after a second yes do the other 49 follow.
+watches them. Only after a second yes do the other 50 follow.
 
 ## What the engine needs
 
@@ -92,7 +93,7 @@ What is known to be missing, each as a choice any sheet can use:
 
 | New | For |
 |---|---|
-| `like`: a sheet takes everything from another one and says only what is different | Four strings, five brasses, five woodwinds, the bass guitar beside the guitar, softball beside baseball. A drawing mended once is mended in all of them |
+| `like`: a sheet takes everything from another one and says only what is different | Four strings, five brasses, five woodwinds, the electric and the bass guitar beside the guitar, softball beside baseball. A drawing mended once is mended in all of them |
 | A thing that lies across the line and goes to and fro as it moves | The bow |
 | A mark left where each hop comes down | Drumsticks |
 | A curtain that opens, and closes at the end | Theatre |
@@ -113,7 +114,7 @@ Each ends in a pull request, with a keepsake to watch.
 | 1 | Getting ready: the page to pick from, in groups; `like`; room for `madeOf`; and in "Choose songs" one line that says a recording of their own playing can go there too | Every one of the 21 is found in its group with at most one press more than today; the smallest window still shows it all |
 | 2 | The ten winds | Each looked at from the first memory to the last |
 | 3 | The five sports | The same, for both figures, with a light and a dark skin and three teams' colors |
-| 4 | Strings, bass guitar, drums and singing | The same; the bow and the sticks keep the beat |
+| 4 | Strings, electric guitar, bass guitar, drums and singing | The same; the bow and the sticks keep the beat |
 | 5 | Theatre, marching band, color guard | The same; the curtain in Watch and in the TV video |
 | 6 | E-sports, robotics, debate, chess, farm | The same |
 | 7 | Clay and Watercolor on three favorites | The owner has watched them |
@@ -123,19 +124,19 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 
 ## The hard parts
 
-1. **One hand.** 31 drawings by several helpers end up in several hands. One of them draws the first of each family, the
+1. **One hand.** 32 drawings by several helpers end up in several hands. One of them draws the first of each family, the
    others follow it, and all are laid side by side before a step is done.
 2. **Names that can be read from across the room.** A tube is thick, a bow's four strings are thin. Each line gets its
    bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
    last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed.
-4. **How big the app gets.** The 21 sheets are 0.9 MB. 31 more may add 1 MB; with `like`, less. A keepsake
+4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses.
 
 ## Tests
 
 - Every sheet: loads, plays in a box of 12, 60 and 240 photos, ends with the whole name in the picture, no photo and no
-  title under the line. These are the tests of the 21, run over all 52.
+  title under the line. These are the tests of the 21, run over all 53.
 - The page to pick from: every favorite is there once, in one group, reached with the keyboard too.
 - Styles: the same moment twice is the same picture; a chosen skin color is still that color; photos are the same to the
   dot with and without a style.
@@ -143,7 +144,8 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 
 ## What the owner said, and what only they can still say
 
-- The list, with the baritone, the oboe, the bassoon and the bass guitar added, and that it is to be built (2026-12-25).
+- The list, with the baritone, the oboe, the bassoon, the bass guitar and the electric guitar added, and that it
+  is to be built (2026-12-25).
 - They like the styles from the try-out: Clay and Watercolor, without Chalk (2026-12-25).
 - **Still theirs:** after watching Soccer, Dance and Guitar in Clay and in Watercolor, whether the styles are good enough to
   go on every favorite, and whether Chalk is missed.
