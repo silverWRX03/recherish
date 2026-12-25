@@ -1,0 +1,61 @@
+name: A whole evening, and nothing sent
+
+# Before a release (docs/phases/phase-release.md, "Done when", number 7): the test every change goes through for two
+# minutes, with the app left open for as long as an evening's pause. Edge does some things only after a while. What it
+# watched isn't kept: it tells a lot about a machine.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long it is left open
+        default: "30"
+
+permissions:
+  contents: read
+
+jobs:
+  ffmpeg:
+    # Which of our FFmpegs it is. Worked out on the same kind of machine as in ci.yml: on Windows it has another name.
+    runs-on: ubuntu-24.04
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+
+  evening:
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      - run: npm run build:app
+      - name: An evening's work, and a long pause
+        shell: bash
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          export RECHERISH_IDLE=$((MINUTES * 60))
+          npm run test:app -- apps/desktop/e2e-app/sends-nothing.spec.ts

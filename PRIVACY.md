@@ -13,5 +13,11 @@ Everything. Recherish works on your PC, with files on your PC.
 - **A keepsake you save** holds what you put into it, for whoever you give it to. The place a photo was taken, which many
   phones write into the file unseen, is left out.
 
-One thing isn't ours: the part of Windows that shows our window (Microsoft Edge WebView2) is made and kept up to date by
-Microsoft, under Microsoft's own terms.
+One thing isn't ours: the part of Windows that shows our window (Microsoft Edge WebView2). Left to itself it asks
+Microsoft for its settings and for new parts of itself, and when it breaks down it can send a report. Recherish tells it
+to do none of that, and at every change to the program a test does an evening's work and watches that nothing goes out.
+
+Two things are up to Windows, and Recherish can't turn them off. Windows keeps that part up to date by itself. And
+Windows tells Microsoft how it and its programs are doing: some of it always, more if you allow "optional diagnostic
+data" in Windows, under Settings → Privacy & security → Diagnostics & feedback. With that on, a report of a program that
+broke down can hold a piece of what it was working on. Recherish asks Windows to leave out what it had in memory itself.

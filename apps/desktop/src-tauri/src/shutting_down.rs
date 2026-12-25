@@ -12,10 +12,12 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use windows_core::PCWSTR;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, ENDSESSION_CRITICAL, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
-    PostQuitMessage, QS_ALLINPUT, TranslateMessage, WM_QUERYENDSESSION, WM_QUIT,
+    PostQuitMessage, PostThreadMessageW, QS_ALLINPUT, TranslateMessage, WM_NULL,
+    WM_QUERYENDSESSION, WM_QUIT,
 };
 
 use crate::window::MAIN;
@@ -130,6 +132,10 @@ fn save_first() {
         }
     }
     WAITING.store(false, Relaxed);
+    // Windows can ask while this thread waits, further up, for Edge to start: its answer was among the messages taken
+    // here then. One more message, so that whoever waits there looks again instead of sleeping on.
+    // SAFETY: a message to this very thread that means nothing.
+    unsafe { PostThreadMessageW(GetCurrentThreadId(), WM_NULL, 0, 0) };
 }
 
 /// The page has saved everything there was, or can't.
