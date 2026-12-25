@@ -76,6 +76,7 @@ export function withDress(p: Project): Project {
         hair: { worn: 'long', color: '#8a4b2a' },
         figure: 'male',
       },
+      madeOf: 'clay',
     },
   };
 }

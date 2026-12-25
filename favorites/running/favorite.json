@@ -1,7 +1,7 @@
 {
   "format": 0,
   "id": "running",
-  "name": "Running",
+  "name": "Running, cross country",
   "version": "1",
   "description": "Someone runs a park trail that writes the name, one stride after another, through the finish.",
   "license": {

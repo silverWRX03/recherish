@@ -1,25 +1,21 @@
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, openStandInBox, seek, surfaceText, watchDuration } from './helpers.ts';
+import {
+  BANNED,
+  chooseLove,
+  gear,
+  openLoves,
+  openStandInBox,
+  seek,
+  surfaceText,
+  watchDuration,
+} from './helpers.ts';
 
-/** What the menu says is chosen. */
+/** What the page to pick from says is chosen. */
 async function chosen(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const on = await page
-    .getByRole('group', { name: 'What they love' })
-    .getByRole('menuitemradio', { checked: true })
-    .innerText();
+  const sheet = await openLoves(page);
+  const on = await sheet.getByRole('radio', { checked: true }).innerText();
   await page.keyboard.press('Escape');
   return on;
-}
-
-async function choose(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page
-    .getByRole('group', { name: 'What they love' })
-    .getByRole('menuitemradio', { name })
-    .click();
-  // It stays open, for the choices that go with it.
-  await page.keyboard.press('Escape');
 }
 
 async function watch(page: Page): Promise<number> {
@@ -46,12 +42,12 @@ function world(page: Page): Promise<string> {
   );
 }
 
-test('a favorite is chosen in the menu, and the keepsake is drawn by it', async ({ page }) => {
+test('a favorite is chosen on its page, and the keepsake is drawn by it', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 40);
   expect(await chosen(page)).toBe('None');
-  await choose(page, 'Soccer');
+  await chooseLove(page, 'Soccer');
   expect(await chosen(page)).toBe('Soccer');
 
   const duration = await watch(page);
@@ -85,7 +81,7 @@ test('a favorite is chosen in the menu, and the keepsake is drawn by it', async 
 
 test('jumping away while the runner goes by leaves nothing of it behind', async ({ page }) => {
   await openStandInBox(page, 24);
-  await choose(page, 'Hockey');
+  await chooseLove(page, 'Hockey');
   const duration = await watch(page);
   const near = page.locator('.show-close .show-runner');
   const gaps = await page.evaluate(() => {
@@ -112,8 +108,8 @@ test('jumping away while the runner goes by leaves nothing of it behind', async 
 
 test('each part of the life can have its own, and it can all be undone', async ({ page }) => {
   await openStandInBox(page, 40);
-  await choose(page, 'Soccer');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await chooseLove(page, 'Soccer');
+  await openLoves(page);
   await page.getByRole('button', { name: 'Each part' }).click();
   await page.getByLabel('Growing up').selectOption('Guitar');
   await page.getByLabel('These last years').selectOption('Guitar');
@@ -132,17 +128,58 @@ test('each part of the life can have its own, and it can all be undone', async (
   expect(await chosen(page)).toBe('None');
 });
 
+test('every favorite is there once, in its group, and the keys find their way around', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await openStandInBox(page, 12);
+  const sheet = await openLoves(page);
+  const all = sheet.getByRole('radio');
+  const names = await all.allInnerTexts();
+  expect(names.length).toBeGreaterThan(21);
+  expect(new Set(names).size).toBe(names.length);
+  expect(names.slice(0, 2)).toEqual(['None', 'Just their name']);
+
+  // Even in the smallest window each can be brought into sight, whole, and none is wider than its place.
+  for (const one of await all.all()) {
+    await one.scrollIntoViewIfNeeded();
+    await expect(one).toBeInViewport({ ratio: 0.99 });
+    expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  }
+  await sheet.getByRole('button', { name: 'Music' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Music' })).toBeInViewport();
+  await expect(sheet.getByRole('radio', { name: 'Piano, keyboard' })).toBeInViewport();
+
+  // With the keys: they look around without choosing, and the space bar chooses.
+  await all.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(all.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(sheet.getByRole('radio', { name: 'Basketball' })).toBeFocused();
+  await expect(all.first()).toBeChecked();
+  await page.keyboard.press('Space');
+  await expect(sheet.getByRole('radio', { name: 'Basketball' })).toBeChecked();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  // The gear says what is chosen now.
+  await gear(page).click();
+  await expect(page.getByRole('button', { name: /now Basketball$/ })).toBeVisible();
+});
+
 test('they can look like themselves: team colors, figure, hair and skin', async ({ page }) => {
   await openStandInBox(page, 24);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const loves = page.getByRole('group', { name: 'What they love' });
   const theirs = page.getByRole('group', { name: 'Make it theirs' });
+  const way = page.getByRole('button', { name: 'Make it theirs' });
 
   // Only for a favorite with a team, or with someone drawn.
-  await expect(theirs).toHaveCount(0);
-  await loves.getByRole('menuitemradio', { name: 'Guitar' }).click();
-  await expect(theirs).toHaveCount(0);
-  await loves.getByRole('menuitemradio', { name: 'Diving' }).click();
+  const loves = await openLoves(page);
+  await expect(way).toHaveCount(0);
+  await loves.getByRole('radio', { name: 'Guitar' }).click();
+  await expect(way).toHaveCount(0);
+  await loves.getByRole('radio', { name: 'Diving' }).click();
+  await way.click();
   await expect(theirs).toBeVisible();
 
   // The colors are this sport's own, and say so.
@@ -188,7 +225,8 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
 
   // Each choice is one step back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await gear(page).click();
+  await way.click();
   await expect(now('Hair color')).toHaveAccessibleName('Paper');
   await expect(now('Hair')).toHaveText('Long');
   await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
@@ -198,7 +236,7 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
 
 test('a home movie plays in its place on the line, with its own sound', async ({ page }) => {
   await openStandInBox(page, 24, { movies: 2 });
-  await choose(page, 'Guitar');
+  await chooseLove(page, 'Guitar');
   await watch(page);
   const windows = await page.evaluate(() => window.__recherishWatch?.movies ?? []);
   expect(windows).toHaveLength(2);
@@ -263,7 +301,7 @@ test('the whole name seen from afar is written bolder, however they got there', 
   page,
 }) => {
   await openStandInBox(page, 12);
-  await choose(page, 'Football');
+  await chooseLove(page, 'Football');
   const duration = await watch(page);
   /** The colors of the strokes that are seen, each look of the line on its own. */
   const looks = () =>
@@ -293,7 +331,7 @@ test('the whole name seen from afar is written bolder, however they got there', 
 test('a big box seen whole stays within what the browser can hold', async ({ page }) => {
   // Past about 120 megapixels of layers, pieces of the picture go missing (docs/design/how-it-plays.md).
   await openStandInBox(page, 200);
-  await choose(page, 'Basketball');
+  await chooseLove(page, 'Basketball');
   const duration = await watch(page);
   await seek(page, duration - 1);
   const client = await page.context().newCDPSession(page);

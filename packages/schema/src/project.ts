@@ -102,6 +102,11 @@ export const ThemeRef = z.strictObject({
   favoriteId: Id.optional(),
   dress: Dress.optional(),
   /**
+   * What the favorite's drawings are made of (Decided #43): `clay` or `watercolor`. Without it, or with one that this
+   * app doesn't know, they are cut from paper.
+   */
+  madeOf: Id.optional(),
+  /**
    * `picked`: just the songs in `songs`, in their order. `none`: no music. Or a set of songs that come with the
    * app. Without it the keepsake has the songs its look suggests, and after them the family's own in `songs`.
    */

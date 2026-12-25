@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { layLine, placements, storyOnly } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +7,7 @@ import {
   boxesTouch,
   canSpell,
   canWrite,
+  FAVORITE_GROUPS,
   FAVORITES,
   type Favorite,
   favoritesOf,
@@ -60,28 +62,19 @@ function printBoxes({ keepsake, line }: { keepsake: Keepsake; line: LinePlan }) 
 
 describe('favorites', () => {
   it('all come as sheets that load', () => {
-    expect(FAVORITES.map((f) => f.id)).toEqual([
-      'soccer',
-      'basketball',
-      'baseball',
-      'football',
-      'volleyball',
-      'hockey',
-      'wrestling',
-      'tennis',
-      'golf',
-      'track',
-      'running',
-      'swimming',
-      'diving',
-      'mens-gymnastics',
-      'gymnastics',
-      'dance',
-      'horses',
-      'guitar',
-      'piano',
-      'art',
-      'pencil',
+    const there = readdirSync(new URL('../../../favorites/', import.meta.url), {
+      withFileTypes: true,
+    });
+    const sheets = there.filter((d) => d.isDirectory()).map((d) => d.name);
+    // Each of them is on the page to pick from, once, in one group, under a name of its own.
+    expect(FAVORITES.map((f) => f.id).sort()).toEqual(sheets.sort());
+    expect(new Set(FAVORITES.map((f) => f.name)).size).toBe(sheets.length);
+    expect(FAVORITE_GROUPS.map((g) => g.name)).toEqual([
+      undefined,
+      'Sports',
+      'Music',
+      'On stage',
+      'More',
     ]);
     for (const f of FAVORITES) expect(f.name.split(' ').length).toBeLessThanOrEqual(3);
   });
@@ -97,6 +90,46 @@ describe('favorites', () => {
       expect(loaded.ok).toBe(false);
       if (!loaded.ok) expect(loaded.problem).toMatch(/^This favorite can't be used: /);
     }
+  });
+
+  it('can build on another sheet, and say only what is different', () => {
+    const before = FAVORITES.find((f) => f.id === 'soccer') as Favorite;
+    const sheets: Record<string, unknown> = {
+      soccer,
+      futsal: {
+        like: 'soccer',
+        id: 'futsal',
+        name: 'Futsal',
+        ground: { surface: 'boards', bands: 0 },
+        // A list is taken as it is, and what isn't wanted is taken away.
+        colors: ['#112233', '#445566'],
+        wears: null,
+      },
+      beach: { like: 'futsal', id: 'beach', name: 'Beach', ground: { surface: 'clay' } },
+      round: { like: 'about', id: 'round' },
+      about: { like: 'round', id: 'about' },
+      lost: { like: 'nowhere', id: 'lost' },
+    };
+    const load = (id: string) => loadFavorite(sheets[id], (q) => sheets[q]);
+    const loaded = load('futsal');
+    if (!loaded.ok) throw new Error(loaded.problem);
+    const { ground, wears, colors, ...same } = loaded.favorite;
+    expect(ground).toEqual({ ...before.ground, surface: 'boards', bands: 0 });
+    expect(colors).toEqual(['#112233', '#445566']);
+    expect(wears).toEqual({});
+    const { ground: _g, wears: _w, colors: _c, ...rest } = before;
+    expect(same).toEqual({ ...rest, id: 'futsal', name: 'Futsal' });
+    // What comes out is whole: a keepsake carries it, and nobody there has the other one.
+    expect(loadFavorite(loaded.favorite)).toEqual(loaded);
+
+    const beach = load('beach');
+    expect(beach.ok && beach.favorite.ground).toEqual({ ...ground, surface: 'clay' });
+    for (const bad of ['round', 'lost']) {
+      const no = load(bad);
+      expect(no.ok || no.problem).toMatch(/^This favorite can't be used: like: /);
+    }
+    // On its own, with nobody to ask, it isn't a sheet.
+    expect(loadFavorite(sheets.futsal).ok).toBe(false);
   });
 
   it('are used only when chosen', () => {

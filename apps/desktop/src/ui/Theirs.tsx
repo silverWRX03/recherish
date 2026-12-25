@@ -79,8 +79,7 @@ export function Theirs(props: TheirsProps) {
   const worn = items.find((f) => f.wears.hair)?.wears.hair?.worn;
   const figure = items.find((f) => f.wears.figure)?.wears.figure;
   return (
-    <fieldset className="menu-group">
-      <legend className="menu-heading">Make it theirs</legend>
+    <fieldset className="theirs-all" aria-label="Make it theirs">
       {items.map((sheet) => {
         const { team } = sheet.wears;
         return (

@@ -9,6 +9,8 @@ import '../styles/sheet.css';
 export function Sheet({
   title,
   done = 'Done',
+  wide = false,
+  beside,
   foot,
   onClose,
   children,
@@ -16,6 +18,10 @@ export function Sheet({
   title: string;
   /** The word on the button that puts it down. */
   done?: string;
+  /** Room for more than words to read. */
+  wide?: boolean;
+  /** Beside the title. */
+  beside?: ReactNode;
   /** Beside that button. */
   foot?: ReactNode;
   onClose: () => void;
@@ -53,10 +59,18 @@ export function Sheet({
       // The table would take the space bar and the arrows for its own.
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby={heading}>
-        <h2 className="sheet-title" id={heading}>
-          {title}
-        </h2>
+      <section
+        className={`sheet ${wide ? 'sheet--wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={heading}
+      >
+        <div className="sheet-head">
+          <h2 className="sheet-title" id={heading}>
+            {title}
+          </h2>
+          {beside}
+        </div>
         <div className="sheet-body" ref={words}>
           {children}
         </div>

@@ -164,6 +164,7 @@ export function Songs({
           <p className="songs-aside">Online, a song of yours may be muted.</p>
         </>
       ) : null}
+      <p className="songs-aside">A recording of them playing can go here too.</p>
       {ours.length ? (
         <>
           <div className="songs-whose">

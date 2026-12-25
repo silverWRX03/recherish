@@ -32,14 +32,7 @@ import {
   unionBounds,
 } from '@recherish/engine';
 import type { Plays } from '@recherish/keepsake';
-import {
-  type Asset,
-  type Dress,
-  localDay,
-  type Node,
-  type Pose,
-  type Project,
-} from '@recherish/schema';
+import { type Asset, localDay, type Node, type Pose, type Project } from '@recherish/schema';
 import {
   type Arrival,
   type BackChange,
@@ -49,15 +42,7 @@ import {
   screenToWorld,
   Table,
 } from '@recherish/table';
-import {
-  FAVORITES,
-  type Favorite,
-  lookFor,
-  notShown,
-  THEMES,
-  themeFor,
-  wearing,
-} from '@recherish/themes';
+import { lookFor, notShown, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
@@ -74,6 +59,7 @@ import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { About } from '../ui/About.tsx';
 import { GettingPhotos } from '../ui/GettingPhotos.tsx';
+import { dressedIn, Loves, lovedIn } from '../ui/Loves.tsx';
 import { Songs } from '../ui/Songs.tsx';
 import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
@@ -92,22 +78,6 @@ import { Watch } from './Watch.tsx';
 
 /** About how many prints fly out of the box when photos are added. */
 const FLYING = 110;
-
-/** What they love, as the menu shows it: each name with the drawing that stands for it. */
-const LOVES = FAVORITES.map(({ id, name, drawings }) => {
-  const { strokes, fills } = drawings.set[drawings.sign] as Favorite['drawings']['set'][string];
-  return { id, name, sign: { strokes, fills } };
-});
-
-/** Only what was chosen: what is left empty isn't kept in the box. */
-function filledIn(dress: Dress): Dress {
-  const full = (o: object) => Object.entries(o).filter(([, v]) => v !== undefined);
-  return Object.fromEntries(
-    full(dress)
-      .map(([k, v]) => [k, v && typeof v === 'object' ? Object.fromEntries(full(v)) : v] as const)
-      .filter(([, v]) => typeof v !== 'object' || Object.keys(v).length > 0),
-  );
-}
 
 export function TableScreen({ project }: { project: Project }) {
   const { light, commit, undo, redo, closeBox, throwAwayBox } = useApp();
@@ -812,49 +782,6 @@ export function TableScreen({ project }: { project: Project }) {
     [commit],
   );
 
-  const chooseFavorite = useCallback(
-    (id: string | undefined) => {
-      commit('Choose what they love', (draft) => {
-        const { favoriteId: _was, ...theme } = draft.theme;
-        draft.theme = id ? { ...theme, favoriteId: id } : theme;
-        // Without one for the story, no part keeps its own either.
-        if (!id) for (const c of draft.chapters) delete c.favoriteId;
-      });
-    },
-    [commit],
-  );
-  const choosePartFavorite = useCallback(
-    (chapterId: string, id: string | undefined) => {
-      commit('Choose what they love', (draft) => {
-        const c = draft.chapters.find((q) => q.id === chapterId);
-        if (!c) return;
-        if (id) c.favoriteId = id;
-        else delete c.favoriteId;
-      });
-    },
-    [commit],
-  );
-
-  /** Changes how what they love is dressed; what is left empty isn't kept. */
-  const dressUp = useCallback(
-    (label: string, change: (dress: Dress) => Dress) => {
-      commit(label, (draft) => {
-        const { dress, ...theme } = draft.theme;
-        const next = filledIn(change({ ...dress }));
-        draft.theme = Object.keys(next).length ? { ...theme, dress: next } : theme;
-      });
-    },
-    [commit],
-  );
-  /** Each favorite in this box that has a team or someone drawn, dressed as it is now. */
-  const { dress } = project.theme;
-  const theirs = [
-    ...new Set([project.theme.favoriteId, ...project.chapters.map((c) => c.favoriteId)]),
-  ]
-    .flatMap((id) => FAVORITES.find((f) => f.id === id) ?? [])
-    .filter((f) => f.wears.team || f.wears.skin)
-    .map((f) => wearing(f, dress));
-
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(false), []);
   const closeSheet = useCallback(() => setReading(null), []);
@@ -1108,34 +1035,7 @@ export function TableScreen({ project }: { project: Project }) {
         }}
         songs={hasSongs(project)}
         loves={
-          empty
-            ? undefined
-            : {
-                current: project.theme.favoriteId,
-                options: LOVES,
-                choose: chooseFavorite,
-                parts: [...project.chapters]
-                  .sort((a, b) => a.order - b.order)
-                  .map((c) => ({ id: c.id, title: c.title, own: c.favoriteId })),
-                choosePart: choosePartFavorite,
-              }
-        }
-        theirs={
-          theirs.length
-            ? {
-                items: theirs,
-                looks: { skin: dress?.skin, hair: dress?.hair, figure: dress?.figure },
-                onTeam: (id, colors) =>
-                  dressUp('Choose team colors', (d) => ({
-                    ...d,
-                    teams: { ...d.teams, [id]: colors },
-                  })),
-                onSkin: (skin) => dressUp('Choose skin', (d) => ({ ...d, skin })),
-                onHair: (change) =>
-                  dressUp('Choose hair', (d) => ({ ...d, hair: { ...d.hair, ...change } })),
-                onFigure: (figure) => dressUp('Choose a figure', (d) => ({ ...d, figure })),
-              }
-            : undefined
+          empty ? undefined : { chosen: lovedIn(project), dressed: dressedIn(project).length > 0 }
         }
         onRead={setReading}
       />
@@ -1222,6 +1122,10 @@ export function TableScreen({ project }: { project: Project }) {
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
       {reading === 'about' ? <About onClose={closeSheet} /> : null}
+      {reading === 'loves' ? <Loves project={project} onClose={closeSheet} /> : null}
+      {reading === 'theirs' ? (
+        <Loves project={project} first="theirs" onClose={closeSheet} />
+      ) : null}
       {reading === 'songs' ? <Songs project={project} media={media} onClose={closeSheet} /> : null}
 
       {lidOpen ? (

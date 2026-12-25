@@ -5,6 +5,7 @@
 import { expect, type Page } from '@playwright/test';
 import { REST, roundLength } from '@recherish/engine';
 import {
+  chooseLove,
   gear,
   openStandInBox,
   pixelDiff,
@@ -27,14 +28,7 @@ async function party(page: Page, photos = 24, loves?: string, movies = 0): Promi
   await gear(page).click();
   await page.getByRole('menuitemradio', { name: 'Party', exact: true }).click();
   await page.keyboard.press('Escape');
-  if (loves) {
-    await gear(page).click();
-    await page
-      .getByRole('group', { name: 'What they love' })
-      .getByRole('menuitemradio', { name: loves })
-      .click();
-    await page.keyboard.press('Escape');
-  }
+  if (loves) await chooseLove(page, loves);
   return wrong;
 }
 

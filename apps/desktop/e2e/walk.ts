@@ -128,6 +128,9 @@ export async function walk(
   await look('look and songs', '.popover-panel');
   await button('Choose songs').click();
   await sheet('songs');
+  await gear(page).click();
+  await button('Choose what they love').click();
+  await sheet('what they love');
 
   const { x, y } = await visiblePoint(page, page.locator('.print--photo').first());
   await page.mouse.click(x, y);
