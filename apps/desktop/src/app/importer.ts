@@ -28,6 +28,8 @@ export interface ImportResult {
   notOpened: NotOpened[];
   /** Photos and movies already in the box. */
   duplicates: number;
+  /** Songs that lay among them. They aren't added with the photos. */
+  songs: number;
   /** How it ended. Whatever stopped it, everything in `came` is whole and in the box. */
   ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
 }
@@ -63,6 +65,9 @@ const PHOTOS_LATER = /\.(heic|heif)$/i;
 const OTHER_PHOTOS = /\.(dng|cr2|nef|arw)$/i;
 /** Movies only the app opens: tapes, camcorders, DVDs and other old kinds. */
 const OTHER_MOVIES = /\.(avi|mts|m2ts|3gp|wmv|mpe?g|vob|mkv|webm|flv|dv|mod|tod)$/i;
+
+/** What music comes as (`SONGS` in crates/indexer/src/kinds.rs): voice notes are no songs. */
+const SONG = /\.(mp3|m4a|aac|flac|wma|wav)$/i;
 
 /** A file the person dropped, and what it is. */
 type Incoming = { file: File; kind: 'photo' | 'movie' };
@@ -241,7 +246,8 @@ export async function importFiles(
   );
   const ended = done < queue.length ? 'stopped' : 'finished';
   const notOpened = [...wontOpen.filter((n) => n !== undefined), ...byName];
-  return { came: came.filter((c) => c !== undefined), notOpened, duplicates, ended };
+  const songs = files.filter((f) => SONG.test(f.name)).length;
+  return { came: came.filter((c) => c !== undefined), notOpened, duplicates, songs, ended };
 }
 
 /** A file by its name, without its ending, and the folder it was in. */

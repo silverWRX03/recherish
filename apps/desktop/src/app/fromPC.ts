@@ -48,10 +48,14 @@ interface Looked {
   online: { photos: number; movies: number; bytes: number; zips: number; zipBytes: number };
   room: 'fits' | 'big' | 'only photos' | 'none';
   bytes: number;
+  songs: number;
 }
 
 /** What came of it, as the app says it: the photos, and where each of them came from, in the same order. */
-type Added = Omit<ImportResult, 'came'> & { assets: Asset[]; came: Omit<Came, 'asset'>[] };
+type Added = Omit<ImportResult, 'came' | 'songs'> & {
+  assets: Asset[];
+  came: Omit<Came, 'asset'>[];
+};
 
 /** What the app says while it adds photos, or saves a keepsake (`Told` in adding.rs). */
 export type Told =
@@ -70,7 +74,7 @@ export async function addFromPC(
   how: Importing,
 ): Promise<ImportResult> {
   const stop = () => void letGo(held);
-  const none = { came: [], notOpened: [], duplicates: 0 };
+  const none = { came: [], notOpened: [], duplicates: 0, songs: 0 };
   how.stop.addEventListener('abort', stop);
   try {
     const look = (download: boolean) => ask<Looked>('look_through', { held, id: boxId, download });
@@ -138,7 +142,8 @@ export async function addFromPC(
     });
     const adding = { held, id: boxId, known: [...known], tell };
     const { assets, came, ...result } = await ask<Added>('add_held', adding);
-    return { ...result, came: assets.map((asset, i) => ({ asset, ...came[i] })) };
+    const { songs } = found;
+    return { ...result, songs, came: assets.map((asset, i) => ({ asset, ...came[i] })) };
   } catch (err) {
     // Stopped between two steps: what was held is let go of already.
     if (how.stop.aborted) return { ...none, ended: 'stopped' };

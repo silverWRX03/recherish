@@ -67,7 +67,7 @@ import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
 import { type SavedAs, saveKeepsake, useSaving } from '../app/saving.ts';
-import { addSong, hasSongs } from '../app/songs.ts';
+import { addSongs, hasSongs } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { endMessage, useApp } from '../app/store.ts';
 import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
@@ -711,11 +711,13 @@ export function TableScreen({ project }: { project: Project }) {
    * hand to show it. On the table it is a song of their own.
    */
   const onSounds = useCallback(
-    (from: File | number, x: number, y: number): boolean => {
+    async (from: (File | number)[], x: number, y: number) => {
       const on = printAt(x, y);
-      if (on) void messages.lay(on, from).then((laid) => laid && showBack(on));
-      else void addSong(from);
-      return true;
+      const [first] = from;
+      if (!on || first === undefined) return addSongs(from);
+      if (!(await messages.lay(on, first))) return;
+      showBack(on);
+      if (from.length > 1) useApp.getState().setProblem('A photo holds one message.');
     },
     [messages.lay, showBack],
   );
@@ -1037,8 +1039,7 @@ export function TableScreen({ project }: { project: Project }) {
         adding.setDropping(false);
         const { clientX: x, clientY: y } = e;
         void filesFromDrop(e.dataTransfer.items).then((files) => {
-          const [sound] = files.every(isSound) ? files : [];
-          if (!sound || !onSounds(sound, x, y)) return addFiles(files);
+          return files.every(isSound) ? onSounds(files, x, y) : addFiles(files);
         });
       }}
     >

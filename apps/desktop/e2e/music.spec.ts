@@ -151,8 +151,11 @@ async function backToTable(page: Page) {
 /** Lets go of a sound file over the bare table, as a hand does. */
 async function drop(page: Page, file: string, song: StandIn) {
   writeFileSync(file, faint(song));
+  await dropAll(page, [file]);
+}
+async function dropAll(page: Page, files: string[]) {
   const hand = await page.context().newCDPSession(page);
-  const data = { items: [], files: [file], dragOperationsMask: 1 };
+  const data = { items: [], files, dragOperationsMask: 1 };
   for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
     await hand.send('Input.dispatchDragEvent', { type, x: 40, y: 500, data });
   await hand.detach();
@@ -385,6 +388,27 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
   await closeList(page);
   const mixed = (await songsInWatch(page)).songs.map((s) => s.source);
   expect(mixed.at(-1)).toBe('ours/three');
+});
+
+test('several songs are dropped at once, and all of them come in', async ({ page }, info) => {
+  await withSongs(page);
+  await openStandInBox(page, 60);
+  await chooseLook(page, 'Family Table');
+  await openList(page);
+  await way(page, 'No music').click();
+  await closeList(page);
+  const file = (name: string) => info.outputPath(name);
+  const theirs = faint(standIn(TONES[4], { bars: 8, rate: RATE }));
+  const names = ['Our wedding', 'Road trip', 'Last summer'];
+  // The same sound twice would be one song, so each has a little more at its end.
+  for (const [i, name] of names.entries())
+    writeFileSync(file(`${name}.wav`), Buffer.concat([theirs, Buffer.alloc(4 * (i + 1))]));
+  writeFileSync(file('Broken.mp3'), 'nothing can be heard in it');
+  const all = ['Our wedding.wav', 'Broken.mp3', 'Road trip.wav', 'Last summer.wav'].map(file);
+  await dropAll(page, all);
+  await expect(line(page)).toHaveText('Not every song could be opened.');
+  await openList(page);
+  expect(await numbered(page)).toEqual([...WARM, ...names]);
 });
 
 test('a song of their own is chosen on the list, and what comes of it is said there', async ({
