@@ -1,6 +1,8 @@
 # The first release — getting it onto a family's PC
 
-**Status:** Draft, 2026-12-24. Waiting for the owner's yes. No code for it is written, and nothing is published, until then.
+**Status:** Steps 2, 3 and 4 approved 2026-12-24 (Decided #39), without anything that needs the Microsoft Store. **The rest is
+a draft and waits for the owner's yes**, the Store above all: they haven't agreed to it, to an account or to any cost. What
+this plan says about it is a proposal. Nothing is published until the owner says so.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.
 Everything marked *Proposed* can be changed before it is built, or after.
