@@ -94,7 +94,7 @@ async function keepIn(page: Page, folder: string): Promise<void> {
   mkdirSync(folder, { recursive: true });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Advanced' }).click();
-  const change = page.getByRole('button', { name: 'Change' });
+  const change = page.getByRole('button', { name: 'Change', exact: true });
   await choose(() => change.click({ position: { x: 24, y: 12 } }), folder);
   await expect(page.locator('.menu-path')).toHaveText(join(folder, 'Recherish'));
   await page.keyboard.press('Escape');
