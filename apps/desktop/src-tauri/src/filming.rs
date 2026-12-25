@@ -49,7 +49,7 @@ use crate::pieces::{Asked, Plays, Work};
 use crate::pressing::{self, EACH_SECOND, OnFilm, SIZE};
 use crate::resting::{Awake, Patience, Sleeps, awake_time, locked};
 use crate::shutting_down::NotYet;
-use crate::window::{FILM, mind_filming, open_for_filming};
+use crate::window::{FILM, how_it_draws, mind_filming, open_for_filming};
 
 const BYTES: usize = 1920 * 1080 * 4;
 /// So many pictures may wait for FFmpeg. Each is 8 MB.
@@ -251,13 +251,39 @@ pub async fn make_video(
     made.await?
 }
 
+/// What a picture of the video and a piece of it depend on, but for the story: the page that draws and what Edge is
+/// told for it, how a piece is pressed, and by which FFmpeg. Pieces join only if all of it is the same, so whatever
+/// else is ever to change a picture belongs in here. A newer Recherish in which only something else has changed goes on
+/// with what the one before it began. Nothing while developing: the page is another one with every change.
+pub fn drawn_by(app: &AppHandle) -> Option<Vec<String>> {
+    if tauri::is_dev() {
+        return None;
+    }
+    // The build puts it beside the pages (`vite.config.ts`).
+    let page = app.asset_resolver().get("drawn-by.txt".into());
+    Some(with_the_page(&String::from_utf8(page?.bytes).ok()?))
+}
+
+fn with_the_page(page: &str) -> Vec<String> {
+    let pressed = pressing::piece(0, Path::new("piece"));
+    let pressed: Vec<_> = pressed.iter().map(|word| word.to_string_lossy()).collect();
+    let ffmpeg = include_str!("../../../../ffmpeg/fingerprints.txt");
+    let ffmpeg: Vec<_> = ffmpeg.split_whitespace().collect();
+    vec![
+        page.trim().to_owned(),
+        how_it_draws().to_owned(),
+        pressed.join(" "),
+        ffmpeg.join(" "),
+    ]
+}
+
 fn work_of(app: &AppHandle, id: BoxId) -> Answer<Work> {
     let cache = app.state::<Boxes>().library().cache_of(id)?;
     Ok(Work::of(&cache))
 }
 
 /// Whether a video of this box was begun and not finished, and which of the two it was to be. With `story`, only
-/// if it is of that very story and this very Recherish made what there is of it; if not, it is let go. Never
+/// if it is of that very story and this Recherish draws it just so; if not, it is let go. Never
 /// while one is being made.
 #[tauri::command(async)]
 pub fn unfinished_video(id: &str, story: Option<&str>, app: AppHandle) -> Answer<Option<Plays>> {
@@ -996,6 +1022,18 @@ pub fn film_trouble(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_piece_depends_on_the_page_on_edge_and_on_ffmpeg_but_on_no_version() {
+        let what = with_the_page("a1b2\n");
+        assert_eq!(what[0], "a1b2");
+        assert_ne!(what, with_the_page("c3d4"));
+        assert!(what[1].contains("--force-device-scale-factor=1"));
+        assert!(what[2].contains("1920x1080") && what[2].contains("libx264"));
+        assert!(what[3].contains("ffmpeg.exe") && what[3].contains("avcodec"));
+        let version = env!("CARGO_PKG_VERSION");
+        assert!(!what[..3].concat().contains(version), "{what:?}");
+    }
 
     #[test]
     fn it_goes_on_the_slower_way_from_where_it_broke_down() {
