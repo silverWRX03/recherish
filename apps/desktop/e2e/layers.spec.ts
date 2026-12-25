@@ -26,8 +26,9 @@ async function play(page: Page, asked: string, look?: string) {
     await page.keyboard.press('Escape');
   }
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('.watch .print').first()).toBeAttached();
-  // What they love comes a moment after the photos.
+  // Not a photo: on a trip the map opens first, and the first photo comes after fifteen seconds.
+  await expect(page.locator('.watch .show-world, .watch .table-world').first()).toBeAttached();
+  // What they love comes a moment after that.
   const loves = new URLSearchParams(asked).get('loves')?.split(',') ?? [];
   const grounds = page.locator('.show-ground');
   await expect.poll(() => grounds.count()).toBeGreaterThanOrEqual(loves.length);

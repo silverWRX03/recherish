@@ -12,6 +12,7 @@ import { gainOf, loudnessOf, type SongSheet } from '@recherish/engine';
 import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keepsake/video';
 import { type Asset, type Loud, parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
+import { gear } from '../e2e/helpers.ts';
 import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
 import { BEEP, brokenOff, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
@@ -669,7 +670,7 @@ test('closing asks once, and the box asks to finish it when it is opened again',
   pieceOf(process.env.CI ? 20 : 120);
   const { app, place } = await boxWithMovie(pc, 1);
   // The songs a look suggests would lie over the movie's beeps, and make the story longer.
-  await button(app, 'Settings').click();
+  await gear(app).click();
   await button(app, 'Choose songs').click();
   await button(app, 'No music').click();
   await button(app, 'Done').click();
