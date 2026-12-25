@@ -121,8 +121,8 @@ in any order, their own among ours; the last one ends the story. The looks only 
 "Suggested" brings those back. "None" is now "No music". Everything else above stands. What somebody picked is played
 in their order whatever the stretch, also at a memorial, and a song the story has no room for says so in the list.
 "Add song" on it opens Windows' chooser for one of their own, which until then could only be dropped on the table.
-- **Songs among photos aren't lost without a word.** In a folder of photos they stay where they are, as such a folder may
-  hold hundreds, and one line says where songs go in. Several songs dropped on the table at once all come in.
+Several songs dropped at once all come in. In a folder of photos songs stay where they are, as such a folder may hold
+hundreds, and one line says where songs go in.
 
 ### 3e Growing up in seconds
 
