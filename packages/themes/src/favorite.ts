@@ -205,6 +205,8 @@ const Stroke = z.strictObject({
     .optional(),
   /** How far along the first one is. */
   start: z.number().min(0).max(2000).default(0),
+  /** How each length of a broken stroke ends: cut off, or round. A round one of length 1 is a dot, as a key is. */
+  ends: z.enum(['cut', 'round']).default('cut'),
 });
 
 const Shades = z.array(Color).min(1).max(12);
