@@ -84,6 +84,9 @@ function stickIn(pc: HomePC): string {
   return stick;
 }
 
+/** What is theirs in a keepsake's folder. The songs their look suggests lie beside it. */
+const theirs = (media: string) => files(media).filter((f) => !/^song-\d+\.m4a$/.test(f));
+
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 function theBox(pc: HomePC) {
@@ -171,12 +174,21 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
   const names = files(folder, 'media').sort();
   const { played, media: there } = inside(page);
   const { assets } = played.keepsake.project;
-  const needed = assets.flatMap((a) =>
-    a.type === 'video' ? [a.path, there.picture(a.id)] : a.path,
-  );
+  // Nobody chose a song, so it is one or more of ours, each the very file.
+  const songs = [
+    ...new Set(played.timeline.sounds.flatMap((x) => (x.kind === 'song' ? x.source : []))),
+  ];
+  expect(songs.length).toBeGreaterThan(0);
+  for (const id of songs) {
+    expect(hash(join(folder, there.sound(id) ?? '')), id).toBe(hash(join('songs', `${id}.m4a`)));
+  }
+  const needed = [
+    ...assets.flatMap((a) => (a.type === 'video' ? [a.path, there.picture(a.id)] : a.path)),
+    ...songs.map(there.sound),
+  ];
   expect(names.map((n) => `media/${n}`)).toEqual(needed.sort());
   expect(names.filter((n) => n.endsWith('.mp4'))).toHaveLength(2);
-  expect(names.filter((n) => !/\.(jpg|mp4)$/.test(n))).toEqual([]);
+  expect(names.filter((n) => !/\.(jpg|mp4|m4a)$/.test(n))).toEqual([]);
 
   // The tape's part is the very file Watch plays, so each moment of it is the same picture.
   const media = (name: string) => join(folder, 'media', name);
@@ -304,7 +316,7 @@ test('messages and songs go along small, and a private message stays at home', a
 test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => {
   const app = await pc.open();
   await emptyBox(app, 'Emma');
-  // Enough that it isn't saved yet when the X has been pressed: that alone takes a second.
+  // Enough that it isn't saved yet when the X has been pressed: that alone takes a second. The songs count too.
   const many = 96;
   await pc.drops(app, pc.puts('Pictures', manyBigPhotos(many)));
   await expect.poll(() => theBox(pc).project.assets.length, { timeout: 120_000 }).toBe(many);
@@ -313,7 +325,7 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
 
   await saves(app);
   const line = app.locator('.saving');
-  await expect(line).toContainText(/Saving the keepsake….* of 96/);
+  await expect(line).toContainText(/Saving the keepsake….* of 9[6-9]/);
   await expect(share(app)).toBeDisabled();
   await app.screenshot({ path: info.outputPath('saving.png') });
   expect(files(stick)).toEqual(['For Emma (saving)']);
@@ -374,7 +386,7 @@ test('a photo gone from the box goes along as the table still shows it', async (
   await button(app, 'Done').click();
   await expect(app.locator('.saving')).toHaveCount(0);
   const media = join(stick, 'For Emma', 'media');
-  expect(files(media)).toHaveLength(4);
+  expect(theirs(media)).toHaveLength(4);
   const size = (name = '') => statSync(join(media, name.replace('.png', '.jpg'))).size;
   expect(size(kept)).toBeGreaterThan(size(lost) * 1.5);
 });
@@ -396,7 +408,7 @@ test('a movie that is all but a song goes along as its still', async ({ pc }) =>
   await pc.close();
 
   const folder = join(stick, 'For Emma');
-  const names = files(folder, 'media');
+  const names = theirs(join(folder, 'media'));
   expect(names).toHaveLength(4 + 2);
   expect(names).toContain(`${project.assets.find((a) => a.type === 'video')?.id}.mp4`);
   // It plays as any other movie does: as long as its part, and heard.
@@ -416,7 +428,7 @@ test('a movie that broke off goes along as a photo, and they are told', async ({
   await saves(app);
   await isSaved(app);
   await expect(app.locator('.saving')).toContainText('One movie went along as a photo.');
-  expect(files(join(stick, 'For Emma'), 'media')).toHaveLength(4 + 2);
+  expect(theirs(join(stick, 'For Emma', 'media'))).toHaveLength(4 + 2);
 });
 
 test('a program that reads the files as they come only makes it wait', async ({ pc }) => {
@@ -437,7 +449,7 @@ test('a program that reads the files as they come only makes it wait', async ({ 
   closeSync(read);
   await isSaved(app);
   expect(files(stick)).toEqual(['For Emma']);
-  expect(files(stick, 'For Emma', 'media')).toHaveLength(8);
+  expect(theirs(join(stick, 'For Emma', 'media'))).toHaveLength(8);
 });
 
 /** Opens the folder as someone it was given to would, in a browser and with no app. */
@@ -454,7 +466,7 @@ async function playedByAGuest(page: string, names: string[], movies: readonly Mo
     guest.on('request', (q) => asked.push(q.url()));
     await guest.goto(pathToFileURL(page).href);
     await expect(guest).toHaveTitle('For Emma');
-    const pictures = names.filter((n) => !n.endsWith('.mp4')).map((n) => `media/${n}`);
+    const pictures = names.filter((n) => n.endsWith('.jpg')).map((n) => `media/${n}`);
     const widths = await guest.evaluate(async (all) => {
       const open = async (src: string) => {
         const img = Object.assign(new Image(), { src });
