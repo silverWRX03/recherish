@@ -191,8 +191,10 @@ version (4c), so half a video could be lost overnight. If so, the old pieces are
 has changed.
 
 **5. Who we are, in public.** An account for one person is for publishing "under your own name", and only for what isn't a
-business. Whether the listing may show "Recherish" as the maker instead isn't clear from Microsoft's pages. The owner looks
-for it while signing up, and stops there if it isn't right.
+business. *Looked up 2026-12-25:* the listing shows a "Publisher Display Name", which is typed in while signing up
+([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store)). Whether it
+may be something else than one's own name, such as "Recherish", isn't said. The owner looks for it while signing up, and
+stops there if it isn't right. It has to be right the first time: another name later means sending the app in anew.
 
 **6. iPhone movies and patents.** Our FFmpeg opens them, and who may give such a program away is a gray area (O7, accepted
 2026-12-22). Until now it lay on one PC. In a shop it is seen by more people. *Proposed:* live with it, as decided, and
@@ -294,6 +296,6 @@ Read on 2026-12-24. Prices and rules change; look again before acting on one.
   [Krita and Inkscape](https://www.neowin.net/news/krita-and-inkscape-arrive-on-the-windows-store),
   [the rule of 2022, taken back](https://www.ghacks.net/2022/07/11/microsoft-store-will-allow-paid-open-source-programs/).
 
-**Not found out yet:** which name a listing shows for one person's account; whether Microsoft wants more than a written
+**Not found out yet:** whether the name a listing shows may be another than the owner's; whether Microsoft wants more than a written
 reason for full trust; whether an update waits for the app to be closed, and keeps a half-made video. Each has its place
 in the steps above.
