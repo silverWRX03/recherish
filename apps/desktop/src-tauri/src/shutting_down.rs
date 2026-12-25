@@ -1,19 +1,33 @@
 //! Shutting the PC down before bed, out of habit, while a video isn't finished: Windows says so on its own screen,
 //! and waits for an answer. They can always shut down all the same, and what was made is kept.
+//!
+//! Windows asks in the same words before it puts a newer Recherish in the place of this one. Whatever it is for, right
+//! after the answer the app may be ended without another word, so what they have just written is saved first.
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use windows_core::PCWSTR;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{ENDSESSION_CRITICAL, WM_QUERYENDSESSION};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    DispatchMessageW, ENDSESSION_CRITICAL, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
+    PostQuitMessage, QS_ALLINPUT, TranslateMessage, WM_QUERYENDSESSION, WM_QUIT,
+};
 
 use crate::window::MAIN;
 
 /// Something is being written that isn't whole yet.
 static WRITING: AtomicBool = AtomicBool::new(false);
+/// The window that answers.
+static ASKED: OnceLock<WebviewWindow> = OnceLock::new();
+/// The page has nothing left to save.
+static SAVED: AtomicBool = AtomicBool::new(false);
+/// How long it gets for that. Windows takes an app that says nothing for five seconds for one that hangs.
+const PATIENCE: Duration = Duration::from_secs(4);
 
 /// While this is kept, Windows asks before it shuts down, and gives the reason in these words. Only one is ever
 /// kept: one keepsake is saved at a time.
@@ -56,6 +70,7 @@ fn on_its_thread(app: &AppHandle, what: impl FnOnce(HWND) + Send + 'static) {
 pub fn answer_for(window: &WebviewWindow) -> tauri::Result<()> {
     // SAFETY: the window was made just now, on this thread, and `answer` is there for as long as the app is.
     unsafe { SetWindowSubclass(window.hwnd()?.0.cast(), Some(answer), 1, 0) };
+    let _ = ASKED.set(window.clone());
     Ok(())
 }
 
@@ -69,11 +84,58 @@ unsafe extern "system" fn answer(
     _: usize,
     _: usize,
 ) -> LRESULT {
-    if message == WM_QUERYENDSESSION && !may_shut_down(WRITING.load(Relaxed), long) {
-        return 0;
+    if message == WM_QUERYENDSESSION {
+        save_first();
+        if !may_shut_down(WRITING.load(Relaxed), long) {
+            return 0;
+        }
     }
     // SAFETY: handed on just as it came.
     unsafe { DefSubclassProc(window, message, wide, long) }
+}
+
+/// Has the page save what they have just written, a line still being written too, and waits until it has. On the
+/// window's own thread. The page needs that thread for saving, so whatever comes for it meanwhile is still done.
+fn save_first() {
+    let Some(page) = ASKED.get() else { return };
+    // It is waited for already, further up.
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    if WAITING.swap(true, Relaxed) {
+        return;
+    }
+    SAVED.store(false, Relaxed);
+    let asked =
+        page.eval_with_callback("window.__recherishSaveNow?.() ?? false", |will: String| {
+            // The page isn't all there yet: nobody has written anything.
+            if will != "true" {
+                SAVED.store(true, Relaxed);
+            }
+        });
+    let until = Instant::now() + PATIENCE;
+    while asked.is_ok() && !SAVED.load(Relaxed) && Instant::now() < until {
+        // SAFETY: on the thread these messages are for, just as the app itself takes them.
+        unsafe {
+            MsgWaitForMultipleObjects(0, std::ptr::null(), 0, 20, QS_ALLINPUT);
+            let mut message = MSG::default();
+            while PeekMessageW(&raw mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                if message.message == WM_QUIT {
+                    // It ends by itself. That is for whoever takes the messages next.
+                    PostQuitMessage(i32::try_from(message.wParam).unwrap_or(0));
+                    SAVED.store(true, Relaxed);
+                    break;
+                }
+                TranslateMessage(&raw const message);
+                DispatchMessageW(&raw const message);
+            }
+        }
+    }
+    WAITING.store(false, Relaxed);
+}
+
+/// The page has saved everything there was, or can't.
+#[tauri::command]
+pub fn saved_for_now() {
+    SAVED.store(true, Relaxed);
 }
 
 /// What to say when Windows asks. `how` is what comes with the question: when it is critical, nobody is asked

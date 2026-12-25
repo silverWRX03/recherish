@@ -158,6 +158,7 @@ fn main() {
             showing::fill_screen,
             showing::give_screen_back,
             showing::stay_awake,
+            shutting_down::saved_for_now,
             window::close_anyway,
             window::stay_open,
             window::all_saved,

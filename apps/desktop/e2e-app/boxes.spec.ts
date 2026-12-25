@@ -45,6 +45,30 @@ test('a box is a folder with everything in it, saved before the window closes', 
   expect(files(pc.home, 'cache', box.projectId)).toHaveLength(18);
 });
 
+test('Windows ends the app while somebody writes, and their words are there', async ({ pc }) => {
+  const boxFile = () => readFileSync(join(pc.home, 'Recherish', 'Emma', 'project.json'), 'utf8');
+  /** As when the PC is shut down, or a newer Recherish is put in the place of this one. */
+  const windowsEndsIt = async () => {
+    expect(pc.asksToShutDown().may).toBe(true);
+    pc.shutsDown();
+    await pc.ended();
+  };
+  let page = await pc.open();
+  await newBox(page, pc, 'Emma', 9);
+  await writeOnABack(page, 'The lake, that first summer.');
+  await windowsEndsIt();
+  expect.soft(boxFile()).toContain('The lake, that first summer.');
+
+  // The name of a part is only handed over when the line is left.
+  page = await pc.open();
+  await openBox(page, 'Emma');
+  await page.getByRole('button', { name: 'Rename' }).first().focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Name' }).fill('The lake house');
+  await windowsEndsIt();
+  expect(boxFile()).toContain('The lake house');
+});
+
 test('a change that can’t be saved isn’t lost without a word when the window closes', async ({
   pc,
 }) => {
