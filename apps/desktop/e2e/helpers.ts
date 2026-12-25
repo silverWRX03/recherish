@@ -99,6 +99,22 @@ async function tipOut(page: Page, address: string, count: number, movies: number
 export const gear = (page: Page): Locator =>
   page.getByRole('button', { name: 'Look & songs, settings' });
 
+/** The sheet with everything they could love on it, from the gear at the table. */
+export async function openLoves(page: Page): Promise<Locator> {
+  await gear(page).click();
+  await page.getByRole('button', { name: /^(Choose|Change) what they love/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'What they love' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Chooses what they love, by the whole name on the page. */
+export async function chooseLove(page: Page, name: string): Promise<void> {
+  const sheet = await openLoves(page);
+  await sheet.getByRole('radio', { name, exact: true }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+}
+
 /** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
 export async function settle(page: Page): Promise<void> {
   await expect

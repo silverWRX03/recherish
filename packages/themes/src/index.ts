@@ -84,36 +84,61 @@ export function themeFor(themeId: string): Theme {
   return THEMES.find((t) => t.id === themeId) ?? (THEMES[0] as Theme);
 }
 
+/** The sheets that come with the app, as they lie on the page to pick from: in groups, those that are alike together. */
+const SHEETS = {
+  name: [pencil],
+  sports: [
+    soccer,
+    basketball,
+    baseball,
+    football,
+    volleyball,
+    hockey,
+    wrestling,
+    tennis,
+    golf,
+    track,
+    running,
+    swimming,
+    diving,
+    mensGymnastics,
+    gymnastics,
+  ],
+  music: [guitar, piano],
+  stage: [dance],
+  more: [horses, art],
+};
+
+/** Each as it was written, for the ones that build on another. */
+const asWritten = new Map(
+  Object.values(SHEETS)
+    .flat()
+    .map((sheet: { id: string }) => [sheet.id, sheet]),
+);
+
 function builtInFavorite(json: unknown): Favorite {
-  const loaded = loadFavorite(json);
+  const loaded = loadFavorite(json, (id) => asWritten.get(id));
   if (!loaded.ok) throw new Error(loaded.problem);
   return loaded.favorite;
 }
 
-/** What they love: the sheets that come with the app, in the order they are offered. */
-export const FAVORITES: readonly Favorite[] = [
-  soccer,
-  basketball,
-  baseball,
-  football,
-  volleyball,
-  hockey,
-  wrestling,
-  tennis,
-  golf,
-  track,
-  running,
-  swimming,
-  diving,
-  mensGymnastics,
-  gymnastics,
-  dance,
-  horses,
-  guitar,
-  piano,
-  art,
-  pencil,
-].map(builtInFavorite);
+/** One group on the page to pick from. The first has no words over it: that one is for anybody. */
+export interface FavoriteGroup {
+  id: string;
+  name: string | undefined;
+  favorites: readonly Favorite[];
+}
+
+export const FAVORITE_GROUPS: readonly FavoriteGroup[] = [
+  { id: 'name', name: undefined, favorites: SHEETS.name.map(builtInFavorite) },
+  { id: 'sports', name: 'Sports', favorites: SHEETS.sports.map(builtInFavorite) },
+  { id: 'music', name: 'Music', favorites: SHEETS.music.map(builtInFavorite) },
+  { id: 'stage', name: 'On stage', favorites: SHEETS.stage.map(builtInFavorite) },
+  { id: 'more', name: 'More', favorites: SHEETS.more.map(builtInFavorite) },
+];
+
+/** What they love: every sheet that comes with the app, in the order they are offered. */
+export const FAVORITES: readonly Favorite[] = FAVORITE_GROUPS.flatMap((g) => g.favorites);
 
 /**
  * A look's own line, for when nobody has said what they love: a sheet like any favorite's, kept beside

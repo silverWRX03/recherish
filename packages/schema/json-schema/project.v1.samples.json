@@ -185,7 +185,8 @@
               "color": "#8a4b2a"
             },
             "figure": "male"
-          }
+          },
+          "madeOf": "clay"
         },
         "reveal": {
           "kind": "none",

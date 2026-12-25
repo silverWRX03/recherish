@@ -537,14 +537,52 @@ export type FavoriteDrawing = z.infer<typeof Drawing>;
 
 export type FavoriteResult = { ok: true; favorite: Favorite } | { ok: false; problem: string };
 
-/** Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. */
-export function loadFavorite(input: unknown): FavoriteResult {
-  const result = FavoriteFile.safeParse(input);
+/** Finds the sheet, as it was written, that another one builds on. */
+export type FindSheet = (id: string) => unknown;
+
+const isGroup = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** One sheet laid over another: what it says wins, group by group; `null` takes away what the other has. */
+function laidOver(under: unknown, over: unknown): unknown {
+  if (!isGroup(under) || !isGroup(over)) return over;
+  const out = { ...under };
+  for (const [name, own] of Object.entries(over)) {
+    if (own === null) delete out[name];
+    else out[name] = laidOver(out[name], own);
+  }
+  return out;
+}
+
+/** The sheet with everything it takes from the one it is `like`, and from the one that is like in turn. */
+function whole(input: unknown, find: FindSheet, line: readonly string[] = []): unknown {
+  if (!isGroup(input) || !('like' in input)) return input;
+  const { like, ...own } = input;
+  const under = typeof like === 'string' ? find(like) : undefined;
+  if (typeof like !== 'string' || under === undefined)
+    throw new Error('like: there is no such sheet');
+  if (line.includes(like)) throw new Error('like: it goes round in a circle');
+  return laidOver(whole(under, find, [...line, like]), own);
+}
+
+/**
+ * Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. A sheet that is
+ * `like` another says only what is different; what comes out is whole, and knows nothing of the other any more.
+ */
+export function loadFavorite(input: unknown, find: FindSheet = () => undefined): FavoriteResult {
+  const no = (why: string): FavoriteResult => ({
+    ok: false,
+    problem: `This favorite can't be used: ${why}.`,
+  });
+  let sheet: unknown;
+  try {
+    sheet = whole(input, find);
+  } catch (err) {
+    return no((err as Error).message);
+  }
+  const result = FavoriteFile.safeParse(sheet);
   if (result.success) return { ok: true, favorite: result.data };
   const issue = result.error.issues[0];
   const where = issue?.path.length ? issue.path.join(' → ') : 'the file';
-  return {
-    ok: false,
-    problem: `This favorite can't be used: ${where}: ${issue?.message ?? 'something is missing'}.`,
-  };
+  return no(`${where}: ${issue?.message ?? 'something is missing'}`);
 }

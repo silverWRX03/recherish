@@ -34,6 +34,15 @@
     0 2px 4px rgba(10, 5, 0, 0.3),
     0 26px 60px rgba(10, 5, 0, 0.5);
 }
+.sheet--wide {
+  width: min(880px, 100%);
+}
+.sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
 .sheet-title {
   margin: 0;
   padding: 30px 36px 0;

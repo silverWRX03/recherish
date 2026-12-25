@@ -1,12 +1,13 @@
 import type { Plays } from '@recherish/keepsake';
 import { once } from '@recherish/table';
+import type { Favorite } from '@recherish/themes';
 import { useCallback, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
 import { useApp } from '../app/store.ts';
 import { Gear, GearEnd, type ToRead } from './Gear.tsx';
+import { Sign } from './Loves.tsx';
 import { Popover, twice } from './Popover.tsx';
 import { type InIt, ShareCards } from './ShareCards.tsx';
-import { Theirs, type TheirsProps } from './Theirs.tsx';
 
 interface TopBarProps {
   onBoxes: () => void;
@@ -27,24 +28,18 @@ interface TopBarProps {
   look?: Look | undefined;
   /** There are songs to pick from. */
   songs: boolean;
-  /** What they love: the keepsake is drawn by it, all of it or part by part. */
+  /** What they love: the keepsake is drawn by it. Offered once there are photos. */
   loves?: Loves | undefined;
-  /** How what they love is dressed: team colors, figure, hair and skin. */
-  theirs?: TheirsProps | undefined;
-  /** Puts a sheet of paper on the table: to read, or to pick songs from. */
+  /** Puts a sheet of paper on the table: to read, or to pick what they love or songs from. */
   onRead: (sheet: SheetOnTable) => void;
 }
 
-export type SheetOnTable = ToRead | 'songs';
+export type SheetOnTable = ToRead | 'songs' | 'loves' | 'theirs';
 
 interface Loves {
-  current: string | undefined;
-  /** Each favorite, with the drawing that stands for it: outlines in a 400 by 400 box. */
-  options: { id: string; name: string; sign: { strokes: string[]; fills: string[] } }[];
-  choose: (id: string | undefined) => void;
-  /** Each part of the life, and its own choice when it has one. */
-  parts: { id: string; title: string; own: string | undefined }[];
-  choosePart: (chapterId: string, id: string | undefined) => void;
+  chosen: Favorite | undefined;
+  /** It has a team, or someone drawn: they can be made to look like themselves. */
+  dressed: boolean;
 }
 
 interface Look {
@@ -199,7 +194,6 @@ export function TopBar(props: TopBarProps) {
         look={props.look}
         songs={props.songs}
         loves={props.loves}
-        theirs={props.theirs}
         onRead={props.onRead}
       />
     </header>
@@ -212,9 +206,8 @@ function LookAndSongs({
   look,
   songs,
   loves,
-  theirs,
   onRead,
-}: Pick<TopBarProps, 'spell' | 'look' | 'songs' | 'loves' | 'theirs' | 'onRead'>) {
+}: Pick<TopBarProps, 'spell' | 'look' | 'songs' | 'loves' | 'onRead'>) {
   const { light, setLight } = useApp();
   return (
     // It begins with the words on it, for whoever says them, and "settings" is what others look for.
@@ -244,8 +237,15 @@ function LookAndSongs({
               {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
             </button>
           ) : null}
-          {loves ? <LovesChoice loves={loves} /> : null}
-          {theirs ? <Theirs {...theirs} /> : null}
+          {loves ? (
+            <LovesItems
+              loves={loves}
+              go={(sheet) => {
+                close();
+                onRead(sheet);
+              }}
+            />
+          ) : null}
           {look ? (
             <fieldset className="menu-group">
               <legend className="menu-heading">Look</legend>
@@ -288,66 +288,33 @@ function LookAndSongs({
   );
 }
 
-/** What the keepsake is built around: one favorite for the whole story, or one for each part. */
-function LovesChoice({ loves }: { loves: Loves }) {
-  const [byPart, setByPart] = useState(loves.parts.some((p) => p.own !== undefined));
-  const choices = [{ id: undefined, name: 'None', sign: undefined }, ...loves.options];
+/** What the keepsake is built around: the way to the sheet everything is on. */
+function LovesItems({ loves, go }: { loves: Loves; go: (sheet: SheetOnTable) => void }) {
+  const { chosen, dressed } = loves;
   return (
     <fieldset className="menu-group">
       <legend className="menu-heading">What they love</legend>
-      <div className="menu-loves">
-        {choices.map((o) => (
-          <button
-            key={o.id ?? 'none'}
-            type="button"
-            role="menuitemradio"
-            aria-checked={o.id === loves.current}
-            className="menu-love"
-            // The menu stays open: what they love may have a team, or someone to make look like them.
-            onClick={() => loves.choose(o.id)}
-          >
-            {o.sign ? (
-              <svg className="menu-sign" viewBox="0 0 400 400" aria-hidden="true">
-                {o.sign.strokes.map((d) => (
-                  <path key={d} d={d} />
-                ))}
-                {o.sign.fills.map((d) => (
-                  <path key={d} d={d} className="menu-sign-fill" />
-                ))}
-              </svg>
-            ) : null}
-            {o.name}
-          </button>
-        ))}
-      </div>
-      {loves.current !== undefined && loves.parts.length > 1 ? (
+      {chosen ? (
         <button
           type="button"
-          className="menu-item menu-item--more"
-          aria-expanded={byPart}
-          onClick={() => setByPart((v) => !v)}
+          className="menu-item menu-item--loved"
+          aria-label={`Change what they love, now ${chosen.name}`}
+          onClick={() => go('loves')}
         >
-          Each part
+          <Sign of={chosen} />
+          {chosen.name}
+          <span>Change</span>
+        </button>
+      ) : (
+        <button type="button" className="menu-item" onClick={() => go('loves')}>
+          Choose what they love
+        </button>
+      )}
+      {dressed ? (
+        <button type="button" className="menu-item" onClick={() => go('theirs')}>
+          Make it theirs
         </button>
       ) : null}
-      {loves.current !== undefined && byPart
-        ? loves.parts.map((p) => (
-            <label key={p.id} className="menu-part">
-              <span>{p.title}</span>
-              <select
-                value={p.own ?? ''}
-                onChange={(e) => loves.choosePart(p.id, e.target.value || undefined)}
-              >
-                <option value="">Same</option>
-                {loves.options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))
-        : null}
     </fieldset>
   );
 }

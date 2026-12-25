@@ -21,7 +21,8 @@ turned away in plain words. The built-in ones get no special treatment.
 
 | Field | What it decides |
 |---|---|
-| `id`, `name`, `version`, `description` | Who it is; `name` is what the gear menu shows, in one to three words |
+| `like` | Another sheet's `id`: everything is taken from that one, and this sheet says only what is different. Groups are laid over each other field by field; a list, such as a picture's `shapes` or the `strokes`, is taken as it is; `null` takes something away. A drawing mended in the one is mended in all that are like it |
+| `id`, `name`, `version`, `description` | Who it is; `name` is what the page to pick from shows, in one to three words, and the one a parent would look for: "Cello", not "Strings" |
 | `license` | Its license and credits. Never shown in a keepsake (Decided #18) |
 | `colors` | Confetti, and the colors of the stage lights |
 | `wears` | What a person can change (Decided #26): `team`, the two colors with every lighter and darker shade of them in the sheet, the color itself first; `skin`, the same for whoever is drawn. A color listed here is changed everywhere in the sheet, so anything that must stay as it is needs a color of its own, if only by one step. For people also (Decided #27): `hair`, its color, one lighter shade and how it is `worn` at first; and `figure`, the one drawn until someone chooses, in a sheet that can draw both. A shape marked with a `figure` is drawn only for that one |
@@ -32,7 +33,7 @@ turned away in plain words. The built-in ones get no special treatment.
 | `move` | How it moves, all in numbers: see below |
 | `prints` | How photos look (`card`, `instant`, `album` with photo corners, `pinned` as an old print with torn edges, `plain`), how they come down (`dealt`, `dropped`, `set`, `popped`), and their `back` (`plain`, or a `postcard`'s) |
 | `titles` | The lettering (`block`, `serif`, `hand`, `round`, `fine`), its colors, or two for each of the `parts`, and a word before the ages, such as "Track {n}". A part's title `enters` by `letters`, by `lines`, `slowly`, or `spaced` as names are on a map; it can be larger (`size`) and stand `beside` the photos |
-| `pictures`, `drawings` | Every drawing, as path data: `pictures` in several colors, `drawings` in one line. `big` ones stand beside each part of the life, `small` ones fill the gaps. A drawing can `rock`, `float` or `throb`. `sign` names the one shown in the gear menu. A picture of someone has a `head`: where it is (`at`, `size`), which way its `crown` points, how it is `seen` (`side`, `front`, `back`, or `covered` by a helmet) and which way loose hair falls just then (`flow`) |
+| `pictures`, `drawings` | Every drawing, as path data: `pictures` in several colors, `drawings` in one line. `big` ones stand beside each part of the life, `small` ones fill the gaps. A drawing can `rock`, `float` or `throb`. `sign` names the one shown on the page to pick from, where it is 40 dots large: a few bold lines. A picture of someone has a `head`: where it is (`at`, `size`), which way its `crown` points, how it is `seen` (`side`, `front`, `back`, or `covered` by a helmet) and which way loose hair falls just then (`flow`) |
 | `opening` | What it opens with (`kind`): `words`, the age in `numbers`, the `names`, or a map that `unfolds`; the first words, the picture the line comes out of or that someone stands on (it lies on the ground, and the way the line leaves is up), which `side` of it the words go, and what the runner does while it `waits` (`still`, `strums`, `hops`) |
 | `finish` | Where the line ends (`goal`, `hoop`, `bars`, a `picture` of its own, `none`), whether the runner is `thrown` into it and how many times it `turns` over on the way, how far before it the line stops (`gap`) and what stands there (`post`), what lies over the runner (`over`), what is only there after the landing (`hit`), whether it all lies `inside` the ground, and what fills the air (paper or petals) |
 
@@ -70,8 +71,9 @@ A look can have a line of its own in the same format, for when nobody has said w
 
 1. For a sport, read its rules first: what is worn, by whom, and with what gear (Decided #28). Whoever is drawn
    wears that, for each figure, and nothing in the menu can put them in something else.
-2. Copy the nearest sheet and fill it in.
-3. Add it to `FAVORITES` in `packages/themes/src/index.ts`; the order there is the order in the menu.
+2. Say which sheet it is `like`, and fill in what is different; or begin a new one.
+3. Add it to its group in `SHEETS` in `packages/themes/src/index.ts`; the order there is the order on the page to pick from,
+   with what is alike side by side.
 4. Watch it on the dev server with `?standins=60&movies=3&loves=<id>`, start to finish. Then dressed
    differently, with a dark and a light skin: `&team=14532d,f4b92e&skin=8a4f2c`. Someone drawn also needs every
    length of hair, and both figures: `&hair=long,dcb76c&figure=male`.
