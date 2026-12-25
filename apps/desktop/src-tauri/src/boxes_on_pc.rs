@@ -5,6 +5,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::collections::HashMap;
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -15,7 +16,9 @@ use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
+use crate::adding::aside;
 use crate::choosing::{Pick, pick};
+use crate::keepsakes::show;
 use crate::loudness::Listening;
 use crate::messages::Messages;
 use crate::movies::Movies;
@@ -287,6 +290,18 @@ pub fn piece<'a>(request: &'a Request<'_>) -> Answer<&'a [u8]> {
 #[tauri::command(async)]
 pub fn where_kept(state: State<'_, Boxes>) -> PathBuf {
     state.places.all().0.boxes
+}
+
+/// Shows that folder in Windows' own window for folders.
+#[tauri::command]
+pub async fn show_kept(app: AppHandle) -> Answer<Option<PathBuf>> {
+    aside(move || {
+        let folder = where_kept(app.state());
+        // Before the first box there is none.
+        fs::create_dir_all(&folder)?;
+        Ok(show(folder)?)
+    })
+    .await?
 }
 
 /// Opens Windows' folder chooser. New boxes go in the folder picked there; nothing if none was.

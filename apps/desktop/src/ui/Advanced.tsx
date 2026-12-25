@@ -1,5 +1,6 @@
+import { once } from '@recherish/table';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { keepElsewhere, whereKept } from '../app/onPC.ts';
+import { keepElsewhere, showKept, whereKept } from '../app/onPC.ts';
 import { useApp } from '../app/store.ts';
 
 /**
@@ -36,6 +37,12 @@ export function Advanced() {
     }
   };
 
+  const show = () =>
+    void showKept().catch((err) => {
+      console.error(err);
+      setProblem('That folder can’t be reached just now.');
+    });
+
   return (
     <fieldset className="menu-group">
       <button
@@ -50,6 +57,9 @@ export function Advanced() {
         <div className="menu-kept" ref={kept}>
           <span className="menu-heading">Where boxes are kept</span>
           <span className="menu-path">{folder}</span>
+          <button type="button" className="menu-item" onClick={once(show)}>
+            Open folder
+          </button>
           <button
             type="button"
             className="menu-item"
