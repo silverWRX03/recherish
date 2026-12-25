@@ -248,12 +248,17 @@ export const FavoriteFile = z
         figure: Figure.optional(),
       })
       .default({}),
+    /**
+     * A stage's curtain, in its light and its dark color, with a trim along the hem. It is closed as the story begins,
+     * opens on it, and closes behind the name at the end, once everything has been seen.
+     */
+    curtain: z.strictObject({ colors: z.tuple([Color, Color]), trim: Color }).optional(),
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
     chapterTurn: z.enum(['none', 'confetti']).default('none'),
     ground: z.strictObject({
-      surface: z.enum(['grass', 'boards', 'paper', 'clay', 'water', 'plaster', 'map']),
+      surface: z.enum(['grass', 'boards', 'squares', 'paper', 'clay', 'water', 'plaster', 'map']),
       /** The surface's own colors, light then dark. */
       colors: z.tuple([Color, Color]),
       /**
@@ -342,6 +347,8 @@ export const FavoriteFile = z
        * camera pulls back. Without it the line is the same from anywhere.
        */
       afar: z.array(Stroke).min(1).max(8).optional(),
+      /** How the newest of the line shines behind the runner, as a lamp just switched on does, or the way of a spark. */
+      fresh: Color.optional(),
       /** How far the strokes shiver behind the runner, as plucked strings do. */
       hum: z.number().min(0).max(40).default(0),
       /**

@@ -21,13 +21,14 @@ import { lastStamp, partStamp } from './stamp.ts';
 import { strands } from './strands.ts';
 import { strokes } from './strokes.ts';
 import { sun } from './sun.ts';
-import { onBoards, onClay, onGrass, onPaper, onWater } from './surfaces.ts';
+import { onBoards, onClay, onGrass, onPaper, onSquares, onWater } from './surfaces.ts';
 import { unfolds } from './unfold.ts';
 import { window } from './window.ts';
 
 export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
   grass: onGrass,
   boards: onBoards,
+  squares: onSquares,
   clay: onClay,
   water: onWater,
   // In a color for each part of the life it is sheets of paper, one over the other.

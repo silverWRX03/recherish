@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "theatre",
+  "like": "dance",
+  "name": "Theatre",
+  "version": "1",
+  "description": "Theatre",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

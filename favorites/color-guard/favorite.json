@@ -1,0 +1,12 @@
+{
+  "format": 0,
+  "id": "color-guard",
+  "like": "dance",
+  "name": "Color guard",
+  "version": "1",
+  "description": "Color guard",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  }
+}

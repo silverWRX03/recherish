@@ -3,7 +3,7 @@ import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
-import { boards, clay, grass, mottle, paper, water } from './textures.ts';
+import { boards, clay, grass, mottle, paper, squares, water } from './textures.ts';
 
 export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
@@ -34,6 +34,20 @@ export const onBoards: GroundBuild = (stage, spec) => {
     background: `url(${mottle('#ffffff', deep, 0.28)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
   return detail(stage, spec, image, { w, h, k: 1.5 * u });
+};
+
+/** One square, in world units: a small letter is not quite two of them high. */
+const SQUARE = 560;
+
+export const onSquares: GroundBuild = (stage, spec) => {
+  const { whole, k, u, colors } = spec;
+  const [light, dark] = colors;
+  const image = squares(light, dark);
+  const w = SQUARE * 4 * u;
+  big(spec.into, 'show-ground', whole, k, {
+    background: `url(${mottle('#ffffff', '#000000', 0.3)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${w / k}px`,
+  });
+  return detail(stage, spec, image, { w, h: w, k: 1.5 * u });
 };
 
 export const onClay: GroundBuild = (stage, spec) => {

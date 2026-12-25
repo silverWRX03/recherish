@@ -199,6 +199,8 @@ export class Stage {
   readonly under: HTMLElement;
   /** The world, above the photos. */
   readonly over: HTMLElement;
+  /** A curtain has begun to close: from here on the line lies over it, and the photos lie behind it. */
+  behind = false;
   /** The picture, over the world. */
   readonly light: HTMLElement;
   /** The picture, 1920 by 1080, nearest the eye. */

@@ -58,6 +58,40 @@
   pointer-events: none;
 }
 
+/* A stage's curtain: before everything as it opens, and right behind the name as it closes. */
+.show-stagefront,
+.show-backdrop {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-backdrop {
+  left: 0;
+  top: 0;
+  z-index: 4;
+}
+.show-curtain,
+.show-swags,
+.show-limelight {
+  position: absolute;
+  will-change: transform;
+}
+.show-swags {
+  left: 0;
+  top: 0;
+}
+.show-limelight {
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 226, 170, 0.34),
+    rgba(255, 210, 150, 0.16) 55%,
+    rgba(255, 200, 140, 0)
+  );
+}
+
 .show-rail {
   background: #1b2233;
   box-shadow: inset 0 0 0 1.5px var(--accent);

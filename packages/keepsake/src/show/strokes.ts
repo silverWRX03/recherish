@@ -179,6 +179,8 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
     return { g: g.ownerSVGElement as SVGElement, strokes: out };
   };
 
+  // Under the line itself: it lights the ground, and the line stays as clear as it is.
+  const shine = stage.fav(act).line.fresh ? freshOf(stage, act, course, look) : null;
   const pieces: Piece[] = [];
   // Strings that turn back beside themselves are cut there: the way back lies over the way out, not between it.
   const wide = hum ? 2 * Math.max(...look.map((s) => Math.abs(s.offset))) * w : 0;
@@ -210,6 +212,7 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
   return {
     draw(frame: Frame, i: number) {
       const far = farOff(stage, frame.t);
+      shine?.(frame, i, act.from / course.step, act.to / course.step);
       const waiting = (frame.runner?.s ?? 0) < stage.plan.ready;
       const [first, last] = [act.from / course.step, act.to / course.step];
       const head = Math.min(i, last);
@@ -242,6 +245,53 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
         );
       }
     },
+  };
+}
+
+/** How far behind the runner the line still shines, in world units. */
+const FRESH = 1500;
+
+/** The newest of the line shines, and goes back to what it is as the runner goes on or comes to rest. */
+function freshOf(stage: Stage, act: LineSpec['act'], course: LineCourse, look: Look) {
+  const w = stage.weight;
+  const color = stage.fav(act).line.fresh as string;
+  const wide = Math.max(...look.map((s) => s.width)) * w;
+  const g = stage.ink('show-fresh');
+  // Shorter and shorter, and narrower and narrower, one over the other: brightest right behind the runner, and
+  // so little from one to the next that no edge can be seen.
+  const paths = [1, 0.72, 0.48, 0.28].flatMap((long) =>
+    Array.from({ length: 11 }, (_, n) => ({
+      long,
+      e: svg(
+        'path',
+        {
+          stroke: color,
+          'stroke-width': wide * (3.1 - n * 0.2),
+          opacity: 0.011 + n * 0.0035,
+          fill: 'none',
+        },
+        g,
+      ),
+    })),
+  );
+  return ({ runner }: Frame, i: number, first: number, last: number): void => {
+    const since = runner?.act === act.act && !runner.moving ? runner.sinceRest : 0;
+    const on = i > first && i <= last + 1 && (runner?.s ?? 0) >= stage.plan.ready;
+    const clearer = on ? Math.exp(-Math.max(since, 0) * 1.1) : 0;
+    put(g, 'opacity', clearer < 0.02 ? '0' : clearer.toFixed(3));
+    if (clearer < 0.02) return;
+    const head = Math.min(i, last);
+    for (const { e, long } of paths) {
+      const from = Math.max(first, head - (FRESH * w * long) / course.step);
+      const pts: [number, number][] = [];
+      for (let k = Math.ceil(from); k < head; k += 3) {
+        const p = course.at(k * course.step);
+        pts.push([p.x, p.y]);
+      }
+      const p = course.at(head * course.step);
+      pts.push([p.x, p.y]);
+      put(e, 'd', pts.length > 1 ? poly(pts) : '');
+    }
   };
 }
 

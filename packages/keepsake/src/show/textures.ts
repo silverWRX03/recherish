@@ -207,6 +207,50 @@ export const crowd = (team: string[] = []) =>
     }
   });
 
+/** Squares of two woods in turn, as a board to play on has: four across and four down, each with its own grain. */
+export const squares = (light: string, dark: string) =>
+  tile(`squares|${light}|${dark}`, 1024, 1024, (g, r) => {
+    const n = 256;
+    for (let j = 0; j < 4; j++) {
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = [i * n, j * n];
+        g.save();
+        g.beginPath();
+        g.rect(x, y, n, n);
+        g.clip();
+        g.fillStyle = (i + j) % 2 ? dark : light;
+        g.fillRect(x, y, n, n);
+        g.fillStyle = r.next() > 0.5 ? '#ffffff' : '#000000';
+        g.globalAlpha = r.next() * 0.05;
+        g.fillRect(x, y, n, n);
+        // The grain goes across on one and down on the next, as laid wood does.
+        const bend = 6 + r.next() * 16;
+        const at = r.next() * n;
+        for (let k = 0; k < 26; k++) {
+          const a = ((k + r.next() * 0.7) / 26) * n;
+          g.globalAlpha = 0.05 + r.next() * 0.11;
+          g.strokeStyle = r.next() > 0.42 ? '#1c0f08' : '#fff2dc';
+          g.lineWidth = 0.8 + r.next() * 2.6;
+          g.beginPath();
+          for (let s = 0; s <= n; s += 16) {
+            const b = a + Math.exp(-(((s - at) / 70) ** 2)) * bend * Math.sin(k * 0.24);
+            const [px, py] = (i + j) % 2 ? [x + b, y + s] : [x + s, y + b];
+            if (s) g.lineTo(px, py);
+            else g.moveTo(px, py);
+          }
+          g.stroke();
+        }
+        g.restore();
+        // A fine dark joint, lit on one side.
+        g.strokeStyle = 'rgba(16,8,4,0.5)';
+        g.lineWidth = 2.5;
+        g.strokeRect(x, y, n, n);
+        g.fillStyle = 'rgba(255,240,215,0.1)';
+        g.fillRect(x + 2, y + 2, n - 4, 2);
+      }
+    }
+  });
+
 /** Floor boards in the sheet's own two woods. */
 export const boards = (light: string, dark: string) =>
   tile(`boards|${light}|${dark}`, 1600, 1200, (g, r) => {
