@@ -795,7 +795,7 @@
       "blends": {
         "pool": {
           "kind": "round",
-          "stops": [[0, "#ffe2a070"], [0.55, "#ffce7030"], [1, "#ffce7000"]]
+          "stops": [[0, "#ffe2a070"], [0.4, "#ffce7038"], [0.8, "#ffce7000"], [1, "#ffce7000"]]
         }
       },
       "shapes": [

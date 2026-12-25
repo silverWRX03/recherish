@@ -87,7 +87,11 @@ watches them. Only after a second yes do the other 50 follow.
 
 ## What the engine needs
 
-The trumpet needed nothing new. The other winds, the sports, singing, the marching band, the color guard, e-sports,
+The trumpet of the try-out needed nothing new, and could hardly be told at the start. The one that was built lies there
+whole, and its bell sets off with the tube behind it; for that a picture got a cover that lies over the line, a view of
+its own and a place where the runner waits, and a broken line round ends, for keys. Watching the winds also showed
+something that all favorites had: while one went by close to the camera, the same one could be seen on the line. Now it
+only goes by while the other is out of the picture. The other winds, the sports, singing, the marching band, the color guard, e-sports,
 robotics, debate and the farm should come out of what is there: tubes, balls, steps, tumbling, throws, glowing things.
 What is known to be missing, each as a choice any sheet can use:
 
@@ -107,7 +111,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** step 1.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 and 2.
 
 | # | Step | Done when |
 |---|---|---|
