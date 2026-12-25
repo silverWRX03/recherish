@@ -595,9 +595,12 @@ fn stand_still(
 ) -> Result<(), Failed> {
     let lasts = f64::from(end.saturating_add(TAIL_MS).saturating_sub(from)) / 1000.0;
     let from = f64::from(from) / 1000.0;
-    // Or a "%" in the name of a folder would be taken for a row of pictures.
-    let mut how: Vec<OsString> =
-        words("-f image2 -pattern_type none -loop 1 -framerate 30 -i").collect();
+    // Or a "%" in the name of a folder would be taken for a row of pictures. How long it lasts is said here too: one that
+    // is damaged gives no picture, and would be looked at again and again for the end of the part.
+    let mut how: Vec<OsString> = words(&format!(
+        "-f image2 -pattern_type none -loop 1 -framerate 30 -t {lasts:.3} -i"
+    ))
+    .collect();
     how.push(file(still));
     if let Some((sound, kind)) = sound {
         // A disc starts its clock again at every recording: the moment is only found from the beginning.
@@ -1206,6 +1209,18 @@ mod tests {
         assert!(home.give().unwrap());
         // Nothing of the part's sound came down either.
         assert!(home.stands_still() < 100);
+    }
+
+    #[test]
+    fn a_damaged_still_holds_nobody_up() {
+        let Some(home) = Home::with("a.mp4", 0.03, 5.0) else {
+            return;
+        };
+        fs::write(&home.still, [&[0xff, 0xd8, 0xff][..], &[7; 9000]].concat()).unwrap();
+        let begun = Instant::now();
+        assert!(home.give().is_err());
+        // Not the five minutes it may take on a slow PC.
+        assert!(begun.elapsed() < Duration::from_secs(60), "{begun:?}");
     }
 
     #[test]
