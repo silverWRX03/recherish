@@ -157,10 +157,12 @@
   );
 }
 .show-glow {
-  width: var(--size);
-  height: var(--size);
-  margin-left: calc(var(--size) / -2);
-  margin-top: calc(var(--size) / -2);
+  /* It has no edge to be sharp: built four times smaller, it takes a sixteenth of the room. */
+  width: calc(var(--size) / 4);
+  height: calc(var(--size) / 4);
+  margin-left: calc(var(--size) / -8);
+  margin-top: calc(var(--size) / -8);
+  transform: scale(4) translateZ(0);
   border-radius: 50%;
   background: radial-gradient(
     closest-side,

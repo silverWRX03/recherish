@@ -48,25 +48,29 @@ export interface Sized {
   svg: SVGSVGElement;
   /** Builds it `k` times smaller; the layer itself has to be enlarged by the same. */
   build(k: number): void;
+  /** How many dots it would need at its own size. */
+  room(): number;
 }
 
 export function sized(parent: Element, cls = ''): Sized {
   const e = svg('svg', { class: `show-ink ${cls}`, width: 1, height: 1 }, parent);
   const speck = svg('rect', { width: 1, height: 1, fill: '#808080', opacity: 0.01 }, e);
   const g = svg('g', {}, e);
-  let middle: { x: number; y: number } | null = null;
+  let area: DOMRect | null = null;
+  const whole = () => {
+    area ??= g.getBBox();
+    return area;
+  };
   return {
     g,
     svg: e,
     build(k) {
-      if (!middle) {
-        const b = g.getBBox();
-        middle = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-      }
+      const { x, y, width, height } = whole();
       g.setAttribute('transform', `scale(${1 / k})`);
-      speck.setAttribute('x', (middle.x / k).toFixed(1));
-      speck.setAttribute('y', (middle.y / k).toFixed(1));
+      speck.setAttribute('x', ((x + width / 2) / k).toFixed(1));
+      speck.setAttribute('y', ((y + height / 2) / k).toFixed(1));
     },
+    room: () => whole().width * whole().height,
   };
 }
 

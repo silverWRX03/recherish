@@ -142,6 +142,9 @@ describe('dressing a favorite', () => {
       'theatre',
       'marching-band',
       'color-guard',
+      'esports',
+      'robotics',
+      'farm',
     ]);
     expect(people).toEqual([
       'softball',
