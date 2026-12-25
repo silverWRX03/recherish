@@ -397,6 +397,123 @@ fn moved_or_put_away_on_this_pc_it_is_not_waited_for() {
     assert!(shelf(&app).is_empty());
 }
 
+/// Whether they are told that a drive can't be reached.
+fn is_told(library: &Library) -> bool {
+    let unreadable = library.list().unreadable;
+    unreadable.iter().any(|u| matches!(u.why, Error::Away))
+}
+
+#[test]
+fn taken_off_the_shelf_it_is_gone_until_it_can_be_reached() {
+    let desk = Desk::new().with_boxes();
+    let app = desk.app();
+    app.list();
+    let before = desk.emmas_file();
+    desk.is(Is::Away);
+    assert!(is_told(&app));
+    app.take_off(id(EMMA));
+    // So it is the next time the app starts, too, and nobody is told of a drive that nobody waits for.
+    for app in [app, desk.app()] {
+        assert_eq!(shelf(&app), [there("Liam", true)]);
+        assert!(!is_told(&app));
+        assert!(matches!(app.open(id(EMMA), NOW), Err(Error::Away)));
+    }
+
+    // The stick turns up again, with all that was on it.
+    desk.is(Is::Here);
+    let app = desk.app();
+    assert_eq!(shelf(&app), [there("Emma", true), there("Liam", true)]);
+    assert_eq!(desk.emmas_file(), before);
+    // From then on it is waited for, as ever.
+    desk.is(Is::Away);
+    assert_eq!(shelf(&app), [there("Emma", false), there("Liam", true)]);
+    assert!(is_told(&app));
+}
+
+#[test]
+fn only_that_one_is_taken_off() {
+    let desk = Desk::new();
+    let stick = Library::new(place_in(&desk.at("stick")), Vec::new());
+    for one in [a_box("Emma"), a_box_with(LIAM, &["Liam"], "")] {
+        stick.create(&one, NOW).unwrap();
+    }
+    let app = desk.app();
+    app.list();
+    // One that can be reached stays, whoever asks.
+    app.take_off(id(EMMA));
+    assert_eq!(shelf(&app), [there("Emma", true), there("Liam", true)]);
+
+    desk.is(Is::Away);
+    app.list();
+    app.take_off(id(EMMA));
+    assert_eq!(shelf(&app), [there("Liam", false)]);
+    assert!(is_told(&app));
+}
+
+#[test]
+fn taken_off_with_another_stick_in_its_place() {
+    let desk = Desk::new().with_boxes();
+    let mut app = desk.app();
+    app.drive_of = |_, folder| match folder.ends_with("stick/boxes") {
+        true => Drive::Stick,
+        false => Drive::Own,
+    };
+    app.list();
+    let (here, elsewhere) = (desk.at("stick/boxes"), desk.at("in a drawer"));
+    fs::rename(&here, &elsewhere).unwrap();
+    // With nothing of ours on it, and then with a folder for boxes.
+    app.list();
+    app.take_off(id(EMMA));
+    assert_eq!(shelf(&app), [there("Liam", true)]);
+    fs::create_dir(&here).unwrap();
+    assert_eq!(shelf(&app), [there("Liam", true)]);
+    assert!(!is_told(&app));
+
+    fs::remove_dir(&here).unwrap();
+    fs::rename(&elsewhere, &here).unwrap();
+    assert_eq!(shelf(&app), [there("Emma", true), there("Liam", true)]);
+}
+
+#[test]
+fn where_new_boxes_go_they_are_told_all_the_same() {
+    let desk = Desk::new().with_boxes();
+    let (disk, stick) = (desk.app().disk, place_in(&desk.at("stick")));
+    let mut app = Library::on(disk, stick, Vec::new());
+    app.drive_of = |_, _| Drive::Other;
+    app.list();
+    desk.is(Is::Away);
+    app.take_off(id(EMMA));
+    assert!(shelf(&app).is_empty());
+    assert!(is_told(&app));
+    let liams = a_box_with(LIAM, &["Liam"], "");
+    assert!(matches!(app.create(&liams, NOW), Err(Error::Away)));
+}
+
+#[test]
+fn a_copy_brought_in_for_one_taken_off_is_that_box() {
+    let desk = Desk::new().with_boxes();
+    let app = desk.app();
+    app.list();
+    desk.is(Is::Away);
+    app.take_off(id(EMMA));
+    let arrived = app.copy_in(&desk.at("stick/boxes/Emma")).unwrap();
+    assert!(!arrived.second && arrived.id == id(EMMA));
+    assert_eq!(shelf(&app), [there("Emma", true), there("Liam", true)]);
+    app.open(id(EMMA), NOW).unwrap();
+    app.save(id(EMMA), &a_box("Emily"), NOW).unwrap();
+
+    // The stick turns up after all: two boxes, and neither is written over the other.
+    desk.is(Is::Here);
+    let all = [
+        there("Emily", true),
+        there("Emma", true),
+        there("Liam", true),
+    ];
+    assert_eq!(shelf(&app), all);
+    let kept = fs::read_to_string(desk.at("home/boxes/Emma/project.json")).unwrap();
+    assert_eq!(kept, a_box("Emily"));
+}
+
 #[test]
 fn a_file_nobody_can_read_costs_nothing() {
     let desk = Desk::new().with_boxes();

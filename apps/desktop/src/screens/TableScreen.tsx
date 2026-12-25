@@ -28,6 +28,7 @@ import {
   placements as placeAll,
   placementBounds,
   type Size,
+  storyOnly,
   unionBounds,
 } from '@recherish/engine';
 import type { Plays } from '@recherish/keepsake';
@@ -830,6 +831,14 @@ export function TableScreen({ project }: { project: Project }) {
     const now = useApp.getState().project;
     if (now) saveKeepsake(now, as, { plays });
   }, []);
+  /** Asked when they are about to share it, not each time something on the table changes. */
+  const inIt = useCallback(() => {
+    const { size } = notShown(project);
+    if (!size) return null;
+    const all = storyOnly(project).nodes.filter((n) => n.kind !== 'note');
+    const movies = all.some((n) => n.kind === 'video');
+    return { shown: all.length - size, all: all.length, movies };
+  }, [project]);
   const watch = useCallback(async () => {
     // What is being said goes along.
     await messages.end();
@@ -1022,6 +1031,7 @@ export function TableScreen({ project }: { project: Project }) {
         canWatch={storyReady && !busy}
         onSave={keptOnPC ? share : undefined}
         saving={saving}
+        inIt={inIt}
         spell={
           spelling || (canSpell(project) && !project.theme.favoriteId)
             ? { word: revealWord(project), on: spelling, toggle: toggleSpell }

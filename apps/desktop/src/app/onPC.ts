@@ -52,6 +52,7 @@ export const onPC: Keeper = {
   open: (id) => ask('open_box', { id }),
   save: (id, text) => ask('save_box', { id, text }),
   throwAway: (id, forGood) => ask('throw_away', { id, forGood }),
+  takeOff: (id) => ask('take_off', { id }),
   async putOriginal(id, name, data) {
     const ticket = await ask<number>('begin_original', { id });
     try {

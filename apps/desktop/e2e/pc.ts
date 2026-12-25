@@ -108,9 +108,10 @@ export async function onMadeUpPC(
               ...(away[id] ? { away: away[id] } : {}),
             })),
             unreadable: 0,
-            away: Object.keys(away).length > 0,
+            away: there.some((b) => b.id in away),
           };
         }
+        if (what === 'take_off') return void gone.add(id);
         if (id && away[id]) throw { kind: 'away', more: 'made up' };
         if (what === 'open_box') {
           const no = answers.open_box?.[id];

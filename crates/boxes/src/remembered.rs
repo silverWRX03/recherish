@@ -25,6 +25,10 @@ pub(crate) struct Known {
     pub id: String,
     pub title: String,
     pub folder: PathBuf,
+    /// They took it off the shelf while it couldn't be reached: a stick that was given away. It says nothing any
+    /// more, until it can be reached again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub off: bool,
 }
 
 impl Known {
@@ -33,6 +37,7 @@ impl Known {
             id: checked.id.to_string(),
             title: checked.peek.meta.title.clone(),
             folder: folder.to_owned(),
+            off: false,
         }
     }
 }
@@ -99,6 +104,17 @@ impl Remembered {
         let id = id.to_string();
         let mut state = self.read();
         let boxes = state.boxes.iter().filter(|k| k.id != id).cloned().collect();
+        self.keep(&mut state, boxes);
+    }
+
+    /// Until it is seen again.
+    pub fn take_off(&self, id: BoxId) {
+        let id = id.to_string();
+        let mut state = self.read();
+        let mut boxes = state.boxes.clone();
+        for known in boxes.iter_mut().filter(|k| k.id == id) {
+            known.off = true;
+        }
         self.keep(&mut state, boxes);
     }
 

@@ -168,6 +168,53 @@ test('a box that can’t be reached says so, and opens once it can', async ({ pa
   expect((await askedFor(page)).filter((what) => what === 'throw_away')).toEqual([]);
 });
 
+test('a box whose stick was given away can be removed, once they have looked again', async ({
+  page,
+}, info) => {
+  const picture = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
+  const buttons = slip(page).getByRole('button');
+  await onMadeUpPC(page, { away: { [EMMA]: { drive: 'E' } } });
+  await page.goto('/');
+  await emma(page).click();
+  // Not before: the stick may only have to be plugged in.
+  await expect(buttons).toHaveText(['Look again']);
+  await button(page, 'Look again').click();
+  await expect(buttons).toHaveText(['Remove', 'Look again']);
+  await picture('1-looked');
+
+  await button(page, 'Remove').click();
+  await expect(slip(page)).toContainText('Remove it from here?');
+  await expect(slip(page)).toContainText('Nothing in the box is deleted.');
+  await expect(buttons).toHaveText(['Keep it', 'Remove']);
+  await expect(button(page, 'Keep it')).toBeFocused();
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+  await picture('2-asked');
+  await button(page, 'Keep it').click();
+  await expect(buttons).toHaveText(['Remove', 'Look again']);
+  await expect(emma(page)).toBeVisible();
+  // In the smallest window it all has room, too.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect
+    .poll(async () => {
+      const paper = await slip(page).boundingBox();
+      return paper !== null && paper.x >= 0 && paper.x + paper.width <= 640;
+    })
+    .toBe(true);
+  await picture('3-small');
+  await page.setViewportSize(size);
+
+  await button(page, 'Remove').click();
+  await slip(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(emma(page)).toHaveCount(0);
+  await expect(slip(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Jonas/ })).toBeVisible();
+  // Nothing more is said of it, and nothing was thrown away.
+  await expect(line(page)).toHaveCount(0);
+  const asked = await askedFor(page);
+  expect(asked.filter((what) => /take_off|throw_away/.test(what))).toEqual(['take_off']);
+});
+
 test('a drive that goes away and comes back: the box is there again by itself', async ({
   page,
 }) => {

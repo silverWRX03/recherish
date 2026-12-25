@@ -133,7 +133,9 @@ own beside the boxes. It is in Phase 2, not later, because a box with old home m
 many PCs have a small main drive and a big second one. While that drive is away (a
 stick pulled out, a network drive asleep), its boxes stay on the shelf and say that they can't be reached:
 `shelf.json`, beside the app's settings, holds each box's folder, name and number for that, and nothing from
-inside. What was changed meanwhile waits, and nothing is written anywhere else.
+inside. What was changed meanwhile waits, and nothing is written anywhere else. Was the stick given away for good, its
+box can be removed from the shelf (Decided #38): `shelf.json` notes that, the box itself isn't touched, and once it can be
+reached again it is back.
 
 **S4. Photos still in the cloud.** (In OneDrive and iCloud for Windows, a file can be listed on the PC
 while its contents are still online; opening it downloads it.) *Recommended:* before opening anything,

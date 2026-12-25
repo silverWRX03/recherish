@@ -403,8 +403,15 @@
   text-overflow: ellipsis;
   vertical-align: bottom;
 }
+.cant-reach-buttons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
 .cant-reach .button {
   flex: none;
+}
+.cant-reach .button--warm {
   min-width: 112px;
   justify-content: center;
 }

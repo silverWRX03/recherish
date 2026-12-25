@@ -194,6 +194,13 @@ pub fn throw_away(
     Ok(())
 }
 
+/// Off the shelf, when the drive it is on is gone for good. The box itself stays as it is.
+#[tauri::command(async)]
+pub fn take_off(id: &str, state: State<'_, Boxes>) -> Answer<()> {
+    state.library().take_off(BoxId::parse(id)?);
+    Ok(())
+}
+
 pub fn bin(window: &WebviewWindow) -> Box<dyn Bin> {
     let window = window.hwnd().map_or(0, |h| h.0 as isize);
     match std::env::var_os(TEST_HOME) {

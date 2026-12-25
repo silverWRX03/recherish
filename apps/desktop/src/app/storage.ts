@@ -75,6 +75,9 @@ function written(project: Project): string {
 export const throwAway = (id: string, forGood: boolean): Promise<void> =>
   inTurn(id, () => keeper.throwAway(id, forGood));
 
+/** Off the shelf goes a box that can't be reached and won't be. Nothing in it is touched. */
+export const takeOff = (id: string): Promise<void> => inTurn(id, () => keeper.takeOff(id));
+
 /**
  * The box is closed, all of it is saved, and nothing can be undone any more: messages that were replaced or
  * removed go. Whoever opens it again waits for this.
