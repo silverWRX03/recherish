@@ -212,16 +212,19 @@ test('somebody talks over the show, the app is ended in the middle of a word, an
   await openBox(again, 'Emma');
   await expect.poll(() => overs().length).toBe(1);
   const [first] = overs();
-  const place = first?.nodeId;
-  expect(read(folder).nodes.map((n) => n.id)).toContain(place);
-  expect(first?.afterSec).toBeGreaterThan(0);
+  // Five seconds in, the opening still plays: no photo has come that it could go with.
+  expect(first?.nodeId).toBeUndefined();
+  expect(first?.afterSec).toBeGreaterThan(3);
+  expect(first?.afterSec).toBeLessThan(8);
   const lasts = (id?: string) => read(folder).assets.find((a) => a.id === id)?.durationSec;
   expect(lasts(first?.voiceAssetId)).toBeCloseTo(seconds, 2);
 
-  // Another one, further on, and "Done".
-  await talkFrom(again, 14);
+  // Another one, further on, and "Done". That one goes with its photo.
+  await talkFrom(again, 16);
   await button(again, 'Done').click();
   await expect.poll(() => overs().length).toBe(2);
+  const photos = read(folder).nodes.filter((n) => n.kind === 'photo');
+  expect(photos.map((n) => n.id)).toContain(overs()[1]?.nodeId);
   await again.keyboard.press('Escape');
   await expect.poll(() => files(folder, 'media', 'recording')).toEqual([]);
   expect(sounds(folder)).toHaveLength(2);
