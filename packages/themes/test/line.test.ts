@@ -389,7 +389,10 @@ describe('an instrument that lies there at the start', () => {
       .filter((s) => !s.blur)
       .flatMap((s) => {
         expect(s.d, `${f.id}: ${name}`).toMatch(/^[MLCQZ\d\s.,-]+$/);
-        return [...s.d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        return [...s.d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map((m) => [
+          Number(m[1]),
+          Number(m[2]),
+        ]);
       });
   it.each(lying.map((f) => f.id))('%s is seen whole, however big the story is drawn', (id) => {
     const f = lying.find((q) => q.id === id) as Favorite;

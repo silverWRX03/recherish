@@ -1276,8 +1276,8 @@
     "ready": 250,
     "waitsAt": 1,
     "view": {
-      "at": [-268, -345],
-      "wide": 2540
+      "at": [-312, -335],
+      "wide": 2560
     },
     "side": "over",
     "waits": "still"
