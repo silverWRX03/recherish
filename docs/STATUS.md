@@ -94,6 +94,9 @@ still to come, and can happen in the app.
 
 ## Waiting on the owner
 
+0. **Yes or no to 27 more things to love, and to "Made of"** ([`phase-more-favorites.md`](phases/phase-more-favorites.md),
+   written 2026-12-25): the list, and Clay and Watercolor without Chalk. It can be built before the first release goes out,
+   and nothing there waits for it.
 1. **The feel check with real photos**, for Phase 1 and Phase 1b: does it look finished, and right for the
    room it's made for? Nothing in the tests can stand in for this.
    - Two endings to judge: on the Family Table a graduation drifts into warm light (the "open horizon"

@@ -249,8 +249,8 @@ the work itself:
 sample: [`one-line.html`](../design/concepts/one-line.html).
 - The look says how it feels; the favorite says whose it is. One doesn't replace the other.
 - Drawn by us. No stock clip-art, and no team, league or brand marks.
-- Still open: which favorites come next ([`phase-more-favorites.md`](../phases/phase-more-favorites.md), a draft), and the
-  child's own jersey number.
+- Still open: which favorites come next ([`phase-more-favorites.md`](../phases/phase-more-favorites.md), written 2026-12-25 and
+  waiting for the owner's yes), and the child's own jersey number.
 
 **TH9. How it is made: clay, cut paper, chalk, watercolor.** The owner's idea (2026-12-21), for later and not
 before: "if it is getting in the way of progress say, we can always do this work and stylization later". It
@@ -263,6 +263,9 @@ made of. Recommendation: later, with its own plan and the owner's yes.
 - Try two on three favorites first. If a style needs its own drawings to look right, it isn't a layer, and
   it goes back to the owner before any more is made.
 - It must play as smoothly as today, and still follow `seekTo(t)`.
+- *Tried on five drawings, 2026-12-25* ([picture](../design/concepts/more-favorites/styles.jpg)): clay and watercolor work as
+  one layer; chalk doesn't, it takes the color out of a jersey and out of skin. Recommendation: build those two, leave
+  chalk out. The plan is in [`phase-more-favorites.md`](../phases/phase-more-favorites.md).
 
 **ST4. The last year of a memorial.** The years under the name on a memorial run from the birthday to the
 newest photo (Decided #25). The newest photo may be from years before they died, or from after, and a wrong

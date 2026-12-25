@@ -12,6 +12,9 @@ a browser: it plays by itself, needs no internet, and makes no sound.
   - [`party.html`](party.html): a graduation open house, 62 seconds.
   - [`golden-hour.html`](golden-hour.html): forty years married, 75 seconds.
   - [`postcards.html`](postcards.html): eleven days on the road, 72 seconds.
+- Two try-outs for [`docs/phases/phase-more-favorites.md`](../../phases/phase-more-favorites.md) (2026-12-25), as pictures:
+  [a name written by a trumpet](more-favorites/trumpet.jpg), and [five drawings in paper, clay, chalk and
+  watercolor](more-favorites/styles.jpg), drawn by [`styles.mjs`](more-favorites/styles.mjs).
 
 The photos are stand-ins drawn in code; nobody real. The names, and the words on the backs, are made up. The
 map in Postcards is made up too. The fonts inside the pages (Plus Jakarta Sans, Fraunces, Newsreader, Caveat)

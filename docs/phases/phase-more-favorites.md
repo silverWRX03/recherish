@@ -1,63 +1,163 @@
-# More of what they love
+# More of what they love: activities, instruments, and what it is made of
 
-**Status:** draft, not approved. A list so that nothing gets lost; nobody is building it. It comes **after the
-first release** and holds nothing up: a favorite is one sheet of drawings (`favorites/README.md`), and can be added
-to the app at any time, one by one.
-**Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on),
-theatre, e-sports, and "the big ten sports and high school activities". "These do not have to be done now."
+**Status:** written 2026-12-25, waiting for the owner's yes. Nothing of it is built.
+**Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on), theatre,
+e-sports, "the big ten sports and high school activities", and the styles from their idea of 2026-12-21 (TH9 in the
+decision log).
+**Beside the first release, not in its way.** Nothing here needs anything from
+[`phase-release.md`](phase-release.md). Whatever is merged when the owner says "go" is in the first version; the rest
+comes as updates.
 
-## What is there
+## What you'd see
 
-21: Art, Baseball, Basketball, Dance, Diving, Football, Golf, Guitar, Hockey, Horses, Just their name, Men's
-gymnastics, Piano, Running, Soccer, Swimming, Tennis, Track, Volleyball, Women's gymnastics, Wrestling.
+**1. 27 more things to love, 48 in all.** Each with its own ground, its own way of moving and its own ending, like the
+21 there now. This is a trumpet, tried out for this plan: its tube runs on, writes the name and ends in the bell.
 
-Of the sports most played in American high schools these cover football, track, basketball, baseball, soccer,
-volleyball, wrestling, tennis, golf, swimming and diving, and, with Running, cross country.
+![A name written by the tube of a trumpet](../design/concepts/more-favorites/trumpet.jpg)
 
-## What is missing
+**2. A page to pick from, in groups.** Sports, Music, On stage, More; and "Just their name" above them all.
 
-In the order they would be made. The first two groups come first: with them, most graduates find their own.
+**3. "Made of": Paper, Clay or Watercolor.** A third choice beside the look (how it feels) and the favorite (whose it
+is). Paper is how everything is drawn today. Nobody has to choose; Paper is what they get.
 
-| | Favorite | What could draw the line | What to look up first |
+![Five drawings in paper, clay, chalk and watercolor](../design/concepts/more-favorites/styles.jpg)
+
+## The list
+
+In the order they'd be built. Numbers are American high school students in 2025–26 (NFHS survey, see the end).
+
+| | Favorite | What draws the name | To get right |
 |---|---|---|---|
-| **Sports** | Softball | The yellow ball, thrown underhand | Its own field, gloves and uniform; not baseball in another color |
-| | Cheer | Someone tumbling, a pom-pom, a megaphone | What may be worn, for boys and girls |
-| | Lacrosse | The ball out of the net of a stick | Boys' and girls' gear differ a lot |
-| | Flag football | The ball, with flags flying | Its own rules. Among the ten most played girls' sports for the first time in 2025–26 |
-| **On stage and in the band** | Theatre | A spotlight that walks across the boards | A curtain, a script, a ticket. No mask of a known show |
-| | Strings | A bow, drawn along the line | Violin, viola, cello and bass, to choose from |
-| | Saxophone and the woodwinds | A ribbon of notes from the bell | Saxophone, clarinet, flute, to choose from |
-| | Brass | The same, brighter | Trumpet, trombone, French horn, tuba |
-| | Drums and percussion | Two sticks, on the beat | A drum set, or a marching snare |
-| | Singing | A line of music, as it is sung | Robes or plain clothes |
-| | Marching band and color guard | A flag that is tossed and caught | Uniforms of our own, no school's |
-| **With their heads and hands** | E-sports | A spark along a cable, a controller | No game's or maker's marks: that rules out most of what people picture |
+| **Winds** (7) | Trumpet, Trombone, French horn, Tuba | The instrument's own brass tube, ending in the bell | How each is wound; the trombone's slide |
+| | Saxophone, Clarinet, Flute | The same: brass with keys, black wood with silver keys, a silver tube | A clarinet and a flute have no big bell; they end in their own way |
+| **Sports** (5) | Softball (331,000) | The yellow ball, pitched underhand | Its own field: bases 60 feet apart, a circle to pitch from. Not baseball in another color |
+| | Cheer (254,000 girls) | Someone tumbling across the mat | Real positions of the arms; hair tied back, no jewelry; boys and girls |
+| | Lacrosse (211,000) | The ball, from stick to stick, into the net | Boys wear a helmet with a mask, gloves and pads; girls wear goggles, and no helmet. The figure chosen decides the gear and the field |
+| | Flag football (104,000) | A runner with two flags on a belt, flying | No helmet and no pads; shirt tucked in |
+| | Field hockey (49,000) | The ball at the end of a curved stick | Sticks are right-handed only; the half-circle before the goal |
+| **More music** (7) | Violin, Viola, Cello, Double bass | The bow, going to and fro over four strings that run off the instrument | Their true sizes, about 1 : 1.15 : 2.1 : 3; four strings each |
+| | Drums, Marching drums | Two sticks on the beat; each hit rings out on the line | A whole drum set; one snare worn on the shoulders |
+| | Singing | Five lines of music, and a note that goes up and down them | No words of any real song |
+| **On stage** (3) | Theatre | A spotlight that walks over the boards and lights a row of bulbs | The curtain opens, and closes behind the name. No mask or poster of a known show |
+| | Marching band | Someone in uniform, in step, along the lines of the field | A uniform of our own, no school's |
+| | Color guard | A flag, spun, tossed and caught | A pole of six feet and a flag of our own |
+| **More** (5) | E-sports | A spark along the cable of a controller | A made-up controller with plain dots: even the shapes on the buttons belong to somebody |
 | | Robotics | A small robot that drives the line | No contest's name or marks |
-| | Debate | A speech card, a lectern | |
-| | Chess | A knight, in its own jumps | |
-| **Later, if somebody asks** | Field hockey, water polo, bowling, skiing, skateboarding, rowing, cooking, photography, farming | | |
+| | Debate | A speech card, underlined as it is spoken | |
+| | Chess | A knight, jump by jump over the squares | |
+| | Farm | A tractor, plowing the name into a field | FFA alone has a million members. No club's emblem |
 
-"To choose from" is new. Today a favorite is one drawing; Strings would be one sheet that asks "Violin, viola, cello
-or bass?", as "Make it theirs" already asks for the colors. The other way is a favorite for each instrument: simpler
-to build, but a long list to pick from. **To be decided with the plan.**
+**Every instrument stands in the list under its own name.** A parent looks for "Cello", not for "Strings", and what
+isn't found doesn't exist. Behind it they share their drawings (see "What the engine needs").
 
-## What has to be thought about
+**"Running" becomes "Running, cross country".** 440,000 students run it, and today nothing says that it's for them.
 
-- **The list to pick from.** 21 fit on a sheet of paper; 40 need an order. Groups with plain names (Sports, Music, On
-  stage, More) and nothing to type.
-- **Music they play themselves.** For somebody who plays the cello, their own recital recording is worth more than
-  any song of ours. "Add song" can already do that; the sheet could say so in one line.
-- **The same bar as the first 21:** drawn by us, by one hand; no team, league, game or maker's marks; suits and gear
-  by the real rulebooks (Decided #28); measured in Watch and in the TV video.
+**Later, if somebody asks:** bowling, water polo, weightlifting, skiing, rowing, badminton, skateboarding, camping and
+scouts, cooking, photography, ukulele, recorder.
 
-## How big it is
+## What it is made of
 
-Each one is a sheet of drawings, looked at in every look and tried from the first memory to the last. The first group
-needs no new code. Theatre, Strings, Drums and the marching band may each want something the engine can't do yet; that
-is found out with one drawing of each before the plan is approved.
+Tried on 2026-12-25 on five of today's drawings, as one layer over sheets nobody touched
+(`docs/design/concepts/more-favorites/styles.mjs`). That was the test the decision log asked for: a style that needs
+drawings of its own isn't a layer.
+
+| | What came out | |
+|---|---|---|
+| **Clay** | Rounded edges, soft light, fingerprints. Right at the first try | Build it |
+| **Watercolor** | Washes that pool, a darker rim, paper showing through. Right once each shape was kept from soaking into the next | Build it |
+| **Chalk** | A red jersey loses its red, dark skin turns pale, and it only works on a blackboard. It needs drawings of its own | Leave it out |
+
+Rules:
+- **The photos are never touched**, nor their frames' paper, nor the words.
+- **A skin color that was chosen stays that color.** Watercolor made it lighter in the try-out; that has to be put
+  right, and is tested by measuring.
+- It works wherever a favorite draws the name. Party's balloon, Golden Hour's threads and Postcards' map are made of
+  something already, so there "Made of" isn't offered.
+- In clay, whoever is drawn moves twelve pictures a second, as clay does in films. The camera stays smooth. Both come
+  from `seekTo(t)`.
+- Everything is painted once, before it plays, and then only moved, as the foil and the map are today.
+
+**Two on three favorites first:** Clay and Watercolor on Soccer, Dance and Guitar, a whole keepsake each. The owner
+watches them. Only after a second yes do the other 45 follow.
+
+## What the engine needs
+
+The trumpet needed nothing new. The other winds, the sports, singing, the marching band, the color guard, e-sports,
+robotics, debate and the farm should come out of what is there: tubes, balls, steps, tumbling, throws, glowing things.
+What is known to be missing, each as a choice any sheet can use:
+
+| New | For |
+|---|---|
+| `like`: a sheet takes everything from another one and says only what is different | Four strings, four brasses, softball beside baseball. One mended drawing mends all four |
+| A thing that lies across the line and goes to and fro as it moves | The bow |
+| A mark left where each hop comes down | Drumsticks |
+| A curtain that opens, and closes at the end | Theatre |
+| A line of bulbs that go on one by one | Theatre |
+| A ground of squares | Chess |
+| `theme.madeOf` in the box | Clay and Watercolor |
+
+**`theme.madeOf` goes into the box's file before 1.0.0.** A version of the app that doesn't know it would say "made with
+a newer Recherish" and not open the box. Put in now, no family ever meets that. A favorite an older version doesn't know is
+no trouble: the box opens, and the name is drawn by the look's own line.
+
+## Steps
+
+Each ends in a pull request, with a keepsake to watch.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Getting ready: the page to pick from, in groups; `like`; room for `madeOf`; and in "Choose songs" one line that says a recording of their own playing can go there too | Every one of the 21 is found in its group with at most one press more than today; the smallest window still shows it all |
+| 2 | The seven winds | Each looked at from the first memory to the last |
+| 3 | The five sports | The same, for both figures, with a light and a dark skin and three teams' colors |
+| 4 | Strings, drums and singing | The same; the bow and the sticks keep the beat |
+| 5 | Theatre, marching band, color guard | The same; the curtain in Watch and in the TV video |
+| 6 | E-sports, robotics, debate, chess, farm | The same |
+| 7 | Clay and Watercolor on three favorites | The owner has watched them |
+| 8 | Clay and Watercolor on all the others | Only after a yes to step 7 |
+
+Step 7 can go on beside 2 to 6: it changes how things are painted, they add things to paint.
+
+## The hard parts
+
+1. **One hand.** 27 drawings by several helpers end up in several hands. One of them draws the first of each family, the
+   others follow it, and all are laid side by side before a step is done.
+2. **Names that can be read from across the room.** A tube is thick, a bow's four strings are thin. Each line gets its
+   bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
+3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
+   last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed.
+4. **How big the app gets.** The 21 sheets are 0.9 MB. 27 more may add 1 MB; with `like`, less. A keepsake
+   takes along only the sheets it uses.
+
+## Tests
+
+- Every sheet: loads, plays in a box of 12, 60 and 240 photos, ends with the whole name in the picture, no photo and no
+  title under the line. These are the tests of the 21, run over all 48.
+- The page to pick from: every favorite is there once, in one group, reached with the keyboard too.
+- Styles: the same moment twice is the same picture; a chosen skin color is still that color; photos are the same to the
+  dot with and without a style.
+- The TV video of one favorite of each step, and of each style.
+
+## Only the owner can say
+
+1. **Is the list right?** What is missing for the graduates they know, and what can go.
+2. **Clay and Watercolor, and no Chalk?** Recommended, for the reasons above.
+3. **Yes to building it.** And later a second yes, after watching the styles on three favorites.
 
 ## Where the order comes from
 
-The national survey of high school sports (NFHS, 2025–26) was only seen in part: its totals, and that girls' flag
-football is new in the top ten. Its full lists have to be looked at before the order is settled. For band, choir,
-theatre, debate, robotics and e-sports no count by activity was found.
+- **Sports:** the
+  [NFHS participation survey 2025–26](https://ohsaaweb.blob.core.windows.net/files/Sports/NFHSParticipationSurvey2025-26.pdf).
+  Its ten most played for boys and for girls are covered by the 21 there now, but for softball, cheer and flag football.
+  Lacrosse, field hockey and the boys in cheer and flag football were added up by hand from its table of states, so they
+  are near, not exact.
+- **Instruments:** no count of who plays what in American schools was found. The list is what stands in a school's band
+  and orchestra; the winds come first because they are proven.
+- **Theatre, debate, robotics, e-sports, chess:** only clubs' own numbers, not to be compared with each other. There are
+  about 20,000 high school marching bands. The million members of the
+  [FFA](https://drgnews.com/2026/08/17/national-ffa-membership-reaches-record-high/) are not all in high school.
+- **Gear and fields** were looked up for all of them, in the rules' own summaries where they could be read
+  ([softball field](https://assets.nfhs.org/umbraco/media/881555/softball_field_diagram_24.pdf),
+  [flag football](https://ciacsync.fpsports.org/resources/Tournament%20Info%5CFlag%20Football%20Girls/NFHS%20Girls%20Flag%20Football%20-%20Training%20Summary.pdf),
+  [girls' lacrosse](https://www.usalacrosse.com/girls-game-overview)). No full rulebook was read. Three things are still
+  open and are looked up before that drawing is made: the color of the ball in girls' lacrosse, goggles in field hockey
+  (left out until then), and what stands on a theatre's stage.
