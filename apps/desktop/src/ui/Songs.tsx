@@ -2,6 +2,7 @@ import type { Timeline } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import type { Draft } from 'immer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fault } from '../app/faults.ts';
 import { choose } from '../app/fromPC.ts';
 import type { MediaCache } from '../app/media.ts';
 import {
@@ -213,7 +214,10 @@ function useAdd(say: (line: string) => void): { adding: boolean; add: () => void
     // Asked before they have looked for one, and not after.
     if ((useApp.getState().project?.theme.songs?.length ?? 0) >= MOST_SONGS) say(NO_MORE_SONGS);
     else if (keptOnPC) {
-      void choose('song').then((held) => (held === null ? undefined : bring(held)), console.error);
+      void choose('song').then(
+        (held) => (held === null ? undefined : bring(held)),
+        (err) => fault('song', err),
+      );
     } else {
       const files = document.createElement('input');
       files.type = 'file';

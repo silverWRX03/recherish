@@ -46,6 +46,8 @@ export interface HomePC {
   open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
+  /** Opens it on a PC where it can't, and says how it ended, and what it would have told them in a window. */
+  cantOpen(how: NodeJS.ProcessEnv): Promise<{ code: number | null; words: string }>;
   /** The number Windows has for the program. */
   pid(): number | undefined;
   /** Closes it, as with the window's own X. */
@@ -153,6 +155,32 @@ export const test = base.extend<{ pc: HomePC }>({
         new Promise((done, fail) => {
           const second = spawn(EXE, [], { windowsHide: true, stdio: 'ignore', env });
           second.once('error', fail).once('exit', done);
+        }),
+      cantOpen: (how) =>
+        new Promise((done, fail) => {
+          // As a test nobody may see, always: anyone else would get that window.
+          const set = {
+            ...process.env,
+            RECHERISH_TEST_EDGE: join(kept, 'window'),
+            RECHERISH_TEST_HOME: home,
+            ...how,
+            RECHERISH_TEST_WINDOW: '0',
+          };
+          const tried = spawn(EXE, [], {
+            windowsHide: true,
+            stdio: ['ignore', 'ignore', 'pipe'],
+            env: set,
+          });
+          let words = '';
+          tried.stderr.setEncoding('utf8').on('data', (more: string) => {
+            words += more;
+          });
+          // It opened after all.
+          const late = setTimeout(() => tried.pid && end(tried.pid, '/T', '/F'), 30_000);
+          tried.once('error', fail).once('close', (code) => {
+            clearTimeout(late);
+            done({ code, words });
+          });
         }),
       async open({ inSight = false, says: heard } = {}) {
         // Nobody's screen is taken over by a test: only the machines at GitHub show the window.

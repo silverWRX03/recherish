@@ -20,6 +20,7 @@ import type { MovieFile } from '@recherish/table';
 import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { type Fault, fault, hearFaults } from '../app/faults.ts';
 import { ALIKE, type Patches, sideBySide } from './alike.ts';
 import { FilmFiles } from './files.ts';
 import { stills } from './stills.ts';
@@ -244,9 +245,11 @@ function unready(): [string, Promise<unknown>][] {
   return waits;
 }
 
-const trouble = (what: unknown) => {
-  console.error(what);
+/** The app has to know at once: it tries another way. */
+const trouble = (which: Fault) => (what: unknown) => {
+  fault(which, what);
   void invoke('film_trouble', { what: String(what) });
 };
-watch(trouble);
-film().catch(trouble);
+hearFaults();
+watch(trouble('filmWaits'));
+film().catch(trouble('film'));

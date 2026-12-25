@@ -124,6 +124,12 @@ Today the app writes what went wrong where nobody can read it. On this PC that n
 - **If the app can't start at all**, it says so in a window with what to do next. Now it would just not appear.
 - **Every version from 1.0 on must open every box made since 1.0.** A box from each release is kept in the tests for good.
 
+*Built 2026-12-25.* The diary is `faults.txt`, beside the settings. What could hold a name doesn't fit into it: an entry is
+one of our own phrases and a few numbers, never what an error says of itself. The report adds the versions of Recherish, of
+Windows and of WebView2. The box kept for good is `fixtures/boxes/0.0.1.json`. **Not tried:** a PC that really has no
+WebView2 (the tests only pretend), and nobody has seen that window yet: the tests read its words instead. Known: the gear is
+only on the table, so somebody whose boxes won't open has to make a new box to get to "Save report".
+
 ### Step 4 Getting your photos
 
 *You'd see:* "Getting your photos" on the empty table and in the gear menu.

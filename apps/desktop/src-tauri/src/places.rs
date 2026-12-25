@@ -27,6 +27,28 @@ struct Chosen {
     boxes: Vec<PathBuf>,
 }
 
+/// The app's own folder, where its settings are. There is none for a test that has no home of its own.
+pub fn own_folder(identifier: &str) -> Option<PathBuf> {
+    if let Some(home) = std::env::var_os(TEST_HOME) {
+        return Some(home.into());
+    }
+    let roaming = std::env::var_os("APPDATA").filter(|_| !crate::window::testing())?;
+    Some(PathBuf::from(roaming).join(identifier))
+}
+
+/// Their desktop. A test has one in its own home, and never writes on the one of the PC it runs on.
+pub fn desktop(app: &AppHandle) -> tauri::Result<PathBuf> {
+    match std::env::var_os(TEST_HOME) {
+        Some(home) => Ok(PathBuf::from(home).join("desktop")),
+        None if crate::window::testing() => Err(no_home()),
+        None => app.path().desktop_dir(),
+    }
+}
+
+fn no_home() -> tauri::Error {
+    io::Error::other(format!("a test must set {TEST_HOME}")).into()
+}
+
 pub struct Places {
     /// Our settings, in the app's own folder. It counts where there is no note: before 1.0 there was none, and
     /// somebody may clear away a folder without boxes in it.
@@ -47,7 +69,7 @@ impl Places {
         }
         if crate::window::testing() {
             // A test must never touch a family's boxes.
-            return Err(io::Error::other(format!("a test must set {TEST_HOME}")).into());
+            return Err(no_home());
         }
         let paths = app.path();
         Ok(Self {

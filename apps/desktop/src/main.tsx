@@ -8,11 +8,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 
+import { hearFaults } from './app/faults.ts';
 import { loadLetters } from './app/letters.ts';
 import { pressOnce } from './app/twice.ts';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
+hearFaults();
 pressOnce();
 // The right button does nothing on the table. Edge's own menu would come up there, and offer to load the
 // page again or to print it. Where they write it is of use: copy, paste, and the spelling.

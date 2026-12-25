@@ -5,6 +5,7 @@
  * (`docs/measurements/tv-video.md`), so a change in Edge can never quietly spoil a family's video.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { fault } from '../app/faults.ts';
 import { ACROSS, PATCH, type Patches } from './alike.ts';
 import { hideUnseen, showAll } from './outOfSight.ts';
 
@@ -108,7 +109,9 @@ export async function withPicture<T>(
   if (picture instanceof ImageBitmap) picture.close();
   taken++;
   // Without it the video is made all the same, as long as the PC has the memory.
-  if (taken % CLEAR_EVERY === 0) await invoke('film_clear').catch(console.error);
+  if (taken % CLEAR_EVERY === 0) {
+    await invoke('film_clear').catch((err) => fault('filmClear', err));
+  }
   return got;
 }
 

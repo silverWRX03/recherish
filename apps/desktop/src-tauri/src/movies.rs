@@ -27,6 +27,7 @@ use tauri::async_runtime::{Receiver, Sender, channel};
 use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes, Why};
+use crate::diary;
 
 /// A movie in a box, and the part of it that plays; or a message or a song, all of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -434,6 +435,7 @@ impl Maker for Ffmpeg {
             Err(Failed::Stopped) => None,
             Err(why) => {
                 eprintln!("no working copy of a movie: {why:?}");
+                diary::note("a movie has no working copy", [(&why).into()]);
                 // Too quiet is better than not at all.
                 let there = part.is_louder() && as_it_is(self, part, stopped);
                 Some(if there {
@@ -526,9 +528,14 @@ fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(),
 /// its part lasts and with its sound: one odd movie must never cost a family the whole keepsake. True if that is a
 /// loss, as it isn't with a song.
 fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<bool> {
-    let failed = |why: &Failed| Why {
-        kind: "failed",
-        more: format!("{}: {why:?}", part.original.display()),
+    let failed = |why: &Failed| {
+        if !matches!(why, Failed::Stopped) {
+            diary::note("a movie can't go along", [why.into()]);
+        }
+        Why {
+            kind: "failed",
+            more: format!("{}: {why:?}", part.original.display()),
+        }
     };
     // Why nothing came of it, if that may be the movie's own doing.
     let tried = |done: Result<(), Failed>| -> Answer<Option<Failed>> {
@@ -557,6 +564,7 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
     };
     let shown = (from, end);
     eprintln!("a movie goes along as its still: {why:?}");
+    diary::note("a movie goes along as its still", [(&why).into()]);
     let still = (giver.still)()?;
     let record = ffmpeg.record(&part.original, giver.stopped);
     let sound = record.ok().and_then(|r| Some((r.sound?, r.kind)));
@@ -587,9 +595,9 @@ fn stand_still(
 ) -> Result<(), Failed> {
     let lasts = f64::from(end.saturating_add(TAIL_MS).saturating_sub(from)) / 1000.0;
     let from = f64::from(from) / 1000.0;
-    // Or a "%" in the name of a folder would be taken for a row of pictures.
-    let mut how: Vec<OsString> =
-        words("-f image2 -pattern_type none -loop 1 -framerate 30 -i").collect();
+    // Or a "%" in the name of a folder would be taken for a row of pictures. It is read once, and its picture held
+    // below: with "-loop 1" one that is damaged gives no picture, and is read again and again for ever.
+    let mut how: Vec<OsString> = words("-f image2 -pattern_type none -framerate 30 -i").collect();
     how.push(file(still));
     if let Some((sound, kind)) = sound {
         // A disc starts its clock again at every recording: the moment is only found from the beginning.
@@ -611,7 +619,8 @@ fn stand_still(
         )));
     }
     how.extend(words(&format!(
-        "-map 0:v -vf scale=w='max(2,trunc(iw/2+0.5)*2)':h='max(2,trunc(ih/2+0.5)*2)':\
+        "-map 0:v -vf loop=loop=-1:size=1,\
+         scale=w='max(2,trunc(iw/2+0.5)*2)':h='max(2,trunc(ih/2+0.5)*2)':\
          flags=bicubic+accurate_rnd:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,\
          setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv \
          -c:v libx264 -preset veryfast -crf 20 -profile:v high -g 15 -t {lasts:.3} \
@@ -1198,6 +1207,22 @@ mod tests {
         assert!(home.give().unwrap());
         // Nothing of the part's sound came down either.
         assert!(home.stands_still() < 100);
+    }
+
+    #[test]
+    fn a_damaged_still_holds_nobody_up() {
+        let Some(home) = Home::with("a.mp4", 0.03, 5.0) else {
+            return;
+        };
+        let rubbish = [&[0xff, 0xd8, 0xff][..], &[7; 9000]].concat();
+        for still in [&rubbish[..], &[]] {
+            fs::write(&home.still, still).unwrap();
+            let begun = Instant::now();
+            // It never ended by itself once, and on a busy PC nobody else ends it.
+            let too_long = || begun.elapsed() > Duration::from_secs(90);
+            assert!(home.give_if(&|| Ok(()), &too_long).is_err());
+            assert!(!too_long(), "{} bytes", still.len());
+        }
     }
 
     #[test]

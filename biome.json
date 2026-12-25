@@ -8,6 +8,7 @@
       "!**/*.yml",
       "!**/json-schema/*.json",
       "!songs/ours/*.json",
+      "!fixtures/boxes",
       "!docs",
       "!!.claude"
     ]
