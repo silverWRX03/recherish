@@ -14,15 +14,8 @@ import {
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText, visiblePoint } from '../e2e/helpers.ts';
-import { drawn, files, newBox, openBox, read, test } from './app.ts';
+import { drawn, files, newBox, openBox, read, renames, test, writeOnABack } from './app.ts';
 import { madeUpMovie } from './photos.ts';
-
-/** Turns the photo in front over and writes on its back. */
-async function writeOnABack(page: Page, words: string): Promise<void> {
-  const { id, x, y } = await visiblePoint(page, page.locator('.print--photo').first());
-  await page.mouse.click(x, y);
-  await page.locator(`[data-node-id="${id}"] textarea`).first().fill(words);
-}
 
 test('a box is a folder with everything in it, saved before the window closes', async ({ pc }) => {
   const page = await pc.open();
@@ -62,9 +55,7 @@ test('Windows ends the app while somebody writes, and their words are there', as
   // The name of a part is only handed over when the line is left.
   page = await pc.open();
   await openBox(page, 'Emma');
-  await page.getByRole('button', { name: 'Rename' }).first().focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('textbox', { name: 'Name' }).fill('The lake house');
+  await renames(page, 'The lake house');
   await windowsEndsIt();
   expect(boxFile()).toContain('The lake house');
 });
