@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "recherish"
-version = "0.0.0"
+version = "0.0.2"
 dependencies = [
  "recherish-boxes",
  "recherish-ffmpeg",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "recherish-boxes"
-version = "0.0.0"
+version = "0.0.2"
 dependencies = [
  "jsonschema",
  "serde",
@@ -2937,7 +2937,7 @@ dependencies = [
 
 [[package]]
 name = "recherish-ffmpeg"
-version = "0.0.0"
+version = "0.0.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2947,7 +2947,7 @@ dependencies = [
 
 [[package]]
 name = "recherish-indexer"
-version = "0.0.0"
+version = "0.0.2"
 dependencies = [
  "fast_image_resize",
  "image",

@@ -23,6 +23,7 @@
     "apps/*/src",
     "apps/*/e2e",
     "apps/*/e2e-app",
+    "apps/*/store",
     "apps/*/*.ts",
     "packages/*/src",
     "packages/*/test",

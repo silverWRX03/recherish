@@ -35,7 +35,13 @@ pub fn save_report(app: AppHandle) -> Answer<String> {
         _ => String::new(),
     };
     let version = app.package_info().version.to_string();
-    let text = words(&version, &windows(), &faults);
+    // What shows the page is a part of Windows with versions of its own.
+    let page = tauri::webview_version().unwrap_or_else(|_| "unknown".into());
+    let text = words(
+        &version,
+        &format!("{}\nWebView2 {page}", windows()),
+        &faults,
+    );
     Ok(put(&places::desktop(&app)?, &text)?)
 }
 

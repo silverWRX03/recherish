@@ -5,6 +5,8 @@
   inset: 0;
   z-index: 50;
   display: grid;
+  /* Never higher than the window, however much there is to read: otherwise the sheet would go on below it. */
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   background: radial-gradient(
@@ -67,4 +69,38 @@
   .sheet-over {
     animation: none;
   }
+}
+
+/* ---- About -------------------------------------------------------------------------------------- */
+
+.about-letter {
+  font-family: var(--hand);
+  font-size: 19px;
+}
+.about-made {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+.about-licenses {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.about-licenses:hover {
+  background: rgba(35, 31, 27, 0.06);
+}
+/* Told as it was written, but for lines too long for the sheet. */
+.about-text {
+  margin: 8px 0;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

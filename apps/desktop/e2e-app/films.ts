@@ -2,8 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { EXE } from './app.ts';
+import { join } from 'node:path';
+import { FOLDER } from './app.ts';
 import type { MadeUpFile } from './photos.ts';
 
 /** A test picture that counts its seconds and a tone, as `how` keeps them, by the app's own FFmpeg. */
@@ -19,9 +19,12 @@ export function brokenOff(name: string): MadeUpFile {
   return { ...whole, buffer: whole.buffer.subarray(0, whole.buffer.length / 25) };
 }
 
+/** Windows lets nobody but the app start what is inside an installed package: then it is the one that went into it. */
+const FFMPEG = process.env.RECHERISH_FFMPEG ?? join(FOLDER, 'ffmpeg', 'ffmpeg.exe');
+
 /** The app's own FFmpeg, and what it says. */
 export const ffmpeg = (...how: string[]) =>
-  execFileSync(join(dirname(EXE), 'ffmpeg', 'ffmpeg.exe'), ['-v', 'error', ...how], {
+  execFileSync(FFMPEG, ['-v', 'error', ...how], {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 2 ** 28,

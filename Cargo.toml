@@ -4,7 +4,8 @@ resolver = "3"
 members = ["apps/desktop/src-tauri", "crates/boxes", "crates/ffmpeg", "crates/indexer"]
 
 [workspace.package]
-version = "0.0.0"
+# The one place it is written in: the program, its setup file and "About" all take it from here.
+version = "0.0.2"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-or-later"

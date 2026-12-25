@@ -4,6 +4,7 @@ import {
   closeSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -67,11 +68,15 @@ const target = process.env.CARGO_TARGET_DIR ?? resolve('target');
 const built = ['release', 'debug'].map((kind) => join(target, kind, 'recherish.exe'));
 /** The app that is tested. */
 export const EXE = process.env.RECHERISH_EXE ?? built.find((path) => existsSync(path)) ?? '';
+/** The folder it lies in, with FFmpeg and the licenses. An installed package is started by a name elsewhere. */
+export const FOLDER = process.env.RECHERISH_FOLDER ?? dirname(EXE);
+/** Is it there? Such a name can be started, but not opened: `existsSync` says no. */
+const isThere = () => lstatSync(EXE, { throwIfNoEntry: false }) !== undefined;
 
 export const test = base.extend<{ pc: HomePC }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a fixture needs from here.
   pc: async ({}, use, info) => {
-    if (!existsSync(EXE)) throw new Error('Build the app first: npm run build:app');
+    if (!EXE || !isThere()) throw new Error('Build the app first: npm run build:app');
     const kept = mkdtempSync(join(tmpdir(), 'recherish-app-'));
     let app: ChildProcess | undefined;
     let inside: Browser | undefined;

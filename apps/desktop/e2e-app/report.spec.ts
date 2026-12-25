@@ -52,7 +52,9 @@ test('a report is put on the desktop, in plain words, and none is written over',
     'Recherish has noticed nothing that went wrong.',
   ])
     expect(first).toContain(words);
-  expect(first).toMatch(/^Recherish \d+\.\d+\.\d+\r\nWindows 1[01] \(10\.0\.\d+\)\r$/m);
+  expect(first).toMatch(
+    /^Recherish \d+\.\d+\.\d+\r\nWindows 1[01] \(10\.0\.\d+\)\r\nWebView2 \d+\.[\d.]+\r$/m,
+  );
   expect(first).not.toMatch(/!|Emma/);
 
   // They may ask for another, and the first may be half written on by then.

@@ -3,10 +3,10 @@
  * plays, and everything is still there the next time.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { BANNED, surfaceText } from '../e2e/helpers.ts';
-import { drawn, EXE, newBox, openBox, test } from './app.ts';
+import { drawn, FOLDER, newBox, openBox, test } from './app.ts';
 
 test('it opens on the boxes, in plain words, with nothing wrong inside', async ({ pc }) => {
   const page = await pc.open();
@@ -85,7 +85,7 @@ test('the page can do nothing on the PC but what the app allows', async ({ pc })
 test('what opens old home movies comes with it, and its license beside it', () => {
   const built = existsSync(resolve('ffmpeg/built/ffmpeg.exe'));
   test.skip(!built && !process.env.CI, 'FFmpeg has not been built here');
-  const beside = readdirSync(join(dirname(EXE), 'ffmpeg'));
+  const beside = readdirSync(join(FOLDER, 'ffmpeg'));
   expect(beside).toEqual(expect.arrayContaining(['ffmpeg.exe', 'ffprobe.exe', 'README.txt']));
 });
 

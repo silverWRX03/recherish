@@ -180,3 +180,50 @@ jobs:
           name: app-test-report-${{ matrix.part }}
           path: test-results-app/
           retention-days: 7
+
+  store:
+    # The kind of package the Microsoft Store takes, installed as the Store would, with everything where a family has
+    # it: from the try-out to the package, both taken off, installed again (docs/phases/phase-release.md, step 1).
+    needs: ffmpeg
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: What was built last time
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            rust-app-
+            rust-
+      - name: Our own FFmpeg
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg/built
+          key: ${{ needs.ffmpeg.outputs.kept }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: npm ci
+      - name: The app and its setup file
+        run: npm run tauri -w @recherish/desktop -- build
+      - run: node scripts/package.ts target/release target/store
+      - name: Installed as the Store would
+        shell: pwsh
+        run: ./apps/desktop/store/install.ps1 (Get-Item target/store/*.msix).FullName
+      - name: From the try-out to the package, and off again
+        run: npx playwright test -c playwright.store.config.ts
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-test-report
+          path: test-results-store/
+          retention-days: 7

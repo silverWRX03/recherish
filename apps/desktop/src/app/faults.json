@@ -12,6 +12,7 @@
   "forgetVideo": "an unfinished video couldn't be thrown away",
   "invalid": "a box failed its check and wasn't saved",
   "laptop": "it isn't known whether this is a laptop",
+  "licenses": "the licenses couldn't be shown",
   "lid": "a new lid couldn't be kept",
   "loudness": "it isn't known how loud a sound is",
   "loudnessLeft": "the listening couldn't be stopped",

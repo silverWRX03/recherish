@@ -111,8 +111,13 @@ still to come, and can happen in the app.
    full one and a quiet one. Until then the menu has no "Music".
 5. **A real message**: record one on the back of a photo and listen to it in Watch and in a video. Only made-up voices
    were ever tried.
-6. **The plan for the first release** ([`phase-release.md`](phases/phase-release.md), a draft of 2026-12-24): yes or no to it,
-   and three smaller questions at its end. Nothing of it is built before that.
+6. **The first release** ([`phase-release.md`](phases/phase-release.md), approved 2026-12-24 with the Microsoft Store, Decided #40).
+   Not yet: the account at Microsoft, which only the owner can open, once the Store's kind of package has been shown to work.
+   Three questions at the end of the plan are still open: music, iPhone photos, and where people may write to.
+7. **The letter in "About"**: why you made this, in your own words (`apps/desktop/src/ui/letter.ts`). Until then there is none.
+8. **"Getting your photos", tried for real.** Its steps come from Google's and Apple's help pages; nobody has gone through
+   them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
+   certain: "Download all" at Google, "Select All" on a person's page on the iPhone, and Ctrl+A at iCloud.
 
 ## The plan, in order
 

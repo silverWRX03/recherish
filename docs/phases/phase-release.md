@@ -1,6 +1,8 @@
 # The first release — getting it onto a family's PC
 
-**Status:** Draft, 2026-12-24. Waiting for the owner's yes. No code for it is written, and nothing is published, until then.
+**Status:** Approved 2026-12-24, with the Microsoft Store as the way in (Decided #39 and #40), because it is free. Steps 2, 3 and
+4 are built first, then step 1. The owner opens the account themselves, after step 1 has worked. If anything turns out to
+cost money, they are asked before. **Nothing is published until the owner says "go".** Open: questions 2 to 4 at the end.
 **Comes after:** Phases 1 to 4 as they stand on `main` (PR #69). It doesn't wait for the songs, for 3f or for 4d.
 **Settles:** D1, D2, D3, L2, L3, L4 (publishing), G1, G3, G4, O18 and part of W5 and W6 in the decision log.
 Everything marked *Proposed* can be changed before it is built, or after.
@@ -77,6 +79,17 @@ In build order. Each is one pull request, and the app is whole after each one.
   Windows 10. Without it the app must say what to do in plain words, not stay silent.
 
 **Stop here if** any of these can't be made to work, and ask the owner about the other way.
+
+*Built and tried 2026-12-25, on GitHub's machine:* it holds. `scripts/package.ts` makes a package of 25 MB from the built
+app. Installed as the Store would, it passes the tests of the real program: the microphone (a pretend one), FFmpeg, the
+window that draws the TV video, keeping awake, shutting down. A trial goes the whole way with nothing told to the app
+(`apps/desktop/store/trial.spec.ts`): boxes made in the try-out on two drives are found by the package, photos are added
+through Windows' own window, both are taken off, and installed again it finds all three boxes and their photos. The place
+somebody chose is noted in `%USERPROFILE%\Recherish\places.json`, once they chose one. That trial runs with every change;
+all other tests run on the package when `store.yml` is started by hand, before a release.
+*Not tried:* dropping from Explorer onto the installed package by hand, a real microphone, and a PC with Windows 10. The
+name, the publisher and the version in the package are stand-ins until there is an account (`apps/desktop/store/identity.json`);
+the Store takes no version below 1.0.0.
 
 ### Step 2 Fit to be given away
 
@@ -189,8 +202,10 @@ version (4c), so half a video could be lost overnight. If so, the old pieces are
 has changed.
 
 **5. Who we are, in public.** An account for one person is for publishing "under your own name", and only for what isn't a
-business. Whether the listing may show "Recherish" as the maker instead isn't clear from Microsoft's pages. The owner looks
-for it while signing up, and stops there if it isn't right.
+business. *Looked up 2026-12-25:* the listing shows a "Publisher Display Name", which is typed in while signing up
+([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store)). Whether it
+may be something else than one's own name, such as "Recherish", isn't said. The owner looks for it while signing up, and
+stops there if it isn't right. It has to be right the first time: another name later means sending the app in anew.
 
 **6. iPhone movies and patents.** Our FFmpeg opens them, and who may give such a program away is a gray area (O7, accepted
 2026-12-22). Until now it lay on one PC. In a shop it is seen by more people. *Proposed:* live with it, as decided, and
@@ -262,8 +277,7 @@ What only you can do, in the order it is needed. None of it holds up steps 1 to 
 
 ## Only the owner can decide
 
-1. **Do you approve this plan, with the Microsoft Store as the way in?** Recommended: yes. It is free, and the only way
-   without a warning on the first day.
+1. **Do you approve this plan, with the Microsoft Store as the way in?** *Yes, 2026-12-24 (Decided #40).*
 2. **May the first release go out without music?** Recommended: yes, if the songs aren't chosen by then. It has voices and
    the home movies' own sound, and music comes as an update. Waiting is the other choice: music is much of the feeling, and
    people judge once.
@@ -293,6 +307,6 @@ Read on 2026-12-24. Prices and rules change; look again before acting on one.
   [Krita and Inkscape](https://www.neowin.net/news/krita-and-inkscape-arrive-on-the-windows-store),
   [the rule of 2022, taken back](https://www.ghacks.net/2022/07/11/microsoft-store-will-allow-paid-open-source-programs/).
 
-**Not found out yet:** which name a listing shows for one person's account; whether Microsoft wants more than a written
+**Not found out yet:** whether the name a listing shows may be another than the owner's; whether Microsoft wants more than a written
 reason for full trust; whether an update waits for the app to be closed, and keeps a half-made video. Each has its place
 in the steps above.
