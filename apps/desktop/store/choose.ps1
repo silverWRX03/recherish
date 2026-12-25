@@ -29,7 +29,7 @@ function Wait-Until([scriptblock]$Ready, [string]$Otherwise) {
 $script:dialog = $none
 Wait-Until {
   $window = $none
-  while (($window = [Ours.Win]::FindWindowEx($none, $window, '#32770', $null)) -ne $none) {
+  while (($window = [Ours.Win]::FindWindowEx($none, $window, '#32770', [NullString]::Value)) -ne $none) {
     $program = [uint32]0
     [void][Ours.Win]::GetWindowThreadProcessId($window, [ref]$program)
     if ($program -eq $App -and [Ours.Win]::IsWindowVisible($window)) { $script:dialog = $window; return $true }

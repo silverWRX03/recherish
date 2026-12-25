@@ -108,7 +108,7 @@ impl Places {
         let text = serde_json::to_vec_pretty(&chosen).map_err(io::Error::other)?;
         // The note counts before the settings do. One that says something older would undo this choice.
         match written(&self.note(), &text) {
-            Err(e) if self.note().exists() => return Err(e),
+            Err(e) if self.note().exists() => Err(e),
             _ => written(&self.file, &text),
         }
     }
