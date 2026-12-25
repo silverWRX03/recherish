@@ -85,6 +85,9 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
+- More of what they love (`docs/phases/phase-more-favorites.md`, approved 2026-12-25, Decided #43): 32 more favorites, a page
+  to pick from, and Clay and Watercolor on three favorites, which the owner then watches. It doesn't wait for the first
+  release, nor the release for it.
 - Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
