@@ -91,6 +91,7 @@ given a setup file, that has to be said kindly.
 ## Without internet
 
 Windows' firewall let neither the app nor its Edge out. A page of the app that had reached a website before couldn't afterwards.
+By now it can't with the internet there either: [`sends-nothing.md`](sends-nothing.md).
 
 | Seconds until the boxes are there | The very first time | Then |
 |---|---|---|

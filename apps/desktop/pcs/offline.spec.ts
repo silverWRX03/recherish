@@ -41,8 +41,9 @@ async function times(): Promise<number[]> {
 
 test('everything works, and it opens as fast as ever', async () => {
   const online = await times();
-  let page = await open(fromStore);
-  expect(await getsOut(page), 'before').toBe(true);
+  const page = await open(fromStore);
+  // With the internet there, too: Edge is told that there is no other PC (`edge.rs`).
+  expect(await getsOut(page), 'our page reaches a website').toBe(false);
   const edge = `(Get-Process msedgewebview2).Path | Select-Object -Unique`;
   const programs = [runsFrom(), ...powershell('-Command', edge).split(/\r?\n/)];
   await close();
@@ -56,9 +57,9 @@ test('everything works, and it opens as fast as ever', async () => {
   const offline = await times();
   console.log(`seconds until the boxes are there: ${online.join(', ')} online`);
   console.log(`                                   ${offline.join(', ')} offline`);
-  page = await open(fromStore);
-  expect(await getsOut(page), 'afterwards').toBe(false);
-  await close();
+  const kept = `Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName 'no internet'`;
+  const all = powershell('-Command', `@(${kept} | Where-Object Enabled -eq True).Count`);
+  expect(all, 'programs that Windows keeps in').toBe(String(programs.length));
   for (const [n, sec] of offline.entries()) expect(sec).toBeLessThan((online[n] ?? 0) + 3);
   await evening(fromStore, 'Emma');
 });

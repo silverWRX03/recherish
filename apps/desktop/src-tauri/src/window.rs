@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use tauri::webview::PlatformWebview;
 use tauri::{
     AppHandle, CloseRequestApi, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
-    WindowEvent, Wry,
+    WindowEvent,
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
@@ -24,6 +25,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::diary;
+use crate::edge::{asks_nobody, shown_by_edge};
 use crate::filming::Filming;
 use crate::keepsakes::{Saving, lock};
 use crate::shutting_down;
@@ -52,7 +54,7 @@ const FILM_ASKED: &str = "RECHERISH_TEST_FILM";
 
 /// What Tauri always tells Edge, and that a movie may be heard before anyone has pressed anything (O13):
 /// after a night's sleep a keepsake that keeps playing goes on by itself. Telling Edge anything at all
-/// replaces what Tauri says, so both are said here.
+/// replaces what Tauri says, so both are said here. What every window's Edge is told besides is in `edge.rs`.
 const AS_ALWAYS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --autoplay-policy=no-user-gesture-required";
 /// Edge stops drawing a window nobody can see. The tests need it to go on.
@@ -98,18 +100,15 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         return Err(tauri::Error::WindowNotFound);
     };
     let mut config = config.clone();
+    let keeps = edge_keeps(app)?;
     // Only for whoever works on the app: a parent who bumps F5 mustn't load the page again, and lose
     // their place in the story, or print it.
     config.browser_accelerator_keys = cfg!(debug_assertions);
     if !out_of_sight() {
-        let driven = driven(AS_ALWAYS, IN_SIGHT);
-        let test = driven.is_some();
-        config.additional_browser_args = driven.or_else(|| Some(AS_ALWAYS.into()));
-        let mut window = WebviewWindowBuilder::from_config(app, &config)?;
-        if test {
-            window = kept_apart(window);
-        }
-        let window = window.build()?;
+        let ways = driven(AS_ALWAYS, IN_SIGHT).unwrap_or_else(|| AS_ALWAYS.into());
+        let window = WebviewWindowBuilder::from_config(app, &config)?;
+        let window = shown_by_edge(window, MAIN, &ways, keeps).build()?;
+        asks_nobody(&window)?;
         answer_for_microphone(&window)?;
         return shutting_down::answer_for(&window);
     }
@@ -120,11 +119,12 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     config.focus = false;
     config.skip_taskbar = true;
     (config.width, config.height) = (1440.0, 900.0);
-    config.additional_browser_args = driven(DRAW_ANYWAY, OUT_OF_SIGHT);
+    let ways = driven(DRAW_ANYWAY, OUT_OF_SIGHT).unwrap_or_else(|| DRAW_ANYWAY.into());
     let window = WebviewWindowBuilder::from_config(app, &config)?;
-    let window = kept_apart(window)
+    let window = shown_by_edge(window, MAIN, &ways, keeps)
         .initialization_script(NO_WHOLE_SCREEN)
         .build()?;
+    asks_nobody(&window)?;
     answer_for_microphone(&window)?;
     shutting_down::answer_for(&window)?;
     show_out_of_sight(&window, None)
@@ -195,23 +195,40 @@ unsafe fn answer_edge(page: &PlatformWebview, ours: String) -> windows_core::Res
 /// Opens the window the TV video is drawn in, beyond every screen. Edge allows it ways of its own only
 /// with a folder of its own, `keeps`.
 pub fn open_for_filming(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> tauri::Result<()> {
+    let (tell, opened) = channel();
+    let own = app.clone();
+    // Edge only starts on the thread that has the windows, and this is asked from another.
+    app.run_on_main_thread(move || {
+        let _ = tell.send(film_window(&own, keeps, size));
+    })?;
+    opened
+        .recv()
+        .unwrap_or_else(|_| Err(std::io::Error::other("the app is closing").into()))
+}
+
+fn film_window(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> tauri::Result<()> {
     let page = WebviewUrl::App("film.html".into());
     let asked = std::env::var(FILM_ASKED).ok().filter(|_| testing());
-    let window = WebviewWindowBuilder::new(app, FILM, page)
-        .title("Recherish")
-        .data_directory(keeps)
-        .additional_browser_args(asked.as_deref().unwrap_or(FOR_FILMING))
-        .use_https_scheme(true)
-        .browser_accelerator_keys(false)
-        .inner_size(f64::from(size.0), f64::from(size.1))
-        .decorations(false)
-        .shadow(false)
-        .resizable(false)
-        .minimizable(false)
-        .skip_taskbar(true)
-        .focused(false)
-        .visible(false)
-        .build()?;
+    let ways = asked.as_deref().unwrap_or(FOR_FILMING);
+    let window = shown_by_edge(
+        WebviewWindowBuilder::new(app, FILM, page),
+        FILM,
+        ways,
+        keeps,
+    )
+    .title("Recherish")
+    .use_https_scheme(true)
+    .browser_accelerator_keys(false)
+    .inner_size(f64::from(size.0), f64::from(size.1))
+    .decorations(false)
+    .shadow(false)
+    .resizable(false)
+    .minimizable(false)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible(false)
+    .build()?;
+    asks_nobody(&window)?;
     unlisted(&window)?;
     show_out_of_sight(&window, Some(size))
 }
@@ -221,13 +238,11 @@ pub fn how_it_draws() -> &'static str {
     FOR_FILMING
 }
 
-type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
-
-/// A test's window keeps its own things in the test's own folder.
-fn kept_apart(window: Builder<'_>) -> Builder<'_> {
-    match std::env::var_os(EDGE_KEEPS) {
-        Some(folder) => window.data_directory(folder.into()),
-        None => window,
+/// Where Edge keeps the main window's things: in the app's own folder, as Tauri has it. A test has a folder of its own.
+fn edge_keeps(app: &AppHandle) -> tauri::Result<PathBuf> {
+    match std::env::var_os(EDGE_KEEPS).filter(|_| testing()) {
+        Some(folder) => Ok(folder.into()),
+        None => app.path().app_local_data_dir(),
     }
 }
 

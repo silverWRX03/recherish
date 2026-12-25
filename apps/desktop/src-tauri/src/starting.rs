@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
+use windows_sys::Win32::System::ErrorReporting::{WER_FAULT_REPORTING_FLAG_NOHEAP, WerSetFlags};
 use windows_sys::Win32::UI::WindowsAndMessaging::{MB_OK, MB_SETFOREGROUND, MessageBoxW};
 
 use crate::diary::{self, Fact};
@@ -29,6 +30,16 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 
 pub fn is_open() {
     OPEN.store(true, Ordering::Relaxed);
+}
+
+/// When a program breaks down, Windows may send Microsoft a report, and with it what the program had in memory if the
+/// person lets Windows send more than it has to. Ours can hold a name or a photo, so Windows is asked to leave it out.
+pub fn keeps_its_memory() {
+    // SAFETY: a number goes in, and an answer comes out.
+    let told = unsafe { WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP) };
+    if told < 0 {
+        eprintln!("Windows may add what is in memory to a report: {told:#x}");
+    }
 }
 
 /// Makes sure that there is something to show the page with. Before anything else: Tauri would find out by itself, and
@@ -116,9 +127,20 @@ fn say(words: &str) {
 
 #[cfg(test)]
 mod tests {
+    use windows_sys::Win32::System::ErrorReporting::WerGetFlags;
+
     use super::*;
 
     const ALL: [Trouble; 3] = [Trouble::NoEdge, Trouble::EdgeBroken, Trouble::Other];
+
+    #[test]
+    fn windows_is_asked_to_leave_our_memory_out_of_its_reports() {
+        keeps_its_memory();
+        let mut told = 0;
+        // SAFETY: -1 is this very program (GetCurrentProcess), and there is room for the answer.
+        let how = unsafe { WerGetFlags(-1_isize as _, &raw mut told) };
+        assert_eq!((how, told), (0, WER_FAULT_REPORTING_FLAG_NOHEAP));
+    }
 
     #[test]
     fn it_says_what_to_do_and_that_nothing_is_lost() {

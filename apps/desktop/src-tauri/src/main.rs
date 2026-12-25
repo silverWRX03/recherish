@@ -11,6 +11,7 @@ mod adding;
 mod boxes_on_pc;
 mod choosing;
 mod diary;
+mod edge;
 mod files;
 mod film_room;
 mod filming;
@@ -50,6 +51,7 @@ use songs::Songs;
 use strip::Strips;
 
 fn main() {
+    starting::keeps_its_memory();
     let context = tauri::generate_context!();
     if let Some(own) = places::own_folder(&context.config().identifier) {
         let version = context.package_info().version.to_string();
