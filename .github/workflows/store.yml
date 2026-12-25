@@ -3,7 +3,18 @@ on:
   push:
     branches: [store-package]
 jobs:
+  ffmpeg:
+    # Its name is worked out on the same kind of machine as in ci.yml: on Windows it comes out another one.
+    runs-on: ubuntu-24.04
+    outputs:
+      kept: ${{ steps.recipe.outputs.kept }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: recipe
+        run: echo "kept=ffmpeg-${{ hashFiles('ffmpeg/**') }}" >> "$GITHUB_OUTPUT"
+
   package:
+    needs: ffmpeg
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -25,7 +36,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: ffmpeg/built
-          key: ffmpeg-${{ hashFiles('ffmpeg/**') }}
+          key: ${{ needs.ffmpeg.outputs.kept }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: npm ci
