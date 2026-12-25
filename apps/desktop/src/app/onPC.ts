@@ -186,6 +186,8 @@ export const giveScreenBackOnPC = () => ask<void>('give_screen_back');
 export const stayAwakeOnPC = (on: boolean) => ask<boolean>('stay_awake', { on });
 /** The last change is on the disk: the window may close. */
 export const allSaved = () => ask<void>('all_saved');
+/** Everything there was is on the disk, or can't be: Windows may end the app. */
+export const savedForNow = () => ask<void>('saved_for_now');
 /** The last change couldn't be saved: the window comes back, and doesn't close. */
 export const stayOpen = () => ask<void>('stay_open');
 

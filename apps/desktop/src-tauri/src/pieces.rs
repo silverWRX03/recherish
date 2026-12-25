@@ -1,12 +1,14 @@
 //! What there is of a TV video that isn't finished yet, in a folder of its own in the box's cache. It is made
 //! in pieces of a minute, each whole or not there at all, so whatever stops it costs one piece at most. It is
-//! gone on with only for the very same story, and only by the Recherish that began it. The pieces are the same
-//! whether the story is told once or for about an hour.
+//! gone on with only for the very same story, and only by a Recherish that draws it just as the one that began it:
+//! the Store may put a newer one here overnight, and half a night's work isn't thrown away for that. The pieces are
+//! the same whether the story is told once or for about an hour.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use boxes::{A_MINUTE, patiently, patiently_for, safely_there};
@@ -54,8 +56,8 @@ pub struct Asked {
     #[serde(default)]
     stands: u32,
     each: u32,
-    /// Another Recherish may draw a little differently.
-    made_by: (u64, u64),
+    /// What it is drawn and pressed with. Another Recherish may draw a little differently.
+    drawn_by: Vec<String>,
     pub place: PathBuf,
     /// The copy being written there. Left behind by a power cut, it is ours to clear away.
     half: Option<PathBuf>,
@@ -79,7 +81,7 @@ impl Asked {
             rest,
             stands,
             each: test.and_then(|n| n.parse().ok()).unwrap_or(EACH).max(1),
-            made_by: this_app(),
+            drawn_by: ours(),
             place,
             half: None,
         }
@@ -93,7 +95,7 @@ impl Asked {
     }
 
     pub fn is_of(&self, story: &str) -> bool {
-        self.story == story && self.made_by == this_app()
+        self.story == story && self.drawn_by == ours()
     }
 
     pub fn plays(&self) -> Plays {
@@ -121,13 +123,27 @@ impl Asked {
     }
 }
 
-/// When this program was built and how large it is, as the disk says it.
-fn this_app() -> (u64, u64) {
-    let about = std::env::current_exe().and_then(fs::metadata);
-    about.map_or((0, 0), |about| {
-        let when = about.modified().ok();
-        let when = when.and_then(|w| w.duration_since(UNIX_EPOCH).ok());
-        (when.map_or(0, |w| w.as_secs()), about.len())
+static OURS: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Said once, before anything here is asked: what this Recherish draws and presses a video with (`filming.rs`).
+pub fn drawn_by(what: Vec<String>) {
+    let _ = OURS.set(what);
+}
+
+/// While developing nobody can say what it is. Then it is this very program: when it was built and how large it is, as
+/// the disk says it.
+fn ours() -> Vec<String> {
+    OURS.get().cloned().unwrap_or_else(|| {
+        let about = std::env::current_exe().and_then(fs::metadata);
+        about.map_or_else(
+            |_| Vec::new(),
+            |about| {
+                let when = about.modified().ok();
+                let when = when.and_then(|w| w.duration_since(UNIX_EPOCH).ok());
+                let when = when.unwrap_or_default().as_secs();
+                vec![when.to_string(), about.len().to_string()]
+            },
+        )
     })
 }
 
@@ -175,7 +191,7 @@ impl Work {
         let begun = fs::metadata(self.folder.join(ASKED)).and_then(|about| about.modified());
         // From a clock that has been put back since, it counts as new.
         let old = begun.map(|b| SystemTime::now().duration_since(b).unwrap_or_default() > KEPT);
-        self.asked().is_some_and(|a| a.made_by == this_app()) && old.is_ok_and(|old| !old)
+        self.asked().is_some_and(|a| a.drawn_by == ours()) && old.is_ok_and(|old| !old)
     }
 
     fn write(&self, asked: &Asked) -> io::Result<()> {
@@ -331,8 +347,8 @@ impl Work {
 }
 
 /// Lets go of unfinished videos nobody came back to: each takes a few hundred MB, and only opening its box would
-/// ask about it or clear it away. `cache` holds a folder for every box. What another Recherish began goes at
-/// once, as this one can't go on with it.
+/// ask about it or clear it away. `cache` holds a folder for every box. What a Recherish began that draws in another
+/// way goes at once, as this one can't go on with it.
 pub fn let_old_go(cache: &Path) {
     for box_ in fs::read_dir(cache).into_iter().flatten().flatten() {
         let work = Work::of(&box_.path());
@@ -535,13 +551,26 @@ mod tests {
     }
 
     #[test]
-    fn what_another_recherish_began_is_not_gone_on_with() {
+    fn what_was_drawn_in_another_way_is_not_gone_on_with() {
         let pc = pc();
         let mut other = asked(&pc, "a");
-        other.made_by = (1, 2);
+        other.drawn_by = vec!["another page".into()];
         pc.work.begin(&other).unwrap();
         fs::write(pc.work.piece(0), "a minute").unwrap();
         assert!(!pc.work.asked().unwrap().is_of("a"));
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        assert!(!pc.work.piece(0).exists());
+    }
+
+    #[test]
+    fn what_a_recherish_before_1_0_noted_is_let_go() {
+        let pc = pc();
+        pc.work.begin(&asked(&pc, "a")).unwrap();
+        fs::write(pc.work.piece(0), "a minute").unwrap();
+        let note = pc.work.folder.join(ASKED);
+        let old = r#"{"story":"a","first":0,"pictures":4000,"each":1800,"made_by":[1,2],"place":"D:\\","half":null}"#;
+        fs::write(note, old).unwrap();
+        assert!(pc.work.asked().is_none() && !pc.work.is_waited_for());
         pc.work.begin(&asked(&pc, "a")).unwrap();
         assert!(!pc.work.piece(0).exists());
     }
@@ -554,7 +583,7 @@ mod tests {
             let work = Work::of(&cache.join(id));
             let mut asked = asked(&pc, "a");
             if by_another {
-                asked.made_by = (1, 2);
+                asked.drawn_by = vec!["another page".into()];
             }
             work.begin(&asked).unwrap();
             fs::write(work.piece(0), "a minute").unwrap();

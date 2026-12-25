@@ -531,6 +531,9 @@
 .tape-ink {
   position: relative;
   max-width: calc(100% - 24px);
+  /* The tails of a y and a g reach below their line. */
+  margin-block: -4px;
+  padding-block: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: "Ink Free", "Segoe Print", var(--hand);

@@ -14,15 +14,8 @@ import {
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { BANNED, surfaceText, visiblePoint } from '../e2e/helpers.ts';
-import { drawn, files, newBox, openBox, read, test } from './app.ts';
+import { drawn, files, newBox, openBox, read, renames, test, writeOnABack } from './app.ts';
 import { madeUpMovie } from './photos.ts';
-
-/** Turns the photo in front over and writes on its back. */
-async function writeOnABack(page: Page, words: string): Promise<void> {
-  const { id, x, y } = await visiblePoint(page, page.locator('.print--photo').first());
-  await page.mouse.click(x, y);
-  await page.locator(`[data-node-id="${id}"] textarea`).first().fill(words);
-}
 
 test('a box is a folder with everything in it, saved before the window closes', async ({ pc }) => {
   const page = await pc.open();
@@ -43,6 +36,28 @@ test('a box is a folder with everything in it, saved before the window closes', 
   // The small copies are the app's own business, not the box's.
   expect(files(folder).sort()).toEqual(['backups', 'media', 'project.json']);
   expect(files(pc.home, 'cache', box.projectId)).toHaveLength(18);
+});
+
+test('Windows ends the app while somebody writes, and their words are there', async ({ pc }) => {
+  const boxFile = () => readFileSync(join(pc.home, 'Recherish', 'Emma', 'project.json'), 'utf8');
+  /** As when the PC is shut down, or a newer Recherish is put in the place of this one. */
+  const windowsEndsIt = async () => {
+    expect(pc.asksToShutDown().may).toBe(true);
+    pc.shutsDown();
+    await pc.ended();
+  };
+  let page = await pc.open();
+  await newBox(page, pc, 'Emma', 9);
+  await writeOnABack(page, 'The lake, that first summer.');
+  await windowsEndsIt();
+  expect.soft(boxFile()).toContain('The lake, that first summer.');
+
+  // The name of a part is only handed over when the line is left.
+  page = await pc.open();
+  await openBox(page, 'Emma');
+  await renames(page, 'The lake house');
+  await windowsEndsIt();
+  expect(boxFile()).toContain('The lake house');
 });
 
 test('a change that can’t be saved isn’t lost without a word when the window closes', async ({

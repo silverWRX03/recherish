@@ -216,6 +216,11 @@ pub fn open_for_filming(app: &AppHandle, keeps: PathBuf, size: (i32, i32)) -> ta
     show_out_of_sight(&window, Some(size))
 }
 
+/// How Edge draws in it. Another way makes another picture.
+pub fn how_it_draws() -> &'static str {
+    FOR_FILMING
+}
+
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
 /// A test's window keeps its own things in the test's own folder.
