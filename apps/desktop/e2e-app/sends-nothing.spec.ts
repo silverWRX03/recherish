@@ -57,9 +57,11 @@ function watch(what: 'begin' | 'end', folder: string) {
 
 /** Each address once, with how often and when. */
 function table(all: { at: number; who: string; how: string; to: string; what?: string }[]): string {
-  const lines = Map.groupBy(all, (one) =>
-    [one.who, one.how, one.to, one.what ?? ''].join('  ').trim(),
-  );
+  const lines = new Map<string, number[]>();
+  for (const { at, who, how, to, what = '' } of all) {
+    const line = [who, how, to, what].join('  ').trim();
+    lines.set(line, [...(lines.get(line) ?? []), at]);
+  }
   return [...lines]
     .map(
       ([line, times]) =>
