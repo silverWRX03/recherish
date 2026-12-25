@@ -97,6 +97,13 @@ export async function evening(
   part(`left open for ${idle} s`);
   await page.waitForTimeout(idle * 1000);
 
+  if (process.env.TRY_CRASH) {
+    part('the page breaks down');
+    const edge = await page.context().newCDPSession(page);
+    void edge.send('Page.crash').catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 180_000));
+  }
+
   part('closed, and opened again');
   await pc.close();
   const again = await pc.open();

@@ -88,10 +88,10 @@ $bits = @{ LogName = 'Microsoft-Windows-Bits-Client/Operational'; Id = 3, 59; St
 Get-WinEvent -FilterHashtable $bits -ErrorAction SilentlyContinue | ForEach-Object {
   $all = @{}
   foreach ($d in ([xml]$_.ToXml()).Event.EventData.Data) { $all[$d.Name] = $d.'#text' }
-  $what = if ($_.Id -eq 3) { "a job of $($all.processPath)" } else { ($all.url -split '\?')[0] }
+  $to = if ($_.Id -eq 3) { "a job of $(($all.processPath -split '\\')[-1])" } else { ($all.url -split '\?')[0] }
   $ours = "$($all.processPath)" -match 'recherish|msedgewebview2'
   $at = [math]::Round(($_.TimeCreated - $began).TotalSeconds, 1)
-  $seen.Add([pscustomobject]@{ at = $at; who = 'BITS'; ours = $ours; how = 'downloads'; to = $what })
+  $seen.Add([pscustomobject]@{ at = $at; who = 'BITS'; ours = $ours; how = 'downloads'; to = $to })
 }
 $programs = $started.Values | ForEach-Object { $_ } | Group-Object Exe |
   ForEach-Object { [pscustomobject]@{ exe = $_.Name; times = $_.Count } }

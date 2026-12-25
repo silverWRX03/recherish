@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { test } from './app.ts';
 import { evening } from './evening.ts';
-import { notesIn } from './net-notes.ts';
+import { notesIn, type Reached } from './net-notes.ts';
 
 /** So many seconds it is left open. Before a release, for longer (.github/workflows/store.yml). */
 const IDLE = Number(process.env.RECHERISH_IDLE ?? 20);
@@ -27,20 +27,46 @@ test('an evening long nothing leaves the PC', async ({ pc }, info) => {
   await evening(pc, info, IDLE, (name) =>
     console.log(`${((Date.now() - began) / 1000).toFixed(0)} s: ${name}`),
   );
-  const seen = watch('end', kept);
-  console.log(table(notesIn(notes)));
-  console.log(seen);
+  const { seen, programs } = watch('end', kept);
   const all = notesIn(notes);
+  console.log(`What Edge says:\n${table(all)}`);
+  console.log(`What Windows says of ours:\n${table(seen.filter((one) => one.ours))}`);
+  console.log(`What Windows says of others:\n${table(seen.filter((one) => !one.ours))}`);
+  console.log(programs.map((p) => `${p.exe} ${p.times}`).join(', '));
   if (!process.env.KEEP_NOTES) rmSync(kept, { recursive: true });
   expect(all).toEqual([]);
 });
 
-function watch(what: 'begin' | 'end', folder: string): string {
-  if (!process.env.CI) return '';
+interface Seen extends Omit<Reached, 'how'> {
+  ours: boolean;
+  how: string;
+}
+
+function watch(what: 'begin' | 'end', folder: string) {
+  const nothing: { seen: Seen[]; programs: { exe: string; times: number }[] } = {
+    seen: [],
+    programs: [],
+  };
+  if (!process.env.CI) return nothing;
   const script = join(import.meta.dirname, 'watch-net.ps1');
   const how = ['-NoProfile', '-File', script, '-What', what, '-Folder', folder];
   execFileSync('pwsh', how, { windowsHide: true, stdio: 'inherit' });
-  return what === 'end' ? readFileSync(join(folder, 'seen.json'), 'utf8') : '';
+  if (what === 'begin') return nothing;
+  return JSON.parse(readFileSync(join(folder, 'seen.json'), 'utf8')) as typeof nothing;
 }
 
-const table = (all: object[]) => all.map((one) => Object.values(one).join('  ')).join('\n');
+/** Each address once, with how often and when. */
+function table(all: { at: number; who: string; how: string; to: string; what?: string }[]): string {
+  const lines = Map.groupBy(all, (one) =>
+    [one.who, one.how, one.to, one.what ?? ''].join('  ').trim(),
+  );
+  return [...lines]
+    .map(
+      ([line, times]) =>
+        `  ${times.length} x ${line}  (${times
+          .map((t) => t.at)
+          .join(', ')
+          .slice(0, 60)} s)`,
+    )
+    .join('\n');
+}
