@@ -37,10 +37,13 @@ const Head = z.strictObject({
   flow: Point.default([0, 1]),
 });
 
-/** Whose name is `<folder>/<picture>`: `materials/brass`, or `trumpet/bell` for a favorite's own. */
+/**
+ * Whose name is `<folder>/<picture>`: `materials/brass`, or `trumpet/bell` for a favorite's own. A third part is one of
+ * the things on a picture that has many: `guitar/all/pick`.
+ */
 const RealName = z
   .string()
-  .regex(/^[a-z0-9-]{1,48}\/[a-z0-9-]{1,48}$/, 'use a name such as trumpet/bell');
+  .regex(/^[a-z0-9-]{1,48}(\/[a-z0-9-]{1,48}){1,2}$/, 'use a name such as trumpet/bell');
 
 /** How one of the sheet's own pictures is seen in Real: which finished picture stands for it. */
 const RealLook = z.strictObject({
@@ -51,8 +54,11 @@ const RealLook = z.strictObject({
   hair: RealName.optional(),
   /** Its shadow, for one that leaves the ground: `<picture>-shade`, a view for each of its own. */
   shade: z.boolean().optional(),
-  /** What its views show it turned by: the way the line goes, or turning round where it stands. */
-  turns: z.enum(['points', 'twirls']).optional(),
+  /**
+   * What its views show it turned by: the way the line goes, or turning round where it stands; or as it looks to the
+   * right, and then to the left.
+   */
+  turns: z.enum(['points', 'twirls', 'faces']).optional(),
   /** The family's own colors on it: skin, the team's two, and the hair. Put here as the sheet is dressed. */
   tint: z.array(Color).max(4).optional(),
 });
@@ -100,8 +106,11 @@ export const Picture = z.strictObject({
     .max(160),
   /** For a picture of someone. A swimmer in a cap has none. */
   head: Head.optional(),
-  /** What stands for it in Real, or that nothing does: another picture already shows all of it. */
-  real: z.union([z.literal('nothing'), RealLook]).optional(),
+  /**
+   * What stands for it in Real; or that nothing does, for another picture already shows all of it; or that it is only
+   * light, such as a glow or a sound, and stays as it is drawn.
+   */
+  real: z.union([z.literal('nothing'), z.literal('light'), RealLook]).optional(),
 });
 
 /** A drawing that draws itself on the ground: strokes in a 400 by 400 box, first to last. */
@@ -242,8 +251,12 @@ const Words = z.array(Word).min(1).max(3);
  * without this can't be made of it. The pictures are made by `scripts/real/`.
  */
 const Real = z.strictObject({
+  /** One picture with all of the sheet's own drawings on it, each under its name: whatever says nothing else is there. */
+  all: RealName.optional(),
   ground: z.strictObject({
     tile: RealName,
+    /** It comes without a color of its own, and gets the ground's. */
+    dyed: z.boolean().optional(),
     /** How wide its picture is on the ground, in world units. */
     wide: z.number().min(200).max(6000),
     /** The words over it, where its light is another one than the sheet's own. */
@@ -263,6 +276,14 @@ const Real = z.strictObject({
     }),
     /** White that was put on what grows there. */
     z.strictObject({ on: RealName }),
+    /**
+     * The sheet's own line as something solid: what each strip of it is of, by its color, and `*` for the rest. `afar`
+     * as above.
+     */
+    z.strictObject({
+      of: z.record(z.union([z.literal('*'), Color]), RealName),
+      afar: Color.optional(),
+    }),
   ]),
   /** The light on a ball that rolls. */
   ball: RealName.optional(),
@@ -674,18 +695,18 @@ function whole(input: unknown, find: FindSheet, line: readonly string[] = []): u
     throw new Error('like: there is no such sheet');
   if (line.includes(like)) throw new Error('like: it goes round in a circle');
   const below = whole(under, find, [...line, like]);
-  return laidOver('real' in own ? below : withoutReal(below), own);
+  return laidOver(withoutReal(below), own);
 }
 
-/** Pictures of the real thing are of that one thing: who builds on a soccer ball is no soccer ball. */
+/** Pictures of the real thing are of that one thing: who builds on a soccer ball is no soccer ball. Light is light. */
 function withoutReal(sheet: unknown): unknown {
   if (!isGroup(sheet)) return sheet;
   const { real: _, ...rest } = sheet;
   if (!isGroup(rest.pictures)) return rest;
   const pictures = Object.entries(rest.pictures).map(([name, p]) => {
     if (!isGroup(p)) return [name, p];
-    const { real: __, ...drawn } = p;
-    return [name, drawn];
+    const { real: look, ...drawn } = p;
+    return [name, look === 'light' ? p : drawn];
   });
   return { ...rest, pictures: Object.fromEntries(pictures) };
 }

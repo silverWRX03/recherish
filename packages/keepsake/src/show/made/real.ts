@@ -1,11 +1,15 @@
 /** Real: the finished pictures (`../../real.ts`) in the family's own colors, laid on the world and turned round. */
 import type { Favorite, FavoritePicture } from '@recherish/themes';
-import { realPicture, shortly } from '../../real.ts';
+import { GRASS, realPicture, shortly, WHITE_GRASS } from '../../real.ts';
 import { box, show, style, svg } from '../draw.ts';
 import type { Stage } from '../stage.ts';
 import { rgbOf } from './coats.ts';
 
-export type RealLook = Exclude<NonNullable<FavoritePicture['real']>, 'nothing'>;
+export type RealLook = Exclude<NonNullable<FavoritePicture['real']>, 'nothing' | 'light'>;
+
+/** What stands for a drawing here, if something was made for it. */
+export const lookOf = ({ real }: Pick<FavoritePicture, 'real'>): RealLook | null =>
+  real && real !== 'nothing' && real !== 'light' ? real : null;
 
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -38,26 +42,13 @@ const dotsOf = (image: CanvasImageSource, w: number, h: number): Uint8ClampedArr
   return g.getImageData(0, 0, w, h).data;
 };
 
-/** The last few, in their colors: whoever draws the line also goes by close to the camera. */
-const colored = new Map<string, CanvasImageSource>();
-
-/** A whole sheet of views in somebody's colors: skin and the team's two where its mask says, or all of it in one. */
-function inColors(name: string, tint: readonly string[], all: boolean): CanvasImageSource {
-  const { picture, mask } = realPicture(name);
-  if (!tint.length || (!mask && !all)) return picture;
-  const key = `${name}|${tint.join('|')}`;
-  const had = colored.get(key);
-  if (had) return had;
-  const { naturalWidth: w, naturalHeight: h } = picture;
-  const [canvas, g] = canvasOf(w, h);
-  g.drawImage(picture, 0, 0);
-  const image = g.getImageData(0, 0, w, h);
-  const d = image.data;
-  const where = mask && !all ? dotsOf(mask, w, h) : null;
+/** One view of something in somebody's colors: skin and the team's two where its mask says, or all of it in one. */
+function inColors(d: ImageData, tint: readonly string[], where: Uint8ClampedArray | null): void {
+  const { data } = d;
   const tables = tint.map(litTables);
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const white = [d[i] as number, d[i + 1] as number, d[i + 2] as number];
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const white = [data[i] as number, data[i + 1] as number, data[i + 2] as number];
     let rest = 1;
     const out = [0, 0, 0];
     tables.forEach((table, n) => {
@@ -70,11 +61,44 @@ function inColors(name: string, tint: readonly string[], all: boolean): CanvasIm
     });
     if (rest >= 1) continue;
     for (let c = 0; c < 3; c++)
-      d[i + c] = (out[c] as number) + Math.max(0, rest) * (white[c] as number);
+      data[i + c] = (out[c] as number) + Math.max(0, rest) * (white[c] as number);
   }
-  g.putImageData(image, 0, 0);
+}
+
+/** The last ones, in their colors: whoever draws the line also goes by close to the camera, and beads are many. */
+const colored = new Map<string, HTMLCanvasElement>();
+/** What they may take up together, in dots. */
+const ROOM = 4e6;
+let kept_ = 0;
+
+/** The `n`th view of a picture, in these colors. Whoever changes it asks for a copy. */
+function viewOf(name: string, n: number, tint: readonly string[], all: boolean): HTMLCanvasElement {
+  const key = `${name}|${n}|${all}|${tint.join('|')}`;
+  const had = colored.get(key);
+  if (had) return had;
+  const { picture, mask, views } = realPicture(name);
+  const [x, y, w, h] = views[n] as (typeof views)[number];
+  const [canvas] = canvasOf(w, h);
+  const g = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+  g.drawImage(picture, x, y, w, h, 0, 0, w, h);
+  if (tint.length && (all || mask)) {
+    const image = g.getImageData(0, 0, w, h);
+    let where: Uint8ClampedArray | null = null;
+    if (mask && !all) {
+      g.clearRect(0, 0, w, h);
+      g.drawImage(mask, x, y, w, h, 0, 0, w, h);
+      where = g.getImageData(0, 0, w, h).data;
+    }
+    inColors(image, tint, where);
+    g.putImageData(image, 0, 0);
+  }
   colored.set(key, canvas);
-  if (colored.size > 6) colored.delete(colored.keys().next().value as string);
+  kept_ += w * h;
+  for (const [old, one] of colored) {
+    if (kept_ <= ROOM || old === key) break;
+    colored.delete(old);
+    kept_ -= one.width * one.height;
+  }
   return canvas;
 }
 
@@ -82,8 +106,12 @@ function inColors(name: string, tint: readonly string[], all: boolean): CanvasIm
 const turning = new WeakMap<Element, (k: number) => void>();
 export const turnReal = (e: Element, k: number): void => turning.get(e)?.(k);
 
-/** Lays the real thing into `parent`, whose (0, 0) and measure are the drawing's own. */
-export function layReal(parent: Element, look: RealLook): HTMLDivElement {
+/** Lays the real thing into `parent`, whose (0, 0) and measure are the drawing's own. It turns about its `tip`. */
+export function layReal(
+  parent: Element,
+  look: RealLook,
+  tip: readonly [number, number] = [0, 0],
+): HTMLDivElement {
   const home = box('show-made', parent);
   const [skin, first, second, hair] = look.tint ?? [];
   const parts = [
@@ -92,21 +120,31 @@ export function layReal(parent: Element, look: RealLook): HTMLDivElement {
   ];
   const count = realPicture(look.picture).views.length;
   const views = Array.from({ length: count }, (_, n) => {
-    const e = box('show-made', home);
+    const e = box('show-made', home, { 'transform-origin': `${tip[0]}px ${tip[1]}px` });
     for (const { name, tint, all } of parts) {
       const { dots, views: every } = realPicture(name);
-      const [x, y, w, h, left, top] = every[n] as (typeof every)[number];
+      const view = every[n];
+      if (!view) continue;
+      const [, , w, h, left, top, own = dots] = view;
       const [canvas, g] = canvasOf(w, h);
-      g.drawImage(inColors(name, tint, all), x, y, w, h, 0, 0, w, h);
+      g.drawImage(viewOf(name, n, tint, all), 0, 0);
       canvas.dataset.still = '';
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      canvas.style.transform = `translate(${left}px,${top}px) scale(${1 / dots})`;
+      canvas.style.transform = `translate(${left}px,${top}px) scale(${1 / own})`;
       e.appendChild(canvas);
     }
     return e;
   });
-  if (count > 1) {
+  if (look.turns === 'faces' && count === 2) {
+    // To the right, and to the left: the light comes from the same side for both.
+    turning.set(home, (k) => {
+      views.forEach((e, i) => {
+        show(e, i === (k > 0.25 && k < 0.75 ? 1 : 0));
+      });
+    });
+    turnReal(home, 0);
+  } else if (count > 1) {
     turning.set(home, (k) => {
       const at = (((k % 1) + 1) % 1) * count;
       // In between two views the next one comes up over the last; and lying on the ground, seen straight from above,
@@ -171,8 +209,11 @@ export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
     const { ground, ball } = fav.real;
     const grown = isGrown(fav);
     for (const colors of fav.ground.parts ?? [fav.ground.colors])
-      realGround(ground.tile, colors, grown && fav.ground.bands > 0);
-    if (grown) for (const few of [true, false]) bladesOf(fav, few);
+      realGround(ground.tile, colors, {
+        mown: grown && fav.ground.bands > 0,
+        dyed: ground.dyed,
+      });
+    if (grown) for (const few of [true, false]) bladesOf(few);
     if (ground.crowd) realCrowd(ground.crowd, teamOf(fav));
     if (ball) realBall(ball);
   }
@@ -198,7 +239,12 @@ export function groundHigh(name: string, wide: number): number {
  * A ground's picture: as it is, or grown in this pitch's own green, and then with both bands of it side by side, as it
  * was mown. Where two bands meet, no blade is cut.
  */
-export function realGround(name: string, colors: readonly [string, string], mown: boolean): string {
+export function realGround(
+  name: string,
+  colors: readonly [string, string],
+  { mown, dyed }: { mown: boolean; dyed?: boolean | undefined },
+): string {
+  if (dyed && !mown) return dyedGround(name, colors[0]);
   if (!mown) return realPicture(name).picture.src;
   return kept(`${name}|${colors.join('|')}`, () => {
     const { picture } = realPicture(name);
@@ -207,12 +253,7 @@ export function realGround(name: string, colors: readonly [string, string], mown
     g.drawImage(picture, 0, 0);
     const image = g.getImageData(0, 0, w, h);
     const d = image.data;
-    const mean = [0, 0, 0];
-    for (let i = 0; i < d.length; i += 4)
-      for (let c = 0; c < 3; c++) mean[c] = (mean[c] as number) + (d[i + c] as number);
-    const by = colors.map((color) =>
-      rgbOf(color).map((v, c) => (v * (d.length / 4)) / Math.max(1, mean[c] as number)),
-    ) as [number[], number[]];
+    const by = colors.map((color) => byMean(d, color)) as [number[], number[]];
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
@@ -227,6 +268,37 @@ export function realGround(name: string, colors: readonly [string, string], mown
     g.putImageData(image, 0, 0);
     return canvas;
   });
+}
+
+/** A floor or a mat that was made white, or grass, in the color it has here: light and dark are as they were. */
+function dyedGround(name: string, color: string): string {
+  return kept(`${name}|${color}`, () => {
+    const { picture } = realPicture(name);
+    const [canvas, g] = canvasOf(picture.naturalWidth, picture.naturalHeight);
+    g.drawImage(picture, 0, 0);
+    const image = g.getImageData(0, 0, canvas.width, canvas.height);
+    const d = image.data;
+    // What color it had goes first: green blades in blue would be all the colors in between.
+    for (let i = 0; i < d.length; i += 4)
+      d.fill(
+        (d[i] as number) * 0.3 + (d[i + 1] as number) * 0.59 + (d[i + 2] as number) * 0.11,
+        i,
+        i + 3,
+      );
+    const by = byMean(d, color);
+    for (let i = 0; i < d.length; i += 4)
+      for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] as number) * (by[c] as number);
+    g.putImageData(image, 0, 0);
+    return canvas;
+  });
+}
+
+/** What makes a picture this color on the whole. */
+function byMean(d: Uint8ClampedArray, color: string): number[] {
+  const mean = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4)
+    for (let c = 0; c < 3; c++) mean[c] = (mean[c] as number) + (d[i + c] as number);
+  return rgbOf(color).map((v, c) => (v * (d.length / 4)) / Math.max(1, mean[c] as number));
 }
 
 /** White on the blades and nothing between them; `thin` is where only some of them got any. */
@@ -250,15 +322,11 @@ export function onBlades(name: string, thin: boolean): string {
   });
 }
 
-const grownOn = (fav: Favorite): string => {
-  const { line } = fav.real as NonNullable<Favorite['real']>;
-  return 'on' in line ? line.on : '';
-};
 /** How wide one picture of the ground is in this story. */
 export const groundWide = (stage: Stage, fav: Favorite): number =>
   (fav.real?.ground.wide ?? 1200) * stage.weight;
 /** The white blades of what this one draws on. `few` for beside the line, where only some of them got any. */
-export const bladesOf = (fav: Favorite, few: boolean): string => onBlades(grownOn(fav), few);
+export const bladesOf = (few: boolean): string => onBlades(WHITE_GRASS, few);
 
 let patterns = 0;
 /** The same as paint in a drawing of its own, whose units are `scale` of the world's. */
@@ -272,7 +340,7 @@ export function bladesOn(stage: Stage, fav: Favorite, into: Element, scale = 1) 
       { id, width: side, height: side, patternUnits: 'userSpaceOnUse' },
       defs,
     );
-    svg('image', { href: bladesOf(fav, few), width: side, height: side }, p);
+    svg('image', { href: bladesOf(few), width: side, height: side }, p);
     return `url(#${id})`;
   }) as [string, string];
   return { thin, thick };
@@ -283,7 +351,7 @@ export const paintedWords = (stage: Stage, fav: Favorite) => {
   const all = 'linear-gradient(rgba(0,0,0,.5) 0 0)';
   const side = groundWide(stage, fav);
   return {
-    image: `url(${bladesOf(fav, false)}), ${all}`,
+    image: `url(${bladesOf(false)}), ${all}`,
     sizeAt: (k: number) => `${side / k}px ${side / k}px, 100% 100%`,
   };
 };
@@ -291,8 +359,8 @@ export const paintedWords = (stage: Stage, fav: Favorite) => {
 /** Whoever sits round it, in the team's colors. */
 export function realCrowd(name: string, team: readonly string[]): string {
   return kept(`${name}|${team.join('|')}`, () => {
-    const image = inColors(name, team.length ? ['#d8a27a', ...team] : [], false);
     const { picture } = realPicture(name);
+    const image = viewOf(name, 0, team.length ? ['#d8a27a', ...team] : [], false);
     const [canvas, g] = canvasOf(picture.naturalWidth, picture.naturalHeight);
     // From where the whole field is seen, a thousand people run into one gray: their colors have to be stronger.
     g.filter = 'saturate(1.7) brightness(1.12)';
@@ -330,11 +398,18 @@ export function realBall(name: string): string {
 }
 
 /** How something shines at every slope, as dots: the name is painted with it. */
-export function shineOf(name: string): { dots: Uint8ClampedArray; side: number } {
+export interface Shine {
+  dots: Uint8ClampedArray;
+  side: number;
+}
+export function shineOf(name: string, color?: string): Shine {
   const { picture } = realPicture(name);
   const side = picture.naturalWidth;
-  return { dots: dotsOf(picture, side, side), side };
+  const dots = dotsOf(picture, side, side);
+  if (color)
+    inColors(new ImageData(dots as Uint8ClampedArray<ArrayBuffer>, side, side), [color], null);
+  return { dots, side };
 }
 
 /** Whether what draws here is white put on what grows. */
-export const isGrown = (fav: Favorite): boolean => Boolean(fav.real && 'on' in fav.real.line);
+export const isGrown = (fav: Favorite): boolean => fav.real?.ground.tile === GRASS;

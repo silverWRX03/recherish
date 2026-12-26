@@ -13,7 +13,7 @@ import { inLight } from './paint.ts';
 import { shineOf } from './real.ts';
 
 /** How much wider it is in the last view. */
-const FAR_WIDE = 1.36;
+export const FAR_WIDE = 1.36;
 /** As a part of what shines: its very edge mirrors the ground, and nobody sees round it. */
 const EDGE = 0.94;
 
@@ -108,7 +108,7 @@ const FAR = [
   [0.5, 0.09, 1.12],
 ] as const;
 /** From across the room a polished name is hard to make out: there it is thicker, and plainer. */
-function fromAfar(color: string, width: number): Coat[] {
+export function fromAfar(color: string, width: number): Coat[] {
   const at = (wide: number, lean: number, paint: string): Coat => ({
     color: paint,
     width: width * wide,

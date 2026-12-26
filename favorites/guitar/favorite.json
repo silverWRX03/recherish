@@ -740,5 +740,21 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "guitar/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#6b4326", "#452a18"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/copper"
+      }
+    },
+    "skin": "#c68f6a"
   }
 }

@@ -63,7 +63,8 @@ export function comeAndGo(
 /** What draws it: something real that lies there and shines, a roll of clay, or the sheet's own strokes. */
 const materialOf = (stage: Stage, { line, real }: Favorite): Material => {
   if (stage.made === 'real' && real && 'shines' in real.line) return { whole: laidLine };
-  if (stage.made === 'clay' && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
+  const rolls = stage.made === 'clay' || (stage.made === 'real' && real && 'of' in real.line);
+  if (rolls && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
     return { whole: rolledLine };
   return MATERIALS[line.material];
 };

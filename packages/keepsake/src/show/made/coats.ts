@@ -180,13 +180,18 @@ const sown = (s: Stroke): Coat[] => [
   { ...s, texture: 'blades', width: s.width * 0.98 },
 ];
 
-export function coats(look: readonly Stroke[], made: MadeOf | undefined): readonly Coat[] {
+/** `grown` is for grass: there white is put on the blades, and anywhere else chalk lies on the ground. */
+export function coats(
+  look: readonly Stroke[],
+  made: MadeOf | undefined,
+  grown = true,
+): readonly Coat[] {
   if (!made) return look;
   if (made === 'real') {
     // Its shadow is where it lies, and not where the sheet drew one.
     const solid = look.filter((s) => !plain(s));
     return (solid.length ? solid : look).flatMap((s, n) =>
-      s.texture === 'chalk' ? sown(s) : bent(s, n === 0),
+      s.texture !== 'chalk' ? bent(s, n === 0) : grown ? sown(s) : [s],
     );
   }
   const widest = look.reduce((a, s) => (plain(s) ? a : Math.max(a, s.width)), 0);

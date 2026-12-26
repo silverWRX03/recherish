@@ -4,7 +4,7 @@ import { box, layer } from '../draw.ts';
 import { drawPicture } from '../runner.ts';
 import type { MadeOf } from './paint.ts';
 import { type PaintedPicture, painted } from './picture.ts';
-import { layReal } from './real.ts';
+import { layReal, lookOf } from './real.ts';
 
 /** The paintings of the last keepsakes watched, so that watching one again starts at once: the latest last. */
 const kept = new Map<string, PaintedPicture>();
@@ -68,8 +68,8 @@ export function layPicture(
   scale: number,
   fine?: Fineness,
 ): HTMLDivElement {
-  if (made === 'real' && picture.real && picture.real !== 'nothing')
-    return layReal(parent, picture.real);
+  const real = made === 'real' ? lookOf(picture) : null;
+  if (real) return layReal(parent, real);
   if (made === 'real') {
     // Light on the floor, or a sound in the air: nothing that could be picked up.
     const e = box('show-made', parent);

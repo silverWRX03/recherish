@@ -50,9 +50,9 @@ const onSheet: GroundBuild = (stage, spec) => {
 const onReal: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
   const fav = stage.fav(act);
-  const { tile, wide } = (fav.real as NonNullable<typeof fav.real>).ground;
+  const { tile, wide, dyed } = (fav.real as NonNullable<typeof fav.real>).ground;
   const grown = isGrown(fav);
-  const image = realGround(tile, colors, grown && fav.ground.bands > 0);
+  const image = realGround(tile, colors, { mown: grown && fav.ground.bands > 0, dyed });
   const [w, h] = [wide * u, groundHigh(tile, wide) * u];
   const slow = 4300 * u;
   const patches = grown

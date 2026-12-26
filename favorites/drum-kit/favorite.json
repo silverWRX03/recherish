@@ -3017,5 +3017,24 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "drum-kit/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "colors": ["#5a3a24", "#3a2416"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer",
+        "#66707c": "materials/silver",
+        "#dfe5ec": "materials/silver",
+        "#a4aeba": "materials/silver",
+        "#22262d": "materials/silver"
+      }
+    },
+    "words": ["#ffe9bf", "#ff8a6a"]
   }
 }

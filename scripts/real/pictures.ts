@@ -13,6 +13,8 @@ export interface Picture {
   up?: number;
   /** So many views, turned a little further round each time. */
   views?: number;
+  /** Its two views are of the same side: as it looks to the right, and to the left. */
+  faces?: boolean;
   /** What else the scene is told: which figure, which hair. */
   which?: readonly [number, number?, number?, number?];
   rays: number;
@@ -31,7 +33,58 @@ const STAGE = [0.3, 0.2, 0.13] as const;
 const ROOM = [0.88, 0.8, 0.7] as const;
 const PITCH = [0.29, 0.5, 0.2] as const;
 
+/** Grounds that get the color of the place on the family's PC. */
+const TILES = ['carpet', 'court', 'clay', 'track', 'paper', 'ice', 'water', 'gym', 'mat', 'foam'];
+/** Of these little is seen, and all of that has to stay. */
+const FAINT = ['paper', 'ice', 'water', 'gym', 'foam'];
+/** How a stuff shines at every slope: the lines are laid with it. */
+const BALLS = { lacquer: 0, satin: 1, dull: 2, wood: 0 };
+
 export const MADE_HERE: readonly Picture[] = [
+  ...TILES.map(
+    (name, n): Picture => ({
+      name: `materials/${name}`,
+      scene: 'tile',
+      box: [0, 0, 1200, 1200],
+      dots: 0.8,
+      which: [n],
+      rays: 260,
+      calm: 0,
+      bright: 0.42,
+      quality: FAINT.includes(name) ? 0.86 : 0.6,
+      floor: ROOM,
+    }),
+  ),
+  ...Object.entries(BALLS).map(
+    ([name, n]): Picture => ({
+      name: `materials/${name}`,
+      scene: 'sphere',
+      box: [-1, -1, 2, 2],
+      dots: 96,
+      which: [n],
+      rays: 1500,
+      calm: 0,
+      bright: 0.85,
+      quality: 0.92,
+      floor: ROOM,
+      lookAt: 2,
+    }),
+  ),
+  ...['silver', 'copper'].map(
+    (name, n): Picture => ({
+      name: `materials/${name}`,
+      scene: 'tube',
+      box: [-1, -1, 2, 2],
+      dots: 96,
+      which: [n + 1],
+      rays: 1500,
+      calm: 0,
+      bright: 0.85,
+      quality: 0.92,
+      floor: STAGE,
+      lookAt: 2,
+    }),
+  ),
   {
     name: 'materials/brass',
     scene: 'tube',

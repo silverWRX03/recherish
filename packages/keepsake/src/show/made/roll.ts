@@ -1,6 +1,7 @@
 /**
  * The line as a roll of clay that lies on the ground, with what the sheet draws on it laid on top: a stripe is a flat
- * strip of clay, a bulb or a key a little dome. How a stroke shines is left out, for clay gets its light from its form.
+ * strip of clay, a bulb or a key a little dome. In Real it is the same roll, of leather, of steel or of cloth: how that
+ * shines at every slope is looked up on a ball of it, as for a line of brass (`laid.ts`). How a stroke shines is left out, for clay gets its light from its form.
  * Where the roll lies, over itself and in its own shadow, is the Party balloon's work (`../foilLine.ts`).
  */
 import type { Favorite } from '@recherish/themes';
@@ -9,10 +10,12 @@ import { FoilLine, type Stuff } from '../foilLine.ts';
 import { type LineSpec, markDrawn, type WholeLineBuild } from '../stage.ts';
 import { farStrokes, freshOf } from '../strokes.ts';
 import { AMBIENT, BRIGHT, brightness, LAMP, LIGHTEST, lightsOf } from './clay.ts';
-import { coats, rgbOf } from './coats.ts';
+import { coats, hexOf, rgbOf } from './coats.ts';
+import { FAR_WIDE, fromAfar } from './laid.ts';
 import type { Rgb } from './paint.ts';
 import { eyes, sameStuff } from './pieces.ts';
 import { weave } from './pixels.ts';
+import { type Shine, shineOf } from './real.ts';
 
 type Strokes = Favorite['line']['strokes'];
 
@@ -191,12 +194,34 @@ interface Row {
   high: Float32Array;
   clay: Float32Array;
   lights: (Float32Array | undefined)[];
+  /** The same in Real: the ball it is looked up on. */
+  balls: (Ball | undefined)[];
 }
+
+/** A strip of something real: how it shines, and what its skin is like. */
+interface Ball extends Shine {
+  skin: Skin;
+}
+/** How deep its skin is, how fine, and how much its color changes along it. */
+interface Skin {
+  deep: number;
+  fine: number;
+  tone: number;
+}
+const SMOOTH: Skin = { deep: 0.05, fine: 1, tone: 0 };
+const SKINS: Record<string, Skin> = {
+  'materials/leather': { deep: 0.5, fine: 2.6, tone: 0.05 },
+  'materials/dull': { deep: 0.9, fine: 3.2, tone: 0.08 },
+  'materials/wood': { deep: 0.16, fine: 1.3, tone: 0.34 },
+};
+/** What each strip is of, by its color; or nothing in clay. */
+type OfWhat = (color: Rgb) => Ball;
 const row = (): Row => ({
   m: 0,
   high: new Float32Array(0),
   clay: new Float32Array(0),
   lights: [],
+  balls: [],
 });
 
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
@@ -206,15 +231,22 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
 ];
 
 /** From one side to the other in `m * 2 + 1` places, `d` along the line. */
-function rowAt({ strips, half, middle }: Roll, d: number, m: number, row: Row): void {
+function rowAt(
+  { strips, half, middle }: Roll,
+  d: number,
+  m: number,
+  row: Row,
+  of: OfWhat | undefined,
+): void {
   row.m = m;
   if (row.high.length < m * 2 + 1) {
     row.high = new Float32Array(m * 2 + 1);
     row.clay = new Float32Array(m * 2 + 1);
   }
-  const { high, clay, lights } = row;
+  const { high, clay, lights, balls } = row;
   high.fill(0);
   clay.fill(0);
+  balls.length = 0;
   const each = half / m;
   const colors: (Rgb | undefined)[] = [];
   for (const s of strips) {
@@ -239,13 +271,14 @@ function rowAt({ strips, half, middle }: Roll, d: number, m: number, row: Row): 
       } else
         high[j] =
           (high[j] as number) + (round ? Math.sqrt(1 - t * t) * top : 1 - t ** 6) * up * cover;
+      if (of && (cover > 0.5 || !balls[j])) balls[j] = of(s.color);
       const was = colors[j];
       colors[j] = was && cover < 1 ? mix(was, s.color, Math.round(cover * 8) / 8) : s.color;
     }
   }
   for (let j = 0; j <= m * 2; j++) {
     const color = colors[j];
-    lights[j] = color && lightsOf(color);
+    lights[j] = color && !of ? lightsOf(color) : undefined;
   }
 }
 
@@ -253,6 +286,7 @@ function rowAt({ strips, half, middle }: Roll, d: number, m: number, row: Row): 
 export function rolling(
   runs: readonly { from: number; to: number; roll: Roll }[],
   weight: number,
+  of?: OfWhat,
 ): Lay {
   const lumps = weave('lumps', 7, 2);
   return function* (o, on, cell, pause) {
@@ -285,10 +319,10 @@ export function rolling(
       if (key !== known || roll.strips.some((one) => one.dash)) {
         known = key;
         [now, was] = [was, now];
-        rowAt(roll, (s - (o.place ? o.from : run.from)) / weight, m, now);
+        rowAt(roll, (s - (o.place ? o.from : run.from)) / weight, m, now, of);
         // Or it is the very same across, and only its size may be another.
       } else was.m = 0;
-      const { high, clay, lights } = now;
+      const { high, clay, lights, balls } = now;
       const before = was.m ? was : now;
       const across = m / roll.half / 2;
       const along = had < 0 ? 0 : weight / gone;
@@ -301,7 +335,8 @@ export function rolling(
       for (let j = 0; j <= m * 2; j++) {
         const solid = clay[j] as number;
         const light = lights[j];
-        if (solid <= 0 || !light) continue;
+        const ball = balls[j];
+        if (solid <= 0 || !(light || ball)) continue;
         const e = (j - m) / m;
         const px = (x0 + nx * R * e) | 0;
         const py = (y0 + ny * R * e) | 0;
@@ -313,15 +348,33 @@ export function rolling(
         const left = (high[j ? j - 1 : j] as number) * (j ? 1 : 0);
         const right = j < m * 2 ? (high[j + 1] as number) : 0;
         // How it leans across the line and along it, and the lumps that hands leave.
-        const [u, v] = [px * 0.55 + on.x * q * 0.55, py * 0.55 + on.y * q * 0.55];
+        const fine = ball ? ball.skin.fine : 1;
+        const deep = ball ? ball.skin.deep : 0.8;
+        const [u, v] = [(px + on.x * q) * 0.55 * fine, (py + on.y * q) * 0.55 * fine];
         const lump = lumps.at(u, v);
         const a = Math.max(-4, Math.min(4, (right - left) * across));
         const old = before.high[Math.round((e + 1) * before.m)] as number;
         const rises = (here * size - old * last) * along - a * e * thinner;
         const b = along ? Math.max(-1.6, Math.min(1.6, rises)) : 0;
-        const gx = a * nx + b * p.dx + (lumps.at(u + 1, v) - lump) * 0.8;
-        const gy = a * ny + b * p.dy + (lumps.at(u, v + 1) - lump) * 0.8;
+        const gx = a * nx + b * p.dx + (lumps.at(u + 1, v) - lump) * deep;
+        const gy = a * ny + b * p.dy + (lumps.at(u, v + 1) - lump) * deep;
         const nz = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+        if (ball) {
+          const half = ball.side / 2;
+          const col = Math.min(ball.side - 1, ((1 - gx * nz * SEEN) * half) | 0);
+          const line = Math.min(ball.side - 1, ((1 - gy * nz * SEEN) * half) | 0);
+          const o = (line * ball.side + col) * 4;
+          const { tone } = ball.skin;
+          // Where it lies on the ground less light gets to it. Wood has its grain along the line.
+          const k =
+            (0.7 + 0.3 * Math.min(1, here / roll.half)) *
+            (tone ? 1 + tone * lumps.at(s * 0.06, e * 9 + 40) : 1);
+          for (let c = 0; c < 3; c++)
+            cell[n + c] = (cell[n + c] as number) + (ball.dots[o + c] as number) * k;
+          cell[n + 3] = (cell[n + 3] as number) + 1;
+          continue;
+        }
+        if (!light) continue;
         const toward = -(gx * LAMP.x + gy * LAMP.y) * nz;
         // Less light gets to where it lies on the ground.
         const k = brightness(toward, nz, 1, 0.62 + 0.38 * Math.min(1, here / roll.half));
@@ -338,16 +391,38 @@ export function rolling(
   };
 }
 
+/** The very edge of a ball mirrors the ground, and nobody sees round a line. */
+const SEEN = 0.94;
+
 /** How it lies there: thick, so its shadow falls far, and soft. */
-const lying = (lay: Lay, start: boolean, lanes?: Stuff['lanes']): Stuff => ({
+const lying = (lay: Lay, start: boolean, shade: string, lanes?: Stuff['lanes']): Stuff => ({
   lay,
   // Where another part's line went before, it goes on from that one. Two bars side by side don't end in one.
   blunt: { start: start || !!lanes, end: !!lanes },
   ...(lanes ? { lanes } : {}),
   sharp: 58,
-  paper: { x: 0.52, y: 0.66, soft: 0.34, dots: 12, color: `rgba(26,13,6,${AMBIENT})` },
-  itself: { x: 0.34, y: 0.42, soft: 0.24, dots: 24, color: 'rgba(26,13,6,.5)' },
+  paper: { x: 0.52, y: 0.66, soft: 0.34, dots: 12, color: `rgba(${shade},${AMBIENT})` },
+  itself: { x: 0.34, y: 0.42, soft: 0.24, dots: 24, color: `rgba(${shade},.5)` },
 });
+
+/** Each strip's ball, in its own color where the ball was made white. */
+function ofWhat(of: Record<string, string>): OfWhat {
+  const known = new Map<string, Ball>();
+  return (rgb) => {
+    const color = hexOf(rgb);
+    const had = known.get(color);
+    if (had) return had;
+    const name = of[color] ?? (of['*'] as string);
+    const one = {
+      ...shineOf(name, METALS.has(name) ? undefined : color),
+      skin: SKINS[name] ?? SMOOTH,
+    };
+    known.set(color, one);
+    return one;
+  };
+}
+/** These have a color of their own; the others are made white. */
+const METALS = new Set(['materials/brass', 'materials/silver', 'materials/copper']);
 
 /** The whole line, laid in one go. */
 export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
@@ -365,7 +440,9 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     const run = rolls.findLast((r) => s >= r.from) ?? (rolls[0] as (typeof rolls)[number]);
     return lanesAt(run.roll, (s - run.from) / w);
   };
-  const { fresh, afar } = stage.fav(first.act).line;
+  const { line: look, real } = stage.fav(first.act);
+  const { fresh, afar } = look;
+  const made = stage.made === 'real' && real && 'of' in real.line ? real.line : null;
   // Under the line itself: it lights the ground, and the line stays as clear as it is.
   const shines = fresh
     ? runs.map((r) => ({ r, draw: freshOf(stage, r.act, r.course, r.strokes) }))
@@ -378,18 +455,25 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     free: null,
     ends: stage.lastArrival(),
     seed: stage.seed,
-    stuff: lying(rolling(rolls, w), first.act.from > 1, known.gaps ? lanes : undefined),
+    stuff: lying(
+      rolling(rolls, w, made ? ofWhat(made.of) : undefined),
+      first.act.from > 1,
+      made ? '8,5,4' : '26,13,6',
+      known.gaps ? lanes : undefined,
+    ),
   });
-  const look = afar && coats(afar, 'clay');
+  const distant = made?.afar
+    ? fromAfar(made.afar, known.half * 2 * FAR_WIDE)
+    : afar && coats(afar, stage.made);
   const long: LineSpec[] = [];
   for (const run of runs) {
     const before = long[long.length - 1];
     if (before && before.to === run.from) before.to = run.to;
     else long.push({ ...run });
   }
-  const far = look ? long.map((run) => farStrokes(stage, run, look)) : [];
-  const farMarks = look
-    ? marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, look) }))
+  const far = distant ? long.map((run) => farStrokes(stage, run, distant)) : [];
+  const farMarks = distant
+    ? marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, distant) }))
     : [];
   return {
     draw(frame, i) {

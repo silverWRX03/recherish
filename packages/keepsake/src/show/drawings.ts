@@ -14,7 +14,7 @@ import {
 } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
-import { bladesOf, groundWide } from './made/real.ts';
+import { bladesOf, groundWide, isGrown, lookOf } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
@@ -77,6 +77,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const look = coats(
     [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
     made,
+    isGrown(fav),
   );
   const defs = svg('defs', {}, g);
   /** A pattern of so many of its own units, drawn once. */
@@ -94,11 +95,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     if (s.texture === 'wash') return pattern(n, 420, brushful(s.color));
     if (s.texture === 'lumps') return pattern(n, 240, lumpy());
     if (s.texture === 'blades' || s.texture === 'few')
-      return pattern(
-        n,
-        groundWide(stage, fav) / (d.size / 400),
-        bladesOf(fav, s.texture === 'few'),
-      );
+      return pattern(n, groundWide(stage, fav) / (d.size / 400), bladesOf(s.texture === 'few'));
     return s.color;
   });
   const patterned = look.some((s) => s.texture !== 'smooth');

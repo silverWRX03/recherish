@@ -13,7 +13,7 @@ import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { shadeOf } from '../real.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
 import { FLEETING, layPicture } from './made/figure.ts';
-import { layReal, type RealLook, realBall, turnReal } from './made/real.ts';
+import { layReal, lookOf, type RealLook, realBall, turnReal } from './made/real.ts';
 import { ballShade } from './made/tiles.ts';
 
 type Vec = readonly [number, number, number];
@@ -188,8 +188,10 @@ export class Runner {
   private readonly poses = new Map<string, SVGGElement | HTMLElement>();
   /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
   private readonly faces: Float32Array | null = null;
-  /** The real thing, seen from every side, and its shadow on the floor. */
-  private real: { e: Element; look: RealLook; shade: HTMLElement | null } | null = null;
+  /** Somebody real who turns round where they stand, seen from every side, and their shadow on the floor. */
+  private real: { e: Element; shade: HTMLElement } | null = null;
+  /** What turns the light on whatever else is real, for each of its pictures: it stays where it is. */
+  private readonly turned = new Map<string, NonNullable<RealLook['turns']>>();
   private readonly lines: SVGPathElement | null = null;
   private readonly patches: SVGPathElement | null = null;
   /** For a long ball: what turns with it, and the light that doesn't. */
@@ -242,7 +244,9 @@ export class Runner {
       this.glow.style.setProperty('--size', `${this.size * 6.4}px`);
     }
     const picture = shape.kind === 'thing' ? fav.pictures[shape.picture] : undefined;
-    const real = made === 'real' && picture?.real && picture.real !== 'nothing';
+    const look = made === 'real' && picture ? lookOf(picture) : null;
+    // What lies there, or turns round, brings its own shadow.
+    const real = look?.shade || look?.turns === 'points';
     if (!real && (shape.kind === 'ball' || (shape.kind === 'thing' && fav.move.hop.height > 0))) {
       const of = made ? ` show-shadow--${made}` : '';
       this.shadow = box(`show-shadow show-shadow--${shape.kind}${of}`, this.root);
@@ -351,21 +355,18 @@ export class Runner {
     const first = fav.pictures[shape.picture] as FavoritePicture;
     const k = size / Math.max(first.box[2], first.box[3]);
     const transform = `scale(${k}) translate(${-shape.tip[0]}px, ${-shape.tip[1]}px)`;
-    if (made === 'real' && first.real && first.real !== 'nothing') {
-      const look = first.real;
-      let shade: HTMLElement | null = null;
-      if (look.shade) {
-        shade = box('show-body', this.root, { '--size': `${size}px` });
-        this.root.insertBefore(shade, this.body);
-        const { turns } = look;
-        layReal(box('show-made-body', shade, { transform }), {
-          picture: shadeOf(look.picture),
-          ...(turns ? { turns } : {}),
-        });
-        box('show-touch', shade, { transform: 'translate(-42%,-46%)' });
-      }
+    const look = made === 'real' ? lookOf(first) : null;
+    if (look?.shade) {
+      const shade = box('show-body', this.root, { '--size': `${size}px` });
+      this.root.insertBefore(shade, this.body);
+      const { turns } = look;
+      layReal(box('show-made-body', shade, { transform }), {
+        picture: shadeOf(look.picture),
+        ...(turns ? { turns } : {}),
+      });
+      box('show-touch', shade, { transform: 'translate(-42%,-46%)' });
       const e = layReal(box('show-made-body', this.body, { transform }), look);
-      this.real = { e, look, shade };
+      this.real = { e, shade };
       return;
     }
     const home = box('show-made-body', this.body, { transform });
@@ -373,8 +374,14 @@ export class Runner {
     const fine = new Set(ways).size > MANY ? FLEETING : undefined;
     const scale = (k * this.paintedFor) / this.scale;
     for (const name of new Set([shape.picture, ...ways, shape.ends ?? shape.picture])) {
-      const e = layPicture(home, fav.pictures[name] as FavoritePicture, made, scale, fine);
-      if (shape.steps) this.poses.set(name, e);
+      const picture = fav.pictures[name] as FavoritePicture;
+      const real = made === 'real' ? lookOf(picture) : null;
+      const e = real
+        ? layReal(home, real, shape.tip)
+        : layPicture(home, picture, made, scale, fine);
+      const turns = real?.turns;
+      if (turns) this.turned.set(name, turns);
+      if (shape.steps || turns) this.poses.set(name, e);
     }
   }
 
@@ -518,6 +525,7 @@ export class Runner {
                 : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
       if (shape.turns === 'points') this.reach = this.reachAt((turn * Math.PI) / 180);
       const { poses, faces } = this;
+      let pose: string | undefined = shape.picture;
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
       if (shape.steps) {
         const { pictures, every, thrown, hops } = shape.steps;
@@ -537,17 +545,23 @@ export class Runner {
               : every === 'hop'
                 ? part(pictures, (once / hops) % 1)
                 : pictures[Math.floor(gone / every) % pictures.length];
+        pose = now;
         for (const [name, e] of poses) {
           if (e instanceof HTMLElement) show(e, name === now);
           else put(e, 'display', name === now ? 'inline' : 'none');
         }
       }
+      const lit = pose && this.turned.get(pose);
+      const shown = pose ? poses.get(pose) : undefined;
       let mirror = '';
       if (faces) {
         const f = faces[Math.round(clamp(place.s / course.step, 0, faces.length - 1))] as number;
-        mirror = ` scaleX(${(Math.sign(f || 1) * Math.max(Math.abs(f), 0.1)).toFixed(3)})`;
+        // Somebody real has a view of their own for each side, lit from the same one: they aren't seen in a mirror.
+        const own = lit === 'faces' && f < 0 ? -1 : 1;
+        if (lit === 'faces' && shown) turnReal(shown, own < 0 ? 0.5 : 0);
+        mirror = ` scaleX(${(own * Math.sign(f || 1) * Math.max(Math.abs(f), 0.1)).toFixed(3)})`;
         if (rounds && turns === 'swings') {
-          mirror += ` rotate(${(swung * 360).toFixed(1)}deg)`;
+          mirror += ` rotate(${(own * swung * 360).toFixed(1)}deg)`;
         } else if (!ended && (rounds || place.shot > 0)) {
           // In the air it turns about its own middle.
           const picture = fav.pictures[shape.picture] as FavoritePicture;
@@ -555,14 +569,23 @@ export class Runner {
             ((shape.tip[1] - picture.box[1]) * size) / Math.max(picture.box[2], picture.box[3]) / 2;
           const flips = turns === 'tumbles' ? shape.flips : 0;
           const turned = swung * (rounds ? flips : (fav.finish.turns ?? 0));
-          mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(turned * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
+          mirror += ` translate(0,${(-middle).toFixed(1)}px) rotate(${(own * turned * 360).toFixed(1)}deg) translate(0,${middle.toFixed(1)}px)`;
         }
       }
       // Whole twirls between one rest and the next, so it always comes to rest facing the camera.
       const twirls = shape.turns === 'twirls' ? Math.max(1, Math.round(way / (size * 4.4))) : 0;
       const round = twirls && moving ? (place.gone / way) * twirls : 0;
       if (this.real) {
-        this.standReal(this.real, { up, upright, ang, round, lean: h.x * 3 });
+        this.standReal(this.real, { up, upright, round, lean: h.x * 3 });
+        if (this.glow) style(this.glow, 'opacity', moving || place.strum > 0 ? '1' : '0.55');
+        return;
+      }
+      if (lit === 'points' && shown) {
+        // It lies on the ground, and is seen lying there every way it can point.
+        turnReal(shown, ang / 360);
+        const high = `translate(0,${(-up * size * 0.62).toFixed(1)}px)`;
+        const leans = shape.lean ? ` rotate(${shape.lean.toFixed(2)}deg)` : '';
+        style(this.body, 'transform', `${high}${leans}`);
         if (this.glow) style(this.glow, 'opacity', moving || place.strum > 0 ? '1' : '0.55');
         return;
       }
@@ -577,29 +600,27 @@ export class Runner {
     }
   }
 
-  /** One that lies on the ground lies there as the light falls on it; one that stands is upright on the picture. */
+  /** Somebody who turns round is upright on the picture, and their shadow lies where it falls. */
   private standReal(
-    { e, look, shade }: NonNullable<Runner['real']>,
+    { e, shade }: NonNullable<Runner['real']>,
     {
       up,
       upright,
-      ang,
       round,
       lean,
-    }: Record<'up' | 'ang' | 'round' | 'lean', number> & {
+    }: Record<'up' | 'round' | 'lean', number> & {
       upright: string;
     },
   ): void {
-    const lies = look.turns === 'points';
-    turnReal(e, lies ? ang / 360 : round);
+    turnReal(e, round);
     const high = `translate(0,${(-up * this.size * 0.62).toFixed(1)}px)`;
     style(
       this.body,
       'transform',
-      lies ? high : `${upright} ${high} rotate(${(lean * Math.min(1, up * 6)).toFixed(2)}deg)`,
+      `${upright} ${high} rotate(${(lean * Math.min(1, up * 6)).toFixed(2)}deg)`,
     );
-    const under = shade?.firstElementChild?.firstElementChild;
-    if (!shade || !under) return;
+    const under = shade.firstElementChild?.firstElementChild;
+    if (!under) return;
     turnReal(under, round);
     // The higher up, the further away it falls, and the paler it is.
     const off = up * this.size * 0.3;

@@ -14,14 +14,14 @@ import { type Field, field, soften, weave } from './pixels.ts';
 
 type Ink = FavoritePicture['shapes'][number];
 /** One shape of a drawing, filled or drawn along its edge: some are both. */
-interface Mark {
+export interface Mark {
   s: Ink;
   kind: 'fill' | 'stroke';
   path: Path2D;
   color: string;
 }
 /** A piece of clay, or without a color of its own something that is only light. */
-interface Lump {
+export interface Lump {
   marks: Mark[];
   color?: Rgb;
   /** How much of a shine it has, 0..1. */
@@ -42,7 +42,14 @@ const rgbOf = (color: string): Rgb => {
 const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
 
 /** Draws a mark at `k` dots for each of the drawing's own units, and `more` wider all round. */
-function draw(g: CanvasRenderingContext2D, m: Mark, k: number, ox: number, oy: number, more = 0) {
+export function draw(
+  g: CanvasRenderingContext2D,
+  m: Mark,
+  k: number,
+  ox: number,
+  oy: number,
+  more = 0,
+) {
   g.setTransform(k, 0, 0, k, ox, oy);
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -53,7 +60,7 @@ function draw(g: CanvasRenderingContext2D, m: Mark, k: number, ox: number, oy: n
 }
 
 /** A sheet's own shadow under a thing: nothing but dark, and soft. */
-const isShadow = ({ s, color }: Mark) =>
+export const isShadow = ({ s, color }: Mark) =>
   s.blur !== undefined && color.startsWith('#') && Math.max(...rgbOf(color)) < 60;
 
 /** A line of light drawn on something that shines. */
@@ -68,7 +75,11 @@ const SMALL = 260;
 /** The pieces of a drawing: found once, however large it is made. */
 const found = new WeakMap<FavoritePicture, Lump[]>();
 
-function lumpsOf(picture: FavoritePicture, g: CanvasRenderingContext2D, paints: Paints): Lump[] {
+export function lumpsOf(
+  picture: FavoritePicture,
+  g: CanvasRenderingContext2D,
+  paints: Paints,
+): Lump[] {
   const was = found.get(picture);
   if (was) return was;
   const [bx, by, bw, bh] = picture.box;
@@ -207,7 +218,7 @@ export function blownUp(covers: Field): Field {
 }
 
 /** How wide a shape is on the whole, in squares: what is inside, for how long its edge is. */
-function wide({ w, h, v }: Field): number {
+export function wide({ w, h, v }: Field): number {
   let inside = 0;
   let edge = 0;
   for (let y = 0; y < h - 1; y++)
@@ -367,7 +378,7 @@ export function modelled(
 }
 
 /** The higher of the two, and where they are nearly as high a smooth way from one to the other. */
-function both(a: number, b: number, far: number): number {
+export function both(a: number, b: number, far: number): number {
   const k = Math.max(0, far - Math.abs(a - b)) / Math.max(far, 1e-6);
   return Math.max(a, b) + k * k * far * 0.25;
 }

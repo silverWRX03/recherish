@@ -1883,5 +1883,19 @@
     "color": "#fffaf0",
     "air": "none",
     "confetti": true
+  },
+  "real": {
+    "all": "horses/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#6b9640", "#4f7c33"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      }
+    }
   }
 }

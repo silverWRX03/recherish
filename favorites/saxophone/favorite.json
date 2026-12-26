@@ -1040,5 +1040,21 @@
     "color": "#ffcf9f",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "saxophone/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "colors": ["#5a3a24", "#3a2416"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/brass"
+      },
+      "afar": "#f4be45"
+    },
+    "words": ["#ffe9bf", "#ffb45e"]
   }
 }

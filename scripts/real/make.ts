@@ -6,44 +6,221 @@
  *     node scripts/real/make.ts <name…>                 makes them, where the app finds them
  *     node scripts/real/make.ts <name…> --look=<folder>  only a quick look at them, on the floor they lie on
  *
- * A name is as in `pictures.ts`, such as `trumpet/bell`; `trumpet/` is all of a favorite's.
+ * A name is as in `pictures.ts`, such as `trumpet/bell`; `trumpet/` is all of a favorite's. `guitar/all` is one picture
+ * with all of the sheet's own drawings on it, made solid of what `things/guitar.ts` says; for a look `guitar/all/pick`
+ * is one of them, and `--pieces` tells what each piece of it was found to be.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { build } from 'vite';
+import { dressed, FAVORITES, type Favorite, realTurns } from '../../packages/themes/src/index.ts';
 import { MADE_HERE, type Picture } from './pictures.ts';
+import type { SolidAsk } from './solid.ts';
+import { type Look, lookOf, type Things } from './things.ts';
+import type { Ask, Sheet } from './trace.ts';
+
+/** What `trace.ts` is called in the page. */
+declare const real: typeof import('./trace.ts');
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const shape = (file: string) =>
   readFileSync(new URL(`./shapes/${file}`, import.meta.url), 'utf8').replaceAll('\r', '');
 /** A line `//+file` in a scene stands for that file. */
-const sceneOf = (name: string): string =>
+const sceneOf = ({ scene: name, which = [0] }: Picture): string =>
   [
     shape('core.glsl'),
+    // Which it is, for a scene that is many: the card takes far less time over one than over all of them.
+    `#define KIND ${which[0]}`,
     shape(`${name}.glsl`).replace(/^\/\/\+(\S+)$/gm, (_all, file: string) => shape(file)),
     shape('trace.glsl'),
   ].join('\n');
 
-/** What comes back from the browser: one large picture with every view on it, and where each lies. */
-interface Sheet {
-  picture: string;
-  mask?: string;
-  /** Left, top, width and height on it in dots, and its left and top in the drawing's own units. */
-  views: [number, number, number, number, number, number][];
+/** What runs in the page, in one piece. */
+async function program(): Promise<string> {
+  const built = await build({
+    root: ROOT,
+    logLevel: 'error',
+    configFile: false,
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: fileURLToPath(new URL('./trace.ts', import.meta.url)),
+        formats: ['iife'],
+        name: 'real',
+      },
+    },
+  });
+  const [one] = Array.isArray(built) ? built : [built];
+  if (!one || !('output' in one)) throw new Error('nothing was built');
+  return one.output[0].code;
+}
+
+const PLACES = { stage: 0, room: 1, day: 2 };
+const FLOORS = {
+  stage: [0.3, 0.2, 0.13],
+  room: [0.88, 0.8, 0.7],
+  day: [0.29, 0.5, 0.2],
+} as const;
+const solidScene = (place: Things['place']): string =>
+  [
+    shape('core.glsl'),
+    `#define PLACE ${PLACES[place]}`,
+    shape(`${place}.glsl`),
+    place === 'day' ? 'vec3 floorOf(vec3 p){ return GRASS; }' : '',
+    shape('solid.glsl'),
+  ].join('\n');
+
+/** How light each shade of somebody's own color is beside the first: on the finished picture they are whites. */
+function rolesOf({ wears }: Favorite): SolidAsk['roles'] {
+  const bright = (hex: string) =>
+    [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+      const v = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0.01);
+  const all = [wears.skin, wears.team?.[0], wears.team?.[1], wears.hair?.colors];
+  return all.flatMap((shades, i) =>
+    (shades ?? []).map((color) => ({
+      color,
+      role: i + 1,
+      light: Math.min(1.45, Math.max(0.5, bright(color) / bright(shades?.[0] as string))),
+    })),
+  );
+}
+
+/** Every thing that belongs on a favorite's one picture: its name there, and what has to be followed for it. */
+async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: Ask }[]> {
+  const fav = FAVORITES.find((f) => f.id === id);
+  if (!fav) throw new Error(`there is no favorite called ${id}`);
+  const things: Things = (await import(`./things/${id}.ts`)).default;
+  const roles = rolesOf(fav);
+  const bald = { ...fav, real: undefined, wears: { ...fav.wears, hair: undefined } };
+  const { shape: runner } = fav.runner;
+  const out: { name: string; ask: Ask }[] = [];
+  for (const [name, p] of Object.entries(fav.pictures)) {
+    if (one ? name !== one : p.real) continue;
+    const known = lookOf(things, name);
+    const steps = runner.kind === 'thing' ? runner.steps : undefined;
+    const runs =
+      runner.kind === 'thing' &&
+      [runner.picture, runner.ends, ...(steps?.pictures ?? []), ...(steps?.thrown ?? [])].includes(
+        name,
+      );
+    const turns = realTurns(fav, name);
+    const say: Look = {
+      floats: runs && turns !== 'points',
+      stands: runs && ['faces', 'tumbles', 'swings'].includes(runner.turns),
+      ...known,
+    };
+    const [x, y, w, h] = p.box;
+    const long = Math.max(w, h);
+    const k = runs ? fav.runner.size / long : 1;
+    const dots = say.dots ?? (long <= 300 ? 1.2 : Math.min(0.8, 1500 / long)) * Math.min(1, k);
+    const room = say.room ?? (say.stands || say.floats ? 6 : long * 0.17);
+    const tip = runs ? runner.tip : ([0, 0] as const);
+    // Turned about its tip, or seen from its other side, it needs as much room there.
+    const far = Math.max(...[x, x + w].map((v) => Math.abs(v - tip[0])));
+    const high = Math.max(...[y, y + h].map((v) => Math.abs(v - tip[1])));
+    const round = Math.hypot(far, high) + room;
+    const box: Ask['p']['box'] =
+      turns === 'points'
+        ? [tip[0] - round, tip[1] - round, round * 2, round * 2]
+        : turns === 'faces'
+          ? [tip[0] - far - room, y - room, (far + room) * 2, h + room * 2]
+          : [x - room, y - room, w + room * 2, h + room * 2];
+    const of = turns === 'points' ? (say.views ?? 16) : turns === 'faces' ? 2 : 1;
+    const ask = (picture: typeof p, only?: number): Ask => ({
+      source: solidScene(things.place),
+      p: {
+        name: `${id}/all/${name}`,
+        scene: 'solid',
+        box,
+        dots,
+        views: only_ ? Math.min(only_, of) : of,
+        of,
+        ...(turns === 'faces' ? { faces: true } : {}),
+        rays: rays || Math.ceil((say.rays ?? 200) / (look ? 2 : 1)),
+        calm: say.calm ?? 0.12,
+        bright: say.bright ?? 0.85,
+        quality: 0.84,
+        mask: true,
+        floor: FLOORS[things.place],
+        png: Boolean(look),
+      },
+      solid: {
+        picture,
+        of: say.of ?? {},
+        fine: Math.min(dots * 1.8, 2600 / (long + room * 2)),
+        room,
+        roles,
+        tip,
+        stands: Boolean(say.stands),
+        floats: Boolean(say.floats || say.stands),
+        ...(only ? { only } : {}),
+      },
+    });
+    const drawn = (figure: 'female' | 'male') =>
+      dressed(bald, { figure }).pictures[name] as typeof p;
+    const both = p.shapes.some((s) => s.figure);
+    out.push({ name, ask: ask(both ? drawn('female') : drawn(fav.wears.figure ?? 'female')) });
+    if (both) out.push({ name: `${name}-male`, ask: ask(drawn('male')) });
+    if (!p.head) continue;
+    for (const worn of ['short', 'medium', 'long', 'up'] as const) {
+      const own = { ...fav, real: undefined };
+      const { pictures } = dressed(own, { figure: fav.wears.figure, hair: { worn } });
+      out.push({ name: `${name}-hair-${worn}`, ask: ask(pictures[name] as typeof p, 4) });
+    }
+  }
+  return out;
 }
 
 const args = process.argv.slice(2);
 const look = args.find((a) => a.startsWith('--look='))?.slice(7);
 const rays = Number(args.find((a) => a.startsWith('--rays='))?.slice(7) ?? 0);
-const only = Number(args.find((a) => a.startsWith('--views='))?.slice(8) ?? 0);
+const only_ = Number(args.find((a) => a.startsWith('--views='))?.slice(8) ?? 0);
+const tells = args.includes('--pieces');
 const names = args.filter((a) => !a.startsWith('--'));
 const wanted = MADE_HERE.filter((p) =>
   names.some((n) => (n.endsWith('/') ? p.name.startsWith(n) : p.name === n)),
 );
-if (!wanted.length) {
-  console.log(`Which? ${MADE_HERE.map((p) => p.name).join(' ')}`);
+const whole = names.flatMap((n) => {
+  const [id = '', all, one] = n.split('/');
+  return all === 'all' ? [{ id, one }] : [];
+});
+if (!wanted.length && !whole.length) {
+  console.log(`Which? ${MADE_HERE.map((p) => p.name).join(' ')}, or guitar/all`);
   process.exit(1);
+}
+
+const bytes = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+const kb = (url = '') => (bytes(url).length / 1024).toFixed(0);
+
+/** Puts a finished picture where the app finds it, and on the list of its folder. */
+function keep(folder: string, name: string, dots: number, made: Sheet): void {
+  const home = join(ROOT, folder === 'materials' ? 'materials' : `favorites/${folder}/real`);
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, `${name}.webp`), bytes(made.picture));
+  if (made.mask) writeFileSync(join(home, `${name}.mask.webp`), bytes(made.mask));
+  const list = join(home, 'pictures.json');
+  let all: Record<string, unknown> = {};
+  try {
+    all = JSON.parse(readFileSync(list, 'utf8'));
+  } catch {
+    // The first of this folder.
+  }
+  const { views, names } = made;
+  all[name] = { dots, views, ...(names ? { names } : {}), ...(made.mask ? { mask: true } : {}) };
+  const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
+  writeFileSync(list, `${JSON.stringify(sorted)}\n`);
+}
+
+function peek(name: string, made: Sheet): string {
+  mkdirSync(look as string, { recursive: true });
+  const file = join(look as string, `${name.replaceAll('/', '-')}.png`);
+  writeFileSync(file, bytes(made.picture));
+  return file;
 }
 
 const browser = await chromium.launch({
@@ -54,270 +231,71 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   page.on('console', (m) => console.log(m.text()));
-  for (const p of wanted) {
+  await page.addScriptTag({ content: await program() });
+  const since = () => {
     const start = performance.now();
-    const ask = {
+    return () => `${((performance.now() - start) / 1000).toFixed(0)} s`;
+  };
+  for (const p of wanted) {
+    const took = since();
+    const ask: Ask['p'] = {
       ...p,
       rays: rays || (look ? Math.ceil(p.rays / 6) : p.rays),
-      views: p.views ? only || p.views : 1,
+      views: p.views ? only_ || p.views : 1,
       of: p.views ?? 1,
       png: Boolean(look),
       dots: look ? p.dots * (p.lookAt ?? 1) : p.dots,
     };
-    const made: Sheet = await page.evaluate(inBrowser, { source: sceneOf(p.scene), p: ask });
-    const [folder = '', name = ''] = p.name.split('/');
-    const bytes = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-    const took = `${((performance.now() - start) / 1000).toFixed(0)} s`;
+    const made = await page.evaluate((a) => real.made(a), { source: sceneOf(p), p: ask });
     if (look) {
-      mkdirSync(look, { recursive: true });
-      const file = join(look, `${folder}-${name}.png`);
-      writeFileSync(file, bytes(made.picture));
-      console.log(file, took);
+      console.log(peek(p.name, made), took());
       continue;
     }
-    const home = join(ROOT, folder === 'materials' ? 'materials' : `favorites/${folder}/real`);
-    mkdirSync(home, { recursive: true });
-    writeFileSync(join(home, `${name}.webp`), bytes(made.picture));
-    if (made.mask) writeFileSync(join(home, `${name}.mask.webp`), bytes(made.mask));
-    const list = join(home, 'pictures.json');
-    let all: Record<string, unknown> = {};
-    try {
-      all = JSON.parse(readFileSync(list, 'utf8'));
-    } catch {
-      // The first of this folder.
+    const [folder = '', name = ''] = p.name.split('/');
+    keep(folder, name, p.dots, made);
+    console.log(
+      p.name,
+      `${kb(made.picture)} KB`,
+      made.mask ? `and ${kb(made.mask)} KB` : '',
+      took(),
+    );
+  }
+  for (const { id, one } of whole) {
+    const took = since();
+    const places: NonNullable<Sheet['names']> = {};
+    let first = 0;
+    const asks = await thingsOf(id, one);
+    for (const { name, ask } of asks) {
+      if (look) {
+        const made = await page.evaluate((a) => real.made(a), ask);
+        console.log(peek(`${id}/${name}`, made), took());
+      } else {
+        const many = await page.evaluate((a) => real.add(a), ask);
+        places[name] = [first, many];
+        first += many;
+      }
+      const pieces = await page.evaluate(() => real.pieces());
+      if (tells) console.log(`  ${pieces.join('\n  ')}`);
+      if (!pieces.length)
+        console.log(`${id}/${name}: nothing solid. Only light? Then say "real": "light" there.`);
     }
-    all[name] = { dots: p.dots, views: made.views, ...(made.mask ? { mask: true } : {}) };
-    const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
-    writeFileSync(list, `${JSON.stringify(sorted)}\n`);
-    const kb = (url = '') => (bytes(url).length / 1024).toFixed(0);
-    console.log(p.name, `${kb(made.picture)} KB`, made.mask ? `and ${kb(made.mask)} KB` : '', took);
+    if (look) continue;
+    const { quality } = (asks[0] as (typeof asks)[number]).ask.p;
+    const made = await page.evaluate((p) => real.together(p), {
+      quality,
+      mask: true,
+      dots: 1,
+      png: false,
+    });
+    keep(id, 'all', 1, { ...made, names: places });
+    console.log(
+      `${id}/all`,
+      `${asks.length} things, ${first} views,`,
+      `${kb(made.picture)} KB`,
+      made.mask ? `and ${kb(made.mask)} KB` : '',
+      took(),
+    );
   }
 } finally {
   await browser.close();
-}
-
-/** Runs in the page, so it can use nothing from out here. */
-async function inBrowser({
-  source,
-  p,
-}: {
-  source: string;
-  p: Picture & { views: number; of: number; png: boolean };
-}): Promise<Sheet> {
-  const [bx, by, bw, bh] = p.box;
-  const [w, h] = [Math.ceil(bw * p.dots), Math.ceil(bh * p.dots)];
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext('webgl2', { premultipliedAlpha: false }) as WebGL2RenderingContext;
-  for (const e of ['EXT_color_buffer_float', 'EXT_float_blend', 'OES_texture_float_linear'])
-    g.getExtension(e);
-  const HEAD = '#version 300 es\nprecision highp float; precision highp int;\n';
-  const program = (fragment: string) => {
-    const q = g.createProgram() as WebGLProgram;
-    const parts: [number, string][] = [
-      [
-        g.VERTEX_SHADER,
-        `${HEAD}void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,0,1); }`,
-      ],
-      [g.FRAGMENT_SHADER, fragment],
-    ];
-    for (const [type, text] of parts) {
-      const one = g.createShader(type) as WebGLShader;
-      g.shaderSource(one, text);
-      g.compileShader(one);
-      const said = g.getShaderInfoLog(one);
-      if (said && !g.getShaderParameter(one, g.COMPILE_STATUS)) throw new Error(said);
-      g.attachShader(q, one);
-    }
-    g.linkProgram(q);
-    if (!g.getProgramParameter(q, g.LINK_STATUS)) throw new Error('this scene can’t be drawn');
-    return q;
-  };
-  const target = (n: number) => {
-    const all = Array.from({ length: n }, () => {
-      const t = g.createTexture() as WebGLTexture;
-      g.bindTexture(g.TEXTURE_2D, t);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, w, h, 0, g.RGBA, g.FLOAT, null);
-      for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER])
-        g.texParameteri(g.TEXTURE_2D, k, g.NEAREST);
-      for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T])
-        g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
-      return t;
-    });
-    const f = g.createFramebuffer() as WebGLFramebuffer;
-    g.bindFramebuffer(g.FRAMEBUFFER, f);
-    all.forEach((t, i) => {
-      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, t, 0);
-    });
-    g.drawBuffers(all.map((_, i) => g.COLOR_ATTACHMENT0 + i));
-    return { f, all };
-  };
-  const main = program(source);
-  // What was gathered, as a mean; then the last grains are smoothed away, but not over an edge.
-  const mean = program(
-    `${HEAD}uniform sampler2D A,B,C; uniform float N; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-    void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(A,p,0),b=texelFetch(B,p,0),c=texelFetch(C,p,0); float k=max(a.a,1e-4);
-    float floor_=max(N-a.a,1e-4); o0=vec4(a.rgb/k,a.a/N); o1=vec4(b.rgb/k,b.a/floor_); o2=c/k; }`,
-  );
-  const calm = program(
-    `${HEAD}uniform sampler2D A,B,C; uniform int S; uniform float K; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-    void main(){ ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(A,0)-1; vec4 a=texelFetch(A,p,0),b=texelFetch(B,p,0),n=texelFetch(C,p,0); float w[3]=float[3](.375,.25,.0625);
-    vec3 c=vec3(0); float cw=0.,d=0.,dw=0.;
-    for(int y=-2;y<3;y++) for(int x=-2;x<3;x++){ ivec2 q=clamp(p+ivec2(x,y)*S,ivec2(0),z); vec4 a2=texelFetch(A,q,0),b2=texelFetch(B,q,0),n2=texelFetch(C,q,0); float k=w[abs(x)]*w[abs(y)];
-      vec3 e=log(a2.rgb+.02)-log(a.rgb+.02); vec3 f=n2.xyz-n.xyz; float m=n2.w-n.w; float u=k*a2.a*exp(-dot(e,e)/(K*K)-dot(f,f)*26.-m*m*30.)+1e-7; c+=a2.rgb*u; cw+=u;
-      float v=k*(1.-a2.a)*exp(-pow((b2.a-b.a)/.24,2.))+1e-7; d+=b2.a*v; dw+=v; }
-    o0=vec4(K>0.?c/cw:a.rgb,a.a); o1=vec4(b.rgb,d/dw); }`,
-  );
-  const last = program(
-    `${HEAD}uniform sampler2D A,B; uniform float E; uniform vec3 FLOOR; uniform int M; uniform bool LOOK; out vec4 o;
-    void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(A,p,0),b=texelFetch(B,p,0); if(M==1){ o=vec4(b.rgb,1); return; }
-    vec3 c=a.rgb*E; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); float s=(1.-pow(1.-clamp(b.a,0.,1.),1./2.2))*(1.-a.a); 
-    float all=a.a+s; o=all<.004?vec4(0):vec4(c*a.a/all,all); if(LOOK) o=vec4(mix(FLOOR,o.rgb,o.a),1); }`,
-  );
-  const gathered = target(3);
-  const first = target(3);
-  const swap = [target(2), target(2)] as const;
-  const bind = (q: WebGLProgram, names: string, textures: (WebGLTexture | undefined)[]) => {
-    g.useProgram(q);
-    [...names].forEach((n, i) => {
-      g.activeTexture(g.TEXTURE0 + i);
-      g.bindTexture(g.TEXTURE_2D, textures[i] ?? null);
-      g.uniform1i(g.getUniformLocation(q, n), i);
-    });
-  };
-  const rad = Math.PI / 180;
-  const e = (p.up ?? 90) * rad;
-  // To the right, up and toward us, as the picture sees them.
-  const cam = [1, 0, 0, 0, Math.cos(e), -Math.sin(e), 0, Math.sin(e), Math.cos(e)];
-  const cut: { data: ImageData; mask: ImageData | null; x: number; y: number }[] = [];
-  g.viewport(0, 0, w, h);
-  const one = new Float32Array(4);
-  const TILE = 256;
-  for (let v = 0; v < p.views; v++) {
-    g.useProgram(main);
-    const U = (n: string) => g.getUniformLocation(main, n);
-    g.uniform2f(U('R'), w, h);
-    g.uniform4f(U('BOX'), bx, by, w / p.dots, h / p.dots);
-    g.uniformMatrix3fv(U('CAM'), false, cam);
-    const n = p.views < p.of ? Math.round((v * p.of) / p.views) : v;
-    g.uniform1f(U('TURN'), (n / p.of) * Math.PI * 2);
-    const [q0 = 0, q1 = 0, q2 = 0, q3 = 0] = p.which ?? [];
-    g.uniform4i(U('WHICH'), q0, q1, q2, q3 || n);
-    g.bindFramebuffer(g.FRAMEBUFFER, gathered.f);
-    g.clearColor(0, 0, 0, 0);
-    g.clear(g.COLOR_BUFFER_BIT);
-    g.enable(g.BLEND);
-    g.blendFunc(g.ONE, g.ONE);
-    g.enable(g.SCISSOR_TEST);
-    for (let r = 0; r < p.rays; r++) {
-      g.uniform1i(U('F'), r + 1);
-      for (let y = 0; y < h; y += TILE)
-        for (let x = 0; x < w; x += TILE) {
-          g.scissor(x, y, TILE, TILE);
-          g.drawArrays(g.TRIANGLES, 0, 3);
-        }
-      // Waits for the card, or Windows would think that it hangs.
-      g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, one);
-      if (r % 16 === 15) await new Promise((done) => setTimeout(done, 0));
-    }
-    g.disable(g.SCISSOR_TEST);
-    g.disable(g.BLEND);
-    bind(mean, 'ABC', gathered.all);
-    g.uniform1f(g.getUniformLocation(mean, 'N'), p.rays);
-    g.bindFramebuffer(g.FRAMEBUFFER, first.f);
-    g.drawArrays(g.TRIANGLES, 0, 3);
-    let from = first.all;
-    [1, 2, 4, 8].forEach((step, i) => {
-      const to = swap[i % 2] as (typeof swap)[number];
-      bind(calm, 'ABC', [from[0], from[1], first.all[2]]);
-      g.uniform1i(g.getUniformLocation(calm, 'S'), step);
-      g.uniform1f(g.getUniformLocation(calm, 'K'), p.calm / (1 + i * 0.6));
-      g.bindFramebuffer(g.FRAMEBUFFER, to.f);
-      g.drawArrays(g.TRIANGLES, 0, 3);
-      from = to.all;
-    });
-    const shown = (mask: number) => {
-      bind(last, 'AB', from);
-      g.uniform1f(g.getUniformLocation(last, 'E'), p.bright);
-      g.uniform1i(g.getUniformLocation(last, 'M'), mask);
-      g.uniform1i(g.getUniformLocation(last, 'LOOK'), p.png ? 1 : 0);
-      g.uniform3fv(g.getUniformLocation(last, 'FLOOR'), p.floor);
-      g.bindFramebuffer(g.FRAMEBUFFER, null);
-      g.drawArrays(g.TRIANGLES, 0, 3);
-      const all = new Uint8Array(w * h * 4);
-      g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, all);
-      return all;
-    };
-    const dots = shown(0);
-    const masks = p.mask ? shown(1) : null;
-    // Only what there is something on.
-    let [x0, y0, x1, y1] = [w, h, -1, -1];
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        if ((dots[((h - 1 - y) * w + x) * 4 + 3] as number) < 3) continue;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-    if (x1 < 0) [x0, y0, x1, y1] = [0, 0, 0, 0];
-    const of = (all: Uint8Array) => {
-      const image = new ImageData(x1 - x0 + 1, y1 - y0 + 1);
-      for (let y = 0; y < image.height; y++) {
-        const at = ((h - 1 - y - y0) * w + x0) * 4;
-        image.data.set(all.subarray(at, at + image.width * 4), y * image.width * 4);
-      }
-      return image;
-    };
-    cut.push({
-      data: of(dots),
-      mask: masks && of(masks),
-      x: bx + x0 / p.dots,
-      y: by + y0 / p.dots,
-    });
-  }
-  // Side by side in rows, two empty dots between them.
-  const area = cut.reduce((sum, c) => sum + (c.data.width + 2) * (c.data.height + 2), 0);
-  const most = Math.max(...cut.map((c) => c.data.width), Math.min(8000, Math.sqrt(area) * 1.15));
-  const views: Sheet['views'] = [];
-  let [x, y, row, wide] = [0, 0, 0, 0];
-  for (const c of cut) {
-    const { width, height } = c.data;
-    if (x && x + width > most) [x, y, row] = [0, y + row + 2, 0];
-    const round = (n: number) => Math.round(n * 100) / 100;
-    views.push([x, y, width, height, round(c.x), round(c.y)]);
-    x += width + 2;
-    row = Math.max(row, height);
-    wide = Math.max(wide, x - 2);
-  }
-  const lay = async (all: (ImageData | null)[], type: string, quality: number) => {
-    const c = document.createElement('canvas');
-    c.width = wide;
-    c.height = y + row;
-    const t = c.getContext('2d') as CanvasRenderingContext2D;
-    all.forEach((one, i) => {
-      const at = views[i] as Sheet['views'][number];
-      if (one) t.putImageData(one, at[0], at[1]);
-    });
-    return c.toDataURL(type, quality);
-  };
-  const type = p.png ? 'image/png' : 'image/webp';
-  return {
-    picture: await lay(
-      cut.map((c) => c.data),
-      type,
-      p.quality,
-    ),
-    ...(p.mask && !p.png
-      ? {
-          mask: await lay(
-            cut.map((c) => c.mask),
-            type,
-            0.8,
-          ),
-        }
-      : {}),
-    views,
-  };
 }

@@ -8,7 +8,7 @@ import { besides, foldsOf, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
 import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
 import { weave } from './made/pixels.ts';
-import { bladesOf, groundWide } from './made/real.ts';
+import { bladesOf, groundWide, isGrown } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
 import type { Frame, LineBuild, LineDrawn, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
@@ -94,7 +94,7 @@ export function paintsOf(stage: Stage): Paint {
     // The white blades are those that grow there: their picture lies where the ground's does, and is as large.
     const { side, tile } =
       texture === 'blades' || texture === 'few'
-        ? { side: groundWide(stage, fav), tile: () => bladesOf(fav, texture === 'few') }
+        ? { side: groundWide(stage, fav), tile: () => bladesOf(texture === 'few') }
         : PATTERNS[texture];
     const p = svg(
       'pattern',
@@ -126,9 +126,11 @@ function looksSeen<C extends { g: SVGElement }>(near: C, afar: C | null, on: boo
 }
 
 export const strokes: LineBuild = (stage, spec) => {
-  const { afar } = stage.fav(spec.act).line;
-  const near = coats(spec.strokes, stage.made);
-  return build(stage, spec, near, afar && coats(afar, stage.made));
+  const fav = stage.fav(spec.act);
+  const { afar } = fav.line;
+  const grown = isGrown(fav);
+  const near = coats(spec.strokes, stage.made, grown);
+  return build(stage, spec, near, afar && coats(afar, stage.made, grown));
 };
 
 /** Only how a line looks from far away, over one that is something else from close by. */

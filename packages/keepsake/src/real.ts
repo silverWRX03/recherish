@@ -10,8 +10,13 @@ import type { Favorite, LinePlan, MadeOf } from '@recherish/themes';
 export interface RealSheet {
   /** How many dots there are to each of its own units. */
   dots: number;
-  /** Where each view lies on it, in dots: left, top, width and height; then its left and top in its own units. */
-  views: [number, number, number, number, number, number][];
+  /**
+   * Where each view lies on it, in dots: left, top, width and height; then its left and top in its own units; and how
+   * many dots there are to a unit of this one, if that is another number.
+   */
+  views: [number, number, number, number, number, number, number?][];
+  /** For one with many things on it: the first view of each, and how many it has. */
+  names?: Record<string, [first: number, many: number]>;
   /** Where it is found. */
   picture: string;
   /** Another one, for where somebody's own colors are on it. */
@@ -36,22 +41,33 @@ export function realFrom(source: RealFrom): void {
 /** The shadow of something that leaves the ground. */
 export const shadeOf = (name: string): string => `${name}-shade`;
 
+/** What grows, and the same with white on it: whatever is drawn beside a line on grass is put on the blades. */
+export const GRASS = 'materials/grass';
+export const WHITE_GRASS = 'materials/grass-white';
+
 /** The names of all that these favorites need, as they are dressed now. */
 export function realNames(favorites: readonly Favorite[]): string[] {
   const names = new Set<string>();
   for (const { real, pictures } of favorites) {
     if (!real) continue;
     const { ground, line, ball } = real;
-    for (const n of [ground.tile, ground.crowd, 'on' in line ? line.on : line.shines, ball])
-      if (n) names.add(n);
+    const lines = 'on' in line ? [line.on] : 'of' in line ? Object.values(line.of) : [line.shines];
+    const white = ground.tile === GRASS ? WHITE_GRASS : undefined;
+    for (const n of [ground.tile, white, ground.crowd, ...lines, ball]) if (n) names.add(n);
     for (const { real: look } of Object.values(pictures)) {
-      if (!look || look === 'nothing') continue;
+      if (!look || look === 'nothing' || look === 'light') continue;
       names.add(look.picture);
       if (look.hair) names.add(look.hair);
       if (look.shade) names.add(shadeOf(look.picture));
     }
   }
-  return [...names].sort();
+  return [...new Set([...names].map((n) => sheetOf(n)[0]))].sort();
+}
+
+/** Which picture a name is on, and which of the things on that. */
+function sheetOf(name: string): [sheet: string, one: string | undefined] {
+  const [folder, sheet, one] = name.split('/');
+  return [`${folder}/${sheet}`, one];
 }
 
 const inReal = (plan: LinePlan | undefined): readonly string[] =>
@@ -87,12 +103,18 @@ export async function fetchReal(plan: LinePlan | undefined): Promise<void> {
       const sheet = ready.has(name) ? undefined : from(name);
       if (!sheet) return;
       try {
-        const { dots, views } = sheet;
+        const { dots, views, names } = sheet;
         const [picture, mask] = await Promise.all([
           opened(sheet.picture),
           sheet.mask ? opened(sheet.mask) : undefined,
         ]);
-        ready.set(name, { dots, views, picture, ...(mask ? { mask } : {}) });
+        ready.set(name, {
+          dots,
+          views,
+          picture,
+          ...(names ? { names } : {}),
+          ...(mask ? { mask } : {}),
+        });
       } catch {
         // Told apart by `madeNow`.
       }
@@ -101,9 +123,12 @@ export async function fetchReal(plan: LinePlan | undefined): Promise<void> {
 }
 
 export function realPicture(name: string): RealPicture {
-  const one = ready.get(name);
-  if (!one) throw new Error(`${name} was not fetched`);
-  return one;
+  const [sheet, one] = sheetOf(name);
+  const all = ready.get(sheet);
+  if (!all) throw new Error(`${name} was not fetched`);
+  if (!one) return all;
+  const [first, many] = all.names?.[one] ?? [0, 0];
+  return { ...all, views: all.views.slice(first, first + many) };
 }
 
 /** What a saved keepsake takes along: a page in a folder may not look into a picture that lies beside it. */

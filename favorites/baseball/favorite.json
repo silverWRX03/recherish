@@ -538,5 +538,21 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "baseball/all",
+    "ground": {
+      "tile": "materials/clay",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#a9673c", "#77431f"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      }
+    },
+    "ball": "materials/leather"
   }
 }

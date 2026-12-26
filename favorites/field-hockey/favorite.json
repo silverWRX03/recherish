@@ -2895,5 +2895,21 @@
     "air": "flashes",
     "confetti": true,
     "inside": true
+  },
+  "real": {
+    "all": "field-hockey/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#2c78c0", "#2268a8"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      }
+    },
+    "skin": "#c68f6a"
   }
 }
