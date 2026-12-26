@@ -71,9 +71,10 @@ export function layPicture(
   const real = made === 'real' ? lookOf(picture) : null;
   if (real) return layReal(parent, real);
   if (made === 'real') {
-    // Light on the floor, or a sound in the air: nothing that could be picked up.
+    // Light on the floor, or a sound in the air: nothing that could be picked up, and soft enough to be kept at half
+    // its size.
     const e = box('show-made', parent);
-    drawPicture(layer(e), picture, `real-${++drawn}`);
+    drawPicture(layer(e, '', 2), picture, `real-${++drawn}`);
     return e;
   }
   const { canvas, x, y, w } = paintedAt(picture, made, scale, fine);
