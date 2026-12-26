@@ -905,6 +905,7 @@
       ]
     },
     "pulse-1": {
+      "real": "light",
       "box": [-262, -205, 562, 410],
       "blends": {
         "glow": {
@@ -998,6 +999,7 @@
       ]
     },
     "pulse-2": {
+      "real": "light",
       "box": [-262, -205, 562, 410],
       "blends": {
         "glow": {
@@ -1091,6 +1093,7 @@
       ]
     },
     "pulse-3": {
+      "real": "light",
       "box": [-262, -205, 562, 410],
       "blends": {
         "glow": {
@@ -1184,6 +1187,7 @@
       ]
     },
     "pulse-4": {
+      "real": "light",
       "box": [-262, -205, 562, 410],
       "blends": {
         "glow": {
@@ -1277,6 +1281,7 @@
       ]
     },
     "spark": {
+      "real": "light",
       "box": [-300, -205, 600, 410],
       "blends": {
         "glow": {
@@ -1298,6 +1303,7 @@
       ]
     },
     "boom": {
+      "real": "light",
       "box": [-100, -100, 200, 200],
       "shapes": [
         {
@@ -1770,6 +1776,7 @@
       ]
     },
     "sound": {
+      "real": "light",
       "box": [-740, -380, 1480, 785],
       "blends": {
         "loud": {
@@ -2018,6 +2025,7 @@
   "opening": {
     "words": ["{Years} years,", "in the groove"],
     "plain": ["All these years,", "in the groove"],
+    "playful": ["{Years} years", "of laying it down low"],
     "picture": "bass",
     "cover": "over",
     "heading": -38,
@@ -2037,5 +2045,22 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "bass-guitar/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#33241a", "#17100c"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#f6ead6"
+    },
+    "words": ["#fff0dc", "#ff9a5c"]
   }
 }

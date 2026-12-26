@@ -12,10 +12,10 @@ export default {
     guitar: {
       of: {
         // Spruce, a year of growth to every fine line of it, and rosewood round it.
-        '#db7e30': 'lacquer slab 60 edge=.3 skin=4 way=90 size=13 deep=1.3 rough=.18 #cb966c',
-        '2': 'wood slab 58 #2a100a edge=.3 way=90 size=14',
+        '#db7e30': 'lacquer slab 60 edge=.3 skin=4 way=90 size=8 deep=.6 rough=.16 #cb966c',
+        '2': 'ebony slab 58 #30130b edge=.3',
         '#f6dfae': 'bone flat #d8c6a8',
-        '4': 'wood flat #2a100a size=12 wider=5',
+        '4': 'ebony flat #30130b wider=5',
         '5': 'hole',
         '6': 'lacquer slab 5 #1c0a06',
         '#2a120e': 'ebony slab 26',

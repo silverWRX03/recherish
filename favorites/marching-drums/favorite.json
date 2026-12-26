@@ -694,6 +694,7 @@
       }
     },
     "ring": {
+      "real": "light",
       "box": [-100, -100, 200, 200],
       "blends": {
         "glow": {
@@ -818,6 +819,7 @@
       ]
     },
     "bright": {
+      "real": "light",
       "box": [-481, -481, 961, 961],
       "blends": {
         "flash": {
@@ -2314,6 +2316,7 @@
   "opening": {
     "words": ["{Years} years,", "keeping time"],
     "plain": ["All these years,", "keeping time"],
+    "playful": ["{Years} years:", "drumroll, please"],
     "picture": "drummer",
     "cover": null,
     "heading": -13,
@@ -2333,5 +2336,23 @@
     "color": "#ffe9a8",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "marching-drums/all",
+    "ground": {
+      "tile": "materials/track",
+      "wide": 800,
+      "dyed": true,
+      "colors": ["#5b5e63", "#44474c"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer"
+      }
+    },
+    "skin": "#8a5a3c",
+    "hair": "#1c120d",
+    "words": ["#ffffff", "#ffc53d"]
   }
 }

@@ -331,6 +331,7 @@
   "opening": {
     "words": ["{Years} years,", "by heart"],
     "plain": ["All of it,", "by heart"],
+    "playful": ["{Years} years,", "simply grand"],
     "picture": "grand",
     "heading": -44,
     "ready": 1510,
@@ -342,5 +343,21 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "piano/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#6e4727", "#402814"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer"
+      }
+    },
+    "words": ["#fff3da", "#ffc976"]
   }
 }

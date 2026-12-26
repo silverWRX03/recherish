@@ -1331,6 +1331,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "warm and true"],
     "plain": ["All these years,", "warm and true"],
+    "playful": ["{Years} years:", "et viola"],
     "view": {
       "at": [-70, 880],
       "wide": 2520
@@ -1449,5 +1450,22 @@
   },
   "finish": {
     "color": "#ffe3ae"
+  },
+  "real": {
+    "all": "viola/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#66533c", "#3d3123"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#fbecca"
+    },
+    "words": ["#fff0cf", "#ffc46e"]
   }
 }

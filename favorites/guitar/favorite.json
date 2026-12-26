@@ -730,6 +730,7 @@
   "opening": {
     "words": ["{Years} years,", "one song"],
     "plain": ["All these years,", "one song"],
+    "playful": ["{Years} years", "of striking a chord"],
     "picture": "guitar",
     "heading": -60,
     "ready": 2620,
@@ -746,15 +747,15 @@
     "ground": {
       "tile": "materials/stage",
       "wide": 2400,
-      "dyed": true,
-      "colors": ["#6b4326", "#452a18"],
+      "colors": ["#5a3a24", "#3a2416"],
       "light": "stage"
     },
     "line": {
       "of": {
         "*": "materials/copper"
-      }
+      },
+      "afar": "#ffd48a"
     },
-    "skin": "#c68f6a"
+    "words": ["#ffe9bf", "#ffcf94"]
   }
 }

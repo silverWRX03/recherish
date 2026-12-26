@@ -1312,6 +1312,7 @@
       ]
     },
     "ring": {
+      "real": "light",
       "box": [-100, -100, 200, 200],
       "blends": {
         "glow": {
@@ -1529,6 +1530,7 @@
       ]
     },
     "ringing": {
+      "real": "light",
       "box": [-238, -759, 1211, 1398],
       "blends": {
         "flash": {
@@ -2998,6 +3000,7 @@
   "opening": {
     "words": ["{Years} years,", "and counting"],
     "plain": ["All these years,", "and counting"],
+    "playful": ["{Years} years", "of joyful noise"],
     "picture": "kit",
     "cover": "front",
     "heading": 13,
@@ -3035,6 +3038,6 @@
         "#22262d": "materials/silver"
       }
     },
-    "words": ["#ffe9bf", "#ff8a6a"]
+    "words": ["#ffe9bf", "#ffb28e"]
   }
 }

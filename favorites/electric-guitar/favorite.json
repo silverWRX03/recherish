@@ -1271,6 +1271,7 @@
       ]
     },
     "strike": {
+      "real": "light",
       "box": [-104, -104, 208, 208],
       "shapes": [
         {
@@ -1692,6 +1693,7 @@
       ]
     },
     "sound": {
+      "real": "light",
       "box": [-790, -400, 1580, 800],
       "blends": {
         "loud": {
@@ -1900,6 +1902,7 @@
   "opening": {
     "words": ["{Years} years,", "loud and clear"],
     "plain": ["All these years,", "loud and clear"],
+    "playful": ["{Years} years:", "you rock"],
     "picture": "guitar",
     "cover": "over",
     "heading": -38,
@@ -1919,5 +1922,22 @@
     "color": "#ffffff",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "electric-guitar/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#201d22", "#0f0d12"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#e6ebfa"
+    },
+    "words": ["#f6f8ff", "#ffc21f"]
   }
 }

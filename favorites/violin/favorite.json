@@ -1341,6 +1341,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "four strings"],
     "plain": ["All these years,", "four strings"],
+    "playful": ["{Years} years,", "fit as a fiddle"],
     "heading": -38,
     "view": {
       "at": [-20, 752],
@@ -1443,5 +1444,22 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "violin/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#5c2d22", "#3a1a14"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#f0cf93"
+    },
+    "words": ["#ffe9bf", "#ffb45e"]
   }
 }

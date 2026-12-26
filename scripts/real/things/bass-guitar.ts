@@ -15,10 +15,10 @@ export default {
   pictures: {
     bass: {
       // White lacquer would shine so much that the team's color on it looked faded.
-      bright: 0.47,
+      bright: 0.41,
       of: {
         // Lacquer on both wings, and between them the neck, which goes through all of it.
-        '#143480': 'lacquer much=.55 most=.045 lifted=.014 rough=.05 role=2',
+        '#143480': 'lacquer much=.4 most=.045 lifted=.018 rough=.05 role=2',
         '#1a44a2': 'lacquer much=.3 most=.012 lifted=.009 rough=.05 role=2',
         role3: 'lacquer flat',
         '#58331c': 'lacquer slab 8 skin=1 way=90 size=16 tone=.5 deep=.02 #5a3420',
