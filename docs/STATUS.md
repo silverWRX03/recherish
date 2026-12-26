@@ -81,17 +81,12 @@ still to come, and can happen in the app.
 | The Store's page and how a version goes out: words, pictures, a checklist, and one run that builds the package once and tests that very file (step 8 of `phase-release.md`) | `main`, PR #77 (merge `3a54c97`) | Merged 2026-12-25; CI passed. Tried by hand on GitHub, without the drafts at its end, which only a version's tag makes |
 | Strange PCs (step 6): an update waits until the app is closed, a line still being written is saved when Windows ends the app, half a TV video is gone on with by a newer version, and every screen fits from 640 by 480 up; the setup file in our own words | `main`, PR #79 and #80 | Merged 2026-12-25; CI passed. On GitHub's machines, `docs/measurements/first-release.md`. A plain laptop, two screens and Windows 10 are still to be tried |
 | Nothing leaves the PC by itself: the part of Windows that shows the window asked Microsoft for its settings and new parts, and now doesn't | `main`, PR #78 | Merged 2026-12-25; CI passed. A test does an evening's work at every change and watches, `docs/measurements/sends-nothing.md` |
+| 32 more things they love, 53 in all, on a page to pick from; and "Made of": Paper, Clay or Watercolor, on all of them (Decided #43) | `main`, PR #83 to #90 (merge `3c019e2`) | Merged 2026-12-26; CI passed on each. How heavy and how smooth: `docs/phases/phase-more-favorites.md` |
+| Other words in the middle, such as "Class of 2026", while the box is still for Jackson (Decided #44); and numbers that look like numbers: 1, 2, 3, 4, 5, 7 and 9 stand on the line instead of being one with it | the pull request this line came with | CI. Locally: 3,632 unit tests |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- More of what they love (`docs/phases/phase-more-favorites.md`, approved 2026-12-25, Decided #43): 32 more favorites, a page
-  to pick from, and Clay and Watercolor. It doesn't wait for the first release, nor the release for it. Step 1, the page to pick from, is merged (PR #83), and so is step 2, the ten winds
-  (PR #84), step 3, five sports (PR #85), step 4, nine more in Music (PR #86), and step 5, theatre, marching band and
-  color guard (PR #87). Step 6, e-sports, robotics, debate, chess and farm (PR #88), makes it 53, and all of it is merged. Step 7,
-  Clay and Watercolor on Soccer, Dance and Guitar, is built a second time, because the owner could hardly tell the first from
-  Paper; the owner watched it, likes both (PR #89) and said yes to step 8: both on all 53, built too (PR #90). With that the
-  plan is done.
 - Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
