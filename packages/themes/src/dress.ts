@@ -58,6 +58,12 @@ function hexOf([L, a, b]: Lab): string {
   return `#${rgb.map(part).join('')}`;
 }
 
+/** Which hue a color has, in degrees round the circle (red 29, green 142, blue 264), and how much of it. */
+export function hueOf(hex: string): { hue: number; strength: number } {
+  const [, a, b] = labOf(hex);
+  return { hue: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360, strength: Math.hypot(a, b) };
+}
+
 /** How far apart two colors are in brightness, 1 to 21, as reading needs it. */
 export function contrast(one: string, other: string): number {
   const bright = (hex: string) => {

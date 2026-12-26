@@ -9,7 +9,17 @@
  * are done dot by dot. So a large picture takes little longer than a small one.
  */
 import type { MadeOf } from '@recherish/themes';
-import { type Field, field, prints, soften, weave } from './pixels.ts';
+import {
+  type Area,
+  areaOf,
+  type Field,
+  field,
+  prints,
+  runsAt,
+  soften,
+  weave,
+  wider,
+} from './pixels.ts';
 
 export type { MadeOf };
 export type Rgb = readonly [number, number, number];
@@ -25,6 +35,8 @@ export interface Shape {
   color: Rgb | ((x: number, y: number) => Rgb);
   /** How much can be seen through it: 1 not at all. */
   solid: number;
+  /** A glow, or whatever else fades away: how much of it there is at each dot. Light is laid on, never pressed. */
+  fades?: (x: number, y: number) => number;
 }
 
 /** A picture that is being painted: color times how much is there, and how much is there. */
@@ -42,20 +54,42 @@ export const blank = (w: number, h: number): Canvas => ({
   a: new Float32Array(w * h),
 });
 
+/** Every square of a field where there is something, row by row. */
+function eachSquare(
+  area: Area,
+  w: number,
+  h: number,
+  go: (i: number, x: number, y: number) => void,
+) {
+  for (let y = 0; y < h; y++) {
+    const runs = runsAt(area, y);
+    for (let n = 0; n < runs.length; n += 2) {
+      const x1 = runs[n + 1] as number;
+      for (let x = runs[n] as number; x < x1; x++) go(y * w + x, x, y);
+    }
+  }
+}
+
 /** How thick a shape is on the whole, in its field's own squares: a thin line is never rounded away. */
-export function thickness({ w, h, v }: Field): number {
+export function thickness(f: Field): number {
+  const { w, h, v } = f;
   let inside = 0;
   let edge = 0;
+  const area = wider(areaOf(f), w, 1);
   for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      const here = v[i] as number;
-      inside += here;
-      const [gx, gy] = [
-        (v[i + 1] as number) - (v[i - 1] as number),
-        (v[i + w] as number) - (v[i - w] as number),
-      ];
-      if (gx || gy) edge += Math.sqrt(gx * gx + gy * gy);
+    const runs = runsAt(area, y);
+    for (let n = 0; n < runs.length; n += 2) {
+      const x1 = Math.min(w - 1, runs[n + 1] as number);
+      for (let x = Math.max(1, runs[n] as number); x < x1; x++) {
+        const i = y * w + x;
+        const here = v[i] as number;
+        inside += here;
+        const [gx, gy] = [
+          (v[i + 1] as number) - (v[i - 1] as number),
+          (v[i + w] as number) - (v[i - w] as number),
+        ];
+        if (gx || gy) edge += Math.sqrt(gx * gx + gy * gy);
+      }
     }
   }
   return edge ? (inside * 4) / edge : 0;
@@ -74,24 +108,30 @@ function eachDot(
   const [x0, x1] = [Math.max(0, s.x), Math.min(on.w, s.x + w * q)];
   const [y0, y1] = [Math.max(0, s.y), Math.min(on.h, s.y + h * q)];
   const first = (fields[0] as Field).v;
+  const area = wider(areaOf(fields[0] as Field), w, 1);
   for (let y = y0; y < y1; y++) {
     const fy = Math.min(Math.max((y - s.y + 0.5) / q - 0.5, 0), h - 1);
     const j = Math.min(Math.floor(fy), h - 2);
     const b = fy - j;
-    for (let x = x0; x < x1; x++) {
-      const fx = Math.min(Math.max((x - s.x + 0.5) / q - 0.5, 0), w - 1);
-      const i = Math.min(Math.floor(fx), w - 2);
-      const p = j * w + i;
-      // Nothing here: most of a shape's square is empty.
-      if (!first[p] && !first[p + 1] && !first[p + w] && !first[p + w + 1]) continue;
-      const a = fx - i;
-      for (let n = 0; n < fields.length; n++) {
-        const f = (fields[n] as Field).v;
-        const top = (f[p] as number) * (1 - a) + (f[p + 1] as number) * a;
-        const low = (f[p + w] as number) * (1 - a) + (f[p + w + 1] as number) * a;
-        v[n] = top * (1 - b) + low * b;
+    const runs = runsAt(area, j);
+    for (let r = 0; r < runs.length; r += 2) {
+      const [from, to] = [runs[r] as number, runs[r + 1] as number];
+      const until = to >= w ? x1 : Math.min(x1, s.x + to * q);
+      for (let x = Math.max(x0, s.x + from * q); x < until; x++) {
+        const fx = Math.min(Math.max((x - s.x + 0.5) / q - 0.5, 0), w - 1);
+        const i = Math.min(Math.floor(fx), w - 2);
+        const p = j * w + i;
+        // Nothing here: most of a shape's square is empty.
+        if (!first[p] && !first[p + 1] && !first[p + w] && !first[p + w + 1]) continue;
+        const a = fx - i;
+        for (let n = 0; n < fields.length; n++) {
+          const f = (fields[n] as Field).v;
+          const top = (f[p] as number) * (1 - a) + (f[p + 1] as number) * a;
+          const low = (f[p + w] as number) * (1 - a) + (f[p + w + 1] as number) * a;
+          v[n] = top * (1 - b) + low * b;
+        }
+        paint(y * on.w + x, x, y, v);
       }
-      paint(y * on.w + x, x, y, v);
     }
   }
 }
@@ -114,7 +154,7 @@ function lay(on: Canvas, i: number, c: Rgb, cover: number): void {
 /** Something that can be seen through, such as a shine or a shade: rubbed on as it is. */
 function rub(on: Canvas, s: Shape, k: number): void {
   eachDot(on, s, [s.covers], (i, x, y, v) =>
-    lay(on, i, colorOf(s, x, y), (v[0] as number) * s.solid * k),
+    lay(on, i, colorOf(s, x, y), (v[0] as number) * s.solid * (s.fades ? s.fades(x, y) : k)),
   );
 }
 
@@ -142,22 +182,21 @@ function hairline(on: Canvas, s: Shape, table: Table, relief: number): void {
 /** Pushed about a little, so that no edge is quite straight. */
 function uneven({ covers, x: x0, y: y0, every: q }: Shape, far: number, scale: number): Field {
   const { w, h, v } = covers;
-  const out = field(w, h);
   if (far < 0.05) return covers;
+  const area = wider(areaOf(covers), w, far * 1.7 + 2);
+  const out = field(w, h, area);
   const [across, down] = [weave('across', 6, 2), weave('down', 6, 2)];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const [px, py] = [(x * q + x0) * scale, (y * q + y0) * scale];
-      const fx = Math.min(Math.max(x + across.at(px, py) * far, 0), w - 1.001);
-      const fy = Math.min(Math.max(y + down.at(px, py) * far, 0), h - 1.001);
-      const [i, j] = [Math.floor(fx), Math.floor(fy)];
-      const p = j * w + i;
-      const [a, b] = [fx - i, fy - j];
-      const top = (v[p] as number) * (1 - a) + (v[p + 1] as number) * a;
-      const low = (v[p + w] as number) * (1 - a) + (v[p + w + 1] as number) * a;
-      out.v[y * w + x] = top * (1 - b) + low * b;
-    }
-  }
+  eachSquare(area, w, h, (at, x, y) => {
+    const [px, py] = [(x * q + x0) * scale, (y * q + y0) * scale];
+    const fx = Math.min(Math.max(x + across.at(px, py) * far, 0), w - 1.001);
+    const fy = Math.min(Math.max(y + down.at(px, py) * far, 0), h - 1.001);
+    const [i, j] = [Math.floor(fx), Math.floor(fy)];
+    const p = j * w + i;
+    const [a, b] = [fx - i, fy - j];
+    const top = (v[p] as number) * (1 - a) + (v[p + 1] as number) * a;
+    const low = (v[p + w] as number) * (1 - a) + (v[p + w + 1] as number) * a;
+    out.v[at] = top * (1 - b) + low * b;
+  });
   return out;
 }
 
@@ -222,7 +261,7 @@ const tables: { clay?: Table; wash?: Table } = {};
 
 /** Presses a shape of clay onto the picture. `unit` is how many dots a hair is, for something the size of a hand. */
 export function pressClay(on: Canvas, s: Shape, unit: number): void {
-  if (s.solid < 0.8) {
+  if (s.solid < 0.8 || s.fades) {
     rub(on, s, 0.8);
     return;
   }
@@ -242,41 +281,45 @@ export function pressClay(on: Canvas, s: Shape, unit: number): void {
     Math.min(3.2 * u, thick * 0.2),
   );
   const steep = Math.max(1, Math.min(3.2 * u, thick * 0.2) * 2.6) * q;
-  const cut = soft.v.map((k) => clamp01((k - 0.5) * (steep / q) + 0.5));
-  const whole: Field = { w, h, v: cut };
+  const whole = field(w, h, areaOf(soft));
+  eachSquare(areaOf(soft), w, h, (i) => {
+    whole.v[i] = clamp01(((soft.v[i] as number) - 0.5) * (steep / q) + 0.5);
+  });
   shadow(on, s, whole, Math.min(5 * u, thick * 0.3), 0.4);
   const bulge = Math.min(8 * u, Math.max(thick * 0.32, 0.8));
   const [wide, narrow] = [soften(whole, bulge), soften(whole, bulge * 0.45)];
-  const finger = prints();
   const lumps = weave('lumps', 7, 2);
-  // How high it stands: a cushion, with prints and small dents in it.
-  const high = field(w, h);
-  const deep = Math.min(0.4, thick / u / 90) * u;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      if (!wide.v[i]) continue;
-      const [px, py] = [(x * q + s.x) / unit, (y * q + s.y) / unit];
-      high.v[i] =
-        ((wide.v[i] as number) * 0.62 + (narrow.v[i] as number) * 0.38) * bulge * 1.8 +
-        finger.at(px * 1.2 + 40, py * 1.2) * deep +
-        lumps.at(px * 0.75, py * 0.75) * deep * 5;
-    }
-  }
-  const light = field(w, h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const v = high.v;
-      const o = y * w;
-      const gx = (v[o + Math.min(x + 1, w - 1)] as number) - (v[o + Math.max(x - 1, 0)] as number);
-      const gy =
-        (v[Math.min(y + 1, h - 1) * w + x] as number) - (v[Math.max(y - 1, 0) * w + x] as number);
-      light.v[o + x] = lit(gx / 2, gy / 2);
-    }
-  }
-  eachDot(on, s, [soft, light], (i, x, y, v) => {
+  // How high it stands: a cushion, with small dents in it.
+  const all = areaOf(wide);
+  const high = field(w, h, all);
+  const most = Math.min(0.4, thick / u / 90);
+  eachSquare(all, w, h, (i, x, y) => {
+    if (!wide.v[i]) return;
+    const [px, py] = [(x * q + s.x) / unit, (y * q + s.y) / unit];
+    high.v[i] =
+      ((wide.v[i] as number) * 0.62 + (narrow.v[i] as number) * 0.38) * bulge * 1.8 +
+      lumps.at(px * 0.75, py * 0.75) * most * u * 5;
+  });
+  // How it leans, across and down.
+  const [leansX, leansY] = [field(w, h, all), field(w, h, all)];
+  eachSquare(all, w, h, (i, x, y) => {
+    const v = high.v;
+    const [left, right] = [x ? i - 1 : i, x < w - 1 ? i + 1 : i];
+    const [above, below] = [y ? i - w : i, y < h - 1 ? i + w : i];
+    leansX.v[i] = ((v[right] as number) - (v[left] as number)) / 2;
+    leansY.v[i] = ((v[below] as number) - (v[above] as number)) / 2;
+  });
+  // The prints are too fine for the grid: they are pressed in dot by dot.
+  const finger = prints();
+  const deep = (most * unit) / 2;
+  const step = 1.2 / unit;
+  eachDot(on, s, [soft, leansX, leansY], (i, x, y, v) => {
     const cover = clamp01(((v[0] as number) - 0.5) * steep + 0.5) * s.solid;
-    if (cover > 0.004) table.lay(on, i, colorOf(s, x, y), v[1] as number, cover);
+    if (cover <= 0.004) return;
+    const [px, py] = [x * step + 40, y * step];
+    const gx = (finger.at(px + step, py) - finger.at(px - step, py)) * deep;
+    const gy = (finger.at(px, py + step) - finger.at(px, py - step)) * deep;
+    table.lay(on, i, colorOf(s, x, y), lit((v[1] as number) + gx, (v[2] as number) + gy), cover);
   });
 }
 
@@ -328,7 +371,7 @@ export function wash(x: number, y: number): number {
 
 /** Washes a shape onto the picture. */
 export function washOver(on: Canvas, s: Shape, unit: number): void {
-  if (s.solid < 0.8) {
+  if (s.solid < 0.8 || s.fades) {
     rub(on, s, 0.7);
     return;
   }
@@ -353,22 +396,19 @@ export function washOver(on: Canvas, s: Shape, unit: number): void {
   const grain = weave('grain', 128, 2);
   const near = soften(soft, Math.min(3 * u, thick * 0.18));
   const far = soften(soft, Math.min(14 * u, thick * 0.45));
-  const much = field(w, h);
+  const much = field(w, h, areaOf(soft));
   let sum = 0;
   let all = 0;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const e = soft.v[i] as number;
-      if (e < 0.004) continue;
-      // The water carries the color outward, and leaves it where it dries last.
-      const rim = (1 - (near.v[i] as number)) * 1.35 + (1 - (far.v[i] as number)) * 0.5;
-      const m = wash((x * q + s.x) / unit, (y * q + s.y) / unit) + rim;
-      much.v[i] = m;
-      sum += m * e;
-      all += e;
-    }
-  }
+  eachSquare(areaOf(soft), w, h, (i, x, y) => {
+    const e = soft.v[i] as number;
+    if (e < 0.004) return;
+    // The water carries the color outward, and leaves it where it dries last.
+    const rim = (1 - (near.v[i] as number)) * 1.35 + (1 - (far.v[i] as number)) * 0.5;
+    const m = wash((x * q + s.x) / unit, (y * q + s.y) / unit) + rim;
+    much.v[i] = m;
+    sum += m * e;
+    all += e;
+  });
   // As much color in all as the sheet asked for: thinner here is deeper there.
   const even = all ? all / sum : 1;
   eachDot(on, s, [soft, much], (i, x, y, v) => {

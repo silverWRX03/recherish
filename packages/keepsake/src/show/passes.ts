@@ -106,7 +106,7 @@ export class Passes {
       const key = keyOf(p);
       if (this.passers.has(key)) continue;
       const fav = plan.favorites[plan.acts[p.act]?.favorite ?? 0] as Favorite;
-      this.passers.set(key, passer(parent, fav, p.dir, `pass${this.passers.size}`, plan.madeOf));
+      this.passers.set(key, passer(parent, fav, p.dir, `pass${this.passers.size}`, plan));
     }
   }
 
@@ -191,7 +191,7 @@ function passer(
   fav: Favorite,
   dir: number,
   id: string,
-  made: LinePlan['madeOf'],
+  plan: LinePlan,
 ): Passer {
   const { shape, size } = fav.runner;
   const e = box('show-pass', parent);
@@ -203,5 +203,14 @@ function passer(
   const over: Cubic = [left + third, low - rise, right - third, low - rise, right, low];
   const course = layLine([left, low], [over]);
   const swings = shape.kind === 'thing' && shape.turns === 'swings';
-  return { e, k, course, swings, runner: new Runner(e, fav, course, k, id, made) };
+  // On the line it is painted already: a little smaller will do for somebody who hurries by.
+  const there = plan.scale ** 0.6;
+  const paintedFor = there > k * 0.68 ? there : k;
+  return {
+    e,
+    k,
+    course,
+    swings,
+    runner: new Runner(e, fav, course, k, id, plan.madeOf, paintedFor),
+  };
 }

@@ -265,7 +265,9 @@ made of. Recommendation: later, with its own plan and the owner's yes.
 - It must play as smoothly as today, and still follow `seekTo(t)`.
 - *Tried on five drawings, 2026-12-25* ([picture](../design/concepts/more-favorites/styles.jpg)): clay and watercolor work as
   one layer; chalk doesn't, it takes the color out of a jersey and out of skin. Recommendation: build those two, leave
-  chalk out. *Decided (#43):* three favorites in both, then the owner looks.
+  chalk out. *Decided (#43):* three favorites in both, then the owner looks. They did, and on 2026-12-25 said yes to all 53.
+- **Open:** one last style, realistic 3D, for balls, instruments and grounds, not for people (the owner, 2026-12-25). To be tried
+  on a few drawings first, as clay and watercolor were.
 
 **ST4. The last year of a memorial.** The years under the name on a memorial run from the birthday to the
 newest photo (Decided #25). The newest photo may be from years before they died, or from after, and a wrong

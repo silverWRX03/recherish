@@ -169,14 +169,12 @@ function buildStands(
   rail(L, D, R - L, 60);
   if (act.left === null) rail(L - 60, T - 60, 60, D - T + 120);
   if (act.right === null) rail(R, T - 60, 60, D - T + 120);
+  // Under a lamp they are lit from far and near. Left alone they cost nothing: a filter is worked out for every picture.
+  if (stage.made) return { draw: () => undefined };
   return {
     draw({ camera }) {
       // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
-      const lit = lerp(
-        stage.made ? 0.92 : 0.4,
-        1,
-        smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)),
-      );
+      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
       for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
     },
   };

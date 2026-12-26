@@ -3,16 +3,12 @@
 export const MATERIALS_BESIDE_PAPER = ['clay', 'watercolor'] as const;
 export type MadeOf = (typeof MATERIALS_BESIDE_PAPER)[number];
 
-/**
- * The favorites that can be made of something else than paper. Three to begin with: the others follow once the owner
- * has watched these (`docs/phases/phase-more-favorites.md`, step 8). A look's own line is never among them: a
- * balloon, a gold thread and a map are made of something already.
- */
-const THESE: ReadonlySet<string> = new Set(['soccer', 'dance', 'guitar']);
+/** A look's own line (`themes/<look>/line.json`): a balloon, a gold thread and a map are made of something already. */
+const ofALook = (id: string) => id.endsWith('-line');
 
-/** Whether all that draws in a story can be made of clay or watercolor. */
+/** Whether all that draws in a story can be made of clay or watercolor: every favorite can. */
 export const canBeMade = (ids: readonly string[]): boolean =>
-  ids.length > 0 && ids.every((id) => THESE.has(id));
+  ids.length > 0 && ids.every((id) => id !== '' && !ofALook(id));
 
 /** What a story is made of; nothing for paper, and for whatever this app doesn't know. */
 export function madeFrom(ids: readonly string[], wanted: string | undefined): MadeOf | undefined {

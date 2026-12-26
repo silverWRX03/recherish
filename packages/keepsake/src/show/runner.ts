@@ -11,7 +11,7 @@ import {
 } from '@recherish/engine';
 import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { box, layer, put, show, style, svg } from './draw.ts';
-import { layPicture } from './made/figure.ts';
+import { FLEETING, layPicture } from './made/figure.ts';
 import { ballShade } from './made/tiles.ts';
 
 type Vec = readonly [number, number, number];
@@ -173,6 +173,9 @@ export interface RunnerPlace {
   seen: boolean;
 }
 
+/** Whoever has more pictures than this has them for a throw or a roll, each seen for a twelfth of a second. */
+const MANY = 16;
+
 export class Runner {
   private readonly root: HTMLDivElement;
   private readonly shadow: HTMLDivElement | null = null;
@@ -190,6 +193,8 @@ export class Runner {
   private readonly flat: Flat = round;
   private readonly size: number;
   private readonly scale: number;
+  /** The scale its pictures are painted for: another one's, when that has the same ones and is nearly as large. */
+  private readonly paintedFor: number;
   private readonly fav: Favorite;
   private readonly course: LineCourse;
   /** Where it is now, and how far it reaches from there as it stands. */
@@ -203,10 +208,12 @@ export class Runner {
     scale: number,
     id: string,
     made?: MadeOf,
+    paintedFor = scale,
   ) {
     this.fav = fav;
     this.course = course;
     this.scale = scale;
+    this.paintedFor = paintedFor;
     this.size = fav.runner.size * scale;
     const shape = fav.runner.shape;
     const half = this.size / 2;
@@ -338,8 +345,10 @@ export class Runner {
       transform: `scale(${k}) translate(${-shape.tip[0]}px, ${-shape.tip[1]}px)`,
     });
     const ways = [...(shape.steps?.pictures ?? []), ...(shape.steps?.thrown ?? [])];
+    const fine = new Set(ways).size > MANY ? FLEETING : undefined;
+    const scale = (k * this.paintedFor) / this.scale;
     for (const name of new Set([shape.picture, ...ways, shape.ends ?? shape.picture])) {
-      const e = layPicture(home, fav.pictures[name] as FavoritePicture, made, k);
+      const e = layPicture(home, fav.pictures[name] as FavoritePicture, made, scale, fine);
       if (shape.steps) this.poses.set(name, e);
     }
   }

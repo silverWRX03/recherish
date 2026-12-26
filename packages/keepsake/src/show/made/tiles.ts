@@ -140,6 +140,7 @@ const SIDE = 1024;
 /** How many times wider than high a tile of boards is laid. */
 export const WIDER = 3;
 
+const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[0] + (b[0] - a[0]) * k,
   a[1] + (b[1] - a[1]) * k,
@@ -188,6 +189,79 @@ function boards(rows: number): Laid {
   };
 }
 
+/** The squares of a board to play on, two by two. */
+const squares: Laid = (x, y) => {
+  const half = SIDE / 2;
+  const [i, j] = [Math.floor(x / half), Math.floor(y / half)];
+  const [u, v] = [x - i * half, y - j * half];
+  return [Math.min(u, half - u, v, half - v), (i + j) % 2];
+};
+
+/** The net of light on a pool: how far a place is from the nearest thread of it. */
+function net(cells: number): Laid {
+  const r = rng(0x3ade, `net${cells}`);
+  const dots = Array.from({ length: cells * cells }, () => [r.next(), r.next()] as const);
+  const [bend, tone] = [weave('laid', 8, 3), weave('tone', 4, 2)];
+  const round = (n: number) => ((n % cells) + cells) % cells;
+  return (x, y) => {
+    const [px, py] = [(x * 256) / SIDE, (y * 256) / SIDE];
+    const u = ((x + bend.at(px, py) * 34) / SIDE) * cells;
+    const v = ((y + bend.at(px + 90, py + 40) * 34) / SIDE) * cells;
+    let [near, next] = [9, 9];
+    for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) {
+      for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
+        const [dx, dy] = dots[round(j) * cells + round(i)] as readonly [number, number];
+        const d = Math.hypot(i + dx - u, j + dy - v);
+        if (d < near) [near, next] = [d, near];
+        else if (d < next) next = d;
+      }
+    }
+    return [((next - near) * SIDE) / cells / 2, clamp01(0.45 + tone.at(px, py) * 0.6)];
+  };
+}
+
+/** The strokes of a wide brush, one under the other: where two of them overlap there is twice the paint. */
+function strokes(rows: number): (x: number, y: number) => number {
+  const r = rng(0x3ade, `strokes${rows}`);
+  const full = Array.from({ length: rows }, () => (r.next() - 0.5) * 0.3);
+  const [bend, rag] = [weave('laid', 8, 3), weave('rag', 24, 4)];
+  const high = SIDE / rows;
+  return (x, y) => {
+    const [px, py] = [(x * 256) / SIDE, (y * 256) / SIDE];
+    const at = y + bend.at(px, py) * 26 + rag.at(px * 2, py * 2) * 7 + SIDE;
+    const row = Math.floor(at / high);
+    const into = at - row * high;
+    // Here a broad one and there none, as the hand went; and it dried along its lower edge last.
+    const wide = 30 + bend.at(px + 120, py) * 44;
+    const edge = into - wide;
+    const over = wide > 4 ? 0.17 / (1 + Math.exp(edge / 2.2)) : 0;
+    const rim = wide > 4 ? Math.exp(-((edge / 4) ** 2)) * 0.06 : 0;
+    return (full[row % rows] as number) + over + rim;
+  };
+}
+
+/** Waves: rolls of clay laid side by side, and no two rows of them quite alike. */
+const waves: Laid = (x, y) => {
+  const rows = 6;
+  const high = SIDE / rows;
+  const [px, turn] = [(x * 256) / SIDE, (x / SIDE) * Math.PI * 2];
+  const at = y + Math.sin(turn * 3) * 17 + weave('laid', 8, 3).at(px, (y * 256) / SIDE) * 15 + SIDE;
+  const row = Math.floor(at / high);
+  return [Math.min(at - row * high, (row + 1) * high - at) * 0.62, row % 2 ? 0.2 : 0.8];
+};
+
+/** What lies on a ground: the bands of a mown one, a board's squares, a floor's boards, or nothing. */
+const laidOn = (surface: string, mown: boolean): Laid =>
+  surface === 'boards'
+    ? boards(8)
+    : surface === 'squares'
+      ? squares
+      : surface === 'grass' && mown
+        ? bands
+        : surface === 'water'
+          ? waves
+          : whole;
+
 /** All one piece, darker here and lighter there. */
 const whole: Laid = (x, y) => [
   999,
@@ -222,9 +296,48 @@ function thumbs(many: number): Float32Array {
   return deep;
 }
 
+/** A meadow: little tufts pinched out of the clay, a few blades each. How high they stand at each dot. */
+function tufts(): Float32Array {
+  const high = new Float32Array(SIDE * SIDE);
+  const r = rng(0x3ade, 'tufts');
+  const [across, down] = [8, 9];
+  for (let n = 0; n < across * down; n++) {
+    // Not in rows, and now and then none.
+    const cx = (((n % across) + 0.5 + (r.next() - 0.5) * 0.8) * SIDE) / across;
+    const cy = ((Math.floor(n / across) + 0.5 + (r.next() - 0.5) * 0.8) * SIDE) / down;
+    const [blades, size] = [
+      r.next() < 0.2 ? 0 : 3 + Math.floor(r.next() * 3),
+      0.75 + r.next() * 0.6,
+    ];
+    for (let i = 0; i < blades; i++) {
+      const lean = ((i + 0.5) / blades - 0.5) * 1.7 + (r.next() - 0.5) * 0.25;
+      const [dx, dy] = [Math.sin(lean), -Math.cos(lean)];
+      const long = (40 - Math.abs(lean) * 12 + r.next() * 8) * size;
+      const far = Math.ceil(long + 9);
+      for (let y = -far; y <= 9; y++) {
+        for (let x = -far; x <= far; x++) {
+          const along = Math.min(long, Math.max(0, x * dx + y * dy));
+          // Thick where it stands in the ground, and thin at its tip.
+          const wide = (6.6 - (along / long) * 4) * size;
+          const d = Math.hypot(x - along * dx, y - along * dy) / wide;
+          if (d >= 1) continue;
+          const at =
+            (((Math.round(cy + y) % SIDE) + SIDE) % SIDE) * SIDE +
+            (((Math.round(cx + x) % SIDE) + SIDE) % SIDE);
+          high[at] = Math.max(
+            high[at] as number,
+            Math.sqrt(1 - d * d) * (4.5 + (along / long) * 3),
+          );
+        }
+      }
+    }
+  }
+  return high;
+}
+
 /** Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. */
-function modelled(laid: Laid): Float32Array {
-  const high = thumbs(4);
+function modelled(laid: Laid, calm: boolean, on?: Float32Array): Float32Array {
+  const high = thumbs(calm ? 0 : 4);
   const lumps = weave('lumps', 7, 2);
   const slow = weave('slow', 3, 2);
   for (let y = 0; y < SIDE; y++) {
@@ -233,24 +346,37 @@ function modelled(laid: Laid): Float32Array {
       const round = edge < 46 ? (1 - edge / 46) ** 2.4 : 0;
       const n = y * SIDE + x;
       high[n] =
-        (high[n] as number) + lumps.at(x / 2, y / 2) * 3.4 + slow.at(x / 4, y / 4) * 9 - round * 17;
+        (high[n] as number) +
+        lumps.at(x / 2, y / 2) * 3.4 +
+        slow.at(x / 4, y / 4) * (calm ? 1.5 : 9) -
+        round * 17 +
+        (on ? (on[n] as number) : 0);
     }
   }
   return leaning(high, SIDE, (x, y) => lit(x * 0.36, y * 0.36));
 }
 
-/** Clay in the ground's own two colors, as a square that repeats. */
+/**
+ * Clay in the ground's own two colors, as a square that repeats. From `far` away, on a slab with nothing on it, only
+ * the small dents are left: the same thumb in every square would look like the scales of a fish.
+ */
 export function clayGround(
   surface: string,
   [light, dark]: readonly [string, string],
   mown: boolean,
+  far = false,
 ): string {
   const [a, b] = [rgbOf(light), rgbOf(dark)];
-  const laid = surface === 'grass' && mown ? bands : whole;
+  const laid = laidOn(surface, mown);
+  const calm = far && laid === whole;
+  const meadow = surface === 'grass' && laid === whole ? tufts() : undefined;
   let lights: Float32Array | undefined;
-  return dotted(`${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
-    lights ??= modelled(laid);
-    const [edge, tone] = laid(x, y);
+  return dotted(`${surface}|${light}|${dark}|${mown}|${calm}`, SIDE, (x, y, out) => {
+    lights ??= modelled(laid, calm, meadow);
+    const [edge, own] = laid(x, y);
+    const flat = calm ? 0.4 + (own - 0.4) * 0.25 : own;
+    // A blade is of fresher clay than the ground it stands in.
+    const tone = meadow?.[y * SIDE + x] ? flat - 1.7 : flat;
     const gap = Math.exp(-((edge / 3.2) ** 2)) * 0.4;
     out.set(inLight(mix(a, b, tone), (lights[y * SIDE + x] as number) * (1 - gap)));
   });
@@ -265,12 +391,30 @@ export function paintedGround(
   const [a, b] = [rgbOf(light), rgbOf(dark)];
   const night = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] < 70;
   const boarded = surface === 'boards';
-  const laid = boarded ? boards(8) : surface === 'grass' && mown ? bands : whole;
+  const wet = surface === 'water';
+  const laid = wet ? net(5) : laidOn(surface, mown);
+  // One wash over all of it, with nothing to go round.
+  const flowing = wet || laid === whole;
+  const brush = strokes(6);
   const wood = weave('wood', 8, 4);
   const [slow, rag, grain] = [weave('pools', 5, 3), weave('rag', 24, 4), weave('grain', 128, 2)];
   return dotted(`painted|${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
     const [edge, tone] = laid(x, y);
     const [px, py] = [x / 2, y / 2];
+    if (flowing) {
+      // A wide brush goes along, and leaves its hairs in it.
+      const hairs = wood.at(x / 4, y) * 0.13 + grain.at(px * 4, py * 4) * 0.05;
+      // No blot in it is large: from far away the same one in every square would be spots.
+      const calm = 0.4 + (tone - 0.4) * 0.22;
+      const much =
+        0.98 + (tone - 0.4) * 0.12 + slow.at(px, py) * 0.05 + hairs + (wet ? 0 : brush(x, y));
+      const c = washed(mix(a, b, clamp01(calm)), much);
+      // The light on the water is paper that was left bare, wide here and gone there.
+      const wide = 5 + slow.at(px * 2 + 40, py * 2) * 9;
+      const bare = wet && wide > 1 ? Math.exp(-((edge / wide) ** 2)) * 0.62 : 0;
+      out.set(mix(c, PAPER, bare));
+      return;
+    }
     const at = edge + rag.at(px * 2, py * 2) * 4 + slow.at(px + 60, py) * 5;
     // Two strokes that meet are both darkest there; now and then they don't, and a hair of paper is left.
     const rim = Math.exp(-Math.max(0, at) / (boarded ? 5 : 9)) * (night ? 0.3 : 0.55);
@@ -331,6 +475,48 @@ export const tooth = () => {
     out[3] = Math.min(44, Math.abs(k) * 32);
   });
 };
+
+/** A curtain's folds, so wide each, as a square that repeats: rolls of clay side by side, or long strokes downward. */
+export function drape(
+  made: MadeOf,
+  [light, dark]: readonly [string, string],
+  folds: readonly number[],
+): string {
+  const [a, b] = [rgbOf(light), rgbOf(dark)];
+  const all = folds.reduce((sum, f) => sum + f, 0);
+  const ends = folds.map(
+    (_, i) => (folds.slice(0, i + 1).reduce((sum, f) => sum + f, 0) / all) * SIDE,
+  );
+  const [bend, hair, slow] = [weave('laid', 8, 3), weave('wood', 8, 4), weave('pools', 5, 3)];
+  /** How far from the nearest edge of its fold, and how far across it, 0..1. */
+  const fold = (x: number, y: number): readonly [number, number] => {
+    // It falls straight, but for a slow sway.
+    const at =
+      (x + Math.sin((y / SIDE) * Math.PI * 2) * 5 + bend.at(30, (y * 256) / SIDE) * 2 + SIDE) %
+      SIDE;
+    const n = Math.max(
+      0,
+      ends.findIndex((e) => at < e),
+    );
+    const [from, to] = [n ? (ends[n - 1] as number) : 0, ends[n] as number];
+    return [Math.min(at - from, to - at), (at - from) / (to - from)];
+  };
+  let lights: Float32Array | undefined;
+  return dotted(`drape|${made}|${light}|${dark}`, SIDE, (x, y, out) => {
+    const [edge, k] = fold(x, y);
+    if (made === 'clay') {
+      lights ??= modelled((u, v) => [fold(u, v)[0] * 0.5, 0], true);
+      const c = mix(a, b, 0.1 + Math.exp(-edge / 34) * 0.75);
+      out.set(inLight(c, lights[y * SIDE + x] as number));
+      return;
+    }
+    const lit = Math.exp(-(((k - 0.42) / 0.2) ** 2));
+    const hairs = hair.at(y / 4 + 60, x * 2) * 0.32;
+    const much = 1.25 - lit * 0.62 + hairs + slow.at(x / 2, y / 4) * 0.16;
+    const line = Math.exp(-(((edge - 2) / 2.6) ** 2)) * (0.45 + slow.at(x / 2, y / 2) * 0.6);
+    out.set(mix(washed(mix(b, a, 0.35 + lit * 0.65), Math.max(0.3, much)), INKED, clamp01(line)));
+  });
+}
 
 // ---- People in the stands --------------------------------------------------------------------------
 

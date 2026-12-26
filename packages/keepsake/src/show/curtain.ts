@@ -3,8 +3,9 @@
  * been seen, it closes again behind the name: over the photos and the ground, and under the line.
  */
 import { clamp, STAGE, seekTo, smoothstep } from '@recherish/engine';
-import type { ActPlan, Favorite } from '@recherish/themes';
+import type { ActPlan, Favorite, MadeOf } from '@recherish/themes';
 import { box, show, style, svg } from './draw.ts';
+import { drape } from './made/tiles.ts';
 import type { Drawn, SceneBuild, Stage } from './stage.ts';
 
 type Curtain = NonNullable<Favorite['curtain']>;
@@ -29,7 +30,14 @@ export function shutAt(t: number, seen: number, end: number): number {
 const FOLDS = [118, 86, 132, 97, 110];
 
 /** One half: its folds, darker toward the top and where it is gathered, and a trim along the hem. */
-function half(parent: Element, side: -1 | 1, w: number, h: number, c: Curtain): HTMLDivElement {
+function half(
+  parent: Element,
+  side: -1 | 1,
+  w: number,
+  h: number,
+  c: Curtain,
+  made: MadeOf | undefined,
+): HTMLDivElement {
   const [light, dark] = c.colors;
   let x = 0;
   const stops = FOLDS.map((f) => {
@@ -46,9 +54,12 @@ function half(parent: Element, side: -1 | 1, w: number, h: number, c: Curtain): 
     height: `${h}px`,
     'transform-origin': `${side < 0 ? 0 : w}px 0`,
     background: [
-      `linear-gradient(#00000080, #00000000 34%, #00000000 76%, #00000047)`,
+      // Clay lies under a lamp, and paint has the light it was given: only a real one hangs in the dark.
+      `linear-gradient(#000000${made ? '3a' : '80'}, #00000000 34%, #00000000 76%, #000000${made ? '1c' : '47'})`,
       hem,
-      `repeating-linear-gradient(${side < 0 ? 270 : 90}deg,${stops.join(',')})`,
+      made
+        ? `url(${drape(made, c.colors, FOLDS)}) ${side < 0 ? 'right' : 'left'} top/${x}px ${x}px`
+        : `repeating-linear-gradient(${side < 0 ? 270 : 90}deg,${stops.join(',')})`,
     ].join(','),
   });
   return e;
@@ -110,7 +121,10 @@ function opens(stage: Stage, c: Curtain): Drawn {
     left: `${STAGE.width / 2}px`,
     top: `${STAGE.height / 2}px`,
   });
-  const halves = ([-1, 1] as const).map((side) => ({ side, e: half(e, side, w, h, c) }));
+  const halves = ([-1, 1] as const).map((side) => ({
+    side,
+    e: half(e, side, w, h, c, stage.made),
+  }));
   const top = swags(e, w, h, c, 'curtain-first');
   return {
     draw({ t }) {
@@ -140,7 +154,10 @@ function closes(stage: Stage, c: Curtain): Drawn {
   const e = box('show-backdrop', stage.over, {
     transform: `translate(${camera.x.toFixed(1)}px,${camera.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${k.toFixed(4)})`,
   });
-  const halves = ([-1, 1] as const).map((side) => ({ side, e: half(e, side, w, h, c) }));
+  const halves = ([-1, 1] as const).map((side) => ({
+    side,
+    e: half(e, side, w, h, c, stage.made),
+  }));
   const { minX, maxX, minY, maxY } = stage.plan.field;
   const light = box('show-limelight', e, {
     width: `${((maxX - minX) * 1.25) / k}px`,

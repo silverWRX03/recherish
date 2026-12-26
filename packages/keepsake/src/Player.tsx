@@ -6,6 +6,7 @@ import type { Played } from './keepsake.ts';
 import type { SoundFor } from './sounds.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
+import { useLaidOut } from './useLaidOut.ts';
 import type { FetchFor, SrcFor } from './useLastView.ts';
 import { useLoudness, useMovies } from './useMovies.ts';
 import { type Playback, usePlayback } from './usePlayback.ts';
@@ -90,13 +91,15 @@ export function Player({
   const [keeping, setKeeping] = useState(keepPlaying?.fromStart ?? false);
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
+  const { begun, laid } = useLaidOut(played.keepsake.line?.madeOf !== undefined);
   const holdAt = useCallback(
     (from: number, to: number, waited: number) => {
+      if (!laid.current) return from;
       const a = movies.holdAt(from, to, waited);
       const b = hushed ? null : sounds.holdAt(from, to, waited);
       return a === null || b === null ? (a ?? b) : Math.min(a, b);
     },
-    [movies.holdAt, sounds.holdAt, hushed],
+    [movies.holdAt, sounds.holdAt, hushed, laid],
   );
   const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
   const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } =
@@ -187,19 +190,23 @@ export function Player({
       data-duration={timeline.duration.toFixed(3)}
       data-waiting={waiting ? 'true' : undefined}
     >
-      <KeepsakeView
-        played={played}
-        t={at}
-        dark={dark}
-        running={running}
-        light={light}
-        srcFor={srcFor}
-        fetchFor={fetchFor}
-        movieFor={movies.movieIn(round)}
-        onMovieFail={onMovieFail}
-        onMovieElement={movies.onMovieElement}
-        mediaVersion={mediaVersion}
-      />
+      {begun ? (
+        <KeepsakeView
+          played={played}
+          t={at}
+          dark={dark}
+          running={running}
+          light={light}
+          srcFor={srcFor}
+          fetchFor={fetchFor}
+          movieFor={movies.movieIn(round)}
+          onMovieFail={onMovieFail}
+          onMovieElement={movies.onMovieElement}
+          mediaVersion={mediaVersion}
+        />
+      ) : (
+        <p className="player-moment">One moment…</p>
+      )}
       {keeping ? (
         <>
           <div className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}>

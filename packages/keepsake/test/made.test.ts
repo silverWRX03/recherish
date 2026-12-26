@@ -8,7 +8,7 @@ import {
   type Shape,
   washOver,
 } from '../src/show/made/paint.ts';
-import { field, soften } from '../src/show/made/pixels.ts';
+import { type Field, field, soften } from '../src/show/made/pixels.ts';
 import { inSteps } from '../src/show/runners.ts';
 
 const SIDE = 160;
@@ -63,6 +63,36 @@ describe('a drawing in clay or watercolor', () => {
       PAINT[made](a, spot('#c8202f', 50), 1);
       PAINT[made](b, spot('#c8202f', 50), 1);
       expect(Buffer.from(a.rgb.buffer).equals(Buffer.from(b.rgb.buffer))).toBe(true);
+    }
+  });
+
+  it('is the same picture where the empty places are passed over', () => {
+    // Told that there is something everywhere, nothing is passed over.
+    const everywhere = (s: Shape): Shape => {
+      s.covers.area = Array.from({ length: Math.ceil(SIDE / 16) }, () => [0, SIDE]);
+      return s;
+    };
+    for (const made of MADE)
+      for (const r of [3, 30, 78]) {
+        const [a, b] = [blank(SIDE, SIDE), blank(SIDE, SIDE)];
+        PAINT[made](a, spot('#c8202f', r), 1);
+        PAINT[made](b, everywhere(spot('#c8202f', r)), 1);
+        const off = a.rgb.reduce((far, v, i) => Math.max(far, Math.abs(v - (b.rgb[i] ?? 0))), 0);
+        expect(off, `${made}, ${r} dots`).toBeLessThan(0.01);
+      }
+  });
+
+  it('lets a glow fade away, with no rim and nothing pressed into it', () => {
+    const fades = (x: number, y: number) =>
+      Math.max(0, 1 - Math.hypot(x - SIDE / 2, y - SIDE / 2) / 60);
+    for (const made of MADE) {
+      const on = blank(SIDE, SIDE);
+      PAINT[made](on, { ...spot('#ffe9a8', 60), fades }, 1);
+      const row = Array.from({ length: 60 }, (_, d) => on.a[(SIDE / 2) * SIDE + SIDE / 2 + d] ?? 0);
+      expect(row[0], made).toBeGreaterThan(0.9);
+      for (const [d, a] of row.entries()) if (d) expect(a).toBeLessThanOrEqual(row[d - 1] ?? 0);
+      expect(row[58], made).toBeLessThan(0.05);
+      expect(apart(onTheWhole(on, 30), rgbOf('#ffe9a8')), made).toBeLessThan(1);
     }
   });
 
@@ -146,6 +176,41 @@ describe('clay moves', () => {
 });
 
 describe('softening', () => {
+  /** The plain way: the middle of all those around each dot, along the rows and then down. */
+  const plainly = (f: Field, radii: number[]): Float32Array => {
+    let v = f.v;
+    for (const r of radii)
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const from = v;
+        v = from.map((_, i) => {
+          let sum = 0;
+          for (let k = -r; k <= r; k++) {
+            const x = Math.min(f.w - 1, Math.max(0, (i % f.w) + k * dx));
+            const y = Math.min(f.h - 1, Math.max(0, Math.floor(i / f.w) + k * dy));
+            sum += from[y * f.w + x] as number;
+          }
+          return sum / (r * 2 + 1);
+        });
+      }
+    return v;
+  };
+
+  it('is the same with the empty places passed over, up to the very edges', () => {
+    const f = field(150, 90);
+    // In a corner, along an edge, and alone in the middle.
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 20; x++) f.v[y * 150 + x] = 1;
+    for (let y = 50; y < 90; y++) f.v[y * 150 + 149] = 0.5;
+    f.v[45 * 150 + 70] = 3;
+    const soft = soften({ ...f, v: f.v.slice() }, 3).v;
+    // Three boxes as wide as a lens of 3 dots: 5, 5 and 7 across.
+    const plain = plainly(f, [2, 2, 3]);
+    const off = soft.reduce((far, v, i) => Math.max(far, Math.abs(v - (plain[i] as number))), 0);
+    expect(off).toBeLessThan(1e-4);
+  });
+
   it('keeps as much as there was', () => {
     const f = field(64, 64);
     f.v[32 * 64 + 32] = 100;

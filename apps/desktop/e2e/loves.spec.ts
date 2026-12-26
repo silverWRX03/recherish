@@ -81,15 +81,52 @@ test('a favorite is chosen on its page, and the keepsake is drawn by it', async 
   expect(problems).toEqual([]);
 });
 
-test('it can be made of clay or watercolor, where what they love can be', async ({ page }) => {
+test('while it is painted there are a few words, and then it begins at the very beginning', async ({
+  page,
+}) => {
+  await openStandInBox(page, 24);
+  const sheet = await openLoves(page);
+  await sheet.getByRole('radio', { name: 'Drum kit', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Clay' }).check();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  // Nothing outside can look while it is painted, so the page itself writes down what it showed.
+  await page.evaluate(() => {
+    const seen: { words: string; show: boolean; t: number }[] = [];
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    const look = () => {
+      const player = document.querySelector<HTMLElement>('.player');
+      if (player)
+        seen.push({
+          words: document.querySelector('.player-moment')?.textContent ?? '',
+          show: document.querySelector('.show-world') !== null,
+          t: Number(player.dataset.t),
+        });
+      if (seen.length < 60) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await watch(page);
+  type Seen = { words: string; show: boolean; t: number }[];
+  const all = () => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+  await expect.poll(async () => (await all()).length, { timeout: 40_000 }).toBe(60);
+  const seen = await all();
+  expect(seen[0]).toEqual({ words: 'One moment…', show: false, t: 0 });
+  const first = seen.findIndex((s) => s.show);
+  // The picture it opens with is the first one, however long the painting took.
+  expect(seen[first]).toEqual({ words: '', show: true, t: 0 });
+  expect(seen.find((s) => s.t > 0)?.t).toBeLessThan(0.5);
+});
+
+test('whatever they love can be made of clay or watercolor', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 24);
-  await chooseLove(page, 'Hockey');
   const sheet = await openLoves(page);
   const made = sheet.getByRole('group', { name: 'Made of' });
+  // With nothing chosen there is nothing to make.
   await expect(made).toHaveCount(0);
-  await sheet.getByRole('radio', { name: 'Soccer', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Hockey', exact: true }).click();
   await expect(made.getByRole('radio', { name: 'Paper' })).toBeChecked();
   await made.getByRole('radio', { name: 'Clay' }).check();
   await expect(sheet).toBeVisible();
@@ -113,11 +150,7 @@ test('it can be made of clay or watercolor, where what they love can be', async 
   await expect(page.locator('.show')).toHaveAttribute('data-made', 'watercolor');
   await page.keyboard.press('Escape');
 
-  // One that can only be cut from paper is, and nothing else is offered; back at the other, it is as it was.
-  await chooseLove(page, 'Hockey');
-  await watch(page);
-  await expect(page.locator('.show')).not.toHaveAttribute('data-made', /./);
-  await page.keyboard.press('Escape');
+  // Another one is made of the same.
   await chooseLove(page, 'Soccer');
   await openLoves(page);
   await expect(made.getByRole('radio', { name: 'Watercolor' })).toBeChecked();
