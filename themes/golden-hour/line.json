@@ -64,6 +64,7 @@
   "opening": {
     "words": ["{Years} summers"],
     "plain": [],
+    "playful": ["{Years} years", "of sunshine"],
     "heading": 0
   },
   "finish": { "kind": "none", "color": "#e6a43c", "air": "none", "confetti": false }

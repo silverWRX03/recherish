@@ -1270,6 +1270,7 @@
   "opening": {
     "words": ["{Years} years,", "pure gold"],
     "plain": ["All these years,", "pure gold"],
+    "playful": ["{Years} years of", "tooting our own horn"],
     "picture": "horn",
     "cover": "coil",
     "heading": -38,

@@ -1021,6 +1021,7 @@
   "opening": {
     "words": ["{Years} years,", "one ballad"],
     "plain": ["All these years,", "one ballad"],
+    "playful": ["{Years} years,", "and all that jazz"],
     "picture": "saxophone",
     "cover": "keys",
     "heading": -34,

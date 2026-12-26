@@ -88,6 +88,7 @@
   "opening": {
     "words": ["{Years} years,", "in full voice"],
     "plain": ["All these years,", "in full voice"],
+    "playful": ["{Years} years", "of shower concerts"],
     "picture": "singer",
     "cover": "clef",
     "heading": -13,

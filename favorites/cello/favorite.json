@@ -1375,6 +1375,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "held close"],
     "plain": ["All these years,", "held close"],
+    "playful": ["{Years} years:", "say cello"],
     "view": {
       "at": [-212, 1806],
       "wide": 4120

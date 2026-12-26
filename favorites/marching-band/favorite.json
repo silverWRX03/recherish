@@ -3223,6 +3223,7 @@
   "opening": {
     "words": ["{Years} years,", "in step"],
     "plain": ["All these years,", "in step"],
+    "playful": ["{Years} years:", "cue the band"],
     "picture": "hat",
     "cover": "front",
     "heading": -13,

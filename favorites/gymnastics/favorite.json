@@ -465,6 +465,7 @@
   "opening": {
     "words": ["{Years} years", "of landings"],
     "plain": ["Every", "landing"],
+    "playful": ["{Years} years", "of perfect tens"],
     "heading": 0,
     "picture": "springboard"
   },

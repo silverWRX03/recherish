@@ -26,6 +26,8 @@ interface TopBarProps {
   spell?: { word: string; name: boolean; on: boolean; toggle: () => void } | undefined;
   /** The way to what stands in the middle of the keepsake. Offered once there are photos. */
   onWords?: (() => void) | undefined;
+  /** The way to what the keepsake opens with. Offered where a line draws it. */
+  onOpening?: (() => void) | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
   /** There are songs to pick from. */
@@ -194,6 +196,7 @@ export function TopBar(props: TopBarProps) {
       <LookAndSongs
         spell={props.spell}
         onWords={props.onWords}
+        onOpening={props.onOpening}
         look={props.look}
         songs={props.songs}
         loves={props.loves}
@@ -207,11 +210,12 @@ export function TopBar(props: TopBarProps) {
 function LookAndSongs({
   spell,
   onWords,
+  onOpening,
   look,
   songs,
   loves,
   onRead,
-}: Pick<TopBarProps, 'spell' | 'onWords' | 'look' | 'songs' | 'loves' | 'onRead'>) {
+}: Pick<TopBarProps, 'spell' | 'onWords' | 'onOpening' | 'look' | 'songs' | 'loves' | 'onRead'>) {
   const { light, setLight } = useApp();
   return (
     // It begins with the words on it, for whoever says them, and "settings" is what others look for.
@@ -243,6 +247,18 @@ function LookAndSongs({
                 : spell.name
                   ? 'Spell their names'
                   : 'Spell the words'}
+            </button>
+          ) : null}
+          {onOpening ? (
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                close();
+                onOpening();
+              }}
+            >
+              Words at the start
             </button>
           ) : null}
           {onWords ? (

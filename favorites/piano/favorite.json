@@ -331,6 +331,7 @@
   "opening": {
     "words": ["{Years} years,", "by heart"],
     "plain": ["All of it,", "by heart"],
+    "playful": ["{Years} years,", "simply grand"],
     "picture": "grand",
     "heading": -44,
     "ready": 1510,

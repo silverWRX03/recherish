@@ -730,6 +730,7 @@
   "opening": {
     "words": ["{Years} years,", "one song"],
     "plain": ["All these years,", "one song"],
+    "playful": ["{Years} years", "of striking a chord"],
     "picture": "guitar",
     "heading": -60,
     "ready": 2620,

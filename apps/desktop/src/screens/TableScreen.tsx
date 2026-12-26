@@ -42,7 +42,7 @@ import {
   screenToWorld,
   Table,
 } from '@recherish/table';
-import { favoritesOf, lookFor, notShown, THEMES, themeFor } from '@recherish/themes';
+import { favoritesOf, lookFor, notShown, openingOf, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
@@ -65,7 +65,7 @@ import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
-import { Lid } from './Lid.tsx';
+import { Lid, type LidPlace } from './Lid.tsx';
 import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
@@ -93,7 +93,7 @@ export function TableScreen({ project }: { project: Project }) {
   /** Prints sliding to new places: some of them, or the whole table. */
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
   /** The lid is open, with the cursor there. */
-  const [lidOpen, setLidOpen] = useState<'name' | 'words' | null>(null);
+  const [lidOpen, setLidOpen] = useState<LidPlace | null>(null);
   /** The sheet of paper they are reading. */
   const [reading, setReading] = useState<SheetOnTable | null>(null);
   /** The part's card whose name is being written. */
@@ -785,7 +785,7 @@ export function TableScreen({ project }: { project: Project }) {
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(null), []);
-  const openLid = (at: 'name' | 'words') => {
+  const openLid = (at: LidPlace) => {
     letGo();
     setLidOpen(at);
   };
@@ -1039,6 +1039,7 @@ export function TableScreen({ project }: { project: Project }) {
             : undefined
         }
         onWords={empty || busy ? undefined : () => openLid('words')}
+        onOpening={empty || busy || !openingOf(project) ? undefined : () => openLid('opening')}
         look={{
           current: look.id,
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
@@ -1141,6 +1142,7 @@ export function TableScreen({ project }: { project: Project }) {
           color={lidToWriteOn(project.projectId)}
           written={lidOf(project)}
           lined={favoritesOf(project) !== undefined}
+          opening={openingOf(project)}
           at={lidOpen}
           done="Done"
           onDone={writeLid}
@@ -1160,7 +1162,8 @@ function sameLid(p: Project, lid: LidWords): boolean {
     birthday === lid.birthday &&
     since === lid.since &&
     until === lid.until &&
-    p.reveal.word === lid.words
+    p.reveal.word === lid.words &&
+    (lid.opening === undefined || (p.meta.opening ?? '') === lid.opening)
   );
 }
 

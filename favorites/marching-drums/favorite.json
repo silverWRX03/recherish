@@ -2314,6 +2314,7 @@
   "opening": {
     "words": ["{Years} years,", "keeping time"],
     "plain": ["All these years,", "keeping time"],
+    "playful": ["{Years} years:", "drumroll, please"],
     "picture": "drummer",
     "cover": null,
     "heading": -13,

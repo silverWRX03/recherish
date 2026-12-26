@@ -2261,6 +2261,7 @@
   "opening": {
     "words": ["{Years} years,", "caught every time"],
     "plain": ["All these years,", "caught every time"],
+    "playful": ["{Years} years", "of flying colors"],
     "picture": "guard",
     "cover": "guard",
     "heading": -13,

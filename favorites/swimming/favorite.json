@@ -2293,6 +2293,7 @@
   "opening": {
     "words": ["{Years} years", "of laps"],
     "plain": ["Every", "lap"],
+    "playful": ["{Years} years,", "going swimmingly"],
     "heading": 0
   },
   "finish": {

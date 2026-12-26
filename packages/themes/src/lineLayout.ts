@@ -36,11 +36,11 @@ import { type MadeOf, madeFrom } from './madeOf.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
+import { openingWords } from './opening.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
 import { repainted } from './repainted.ts';
 import { type PenMark, type PenWord, writeWord } from './script.ts';
 import {
-  coverWords,
   dateStamp,
   daysOf,
   ontoMap,
@@ -1566,16 +1566,6 @@ function covered(figure: Box, boxes: readonly Box[]): number {
 function stoodOnSize(fav: Favorite, scale: number): number {
   if (fav.opening.view) return scale ** 0.6;
   return fav.opening.ready === 0 && standsTall(fav, scale) > 0 ? scale ** 0.6 : 1;
-}
-
-/** What it opens with: their years or the trip's days told, or the plain words when the box doesn't know them. */
-function openingWords(story: Project, fav: Favorite): string[] {
-  if (fav.opening.words.some((w) => /\{days\}/i.test(w))) return coverWords(story, fav).words;
-  const years = yearsTold(story) ?? 0;
-  if (years <= 1) return [...fav.opening.plain];
-  return fav.opening.words.map((w) =>
-    w.replace('{Years}', numberWord(years)).replace('{years}', numberWord(years).toLowerCase()),
-  );
 }
 
 function openingView(

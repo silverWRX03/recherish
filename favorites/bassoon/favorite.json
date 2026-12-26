@@ -995,6 +995,7 @@
   "opening": {
     "words": ["{Years} years,", "one story"],
     "plain": ["All these years,", "one story"],
+    "playful": ["{Years} years.", "All too bassoon"],
     "picture": "bassoon",
     "cover": "keys",
     "heading": -38,

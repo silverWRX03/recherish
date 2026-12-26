@@ -343,6 +343,13 @@ function buildMarks(
       y: y + p.y * sy,
     }));
     if (!broken) return;
+    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves.
+    const pieces = d.split(/(?=M)/);
+    if (pieces.length > 1) {
+      for (const e of all) e.remove();
+      for (const piece of pieces) add(piece, x, y, sx, sy);
+      return;
+    }
     for (const e of all) {
       e.setAttribute('stroke-dasharray', broken);
       e.setAttribute('stroke-linecap', 'butt');

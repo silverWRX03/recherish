@@ -1341,6 +1341,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "four strings"],
     "plain": ["All these years,", "four strings"],
+    "playful": ["{Years} years,", "fit as a fiddle"],
     "heading": -38,
     "view": {
       "at": [-20, 752],

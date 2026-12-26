@@ -1180,6 +1180,7 @@
   "opening": {
     "words": ["{Years} years", "down the middle"],
     "plain": ["Right down", "the middle"],
+    "playful": ["{Years} years", "of holes in one"],
     "heading": -34,
     "picture": "driver"
   },

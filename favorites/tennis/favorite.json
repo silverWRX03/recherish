@@ -456,6 +456,7 @@
   "opening": {
     "words": ["{Years} years.", "Your serve"],
     "plain": ["Your", "serve"],
+    "playful": ["{Years} years of", "nothing but love"],
     "heading": -34,
     "picture": "serve"
   },

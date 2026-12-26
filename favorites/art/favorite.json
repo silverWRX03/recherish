@@ -599,6 +599,7 @@
   "opening": {
     "words": ["{Years} years", "in color"],
     "plain": ["A life", "in color"],
+    "playful": ["{Years} years,", "one masterpiece"],
     "picture": "palette",
     "heading": -40
   },

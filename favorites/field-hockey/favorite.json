@@ -2878,6 +2878,7 @@
   "opening": {
     "words": ["{Years} years", "on the ball"],
     "plain": ["Always", "on the ball"],
+    "playful": ["{Years} years", "of sticking with it"],
     "picture": "stick",
     "cover": "hook",
     "heading": 0,

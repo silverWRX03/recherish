@@ -1537,6 +1537,7 @@
   "opening": {
     "words": ["{Years} years", "of strength"],
     "plain": ["Always", "strong"],
+    "playful": ["{Years} years of", "sticking the landing"],
     "heading": 0,
     "picture": "floor"
   },

@@ -2638,6 +2638,7 @@
   "opening": {
     "words": ["{Years} years,", "flags flying"],
     "plain": ["All the way,", "flags flying"],
+    "playful": ["{Years} years,", "still uncatchable"],
     "picture": "belt",
     "cover": "clips",
     "heading": 0,

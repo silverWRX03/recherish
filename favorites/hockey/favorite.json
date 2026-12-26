@@ -4187,6 +4187,7 @@
   "opening": {
     "words": ["{Years} years", "on the ice"],
     "plain": ["Always", "on the ice"],
+    "playful": ["{Years} years", "of hat tricks"],
     "heading": 0,
     "picture": "faceoff"
   },

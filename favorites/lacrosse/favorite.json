@@ -639,6 +639,7 @@
   "opening": {
     "words": ["{Years} years", "of good passes"],
     "plain": ["Pass", "by pass"],
+    "playful": ["{Years} years", "of sticking together"],
     "picture": "thrower",
     "heading": -13,
     "ready": 1,
