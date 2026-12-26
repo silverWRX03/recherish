@@ -151,13 +151,14 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
    last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed. *Built, measured with
    step 8 on a PC that did nothing else:*
-   - *With 240 photos at most 56 megapixels in the last view (Swimming), and 81 for a moment on the way (Drum kit).*
+   - *With 240 photos, of the six that were tried: at most 56 megapixels in the last view (Swimming), and 81 for a moment
+     on the way (Drum kit).*
    - *At half the processor's speed, with 120 photos, while the camera pulls back to the whole name: Color guard 37 pictures a
      second in Clay and 37 in Paper, Drum kit 35 and 36, Horses 33 and 37, Soccer 43 and 46. The gap of the first build
      came from a filter over the stands, reckoned anew for every picture.*
    - *Everything is painted before it plays. That took Color guard, with its 42 pictures of a thrown flag, 39 seconds at
-     first. Now it is 7 to 9 for the two or three with the most pictures and 2 to 6 for the others, and 1.4 when it is
-     watched again. Meanwhile the screen says "One moment…", and the story begins at its very beginning. A slow laptop takes
+     first. Now it is 7 to 9 for the three with the most pictures and 2 to 7 for the sixteen others that were timed, and 1.4
+     when it is watched again. Meanwhile the screen says "One moment…", and the story begins at its very beginning. A slow laptop takes
      longer; that hasn't been tried.*
 4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses. *All 53 are 2.8 MB in the app and 0.8 MB in the file
@@ -181,7 +182,8 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
   (2026-12-25).
 - The second yes, for step 8: "yes, start step 8" (2026-12-25).
 - **Still theirs:** whether Chalk is missed. And they asked whether one last style, realistic 3D, would be possible, for the
-  balls, the instruments and the grounds, not for the people (2026-12-25). It gets a try-out first, and a plan of its own.
+  balls, the instruments and the grounds, not for the people (2026-12-25). The try-out is made
+  ([pictures](../design/concepts/README.md)); whether it gets a plan is theirs to say.
 
 ## Where the order comes from
 

@@ -266,8 +266,14 @@ made of. Recommendation: later, with its own plan and the owner's yes.
 - *Tried on five drawings, 2026-12-25* ([picture](../design/concepts/more-favorites/styles.jpg)): clay and watercolor work as
   one layer; chalk doesn't, it takes the color out of a jersey and out of skin. Recommendation: build those two, leave
   chalk out. *Decided (#43):* three favorites in both, then the owner looks. They did, and on 2026-12-25 said yes to all 53.
-- **Open:** one last style, realistic 3D, for balls, instruments and grounds, not for people (the owner, 2026-12-25). To be tried
-  on a few drawings first, as clay and watercolor were.
+- **Open:** one last style, realistic 3D, for balls, instruments and grounds, not for people (the owner, 2026-12-25). *Tried
+  on pictures only* ([Soccer](../design/concepts/realistic-3d/soccer-in-four.jpg),
+  [Trumpet](../design/concepts/realistic-3d/trumpet-in-four.jpg)). What it showed:
+  - Grounds, balls and brass look nearly like photos, and people like small figures.
+  - Soccer differs from Paper at a glance. A trumpet's whole name hardly does, only up close: its brass is drawn with shine already.
+  - One picture took 14 to 27 seconds on a strong graphics card. A plain laptop can't do that while a keepsake opens, so the
+    pictures would be made beforehand and come with the app, which makes it larger. A plan has to say how large, and what
+    becomes of team colors, skin, hair, and everything that moves.
 
 **ST4. The last year of a memorial.** The years under the name on a memorial run from the birthday to the
 newest photo (Decided #25). The newest photo may be from years before they died, or from after, and a wrong
@@ -282,6 +288,11 @@ optional field in the schema, so it waits for the next schema change.
 
 **R1. Which reveals in v1.** Proposal: a name made of photos (opening or ending) and the dot of the i
 (ending). Hearts, numbers and phrases come later.
+
+*Open (2026-12-25):* other words than a name, such as "Class of 2026". The line writes whatever stands after "For", up to 24
+characters; anything longer, or with a sign it can't write, stands in large letters under the line. But the story takes the
+words for a name and calls a part "Before Class of 2026", and nothing on the screen says that other words are fine. The box
+has a place for them (`reveal.word`); no screen fills it in yet.
 
 **R2. How a parent chooses.** One plain choice, never frame editing: the theme and occasion suggest a
 reveal, and it can be changed or turned off from the gear menu or in Save & Share. Never a top-bar button.
