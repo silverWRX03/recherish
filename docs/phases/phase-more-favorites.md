@@ -136,8 +136,11 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
    bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
    last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed. *Built, with 240
-   photos: at most 69 megapixels on the way and 47 at the end, each picture as fast as in Paper. It opens later: 2.3 to
-   3.8 seconds instead of 1.3, because everything is painted before it plays.*
+   photos: at most 69 megapixels on the way and 47 at the end. It opens later: 2.3 to 3.8 seconds instead of 1.3, because
+   everything is painted before it plays. At full speed it plays like Paper. **At half the processor's speed it does not
+   yet:** with 120 photos, in the two to three seconds in which the camera pulls back to the whole name, Dance shows 32
+   to 35 pictures a second instead of 38, Soccer 31 to 37 instead of 43, Guitar 25 to 31 instead of 38 to 48. No single
+   layer is behind it, and fewer coats on the far line did not help. To be mended before step 8.*
 4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses. *All 53 are 2.8 MB in the app and 0.8 MB in the file
    that is downloaded: more than was thought, because the instruments are drawn whole. A keepsake is no bigger for it.*
