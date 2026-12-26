@@ -17,7 +17,7 @@ a browser: it plays by itself, needs no internet, and makes no sound.
   watercolor](more-favorites/styles.jpg), drawn by [`styles.mjs`](more-favorites/styles.mjs).
 - A try-out for one last style, realistic 3D (2026-12-25), as pictures: [Soccer](realistic-3d/soccer-in-four.jpg) and
   [Trumpet](realistic-3d/trumpet-in-four.jpg) whole, beside the three styles there are, and close up
-  [a ball](realistic-3d/ball.jpg), [a trumpet](realistic-3d/trumpet.jpg) and [a dancer](realistic-3d/dancer.jpg). It has no plan yet.
+  [a ball](realistic-3d/ball.jpg), [a trumpet](realistic-3d/trumpet.jpg) and [a dancer](realistic-3d/dancer.jpg). And [a name](realistic-3d/name-two-ways.jpg) put together in half a second (below), beside the same with every ray of light followed (above). The plan: [`phase-real.md`](../../phases/phase-real.md).
 
 The photos are stand-ins drawn in code; nobody real. The names, and the words on the backs, are made up. The
 map in Postcards is made up too. The fonts inside the pages (Plus Jakarta Sans, Fraunces, Newsreader, Caveat)

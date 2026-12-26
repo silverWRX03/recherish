@@ -275,6 +275,8 @@ made of. Recommendation: later, with its own plan and the owner's yes.
   - One picture took 14 to 27 seconds on a strong graphics card. A plain laptop can't do that while a keepsake opens, so the
     pictures would be made beforehand and come with the app, which makes it larger. A plan has to say how large, and what
     becomes of team colors, skin, hair, and everything that moves.
+  - The owner then asked for that plan: [`phase-real.md`](../phases/phase-real.md), written 2026-12-26, waiting for their yes. For it a
+    name was put together without following light, in half a second and without a graphics card, and looks nearly the same.
 
 **ST4. The last year of a memorial.** The years under the name on a memorial run from the birthday to the
 newest photo (Decided #25). The newest photo may be from years before they died, or from after, and a wrong

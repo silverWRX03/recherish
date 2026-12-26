@@ -7,7 +7,7 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 
 Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 32 more favorites, a page to pick
 from, and the styles Clay and Watercolor on all 53. All eight steps are built. The owner asked for one last style, realistic
-3D: a try-out and a plan of its own come first, and their yes, before any of it goes into the app.
+3D: its plan (`docs/phases/phase-real.md`) is written and waits for their yes. Until then none of it goes into the app.
 What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on

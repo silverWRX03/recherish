@@ -17,6 +17,7 @@ One file per phase, written and approved **before** coding that phase.
 | Looks | The last three looks: Party, Golden Hour and Postcards | [`phase-looks.md`](phase-looks.md) | Approved 2026-12-23 (Decided #34); built and merged the same day (PR #53 to #55, #56 and #58); feel check pending |
 | Release | The first release: the Microsoft Store, about and licenses, a fault report, help with getting photos, and a few families first | [`phase-release.md`](phase-release.md) | Approved 2026-12-24 (Decided #39 and #40); steps 1 to 4 are merged (PR #71 to #73), step 6, strange PCs, is tried as far as GitHub's machines go (PR #78 and #79), and step 8 is ready but for the word "go" (PR #77). Next: iPhone photos (step 5) when the sample files are here |
 | More favorites | 32 more things to love (instruments, theatre, the sports still missing), and "Made of": Paper, Clay or Watercolor | [`phase-more-favorites.md`](phase-more-favorites.md) | Approved 2026-12-25 (Decided #43); all eight steps are merged (PR #83 to #90) |
+| Real | One last thing a keepsake can be made of: balls, instruments and grounds like the real thing, people as smooth figures | [`phase-real.md`](phase-real.md) | Written 2026-12-26; waiting for the owner's yes. Nothing is built |
 | 5 | Optional AI helper (MCP) | — | — |
 
 Source of truth: `docs/recherish-antigravity-spec.json` → `phased_build_roadmap`, as changed by the

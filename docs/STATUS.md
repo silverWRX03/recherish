@@ -128,6 +128,7 @@ still to come, and can happen in the app.
 8. **"Getting your photos", tried for real.** Its steps come from Google's and Apple's help pages; nobody has gone through
    them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
    certain: "Download all" at Google, "Select All" on a person's page on the iPhone, and Ctrl+A at iCloud.
+9. **The plan for "Real"**, one last thing a keepsake can be made of ([`phase-real.md`](phases/phase-real.md)): a yes or a no, and its four questions. Nothing of it is built.
 
 ## The plan, in order
 
