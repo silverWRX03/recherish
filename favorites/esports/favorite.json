@@ -1497,6 +1497,7 @@
   "opening": {
     "words": ["{Years} years,", "well played"],
     "plain": ["All these years,", "well played"],
+    "playful": ["{Years} years:", "level unlocked"],
     "picture": "pad",
     "heading": -38,
     "ready": 1050,

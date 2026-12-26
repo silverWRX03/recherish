@@ -756,6 +756,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years", "of touchdowns"],
     "heading": -36
   },
   "finish": {

@@ -958,6 +958,7 @@
   "opening": {
     "words": ["{Years} years,", "one tune"],
     "plain": ["All these years,", "one tune"],
+    "playful": ["{Years} years", "worth trumpeting"],
     "picture": "trumpet",
     "cover": "valves",
     "heading": -38,

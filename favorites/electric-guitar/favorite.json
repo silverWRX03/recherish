@@ -1900,6 +1900,7 @@
   "opening": {
     "words": ["{Years} years,", "loud and clear"],
     "plain": ["All these years,", "loud and clear"],
+    "playful": ["{Years} years:", "you rock"],
     "picture": "guitar",
     "cover": "over",
     "heading": -38,

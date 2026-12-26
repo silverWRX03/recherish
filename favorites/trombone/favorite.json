@@ -1090,6 +1090,7 @@
   "opening": {
     "words": ["{Years} years,", "every note"],
     "plain": ["All these years,", "every note"],
+    "playful": ["{Years} years", "of letting it slide"],
     "picture": "trombone",
     "cover": "slide",
     "heading": -38,

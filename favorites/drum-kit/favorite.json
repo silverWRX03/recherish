@@ -2998,6 +2998,7 @@
   "opening": {
     "words": ["{Years} years,", "and counting"],
     "plain": ["All these years,", "and counting"],
+    "playful": ["{Years} years", "of joyful noise"],
     "picture": "kit",
     "cover": "front",
     "heading": 13,

@@ -575,6 +575,7 @@
   "opening": {
     "words": ["{Years} years,", "and counting"],
     "plain": ["Here's", "to you"],
+    "playful": ["{Years} years:", "cue the confetti"],
     "picture": "popper",
     "heading": -30
   },

@@ -1331,6 +1331,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "warm and true"],
     "plain": ["All these years,", "warm and true"],
+    "playful": ["{Years} years:", "et viola"],
     "view": {
       "at": [-70, 880],
       "wide": 2520

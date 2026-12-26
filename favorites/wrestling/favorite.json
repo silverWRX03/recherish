@@ -1730,6 +1730,7 @@
   "opening": {
     "words": ["{Years} years", "on the mat"],
     "plain": ["Always", "on the mat"],
+    "playful": ["{Years} years,", "pinned to our hearts"],
     "heading": 0,
     "picture": "spot"
   },

@@ -2632,6 +2632,7 @@
   "opening": {
     "words": ["{Years} years", "on the run"],
     "plain": ["Always", "running"],
+    "playful": ["{Years} years", "of running the house"],
     "heading": 0,
     "picture": "start"
   },

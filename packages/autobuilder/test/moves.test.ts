@@ -123,6 +123,17 @@ describe('other words in the middle', () => {
   });
 });
 
+describe('words of their own at the start', () => {
+  it('are kept on the lid, stay when it did not ask, and go when they are taken away', () => {
+    const p = box(24, { birthday });
+    const lid = { subjects: p.meta.subjects, occasion: p.meta.occasion, birthday };
+    const said = changeLid(p, { ...lid, opening: '{Years} years of holes in one' });
+    expect(said.meta.opening).toBe('{Years} years of holes in one');
+    expect(changeLid(said, lid).meta.opening).toBe('{Years} years of holes in one');
+    expect('opening' in changeLid(said, { ...lid, opening: '' }).meta).toBe(false);
+  });
+});
+
 describe('leaving a print out', () => {
   const before = box(60, { birthday, undated: 4 });
   const id = inChapters(before)[20]?.id as string;

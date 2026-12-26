@@ -769,6 +769,7 @@
   "opening": {
     "words": ["{Years} years,", "all heart"],
     "plain": ["All", "heart"],
+    "playful": ["{Years} years", "of serving it up"],
     "heading": 0,
     "waits": "hops"
   },

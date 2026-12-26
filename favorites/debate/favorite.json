@@ -149,6 +149,7 @@
   "opening": {
     "words": ["{Years} years,", "well said"],
     "plain": ["All these years,", "well said"],
+    "playful": ["{Years} years of", "having the last word"],
     "picture": "lectern",
     "heading": -13,
     "ready": 890,

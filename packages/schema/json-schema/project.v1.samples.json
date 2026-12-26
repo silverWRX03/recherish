@@ -1350,6 +1350,57 @@
           }
         ]
       }
+    },
+    {
+      "what": "words of their own at the start",
+      "box": {
+        "schemaVersion": 1,
+        "projectId": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+        "seed": 42,
+        "meta": {
+          "title": "For Emma",
+          "subjects": [
+            "Emma"
+          ],
+          "birthday": "2008-05-12",
+          "occasion": "graduation",
+          "createdAt": "2026-12-20T21:00:00.000Z",
+          "updatedAt": "2026-12-20T21:00:00.000Z",
+          "opening": "{Years} years of holes in one"
+        },
+        "theme": {
+          "themeId": "family-table",
+          "themeVersion": "1"
+        },
+        "reveal": {
+          "kind": "none",
+          "at": "opening"
+        },
+        "partyMode": {
+          "idleReturnSeconds": 60,
+          "loop": true
+        },
+        "assets": [],
+        "groups": [
+          {
+            "id": "root",
+            "parentId": null,
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotationDeg": 0
+            }
+          }
+        ],
+        "chapters": [],
+        "nodes": [],
+        "camera": {
+          "stops": [],
+          "ending": "open_horizon",
+          "endingSec": 12
+        }
+      }
     }
   ],
   "broken": [

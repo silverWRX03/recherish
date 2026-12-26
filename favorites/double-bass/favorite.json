@@ -1414,6 +1414,7 @@
     "waits": "strums",
     "words": ["{Years} years,", "standing tall"],
     "plain": ["All these years,", "standing tall"],
+    "playful": ["{Years} years:", "a pretty big deal"],
     "view": {
       "at": [-289, 1914],
       "wide": 4500

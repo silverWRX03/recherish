@@ -879,6 +879,7 @@
   "opening": {
     "words": ["{Years} years,", "one breath"],
     "plain": ["All these years,", "one breath"],
+    "playful": ["{Years} years:", "reed all about it"],
     "picture": "clarinet",
     "cover": "keys",
     "heading": -38,

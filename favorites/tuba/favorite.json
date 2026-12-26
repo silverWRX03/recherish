@@ -1079,6 +1079,7 @@
   "opening": {
     "words": ["{Years} years,", "deep roots"],
     "plain": ["All these years,", "deep roots"],
+    "playful": ["{Years} years:", "oom-pah hooray"],
     "picture": "tuba",
     "cover": "horn",
     "heading": -38,

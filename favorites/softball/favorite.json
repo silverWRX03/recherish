@@ -337,6 +337,7 @@
   "opening": {
     "words": ["{Years}", "summers"],
     "plain": ["Every", "summer"],
+    "playful": ["{Years} years,", "out of the park"],
     "picture": "pitcher",
     "heading": 0,
     "ready": 1,

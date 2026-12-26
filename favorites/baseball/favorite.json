@@ -529,6 +529,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years", "of home runs"],
     "picture": "bat",
     "heading": -42
   },

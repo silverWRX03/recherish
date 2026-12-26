@@ -1092,6 +1092,7 @@
   "opening": {
     "words": ["{Years} years,", "one melody"],
     "plain": ["All these years,", "one melody"],
+    "playful": ["{Years} years", "of high notes"],
     "picture": "flute",
     "cover": "keys",
     "ready": 1180,

@@ -2018,6 +2018,7 @@
   "opening": {
     "words": ["{Years} years,", "in the groove"],
     "plain": ["All these years,", "in the groove"],
+    "playful": ["{Years} years", "of laying it down low"],
     "picture": "bass",
     "cover": "over",
     "heading": -38,

@@ -5,7 +5,7 @@
  */
 import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
-import { onTheLine } from '@recherish/themes';
+import { type Opening, onTheLine } from '@recherish/themes';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
 import { fault } from '../app/faults.ts';
@@ -53,6 +53,8 @@ const THROWN: Record<Throwing, string> = {
 
 /** The most the middle holds. */
 const LONGEST_WORDS = 40;
+/** The most it opens with: three lines that can be read from the sofa. */
+const LONGEST_OPENING = 60;
 /** What becomes of words that the line can't write as they are. */
 const ON_THE_LINE = {
   yes: '',
@@ -61,10 +63,14 @@ const ON_THE_LINE = {
   no: 'it goes under the line',
 };
 
+/** The lines of the lid that a menu leads to. */
+export type LidPlace = 'name' | 'words' | 'opening';
+
 export function Lid({
   color,
   written,
   lined,
+  opening,
   at = 'name',
   done,
   onDone,
@@ -76,8 +82,10 @@ export function Lid({
   written?: LidWords;
   /** The keepsake is drawn as one line, and the line writes what stands in the middle. */
   lined?: boolean;
+  /** What it opens with, and what else there is to pick. Nothing where it opens without words. */
+  opening?: Opening;
   /** Where the cursor is when the lid opens. */
-  at?: 'name' | 'words';
+  at?: LidPlace;
   /** The word on the button that puts the lid down. */
   done: string;
   onDone: (lid: LidWords) => Promise<unknown> | undefined;
@@ -90,6 +98,7 @@ export function Lid({
 }) {
   const [who, setWho] = useState(written ? joinNames(written.subjects) : '');
   const [words, setWords] = useState(written?.words ?? '');
+  const [start, setStart] = useState(opening?.chosen ?? '');
   const [occasion, setOccasion] = useState<Occasion>(written?.occasion ?? 'graduation');
   // Each day keeps to its own words: choosing another occasion never makes a wedding day of a birthday, and
   // one that isn't asked for just now is still there when they come back to it.
@@ -111,6 +120,13 @@ export function Lid({
   // The name typed once more is no other words.
   const typed = words.replace(/\s+/g, ' ').trim();
   const other = typed === names.join(' & ') || typed === joinNames(names) ? '' : typed;
+  // What is picked is kept with its number open, so that it still counts right in a year.
+  const said = start.replace(/\s+/g, ' ').trim();
+  const others = (opening?.others ?? []).filter((o) => !o.playful || occasion !== 'memorial');
+  const begins =
+    !opening || said === opening.own
+      ? ''
+      : (opening.others.find((o) => o.says === said)?.keeps ?? said.replace(/[{}]/g, ''));
   const scrim = useOnlyHere<HTMLDivElement>();
   const torn = useMemo(
     () => [...tornEdge(0x11d, 'left', 7), ...tornEdge(0x11d, 'right', 7)].join(', '),
@@ -136,6 +152,7 @@ export function Lid({
         ...(since ? { since } : {}),
         ...(died ? { until: died } : {}),
         ...(other ? { words: other } : {}),
+        ...(opening ? { opening: begins } : {}),
       });
     } catch (err) {
       // They have been told, and the lid is still in their hands.
@@ -259,6 +276,43 @@ export function Lid({
             <span id="lid-words-hint" className="lid-hint">
               {(lined && other && ON_THE_LINE[onTheLine(other)]) || 'their name, or other words'}
             </span>
+          </div>
+        ) : null}
+        {opening ? (
+          <div className="lid-row lid-row--opening">
+            <label className="lid-label" htmlFor="lid-opening">
+              At the start
+            </label>
+            <div className="lid-opening">
+              <input
+                id="lid-opening"
+                className="lid-date"
+                value={start}
+                // Left empty it is what they love that speaks, and says so.
+                placeholder={opening.own || 'A few words'}
+                maxLength={LONGEST_OPENING}
+                autoComplete="off"
+                // biome-ignore lint/a11y/noAutofocus: they came to write these.
+                autoFocus={at === 'opening'}
+                onChange={(e) => setStart(e.target.value)}
+              />
+              {others.length ? (
+                <fieldset className="lid-occasions" aria-label="Or one of these">
+                  {others.map((o) => (
+                    <button
+                      key={o.keeps}
+                      type="button"
+                      aria-pressed={said === o.says}
+                      className={`chip chip--board ${said === o.says ? 'chip--on' : ''}`}
+                      // Pressed once more, it is the favorite's own words again.
+                      onClick={() => setStart(said === o.says ? '' : o.says)}
+                    >
+                      {o.says}
+                    </button>
+                  ))}
+                </fieldset>
+              ) : null}
+            </div>
           </div>
         ) : null}
         <div className="lid-row">

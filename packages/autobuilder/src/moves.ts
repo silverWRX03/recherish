@@ -261,6 +261,8 @@ export interface Lid {
   until?: string;
   /** What stands in the middle of the keepsake, when it isn't the name. */
   words?: string;
+  /** What it opens with; empty, what the favorite says. Not given where the lid didn't ask, and it stays as it was. */
+  opening?: string;
 }
 
 /**
@@ -269,9 +271,10 @@ export interface Lid {
  * words on the cards change.
  */
 export function changeLid(project: Project, lid: Lid): Project {
-  const { birthday, since, until, ...meta } = project.meta;
+  const { birthday, since, until, opening, ...meta } = project.meta;
   const [oldName = '', newName = ''] = [meta.subjects[0], lid.subjects[0]];
   const { word: _was, ...reveal } = project.reveal;
+  const said = lid.opening ?? opening;
   const next: Project = {
     ...project,
     meta: {
@@ -282,6 +285,7 @@ export function changeLid(project: Project, lid: Lid): Project {
       ...(lid.birthday ? { birthday: lid.birthday } : {}),
       ...(lid.since ? { since: lid.since } : {}),
       ...(lid.until ? { until: lid.until } : {}),
+      ...(said ? { opening: said } : {}),
     },
     reveal: { ...reveal, ...(lid.words ? { word: lid.words } : {}) },
     // The chapter before they were born has the name in it.

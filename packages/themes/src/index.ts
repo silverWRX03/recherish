@@ -67,6 +67,8 @@ import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
 import { canBeMade, canBeReal, MATERIALS_BESIDE_PAPER, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
+import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts';
+import { partsOf } from './parts.ts';
 
 export * from './burst.ts';
 export * from './classYear.ts';
@@ -81,6 +83,7 @@ export { MATERIALS_BESIDE_PAPER, type MadeOf } from './madeOf.ts';
 export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
+export { type FirstWords, inLines } from './opening.ts';
 export * from './script.ts';
 export * from './songs.ts';
 export * from './spelled.ts';
@@ -260,6 +263,25 @@ export function favoritesOf(
     if (!look || (project.reveal.kind === 'name' && canSpell(project))) return undefined;
   }
   return (chapter) => byId(chapter.favoriteId) ?? story ?? look;
+}
+
+/** What the keepsake opens with, and what else there is to pick; nothing where no line draws it. */
+export interface Opening {
+  /** The favorite's own words. */
+  own: string;
+  /** What somebody chose or wrote instead. */
+  chosen?: string;
+  others: FirstWords[];
+}
+
+export function openingOf(project: Project): Opening | undefined {
+  const parts = partsOf(project);
+  const first = parts.find((p) => p.prints.length)?.chapter ?? parts[0]?.chapter;
+  const fav = favoritesOf(project)?.(first ?? ({} as Chapter));
+  if (!fav) return undefined;
+  const own = itsOwn(project, fav).join(' ');
+  const now = openingWords(project, fav).join(' ');
+  return { own, ...(now === own ? {} : { chosen: now }), others: otherWords(project, fav) };
 }
 
 /**

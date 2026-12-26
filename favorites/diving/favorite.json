@@ -1090,6 +1090,7 @@
   "opening": {
     "words": ["{Years} years", "of big leaps"],
     "plain": ["Every", "big leap"],
+    "playful": ["{Years} years", "of making a splash"],
     "heading": 0,
     "picture": "board"
   },

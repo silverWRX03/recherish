@@ -233,6 +233,7 @@
   "opening": {
     "words": ["{Years} years", "of you"],
     "plain": ["All about", "you"],
+    "playful": ["{Years} years,", "and what a story"],
     "heading": 0
   },
   "finish": {

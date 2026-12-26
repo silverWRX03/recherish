@@ -165,6 +165,7 @@
   "opening": {
     "words": ["{Years} years,", "center stage"],
     "plain": ["All these years,", "center stage"],
+    "playful": ["{Years} years", "of pure drama"],
     "picture": "glow",
     "cover": "ghost",
     "heading": 13,

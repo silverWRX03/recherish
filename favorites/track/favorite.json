@@ -2797,6 +2797,7 @@
   "opening": {
     "words": ["{Years} years", "at full speed"],
     "plain": ["Always at", "full speed"],
+    "playful": ["{Years} years", "that went fast"],
     "heading": 0,
     "picture": "blocks"
   },
