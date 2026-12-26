@@ -5,7 +5,7 @@
  */
 
 import keepsakePage from 'virtual:keepsake-page';
-import { fingerprintOf, type Plays, toFolder, toVideo } from '@recherish/keepsake';
+import { fingerprintOf, type Plays, realInside, toFolder, toVideo } from '@recherish/keepsake';
 import { type Project, together } from '@recherish/schema';
 import { SAVE_NOW } from '@recherish/table';
 import { Channel } from '@tauri-apps/api/core';
@@ -175,7 +175,9 @@ async function save(
       saved = await ask<boolean>('make_video', { ...what, story, video, plays, again });
     } else {
       const page = await (await fetch(keepsakePage)).text();
-      saved = await ask<boolean>('save_keepsake', { ...what, ...toFolder(keepsake, page, title) });
+      const real = await realInside(keepsake.line);
+      const folder = toFolder(keepsake, page, title, real);
+      saved = await ask<boolean>('save_keepsake', { ...what, ...folder });
     }
     if (!saved) letGo();
     else {

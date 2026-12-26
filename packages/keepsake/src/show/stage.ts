@@ -20,6 +20,7 @@ import {
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import type { ActPlan, Favorite, Keepsake, LinePlan, MadeOf, Stretch } from '@recherish/themes';
+import { madeNow } from '../real.ts';
 import { builtSmaller, type Sized, sized, svg } from './draw.ts';
 
 export interface SceneFrame {
@@ -238,7 +239,7 @@ export class Stage {
     this.keepsake = keepsake;
     this.timeline = timeline;
     this.plan = plan;
-    this.made = plan.madeOf;
+    this.made = madeNow(plan);
     this.track = line.track;
     this.legs = line.legs;
     this.seed = keepsake.project.seed;

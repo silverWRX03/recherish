@@ -103,6 +103,15 @@
   box-shadow: inset 0 0 0 1.5px rgba(176, 82, 46, 0.75);
 }
 
+/* As it really is: a leather ball with the sun on it. */
+.loves-stuff--real::before {
+  background:
+    radial-gradient(circle at 32% 24%, #ffffff 0 7%, rgba(255, 255, 255, 0) 20%),
+    radial-gradient(circle at 74% 82%, rgba(255, 206, 160, 0.55), transparent 34%),
+    radial-gradient(circle at 36% 30%, #d9774f, #a8431f 52%, #4d1a0a 96%);
+  box-shadow: 3px 4px 4px rgba(35, 31, 27, 0.4);
+}
+
 /* Its drawing, with its name under it; the drawings in a row stand level. */
 .menu-love {
   display: flex;

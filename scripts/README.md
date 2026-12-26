@@ -10,4 +10,7 @@ Planned:
 - `package` — puts the built app into the kind of package the Microsoft Store takes, with the tools of the Windows SDK.
   What Windows is told about it is in `apps/desktop/store/`, and so is the trial of it, which only runs at GitHub: it
   installs Recherish and takes it off again
+- `real/` — makes the finished pictures for keepsakes in "Real" (`docs/phases/phase-real.md`): shapes built in code, and a
+  program that follows every ray of light, in Edge on a graphics card. `node scripts/real/make.ts trumpet/` makes all of a
+  favorite's, `--look=<folder>` gives a quick look first. It runs only when a picture is made anew, never in a build
 - `gen-schema` — regenerate the JSON Schema from `packages/schema`

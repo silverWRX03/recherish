@@ -1,7 +1,7 @@
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import { contrast, hueOf } from '../src/dress.ts';
-import { FAVORITES, madeOfIn } from '../src/index.ts';
+import { dressed, FAVORITES, type Favorite, madeOfIn, madeOfThese } from '../src/index.ts';
 import { canBeMade, MATERIALS_BESIDE_PAPER, type MadeOf, madeFrom } from '../src/madeOf.ts';
 import { repainted } from '../src/repainted.ts';
 
@@ -22,7 +22,7 @@ describe('what a keepsake is made of', () => {
     expect(canBeMade([])).toBe(false);
     for (const look of ['party', 'golden-hour', 'postcards', 'celebration'])
       expect(canBeMade(['soccer', `${look}-line`]), look).toBe(false);
-    expect(MATERIALS_BESIDE_PAPER).toEqual(['clay', 'watercolor']);
+    expect(MATERIALS_BESIDE_PAPER).toEqual(['clay', 'watercolor', 'real']);
   });
 
   it('is paper until something else is chosen', () => {
@@ -30,7 +30,7 @@ describe('what a keepsake is made of', () => {
     expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'clay' }))).toBe('clay');
     // Of a later version: the box opens, and is paper here.
     expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'chalk' }))).toBe('paper');
-    expect(madeFrom(['soccer'], undefined)).toBeUndefined();
+    expect(madeFrom([{ id: 'soccer' }], undefined)).toBeUndefined();
   });
 
   it("can't be chosen where nothing they love draws the name, or a look's own line does in one part", () => {
@@ -42,13 +42,63 @@ describe('what a keepsake is made of', () => {
   });
 });
 
-describe('what clay and watercolor change', () => {
+describe('the real thing', () => {
+  const [has, hasNot] = [FAVORITES.filter((f) => f.real), FAVORITES.filter((f) => !f.real)];
+
+  it('is offered only where everything they love in the story was made in it', () => {
+    const [one, other] = has.map((f) => f.id);
+    const not = hasNot[0]?.id;
+    const all = ['paper', ...MATERIALS_BESIDE_PAPER];
+    expect(madeOfThese(box({ favoriteId: one }))).toEqual(all);
+    expect(madeOfThese(box({ favoriteId: one }, [other, undefined, one]))).toEqual(all);
+    if (not) {
+      const but = all.filter((m) => m !== 'real');
+      expect(madeOfThese(box({ favoriteId: not }))).toEqual(but);
+      expect(madeOfThese(box({ favoriteId: one }, [not, undefined]))).toEqual(but);
+      // Chosen before one more favorite came in: it is paper then, and never half of it.
+      expect(madeOfIn(box({ favoriteId: one, madeOf: 'real' }, [not, undefined]))).toBe('paper');
+    }
+    expect(madeOfIn(box({ favoriteId: one, madeOf: 'real' }))).toBe('real');
+    expect(madeOfThese(box({}))).toEqual([]);
+  });
+
+  it('is told of every picture what to show, or that nothing of it is needed', () => {
+    // Light on the floor and a sound in the air are the same in every style.
+    for (const fav of has)
+      for (const [name, p] of Object.entries(fav.pictures))
+        if (!['pool', 'sound'].includes(name)) expect(p.real, `${fav.id} ${name}`).toBeDefined();
+  });
+
+  it('has the skin, the hair and the figure that were chosen, and a skin of its own until then', () => {
+    const dance = has.find((f) => f.id === 'dance') as Favorite;
+    const look = (dress?: Parameters<typeof dressed>[1]) => {
+      const { real } = dressed(dance, dress).pictures.dancer as Favorite['pictures'][string];
+      return real === 'nothing' ? undefined : real;
+    };
+    expect(look()).toMatchObject({ picture: 'dance/her', hair: 'dance/hair-up' });
+    expect(look()?.tint?.[0]).toBe(dance.real?.skin);
+    const him = look({
+      figure: 'male',
+      skin: '#7a5038',
+      hair: { color: '#e0b060', worn: 'medium' },
+    });
+    expect(him).toMatchObject({ picture: 'dance/him', hair: 'dance/hair-medium' });
+    expect([him?.tint?.[0], him?.tint?.[3]]).toEqual(['#7a5038', '#e0b060']);
+    expect(look({ figure: 'male' })?.hair).toBe('dance/hair-short');
+  });
+});
+
+/** What this one can be made of beside paper. */
+const madeFor = (fav: Favorite): MadeOf[] =>
+  MATERIALS_BESIDE_PAPER.filter((m) => m !== 'real' || fav.real);
+
+describe('what clay, watercolor and the real thing change', () => {
   const these = FAVORITES;
   const parts = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
   it('is only the ground: who draws, the line, the words and the photos stay as they are', () => {
     for (const fav of these)
-      for (const made of MATERIALS_BESIDE_PAPER) {
+      for (const made of ['clay', 'watercolor'] as const) {
         const { ground, titles, ...rest } = repainted(fav, made);
         const { ground: was, titles: words, ...before } = fav;
         expect(rest).toEqual(before);
@@ -74,13 +124,16 @@ describe('what clay and watercolor change', () => {
   it('keeps every place in its own color: a track is red, a turf blue, the ice cold', () => {
     const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
     for (const fav of these)
-      for (const made of MATERIALS_BESIDE_PAPER)
+      for (const made of madeFor(fav)) {
+        // A real floor is of wood, whatever color it was in paper.
+        if (made === 'real' && fav.ground.surface === 'boards') continue;
         fav.ground.colors.forEach((c, i) => {
           const [was, now] = [hueOf(c), hueOf(repainted(fav, made).ground.colors[i] as string)];
           // A gray has no hue to keep.
           if (was.strength > 0.05)
             expect(turn(was.hue, now.hue), `${fav.id} ${made}`).toBeLessThan(40);
         });
+      }
   });
 
   it('leaves a soccer field a soccer field: green, mown in stripes, with its white lines', () => {
@@ -152,21 +205,33 @@ describe('what clay and watercolor change', () => {
     // A viola on the lighter clay it had at first: that was too little.
     const viola = these.find((f) => f.id === 'viola') as (typeof these)[number];
     expect(seen(viola, ['#778661', '#5d6a4c'])).toBeLessThan(least(viola));
+    /** As it is seen from there: polished in its one color, satin as it is on the whole, and paint white on grass. */
+    const SATIN = '#e3749d';
+    const inReal = (fav: Favorite): Favorite => {
+      const line = fav.real?.line;
+      const color = line && 'shines' in line ? (line.afar ?? SATIN) : '#eef0ea';
+      return {
+        ...fav,
+        line: { ...fav.line, afar: [{ color, width: 120, offset: 0 }] },
+      } as Favorite;
+    };
     for (const fav of these)
-      for (const made of MATERIALS_BESIDE_PAPER) {
+      for (const made of madeFor(fav)) {
         const now = repainted(fav, made).ground.colors;
-        expect(seen(fav, now), `${fav.id} ${made}`).toBeGreaterThan(least(fav));
+        const line = made === 'real' ? inReal(fav) : fav;
+        expect(seen(line, now), `${fav.id} ${made}`).toBeGreaterThan(least(fav));
       }
   });
 
   it('keeps every word as easy to read on it as large words have to be', () => {
     for (const fav of these)
-      for (const made of MATERIALS_BESIDE_PAPER)
-        for (const color of repainted(fav, made).ground.colors) {
-          const was = Math.min(...fav.ground.colors.map((c) => contrast(fav.titles.color, c)));
-          expect(contrast(fav.titles.color, color), `${fav.id} ${made} ${color}`).toBeGreaterThan(
+      for (const made of madeFor(fav)) {
+        const { titles, ground } = repainted(fav, made);
+        const was = Math.min(...fav.ground.colors.map((c) => contrast(fav.titles.color, c)));
+        for (const color of ground.colors)
+          expect(contrast(titles.color, color), `${fav.id} ${made} ${color}`).toBeGreaterThan(
             Math.min(3, was),
           );
-        }
+      }
   });
 });

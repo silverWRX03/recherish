@@ -8,6 +8,7 @@ import {
   type Timeline,
 } from '@recherish/engine';
 import type { Favorite, LinePlan } from '@recherish/themes';
+import { madeNow } from '../real.ts';
 import { box, show } from './draw.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { inSteps } from './runners.ts';
@@ -211,6 +212,6 @@ function passer(
     k,
     course,
     swings,
-    runner: new Runner(e, fav, course, k, id, plan.madeOf, paintedFor),
+    runner: new Runner(e, fav, course, k, id, madeNow(plan), paintedFor),
   };
 }

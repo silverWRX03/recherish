@@ -10,6 +10,7 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { bladesOn, isGrown, realCrowd, teamOf } from './made/real.ts';
 import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
@@ -140,15 +141,18 @@ function buildStands(
   const T = field.minY - 260;
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
-  const team = (fav.wears.team ?? []).map((shades) => shades[0] as string);
-  const image = stage.made ? clayCrowd(team) : crowd(team);
+  const team = teamOf(fav);
+  const real = stage.made === 'real' ? fav.real?.ground.crowd : undefined;
+  const image = real ? realCrowd(real, team) : stage.made ? clayCrowd(team) : crowd(team);
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
   // By night they are lost in the dark; under a lamp they can be seen.
-  const over = stage.made
-    ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
-    : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
+  const over = real
+    ? 'rgba(14,20,34,.5), rgba(14,20,34,.12) 55%, rgba(14,20,34,0)'
+    : stage.made
+      ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
+      : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
   const stands: HTMLElement[] = [];
   const stand = (x: number, y: number, w: number, h: number, side: string) => {
     const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
@@ -270,6 +274,8 @@ const MARK_DOTS = 2e6;
 function marked(made: Stage['made'], color: string, width: number, opacity: number) {
   const one = { color, width, opacity, moved: '' };
   if (!made) return [one];
+  // On a real floor it is a painted line, which has no thickness.
+  if (made === 'real') return [{ ...one, opacity: Math.min(1, opacity * 1.7) }];
   const k = Math.min(1, opacity * 1.5);
   const away = (n: number) =>
     `translate(${(n * width * 0.62).toFixed(1)} ${(n * width * 0.78).toFixed(1)}) `;
@@ -291,6 +297,7 @@ function buildMarks(
   marks: NonNullable<Favorite['ground']['marks']>,
 ): void {
   const { field, scale } = stage.plan;
+  const fav = stage.fav(act);
   const L = act.left ?? field.minX;
   const R = act.right ?? field.maxX;
   const T = field.minY;
@@ -307,7 +314,18 @@ function buildMarks(
       svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
       return;
     }
-    const all = marked(stage.made, color, shape.width ?? marks.width, opacity).map((c) =>
+    // Out on real grass it was put on the blades, and ends as raggedly as they grow.
+    const width = shape.width ?? marks.width;
+    const sown = stage.made === 'real' && isGrown(fav) ? bladesOn(stage, fav, g) : null;
+    const all = (
+      sown
+        ? [
+            { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
+            { color: `${color.slice(0, 7)}66`, width: width * 0.9, opacity: 0.7, moved: '' },
+            { color: sown.thick, width, opacity: 0.8, moved: '' },
+          ]
+        : marked(stage.made, color, width, opacity)
+    ).map((c) =>
       svg(
         'path',
         {

@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { fillBrowserScreen, giveBrowserScreenBack } from '../src/browserScreen.ts';
 import { DATA_ID, openFile } from '../src/file.ts';
 import { Player } from '../src/Player.tsx';
+import { realFrom } from '../src/real.ts';
 
 function read(): unknown {
   try {
@@ -26,6 +27,8 @@ const opened = openFile(read());
 const root = createRoot(document.getElementById('root') as HTMLElement);
 
 if (opened.ok) {
+  const { real } = opened;
+  realFrom((name) => real[name]);
   root.render(
     <StrictMode>
       <Player

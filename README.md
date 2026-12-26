@@ -78,6 +78,7 @@ packages/
 crates/           Rust: boxes, ffmpeg, indexer
 themes/           Built-in themes (the same format anyone can use to make their own)
 favorites/        What they love: one data sheet each
+materials/        Pictures of grass, wood and brass for keepsakes "made of" the real thing
 songs/            The songs that come with the app
 ffmpeg/           How our own FFmpeg is built, from pinned sources
 docs/             Spec, decision log, design briefs, phase plans, measurements

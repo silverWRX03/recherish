@@ -15,6 +15,7 @@ import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LAND_SEC } from '../inTime.ts';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
+import { madeNow } from '../real.ts';
 import { groundColors } from './colors.ts';
 import { useOwnDots } from './dots.ts';
 import { overshoot } from './draw.ts';
@@ -300,7 +301,7 @@ export function LineShow({
       data-chapter={frame.chapter}
       data-act={frame.runner?.act ?? 0}
       data-surface={ground?.surface}
-      data-made={plan.madeOf}
+      data-made={madeNow(plan)}
       data-face={plan.favorites[act]?.titles.face}
       data-zoom={zoom.toFixed(4)}
       style={{

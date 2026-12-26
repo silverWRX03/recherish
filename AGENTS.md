@@ -7,7 +7,8 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 
 Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 32 more favorites, a page to pick
 from, and the styles Clay and Watercolor on all 53. All eight steps are built. The owner asked for one last style, realistic
-3D: its plan (`docs/phases/phase-real.md`) is written and waits for their yes. Until then none of it goes into the app.
+3D, called "Real" (`docs/phases/phase-real.md`, Decided #45). Its step 1 is built: Soccer, Trumpet and Dance. **Build nothing
+more of it until the owner has watched those three and said yes a second time.**
 What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on
@@ -140,7 +141,8 @@ packages/engine   seekTo(t), camera + audio envelope math (pure TS)
 packages/table    Spatial viewport React components
 packages/themes   Theme engine: format, loader, seeded effects library
 themes/           Built-in themes (data only, same format people use for their own)
-favorites/        What they love: one data sheet each (soccer, guitar, ...)
+favorites/        What they love: one data sheet each (soccer, guitar, ...); `<id>/real/` holds its pictures for "Real"
+materials/        Finished pictures several of them use in "Real": grass, boards, brass. Made by scripts/real, never by hand
 packages/autobuilder  Deterministic 1-click builder
 packages/keepsake HTML keepsake player
 crates/*          Rust: boxes, ffmpeg, indexer; later beats, voice, export, mcp

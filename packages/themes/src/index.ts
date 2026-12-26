@@ -65,7 +65,7 @@ import remembrance from '../../../themes/remembrance/theme.json' with { type: 'j
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
-import { canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
+import { canBeMade, canBeReal, MATERIALS_BESIDE_PAPER, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
 
 export * from './burst.ts';
@@ -267,9 +267,22 @@ export function favoritesOf(
  * every part of the life, has to be one that can be made of clay or watercolor.
  */
 export function madeOfIn(project: Project): 'paper' | MadeOf | undefined {
+  const all = drawnBy(project);
+  if (!all || !canBeMade(all.map((f) => f?.id ?? ''))) return undefined;
+  return madeFrom(all, project.theme.madeOf) ?? 'paper';
+}
+
+/** Everything it can be made of, in the order it is offered. Real only where all that draws in it has been made in it. */
+export function madeOfThese(project: Project): readonly ('paper' | MadeOf)[] {
+  const all = drawnBy(project);
+  if (!all || !canBeMade(all.map((f) => f?.id ?? ''))) return [];
+  return ['paper', ...MATERIALS_BESIDE_PAPER.filter((m) => m !== 'real' || canBeReal(all))];
+}
+
+/** Whoever draws each part of the life, or would draw the only one. */
+function drawnBy(project: Project): (Favorite | undefined)[] | undefined {
   const of = favoritesOf(project);
   if (!of) return undefined;
-  const ids = project.chapters.map((c) => of(c)?.id ?? '');
-  if (!project.chapters.length) ids.push(project.theme.favoriteId ?? '');
-  return canBeMade(ids) ? (madeFrom(ids, project.theme.madeOf) ?? 'paper') : undefined;
+  if (project.chapters.length) return project.chapters.map((c) => of(c));
+  return [FAVORITES.find((f) => f.id === project.theme.favoriteId)];
 }

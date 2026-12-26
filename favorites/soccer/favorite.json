@@ -69,6 +69,19 @@
       }
     ]
   },
+  "real": {
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "light": "day",
+      "crowd": "soccer/crowd",
+      "colors": ["#6b9640", "#4f7c33"]
+    },
+    "line": {
+      "on": "materials/grass-white"
+    },
+    "ball": "materials/leather"
+  },
   "runner": {
     "size": 172,
     "scuff": ["#2d6a26", "#9fd06a"],

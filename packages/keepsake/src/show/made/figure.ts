@@ -1,8 +1,10 @@
 /** A drawing of a favorite's as a painted picture that can be laid on the world, and moved. */
 import type { FavoritePicture } from '@recherish/themes';
-import { box } from '../draw.ts';
+import { box, layer } from '../draw.ts';
+import { drawPicture } from '../runner.ts';
 import type { MadeOf } from './paint.ts';
 import { type PaintedPicture, painted } from './picture.ts';
+import { layReal } from './real.ts';
 
 /** The paintings of the last keepsakes watched, so that watching one again starts at once: the latest last. */
 const kept = new Map<string, PaintedPicture>();
@@ -10,6 +12,7 @@ const kept = new Map<string, PaintedPicture>();
 const ROOM = 48e6;
 const numbers = new WeakMap<FavoritePicture, number>();
 let pictures = 0;
+let drawn = 0;
 const numberOf = (picture: FavoritePicture): number => {
   const n = numbers.get(picture) ?? ++pictures;
   numbers.set(picture, n);
@@ -65,6 +68,14 @@ export function layPicture(
   scale: number,
   fine?: Fineness,
 ): HTMLDivElement {
+  if (made === 'real' && picture.real && picture.real !== 'nothing')
+    return layReal(parent, picture.real);
+  if (made === 'real') {
+    // Light on the floor, or a sound in the air: nothing that could be picked up.
+    const e = box('show-made', parent);
+    drawPicture(layer(e), picture, `real-${++drawn}`);
+    return e;
+  }
   const { canvas, x, y, w } = paintedAt(picture, made, scale, fine);
   const e = box('show-made', parent);
   // The first place it is laid in gets the painting itself, and only a second one a copy.

@@ -7,6 +7,7 @@ import { defaultPart, gainOf } from '@recherish/engine';
 import type { Asset } from '@recherish/schema';
 import type { Keepsake } from '@recherish/themes';
 import { cutMovies, fillPlayer, type KeepsakeFile, toFile } from './file.ts';
+import type { RealSheet } from './real.ts';
 
 /** By so many dB the copy is louder than what lies in the box. Without it, as loud. */
 type Louder = { louder?: number };
@@ -102,8 +103,16 @@ export function layOut(keepsake: Keepsake): {
   return { file, beside, short };
 }
 
-/** `player` is the built player page (`dist/keepsake.html`), and `title` whom the keepsake is for. */
-export function toFolder(keepsake: Keepsake, player: string, title: string): KeepsakeFolder {
+/**
+ * `player` is the built player page (`dist/keepsake.html`), and `title` whom the keepsake is for. `real` is what one in
+ * Real is put together from.
+ */
+export function toFolder(
+  keepsake: Keepsake,
+  player: string,
+  title: string,
+  real?: Record<string, RealSheet>,
+): KeepsakeFolder {
   const { file, beside } = layOut(keepsake);
-  return { page: fillPlayer(player, file, title), beside };
+  return { page: fillPlayer(player, real ? { ...file, real } : file, title), beside };
 }

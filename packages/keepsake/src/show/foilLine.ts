@@ -16,6 +16,7 @@ import {
   filled,
   foilInBits,
   foilPicture,
+  type Lay,
   type Painted,
   paintFoil,
   type Ramp,
@@ -46,6 +47,28 @@ export interface FoilPlan {
   /** When the line comes to its end: from then on the end fills up too. */
   ends: number;
   seed: number;
+  /** What it is, when it isn't a balloon. */
+  stuff?: Stuff;
+}
+
+/** How a shadow falls: how far, how soft, how many dots it is painted in, and its color. */
+interface Falls {
+  x: number;
+  y: number;
+  soft: number;
+  dots: number;
+  color: string;
+}
+
+/** Something else than foil that lies there as a balloon does, but isn't blown up: it is there at once. */
+export interface Stuff {
+  lay: Lay;
+  /** Its two ends are cut straight, and hidden under something. */
+  blunt: boolean;
+  /** Dots to half its width. */
+  sharp: number;
+  paper: Falls;
+  itself: Falls;
 }
 
 /** Everything below is measured in half its width, so a big story's balloon is the same one, only bigger. */
@@ -59,8 +82,8 @@ const SHARP = 78;
 const TIED = { to: 0.34, over: 0.42 };
 
 /** The light comes from the upper left. How far its shadow falls on the paper, and on itself. */
-const PAPER = { x: 0.42, y: 0.56, soft: 0.3, dots: 11, color: 'rgba(34,4,30,.36)' };
-const ITSELF = { x: 0.15, y: 0.21, soft: 0.13, dots: 24, color: 'rgba(24,2,22,.5)' };
+const PAPER: Falls = { x: 0.42, y: 0.56, soft: 0.3, dots: 11, color: 'rgba(34,4,30,.36)' };
+const ITSELF: Falls = { x: 0.15, y: 0.21, soft: 0.13, dots: 24, color: 'rgba(24,2,22,.5)' };
 
 type Look = { canvas: HTMLCanvasElement; on: Painted };
 
@@ -95,6 +118,10 @@ export class FoilLine {
   private readonly home: HTMLElement;
   private readonly length: number;
   private readonly q: number;
+  private readonly lay: Lay | undefined;
+  /** Its shadows, and so far behind its tip it is as full as it gets. */
+  private readonly falls: { paper: Falls; itself: Falls };
+  private readonly full: number;
   private readonly pieces: Piece[] = [];
   private readonly paper: Shade[] = [];
   private readonly itself: Shade[] = [];
@@ -116,16 +143,23 @@ export class FoilLine {
 
   constructor(parent: HTMLElement, plan: FoilPlan) {
     this.plan = plan;
-    this.home = box('show-foil', parent);
+    this.home = box(`show-foil${plan.stuff ? ' show-foil--laid' : ''}`, parent);
     this.length = Math.min(plan.course.length, plan.runs[plan.runs.length - 1]?.to ?? 0);
-    this.q = SHARP / plan.girth;
+    const { stuff } = plan;
+    const sharp = stuff?.sharp ?? SHARP;
+    this.q = sharp / plan.girth;
+    this.lay = stuff?.lay;
+    this.falls = stuff ?? { paper: PAPER, itself: ITSELF };
+    // A blunt end still needs a hair to be painted in.
+    this.full = stuff ? 0.4 : FILLING;
     plan.runs.forEach((r, i) => {
-      if (i && Math.abs((plan.runs[i - 1] as FoilRun).to - r.from) < 1) this.tied.push(r.from);
+      if (!stuff && i && Math.abs((plan.runs[i - 1] as FoilRun).to - r.from) < 1)
+        this.tied.push(r.from);
     });
     this.cut();
     this.layShades();
     for (const [i, m] of plan.marks.entries()) this.layMark(m, i);
-    const side = Math.ceil(SHARP * 9);
+    const side = Math.ceil(sharp * 9);
     const [canvas, g] = canvasOf(side, side);
     this.tip = {
       canvas: this.place(canvas, this.pieces.length * 2 + 2),
@@ -164,7 +198,9 @@ export class FoilLine {
   /** Half its width at a place, all blown up; `own` when the name begins there with an end of its own. */
   private width(s: number, own: boolean): number {
     const { girth, free, runs } = this.plan;
-    let r = roundEnd((s - (own && free ? free.from : (runs[0] as FoilRun).from)) / (girth * 0.757));
+    let r = this.plan.stuff?.blunt
+      ? 1
+      : roundEnd((s - (own && free ? free.from : (runs[0] as FoilRun).from)) / (girth * 0.757));
     for (const b of this.tied) {
       const d = (s - b) / (girth * TIED.over);
       if (Math.abs(d) < 3) r *= 1 - (1 - TIED.to) * Math.exp(-d * d);
@@ -272,7 +308,9 @@ export class FoilLine {
     const side = girth * 28;
     const reach = girth * 2.4;
     const squares = new Map<string, number[]>();
-    for (let s = 0; s <= this.length; s += step) {
+    // Someone else may have drawn the line up to here: none of this one's shadow falls there.
+    const first = (this.plan.runs[0] as FoilRun).from;
+    for (let s = first; s <= this.length; s += step) {
       const p = course.at(s);
       for (let i = Math.floor((p.x - reach) / side); i <= Math.floor((p.x + reach) / side); i++)
         for (let j = Math.floor((p.y - reach) / side); j <= Math.floor((p.y + reach) / side); j++) {
@@ -282,6 +320,7 @@ export class FoilLine {
           else squares.set(key, [s]);
         }
     }
+    const { paper: onPaper, itself: onItself } = this.falls;
     const shade = (x: number, y: number, w: number, h: number, dots: number, z: number) => {
       const q = dots / girth;
       const [canvas, g] = canvasOf(Math.round(w * q), Math.round(h * q));
@@ -292,7 +331,7 @@ export class FoilLine {
     for (const [key, all] of squares) {
       const [i, j] = key.split(',').map(Number) as [number, number];
       // Whole dots, so that two squares meet exactly: any less or more would show as a hairline.
-      const made = shade(i * side, j * side, side, side, PAPER.dots, 0);
+      const made = shade(i * side, j * side, side, side, onPaper.dots, 0);
       this.paper.push({ ...made, spans: spansOf(all, step) });
     }
     // On itself: one for each piece that comes to lie over an earlier one.
@@ -318,7 +357,7 @@ export class FoilLine {
         b.y0 - reach,
         b.x1 - b.x0 + reach * 2,
         b.y1 - b.y0 + reach * 2,
-        ITSELF.dots,
+        onItself.dots,
         piece.z - 1,
       );
       this.itself.push({ ...made, spans: spansOf(all, step), piece });
@@ -337,9 +376,11 @@ export class FoilLine {
     const { girth, course } = this.plan;
     const step = girth * 0.2;
     const own = this.gone > 0;
+    // Round as they are, these would show past an end that is cut straight.
+    const short = this.plan.stuff?.blunt ? girth * 0.75 : 0;
     g.beginPath();
     for (const [from, to] of spans) {
-      for (let s = Math.max(from, this.gone); s <= Math.min(to, tip); s += step) {
+      for (let s = Math.max(from, this.gone, short); s <= Math.min(to, tip - short); s += step) {
         const r = this.width(s, own) * this.filling(s, tip, ending) * on.q;
         if (r < 0.4) continue;
         const p = course.at(s);
@@ -354,7 +395,7 @@ export class FoilLine {
   /** How full it is at a place, with its end at `tip`. `ending` is how far the end has filled up at last. */
   private filling(s: number, tip: number, ending: number): number {
     const back = (tip - s) / this.plan.girth;
-    if (back >= FILLING) return 1;
+    if (back >= this.full || this.plan.stuff) return 1;
     return ending > 0 ? lerp(filled(back), roundEnd(back / 0.757), ending) : filled(back);
   }
 
@@ -363,7 +404,7 @@ export class FoilLine {
     const tip = Math.min(rounded(end, 10), this.length);
     const last = q.spans[q.spans.length - 1] as [number, number];
     const first = q.spans[0] as [number, number];
-    const full = this.plan.girth * FILLING;
+    const full = this.plan.girth * this.full;
     const piece = q.piece;
     const upTo = piece ? piece.to : last[1];
     const from = piece ? piece.from : first[0];
@@ -377,7 +418,7 @@ export class FoilLine {
     if (q.key === key) return;
     q.key = key;
     const { g, on: at } = q;
-    const by = piece ? ITSELF : PAPER;
+    const by = piece ? this.falls.itself : this.falls.paper;
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, at.w, at.h);
     g.filter = `blur(${(by.soft * by.dots).toFixed(1)}px)`;
@@ -407,7 +448,7 @@ export class FoilLine {
   /** The end, or where it left this square for a while: as long as it is elsewhere nothing changes here. */
   private nearest(q: Shade, tip: number): number {
     if (q.piece) return tip;
-    const full = this.plan.girth * FILLING;
+    const full = this.plan.girth * this.full;
     let last = 0;
     for (const [from, to] of q.spans) {
       if (tip < from) break;
@@ -440,18 +481,22 @@ export class FoilLine {
         : R * roundEnd(Math.min(s, long - s) / (R * 0.757));
       return { x: from.x + d.x * over, y: from.y + d.y * over, dx: d.x, dy: d.y, r };
     };
-    const look = foilPicture({
-      from: 0,
-      to: long,
-      at,
-      girth: R,
-      q: this.q,
-      color: () => this.color(mark.at),
-      seed: (this.plan.seed % 977) + 31 * (index + 1),
-    });
+    const look = foilPicture(
+      {
+        from: 0,
+        to: long,
+        at,
+        girth: R,
+        q: this.q,
+        color: () => this.color(mark.at),
+        seed: (this.plan.seed % 977) + 31 * (index + 1),
+      },
+      this.lay,
+    );
     // Its shadow falls on the line where the line is, and on the paper everywhere else.
     const reach = girth * 1.4;
-    const q = ITSELF.dots / girth;
+    const { paper: onPaper, itself: onItself } = this.falls;
+    const q = onItself.dots / girth;
     const { on } = look;
     const [x, y] = [on.x - reach, on.y - reach];
     const [canvas, g] = canvasOf((on.w / on.q + reach * 2) * q, (on.h / on.q + reach * 2) * q);
@@ -466,13 +511,13 @@ export class FoilLine {
       }
       to.fill();
     };
-    for (const by of [PAPER, ITSELF]) {
+    for (const by of [onPaper, onItself]) {
       const [part, to] = canvasOf(canvas.width, canvas.height);
-      to.filter = `blur(${(by.soft * ITSELF.dots).toFixed(1)}px)`;
+      to.filter = `blur(${(by.soft * onItself.dots).toFixed(1)}px)`;
       to.fillStyle = by.color;
       disc(to, by);
       to.filter = 'none';
-      to.globalCompositeOperation = by === ITSELF ? 'destination-in' : 'destination-out';
+      to.globalCompositeOperation = by === onItself ? 'destination-in' : 'destination-out';
       to.fillStyle = '#000';
       this.outline(to, under, [[0, this.length]], { x: 0, y: 0 }, Number.POSITIVE_INFINITY, 1);
       to.fill();
@@ -518,7 +563,11 @@ export class FoilLine {
       this.work = null;
       return this.keep(piece, own, step.value);
     }
-    return this.keep(piece, own, foilPicture(this.stretch(piece.from, piece.to, own === 1)));
+    return this.keep(
+      piece,
+      own,
+      foilPicture(this.stretch(piece.from, piece.to, own === 1), this.lay),
+    );
   }
 
   /** The picture of a piece for how large it is seen: far away, one made smaller shimmers less. */
@@ -558,7 +607,7 @@ export class FoilLine {
         const next = this.next();
         if (!next) return false;
         const stretch = this.stretch(next.piece.from, next.piece.to, next.own === 1);
-        this.work = { ...next, bits: foilInBits(stretch, this.room) };
+        this.work = { ...next, bits: foilInBits(stretch, this.room, this.lay) };
       }
       const step = this.work.bits.next();
       if (!step.done) continue;
@@ -600,7 +649,7 @@ export class FoilLine {
     const level = clamp(Math.floor(Math.log2(this.q / Math.max(size, 1e-3))), 0, 3);
 
     // All of it that is full is there already; from the last place it can be cut on, it is still filling.
-    const full = tip - FILLING * girth;
+    const full = tip - this.full * girth;
     let from = (runs[0] as FoilRun).from;
     let live: { piece: Piece; to: number } | null = null;
     const shown = new Set<HTMLElement>();
@@ -700,7 +749,7 @@ export class FoilLine {
     at.w = Math.min(at.w, dots.width);
     at.h = Math.min(at.h, dots.height);
     dots.data.fill(0);
-    paintFoil(o, at, dots.data, dots.width);
+    paintFoil(o, at, dots.data, dots.width, this.lay);
     g.putImageData(dots, 0, 0);
     this.move(canvas, at, at.q);
   }

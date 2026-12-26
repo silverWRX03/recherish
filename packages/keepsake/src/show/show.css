@@ -58,6 +58,11 @@
   pointer-events: none;
 }
 
+/* Its pieces lie on each other, but none of them on whoever stands there. */
+.show-foil--laid {
+  isolation: isolate;
+}
+
 /* A drawing painted in clay or watercolor. */
 .show-made,
 .show-made-body {
@@ -145,6 +150,14 @@
   left: 0;
   top: 0;
 }
+/* Right under a toe that touches the floor. */
+.show-touch {
+  position: absolute;
+  width: calc(var(--size) * 0.085);
+  height: calc(var(--size) * 0.022);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 22, 16, 0.62), transparent);
+}
 .show-body {
   width: 0;
   height: 0;
@@ -174,6 +187,16 @@
     rgba(84, 56, 78, 0.46),
     rgba(84, 56, 78, 0.4) 62%,
     rgba(84, 56, 78, 0.5) 82%,
+    transparent
+  );
+}
+/* In the sun it falls to one side, as long as the ball is high. */
+.show-shadow--real {
+  background: radial-gradient(
+    closest-side,
+    rgba(4, 14, 8, 0.96),
+    rgba(4, 14, 8, 0.86) 58%,
+    rgba(4, 14, 8, 0.4) 82%,
     transparent
   );
 }

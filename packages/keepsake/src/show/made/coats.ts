@@ -9,7 +9,7 @@ import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts
 type Stroke = Favorite['line']['strokes'][number];
 
 export interface Coat extends Omit<Stroke, 'texture'> {
-  texture: Stroke['texture'] | 'prints' | 'wash';
+  texture: Stroke['texture'] | 'prints' | 'wash' | 'blades' | 'few';
   /** How far it lies toward the light, in the same measure as its width. */
   lean?: number;
   /** How far it strays from side to side, and which way of its own it goes. */
@@ -132,8 +132,49 @@ const dark = (color: string) => Math.max(...rgbOf(color)) < 110;
 /** What can be seen through, such as a shade or a glow, and what is broken up stays as it is. */
 const plain = (s: Stroke) => s.color.length > 7 || s.dash !== undefined;
 
+/** Bent out of thick wire: dark where it turns away from the light, a bright thread along it, and its shadow beside it. */
+const WIRE: readonly (readonly [wide: number, lean: number, light: number])[] = [
+  [1, 0, 0.34],
+  [0.86, 0.05, 0.62],
+  [0.64, 0.12, 0.96],
+  [0.34, 0.2, 1.16],
+];
+
+function bent(s: Stroke, first: boolean): Coat[] {
+  const { width } = s;
+  const at = (wide: number, lean: number, color: string): Coat => ({
+    ...s,
+    texture: 'smooth',
+    width: width * wide,
+    lean: width * lean,
+    color,
+  });
+  return [
+    ...(first
+      ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')]
+      : []),
+    ...WIRE.map(([wide, lean, light]) => at(wide, lean, hexOf(inLight(rgbOf(s.color), light)))),
+    at(0.13, 0.25, '#ffffffc7'),
+  ];
+}
+
+/** White that was put on what grows there: on every blade along the line, and on some of those beside it. */
+const sown = (s: Stroke): Coat[] => [
+  { ...s, texture: 'few', width: s.width * 1.22 },
+  // The ground between them got some of it, too.
+  { ...s, texture: 'smooth', width: s.width * 0.9, color: `${s.color.slice(0, 7)}73` },
+  { ...s, texture: 'blades', width: s.width * 0.98 },
+];
+
 export function coats(look: readonly Stroke[], made: MadeOf | undefined): readonly Coat[] {
   if (!made) return look;
+  if (made === 'real') {
+    // Its shadow is where it lies, and not where the sheet drew one.
+    const solid = look.filter((s) => !plain(s));
+    return (solid.length ? solid : look).flatMap((s, n) =>
+      s.texture === 'chalk' ? sown(s) : bent(s, n === 0),
+    );
+  }
   const widest = look.reduce((a, s) => (plain(s) ? a : Math.max(a, s.width)), 0);
   let first = widest >= FINE;
   // A roll of clay casts a shadow of its own: the one the sheet laid under the line isn't needed.

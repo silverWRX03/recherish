@@ -91,7 +91,7 @@ export function Player({
   const [keeping, setKeeping] = useState(keepPlaying?.fromStart ?? false);
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
-  const { begun, laid } = useLaidOut(played.keepsake.line?.madeOf !== undefined);
+  const { begun, laid } = useLaidOut(played.keepsake.line);
   const holdAt = useCallback(
     (from: number, to: number, waited: number) => {
       if (!laid.current) return from;

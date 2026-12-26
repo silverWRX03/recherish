@@ -2,7 +2,7 @@
  * The keepsake folder: one page and the photos beside it, opened straight from the PC (`file://`),
  * with no app and no server (invariant 5). It must play what Watch plays, and say nothing about us.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
@@ -10,8 +10,9 @@ import { expect, type Page } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
+import { type RealSheet, realNames } from '@recherish/keepsake/real';
 import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
-import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
+import { favoritesOf, layoutKeepsake, type MadeOf, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 import { test } from './helpers.ts';
 
@@ -19,6 +20,20 @@ const PLAYER = fileURLToPath(
   new URL('../../../packages/keepsake/dist/keepsake.html', import.meta.url),
 );
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
+/** A finished picture of the real thing as a saved page has it: inside the page itself. */
+function realSheet(name: string): RealSheet {
+  const [folder, one] = name.split('/') as [string, string];
+  const home = folder === 'materials' ? 'materials' : `favorites/${folder}/real`;
+  const at = (file: string) => fileURLToPath(new URL(`../../../${home}/${file}`, import.meta.url));
+  const inside = (file: string) =>
+    `data:image/webp;base64,${readFileSync(at(file)).toString('base64')}`;
+  const { mask, ...sheet } = JSON.parse(readFileSync(at('pictures.json'), 'utf8'))[one];
+  return {
+    ...sheet,
+    picture: inside(`${one}.webp`),
+    ...(mask ? { mask: inside(`${one}.mask.webp`) } : {}),
+  };
+}
 const SAID = 'The week we found out about you.';
 const KEPT = 'Only for us, not for the party.';
 
@@ -69,7 +84,7 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: { favoriteId: string; dress?: Dress; madeOf?: 'clay' | 'watercolor' },
+  loves?: { favoriteId: string; dress?: Dress; madeOf?: MadeOf },
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -138,11 +153,17 @@ function saveFolder(
     }
   }
   const favoriteFor = favoritesOf(project);
+  const keepsake = layoutKeepsake(project, themeFor(look), favoriteFor ? { favoriteFor } : {});
   const file = toFile(
-    layoutKeepsake(project, themeFor(look), favoriteFor ? { favoriteFor } : {}),
+    keepsake,
     (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'png'}`,
     (a) => `media/${a.id}-still.png`,
   );
+  if (keepsake.line?.madeOf === 'real') {
+    file.real = Object.fromEntries(
+      realNames(keepsake.line.favorites).map((name) => [name, realSheet(name)]),
+    );
+  }
   const index = join(dir, 'index.html');
   writeFileSync(index, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
   const opened = openFile(JSON.parse(JSON.stringify(file)));
@@ -462,6 +483,96 @@ test('a keepsake folder made of clay plays from the PC itself', async ({ still: 
   const b = await page.screenshot();
   expect(a.equals(b)).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder of the real thing plays from the PC itself', async ({
+  still: page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'dance',
+    madeOf: 'real',
+    dress: { skin: '#7a5038' },
+  });
+  // What it is put together from is less than one photo from a phone.
+  expect(statSync(index).size - statSync(PLAYER).size).toBeLessThan(2_000_000);
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+  // Whoever dances is there, and in the skin color that was chosen, where the light on it is plain.
+  await expect(page.locator('.show-world .show-runner canvas')).not.toHaveCount(0);
+  const inThatColor = await page.evaluate(() => {
+    let dots = 0;
+    for (const c of document.querySelectorAll<HTMLCanvasElement>('.show-runner canvas')) {
+      const all = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      for (let i = 0; i < all.length; i += 4) {
+        const [r = 0, g = 0, b = 0, a = 0] = all.slice(i, i + 4);
+        if (a > 250 && Math.abs(r - 0x7a) + Math.abs(g - 0x50) + Math.abs(b - 0x38) < 36) dots++;
+      }
+    }
+    return dots;
+  });
+  expect(inThatColor).toBeGreaterThan(200);
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+    .toBeGreaterThan(5);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot({ path: info.outputPath('real.png') });
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('words painted on real grass can be read from the PC itself', async ({
+  still: page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'soccer',
+    madeOf: 'real',
+    dress: { teams: { soccer: ['#8a1f2b', '#ffffff'] } },
+  });
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+  const words = page.locator('.show-title--opening');
+  await expect(words).toBeVisible();
+  await page.waitForTimeout(500);
+  const seen = await words.screenshot({ path: info.outputPath('grass.png') });
+  // Grass shows through them, so it has to lie there as well: both are looked for among the dots.
+  const [white, green] = await page.evaluate(async (dots) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${dots}`;
+    await image.decode();
+    const c = document.createElement('canvas');
+    c.width = image.width;
+    c.height = image.height;
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    g.drawImage(image, 0, 0);
+    const all = g.getImageData(0, 0, c.width, c.height).data;
+    let [light, grown] = [0, 0];
+    for (let i = 0; i < all.length; i += 4) {
+      const [r = 0, y = 0, b = 0] = all.slice(i, i + 3);
+      if (r > 215 && y > 215 && b > 205) light++;
+      else if (y > r + 25 && y > b + 45) grown++;
+    }
+    return [light / (all.length / 4), grown / (all.length / 4)];
+  }, seen.toString('base64'));
+  expect(white).toBeGreaterThan(0.05);
+  expect(green).toBeGreaterThan(0.3);
   expect(errors).toEqual([]);
 });
 
