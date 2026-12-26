@@ -149,13 +149,16 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 2. **Names that can be read from across the room.** A tube is thick, a bow's four strings are thin. Each line gets its
    bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
-   last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed. *Built, with 240
-   photos: at most 79 megapixels on the way (Dance) and 47 at the end. It opens later: 2.8 to 4.7 seconds, measured on a
-   busy PC, instead of 1.3, because everything is painted before it plays. At full speed it plays like Paper. **At half the processor's speed it does not
-   yet:** with 120 photos, in the two to three seconds in which the camera pulls back to the whole name, Dance shows 32
-   to 35 pictures a second instead of 38, Soccer 31 to 37 instead of 43, Guitar 25 to 31 instead of 38 to 48. No single
-   layer is behind it, and fewer coats on the far line did not help. These are the numbers of the first build; the second
-   has to be measured on a PC that does nothing else. To be mended before step 8.*
+   last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed. *Built, measured with
+   step 8 on a PC that did nothing else:*
+   - *With 240 photos at most 56 megapixels in the last view (Swimming), and 81 for a moment on the way (Drum kit).*
+   - *At half the processor's speed, with 120 photos, while the camera pulls back to the whole name: Color guard 37 pictures a
+     second in Clay and 37 in Paper, Drum kit 35 and 36, Horses 33 and 37, Soccer 43 and 46. The gap of the first build
+     came from a filter over the stands, reckoned anew for every picture.*
+   - *Everything is painted before it plays. That took Color guard, with its 42 pictures of a thrown flag, 39 seconds at
+     first. Now it is 7 to 9 for the two or three with the most pictures and 2 to 6 for the others, and 1.4 when it is
+     watched again. Meanwhile the screen says "One moment…", and the story begins at its very beginning. A slow laptop takes
+     longer; that hasn't been tried.*
 4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses. *All 53 are 2.8 MB in the app and 0.8 MB in the file
    that is downloaded: more than was thought, because the instruments are drawn whole. A keepsake is no bigger for it.*
