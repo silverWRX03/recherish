@@ -146,13 +146,15 @@ describe("a line's coats", () => {
       expect(c.width).toBeLessThan((clay[i] as typeof c).width);
       expect(c.lean).toBeGreaterThan((clay[i] as typeof c).lean as number);
     }
-    expect(clay.at(-1)?.texture).toBe('prints');
+    expect(clay.at(-1)?.texture).toBe('lumps');
     expect(coats([stroke], 'watercolor').at(-1)).toMatchObject({
       texture: 'wash',
       color: '#d8638f',
     });
+    // All but its shadow, which can be seen through and reaches further.
     for (const made of MADE)
-      for (const c of coats([stroke], made)) expect(c.width).toBeLessThan(120);
+      for (const c of coats([stroke], made).filter((c) => c.color.length === 7))
+        expect(c.width).toBeLessThan(120);
   });
 
   it('leaves what can be seen through, and what is broken up, alone', () => {

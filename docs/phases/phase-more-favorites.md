@@ -68,7 +68,7 @@ drawings of its own isn't a layer.
 
 | | What came out | |
 |---|---|---|
-| **Clay** | Rounded edges, soft light, fingerprints. Right at the first try | Build it |
+| **Clay** | Rounded edges, soft light, fingerprints. Right at the first try. *Since 2026-12-26 everything is a solid of clay, without fingerprints (Decided #46)* | Build it |
 | **Watercolor** | Washes that pool, a darker rim, paper showing through. Right once each shape was kept from soaking into the next | Build it |
 | **Chalk** | A red jersey loses its red, dark skin turns pale, and it only works on a blackboard. It needs drawings of its own | Leave it out |
 

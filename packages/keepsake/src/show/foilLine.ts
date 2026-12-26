@@ -63,8 +63,10 @@ interface Falls {
 /** Something else than foil that lies there as a balloon does, but isn't blown up: it is there at once. */
 export interface Stuff {
   lay: Lay;
-  /** Its two ends are cut straight, and hidden under something. */
-  blunt: boolean;
+  /** Which of its two ends are cut straight, and hidden under something. The others are round. */
+  blunt: { start: boolean; end: boolean };
+  /** Where there is any of it at a place, when there are gaps in it: beside its middle and half as wide, in half widths. */
+  lanes?: (s: number) => readonly { off: number; half: number }[];
   /** Dots to half its width. */
   sharp: number;
   paper: Falls;
@@ -84,6 +86,9 @@ const TIED = { to: 0.34, over: 0.42 };
 /** The light comes from the upper left. How far its shadow falls on the paper, and on itself. */
 const PAPER: Falls = { x: 0.42, y: 0.56, soft: 0.3, dots: 11, color: 'rgba(34,4,30,.36)' };
 const ITSELF: Falls = { x: 0.15, y: 0.21, soft: 0.13, dots: 24, color: 'rgba(24,2,22,.5)' };
+
+/** Without gaps it is all there. */
+const WHOLE = [{ off: 0, half: 1 }] as const;
 
 type Look = { canvas: HTMLCanvasElement; on: Painted };
 
@@ -151,7 +156,7 @@ export class FoilLine {
     this.lay = stuff?.lay;
     this.falls = stuff ?? { paper: PAPER, itself: ITSELF };
     // A blunt end still needs a hair to be painted in.
-    this.full = stuff ? 0.4 : FILLING;
+    this.full = stuff ? (stuff.blunt.end ? 0.4 : 1) : FILLING;
     plan.runs.forEach((r, i) => {
       if (!stuff && i && Math.abs((plan.runs[i - 1] as FoilRun).to - r.from) < 1)
         this.tied.push(r.from);
@@ -198,7 +203,7 @@ export class FoilLine {
   /** Half its width at a place, all blown up; `own` when the name begins there with an end of its own. */
   private width(s: number, own: boolean): number {
     const { girth, free, runs } = this.plan;
-    let r = this.plan.stuff?.blunt
+    let r = this.plan.stuff?.blunt.start
       ? 1
       : roundEnd((s - (own && free ? free.from : (runs[0] as FoilRun).from)) / (girth * 0.757));
     for (const b of this.tied) {
@@ -377,17 +382,26 @@ export class FoilLine {
     const step = girth * 0.2;
     const own = this.gone > 0;
     // Round as they are, these would show past an end that is cut straight.
-    const short = this.plan.stuff?.blunt ? girth * 0.75 : 0;
+    const { blunt, lanes } = this.plan.stuff ?? {};
+    const [after, before] = [blunt?.start, blunt?.end].map((cut) => (cut ? girth * 0.75 : 0)) as [
+      number,
+      number,
+    ];
     g.beginPath();
     for (const [from, to] of spans) {
-      for (let s = Math.max(from, this.gone, short); s <= Math.min(to, tip - short); s += step) {
-        const r = this.width(s, own) * this.filling(s, tip, ending) * on.q;
-        if (r < 0.4) continue;
+      const [first, last] = [Math.max(from, this.gone, after), Math.min(to, tip - before)];
+      for (let s = first; s <= last; s += step) {
+        const wide = this.width(s, own) * this.filling(s, tip, ending) * on.q;
+        if (wide < 0.4) continue;
         const p = course.at(s);
-        const x = (p.x + by.x * girth - on.x) * on.q;
-        const y = (p.y + by.y * girth - on.y) * on.q;
-        g.moveTo(x + r, y);
-        g.arc(x, y, r, 0, Math.PI * 2);
+        const h = lanes && course.heading(s);
+        for (const { off, half } of lanes?.(s) ?? WHOLE) {
+          const r = half * wide;
+          const x = (p.x + by.x * girth - on.x) * on.q - (h?.y ?? 0) * off * wide;
+          const y = (p.y + by.y * girth - on.y) * on.q + (h?.x ?? 0) * off * wide;
+          g.moveTo(x + r, y);
+          g.arc(x, y, r, 0, Math.PI * 2);
+        }
       }
     }
   }
@@ -395,7 +409,9 @@ export class FoilLine {
   /** How full it is at a place, with its end at `tip`. `ending` is how far the end has filled up at last. */
   private filling(s: number, tip: number, ending: number): number {
     const back = (tip - s) / this.plan.girth;
-    if (back >= this.full || this.plan.stuff) return 1;
+    const { stuff } = this.plan;
+    if (stuff) return stuff.blunt.end ? 1 : roundEnd(back + ending);
+    if (back >= this.full) return 1;
     return ending > 0 ? lerp(filled(back), roundEnd(back / 0.757), ending) : filled(back);
   }
 
@@ -489,6 +505,7 @@ export class FoilLine {
         girth: R,
         q: this.q,
         color: () => this.color(mark.at),
+        place: () => mark.at,
         seed: (this.plan.seed % 977) + 31 * (index + 1),
       },
       this.lay,
@@ -639,7 +656,12 @@ export class FoilLine {
     // In steps too small to see, as the end is painted anew only when it has come to another step: painted
     // from anything finer, it would look a hair different depending on which moment came first.
     const tip = Math.min(rounded(s, 100), this.length);
-    const ending = tip >= this.length - 0.5 ? rounded(smoothstep(ends, ends + 0.8, t), 1000) : 0;
+    // What isn't a balloon has a round end as long as it is the last of the line, and none once another goes on.
+    const ending = this.plan.stuff
+      ? rounded(clamp((s - this.length) / girth, 0, 1), 100)
+      : tip >= this.length - 0.5
+        ? rounded(smoothstep(ends, ends + 0.8, t), 1000)
+        : 0;
     const begun = tip > (runs[0] as FoilRun).from + 1;
     // The camera leans, so it sees further than its zoom says.
     const reach = (1500 / camera.zoom) * 1.2;

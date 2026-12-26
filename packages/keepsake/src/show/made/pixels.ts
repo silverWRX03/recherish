@@ -215,35 +215,3 @@ function smooth(v: Float32Array): Weave {
     },
   };
 }
-
-/** Where fingers have pressed: fine curved ridges, deep in the middle of each print and gone at its edge. */
-export function prints(): Weave {
-  const known = woven.get('prints');
-  if (known) return known;
-  const v = new Float32Array(SIDE * SIDE);
-  const r = rng(0x3ade, 'prints');
-  for (let i = 0; i < 11; i++) {
-    const [cx, cy] = [r.next() * SIDE, r.next() * SIDE];
-    const [long, wide] = [44 + r.next() * 22, 28 + r.next() * 12];
-    const turn = r.next() * Math.PI;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const bend = 0.35 + r.next() * 0.5;
-    for (let dy = -70; dy <= 70; dy++) {
-      for (let dx = -70; dx <= 70; dx++) {
-        const [a, b] = [(dx * c + dy * s) / long, (-dx * s + dy * c) / wide];
-        const away = a * a + b * b;
-        if (away >= 1) continue;
-        // The ridges run round the lower end of a finger's tip.
-        const ring = Math.hypot(a + bend, b * 0.72) * long;
-        const at =
-          (((Math.round(cy + dy) % SIDE) + SIDE) % SIDE) * SIDE +
-          (((Math.round(cx + dx) % SIDE) + SIDE) % SIDE);
-        const deep = (1 - away) ** 0.8;
-        v[at] = (v[at] as number) * (1 - deep) + Math.sin(ring * 1.55) * deep;
-      }
-    }
-  }
-  const made = smooth(v);
-  woven.set('prints', made);
-  return made;
-}

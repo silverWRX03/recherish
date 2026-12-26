@@ -9,7 +9,7 @@ import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts'
 import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
 import { weave } from './made/pixels.ts';
 import { bladesOf, groundWide } from './made/real.ts';
-import { brushful, printed } from './made/tiles.ts';
+import { brushful, lumpy } from './made/tiles.ts';
 import type { Frame, LineBuild, LineDrawn, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
@@ -69,13 +69,13 @@ interface MarkCoat {
   e: { path: SVGPathElement; dash: ((k: number) => Dashes) | null }[];
 }
 
-/** Paint for a stroke, by its color: chalk is a pattern, and so are a wash and the prints on clay, each kept once. */
+/** Paint for a stroke, by its color: chalk is a pattern, and so are a wash and the lumps in clay, each kept once. */
 type Paint = (color: string, texture: Stroked['texture'], fav: Favorite) => string;
 /** How large a pattern's tile is on the ground, and what is on it. */
 const PATTERNS = {
   chalk: { side: 256, tile: chalk },
   wash: { side: 760, tile: brushful },
-  prints: { side: 520, tile: printed },
+  lumps: { side: 520, tile: lumpy },
 };
 const paints = new WeakMap<Stage, Paint>();
 
@@ -330,7 +330,7 @@ function strokesLine(
 const FRESH = 1500;
 
 /** The newest of the line shines, and goes back to what it is as the runner goes on or comes to rest. */
-function freshOf(
+export function freshOf(
   stage: Stage,
   act: LineSpec['act'],
   course: LineCourse,

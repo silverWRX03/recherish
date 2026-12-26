@@ -9,7 +9,7 @@ import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts
 type Stroke = Favorite['line']['strokes'][number];
 
 export interface Coat extends Omit<Stroke, 'texture'> {
-  texture: Stroke['texture'] | 'prints' | 'wash' | 'blades' | 'few';
+  texture: Stroke['texture'] | 'lumps' | 'wash' | 'blades' | 'few';
   /** How far it lies toward the light, in the same measure as its width. */
   lean?: number;
   /** How far it strays from side to side, and which way of its own it goes. */
@@ -46,6 +46,16 @@ const ROLL: readonly (readonly [wide: number, lean: number, light: number])[] = 
 ];
 const THIN = [ROLL[0], ROLL[3], ROLL[6]] as typeof ROLL;
 
+/** Its shadow, from the faint edge of it to the dark right beside the roll: it stands off the ground. */
+const SHADE: readonly (readonly [wide: number, away: number, dark: string])[] = [
+  [1.2, 0.42, '14'],
+  [1.12, 0.38, '1c'],
+  [1.04, 0.34, '24'],
+  [0.97, 0.29, '2b'],
+  [0.95, 0.22, '33'],
+  [1.02, 0.1, '59'],
+];
+
 /** Finer than this, nobody sees more than a light and a dark side. */
 const FINE = 26;
 
@@ -60,28 +70,32 @@ function rolled(s: Stroke, first: boolean): Coat[] {
     color: hexOf(inLight(rgbOf(s.color), light)),
   }));
   if (width >= FINE) {
-    out.push({ ...s, texture: 'prints', width: width * 0.9, color: '#ffffff' });
-    // Where the lamp is seen in it: clay that was rolled by hand has a shine.
+    out.push({ ...s, texture: 'lumps', width: width * 0.9, color: '#ffffff' });
+    // Where the lamp falls on it: a soft light and no glint, for this clay never dries and is never glazed.
     out.push({
       ...s,
       texture: 'smooth',
-      width: width * 0.1,
-      lean: width * 0.27,
-      color: '#ffffff73',
+      width: width * 0.3,
+      lean: width * 0.2,
+      color: '#ffffff1c',
     });
     out.push({
       ...s,
       texture: 'smooth',
-      width: width * 0.045,
-      lean: width * 0.28,
-      color: '#ffffffb3',
+      width: width * 0.15,
+      lean: width * 0.23,
+      color: '#ffffff26',
     });
   }
   if (first) {
     out.unshift(
-      { ...s, texture: 'smooth', color: '#1a0d0626', width: width * 1.16, lean: -width * 0.24 },
-      { ...s, texture: 'smooth', color: '#1a0d0640', width: width * 1.06, lean: -width * 0.19 },
-      { ...s, texture: 'smooth', color: '#1a0d0659', width: width * 1.02, lean: -width * 0.1 },
+      ...SHADE.map(([wide, lean, color]) => ({
+        ...s,
+        texture: 'smooth' as const,
+        color: `#1a0d06${color}`,
+        width: width * wide,
+        lean: -width * lean,
+      })),
     );
   }
   return out;
