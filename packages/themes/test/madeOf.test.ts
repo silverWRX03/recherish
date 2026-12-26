@@ -79,8 +79,8 @@ describe('the real thing', () => {
       hair: `field-hockey/all/run3-hair-${fav.wears.hair?.worn}`,
     });
     expect(look('run3', { figure: 'male' })?.picture).toBe('field-hockey/all/run3-male');
-    expect(look('stick')).toMatchObject({ picture: 'field-hockey/all/stick' });
-    expect(look('stick')?.hair).toBeUndefined();
+    expect(look('goal')).toMatchObject({ picture: 'field-hockey/all/goal' });
+    expect(look('goal')?.hair).toBeUndefined();
     // One who points along the line lies in its light whichever way that goes.
     const bell = has.find((f) => f.id === 'saxophone') as Favorite;
     expect(dressed(bell, undefined).pictures.bell?.real).toMatchObject({ turns: 'points' });
@@ -236,7 +236,9 @@ describe('what clay, watercolor and the real thing change', () => {
     const SATIN = '#e3749d';
     const inReal = (fav: Favorite): Favorite => {
       const line = fav.real?.line;
-      const color = line && 'shines' in line ? (line.afar ?? SATIN) : '#eef0ea';
+      // The sheet's own line as something solid is as it was, or in its color from across the room.
+      if (line && 'of' in line && !line.afar) return fav;
+      const color = line && 'on' in line ? '#eef0ea' : (line?.afar ?? SATIN);
       return {
         ...fav,
         line: { ...fav.line, afar: [{ color, width: 120, offset: 0 }] },

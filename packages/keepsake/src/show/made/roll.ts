@@ -259,6 +259,8 @@ function rowAt(
   balls.length = 0;
   const each = half / m;
   const colors: (Rgb | undefined)[] = [];
+  // A round mark on a round mark, as a key with its rim and its shine: they are one dome, as high as the highest.
+  const domes: number[] = [];
   for (const s of strips) {
     const wide = halfAt(s, d);
     if (wide <= 0) continue;
@@ -280,9 +282,12 @@ function rowAt(
           Math.sqrt(1 - t * t) * wide * (1 - flat) +
           (1 - t ** 8) * Math.min(wide * 0.2, 12) * Math.min(flat, (1 - flat) * 4);
         if (h > (high[j] as number)) high[j] = h;
-      } else
-        high[j] =
-          (high[j] as number) + (round ? Math.sqrt(1 - t * t) * top : 1 - t ** 6) * up * cover;
+      } else {
+        const h = (round ? Math.sqrt(1 - t * t) * top : 1 - t ** 6) * up * cover;
+        const was = round ? (domes[j] ?? 0) : 0;
+        if (h > was) high[j] = (high[j] as number) + h - was;
+        if (round) domes[j] = Math.max(h, was);
+      }
       if (of && (cover > 0.5 || !balls[j])) balls[j] = of(s.color);
       const was = colors[j];
       colors[j] = was && cover < 1 ? mix(was, s.color, Math.round(cover * 8) / 8) : s.color;

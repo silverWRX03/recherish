@@ -64,9 +64,22 @@ const FLOORS = {
   room: [0.88, 0.8, 0.7],
   day: [0.29, 0.5, 0.2],
 } as const;
-const solidScene = (place: Things['place']): string =>
+/** A color from 0 to 1, as a screen shows it. */
+const shown = (color: string) =>
+  [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255) as unknown as readonly [
+    number,
+    number,
+    number,
+  ];
+const solidScene = (place: Things['place'], floor?: string): string =>
   [
     shape('core.glsl'),
+    // As the light on it is worked out: not as a screen counts it.
+    floor
+      ? `#define LAWN vec3(${shown(floor)
+          .map((v) => (v ** 2.2 * 0.8).toFixed(4))
+          .join(',')})`
+      : '',
     `#define PLACE ${PLACES[place]}`,
     shape(`${place}.glsl`),
     place === 'day' ? 'vec3 floorOf(vec3 p){ return GRASS; }' : '',
@@ -132,7 +145,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
           : [x - room, y - room, w + room * 2, h + room * 2];
     const of = turns === 'points' ? (say.views ?? 16) : turns === 'faces' ? 2 : 1;
     const ask = (picture: typeof p, only?: number, { of: made, apart }: Look = say): Ask => ({
-      source: solidScene(things.place),
+      source: solidScene(things.place, say.floor),
       p: {
         name: `${id}/all/${name}`,
         scene: 'solid',
@@ -146,7 +159,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
         bright: say.bright ?? 0.85,
         quality: 0.84,
         mask: true,
-        floor: FLOORS[things.place],
+        floor: say.floor ? shown(say.floor) : FLOORS[things.place],
         png: Boolean(look),
       },
       solid: {

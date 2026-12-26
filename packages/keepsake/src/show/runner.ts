@@ -13,8 +13,9 @@ import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { shadeOf } from '../real.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
 import { FLEETING, layPicture } from './made/figure.ts';
-import { layReal, lookOf, type RealLook, realBall, turnReal } from './made/real.ts';
-import { ballShade } from './made/tiles.ts';
+import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
+import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
+import { ballShade, longBallShade } from './made/tiles.ts';
 
 type Vec = readonly [number, number, number];
 type Turn = readonly [Vec, Vec, Vec];
@@ -97,8 +98,6 @@ const turnPoint = (p: Vec, R: Turn): Vec => [
 type Flat = (x: number, y: number) => string;
 const round: Flat = (x, y) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`;
 
-/** A long ball's sides draw in towards its two points. */
-const taper = (x: number) => Math.max(1 - x * x, 0) ** 0.24;
 const longer =
   (long: number): Flat =>
   (x, y) =>
@@ -195,7 +194,12 @@ export class Runner {
   private readonly lines: SVGPathElement | null = null;
   private readonly patches: SVGPathElement | null = null;
   /** For a long ball: what turns with it, and the light that doesn't. */
-  private readonly nose: { g: SVGGElement; lit: SVGElement[]; shine: SVGElement } | null = null;
+  private readonly nose: {
+    g: SVGGElement;
+    lit?: SVGElement[];
+    shine?: SVGElement;
+    light?: SVGElement;
+  } | null = null;
   private readonly flat: Flat = round;
   private readonly size: number;
   private readonly scale: number;
@@ -314,10 +318,32 @@ export class Runner {
         skin,
       );
       if (made) {
-        const lit = made === 'real' && fav.real?.ball ? realBall(fav.real.ball) : ballShade(made);
-        svg('image', { href: lit, x: -100, y: -100, width: 200, height: 200 }, g);
-        if (!long) return;
-      } else body(`url(#${id}-dark)`);
+        const real = made === 'real' ? fav.real?.ball : undefined;
+        if (!long) {
+          const href = real ? realBall(real) : ballShade(made);
+          svg('image', { href, x: -100, y: -100, width: 200, height: 200 }, g);
+          return;
+        }
+        const href = real ? realLongBall(real, shape.long) : longBallShade(made, shape.long);
+        const { w, h } = cellOf(shape.long);
+        const { w: width, h: height } = allOf(shape.long);
+        const seen = svg(
+          'svg',
+          {
+            x: -100 * shape.long,
+            y: -100,
+            width: 200 * shape.long,
+            height: 200,
+            viewBox: `0 0 ${w} ${h}`,
+            preserveAspectRatio: 'none',
+            overflow: 'hidden',
+          },
+          svg('g', { 'clip-path': `url(#${id}-edge)` }, g),
+        );
+        this.nose = { g, light: svg('image', { href, width, height }, seen) };
+        return;
+      }
+      body(`url(#${id}-dark)`);
       const shine = svg(
         'ellipse',
         {
@@ -480,17 +506,23 @@ export class Runner {
         R = spun(-place.s / (size * 0.62));
         put(this.nose.g, 'transform', `scale(${size / 200}) rotate(${deg})`);
         // The light stays where it is as the ball turns under it.
+        if (this.nose.light) {
+          const [left, top] = placeOf(wayOf(ang), shape.long);
+          put(this.nose.light, 'x', String(-left));
+          put(this.nose.light, 'y', String(-top));
+        }
         const x = -40 * Math.cos(ang) - 46 * Math.sin(ang);
         const y = 40 * Math.sin(ang) - 46 * Math.cos(ang);
-        for (const e of this.nose.lit) {
+        for (const e of this.nose.lit ?? []) {
           put(e, 'cx', (x * 0.8).toFixed(0));
           put(e, 'cy', (y * 0.8).toFixed(0));
         }
-        put(
-          this.nose.shine,
-          'transform',
-          `translate(${(x * 1.1 + 36).toFixed(0)} ${(y * 0.9 + 46).toFixed(0)})`,
-        );
+        if (this.nose.shine)
+          put(
+            this.nose.shine,
+            'transform',
+            `translate(${(x * 1.1 + 36).toFixed(0)} ${(y * 0.9 + 46).toFixed(0)})`,
+          );
       } else {
         const turns = this.turns as Turn[];
         R = turns[Math.round(clamp(place.s / course.step, 0, turns.length - 1))] as Turn;

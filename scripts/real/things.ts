@@ -21,6 +21,8 @@ export interface Look {
   rays?: number;
   calm?: number;
   bright?: number;
+  /** The color of the floor they lie on, where it isn't the one of that place: clay, ice, a court. */
+  floor?: string;
 }
 export interface Things extends Look {
   /** Where they are, which is what is mirrored in them. */

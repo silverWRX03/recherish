@@ -736,6 +736,25 @@
   font-size: 15px;
   color: var(--ink);
 }
+.lid-row--opening {
+  align-items: flex-start;
+}
+.lid-row--opening .lid-label {
+  line-height: 36px;
+}
+.lid-opening {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.lid-opening input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.lid-opening input::placeholder {
+  color: rgba(43, 32, 22, 0.62);
+}
 .lid-words {
   width: 264px;
 }

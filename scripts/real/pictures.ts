@@ -33,7 +33,7 @@ const STAGE = [0.3, 0.2, 0.13] as const;
 const ROOM = [0.88, 0.8, 0.7] as const;
 const PITCH = [0.29, 0.5, 0.2] as const;
 
-/** Grounds that get the color of the place on the family's PC. */
+/** Grounds that get the color of the place on the family's PC, in the order of `shapes/tile.glsl`. */
 const TILES = [
   'carpet',
   'court',
@@ -43,7 +43,7 @@ const TILES = [
   'ice',
   'water',
   'gym',
-  'mat',
+  null, // a woven mat, which nobody lies on
   'foam',
   'chess',
   'slate',
@@ -54,20 +54,23 @@ const FAINT = ['paper', 'ice', 'water', 'gym', 'foam', 'chess', 'slate'];
 const BALLS = { lacquer: 0, satin: 1, dull: 2, wood: 0, soil: 2, paint: 1, crayon: 2 };
 
 export const MADE_HERE: readonly Picture[] = [
-  ...TILES.map(
-    (name, n): Picture => ({
-      name: `materials/${name}`,
-      scene: 'tile',
-      box: [0, 0, 1200, 1200],
-      dots: 0.8,
-      which: [n],
-      rays: 260,
-      calm: 0,
-      bright: 0.42,
-      quality: FAINT.includes(name) ? 0.86 : 0.6,
-      floor: ROOM,
-    }),
-  ),
+  ...TILES.flatMap((name, n): Picture[] => {
+    if (!name) return [];
+    return [
+      {
+        name: `materials/${name}`,
+        scene: 'tile',
+        box: [0, 0, 1200, 1200],
+        dots: 0.8,
+        which: [n],
+        rays: 260,
+        calm: 0,
+        bright: 0.42,
+        quality: FAINT.includes(name) ? 0.86 : 0.6,
+        floor: ROOM,
+      },
+    ];
+  }),
   ...Object.entries(BALLS).map(
     ([name, n]): Picture => ({
       name: `materials/${name}`,

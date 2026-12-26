@@ -251,8 +251,13 @@ export function solidOf({ picture, of, fine, room, roles, apart }: SolidAsk): So
         Math.round(lump.to[1] - lump.from[1]),
       ],
     });
-    const lit = stuff.role ? 1 : near?.light;
-    if (lit !== undefined) (pieces[pieces.length - 1] as Piece).color = [lit, lit, lit] as const;
+    // A gray said for somebody's own color makes it that much darker, where the sun would turn it pale.
+    const gray = near || stuff.role ? stuff.color?.[1] : undefined;
+    const lit = (stuff.role ? 1 : near?.light) as number | undefined;
+    if (lit !== undefined) {
+      const k = lit * (gray === undefined ? 1 : light(gray / 255));
+      (pieces[pieces.length - 1] as Piece).color = [k, k, k] as const;
+    }
     const least = (stuff.lifted ?? 0) * L;
     each((i, o) => {
       if (form !== 'flat' && !up.v[i]) return;

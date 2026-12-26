@@ -97,7 +97,11 @@ describe('the finished pictures of the real thing', () => {
 
   it('are small enough: the download grows by less than 60 MB', () => {
     const bytes = (home: string) =>
-      readdirSync(home).reduce((all, f) => all + statSync(`${home}/${f}`).size, 0);
+      // One that needs nothing of its own, such as a ball in front of a hoop, has no folder.
+      (existsSync(home) ? readdirSync(home) : []).reduce(
+        (all, f) => all + statSync(`${home}/${f}`).size,
+        0,
+      );
     const own = real.map((f) => bytes(`${root}favorites/${f.id}/real`));
     const all = own.reduce((a, b) => a + b, 0) + bytes(`${root}materials`);
     expect(all).toBeLessThan(60e6);

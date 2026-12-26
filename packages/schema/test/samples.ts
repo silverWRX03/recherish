@@ -311,6 +311,10 @@ export function samples() {
       { what: 'songs somebody picked, ours and theirs', box: withPicked(box()) },
       { what: 'a photo somebody asked for', box: withAsked(box()) },
       { what: 'a voice over the show', box: withVoiceOver(box()) },
+      {
+        what: 'words of their own at the start',
+        box: { ...box(), meta: { ...box().meta, opening: '{Years} years of holes in one' } },
+      },
     ],
     broken: broken.map(([what, breakIt]) => {
       const bad = JSON.parse(JSON.stringify(breakIt(withPrint(box()))));

@@ -536,6 +536,8 @@ export const FavoriteFile = z
       words: Words,
       /** When nobody knows how many. Or none at all: then it opens without words. */
       plain: z.array(Word).max(3),
+      /** The same with a wink, for a family that likes that: {Years} here too. Only ever offered, never shown unasked. */
+      playful: Words.optional(),
       /** A big picture the line comes out of; its own (0, 0) is where the line leaves it, going up. */
       picture: Name.optional(),
       /** What lies over the line on that picture, such as valves or keys, in the same place. */

@@ -478,6 +478,47 @@ test('other words stand in the middle, and it is still for Emma', async ({ page 
   await expect(words).toHaveValue('');
 });
 
+test('the keepsake opens with the words somebody picked or wrote', async ({ page }) => {
+  await page.goto('/?standins=24&loves=golf');
+  await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Words at the start' }).click();
+  const words = page.getByLabel('At the start');
+  await expect(words).toBeFocused();
+  // Empty, it is what they love that speaks, and says so.
+  await expect(words).toHaveValue('');
+  await expect(words).toHaveAttribute('placeholder', 'Eighteen years down the middle');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  await page.getByRole('button', { name: 'Eighteen years of holes in one' }).click();
+  await expect(words).toHaveValue('Eighteen years of holes in one');
+  await page.getByRole('button', { name: 'Done' }).click();
+  const opening = async () => (await saved(page)).meta.opening;
+  await expect.poll(opening).toBe('{Years} years of holes in one');
+
+  // At a memorial nobody is offered a wink.
+  await page.locator('.box-name').click();
+  await expect(words).toHaveValue('Eighteen years of holes in one');
+  await page.getByRole('button', { name: 'Memorial' }).click();
+  await expect(page.getByRole('button', { name: 'of holes in one' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Graduation' }).click();
+
+  await words.fill('  Look at  her go ');
+  await words.press('Enter');
+  await expect.poll(opening).toBe('Look at her go');
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  const lines = page.locator('.watch .show-world b');
+  await expect(lines.first()).toHaveText('Look at', { timeout: 30_000 });
+  await expect(lines.nth(1)).toHaveText('her go');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.watch')).toHaveCount(0);
+
+  await page.locator('.box-name').click();
+  await words.fill('');
+  await words.press('Enter');
+  await expect.poll(opening).toBeUndefined();
+});
+
 test('the lid says so when the line cannot write the words', async ({ page }) => {
   await page.goto('/?standins=24&loves=soccer');
   await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 30_000 });

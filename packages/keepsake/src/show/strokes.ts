@@ -279,12 +279,15 @@ function strokesLine(
   // Strings end in the shivering stretch, and need no rounded end.
   const caps = hum ? null : { near: capsOf(look), afar: capsOf(afar ?? []) };
   const strings = hum ? stage.ink() : null;
+  // Of clay or of metal a string is round while it shivers, too.
+  const round = stage.made === 'clay' || stage.made === 'real';
   const hums = strings
-    ? own
+    ? (round ? look : own)
         .filter((s) => s.color.length <= 7)
         .map((s) => ({
           e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
           k: s.offset,
+          lean: 'lean' in s ? (s.lean ?? 0) : 0,
         }))
     : [];
 
@@ -320,9 +323,7 @@ function strokesLine(
         put(
           p.e,
           'd',
-          span && hum
-            ? humPath(stage, { act: act.act, course, hum }, p.k, span, frame, waiting)
-            : '',
+          span && hum ? humPath(stage, { act: act.act, course, hum }, p, span, frame, waiting) : '',
         );
       }
     },
@@ -522,7 +523,7 @@ function drawCaps(
 function humPath(
   stage: Stage,
   { act, course, hum }: { act: number; course: LineCourse; hum: number },
-  offset: number,
+  { k: offset, lean }: { k: number; lean: number },
   [from, to]: [number, number],
   { t, runner }: { t: number; runner: RunnerState | undefined },
   waiting: boolean,
@@ -552,7 +553,7 @@ function humPath(
       Math.sin(Math.PI * q * 3) * Math.sin(t * 52 + k * 2) * hum * strummed;
     const p = course.at(i * course.step);
     const h = course.heading(i * course.step);
-    const off = offset * w + shiver;
+    const off = (offset + lean * (h.x * TOWARD.y - h.y * TOWARD.x)) * w + shiver;
     pts.push([p.x - h.y * off, p.y + h.x * off]);
   };
   for (let i = a; i < b; i += every) add(i);

@@ -69,6 +69,11 @@ export const Meta = z.strictObject({
   since: z.iso.date().optional(),
   /** On a memorial, the day they died, if the family wrote it (ST4). */
   until: z.iso.date().optional(),
+  /**
+   * What the keepsake opens with, when it isn't what the favorite says. As somebody wrote it, or as it was picked:
+   * "{Years} years of holes in one".
+   */
+  opening: Text(80).min(1).optional(),
   occasion: Occasion,
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),

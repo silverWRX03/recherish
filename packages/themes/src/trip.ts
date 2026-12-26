@@ -7,6 +7,7 @@ import { type Bounds, clamp, fitPoints, type Lean, STAGE } from '@recherish/engi
 import type { Asset, Node, Pose, Project, Stop } from '@recherish/schema';
 import type { Favorite } from './favorite.ts';
 import { type LinePlan, numberWord } from './lineLayout.ts';
+import { openingWords } from './opening.ts';
 import { takenFor, yearSpan } from './parts.ts';
 
 /** Where a map lies, its white edge included, and how it was folded. */
@@ -201,19 +202,7 @@ export function wholeStamp(story: Project): StampWords | undefined {
 /** The first words, on the cover: with the number of days, when there is one to tell. */
 export function coverWords(story: Project, fav: Favorite): { words: string[]; when: string } {
   const all = span(knownIn(story, story.nodes));
-  const trip = tripIn(story);
-  const { words, plain } = fav.opening;
-  const asks = (what: RegExp) => words.some((w) => what.test(w));
-  // Words that count what nobody knows give way to the plain ones.
-  const said = (asks(/\{days\}/i) && !trip) || asks(/\{years\}/i) ? plain : words;
-  const days = trip?.days ?? 0;
-  const count = (w: string) => {
-    const told = w
-      .replace('{Days}', numberWord(days))
-      .replace('{days}', numberWord(days).toLowerCase());
-    return days === 1 ? told.replace(/\b([Dd]ay)s\b/, '$1') : told;
-  };
-  return { words: said.map(count), when: all ? whenOf(all.first, all.last) : '' };
+  return { words: openingWords(story, fav), when: all ? whenOf(all.first, all.last) : '' };
 }
 
 /** "August 2025", "July to August 2025", "2012 to 2024": as much as is known. */

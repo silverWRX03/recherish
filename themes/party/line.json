@@ -68,6 +68,7 @@
     "kind": "numbers",
     "words": ["Come", "on in."],
     "plain": ["Come", "on in."],
+    "playful": ["Cake", "comes first."],
     "heading": 8,
     "ready": 0
   },
