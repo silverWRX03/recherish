@@ -1,8 +1,8 @@
 # Real: one last thing a keepsake can be made of
 
 **Status:** step 1 is built and merged: Soccer, Trumpet and Dance (Decided #45). The owner watched them and said yes a second time
-on 2026-12-26, "build the real" (Decided #46), so steps 2 to 8 are being built. What came out of step 1:
-[below](#what-step-1-showed).
+on 2026-12-26, "build the real" (Decided #46). Steps 2 to 7 are built since: all 53 can be picked in Real. What came out of
+step 1: [below](#what-step-1-showed), and of the others: [here](#what-steps-2-to-7-showed).
 **Asked for by the owner, 2026-12-25:** "one last theme or whatever you call them, a realistic 3D … the avatars would not be
 realistic but the themes and balls, instruments etc". They saw the try-out pictures and asked for this plan.
 **Beside the first release, not in its way.** Whatever is merged when the owner says "go" is in the first version; the rest comes
@@ -116,6 +116,21 @@ itself, in the pictures of a TV video, and in one story with all three. Beside t
 - **A flat picture under a camera that leans** holds: the ball rolls under a light that stays where it is, the dancer's own turns
   are views from every side, and everything throws its shadow to the same side.
 - **People** are smooth figures without a face, as the plan says.
+
+## What steps 2 to 7 showed
+
+- **The sheets' own drawings are made solid.** Building 487 shapes by hand, as in step 1, would have taken weeks. A program reads
+  each drawing from its sheet instead and gives every piece of it a height, a stuff and an edge: brass, spruce, leather, carbon,
+  satin, rubber. What is what is written down for each favorite in `scripts/real/things/`, a page or less. So a drawing that is
+  mended in its sheet can be made again in a minute. How: `scripts/real/README.md`.
+- **All of a favorite's things lie on one picture,** with their places in a list beside it. Chosen colors, skin and hair are laid
+  under the light on the family's PC, as in step 1.
+- **Every place has its own floor:** grass, dyed grass, a court, a gym's narrow boards, clay, a running track, ice, water, foam,
+  carpet, slate, a chessboard, drawing paper. The light that comes back from it is on whatever lies there.
+- **What had to be found out one by one:** strings have to be round metal, and be read from across the room; domed keys on a flute or
+  a saxophone; a football's light has to follow its long shape while it turns; the light on a dark team color began too hard, and
+  made a maroon megaphone brown; a team's words are made lighter on dark ground until they can be read there.
+- **All of it together** is 25 MB, with the first three: less than half of what was allowed.
 
 ## Not in this plan
 
