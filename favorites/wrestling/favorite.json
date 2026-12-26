@@ -1578,6 +1578,7 @@
       }
     },
     "spot": {
+      "real": "light",
       "box": [-560, -560, 1120, 1120],
       "blends": {},
       "shapes": [
@@ -1741,5 +1742,23 @@
     "color": "#ffffff",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "wrestling/all",
+    "ground": {
+      "tile": "materials/foam",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#474c59", "#3e434f"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.8
+    },
+    "skin": "#d6a07a",
+    "hair": "#4a2f1c"
   }
 }

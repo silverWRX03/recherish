@@ -6,7 +6,7 @@
  * sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
-import type { Favorite, FavoritePicture, FavoriteReal } from './favorite.ts';
+import type { Favorite, FavoritePicture, FavoriteReal, FavoriteRealLook } from './favorite.ts';
 import { hairOf, type Worn } from './hair.ts';
 
 /** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
@@ -110,14 +110,26 @@ export function apart(color: string, ground: string, least: number): string {
   return contrast('#ffffff', ground) > contrast('#000000', ground) ? '#ffffff' : '#14141a';
 }
 
+/** The color itself, or the nearest lighter one that stands out against `ground`. */
+function lifted(color: string, ground: string, least: number): string {
+  const [L, a, b] = labOf(color);
+  for (let light = L; light <= 1; light += 0.02) {
+    const next = light === L ? color.slice(0, 7) : hexOf([light, a, b]);
+    if (contrast(next, ground) >= least) return next;
+  }
+  return '#ffffff';
+}
+
 const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
-/** Every color in a sheet, wherever it is, put through `change`. */
+/** Every color in a sheet, wherever it is, put through `change`; also one that something is listed under. */
 function repaint<T>(value: T, change: (hex: string) => string): T {
   if (typeof value === 'string') return (HEX.test(value) ? change(value) : value) as T;
   if (Array.isArray(value)) return value.map((v) => repaint(v, change)) as T;
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, repaint(v, change)])) as T;
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [repaint(k, change), repaint(v, change)]),
+    ) as T;
   }
   return value;
 }
@@ -133,7 +145,7 @@ function figureOf(fav: Favorite, dress: Dress | undefined) {
  */
 export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
   const now = inPaper(fav, dress);
-  return fav.real ? inReal(now, fav.real, dress) : now;
+  return fav.real ? inReal(now, fav, fav.real, dress) : now;
 }
 
 function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
@@ -186,14 +198,43 @@ function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
   };
 }
 
+/** So many pictures of somebody are few. */
+const FEW = 8;
+
+/** Whose light has to stay where it is as they turn: whoever draws the line, by what its sheet says of it. */
+export function realTurns(fav: Favorite, name: string): 'points' | 'faces' | undefined {
+  const { shape } = fav.runner;
+  if (shape.kind !== 'thing') return undefined;
+  const { pictures = [], thrown = [] } = shape.steps ?? {};
+  const all = new Set([shape.picture, shape.ends, ...pictures, ...thrown]);
+  if (!all.has(name)) return undefined;
+  if (shape.turns === 'points') return 'points';
+  // Where one follows another in no time, nobody sees which side the light is on, and a mirror will do.
+  return all.size <= FEW && ['faces', 'tumbles', 'swings'].includes(shape.turns)
+    ? 'faces'
+    : undefined;
+}
+
+/** What stands for a drawing in Real: what its sheet says, or its own place on the picture with all of them. */
+function realLook(fav: Favorite, all: string | undefined, name: string): FavoriteRealLook | null {
+  const p = fav.pictures[name] as FavoritePicture;
+  if (p.real === 'nothing' || p.real === 'light') return null;
+  if (p.real || !all) return p.real ?? null;
+  const turns = realTurns(fav, name);
+  return {
+    picture: `${all}/${name}`,
+    ...(p.shapes.some((s) => s.figure) ? { male: `${all}/${name}-male` } : {}),
+    ...(p.head ? { hair: `${all}/${name}-hair` } : {}),
+    ...(turns ? { turns } : {}),
+  };
+}
+
 /**
  * Real pictures come with places left white, and are told here what goes on them. A paper figure may be of one dark
  * color, but a real one has a skin and hair of their own, as the sheet says, until someone chooses.
  */
-function inReal(fav: Favorite, real: FavoriteReal, dress: Dress | undefined): Favorite {
+function inReal(fav: Favorite, own: Favorite, real: FavoriteReal, dress: Dress | undefined) {
   const { team, skin, hair, figure } = fav.wears;
-  const looks = Object.values(fav.pictures).some((p) => p.real && p.real !== 'nothing');
-  if (!looks || !(team || skin || hair || figure)) return fav;
   const [first, second] = (team ?? []).map((shades) => shades[0]);
   const tint = [
     dress?.skin ?? real.skin ?? '#c08a63',
@@ -201,23 +242,27 @@ function inReal(fav: Favorite, real: FavoriteReal, dress: Dress | undefined): Fa
     second ?? '#ffffff',
     dress?.hair?.color ?? real.hair ?? '#3a2418',
   ].map((c) => c.slice(0, 7));
-  return everyPicture(fav, (p) => {
-    if (!p.real || p.real === 'nothing') return p;
-    const { male, hair: worn, ...look } = p.real;
+  return everyPicture(fav, (p, name) => {
+    const known = realLook(own, real.all, name);
+    if (!known) return p;
+    const { male, hair: worn, ...look } = known;
     return {
       ...p,
       real: {
         ...look,
         picture: figure === 'male' && male ? male : look.picture,
         ...(worn && hair ? { hair: `${worn}-${hair.worn}` } : {}),
-        tint,
+        ...(team || skin || hair || figure ? { tint } : {}),
       },
     };
   });
 }
 
-function everyPicture(fav: Favorite, change: (p: FavoritePicture) => FavoritePicture): Favorite {
-  const pictures = Object.entries(fav.pictures).map(([name, p]) => [name, change(p)]);
+function everyPicture(
+  fav: Favorite,
+  change: (p: FavoritePicture, name: string) => FavoritePicture,
+): Favorite {
+  const pictures = Object.entries(fav.pictures).map(([name, p]) => [name, change(p, name)]);
   return { ...fav, pictures: Object.fromEntries(pictures) };
 }
 
@@ -259,6 +304,7 @@ function readable(fav: Favorite, was: Favorite): Favorite {
     })),
     // Only the team's colors come down as confetti, with a little white between them.
     colors: first && second ? [first, second, '#ffffff'] : fav.colors,
+    ...(fav.real && was.real ? { real: readableReal(fav, fav.real, was, was.real) } : {}),
     line: {
       ...fav.line,
       strokes: strokes(fav.line.strokes, was.line.strokes, 1.7),
@@ -286,4 +332,29 @@ function readable(fav: Favorite, was: Favorite): Favorite {
       ),
     },
   };
+}
+
+/** In Real the ground is another, and mostly darker: a team has to be read there too. */
+function readableReal(
+  fav: Favorite,
+  real: FavoriteReal,
+  was: Favorite,
+  before: FavoriteReal,
+): FavoriteReal {
+  const [, darker] = real.ground.colors ?? fav.ground.colors;
+  const [L, a, b] = labOf(darker);
+  // Under lamps in the evening it is darker than its own color.
+  const dim = real.ground.light !== 'day';
+  const ground = hexOf([dim ? L * 0.86 : L, a, b]);
+  // Dark words on dark ground are never easy to read, however dark they are.
+  const see =
+    contrast('#ffffff', ground) >= 4.5
+      ? (c: string) => lifted(c, ground, dim ? 4.4 : 3.2)
+      : (c: string) => apart(c, ground, 3.2);
+  const wordsOf = (f: Favorite, r: FavoriteReal) => r.words ?? [f.titles.color, f.titles.accent];
+  const old = wordsOf(was, before);
+  const now = wordsOf(fav, real);
+  if (now.every((c, i) => c === old[i])) return real;
+  const [color, accent] = now.map((c, i) => (c === old[i] ? c : see(c)));
+  return { ...real, words: [color as string, accent as string] };
 }

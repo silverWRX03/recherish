@@ -1390,7 +1390,8 @@
           "width": 11.2,
           "opacity": 0.95
         }
-      ]
+      ],
+      "real": "light"
     }
   },
   "drawings": {
@@ -1576,5 +1577,20 @@
     "color": "#ffe7a8",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "chess/all",
+    "ground": {
+      "tile": "materials/chess",
+      "wide": 1120,
+      "colors": ["#9d6c3e", "#4b2c1b"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/wood"
+      },
+      "flat": 0.7
+    }
   }
 }

@@ -966,6 +966,7 @@
       "box": [-70, -110, 150, 170]
     },
     "pool": {
+      "real": "light",
       "box": [-760, -330, 1520, 660],
       "blends": {
         "pool": {
@@ -981,6 +982,7 @@
       ]
     },
     "sound": {
+      "real": "light",
       "box": [460, -320, 480, 640],
       "shapes": [
         {
@@ -1078,5 +1080,21 @@
   },
   "finish": {
     "color": "#8a2f4a"
+  },
+  "real": {
+    "all": "oboe/all",
+    "ground": {
+      "tile": "materials/studio",
+      "wide": 2400,
+      "colors": ["#e3c39a", "#cfa878"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer",
+        "#3c4452": "materials/dull"
+      }
+    },
+    "words": ["#22303a", "#8a2f4a"]
   }
 }

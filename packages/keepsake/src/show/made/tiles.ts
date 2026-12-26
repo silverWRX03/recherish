@@ -1,6 +1,8 @@
 /** What repeats without a seam in clay and in watercolor: the ground, the lumps on a roll, the wash of a stroke. */
+
 import { rng } from '@recherish/engine';
 import { rgbOf } from './coats.ts';
+import { longLight } from './longBall.ts';
 import {
   blank,
   INKED,
@@ -539,34 +541,48 @@ export function clayCrowd(team: readonly string[]): string {
  * ball itself is drawn.
  */
 export function ballShade(made: MadeOf): string {
-  const side = 420;
-  return dotted(`ball|${made}`, side, (x, y, out) => {
-    const [u, v] = [(x / side) * 2 - 1, (y / side) * 2 - 1];
-    const d = Math.hypot(u, v);
-    const inside = Math.min(1, Math.max(0, (1 - d) * side * 0.5 + 0.5));
-    if (inside <= 0) {
-      out.fill(0);
-      return;
-    }
-    if (made === 'clay') {
-      const z = Math.sqrt(Math.max(0.02, 1 - d * d));
-      const [dx, dy] = [
-        clayAt((x + 1) * 0.5, y * 0.5) - clayAt(x * 0.5, y * 0.5),
-        clayAt(x * 0.5, (y + 1) * 0.5) - clayAt(x * 0.5, y * 0.5),
-      ];
-      shade(lit((-u / z) * 0.62 + dx * 0.5, (-v / z) * 0.62 + dy * 0.5), out);
-    } else {
-      const m =
-        pooled(x * 0.4, y * 0.4) -
-        1 +
-        Math.exp((d - 1) * 13) * 0.9 +
-        Math.max(0, u * 0.5 + v * 0.62) * 0.55;
-      const dark = m > 0;
-      out[0] = dark ? 58 : 251;
-      out[1] = dark ? 66 : 248;
-      out[2] = dark ? 88 : 240;
-      out[3] = Math.min(230, Math.abs(m) * (dark ? 0.42 : 0.6) * 255);
-    }
-    out[3] = (out[3] as number) * inside;
-  });
+  return dotted(`ball|${made}`, BALL, (x, y, out) => ballLight(made, x, y, out));
+}
+
+/** The same on one that is longer than it is high: `longBall.ts` says which part of the picture is seen. */
+export function longBallShade(made: MadeOf, long: number): string {
+  const key = `ball|${made}|${long}`;
+  const had = known.get(key);
+  if (had) return had;
+  const at = (k: number) => ((k + 1) / 2) * BALL;
+  const url = longLight((u, v, out) => ballLight(made, at(u), at(v), out), long).toDataURL();
+  known.set(key, url);
+  return url;
+}
+
+const BALL = 420;
+function ballLight(made: MadeOf, x: number, y: number, out: Float64Array): void {
+  const side = BALL;
+  const [u, v] = [(x / side) * 2 - 1, (y / side) * 2 - 1];
+  const d = Math.hypot(u, v);
+  const inside = Math.min(1, Math.max(0, (1 - d) * side * 0.5 + 0.5));
+  if (inside <= 0) {
+    out.fill(0);
+    return;
+  }
+  if (made === 'clay') {
+    const z = Math.sqrt(Math.max(0.02, 1 - d * d));
+    const [dx, dy] = [
+      clayAt((x + 1) * 0.5, y * 0.5) - clayAt(x * 0.5, y * 0.5),
+      clayAt(x * 0.5, (y + 1) * 0.5) - clayAt(x * 0.5, y * 0.5),
+    ];
+    shade(lit((-u / z) * 0.62 + dx * 0.5, (-v / z) * 0.62 + dy * 0.5), out);
+  } else {
+    const m =
+      pooled(x * 0.4, y * 0.4) -
+      1 +
+      Math.exp((d - 1) * 13) * 0.9 +
+      Math.max(0, u * 0.5 + v * 0.62) * 0.55;
+    const dark = m > 0;
+    out[0] = dark ? 58 : 251;
+    out[1] = dark ? 66 : 248;
+    out[2] = dark ? 88 : 240;
+    out[3] = Math.min(230, Math.abs(m) * (dark ? 0.42 : 0.6) * 255);
+  }
+  out[3] = (out[3] as number) * inside;
 }

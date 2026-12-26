@@ -2,10 +2,11 @@
 import { clamp, fromPicture, seekTo, smoothstep, toPicture } from '@recherish/engine';
 import { wordsBuilt } from '@recherish/table';
 import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
+import { isSown } from '../real.ts';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
-import { isGrown, paintedWords } from './made/real.ts';
+import { paintedWords } from './made/real.ts';
 import { type Drawn, partOver, type Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
@@ -249,7 +250,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const built = document.createElement('div');
   e.append(built);
   const its = stage.fav(stage.plan.acts[title.act] as ActPlan);
-  const paint = stage.made === 'real' && isGrown(its) ? paintedWords(stage, its) : null;
+  const paint = stage.made === 'real' && isSown(its) ? paintedWords(stage, its) : null;
   if (paint) {
     e.style.maskImage = paint.image;
     e.style.maskSize = paint.sizeAt(1);

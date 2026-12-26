@@ -213,6 +213,7 @@
   },
   "pictures": {
     "hat": {
+      "real": "light",
       "box": [-51, 907, 283, 919],
       "shapes": [
         {
@@ -587,6 +588,7 @@
       ]
     },
     "bright": {
+      "real": "light",
       "box": [-570, -570, 1140, 1140],
       "blends": {
         "glow": {
@@ -3241,5 +3243,26 @@
     "color": "#ffe9a8",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "marching-band/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#2c7a50", "#236a44"],
+      "light": "stage",
+      "dyed": true
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin",
+        "#7d4c0f": "materials/brass",
+        "#e3a42b": "materials/brass",
+        "#fbe6a4": "materials/brass",
+        "#12141b": "materials/lacquer"
+      }
+    },
+    "skin": "#80523a",
+    "hair": "#18110d"
   }
 }

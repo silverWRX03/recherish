@@ -1,6 +1,10 @@
 // Out of doors on a fine afternoon: a blue sky with a few clouds, the sun from the upper left.
 const float SKY=.9;
-const vec3 GRASS=vec3(.085,.17,.03);
+#ifndef LAWN
+#define LAWN vec3(.085,.17,.03)
+#endif
+// What lies all round, and is seen in whatever shines: a lawn, or clay, ice, a court.
+const vec3 GRASS=LAWN;
 const vec3 SUN=normalize(vec3(-.62,1.05,-.78));
 vec3 env(vec3 d,bool mirror){
   if(d.y<0.) return GRASS*1.6;

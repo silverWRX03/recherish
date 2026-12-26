@@ -4,6 +4,7 @@
  */
 import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
 import type { Favorite } from '@recherish/themes';
+import { isSown } from '../real.ts';
 import { besides, foldsOf, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
 import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
@@ -94,7 +95,7 @@ export function paintsOf(stage: Stage): Paint {
     // The white blades are those that grow there: their picture lies where the ground's does, and is as large.
     const { side, tile } =
       texture === 'blades' || texture === 'few'
-        ? { side: groundWide(stage, fav), tile: () => bladesOf(fav, texture === 'few') }
+        ? { side: groundWide(stage, fav), tile: () => bladesOf(texture === 'few') }
         : PATTERNS[texture];
     const p = svg(
       'pattern',
@@ -126,9 +127,11 @@ function looksSeen<C extends { g: SVGElement }>(near: C, afar: C | null, on: boo
 }
 
 export const strokes: LineBuild = (stage, spec) => {
-  const { afar } = stage.fav(spec.act).line;
-  const near = coats(spec.strokes, stage.made);
-  return build(stage, spec, near, afar && coats(afar, stage.made));
+  const fav = stage.fav(spec.act);
+  const { afar } = fav.line;
+  const grown = isSown(fav);
+  const near = coats(spec.strokes, stage.made, grown);
+  return build(stage, spec, near, afar && coats(afar, stage.made, grown));
 };
 
 /** Only how a line looks from far away, over one that is something else from close by. */
@@ -276,12 +279,15 @@ function strokesLine(
   // Strings end in the shivering stretch, and need no rounded end.
   const caps = hum ? null : { near: capsOf(look), afar: capsOf(afar ?? []) };
   const strings = hum ? stage.ink() : null;
+  // Of clay or of metal a string is round while it shivers, too.
+  const round = stage.made === 'clay' || stage.made === 'real';
   const hums = strings
-    ? own
+    ? (round ? look : own)
         .filter((s) => s.color.length <= 7)
         .map((s) => ({
           e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
           k: s.offset,
+          lean: 'lean' in s ? (s.lean ?? 0) : 0,
         }))
     : [];
 
@@ -317,9 +323,7 @@ function strokesLine(
         put(
           p.e,
           'd',
-          span && hum
-            ? humPath(stage, { act: act.act, course, hum }, p.k, span, frame, waiting)
-            : '',
+          span && hum ? humPath(stage, { act: act.act, course, hum }, p, span, frame, waiting) : '',
         );
       }
     },
@@ -519,7 +523,7 @@ function drawCaps(
 function humPath(
   stage: Stage,
   { act, course, hum }: { act: number; course: LineCourse; hum: number },
-  offset: number,
+  { k: offset, lean }: { k: number; lean: number },
   [from, to]: [number, number],
   { t, runner }: { t: number; runner: RunnerState | undefined },
   waiting: boolean,
@@ -549,7 +553,7 @@ function humPath(
       Math.sin(Math.PI * q * 3) * Math.sin(t * 52 + k * 2) * hum * strummed;
     const p = course.at(i * course.step);
     const h = course.heading(i * course.step);
-    const off = offset * w + shiver;
+    const off = (offset + lean * (h.x * TOWARD.y - h.y * TOWARD.x)) * w + shiver;
     pts.push([p.x - h.y * off, p.y + h.x * off]);
   };
   for (let i = a; i < b; i += every) add(i);

@@ -178,6 +178,7 @@
     "trumpet": null,
     "valves": null,
     "clarinet": {
+      "real": "nothing",
       "box": [-100, -60, 210, 2220],
       "shapes": [
         {
@@ -899,5 +900,23 @@
     "color": "#8f3524",
     "air": "none",
     "confetti": true
+  },
+  "real": {
+    "all": "clarinet/all",
+    "ground": {
+      "tile": "materials/studio",
+      "wide": 2400,
+      "colors": ["#c8935a", "#a8743f"],
+      "light": "day",
+      "dyed": true
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer",
+        "#0b0b10": "materials/dull",
+        "#3c4452": "materials/dull"
+      }
+    },
+    "words": ["#3b2417", "#651a10"]
   }
 }

@@ -28,6 +28,16 @@ interface Bounds {
   h: number;
 }
 
+/** How each color of a drawing lies on what is drawn in it. */
+export const paintsOf =
+  (picture: FavoritePicture): Paints =>
+  ({ color }, x, y, w, h) => {
+    const blend = color.startsWith('#') ? undefined : picture.blends[color];
+    if (blend) return blended(blend, { x, y, w, h }).seen;
+    const flat = [...rgb(color), clearness(color)] as const;
+    return () => flat;
+  };
+
 /** Steps from one end of a blend to the other: finer than a screen can show. */
 const STEPS = 511;
 
@@ -98,13 +108,7 @@ export function painted(
   const near = Math.ceil(ROOM * unit);
   const [w, h] = [Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2];
   if (made === 'clay') {
-    const paints: Paints = ({ color }, x, y, bw, bh) => {
-      const blend = color.startsWith('#') ? undefined : picture.blends[color];
-      if (blend) return blended(blend, { x, y, w: bw, h: bh }).seen;
-      const flat = [...rgb(color), clearness(color)] as const;
-      return () => flat;
-    };
-    return placed(modelled(picture, dots, room, paints), picture, dots, room);
+    return placed(modelled(picture, dots, room, paintsOf(picture)), picture, dots, room);
   }
   const on = blank(w, h);
   const g = document.createElement('canvas').getContext('2d', {

@@ -241,5 +241,22 @@
     "color": "#2f4270",
     "air": "none",
     "confetti": true
+  },
+  "real": {
+    "all": "pencil/all",
+    "ground": {
+      "tile": "materials/paper",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#f2eadb", "#e2d7c2"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/crayon"
+      },
+      "flat": 1
+    },
+    "drawings": "chalk"
   }
 }

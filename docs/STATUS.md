@@ -85,7 +85,8 @@ still to come, and can happen in the app.
 | Other words in the middle, such as "Class of 2026", while the box is still for Jackson (Decided #44); and numbers that look like numbers: 1, 2, 3, 4, 5, 7 and 9 stand on the line instead of being one with it | `main`, PR #92 (merge `3d34d78`) | Merged 2026-12-26; CI passed |
 | Words of their own at the start: the favorite's, a plainer one, one with a wink, or whatever somebody types (Decided #47) | `words-at-the-start` | Unit and browser tests; looked at in all four looks and three favorites |
 | "Real", the last thing a keepsake can be made of, on three of the 53: Soccer, Trumpet and Dance (Decided #45, step 1 of `phase-real.md`) | `main`, PR #94 (merge `cfe5952`) | Merged 2026-12-26; CI passed; watched from start to finish; how heavy, how smooth and how large: `docs/phases/phase-real.md` |
-| Clay that stands up: every ball, instrument and figure in Clay, and the name itself, is a solid of clay with its own light and shadow, on all 53 (Decided #46) | the pull request this line came with | CI; all 53 looked at, beginning, middle and end |
+| "Real" on the other 50 favorites: all 53 can be picked in it (steps 2 to 7 of `phase-real.md`) | `real-step-2` | Unit and browser tests; each looked at at its beginning and its end, twenty of them in other team colors, skin and hair |
+| Clay that stands up: every ball, instrument and figure in Clay, and the name itself, is a solid of clay with its own light and shadow, on all 53 (Decided #46) | `main`, PR #95 (merge `e264a40`) | Merged 2026-12-26; CI passed; all 53 looked at, beginning, middle and end |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet

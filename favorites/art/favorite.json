@@ -610,5 +610,21 @@
     "air": "none",
     "confetti": true,
     "falls": "petals"
+  },
+  "real": {
+    "all": "art/all",
+    "ground": {
+      "tile": "materials/paper",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#f6f1e6", "#e6dcc9"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/paint"
+      },
+      "flat": 0.6
+    }
   }
 }

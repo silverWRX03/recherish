@@ -1312,6 +1312,7 @@
       ]
     },
     "ring": {
+      "real": "light",
       "box": [-100, -100, 200, 200],
       "blends": {
         "glow": {
@@ -1529,6 +1530,7 @@
       ]
     },
     "ringing": {
+      "real": "light",
       "box": [-238, -759, 1211, 1398],
       "blends": {
         "flash": {
@@ -3018,5 +3020,24 @@
     "color": "#ffe3ae",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "drum-kit/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "colors": ["#5a3a24", "#3a2416"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer",
+        "#66707c": "materials/silver",
+        "#dfe5ec": "materials/silver",
+        "#a4aeba": "materials/silver",
+        "#22262d": "materials/silver"
+      }
+    },
+    "words": ["#ffe9bf", "#ffb28e"]
   }
 }

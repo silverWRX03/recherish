@@ -14,14 +14,16 @@ import { type Field, field, soften, weave } from './pixels.ts';
 
 type Ink = FavoritePicture['shapes'][number];
 /** One shape of a drawing, filled or drawn along its edge: some are both. */
-interface Mark {
+export interface Mark {
   s: Ink;
   kind: 'fill' | 'stroke';
   path: Path2D;
   color: string;
+  /** Somebody said that it is a piece of its own. */
+  apart?: boolean;
 }
 /** A piece of clay, or without a color of its own something that is only light. */
-interface Lump {
+export interface Lump {
   marks: Mark[];
   color?: Rgb;
   /** How much of a shine it has, 0..1. */
@@ -42,9 +44,17 @@ const rgbOf = (color: string): Rgb => {
 const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
 
 /** Draws a mark at `k` dots for each of the drawing's own units, and `more` wider all round. */
-function draw(g: CanvasRenderingContext2D, m: Mark, k: number, ox: number, oy: number, more = 0) {
+export function draw(
+  g: CanvasRenderingContext2D,
+  m: Mark,
+  k: number,
+  ox: number,
+  oy: number,
+  more = 0,
+  cap: CanvasLineCap = 'round',
+) {
   g.setTransform(k, 0, 0, k, ox, oy);
-  g.lineCap = 'round';
+  g.lineCap = cap;
   g.lineJoin = 'round';
   g.setLineDash(m.kind === 'stroke' ? (m.s.dash ?? []) : []);
   if (m.kind === 'fill') g.fill(m.path);
@@ -53,7 +63,7 @@ function draw(g: CanvasRenderingContext2D, m: Mark, k: number, ox: number, oy: n
 }
 
 /** A sheet's own shadow under a thing: nothing but dark, and soft. */
-const isShadow = ({ s, color }: Mark) =>
+export const isShadow = ({ s, color }: Mark) =>
   s.blur !== undefined && color.startsWith('#') && Math.max(...rgbOf(color)) < 60;
 
 /** A line of light drawn on something that shines. */
@@ -68,15 +78,23 @@ const SMALL = 260;
 /** The pieces of a drawing: found once, however large it is made. */
 const found = new WeakMap<FavoritePicture, Lump[]>();
 
-function lumpsOf(picture: FavoritePicture, g: CanvasRenderingContext2D, paints: Paints): Lump[] {
+export function lumpsOf(
+  picture: FavoritePicture,
+  g: CanvasRenderingContext2D,
+  paints: Paints,
+  /** Shapes that are pieces of their own, by their place in the drawing. */
+  apart: readonly number[] = [],
+): Lump[] {
   const was = found.get(picture);
   if (was) return was;
   const [bx, by, bw, bh] = picture.box;
-  const marks: Mark[] = picture.shapes.flatMap((s) => {
+  const marks: Mark[] = picture.shapes.flatMap((drawn, i) => {
+    const alone = apart.includes(i);
+    const s = alone ? { ...drawn, opacity: 1 } : drawn;
     const path = new Path2D(s.d);
     return (['fill', 'stroke'] as const).flatMap((kind) => {
       const color = s[kind];
-      return color ? [{ s, kind, path, color }] : [];
+      return color ? [{ s, kind, path, color, ...(alone ? { apart: true } : {}) }] : [];
     });
   });
   const k = SMALL / Math.max(bw, bh);
@@ -114,6 +132,7 @@ function lumpsOf(picture: FavoritePicture, g: CanvasRenderingContext2D, paints: 
       color: (dot) => seen(dot % w, Math.floor(dot / w)) as unknown as Rgb,
       solid: isGlint(m) ? 0 : (m.s.opacity ?? 1) * Math.min(middle, seen(x0, y0)[3]),
       blurred: m.s.blur !== undefined,
+      ...(m.apart ? { apart: true } : {}),
     };
   });
   /** The first dot any of them is on, a dot before it; or, turned round, the last one and a dot after it. */
@@ -207,7 +226,7 @@ export function blownUp(covers: Field): Field {
 }
 
 /** How wide a shape is on the whole, in squares: what is inside, for how long its edge is. */
-function wide({ w, h, v }: Field): number {
+export function wide({ w, h, v }: Field): number {
   let inside = 0;
   let edge = 0;
   for (let y = 0; y < h - 1; y++)
@@ -367,7 +386,7 @@ export function modelled(
 }
 
 /** The higher of the two, and where they are nearly as high a smooth way from one to the other. */
-function both(a: number, b: number, far: number): number {
+export function both(a: number, b: number, far: number): number {
   const k = Math.max(0, far - Math.abs(a - b)) / Math.max(far, 1e-6);
   return Math.max(a, b) + k * k * far * 0.25;
 }

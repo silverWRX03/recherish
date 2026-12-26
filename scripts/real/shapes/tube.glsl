@@ -11,5 +11,6 @@
 //+stage.glsl
 // Nothing round it but the floor it lies on.
 vec2 map(vec3 p){ vec2 r=vec2(length(p-vec3(0,1.02,0))-1.,1.); return U(r,vec2(p.y,0.)); }
-Mat matter(int m,vec3 p,vec3 n){ return Mat(BRASS,1.,.05,0.,0.); }
+// WHICH.x: 0 brass, 1 silver, 2 copper.
+Mat matter(int m,vec3 p,vec3 n){ return Mat(WHICH.x==1?vec3(.86,.86,.85):WHICH.x==2?vec3(.95,.56,.40):BRASS,1.,.05,0.,0.); }
 void lamp(vec3 p,out vec3 l,out vec3 c,out float far){ l=normalize(vec3(-.62,1.15,-.78)+ball()*.2); c=vec3(1.,.86,.66)*2.2; far=30.; }

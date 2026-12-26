@@ -654,5 +654,22 @@
     "air": "flashes",
     "confetti": true,
     "inside": true
+  },
+  "real": {
+    "all": "lacrosse/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#6b9640", "#4f7c33"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      }
+    },
+    "skin": "#c68f6a",
+    "hair": "#3a2418"
   }
 }

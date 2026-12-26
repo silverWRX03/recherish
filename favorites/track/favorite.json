@@ -2807,5 +2807,24 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "track/all",
+    "ground": {
+      "tile": "materials/track",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#bd5a40", "#8f3b29"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.85
+    },
+    "skin": "#74482f",
+    "hair": "#17100c"
   }
 }

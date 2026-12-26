@@ -1524,5 +1524,22 @@
   },
   "finish": {
     "color": "#ffe3ae"
+  },
+  "real": {
+    "all": "double-bass/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#56534d", "#33312d"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#ecd3a4"
+    },
+    "words": ["#fff0d6", "#ffc27a"]
   }
 }

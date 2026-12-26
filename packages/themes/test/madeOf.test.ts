@@ -63,17 +63,44 @@ describe('the real thing', () => {
   });
 
   it('is told of every picture what to show, or that nothing of it is needed', () => {
-    // Light on the floor and a sound in the air are the same in every style.
     for (const fav of has)
-      for (const [name, p] of Object.entries(fav.pictures))
-        if (!['pool', 'sound'].includes(name)) expect(p.real, `${fav.id} ${name}`).toBeDefined();
+      for (const [name, p] of Object.entries(dressed(fav, undefined).pictures))
+        expect(p.real, `${fav.id} ${name}`).toBeDefined();
+  });
+
+  it('finds a drawing by its name where all of them share one picture, and who draws in every view', () => {
+    const fav = has.find((f) => f.id === 'field-hockey') as Favorite;
+    const look = (name: string, dress?: Parameters<typeof dressed>[1]) => {
+      const { real } = dressed(fav, dress).pictures[name] as Favorite['pictures'][string];
+      return typeof real === 'object' ? real : undefined;
+    };
+    expect(look('run3')).toMatchObject({
+      picture: 'field-hockey/all/run3',
+      hair: `field-hockey/all/run3-hair-${fav.wears.hair?.worn}`,
+    });
+    expect(look('run3', { figure: 'male' })?.picture).toBe('field-hockey/all/run3-male');
+    expect(look('goal')).toMatchObject({ picture: 'field-hockey/all/goal' });
+    expect(look('goal')?.hair).toBeUndefined();
+    // One who points along the line lies in its light whichever way that goes.
+    const bell = has.find((f) => f.id === 'saxophone') as Favorite;
+    expect(dressed(bell, undefined).pictures.bell?.real).toMatchObject({ turns: 'points' });
+  });
+
+  it('has the team’s own colors, and a line in them that is of the same as before', () => {
+    const fav = has.find((f) => f.id === 'drum-kit') as Favorite;
+    const { line } = fav.real as NonNullable<Favorite['real']>;
+    expect('of' in line && line.of['*']).toBeTruthy();
+    const hockey = has.find((f) => f.id === 'field-hockey') as Favorite;
+    const teams = { [hockey.id]: ['#114422', '#eeeeee'] as [string, string] };
+    const { real } = dressed(hockey, { teams }).pictures.run3 as Favorite['pictures'][string];
+    expect(typeof real === 'object' && real.tint?.slice(1, 3)).toEqual(['#114422', '#eeeeee']);
   });
 
   it('has the skin, the hair and the figure that were chosen, and a skin of its own until then', () => {
     const dance = has.find((f) => f.id === 'dance') as Favorite;
     const look = (dress?: Parameters<typeof dressed>[1]) => {
       const { real } = dressed(dance, dress).pictures.dancer as Favorite['pictures'][string];
-      return real === 'nothing' ? undefined : real;
+      return typeof real === 'object' ? real : undefined;
     };
     expect(look()).toMatchObject({ picture: 'dance/her', hair: 'dance/hair-up' });
     expect(look()?.tint?.[0]).toBe(dance.real?.skin);
@@ -209,7 +236,9 @@ describe('what clay, watercolor and the real thing change', () => {
     const SATIN = '#e3749d';
     const inReal = (fav: Favorite): Favorite => {
       const line = fav.real?.line;
-      const color = line && 'shines' in line ? (line.afar ?? SATIN) : '#eef0ea';
+      // The sheet's own line as something solid is as it was, or in its color from across the room.
+      if (line && 'of' in line && !line.afar) return fav;
+      const color = line && 'on' in line ? '#eef0ea' : (line?.afar ?? SATIN);
       return {
         ...fav,
         line: { ...fav.line, afar: [{ color, width: 120, offset: 0 }] },

@@ -1551,5 +1551,23 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "mens-gymnastics/all",
+    "ground": {
+      "tile": "materials/carpet",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#2e6f78", "#28626b"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/wood",
+        "#ffffff": "materials/dull"
+      }
+    },
+    "skin": "#ab734e",
+    "hair": "#21160f"
   }
 }

@@ -385,5 +385,24 @@
         "weight": 30
       }
     }
+  },
+  "real": {
+    "all": "softball/all",
+    "ground": {
+      "tile": "materials/clay",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#b77a4b", "#8a5128"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      }
+    },
+    "ball": "materials/leather",
+    "skin": "#c68f6a",
+    "hair": "#3a2418"
   }
 }

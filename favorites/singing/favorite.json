@@ -442,6 +442,7 @@
       ]
     },
     "pool": {
+      "real": "light",
       "box": [-820, -350, 1640, 700],
       "blends": {
         "pool": {
@@ -466,6 +467,7 @@
       ]
     },
     "ring": {
+      "real": "light",
       "box": [60, -317, 970, 413],
       "blends": {
         "away": {
@@ -595,5 +597,25 @@
         "weight": 30
       }
     }
+  },
+  "real": {
+    "all": "singing/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#94632f", "#5a3a1a"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      },
+      "flat": 0.94,
+      "afar": "#fff1da"
+    },
+    "skin": "#d2a07c",
+    "hair": "#5a3420",
+    "words": ["#fff4df", "#ffe09a"]
   }
 }

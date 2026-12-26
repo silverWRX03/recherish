@@ -2656,5 +2656,23 @@
     "air": "flashes",
     "confetti": true,
     "inside": true
+  },
+  "real": {
+    "all": "flag-football/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#6b9640", "#4f7c33"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.75
+    },
+    "skin": "#dca883",
+    "hair": "#5f3c20"
   }
 }

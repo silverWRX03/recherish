@@ -997,6 +997,7 @@
       "box": [-70, -110, 150, 170]
     },
     "pool": {
+      "real": "light",
       "box": [-640, -330, 1520, 660],
       "blends": {
         "pool": {
@@ -1012,6 +1013,7 @@
       ]
     },
     "sound": {
+      "real": "light",
       "box": [500, -420, 580, 840],
       "shapes": [
         {
@@ -1110,5 +1112,22 @@
     "color": "#ffd3a0",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "trombone/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#6a3022", "#421b13"],
+      "light": "stage"
+    },
+    "line": {
+      "shines": "materials/brass",
+      "half": 48,
+      "flat": 0,
+      "afar": "#f4be45"
+    },
+    "words": ["#ffe8cc", "#ffb070"]
   }
 }

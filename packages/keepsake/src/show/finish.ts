@@ -12,25 +12,29 @@ import { clear } from './textures.ts';
 function bar(
   stage: Stage,
   into: Element,
-  { transform, ...attrs }: { d: string; transform: string; class?: string },
+  { transform, ...attrs }: { d?: string; r?: number; transform: string; class?: string },
   color: string,
   width: number,
-): void {
+): { e: SVGElement; wide: number }[] {
   const own = [{ color, width, offset: 0, start: 0, ends: 'cut', texture: 'smooth' }] as const;
+  const drawn: { e: SVGElement; wide: number }[] = [];
   for (const c of coats(own, stage.made)) {
     if (c.texture === 'lumps') continue;
     const [x, y] = [TOWARD.x, TOWARD.y].map((k) => ((c.lean ?? 0) * k).toFixed(2));
-    svg(
-      'path',
+    const e = svg(
+      attrs.r ? 'circle' : 'path',
       {
         ...attrs,
+        ...(attrs.r ? { fill: 'none' } : {}),
         stroke: c.color,
         'stroke-width': c.width,
         transform: c.lean ? `${transform} translate(${x} ${y})` : transform,
       },
       into,
     );
+    drawn.push({ e, wide: c.width / width });
   }
+  return drawn;
 }
 
 /** `fore` is what lies over the runner: the lip of a cup, the near post of a gate. */
@@ -57,38 +61,26 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
       put(net, 'd', goalNet(d > 0 ? 185 * Math.exp(-d * 2.1) * Math.cos(d * 9) + 40 : 0));
     };
   } else if (kind === 'hoop') {
-    svg(
-      'path',
-      { d: 'M150,-250 L150,250', stroke: '#fdfaf2', 'stroke-width': 34, transform: at },
-      g,
-    );
+    bar(stage, g, { d: 'M150,-250 L150,250', transform: at }, '#fdfaf2', 34);
     svg('path', { d: 'M133,-86 L133,86', stroke: color, 'stroke-width': 9, transform: at }, g);
-    const net = svg(
-      'path',
-      { class: 'show-net', stroke: '#ffffffd9', 'stroke-width': 7, transform: at },
-      g,
-    );
+    const cords = (stroke: string, transform: string) =>
+      svg('path', { class: 'show-net', stroke, 'stroke-width': 7, transform }, g);
+    // Cords have a shadow where the hoop is a thing that stands there.
+    const nets = [
+      ...(stage.made && stage.made !== 'watercolor'
+        ? [cords('#1a0d0640', `${at} translate(16 20)`)]
+        : []),
+      cords('#ffffffd9', at),
+    ];
     const top = layer(stage.over);
-    const rim = svg(
-      'circle',
-      { r: 132, fill: 'none', stroke: color, 'stroke-width': 22, transform: at },
-      top,
-    );
-    svg(
-      'path',
-      {
-        d: 'M132,-30 L150,-30 M132,30 L150,30',
-        stroke: color,
-        'stroke-width': 20,
-        transform: at,
-      },
-      top,
-    );
+    const rim = bar(stage, top, { r: 132, transform: at }, color, 22);
+    bar(stage, top, { d: 'M132,-30 L150,-30 M132,30 L150,30', transform: at }, color, 20);
     draw = (t) => {
       const d = t - arrives;
       const swish = d > 0 ? Math.exp(-d * 2.4) * Math.cos(d * 11) : 0;
-      put(net, 'd', hoopNet(0.62 + swish * 0.24));
-      put(rim, 'stroke-width', (22 + Math.max(0, swish) * 7).toFixed(1));
+      for (const net of nets) put(net, 'd', hoopNet(0.62 + swish * 0.24));
+      for (const { e, wide } of rim)
+        put(e, 'stroke-width', ((22 + Math.max(0, swish) * 7) * wide).toFixed(1));
     };
   } else if (kind === 'picture') {
     const { picture, over, post } = fav.finish;

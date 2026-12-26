@@ -830,7 +830,8 @@
           "width": 10,
           "opacity": 0.36
         }
-      ]
+      ],
+      "real": "light"
     }
   },
   "drawings": {
@@ -979,5 +980,22 @@
         "weight": 24
       }
     }
+  },
+  "real": {
+    "all": "debate/all",
+    "ground": {
+      "tile": "materials/slate",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#24594f", "#12362f"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      },
+      "flat": 0.94
+    },
+    "drawings": "chalk"
   }
 }

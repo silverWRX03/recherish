@@ -811,6 +811,7 @@
       }
     },
     "splash": {
+      "real": "light",
       "box": [-170, -390, 340, 430],
       "blends": {
         "foam": {
@@ -875,6 +876,7 @@
       ]
     },
     "rings": {
+      "real": "light",
       "box": [-560, -560, 1120, 1120],
       "blends": {
         "deep": {
@@ -925,6 +927,7 @@
       ]
     },
     "pool": {
+      "real": "light",
       "box": [-560, -560, 1120, 1120],
       "blends": {
         "light": {
@@ -1105,5 +1108,26 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "diving/all",
+    "ground": {
+      "tile": "materials/water",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#1d78bd", "#0b4688"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull",
+        "#e9f6f7": "materials/lacquer",
+        "#0f6a80": "materials/lacquer"
+      },
+      "flat": 0.6,
+      "afar": "#a6f3ea"
+    },
+    "skin": "#dfae8a",
+    "hair": "#6b4526"
   }
 }

@@ -2302,5 +2302,21 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "swimming/all",
+    "ground": {
+      "tile": "materials/water",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#2f9ec6", "#136a9c"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer"
+      }
+    },
+    "skin": "#7d4e36"
   }
 }

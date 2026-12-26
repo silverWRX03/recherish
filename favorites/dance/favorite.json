@@ -106,7 +106,8 @@
       "flat": 1
     },
     "skin": "#c68f6a",
-    "hair": "#3a2418"
+    "hair": "#3a2418",
+    "drawings": "cord"
   },
   "runner": {
     "size": 560,

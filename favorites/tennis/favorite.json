@@ -467,5 +467,22 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "tennis/all",
+    "ground": {
+      "tile": "materials/court",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#2f79b5", "#2a6ea7"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      }
+    },
+    "ball": "materials/dull"
   }
 }

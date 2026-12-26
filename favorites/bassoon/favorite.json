@@ -906,6 +906,7 @@
       "box": [-70, -110, 150, 170]
     },
     "sound": {
+      "real": "light",
       "box": [500, -420, 600, 840],
       "shapes": [
         {
@@ -1015,5 +1016,28 @@
     "color": "#2c5a41",
     "air": "none",
     "confetti": true
+  },
+  "real": {
+    "all": "bassoon/all",
+    "ground": {
+      "tile": "materials/gym",
+      "wide": 1200,
+      "colors": ["#d3c9b2", "#b5a98e"],
+      "light": "day",
+      "dyed": true
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer",
+        "#2a0d06": "materials/wood",
+        "#521a0c": "materials/wood",
+        "#86321a": "materials/wood",
+        "#ae4f29": "materials/wood",
+        "#e08a5638": "materials/wood",
+        "#f3b083": "materials/copper",
+        "#3c4452": "materials/dull"
+      }
+    },
+    "words": ["#2e2417", "#2c5a41"]
   }
 }

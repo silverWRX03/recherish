@@ -1487,5 +1487,22 @@
   },
   "finish": {
     "color": "#ffd798"
+  },
+  "real": {
+    "all": "cello/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "dyed": true,
+      "colors": ["#33231a", "#1d130d"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/silver"
+      },
+      "afar": "#f1cd92"
+    },
+    "words": ["#ffe9bf", "#ff9a5e"]
   }
 }

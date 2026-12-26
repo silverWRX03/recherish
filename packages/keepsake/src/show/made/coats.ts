@@ -6,7 +6,7 @@
 import type { Favorite } from '@recherish/themes';
 import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
 
-type Stroke = Favorite['line']['strokes'][number];
+export type Stroke = Favorite['line']['strokes'][number];
 
 export interface Coat extends Omit<Stroke, 'texture'> {
   texture: Stroke['texture'] | 'lumps' | 'wash' | 'blades' | 'few';
@@ -154,7 +154,7 @@ const WIRE: readonly (readonly [wide: number, lean: number, light: number])[] = 
   [0.34, 0.2, 1.16],
 ];
 
-function bent(s: Stroke, first: boolean): Coat[] {
+function bent(s: Stroke, first: boolean, cord: boolean): Coat[] {
   const { width } = s;
   const at = (wide: number, lean: number, color: string): Coat => ({
     ...s,
@@ -167,10 +167,22 @@ function bent(s: Stroke, first: boolean): Coat[] {
     ...(first
       ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')]
       : []),
-    ...WIRE.map(([wide, lean, light]) => at(wide, lean, hexOf(inLight(rgbOf(s.color), light)))),
-    at(0.13, 0.25, '#ffffffc7'),
+    ...(cord ? CORD : WIRE).map(([wide, lean, light]) =>
+      at(wide, lean, hexOf(inLight(rgbOf(s.color), light))),
+    ),
+    ...(cord ? [] : [at(0.13, 0.25, '#ffffffc7')]),
   ];
 }
+
+/** Satin cord, laid in the shape: no glint, only a soft light on it. */
+const CORD: typeof WIRE = [
+  [1, 0, 0.56],
+  [0.92, 0.03, 0.74],
+  [0.78, 0.07, 0.9],
+  [0.6, 0.11, 1.02],
+  [0.38, 0.15, 1.12],
+  [0.18, 0.18, 1.22],
+];
 
 /** White that was put on what grows there: on every blade along the line, and on some of those beside it. */
 const sown = (s: Stroke): Coat[] => [
@@ -180,14 +192,22 @@ const sown = (s: Stroke): Coat[] => [
   { ...s, texture: 'blades', width: s.width * 0.98 },
 ];
 
-export function coats(look: readonly Stroke[], made: MadeOf | undefined): readonly Coat[] {
+/** `grown` is for grass: there white is put on the blades, and anywhere else chalk lies on the ground. */
+export function coats(
+  look: readonly Stroke[],
+  made: MadeOf | undefined,
+  grown = true,
+  /** For the small drawings of the real thing. */
+  of: 'wire' | 'cord' | 'chalk' = 'wire',
+): readonly Coat[] {
   if (!made) return look;
   if (made === 'real') {
     // Its shadow is where it lies, and not where the sheet drew one.
     const solid = look.filter((s) => !plain(s));
-    return (solid.length ? solid : look).flatMap((s, n) =>
-      s.texture === 'chalk' ? sown(s) : bent(s, n === 0),
-    );
+    return (solid.length ? solid : look).flatMap((s, n) => {
+      if (s.texture !== 'chalk' && of !== 'chalk') return bent(s, n === 0, of === 'cord');
+      return grown ? sown(s) : [{ ...s, texture: 'chalk' }];
+    });
   }
   const widest = look.reduce((a, s) => (plain(s) ? a : Math.max(a, s.width)), 0);
   let first = widest >= FINE;

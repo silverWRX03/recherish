@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coats, hexOf, rgbOf } from '../src/show/made/coats.ts';
+import { stringsFromAfar } from '../src/show/made/laid.ts';
 import {
   blank,
   type Canvas,
@@ -163,6 +164,38 @@ describe("a line's coats", () => {
       { ...stroke, dash: [10, 10] },
     ];
     for (const made of MADE) expect(coats([glow, dots], made)).toEqual([glow, dots]);
+  });
+
+  it('bends a small drawing out of wire, or lays it in satin cord, which has no glint', () => {
+    const glint = (of?: 'cord') =>
+      coats([stroke], 'real', true, of).filter((c) => c.color.startsWith('#ffffff'));
+    expect(glint()).toHaveLength(1);
+    expect(glint('cord')).toHaveLength(0);
+  });
+
+  it('writes in chalk where the thing itself is a board or a sheet of paper', () => {
+    expect(coats([stroke], 'real', false, 'chalk')).toEqual([{ ...stroke, texture: 'chalk' }]);
+  });
+});
+
+describe('strings seen from across the room', () => {
+  const string = (offset: number, width: number, color = '#ecd09a') =>
+    ({ color, width, offset, start: 0, ends: 'cut', texture: 'smooth' }) as Parameters<
+      typeof coats
+    >[0][number];
+
+  it('are as many as there are, each nearly touching the next, however each was drawn', () => {
+    const drawn = [-39, -13, 13, 39].flatMap((at) => [
+      string(at, 27, '#33190cff'),
+      string(at, 20),
+      string(at - 4, 7, '#fffaf0'),
+    ]);
+    const far = stringsFromAfar([string(11, 116, '#1c060f44'), ...drawn], '#f0cf93');
+    const top = far.slice(-4);
+    expect(top.map((c) => c.offset)).toEqual([-39, -13, 13, 39]);
+    const wide = Math.max(...far.filter((c) => c.offset === 39).map((c) => c.width));
+    expect(wide).toBeGreaterThan(26 * 0.8);
+    expect(wide).toBeLessThan(26);
   });
 });
 

@@ -370,6 +370,7 @@
       ]
     },
     "bright": {
+      "real": "light",
       "box": [-1750, -1026, 2334, 2334],
       "blends": {
         "glow": {
@@ -2279,5 +2280,23 @@
     "color": "#ffe9a8",
     "air": "beams",
     "confetti": true
+  },
+  "real": {
+    "all": "color-guard/all",
+    "ground": {
+      "tile": "materials/gym",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#5a2c68", "#41204e"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.6
+    },
+    "skin": "#d5a07b",
+    "hair": "#6e4223"
   }
 }

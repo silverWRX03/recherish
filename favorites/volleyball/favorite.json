@@ -586,6 +586,7 @@
   },
   "pictures": {
     "corner": {
+      "real": "light",
       "box": [-220, -220, 440, 440],
       "blends": {
         "lit": {
@@ -630,6 +631,7 @@
       ]
     },
     "hit": {
+      "real": "light",
       "box": [-300, -300, 600, 600],
       "blends": {},
       "shapes": [
@@ -784,5 +786,23 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "volleyball/all",
+    "ground": {
+      "tile": "materials/court",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#5a4fbf", "#5147ad"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      },
+      "flat": 0.8
+    },
+    "ball": "materials/leather"
   }
 }
