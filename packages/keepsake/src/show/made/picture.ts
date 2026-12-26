@@ -1,10 +1,10 @@
 /** A favorite's drawing, painted once in clay or in watercolor, dot by dot. */
 import type { FavoritePicture } from '@recherish/themes';
+import { modelled, type Paints, THROWN } from './clay.ts';
 import {
   blank,
   type Canvas,
   type MadeOf,
-  pressClay,
   type Rgb,
   type Shape,
   thickness,
@@ -54,6 +54,7 @@ function blended(b: Blend, { x, y, w, h }: Bounds) {
   };
   const fades = stops.some((s) => s.c[3] < 1);
   return {
+    seen: at,
     color: at as unknown as (px: number, py: number) => Rgb,
     ...(fades ? { fades: (px: number, py: number) => at(px, py)[3] } : {}),
   };
@@ -76,8 +77,8 @@ export interface PaintedPicture {
 }
 
 /**
- * How large a hair is on something this large, in the world's units. The same finger pressed them all, so on a guitar
- * its prints are small and on a ball they are large; but not quite, or nobody would see them on the one.
+ * How large a hair is on something this large, in the world's units. The same hand made them all, so on a guitar
+ * its strokes are small and on a ball they are large; but not quite, or nobody would see them on the one.
  */
 export const hair = (size: number) => 0.93 * (size / 560) ** 0.55;
 
@@ -90,9 +91,21 @@ export function painted(
 ): PaintedPicture {
   const [bx, by, bw, bh] = picture.box;
   const unit = (hair(Math.max(bw, bh) * scale) * dots) / scale;
-  const room = Math.ceil(EDGE * unit);
+  // What stands up in clay throws its shadow further than a painted edge runs.
+  const room = Math.ceil(
+    made === 'clay' ? Math.max(EDGE * unit, Math.max(bw, bh) * dots * THROWN) : EDGE * unit,
+  );
   const near = Math.ceil(ROOM * unit);
   const [w, h] = [Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2];
+  if (made === 'clay') {
+    const paints: Paints = ({ color }, x, y, bw, bh) => {
+      const blend = color.startsWith('#') ? undefined : picture.blends[color];
+      if (blend) return blended(blend, { x, y, w: bw, h: bh }).seen;
+      const flat = [...rgb(color), clearness(color)] as const;
+      return () => flat;
+    };
+    return placed(modelled(picture, dots, room, paints), picture, dots, room);
+  }
   const on = blank(w, h);
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
@@ -146,9 +159,15 @@ export function painted(
         ...(blend ? blended(blend, at) : { color: rgb(color) }),
         solid: (s.opacity ?? 1) * (blend ? 1 : clearness(color)) * (s.blur ? 0.5 : 1),
       };
-      (made === 'clay' ? pressClay : washOver)(on, shape, unit);
+      washOver(on, shape, unit);
     }
   }
+  return placed(on, picture, dots, room);
+}
+
+/** What was painted, as a picture that knows where on the drawing it lies. */
+function placed(on: Canvas, picture: FavoritePicture, dots: number, room: number): PaintedPicture {
+  const [bx, by] = picture.box;
   const { canvas, x, y } = seen(on);
   return {
     canvas,

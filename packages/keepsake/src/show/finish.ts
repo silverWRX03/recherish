@@ -18,7 +18,7 @@ function bar(
 ): void {
   const own = [{ color, width, offset: 0, start: 0, ends: 'cut', texture: 'smooth' }] as const;
   for (const c of coats(own, stage.made)) {
-    if (c.texture === 'prints') continue;
+    if (c.texture === 'lumps') continue;
     const [x, y] = [TOWARD.x, TOWARD.y].map((k) => ((c.lean ?? 0) * k).toFixed(2));
     svg(
       'path',

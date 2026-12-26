@@ -9,17 +9,7 @@
  * are done dot by dot. So a large picture takes little longer than a small one.
  */
 import type { MadeOf } from '@recherish/themes';
-import {
-  type Area,
-  areaOf,
-  type Field,
-  field,
-  prints,
-  runsAt,
-  soften,
-  weave,
-  wider,
-} from './pixels.ts';
+import { type Area, areaOf, type Field, field, runsAt, soften, weave, wider } from './pixels.ts';
 
 export type { MadeOf };
 export type Rgb = readonly [number, number, number];
@@ -158,7 +148,7 @@ function rub(on: Canvas, s: Shape, k: number): void {
   );
 }
 
-/** Lines finer than this many dots are only drawn, not modelled: nobody could see a print on a hair. */
+/** Lines finer than this many dots are only drawn, not modelled: nobody could see how round a hair is. */
 const HAIR = 7;
 
 /** A line as fine as a hair: in clay a little brighter along one side, and darker along the other. */
@@ -180,7 +170,11 @@ function hairline(on: Canvas, s: Shape, table: Table, relief: number): void {
 }
 
 /** Pushed about a little, so that no edge is quite straight. */
-function uneven({ covers, x: x0, y: y0, every: q }: Shape, far: number, scale: number): Field {
+export function uneven(
+  { covers, x: x0, y: y0, every: q }: Pick<Shape, 'covers' | 'x' | 'y' | 'every'>,
+  far: number,
+  scale: number,
+): Field {
   const { w, h, v } = covers;
   if (far < 0.05) return covers;
   const area = wider(areaOf(covers), w, far * 1.7 + 2);
@@ -309,17 +303,10 @@ export function pressClay(on: Canvas, s: Shape, unit: number): void {
     leansX.v[i] = ((v[right] as number) - (v[left] as number)) / 2;
     leansY.v[i] = ((v[below] as number) - (v[above] as number)) / 2;
   });
-  // The prints are too fine for the grid: they are pressed in dot by dot.
-  const finger = prints();
-  const deep = (most * unit) / 2;
-  const step = 1.2 / unit;
   eachDot(on, s, [soft, leansX, leansY], (i, x, y, v) => {
     const cover = clamp01(((v[0] as number) - 0.5) * steep + 0.5) * s.solid;
     if (cover <= 0.004) return;
-    const [px, py] = [x * step + 40, y * step];
-    const gx = (finger.at(px + step, py) - finger.at(px - step, py)) * deep;
-    const gy = (finger.at(px, py + step) - finger.at(px, py - step)) * deep;
-    table.lay(on, i, colorOf(s, x, y), lit((v[1] as number) + gx, (v[2] as number) + gy), cover);
+    table.lay(on, i, colorOf(s, x, y), lit(v[1] as number, v[2] as number), cover);
   });
 }
 

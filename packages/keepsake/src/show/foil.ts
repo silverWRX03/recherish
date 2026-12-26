@@ -156,6 +156,8 @@ export interface Stretch {
   color: (s: number) => readonly [Ramp, Ramp, number];
   /** Another balloon's folds. */
   seed?: number;
+  /** For a dot or a crossbar: where along the whole line it is drawn. */
+  place?: (s: number) => number;
   /** One that closes on itself: over this much at its end the folds become those it began with. */
   loop?: number;
   /** 1 is blown up; 0 lies flat, as it came out of the bag. */

@@ -15,7 +15,7 @@ import {
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';
-import { brushful, printed } from './made/tiles.ts';
+import { brushful, lumpy } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
@@ -92,7 +92,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const paints = look.map((s, n) => {
     if (s.texture === 'chalk') return pattern(n, 256, chalk(s.color));
     if (s.texture === 'wash') return pattern(n, 420, brushful(s.color));
-    if (s.texture === 'prints') return pattern(n, 240, printed());
+    if (s.texture === 'lumps') return pattern(n, 240, lumpy());
     if (s.texture === 'blades' || s.texture === 'few')
       return pattern(
         n,

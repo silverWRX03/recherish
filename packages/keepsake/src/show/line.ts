@@ -17,6 +17,7 @@ import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
 import { asBox, layPicture } from './made/figure.ts';
 import { laidLine } from './made/laid.ts';
+import { rolledLine, rollOf } from './made/roll.ts';
 import { drawPicture } from './runner.ts';
 import {
   type Drawn,
@@ -59,11 +60,13 @@ export function comeAndGo(
   return { size: overshoot(come), clear: 1 - smoothstep(0.3, 0.75, since) };
 }
 
-/** What draws it: something real that lies there and shines, or the sheet's own strokes. */
-const materialOf = (stage: Stage, { line, real }: Favorite): Material =>
-  stage.made === 'real' && real && 'shines' in real.line
-    ? { whole: laidLine }
-    : MATERIALS[line.material];
+/** What draws it: something real that lies there and shines, a roll of clay, or the sheet's own strokes. */
+const materialOf = (stage: Stage, { line, real }: Favorite): Material => {
+  if (stage.made === 'real' && real && 'shines' in real.line) return { whole: laidLine };
+  if (stage.made === 'clay' && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
+    return { whole: rolledLine };
+  return MATERIALS[line.material];
+};
 
 export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
   const { plan, stretches } = stage;

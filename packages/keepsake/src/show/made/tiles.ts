@@ -1,4 +1,4 @@
-/** What repeats without a seam in clay and in watercolor: the ground, the prints on a roll, the wash of a stroke. */
+/** What repeats without a seam in clay and in watercolor: the ground, the lumps on a roll, the wash of a stroke. */
 import { rng } from '@recherish/engine';
 import { rgbOf } from './coats.ts';
 import {
@@ -13,7 +13,7 @@ import {
   type Shape,
   washed,
 } from './paint.ts';
-import { field, prints, weave } from './pixels.ts';
+import { field, weave } from './pixels.ts';
 
 const known = new Map<string, string>();
 
@@ -43,23 +43,14 @@ function dotted(
   return url;
 }
 
-/**
- * How high the clay stands at a place in the weaves' own dots: prints here and there, `deep` or hardly to be seen, and
- * slow lumps.
- */
-function clayAt(x: number, y: number, deep = 0.3): number {
-  const pressed = Math.max(0, weave('pressed', 6, 2).at(x + 31, y + 7) + 0.35);
-  return (
-    prints().at(x * 2, y * 2) * deep * Math.min(1, pressed) +
-    weave('lumps', 7, 2).at(x * 2, y * 2) * 2.1
-  );
-}
+/** How high the clay stands at a place in the weaves' own dots: slow lumps, as hands leave them. */
+const clayAt = (x: number, y: number): number => weave('lumps', 7, 2).at(x * 2, y * 2) * 2.1;
 
 /** How the clay leans at each dot of a square that repeats, as light: 1 where it lies flat. `step` weave dots each. */
-function clayLight(side: number, step: number, deep?: number): Float32Array {
+function clayLight(side: number, step: number): Float32Array {
   const high = new Float32Array(side * side);
   for (let y = 0; y < side; y++)
-    for (let x = 0; x < side; x++) high[y * side + x] = clayAt(x * step, y * step, deep);
+    for (let x = 0; x < side; x++) high[y * side + x] = clayAt(x * step, y * step);
   const k = 1 / (step * 6.4);
   return leaning(high, side, (across, down) => lit(across * k, down * k));
 }
@@ -90,14 +81,14 @@ function leaning(
 }
 
 /** Light and shade only, to lay over a roll of clay of any color. */
-export const printed = () => {
+export const lumpy = () => {
   let light: Float32Array | undefined;
-  return dotted('prints', PRINTS, (x, y, out) => {
-    light ??= clayLight(PRINTS, 0.5);
-    shade(light[y * PRINTS + x] as number, out);
+  return dotted('lumps', LUMPS, (x, y, out) => {
+    light ??= clayLight(LUMPS, 0.5);
+    shade(light[y * LUMPS + x] as number, out);
   });
 };
-const PRINTS = 512;
+const LUMPS = 512;
 
 function shade(k: number, out: Float64Array): void {
   const dark = k < 1;
@@ -268,34 +259,6 @@ const whole: Laid = (x, y) => [
   Math.min(1, Math.max(0, 0.4 + weave('tone', 4, 2).at((x * 256) / SIDE, (y * 256) / SIDE) * 0.5)),
 ];
 
-/** Where a thumb was pressed in, here and there: how deep at each dot, with its print at the bottom. */
-function thumbs(many: number): Float32Array {
-  const deep = new Float32Array(SIDE * SIDE);
-  const r = rng(0x3ade, 'thumbs');
-  for (let n = 0; n < many; n++) {
-    const [cx, cy] = [r.next() * SIDE, r.next() * SIDE];
-    const [rx, ry] = [40 + r.next() * 14, 56 + r.next() * 20];
-    const turn = r.next() * Math.PI;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const far = Math.ceil(ry * 1.3);
-    for (let dy = -far; dy <= far; dy++) {
-      for (let dx = -far; dx <= far; dx++) {
-        const [u, v] = [(dx * c + dy * s) / rx, (-dx * s + dy * c) / ry];
-        const d = u * u + v * v;
-        if (d >= 1.69) continue;
-        const y = (((Math.round(cy + dy) % SIDE) + SIDE) % SIDE) * SIDE;
-        const at = y + (((Math.round(cx + dx) % SIDE) + SIDE) % SIDE);
-        // A hollow with a low wall round it, where the clay went.
-        const hollow = d < 1 ? (1 - d) ** 1.4 : 0;
-        const wall = Math.exp(-(((Math.sqrt(d) - 1.05) / 0.13) ** 2));
-        const ridge = d < 0.8 ? Math.sin(Math.hypot(u + 0.7, v * 0.8) * rx * 0.9) * (0.8 - d) : 0;
-        deep[at] = (deep[at] as number) - hollow * 8 + wall * 1.3 + ridge * 0.7;
-      }
-    }
-  }
-  return deep;
-}
-
 /** A meadow: little tufts pinched out of the clay, a few blades each. How high they stand at each dot. */
 function tufts(): Float32Array {
   const high = new Float32Array(SIDE * SIDE);
@@ -337,7 +300,7 @@ function tufts(): Float32Array {
 
 /** Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. */
 function modelled(laid: Laid, calm: boolean, on?: Float32Array): Float32Array {
-  const high = thumbs(calm ? 0 : 4);
+  const high = new Float32Array(SIDE * SIDE);
   const lumps = weave('lumps', 7, 2);
   const slow = weave('slow', 3, 2);
   for (let y = 0; y < SIDE; y++) {
@@ -346,7 +309,6 @@ function modelled(laid: Laid, calm: boolean, on?: Float32Array): Float32Array {
       const round = edge < 46 ? (1 - edge / 46) ** 2.4 : 0;
       const n = y * SIDE + x;
       high[n] =
-        (high[n] as number) +
         lumps.at(x / 2, y / 2) * 3.4 +
         slow.at(x / 4, y / 4) * (calm ? 1.5 : 9) -
         round * 17 +
@@ -358,7 +320,7 @@ function modelled(laid: Laid, calm: boolean, on?: Float32Array): Float32Array {
 
 /**
  * Clay in the ground's own two colors, as a square that repeats. From `far` away, on a slab with nothing on it, only
- * the small dents are left: the same thumb in every square would look like the scales of a fish.
+ * the small lumps are left: the same large ones in every square would look like the scales of a fish.
  */
 export function clayGround(
   surface: string,

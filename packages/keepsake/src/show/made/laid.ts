@@ -81,7 +81,7 @@ export function laid(shine: { dots: Uint8ClampedArray; side: number }, flat: num
   const soft = 0.2 + 0.12 * high;
   return {
     lay: layingDown(shine, flat),
-    blunt: true,
+    blunt: { start: true, end: true },
     sharp: 58,
     paper: {
       x: 0.5 * high,
