@@ -169,6 +169,9 @@ function buildStands(
   };
 }
 
+/** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
+const MARK_DOTS = 2e6;
+
 function buildMarks(
   stage: Stage,
   act: ActPlan,
@@ -183,7 +186,7 @@ function buildMarks(
   const words = wordBoxes(stage);
   let shape = marks.shapes[0] as (typeof marks.shapes)[number];
   const add = (d: string, x = 0, y = 0, sx = 1, sy = sx) => {
-    const g = stage.ink('show-marks', 2);
+    const g = stage.ink('show-marks', 2, '', 1, stage.under, MARK_DOTS);
     const color = shape.color ?? marks.color;
     const opacity = shape.opacity ?? marks.opacity;
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;

@@ -173,6 +173,8 @@ interface Ink {
   base: string;
   size: number;
   least: number;
+  /** It is built in no more dots than this. */
+  most: number;
   k: number;
 }
 
@@ -299,15 +301,23 @@ export class Stage {
   }
 
   /** A drawn layer below the photos that `sharpen` keeps at the size it is seen. */
-  ink(cls = '', least = 1, base = '', size = 1, parent: HTMLElement = this.under): SVGGElement {
+  ink(
+    cls = '',
+    least = 1,
+    base = '',
+    size = 1,
+    parent: HTMLElement = this.under,
+    most = Number.POSITIVE_INFINITY,
+  ): SVGGElement {
     const drawn = sized(parent, cls);
-    this.inks.push({ drawn, base, size, least, k: 0 });
+    this.inks.push({ drawn, base, size, least, most, k: 0 });
     return svg('g', {}, drawn.g);
   }
 
   sharpen(size: number): void {
     for (const q of this.inks) {
-      const k = builtSmaller(size * q.size, q.least);
+      let k = builtSmaller(size * q.size, q.least);
+      while (q.most < Number.POSITIVE_INFINITY && q.drawn.room() / k ** 2 > q.most) k *= 2;
       if (k === q.k) continue;
       q.k = k;
       q.drawn.svg.style.transform = `${q.base} scale(${k}) translateZ(0)`;

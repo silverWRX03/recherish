@@ -65,6 +65,20 @@ for (const which of Object.keys(MADE_UP) as Which[]) {
   });
 }
 
+test('a pattern all over the ground and a wide glow stay within it too, on the way', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/?standins=200&loves=esports');
+  await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
+  const duration = await watch(page);
+  await seek(page, duration * 0.29);
+  // What they love comes a moment after the photos.
+  await expect(page.locator('.watch .show-glow').first()).toBeAttached();
+  expect(await layers(page, () => seek(page, duration * 0.3))).toBeLessThan(80);
+});
+
 test('each part has its own ground, and all of it turns to evening at the end', async ({
   page,
 }) => {

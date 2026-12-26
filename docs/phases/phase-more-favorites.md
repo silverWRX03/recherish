@@ -112,7 +112,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 5.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 6.
 
 | # | Step | Done when |
 |---|---|---|
@@ -136,7 +136,7 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
    last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed.
 4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
-   takes along only the sheets it uses. *After step 4 the 45 sheets are 2.1 MB in the app and 0.6 MB in the file
+   takes along only the sheets it uses. *All 53 are 2.8 MB in the app and 0.8 MB in the file
    that is downloaded: more than was thought, because the instruments are drawn whole. A keepsake is no bigger for it.*
 
 ## Tests

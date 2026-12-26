@@ -25,6 +25,11 @@ turned away in plain words. The built-in ones get no special treatment.
 | `theatre` | A follow spot walks the boards and a marquee's bulbs go on behind it. The curtain opens as it begins and closes behind the name |
 | `marching-band` | Someone who marches in step across the field, with the whole band behind them, seen from above. They wear what the marching drums wear |
 | `color-guard` | A flag thrown from one pair of hands to the next, once round in the air; its silk is the line |
+| `esports` | A spark runs along the cable of a controller of our own, and lights up the screen it plugs into. No game is on it |
+| `robotics` | A small robot, seen from above, drives off its own blueprint and lays a measuring tape. It carries a present and sets it down |
+| `debate` | A highlighter marks the words of a speech card, runs on off the card and stops at the watch, just in time |
+| `chess` | A knight that hops over a wooden board, and comes to rest between the queen and the king |
+| `farm` | A tractor with a plow, seen from above, home to the barn |
 | `pencil` | Just their name: for anyone, whatever they love |
 
 ## Format 0
