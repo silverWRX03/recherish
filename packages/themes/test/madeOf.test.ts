@@ -52,9 +52,12 @@ describe('what clay and watercolor change', () => {
   it('is only the ground: who draws, the line, the words and the photos stay as they are', () => {
     for (const fav of these)
       for (const made of MATERIALS_BESIDE_PAPER) {
-        const { ground, ...rest } = repainted(fav, made);
-        const { ground: was, ...before } = fav;
+        const { ground, titles, ...rest } = repainted(fav, made);
+        const { ground: was, titles: words, ...before } = fav;
         expect(rest).toEqual(before);
+        // The small words may get a shade deeper, where they would be harder to read.
+        expect({ ...titles, accent: '' }).toEqual({ ...words, accent: '' });
+        if (made === 'clay' || fav.id !== 'dance') expect(titles.accent).toBe(words.accent);
         expect(ground.marks).toEqual(was.marks);
       }
   });
@@ -71,6 +74,14 @@ describe('what clay and watercolor change', () => {
         expect(g).toBeGreaterThan(b * 1.15);
       }
     }
+  });
+
+  it('leaves the small words on a painted floor as easy to read as they were', () => {
+    const dance = these.find((f) => f.id === 'dance') as (typeof these)[number];
+    const { ground, titles } = repainted(dance, 'watercolor');
+    const was = Math.min(...dance.ground.colors.map((c) => contrast(dance.titles.accent, c)));
+    const now = Math.min(...ground.colors.map((c) => contrast(titles.accent, c)));
+    expect(now).toBeGreaterThanOrEqual(Math.min(3, was));
   });
 
   it('keeps every word as easy to read on it as large words have to be', () => {

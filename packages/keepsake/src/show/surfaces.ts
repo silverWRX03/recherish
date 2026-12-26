@@ -1,7 +1,7 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
-import { clayGround, paintedGround, pooling, tooth } from './made/tiles.ts';
+import { clayGround, paintedGround, pooling, tooth, WIDER } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, squares, water } from './textures.ts';
@@ -25,10 +25,14 @@ const onSheet: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
   const { surface, bands, light } = stage.fav(act).ground;
   const image = paintedGround(surface, colors, bands > 0);
-  const w = (surface === 'boards' ? 3000 : bands || 1500) * u;
-  const h = (surface === 'boards' ? 2000 : bands || 1500) * u;
+  const h = (surface === 'boards' ? 1700 : bands || 1500) * u;
+  const w = surface === 'boards' ? h * WIDER : h;
   const water = 8200 * u;
-  const pools = pooling(colors[1], light === 'stage' ? 0.4 : surface === 'grass' ? 0.42 : 0.7);
+  // On a dark stage bare paper would look like a cloud: there the thin places are a paler violet.
+  const pools =
+    light === 'stage'
+      ? pooling(colors[1], 0.42, [128, 104, 186])
+      : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5);
   big(spec.into, 'show-ground', whole, k, {
     background: `url(${pools}) ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });

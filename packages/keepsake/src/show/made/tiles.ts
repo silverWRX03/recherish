@@ -12,7 +12,6 @@ import {
   type Rgb,
   type Shape,
   washed,
-  washOver,
 } from './paint.ts';
 import { field, prints, weave } from './pixels.ts';
 
@@ -138,6 +137,8 @@ export const brushful = (color: string) => {
 
 /** Dots across and down of the ground's tile. */
 const SIDE = 1024;
+/** How many times wider than high a tile of boards is laid. */
+export const WIDER = 3;
 
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[0] + (b[0] - a[0]) * k,
@@ -156,7 +157,7 @@ const bands: Laid = (x, y) => {
   return [Math.min(at - n * half, (n + 1) * half - at), ((n % 2) + 2) % 2];
 };
 
-/** Boards: so many rows of long ones, their joints never in line with the next row's. */
+/** Boards: so many rows of long ones, their joints never in line with the next row's. The tile is laid `WIDER` across. */
 function boards(rows: number): Laid {
   const r = rng(0x3ade, `boards${rows}`);
   const all = Array.from({ length: rows }, (_, i) => ({
@@ -179,8 +180,8 @@ function boards(rows: number): Laid {
         py - row * high,
         (row + 1) * high - py,
         // Where two of them meet end to end is less to be seen than where they lie side by side.
-        1.5 + along * 1.6,
-        1.5 + ((second ? SIDE - long : long) - along) * 1.6,
+        1 + along * WIDER,
+        1 + ((second ? SIDE - long : long) - along) * WIDER,
       ),
       tones[second ? 1 : 0],
     ];
@@ -222,15 +223,14 @@ function thumbs(many: number): Float32Array {
 }
 
 /** Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. */
-function modelled(laid: Laid, boarded: boolean): Float32Array {
+function modelled(laid: Laid): Float32Array {
   const high = thumbs(4);
   const lumps = weave('lumps', 7, 2);
   const slow = weave('slow', 3, 2);
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
       const [edge] = laid(x, y);
-      const wide = boarded ? 30 : 46;
-      const round = edge < wide ? (1 - edge / wide) ** 2.4 : 0;
+      const round = edge < 46 ? (1 - edge / 46) ** 2.4 : 0;
       const n = y * SIDE + x;
       high[n] =
         (high[n] as number) + lumps.at(x / 2, y / 2) * 3.4 + slow.at(x / 4, y / 4) * 9 - round * 17;
@@ -246,10 +246,10 @@ export function clayGround(
   mown: boolean,
 ): string {
   const [a, b] = [rgbOf(light), rgbOf(dark)];
-  const laid = surface === 'boards' ? boards(5) : surface === 'grass' && mown ? bands : whole;
+  const laid = surface === 'grass' && mown ? bands : whole;
   let lights: Float32Array | undefined;
   return dotted(`${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
-    lights ??= modelled(laid, surface === 'boards');
+    lights ??= modelled(laid);
     const [edge, tone] = laid(x, y);
     const gap = Math.exp(-((edge / 3.2) ** 2)) * 0.4;
     out.set(inLight(mix(a, b, tone), (lights[y * SIDE + x] as number) * (1 - gap)));
@@ -265,7 +265,8 @@ export function paintedGround(
   const [a, b] = [rgbOf(light), rgbOf(dark)];
   const night = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] < 70;
   const boarded = surface === 'boards';
-  const laid = boarded ? boards(night ? 5 : 8) : surface === 'grass' && mown ? bands : whole;
+  const laid = boarded ? boards(8) : surface === 'grass' && mown ? bands : whole;
+  const wood = weave('wood', 8, 4);
   const [slow, rag, grain] = [weave('pools', 5, 3), weave('rag', 24, 4), weave('grain', 128, 2)];
   return dotted(`painted|${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
     const [edge, tone] = laid(x, y);
@@ -276,14 +277,11 @@ export function paintedGround(
     const dry =
       Math.min(1, Math.max(0, (slow.at(px + 21, py + 77) - 0.34) * 9)) * Math.exp(-((at / 3) ** 2));
     // A pale floor needs more paint than the sheet's color has, or on white paper there would be no floor.
-    const paint = boarded
-      ? night
-        ? 0.8 + tone * 0.5
-        : 0.85 + tone * 1.15
-      : tone > 0.5
-        ? 1.12
-        : 0.8;
-    const much = paint + slow.at(px, py) * 0.16 + grain.at(px * 4, py * 4) * 0.05;
+    const paint = boarded ? (night ? 0.8 + tone * 0.5 : 0.5 + tone * 0.8) : tone > 0.5 ? 1.12 : 0.8;
+    // Wood: a dry brush drawn along each board, so its hairs leave long thin lines, no two boards the same.
+    const hairs = boarded ? wood.at(x / 4 + tone * 700, y * 2 + tone * 900) : 0;
+    const drawn = hairs > 0.1 ? (hairs - 0.1) * (night ? 0.7 : 1.1) : (hairs + 0.05) * 0.25;
+    const much = paint + drawn + slow.at(px, py) * 0.16 + grain.at(px * 4, py * 4) * 0.05;
     const c = boarded ? mix(a, b, tone) : tone > 0.5 ? b : a;
     // A floor was drawn in ink before it was painted: a line that breaks off and begins again.
     const pen = boarded
@@ -297,9 +295,9 @@ export function paintedGround(
 
 /**
  * What the water did over a whole ground, to lay over its strokes: thin places where the paper comes through, and
- * pools where the color gathered and left a line as it dried. `most` is how thin it gets.
+ * pools where the color gathered and left a line as it dried. `most` is how thin it gets, and `thin` what is seen there.
  */
-export function pooling(deep: string, most: number): string {
+export function pooling(deep: string, most: number, thin: Rgb = PAPER): string {
   const c = washed(rgbOf(deep), 1.5);
   const [slow, bloom] = [weave('sheet', 2, 4), weave('blooms', 3, 3)];
   const rag = weave('rag', 24, 4);
@@ -310,14 +308,14 @@ export function pooling(deep: string, most: number): string {
   all.sort((a, b) => a - b);
   const share = (k: number) => all[Math.floor(k * 4095)] as number;
   const [first, second, pool] = [share(0.76), share(0.92), share(0.2)];
-  return dotted(`pooling|${deep}|${most}`, SIDE, (x, y, out) => {
+  return dotted(`pooling|${deep}|${most}|${thin}`, SIDE, (x, y, out) => {
     const high = highAt(x / 4, y / 4);
     // Thin on one side of a shore, and full on the other, with a dark line along it.
     const shore = (at: number) => 1 / (1 + Math.exp(-(high - at) * 46));
     const line = (at: number) => Math.exp(-(((high - at + 0.022) / 0.017) ** 2));
     const paper = (shore(first) * 0.55 + shore(second) * 0.45) * most;
     const full = (1 - shore(pool)) * 0.2 + (line(first) + line(second)) * 0.24 + line(pool) * 0.12;
-    out.set(mix(c, PAPER, paper / Math.max(paper + full, 0.001)));
+    out.set(mix(c, thin, paper / Math.max(paper + full, 0.001)));
     out[3] = Math.min(0.9, paper + full) * 255;
   });
 }
@@ -336,23 +334,21 @@ export const tooth = () => {
 
 // ---- People in the stands --------------------------------------------------------------------------
 
-/** A crowd of little figures, each a shirt and a head. */
-export function madeCrowd(team: readonly string[], made: MadeOf): string {
-  const key = `crowd|${team.join('|')}|${made}`;
+/** A crowd of little figures in clay, each a shirt and a head. */
+export function clayCrowd(team: readonly string[]): string {
+  const key = `crowd|${team.join('|')}`;
   const had = known.get(key);
   if (had) return had;
   const side = 768;
   const on = blank(side, side);
   on.a.fill(1);
-  for (let i = 0; i < side * side; i++)
-    on.rgb.set(made === 'clay' ? [176, 148, 122] : PAPER, i * 3);
+  for (let i = 0; i < side * side; i++) on.rgb.set([176, 148, 122], i * 3);
   const r = rng(0x11e, 'crowd');
   const others = ['#cfc9bb', '#8a93a0', '#2b3a63', '#5b6474', '#6d4a3a', '#a08c74'];
   const shirts = team.length
     ? [...team, ...team, ...others]
     : ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
   const heads = ['#7a5038', '#e2ad86', '#3a261c', '#c78a5e'];
-  const press = made === 'clay' ? pressClay : washOver;
   const oval = (cx: number, cy: number, rx: number, ry: number, color: string): Shape => {
     const pad = 5;
     const [x, y] = [Math.floor(cx - rx - pad), Math.floor(cy - ry - pad)];
@@ -370,12 +366,12 @@ export function madeCrowd(team: readonly string[], made: MadeOf): string {
       if (r.next() < 0.12) continue;
       const cx = x * 48 + 24 + (r.next() - 0.5) * 6;
       const cy = y * 54.8 + 26 + (r.next() - 0.5) * 6;
-      press(
+      pressClay(
         on,
         oval(cx, cy + 9, 17, 12, shirts[Math.floor(r.next() * shirts.length)] as string),
         0.8,
       );
-      press(
+      pressClay(
         on,
         oval(cx, cy - 4, 9.5, 9.5, heads[Math.floor(r.next() * heads.length)] as string),
         0.8,

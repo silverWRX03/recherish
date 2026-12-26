@@ -73,15 +73,17 @@ drawings of its own isn't a layer.
 | **Chalk** | A red jersey loses its red, dark skin turns pale, and it only works on a blackboard. It needs drawings of its own | Leave it out |
 
 Rules:
-- **The photos are never touched**, nor their frames' paper, nor the words.
+- **The photos are never touched**, nor their frames' paper, nor the words. One exception: on the honey floor of a
+  watercolor the small words get a shade deeper, so that they are as easy to read as they were.
 - **Each is told from Paper at a glance, on a phone.** The first build changed only the texture and kept the colors, the
   shapes and the light. The owner (2026-12-25): "it is hard to tell a difference between the water color and clay and
   the original". So now the light and the ground change too (`packages/themes/src/repainted.ts`): clay is a bright slab
   under a lamp, with a shine and deep shadows; a watercolor is drawn in ink, painted by day, and ends in a ragged edge
   on a white sheet.
-- **The place stays the place.** A try on nearly white paper went too far: "the soccer field no longer looks like a
-  soccer field". A pitch keeps its green, its mown stripes and its white lines, a floor its boards, a stage its dark
-  and its lights. In clay a floor of boards is one slab, because modelled boards look like a brick wall.
+- **The place stays the place.** A watercolor on nearly white paper went too far: "the soccer field no longer looks like
+  a soccer field". So a painted pitch keeps its green, its mown stripes and its white lines, a painted floor its long
+  boards with their grain, and a painted stage its dark and its lights. Short boards without grain look like a brick
+  wall. In clay a floor or a stage is one bright slab, without beams of light, as in the picture the owner liked.
 - **A skin color that was chosen stays that color.** Watercolor made it lighter in the try-out; that has to be put
   right, and is tested by measuring.
 - It works wherever a favorite draws the name. Party's balloon, Golden Hour's threads and Postcards' map are made of
@@ -167,8 +169,9 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 - The list, with the baritone, the oboe, the bassoon, the bass guitar and the electric guitar added, and that it
   is to be built (2026-12-25).
 - They like the styles from the try-out: Clay and Watercolor, without Chalk (2026-12-25).
-- **Still theirs:** after watching Soccer, Dance and Guitar in Clay and in Watercolor, whether the styles are good enough to
-  go on every favorite, and whether Chalk is missed.
+- They watched Soccer, Dance and Guitar in Clay and in Watercolor, as built the second time, and like them both
+  (2026-12-25).
+- **Still theirs:** whether the styles go on the other 50 favorites (step 8), and whether Chalk is missed.
 
 ## Where the order comes from
 
