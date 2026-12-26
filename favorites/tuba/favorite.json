@@ -1079,6 +1079,7 @@
   "opening": {
     "words": ["{Years} years,", "deep roots"],
     "plain": ["All these years,", "deep roots"],
+    "playful": ["{Years} years:", "oom-pah hooray"],
     "picture": "tuba",
     "cover": "horn",
     "heading": -38,
@@ -1088,5 +1089,22 @@
       "at": [-94, 214],
       "wide": 2480
     }
+  },
+  "real": {
+    "all": "tuba/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 3000,
+      "dyed": true,
+      "colors": ["#4d4b45", "#2f2e2a"],
+      "light": "stage"
+    },
+    "line": {
+      "shines": "materials/brass",
+      "half": 77,
+      "flat": 0,
+      "afar": "#f4be45"
+    },
+    "words": ["#ffecc8", "#8fe0cc"]
   }
 }

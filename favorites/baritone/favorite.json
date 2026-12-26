@@ -1147,6 +1147,7 @@
   "opening": {
     "words": ["{Years} years,", "one voice"],
     "plain": ["All these years,", "one voice"],
+    "playful": ["{Years} years of", "low notes, high fives"],
     "picture": "baritone",
     "cover": "horn",
     "heading": -38,
@@ -1156,5 +1157,22 @@
       "at": [-210, 138],
       "wide": 2600
     }
+  },
+  "real": {
+    "all": "baritone/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 1800,
+      "dyed": true,
+      "colors": ["#4f3236", "#2f1d20"],
+      "light": "stage"
+    },
+    "line": {
+      "shines": "materials/brass",
+      "half": 59,
+      "flat": 0,
+      "afar": "#f4be45"
+    },
+    "words": ["#ffe9c8", "#e6b0f2"]
   }
 }

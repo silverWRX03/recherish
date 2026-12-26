@@ -5,7 +5,7 @@ export default {
   rays: 420,
   of: {
     '*': 'silver much=.8',
-    '#86321a': 'wood #5a2811 way=90 size=14 tone=.6',
+    '#86321a': 'wood #4e2212 way=90 size=14 tone=.6',
     '#3c4452': 'silver much=.6',
     // What was drawn as a shine.
     '#f3b083': 'none',
@@ -31,7 +31,7 @@ export default {
     },
     bell: {
       of: {
-        '1': 'wood #5a2811 size=14 tone=.6',
+        '1': 'wood #4e2212 size=14 tone=.6',
         // A pale ring at the very end.
         '12': 'bone',
         '13': 'none',

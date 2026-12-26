@@ -942,6 +942,7 @@
       "box": [-70, -110, 150, 170]
     },
     "pool": {
+      "real": "light",
       "box": [-760, -330, 1520, 660],
       "blends": {
         "pool": {
@@ -957,6 +958,7 @@
       ]
     },
     "sound": {
+      "real": "light",
       "box": [480, -420, 600, 840],
       "shapes": [
         {
@@ -1021,6 +1023,7 @@
   "opening": {
     "words": ["{Years} years,", "one ballad"],
     "plain": ["All these years,", "one ballad"],
+    "playful": ["{Years} years,", "and all that jazz"],
     "picture": "saxophone",
     "cover": "keys",
     "heading": -34,
@@ -1046,15 +1049,17 @@
     "ground": {
       "tile": "materials/stage",
       "wide": 2400,
-      "colors": ["#5a3a24", "#3a2416"],
-      "light": "stage"
+      "colors": ["#33241c", "#1f1510"],
+      "light": "stage",
+      "dyed": true
     },
     "line": {
       "of": {
-        "*": "materials/brass"
+        "*": "materials/brass",
+        "#fbf3e6": "materials/lacquer"
       },
       "afar": "#f4be45"
     },
-    "words": ["#ffe9bf", "#ffb45e"]
+    "words": ["#ffe6cc", "#f0a07e"]
   }
 }
