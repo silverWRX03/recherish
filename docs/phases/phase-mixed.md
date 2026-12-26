@@ -51,5 +51,4 @@ One pull request, or two if the second turns out long.
 
 ## Question for you
 
-**May I build it?** Recommended: yes, and before the rest of Real, since every new favorite in Real can then be used at once beside
-others that don't have it yet.
+**May I build it?** Recommended: yes.
