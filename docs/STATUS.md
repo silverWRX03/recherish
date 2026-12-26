@@ -89,7 +89,9 @@ still to come, and can happen in the app.
   to pick from, and Clay and Watercolor on three favorites, which the owner then watches. It doesn't wait for the first
   release, nor the release for it. Step 1, the page to pick from, is merged (PR #83), and so is step 2, the ten winds
   (PR #84), step 3, five sports (PR #85), step 4, nine more in Music (PR #86), and step 5, theatre, marching band and
-  color guard (PR #87). Step 6, e-sports, robotics, debate, chess and farm, is built: that makes 53.
+  color guard (PR #87). Step 6, e-sports, robotics, debate, chess and farm (PR #88), makes it 53, and all of it is merged. Step 7,
+  Clay and Watercolor on Soccer, Dance and Guitar, is built a second time, because the owner could hardly tell the first from
+  Paper; the owner watched it and likes both (PR #89). Step 8, the styles on the other 50, waits for the owner's second yes.
 - Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.

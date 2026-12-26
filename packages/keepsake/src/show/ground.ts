@@ -10,7 +10,9 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
+import { inMaterial } from './surfaces.ts';
 import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
 
@@ -43,7 +45,7 @@ export function buildGrounds(stage: Stage): Drawn {
   const round: Round[] = [];
   plan.acts.forEach((act, i) => {
     const { ground } = stage.fav(act);
-    const build = GROUNDS[ground.surface];
+    const build = inMaterial(GROUNDS[ground.surface]);
     stretches.forEach((own, index) => {
       if (own.act !== i) return;
       const { whole, k, u } = extentOf(stage, own);
@@ -51,9 +53,11 @@ export function buildGrounds(stage: Stage): Drawn {
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
     const { whole, usual, k, coarser, margin } = extentOf(stage, act);
-    if (ground.around === 'stands' && !plan.quiet)
+    const paper = stage.made === 'watercolor';
+    if (paper) buildSheet(stage, whole, act, round);
+    else if (ground.around === 'stands' && !plan.quiet)
       all.push(buildStands(stage, whole, act, coarser, round));
-    if (ground.around === 'dark') {
+    if (ground.around === 'dark' && !paper) {
       // Past the usual ground it is dark all the way: `past` is how much of that there is on this side.
       const fade = (at: Area, side: string, past: number, long: number) => {
         const from = (100 * past) / long;
@@ -102,7 +106,7 @@ function buildDusk(stage: Stage): Drawn {
     const into = box('show-dusk-ground', stage.grounds);
     const { whole, k, u } = extentOf(stage, act);
     const spec = { into, act, index, whole, k, u, colors: dusk.colors };
-    const ground = GROUNDS[surface](stage, spec);
+    const ground = inMaterial(GROUNDS[surface])(stage, spec);
     all.push({ ground, into, fading: ground.comesUp ? null : new Fading(into) });
   });
   return {
@@ -136,14 +140,19 @@ function buildStands(
   const T = field.minY - 260;
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
-  const image = crowd((fav.wears.team ?? []).map((shades) => shades[0] as string));
+  const team = (fav.wears.team ?? []).map((shades) => shades[0] as string);
+  const image = stage.made ? clayCrowd(team) : crowd(team);
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
+  // By night they are lost in the dark; under a lamp they can be seen.
+  const over = stage.made
+    ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
+    : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
   const stands: HTMLElement[] = [];
   const stand = (x: number, y: number, w: number, h: number, side: string) => {
     const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
-      background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
+      background: `linear-gradient(to ${side}, ${over}), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
     });
     stands.push(e);
     round.push({ e, at: { x, y, w, h } });
@@ -163,14 +172,120 @@ function buildStands(
   return {
     draw({ camera }) {
       // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
-      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
+      const lit = lerp(
+        stage.made ? 0.92 : 0.4,
+        1,
+        smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)),
+      );
       for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
     },
   };
 }
 
+/** The sheet a watercolor is painted on: white all round, from where the brush stopped. */
+function buildSheet(stage: Stage, whole: Area, act: ActPlan, round: Round[]): void {
+  const { field } = stage.plan;
+  const { ground } = stage.fav(act);
+  // A pitch ends where it always does. A floor or a stage has no edge of its own, and gets more room.
+  const room = ground.around === 'stands' ? 0 : 160;
+  const L = act.left ?? field.minX - 260 - room;
+  const R = act.right ?? field.maxX + 460 + room;
+  const T = field.minY - 260 - room;
+  const D = field.maxY + 260 + room;
+  const bare = (x: number, y: number, w: number, h: number) => {
+    const e = big(stage.under, '', { x, y, w, h }, 16, { background: '#fbf8f0' });
+    round.push({ e, at: { x, y, w, h } });
+  };
+  bare(whole.x, whole.y, whole.w, T - whole.y);
+  bare(whole.x, D, whole.w, whole.y + whole.h - D);
+  const edges: [number, number, number, number][] = [
+    [L, T, R, T],
+    [L, D, R, D],
+  ];
+  if (act.left === null) {
+    bare(whole.x, T, L - whole.x, D - T);
+    edges.push([L, T, L, D]);
+  }
+  if (act.right === null) {
+    bare(R, T, whole.x + whole.w - R, D - T);
+    edges.push([R, T, R, D]);
+  }
+  const strokes = ground.surface === 'boards';
+  for (const [i, e] of edges.entries())
+    ragged(stage, e, i, ground.colors[1] as string, strokes ? 212 : 0);
+}
+
+/**
+ * Where the brush stopped at the edge of what was painted: bare paper reaches in, a little here and more there. Of a
+ * floor each board was one stroke, `rows` high, and no two of them are as long as each other.
+ */
+function ragged(
+  stage: Stage,
+  [x1, y1, x2, y2]: [number, number, number, number],
+  index: number,
+  color: string,
+  rows: number,
+): void {
+  const { field } = stage.plan;
+  const r = rng(0x7ea2, `brush:${index}`);
+  const long = Math.hypot(x2 - x1, y2 - y1);
+  const flat = y1 === y2;
+  // Which way is out: up or left of the middle, or down or right of it.
+  const middle = flat ? (field.minY + field.maxY) / 2 : (field.minX + field.maxX) / 2;
+  const out = (flat ? y1 : x1) < middle ? -1 : 1;
+  const inner: [number, number][] = [];
+  // Along its long sides a floor ends as anything else does; at its short ones each stroke ends by itself.
+  const further = (at: number) =>
+    rows && !flat ? (ends[Math.floor((at + 300) / rows)] ?? 0) * 210 : 0;
+  let drift = 0;
+  const ends = Array.from(
+    { length: Math.ceil((long + 600) / (rows || 1e9)) },
+    () => r.next() ** 1.6,
+  );
+  for (let at = -300; at <= long + 300; at += 34) {
+    drift = drift * 0.8 + r.range(-1, 1) * 17;
+    // Every so often a stroke of the brush went further than the others.
+    const off = -out * (34 + drift + (r.next() < 0.12 ? r.range(-60, 50) : 0) + further(at));
+    inner.push(flat ? [x1 + at, y1 + off] : [x1 + off, y1 + at]);
+  }
+  for (let i = 0; i < inner.length - 1; i += 60) {
+    const some = inner.slice(i, i + 62);
+    const back = some.map(([x, y]): [number, number] =>
+      flat ? [x, y1 + out * 420] : [x1 + out * 420, y],
+    );
+    const g = stage.ink('show-marks', 2, '', 1, stage.under);
+    const all = [...some, ...back.reverse()];
+    svg('path', { d: `${poly(all)}Z`, fill: '#fbf8f0', stroke: 'none' }, g);
+    // Not past a corner: there the other edge has its own.
+    const seen = some.filter(([x, y]) =>
+      flat ? x > x1 + 60 && x < x2 - 60 : y > y1 + 60 && y < y2 - 60,
+    );
+    if (seen.length < 2) continue;
+    svg('path', { d: poly(seen), stroke: `${color}73`, 'stroke-width': 9, fill: 'none' }, g);
+  }
+}
+
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
+
+/** A painted line's coats: in clay a thin flat roll pressed into the ground, in watercolor paper that stayed dry. */
+function marked(made: Stage['made'], color: string, width: number, opacity: number) {
+  const one = { color, width, opacity, moved: '' };
+  if (!made) return [one];
+  const k = Math.min(1, opacity * 1.5);
+  const away = (n: number) =>
+    `translate(${(n * width * 0.62).toFixed(1)} ${(n * width * 0.78).toFixed(1)}) `;
+  return made === 'clay'
+    ? [
+        { color: '#1a0d06', width, opacity: k * 0.5, moved: away(0.16) },
+        { ...one, opacity: k },
+        { color: '#ffffff', width: width * 0.4, opacity: k * 0.5, moved: away(-0.16) },
+      ]
+    : [
+        { ...one, width: width * 1.25, opacity: k * 0.45 },
+        { ...one, width: width * 0.8, opacity: k * 0.75, moved: away(0.06) },
+      ];
+}
 
 function buildMarks(
   stage: Stage,
@@ -190,18 +305,32 @@ function buildMarks(
     const color = shape.color ?? marks.color;
     const opacity = shape.opacity ?? marks.opacity;
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
-    const e = svg(
-      'path',
-      shape.fill
-        ? { d, transform, fill: color, stroke: 'none', opacity }
-        : { d, transform, stroke: color, 'stroke-width': shape.width ?? marks.width, opacity },
-      g,
+    if (shape.fill) {
+      svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      return;
+    }
+    const all = marked(stage.made, color, shape.width ?? marks.width, opacity).map((c) =>
+      svg(
+        'path',
+        {
+          d,
+          transform: `${c.moved}${transform}`,
+          stroke: c.color,
+          'stroke-width': c.width,
+          opacity: c.opacity,
+        },
+        g,
+      ),
     );
-    if (shape.fill) return;
-    const broken = around(e, words, (p) => ({ x: x + p.x * sx, y: y + p.y * sy }));
+    const broken = around(all[0] as SVGPathElement, words, (p) => ({
+      x: x + p.x * sx,
+      y: y + p.y * sy,
+    }));
     if (!broken) return;
-    e.setAttribute('stroke-dasharray', broken);
-    e.setAttribute('stroke-linecap', 'butt');
+    for (const e of all) {
+      e.setAttribute('stroke-dasharray', broken);
+      e.setAttribute('stroke-linecap', 'butt');
+    }
   };
   const u = stage.weight;
   /** Places along the ground, from its middle outwards, clear of its ends. */

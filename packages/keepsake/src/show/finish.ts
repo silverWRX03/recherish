@@ -1,19 +1,46 @@
 /** What the line ends in: a goal, a hoop, the last bars, or a picture of the sheet's own. */
 import { clamp, smoothstep } from '@recherish/engine';
 import type { FavoritePicture } from '@recherish/themes';
-import { layer, put, svg } from './draw.ts';
+import { layer, put, style, svg } from './draw.ts';
+import { coats, TOWARD } from './made/coats.ts';
+import { asBox, layPicture } from './made/figure.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Stage } from './stage.ts';
 import { clear } from './textures.ts';
 
+/** A post or a bar, in as many coats as what it is made of has. */
+function bar(
+  stage: Stage,
+  into: Element,
+  { transform, ...attrs }: { d: string; transform: string; class?: string },
+  color: string,
+  width: number,
+): void {
+  const own = [{ color, width, offset: 0, start: 0, ends: 'cut', texture: 'smooth' }] as const;
+  for (const c of coats(own, stage.made)) {
+    if (c.texture === 'prints') continue;
+    const [x, y] = [TOWARD.x, TOWARD.y].map((k) => ((c.lean ?? 0) * k).toFixed(2));
+    svg(
+      'path',
+      {
+        ...attrs,
+        stroke: c.color,
+        'stroke-width': c.width,
+        transform: c.lean ? `${transform} translate(${x} ${y})` : transform,
+      },
+      into,
+    );
+  }
+}
+
 /** `fore` is what lies over the runner: the lip of a cup, the near post of a gate. */
-export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
+export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
   const { finish } = stage.plan;
   const fav = stage.lastFav;
   const { kind, color, hit } = fav.finish;
   const w = stage.weight;
   const g = stage.ink();
-  let fore: SVGElement | null = null;
+  let fore: Element | null = null;
   let draw: (t: number) => void = () => undefined;
   const at = `translate(${finish.x} ${finish.y}) scale(${w})`;
   const arrives = stage.lastArrival() - 0.16;
@@ -24,17 +51,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
       { class: 'show-net', stroke: clear(color, 0.62), 'stroke-width': 5, transform: at },
       g,
     );
-    svg(
-      'path',
-      {
-        class: 'show-post',
-        d: 'M-250,-430 L-250,430',
-        stroke: color,
-        'stroke-width': 40,
-        transform: at,
-      },
-      g,
-    );
+    bar(stage, g, { class: 'show-post', d: 'M-250,-430 L-250,430', transform: at }, color, 40);
     draw = (t) => {
       const d = t - arrives;
       put(net, 'd', goalNet(d > 0 ? 185 * Math.exp(-d * 2.1) * Math.cos(d * 9) + 40 : 0));
@@ -75,11 +92,31 @@ export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
     };
   } else if (kind === 'picture') {
     const { picture, over, post } = fav.finish;
-    const place = (e: SVGGElement, name: string | undefined, id: string) => {
-      if (name) drawPicture(e, fav.pictures[name] as FavoritePicture, id);
-      return e;
+    /** One of its pictures, drawn or painted, and what moves it. */
+    const place = (name: string, id: string, above = false) => {
+      const drawing = fav.pictures[name] as FavoritePicture;
+      if (stage.made) {
+        const e = layPicture(above ? stage.over : stage.under, drawing, stage.made, w);
+        return {
+          e: e as Element,
+          put: (transform: string, clear = 1) => {
+            style(e, 'transform', asBox(transform));
+            style(e, 'opacity', clear.toFixed(3));
+          },
+        };
+      }
+      const into = above ? layer(stage.over) : id === 'finish-post' ? stage.ink() : g;
+      const own = svg('g', {}, into);
+      drawPicture(own, drawing, id);
+      return {
+        e: into.ownerSVGElement as Element,
+        put: (transform: string, clear?: number) => {
+          put(own, 'transform', transform);
+          if (clear !== undefined) put(own, 'opacity', clear.toFixed(3));
+        },
+      };
     };
-    const parts = [place(svg('g', {}, g), picture, 'finish')];
+    const parts = picture ? [place(picture, 'finish')] : [];
     if (post) {
       const { points, step, length } = stage.track.course;
       const stops = Math.round((length - stage.gap) / step) * 2;
@@ -88,43 +125,34 @@ export function buildFinish(stage: Stage): Drawn & { fore: SVGElement | null } {
         ...points.slice(stops, stops + 2),
       ];
       const turn = (Math.atan2(y - y0, x - x0) * 180) / Math.PI;
-      const e = place(stage.ink(), post, 'finish-post');
-      put(e, 'transform', `translate(${x} ${y}) rotate(${turn.toFixed(2)}) scale(${w})`);
+      place(post, 'finish-post').put(`translate(${x} ${y}) rotate(${turn.toFixed(2)}) scale(${w})`);
     }
-    // In a group of its own: the rest stands there from the start, and only this waits for the landing.
-    const struck = hit ? place(svg('g', {}, g), hit, 'finish-hit') : null;
+    // A group of its own: the rest stands there from the start, and only this waits for the landing.
+    const struck = hit ? place(hit, 'finish-hit') : null;
     if (over) {
-      const e = layer(stage.over);
-      fore = e.ownerSVGElement;
-      parts.push(place(e, over, 'finish-over'));
+      const lip = place(over, 'finish-over', true);
+      fore = lip.e;
+      parts.push(lip);
     }
     // It gives a little as the runner lands in it.
     draw = (t) => {
       const d = t - arrives;
       const give = d > 0 ? Math.exp(-d * 3.2) * Math.sin(d * 13) * 0.07 : 0;
       for (const e of parts) {
-        put(
-          e,
-          'transform',
+        e.put(
           `translate(${finish.x} ${finish.y}) scale(${(w * (1 + give)).toFixed(4)} ${(w * (1 - give)).toFixed(4)})`,
         );
       }
-      if (!struck) return;
       // It opens out from where the runner came down.
       const k = 1 - (1 - clamp((t - arrives - 0.1) / 0.7, 0, 1)) ** 3;
-      put(struck, 'opacity', Math.min(1, k * 2.5).toFixed(3));
-      put(
-        struck,
-        'transform',
+      struck?.put(
         `translate(${finish.x} ${finish.y}) scale(${(w * (0.35 + 0.65 * k)).toFixed(4)})`,
+        Math.min(1, k * 2.5),
       );
     };
   } else if (kind === 'bars') {
-    const bars = svg(
-      'path',
-      { d: 'M-34,-92 L-34,92 M22,-92 L22,92', stroke: color, 'stroke-width': 17, transform: at },
-      g,
-    );
+    const bars = svg('g', {}, g);
+    bar(stage, bars, { d: 'M-34,-92 L-34,92 M22,-92 L22,92', transform: at }, color, 17);
     draw = (t) => put(bars, 'opacity', smoothstep(arrives - 0.1, arrives + 0.35, t).toFixed(3));
   }
   return { fore, draw: ({ t }) => draw(t) };

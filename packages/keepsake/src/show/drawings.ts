@@ -12,6 +12,9 @@ import {
   style,
   svg,
 } from './draw.ts';
+import { coats, TOWARD } from './made/coats.ts';
+import { layPicture } from './made/figure.ts';
+import { brushful, printed } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
@@ -21,10 +24,11 @@ interface Doodle {
   k: number;
   size: number;
   weight: number;
-  /** The name of its pattern, if it is drawn in chalk. */
+  /** The name of its pattern, if it is drawn in chalk or with a brush. */
   chalk: string | null;
-  strokes: SVGPathElement[];
-  fills: SVGPathElement[];
+  /** Each stroke, and in clay or watercolor each coat of it. */
+  strokes: SVGPathElement[][];
+  fills: SVGPathElement[][];
   at: number;
   base: string;
   alive: FavoriteDrawing['alive'];
@@ -38,6 +42,11 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
   const name = fav.opening[part];
   const picture = name ? fav.pictures[name] : undefined;
   if (!picture) return;
+  if (stage.made) {
+    const e = layPicture(stage.under, picture, stage.made, opening.scale);
+    e.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`;
+    return;
+  }
   const g = stage.ink(
     '',
     1,
@@ -62,25 +71,68 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const { g } = drawn;
   const color = drawing.color ?? fav.drawings.color;
   const weight = drawing.weight ?? fav.drawings.weight;
-  let stroke = color;
   const id = `show-draw-${index}`;
-  const isChalk = fav.drawings.texture === 'chalk';
-  if (isChalk) {
-    const defs = svg('defs', {}, g);
-    const p = svg('pattern', { id, width: 256, height: 256, patternUnits: 'userSpaceOnUse' }, defs);
-    svg('image', { href: chalk(color), width: 256, height: 256 }, p);
-    stroke = `url(#${id})`;
-  }
+  const { made } = stage;
+  const look = coats(
+    [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
+    made,
+  );
+  const defs = svg('defs', {}, g);
+  /** A pattern of so many of its own units, drawn once. */
+  const pattern = (n: number, side: number, href: string) => {
+    const p = svg(
+      'pattern',
+      { id: `${id}-${n}`, width: side, height: side, patternUnits: 'userSpaceOnUse' },
+      defs,
+    );
+    svg('image', { href, width: side, height: side }, p);
+    return `url(#${id}-${n})`;
+  };
+  const paints = look.map((s, n) => {
+    if (s.texture === 'chalk') return pattern(n, 256, chalk(s.color));
+    if (s.texture === 'wash') return pattern(n, 420, brushful(s.color));
+    if (s.texture === 'prints') return pattern(n, 240, printed());
+    return s.color;
+  });
+  const patterned = look.some((s) => s.texture !== 'smooth');
+  const toLight = (lean = 0) =>
+    lean ? `translate(${(lean * TOWARD.x).toFixed(2)} ${(lean * TOWARD.y).toFixed(2)})` : undefined;
   return {
     drawn,
     k: 0,
     size: d.size / 400,
     weight,
-    chalk: isChalk ? id : null,
+    chalk: patterned ? id : null,
     strokes: drawing.strokes.map((s) =>
-      svg('path', { d: s, pathLength: 1, stroke, 'stroke-width': weight }, g),
+      look.map((c, n) =>
+        svg(
+          'path',
+          {
+            d: s,
+            pathLength: 1,
+            stroke: paints[n],
+            'stroke-width': c.width,
+            transform: toLight(c.lean),
+          },
+          g,
+        ),
+      ),
     ),
-    fills: drawing.fills.map((s) => svg('path', { d: s, fill: color, stroke: 'none' }, g)),
+    fills: drawing.fills.map((s) =>
+      // Filled in with the same coats, each drawn round its edge as well.
+      (made ? look.filter((c) => c.color.length <= 7) : [{ color, width: 0, lean: 0 }]).map((c) =>
+        svg(
+          'path',
+          {
+            d: s,
+            fill: made ? paints[look.indexOf(c as (typeof look)[number])] : color,
+            stroke: 'none',
+            transform: toLight(c.lean),
+          },
+          g,
+        ),
+      ),
+    ),
     at: stage.arrival(d.stop) + d.after,
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
     alive: drawing.alive,
@@ -91,20 +143,25 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
 /** Makes sure all of a chalk stroke is painted, see `corners`. */
 function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
   const area = g.getBBox();
-  for (const e of strokes) e.setAttribute('d', `${e.getAttribute('d')}${corners(area, weight)}`);
+  for (const e of strokes.flat()) {
+    e.setAttribute('d', `${e.getAttribute('d')}${corners(area, weight)}`);
+  }
   clipped(g, id, area, weight);
 }
 
 function drawDrawing(d: Doodle, { t, size }: Frame) {
   show(d.drawn.svg, t > d.at);
   if (t <= d.at) return;
-  d.strokes.forEach((e, n) => {
+  d.strokes.forEach((all, n) => {
     const k = clamp((t - d.at - n * 0.16) / 0.9, 0, 1);
-    put(e, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
-    put(e, 'visibility', k > 0 ? 'inherit' : 'hidden');
+    for (const e of all) {
+      put(e, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
+      put(e, 'visibility', k > 0 ? 'inherit' : 'hidden');
+    }
   });
-  d.fills.forEach((e, n) => {
-    put(e, 'opacity', clamp((t - d.at - 0.7 - n * 0.16) / 0.3, 0, 1).toFixed(2));
+  d.fills.forEach((all, n) => {
+    const k = clamp((t - d.at - 0.7 - n * 0.16) / 0.3, 0, 1).toFixed(2);
+    for (const e of all) put(e, 'opacity', k);
   });
   const l = Math.max(0, t - d.at - 1);
   const { kind, about, amount, beats } = d.alive;

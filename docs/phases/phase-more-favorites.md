@@ -73,7 +73,17 @@ drawings of its own isn't a layer.
 | **Chalk** | A red jersey loses its red, dark skin turns pale, and it only works on a blackboard. It needs drawings of its own | Leave it out |
 
 Rules:
-- **The photos are never touched**, nor their frames' paper, nor the words.
+- **The photos are never touched**, nor their frames' paper, nor the words. One exception: on the honey floor of a
+  watercolor the small words get a shade deeper, so that they are as easy to read as they were.
+- **Each is told from Paper at a glance, on a phone.** The first build changed only the texture and kept the colors, the
+  shapes and the light. The owner (2026-12-25): "it is hard to tell a difference between the water color and clay and
+  the original". So now the light and the ground change too (`packages/themes/src/repainted.ts`): clay is a bright slab
+  under a lamp, with a shine and deep shadows; a watercolor is drawn in ink, painted by day, and ends in a ragged edge
+  on a white sheet.
+- **The place stays the place.** A watercolor on nearly white paper went too far: "the soccer field no longer looks like
+  a soccer field". So a painted pitch keeps its green, its mown stripes and its white lines, a painted floor its long
+  boards with their grain, and a painted stage its dark and its lights. Short boards without grain look like a brick
+  wall. In clay a floor or a stage is one bright slab, without beams of light, as in the picture the owner liked.
 - **A skin color that was chosen stays that color.** Watercolor made it lighter in the try-out; that has to be put
   right, and is tested by measuring.
 - It works wherever a favorite draws the name. Party's balloon, Golden Hour's threads and Postcards' map are made of
@@ -104,7 +114,7 @@ What is known to be missing, each as a choice any sheet can use:
 | A curtain that opens, and closes at the end (built with step 5) | Theatre |
 | A line that shines on the ground behind the runner, where it is new (built with step 5) | The bulbs in Theatre, which go on one by one; E-sports |
 | A ground of squares (built with step 5) | Chess |
-| `theme.madeOf` in the box | Clay and Watercolor |
+| `theme.madeOf` in the box (built with step 7, for Soccer, Dance and Guitar) | Clay and Watercolor |
 
 **`theme.madeOf` goes into the box's file before 1.0.0.** A version of the app that doesn't know it would say "made with
 a newer Recherish" and not open the box. Put in now, no family ever meets that. A favorite an older version doesn't know is
@@ -112,7 +122,8 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 6.
+Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 7. Step 8 waits for
+the owner, who watches step 7 first.
 
 | # | Step | Done when |
 |---|---|---|
@@ -134,7 +145,13 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 2. **Names that can be read from across the room.** A tube is thick, a bow's four strings are thin. Each line gets its
    bolder version for the last view where it needs one, and the test that is there for the 21 runs over all of them.
 3. **How heavy it gets.** A painted clay ground is one more big picture. The limits are the ones that hold today: the
-   last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed.
+   last view of a big box within 80 megapixels, and as smooth as Paper at half the processor's speed. *Built, with 240
+   photos: at most 79 megapixels on the way (Dance) and 47 at the end. It opens later: 2.8 to 4.7 seconds, measured on a
+   busy PC, instead of 1.3, because everything is painted before it plays. At full speed it plays like Paper. **At half the processor's speed it does not
+   yet:** with 120 photos, in the two to three seconds in which the camera pulls back to the whole name, Dance shows 32
+   to 35 pictures a second instead of 38, Soccer 31 to 37 instead of 43, Guitar 25 to 31 instead of 38 to 48. No single
+   layer is behind it, and fewer coats on the far line did not help. These are the numbers of the first build; the second
+   has to be measured on a PC that does nothing else. To be mended before step 8.*
 4. **How big the app gets.** The 21 sheets are 0.9 MB. 32 more may add 1 MB; with `like`, less. A keepsake
    takes along only the sheets it uses. *All 53 are 2.8 MB in the app and 0.8 MB in the file
    that is downloaded: more than was thought, because the instruments are drawn whole. A keepsake is no bigger for it.*
@@ -153,8 +170,9 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 - The list, with the baritone, the oboe, the bassoon, the bass guitar and the electric guitar added, and that it
   is to be built (2026-12-25).
 - They like the styles from the try-out: Clay and Watercolor, without Chalk (2026-12-25).
-- **Still theirs:** after watching Soccer, Dance and Guitar in Clay and in Watercolor, whether the styles are good enough to
-  go on every favorite, and whether Chalk is missed.
+- They watched Soccer, Dance and Guitar in Clay and in Watercolor, as built the second time, and like them both
+  (2026-12-25).
+- **Still theirs:** whether the styles go on the other 50 favorites (step 8), and whether Chalk is missed.
 
 ## Where the order comes from
 

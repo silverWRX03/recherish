@@ -69,7 +69,7 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: { favoriteId: string; dress: Dress },
+  loves?: { favoriteId: string; dress?: Dress; madeOf?: 'clay' | 'watercolor' },
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -429,6 +429,38 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   const b = await page.screenshot();
   expect(a.equals(b)).toBe(true);
   // Nothing was fetched from anywhere but this PC (invariant 5).
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder made of clay plays from the PC itself', async ({ still: page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'dance',
+    madeOf: 'clay',
+  });
+  await page.goto(pathToFileURL(index).href);
+  const show = page.locator('.show');
+  await expect(show).toHaveAttribute('data-made', 'clay');
+  // Whoever dances is painted, not cut out of paper.
+  await expect(page.locator('.show-world .show-runner canvas')).not.toHaveCount(0);
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+    .toBeGreaterThan(5);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot();
+  await page.waitForTimeout(400);
+  const b = await page.screenshot();
+  expect(a.equals(b)).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
   expect(errors).toEqual([]);
 });

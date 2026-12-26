@@ -32,10 +32,12 @@ import type { Theme } from './format.ts';
 import { roomToGrow } from './grow.ts';
 import { GROWING, GROWN, type Growing, growingUpIn } from './growing.ts';
 import type { Keepsake } from './layout.ts';
+import { type MadeOf, madeFrom } from './madeOf.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
+import { repainted } from './repainted.ts';
 import { type PenWord, writeWord } from './script.ts';
 import {
   coverWords,
@@ -114,6 +116,8 @@ export interface NumberAt {
 /** Everything the player needs besides the photos, as plain data: it goes into the keepsake folder. */
 export interface LinePlan {
   favorites: Favorite[];
+  /** What it is all made of, when it isn't paper. */
+  madeOf?: MadeOf;
   start: readonly [number, number];
   curves: Cubic[];
   /** Dots, crossbars and accents, each drawn once the line has reached `at`. */
@@ -2227,8 +2231,13 @@ function finish(
     camera: { stops, ending: 'gentle_settle', endingSec: 0 },
   };
   void sizes;
+  const made = madeFrom(
+    favorites.map((f) => f.id),
+    story.theme.madeOf,
+  );
   const plan: LinePlan = {
-    favorites,
+    favorites: made ? favorites.map((f) => repainted(f, made)) : favorites,
+    ...(made ? { madeOf: made } : {}),
     start: p.start,
     curves,
     marks: p.marks,

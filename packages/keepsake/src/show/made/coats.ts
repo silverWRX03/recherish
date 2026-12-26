@@ -1,0 +1,148 @@
+/**
+ * A stroke in clay or in watercolor: the same stroke several times over, each a little narrower. In clay every one
+ * lies nearer to the light and is lighter, so that together they are round, like a roll of clay; in watercolor a dry
+ * edge, a dark rim and the wash lie on each other, and none of them runs quite along the others.
+ */
+import type { Favorite } from '@recherish/themes';
+import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
+
+type Stroke = Favorite['line']['strokes'][number];
+
+export interface Coat extends Omit<Stroke, 'texture'> {
+  texture: Stroke['texture'] | 'prints' | 'wash';
+  /** How far it lies toward the light, in the same measure as its width. */
+  lean?: number;
+  /** How far it strays from side to side, and which way of its own it goes. */
+  strays?: readonly [far: number, way: number];
+}
+
+/** Which way the light is, on the ground. */
+export const TOWARD = { x: -0.62, y: -0.78 };
+
+export const rgbOf = (color: string): Rgb => {
+  const n = Number.parseInt(color.slice(1, 7), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+};
+export const hexOf = (c: Rgb): string =>
+  `#${c
+    .map((v) =>
+      Math.round(Math.min(255, Math.max(0, v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
+/** How wide each is, how far toward the light, and in how much of it. */
+const ROLL: readonly (readonly [wide: number, lean: number, light: number])[] = [
+  [1, 0, 0.42],
+  [0.96, 0.02, 0.6],
+  [0.9, 0.045, 0.76],
+  [0.82, 0.07, 0.89],
+  [0.72, 0.1, 0.98],
+  [0.58, 0.135, 1.05],
+  [0.43, 0.17, 1.12],
+  [0.28, 0.205, 1.2],
+  [0.14, 0.235, 1.3],
+];
+const THIN = [ROLL[0], ROLL[3], ROLL[6]] as typeof ROLL;
+
+/** Finer than this, nobody sees more than a light and a dark side. */
+const FINE = 26;
+
+function rolled(s: Stroke, first: boolean): Coat[] {
+  const { width, offset } = s;
+  const out: Coat[] = (width < FINE ? THIN : ROLL).map(([wide, lean, light]) => ({
+    ...s,
+    texture: 'smooth',
+    width: width * wide,
+    offset,
+    lean: lean * width,
+    color: hexOf(inLight(rgbOf(s.color), light)),
+  }));
+  if (width >= FINE) {
+    out.push({ ...s, texture: 'prints', width: width * 0.9, color: '#ffffff' });
+    // Where the lamp is seen in it: clay that was rolled by hand has a shine.
+    out.push({
+      ...s,
+      texture: 'smooth',
+      width: width * 0.1,
+      lean: width * 0.27,
+      color: '#ffffff73',
+    });
+    out.push({
+      ...s,
+      texture: 'smooth',
+      width: width * 0.045,
+      lean: width * 0.28,
+      color: '#ffffffb3',
+    });
+  }
+  if (first) {
+    out.unshift(
+      { ...s, texture: 'smooth', color: '#1a0d0626', width: width * 1.16, lean: -width * 0.24 },
+      { ...s, texture: 'smooth', color: '#1a0d0640', width: width * 1.06, lean: -width * 0.19 },
+      { ...s, texture: 'smooth', color: '#1a0d0659', width: width * 1.02, lean: -width * 0.1 },
+    );
+  }
+  return out;
+}
+
+/** White is the paper itself, with only a breath of gray round it. */
+const pale = (c: Rgb) => Math.min(...c) > 232;
+
+function brushed(s: Stroke, first: boolean, n: number): Coat[] {
+  const c = rgbOf(s.color);
+  const { width } = s;
+  const far = Math.min(width * 0.045, 6);
+  const rim = pale(c) ? '#b7c4c3' : hexOf(washed(c, 1.75));
+  const out: Coat[] = [{ ...s, texture: 'smooth', color: rim, strays: [far, n * 3 + 1] }];
+  if (width >= FINE) {
+    // The rim is nowhere as wide as elsewhere.
+    out.push({
+      ...s,
+      texture: 'smooth',
+      width: width * 0.95,
+      color: rim,
+      strays: [far, n * 3 + 2],
+    });
+    out.push({ ...s, texture: 'wash', width: width * 0.88, strays: [far, n * 3 + 3] });
+  } else out.push({ ...s, texture: 'smooth', width: width * 0.62, strays: [far, n * 3 + 2] });
+  if (first)
+    out.unshift({
+      ...s,
+      texture: 'smooth',
+      color: hexOf(PAPER),
+      width: width + 9,
+      strays: [far * 1.5, n * 3 + 1],
+    });
+  // Drawn in ink before it was painted, by a hand that didn't measure: thick here, thin there, and past the wash.
+  if (first)
+    out.unshift({
+      ...s,
+      texture: 'smooth',
+      color: hexOf(INKED),
+      width: width + 17,
+      strays: [far * 1.7, 40],
+    });
+  return out;
+}
+
+const dark = (color: string) => Math.max(...rgbOf(color)) < 110;
+
+/** What can be seen through, such as a shade or a glow, and what is broken up stays as it is. */
+const plain = (s: Stroke) => s.color.length > 7 || s.dash !== undefined;
+
+export function coats(look: readonly Stroke[], made: MadeOf | undefined): readonly Coat[] {
+  if (!made) return look;
+  const widest = look.reduce((a, s) => (plain(s) ? a : Math.max(a, s.width)), 0);
+  let first = widest >= FINE;
+  // A roll of clay casts a shadow of its own: the one the sheet laid under the line isn't needed.
+  const shade = made === 'clay' && first ? look.findIndex((s) => !plain(s)) : 0;
+  return look.flatMap((s, n) => {
+    if (n < shade && !s.dash && dark(s.color)) return [];
+    if (plain(s)) return [s];
+    const all = made === 'clay' ? rolled(s, first) : brushed(s, first, n);
+    first = false;
+    return all;
+  });
+}

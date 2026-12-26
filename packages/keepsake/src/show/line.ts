@@ -13,8 +13,9 @@ import {
   whenAt,
 } from '@recherish/engine';
 import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
-import { overshoot, put } from './draw.ts';
+import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
+import { asBox, layPicture } from './made/figure.ts';
 import { drawPicture } from './runner.ts';
 import {
   type Drawn,
@@ -31,7 +32,7 @@ import { markLength, paintsOf } from './strokes.ts';
 export const THROWN = 1500;
 
 interface Bead {
-  e: SVGGElement;
+  put: (transform: string, clear?: number) => void;
   i: number;
   base: string;
   size: number;
@@ -132,20 +133,46 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
       for (const b of beads) {
         if (b.goes !== 'never' && b.hit !== undefined) {
           const now = comeAndGo(b.goes, frame.t - b.hit);
-          put(b.e, 'visibility', now ? 'inherit' : 'hidden');
-          if (!now) continue;
-          put(b.e, 'opacity', now.clear.toFixed(3));
-          put(b.e, 'transform', `${b.base} scale(${(b.size * now.size).toFixed(4)})`);
+          if (now) b.put(`${b.base} scale(${(b.size * now.size).toFixed(4)})`, now.clear);
+          else b.put('', 0);
           continue;
         }
         const k = clamp((s / course.step - b.i) / 22, 0, 1);
         const size = b.size * (k > 0 ? overshoot(k) : 0);
-        put(b.e, 'transform', `${b.base} scale(${size.toFixed(4)})`);
+        b.put(`${b.base} scale(${size.toFixed(4)})`);
       }
     },
     dispose() {
       for (const l of [...lines, ...short.map((m) => m.drawn)]) l.dispose?.();
     },
+  };
+}
+
+/** One of them, drawn or painted, and what moves it: where it is, and how clear. */
+function beadOf(stage: Stage, picture: FavoritePicture, size: number, n: number): Bead['put'] {
+  if (stage.made) {
+    const e = layPicture(
+      stage.under,
+      picture,
+      stage.made,
+      size / Math.max(picture.box[2], picture.box[3]),
+    );
+    return (transform, clear = 1) => {
+      show(e, clear > 0 && !transform.endsWith('scale(0.0000)'));
+      if (clear <= 0) return;
+      style(e, 'opacity', clear.toFixed(3));
+      style(e, 'transform', asBox(transform));
+    };
+  }
+  const g = stage.ink();
+  drawPicture(g, picture, `bead${n}`);
+  return (transform, clear) => {
+    if (clear !== undefined) {
+      put(g, 'visibility', clear > 0 ? 'inherit' : 'hidden');
+      if (clear <= 0) return;
+      put(g, 'opacity', clear.toFixed(3));
+    }
+    put(g, 'transform', transform);
   };
 }
 
@@ -186,10 +213,8 @@ function buildBeads(
       clash = dx * dx + dy * dy < (clearOf * w) ** 2;
     }
     if (clash) continue;
-    const g = stage.ink();
-    drawPicture(g, picture, `bead${out.length}`);
     out.push({
-      e: g,
+      put: beadOf(stage, picture, beads.size * w, out.length),
       i,
       base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
       size: size / Math.max(picture.box[2], picture.box[3]),
@@ -257,11 +282,9 @@ function buildHops(
         clash = dx * dx + dy * dy < (size * 0.5 + 60 * stage.weight) ** 2;
       }
       if (clash && beads.goes === 'never') continue;
-      const g = stage.ink();
-      drawPicture(g, picture, `bead${out.length}`);
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       out.push({
-        e: g,
+        put: beadOf(stage, picture, size, out.length),
         i: thereFrom(beads, s, stage.weight) / course.step,
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),

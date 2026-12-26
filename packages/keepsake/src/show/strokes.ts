@@ -3,9 +3,11 @@
  * It can look different from far away, and its strings can shiver behind the runner.
  */
 import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
-import type { Favorite } from '@recherish/themes';
-import { besides, piecesOf } from './beside.ts';
+import { besides, foldsOf, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
+import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
+import { weave } from './made/pixels.ts';
+import { brushful, printed } from './made/tiles.ts';
 import type { Frame, LineBuild, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
@@ -19,7 +21,7 @@ const HUM = 78;
  */
 const AFAR = [0.25, 0.8] as const;
 
-type Look = Favorite['line']['strokes'];
+type Look = readonly Stroked[];
 
 interface Stroke {
   e: SVGPathElement;
@@ -39,7 +41,10 @@ interface Stroke {
 interface Cap {
   e: SVGPathElement;
   offset: number;
+  lean: number;
   r: number;
+  /** The stroke it lies right over, or none when it lies under them all. */
+  over: number | null;
 }
 
 /** One look of the line on a piece of it, in a layer of its own. */
@@ -62,8 +67,14 @@ interface MarkCoat {
   e: { path: SVGPathElement; dash: ((k: number) => Dashes) | null }[];
 }
 
-/** Paint for a stroke, by its color: chalk is a pattern, kept once for each color of it. */
-type Paint = (color: string, texture: 'smooth' | 'chalk') => string;
+/** Paint for a stroke, by its color: chalk is a pattern, and so are a wash and the prints on clay, each kept once. */
+type Paint = (color: string, texture: Stroked['texture']) => string;
+/** How large a pattern's tile is on the ground, and what is on it. */
+const PATTERNS = {
+  chalk: { side: 256, tile: chalk },
+  wash: { side: 760, tile: brushful },
+  prints: { side: 520, tile: printed },
+};
 const paints = new WeakMap<Stage, Paint>();
 
 /** The line's paints. Called first before anything of the line is built: the patterns lie under it. */
@@ -74,12 +85,18 @@ export function paintsOf(stage: Stage): Paint {
   const known = new Map<string, string>();
   const paint: Paint = (color, texture) => {
     if (texture === 'smooth') return color;
-    const mixed = known.get(color);
+    const key = `${texture}|${color}`;
+    const mixed = known.get(key);
     if (mixed) return mixed;
     const id = `show-chalk-${known.size}`;
-    const p = svg('pattern', { id, width: 256, height: 256, patternUnits: 'userSpaceOnUse' }, defs);
-    svg('image', { href: chalk(color), width: 256, height: 256 }, p);
-    known.set(color, `url(#${id})`);
+    const { side, tile } = PATTERNS[texture];
+    const p = svg(
+      'pattern',
+      { id, width: side, height: side, patternUnits: 'userSpaceOnUse' },
+      defs,
+    );
+    svg('image', { href: tile(color), width: side, height: side }, p);
+    known.set(key, `url(#${id})`);
     return `url(#${id})`;
   };
   paints.set(stage, paint);
@@ -105,16 +122,39 @@ function looksSeen<C extends { g: SVGElement }>(near: C, afar: C | null, on: boo
 export const strokes: LineBuild = (stage, spec) =>
   spec.mark ? strokesMark(stage, spec) : strokesLine(stage, spec);
 
-function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: LineSpec) {
+function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: LineSpec) {
   const w = stage.weight;
-  const { afar, hum } = stage.fav(act).line;
+  const { afar: far, hum } = stage.fav(act).line;
+  const look = coats(own, stage.made);
+  const afar = far && coats(far, stage.made);
   const paintOf = paintsOf(stage);
-  const lines = new Map<number, readonly [number, number][]>();
-  const aside = (i: number, off: number): [number, number] => {
-    let all = lines.get(off);
+  // Where the line turns back over itself it is cut: the way back lies over the way out, as a ribbon does.
+  const wide = hum
+    ? 2 * Math.max(...look.map((s) => Math.abs(s.offset)))
+    : Math.max(0, ...look.filter((s) => s.color.length <= 7 && !s.dash).map((s) => s.width));
+  const folds = foldsOf(course, from, to, wide * w);
+  const lines = new Map<Look[number], readonly [number, number][]>();
+  const aside = (i: number, s: Look[number]): [number, number] => {
+    let all = lines.get(s);
     if (!all) {
-      all = besides(course, from, to, () => off * w);
-      lines.set(off, all);
+      const { offset, lean, strays } = s;
+      all = besides(
+        course,
+        from,
+        to,
+        (n) => {
+          let off = offset;
+          if (lean) {
+            const h = course.heading(n * course.step);
+            off += lean * (h.x * TOWARD.y - h.y * TOWARD.x);
+          }
+          if (strays) off += strays[0] * weave('strays', 16, 3).at(n * 0.9, strays[1] * 37);
+          return off * w;
+        },
+        // Strings are too thin to hide one another: there the two sides are joined.
+        hum ? [] : folds,
+      );
+      lines.set(s, all);
     }
     return all[i - from] as [number, number];
   };
@@ -122,12 +162,12 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
     const base = Math.max(0, ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf));
     const g = stage.ink('show-piece', 2);
     const out: Stroke[] = [];
-    for (const s of strokes) {
+    for (const [n, s] of strokes.entries()) {
       const round = s.dash !== undefined && s.ends === 'round';
       // A dot at the end of a piece would be half covered by the next one, so both draw it.
       const more = round ? Math.ceil((s.width * w) / 2 / course.step) + 1 : 0;
       const [a, b] = [Math.max(from, first - more), Math.min(to, last + more)];
-      const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s.offset));
+      const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s));
       const lens = [0];
       for (let i = 1; i < pts.length; i++) {
         const p = pts[i] as [number, number];
@@ -136,10 +176,17 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
       }
       const total = lens[lens.length - 1] as number;
       const see = s.color.length > 7;
+      // Coats lie on each other, and the lower ones begin a hair later: so each covers only its own kind of the piece
+      // before, and no dark edge shows between the two. A shadow, the lowest, goes on until the next one begins.
+      const late = stage.made && !s.dash ? 0.9 * (1 - (n + 1) / strokes.length) : 0;
+      const [begins, second] = pts as [[number, number], [number, number] | undefined];
+      if (late && a > from && second)
+        pts[0] = [lerp(begins[0], second[0], late), lerp(begins[1], second[1], late)];
       // A hair further, under the piece that comes next: cut edge to edge, the ground shines through.
-      if (b < to && !s.dash && reachOf(s) <= base) {
-        const [p, q] = [aside(b, s.offset), aside(b + 1, s.offset)];
-        pts.push([lerp(p[0], q[0], 0.25), lerp(p[1], q[1], 0.25)]);
+      const further = reachOf(s) <= base ? (stage.made ? 0.95 : 0.25) : late;
+      if (b < to && !s.dash && further) {
+        const [p, q] = [aside(b, s), aside(b + 1, s)];
+        pts.push([lerp(p[0], q[0], further), lerp(p[1], q[1], further)]);
       }
       const along = (i: number) => {
         const f = clamp(i - a, 0, b - a);
@@ -161,7 +208,7 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
           'path',
           {
             // Its ends are cut square, so the corners can't be seen. A round dash has none.
-            d: s.texture === 'chalk' ? poly(pts) + corners(areaOf(pts), s.width * w) : poly(pts),
+            d: s.texture === 'smooth' ? poly(pts) : poly(pts) + corners(areaOf(pts), s.width * w),
             stroke: paintOf(s.color, s.texture),
             'stroke-width': s.width * w,
             'stroke-linecap': round ? 'round' : 'butt',
@@ -180,28 +227,32 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
   };
 
   // Under the line itself: it lights the ground, and the line stays as clear as it is.
-  const shine = stage.fav(act).line.fresh ? freshOf(stage, act, course, look) : null;
+  const shine = stage.fav(act).line.fresh ? freshOf(stage, act, course, own) : null;
   const pieces: Piece[] = [];
-  // Strings that turn back beside themselves are cut there: the way back lies over the way out, not between it.
-  const wide = hum ? 2 * Math.max(...look.map((s) => Math.abs(s.offset))) * w : 0;
-  const cuts = piecesOf(course, from, to, PIECE, wide);
+  const cuts = piecesOf(from, to, PIECE, folds);
   for (const [n, b] of cuts.entries()) {
     const a = cuts[n - 1] ?? from;
     pieces.push({ a, b, near: coat(look, a, b), afar: afar ? coat(afar, a, b) : null });
   }
   const capsOf = (strokes: Look): Cap[] =>
-    strokes
-      .filter((s) => s.color.length <= 7 && !s.dash)
-      .map((s) => ({
-        e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
-        offset: s.offset * w,
-        r: (s.width * w) / 2,
-      }));
+    strokes.flatMap((s, n) =>
+      s.color.length <= 7 && !s.dash
+        ? {
+            e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
+            offset: s.offset * w,
+            lean: (s.lean ?? 0) * w,
+            r: (s.width * w) / 2,
+            // Of paper they all lie under the strokes. Coats are many, and each has its end right over it: that way
+            // no edge of a dark one is seen across the end.
+            over: stage.made ? n : null,
+          }
+        : [],
+    );
   // Strings end in the shivering stretch, and need no rounded end.
   const caps = hum ? null : { near: capsOf(look), afar: capsOf(afar ?? []) };
   const strings = hum ? stage.ink() : null;
   const hums = strings
-    ? look
+    ? own
         .filter((s) => s.color.length <= 7)
         .map((s) => ({
           e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
@@ -252,7 +303,12 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: look }: Lin
 const FRESH = 1500;
 
 /** The newest of the line shines, and goes back to what it is as the runner goes on or comes to rest. */
-function freshOf(stage: Stage, act: LineSpec['act'], course: LineCourse, look: Look) {
+function freshOf(
+  stage: Stage,
+  act: LineSpec['act'],
+  course: LineCourse,
+  look: LineSpec['strokes'],
+) {
   const w = stage.weight;
   const color = stage.fav(act).line.fresh as string;
   const wide = Math.max(...look.map((s) => s.width)) * w;
@@ -303,9 +359,10 @@ function areaOf(pts: readonly (readonly [number, number])[]) {
 }
 
 /** Dots, crossbars and accents: short strokes that are drawn in one go. */
-function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineSpec) {
+function strokesMark(stage: Stage, { act, from, to, strokes: own, mark }: LineSpec) {
   const w = stage.weight;
   const { afar } = stage.fav(act).line;
+  const look = coats(own, stage.made);
   const paintOf = paintsOf(stage);
   const { start, curves } = mark as NonNullable<LineSpec['mark']>;
   const d = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
@@ -322,7 +379,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
   const coat = (strokes: Look, name: string): MarkCoat => {
     const g = stage.ink('show-mark', 2);
     const thick = Math.max(...strokes.map((s) => s.width + 2 * Math.abs(s.offset))) * w;
-    const isChalk = strokes.some((s) => s.texture === 'chalk');
+    const isChalk = strokes.some((s) => s.texture !== 'smooth');
     if (isChalk) clipped(g, `show-mark-${name}`, area, thick);
     const e = strokes.map((s) => ({
       dash: s.dash
@@ -332,11 +389,11 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
       path: svg(
         'path',
         {
-          d: s.texture === 'chalk' ? d + corners(area, thick) : d,
+          d: s.texture === 'smooth' ? d : d + corners(area, thick),
           pathLength: s.dash ? length / w : 1,
           stroke: paintOf(s.color, s.texture),
           'stroke-width': s.width * w,
-          transform: s.offset ? `translate(0 ${s.offset * w})` : undefined,
+          transform: moved(s, w),
           'stroke-linecap': s.dash ? (s.ends === 'round' ? 'round' : 'butt') : undefined,
         },
         g,
@@ -345,7 +402,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
     return { e, g: g.ownerSVGElement as SVGElement };
   };
   const near = coat(look, 'near');
-  const far = afar ? coat(afar, 'afar') : null;
+  const far = afar ? coat(coats(afar, stage.made), 'afar') : null;
   return {
     draw(frame: Frame, i: number) {
       const k = clamp((i - from) / (to - from), 0, 1);
@@ -356,6 +413,12 @@ function strokesMark(stage: Stage, { act, from, to, strokes: look, mark }: LineS
       }
     },
   };
+}
+
+/** Where one stroke of a mark lies: beside its middle, and nearer to the light. */
+function moved({ offset, lean = 0 }: Look[number], w: number): string | undefined {
+  if (!offset && !lean) return undefined;
+  return `translate(${(lean * TOWARD.x * w).toFixed(2)} ${((offset + lean * TOWARD.y) * w).toFixed(2)})`;
 }
 
 /** About how long a mark is: straight from the end of one curve to the end of the next. */
@@ -394,9 +457,13 @@ function drawCaps(
     const home = coat?.strokes[0]?.e.parentNode;
     if (!home) return;
     caps.forEach((c, n) => {
-      if (home.childNodes[n] !== c.e) home.insertBefore(c.e, home.childNodes[n] ?? null);
-      const x = p.x - h.y * c.offset - h.x * 5;
-      const y = p.y + h.x * c.offset - h.y * 5;
+      const under = c.over === null ? null : (coat?.strokes[c.over]?.e ?? null);
+      if (under) {
+        if (under.nextSibling !== c.e) under.after(c.e);
+      } else if (home.childNodes[n] !== c.e) home.insertBefore(c.e, home.childNodes[n] ?? null);
+      const off = c.offset + c.lean * (h.x * TOWARD.y - h.y * TOWARD.x);
+      const x = p.x - h.y * off - h.x * 5;
+      const y = p.y + h.x * off - h.y * 5;
       const side = (k: number) =>
         `${(x - h.y * c.r * k).toFixed(1)},${(y + h.x * c.r * k).toFixed(1)}`;
       put(c.e, 'd', `M${side(-1)}A${c.r},${c.r} 0 0 1 ${side(1)}Z`);

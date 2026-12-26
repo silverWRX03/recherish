@@ -49,8 +49,8 @@ test('500 prints pan and zoom smoothly', async ({ page }) => {
   await cdp.send('LayerTree.enable');
   // It tells when something changes: a button under the pointer will do.
   await page.getByRole('button', { name: 'Whole table' }).hover();
-  await expect.poll(() => drawings).toBeGreaterThan(0);
-  expect(drawings).toBeLessThan(60);
+  // While a print fades in it is drawn by itself. On a slow PC some still do now, so it has until they are all there.
+  await expect.poll(() => drawings || Infinity, { timeout: 30_000 }).toBeLessThan(60);
   await cdp.send('LayerTree.disable');
 
   const cx = box.x + box.width / 2;

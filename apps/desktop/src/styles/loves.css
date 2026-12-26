@@ -37,6 +37,72 @@
   border-color: rgba(35, 31, 27, 0.45);
 }
 
+/* What it is made of: a little ball of each, and its name. */
+.loves-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 10px;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+}
+.loves-made > span {
+  margin-right: 6px;
+  color: var(--ink-soft);
+}
+.loves-stuff {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px 7px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.loves-stuff:hover {
+  background: rgba(35, 31, 27, 0.06);
+}
+.loves-stuff:has(:checked) {
+  border-color: var(--sage);
+  background: color-mix(in srgb, var(--sage) 14%, transparent);
+}
+.loves-stuff:has(:focus-visible) {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+/* The round thing to press is all of it, and not to be seen. */
+.loves-stuff input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.loves-stuff::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+.loves-stuff--paper::before {
+  box-shadow: 1px 2px 2px rgba(35, 31, 27, 0.35);
+}
+.loves-stuff--clay::before {
+  background: radial-gradient(circle at 34% 28%, #f0a685, var(--terracotta) 48%, #7d3519);
+  box-shadow: 1px 2px 3px rgba(35, 31, 27, 0.45);
+}
+.loves-stuff--watercolor::before {
+  border-radius: 46% 54% 50% 50% / 54% 47% 53% 46%;
+  background:
+    radial-gradient(circle at 66% 30%, rgba(255, 248, 240, 0.75), transparent 34%),
+    radial-gradient(circle at 30% 72%, rgba(172, 74, 38, 0.5), transparent 46%), #e6a98e;
+  box-shadow: inset 0 0 0 1.5px rgba(176, 82, 46, 0.75);
+}
+
 /* Its drawing, with its name under it; the drawings in a row stand level. */
 .menu-love {
   display: flex;

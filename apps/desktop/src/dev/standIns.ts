@@ -133,6 +133,9 @@ function writeSampleNotes() {
   if (!loves.length) return;
   commit('What they love', (draft) => {
     if (loves[0]) draft.theme.favoriteId = loves[0];
+    // ?made=clay, or watercolor
+    const made = asked.get('made');
+    if (made) draft.theme.madeOf = made;
     // Dressed for a look: ?team=1d4ed8,ffffff&skin=a9693f&hair=long,8a4b2a&figure=male
     const [first, second] = asked.get('team')?.split(',') ?? [];
     const skin = asked.get('skin');

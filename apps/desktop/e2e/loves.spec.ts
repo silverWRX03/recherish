@@ -14,7 +14,8 @@ import {
 /** What the page to pick from says is chosen. */
 async function chosen(page: Page) {
   const sheet = await openLoves(page);
-  const on = await sheet.getByRole('radio', { checked: true }).innerText();
+  // What it is made of is chosen there too.
+  const on = await sheet.locator('.menu-love[aria-checked="true"]').innerText();
   await page.keyboard.press('Escape');
   return on;
 }
@@ -77,6 +78,49 @@ test('a favorite is chosen on its page, and the keepsake is drawn by it', async 
   await expect(page.locator('.show-piece .show-cap').first()).toBeAttached();
   const story = await page.evaluate(() => window.__recherishWatch?.holds.length ?? 0);
   expect(await page.locator('.show-print').count()).toBeGreaterThan(Math.max(30, story));
+  expect(problems).toEqual([]);
+});
+
+test('it can be made of clay or watercolor, where what they love can be', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await openStandInBox(page, 24);
+  await chooseLove(page, 'Hockey');
+  const sheet = await openLoves(page);
+  const made = sheet.getByRole('group', { name: 'Made of' });
+  await expect(made).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'Soccer', exact: true }).click();
+  await expect(made.getByRole('radio', { name: 'Paper' })).toBeChecked();
+  await made.getByRole('radio', { name: 'Clay' }).check();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  let duration = await watch(page);
+  await seek(page, duration * 0.4);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'clay');
+  // The same moment is the same picture, whatever was shown before it.
+  const once = await world(page);
+  await seek(page, duration * 0.8);
+  await seek(page, duration * 0.4);
+  expect(await world(page)).toBe(once);
+  await page.keyboard.press('Escape');
+
+  await openLoves(page);
+  await made.getByRole('radio', { name: 'Watercolor' }).check();
+  await page.keyboard.press('Escape');
+  duration = await watch(page);
+  await seek(page, duration - 0.5);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'watercolor');
+  await page.keyboard.press('Escape');
+
+  // One that can only be cut from paper is, and nothing else is offered; back at the other, it is as it was.
+  await chooseLove(page, 'Hockey');
+  await watch(page);
+  await expect(page.locator('.show')).not.toHaveAttribute('data-made', /./);
+  await page.keyboard.press('Escape');
+  await chooseLove(page, 'Soccer');
+  await openLoves(page);
+  await expect(made.getByRole('radio', { name: 'Watercolor' })).toBeChecked();
   expect(problems).toEqual([]);
 });
 

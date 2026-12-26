@@ -1,5 +1,12 @@
 import type { Dress, Project } from '@recherish/schema';
-import { FAVORITE_GROUPS, FAVORITES, type Favorite, wearing } from '@recherish/themes';
+import {
+  FAVORITE_GROUPS,
+  FAVORITES,
+  type Favorite,
+  type MadeOf,
+  madeOfIn,
+  wearing,
+} from '@recherish/themes';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/store.ts';
 import { Sheet } from './Sheet.tsx';
@@ -123,11 +130,43 @@ export function Loves({
               Each part
             </button>
           ) : null}
+          <Made project={project} />
         </div>
       }
     >
       <Choices groups={groups} current={chosen?.id} />
     </Sheet>
+  );
+}
+
+const MADE: readonly (readonly ['paper' | MadeOf, string])[] = [
+  ['paper', 'Paper'],
+  ['clay', 'Clay'],
+  ['watercolor', 'Watercolor'],
+];
+
+/** What it is all made of, wherever what they love draws the name and can be made of something else than paper. */
+function Made({ project }: { project: Project }) {
+  const commit = useApp((s) => s.commit);
+  const now = madeOfIn(project);
+  if (!now) return null;
+  const choose = (made: 'paper' | MadeOf) => {
+    if (made === now) return;
+    commit('Choose what it is made of', (draft) => {
+      const { madeOf: _was, ...theme } = draft.theme;
+      draft.theme = made === 'paper' ? theme : { ...theme, madeOf: made };
+    });
+  };
+  return (
+    <fieldset className="loves-made" aria-label="Made of">
+      <span>Made of</span>
+      {MADE.map(([made, name]) => (
+        <label key={made} className={`loves-stuff loves-stuff--${made}`}>
+          <input type="radio" name="made-of" checked={made === now} onChange={() => choose(made)} />
+          {name}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

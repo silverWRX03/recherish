@@ -1,9 +1,49 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
+import { clayGround, paintedGround, pooling, tooth, WIDER } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, squares, water } from './textures.ts';
+
+/** A slab of clay. Its bands are part of its picture: no edge of them is quite straight. */
+const onSlab: GroundBuild = (stage, spec) => {
+  const { act, whole, k, u, colors } = spec;
+  const { surface, bands } = stage.fav(act).ground;
+  const image = clayGround(surface, colors, bands > 0);
+  const side = (bands || 1700) * u;
+  // A patch in the shade has more of the ground's own color, not gray.
+  const patches = mottle('#ffffff', colors[1], 0.3);
+  big(spec.into, 'show-ground', whole, k, {
+    background: `url(${patches}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px`,
+  });
+  return detail(stage, spec, image, { w: side, h: side, k: 1.25 * u });
+};
+
+/** The same place, painted: its bands or boards in strokes, and over all of it the pools the water left. */
+const onSheet: GroundBuild = (stage, spec) => {
+  const { act, whole, k, u, colors } = spec;
+  const { surface, bands, light } = stage.fav(act).ground;
+  const image = paintedGround(surface, colors, bands > 0);
+  const h = (surface === 'boards' ? 1700 : bands || 1500) * u;
+  const w = surface === 'boards' ? h * WIDER : h;
+  const water = 8200 * u;
+  // On a dark stage bare paper would look like a cloud: there the thin places are a paler violet.
+  const pools =
+    light === 'stage'
+      ? pooling(colors[1], 0.42, [128, 104, 186])
+      : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5);
+  big(spec.into, 'show-ground', whole, k, {
+    background: `url(${pools}) ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+  });
+  return detail(stage, spec, tooth(), { w: 900 * u, h: 900 * u, k: 1.25 * u });
+};
+
+/** The ground as the sheet has it, or as it is in what the story is made of. */
+export const inMaterial =
+  (own: GroundBuild): GroundBuild =>
+  (stage, spec) =>
+    (stage.made ? (stage.made === 'clay' ? onSlab : onSheet) : own)(stage, spec);
 
 export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;

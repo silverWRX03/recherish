@@ -1,6 +1,6 @@
 import { layLine } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
-import { besides, piecesOf } from '../src/show/beside.ts';
+import { besides, foldsOf, piecesOf } from '../src/show/beside.ts';
 import { cutName } from '../src/show/draw.ts';
 
 /** Down, round a bend no wider than 60, and up again: the foot of a k. */
@@ -58,6 +58,24 @@ describe('a stroke beside the line', () => {
     }
   });
 
+  it('goes right up to the turn where the line folds back over itself, and starts again from there', () => {
+    const [fold = 0] = foldsOf(foot, 0, last, 150);
+    for (const off of [-56, 56]) {
+      const all = besides(foot, 0, last, () => off, [fold]);
+      expect(all).toHaveLength(last + 1);
+      const [out, back] = [all.slice(0, fold), all.slice(fold)];
+      expect(curls(out) + curls(back)).toBe(0);
+      // As long as the line itself, but for the bend: nothing of either side is missing.
+      for (const [side, plainly] of [
+        [out, plain(off).slice(0, fold)],
+        [back, plain(off).slice(fold)],
+      ] as const) {
+        const same = side.filter((q, i) => q[0] === plainly[i]?.[0] && q[1] === plainly[i]?.[1]);
+        expect(same.length).toBeGreaterThan(side.length * 0.8);
+      }
+    }
+  });
+
   it('is the same stroke whichever part of the line it is asked for', () => {
     const whole = besides(foot, 0, last, () => 20);
     expect(besides(foot, 10, 30, () => 20)).toEqual(whole.slice(10, 31));
@@ -66,12 +84,13 @@ describe('a stroke beside the line', () => {
 
 describe('the pieces of a line', () => {
   it('are all as long as they may be, but for the last', () => {
-    expect(piecesOf(foot, 0, last, 40)).toEqual([40, 80, last]);
-    expect(piecesOf(foot, 5, 45, 40)).toEqual([45]);
+    expect(piecesOf(0, last, 40)).toEqual([40, 80, last]);
+    expect(piecesOf(5, 45, 40)).toEqual([45]);
+    expect(foldsOf(foot, 0, last, 60)).toEqual([]);
   });
 
   it('end at the turn too, where a wide line comes back over itself', () => {
-    const cuts = piecesOf(foot, 0, last, 40, 150);
+    const cuts = piecesOf(0, last, 40, foldsOf(foot, 0, last, 150));
     expect(cuts[cuts.length - 1]).toBe(last);
     // The lowest point of the bend.
     const ys = Array.from({ length: last + 1 }, (_, i) => foot.points[i * 2 + 1] as number);

@@ -9,8 +9,10 @@ import {
   type MoveFeel,
   type RunnerState,
 } from '@recherish/engine';
-import type { Favorite, FavoritePicture } from '@recherish/themes';
+import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { box, layer, put, show, style, svg } from './draw.ts';
+import { layPicture } from './made/figure.ts';
+import { ballShade } from './made/tiles.ts';
 
 type Vec = readonly [number, number, number];
 type Turn = readonly [Vec, Vec, Vec];
@@ -178,7 +180,7 @@ export class Runner {
   private readonly body: HTMLDivElement;
   private readonly turns: Turn[] | null = null;
   /** For one that is drawn step by step: each picture it goes through, by name. */
-  private readonly poses = new Map<string, SVGGElement>();
+  private readonly poses = new Map<string, SVGGElement | HTMLElement>();
   /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
   private readonly faces: Float32Array | null = null;
   private readonly lines: SVGPathElement | null = null;
@@ -194,7 +196,14 @@ export class Runner {
   private at = { x: 0, y: 0 };
   private reach: { left: number; right: number; top: number; bottom: number };
 
-  constructor(parent: Element, fav: Favorite, course: LineCourse, scale: number, id: string) {
+  constructor(
+    parent: Element,
+    fav: Favorite,
+    course: LineCourse,
+    scale: number,
+    id: string,
+    made?: MadeOf,
+  ) {
     this.fav = fav;
     this.course = course;
     this.scale = scale;
@@ -220,12 +229,18 @@ export class Runner {
       this.glow.style.setProperty('--size', `${this.size * 6.4}px`);
     }
     if (shape.kind === 'ball' || (shape.kind === 'thing' && fav.move.hop.height > 0)) {
-      this.shadow = box(`show-shadow show-shadow--${shape.kind}`, this.root);
+      const of = made ? ` show-shadow--${made}` : '';
+      this.shadow = box(`show-shadow show-shadow--${shape.kind}${of}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
     }
     // Something that leaves the ground has its shadow there; anything else casts its own shape.
     this.body = box(`show-body${this.shadow ? '' : ' show-body--lies'}`, this.root);
     this.body.style.setProperty('--size', `${this.size}px`);
+    if (made && shape.kind === 'thing') {
+      this.pose(shape, made);
+      if (['faces', 'tumbles', 'swings'].includes(shape.turns)) this.faces = facesOf(course);
+      return;
+    }
     const g = layer(this.body, 'show-body-ink');
     if (shape.kind === 'ball') {
       const long = shape.long > 1;
@@ -252,7 +267,7 @@ export class Runner {
       );
       svg('stop', { offset: 0.45, 'stop-color': '#000000', 'stop-opacity': 0 }, dark);
       svg('stop', { offset: 1, 'stop-color': '#0a0a1c', 'stop-opacity': 0.55 }, dark);
-      body(`url(#${id}-ball)`);
+      body(made ? shape.color : `url(#${id}-ball)`);
       // Its lines and patches lie on the ball: at its edge none of them stands out from it.
       const edge = svg('clipPath', { id: `${id}-edge` }, defs);
       if (long) svg('path', { d: outline(this.flat) }, edge);
@@ -279,7 +294,10 @@ export class Runner {
         },
         skin,
       );
-      body(`url(#${id}-dark)`);
+      if (made) {
+        svg('image', { href: ballShade(made), x: -100, y: -100, width: 200, height: 200 }, g);
+        if (!long) return;
+      } else body(`url(#${id}-dark)`);
       const shine = svg(
         'ellipse',
         {
@@ -311,12 +329,37 @@ export class Runner {
     }
   }
 
-  draw(place: RunnerPlace, look: RunnerLook): void {
-    const { fav, course, size } = this;
-    const shape = fav.runner.shape;
+  /** The same thing in clay or watercolor: each of its pictures painted, and one of them seen at a time. */
+  private pose(shape: Extract<Favorite['runner']['shape'], { kind: 'thing' }>, made: MadeOf): void {
+    const { fav, size } = this;
+    const first = fav.pictures[shape.picture] as FavoritePicture;
+    const k = size / Math.max(first.box[2], first.box[3]);
+    const home = box('show-made-body', this.body, {
+      transform: `scale(${k}) translate(${-shape.tip[0]}px, ${-shape.tip[1]}px)`,
+    });
+    const ways = [...(shape.steps?.pictures ?? []), ...(shape.steps?.thrown ?? [])];
+    for (const name of new Set([shape.picture, ...ways, shape.ends ?? shape.picture])) {
+      const e = layPicture(home, fav.pictures[name] as FavoritePicture, made, k);
+      if (shape.steps) this.poses.set(name, e);
+    }
+  }
+
+  /** `posed` is how it stands and turns, when that is an earlier moment than where it is: clay moves in steps. */
+  draw(place: RunnerPlace, look: RunnerLook, posed = place): void {
+    const { shape } = this.fav.runner;
     const seen = place.seen && shape.kind !== 'none';
     show(this.root, seen);
     if (!seen) return;
+    this.at = this.whereAt(place, look.t);
+    const { x, y } = this.at;
+    style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
+    this.stand(posed, look);
+  }
+
+  /** Where on the ground it is. */
+  private whereAt(place: RunnerPlace, t: number): { x: number; y: number } {
+    const { fav, course, size } = this;
+    const { shape } = fav.runner;
     const feel: MoveFeel = fav.move;
     const at = course.at(place.s);
     const h = course.heading(place.s);
@@ -331,15 +374,27 @@ export class Runner {
       const each = steps?.every === 'hop' ? way / hopsIn(feel, way) : feel.hop.length;
       across =
         (place.strum > 0
-          ? Math.sin((look.t * Math.PI * feel.pace) / feel.hop.length) * most * place.strum
+          ? Math.sin((t * Math.PI * feel.pace) / feel.hop.length) * most * place.strum
           : moving
             ? acrossAt(places, each, place.gone, place.left)
             : 0) * this.scale;
-    } else if (place.strum > 0) across = Math.sin(look.t * 5.2) * size * 0.7 * place.strum;
-    const x = at.x - h.y * (place.aside + across);
-    const y = at.y + h.x * (place.aside + across);
-    this.at = { x, y };
-    style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
+    } else if (place.strum > 0) across = Math.sin(t * 5.2) * size * 0.7 * place.strum;
+    return {
+      x: at.x - h.y * (place.aside + across),
+      y: at.y + h.x * (place.aside + across),
+    };
+  }
+
+  /** How it stands there: how high off the ground, turned which way, in which of its pictures. */
+  private stand(place: RunnerPlace, look: RunnerLook): void {
+    const { fav, course, size } = this;
+    const { shape } = fav.runner;
+    if (shape.kind === 'none') return;
+    const feel: MoveFeel = fav.move;
+    const h = course.heading(place.s);
+    const moving = place.state?.moving ?? false;
+    const way = place.gone + place.left;
+    const steps = shape.kind === 'thing' ? shape.steps : undefined;
 
     // Off the ground: hopping along, or thrown at the finish.
     const ended = place.s > course.length - 1;
@@ -448,7 +503,10 @@ export class Runner {
               : every === 'hop'
                 ? part(pictures, (once / hops) % 1)
                 : pictures[Math.floor(gone / every) % pictures.length];
-        for (const [name, e] of poses) put(e, 'display', name === now ? 'inline' : 'none');
+        for (const [name, e] of poses) {
+          if (e instanceof HTMLElement) show(e, name === now);
+          else put(e, 'display', name === now ? 'inline' : 'none');
+        }
       }
       let mirror = '';
       if (faces) {
