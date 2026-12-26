@@ -16,7 +16,7 @@ import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
 import { asBox, layPicture } from './made/figure.ts';
-import { laidLine } from './made/laid.ts';
+import { laidLine, stringsFromAfar } from './made/laid.ts';
 import { rolledLine, rollOf } from './made/roll.ts';
 import { drawPicture } from './runner.ts';
 import {
@@ -29,7 +29,7 @@ import {
   type Placed,
   type Stage,
 } from './stage.ts';
-import { markWay, paintsOf } from './strokes.ts';
+import { farStrokes, markWay, paintsOf } from './strokes.ts';
 
 /** The last stretch, flown over by a runner that is thrown at the finish. */
 export const THROWN = 1500;
@@ -66,7 +66,19 @@ const materialOf = (stage: Stage, { line, real }: Favorite): Material => {
   const rolls = stage.made === 'clay' || (stage.made === 'real' && real && 'of' in real.line);
   if (rolls && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
     return { whole: rolledLine };
-  return MATERIALS[line.material];
+  const own = MATERIALS[line.material];
+  const afar = stage.made === 'real' && line.hum && real && 'of' in real.line && real.line.afar;
+  if (!afar || typeof own !== 'function') return own;
+  return (stage, spec) => {
+    const near = own(stage, spec);
+    const far = farStrokes(stage, spec, stringsFromAfar(line.strokes, afar));
+    return {
+      draw(frame, i) {
+        near.draw(frame, i);
+        far.draw(frame, i);
+      },
+    };
+  };
 };
 
 export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {

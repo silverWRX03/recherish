@@ -6,7 +6,7 @@
 import type { Favorite } from '@recherish/themes';
 import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
 
-type Stroke = Favorite['line']['strokes'][number];
+export type Stroke = Favorite['line']['strokes'][number];
 
 export interface Coat extends Omit<Stroke, 'texture'> {
   texture: Stroke['texture'] | 'lumps' | 'wash' | 'blades' | 'few';

@@ -8,7 +8,7 @@ import { EACH, type Lay, takes } from '../foil.ts';
 import { FoilLine, type Stuff } from '../foilLine.ts';
 import { type LineSpec, markDrawn, type WholeLineBuild } from '../stage.ts';
 import { farStrokes } from '../strokes.ts';
-import { type Coat, hexOf, rgbOf } from './coats.ts';
+import { type Coat, hexOf, rgbOf, type Stroke } from './coats.ts';
 import { inLight } from './paint.ts';
 import { shineOf } from './real.ts';
 
@@ -124,6 +124,47 @@ export function fromAfar(color: string, width: number): Coat[] {
     ...FAR.map(([wide, lean, light]) => at(wide, lean, hexOf(inLight(rgbOf(color), light)))),
     at(0.16, 0.17, '#fff8dc'),
     at(0.07, -0.3, '#ffe6a0b0'),
+  ];
+}
+
+/** How wide one string is there, against the way to the next one, how far toward the light, and in how much of it. */
+const FAR_STRING = [
+  [0.86, 0, 0.72],
+  [0.66, 0.05, 1],
+  [0.34, 0.12, 1.2],
+] as const;
+/**
+ * Strings are too thin to be a name from across the room. There each of them is so thick that it nearly touches the
+ * next: still as many as the instrument has, and they can be read.
+ */
+export function stringsFromAfar(strokes: readonly Stroke[], color: string): Coat[] {
+  const solid = strokes.filter((s) => /^#.{6}(ff)?$/i.test(s.color) && s.width > 4);
+  const strings: Stroke[] = [];
+  for (const s of [...solid].sort((a, b) => b.width - a.width))
+    if (strings.every((o) => Math.abs(o.offset - s.offset) > o.width / 2)) strings.push(s);
+  const places = strings.map((s) => s.offset).sort((a, b) => a - b);
+  const [first = 0, last = 0] = [places[0], places.at(-1)];
+  if (places.length < 2) return fromAfar(color, Math.max(...strokes.map((s) => s.width)));
+  const apart = (last - first) / (places.length - 1);
+  const at = (offset: number, width: number, lean: number, paint: string): Coat => ({
+    color: paint,
+    width,
+    lean,
+    offset,
+    start: 0,
+    ends: 'cut',
+    texture: 'smooth',
+  });
+  const middle = (first + last) / 2;
+  const all = last - first + apart;
+  return [
+    at(middle, all * 1.14, -all * 0.16, '#0a060440'),
+    at(middle, all * 1.04, 0, hexOf(inLight(rgbOf(color), 0.2))),
+    ...FAR_STRING.flatMap(([wide, lean, light]) =>
+      places.map((offset) =>
+        at(offset, apart * wide, apart * lean, hexOf(inLight(rgbOf(color), light))),
+      ),
+    ),
   ];
 }
 
