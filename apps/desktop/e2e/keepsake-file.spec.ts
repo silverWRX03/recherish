@@ -10,8 +10,9 @@ import { expect, type Page } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { type MovieWindow, rng } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
+import { type RealSheet, realNames } from '@recherish/keepsake/real';
 import { type Asset, createProject, type Dress, type Project } from '@recherish/schema';
-import { favoritesOf, layoutKeepsake, themeFor } from '@recherish/themes';
+import { favoritesOf, layoutKeepsake, type MadeOf, themeFor } from '@recherish/themes';
 import { build } from 'vite';
 import { test } from './helpers.ts';
 
@@ -19,6 +20,20 @@ const PLAYER = fileURLToPath(
   new URL('../../../packages/keepsake/dist/keepsake.html', import.meta.url),
 );
 const CONFIG = fileURLToPath(new URL('../../../packages/keepsake/vite.config.ts', import.meta.url));
+/** A finished picture of the real thing as a saved page has it: inside the page itself. */
+function realSheet(name: string): RealSheet {
+  const [folder, one] = name.split('/') as [string, string];
+  const home = folder === 'materials' ? 'materials' : `favorites/${folder}/real`;
+  const at = (file: string) => fileURLToPath(new URL(`../../../${home}/${file}`, import.meta.url));
+  const inside = (file: string) =>
+    `data:image/webp;base64,${readFileSync(at(file)).toString('base64')}`;
+  const { mask, ...sheet } = JSON.parse(readFileSync(at('pictures.json'), 'utf8'))[one];
+  return {
+    ...sheet,
+    picture: inside(`${one}.webp`),
+    ...(mask ? { mask: inside(`${one}.mask.webp`) } : {}),
+  };
+}
 const SAID = 'The week we found out about you.';
 const KEPT = 'Only for us, not for the party.';
 
@@ -69,7 +84,7 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: { favoriteId: string; dress?: Dress; madeOf?: 'clay' | 'watercolor' },
+  loves?: { favoriteId: string; dress?: Dress; madeOf?: MadeOf },
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -138,11 +153,17 @@ function saveFolder(
     }
   }
   const favoriteFor = favoritesOf(project);
+  const keepsake = layoutKeepsake(project, themeFor(look), favoriteFor ? { favoriteFor } : {});
   const file = toFile(
-    layoutKeepsake(project, themeFor(look), favoriteFor ? { favoriteFor } : {}),
+    keepsake,
     (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'png'}`,
     (a) => `media/${a.id}-still.png`,
   );
+  if (keepsake.line?.madeOf === 'real') {
+    file.real = Object.fromEntries(
+      realNames(keepsake.line.favorites).map((name) => [name, realSheet(name)]),
+    );
+  }
   const index = join(dir, 'index.html');
   writeFileSync(index, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
   const opened = openFile(JSON.parse(JSON.stringify(file)));
@@ -461,6 +482,53 @@ test('a keepsake folder made of clay plays from the PC itself', async ({ still: 
   await page.waitForTimeout(400);
   const b = await page.screenshot();
   expect(a.equals(b)).toBe(true);
+  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a keepsake folder of the real thing plays from the PC itself', async ({
+  still: page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const asked: string[] = [];
+  page.on('request', (q) => asked.push(q.url()));
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'dance',
+    madeOf: 'real',
+    dress: { skin: '#7a5038' },
+  });
+  // All its pictures together are less than one photo from a phone.
+  expect(readFileSync(index).length).toBeLessThan(5_000_000);
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+  // Whoever dances is there, and in the skin color that was chosen, where the light on it is plain.
+  await expect(page.locator('.show-world .show-runner canvas')).not.toHaveCount(0);
+  const inThatColor = await page.evaluate(() => {
+    let dots = 0;
+    for (const c of document.querySelectorAll<HTMLCanvasElement>('.show-runner canvas')) {
+      const all = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      for (let i = 0; i < all.length; i += 4) {
+        const [r = 0, g = 0, b = 0, a = 0] = all.slice(i, i + 4);
+        if (a > 250 && Math.abs(r - 0x7a) + Math.abs(g - 0x50) + Math.abs(b - 0x38) < 36) dots++;
+      }
+    }
+    return dots;
+  });
+  expect(inThatColor).toBeGreaterThan(200);
+  await page.keyboard.press(' ');
+  await expect
+    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+    .toBeGreaterThan(5);
+  await page.keyboard.press(' ');
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(3000);
+  const a = await page.screenshot({ path: info.outputPath('real.png') });
+  await page.waitForTimeout(400);
+  expect(a.equals(await page.screenshot())).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
   expect(errors).toEqual([]);
 });

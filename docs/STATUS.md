@@ -82,7 +82,8 @@ still to come, and can happen in the app.
 | Strange PCs (step 6): an update waits until the app is closed, a line still being written is saved when Windows ends the app, half a TV video is gone on with by a newer version, and every screen fits from 640 by 480 up; the setup file in our own words | `main`, PR #79 and #80 | Merged 2026-12-25; CI passed. On GitHub's machines, `docs/measurements/first-release.md`. A plain laptop, two screens and Windows 10 are still to be tried |
 | Nothing leaves the PC by itself: the part of Windows that shows the window asked Microsoft for its settings and new parts, and now doesn't | `main`, PR #78 | Merged 2026-12-25; CI passed. A test does an evening's work at every change and watches, `docs/measurements/sends-nothing.md` |
 | 32 more things they love, 53 in all, on a page to pick from; and "Made of": Paper, Clay or Watercolor, on all of them (Decided #43) | `main`, PR #83 to #90 (merge `3c019e2`) | Merged 2026-12-26; CI passed on each. How heavy and how smooth: `docs/phases/phase-more-favorites.md` |
-| Other words in the middle, such as "Class of 2026", while the box is still for Jackson (Decided #44); and numbers that look like numbers: 1, 2, 3, 4, 5, 7 and 9 stand on the line instead of being one with it | the pull request this line came with | CI. Locally: 3,632 unit tests |
+| Other words in the middle, such as "Class of 2026", while the box is still for Jackson (Decided #44); and numbers that look like numbers: 1, 2, 3, 4, 5, 7 and 9 stand on the line instead of being one with it | `main`, PR #92 (merge `3d34d78`) | Merged 2026-12-26; CI passed |
+| "Real", the last thing a keepsake can be made of, on three of the 53: Soccer, Trumpet and Dance (Decided #45, step 1 of `phase-real.md`) | the pull request this line came with | CI; watched from start to finish; how heavy, how smooth and how large: `docs/phases/phase-real.md` |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
@@ -128,7 +129,7 @@ still to come, and can happen in the app.
 8. **"Getting your photos", tried for real.** Its steps come from Google's and Apple's help pages; nobody has gone through
    them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
    certain: "Download all" at Google, "Select All" on a person's page on the iPhone, and Ctrl+A at iCloud.
-9. **The plan for "Real"**, one last thing a keepsake can be made of ([`phase-real.md`](phases/phase-real.md)): a yes or a no, and its four questions. Nothing of it is built.
+9. **"Real" on Soccer, Trumpet and Dance**, one last thing a keepsake can be made of ([`phase-real.md`](phases/phase-real.md)): watch the three, then a yes or a no to the other fifty. Nothing more of it is built before that.
 
 ## The plan, in order
 

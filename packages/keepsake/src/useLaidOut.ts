@@ -1,6 +1,6 @@
 import type { LinePlan } from '@recherish/themes';
 import { useEffect, useRef, useState } from 'react';
-import { fetchReal } from './real.ts';
+import { realReady } from './realReady.ts';
 
 /**
  * A keepsake in clay or watercolor is painted as it opens, which takes a few seconds, and nothing else can be
@@ -21,7 +21,7 @@ export function useLaidOut(line: LinePlan | undefined) {
     let raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
         if (begun) laid.current = true;
-        else void fetchReal(line).then(() => left || setBegun(true));
+        else void realReady(line).then(() => left || setBegun(true));
       });
     });
     return () => {

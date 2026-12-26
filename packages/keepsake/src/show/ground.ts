@@ -10,7 +10,7 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
-import { bladesOn, isGrown, realCrowd } from './made/real.ts';
+import { bladesOn, isGrown, realCrowd, teamOf } from './made/real.ts';
 import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
@@ -141,7 +141,7 @@ function buildStands(
   const T = field.minY - 260;
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
-  const team = (fav.wears.team ?? []).map((shades) => shades[0] as string);
+  const team = teamOf(fav);
   const real = stage.made === 'real' ? fav.real?.ground.crowd : undefined;
   const image = real ? realCrowd(real, team) : stage.made ? clayCrowd(team) : crowd(team);
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.

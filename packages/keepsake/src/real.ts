@@ -65,9 +65,17 @@ export const waitsForReal = (plan: LinePlan | undefined): boolean =>
 export const madeNow = (plan: LinePlan): MadeOf | undefined =>
   waitsForReal(plan) ? undefined : plan.madeOf;
 
+/** A short address for a picture that is written out in full. */
+export function shortly(address: string): string {
+  if (!address.startsWith('data:')) return address;
+  const [kind, all] = address.split(',') as [string, string];
+  const dots = Uint8Array.from(atob(all), (c) => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([dots], { type: kind.slice(5, kind.indexOf(';')) }));
+}
+
 async function opened(address: string): Promise<HTMLImageElement> {
   const image = new Image();
-  image.src = address;
+  image.src = shortly(address);
   await image.decode();
   return image;
 }

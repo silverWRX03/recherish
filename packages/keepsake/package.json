@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./file": "./src/file.ts",
     "./folder": "./src/folder.ts",
+    "./real": "./src/real.ts",
     "./video": "./src/video.ts"
   },
   "dependencies": {

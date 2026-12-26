@@ -118,7 +118,7 @@ test('while it is painted there are a few words, and then it begins at the very 
   expect(seen.find((s) => s.t > 0)?.t).toBeLessThan(0.5);
 });
 
-test('whatever they love can be made of clay or watercolor', async ({ page }) => {
+test('what they love can be made of clay or watercolor, or be the real thing', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 24);
@@ -128,6 +128,8 @@ test('whatever they love can be made of clay or watercolor', async ({ page }) =>
   await expect(made).toHaveCount(0);
   await sheet.getByRole('radio', { name: 'Hockey', exact: true }).click();
   await expect(made.getByRole('radio', { name: 'Paper' })).toBeChecked();
+  // Only what has its pictures can be the real thing.
+  await expect(made.getByRole('radio', { name: 'Real' })).toHaveCount(0);
   await made.getByRole('radio', { name: 'Clay' }).check();
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
@@ -154,6 +156,17 @@ test('whatever they love can be made of clay or watercolor', async ({ page }) =>
   await chooseLove(page, 'Soccer');
   await openLoves(page);
   await expect(made.getByRole('radio', { name: 'Watercolor' })).toBeChecked();
+
+  // And this one can be the real thing.
+  await made.getByRole('radio', { name: 'Real' }).check();
+  await page.keyboard.press('Escape');
+  duration = await watch(page);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+  await seek(page, duration * 0.4);
+  const real = await world(page);
+  await seek(page, duration - 0.5);
+  await seek(page, duration * 0.4);
+  expect(await world(page)).toBe(real);
   expect(problems).toEqual([]);
 });
 

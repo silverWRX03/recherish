@@ -1,6 +1,6 @@
 /** Real: the finished pictures (`../../real.ts`) in the family's own colors, laid on the world and turned round. */
 import type { Favorite, FavoritePicture } from '@recherish/themes';
-import { realPicture } from '../../real.ts';
+import { realPicture, shortly } from '../../real.ts';
 import { box, show, style, svg } from '../draw.ts';
 import type { Stage } from '../stage.ts';
 import { rgbOf } from './coats.ts';
@@ -131,15 +131,62 @@ export function layReal(parent: Element, look: RealLook): HTMLDivElement {
 
 // ---- What lies under it --------------------------------------------------------------------------------
 
-const urls = new Map<string, string>();
-function kept(key: string, make: () => HTMLCanvasElement): string {
-  const had = urls.get(key);
-  if (had) return had;
-  const url = make().toDataURL('image/webp', 0.9);
-  urls.set(key, url);
-  if (urls.size > 12) urls.delete(urls.keys().next().value as string);
-  return url;
+/** What was put together here, and whether the browser has taken it in: only then can it be drawn at once. */
+interface Kept {
+  image: HTMLImageElement;
+  taken: boolean;
 }
+const made = new Map<string, Kept>();
+const used = new Set<string>();
+
+/**
+ * Where a picture made here is found. By a short address: written out in full they are megabytes, a pitch has eighty
+ * places with one, and the browser reads them all again for every picture it shows.
+ */
+function kept(key: string, make: () => HTMLCanvasElement): string {
+  used.add(key);
+  const had = made.get(key);
+  if (had) return had.image.src;
+  const image = new Image();
+  image.src = shortly(make().toDataURL('image/webp', 0.9));
+  made.set(key, { image, taken: false });
+  return image.src;
+}
+
+/** What the browser hasn't taken in yet: nothing is to be drawn before. */
+export function realUnderWay(): Promise<void>[] {
+  return [...made.values()]
+    .filter((one) => !one.taken)
+    .map(async (one) => {
+      await one.image.decode().catch(() => undefined);
+      one.taken = true;
+    });
+}
+
+/** Puts together all that these favorites will ask for before anything of them is drawn, and lets the rest go. */
+export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
+  used.clear();
+  for (const fav of favorites) {
+    if (!fav.real) continue;
+    const { ground, ball } = fav.real;
+    const grown = isGrown(fav);
+    for (const colors of fav.ground.parts ?? [fav.ground.colors])
+      realGround(ground.tile, colors, grown && fav.ground.bands > 0);
+    if (grown) for (const few of [true, false]) bladesOf(fav, few);
+    if (ground.crowd) realCrowd(ground.crowd, teamOf(fav));
+    if (ball) realBall(ball);
+  }
+  for (const [key, { image }] of made) {
+    if (used.has(key)) continue;
+    URL.revokeObjectURL(image.src);
+    made.delete(key);
+  }
+  await Promise.all(realUnderWay());
+}
+
+/** The team's colors, for whoever sits round it. */
+export const teamOf = (fav: Favorite): string[] =>
+  (fav.wears.team ?? []).map((shades) => shades[0] as string);
 
 /** How high a ground's picture is, for one so wide. */
 export function groundHigh(name: string, wide: number): number {

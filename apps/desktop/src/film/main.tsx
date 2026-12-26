@@ -10,12 +10,13 @@ import '@fontsource-variable/newsreader/standard-italic.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './film.css';
 import {
-  fetchReal,
   type KeepsakeFile,
   KeepsakeView,
   momentOf,
   openFile,
   PICTURES_A_SECOND,
+  realReady,
+  realUnderWay,
 } from '@recherish/keepsake';
 import type { MovieFile } from '@recherish/table';
 import { invoke } from '@tauri-apps/api/core';
@@ -75,7 +76,7 @@ async function film() {
   const opened = openFile(job.keepsake);
   if (!opened.ok) throw new Error(opened.problem);
   const { played, media } = opened;
-  await fetchReal(played.keepsake.line);
+  await realReady(played.keepsake.line);
   const files = new FilmFiles(job.boxId, media);
 
   /** A movie's exact pictures. Its clock says when each begins; asked for its middle, none is missed. */
@@ -229,6 +230,7 @@ function unready(): [string, Promise<unknown>][] {
     });
   if (document.fonts.status === 'loading') waits.push(['the letters', document.fonts.ready]);
   waits.push(...stills(stage));
+  for (const there of realUnderWay()) waits.push(['a picture put together', there]);
   for (const img of stage.querySelectorAll('img')) {
     if (opened.get(img) === img.src) continue;
     const { src } = img;
