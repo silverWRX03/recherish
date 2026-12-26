@@ -1,0 +1,126 @@
+# Real: one last thing a keepsake can be made of
+
+**Status:** written on 2026-12-26, waiting for the owner's yes. Nothing of it is built. The four questions are
+[at the end](#questions-for-you).
+**Asked for by the owner, 2026-12-25:** "one last theme or whatever you call them, a realistic 3D … the avatars would not be
+realistic but the themes and balls, instruments etc". They saw the try-out pictures and asked for this plan.
+**Beside the first release, not in its way.** Whatever is merged when the owner says "go" is in the first version; the rest comes
+as an update.
+
+## What you'd see
+
+"Made of" gets a fourth choice after Paper, Clay and Watercolor. The ball has leather and seams, the grass has blades, the trumpet
+mirrors the lamps, and everything throws a true shadow.
+
+![Soccer in Paper, Clay, Watercolor and Real](../design/concepts/realistic-3d/soccer-in-four.jpg)
+
+- **People stay figures.** No faces, smooth all over, like the small figure on a cake or a trophy. They get true light, and the
+  suit, skin and hair somebody chose.
+- **Photos and movies aren't touched.** They only lie on a more real ground, with a softer shadow.
+- **The name is as real as the rest,** whatever it is: "Jackson", "Bartholomew" or "Class of 2026".
+- **It moves like today.** Same story, same camera, same places. Only what things are made of changes.
+- **It is the last one.** Four choices are enough to pick from. A fifth would need a new plan.
+
+## What the try-outs showed
+
+**Looks.** The ball on the grass could pass for a photo, and the trumpet nearly. Seen whole, Soccer differs from Paper at a glance.
+The trumpet's name hardly does: its brass is drawn with shine already. What must make the difference there is the floor, the
+shadows and the light around it, so that is what step 1 has to get right.
+
+**Time.** To follow every ray of light takes 14 to 27 seconds for one picture on a strong graphics card. A keepsake is thousands of
+pictures, and a plain laptop has no such card. So nothing is worked out that way on a family's PC. We do it here, once, and the app
+brings the finished pictures along.
+
+**The name** can't be made beforehand, because nobody knows it. So that was tried a second time, the way a family's PC would do it:
+with a small picture of how a ball of brass shines from every side, which is looked up for each dot of the line. Above every ray
+of light followed, below the quick way:
+
+![The same name twice: every ray of light followed, and looked up](../design/concepts/realistic-3d/name-two-ways.jpg)
+
+The quick way took **half a second** for the whole name, on this PC and without its graphics card. It misses only what one tube
+mirrors of the next. A slow laptop would take longer, by our guess one to three seconds; that hasn't been tried.
+
+## How it works
+
+| | Made here, once | Put together on the family's PC |
+|---|---|---|
+| Ground | Grass, boards, clay court, water, paper and squares: a piece of each that can be laid side by side without a seam | Its colors, and the lines of the field |
+| The line | For each material (brass, silver, wood, string, chalk on grass, ink, rope) one ball of light | The name itself, its shadows, and where it crosses itself |
+| Things | A ball, a violin, a pair of goalposts: each a picture of its light and a picture of its colors, kept apart | The team's colors, laid under the light |
+| Figures | Every step of a run or a somersault, the same way | Suit, skin and hair, laid under the light |
+
+- **Still a show of pictures that are moved,** as in the other three. No game engine runs while it plays. So the same moment always
+  looks the same, the saved folder opens by itself, and the TV video comes out of the same show.
+- **A rolling ball** keeps the markings it has today, which turn as it rolls. The light lies over them and stays where it is.
+- **Whatever turns round** (a pick, a baton, a flag) is made from several sides, or its light would turn with it.
+- **We build every shape ourselves,** in code, as in the try-out. No bought or downloaded models, so nobody else owns a part of
+  it and no maker's mark slips in. No paid tools.
+- **A favorite's sheet stays data.** It names its pictures; it holds no code. The program that makes the pictures lies in
+  `scripts/`, so that anybody can make them again.
+- **Not offered:** where Clay isn't either, such as in a look with a line of its own.
+
+## What it costs
+
+| | Today | With Real |
+|---|---|---|
+| The setup file | 77 MB, most of it songs | About 120 to 130 MB. **Limit: 60 MB more than today** |
+| A saved keepsake | The photos, and a small sheet | 1 to 2 MB more, less than one photo from a phone |
+| Money | Nothing | Nothing |
+
+The larger number is a guess from the try-out: a thing seen close is 20 to 70 KB, a step of a run about 10, a ground up to 900. There
+are 487 drawings in the 53 favorites, and most would be there twice, light and colors. Step 1 measures it on three, and if it would go
+over the limit, the owner hears that before anything else is made.
+
+## Steps
+
+Each ends with something to watch and a pull request of its own. "Real" can be picked only for a favorite that has it.
+
+| # | Step | You'll see |
+|---|---|---|
+| 1 | **A try-out that plays:** Soccer, Trumpet and Dance in Real, from the beginning to the end, in the app | All three, and beside them Paper, Clay and Watercolor at the size of a phone. **Then the plan stops until the owner has watched it and says yes a second time** |
+| 2 | The six grounds and all materials; team colors, skin and hair; the folder and the TV video | The first three in other colors, and as a video |
+| 3 | The other nine winds | One name in ten instruments |
+| 4 | Ten sports with a ball or a puck: basketball, baseball, softball, football, volleyball, lacrosse, field hockey, hockey, tennis, golf | Each from start to finish |
+| 5 | Eleven more in Music: strings, guitars, piano, drums, singing | The same |
+| 6 | Nine sports that are about a person, theatre, marching band, color guard, horses | The same |
+| 7 | E-sports, robotics, debate, chess, farm, art, and "Just their name" | All 53 |
+| 8 | Smooth, heavy, quick: measured on all 53, and mended | How it came out, in numbers |
+
+## Not in this plan
+
+- Realistic people, or faces of any kind.
+- Anything done to a photo or a movie.
+- Turning things round by hand, or arranging them.
+- Pictures that are fetched from the internet later. The app fetches nothing by itself.
+- Any further style.
+
+## What could go wrong
+
+1. **It looks real when still, and like stickers when the camera moves.** A picture lies flat, and the camera leans over it. Balls
+   and people already stand up toward the camera today; what else stands up has to be found out in motion. That is why step 1
+   plays instead of being pictures again.
+2. **It isn't different enough.** They must be told apart at a glance, also at the size of a phone. If the trumpet can't be told from
+   Paper there, the plan ends, or goes on only with the favorites where it shows.
+3. **Colors somebody chose come out wrong** under strong light. A chosen skin color or team color has to be the one that is seen where
+   the light is plain, as in Clay. There is a test for that already.
+4. **Heavy or slow.** The limits are the ones that hold today: the last view of a big box within 80 megapixels, as smooth as Paper
+   at half the processor's speed, and no longer to open than Clay.
+5. **It takes long.** 53 favorites have to be built as solid things instead of being drawn. That is why they come in groups that
+   share parts, and why the plan can stop after any step with everything done so far still good.
+
+## Done when
+
+- All 53 can be picked in Real, in every size, team color, skin and hair.
+- Each has been watched from start to finish and looks like the real thing, not like plastic.
+- Four pictures of one keepsake side by side, on a phone: nobody has to ask which is which.
+- The limits above are met, and measured.
+- Every test that runs for Clay runs for Real.
+
+## Questions for you
+
+1. **May I build step 1,** the three that play? Recommended: yes. It answers what pictures can't, and nothing else is made before
+   you have watched it.
+2. **May the setup file grow by up to 60 MB?** Recommended: yes. It is well under a minute more on most connections, once.
+3. **What should it be called?** Recommended: **Real**, one short word beside Paper, Clay and Watercolor.
+4. **Before or after the first release?** Recommended: neither waits for the other. The release goes out when you are ready, with as
+   many favorites in Real as are done.
