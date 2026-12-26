@@ -34,11 +34,24 @@ const ROOM = [0.88, 0.8, 0.7] as const;
 const PITCH = [0.29, 0.5, 0.2] as const;
 
 /** Grounds that get the color of the place on the family's PC. */
-const TILES = ['carpet', 'court', 'clay', 'track', 'paper', 'ice', 'water', 'gym', 'mat', 'foam'];
+const TILES = [
+  'carpet',
+  'court',
+  'clay',
+  'track',
+  'paper',
+  'ice',
+  'water',
+  'gym',
+  'mat',
+  'foam',
+  'chess',
+  'slate',
+];
 /** Of these little is seen, and all of that has to stay. */
-const FAINT = ['paper', 'ice', 'water', 'gym', 'foam'];
+const FAINT = ['paper', 'ice', 'water', 'gym', 'foam', 'chess', 'slate'];
 /** How a stuff shines at every slope: the lines are laid with it. */
-const BALLS = { lacquer: 0, satin: 1, dull: 2, wood: 0 };
+const BALLS = { lacquer: 0, satin: 1, dull: 2, wood: 0, soil: 2, paint: 1, crayon: 2 };
 
 export const MADE_HERE: readonly Picture[] = [
   ...TILES.map(

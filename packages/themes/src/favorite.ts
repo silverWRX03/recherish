@@ -277,11 +277,12 @@ const Real = z.strictObject({
     /** White that was put on what grows there. */
     z.strictObject({ on: RealName }),
     /**
-     * The sheet's own line as something solid: what each strip of it is of, by its color, and `*` for the rest. `afar`
-     * as above.
+     * The sheet's own line as something solid: what each strip of it is of, by its color, and `*` for the rest. `flat`
+     * is a strip of tape or of paint, 0 a round roll, and 1 is only drawn on the ground. `afar` as above.
      */
     z.strictObject({
       of: z.record(z.union([z.literal('*'), Color]), RealName),
+      flat: z.number().min(0).max(1).optional(),
       afar: Color.optional(),
     }),
   ]),

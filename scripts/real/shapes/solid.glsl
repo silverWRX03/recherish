@@ -60,7 +60,7 @@ void main(){
         vec2 way=vec2(skin(kind,o+e,k.x,k.z)-skin(kind,o-e,k.x,k.z),skin(kind,o+e.yx,k.x,k.z)-skin(kind,o-e.yx,k.x,k.z))/(2.*e.x)*d; way.x*=TIP.z; way=way*rot(TURN);
         if(kind==6){ vec2 w=o-x.yz; float g=sin(length(w)*2.*PI/k.x)+.5*sin(length(w)*2.*PI/k.x*.37); vec2 z=normalize(w+1e-4)*g*k.y; z.x*=TIP.z; way=z*rot(TURN); }
         n=normalize(n-vec3(way.x,0,way.y));
-        if(kind==1){ vec2 g=rot(k.z*PI/180.)*o/k.x; float v=fbm(vec2(g.x*.22,g.y*3.2)); float fine=vn(vec2(g.x*.5,g.y*26.)); a.c*=mix(vec3(.50,.40,.32),vec3(1.32,1.28,1.22),smoothstep(.22,.74,v))*(.86+.28*fine); }
+        if(kind==1){ vec2 g=rot(k.z*PI/180.)*o/k.x; float v=fbm(vec2(g.x*.22,g.y*3.2)); float fine=vn(vec2(g.x*.5,g.y*26.)); a.c*=mix(vec3(1),mix(vec3(.50,.40,.32),vec3(1.32,1.28,1.22),smoothstep(.22,.74,v))*(.86+.28*fine),x.w); }
         if(kind==8) a.c*=.62+.7*skin(kind,o,k.x,k.z)*.7;
         if(kind==5||kind==2||kind==9) a.c*=.86+.28*fbm(o/k.x*.7); }
       if(b==0){ if(role>0&&role<4) mask[role-1]=1.; guide=vec4(n,float(m)+(role>0?.0:.0)); }

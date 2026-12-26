@@ -18,6 +18,8 @@ export interface Stuff {
   /** Lies lower than what was there: a hole. */
   sinks?: boolean;
   lifted?: number;
+  /** A line of it ends where it was drawn to, and not half its width further on. */
+  cut?: boolean;
   /** So many units wider all round than it was drawn. */
   wider?: number;
   metal: 0 | 1;
@@ -31,8 +33,12 @@ export interface Stuff {
   size: number;
   deep: number;
   way: number;
+  /** How far its light and its dark grain are apart: 1 as in a plank, less in a fine wood. */
+  tone: number;
   /** Its own light. */
   glows: number;
+  /** Whose color it has: 1 skin, 2 and 3 the team's, 4 hair. Else its color says so. */
+  role?: number;
   /** Its own color; else it has the one it is drawn in. */
   color?: Rgb;
 }
@@ -47,6 +53,7 @@ const of = (own: Partial<Stuff>): Omit<Stuff, 'name'> => ({
   size: 10,
   deep: 0,
   way: 0,
+  tone: 1,
   glows: 0,
   ...own,
 });

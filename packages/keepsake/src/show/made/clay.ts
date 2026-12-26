@@ -19,6 +19,8 @@ export interface Mark {
   kind: 'fill' | 'stroke';
   path: Path2D;
   color: string;
+  /** Somebody said that it is a piece of its own. */
+  apart?: boolean;
 }
 /** A piece of clay, or without a color of its own something that is only light. */
 export interface Lump {
@@ -49,9 +51,10 @@ export function draw(
   ox: number,
   oy: number,
   more = 0,
+  cap: CanvasLineCap = 'round',
 ) {
   g.setTransform(k, 0, 0, k, ox, oy);
-  g.lineCap = 'round';
+  g.lineCap = cap;
   g.lineJoin = 'round';
   g.setLineDash(m.kind === 'stroke' ? (m.s.dash ?? []) : []);
   if (m.kind === 'fill') g.fill(m.path);
@@ -79,15 +82,19 @@ export function lumpsOf(
   picture: FavoritePicture,
   g: CanvasRenderingContext2D,
   paints: Paints,
+  /** Shapes that are pieces of their own, by their place in the drawing. */
+  apart: readonly number[] = [],
 ): Lump[] {
   const was = found.get(picture);
   if (was) return was;
   const [bx, by, bw, bh] = picture.box;
-  const marks: Mark[] = picture.shapes.flatMap((s) => {
+  const marks: Mark[] = picture.shapes.flatMap((drawn, i) => {
+    const alone = apart.includes(i);
+    const s = alone ? { ...drawn, opacity: 1 } : drawn;
     const path = new Path2D(s.d);
     return (['fill', 'stroke'] as const).flatMap((kind) => {
       const color = s[kind];
-      return color ? [{ s, kind, path, color }] : [];
+      return color ? [{ s, kind, path, color, ...(alone ? { apart: true } : {}) }] : [];
     });
   });
   const k = SMALL / Math.max(bw, bh);
@@ -125,6 +132,7 @@ export function lumpsOf(
       color: (dot) => seen(dot % w, Math.floor(dot / w)) as unknown as Rgb,
       solid: isGlint(m) ? 0 : (m.s.opacity ?? 1) * Math.min(middle, seen(x0, y0)[3]),
       blurred: m.s.blur !== undefined,
+      ...(m.apart ? { apart: true } : {}),
     };
   });
   /** The first dot any of them is on, a dot before it; or, turned round, the last one and a dot after it. */

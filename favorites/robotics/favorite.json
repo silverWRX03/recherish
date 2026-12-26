@@ -390,7 +390,8 @@
           "fill": "#e6f1ff",
           "opacity": 0.9
         }
-      ]
+      ],
+      "real": "light"
     },
     "hook": {
       "box": [-86, 574, 172, 69],
@@ -1831,7 +1832,11 @@
           "stroke": "#28323f",
           "width": 4
         }
-      ]
+      ],
+      "real": {
+        "picture": "robotics/all/drive-1",
+        "turns": "points"
+      }
     },
     "drive-3": {
       "box": [-300, -256, 940, 518],
@@ -2539,7 +2544,11 @@
           "stroke": "#28323f",
           "width": 4
         }
-      ]
+      ],
+      "real": {
+        "picture": "robotics/all/drive-1",
+        "turns": "points"
+      }
     },
     "home": {
       "box": [-300, -256, 940, 518],
@@ -3474,7 +3483,8 @@
           "d": "M467.2,258.5C467.2,248 475.9,239.4 486.4,239.4C496.9,239.4 505.5,248 505.5,258.5C505.5,269 496.9,277.7 486.4,277.7C475.9,277.7 467.2,269 467.2,258.5Z",
           "fill": "#ffffff"
         }
-      ]
+      ],
+      "real": "light"
     }
   },
   "drawings": {
@@ -3618,5 +3628,21 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "robotics/all",
+    "ground": {
+      "tile": "materials/paper",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#2a5ea8", "#224f92"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.75
+    }
   }
 }

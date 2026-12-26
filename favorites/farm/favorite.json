@@ -1305,7 +1305,11 @@
           "stroke": "#121316",
           "width": 2.7
         }
-      ]
+      ],
+      "real": {
+        "picture": "farm/all/drive-1",
+        "turns": "points"
+      }
     },
     "drive-3": {
       "box": [-116, -140, 617, 280],
@@ -2407,7 +2411,11 @@
           "stroke": "#121316",
           "width": 2.7
         }
-      ]
+      ],
+      "real": {
+        "picture": "farm/all/drive-3",
+        "turns": "points"
+      }
     },
     "drive-5": {
       "box": [-116, -140, 617, 280],
@@ -2958,7 +2966,11 @@
           "stroke": "#121316",
           "width": 2.7
         }
-      ]
+      ],
+      "real": {
+        "picture": "farm/all/drive-1",
+        "turns": "points"
+      }
     },
     "way": {
       "box": [-130, -19, 259, 354],
@@ -2970,7 +2982,8 @@
           "opacity": 0.22,
           "blur": 4.1
         }
-      ]
+      ],
+      "real": "light"
     },
     "birds": {
       "box": [-211, 26, 470, 402],
@@ -3127,7 +3140,8 @@
           "stroke": "#eda52c",
           "width": 4.2
         }
-      ]
+      ],
+      "real": "light"
     },
     "yard": {
       "box": [-293, -547, 851, 761],
@@ -3834,5 +3848,20 @@
     "air": "none",
     "confetti": true,
     "falls": "petals"
+  },
+  "real": {
+    "all": "farm/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#dcae5a", "#cd9c46"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/soil"
+      }
+    }
   }
 }

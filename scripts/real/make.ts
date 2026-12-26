@@ -10,7 +10,7 @@
  * with all of the sheet's own drawings on it, made solid of what `things/guitar.ts` says; for a look `guitar/all/pick`
  * is one of them, and `--pieces` tells what each piece of it was found to be.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -114,7 +114,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
       stands: runs && ['faces', 'tumbles', 'swings'].includes(runner.turns),
       ...known,
     };
-    const [x, y, w, h] = p.box;
+    const [x, y, w, h] = say.box ?? p.box;
     const long = Math.max(w, h);
     const k = runs ? fav.runner.size / long : 1;
     const dots = say.dots ?? (long <= 300 ? 1.2 : Math.min(0.8, 1500 / long)) * Math.min(1, k);
@@ -131,7 +131,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
           ? [tip[0] - far - room, y - room, (far + room) * 2, h + room * 2]
           : [x - room, y - room, w + room * 2, h + room * 2];
     const of = turns === 'points' ? (say.views ?? 16) : turns === 'faces' ? 2 : 1;
-    const ask = (picture: typeof p, only?: number): Ask => ({
+    const ask = (picture: typeof p, only?: number, { of: made, apart }: Look = say): Ask => ({
       source: solidScene(things.place),
       p: {
         name: `${id}/all/${name}`,
@@ -150,14 +150,15 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
         png: Boolean(look),
       },
       solid: {
-        picture,
-        of: say.of ?? {},
+        picture: say.box ? { ...picture, box: [...say.box] } : picture,
+        of: made ?? {},
         fine: Math.min(dots * 1.8, 2600 / (long + room * 2)),
         room,
         roles,
         tip,
         stands: Boolean(say.stands),
         floats: Boolean(say.floats || say.stands),
+        ...(apart ? { apart } : {}),
         ...(only ? { only } : {}),
       },
     });
@@ -165,7 +166,11 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
       dressed(bald, { figure }).pictures[name] as typeof p;
     const both = p.shapes.some((s) => s.figure);
     out.push({ name, ask: ask(both ? drawn('female') : drawn(fav.wears.figure ?? 'female')) });
-    if (both) out.push({ name: `${name}-male`, ask: ask(drawn('male')) });
+    if (both)
+      out.push({
+        name: `${name}-male`,
+        ask: ask(drawn('male'), undefined, lookOf(things, name, true)),
+      });
     if (!p.head) continue;
     for (const worn of ['short', 'medium', 'long', 'up'] as const) {
       const own = { ...fav, real: undefined };
@@ -202,7 +207,9 @@ function keep(folder: string, name: string, dots: number, made: Sheet): void {
   const home = join(ROOT, folder === 'materials' ? 'materials' : `favorites/${folder}/real`);
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, `${name}.webp`), bytes(made.picture));
-  if (made.mask) writeFileSync(join(home, `${name}.mask.webp`), bytes(made.mask));
+  const mask = join(home, `${name}.mask.webp`);
+  if (made.mask) writeFileSync(mask, bytes(made.mask));
+  else rmSync(mask, { force: true });
   const list = join(home, 'pictures.json');
   let all: Record<string, unknown> = {};
   try {

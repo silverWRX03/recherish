@@ -202,17 +202,26 @@ interface Row {
 interface Ball extends Shine {
   skin: Skin;
 }
-/** How deep its skin is, how fine, and how much its color changes along it. */
+/**
+ * How deep its skin is, how fine, and how much its color changes along it; the furrows that a brush leaves; how large
+ * clods it has, for soil; and how much of the paper under it is still seen, for a crayon.
+ */
 interface Skin {
   deep: number;
   fine: number;
   tone: number;
+  brushed?: number;
+  clods?: number;
+  bare?: number;
 }
 const SMOOTH: Skin = { deep: 0.05, fine: 1, tone: 0 };
 const SKINS: Record<string, Skin> = {
   'materials/leather': { deep: 0.5, fine: 2.6, tone: 0.05 },
   'materials/dull': { deep: 0.9, fine: 3.2, tone: 0.08 },
   'materials/wood': { deep: 0.16, fine: 1.3, tone: 0.34 },
+  'materials/soil': { deep: 1.5, fine: 2.6, tone: 0, clods: 3.4 },
+  'materials/paint': { deep: 0.1, fine: 1, tone: 0.05, brushed: 1.5 },
+  'materials/crayon': { deep: 0.9, fine: 2.4, tone: 0.1, bare: 0.5 },
 };
 /** What each strip is of, by its color; or nothing in clay. */
 type OfWhat = (color: Rgb) => Ball;
@@ -237,6 +246,7 @@ function rowAt(
   m: number,
   row: Row,
   of: OfWhat | undefined,
+  flat: number,
 ): void {
   row.m = m;
   if (row.high.length < m * 2 + 1) {
@@ -254,7 +264,7 @@ function rowAt(
     if (wide <= 0) continue;
     const at = s.offset - middle;
     const round = s.dash?.round;
-    const up = round ? Math.min(s.half * 0.55, 24) : Math.min(s.half * 0.45, 5);
+    const up = (round ? Math.min(s.half * 0.55, 24) : Math.min(s.half * 0.45, 5)) * (1 - flat);
     // Along a round one it is lower where it is narrower: a dome, and not a roof.
     const top = round ? wide / s.half : 1;
     const from = Math.max(0, Math.floor((at - wide) / each) + m);
@@ -266,7 +276,9 @@ function rowAt(
       const t = Math.min(1, off / wide);
       if (cover > (clay[j] as number)) clay[j] = cover;
       if (s.roll) {
-        const h = Math.sqrt(1 - t * t) * wide;
+        const h =
+          Math.sqrt(1 - t * t) * wide * (1 - flat) +
+          (1 - t ** 8) * Math.min(wide * 0.2, 12) * Math.min(flat, (1 - flat) * 4);
         if (h > (high[j] as number)) high[j] = h;
       } else
         high[j] =
@@ -287,8 +299,10 @@ export function rolling(
   runs: readonly { from: number; to: number; roll: Roll }[],
   weight: number,
   of?: OfWhat,
+  flat = 0,
 ): Lay {
   const lumps = weave('lumps', 7, 2);
+  const tooth = weave('tooth', 52, 3);
   return function* (o, on, cell, pause) {
     const { w: W, h: H, q } = on;
     const step = 1 / (q * 1.45);
@@ -319,7 +333,7 @@ export function rolling(
       if (key !== known || roll.strips.some((one) => one.dash)) {
         known = key;
         [now, was] = [was, now];
-        rowAt(roll, (s - (o.place ? o.from : run.from)) / weight, m, now, of);
+        rowAt(roll, (s - (o.place ? o.from : run.from)) / weight, m, now, of, flat);
         // Or it is the very same across, and only its size may be another.
       } else was.m = 0;
       const { high, clay, lights, balls } = now;
@@ -342,8 +356,25 @@ export function rolling(
         const py = (y0 + ny * R * e) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
+        const { bare, brushed, clods, tone = 0 } = ball?.skin ?? {};
+        const [gx0, gy0] = [px + on.x * q, py + on.y * q];
         const edge = (1 - Math.abs(e)) * R + 0.5;
-        if (!takes(cell, n, n1, solid < 1 ? Math.min(edge, solid) : edge, corner)) continue;
+        // Wax stays on what stands out of the paper, and thins out toward its sides.
+        const waxed = bare
+          ? Math.min(
+              1,
+              Math.max(
+                0.06,
+                (bare -
+                  tooth.at(gx0, gy0) * 0.75 -
+                  lumps.at(s * 0.05, e * 30) * 0.3 -
+                  e ** 4 * 0.35) *
+                  2.2 +
+                  0.5,
+              ),
+            )
+          : 1;
+        if (!takes(cell, n, n1, Math.min(edge, solid * waxed), corner)) continue;
         const here = high[j] as number;
         const left = (high[j ? j - 1 : j] as number) * (j ? 1 : 0);
         const right = j < m * 2 ? (high[j + 1] as number) : 0;
@@ -352,22 +383,34 @@ export function rolling(
         const deep = ball ? ball.skin.deep : 0.8;
         const [u, v] = [(px + on.x * q) * 0.55 * fine, (py + on.y * q) * 0.55 * fine];
         const lump = lumps.at(u, v);
-        const a = Math.max(-4, Math.min(4, (right - left) * across));
+        const hairs = (at: number) => lumps.at(s * 0.03, at * 26 + 60) * (brushed ?? 0);
+        const a =
+          Math.max(-4, Math.min(4, (right - left) * across)) +
+          (brushed ? hairs(e + 0.03) - hairs(e) : 0);
         const old = before.high[Math.round((e + 1) * before.m)] as number;
         const rises = (here * size - old * last) * along - a * e * thinner;
         const b = along ? Math.max(-1.6, Math.min(1.6, rises)) : 0;
-        const gx = a * nx + b * p.dx + (lumps.at(u + 1, v) - lump) * deep;
-        const gy = a * ny + b * p.dy + (lumps.at(u, v + 1) - lump) * deep;
+        let gx = a * nx + b * p.dx + (lumps.at(u + 1, v) - lump) * deep;
+        let gy = a * ny + b * p.dy + (lumps.at(u, v + 1) - lump) * deep;
+        let shade = 1;
+        if (clods) {
+          const [cx, cy] = [gx0 * 0.34, gy0 * 0.34];
+          const clod = lumps.at(cx, cy);
+          gx += (lumps.at(cx + 1, cy) - clod) * clods;
+          gy += (lumps.at(cx, cy + 1) - clod) * clods;
+          // Dark and damp between them.
+          shade = 0.86 + 0.34 * clod + 0.2 * lump;
+        }
         const nz = 1 / Math.sqrt(gx * gx + gy * gy + 1);
         if (ball) {
           const half = ball.side / 2;
           const col = Math.min(ball.side - 1, ((1 - gx * nz * SEEN) * half) | 0);
           const line = Math.min(ball.side - 1, ((1 - gy * nz * SEEN) * half) | 0);
           const o = (line * ball.side + col) * 4;
-          const { tone } = ball.skin;
           // Where it lies on the ground less light gets to it. Wood has its grain along the line.
           const k =
-            (0.7 + 0.3 * Math.min(1, here / roll.half)) *
+            shade *
+            (0.7 + 0.3 * Math.min(1, flat + here / roll.half)) *
             (tone ? 1 + tone * lumps.at(s * 0.06, e * 9 + 40) : 1);
           for (let c = 0; c < 3; c++)
             cell[n + c] = (cell[n + c] as number) + (ball.dots[o + c] as number) * k;
@@ -395,14 +438,33 @@ export function rolling(
 const SEEN = 0.94;
 
 /** How it lies there: thick, so its shadow falls far, and soft. */
-const lying = (lay: Lay, start: boolean, shade: string, lanes?: Stuff['lanes']): Stuff => ({
+const lying = (
+  lay: Lay,
+  start: boolean,
+  shade: string,
+  lanes?: Stuff['lanes'],
+  /** How high it stands, for its shadow. */
+  high = 1,
+): Stuff => ({
   lay,
   // Where another part's line went before, it goes on from that one. Two bars side by side don't end in one.
   blunt: { start: start || !!lanes, end: !!lanes },
   ...(lanes ? { lanes } : {}),
   sharp: 58,
-  paper: { x: 0.52, y: 0.66, soft: 0.34, dots: 12, color: `rgba(${shade},${AMBIENT})` },
-  itself: { x: 0.34, y: 0.42, soft: 0.24, dots: 24, color: `rgba(${shade},.5)` },
+  paper: {
+    x: 0.52 * high,
+    y: 0.66 * high,
+    soft: 0.08 + 0.26 * high,
+    dots: 12,
+    color: `rgba(${shade},${high && AMBIENT})`,
+  },
+  itself: {
+    x: 0.34 * high,
+    y: 0.42 * high,
+    soft: 0.06 + 0.18 * high,
+    dots: 24,
+    color: `rgba(${shade},${high && 0.5})`,
+  },
 });
 
 /** Each strip's ball, in its own color where the ball was made white. */
@@ -423,6 +485,10 @@ function ofWhat(of: Record<string, string>): OfWhat {
 }
 /** These have a color of their own; the others are made white. */
 const METALS = new Set(['materials/brass', 'materials/silver', 'materials/copper']);
+
+/** It has no shine that could be seen from across the room: tape, soil, a crayon. */
+const isDull = ({ of, flat = 0 }: { of: Record<string, string>; flat?: number | undefined }) =>
+  flat > 0.72 || of['*'] === 'materials/soil';
 
 /** The whole line, laid in one go. */
 export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
@@ -456,15 +522,16 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     ends: stage.lastArrival(),
     seed: stage.seed,
     stuff: lying(
-      rolling(rolls, w, made ? ofWhat(made.of) : undefined),
+      rolling(rolls, w, made ? ofWhat(made.of) : undefined, made?.flat),
       first.act.from > 1,
       made ? '8,5,4' : '26,13,6',
       known.gaps ? lanes : undefined,
+      made?.flat === 1 ? 0 : 1 - (made?.flat ?? 0) * 0.8,
     ),
   });
   const distant = made?.afar
     ? fromAfar(made.afar, known.half * 2 * FAR_WIDE)
-    : afar && coats(afar, stage.made);
+    : afar && (made && isDull(made) ? afar : coats(afar, stage.made));
   const long: LineSpec[] = [];
   for (const run of runs) {
     const before = long[long.length - 1];

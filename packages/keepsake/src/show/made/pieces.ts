@@ -16,6 +16,8 @@ export interface Outline {
   /** How much of it can be seen: less than all is a shine, a shade or a glow. */
   solid: number;
   blurred: boolean;
+  /** A piece of its own, whatever it lies on and however faint it was drawn. */
+  apart?: boolean;
 }
 
 export interface Piece {
@@ -88,12 +90,12 @@ export function piecesOf(shapes: readonly Outline[], across: number): Piece[] {
       covered += much;
       if (much > most) [most, below] = [much, p];
     }
-    if (s.blurred || s.solid < 0.8) {
+    if (!s.apart && (s.blurred || s.solid < 0.8)) {
       // A shine or a shade on something: clay has its own. On the empty ground it is a glow, or a net.
       if (covered < s.dots.length * 0.5) pieces.push({ of: [n] });
       return;
     }
-    if (most >= s.dots.length * INSIDE && partOf(s, below, piece, colorAt)) {
+    if (!s.apart && most >= s.dots.length * INSIDE && partOf(s, below, piece, colorAt)) {
       (pieces[below] as Piece).of.push(n);
       for (const dot of s.dots) if (piece[dot] === below) shape[dot] = n;
       return;
@@ -121,7 +123,11 @@ export function piecesOf(shapes: readonly Outline[], across: number): Piece[] {
     if (!all.length) return [];
     const colors = all.map(colorAt);
     const color = usual(colors);
-    if (isRim(color, all, whole[n] as number, across)) return [];
+    if (
+      !(shapes[p.of[0] as number] as Outline).apart &&
+      isRim(color, all, whole[n] as number, across)
+    )
+      return [];
     return [{ of: p.of, color, shines: shineIn(colors), joins: p.joins ?? false }];
   });
 }

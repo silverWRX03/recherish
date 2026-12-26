@@ -28,6 +28,8 @@ export interface SolidAsk {
   room: number;
   /** The colors that stand for somebody's own: skin, the team's two, the hair. Each with how light it is beside its first. */
   roles: { color: string; role: number; light: number }[];
+  /** Shapes that are pieces of their own, whatever they lie on, by their place in the drawing. */
+  apart?: readonly number[];
 }
 
 export interface Solid {
@@ -138,14 +140,14 @@ function isLine(lump: Lump, all: readonly Lump[]): boolean {
   });
 }
 
-export function solidOf({ picture, of, fine, room, roles }: SolidAsk): Solid {
+export function solidOf({ picture, of, fine, room, roles, apart }: SolidAsk): Solid {
   const [bx, by, bw, bh] = picture.box;
   const [left, top] = [bx - room, by - room];
   const [W, H] = [Math.ceil((bw + room * 2) * fine), Math.ceil((bh + room * 2) * fine)];
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
-  const lumps = lumpsOf(picture, g, paintsOf(picture));
+  const lumps = lumpsOf(picture, g, paintsOf(picture), apart);
   const L = Math.max(bw, bh) * fine;
   g.canvas.width = W;
   g.canvas.height = H;
@@ -164,11 +166,14 @@ export function solidOf({ picture, of, fine, room, roles }: SolidAsk): Solid {
       if (first && !isShadow(first)) loose.push(first);
       continue;
     }
-    const near = known
-      .map((r) => ({ r, d: far(r.rgb, color) }))
-      .sort((a, b) => a.d - b.d)
-      .find(({ d }) => d < 0.03)?.r;
     const was = hex(color);
+    // A shade right beside somebody's own color may be a glove's: `own` says that it is nobody's.
+    const near = `${of[String(n)] ?? of[was]} `.includes(' own ')
+      ? undefined
+      : known
+          .map((r) => ({ r, d: far(r.rgb, color) }))
+          .sort((a, b) => a.d - b.d)
+          .find(({ d }) => d < 0.015)?.r;
     const stuff = stuffOf(of, n, near ? `role${near.role}` : was, color, far, rgbOf);
     if (!stuff || (!of[String(n)] && isLine(lump, lumps))) continue;
     const { form } = stuff;
@@ -186,7 +191,7 @@ export function solidOf({ picture, of, fine, room, roles }: SolidAsk): Solid {
     const covers = field(Math.max(3, x1 - x0), Math.max(3, y1 - y0));
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(x0, y0, covers.w, covers.h);
-    for (const m of marks) draw(g, m, fine, ox, oy, stuff.wider ?? 0);
+    for (const m of marks) draw(g, m, fine, ox, oy, stuff.wider, stuff.cut ? 'butt' : 'round');
     const { data } = g.getImageData(x0, y0, covers.w, covers.h);
     for (let i = 0; i < covers.v.length; i++) covers.v[i] = (data[i * 4 + 3] as number) / 255;
     const width = wide(covers);
@@ -237,7 +242,7 @@ export function solidOf({ picture, of, fine, room, roles }: SolidAsk): Solid {
       n,
       stuff,
       color: (stuff.color ?? color).map((v) => light(v / 255)) as unknown as Piece['color'],
-      role: near?.role ?? 0,
+      role: stuff.role ?? near?.role ?? 0,
       was,
       at: [
         Math.round(lump.from[0]),
@@ -246,8 +251,8 @@ export function solidOf({ picture, of, fine, room, roles }: SolidAsk): Solid {
         Math.round(lump.to[1] - lump.from[1]),
       ],
     });
-    if (near)
-      (pieces[pieces.length - 1] as Piece).color = [near.light, near.light, near.light] as const;
+    const lit = stuff.role ? 1 : near?.light;
+    if (lit !== undefined) (pieces[pieces.length - 1] as Piece).color = [lit, lit, lit] as const;
     const least = (stuff.lifted ?? 0) * L;
     each((i, o) => {
       if (form !== 'flat' && !up.v[i]) return;

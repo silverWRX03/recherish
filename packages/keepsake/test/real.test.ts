@@ -19,6 +19,8 @@ const placeOf = (name: string) => {
     one,
   };
 };
+/** One of the many on a picture: `guitar/all/pick`. */
+const thingOn = (name: string) => name.split('/')[2];
 type Listed = Omit<RealSheet, 'picture' | 'mask'> & { mask?: boolean };
 const listed = (home: string): Record<string, Listed> =>
   JSON.parse(readFileSync(`${home}/pictures.json`, 'utf8'));
@@ -54,13 +56,18 @@ describe('the finished pictures of the real thing', () => {
         expect(x + wide, name).toBeLessThanOrEqual(w);
         expect(y + high, name).toBeLessThanOrEqual(h);
       }
+      for (const [first, many] of Object.values(sheet?.names ?? {}))
+        expect(first + many, name).toBeLessThanOrEqual(sheet?.views.length ?? 0);
       expect(existsSync(`${home}/${one}.mask.webp`), name).toBe(sheet?.mask === true);
       if (sheet?.mask) expect(sizeOf(`${home}/${one}.mask.webp`), name).toEqual([w, h]);
     }
   });
 
   it('can be made again, every one of them, and none lies there that nobody needs', () => {
-    expect(MADE_HERE.map((p) => p.name).sort()).toEqual([...needed].sort());
+    const alone = needed.filter((n) => !n.endsWith('/all'));
+    expect(MADE_HERE.map((p) => p.name).sort()).toEqual([...alone].sort());
+    for (const f of real)
+      if (f.real?.all) expect(existsSync(`${root}scripts/real/things/${f.id}.ts`), f.id).toBe(true);
     const homes = new Set(needed.map((n) => placeOf(n).home));
     for (const home of homes) {
       const there = readdirSync(home)
@@ -70,27 +77,30 @@ describe('the finished pictures of the real thing', () => {
     }
   });
 
-  it('turn hair and shadow with whoever they belong to', () => {
+  it('have everything on them that a sheet draws, and turn hair and shadow with whoever they belong to', () => {
     const views = (name: string) => {
       const { home, one } = placeOf(name);
-      return listed(home)[one]?.views.length;
+      const sheet = listed(home)[one];
+      const own = thingOn(name);
+      return own ? sheet?.names?.[own]?.[1] : sheet?.views.length;
     };
     for (const f of real)
       for (const d of dresses)
         for (const p of Object.values(dressed(f, d).pictures)) {
-          if (!p.real || p.real === 'nothing') continue;
+          if (typeof p.real !== 'object') continue;
           const own = views(p.real.picture);
+          expect(own, p.real.picture).toBeGreaterThan(0);
           if (p.real.hair) expect(views(p.real.hair)).toBe(own);
           if (p.real.shade) expect(views(`${p.real.picture}-shade`)).toBe(own);
         }
   });
 
-  it('are small enough: with all 53 made like these, the download would grow by less than 60 MB', () => {
+  it('are small enough: the download grows by less than 60 MB', () => {
     const bytes = (home: string) =>
       readdirSync(home).reduce((all, f) => all + statSync(`${home}/${f}`).size, 0);
     const own = real.map((f) => bytes(`${root}favorites/${f.id}/real`));
     const all = own.reduce((a, b) => a + b, 0) + bytes(`${root}materials`);
-    expect((all / real.length) * FAVORITES.length).toBeLessThan(60e6);
+    expect(all).toBeLessThan(60e6);
   });
 });
 

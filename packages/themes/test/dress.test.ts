@@ -84,7 +84,7 @@ describe('dressing a favorite', () => {
   it('with nothing chosen leaves every sheet as it was drawn', () => {
     for (const f of FAVORITES) {
       const plain = wearing(f, undefined);
-      if (!f.wears.hair && !f.wears.figure) expect(plain).toBe(f);
+      if (!f.wears.hair && !f.wears.figure && !f.real) expect(plain).toBe(f);
       expect(plain.colors).toEqual(f.colors);
       expect(plain.line).toEqual(f.line);
       // A suit chosen when there still was a choice, or a team for another sport, changes nothing.

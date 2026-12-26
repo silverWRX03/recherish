@@ -246,13 +246,14 @@ export function realGround(
 ): string {
   if (dyed && !mown) return dyedGround(name, colors[0]);
   if (!mown) return realPicture(name).picture.src;
-  return kept(`${name}|${colors.join('|')}`, () => {
+  return kept(`${name}|${colors.join('|')}|${dyed}`, () => {
     const { picture } = realPicture(name);
     const { naturalWidth: w, naturalHeight: h } = picture;
     const [canvas, g] = canvasOf(w, h);
     g.drawImage(picture, 0, 0);
     const image = g.getImageData(0, 0, w, h);
     const d = image.data;
+    if (dyed) inGray(d, colors[0]);
     const by = colors.map((color) => byMean(d, color)) as [number[], number[]];
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -278,19 +279,28 @@ function dyedGround(name: string, color: string): string {
     g.drawImage(picture, 0, 0);
     const image = g.getImageData(0, 0, canvas.width, canvas.height);
     const d = image.data;
-    // What color it had goes first: green blades in blue would be all the colors in between.
-    for (let i = 0; i < d.length; i += 4)
-      d.fill(
-        (d[i] as number) * 0.3 + (d[i + 1] as number) * 0.59 + (d[i + 2] as number) * 0.11,
-        i,
-        i + 3,
-      );
+    inGray(d, color);
     const by = byMean(d, color);
     for (let i = 0; i < d.length; i += 4)
       for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] as number) * (by[c] as number);
     g.putImageData(image, 0, 0);
     return canvas;
   });
+}
+
+/**
+ * What color it had goes first: green blades in blue would be all the colors in between. In a light color its shadows
+ * are softer, as straw's are: light goes through it.
+ */
+function inGray(d: Uint8ClampedArray, color: string): void {
+  const [r, g, b] = rgbOf(color);
+  const soft = 1 - 0.55 * Math.max(0, Math.min(1, (r * 0.3 + g * 0.59 + b * 0.11 - 110) / 70));
+  let all = 0;
+  const gray = (i: number) =>
+    (d[i] as number) * 0.3 + (d[i + 1] as number) * 0.59 + (d[i + 2] as number) * 0.11;
+  for (let i = 0; i < d.length; i += 4) all += gray(i);
+  const mean = all / (d.length / 4);
+  for (let i = 0; i < d.length; i += 4) d.fill(mean + (gray(i) - mean) * soft, i, i + 3);
 }
 
 /** What makes a picture this color on the whole. */
