@@ -38,7 +38,7 @@ import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
 import { repainted } from './repainted.ts';
-import { type PenWord, writeWord } from './script.ts';
+import { type PenMark, type PenWord, writeWord } from './script.ts';
 import {
   coverWords,
   dateStamp,
@@ -1005,10 +1005,8 @@ function place(
   for (let i = 0; i < rough.points.length; i += 8) {
     ground.points.push([rough.points[i] as number, rough.points[i + 1] as number]);
   }
-  for (const m of word.marks) {
-    ground.points.push([m.start[0], m.start[1]]);
-    for (const c of m.curves) ground.points.push([c[4], c[5]]);
-  }
+  // All along them: the back of a 6 is one long stroke, and a title stood across it.
+  for (const m of word.marks) ground.points.push(...alongMark(m));
   if (way) ground.points.push(...way.points);
   // The way out to the finish is kept free, and so is the opening picture.
   const out = word.curves[word.curves.length - 1] as Cubic;
@@ -1287,6 +1285,21 @@ function aloneView(
 }
 
 const widthOf = (s: PhotoSet) => s.all.maxX - s.all.minX;
+
+/** Points all along a mark: a dot, a crossbar, the back of a 6. */
+function alongMark({ start, curves }: PenMark): [number, number][] {
+  const out: [number, number][] = [[start[0], start[1]]];
+  let [x, y] = start;
+  for (const [ax, ay, bx, by, ex, ey] of curves) {
+    for (let i = 1; i <= 8; i++) {
+      const [u, v] = [i / 8, 1 - i / 8];
+      const [p, q, r, s] = [v ** 3, 3 * v * v * u, 3 * v * u * u, u ** 3];
+      out.push([p * x + q * ax + r * bx + s * ex, p * y + q * ay + r * by + s * ey]);
+    }
+    [x, y] = [ex, ey];
+  }
+  return out;
+}
 
 const straight = (a: readonly [number, number], b: readonly [number, number]): Cubic => [
   a[0] + (b[0] - a[0]) / 3,

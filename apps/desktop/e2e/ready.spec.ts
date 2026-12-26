@@ -430,6 +430,68 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
 });
 
+test('other words stand in the middle, and it is still for Emma', async ({ page }) => {
+  await openStandInBox(page, 24);
+  const before = await saved(page);
+  /** How much line there is in the keepsake: longer words take more of it. */
+  const written = async () => {
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    const line = page.locator('.watch .show-world path');
+    await expect.poll(() => line.count(), { timeout: 30_000 }).toBeGreaterThan(20);
+    const long = await line.evaluateAll((all) =>
+      all.reduce((sum, e) => sum + (e as SVGPathElement).getTotalLength(), 0),
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.watch')).toHaveCount(0);
+    return long;
+  };
+  const name = await written();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Words in the middle' }).click();
+  const words = page.getByLabel('In the middle');
+  await expect(words).toBeFocused();
+  // Empty, it is the name, and says so.
+  await expect(words).toHaveValue('');
+  await expect(words).toHaveAttribute('placeholder', 'Emma');
+  expect(await surfaceText(page)).not.toMatch(BANNED);
+
+  // The name once more is no other words.
+  await words.fill('Emma');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('.lid')).toHaveCount(0);
+  expect((await saved(page)).reveal).toEqual(before.reveal);
+
+  await page.locator('.box-name').click();
+  await expect(page.getByLabel('Who is it for?')).toBeFocused();
+  await words.fill('  Class of  2026 ');
+  await words.press('Enter');
+  await expect.poll(async () => (await saved(page)).reveal.word).toBe('Class of 2026');
+  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
+  await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
+
+  expect(await written()).toBeGreaterThan(name * 1.3);
+
+  // One step back.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await saved(page)).reveal.word).toBeUndefined();
+  await page.locator('.box-name').click();
+  await expect(words).toHaveValue('');
+});
+
+test('the lid says so when the line cannot write the words', async ({ page }) => {
+  await page.goto('/?standins=24&loves=soccer');
+  await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 30_000 });
+  await page.locator('.box-name').click();
+  const words = page.getByLabel('In the middle');
+  const says = page.locator('#lid-words-hint');
+  await words.fill('Go Tigers!');
+  await expect(says).toHaveText('their name, or other words');
+  await words.fill('The best is still to come, Emma');
+  await expect(says).toHaveText('long, so it goes under the line');
+  await words.fill('Emma = 18');
+  await expect(says).toHaveText('it goes under the line');
+});
+
 test('the lid asks for the day that belongs to the occasion, and never mixes them up', async ({
   page,
 }) => {

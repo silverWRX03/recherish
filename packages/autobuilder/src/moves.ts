@@ -259,6 +259,8 @@ export interface Lid {
   since?: string;
   /** On a memorial, the day they died. */
   until?: string;
+  /** What stands in the middle of the keepsake, when it isn't the name. */
+  words?: string;
 }
 
 /**
@@ -269,6 +271,7 @@ export interface Lid {
 export function changeLid(project: Project, lid: Lid): Project {
   const { birthday, since, until, ...meta } = project.meta;
   const [oldName = '', newName = ''] = [meta.subjects[0], lid.subjects[0]];
+  const { word: _was, ...reveal } = project.reveal;
   const next: Project = {
     ...project,
     meta: {
@@ -280,6 +283,7 @@ export function changeLid(project: Project, lid: Lid): Project {
       ...(lid.since ? { since: lid.since } : {}),
       ...(lid.until ? { until: lid.until } : {}),
     },
+    reveal: { ...reveal, ...(lid.words ? { word: lid.words } : {}) },
     // The chapter before they were born has the name in it.
     chapters: project.chapters.map((c) =>
       !c.named && c.title === beforeTitle(oldName) ? { ...c, title: beforeTitle(newName) } : c,

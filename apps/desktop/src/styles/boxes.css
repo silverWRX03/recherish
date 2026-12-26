@@ -736,6 +736,12 @@
   font-size: 15px;
   color: var(--ink);
 }
+.lid-words {
+  width: 264px;
+}
+.lid-words::placeholder {
+  color: rgba(43, 32, 22, 0.62);
+}
 .lid-hint {
   font-size: 14px;
   color: rgba(43, 32, 22, 0.78);

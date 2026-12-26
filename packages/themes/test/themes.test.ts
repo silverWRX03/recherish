@@ -26,6 +26,7 @@ import {
   themeFor,
   throwAt,
 } from '../src/index.ts';
+import { wordBounds } from '../src/layout.ts';
 import { partsOf } from '../src/parts.ts';
 
 function boxWith(count: number, opts: { undated?: number } = {}): Project {
@@ -375,6 +376,19 @@ describe('the Remembrance album', () => {
 });
 
 describe('the Family Table keepsake', () => {
+  it('letters the words somebody chose, though it never letters a name alone', () => {
+    const box = boxWith(24);
+    const p: Project = { ...box, reveal: { ...box.reveal, word: 'Well done, Walter!' } };
+    const [name, chosen] = [layoutKeepsake(box, familyTable), layoutKeepsake(p, familyTable)];
+    expect(name.words).toEqual([]);
+    expect(chosen.words.map((w) => [w.role, w.text])).toEqual([['name', 'Well done, Walter!']]);
+    // They stand above every photo, seen in the first view, and that one stays long enough to read them.
+    const under = Math.max(...chosen.words.map((w) => wordBounds(w).maxY));
+    expect(Math.min(...printsOf(chosen).map((n) => n.transform.y))).toBeGreaterThan(under);
+    const first = (k: Keepsake) => k.project.camera.stops[0]?.holdSec ?? 0;
+    expect(first(chosen)).toBeGreaterThan(first(name));
+  });
+
   it('keeps each chapter as a pile with its card, and letters nothing', () => {
     const box = boxWith(80);
     const k = layoutKeepsake(box, familyTable);

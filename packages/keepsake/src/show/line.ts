@@ -26,7 +26,7 @@ import {
   type Placed,
   type Stage,
 } from './stage.ts';
-import { markLength, paintsOf } from './strokes.ts';
+import { markWay, paintsOf } from './strokes.ts';
 
 /** The last stretch, flown over by a runner that is thrown at the finish. */
 export const THROWN = 1500;
@@ -65,6 +65,9 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
   const lines: LineDrawn[] = [];
   const beads: Bead[] = [];
 
+  // A line can stop short of the finish, as a diving board stops short of the water.
+  const stops = course.length - stage.gap;
+
   /** The sheet's strokes in a part's own color, when parts have one. */
   const inColor = (act: Stretch) => {
     const { strokes, parts } = stage.fav(act).line;
@@ -93,7 +96,7 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
       ...inColor(act),
       mark,
       at: mark.at,
-      length: markLength(mark.start, mark.curves),
+      length: markWay(mark, stops),
     };
   });
 
@@ -122,8 +125,6 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
     return typeof material === 'function' ? [{ spec, drawn: material(stage, spec) }] : [];
   });
 
-  // A line can stop short of the finish, as a diving board stops short of the water.
-  const stops = course.length - stage.gap;
   return {
     draw(frame) {
       const s = frame.runner?.s ?? 0;

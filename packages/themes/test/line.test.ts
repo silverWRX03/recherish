@@ -195,14 +195,16 @@ describe('small drawings, and titles that are larger in the last view', () => {
       h: d.size * 0.9,
       deg: d.rotationDeg,
     }));
-  /** The line itself, as small boxes one behind another. */
+  /** The line itself and the marks beside it, as small boxes one behind another. */
   const inkOf = (line: LinePlan): Box[] => {
-    const course = layLine(line.start, line.curves, 12, 1260 * line.scale);
     const strokes = line.favorites.flatMap((f) => f.line.strokes.map((s) => s.width));
     const w = Math.max(...strokes) * line.scale ** 0.6;
-    return Array.from({ length: Math.floor(course.length / 60) }, (_, i) => {
-      const { x, y } = course.at(i * 60);
-      return { x, y, w, h: w, deg: 0 };
+    return [line, ...line.marks].flatMap(({ start, curves }) => {
+      const course = layLine(start, curves, 12, 1260 * line.scale);
+      return Array.from({ length: Math.floor(course.length / 60) + 1 }, (_, i) => {
+        const { x, y } = course.at(i * 60);
+        return { x, y, w, h: w, deg: 0 };
+      });
     });
   };
   const touching = (some: Box[], others: Box[], gap = 0) =>
@@ -243,6 +245,23 @@ describe('small drawings, and titles that are larger in the last view', () => {
           expect(amongThemselves(titles), `titles on titles: ${where}`).toEqual([]);
         }
       expect(grown).toBeGreaterThan(2);
+    },
+  );
+
+  it.each(['Class of 2026', 'Why not?', 'Go, Leo, go!'])(
+    'nor on any of the words chosen for the middle: %s',
+    (word) => {
+      for (const favorite of ['soccer', 'trumpet', 'dance', 'piano']) {
+        const box = lineBox(['Jackson'], 40, { favorite });
+        const laid = lay({ ...box, reveal: { ...box.reveal, word } });
+        const ink = inkOf(laid.line);
+        for (const [what, there] of Object.entries({
+          photos: printBoxes(laid),
+          drawings: drawingsOf(laid.line),
+          titles: titlesOf(laid.line, true),
+        }))
+          expect(touching(there, ink), `${what} on ${word}: ${favorite}`).toEqual([]);
+      }
     },
   );
 

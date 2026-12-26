@@ -8,7 +8,7 @@ import { type BuildOptions, buildStory } from '@recherish/autobuilder';
 import type { Project } from '@recherish/schema';
 import { type LetterCell, type LetterMask, type Letters, revealWord } from '@recherish/themes';
 
-export { canSpell, revealWord } from '@recherish/themes';
+export { canSpell, nameOf, revealWord } from '@recherish/themes';
 
 const DRAW_PX = 360;
 const FONT = `800 ${DRAW_PX}px "Plus Jakarta Sans Variable", "Segoe UI", sans-serif`;

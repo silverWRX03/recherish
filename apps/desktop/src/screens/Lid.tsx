@@ -5,6 +5,7 @@
  */
 import type { Lid as LidWords } from '@recherish/autobuilder';
 import { localDay, type Occasion } from '@recherish/schema';
+import { onTheLine } from '@recherish/themes';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
 import { fault } from '../app/faults.ts';
@@ -50,9 +51,21 @@ const THROWN: Record<Throwing, string> = {
   'for good': 'What’s inside goes too.',
 };
 
+/** The most the middle holds. */
+const LONGEST_WORDS = 40;
+/** What becomes of words that the line can't write as they are. */
+const ON_THE_LINE = {
+  yes: '',
+  bare: 'without the little picture',
+  long: 'long, so it goes under the line',
+  no: 'it goes under the line',
+};
+
 export function Lid({
   color,
   written,
+  lined,
+  at = 'name',
   done,
   onDone,
   onCancel,
@@ -61,6 +74,10 @@ export function Lid({
   color: string;
   /** What the lid says already; nothing on a new box. */
   written?: LidWords;
+  /** The keepsake is drawn as one line, and the line writes what stands in the middle. */
+  lined?: boolean;
+  /** Where the cursor is when the lid opens. */
+  at?: 'name' | 'words';
   /** The word on the button that puts the lid down. */
   done: string;
   onDone: (lid: LidWords) => Promise<unknown> | undefined;
@@ -72,6 +89,7 @@ export function Lid({
   onThrowAway?: (forGood: boolean) => Promise<boolean>;
 }) {
   const [who, setWho] = useState(written ? joinNames(written.subjects) : '');
+  const [words, setWords] = useState(written?.words ?? '');
   const [occasion, setOccasion] = useState<Occasion>(written?.occasion ?? 'graduation');
   // Each day keeps to its own words: choosing another occasion never makes a wedding day of a birthday, and
   // one that isn't asked for just now is still there when they come back to it.
@@ -90,6 +108,9 @@ export function Lid({
   const first: Throwing = keptOnPC ? 'to the bin' : 'for good';
   const [throwing, setThrowing] = useState<Throwing | null>(null);
   const names = splitNames(who);
+  // The name typed once more is no other words.
+  const typed = words.replace(/\s+/g, ' ').trim();
+  const other = typed === names.join(' & ') || typed === joinNames(names) ? '' : typed;
   const scrim = useOnlyHere<HTMLDivElement>();
   const torn = useMemo(
     () => [...tornEdge(0x11d, 'left', 7), ...tornEdge(0x11d, 'right', 7)].join(', '),
@@ -114,6 +135,7 @@ export function Lid({
         ...(birthday ? { birthday } : {}),
         ...(since ? { since } : {}),
         ...(died ? { until: died } : {}),
+        ...(other ? { words: other } : {}),
       });
     } catch (err) {
       // They have been told, and the lid is still in their hands.
@@ -212,10 +234,33 @@ export function Lid({
             autoComplete="off"
             spellCheck={false}
             // biome-ignore lint/a11y/noAutofocus: the lid asks one question; the cursor belongs there.
-            autoFocus
+            autoFocus={at === 'name'}
             onChange={(e) => setWho(e.target.value)}
           />
         </div>
+        {written ? (
+          <div className="lid-row">
+            <label className="lid-label" htmlFor="lid-words">
+              In the middle
+            </label>
+            <input
+              id="lid-words"
+              className="lid-date lid-words"
+              value={words}
+              // Left empty it is the name, and says so.
+              placeholder={names.join(' & ')}
+              maxLength={LONGEST_WORDS}
+              autoComplete="off"
+              aria-describedby="lid-words-hint"
+              // biome-ignore lint/a11y/noAutofocus: they came to write these.
+              autoFocus={at === 'words'}
+              onChange={(e) => setWords(e.target.value)}
+            />
+            <span id="lid-words-hint" className="lid-hint">
+              {(lined && other && ON_THE_LINE[onTheLine(other)]) || 'their name, or other words'}
+            </span>
+          </div>
+        ) : null}
         <div className="lid-row">
           <span className="lid-label">For their</span>
           <fieldset className="lid-occasions" aria-label="Occasion">

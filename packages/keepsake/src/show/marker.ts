@@ -121,7 +121,7 @@ export const marker: Material = {
     const width = Math.max(1, ...own.map((q) => q.width)) * stage.weight;
     const patches = all.flatMap(({ spec, far }, n) =>
       all.slice(0, n + 1).flatMap((under) =>
-        // Two marks never cross, and neither does a mark itself.
+        // Two marks lie together as they are: only a 4 and a t have two that cross, and a marker's are one color.
         n >= runs.length && all.indexOf(under) >= runs.length
           ? []
           : crossings(under.spec, spec, width).map((c, k) => {
