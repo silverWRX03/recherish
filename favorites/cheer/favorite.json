@@ -2339,6 +2339,7 @@
       ]
     },
     "spot": {
+      "real": "light",
       "box": [-460, -470, 920, 920],
       "shapes": [
         {
@@ -2439,6 +2440,7 @@
   "opening": {
     "words": ["{Years} years", "of cheers"],
     "plain": ["Every", "cheer"],
+    "playful": ["{Years} years:", "hip, hip, hooray"],
     "picture": "megaphone",
     "heading": 0,
     "ready": 520,
@@ -2452,5 +2454,24 @@
     "air": "flashes",
     "confetti": true,
     "inside": true
+  },
+  "real": {
+    "all": "cheer/all",
+    "ground": {
+      "tile": "materials/carpet",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#2b57b0", "#234a99"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin"
+      },
+      "flat": 0.8
+    },
+    "skin": "#c98f68",
+    "hair": "#2b1a12",
+    "words": ["#ffffff", "#ffc62e"]
   }
 }

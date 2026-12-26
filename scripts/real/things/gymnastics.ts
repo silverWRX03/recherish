@@ -22,7 +22,7 @@ export default {
     },
     springboard: {
       of: {
-        '#f2d2ab': 'wood slab 30 edge=.25 way=0 size=90 deep=.02 coat=.5 #d0a36d',
+        '#f2d2ab': 'bone slab 30 edge=.25 rough=.4 coat=.5 #b98c5c',
         '#a87547': 'none',
         role2: 'felt slab 7 size=8 deep=.5',
         role3: 'felt slab 7 size=8 deep=.5',

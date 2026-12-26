@@ -38,8 +38,13 @@ export default {
         role3: 'rubber rough=.35 coat=.6 most=.05',
       },
     },
+    // Grass that was painted, in the team's color.
     zone: {
+      apart: [0, 1],
+      dots: 0.42,
       of: {
+        role2: 'felt slab 3 size=11 deep=1.2 edge=.5',
+        '1': 'paint flat coat=0 rough=.9 #aebbd6',
         '#ffffff': 'paint coat=0 rough=.9 cut #f2f4ee',
         '#ff5a14': 'foam slab 46 edge=.2 #f04a08',
         '#b63605': 'none',

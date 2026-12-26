@@ -2293,6 +2293,7 @@
   "opening": {
     "words": ["{Years} years", "of laps"],
     "plain": ["Every", "lap"],
+    "playful": ["{Years} years,", "going swimmingly"],
     "heading": 0
   },
   "finish": {
@@ -2301,5 +2302,21 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "swimming/all",
+    "ground": {
+      "tile": "materials/water",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#2f9ec6", "#136a9c"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/lacquer"
+      }
+    },
+    "skin": "#7d4e36"
   }
 }

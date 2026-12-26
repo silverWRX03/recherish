@@ -2632,6 +2632,7 @@
   "opening": {
     "words": ["{Years} years", "on the run"],
     "plain": ["Always", "running"],
+    "playful": ["{Years} years", "of running the house"],
     "heading": 0,
     "picture": "start"
   },
@@ -2642,5 +2643,22 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "running/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#6b9640", "#4f7c33"],
+      "light": "day"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      },
+      "flat": 0.94
+    },
+    "skin": "#c48c66",
+    "hair": "#3a2418"
   }
 }

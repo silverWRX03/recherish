@@ -465,6 +465,7 @@
   "opening": {
     "words": ["{Years} years", "of landings"],
     "plain": ["Every", "landing"],
+    "playful": ["{Years} years", "of perfect tens"],
     "heading": 0,
     "picture": "springboard"
   },
@@ -475,5 +476,23 @@
     "air": "flashes",
     "confetti": true,
     "inside": true
+  },
+  "real": {
+    "all": "gymnastics/all",
+    "ground": {
+      "tile": "materials/carpet",
+      "wide": 1220,
+      "dyed": true,
+      "colors": ["#4a7fc4", "#4477ba"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      },
+      "flat": 0.5
+    },
+    "skin": "#e0b190",
+    "hair": "#5a3820"
   }
 }

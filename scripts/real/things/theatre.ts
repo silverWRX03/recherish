@@ -1,7 +1,7 @@
 import type { Things } from '../things.ts';
 
-const leaf = 'satin rough=.45 coat=.4';
-const petal = 'satin rough=.5 coat=.3';
+const leaf = 'plastic rough=.55 coat=.12';
+const petal = 'plastic rough=.6 coat=.08';
 const iron = 'metal rough=.3 #56545c';
 const black = 'plastic rough=.3 #17161a';
 const tab = 'paper slab 2';
@@ -21,17 +21,18 @@ export default {
       apart: [2, 5, 6, 7, 8, 11, 14, 17, 18, 19, 20, 21, 22, 23, 26, 27, 28],
       of: {
         '#0f3a1b': 'none',
-        '#2c7a37': `${leaf} #235a26`,
+        '#2c7a37': `${leaf} #1d4a1f`,
         '#6bb85a': 'none',
-        '#7d0a1e': `${petal} own much=.6 #7d0a1e`,
-        '#b8112c': `${petal} own much=.6 #a30d25`,
-        '#dd2e47': `${petal} own much=.6 #b91530`,
+        '#7d0a1e': `${petal} own much=.6 #56050f`,
+        '#b8112c': `${petal} own much=.6 #860a1a`,
+        '#dd2e47': `${petal} own much=.6 #a00f26`,
         '#f7697a': 'none',
         '#3f0410': 'none',
       },
     },
     // The one lamp that burns on an empty stage, and what lies about it.
     ghost: {
+      apart: [10, 11, 14, 15],
       of: {
         role3: 'none',
         '#000000': 'rubber #0e0d10',
@@ -47,7 +48,7 @@ export default {
         '#c98f35': 'brass',
         '#8a5c18': 'brass',
         '#4a2f0a': 'brass',
-        '#fffceb': 'glass #ffe2a0 glows=1.5',
+        '#fffceb': 'glow #ffe7ae',
         '#f2b445': 'none',
         '#d99a3c': 'none',
         '#ff9a2e': 'glow #ffc070',

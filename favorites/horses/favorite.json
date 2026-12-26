@@ -1874,6 +1874,7 @@
   "opening": {
     "words": ["{Years} years,", "still riding"],
     "plain": ["Always", "riding"],
+    "playful": ["{Years} years", "of horsing around"],
     "heading": 0
   },
   "finish": {

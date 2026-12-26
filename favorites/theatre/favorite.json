@@ -165,6 +165,7 @@
   "opening": {
     "words": ["{Years} years,", "center stage"],
     "plain": ["All these years,", "center stage"],
+    "playful": ["{Years} years", "of pure drama"],
     "picture": "glow",
     "cover": "ghost",
     "heading": 13,
@@ -192,6 +193,7 @@
     "petal": null,
     "bow": null,
     "spot": {
+      "real": "light",
       "box": [-330, -236, 660, 472],
       "blends": {
         "beam": {
@@ -325,6 +327,7 @@
       ]
     },
     "full": {
+      "real": "light",
       "box": [-330, -236, 660, 472],
       "blends": {
         "beam": {
@@ -684,6 +687,7 @@
       ]
     },
     "glow": {
+      "real": "light",
       "box": [-2112, 441, 2557, 2888],
       "blends": {
         "air": {
@@ -1483,5 +1487,28 @@
         "weight": 20
       }
     }
+  },
+  "real": {
+    "all": "theatre/all",
+    "ground": {
+      "tile": "materials/stage",
+      "wide": 2400,
+      "colors": ["#5a3a24", "#3a2416"],
+      "light": "stage"
+    },
+    "line": {
+      "of": {
+        "*": "materials/satin",
+        "#3a2206": "materials/brass",
+        "#a56f1d": "materials/brass",
+        "#e8b04a": "materials/brass",
+        "#ffdf94": "materials/brass",
+        "#ff9a2c": "materials/dull",
+        "#ffc652": "materials/dull",
+        "#ffe9a4": "materials/dull",
+        "#fffbea": "materials/dull"
+      }
+    },
+    "words": ["#ffe9bf", "#ffb45e"]
   }
 }

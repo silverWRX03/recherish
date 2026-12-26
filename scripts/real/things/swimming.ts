@@ -13,7 +13,7 @@ export default {
   },
   pictures: {
     // What is under water is seen all the same, a little darker.
-    'stroke*': { apart: [0, 1, 4] },
+    'stroke*': { apart: [0, 1, 4], dots: 0.6, views: 6 },
     'stroke*-male': { apart: [0, 1, 4, 5, 9] },
     wall: {
       of: {
