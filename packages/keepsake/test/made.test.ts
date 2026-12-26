@@ -164,6 +164,17 @@ describe("a line's coats", () => {
     ];
     for (const made of MADE) expect(coats([glow, dots], made)).toEqual([glow, dots]);
   });
+
+  it('bends a small drawing out of wire, or lays it in satin cord, which has no glint', () => {
+    const glint = (of?: 'cord') =>
+      coats([stroke], 'real', true, of).filter((c) => c.color.startsWith('#ffffff'));
+    expect(glint()).toHaveLength(1);
+    expect(glint('cord')).toHaveLength(0);
+  });
+
+  it('writes in chalk where the thing itself is a board or a sheet of paper', () => {
+    expect(coats([stroke], 'real', false, 'chalk')).toEqual([{ ...stroke, texture: 'chalk' }]);
+  });
 });
 
 describe('clay moves', () => {

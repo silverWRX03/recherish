@@ -1,6 +1,6 @@
 /** Real: the finished pictures (`../../real.ts`) in the family's own colors, laid on the world and turned round. */
 import type { Favorite, FavoritePicture } from '@recherish/themes';
-import { GRASS, realPicture, shortly, WHITE_GRASS } from '../../real.ts';
+import { GRASS, isSown, realPicture, shortly, WHITE_GRASS } from '../../real.ts';
 import { box, show, style, svg } from '../draw.ts';
 import type { Stage } from '../stage.ts';
 import { rgbOf } from './coats.ts';
@@ -213,7 +213,7 @@ export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
         mown: grown && fav.ground.bands > 0,
         dyed: ground.dyed,
       });
-    if (grown) for (const few of [true, false]) bladesOf(few);
+    if (isSown(fav)) for (const few of [true, false]) bladesOf(few);
     if (ground.crowd) realCrowd(ground.crowd, teamOf(fav));
     if (ball) realBall(ball);
   }
@@ -421,5 +421,5 @@ export function shineOf(name: string, color?: string): Shine {
   return { dots, side };
 }
 
-/** Whether what draws here is white put on what grows. */
+/** Whether something grows there. */
 export const isGrown = (fav: Favorite): boolean => fav.real?.ground.tile === GRASS;

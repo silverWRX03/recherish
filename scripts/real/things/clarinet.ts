@@ -12,14 +12,16 @@ export default {
     '#ffffff': 'none',
   },
   pictures: {
+    // Enamel, in the color it is drawn in: silver would be lost on pale boards.
+    note: { of: { '*': 'lacquer #521a0f much=.7' } },
     keys: {
       of: {
         // The mouthpiece is hard rubber, the reed is cane, and there is cork where it goes in.
         '0': 'lacquer #0c0c0d rough=.12',
         '1': 'none',
-        '3': 'bare #dcb876 way=90 size=12',
+        '3': 'bare #b8955c way=90 size=12',
         '4': 'none',
-        '17': 'foam #a9794a',
+        '17': 'foam #7d5634',
         '56': 'silver much=.35',
         '58': 'silver much=.35',
       },

@@ -44,7 +44,7 @@ export const lookOf = (
     key === one || (key.endsWith('*') && one.startsWith(key.slice(0, -1)));
   const each = Object.entries(pictures);
   const his = each.filter(([key]) => key.endsWith('-male'));
-  for (const [key, own] of [
+  for (const [, own] of [
     ...each.filter(([key]) => !key.endsWith('-male') && fits(key, name)),
     ...(him ? his.filter(([key]) => fits(key.slice(0, -5), name)) : []),
   ])

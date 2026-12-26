@@ -61,9 +61,12 @@ Look at it before it is made, one drawing at a time:
   `stage`, and `crowd` (`soccer/crowd`) where people sit round it.
 - `line`: `{"of": {"*": "materials/leather", "#dfe5ec": "materials/silver"}}`: the sheet's own line as a solid roll, and what
   each of its strips is of. `afar` is its one color in the last view, where the strips would be too fine.
-  Metals (`brass`, `silver`, `copper`) have their own color; `lacquer`, `satin`, `leather`, `wood` and `dull` take the strip's.
+  With `flat` it is no roll: .6 a stroke of paint, .75 a tape, .94 a strip of paper, 1 only drawn on the ground.
+  Metals (`brass`, `silver`, `copper`) have their own color; `lacquer`, `satin`, `leather`, `wood` and `dull` take the
+  strip's, and so do `paint` (brushed), `soil` and `crayon`.
   On grass, white lines are `{"on": "materials/grass-white"}`. Strings (`hum`) are always drawn as wires.
 - `ball`: the light on a ball that rolls: `materials/leather`, `materials/lacquer`, `materials/dull`.
+- `drawings`: what the small drawings beside the photos are: `wire` (without it), `cord` (satin) or `chalk`.
 - `skin`, `hair`: what they are until somebody chooses. `words`: the color of titles, and of the second line.
 - On a drawing in `pictures`: `"real": "light"` for what is only light or air (a glow, a sound, a pool of light): it stays as
   it is drawn. `"real": "nothing"` where another picture already shows it.

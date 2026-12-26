@@ -4,13 +4,14 @@
  */
 import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite } from '@recherish/themes';
+import { isSown } from '../real.ts';
 import { blend } from './brush.ts';
 import { groundColors } from './colors.ts';
 import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
-import { bladesOn, isGrown, realCrowd, teamOf } from './made/real.ts';
+import { bladesOn, realCrowd, teamOf } from './made/real.ts';
 import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
@@ -316,7 +317,7 @@ function buildMarks(
     }
     // Out on real grass it was put on the blades, and ends as raggedly as they grow.
     const width = shape.width ?? marks.width;
-    const sown = stage.made === 'real' && isGrown(fav) ? bladesOn(stage, fav, g) : null;
+    const sown = stage.made === 'real' && isSown(fav) ? bladesOn(stage, fav, g) : null;
     const all = (
       sown
         ? [

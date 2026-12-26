@@ -255,6 +255,7 @@
         "*": "materials/crayon"
       },
       "flat": 1
-    }
+    },
+    "drawings": "chalk"
   }
 }

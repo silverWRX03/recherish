@@ -45,14 +45,19 @@ export const shadeOf = (name: string): string => `${name}-shade`;
 export const GRASS = 'materials/grass';
 export const WHITE_GRASS = 'materials/grass-white';
 
+/** Whether what draws here is white put on what grows. Stubble in the sun takes none: there words are dark. */
+export const isSown = ({ real }: Favorite): boolean =>
+  real?.ground.tile === GRASS && !real.ground.dyed;
+
 /** The names of all that these favorites need, as they are dressed now. */
 export function realNames(favorites: readonly Favorite[]): string[] {
   const names = new Set<string>();
-  for (const { real, pictures } of favorites) {
+  for (const fav of favorites) {
+    const { real, pictures } = fav;
     if (!real) continue;
     const { ground, line, ball } = real;
     const lines = 'on' in line ? [line.on] : 'of' in line ? Object.values(line.of) : [line.shines];
-    const white = ground.tile === GRASS ? WHITE_GRASS : undefined;
+    const white = isSown(fav) ? WHITE_GRASS : undefined;
     for (const n of [ground.tile, white, ground.crowd, ...lines, ball]) if (n) names.add(n);
     for (const { real: look } of Object.values(pictures)) {
       if (!look || look === 'nothing' || look === 'light') continue;

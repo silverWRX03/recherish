@@ -15,11 +15,11 @@ export default {
       // The tip of its switch.
       apart: [127],
       // White lacquer would shine so much that the team's color on it looked faded.
-      bright: 0.66,
+      bright: 0.52,
       of: {
         // A slab of wood under coats of lacquer, polished like a car, with cream binding along its edge.
-        role2: 'lacquer much=.16 most=.035 lifted=.018 rough=.05',
-        '59': 'lacquer slab 40 lifted=.012 edge=.3 rough=.04',
+        role2: 'lacquer much=.3 most=.045 lifted=.018 rough=.05',
+        '59': 'lacquer much=.3 most=.014 lifted=.012 rough=.05',
         '#f3e6c8': 'bone flat #d8c6a8',
         '#7a6a48': 'none',
         // The guard under the player's fingers.

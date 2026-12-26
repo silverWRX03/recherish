@@ -994,6 +994,7 @@
         "*": "materials/dull"
       },
       "flat": 0.94
-    }
+    },
+    "drawings": "chalk"
   }
 }

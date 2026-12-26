@@ -12,12 +12,14 @@ export default {
     '#ffffff': 'none',
   },
   pictures: {
+    // Enamel, in the color it is drawn in: silver would be lost on pale boards.
+    note: { of: { '*': 'lacquer #143a27 much=.7' } },
     bassoon: {
       of: {
         // Two blades of cane, bound with thread and wire.
-        '6': 'bare #dcb876 way=45 size=12',
+        '6': 'bare #b8955c way=45 size=12',
         '7': 'none',
-        '8': 'thread #2f6b4d size=9',
+        '8': 'thread #1a452f size=9',
         '9': 'brass',
       },
     },

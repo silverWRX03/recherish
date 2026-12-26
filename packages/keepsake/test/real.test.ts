@@ -102,6 +102,22 @@ describe('the finished pictures of the real thing', () => {
     const all = own.reduce((a, b) => a + b, 0) + bytes(`${root}materials`);
     expect(all).toBeLessThan(60e6);
   });
+
+  it('make a saved keepsake no more than 2 MB larger, less than one photo from a phone', () => {
+    const inside = (name: string) => {
+      const { home, one } = placeOf(name);
+      const files = [`${home}/${one}.webp`, `${home}/${one}.mask.webp`].filter(existsSync);
+      // As it lies in the page itself, three bytes are written as four letters.
+      return files.reduce((all, f) => all + (statSync(f).size * 4) / 3, 0);
+    };
+    const heavy = real.map((f) => {
+      const each = dresses.map((d) =>
+        [...new Set(realNames([dressed(f, d)]))].reduce((all, n) => all + inside(n), 0),
+      );
+      return [f.id, Math.round(Math.max(...each) / 1e4) / 100] as const;
+    });
+    expect(heavy.filter(([, mb]) => mb > 2).sort((a, b) => b[1] - a[1])).toEqual([]);
+  });
 });
 
 describe('a color somebody chose, on the real thing', () => {

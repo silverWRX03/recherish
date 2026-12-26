@@ -3643,6 +3643,7 @@
         "*": "materials/satin"
       },
       "flat": 0.75
-    }
+    },
+    "drawings": "chalk"
   }
 }

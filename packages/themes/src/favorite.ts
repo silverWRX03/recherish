@@ -288,6 +288,8 @@ const Real = z.strictObject({
   ]),
   /** The light on a ball that rolls. */
   ball: RealName.optional(),
+  /** What the small drawings beside the photos are: bent out of wire, laid in satin cord, or written in chalk. */
+  drawings: z.enum(['wire', 'cord', 'chalk']).optional(),
   /** Skin and hair as they are until someone chooses: a paper figure is one dark color. */
   skin: Color.optional(),
   hair: Color.optional(),

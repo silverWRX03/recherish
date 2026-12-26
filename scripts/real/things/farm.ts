@@ -25,6 +25,7 @@ export default {
     '#0b0c0d': 'rubber',
   },
   pictures: {
+    'drive*': { views: 12 },
     // Seen from above: grass and gravel are flat, and only the roofs stand up.
     yard: {
       of: {

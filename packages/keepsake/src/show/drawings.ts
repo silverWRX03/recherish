@@ -1,6 +1,7 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
 import { clamp } from '@recherish/engine';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
+import { isSown } from '../real.ts';
 import {
   builtSmaller,
   clipped,
@@ -14,7 +15,7 @@ import {
 } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
-import { bladesOf, groundWide, isGrown, lookOf } from './made/real.ts';
+import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
@@ -77,7 +78,8 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const look = coats(
     [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
     made,
-    isGrown(fav),
+    isSown(fav),
+    fav.real?.drawings,
   );
   const defs = svg('defs', {}, g);
   /** A pattern of so many of its own units, drawn once. */

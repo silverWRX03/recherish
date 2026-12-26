@@ -14,14 +14,16 @@ export default {
     '#ffffff': 'none',
   },
   pictures: {
+    // Enamel, in the color it is drawn in: silver would be lost on pale boards.
+    note: { of: { '*': 'lacquer #4e1427 much=.7' } },
     keys: {
       of: {
         '0': 'silver',
         // Two blades of cane, bound with thread.
-        '1': 'bare #dcb876 way=90 size=12',
+        '1': 'bare #b8955c way=90 size=12',
         '2': 'none',
         '3': 'none',
-        '4': 'thread #a92f4e way=90 size=9',
+        '4': 'thread #64182c way=90 size=9',
         '6': 'none',
         '23': 'silver much=.35',
         '26': 'silver much=.35',

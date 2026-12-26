@@ -486,52 +486,54 @@ test('a keepsake folder made of clay plays from the PC itself', async ({ still: 
   expect(errors).toEqual([]);
 });
 
-test('a keepsake folder of the real thing plays from the PC itself', async ({
-  still: page,
-}, info) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  const asked: string[] = [];
-  page.on('request', (q) => asked.push(q.url()));
-  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
-    favoriteId: 'dance',
-    madeOf: 'real',
-    dress: { skin: '#7a5038' },
-  });
-  // What it is put together from is less than one photo from a phone.
-  expect(statSync(index).size - statSync(PLAYER).size).toBeLessThan(2_000_000);
-  await page.goto(pathToFileURL(index).href);
-  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
-  // Whoever dances is there, and in the skin color that was chosen, where the light on it is plain.
-  await expect(page.locator('.show-world .show-runner canvas')).not.toHaveCount(0);
-  const inThatColor = await page.evaluate(() => {
-    let dots = 0;
-    for (const c of document.querySelectorAll<HTMLCanvasElement>('.show-runner canvas')) {
-      const all = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
-      for (let i = 0; i < all.length; i += 4) {
-        const [r = 0, g = 0, b = 0, a = 0] = all.slice(i, i + 4);
-        if (a > 250 && Math.abs(r - 0x7a) + Math.abs(g - 0x50) + Math.abs(b - 0x38) < 36) dots++;
+// The dancer has pictures of her own; everything a runner has lies on one.
+for (const loves of ['dance', 'running'])
+  test(`a keepsake folder of the real thing plays from the PC itself: ${loves}`, async ({
+    still: page,
+  }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const asked: string[] = [];
+    page.on('request', (q) => asked.push(q.url()));
+    const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+      favoriteId: loves,
+      madeOf: 'real',
+      dress: { skin: '#7a5038' },
+    });
+    // What it is put together from is less than one photo from a phone.
+    expect(statSync(index).size - statSync(PLAYER).size).toBeLessThan(2_000_000);
+    await page.goto(pathToFileURL(index).href);
+    await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+    // Whoever dances is there, and in the skin color that was chosen, where the light on it is plain.
+    await expect(page.locator('.show-world .show-runner canvas')).not.toHaveCount(0);
+    const inThatColor = await page.evaluate(() => {
+      let dots = 0;
+      for (const c of document.querySelectorAll<HTMLCanvasElement>('.show-runner canvas')) {
+        const all = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+        for (let i = 0; i < all.length; i += 4) {
+          const [r = 0, g = 0, b = 0, a = 0] = all.slice(i, i + 4);
+          if (a > 250 && Math.abs(r - 0x7a) + Math.abs(g - 0x50) + Math.abs(b - 0x38) < 36) dots++;
+        }
       }
-    }
-    return dots;
+      return dots;
+    });
+    expect(inThatColor).toBeGreaterThan(200);
+    await page.keyboard.press(' ');
+    await expect
+      .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
+      .toBeGreaterThan(5);
+    await page.keyboard.press(' ');
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(3000);
+    const a = await page.screenshot({ path: info.outputPath('real.png') });
+    await page.waitForTimeout(400);
+    expect(a.equals(await page.screenshot())).toBe(true);
+    expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+    expect(errors).toEqual([]);
   });
-  expect(inThatColor).toBeGreaterThan(200);
-  await page.keyboard.press(' ');
-  await expect
-    .poll(async () => Number(await page.locator('.player').getAttribute('data-t')))
-    .toBeGreaterThan(5);
-  await page.keyboard.press(' ');
-  await page.mouse.move(5, 5);
-  await page.waitForTimeout(3000);
-  const a = await page.screenshot({ path: info.outputPath('real.png') });
-  await page.waitForTimeout(400);
-  expect(a.equals(await page.screenshot())).toBe(true);
-  expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
-  expect(errors).toEqual([]);
-});
 
 test('words painted on real grass can be read from the PC itself', async ({
   still: page,

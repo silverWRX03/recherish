@@ -27,7 +27,10 @@ export default {
       },
     },
     lip: {
-      of: { '#a3d977': 'hair flat own rough=.95 coat=.03 size=3 deep=1 way=25 #4f6d2e', '#f4f8ec': 'plastic flat' },
+      of: {
+        '#a3d977': 'hair flat own rough=.95 coat=.03 size=3 deep=1 way=25 #4f6d2e',
+        '#f4f8ec': 'plastic flat',
+      },
     },
   },
 } satisfies Things;

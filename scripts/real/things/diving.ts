@@ -9,9 +9,12 @@ export default {
   },
   pictures: {
     board: {
+      apart: [3, 4],
       of: {
-        '#e9f6f7': 'metal slab 34 edge=.3 rough=.3 #dfe8e9',
+        '#e9f6f7': 'lacquer slab 34 edge=.3 #eef5f5',
         '#0f6a80': 'foam flat #1b6474',
+        '#1f8fa3': 'foam flat cut #1a6070',
+        '#ffffff': 'lacquer flat cut #f8fbfb',
         '#48c0d0': 'foam slab 5 size=7 deep=.3 #2a8fa0',
       },
     },

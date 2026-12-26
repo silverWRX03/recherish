@@ -2,6 +2,7 @@ import type { Things } from '../things.ts';
 
 export default {
   place: 'room',
+  bright: 0.7,
   of: {
     role2: 'cloth deep=.12',
     role3: 'cloth deep=.12 most=.008',
@@ -15,6 +16,8 @@ export default {
     blocks: {
       apart: [1],
       of: {
+        // The line on the ground where one starts.
+        '1': 'paint slab 2 edge=.3 coat=0 rough=.9 cut #fbfaf6',
         '#8e99a6': 'steel slab 16 edge=.2 cut',
         '#dfe5ec': 'chrome flat cut',
         '#59636f': 'steel #4a5159',

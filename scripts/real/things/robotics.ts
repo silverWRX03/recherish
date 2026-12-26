@@ -32,6 +32,9 @@ export default {
     '#ff9d1c': 'lacquer',
   },
   pictures: {
+    // Sixteen ways round would be more than a saved keepsake has room for, and nobody sees the difference.
+    'drive*': { dots: 0.66, views: 12 },
+    home: { dots: 0.66, views: 8 },
     dock: {
       of: {
         '1': 'steel slab 26',

@@ -30,11 +30,21 @@ export default {
     },
     thrower: {
       apart: [26, 32],
-      of: { '23': SHAFT, '26': 'rubber' },
+      of: { '20': 'plastic', '23': SHAFT, '26': 'rubber', '28': 'plastic' },
     },
     'thrower-male': {
       apart: [32, 38],
-      of: { '23': 'none', '26': 'none' },
+      // A helmet of hard plastic with a cage of steel; hers are only goggles.
+      of: {
+        '11': 'cloth',
+        '16': 'lacquer rough=.12',
+        '20': 'cloth',
+        '23': 'none',
+        '26': 'none',
+        '27': SHAFT,
+        '28': 'none',
+        '30': 'plastic',
+      },
     },
     catch: {
       apart: [7],

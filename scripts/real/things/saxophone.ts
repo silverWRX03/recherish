@@ -16,9 +16,9 @@ export default {
     saxophone: {
       of: {
         // Cork on the neck, a mouthpiece of hard rubber, and a reed of cane.
-        '5': 'foam #a9794a',
+        '5': 'foam #7d5634',
         '6': 'none',
-        '10': 'bare #dcb876 way=0 size=12',
+        '10': 'bare #b8955c way=0 size=12',
         '11': 'none',
       },
     },
