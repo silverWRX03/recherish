@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asHandwritten,
   type LinePlan,
+  onTheLine,
   type PenLetter,
   penName,
   shortName,
@@ -97,6 +98,79 @@ describe('the name at the end', () => {
     const { line } = lay(box('Emma Louise Hathaway'));
     // No name at all beside a photo that has no age.
     expect(new Set(line.feet.map(([, f]) => f.name || 'Emma'))).toEqual(new Set(['Emma']));
+  });
+});
+
+describe('other words in the middle', () => {
+  const said = (word: string, ...names: string[]) => {
+    const p = box(...names);
+    return { ...p, reveal: { ...p.reveal, word } };
+  };
+
+  it('are what the line writes, while the photos still say whose they are', () => {
+    const p = said('Class of 2026', 'Emma Louise Hathaway');
+    expect(penName(p)).toEqual({ text: 'Class of 2026', whole: true });
+    expect(shortName(p)).toBe('Emma');
+    const { line } = lay(p);
+    expect(new Set(line.feet.map(([, f]) => f.name || 'Emma'))).toEqual(new Set(['Emma']));
+    expect(lettered(line)).toBeUndefined();
+  });
+
+  it('stand under the line when it cannot write them, and never only one of them', () => {
+    for (const word of ['The best is still to come, Emma', 'Emma \u2192 college']) {
+      expect(penName(said(word, 'Emma')), word).toBeNull();
+      expect(lettered(lay(said(word, 'Emma')).line)?.lines.join(' ')).toBe(word);
+    }
+  });
+
+  it('get their small letters back when they were typed in capitals', () => {
+    for (const [typed, written] of [
+      ['CLASS OF 2026', 'Class of 2026'],
+      ['GO TIGERS!', 'Go Tigers!'],
+      ['USA 2026', 'USA 2026'],
+      ['Oh, the places', 'Oh, the places'],
+    ] as const) {
+      expect(penName(said(typed, 'Emma'))?.text, typed).toBe(written);
+    }
+  });
+
+  it('are told apart on the lid by what becomes of them', () => {
+    expect(onTheLine('Well done, Emma!')).toBe('yes');
+    expect(onTheLine('Emma \u2764\ufe0f soccer')).toBe('bare');
+    expect(onTheLine('The best is still to come, Emma')).toBe('long');
+    expect(onTheLine('Emma = 18')).toBe('no');
+    expect(onTheLine('\u2764\ufe0f')).toBe('no');
+  });
+});
+
+describe('the last letter of a word', () => {
+  /** Where the pen is highest between two letters, from the end of the one to the start of the other. */
+  const between = (text: string) => {
+    const word = writeWord(text, 100);
+    if (!word) throw new Error(`${text} can be written`);
+    return { word, ends: word.curves.map((c) => ({ x: c[4], y: -c[5] })) };
+  };
+
+  it('never ends in a stem of its own: with one, an r was an n and Go was Gor', () => {
+    for (const text of ['Leo S', 'Olav S', 'Drew S', '24 S', 'Go! S', 'Two S', 'Mr. S']) {
+      const { word, ends } = between(text);
+      const from = text.indexOf(' ') - (/[.!]/.test(text) ? 1 : 0);
+      const gap = word.letters[from] as PenLetter;
+      const last = word.letters[from - 1] as PenLetter;
+      // From the letter's own top down to the ground it takes some room, or it never was up there.
+      const top = ends.slice(last.from, gap.from + 1).filter((q) => q.y > 60);
+      const down = ends.slice(gap.from).find((q) => q.y < 20) as { x: number };
+      const left = Math.max(...top.map((q) => q.x));
+      expect(down.x - left, text).toBeGreaterThan(25);
+    }
+  });
+
+  it('is an r with a point at its top', () => {
+    for (const text of ['Taylor S', 'Mr. S', 'Forever!']) {
+      const { word, ends } = between(text);
+      const r = word.letters[text.search(/r[ .!]/)] as PenLetter;
+      expect(Math.max(...ends.slice(r.from, r.to + 1).map((q) => q.y)), text).toBeGreaterThan(108);
+    }
   });
 });
 

@@ -47,6 +47,8 @@ export interface NewBoxInput {
   since?: string;
   /** On a memorial, the day they died. */
   until?: string;
+  /** What stands in the middle of the keepsake, when it isn't the name. */
+  words?: string;
   /** The keepsake's look; the Family Table when not given. */
   theme?: { themeId: string; themeVersion: string };
   /** ISO time; passed in so creating a box stays deterministic in tests. */
@@ -71,7 +73,7 @@ export function createProject(input: NewBoxInput): Project {
       updatedAt: input.now,
     },
     theme: { ...(input.theme ?? DEFAULT_THEME) },
-    reveal: { kind: 'none', at: 'opening' },
+    reveal: { kind: 'none', ...(input.words ? { word: input.words } : {}), at: 'opening' },
     partyMode: { idleReturnSeconds: 60, loop: true },
     assets: [],
     groups: [{ id: 'root', parentId: null, transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 } }],

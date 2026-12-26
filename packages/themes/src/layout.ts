@@ -137,7 +137,9 @@ export function layoutKeepsake(
     : theme.layout.kind === 'spreads'
       ? spreadsLayout(parts, story, theme, grown)
       : pilesLayout(parts, story, theme, grown);
-  if (!spelled && theme.opening.name) plan.words.push(...titleWords(story, theme, plan));
+  // Words somebody chose are lettered in every look, also where a name alone isn't.
+  const lettered = !spelled && (theme.opening.name || Boolean(story.reveal.word?.trim()));
+  if (lettered) plan.words.push(...titleWords(story, theme, plan));
 
   // The keepsake's world: one group per chapter, every print placed in world units.
   const groups: Group[] = [
@@ -177,7 +179,7 @@ export function layoutKeepsake(
   }
 
   const stopChapters = new Map<string, string>();
-  const stops = storyStops(story, parts, plan, theme, spelled, stopChapters);
+  const stops = storyStops(story, parts, plan, theme, spelled || lettered, stopChapters);
   let growing: GrowingPlan | undefined;
   if (grown) {
     const spot = plan.grownAt ?? beneath(grown, { ...story, groups, nodes }, own ? [] : plan.words);
@@ -614,7 +616,7 @@ function storyStops(
   parts: Part[],
   plan: Plan,
   theme: Theme,
-  spelled: boolean,
+  named: boolean,
   stopChapters: Map<string, string>,
 ): Stop[] {
   const byNode = new Map<string, Stop>();
@@ -629,7 +631,7 @@ function storyStops(
     {
       id: 'k-open',
       target: { kind: 'overview' },
-      holdSec: hold(spelled || theme.opening.name ? 4.5 : 3.5),
+      holdSec: hold(named ? 4.5 : 3.5),
       transitionSec: 0,
       easing: 'gentle',
     },

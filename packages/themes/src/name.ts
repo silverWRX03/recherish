@@ -27,11 +27,14 @@ export type Letters = (wanted: number) => LetterMask;
 /** World units per cell: prints overlap a little, as in a real pile. */
 export const NAME_CELL = PRINT_LONG_EDGE * 0.9;
 
-/** The word the photos spell: the name from "Who is it for?". */
+/** Who it is for, in one line: the name from "Who is it for?". */
+export function nameOf(project: Project): string {
+  return project.meta.subjects.join(' & ');
+}
+
+/** What stands in the middle: the words chosen for it on the lid, or else the name. */
 export function revealWord(project: Project): string {
-  if (project.reveal.word) return project.reveal.word;
-  const names = project.meta.subjects;
-  return names.length === 1 ? (names[0] as string) : names.join(' & ');
+  return project.reveal.word?.trim() || nameOf(project);
 }
 
 /** The longest name there is room for beside the age, in capitals on a strip. */
@@ -46,13 +49,21 @@ const PEN_LETTERS = 24;
  * pictures typed into it are left out: no line can write them.
  */
 export function asHandwritten(name: string): string {
-  const plain = name
-    .replace(
-      /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]|\u200d|\ufe0f|\u20e3/gu,
-      '',
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
+  return withSmallLetters(name, false);
+}
+
+/** Little pictures typed among the letters, and what holds them together. */
+const PICTURES =
+  /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]|\u200d|\ufe0f|\u20e3/gu;
+
+/** Words that stay small inside a title. */
+const SMALL_WORDS = /^(AND|OF|THE|TO|IN|IS|AT|ON|FOR|A|AN|WITH)$/;
+/** Places that are always written in capitals, and are no word shouted. */
+const CAPITALS = /^(USA|US|UK|UAE|NYC|LA)$/;
+
+/** `title`: it is no name but words, so that GO is a word and not somebody's initials. */
+function withSmallLetters(typed: string, title: boolean): string {
+  const plain = typed.replace(PICTURES, '').replace(/\s+/g, ' ').trim();
   if (/\p{Ll}/u.test(plain)) return plain;
   return plain.replace(/[\p{Lu}\p{M}]+/gu, (word, at: number) => {
     const letters = [...word.normalize('NFD').replace(/\p{M}/gu, '')];
@@ -60,7 +71,9 @@ export function asHandwritten(name: string): string {
     if (letters.length === 1 && /\p{Lu}['\u2019]$/u.test(plain.slice(0, at)) && at > 2) {
       return word.toLowerCase();
     }
-    if (letters.length < 3 || !letters.some((c) => 'AEIOUY'.includes(c))) return word;
+    if (title && at > 0 && SMALL_WORDS.test(word)) return word.toLowerCase();
+    if (letters.length < (title ? 2 : 3) || (title && CAPITALS.test(word))) return word;
+    if (!letters.some((c) => 'AEIOUY'.includes(c))) return word;
     if (letters.every((c) => 'IVX'.includes(c))) return word;
     if (word === 'AND' && at > 0) return 'and';
     const [first, ...rest] = [...word.normalize('NFC')] as [string, ...string[]];
@@ -74,12 +87,21 @@ const MORE_THAN_ONE = /[&+,]|(^|\s)(and|y|e|et|und|og|och|en|i|the|our|my)(\s|$)
 
 /** The first of one person's names, when they gave more than one and it can stand on its own. */
 function firstName(project: Project): string | null {
-  const name = asHandwritten(revealWord(project));
-  if (project.reveal.word || project.meta.subjects.length !== 1 || MORE_THAN_ONE.test(name)) {
-    return null;
-  }
+  const name = asHandwritten(nameOf(project));
+  if (project.meta.subjects.length !== 1 || MORE_THAN_ONE.test(name)) return null;
   const first = name.split(' ')[0] as string;
   return first.length > 2 && first !== name && !first.endsWith('.') ? first : null;
+}
+
+/**
+ * Whether the line can write it: not when it is `long`, or has a sign in it that isn't one of ours (`no`).
+ * Little pictures are left out (`bare`).
+ */
+export function onTheLine(words: string): 'yes' | 'bare' | 'long' | 'no' {
+  const plain = withSmallLetters(words, true);
+  if ([...plain].length > PEN_LETTERS) return 'long';
+  if (!canWrite(plain)) return 'no';
+  return words.search(PICTURES) < 0 ? 'yes' : 'bare';
 }
 
 /**
@@ -87,23 +109,25 @@ function firstName(project: Project): string | null {
  * names. Null when it can write neither.
  */
 export function penName(project: Project): { text: string; whole: boolean } | null {
-  // Words chosen for the ending are written just as they were typed.
-  const text = project.reveal.word?.trim() || asHandwritten(revealWord(project));
-  const fits = (t: string) => [...t].length <= PEN_LETTERS && canWrite(t);
+  const chosen = Boolean(project.reveal.word?.trim());
+  const text = withSmallLetters(revealWord(project), chosen);
+  const fits = (t: string) => ['yes', 'bare'].includes(onTheLine(t));
   if (fits(text)) return { text, whole: true };
-  const first = firstName(project);
+  // Of words that were chosen, no one stands for them all.
+  const first = chosen ? null : firstName(project);
   return first && fits(first) ? { text: first, whole: false } : null;
 }
 
 /**
  * The name on the strip under a photo, which is short: the first name when the whole one would be cut
- * off, and none at all when a couple's or a family's would be.
+ * off, and none at all when a couple's or a family's would be. It says who that is, whatever words stand
+ * in the middle.
  */
 export function shortName(project: Project): string {
   const fits = (name: string) => [...name].length <= STRIP_LETTERS;
-  const word = revealWord(project);
+  const name = nameOf(project);
   const first = firstName(project);
-  return fits(word) ? word : first && fits(first) ? first : '';
+  return fits(name) ? name : first && fits(first) ? first : '';
 }
 
 /** About ten photos per letter are needed for the letters to read from across the room. */

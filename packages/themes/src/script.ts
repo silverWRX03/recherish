@@ -22,6 +22,12 @@ interface Glyph {
   /** For a tall one that leaves at the top: how it comes down first, before a letter with a stem. */
   low?: { pen: string; width: number };
   /**
+   * For one that leaves at the top: how it is written as the last of a word, to leave along the ground.
+   * `lastAbove` is the same when the letter before it leaves at the top.
+   */
+  last?: string;
+  lastAbove?: string;
+  /**
    * How it is written when the name begins with it, for a letter that starts at its foot: from the top,
    * as a hand does. The long way in from the opening would else come down first, and read as a V.
    */
@@ -82,7 +88,12 @@ const SMALL: Record<string, Glyph> = {
     pen: `10,78:76 26,99:0 41,70:272 40,20:270 48,3:0 56,20:88 82,99:0 104,64:270 104,30:270 130,3${LOW}`,
     mid: 60,
   },
-  o: { pen: `47,101:0 86,50:270 47,0:180 8,50:90 50,102:0 104,92:-4`, high: true, mid: 47 },
+  o: {
+    pen: `47,101:0 86,50:270 47,0:180 8,50:90 50,102:0 104,92:-4`,
+    last: `-4,6:-8 47,0:0 86,50:90 47,101:180 8,50:270 47,0:0 104,6:16`,
+    high: true,
+    mid: 47,
+  },
   p: {
     pen: `8,78:72 18,99:0 27,80:272 26,-84:270 34,-101:0 42,-84:89 42,40:89 74,100:0 108,50:270 74,0:180 42,48:90 74,100:0 108,50:270 136,3${LOW}`,
     mid: 72,
@@ -93,6 +104,9 @@ const SMALL: Record<string, Glyph> = {
   },
   r: {
     pen: `10,80:76 25,101:0 40,74:272 40,20:270 48,3:0 56,22:88 82,97:8 106,92:-10`,
+    // The r of the old copybooks: up to a point, over its shoulder and down.
+    last: `14,52:62 30,112:64 44,96:-32 74,92:-4 80,70:268 78,24:270 104,3:20`,
+    lastAbove: `10,86:14 30,112:64 44,96:-32 74,92:-4 80,70:268 78,24:270 104,3:20`,
     high: true,
     mid: 50,
   },
@@ -111,6 +125,9 @@ const SMALL: Record<string, Glyph> = {
   },
   v: {
     pen: `10,80:76 21,99:0 32,80:284 47,22:288 57,3:0 67,22:73 82,76:72 106,92:-6`,
+    // With the small knot a hand makes at its top, or the way down from there made an n of it.
+    last: `10,80:76 21,99:0 32,80:284 47,22:288 57,3:0 67,22:73 84,78:74 88,102:130 76,104:200 74,90:300 96,80:-20 128,40:-48 160,6:-14`,
+    lastAbove: `21,99:0 32,80:284 47,22:288 57,3:0 67,22:73 84,78:74 88,102:130 76,104:200 74,90:300 96,80:-20 128,40:-48 160,6:-14`,
     high: true,
     mid: 54,
   },
@@ -262,35 +279,66 @@ const OTHER: Record<string, Glyph> = {
     pen: `-10,0:0 76,-3:4 112,64:128 40,184:96 74,236:0 108,186:262 58,118:216 2,54:270 64,-3:0 128,40:54 164,92:50 190,64:-84 218,5:0`,
     mid: 72,
   },
-  '0': { pen: `-8,6:-8 60,0:0 116,118:90 62,236:180 8,118:270 60,0:0 140,7:16`, mid: 60 },
-  '1': { pen: `10,176:44 40,228:52 46,214:270 46,34:270 78,3${LOW}`, mid: 44 },
-  '2': { pen: `14,186:80 58,236:0 102,180:270 24,16:226 34,2:-6 64,8:2 132,8:14`, mid: 60 },
+  // Nobody joins numbers by hand: the way up into a 2 closed it, and it was an l. So the line runs along under
+  // most of them, and they are drawn on it as it goes by. A 0, a 6 and an 8 begin at their foot.
+  '0': {
+    pen: `6,0:0 60,0:0 116,118:90 62,236:180 8,118:270 60,0:0 116,0:0`,
+    width: 136,
+    mid: 60,
+  },
+  '1': {
+    pen: `14,0:0 60,0:0`,
+    width: 82,
+    marks: ['14,178:42 42,224:48 48,214:270 48,2:270'],
+    mid: 44,
+  },
+  '2': {
+    pen: `14,0:0 70,0:0 112,0:0`,
+    width: 132,
+    marks: ['16,184:80 60,236:0 104,180:270 34,38:228 6,2:222'],
+    mid: 60,
+  },
   '3': {
-    pen: `16,204:70 58,236:0 98,182:270 56,126:180 56,116:0 104,60:270 58,-1:180 18,26:100 54,46:0 148,14:-10`,
+    pen: `14,0:0 70,0:0 110,0:0`,
+    width: 130,
+    marks: ['16,204:62 58,236:0 98,182:270 52,126:180 52,122:0 106,62:270 58,2:180 8,36:118'],
     mid: 58,
   },
   '4': {
-    pen: `44,214:78 54,236:0 58,216:250 12,92:252 24,78:0 136,82:2`,
-    marks: ['88,160 88,-4'],
-    high: true,
+    pen: `14,0:0 70,0:0 112,0:0`,
+    width: 132,
+    marks: ['66,236:248 10,86:248 20,72:0 116,74:0', '90,150:270 90,2:270'],
     mid: 64,
   },
   '5': {
-    pen: `26,130:88 28,222:88 40,234:0 104,236:4 100,222:190 44,212:200 30,132:300 62,146:0 106,76:270 58,-1:180 18,26:100 54,46:0 150,14:-10`,
+    pen: `14,0:0 70,0:0 112,0:0`,
+    width: 132,
+    marks: [
+      '104,234:180 40,234:180 30,222:266 24,142:266 34,134:36 62,148:0 108,76:270 58,2:180 8,36:118',
+    ],
     mid: 62,
   },
   '6': {
-    pen: `-8,6:-8 58,0:0 104,60:90 58,118:180 12,60:270 58,0:0 140,8:20`,
+    pen: `6,0:0 58,0:0 104,60:90 58,118:180 12,60:270 58,0:0 114,0:0`,
+    width: 136,
     marks: ['12,64:90 34,170:66 88,236:30'],
     mid: 56,
   },
-  '7': { pen: `6,220:40 26,236:0 98,234:-4 104,214:252 52,30:252 74,3:0 126,8:18`, mid: 58 },
+  '7': {
+    pen: `14,0:0 70,0:0 104,0:0`,
+    width: 124,
+    marks: ['10,234:0 94,234:0 104,220:250 44,2:250'],
+    mid: 58,
+  },
   '8': {
-    pen: `-8,8:-8 58,-1:0 106,58:90 58,124:155 20,182:90 58,236:0 96,182:270 58,124:205 10,58:270 58,-1:0 140,8:18`,
+    pen: `6,0:0 58,0:0 106,58:90 58,124:155 20,182:90 58,236:0 96,182:270 58,124:205 10,58:270 58,0:0 114,0:0`,
+    width: 136,
     mid: 58,
   },
   '9': {
-    pen: `56,236:0 98,180:270 56,124:180 14,180:90 56,236:0 98,180:270 84,30:268 112,3${LOW}`,
+    pen: `14,0:0 70,0:0 104,0:0`,
+    width: 124,
+    marks: ['100,184:90 56,236:180 12,180:270 56,124:0 100,184:88', '100,184:270 86,2:264'],
     mid: 56,
   },
   "'": { pen: `16,1:0 40,4:14`, marks: ['16,236 10,196'], mid: 12 },
@@ -300,6 +348,22 @@ const OTHER: Record<string, Glyph> = {
     pen: `22,0:0 56,4:16`,
     marks: ['7,6:90 16,15:0 25,6:270 16,-3:180 7,6:90'],
     mid: 14,
+  },
+  // This one hangs from the line.
+  ',': { pen: `22,0:0 56,4:16`, marks: ['20,-20:270 6,-58:235'], mid: 14 },
+  // These two stand over it, with air between, or the dot would be a lump in the line.
+  '!': {
+    pen: `30,0:0 84,4:16`,
+    marks: ['36,236 32,100', '24,50:90 32,58:0 40,50:270 32,42:180 24,50:90'],
+    mid: 32,
+  },
+  '?': {
+    pen: `50,0:0 122,4:16`,
+    marks: [
+      '10,192:84 54,238:0 96,190:270 56,128:232 50,100:270',
+      '42,50:90 50,58:0 58,50:270 50,42:180 42,50:90',
+    ],
+    mid: 52,
   },
 };
 
@@ -442,6 +506,12 @@ const TALL_ONES = /^[bfhklt]$/;
 /** Letters that begin in their own bowl, and hang from a V or a W as they are. */
 const ROUND = /^[acdegoq]$/;
 
+const NUMBER = /^[0-9]$/;
+/** What stands after a word: a space, or a sign. */
+const AFTER = /^[ .,!?'-]$/;
+/** From the top of a word's last letter the pen glides down. Straight down it was a stem: an r became an n. */
+const GLIDE = { knot: { x: 34, y: 62, dir: -46 }, width: 62 };
+
 /** How far the letters lean, as a hand's do. */
 const LEAN = 0.1;
 
@@ -462,15 +532,22 @@ export function writeWord(text: string, size: number): PenWord | null {
     const joinAbove = high && i > 0;
     const next = shapes[i + 1]?.base ?? '';
     const low = next && !ROUND.test(next) ? s.glyph.low : undefined;
+    const ends = AFTER.test(next);
+    const last = ends && i > 0 ? (joinAbove ? s.glyph.lastAbove : s.glyph.last) : undefined;
     let own = knots(
       low?.pen ??
+        last ??
         (joinAbove && s.glyph.above ? s.glyph.above : (i === 0 && s.glyph.first) || s.glyph.pen),
     );
-    if (joinAbove && !s.glyph.above) {
+    if (joinAbove && !s.glyph.above && !last) {
       // Joined from above: skip the climb, and start where the letter's own shape begins.
       const crest = own.findIndex((q) => q.y >= 72);
       if (crest > 0 && crest < 3) own = own.slice(crest);
       if ((own[0]?.y ?? 0) < 99 && (own[1]?.y ?? 0) >= 99) own = own.slice(1);
+    }
+    // Level with the ground, where a number stands on it.
+    if (NUMBER.test(next) && !s.glyph.high) {
+      own = [...own.slice(0, -1), { x: (own[own.length - 1] as Knot).x, y: 0, dir: 0 }];
     }
     const first = pen.length;
     for (const q of own) pen.push({ ...q, x: q.x + x });
@@ -483,7 +560,12 @@ export function writeWord(text: string, size: number): PenWord | null {
       right,
     });
     x = right;
-    high = s.glyph.high === true && !low;
+    high = s.glyph.high === true && !low && !last;
+    if (high && ends) {
+      pen.push({ ...GLIDE.knot, x: x + GLIDE.knot.x });
+      x += GLIDE.width;
+      high = false;
+    }
   });
 
   const at = (px: number, py: number): [number, number] => [(px + py * LEAN) * k, -py * k];
@@ -507,7 +589,13 @@ export function writeWord(text: string, size: number): PenWord | null {
       p.marks.map((m) => ({
         start: at((m[0] as Knot).x, (m[0] as Knot).y),
         curves: splineThrough(m).map(cubic),
-        after: Math.min((spans[i] as { last: number }).last, curves.length - 1),
+        after: Math.min(
+          // A number is all mark, and written while the pen goes along under it.
+          NUMBER.test((shapes[i] as Shape).base)
+            ? (spans[i] as { first: number }).first
+            : (spans[i] as { last: number }).last,
+          curves.length - 1,
+        ),
       })),
     ),
     letters: placed.map((p, i) => ({

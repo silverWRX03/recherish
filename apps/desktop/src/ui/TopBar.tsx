@@ -22,8 +22,10 @@ interface TopBarProps {
   saving: boolean;
   /** How much of a very full box is in its keepsake. */
   inIt: () => InIt | null;
-  /** Offered once there are enough photos to spell the name. */
-  spell?: { word: string; on: boolean; toggle: () => void } | undefined;
+  /** Offered once there are enough photos to spell the name, or the words that stand there instead. */
+  spell?: { word: string; name: boolean; on: boolean; toggle: () => void } | undefined;
+  /** The way to what stands in the middle of the keepsake. Offered once there are photos. */
+  onWords?: (() => void) | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
   /** There are songs to pick from. */
@@ -191,6 +193,7 @@ export function TopBar(props: TopBarProps) {
       </nav>
       <LookAndSongs
         spell={props.spell}
+        onWords={props.onWords}
         look={props.look}
         songs={props.songs}
         loves={props.loves}
@@ -203,11 +206,12 @@ export function TopBar(props: TopBarProps) {
 /** What hangs from the gear at the table: how the keepsake looks and sounds, and then what hangs from any gear. */
 function LookAndSongs({
   spell,
+  onWords,
   look,
   songs,
   loves,
   onRead,
-}: Pick<TopBarProps, 'spell' | 'look' | 'songs' | 'loves' | 'onRead'>) {
+}: Pick<TopBarProps, 'spell' | 'onWords' | 'look' | 'songs' | 'loves' | 'onRead'>) {
   const { light, setLight } = useApp();
   return (
     // It begins with the words on it, for whoever says them, and "settings" is what others look for.
@@ -234,7 +238,23 @@ function LookAndSongs({
                 spell.toggle();
               }}
             >
-              {spell.word.includes(' ') ? 'Spell their names' : `Spell ${spell.word}`}
+              {!spell.word.includes(' ')
+                ? `Spell ${spell.word}`
+                : spell.name
+                  ? 'Spell their names'
+                  : 'Spell the words'}
+            </button>
+          ) : null}
+          {onWords ? (
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                close();
+                onWords();
+              }}
+            >
+              Words in the middle
             </button>
           ) : null}
           {loves ? (

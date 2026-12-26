@@ -359,13 +359,16 @@ function areaOf(pts: readonly (readonly [number, number])[]) {
 }
 
 /** Dots, crossbars and accents: short strokes that are drawn in one go. */
-function strokesMark(stage: Stage, { act, from, to, strokes: own, mark }: LineSpec) {
+function strokesMark(stage: Stage, { act, course, from, to, strokes: own, mark }: LineSpec) {
   const w = stage.weight;
   const { afar } = stage.fav(act).line;
   const look = coats(own, stage.made);
   const paintOf = paintsOf(stage);
   const { start, curves } = mark as NonNullable<LineSpec['mark']>;
-  const d = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
+  const middle = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
+  // Strands lie beside each other whichever way it goes: moved down alone, those of a 7 were all one.
+  const beside = ({ offset }: Look[number]) =>
+    offset ? poly(besides(course, from, to, () => offset * w)) : middle;
   const length = markLength(start, curves);
   // A curve stays inside the four points it is made from.
   const area = areaOf([
@@ -389,7 +392,7 @@ function strokesMark(stage: Stage, { act, from, to, strokes: own, mark }: LineSp
       path: svg(
         'path',
         {
-          d: s.texture === 'smooth' ? d : d + corners(area, thick),
+          d: s.texture === 'smooth' ? beside(s) : beside(s) + corners(area, thick),
           pathLength: s.dash ? length / w : 1,
           stroke: paintOf(s.color, s.texture),
           'stroke-width': s.width * w,
@@ -415,10 +418,10 @@ function strokesMark(stage: Stage, { act, from, to, strokes: own, mark }: LineSp
   };
 }
 
-/** Where one stroke of a mark lies: beside its middle, and nearer to the light. */
-function moved({ offset, lean = 0 }: Look[number], w: number): string | undefined {
-  if (!offset && !lean) return undefined;
-  return `translate(${(lean * TOWARD.x * w).toFixed(2)} ${((offset + lean * TOWARD.y) * w).toFixed(2)})`;
+/** Where one coat of a mark lies: nearer to the light, or further from it. */
+function moved({ lean = 0 }: Look[number], w: number): string | undefined {
+  if (!lean) return undefined;
+  return `translate(${(lean * TOWARD.x * w).toFixed(2)} ${(lean * TOWARD.y * w).toFixed(2)})`;
 }
 
 /** About how long a mark is: straight from the end of one curve to the end of the next. */
@@ -434,6 +437,14 @@ export function markLength(
     y = c[5];
   }
   return length;
+}
+
+/**
+ * Over how much of the runner's way a mark is drawn: as long as it is itself, but whole before the runner
+ * stops. A 7 at the end of a year is long, and there isn't much left to go.
+ */
+export function markWay(mark: NonNullable<LineSpec['mark']>, stops: number): number {
+  return Math.min(markLength(mark.start, mark.curves), (stops - mark.at) * 0.85);
 }
 
 /**

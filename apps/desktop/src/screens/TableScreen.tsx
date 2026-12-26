@@ -42,12 +42,12 @@ import {
   screenToWorld,
   Table,
 } from '@recherish/table';
-import { lookFor, notShown, THEMES, themeFor } from '@recherish/themes';
+import { favoritesOf, lookFor, notShown, THEMES, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
 import { filesFromDrop } from '../app/importer.ts';
-import { arrangeStory, canSpell, revealWord } from '../app/letters.ts';
+import { arrangeStory, canSpell, nameOf, revealWord } from '../app/letters.ts';
 import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
@@ -92,7 +92,8 @@ export function TableScreen({ project }: { project: Project }) {
   const [fan, setFan] = useState<string | null>(null);
   /** Prints sliding to new places: some of them, or the whole table. */
   const [glide, setGlide] = useState<ReadonlySet<string> | 'all' | null>(null);
-  const [lidOpen, setLidOpen] = useState(false);
+  /** The lid is open, with the cursor there. */
+  const [lidOpen, setLidOpen] = useState<'name' | 'words' | null>(null);
   /** The sheet of paper they are reading. */
   const [reading, setReading] = useState<SheetOnTable | null>(null);
   /** The part's card whose name is being written. */
@@ -691,7 +692,7 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [messages.lay, showBack],
   );
-  const away = watching !== null || lidOpen || reading !== null;
+  const away = watching !== null || lidOpen !== null || reading !== null;
   const adding = useAdding(media, away, onArrived, onSounds);
   const { busy, addFiles } = adding;
 
@@ -769,7 +770,7 @@ export function TableScreen({ project }: { project: Project }) {
   const toggleSpell = useCallback(() => {
     const on = projectNow.current.reveal.kind !== 'name';
     commit(on ? 'Spell the name' : 'No name', (draft) => {
-      draft.reveal = on ? { kind: 'name', at: 'opening' } : { kind: 'none', at: 'opening' };
+      draft.reveal = { ...draft.reveal, kind: on ? 'name' : 'none', at: 'opening' };
     });
   }, [commit]);
   const chooseLook = useCallback(
@@ -783,11 +784,15 @@ export function TableScreen({ project }: { project: Project }) {
   );
 
   // ---- The lid ----------------------------------------------------------------------------------
-  const closeLid = useCallback(() => setLidOpen(false), []);
+  const closeLid = useCallback(() => setLidOpen(null), []);
+  const openLid = (at: 'name' | 'words') => {
+    letGo();
+    setLidOpen(at);
+  };
   const closeSheet = useCallback(() => setReading(null), []);
   const writeLid = useCallback(
     async (lid: LidWords) => {
-      setLidOpen(false);
+      setLidOpen(null);
       const p = useApp.getState().project;
       if (!p || sameLid(p, lid)) return;
       let next = changeLid(readAgain(p, lid.birthday, readingHere()), lid);
@@ -1025,9 +1030,15 @@ export function TableScreen({ project }: { project: Project }) {
         inIt={inIt}
         spell={
           spelling || (canSpell(project) && !project.theme.favoriteId)
-            ? { word: revealWord(project), on: spelling, toggle: toggleSpell }
+            ? {
+                word: revealWord(project),
+                name: revealWord(project) === nameOf(project),
+                on: spelling,
+                toggle: toggleSpell,
+              }
             : undefined
         }
+        onWords={empty || busy ? undefined : () => openLid('words')}
         look={{
           current: look.id,
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
@@ -1044,10 +1055,7 @@ export function TableScreen({ project }: { project: Project }) {
         className="box-name"
         title="Open the lid"
         disabled={busy}
-        onClick={() => {
-          letGo();
-          setLidOpen(true);
-        }}
+        onClick={() => openLid('name')}
       >
         <span className="box-name-title">{project.meta.title}</span>{' '}
         <span className="box-name-change">Change</span>
@@ -1131,7 +1139,9 @@ export function TableScreen({ project }: { project: Project }) {
       {lidOpen ? (
         <Lid
           color={lidToWriteOn(project.projectId)}
-          written={project.meta}
+          written={lidOf(project)}
+          lined={favoritesOf(project) !== undefined}
+          at={lidOpen}
           done="Done"
           onDone={writeLid}
           onCancel={closeLid}
@@ -1149,8 +1159,13 @@ function sameLid(p: Project, lid: LidWords): boolean {
     occasion === lid.occasion &&
     birthday === lid.birthday &&
     since === lid.since &&
-    until === lid.until
+    until === lid.until &&
+    p.reveal.word === lid.words
   );
+}
+
+function lidOf(p: Project): LidWords {
+  return { ...p.meta, ...(p.reveal.word ? { words: p.reveal.word } : {}) };
 }
 
 function samePlacement(a: Placement, b: Placement): boolean {

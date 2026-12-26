@@ -3,8 +3,8 @@
  * tried and tested without anyone's real family photos. Open the app with `?standins=240`, and add
  * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
  * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
- * `&name=Jackson` another made-up name. `&life=work` is a working life, `&life=baby` a first year, and so
- * on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
+ * `&name=Jackson` another made-up name, `&words=Class of 2026` other words in the middle. `&life=work`
+ * is a working life, `&life=baby` a first year, and so on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
  * `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
  *
  * They follow a made-up child, Emma, from before she was born to 18 (`scenes.ts`): she grows taller
@@ -35,16 +35,19 @@ export function useStandInBox() {
   useEffect(() => {
     if (!standInCount() || screen !== 'boxes' || sessionStorage.getItem(FLAG)) return;
     sessionStorage.setItem(FLAG, 'box');
-    const name = new URLSearchParams(location.search).get('name') ?? 'Emma';
+    const asked = new URLSearchParams(location.search);
+    const name = asked.get('name') ?? 'Emma';
+    const words = asked.get('words');
     const life = standInLife();
     if (life) {
-      void newBox(life.lid);
+      void newBox({ ...life.lid, ...(words ? { words } : {}) });
       return;
     }
     void newBox({
       subjects: name.split('&').map((q) => q.trim()),
       occasion: 'graduation',
       birthday: STAND_IN_BIRTHDAY,
+      ...(words ? { words } : {}),
     });
   }, [screen, newBox]);
 }

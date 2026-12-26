@@ -105,6 +105,24 @@ describe('another name on a part', () => {
   });
 });
 
+describe('other words in the middle', () => {
+  const before = box(120, { birthday });
+  const lid = { subjects: before.meta.subjects, occasion: before.meta.occasion, birthday };
+
+  it('change nothing on the table, and go when the lid no longer says them', () => {
+    const p = changeLid(before, { ...lid, words: 'Class of 2026' });
+    assertProject(p);
+    expect(p.reveal).toEqual({ ...before.reveal, word: 'Class of 2026' });
+    expect({ ...p, reveal: before.reveal }).toEqual(before);
+    expect(changeLid(p, lid)).toEqual(before);
+  });
+
+  it('stay out of the name of any part', () => {
+    const p = changeLid(before, { ...lid, subjects: ['Ema'], words: 'Class of 2026' });
+    expect(p.chapters[0]?.title).toBe('Before Ema');
+  });
+});
+
 describe('leaving a print out', () => {
   const before = box(60, { birthday, undated: 4 });
   const id = inChapters(before)[20]?.id as string;
