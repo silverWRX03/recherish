@@ -4,7 +4,7 @@
  * edge, a dark rim and the wash lie on each other, and none of them runs quite along the others.
  */
 import type { Favorite } from '@recherish/themes';
-import { inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
+import { INKED, inLight, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
 
 type Stroke = Favorite['line']['strokes'][number];
 
@@ -59,11 +59,29 @@ function rolled(s: Stroke, first: boolean): Coat[] {
     lean: lean * width,
     color: hexOf(inLight(rgbOf(s.color), light)),
   }));
-  if (width >= FINE) out.push({ ...s, texture: 'prints', width: width * 0.9, color: '#ffffff' });
+  if (width >= FINE) {
+    out.push({ ...s, texture: 'prints', width: width * 0.9, color: '#ffffff' });
+    // Where the lamp is seen in it: clay that was rolled by hand has a shine.
+    out.push({
+      ...s,
+      texture: 'smooth',
+      width: width * 0.1,
+      lean: width * 0.27,
+      color: '#ffffff73',
+    });
+    out.push({
+      ...s,
+      texture: 'smooth',
+      width: width * 0.045,
+      lean: width * 0.28,
+      color: '#ffffffb3',
+    });
+  }
   if (first) {
     out.unshift(
-      { ...s, texture: 'smooth', color: '#1a0d0626', width: width * 1.16, lean: -width * 0.08 },
-      { ...s, texture: 'smooth', color: '#1a0d0640', width: width * 1.03, lean: -width * 0.07 },
+      { ...s, texture: 'smooth', color: '#1a0d0626', width: width * 1.16, lean: -width * 0.24 },
+      { ...s, texture: 'smooth', color: '#1a0d0640', width: width * 1.06, lean: -width * 0.19 },
+      { ...s, texture: 'smooth', color: '#1a0d0659', width: width * 1.02, lean: -width * 0.1 },
     );
   }
   return out;
@@ -94,8 +112,17 @@ function brushed(s: Stroke, first: boolean, n: number): Coat[] {
       ...s,
       texture: 'smooth',
       color: hexOf(PAPER),
-      width: width + 11,
-      strays: [far, n * 3 + 1],
+      width: width + 9,
+      strays: [far * 1.5, n * 3 + 1],
+    });
+  // Drawn in ink before it was painted, by a hand that didn't measure: thick here, thin there, and past the wash.
+  if (first)
+    out.unshift({
+      ...s,
+      texture: 'smooth',
+      color: hexOf(INKED),
+      width: width + 17,
+      strays: [far * 1.7, 40],
     });
   return out;
 }

@@ -54,6 +54,8 @@ function under(color: string, deep: number): string {
 export function shaded(stage: Stage, act: number): { deep: number; words: string | null } | null {
   const { ending } = stage.keepsake.theme.motion;
   if (ending !== 'dusk' && ending !== 'lights-down') return null;
+  // On white paper, and under the lamp of somebody who models, it stays day.
+  if (stage.made) return null;
   const fav = stage.fav(stage.plan.acts[act] as Stage['plan']['acts'][number]);
   return fav.ground.dusk ? null : nightOf(fav);
 }

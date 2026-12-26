@@ -55,12 +55,16 @@ export function buildGrounds(stage: Stage): Drawn {
     const { whole, usual, k, coarser, margin } = extentOf(stage, act);
     if (ground.around === 'stands' && !plan.quiet)
       all.push(buildStands(stage, whole, act, coarser, round));
-    if (ground.around === 'dark') {
+    const paper = stage.made === 'watercolor';
+    if (ground.around === 'dark' || (paper && ground.around === 'open')) {
       // Past the usual ground it is dark all the way: `past` is how much of that there is on this side.
       const fade = (at: Area, side: string, past: number, long: number) => {
         const from = (100 * past) / long;
         const e = big(stage.under, '', at, k, {
-          background: `linear-gradient(to ${side}, rgba(8,4,12,.94) ${from}%, rgba(8,4,12,.62) ${from + (100 - from) * 0.45}%, rgba(8,4,12,0))`,
+          background: paper
+            ? // The painting ends before the sheet does.
+              `linear-gradient(to ${side}, rgb(251,248,240) ${from + (100 - from) * 0.3}%, rgba(251,248,240,.8) ${from + (100 - from) * 0.5}%, rgba(251,248,240,0) ${from + (100 - from) * 0.72}%)`
+            : `linear-gradient(to ${side}, rgba(8,4,12,.94) ${from}%, rgba(8,4,12,.62) ${from + (100 - from) * 0.45}%, rgba(8,4,12,0))`,
         });
         round.push({ e, at });
       };
@@ -143,10 +147,17 @@ function buildStands(
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
+  // By night they are lost in the dark; under a lamp they can be seen; on paper only the nearest were painted.
+  const over =
+    stage.made === 'watercolor'
+      ? 'rgb(251,248,240), rgb(251,248,240)'
+      : stage.made
+        ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
+        : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
   const stands: HTMLElement[] = [];
   const stand = (x: number, y: number, w: number, h: number, side: string) => {
     const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
-      background: `linear-gradient(to ${side}, rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
+      background: `linear-gradient(to ${side}, ${over}), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
     });
     stands.push(e);
     round.push({ e, at: { x, y, w, h } });
@@ -155,6 +166,16 @@ function buildStands(
   stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
   if (act.left === null) stand(whole.x, T, L - whole.x, D - T, 'right');
   if (act.right === null) stand(R, T, whole.x + whole.w - R, D - T, 'left');
+  if (stage.made === 'watercolor') {
+    const edges: [number, number, number, number][] = [
+      [L, T, R, T],
+      [L, D, R, D],
+    ];
+    if (act.left === null) edges.push([L, T, L, D]);
+    if (act.right === null) edges.push([R, T, R, D]);
+    for (const [i, e] of edges.entries()) ragged(stage, e, i, fav.ground.colors[1] as string);
+    return { draw: () => undefined };
+  }
   // The boards round the edge, with a line of the favorite's own color.
   const accent = fav.titles.accent;
   const rail = (x: number, y: number, w: number, h: number) =>
@@ -166,10 +187,48 @@ function buildStands(
   return {
     draw({ camera }) {
       // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
-      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
+      const lit = lerp(
+        stage.made ? 0.92 : 0.4,
+        1,
+        smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)),
+      );
       for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
     },
   };
+}
+
+/** Where the brush stopped at the edge of what was painted: bare paper reaches in, a little here and more there. */
+function ragged(
+  stage: Stage,
+  [x1, y1, x2, y2]: [number, number, number, number],
+  index: number,
+  color: string,
+): void {
+  const { field } = stage.plan;
+  const r = rng(0x7ea2, `brush:${index}`);
+  const long = Math.hypot(x2 - x1, y2 - y1);
+  const flat = y1 === y2;
+  // Which way is out: up or left of the middle, or down or right of it.
+  const middle = flat ? (field.minY + field.maxY) / 2 : (field.minX + field.maxX) / 2;
+  const out = (flat ? y1 : x1) < middle ? -1 : 1;
+  const inner: [number, number][] = [];
+  let drift = 0;
+  for (let at = -300; at <= long + 300; at += 34) {
+    drift = drift * 0.8 + r.range(-1, 1) * 17;
+    // Every so often a stroke of the brush went further than the others.
+    const off = -out * (34 + drift + (r.next() < 0.12 ? r.range(-60, 50) : 0));
+    inner.push(flat ? [x1 + at, y1 + off] : [x1 + off, y1 + at]);
+  }
+  for (let i = 0; i < inner.length - 1; i += 60) {
+    const some = inner.slice(i, i + 62);
+    const back = some.map(([x, y]): [number, number] =>
+      flat ? [x, y1 + out * 420] : [x1 + out * 420, y],
+    );
+    const g = stage.ink('show-marks', 2, '', 1, stage.under);
+    const all = [...some, ...back.reverse()];
+    svg('path', { d: `${poly(all)}Z`, fill: '#fbf8f0', stroke: 'none' }, g);
+    svg('path', { d: poly(some), stroke: `${color}73`, 'stroke-width': 9, fill: 'none' }, g);
+  }
 }
 
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */

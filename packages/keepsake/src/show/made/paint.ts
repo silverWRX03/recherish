@@ -298,6 +298,9 @@ function shadow(on: Canvas, s: Shape, shape: Field, far: number, dark: number): 
 
 // ---- Watercolor ------------------------------------------------------------------------------------
 
+/** What a watercolor is drawn with before it is painted. */
+export const INKED: Rgb = [42, 45, 66];
+
 /** The paper of a watercolor. */
 export const PAPER: Rgb = [251, 248, 240];
 
@@ -343,6 +346,8 @@ export function washOver(on: Canvas, s: Shape, unit: number): void {
   // A steady hand: what lies on it, such as strings, stays as it was drawn.
   const soft = soften(uneven(s, Math.min(2 * u, thick * 0.045), 0.7 / unit), round);
   const steep = Math.max(1, round * 2.6) * q;
+  // A thin thing has a fainter outline, or it would be all ink.
+  const inked = clamp01((thick * q) / unit / 9 - 0.3);
   const ragged = Math.min(0.2, 0.05 + round * 0.09);
   const rag = weave('rag', 24, 4);
   const grain = weave('grain', 128, 2);
@@ -381,6 +386,12 @@ export function washOver(on: Canvas, s: Shape, unit: number): void {
       : 400;
     // On the ground itself it is thin: on a dark stage a white edge would be the first thing seen.
     lay(on, i, PAPER, dry * (a < 0.5 ? 0.55 : 0.3 + 0.7 * clamp01(apart / 220)));
+    // The ink it was drawn with first: along its own edge, thick here and thin there.
+    if (inked > 0) {
+      const line = Math.exp(-(((edge - 0.4) * steep) ** 2) * 0.55);
+      const press = 0.62 + rag.at(x / unit / 3 + 20, y / unit / 3) * 0.75;
+      lay(on, i, INKED, clamp01(line * press) * (a < 0.5 ? 0.95 : 0.6) * inked * s.solid);
+    }
     const cover = clamp01((edge - 0.56) * steep + 0.5) * s.solid;
     if (cover < 0.004) return;
     const g = grain.at((x / unit) * 0.8, (y / unit) * 0.8) * 0.09;

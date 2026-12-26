@@ -1,7 +1,9 @@
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
+import { contrast } from '../src/dress.ts';
 import { FAVORITES, madeOfIn } from '../src/index.ts';
 import { canBeMade, MATERIALS_BESIDE_PAPER, madeFrom } from '../src/madeOf.ts';
+import { repainted } from '../src/repainted.ts';
 
 /** Only what is asked here: who draws what, and what of. */
 const box = (theme: object, parts: (string | undefined)[] = [undefined]): Project =>
@@ -40,5 +42,45 @@ describe('what a keepsake is made of', () => {
     expect(madeOfIn(box({ themeId: 'party' }))).toBeUndefined();
     expect(madeOfIn(box({ themeId: 'party' }, ['soccer', undefined]))).toBeUndefined();
     expect(madeOfIn(box({ themeId: 'party', favoriteId: 'dance', madeOf: 'clay' }))).toBe('clay');
+  });
+});
+
+describe('what clay and watercolor change', () => {
+  const these = FAVORITES.filter((f) => canBeMade([f.id]));
+  const parts = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+  it('is only the ground: who draws, the line, the words and the photos stay as they are', () => {
+    for (const fav of these)
+      for (const made of MATERIALS_BESIDE_PAPER) {
+        const { ground, ...rest } = repainted(fav, made);
+        const { ground: was, ...before } = fav;
+        expect(rest).toEqual(before);
+        expect(ground.marks).toEqual(was.marks);
+      }
+  });
+
+  it('leaves a soccer field a soccer field: green, mown in stripes, with its white lines', () => {
+    const soccer = these.find((f) => f.id === 'soccer') as (typeof these)[number];
+    for (const made of MATERIALS_BESIDE_PAPER) {
+      const { ground } = repainted(soccer, made);
+      expect(ground.surface).toBe('grass');
+      expect(ground.bands).toBe(soccer.ground.bands);
+      for (const color of ground.colors) {
+        const [r, g, b] = parts(color) as [number, number, number];
+        expect(g).toBeGreaterThan(r * 1.15);
+        expect(g).toBeGreaterThan(b * 1.15);
+      }
+    }
+  });
+
+  it('keeps every word as easy to read on it as large words have to be', () => {
+    for (const fav of these)
+      for (const made of MATERIALS_BESIDE_PAPER)
+        for (const color of repainted(fav, made).ground.colors) {
+          const was = Math.min(...fav.ground.colors.map((c) => contrast(fav.titles.color, c)));
+          expect(contrast(fav.titles.color, color), `${fav.id} ${made} ${color}`).toBeGreaterThan(
+            Math.min(3, was),
+          );
+        }
   });
 });

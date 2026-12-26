@@ -37,6 +37,7 @@ import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { writeNumber } from './numerals.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
+import { repainted } from './repainted.ts';
 import { type PenWord, writeWord } from './script.ts';
 import {
   coverWords,
@@ -2235,7 +2236,7 @@ function finish(
     story.theme.madeOf,
   );
   const plan: LinePlan = {
-    favorites,
+    favorites: made ? favorites.map((f) => repainted(f, made)) : favorites,
     ...(made ? { madeOf: made } : {}),
     start: p.start,
     curves,

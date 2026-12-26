@@ -3,9 +3,11 @@ import { rng } from '@recherish/engine';
 import { rgbOf } from './coats.ts';
 import {
   blank,
+  INKED,
   inLight,
   lit,
   type MadeOf,
+  PAPER,
   pressClay,
   type Rgb,
   type Shape,
@@ -118,13 +120,6 @@ const pooled = (x: number, y: number) => {
   );
 };
 
-/** The same over all of a ground, where nothing may be so loud that it is seen to repeat. */
-const laidDown = (x: number, y: number, calm: number) =>
-  1 +
-  weave('pools', 5, 3).at(x, y) * 0.5 * calm +
-  weave('blooms', 5, 3).at(x * 2 + 90, y * 2) * 0.32 * calm +
-  weave('grain', 128, 2).at(x * 4, y * 4) * 0.1;
-
 const DRIED: Rgb = [186, 201, 207];
 
 /** One color as a wash, to draw a stroke with. */
@@ -192,62 +187,152 @@ function boards(rows: number): Laid {
   };
 }
 
-/** The grain of a board, long and thin. No two rows have the same. */
-const grained = (x: number, y: number) =>
-  weave('boards', 12, 4).at((x * 256) / SIDE, (y * 256 * 7) / SIDE);
-
 /** All one piece, darker here and lighter there. */
 const whole: Laid = (x, y) => [
   999,
   Math.min(1, Math.max(0, 0.4 + weave('tone', 4, 2).at((x * 256) / SIDE, (y * 256) / SIDE) * 0.5)),
 ];
 
-/** The ground in the sheet's own two colors, as a square that repeats. */
-export function madeGround(
+/** Where a thumb was pressed in, here and there: how deep at each dot, with its print at the bottom. */
+function thumbs(many: number): Float32Array {
+  const deep = new Float32Array(SIDE * SIDE);
+  const r = rng(0x3ade, 'thumbs');
+  for (let n = 0; n < many; n++) {
+    const [cx, cy] = [r.next() * SIDE, r.next() * SIDE];
+    const [rx, ry] = [40 + r.next() * 14, 56 + r.next() * 20];
+    const turn = r.next() * Math.PI;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const far = Math.ceil(ry * 1.3);
+    for (let dy = -far; dy <= far; dy++) {
+      for (let dx = -far; dx <= far; dx++) {
+        const [u, v] = [(dx * c + dy * s) / rx, (-dx * s + dy * c) / ry];
+        const d = u * u + v * v;
+        if (d >= 1.69) continue;
+        const y = (((Math.round(cy + dy) % SIDE) + SIDE) % SIDE) * SIDE;
+        const at = y + (((Math.round(cx + dx) % SIDE) + SIDE) % SIDE);
+        // A hollow with a low wall round it, where the clay went.
+        const hollow = d < 1 ? (1 - d) ** 1.4 : 0;
+        const wall = Math.exp(-(((Math.sqrt(d) - 1.05) / 0.13) ** 2));
+        const ridge = d < 0.8 ? Math.sin(Math.hypot(u + 0.7, v * 0.8) * rx * 0.9) * (0.8 - d) : 0;
+        deep[at] = (deep[at] as number) - hollow * 8 + wall * 1.3 + ridge * 0.7;
+      }
+    }
+  }
+  return deep;
+}
+
+/** Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. */
+function modelled(laid: Laid, boarded: boolean): Float32Array {
+  const high = thumbs(4);
+  const lumps = weave('lumps', 7, 2);
+  const slow = weave('slow', 3, 2);
+  for (let y = 0; y < SIDE; y++) {
+    for (let x = 0; x < SIDE; x++) {
+      const [edge] = laid(x, y);
+      const wide = boarded ? 30 : 46;
+      const round = edge < wide ? (1 - edge / wide) ** 2.4 : 0;
+      const n = y * SIDE + x;
+      high[n] =
+        (high[n] as number) + lumps.at(x / 2, y / 2) * 3.4 + slow.at(x / 4, y / 4) * 9 - round * 17;
+    }
+  }
+  return leaning(high, SIDE, (x, y) => lit(x * 0.36, y * 0.36));
+}
+
+/** Clay in the ground's own two colors, as a square that repeats. */
+export function clayGround(
   surface: string,
   [light, dark]: readonly [string, string],
-  made: MadeOf,
   mown: boolean,
 ): string {
   const [a, b] = [rgbOf(light), rgbOf(dark)];
-  const night = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] < 90;
-  const laid =
-    surface === 'boards' ? boards(night ? 6 : 10) : surface === 'grass' && mown ? bands : whole;
-  const boarded = surface === 'boards';
-  const k = 512 / SIDE;
-  // A dark ground in watercolor has far more paint in it: hardly any paper comes through.
-  const calm = night ? 0.3 : 0.42;
-  /** Clay's light at each dot: its own prints and lumps, and what was pressed into it where one thing meets the next. */
-  const pressed = () => {
-    const high = new Float32Array(SIDE * SIDE);
-    for (let y = 0; y < SIDE; y++) {
-      for (let x = 0; x < SIDE; x++) {
-        const [edge] = laid(x, y);
-        high[y * SIDE + x] =
-          (boarded ? grained(x, y) * (night ? 0.8 : 1.3) : 0) -
-          (edge < 18 ? Math.exp(-((edge / 5) ** 2)) * (boarded ? 2.6 : 3.1) : 0);
-      }
-    }
-    // The ground is there to be looked past: its prints are soft.
-    const own = clayLight(SIDE, k, 0.17);
-    return leaning(high, SIDE, (x, y, n) => (own[n] as number) + lit(x / 2, y / 2) - 1);
-  };
+  const laid = surface === 'boards' ? boards(5) : surface === 'grass' && mown ? bands : whole;
   let lights: Float32Array | undefined;
-  return dotted(`${surface}|${light}|${dark}|${made}|${mown}`, SIDE, (x, y, out) => {
+  return dotted(`${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
+    lights ??= modelled(laid, surface === 'boards');
     const [edge, tone] = laid(x, y);
-    const c = mix(a, b, tone);
-    if (made === 'clay') {
-      lights ??= pressed();
-      const seam = Math.exp(-((edge / 2.4) ** 2)) * (boarded ? 0.42 : 0.16);
-      out.set(inLight(c, (lights[y * SIDE + x] as number) * (1 - seam)));
-      return;
-    }
-    const rim = Math.exp(-edge / 9) * (boarded ? 0.24 : 0.2);
-    const dry = boarded ? Math.exp(-((edge / 1.5) ** 2)) * (night ? 0.1 : 0.4) : 0;
-    const grain = boarded ? grained(x, y) * 0.16 : 0;
-    out.set(washed(c, Math.max(0.3, laidDown(x * k, y * k, calm) + rim + grain - dry)));
+    const gap = Math.exp(-((edge / 3.2) ** 2)) * 0.4;
+    out.set(inLight(mix(a, b, tone), (lights[y * SIDE + x] as number) * (1 - gap)));
   });
 }
+
+/** A ground in watercolor, as a square that repeats: each band or board is a stroke of its own, in its own green. */
+export function paintedGround(
+  surface: string,
+  [light, dark]: readonly [string, string],
+  mown: boolean,
+): string {
+  const [a, b] = [rgbOf(light), rgbOf(dark)];
+  const night = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] < 70;
+  const boarded = surface === 'boards';
+  const laid = boarded ? boards(night ? 5 : 8) : surface === 'grass' && mown ? bands : whole;
+  const [slow, rag, grain] = [weave('pools', 5, 3), weave('rag', 24, 4), weave('grain', 128, 2)];
+  return dotted(`painted|${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
+    const [edge, tone] = laid(x, y);
+    const [px, py] = [x / 2, y / 2];
+    const at = edge + rag.at(px * 2, py * 2) * 4 + slow.at(px + 60, py) * 5;
+    // Two strokes that meet are both darkest there; now and then they don't, and a hair of paper is left.
+    const rim = Math.exp(-Math.max(0, at) / (boarded ? 5 : 9)) * (night ? 0.3 : 0.55);
+    const dry =
+      Math.min(1, Math.max(0, (slow.at(px + 21, py + 77) - 0.34) * 9)) * Math.exp(-((at / 3) ** 2));
+    // A pale floor needs more paint than the sheet's color has, or on white paper there would be no floor.
+    const paint = boarded
+      ? night
+        ? 0.8 + tone * 0.5
+        : 0.85 + tone * 1.15
+      : tone > 0.5
+        ? 1.12
+        : 0.8;
+    const much = paint + slow.at(px, py) * 0.16 + grain.at(px * 4, py * 4) * 0.05;
+    const c = boarded ? mix(a, b, tone) : tone > 0.5 ? b : a;
+    // A floor was drawn in ink before it was painted: a line that breaks off and begins again.
+    const pen = boarded
+      ? Math.exp(-(((edge + rag.at(px * 2, py * 2) * 1.2 - 1) / 1.5) ** 2)) *
+        Math.min(1, Math.max(0, 0.62 + slow.at(px * 2 + 33, py * 2) * 1.5))
+      : 0;
+    const painted = mix(washed(c, much + rim), PAPER, boarded ? 0 : dry * 0.85);
+    out.set(mix(painted, INKED, pen * (night ? 0.55 : 0.5)));
+  });
+}
+
+/**
+ * What the water did over a whole ground, to lay over its strokes: thin places where the paper comes through, and
+ * pools where the color gathered and left a line as it dried. `most` is how thin it gets.
+ */
+export function pooling(deep: string, most: number): string {
+  const c = washed(rgbOf(deep), 1.5);
+  const [slow, bloom] = [weave('sheet', 2, 4), weave('blooms', 3, 3)];
+  const rag = weave('rag', 24, 4);
+  const highAt = (px: number, py: number) =>
+    slow.at(px, py) * 0.9 + bloom.at(px * 2, py * 2) * 0.34 + rag.at(px * 4, py * 4) * 0.035;
+  // How high the water stood, from the driest place to the wettest: so much of the ground is thin, and no more.
+  const all = Array.from({ length: 4096 }, (_, n) => highAt((n % 64) * 4, Math.floor(n / 64) * 4));
+  all.sort((a, b) => a - b);
+  const share = (k: number) => all[Math.floor(k * 4095)] as number;
+  const [first, second, pool] = [share(0.76), share(0.92), share(0.2)];
+  return dotted(`pooling|${deep}|${most}`, SIDE, (x, y, out) => {
+    const high = highAt(x / 4, y / 4);
+    // Thin on one side of a shore, and full on the other, with a dark line along it.
+    const shore = (at: number) => 1 / (1 + Math.exp(-(high - at) * 46));
+    const line = (at: number) => Math.exp(-(((high - at + 0.022) / 0.017) ** 2));
+    const paper = (shore(first) * 0.55 + shore(second) * 0.45) * most;
+    const full = (1 - shore(pool)) * 0.2 + (line(first) + line(second)) * 0.24 + line(pool) * 0.12;
+    out.set(mix(c, PAPER, paper / Math.max(paper + full, 0.001)));
+    out[3] = Math.min(0.9, paper + full) * 255;
+  });
+}
+
+/** The tooth of the paper, to lay over whatever is on it: light and shade only. */
+export const tooth = () => {
+  const [fine, wide] = [weave('grain', 128, 2), weave('tooth', 48, 3)];
+  return dotted('tooth', 512, (x, y, out) => {
+    const at = (i: number, j: number) => fine.at(i, j) * 0.5 + wide.at(i / 2, j / 2);
+    const k = at(x + 1, y + 1) - at(x - 1, y - 1);
+    out[0] = out[1] = k > 0 ? 255 : 70;
+    out[2] = k > 0 ? 255 : 90;
+    out[3] = Math.min(44, Math.abs(k) * 32);
+  });
+};
 
 // ---- People in the stands --------------------------------------------------------------------------
 
@@ -260,7 +345,7 @@ export function madeCrowd(team: readonly string[], made: MadeOf): string {
   const on = blank(side, side);
   on.a.fill(1);
   for (let i = 0; i < side * side; i++)
-    on.rgb.set(made === 'clay' ? [34, 41, 54] : [62, 72, 90], i * 3);
+    on.rgb.set(made === 'clay' ? [176, 148, 122] : PAPER, i * 3);
   const r = rng(0x11e, 'crowd');
   const others = ['#cfc9bb', '#8a93a0', '#2b3a63', '#5b6474', '#6d4a3a', '#a08c74'];
   const shirts = team.length

@@ -74,6 +74,14 @@ drawings of its own isn't a layer.
 
 Rules:
 - **The photos are never touched**, nor their frames' paper, nor the words.
+- **Each is told from Paper at a glance, on a phone.** The first build changed only the texture and kept the colors, the
+  shapes and the light. The owner (2026-12-25): "it is hard to tell a difference between the water color and clay and
+  the original". So now the light and the ground change too (`packages/themes/src/repainted.ts`): clay is a bright slab
+  under a lamp, with a shine and deep shadows; a watercolor is drawn in ink, painted by day, and ends in a ragged edge
+  on a white sheet.
+- **The place stays the place.** A try on nearly white paper went too far: "the soccer field no longer looks like a
+  soccer field". A pitch keeps its green, its mown stripes and its white lines, a floor its boards, a stage its dark
+  and its lights. In clay a floor of boards is one slab, because modelled boards look like a brick wall.
 - **A skin color that was chosen stays that color.** Watercolor made it lighter in the try-out; that has to be put
   right, and is tested by measuring.
 - It works wherever a favorite draws the name. Party's balloon, Golden Hour's threads and Postcards' map are made of
