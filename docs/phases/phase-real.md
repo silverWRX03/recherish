@@ -89,18 +89,22 @@ Each ends with something to watch and a pull request of its own. "Real" can be p
 ## What step 1 showed
 
 Soccer, Trumpet and Dance play in Real from the beginning to the end: in Watch, in a saved folder that is opened from the PC
-itself, and in one story with all three.
+itself, in the pictures of a TV video, and in one story with all three. Beside the other three, as they begin and as they end:
+
+![Soccer, Trumpet and Dance, each in Paper, Clay, Watercolor and Real](../design/concepts/realistic-3d/step-1-in-four.jpg)
 
 | | Limit | Soccer | Trumpet | Dance |
 |---|---|---|---|---|
-| Pictures a second in the ending at half the processor's speed, 120 photos (Paper) | as Paper | 47 (42) | 33 (35) | 37 (36) |
-| Megapixels at the most, 120 photos | 80 | 59 | 50 | 45 |
-| Seconds until it stands, 120 photos (Clay) | as Clay | 2.7 (2.7) | 1.5 (4.2) | 1.4 (3.2) |
+| Pictures a second at half the processor's speed, the first 25 seconds, 60 photos (Paper, on Trumpet: 58) | as Paper | 57 | 56 | 58 |
+| The same in the ending, the heaviest part, 120 photos (Paper) | as Paper | 42 to 45 (39 to 44) | 35 (34 to 35) | 28 to 39 (35 to 36) |
+| Megapixels in the last view, 120 photos | 80 | 44 | 46 | 26 |
+| Seconds until it stands, 120 photos (Clay) | as Clay | 2.6 (2.7) | 1.5 (4.2) | 1.5 (3.2) |
 | Its own pictures | | 0.2 MB | 0.8 MB | 0.9 MB |
 
 - **The setup file:** three favorites and what they share are 2.7 MB. If the other fifty are like them, all 53 are about 35 MB,
   well under the limit of 60. A test works this out anew whenever a picture is added.
 - **A saved keepsake** gets 0.7 MB larger with Dance.
+- **A big box:** Soccer with 300 photos stands after 2.8 seconds, and its last view is 52 megapixels.
 - **Slow at first, and why.** Soccer's ending showed 9 pictures a second. The addresses of the pictures that are put together on
   the family's PC were written out in full, 76 MB of them on one page, and the browser read them all again for every picture.
   They are short now, and Soccer is smoother than in Paper.
