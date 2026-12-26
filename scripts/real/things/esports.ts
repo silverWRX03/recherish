@@ -17,6 +17,17 @@ export default {
     '#c4ccdf': 'nickel',
   },
   pictures: {
+    // Each stick is a rubber cap with a hollow for the thumb, in a well of its own; the grips have small bumps.
+    pad: {
+      apart: [30, 41, 43, 52, 54],
+      of: {
+        '12': 'satin much=1.1',
+        '17': 'rubber slab 70 edge=.45 #23242e',
+        '19': 'rubber follows sinks much=-.3 #2a2b37',
+        '22': 'rubber slab 70 edge=.45 #23242e',
+        '24': 'rubber follows sinks much=-.3 #2a2b37',
+      },
+    },
     screen: {
       of: {
         '#242741': 'satin slab 10 #1c1d26',
@@ -25,7 +36,6 @@ export default {
       },
     },
     bezel: { of: { '0': 'satin slab 14 edge=.4 #14151c', '2': 'none', '3': 'glow' } },
-    lit: { of: { '1': 'glow' } },
     plug: { of: { '#21233c': 'plastic #16171f', '#242741': 'rubber #16171f' } },
   },
 } satisfies Things;

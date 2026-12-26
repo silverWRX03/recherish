@@ -153,6 +153,12 @@ const WIRE: readonly (readonly [wide: number, lean: number, light: number])[] = 
   [0.64, 0.12, 0.96],
   [0.34, 0.2, 1.16],
 ];
+/** The same for one as thin as a string: more of them only take longer to draw, picture after picture as it shivers. */
+const STRING: typeof WIRE = [
+  [1, 0, 0.34],
+  [0.74, 0.09, 0.86],
+  [0.36, 0.2, 1.16],
+];
 
 function bent(s: Stroke, first: boolean, cord: boolean): Coat[] {
   const { width } = s;
@@ -167,7 +173,7 @@ function bent(s: Stroke, first: boolean, cord: boolean): Coat[] {
     ...(first
       ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')]
       : []),
-    ...(cord ? CORD : WIRE).map(([wide, lean, light]) =>
+    ...(cord ? CORD : width < FINE ? STRING : WIRE).map(([wide, lean, light]) =>
       at(wide, lean, hexOf(inLight(rgbOf(s.color), light))),
     ),
     ...(cord ? [] : [at(0.13, 0.25, '#ffffffc7')]),

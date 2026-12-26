@@ -377,3 +377,32 @@ test('a photo has its wide shadow ready before it comes up', async ({ page }) =>
   }
   expect(came).toBeGreaterThan(5);
 });
+
+// Football has many lines on its ground, each stopping short of words; the notes beside the piano have filled heads.
+for (const loves of ['football', 'piano']) {
+  test(`${loves}: the browser has little to sort for each picture, and nothing filled is empty`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await play(page, `standins=60&loves=${loves}&made=real`);
+    const found = await page.evaluate(() => {
+      // Whatever has a place or a see-through of its own is sorted anew for every picture of the show.
+      const own = (e: Element) =>
+        e.hasAttribute('transform') || Number(e.getAttribute('opacity') ?? 1) < 1;
+      const [marks, drawings] = ['.show-marks', '.show-drawing'].map((kind) => [
+        ...document.querySelectorAll(`${kind} *`),
+      ]) as [Element[], Element[]];
+      const filled = drawings.filter((e) => e.matches('path:not([pathLength])'));
+      return {
+        marks: marks.filter(own).length,
+        drawings: drawings.filter((e) => e.matches('path[transform]')).length,
+        filled: filled.length,
+        empty: filled.filter((e) => getComputedStyle(e).fill === 'none').length,
+      };
+    });
+    expect(found.marks).toBeLessThan(220);
+    expect(found.drawings).toBe(0);
+    expect(found.empty).toBe(0);
+    if (loves === 'piano') expect(found.filled).toBeGreaterThan(0);
+  });
+}

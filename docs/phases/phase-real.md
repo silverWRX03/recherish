@@ -1,8 +1,9 @@
 # Real: one last thing a keepsake can be made of
 
 **Status:** step 1 is built and merged: Soccer, Trumpet and Dance (Decided #45). The owner watched them and said yes a second time
-on 2026-12-26, "build the real" (Decided #46). Steps 2 to 7 are built since: all 53 can be picked in Real. What came out of
-step 1: [below](#what-step-1-showed), and of the others: [here](#what-steps-2-to-7-showed).
+on 2026-12-26, "build the real" (Decided #46). Steps 2 to 7 are merged since (PR #98): all 53 can be picked in Real. Step 8 measured and
+mended them. What came out of step 1: [below](#what-step-1-showed), of steps 2 to 7: [here](#what-steps-2-to-7-showed), and of
+step 8: [here](#what-step-8-showed).
 **Asked for by the owner, 2026-12-25:** "one last theme or whatever you call them, a realistic 3D … the avatars would not be
 realistic but the themes and balls, instruments etc". They saw the try-out pictures and asked for this plan.
 **Beside the first release, not in its way.** Whatever is merged when the owner says "go" is in the first version; the rest comes
@@ -131,6 +132,35 @@ itself, in the pictures of a TV video, and in one story with all three. Beside t
   a saxophone; a football's light has to follow its long shape while it turns; the light on a dark team color began too hard, and
   made a maroon megaphone brown; a team's words are made lighter on dark ground until they can be read there.
 - **All of it together** is 25 MB, with the first three: less than half of what was allowed.
+
+## What step 8 showed
+
+All 53 in Real, as they begin and as they end:
+
+![All 53 favorites in Real, as they begin and as they end](../design/concepts/realistic-3d/all-53.jpg)
+
+Measured on all 53, in Paper and in Real, one after the other on the same PC. The middle one of the 53 is given, and in brackets the
+lowest and the highest:
+
+| | Limit | Paper | Real |
+|---|---|---|---|
+| Pictures a second at half the processor's speed, in the middle of the story, 60 photos | as Paper | 59 (46 to 60) | 59 (37 to 60) |
+| The same in the ending, the heaviest part | as Paper | 33 (27 to 51) | 34 (22 to 52) |
+| The first 25 seconds, watched from the beginning, on six of them | as Paper | 59 | 56 (54 to 58) |
+| Megapixels in the last view, 60 photos | 80 | 39 (21 to 61) | 38 (25 to 51) |
+| The heaviest moment with 300 photos, on the heaviest four | 80 | 78 (e-sports) | 65 (drum kit) |
+| Seconds until it stands, 60 photos | as Clay: 2.1 to 6.8 on nine of them | 0.6 (0.3 to 1.1) | 1.3 (0.5 to 2.8) |
+
+- **What made it slow was the same in Paper.** Every piece of every line on a field had a place and a see-through of its own, and the
+  browser sorted all of them anew for each picture: 665 pieces in flag football. The pieces of a line share them now, and so do the
+  coats of the small drawings beside the photos. Flag football went from 25 to 50 pictures a second in the middle, and every style
+  has gained by it. A browser test counts them.
+- **Still a little behind Paper: strings.** They shiver while the bow is on them, and as round metal they are drawn in more coats
+  than on paper. On a PC half as fast as this one, double bass, guitar, bass guitar, violin and viola show 7 to 20 pictures a second
+  fewer than in Paper in the middle. In the ending it is 9 to 17 fewer for the last four and for the trumpet, and 7 for diving.
+- **Each was looked at in twelve moments from start to finish.** Mended because of it: the controller of e-sports got real sticks and
+  bumps on its grips, and its screen lights up again; flag football's second line can be read on the grass.
+- **Not tried by anybody:** Real on a plain laptop, and on a real TV.
 
 ## Not in this plan
 

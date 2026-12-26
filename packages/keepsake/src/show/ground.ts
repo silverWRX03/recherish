@@ -318,19 +318,18 @@ function buildMarks(
     // Out on real grass it was put on the blades, and ends as raggedly as they grow.
     const width = shape.width ?? marks.width;
     const sown = stage.made === 'real' && isSown(fav) ? bladesOn(stage, fav, g) : null;
-    const all = (
-      sown
-        ? [
-            { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
-            { color: `${color.slice(0, 7)}66`, width: width * 0.9, opacity: 0.7, moved: '' },
-            { color: sown.thick, width, opacity: 0.8, moved: '' },
-          ]
-        : marked(stage.made, color, width, opacity)
-    ).map((c) =>
+    const coats = sown
+      ? [
+          { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
+          { color: `${color.slice(0, 7)}66`, width: width * 0.9, opacity: 0.7, moved: '' },
+          { color: sown.thick, width, opacity: 0.8, moved: '' },
+        ]
+      : marked(stage.made, color, width, opacity);
+    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
+    const laid = coats.map((c) =>
       svg(
-        'path',
+        'g',
         {
-          d,
           transform: `${c.moved}${transform}`,
           stroke: c.color,
           'stroke-width': c.width,
@@ -339,22 +338,26 @@ function buildMarks(
         g,
       ),
     );
-    const broken = around(all[0] as SVGPathElement, words, (p) => ({
-      x: x + p.x * sx,
-      y: y + p.y * sy,
-    }));
-    if (!broken) return;
-    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves.
+    /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
+    const paint = (path: string): SVGElement[] | false => {
+      const all = laid.map((coat) => svg('path', { d: path }, coat));
+      const broken = around(all[0] as SVGPathElement, words, (p) => ({
+        x: x + p.x * sx,
+        y: y + p.y * sy,
+      }));
+      if (!broken) return false;
+      for (const e of all) {
+        e.setAttribute('stroke-dasharray', broken);
+        e.setAttribute('stroke-linecap', 'butt');
+      }
+      return all;
+    };
+    const cut = paint(d);
     const pieces = d.split(/(?=M)/);
-    if (pieces.length > 1) {
-      for (const e of all) e.remove();
-      for (const piece of pieces) add(piece, x, y, sx, sy);
-      return;
-    }
-    for (const e of all) {
-      e.setAttribute('stroke-dasharray', broken);
-      e.setAttribute('stroke-linecap', 'butt');
-    }
+    if (!cut || pieces.length === 1) return;
+    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves.
+    for (const e of cut) e.remove();
+    for (const piece of pieces) paint(piece);
   };
   const u = stage.weight;
   /** Places along the ground, from its middle outwards, clear of its ends. */

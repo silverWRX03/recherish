@@ -103,6 +103,17 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const patterned = look.some((s) => s.texture !== 'smooth');
   const toLight = (lean = 0) =>
     lean ? `translate(${(lean * TOWARD.x).toFixed(2)} ${(lean * TOWARD.y).toFixed(2)})` : undefined;
+  // One group for each coat: a path with a place of its own is sorted anew for every picture of the show.
+  const strokes = look.map((c, n) =>
+    svg('g', { stroke: paints[n], 'stroke-width': c.width, transform: toLight(c.lean) }, g),
+  );
+  // Filled in with the same coats, each drawn round its edge as well.
+  const solid = made
+    ? look.flatMap((c, n) => (c.color.length <= 7 ? [{ fill: paints[n], lean: c.lean }] : []))
+    : [{ fill: color, lean: 0 }];
+  const fills = drawing.fills.length
+    ? solid.map((c) => svg('g', { fill: c.fill, stroke: 'none', transform: toLight(c.lean) }, g))
+    : [];
   return {
     drawn,
     k: 0,
@@ -110,34 +121,10 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     weight,
     chalk: patterned ? id : null,
     strokes: drawing.strokes.map((s) =>
-      look.map((c, n) =>
-        svg(
-          'path',
-          {
-            d: s,
-            pathLength: 1,
-            stroke: paints[n],
-            'stroke-width': c.width,
-            transform: toLight(c.lean),
-          },
-          g,
-        ),
-      ),
+      strokes.map((coat) => svg('path', { d: s, pathLength: 1 }, coat)),
     ),
     fills: drawing.fills.map((s) =>
-      // Filled in with the same coats, each drawn round its edge as well.
-      (made ? look.filter((c) => c.color.length <= 7) : [{ color, width: 0, lean: 0 }]).map((c) =>
-        svg(
-          'path',
-          {
-            d: s,
-            fill: made ? paints[look.indexOf(c as (typeof look)[number])] : color,
-            stroke: 'none',
-            transform: toLight(c.lean),
-          },
-          g,
-        ),
-      ),
+      fills.map((coat) => svg('path', { d: s, fill: 'inherit' }, coat)),
     ),
     at: stage.arrival(d.stop) + d.after,
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
