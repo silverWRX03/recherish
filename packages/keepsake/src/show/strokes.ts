@@ -150,8 +150,8 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: Line
           }
           if (strays) off += strays[0] * weave('strays', 16, 3).at(n * 0.9, strays[1] * 37);
           return off * w;
-          // Strings are too thin to hide one another: there the two sides are joined.
         },
+        // Strings are too thin to hide one another: there the two sides are joined.
         hum ? [] : folds,
       );
       lines.set(s, all);

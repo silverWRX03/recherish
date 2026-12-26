@@ -14,7 +14,8 @@ import {
 /** What the page to pick from says is chosen. */
 async function chosen(page: Page) {
   const sheet = await openLoves(page);
-  const on = await sheet.getByRole('radio', { checked: true }).innerText();
+  // What it is made of is chosen there too.
+  const on = await sheet.locator('.menu-love[aria-checked="true"]').innerText();
   await page.keyboard.press('Escape');
   return on;
 }
@@ -220,7 +221,7 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
   // Only for a favorite with a team, or with someone drawn.
   const loves = await openLoves(page);
   await expect(way).toHaveCount(0);
-  await loves.getByRole('radio', { name: 'Guitar' }).click();
+  await loves.getByRole('radio', { name: 'Guitar', exact: true }).click();
   await expect(way).toHaveCount(0);
   await loves.getByRole('radio', { name: 'Diving' }).click();
   await way.click();
