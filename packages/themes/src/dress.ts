@@ -110,6 +110,16 @@ export function apart(color: string, ground: string, least: number): string {
   return contrast('#ffffff', ground) > contrast('#000000', ground) ? '#ffffff' : '#14141a';
 }
 
+/** The color itself, or the nearest lighter one that stands out against `ground`. */
+function lifted(color: string, ground: string, least: number): string {
+  const [L, a, b] = labOf(color);
+  for (let light = L; light <= 1; light += 0.02) {
+    const next = light === L ? color.slice(0, 7) : hexOf([light, a, b]);
+    if (contrast(next, ground) >= least) return next;
+  }
+  return '#ffffff';
+}
+
 const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
 /** Every color in a sheet, wherever it is, put through `change`; also one that something is listed under. */
@@ -294,6 +304,7 @@ function readable(fav: Favorite, was: Favorite): Favorite {
     })),
     // Only the team's colors come down as confetti, with a little white between them.
     colors: first && second ? [first, second, '#ffffff'] : fav.colors,
+    ...(fav.real && was.real ? { real: readableReal(fav, fav.real, was, was.real) } : {}),
     line: {
       ...fav.line,
       strokes: strokes(fav.line.strokes, was.line.strokes, 1.7),
@@ -321,4 +332,29 @@ function readable(fav: Favorite, was: Favorite): Favorite {
       ),
     },
   };
+}
+
+/** In Real the ground is another, and mostly darker: a team has to be read there too. */
+function readableReal(
+  fav: Favorite,
+  real: FavoriteReal,
+  was: Favorite,
+  before: FavoriteReal,
+): FavoriteReal {
+  const [, darker] = real.ground.colors ?? fav.ground.colors;
+  const [L, a, b] = labOf(darker);
+  // Under lamps in the evening it is darker than its own color.
+  const dim = real.ground.light !== 'day';
+  const ground = hexOf([dim ? L * 0.86 : L, a, b]);
+  // Dark words on dark ground are never easy to read, however dark they are.
+  const see =
+    contrast('#ffffff', ground) >= 4.5
+      ? (c: string) => lifted(c, ground, dim ? 4.4 : 3.2)
+      : (c: string) => apart(c, ground, 3.2);
+  const wordsOf = (f: Favorite, r: FavoriteReal) => r.words ?? [f.titles.color, f.titles.accent];
+  const old = wordsOf(was, before);
+  const now = wordsOf(fav, real);
+  if (now.every((c, i) => c === old[i])) return real;
+  const [color, accent] = now.map((c, i) => (c === old[i] ? c : see(c)));
+  return { ...real, words: [color as string, accent as string] };
 }

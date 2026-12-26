@@ -19,14 +19,18 @@ const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4
 /** How light the white is that somebody's own color is laid on, where it lies in plain light. */
 export const PLAIN = 0.86;
 
-/** For each light on the white, that light on this color; brighter than plain, it is the shine on it. */
+/**
+ * For each light on the white, that light on this color; brighter than plain, it is the shine on it. That begins softly:
+ * a dark red would be brown wherever the light lies on it, and red only at its edges.
+ */
 export function litTables(color: string): Uint8ClampedArray[] {
   const plain = linear(PLAIN);
+  const shine = (light: number) => Math.max(0, light - plain) ** 2 / (1 - plain);
   return rgbOf(color).map((v) => {
     const own = linear(v / 255);
     return Uint8ClampedArray.from({ length: 256 }, (_, i) => {
       const light = linear(i / 255);
-      return gamma(own * Math.min(1, light / plain) + Math.max(0, light - plain)) * 255;
+      return gamma(own * Math.min(1, light / plain) + shine(light)) * 255;
     });
   });
 }

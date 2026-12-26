@@ -80,6 +80,22 @@ describe('colors that have to be seen', () => {
   });
 });
 
+describe('a team in Real', () => {
+  it('can be read in the large words on that ground too, whatever its colors', () => {
+    const has = FAVORITES.filter((f) => f.real && f.wears.team);
+    expect(has.length).toBeGreaterThan(20);
+    for (const f of has)
+      for (const [one, other] of TEAMS) {
+        const now = dressed(f, { teams: { [f.id]: [one, other] } });
+        const ground = (now.real?.ground.colors ?? now.ground.colors)[1];
+        const old = f.real?.words ?? [f.titles.color, f.titles.accent];
+        for (const [i, word] of (now.real?.words ?? []).entries())
+          if (word !== old[i])
+            expect(contrast(word, ground), `${f.id} ${one} ${other}`).toBeGreaterThan(2.8);
+      }
+  });
+});
+
 describe('dressing a favorite', () => {
   it('with nothing chosen leaves every sheet as it was drawn', () => {
     for (const f of FAVORITES) {
