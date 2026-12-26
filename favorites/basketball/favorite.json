@@ -429,6 +429,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years of", "nothing but net"],
     "heading": -30
   },
   "finish": {
@@ -437,5 +438,21 @@
     "color": "#e2521f",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "ground": {
+      "tile": "materials/gym",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#d9a463", "#c08a4a"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      }
+    },
+    "ball": "materials/leather"
   }
 }

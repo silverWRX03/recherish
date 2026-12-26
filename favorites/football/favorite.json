@@ -756,6 +756,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years", "of touchdowns"],
     "heading": -36
   },
   "finish": {
@@ -767,5 +768,21 @@
     "color": "#ffffff",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "football/all",
+    "ground": {
+      "tile": "materials/grass",
+      "wide": 1220,
+      "colors": ["#6b9640", "#4f7c33"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      }
+    },
+    "ball": "materials/leather"
   }
 }

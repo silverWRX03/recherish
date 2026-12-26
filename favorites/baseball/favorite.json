@@ -529,6 +529,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years", "of home runs"],
     "picture": "bat",
     "heading": -42
   },
@@ -546,7 +547,8 @@
       "wide": 1200,
       "dyed": true,
       "colors": ["#a9673c", "#77431f"],
-      "light": "day"
+      "light": "day",
+      "crowd": "soccer/crowd"
     },
     "line": {
       "of": {

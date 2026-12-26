@@ -4057,6 +4057,7 @@
       ]
     },
     "faceoff": {
+      "real": "light",
       "box": [-460, -460, 920, 920],
       "blends": {},
       "shapes": [
@@ -4187,6 +4188,7 @@
   "opening": {
     "words": ["{Years} years", "on the ice"],
     "plain": ["Always", "on the ice"],
+    "playful": ["{Years} years", "of hat tricks"],
     "heading": 0,
     "picture": "faceoff"
   },
@@ -4198,5 +4200,23 @@
     "color": "#c8202f",
     "air": "flashes",
     "confetti": true
+  },
+  "real": {
+    "all": "hockey/all",
+    "ground": {
+      "tile": "materials/ice",
+      "wide": 1200,
+      "dyed": true,
+      "colors": ["#e9f3f8", "#d5e6ef"],
+      "light": "day",
+      "crowd": "soccer/crowd"
+    },
+    "line": {
+      "of": {
+        "*": "materials/dull"
+      }
+    },
+    "skin": "#c68f6a",
+    "hair": "#3a2418"
   }
 }

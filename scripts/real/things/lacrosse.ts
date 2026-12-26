@@ -29,6 +29,7 @@ export default {
       },
     },
     thrower: {
+      dots: 0.52,
       apart: [26, 32],
       of: { '20': 'plastic', '23': SHAFT, '26': 'rubber', '28': 'plastic' },
     },

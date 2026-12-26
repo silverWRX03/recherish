@@ -6,6 +6,7 @@ const DIMPLE = 'lacquer follows sinks much=-.45 rough=.2 #e2e2dc';
 
 export default {
   place: 'day',
+  floor: '#2b6fae',
   of: { '#6f7c9d': 'none', '#b9c2d6': DIMPLE, '#e6eaf3': 'none' },
   pictures: {
     // A stick of carbon and glass, varnished, with a grip of soft tape.

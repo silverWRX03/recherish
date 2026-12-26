@@ -2,6 +2,7 @@ import type { Things } from '../things.ts';
 
 export default {
   place: 'day',
+  floor: '#b5683f',
   of: {
     // Black leather with a brown pocket, which is a hollow, and laces of rawhide.
     '#2f2722': 'leather size=10 deep=.5 rough=.34 #1c1613',

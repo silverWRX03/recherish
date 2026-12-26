@@ -4,6 +4,7 @@ const HELMET = 'lacquer rough=.12';
 
 export default {
   place: 'day',
+  floor: '#dfe9f0',
   // The blades reach below the box.
   room: 20,
   // His back sock is hardly seen, and would be taken for a line round the leg.

@@ -2,6 +2,7 @@ import type { Things } from '../things.ts';
 
 export default {
   place: 'day',
+  floor: '#b5683f',
   of: {},
   pictures: {
     // Ash, varnished: its grain runs along it. The grip is wound with leather.
@@ -15,8 +16,8 @@ export default {
     mitt: {
       apart: [2],
       of: {
-        '1': 'leather size=10 deep=.5 rough=.36 #5e3016',
-        '2': 'leather size=8 deep=.4 rough=.36 #34180a',
+        '1': 'leather size=10 deep=.75 rough=.36 coat=.4 #5e3016',
+        '2': 'leather size=8 deep=.4 rough=.4 coat=.4 #34180a',
         // The pocket is a hollow, and the fingers part along grooves.
         '3': 'leather follows sinks much=-.2 size=10 deep=.5 rough=.3 #3c1c0c',
         '6': 'leather follows sinks much=-.9 size=5 #241006',
