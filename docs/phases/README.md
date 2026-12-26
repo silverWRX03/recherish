@@ -18,6 +18,7 @@ One file per phase, written and approved **before** coding that phase.
 | Release | The first release: the Microsoft Store, about and licenses, a fault report, help with getting photos, and a few families first | [`phase-release.md`](phase-release.md) | Approved 2026-12-24 (Decided #39 and #40); steps 1 to 4 are merged (PR #71 to #73), step 6, strange PCs, is tried as far as GitHub's machines go (PR #78 and #79), and step 8 is ready but for the word "go" (PR #77). Next: iPhone photos (step 5) when the sample files are here |
 | More favorites | 32 more things to love (instruments, theatre, the sports still missing), and "Made of": Paper, Clay or Watercolor | [`phase-more-favorites.md`](phase-more-favorites.md) | Approved 2026-12-25 (Decided #43); all eight steps are merged (PR #83 to #90) |
 | Real | One last thing a keepsake can be made of: balls, instruments and grounds like the real thing, people as smooth figures | [`phase-real.md`](phase-real.md) | Approved 2026-12-26 in two goes (Decided #45 and #46). Step 1, Soccer, Trumpet and Dance, is merged (PR #94); steps 2 to 8 are being built |
+| Mixed | A style of its own for each thing they love, in one keepsake | [`phase-mixed.md`](phase-mixed.md) | A plan, waiting for the owner's yes |
 | 5 | Optional AI helper (MCP) | — | — |
 
 Source of truth: `docs/recherish-antigravity-spec.json` → `phased_build_roadmap`, as changed by the
