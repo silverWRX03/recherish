@@ -1,8 +1,8 @@
 # More of what they love: activities, instruments, and what it is made of
 
 **Status:** approved by the owner on 2026-12-25 (Decided #43), who added the baritone, the oboe, the bassoon,
-the bass guitar and the electric guitar. What is built stands under [Steps](#steps). Step 8, the two styles on every
-favorite, needs a second yes, after step 7 has been watched.
+the bass guitar and the electric guitar. They watched step 7 and gave the second yes, for step 8, the same day. All eight
+[steps](#steps) are built.
 **Asked for by the owner, 2026-12-25:** the main instruments (cello, violin, percussion, saxophone and so on), theatre,
 e-sports, "the big ten sports and high school activities", and the styles from their idea of 2026-12-21 (TH9 in the
 decision log).
@@ -86,6 +86,11 @@ Rules:
   wall. In clay a floor or a stage is one bright slab, without beams of light, as in the picture the owner liked.
 - **A skin color that was chosen stays that color.** Watercolor made it lighter in the try-out; that has to be put
   right, and is tested by measuring.
+- **On all 53 the ground follows its own color** (step 8). No sheet has a word about styles in it. A dark stage gets the
+  nearest of eight paints or clays, never black; pale wood is waxed or peach; a white page gets a first wash of sky and
+  ice one of water, or it would be a white sheet on a white sheet. A pool has a net of light in watercolor and rolled
+  waves in clay, a meadow tufts of grass pinched out of the clay, the theatre a curtain of clay folds or long wet
+  strokes. A glow is laid on softly, never pressed or painted as a thing.
 - It works wherever a favorite draws the name. Party's balloon, Golden Hour's threads and Postcards' map are made of
   something already, so there "Made of" isn't offered.
 - In clay, whoever is drawn moves twelve pictures a second, as clay does in films. The camera stays smooth. Both come
@@ -93,7 +98,7 @@ Rules:
 - Everything is painted once, before it plays, and then only moved, as the foil and the map are today.
 
 **Two on three favorites first:** Clay and Watercolor on Soccer, Dance and Guitar, a whole keepsake each. The owner
-watches them. Only after a second yes do the other 50 follow.
+watches them. Only after a second yes do the other 50 follow. *They said it on 2026-12-25, and all 53 can be made of both.*
 
 ## What the engine needs
 
@@ -114,7 +119,7 @@ What is known to be missing, each as a choice any sheet can use:
 | A curtain that opens, and closes at the end (built with step 5) | Theatre |
 | A line that shines on the ground behind the runner, where it is new (built with step 5) | The bulbs in Theatre, which go on one by one; E-sports |
 | A ground of squares (built with step 5) | Chess |
-| `theme.madeOf` in the box (built with step 7, for Soccer, Dance and Guitar) | Clay and Watercolor |
+| `theme.madeOf` in the box (built with step 7 for Soccer, Dance and Guitar, and with step 8 for all) | Clay and Watercolor |
 
 **`theme.madeOf` goes into the box's file before 1.0.0.** A version of the app that doesn't know it would say "made with
 a newer Recherish" and not open the box. Put in now, no family ever meets that. A favorite an older version doesn't know is
@@ -122,8 +127,7 @@ no trouble: the box opens, and the name is drawn by the look's own line.
 
 ## Steps
 
-Each ends in a pull request, with a keepsake to watch. **Built so far:** steps 1 to 7. Step 8 waits for
-the owner, who watches step 7 first.
+Each ends in a pull request, with a keepsake to watch. **All eight are built.**
 
 | # | Step | Done when |
 |---|---|---|
@@ -172,7 +176,9 @@ Step 7 can go on beside 2 to 6: it changes how things are painted, they add thin
 - They like the styles from the try-out: Clay and Watercolor, without Chalk (2026-12-25).
 - They watched Soccer, Dance and Guitar in Clay and in Watercolor, as built the second time, and like them both
   (2026-12-25).
-- **Still theirs:** whether the styles go on the other 50 favorites (step 8), and whether Chalk is missed.
+- The second yes, for step 8: "yes, start step 8" (2026-12-25).
+- **Still theirs:** whether Chalk is missed. And they asked whether one last style, realistic 3D, would be possible, for the
+  balls, the instruments and the grounds, not for the people (2026-12-25). It gets a try-out first, and a plan of its own.
 
 ## Where the order comes from
 

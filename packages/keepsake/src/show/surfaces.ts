@@ -1,21 +1,26 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
+import { rgbOf } from './made/coats.ts';
 import { clayGround, paintedGround, pooling, tooth, WIDER } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, grass, mottle, paper, squares, water } from './textures.ts';
+
+/** One square, in world units: a small letter is not quite two of them high. */
+const SQUARE = 560;
 
 /** A slab of clay. Its bands are part of its picture: no edge of them is quite straight. */
 const onSlab: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
   const { surface, bands } = stage.fav(act).ground;
   const image = clayGround(surface, colors, bands > 0);
-  const side = (bands || 1700) * u;
+  const far = clayGround(surface, colors, bands > 0, true);
+  const side = (surface === 'squares' ? SQUARE * 2 : bands || 1700) * u;
   // A patch in the shade has more of the ground's own color, not gray.
   const patches = mottle('#ffffff', colors[1], 0.3);
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${patches}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px`,
+    background: `url(${patches}) 0 0/${3100 / k}px ${3100 / k}px, url(${far}) ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px`,
   });
   return detail(stage, spec, image, { w: side, h: side, k: 1.25 * u });
 };
@@ -23,15 +28,16 @@ const onSlab: GroundBuild = (stage, spec) => {
 /** The same place, painted: its bands or boards in strokes, and over all of it the pools the water left. */
 const onSheet: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
-  const { surface, bands, light } = stage.fav(act).ground;
+  const { surface, bands } = stage.fav(act).ground;
   const image = paintedGround(surface, colors, bands > 0);
-  const h = (surface === 'boards' ? 1700 : bands || 1500) * u;
+  const h = (surface === 'boards' ? 1700 : surface === 'squares' ? SQUARE * 2 : bands || 1500) * u;
   const w = surface === 'boards' ? h * WIDER : h;
   const water = 8200 * u;
-  // On a dark stage bare paper would look like a cloud: there the thin places are a paler violet.
+  // In the dark bare paper would look like a cloud: there the thin places are a paler shade of the paint.
+  const [r, g, b] = rgbOf(colors[0]);
   const pools =
-    light === 'stage'
-      ? pooling(colors[1], 0.42, [128, 104, 186])
+    0.299 * r + 0.587 * g + 0.114 * b < (surface === 'boards' ? 150 : 105)
+      ? pooling(colors[1], 0.42, [r * 1.45 + 26, g * 1.45 + 24, Math.min(235, b * 1.35 + 24)])
       : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5);
   big(spec.into, 'show-ground', whole, k, {
     background: `url(${pools}) ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
@@ -75,9 +81,6 @@ export const onBoards: GroundBuild = (stage, spec) => {
   });
   return detail(stage, spec, image, { w, h, k: 1.5 * u });
 };
-
-/** One square, in world units: a small letter is not quite two of them high. */
-const SQUARE = 560;
 
 export const onSquares: GroundBuild = (stage, spec) => {
   const { whole, k, u, colors } = spec;

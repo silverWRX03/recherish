@@ -55,6 +55,18 @@
 .player--keeping:not(.player--alone) .table--watch {
   cursor: default;
 }
+/* While a keepsake in clay or watercolor is painted. */
+.player-moment {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(20px, 2.8vh, 48px);
+  font-weight: 500;
+  color: #e9dcc8;
+}
 /* Between two rounds the light goes down, and comes up on the opening. */
 .player-dark {
   position: absolute;

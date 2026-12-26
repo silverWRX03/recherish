@@ -4,28 +4,56 @@ import { box } from '../draw.ts';
 import type { MadeOf } from './paint.ts';
 import { type PaintedPicture, painted } from './picture.ts';
 
-const kept = new WeakMap<FavoritePicture, Map<string, PaintedPicture>>();
+/** The paintings of the last keepsakes watched, so that watching one again starts at once: the latest last. */
+const kept = new Map<string, PaintedPicture>();
+/** What they may take up together, in dots: two or three keepsakes. Whoever tries on every favorite has no more. */
+const ROOM = 48e6;
+const numbers = new WeakMap<FavoritePicture, number>();
+let pictures = 0;
+const numberOf = (picture: FavoritePicture): number => {
+  const n = numbers.get(picture) ?? ++pictures;
+  numbers.set(picture, n);
+  return n;
+};
+const dotsOf = ({ canvas }: PaintedPicture): number => canvas.width * canvas.height;
 
-/** Dots for each unit of the world. The camera goes along at 0.63, and comes closer than 1 only for a photo. */
-const SHARP = 1.1;
-/** No picture is painted larger than this. */
-const LARGEST = 2600;
+/** Lets go of those not asked for the longest. One that is being shown stays on the page all the same. */
+function makeRoom(): void {
+  let all = 0;
+  for (const one of kept.values()) all += dotsOf(one);
+  for (const [key, one] of kept) {
+    if (all <= ROOM) return;
+    kept.delete(key);
+    all -= dotsOf(one);
+  }
+}
+
+/** How finely a picture is painted: dots for each unit of the world, and the most it may be across. */
+export interface Fineness {
+  sharp: number;
+  largest: number;
+}
+/** The camera goes along at 0.63, and comes closer than 1 only for a photo. */
+const FINE: Fineness = { sharp: 1.1, largest: 2600 };
+/** One of very many, such as every moment of a thrown flag: each is gone at once, and all of them have to be painted. */
+export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
 
 /** It is painted once, however often it is shown. `scale` is how large the world shows one of its units. */
-export function paintedAt(picture: FavoritePicture, made: MadeOf, scale: number): PaintedPicture {
+export function paintedAt(
+  picture: FavoritePicture,
+  made: MadeOf,
+  scale: number,
+  { sharp, largest } = FINE,
+): PaintedPicture {
   const most = Math.max(picture.box[2], picture.box[3]);
-  const dots = Math.min(scale * SHARP, LARGEST / most);
-  const key = `${made}|${dots.toFixed(3)}`;
-  let all = kept.get(picture);
-  if (!all) {
-    all = new Map();
-    kept.set(picture, all);
-  }
-  let one = all.get(key);
-  if (!one) {
-    one = painted(picture, made, dots, scale);
-    all.set(key, one);
-  }
+  const dots = Math.min(scale * sharp, largest / most);
+  const key = `${numberOf(picture)}|${made}|${dots.toFixed(3)}`;
+  const was = kept.get(key);
+  const one = was ?? painted(picture, made, dots, scale);
+  // Asked for last, so let go of last.
+  kept.delete(key);
+  kept.set(key, one);
+  if (!was) makeRoom();
   return one;
 }
 
@@ -35,13 +63,18 @@ export function layPicture(
   picture: FavoritePicture,
   made: MadeOf,
   scale: number,
+  fine?: Fineness,
 ): HTMLDivElement {
-  const { canvas, x, y, w } = paintedAt(picture, made, scale);
+  const { canvas, x, y, w } = paintedAt(picture, made, scale, fine);
   const e = box('show-made', parent);
-  const own = document.createElement('canvas');
-  own.width = canvas.width;
-  own.height = canvas.height;
-  own.getContext('2d')?.drawImage(canvas, 0, 0);
+  // The first place it is laid in gets the painting itself, and only a second one a copy.
+  let own = canvas;
+  if (canvas.parentNode) {
+    own = document.createElement('canvas');
+    own.width = canvas.width;
+    own.height = canvas.height;
+    own.getContext('2d')?.drawImage(canvas, 0, 0);
+  }
   // Painted once, and from then on only moved.
   own.dataset.still = '';
   // As large as it is even while nobody sees it: the TV video asks before it holds on to it.

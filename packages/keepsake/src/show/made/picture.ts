@@ -20,6 +20,7 @@ const clearness = (color: string) =>
   color.length > 7 ? Number.parseInt(color.slice(7, 9), 16) / 255 : 1;
 
 type Blend = FavoritePicture['blends'][string];
+type Seen = readonly [r: number, g: number, b: number, much: number];
 interface Bounds {
   x: number;
   y: number;
@@ -27,21 +28,34 @@ interface Bounds {
   h: number;
 }
 
-/** A blend's color at a dot, laid over the shape's own bounds, as in a drawing. */
-function blended(b: Blend, { x, y, w, h }: Bounds): (px: number, py: number) => Rgb {
-  const stops = b.stops.map(([at, c]) => ({ at, c: rgb(c) }));
-  return (px, py) => {
-    const [u, v] = [(px - x) / Math.max(w, 1), (py - y) / Math.max(h, 1)];
-    const k =
-      b.kind === 'round' ? Math.hypot(u - 0.5, v - 0.5) / 0.62 : b.kind === 'across' ? u : v;
+/** Steps from one end of a blend to the other: finer than a screen can show. */
+const STEPS = 511;
+
+/** A blend laid over the shape's own bounds, as in a drawing: its color at a dot, and how much of it there is. */
+function blended(b: Blend, { x, y, w, h }: Bounds) {
+  const stops = b.stops.map(([at, c]) => ({ at, c: [...rgb(c), clearness(c)] as const }));
+  const last = stops[stops.length - 1] as (typeof stops)[number];
+  const all = Array.from({ length: STEPS + 1 }, (_, n) => {
+    const k = n / STEPS;
     const i = stops.findIndex((s) => s.at >= k);
-    const last = stops[stops.length - 1] as (typeof stops)[number];
     if (i < 0) return last.c;
     const [q, p] = [stops[i] as typeof last, stops[Math.max(i - 1, 0)] as typeof last];
     const f = q.at === p.at ? 0 : (k - p.at) / (q.at - p.at);
-    return [0, 1, 2].map(
-      (n) => (p.c[n] as number) + ((q.c[n] as number) - (p.c[n] as number)) * f,
-    ) as unknown as Rgb;
+    return [0, 1, 2, 3].map(
+      (c) => (p.c[c] as number) + ((q.c[c] as number) - (p.c[c] as number)) * f,
+    ) as unknown as Seen;
+  });
+  const [wide, high] = [Math.max(w, 1), Math.max(h, 1)];
+  const at = (px: number, py: number): Seen => {
+    const [u, v] = [(px - x) / wide, (py - y) / high];
+    const k =
+      b.kind === 'round' ? Math.hypot(u - 0.5, v - 0.5) / 0.62 : b.kind === 'across' ? u : v;
+    return all[k <= 0 ? 0 : k >= 1 ? STEPS : Math.round(k * STEPS)] as Seen;
+  };
+  const fades = stops.some((s) => s.c[3] < 1);
+  return {
+    color: at as unknown as (px: number, py: number) => Rgb,
+    ...(fades ? { fades: (px: number, py: number) => at(px, py)[3] } : {}),
   };
 }
 
@@ -49,8 +63,8 @@ function blended(b: Blend, { x, y, w, h }: Bounds): (px: number, py: number) => 
 const ROOM = 16;
 /** And round the whole picture, for a soft shadow that falls beyond its box. */
 const EDGE = 30;
-/** Squares of the coarse grid in one hair, and across the thinnest shape. */
-const FINE = { picture: 0.8, thin: 4 };
+/** Dots of a hair to one square of the coarse grid, and squares across the thinnest shape: its edge is softer than that. */
+const FINE = { picture: 0.55, thin: 4 };
 
 export interface PaintedPicture {
   canvas: HTMLCanvasElement;
@@ -83,7 +97,7 @@ export function painted(
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
-  const coarse = Math.max(1, Math.floor(unit / FINE.picture));
+  const coarse = Math.max(1, Math.round(unit / FINE.picture));
   for (const s of picture.shapes) {
     const path = new Path2D(s.d);
     for (const kind of ['fill', 'stroke'] as const) {
@@ -129,13 +143,20 @@ export function painted(
         y,
         covers,
         every,
-        color: blend ? blended(blend, at) : rgb(color),
+        ...(blend ? blended(blend, at) : { color: rgb(color) }),
         solid: (s.opacity ?? 1) * (blend ? 1 : clearness(color)) * (s.blur ? 0.5 : 1),
       };
       (made === 'clay' ? pressClay : washOver)(on, shape, unit);
     }
   }
-  return { canvas: seen(on), x: bx - room / dots, y: by - room / dots, w: w / dots, h: h / dots };
+  const { canvas, x, y } = seen(on);
+  return {
+    canvas,
+    x: bx + (x - room) / dots,
+    y: by + (y - room) / dots,
+    w: canvas.width / dots,
+    h: canvas.height / dots,
+  };
 }
 
 function size(g: CanvasRenderingContext2D, w: number, h: number): void {
@@ -167,21 +188,41 @@ function bounds(
   return x1 < 0 ? null : { x: x0 * 8, y: y0 * 8, w: (x1 - x0 + 1) * 8, h: (y1 - y0 + 1) * 8 };
 }
 
-/** The numbers as a picture that can be shown. */
-export function seen(on: Canvas): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = on.w;
-  c.height = on.h;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const image = g.createImageData(on.w, on.h);
-  for (let i = 0; i < on.a.length; i++) {
-    const a = on.a[i] as number;
-    if (a <= 0) continue;
-    image.data[i * 4] = (on.rgb[i * 3] as number) / a;
-    image.data[i * 4 + 1] = (on.rgb[i * 3 + 1] as number) / a;
-    image.data[i * 4 + 2] = (on.rgb[i * 3 + 2] as number) / a;
-    image.data[i * 4 + 3] = a * 255;
+/** The numbers as a picture that can be shown, no larger than what is on it, and where on the whole that lies. */
+export function seen(on: Canvas): { canvas: HTMLCanvasElement; x: number; y: number } {
+  let [x0, y0, x1, y1] = [on.w, on.h, -1, -1];
+  for (let y = 0; y < on.h; y++) {
+    const o = y * on.w;
+    let [first, last] = [0, on.w - 1];
+    while (first < on.w && (on.a[o + first] as number) < LEAST) first++;
+    if (first === on.w) continue;
+    while ((on.a[o + last] as number) < LEAST) last--;
+    [x0, x1] = [Math.min(x0, first), Math.max(x1, last)];
+    [y0, y1] = [Math.min(y0, y), y];
+  }
+  const canvas = document.createElement('canvas');
+  // One dot at the least: a picture of nothing is still a picture.
+  if (x1 < 0) [x0, y0, x1, y1] = [0, 0, 0, 0];
+  const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const image = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y + y0) * on.w + x + x0;
+      const a = on.a[i] as number;
+      if (a <= 0) continue;
+      const n = (y * w + x) * 4;
+      image.data[n] = (on.rgb[i * 3] as number) / a;
+      image.data[n + 1] = (on.rgb[i * 3 + 1] as number) / a;
+      image.data[n + 2] = (on.rgb[i * 3 + 2] as number) / a;
+      image.data[n + 3] = a * 255;
+    }
   }
   g.putImageData(image, 0, 0);
-  return c;
+  return { canvas, x: x0, y: y0 };
 }
+
+/** Less than this cannot be seen. */
+const LEAST = 1 / 255;
