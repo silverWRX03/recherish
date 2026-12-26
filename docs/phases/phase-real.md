@@ -133,6 +133,35 @@ itself, in the pictures of a TV video, and in one story with all three. Beside t
   made a maroon megaphone brown; a team's words are made lighter on dark ground until they can be read there.
 - **All of it together** is 25 MB, with the first three: less than half of what was allowed.
 
+## What step 8 showed
+
+All 53 in Real, as they begin and as they end:
+
+![All 53 favorites in Real, as they begin and as they end](../design/concepts/realistic-3d/all-53.jpg)
+
+Measured on all 53, in Paper and in Real, one after the other on the same PC. The middle one of the 53 is given, and in brackets the
+lowest and the highest:
+
+| | Limit | Paper | Real |
+|---|---|---|---|
+| Pictures a second at half the processor's speed, in the middle of the story, 60 photos | as Paper | 59 (46 to 60) | 59 (37 to 60) |
+| The same in the ending, the heaviest part | as Paper | 33 (27 to 51) | 34 (22 to 52) |
+| The first 25 seconds, watched from the beginning, on six of them | as Paper | 59 | 56 (54 to 58) |
+| Megapixels in the last view, 60 photos | 80 | 39 (21 to 61) | 38 (25 to 51) |
+| The heaviest moment with 300 photos, on the heaviest four | 80 | 78 (e-sports) | 65 (drum kit) |
+| Seconds until it stands, 60 photos | as Clay: 2.1 to 6.8 on nine of them | 0.6 (0.3 to 1.1) | 1.3 (0.5 to 2.8) |
+
+- **What made it slow was the same in Paper.** Every piece of every line on a field had a place and a see-through of its own, and the
+  browser sorted all of them anew for each picture: 665 pieces in flag football. The pieces of a line share them now, and so do the
+  coats of the small drawings beside the photos. Flag football went from 25 to 50 pictures a second in the middle, and every style
+  has gained by it. A browser test counts them.
+- **Still a little behind Paper: strings.** They shiver while the bow is on them, and as round metal they are drawn in more coats
+  than on paper. On a PC half as fast as this one, double bass, guitar, bass guitar, violin and viola show 7 to 20 pictures a second
+  fewer than in Paper in the middle. In the ending it is 9 to 17 fewer for the last four and for the trumpet, and 7 for diving.
+- **Each was looked at in twelve moments from start to finish.** Mended because of it: the controller of e-sports got real sticks and
+  bumps on its grips, and its screen lights up again; flag football's second line can be read on the grass.
+- **Not tried by anybody:** Real on a plain laptop, and on a real TV.
+
 ## Not in this plan
 
 - Realistic people, or faces of any kind.
