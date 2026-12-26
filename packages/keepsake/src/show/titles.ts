@@ -5,6 +5,7 @@ import type { ActPlan, Favorite, TitlePlan } from '@recherish/themes';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
+import { isGrown, paintedWords } from './made/real.ts';
 import { type Drawn, partOver, type Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
@@ -149,6 +150,8 @@ interface Title {
   /** Its words, built `k` times smaller than they are and enlarged again by `e`. */
   built: HTMLElement;
   k: number;
+  /** For words painted on grass: how large the blades in them are, with the words built so much smaller. */
+  blades: ((k: number) => string) | null;
   x: number;
   y: number;
   deg: number;
@@ -212,6 +215,7 @@ function build(q: Title, k: number, larger: number) {
   if (k === q.k) return;
   q.k = k;
   q.built.style.zoom = k === 1 ? '' : (1 / k).toFixed(5);
+  if (q.blades) q.e.style.maskSize = q.blades(k);
 }
 
 function buildTitle(stage: Stage, title: TitlePlan): Title {
@@ -244,6 +248,15 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   e.style.transform = `translate(-50%,-50%) rotate(${title.rotationDeg}deg) translateZ(0)`;
   const built = document.createElement('div');
   e.append(built);
+  const its = stage.fav(stage.plan.acts[title.act] as ActPlan);
+  const paint = stage.made === 'real' && isGrown(its) ? paintedWords(stage, its) : null;
+  if (paint) {
+    e.style.maskImage = paint.image;
+    e.style.maskSize = paint.sizeAt(1);
+    e.style.setProperty('--shade', 'transparent');
+    // Letters that lean reach out of their box, and would be cut off there.
+    e.style.padding = '0.1em 0.25em';
+  }
   const lines: HTMLElement[] = [];
   const letters: HTMLElement[] = [];
   const stands: string[] = [];
@@ -314,6 +327,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     e,
     built,
     k: 1,
+    blades: paint?.sizeAt ?? null,
     x: title.x,
     y: title.y,
     deg: title.rotationDeg,

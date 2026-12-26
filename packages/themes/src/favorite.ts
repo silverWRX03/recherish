@@ -37,6 +37,26 @@ const Head = z.strictObject({
   flow: Point.default([0, 1]),
 });
 
+/** Whose name is `<folder>/<picture>`: `materials/brass`, or `trumpet/bell` for a favorite's own. */
+const RealName = z
+  .string()
+  .regex(/^[a-z0-9-]{1,48}\/[a-z0-9-]{1,48}$/, 'use a name such as trumpet/bell');
+
+/** How one of the sheet's own pictures is seen in Real: which finished picture stands for it. */
+const RealLook = z.strictObject({
+  picture: RealName,
+  /** For a sheet that can draw either figure: the picture of the other one. */
+  male: RealName.optional(),
+  /** The hair, a picture for each way it is worn: `<this>-short`, and so on. */
+  hair: RealName.optional(),
+  /** Its shadow, for one that leaves the ground: `<picture>-shade`, a view for each of its own. */
+  shade: z.boolean().optional(),
+  /** What its views show it turned by: the way the line goes, or turning round where it stands. */
+  turns: z.enum(['points', 'twirls']).optional(),
+  /** The family's own colors on it: skin, the team's two, and the hair. Put here as the sheet is dressed. */
+  tint: z.array(Color).max(4).optional(),
+});
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -80,6 +100,8 @@ export const Picture = z.strictObject({
     .max(160),
   /** For a picture of someone. A swimmer in a cap has none. */
   head: Head.optional(),
+  /** What stands for it in Real, or that nothing does: another picture already shows all of it. */
+  real: z.union([z.literal('nothing'), RealLook]).optional(),
 });
 
 /** A drawing that draws itself on the ground: strokes in a 400 by 400 box, first to last. */
@@ -215,6 +237,42 @@ const Shades = z.array(Color).min(1).max(12);
 const Word = z.string().min(1).max(40);
 const Words = z.array(Word).min(1).max(3);
 
+/**
+ * What it is in Real (`docs/phases/phase-real.md`): only names of finished pictures and a few numbers. A favorite
+ * without this can't be made of it. The pictures are made by `scripts/real/`.
+ */
+const Real = z.strictObject({
+  ground: z.strictObject({
+    tile: RealName,
+    /** How wide its picture is on the ground, in world units. */
+    wide: z.number().min(200).max(6000),
+    /** The words over it, where its light is another one than the sheet's own. */
+    colors: z.tuple([Color, Color]).optional(),
+    light: z.enum(['day', 'stage']).default('day'),
+    /** Whoever sits round it. */
+    crowd: RealName.optional(),
+  }),
+  line: z.union([
+    /** Something that lies on the ground, and shines as a ball of it does. `flat` is a ribbon, 0 a round tube. */
+    z.strictObject({
+      shines: RealName,
+      half: z.number().min(10).max(140),
+      flat: z.number().min(0).max(1),
+      /** Its color from across the room, where nobody sees it shine. */
+      afar: Color,
+    }),
+    /** White that was put on what grows there. */
+    z.strictObject({ on: RealName }),
+  ]),
+  /** The light on a ball that rolls. */
+  ball: RealName.optional(),
+  /** Skin and hair as they are until someone chooses: a paper figure is one dark color. */
+  skin: Color.optional(),
+  hair: Color.optional(),
+  /** The large words, and what they stand out with, where the sheet's own are for another ground. */
+  words: z.tuple([Color, Color]).optional(),
+});
+
 export const FavoriteFile = z
   .strictObject({
     format: z.literal(FAVORITE_FORMAT),
@@ -253,6 +311,8 @@ export const FavoriteFile = z
      * opens on it, and closes behind the name at the end, once everything has been seen.
      */
     curtain: z.strictObject({ colors: z.tuple([Color, Color]), trim: Color }).optional(),
+    /** What it is in Real, for one that can be made of it. */
+    real: Real.optional(),
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
@@ -581,6 +641,8 @@ export const FavoriteFile = z
 
 export type Favorite = z.infer<typeof FavoriteFile>;
 export type FavoritePicture = z.infer<typeof Picture>;
+export type FavoriteReal = z.infer<typeof Real>;
+export type FavoriteRealLook = z.infer<typeof RealLook>;
 export type FavoriteHead = z.infer<typeof Head>;
 export type FavoriteDrawing = z.infer<typeof Drawing>;
 

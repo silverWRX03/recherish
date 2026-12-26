@@ -10,6 +10,7 @@ import '@fontsource-variable/newsreader/standard-italic.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './film.css';
 import {
+  fetchReal,
   type KeepsakeFile,
   KeepsakeView,
   momentOf,
@@ -21,6 +22,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { type Fault, fault, hearFaults } from '../app/faults.ts';
+import '../app/real.ts';
 import { ALIKE, type Patches, sideBySide } from './alike.ts';
 import { FilmFiles } from './files.ts';
 import { stills } from './stills.ts';
@@ -73,6 +75,7 @@ async function film() {
   const opened = openFile(job.keepsake);
   if (!opened.ok) throw new Error(opened.problem);
   const { played, media } = opened;
+  await fetchReal(played.keepsake.line);
   const files = new FilmFiles(job.boxId, media);
 
   /** A movie's exact pictures. Its clock says when each begins; asked for its middle, none is missed. */

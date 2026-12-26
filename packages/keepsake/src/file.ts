@@ -29,6 +29,7 @@ import {
   type Word,
 } from '@recherish/themes';
 import { type Played, play } from './keepsake.ts';
+import type { RealSheet } from './real.ts';
 
 export const FILE_FORMAT = 1;
 
@@ -55,6 +56,8 @@ export interface KeepsakeFile {
   stills?: [string, string][];
   /** Where each song that is heard lies beside the page, by its sheet's id. */
   songs?: [string, string][];
+  /** For one in Real: every picture it is put together from, inside this file. */
+  real?: Record<string, RealSheet>;
 }
 
 /** Where the player page keeps its keepsake. */
@@ -239,6 +242,7 @@ export type Opened =
   | {
       ok: true;
       played: Played;
+      real: Record<string, RealSheet>;
       /** Where to find each photo's picture, a movie print's still, and each movie and sound. */
       media: KeepsakeMedia;
     }
@@ -299,7 +303,7 @@ export function openFile(data: unknown): Opened {
       return a?.type === 'audio' ? a.path : (songs.get(source) ?? null);
     },
   };
-  return { ok: true, played: play(keepsake), media };
+  return { ok: true, played: play(keepsake), media, real: file.real ?? {} };
 }
 
 /** The player page with a keepsake inside it, and the name of whom it is for as its title. */

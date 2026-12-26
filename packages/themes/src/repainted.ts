@@ -96,6 +96,7 @@ function readable(colors: Pair, was: Pair, words: string): Pair {
 }
 
 export function repainted(fav: Favorite, made: MadeOf): Favorite {
+  if (made === 'real') return forReal(fav);
   const { titles } = fav;
   const { dusk: _, parts: own, ...rest } = fav.ground;
   const { surface } = rest;
@@ -122,4 +123,24 @@ export function repainted(fav: Favorite, made: MadeOf): Favorite {
     ? apart(titles.accent, colors[1], Math.min(3, contrast(titles.accent, was[1])))
     : titles.accent;
   return { ...fav, titles: { ...titles, accent }, ground: { ...rest, ...all, colors } } as Favorite;
+}
+
+/** Real has its own ground, light and words, as its sheet says; what is laid out on the ground stays where it is. */
+function forReal(fav: Favorite): Favorite {
+  const { real, titles } = fav;
+  if (!real) return fav;
+  const { dusk: _, parts: __, ...rest } = fav.ground;
+  const colors = real.ground.colors ?? rest.colors;
+  const [color, accent] = real.words ?? [titles.color, titles.accent];
+  return {
+    ...fav,
+    titles: { ...titles, color, accent },
+    ground: {
+      ...rest,
+      colors,
+      light: real.ground.light,
+      // By day, or under lamps that reach all of it, nothing round it is lost in the dark.
+      around: real.ground.light === 'day' && rest.around === 'dark' ? 'open' : rest.around,
+    },
+  };
 }

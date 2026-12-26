@@ -175,7 +175,37 @@ export class Room {
     return this.cells;
   }
 }
-const EACH = 6;
+export const EACH = 6;
+
+/** Lays a stretch down in `cell`: foil, or whatever else a line can be made of. */
+export type Lay = (o: Stretch, on: Painted, cell: Float32Array, pause: boolean) => Generator<void>;
+
+/**
+ * Whether a dot takes what falls on it now, `cover` in from the edge. Two sides of one corner meet in a clean fold,
+ * and a later stretch lies over an earlier one; only its very edge lets the one below through.
+ */
+export function takes(
+  cell: Float32Array,
+  n: number,
+  now: number,
+  cover: number,
+  corner: number,
+): boolean {
+  const was = cell[n + 4] as number;
+  const high = cell[n + 5] as number;
+  if (was > 0) {
+    let anew = true;
+    if (now - was <= corner) {
+      cell[n + 4] = now;
+      if (cover < high - 1.5) return false;
+      anew = cover > high + 1.5;
+    } else if (cover < 0.7) return false;
+    if (anew) cell.fill(0, n, n + 4);
+  }
+  cell[n + 4] = now;
+  if (cover > high) cell[n + 5] = cover;
+  return true;
+}
 const shared = new Room();
 
 /** Where a stretch lies, on dots that are the same for every stretch: two that meet show no seam. */
@@ -263,30 +293,7 @@ function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Gene
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
         const cover = (1 - e) * R + 0.5;
-        const was = cell[n + 4] as number;
-        const high = cell[n + 5] as number;
-        if (was > 0) {
-          if (now - was <= corner) {
-            // Two sides of one corner: the higher of the two shows, and they meet in a clean fold.
-            cell[n + 4] = now;
-            if (cover < high - 1.5) continue;
-            if (cover > high + 1.5) {
-              cell[n] = 0;
-              cell[n + 1] = 0;
-              cell[n + 2] = 0;
-              cell[n + 3] = 0;
-            }
-          } else {
-            // A later stretch lies over an earlier one; only its very edge lets the one below through.
-            if (cover < 0.7) continue;
-            cell[n] = 0;
-            cell[n + 1] = 0;
-            cell[n + 2] = 0;
-            cell[n + 3] = 0;
-          }
-        }
-        cell[n + 4] = now;
-        if (cover > high) cell[n + 5] = cover;
+        if (!takes(cell, n, now, cover, corner)) continue;
         let t = soft * (1 - e * 0.6) + slope * (1 - e * 0.5);
         if (e > from) {
           const u = (e - from) / (1 - from);
@@ -338,9 +345,15 @@ function develop(on: Painted, cell: Float32Array, dots: Uint8ClampedArray, wide:
 }
 
 /** Paints a stretch of the balloon at once. */
-export function paintFoil(o: Stretch, on: Painted, dots: Uint8ClampedArray, wide = on.w): void {
+export function paintFoil(
+  o: Stretch,
+  on: Painted,
+  dots: Uint8ClampedArray,
+  wide = on.w,
+  how: Lay = lay,
+): void {
   const cell = shared.clear(on.w * on.h);
-  for (const _ of lay(o, on, cell, false));
+  for (const _ of how(o, on, cell, false));
   develop(on, cell, dots, wide);
 }
 
@@ -359,10 +372,11 @@ export function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRender
 export function* foilInBits(
   o: Stretch,
   room: Room | null,
+  how: Lay = lay,
 ): Generator<void, { canvas: HTMLCanvasElement; on: Painted }> {
   const on = extent(o);
   const cell = (room ?? shared).clear(on.w * on.h);
-  yield* lay(o, on, cell, room !== null);
+  yield* how(o, on, cell, room !== null);
   const [canvas, g] = canvasOf(on.w, on.h);
   const image = g.createImageData(on.w, on.h);
   develop(on, cell, image.data, on.w);
@@ -371,8 +385,11 @@ export function* foilInBits(
 }
 
 /** The same, at once. */
-export function foilPicture(o: Stretch): { canvas: HTMLCanvasElement; on: Painted } {
-  const work = foilInBits(o, null);
+export function foilPicture(
+  o: Stretch,
+  how: Lay = lay,
+): { canvas: HTMLCanvasElement; on: Painted } {
+  const work = foilInBits(o, null, how);
   let step = work.next();
   while (!step.done) step = work.next();
   return step.value;

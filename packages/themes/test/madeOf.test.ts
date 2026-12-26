@@ -30,7 +30,7 @@ describe('what a keepsake is made of', () => {
     expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'clay' }))).toBe('clay');
     // Of a later version: the box opens, and is paper here.
     expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'chalk' }))).toBe('paper');
-    expect(madeFrom(['soccer'], undefined)).toBeUndefined();
+    expect(madeFrom([{ id: 'soccer' }], undefined)).toBeUndefined();
   });
 
   it("can't be chosen where nothing they love draws the name, or a look's own line does in one part", () => {

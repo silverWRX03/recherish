@@ -15,6 +15,7 @@ export { type Beside, type KeepsakeFolder, toFolder } from './folder.ts';
 export { KeepsakeView, type KeepsakeViewProps } from './KeepsakeView.tsx';
 export { type Played, play, prepare, worldOf } from './keepsake.ts';
 export { Player, type PlayerProps, type Talk } from './Player.tsx';
+export { fetchReal, type RealSheet, realFrom, realInside, realNames } from './real.ts';
 export type { SoundFor } from './sounds.ts';
 export type { StayAwake } from './useAwake.ts';
 export type { KeepPlaying } from './useKeepPlaying.ts';

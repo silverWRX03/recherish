@@ -10,6 +10,7 @@ import { App } from './App.tsx';
 
 import { hearFaults } from './app/faults.ts';
 import { loadLetters } from './app/letters.ts';
+import './app/real.ts';
 import { pressOnce } from './app/twice.ts';
 
 const root = document.getElementById('root');

@@ -93,6 +93,22 @@
       "off": 165
     }
   },
+  "real": {
+    "ground": {
+      "tile": "materials/studio",
+      "wide": 2400,
+      "colors": ["#e3c39a", "#cfa878"],
+      "light": "day"
+    },
+    "line": {
+      "shines": "dance/satin",
+      "half": 62,
+      "flat": 1,
+      "afar": "#e0689c"
+    },
+    "skin": "#c68f6a",
+    "hair": "#3a2418"
+  },
   "runner": {
     "size": 560,
     "scuff": [],
@@ -289,6 +305,13 @@
         "crown": [0, -1],
         "seen": "front",
         "flow": [0, 1]
+      },
+      "real": {
+        "picture": "dance/her",
+        "male": "dance/him",
+        "hair": "dance/hair",
+        "shade": true,
+        "turns": "twirls"
       }
     },
     "petal": {
@@ -310,7 +333,10 @@
           "width": 4,
           "opacity": 0.5
         }
-      ]
+      ],
+      "real": {
+        "picture": "dance/petal"
+      }
     },
     "bow": {
       "box": [-160, -380, 640, 860],
@@ -393,7 +419,10 @@
           "width": 5,
           "opacity": 0.6
         }
-      ]
+      ],
+      "real": {
+        "picture": "dance/bow"
+      }
     }
   },
   "drawings": {

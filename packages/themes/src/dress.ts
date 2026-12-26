@@ -6,7 +6,7 @@
  * sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
-import type { Favorite, FavoritePicture } from './favorite.ts';
+import type { Favorite, FavoritePicture, FavoriteReal } from './favorite.ts';
 import { hairOf, type Worn } from './hair.ts';
 
 /** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
@@ -132,6 +132,11 @@ function figureOf(fav: Favorite, dress: Dress | undefined) {
  * asks can show them. With nothing chosen it is the sheet as drawn.
  */
 export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
+  const now = inPaper(fav, dress);
+  return fav.real ? inReal(now, fav.real, dress) : now;
+}
+
+function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
   const { team, skin, hair } = fav.wears;
   const colors = team ? dress?.teams?.[fav.id] : undefined;
   const tone = skin ? dress?.skin : undefined;
@@ -179,6 +184,34 @@ export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
     ...everyPicture(out, (p) => combed(p, worn, shades)),
     wears: { ...out.wears, hair: { colors: shades, worn }, ...(figure ? { figure } : {}) },
   };
+}
+
+/**
+ * Real pictures come with places left white, and are told here what goes on them. A paper figure may be of one dark
+ * color, but a real one has a skin and hair of their own, as the sheet says, until someone chooses.
+ */
+function inReal(fav: Favorite, real: FavoriteReal, dress: Dress | undefined): Favorite {
+  const { team, hair, figure } = fav.wears;
+  const [first, second] = (team ?? []).map((shades) => shades[0]);
+  const tint = [
+    dress?.skin ?? real.skin ?? '#c08a63',
+    first ?? '#ffffff',
+    second ?? '#ffffff',
+    dress?.hair?.color ?? real.hair ?? '#3a2418',
+  ].map((c) => c.slice(0, 7));
+  return everyPicture(fav, (p) => {
+    if (!p.real || p.real === 'nothing') return p;
+    const { male, hair: worn, ...look } = p.real;
+    return {
+      ...p,
+      real: {
+        ...look,
+        picture: figure === 'male' && male ? male : look.picture,
+        ...(worn && hair ? { hair: `${worn}-${hair.worn}` } : {}),
+        tint,
+      },
+    };
+  });
 }
 
 function everyPicture(fav: Favorite, change: (p: FavoritePicture) => FavoritePicture): Favorite {

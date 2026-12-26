@@ -14,6 +14,7 @@ import {
 } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
+import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, printed } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
 import type { Drawn, Frame, Stage } from './stage.ts';
@@ -41,7 +42,7 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
   const fav = stage.fav(acts[0] as ActPlan);
   const name = fav.opening[part];
   const picture = name ? fav.pictures[name] : undefined;
-  if (!picture) return;
+  if (!picture || (stage.made === 'real' && picture.real === 'nothing')) return;
   if (stage.made) {
     const e = layPicture(stage.under, picture, stage.made, opening.scale);
     e.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`;
@@ -92,6 +93,12 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     if (s.texture === 'chalk') return pattern(n, 256, chalk(s.color));
     if (s.texture === 'wash') return pattern(n, 420, brushful(s.color));
     if (s.texture === 'prints') return pattern(n, 240, printed());
+    if (s.texture === 'blades' || s.texture === 'few')
+      return pattern(
+        n,
+        groundWide(stage, fav) / (d.size / 400),
+        bladesOf(fav, s.texture === 'few'),
+      );
     return s.color;
   });
   const patterned = look.some((s) => s.texture !== 'smooth');

@@ -16,12 +16,14 @@ import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
 import { asBox, layPicture } from './made/figure.ts';
+import { laidLine } from './made/laid.ts';
 import { drawPicture } from './runner.ts';
 import {
   type Drawn,
   type LineDrawn,
   type LineSpec,
   type MarkSpec,
+  type Material,
   markDrawn,
   type Placed,
   type Stage,
@@ -56,6 +58,12 @@ export function comeAndGo(
   const come = clamp((since + 0.85) / 0.4, 0, 1);
   return { size: overshoot(come), clear: 1 - smoothstep(0.3, 0.75, since) };
 }
+
+/** What draws it: something real that lies there and shines, or the sheet's own strokes. */
+const materialOf = (stage: Stage, { line, real }: Favorite): Material =>
+  stage.made === 'real' && real && 'shines' in real.line
+    ? { whole: laidLine }
+    : MATERIALS[line.material];
 
 export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
   const { plan, stretches } = stage;
@@ -102,7 +110,7 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
 
   plan.acts.forEach((act, i) => {
     const fav = stage.fav(act);
-    const material = MATERIALS[fav.line.material];
+    const material = materialOf(stage, fav);
     const runs = stretches.flatMap((own, index): LineSpec[] => {
       if (own.act !== i) return [];
       const from = Math.round(own.from / course.step);
@@ -121,7 +129,7 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
   });
 
   const short = marks.flatMap((spec) => {
-    const material = MATERIALS[stage.fav(spec.act).line.material];
+    const material = materialOf(stage, stage.fav(spec.act));
     return typeof material === 'function' ? [{ spec, drawn: material(stage, spec) }] : [];
   });
 

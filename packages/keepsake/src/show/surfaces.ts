@@ -2,6 +2,7 @@
 import { smoothstep } from '@recherish/engine';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
 import { rgbOf } from './made/coats.ts';
+import { groundHigh, isGrown, realGround } from './made/real.ts';
 import { clayGround, paintedGround, pooling, tooth, WIDER } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
@@ -45,11 +46,31 @@ const onSheet: GroundBuild = (stage, spec) => {
   return detail(stage, spec, tooth(), { w: 900 * u, h: 900 * u, k: 1.25 * u });
 };
 
+/** The real thing: one picture of it over and over, and slow patches of light over that, so that nobody counts them. */
+const onReal: GroundBuild = (stage, spec) => {
+  const { act, whole, k, u, colors } = spec;
+  const fav = stage.fav(act);
+  const { tile, wide } = (fav.real as NonNullable<typeof fav.real>).ground;
+  const grown = isGrown(fav);
+  const image = realGround(tile, colors, grown && fav.ground.bands > 0);
+  const [w, h] = [wide * u, groundHigh(tile, wide) * u];
+  const slow = 4300 * u;
+  const patches = grown
+    ? mottle('#d8f08a', '#00200c', 0.34)
+    : mottle('#ffffff', fav.ground.light === 'day' ? (colors[1] as string) : '#000000', 0.26);
+  big(spec.into, 'show-ground', whole, k, {
+    background: `url(${patches}) 0 0/${slow / k}px ${slow / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+  });
+  return detail(stage, spec, image, { w, h, k: (grown ? 1.25 : 1.6) * u });
+};
+
+const MADE_GROUND = { clay: onSlab, watercolor: onSheet, real: onReal };
+
 /** The ground as the sheet has it, or as it is in what the story is made of. */
 export const inMaterial =
   (own: GroundBuild): GroundBuild =>
   (stage, spec) =>
-    (stage.made ? (stage.made === 'clay' ? onSlab : onSheet) : own)(stage, spec);
+    (stage.made ? MADE_GROUND[stage.made] : own)(stage, spec);
 
 export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;

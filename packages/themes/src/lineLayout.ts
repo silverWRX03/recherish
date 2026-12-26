@@ -2244,10 +2244,7 @@ function finish(
     camera: { stops, ending: 'gentle_settle', endingSec: 0 },
   };
   void sizes;
-  const made = madeFrom(
-    favorites.map((f) => f.id),
-    story.theme.madeOf,
-  );
+  const made = madeFrom(favorites, story.theme.madeOf);
   const plan: LinePlan = {
     favorites: made ? favorites.map((f) => repainted(f, made)) : favorites,
     ...(made ? { madeOf: made } : {}),

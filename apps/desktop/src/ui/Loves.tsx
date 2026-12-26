@@ -5,6 +5,7 @@ import {
   type Favorite,
   type MadeOf,
   madeOfIn,
+  madeOfThese,
   wearing,
 } from '@recherish/themes';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
@@ -139,11 +140,12 @@ export function Loves({
   );
 }
 
-const MADE: readonly (readonly ['paper' | MadeOf, string])[] = [
-  ['paper', 'Paper'],
-  ['clay', 'Clay'],
-  ['watercolor', 'Watercolor'],
-];
+const MADE: Record<'paper' | MadeOf, string> = {
+  paper: 'Paper',
+  clay: 'Clay',
+  watercolor: 'Watercolor',
+  real: 'Real',
+};
 
 /** What it is all made of, wherever what they love draws the name and can be made of something else than paper. */
 function Made({ project }: { project: Project }) {
@@ -160,10 +162,10 @@ function Made({ project }: { project: Project }) {
   return (
     <fieldset className="loves-made" aria-label="Made of">
       <span>Made of</span>
-      {MADE.map(([made, name]) => (
+      {madeOfThese(project).map((made) => (
         <label key={made} className={`loves-stuff loves-stuff--${made}`}>
           <input type="radio" name="made-of" checked={made === now} onChange={() => choose(made)} />
-          {name}
+          {MADE[made]}
         </label>
       ))}
     </fieldset>

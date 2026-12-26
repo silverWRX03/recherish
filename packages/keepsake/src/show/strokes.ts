@@ -3,12 +3,14 @@
  * It can look different from far away, and its strings can shiver behind the runner.
  */
 import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
+import type { Favorite } from '@recherish/themes';
 import { besides, foldsOf, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
 import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
 import { weave } from './made/pixels.ts';
+import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, printed } from './made/tiles.ts';
-import type { Frame, LineBuild, LineSpec, Stage } from './stage.ts';
+import type { Frame, LineBuild, LineDrawn, LineSpec, Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
 /** Points in one piece of the line: each piece is a layer of its own. */
@@ -68,7 +70,7 @@ interface MarkCoat {
 }
 
 /** Paint for a stroke, by its color: chalk is a pattern, and so are a wash and the prints on clay, each kept once. */
-type Paint = (color: string, texture: Stroked['texture']) => string;
+type Paint = (color: string, texture: Stroked['texture'], fav: Favorite) => string;
 /** How large a pattern's tile is on the ground, and what is on it. */
 const PATTERNS = {
   chalk: { side: 256, tile: chalk },
@@ -83,13 +85,17 @@ export function paintsOf(stage: Stage): Paint {
   if (had) return had;
   const defs = svg('defs', {}, layer(stage.under));
   const known = new Map<string, string>();
-  const paint: Paint = (color, texture) => {
+  const paint: Paint = (color, texture, fav) => {
     if (texture === 'smooth') return color;
     const key = `${texture}|${color}`;
     const mixed = known.get(key);
     if (mixed) return mixed;
     const id = `show-chalk-${known.size}`;
-    const { side, tile } = PATTERNS[texture];
+    // The white blades are those that grow there: their picture lies where the ground's does, and is as large.
+    const { side, tile } =
+      texture === 'blades' || texture === 'few'
+        ? { side: groundWide(stage, fav), tile: () => bladesOf(fav, texture === 'few') }
+        : PATTERNS[texture];
     const p = svg(
       'pattern',
       { id, width: side, height: side, patternUnits: 'userSpaceOnUse' },
@@ -119,19 +125,38 @@ function looksSeen<C extends { g: SVGElement }>(near: C, afar: C | null, on: boo
   return far >= 1 ? [afar] : far > 0 ? [near, afar] : [near];
 }
 
-export const strokes: LineBuild = (stage, spec) =>
-  spec.mark ? strokesMark(stage, spec) : strokesLine(stage, spec);
+export const strokes: LineBuild = (stage, spec) => {
+  const { afar } = stage.fav(spec.act).line;
+  const near = coats(spec.strokes, stage.made);
+  return build(stage, spec, near, afar && coats(afar, stage.made));
+};
 
-function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: LineSpec) {
+/** Only how a line looks from far away, over one that is something else from close by. */
+export const farStrokes = (stage: Stage, spec: LineSpec, afar: Look): LineDrawn =>
+  build(stage, spec, [], afar);
+
+const build = (stage: Stage, spec: LineSpec, near: Look, afar: Look | undefined): LineDrawn =>
+  (spec.mark ? strokesMark : strokesLine)(stage, spec, near, afar);
+
+function strokesLine(
+  stage: Stage,
+  { act, course, from, to, strokes: own }: LineSpec,
+  look: Look,
+  afar: Look | undefined,
+) {
   const w = stage.weight;
-  const { afar: far, hum } = stage.fav(act).line;
-  const look = coats(own, stage.made);
-  const afar = far && coats(far, stage.made);
+  const fav = stage.fav(act);
+  const hum = look.length ? fav.line.hum : undefined;
   const paintOf = paintsOf(stage);
   // Where the line turns back over itself it is cut: the way back lies over the way out, as a ribbon does.
   const wide = hum
     ? 2 * Math.max(...look.map((s) => Math.abs(s.offset)))
-    : Math.max(0, ...look.filter((s) => s.color.length <= 7 && !s.dash).map((s) => s.width));
+    : Math.max(
+        0,
+        ...(look.length ? look : (afar ?? []))
+          .filter((s) => s.color.length <= 7 && !s.dash)
+          .map((s) => s.width),
+      );
   const folds = foldsOf(course, from, to, wide * w);
   const lines = new Map<Look[number], readonly [number, number][]>();
   const aside = (i: number, s: Look[number]): [number, number] => {
@@ -209,7 +234,7 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: Line
           {
             // Its ends are cut square, so the corners can't be seen. A round dash has none.
             d: s.texture === 'smooth' ? poly(pts) : poly(pts) + corners(areaOf(pts), s.width * w),
-            stroke: paintOf(s.color, s.texture),
+            stroke: paintOf(s.color, s.texture, fav),
             'stroke-width': s.width * w,
             'stroke-linecap': round ? 'round' : 'butt',
           },
@@ -227,7 +252,7 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: Line
   };
 
   // Under the line itself: it lights the ground, and the line stays as clear as it is.
-  const shine = stage.fav(act).line.fresh ? freshOf(stage, act, course, own) : null;
+  const shine = fav.line.fresh && look.length ? freshOf(stage, act, course, own) : null;
   const pieces: Piece[] = [];
   const cuts = piecesOf(from, to, PIECE, folds);
   for (const [n, b] of cuts.entries()) {
@@ -238,7 +263,7 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: Line
     strokes.flatMap((s, n) =>
       s.color.length <= 7 && !s.dash
         ? {
-            e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture) }),
+            e: svg('path', { class: 'show-cap', fill: paintOf(s.color, s.texture, fav) }),
             offset: s.offset * w,
             lean: (s.lean ?? 0) * w,
             r: (s.width * w) / 2,
@@ -292,7 +317,9 @@ function strokesLine(stage: Stage, { act, course, from, to, strokes: own }: Line
         put(
           p.e,
           'd',
-          span ? humPath(stage, { act: act.act, course, hum }, p.k, span, frame, waiting) : '',
+          span && hum
+            ? humPath(stage, { act: act.act, course, hum }, p.k, span, frame, waiting)
+            : '',
         );
       }
     },
@@ -359,10 +386,14 @@ function areaOf(pts: readonly (readonly [number, number])[]) {
 }
 
 /** Dots, crossbars and accents: short strokes that are drawn in one go. */
-function strokesMark(stage: Stage, { act, course, from, to, strokes: own, mark }: LineSpec) {
+function strokesMark(
+  stage: Stage,
+  { act, course, from, to, mark }: LineSpec,
+  look: Look,
+  afar: Look | undefined,
+) {
   const w = stage.weight;
-  const { afar } = stage.fav(act).line;
-  const look = coats(own, stage.made);
+  const fav = stage.fav(act);
   const paintOf = paintsOf(stage);
   const { start, curves } = mark as NonNullable<LineSpec['mark']>;
   const middle = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
@@ -394,7 +425,7 @@ function strokesMark(stage: Stage, { act, course, from, to, strokes: own, mark }
         {
           d: s.texture === 'smooth' ? beside(s) : beside(s) + corners(area, thick),
           pathLength: s.dash ? length / w : 1,
-          stroke: paintOf(s.color, s.texture),
+          stroke: paintOf(s.color, s.texture, fav),
           'stroke-width': s.width * w,
           transform: moved(s, w),
           'stroke-linecap': s.dash ? (s.ends === 'round' ? 'round' : 'butt') : undefined,
@@ -405,7 +436,7 @@ function strokesMark(stage: Stage, { act, course, from, to, strokes: own, mark }
     return { e, g: g.ownerSVGElement as SVGElement };
   };
   const near = coat(look, 'near');
-  const far = afar ? coat(coats(afar, stage.made), 'afar') : null;
+  const far = afar ? coat(afar, 'afar') : null;
   return {
     draw(frame: Frame, i: number) {
       const k = clamp((i - from) / (to - from), 0, 1);
