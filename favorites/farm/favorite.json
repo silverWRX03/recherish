@@ -3828,6 +3828,7 @@
   "opening": {
     "words": ["{Years} years,", "still growing"],
     "plain": ["All these years,", "still growing"],
+    "playful": ["{Years} years,", "outstanding in the field"],
     "picture": "way",
     "cover": "birds",
     "heading": -13,

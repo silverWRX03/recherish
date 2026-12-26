@@ -1557,6 +1557,7 @@
   "opening": {
     "words": ["{Years} years,", "move by move"],
     "plain": ["All these years,", "move by move"],
+    "playful": ["{Years} years.", "Your move"],
     "picture": "pieces",
     "cover": "boss",
     "heading": 13,

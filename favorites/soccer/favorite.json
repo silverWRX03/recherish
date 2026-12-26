@@ -471,6 +471,7 @@
   "opening": {
     "words": ["{Years}", "seasons"],
     "plain": ["Every", "season"],
+    "playful": ["{Years} years of", "goals, goals, goals"],
     "heading": -40
   },
   "finish": {

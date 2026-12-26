@@ -3608,6 +3608,7 @@
   "opening": {
     "words": ["{Years} years,", "built with care"],
     "plain": ["All these years,", "built with care"],
+    "playful": ["{Years} years,", "fully charged"],
     "picture": "plan",
     "cover": "hook",
     "heading": 0,

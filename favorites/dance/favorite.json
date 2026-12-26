@@ -543,6 +543,7 @@
   "opening": {
     "words": ["{Years} years", "of dancing"],
     "plain": ["Always", "dancing"],
+    "playful": ["{Years} years", "of living room twirls"],
     "heading": -26
   },
   "finish": {
