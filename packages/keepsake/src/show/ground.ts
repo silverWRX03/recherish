@@ -325,21 +325,22 @@ function buildMarks(
           { color: sown.thick, width, opacity: 0.8, moved: '' },
         ]
       : marked(stage.made, color, width, opacity);
+    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
+    const laid = coats.map((c) =>
+      svg(
+        'g',
+        {
+          transform: `${c.moved}${transform}`,
+          stroke: c.color,
+          'stroke-width': c.width,
+          opacity: c.opacity,
+        },
+        g,
+      ),
+    );
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
-      const all = coats.map((c) =>
-        svg(
-          'path',
-          {
-            d: path,
-            transform: `${c.moved}${transform}`,
-            stroke: c.color,
-            'stroke-width': c.width,
-            opacity: c.opacity,
-          },
-          g,
-        ),
-      );
+      const all = laid.map((coat) => svg('path', { d: path }, coat));
       const broken = around(all[0] as SVGPathElement, words, (p) => ({
         x: x + p.x * sx,
         y: y + p.y * sy,

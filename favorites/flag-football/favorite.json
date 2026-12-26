@@ -2659,6 +2659,7 @@
   },
   "real": {
     "all": "flag-football/all",
+    "words": ["#ffffff", "#ffb066"],
     "ground": {
       "tile": "materials/grass",
       "wide": 1220,

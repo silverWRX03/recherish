@@ -1,8 +1,9 @@
 # Real: one last thing a keepsake can be made of
 
 **Status:** step 1 is built and merged: Soccer, Trumpet and Dance (Decided #45). The owner watched them and said yes a second time
-on 2026-12-26, "build the real" (Decided #46). Steps 2 to 7 are built since: all 53 can be picked in Real. What came out of
-step 1: [below](#what-step-1-showed), and of the others: [here](#what-steps-2-to-7-showed).
+on 2026-12-26, "build the real" (Decided #46). Steps 2 to 7 are merged since (PR #98): all 53 can be picked in Real. Step 8 measured and
+mended them. What came out of step 1: [below](#what-step-1-showed), of steps 2 to 7: [here](#what-steps-2-to-7-showed), and of
+step 8: [here](#what-step-8-showed).
 **Asked for by the owner, 2026-12-25:** "one last theme or whatever you call them, a realistic 3D … the avatars would not be
 realistic but the themes and balls, instruments etc". They saw the try-out pictures and asked for this plan.
 **Beside the first release, not in its way.** Whatever is merged when the owner says "go" is in the first version; the rest comes
