@@ -205,10 +205,11 @@ describe('what clay, watercolor and the real thing change', () => {
     // A viola on the lighter clay it had at first: that was too little.
     const viola = these.find((f) => f.id === 'viola') as (typeof these)[number];
     expect(seen(viola, ['#778661', '#5d6a4c'])).toBeLessThan(least(viola));
-    /** As it is seen from there: what shines in its one color, and paint white on what grows. */
+    /** As it is seen from there: polished in its one color, satin as it is on the whole, and paint white on grass. */
+    const SATIN = '#e3749d';
     const inReal = (fav: Favorite): Favorite => {
       const line = fav.real?.line;
-      const color = line && 'afar' in line ? line.afar : '#eef0ea';
+      const color = line && 'shines' in line ? (line.afar ?? SATIN) : '#eef0ea';
       return {
         ...fav,
         line: { ...fav.line, afar: [{ color, width: 120, offset: 0 }] },

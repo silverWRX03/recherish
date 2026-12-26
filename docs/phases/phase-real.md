@@ -1,7 +1,7 @@
 # Real: one last thing a keepsake can be made of
 
-**Status:** written on 2026-12-26, waiting for the owner's yes. Nothing of it is built. The four questions are
-[at the end](#questions-for-you).
+**Status:** the owner said yes to step 1 on 2026-12-26 (Decided #45). **Step 1 is built: Soccer, Trumpet and Dance.** The plan
+stops here until the owner has watched them and says yes a second time. What came out of it: [below](#what-step-1-showed).
 **Asked for by the owner, 2026-12-25:** "one last theme or whatever you call them, a realistic 3D … the avatars would not be
 realistic but the themes and balls, instruments etc". They saw the try-out pictures and asked for this plan.
 **Beside the first release, not in its way.** Whatever is merged when the owner says "go" is in the first version; the rest comes
@@ -85,6 +85,32 @@ Each ends with something to watch and a pull request of its own. "Real" can be p
 | 6 | Nine sports that are about a person, theatre, marching band, color guard, horses | The same |
 | 7 | E-sports, robotics, debate, chess, farm, art, and "Just their name" | All 53 |
 | 8 | Smooth, heavy, quick: measured on all 53, and mended | How it came out, in numbers |
+
+## What step 1 showed
+
+Soccer, Trumpet and Dance play in Real from the beginning to the end: in Watch, in a saved folder that is opened from the PC
+itself, and in one story with all three.
+
+| | Limit | Soccer | Trumpet | Dance |
+|---|---|---|---|---|
+| Pictures a second in the ending at half the processor's speed, 120 photos (Paper) | as Paper | 47 (42) | 33 (35) | 37 (36) |
+| Megapixels at the most, 120 photos | 80 | 59 | 50 | 45 |
+| Seconds until it stands, 120 photos (Clay) | as Clay | 2.7 (2.7) | 1.5 (4.2) | 1.4 (3.2) |
+| Its own pictures | | 0.2 MB | 0.8 MB | 0.9 MB |
+
+- **The setup file:** three favorites and what they share are 2.7 MB. If the other fifty are like them, all 53 are about 35 MB,
+  well under the limit of 60. A test works this out anew whenever a picture is added.
+- **A saved keepsake** gets 0.7 MB larger with Dance.
+- **Slow at first, and why.** Soccer's ending showed 9 pictures a second. The addresses of the pictures that are put together on
+  the family's PC were written out in full, 76 MB of them on one page, and the browser read them all again for every picture.
+  They are short now, and Soccer is smoother than in Paper.
+- **What was hardest is the name seen whole, from far away.** Close by, brass shines; from across the room the same shine only
+  broke its letters up. So from there it is laid in a few bold coats of the color it has from afar. Satin needed the opposite:
+  bold coats made it look like a rubber hose, and what tells everybody that it is satin is the light that gathers in patches along
+  it. It is the same ribbon from near and from far.
+- **A flat picture under a camera that leans** holds: the ball rolls under a light that stays where it is, the dancer's own turns
+  are views from every side, and everything throws its shadow to the same side.
+- **People** are smooth figures without a face, as the plan says.
 
 ## Not in this plan
 

@@ -26,6 +26,6 @@ vec2 map(vec3 p){
   // The knot, gathered.
   q=p-vec3(8.,34.,0.); float ridge=2.6*sin(q.z*.32+.5*sin(q.x*.08)); float k=(length(q/vec3(44.+ridge,34.,54.))-1.)*34.; d=min(d,k*.7);
   return U(r,vec2(d,1.)); }
-const vec3 ROSE=vec3(.60,.085,.20);
+const vec3 ROSE=vec3(.57,.058,.138);
 Mat matter(int m,vec3 p,vec3 n){ return Mat(ROSE,0.,.24,1.,.18); }
 void lamp(vec3 p,out vec3 l,out vec3 c,out float far){ l=normalize(vec3(-.62,1.05,-.78)+ball()*.16); c=vec3(1.,.94,.86)*1.7; far=2000.; }

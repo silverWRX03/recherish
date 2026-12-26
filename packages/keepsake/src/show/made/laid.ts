@@ -100,21 +100,15 @@ export function laid(shine: { dots: Uint8ClampedArray; side: number }, flat: num
   };
 }
 
-/** How wide, how far toward the light, and in how much of it: something round and polished, and something flat. */
-const ROUND = [
+/** How wide, how far toward the light, and in how much of it. */
+const FAR = [
   [1, 0, 0.3],
   [0.92, 0.02, 0.58],
   [0.76, 0.03, 0.86],
   [0.5, 0.09, 1.12],
 ] as const;
-const FLAT = [
-  [1, 0, 0.72],
-  [0.92, 0, 1],
-  [0.52, 0.1, 1.16],
-] as const;
-
-/** From across the room a name that shines is hard to make out: there it is thicker, and plainer. */
-function fromAfar(color: string, width: number, flat: boolean): Coat[] {
+/** From across the room a polished name is hard to make out: there it is thicker, and plainer. */
+function fromAfar(color: string, width: number): Coat[] {
   const at = (wide: number, lean: number, paint: string): Coat => ({
     color: paint,
     width: width * wide,
@@ -125,12 +119,11 @@ function fromAfar(color: string, width: number, flat: boolean): Coat[] {
     texture: 'smooth',
   });
   return [
-    // What is round throws a shadow from there too; a ribbon lies flat, and folded back it would shade itself.
-    ...(flat ? [] : [at(1.16, -0.3, '#0a060433'), at(1.04, -0.26, '#0a060459')]),
-    ...(flat ? FLAT : ROUND).map(([wide, lean, light]) =>
-      at(wide, lean, hexOf(inLight(rgbOf(color), light))),
-    ),
-    ...(flat ? [] : [at(0.16, 0.17, '#fff8dc'), at(0.07, -0.3, '#ffe6a0b0')]),
+    at(1.16, -0.3, '#0a060433'),
+    at(1.04, -0.26, '#0a060459'),
+    ...FAR.map(([wide, lean, light]) => at(wide, lean, hexOf(inLight(rgbOf(color), light)))),
+    at(0.16, 0.17, '#fff8dc'),
+    at(0.07, -0.3, '#ffe6a0b0'),
   ];
 }
 
@@ -150,9 +143,6 @@ export const laidLine: WholeLineBuild = (stage, { runs, marks }) => {
     seed: stage.seed,
     stuff: laid(shineOf(line.shines), line.flat),
   });
-  const look = fromAfar(line.afar, line.half * 2 * FAR_WIDE, line.flat > 0.5);
-  // In satin the shine goes on along the ribbon, and is seen from there too.
-  const most = line.flat > 0.5 ? 0.85 : 1;
   // Where one part of the life goes on into the next, the line does too: in one piece, no end shows there.
   const long: LineSpec[] = [];
   for (const run of runs) {
@@ -160,8 +150,11 @@ export const laidLine: WholeLineBuild = (stage, { runs, marks }) => {
     if (before && before.to === run.from) before.to = run.to;
     else long.push({ ...run });
   }
-  const far = long.map((run) => farStrokes(stage, run, look, most));
-  const farMarks = marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, look, most) }));
+  const look = line.afar && fromAfar(line.afar, line.half * 2 * FAR_WIDE);
+  const far = look ? long.map((run) => farStrokes(stage, run, look)) : [];
+  const farMarks = look
+    ? marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, look) }))
+    : [];
   return {
     draw(frame, i) {
       const { t, size, camera } = frame;

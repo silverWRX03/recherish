@@ -258,8 +258,8 @@ const Real = z.strictObject({
       shines: RealName,
       half: z.number().min(10).max(140),
       flat: z.number().min(0).max(1),
-      /** Its color from across the room, where nobody sees it shine. */
-      afar: Color,
+      /** Its color from across the room, for what is polished: nobody could make it out there by its shine alone. */
+      afar: Color.optional(),
     }),
     /** White that was put on what grows there. */
     z.strictObject({ on: RealName }),

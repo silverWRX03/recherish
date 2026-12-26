@@ -191,7 +191,9 @@ function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
  * color, but a real one has a skin and hair of their own, as the sheet says, until someone chooses.
  */
 function inReal(fav: Favorite, real: FavoriteReal, dress: Dress | undefined): Favorite {
-  const { team, hair, figure } = fav.wears;
+  const { team, skin, hair, figure } = fav.wears;
+  const looks = Object.values(fav.pictures).some((p) => p.real && p.real !== 'nothing');
+  if (!looks || !(team || skin || hair || figure)) return fav;
   const [first, second] = (team ?? []).map((shades) => shades[0]);
   const tint = [
     dress?.skin ?? real.skin ?? '#c08a63',

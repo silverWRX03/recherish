@@ -117,7 +117,8 @@ describe('favorites', () => {
     expect(ground).toEqual({ ...before.ground, surface: 'boards', bands: 0 });
     expect(colors).toEqual(['#112233', '#445566']);
     expect(wears).toEqual({});
-    const { ground: _g, wears: _w, colors: _c, ...rest } = before;
+    // Its pictures of the real thing show a soccer field: whoever is like it has none until its own are made.
+    const { ground: _g, wears: _w, colors: _c, real: _r, ...rest } = before;
     expect(same).toEqual({ ...rest, id: 'futsal', name: 'Futsal' });
     // What comes out is whole: a keepsake carries it, and nobody there has the other one.
     expect(loadFavorite(loaded.favorite)).toEqual(loaded);

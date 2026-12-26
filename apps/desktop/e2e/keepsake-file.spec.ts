@@ -2,7 +2,7 @@
  * The keepsake folder: one page and the photos beside it, opened straight from the PC (`file://`),
  * with no app and no server (invariant 5). It must play what Watch plays, and say nothing about us.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
@@ -501,8 +501,8 @@ test('a keepsake folder of the real thing plays from the PC itself', async ({
     madeOf: 'real',
     dress: { skin: '#7a5038' },
   });
-  // All its pictures together are less than one photo from a phone.
-  expect(readFileSync(index).length).toBeLessThan(5_000_000);
+  // What it is put together from is less than one photo from a phone.
+  expect(statSync(index).size - statSync(PLAYER).size).toBeLessThan(2_000_000);
   await page.goto(pathToFileURL(index).href);
   await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
   // Whoever dances is there, and in the skin color that was chosen, where the light on it is plain.
@@ -530,6 +530,49 @@ test('a keepsake folder of the real thing plays from the PC itself', async ({
   await page.waitForTimeout(400);
   expect(a.equals(await page.screenshot())).toBe(true);
   expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('words painted on real grass can be read from the PC itself', async ({
+  still: page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const { index } = saveFolder(info.outputPath('folder'), 'celebration', undefined, {
+    favoriteId: 'soccer',
+    madeOf: 'real',
+    dress: { teams: { soccer: ['#8a1f2b', '#ffffff'] } },
+  });
+  await page.goto(pathToFileURL(index).href);
+  await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
+  const words = page.locator('.show-title--opening');
+  await expect(words).toBeVisible();
+  await page.waitForTimeout(500);
+  const seen = await words.screenshot({ path: info.outputPath('grass.png') });
+  // Grass shows through them, so it has to lie there as well: both are looked for among the dots.
+  const [white, green] = await page.evaluate(async (dots) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${dots}`;
+    await image.decode();
+    const c = document.createElement('canvas');
+    c.width = image.width;
+    c.height = image.height;
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    g.drawImage(image, 0, 0);
+    const all = g.getImageData(0, 0, c.width, c.height).data;
+    let [light, grown] = [0, 0];
+    for (let i = 0; i < all.length; i += 4) {
+      const [r = 0, y = 0, b = 0] = all.slice(i, i + 3);
+      if (r > 215 && y > 215 && b > 205) light++;
+      else if (y > r + 25 && y > b + 45) grown++;
+    }
+    return [light / (all.length / 4), grown / (all.length / 4)];
+  }, seen.toString('base64'));
+  expect(white).toBeGreaterThan(0.05);
+  expect(green).toBeGreaterThan(0.3);
   expect(errors).toEqual([]);
 });
 

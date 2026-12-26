@@ -131,27 +131,18 @@ export const strokes: LineBuild = (stage, spec) => {
   return build(stage, spec, near, afar && coats(afar, stage.made));
 };
 
-/**
- * Only how a line looks from far away, over one that is something else from close by. `most` is how much it covers it
- * in the end: what shines below can still be seen through it.
- */
-export const farStrokes = (stage: Stage, spec: LineSpec, afar: Look, most: number): LineDrawn =>
-  build(stage, spec, [], afar, most);
+/** Only how a line looks from far away, over one that is something else from close by. */
+export const farStrokes = (stage: Stage, spec: LineSpec, afar: Look): LineDrawn =>
+  build(stage, spec, [], afar);
 
-const build = (
-  stage: Stage,
-  spec: LineSpec,
-  near: Look,
-  afar: Look | undefined,
-  most = 1,
-): LineDrawn => (spec.mark ? strokesMark : strokesLine)(stage, spec, near, afar, most);
+const build = (stage: Stage, spec: LineSpec, near: Look, afar: Look | undefined): LineDrawn =>
+  (spec.mark ? strokesMark : strokesLine)(stage, spec, near, afar);
 
 function strokesLine(
   stage: Stage,
   { act, course, from, to, strokes: own }: LineSpec,
   look: Look,
   afar: Look | undefined,
-  most: number,
 ) {
   const w = stage.weight;
   const fav = stage.fav(act);
@@ -296,7 +287,7 @@ function strokesLine(
 
   return {
     draw(frame: Frame, i: number) {
-      const far = farOff(stage, frame.t) * most;
+      const far = farOff(stage, frame.t);
       shine?.(frame, i, act.from / course.step, act.to / course.step);
       const waiting = (frame.runner?.s ?? 0) < stage.plan.ready;
       const [first, last] = [act.from / course.step, act.to / course.step];
@@ -400,7 +391,6 @@ function strokesMark(
   { act, course, from, to, mark }: LineSpec,
   look: Look,
   afar: Look | undefined,
-  most: number,
 ) {
   const w = stage.weight;
   const fav = stage.fav(act);
@@ -450,7 +440,7 @@ function strokesMark(
   return {
     draw(frame: Frame, i: number) {
       const k = clamp((i - from) / (to - from), 0, 1);
-      const seen = looksSeen(near, far, k > 0, farOff(stage, frame.t) * most);
+      const seen = looksSeen(near, far, k > 0, farOff(stage, frame.t));
       for (const { path, dash } of seen.flatMap((c) => c.e)) {
         if (dash) putDashes(path, dash(k));
         else put(path, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
