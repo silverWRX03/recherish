@@ -11,10 +11,10 @@ const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) 
 const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** How light the white is that somebody's own color is laid on, where it lies in plain light. */
-const PLAIN = 0.86;
+export const PLAIN = 0.86;
 
 /** For each light on the white, that light on this color; brighter than plain, it is the shine on it. */
-function litTables(color: string): Uint8ClampedArray[] {
+export function litTables(color: string): Uint8ClampedArray[] {
   const plain = linear(PLAIN);
   return rgbOf(color).map((v) => {
     const own = linear(v / 255);
@@ -247,6 +247,8 @@ export function realCrowd(name: string, team: readonly string[]): string {
     const image = inColors(name, team.length ? ['#d8a27a', ...team] : [], false);
     const { picture } = realPicture(name);
     const [canvas, g] = canvasOf(picture.naturalWidth, picture.naturalHeight);
+    // From where the whole field is seen, a thousand people run into one gray: their colors have to be stronger.
+    g.filter = 'saturate(1.7) brightness(1.12)';
     g.drawImage(image, 0, 0);
     return canvas;
   });

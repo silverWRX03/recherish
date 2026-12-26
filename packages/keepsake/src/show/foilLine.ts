@@ -308,7 +308,9 @@ export class FoilLine {
     const side = girth * 28;
     const reach = girth * 2.4;
     const squares = new Map<string, number[]>();
-    for (let s = 0; s <= this.length; s += step) {
+    // Someone else may have drawn the line up to here: none of this one's shadow falls there.
+    const first = (this.plan.runs[0] as FoilRun).from;
+    for (let s = first; s <= this.length; s += step) {
       const p = course.at(s);
       for (let i = Math.floor((p.x - reach) / side); i <= Math.floor((p.x + reach) / side); i++)
         for (let j = Math.floor((p.y - reach) / side); j <= Math.floor((p.y + reach) / side); j++) {

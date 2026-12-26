@@ -6,7 +6,7 @@
 import { clamp } from '@recherish/engine';
 import { EACH, type Lay, takes } from '../foil.ts';
 import { FoilLine, type Stuff } from '../foilLine.ts';
-import { markDrawn, type WholeLineBuild } from '../stage.ts';
+import { type LineSpec, markDrawn, type WholeLineBuild } from '../stage.ts';
 import { farStrokes } from '../strokes.ts';
 import { type Coat, hexOf, rgbOf } from './coats.ts';
 import { inLight } from './paint.ts';
@@ -124,10 +124,9 @@ function fromAfar(color: string, width: number, flat: boolean): Coat[] {
     ends: 'cut',
     texture: 'smooth',
   });
-  const far = flat ? 0.4 : 1;
   return [
-    at(1.16, -0.3 * far, '#0a060433'),
-    at(1.04, -0.26 * far, '#0a060459'),
+    // What is round throws a shadow from there too; a ribbon lies flat, and folded back it would shade itself.
+    ...(flat ? [] : [at(1.16, -0.3, '#0a060433'), at(1.04, -0.26, '#0a060459')]),
     ...(flat ? FLAT : ROUND).map(([wide, lean, light]) =>
       at(wide, lean, hexOf(inLight(rgbOf(color), light))),
     ),
@@ -152,8 +151,17 @@ export const laidLine: WholeLineBuild = (stage, { runs, marks }) => {
     stuff: laid(shineOf(line.shines), line.flat),
   });
   const look = fromAfar(line.afar, line.half * 2 * FAR_WIDE, line.flat > 0.5);
-  const far = runs.map((run) => farStrokes(stage, run, look));
-  const farMarks = marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, look) }));
+  // In satin the shine goes on along the ribbon, and is seen from there too.
+  const most = line.flat > 0.5 ? 0.85 : 1;
+  // Where one part of the life goes on into the next, the line does too: in one piece, no end shows there.
+  const long: LineSpec[] = [];
+  for (const run of runs) {
+    const before = long[long.length - 1];
+    if (before && before.to === run.from) before.to = run.to;
+    else long.push({ ...run });
+  }
+  const far = long.map((run) => farStrokes(stage, run, look, most));
+  const farMarks = marks.map((mark) => ({ mark, drawn: farStrokes(stage, mark, look, most) }));
   return {
     draw(frame, i) {
       const { t, size, camera } = frame;

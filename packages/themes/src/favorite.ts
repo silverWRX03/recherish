@@ -673,7 +673,21 @@ function whole(input: unknown, find: FindSheet, line: readonly string[] = []): u
   if (typeof like !== 'string' || under === undefined)
     throw new Error('like: there is no such sheet');
   if (line.includes(like)) throw new Error('like: it goes round in a circle');
-  return laidOver(whole(under, find, [...line, like]), own);
+  const below = whole(under, find, [...line, like]);
+  return laidOver('real' in own ? below : withoutReal(below), own);
+}
+
+/** Pictures of the real thing are of that one thing: who builds on a soccer ball is no soccer ball. */
+function withoutReal(sheet: unknown): unknown {
+  if (!isGroup(sheet)) return sheet;
+  const { real: _, ...rest } = sheet;
+  if (!isGroup(rest.pictures)) return rest;
+  const pictures = Object.entries(rest.pictures).map(([name, p]) => {
+    if (!isGroup(p)) return [name, p];
+    const { real: __, ...drawn } = p;
+    return [name, drawn];
+  });
+  return { ...rest, pictures: Object.fromEntries(pictures) };
 }
 
 /**
