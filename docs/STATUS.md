@@ -131,6 +131,7 @@ still to come, and can happen in the app.
    them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
    certain: "Download all" at Google, "Select All" on a person's page on the iPhone, and Ctrl+A at iCloud.
 9. **The new Clay** (Decided #46), and **"Real"** as its steps get ready ([`phase-real.md`](phases/phase-real.md)): watch them whenever there is time. Nothing waits for it.
+10. **Mixed styles** ([`phase-mixed.md`](phases/phase-mixed.md)): a yes or a no to a style of its own for each activity. There is a test picture of the last view.
 
 ## The plan, in order
 
