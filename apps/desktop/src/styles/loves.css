@@ -52,6 +52,29 @@
   margin-right: 6px;
   color: var(--ink-soft);
 }
+/* A row for each thing they love: the names in one column, so the choices stand under each other. */
+.loves-makings {
+  flex-basis: 100%;
+  font-size: 15px;
+}
+.loves-makings > p {
+  margin: 4px 0 2px 10px;
+  color: var(--ink-soft);
+}
+.loves-makings > div {
+  max-height: 174px;
+  overflow-y: auto;
+}
+.loves-makings .loves-made {
+  flex-wrap: nowrap;
+}
+.loves-makings .loves-made > span {
+  flex: 0 0 10.5em;
+  color: var(--ink);
+}
+.loves-makings .loves-stuff {
+  padding-block: 5px;
+}
 .loves-stuff {
   position: relative;
   display: flex;

@@ -192,8 +192,8 @@ export class Stage {
   readonly plan: LinePlan;
   readonly track: LineTrack;
   readonly legs: readonly Leg[];
-  /** Clay or watercolor, or nothing for paper. */
-  readonly made: MadeOf | undefined;
+  /** What each favorite is made of now, by its id. */
+  private readonly made: ReadonlyMap<string, MadeOf | undefined>;
   /** For `rng(seed, 'your-name:...')`. */
   readonly seed: number;
   /** Bigger writing is drawn with a bigger piece of chalk: strokes and things grow by this. */
@@ -239,7 +239,7 @@ export class Stage {
     this.keepsake = keepsake;
     this.timeline = timeline;
     this.plan = plan;
-    this.made = madeNow(plan);
+    this.made = new Map(plan.favorites.map((f) => [f.id, madeNow(plan, f)]));
     this.track = line.track;
     this.legs = line.legs;
     this.seed = keepsake.project.seed;
@@ -281,6 +281,11 @@ export class Stage {
 
   fav(act: ActPlan): Favorite {
     return this.plan.favorites[act.favorite] as Favorite;
+  }
+
+  /** What one of them is made of: clay, watercolor or the real thing, or nothing for paper. */
+  madeOf(fav: Favorite): MadeOf | undefined {
+    return this.made.get(fav.id);
   }
 
   /** Whoever draws the end of the line. */

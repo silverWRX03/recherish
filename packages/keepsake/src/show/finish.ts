@@ -18,7 +18,7 @@ function bar(
 ): { e: SVGElement; wide: number }[] {
   const own = [{ color, width, offset: 0, start: 0, ends: 'cut', texture: 'smooth' }] as const;
   const drawn: { e: SVGElement; wide: number }[] = [];
-  for (const c of coats(own, stage.made)) {
+  for (const c of coats(own, stage.madeOf(stage.lastFav))) {
     if (c.texture === 'lumps') continue;
     const [x, y] = [TOWARD.x, TOWARD.y].map((k) => ((c.lean ?? 0) * k).toFixed(2));
     const e = svg(
@@ -41,6 +41,7 @@ function bar(
 export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
   const { finish } = stage.plan;
   const fav = stage.lastFav;
+  const made = stage.madeOf(fav);
   const { kind, color, hit } = fav.finish;
   const w = stage.weight;
   const g = stage.ink();
@@ -67,9 +68,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
       svg('path', { class: 'show-net', stroke, 'stroke-width': 7, transform }, g);
     // Cords have a shadow where the hoop is a thing that stands there.
     const nets = [
-      ...(stage.made && stage.made !== 'watercolor'
-        ? [cords('#1a0d0640', `${at} translate(16 20)`)]
-        : []),
+      ...(made && made !== 'watercolor' ? [cords('#1a0d0640', `${at} translate(16 20)`)] : []),
       cords('#ffffffd9', at),
     ];
     const top = layer(stage.over);
@@ -87,8 +86,8 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
     /** One of its pictures, drawn or painted, and what moves it. */
     const place = (name: string, id: string, above = false) => {
       const drawing = fav.pictures[name] as FavoritePicture;
-      if (stage.made) {
-        const e = layPicture(above ? stage.over : stage.under, drawing, stage.made, w);
+      if (made) {
+        const e = layPicture(above ? stage.over : stage.under, drawing, made, w);
         return {
           e: e as Element,
           put: (transform: string, clear = 1) => {

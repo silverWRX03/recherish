@@ -86,7 +86,8 @@ still to come, and can happen in the app.
 | Words of their own at the start: the favorite's, a plainer one, one with a wink, or whatever somebody types (Decided #47) | `main`, PR #97 (merge `e04b20d`) | Merged 2026-12-26; CI passed; looked at in all four looks and three favorites |
 | "Real", the last thing a keepsake can be made of, on three of the 53: Soccer, Trumpet and Dance (Decided #45, step 1 of `phase-real.md`) | `main`, PR #94 (merge `cfe5952`) | Merged 2026-12-26; CI passed; watched from start to finish; how heavy, how smooth and how large: `docs/phases/phase-real.md` |
 | "Real" on the other 50 favorites: all 53 can be picked in it (steps 2 to 7 of `phase-real.md`) | `main`, PR #98 (merge `31cbce4`) | Merged 2026-12-26; CI passed; each looked at at its beginning and its end, twenty of them in other team colors, skin and hair |
-| "Real", measured on all 53 and mended: football, flag football, e-sports and the strings (step 8 of `phase-real.md`) | `real-step-8` | Unit tests; every one looked at in twelve moments from start to finish; the numbers: `docs/phases/phase-real.md` |
+| "Real", measured on all 53 and mended: football, flag football, e-sports and the strings (step 8 of `phase-real.md`) | `main`, PR #99 (merge `d6e8528`) | Merged 2026-12-26; CI passed; unit tests; every one looked at in twelve moments from start to finish; the numbers: `docs/phases/phase-real.md` |
+| Mixed styles: with more than one thing they love, each can be made of something else, and all of it stands in one last view (Decided #48, `phase-mixed.md`) | `mixed-styles` | Unit, browser and Rust tests; all 12 pairs of styles looked at close up and in the last view; the numbers: `docs/phases/phase-mixed.md` |
 | Clay that stands up: every ball, instrument and figure in Clay, and the name itself, is a solid of clay with its own light and shadow, on all 53 (Decided #46) | `main`, PR #95 (merge `e264a40`) | Merged 2026-12-26; CI passed; all 53 looked at, beginning, middle and end |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
@@ -134,7 +135,7 @@ still to come, and can happen in the app.
    them signed in. When you fetch your own photos, follow them, and say where a button was called something else. Least
    certain: "Download all" at Google, "Select All" on a person's page on the iPhone, and Ctrl+A at iCloud.
 9. **The new Clay** (Decided #46), and **"Real"** as its steps get ready ([`phase-real.md`](phases/phase-real.md)): watch them whenever there is time. Nothing waits for it.
-10. **Mixed styles** ([`phase-mixed.md`](phases/phase-mixed.md)): a yes or a no to a style of its own for each activity. There is a test picture of the last view.
+10. **Mixed styles** ([`phase-mixed.md`](phases/phase-mixed.md)): built. Watch one whenever there is time. Nothing waits for it.
 
 ## The plan, in order
 

@@ -43,9 +43,10 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
   const fav = stage.fav(acts[0] as ActPlan);
   const name = fav.opening[part];
   const picture = name ? fav.pictures[name] : undefined;
-  if (!picture || (stage.made === 'real' && picture.real === 'nothing')) return;
-  if (stage.made) {
-    const e = layPicture(stage.under, picture, stage.made, opening.scale);
+  const made = stage.madeOf(fav);
+  if (!picture || (made === 'real' && picture.real === 'nothing')) return;
+  if (made) {
+    const e = layPicture(stage.under, picture, made, opening.scale);
     e.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`;
     return;
   }
@@ -74,7 +75,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const color = drawing.color ?? fav.drawings.color;
   const weight = drawing.weight ?? fav.drawings.weight;
   const id = `show-draw-${index}`;
-  const { made } = stage;
+  const made = stage.madeOf(fav);
   const look = coats(
     [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
     made,

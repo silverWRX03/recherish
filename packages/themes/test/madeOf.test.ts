@@ -1,9 +1,19 @@
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import { contrast, hueOf } from '../src/dress.ts';
-import { dressed, FAVORITES, type Favorite, madeOfIn, madeOfThese } from '../src/index.ts';
-import { canBeMade, MATERIALS_BESIDE_PAPER, type MadeOf, madeFrom } from '../src/madeOf.ts';
+import {
+  dressed,
+  FAVORITES,
+  type Favorite,
+  favoritesOf,
+  layoutKeepsake,
+  madeInstead,
+  makingsOf,
+  themeFor,
+} from '../src/index.ts';
+import { canBe, canBeMade, MATERIALS_BESIDE_PAPER, type MadeOf } from '../src/madeOf.ts';
 import { repainted } from '../src/repainted.ts';
+import { lineBox } from './lineBox.ts';
 
 /** Only what is asked here: who draws what, and what of. */
 const box = (theme: object, parts: (string | undefined)[] = [undefined]): Project =>
@@ -16,6 +26,10 @@ const box = (theme: object, parts: (string | undefined)[] = [undefined]): Projec
     })),
   }) as unknown as Project;
 
+/** What each of them is made of. */
+const now = (project: Project) =>
+  Object.fromEntries(makingsOf(project).map((m) => [m.favorite.id, m.now]));
+
 describe('what a keepsake is made of', () => {
   it('can be chosen for every favorite, and never for a line that is a look’s own', () => {
     expect(FAVORITES.filter((f) => !canBeMade([f.id]))).toEqual([]);
@@ -26,40 +40,120 @@ describe('what a keepsake is made of', () => {
   });
 
   it('is paper until something else is chosen', () => {
-    expect(madeOfIn(box({ favoriteId: 'soccer' }))).toBe('paper');
-    expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'clay' }))).toBe('clay');
+    expect(now(box({ favoriteId: 'soccer' }))).toEqual({ soccer: 'paper' });
+    expect(now(box({ favoriteId: 'soccer', madeOf: 'clay' }))).toEqual({ soccer: 'clay' });
     // Of a later version: the box opens, and is paper here.
-    expect(madeOfIn(box({ favoriteId: 'soccer', madeOf: 'chalk' }))).toBe('paper');
-    expect(madeFrom([{ id: 'soccer' }], undefined)).toBeUndefined();
+    expect(now(box({ favoriteId: 'soccer', madeOf: 'chalk' }))).toEqual({ soccer: 'paper' });
+    const later = { favoriteId: 'soccer', madeOf: 'clay', madeFor: { soccer: 'chalk' } };
+    expect(now(box(later))).toEqual({ soccer: 'paper' });
   });
 
   it("can't be chosen where nothing they love draws the name, or a look's own line does in one part", () => {
-    expect(madeOfIn(box({}))).toBeUndefined();
-    expect(madeOfIn(box({ favoriteId: 'soccer' }, ['guitar', undefined]))).toBe('paper');
-    expect(madeOfIn(box({ themeId: 'party' }))).toBeUndefined();
-    expect(madeOfIn(box({ themeId: 'party' }, ['soccer', undefined]))).toBeUndefined();
-    expect(madeOfIn(box({ themeId: 'party', favoriteId: 'dance', madeOf: 'clay' }))).toBe('clay');
+    expect(now(box({}))).toEqual({});
+    expect(now(box({ themeId: 'party' }))).toEqual({});
+    expect(now(box({ themeId: 'party' }, ['soccer', undefined]))).toEqual({});
+    const danced = { themeId: 'party', favoriteId: 'dance', madeOf: 'clay' };
+    expect(now(box(danced))).toEqual({ dance: 'clay' });
+  });
+});
+
+describe('a style of its own for each thing they love', () => {
+  const three = ['softball', 'dance', 'gymnastics', 'softball'];
+
+  it('counts for the one it was chosen for, wherever that comes back, and the others are as the story', () => {
+    const madeFor = { softball: 'clay', dance: 'watercolor' };
+    expect(now(box({ favoriteId: 'softball', madeFor }, three))).toEqual({
+      softball: 'clay',
+      dance: 'watercolor',
+      gymnastics: 'paper',
+    });
+    // A box from before has one for everything.
+    expect(now(box({ favoriteId: 'softball', madeOf: 'clay' }, three))).toEqual({
+      softball: 'clay',
+      dance: 'clay',
+      gymnastics: 'clay',
+    });
+  });
+
+  it('asks once for each, in the order they come', () => {
+    const all = makingsOf(box({ favoriteId: 'dance' }, [...three, undefined]));
+    expect(all.map((m) => m.favorite.id)).toEqual(['softball', 'dance', 'gymnastics']);
+  });
+
+  it('keeps only what is not as the rest', () => {
+    let story = box({ favoriteId: 'softball' }, three);
+    const choose = (id: string, made: 'paper' | MadeOf) => {
+      story = { ...story, theme: madeInstead(story, id, made) };
+      return story.theme;
+    };
+    expect(choose('dance', 'real').madeFor).toEqual({ dance: 'real' });
+    expect(choose('dance', 'watercolor').madeFor).toEqual({ dance: 'watercolor' });
+    expect('madeFor' in choose('dance', 'paper')).toBe(false);
+    // Where all of it is clay, paper has to be said.
+    story = box({ favoriteId: 'softball', madeOf: 'clay' }, three);
+    expect(choose('dance', 'paper').madeFor).toEqual({ dance: 'paper' });
+    expect(now(story)).toEqual({ softball: 'clay', dance: 'paper', gymnastics: 'clay' });
+  });
+
+  it('is said for the whole story where there is only one', () => {
+    const alone = box({ favoriteId: 'softball', madeFor: { softball: 'clay', dance: 'real' } });
+    expect(now(alone)).toEqual({ softball: 'clay' });
+    const theme = madeInstead(alone, 'softball', 'watercolor');
+    // What was chosen for dance is still known when it comes back.
+    expect(theme).toMatchObject({ madeOf: 'watercolor', madeFor: { dance: 'real' } });
+    expect(now({ ...alone, theme })).toEqual({ softball: 'watercolor' });
+    expect('madeOf' in madeInstead(alone, 'softball', 'paper')).toBe(false);
+  });
+});
+
+describe('several styles in one story', () => {
+  /** The plan of a life with these in it, one after the other. */
+  const planOf = (loves: readonly string[], madeFor?: Record<string, string>) => {
+    const p = lineBox(['Jackson'], 40);
+    const story: Project = {
+      ...p,
+      theme: { ...p.theme, themeId: 'golden-hour', favoriteId: loves[0], madeFor },
+      chapters: p.chapters.map((c, i) => ({ ...c, favoriteId: loves[i % loves.length] })),
+    } as Project;
+    const favoriteFor = favoritesOf(story);
+    return layoutKeepsake(story, themeFor('golden-hour'), favoriteFor ? { favoriteFor } : {})
+      .line as NonNullable<ReturnType<typeof layoutKeepsake>['line']>;
+  };
+
+  it('says of each what it is made of, and paints only the ground of those that are', () => {
+    const { madeOf, favorites } = planOf(['softball', 'dance'], { softball: 'clay' });
+    expect(madeOf).toEqual({ softball: 'clay' });
+    const [clay, paper] = ['softball', 'dance'].map((id) => favorites.find((f) => f.id === id));
+    const own = (id: string) => dressed(FAVORITES.find((f) => f.id === id) as Favorite, undefined);
+    expect(clay?.ground).toEqual(repainted(own('softball'), 'clay').ground);
+    expect(paper?.ground.colors).toEqual(own('dance').ground.colors);
+  });
+
+  it('lays the story out as it would be in paper', () => {
+    const { curves, acts, titles, drawings } = planOf(['softball', 'dance'], { dance: 'real' });
+    const paper = planOf(['softball', 'dance']);
+    expect(paper.madeOf).toBeUndefined();
+    expect({ curves, acts, titles, drawings }).toEqual({
+      curves: paper.curves,
+      acts: paper.acts,
+      titles: paper.titles,
+      drawings: paper.drawings,
+    });
   });
 });
 
 describe('the real thing', () => {
   const [has, hasNot] = [FAVORITES.filter((f) => f.real), FAVORITES.filter((f) => !f.real)];
 
-  it('is offered only where everything they love in the story was made in it', () => {
-    const [one, other] = has.map((f) => f.id);
-    const not = hasNot[0]?.id;
+  it('is offered to each that was made in it, whatever else is in the story', () => {
     const all = ['paper', ...MATERIALS_BESIDE_PAPER];
-    expect(madeOfThese(box({ favoriteId: one }))).toEqual(all);
-    expect(madeOfThese(box({ favoriteId: one }, [other, undefined, one]))).toEqual(all);
-    if (not) {
-      const but = all.filter((m) => m !== 'real');
-      expect(madeOfThese(box({ favoriteId: not }))).toEqual(but);
-      expect(madeOfThese(box({ favoriteId: one }, [not, undefined]))).toEqual(but);
-      // Chosen before one more favorite came in: it is paper then, and never half of it.
-      expect(madeOfIn(box({ favoriteId: one, madeOf: 'real' }, [not, undefined]))).toBe('paper');
-    }
-    expect(madeOfIn(box({ favoriteId: one, madeOf: 'real' }))).toBe('real');
-    expect(madeOfThese(box({}))).toEqual([]);
+    for (const f of has) expect(['paper', ...canBe(f)], f.id).toEqual(all);
+    for (const f of hasNot) expect(canBe(f), f.id).toEqual(['clay', 'watercolor']);
+    const [one, other] = has.map((f) => f.id);
+    const both = box({ favoriteId: one, madeFor: { [one as string]: 'real' } }, [other, undefined]);
+    expect(makingsOf(both).map((m) => m.choices)).toEqual([all, all]);
+    expect(now(both)).toEqual({ [one as string]: 'real', [other as string]: 'paper' });
+    expect(canBe({})).toEqual(['clay', 'watercolor']);
   });
 
   it('is told of every picture what to show, or that nothing of it is needed', () => {

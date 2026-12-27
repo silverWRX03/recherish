@@ -130,8 +130,9 @@ export const strokes: LineBuild = (stage, spec) => {
   const fav = stage.fav(spec.act);
   const { afar } = fav.line;
   const grown = isSown(fav);
-  const near = coats(spec.strokes, stage.made, grown);
-  return build(stage, spec, near, afar && coats(afar, stage.made, grown));
+  const made = stage.madeOf(fav);
+  const near = coats(spec.strokes, made, grown);
+  return build(stage, spec, near, afar && coats(afar, made, grown));
 };
 
 /** Only how a line looks from far away, over one that is something else from close by. */
@@ -149,6 +150,7 @@ function strokesLine(
 ) {
   const w = stage.weight;
   const fav = stage.fav(act);
+  const made = stage.madeOf(fav);
   const hum = look.length ? fav.line.hum : undefined;
   const paintOf = paintsOf(stage);
   // Where the line turns back over itself it is cut: the way back lies over the way out, as a ribbon does.
@@ -206,12 +208,12 @@ function strokesLine(
       const see = s.color.length > 7;
       // Coats lie on each other, and the lower ones begin a hair later: so each covers only its own kind of the piece
       // before, and no dark edge shows between the two. A shadow, the lowest, goes on until the next one begins.
-      const late = stage.made && !s.dash ? 0.9 * (1 - (n + 1) / strokes.length) : 0;
+      const late = made && !s.dash ? 0.9 * (1 - (n + 1) / strokes.length) : 0;
       const [begins, second] = pts as [[number, number], [number, number] | undefined];
       if (late && a > from && second)
         pts[0] = [lerp(begins[0], second[0], late), lerp(begins[1], second[1], late)];
       // A hair further, under the piece that comes next: cut edge to edge, the ground shines through.
-      const further = reachOf(s) <= base ? (stage.made ? 0.95 : 0.25) : late;
+      const further = reachOf(s) <= base ? (made ? 0.95 : 0.25) : late;
       if (b < to && !s.dash && further) {
         const [p, q] = [aside(b, s), aside(b + 1, s)];
         pts.push([lerp(p[0], q[0], further), lerp(p[1], q[1], further)]);
@@ -272,7 +274,7 @@ function strokesLine(
             r: (s.width * w) / 2,
             // Of paper they all lie under the strokes. Coats are many, and each has its end right over it: that way
             // no edge of a dark one is seen across the end.
-            over: stage.made ? n : null,
+            over: made ? n : null,
           }
         : [],
     );
@@ -280,7 +282,7 @@ function strokesLine(
   const caps = hum ? null : { near: capsOf(look), afar: capsOf(afar ?? []) };
   const strings = hum ? stage.ink() : null;
   // Of clay or of metal a string is round while it shivers, too.
-  const round = stage.made === 'clay' || stage.made === 'real';
+  const round = made === 'clay' || made === 'real';
   const hums = strings
     ? (round ? look : own)
         .filter((s) => s.color.length <= 7)

@@ -175,6 +175,17 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{1,64}$"
         },
+        "madeFor": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
         "music": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{1,64}$"

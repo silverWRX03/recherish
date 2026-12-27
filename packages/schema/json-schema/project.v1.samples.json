@@ -186,7 +186,11 @@
             },
             "figure": "male"
           },
-          "madeOf": "clay"
+          "madeOf": "clay",
+          "madeFor": {
+            "softball": "watercolor",
+            "dance": "paper"
+          }
         },
         "reveal": {
           "kind": "none",

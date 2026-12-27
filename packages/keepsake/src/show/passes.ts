@@ -36,6 +36,7 @@ interface Passer {
   /** The world's units to the picture's, so its steps keep their length. */
   k: number;
   swings: boolean;
+  inClay: boolean;
 }
 
 /**
@@ -98,10 +99,8 @@ function twice(pass: Pass, plan: LinePlan, timeline: Timeline, course: LineCours
 export class Passes {
   private readonly list: Pass[];
   private readonly passers = new Map<string, Passer>();
-  private readonly inClay: boolean;
 
   constructor(parent: HTMLElement, plan: LinePlan, timeline: Timeline) {
-    this.inClay = plan.madeOf === 'clay';
     this.list = passesIn(plan, timeline);
     for (const p of this.list) {
       const key = keyOf(p);
@@ -135,7 +134,7 @@ export class Passes {
           seen: true,
         };
       };
-      const then = this.inClay ? inSteps(t) : t;
+      const then = p.inClay ? inSteps(t) : t;
       p.runner.draw(placeOf(t), { t: then, rotationDeg: 0, tiltDeg: 0 }, placeOf(then));
     }
   }
@@ -204,6 +203,7 @@ function passer(
   const over: Cubic = [left + third, low - rise, right - third, low - rise, right, low];
   const course = layLine([left, low], [over]);
   const swings = shape.kind === 'thing' && shape.turns === 'swings';
+  const made = madeNow(plan, fav);
   // On the line it is painted already: a little smaller will do for somebody who hurries by.
   const there = plan.scale ** 0.6;
   const paintedFor = there > k * 0.68 ? there : k;
@@ -212,6 +212,7 @@ function passer(
     k,
     course,
     swings,
-    runner: new Runner(e, fav, course, k, id, madeNow(plan), paintedFor),
+    inClay: made === 'clay',
+    runner: new Runner(e, fav, course, k, id, made, paintedFor),
   };
 }

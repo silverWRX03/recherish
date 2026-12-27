@@ -8,13 +8,14 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 export async function openStandInBox(
   page: Page,
   count: number,
-  { movies = 0, undated = 0, bundles = '' } = {},
+  { movies = 0, undated = 0, bundles = '', loves = '' } = {},
 ): Promise<void> {
   const asked = [
     `standins=${count}`,
     movies ? `movies=${movies}` : '',
     undated ? `undated=${undated}` : '',
     bundles ? `bundles=${bundles}` : '',
+    loves ? `loves=${loves}` : '',
   ];
   const address = `/?${asked.filter(Boolean).join('&')}`;
   await tipOut(page, address, count, movies);

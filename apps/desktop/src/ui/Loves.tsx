@@ -4,8 +4,8 @@ import {
   FAVORITES,
   type Favorite,
   type MadeOf,
-  madeOfIn,
-  madeOfThese,
+  madeInstead,
+  makingsOf,
   wearing,
 } from '@recherish/themes';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
@@ -147,28 +147,38 @@ const MADE: Record<'paper' | MadeOf, string> = {
   real: 'Real',
 };
 
-/** What it is all made of, wherever what they love draws the name and can be made of something else than paper. */
+/** What each thing they love is made of. With only one there is one row, and nobody has to be told which it is for. */
 function Made({ project }: { project: Project }) {
   const commit = useApp((s) => s.commit);
-  const now = madeOfIn(project);
-  if (!now) return null;
-  const choose = (made: 'paper' | MadeOf) => {
-    if (made === now) return;
-    commit('Choose what it is made of', (draft) => {
-      const { madeOf: _was, ...theme } = draft.theme;
-      draft.theme = made === 'paper' ? theme : { ...theme, madeOf: made };
-    });
-  };
-  return (
-    <fieldset className="loves-made" aria-label="Made of">
-      <span>Made of</span>
-      {madeOfThese(project).map((made) => (
+  const all = makingsOf(project);
+  const several = all.length > 1;
+  const rows = all.map(({ favorite: { id, name }, now, choices }) => (
+    <fieldset key={id} className="loves-made" aria-label={several ? `${name} made of` : 'Made of'}>
+      <span>{several ? name : 'Made of'}</span>
+      {choices.map((made) => (
         <label key={made} className={`loves-stuff loves-stuff--${made}`}>
-          <input type="radio" name="made-of" checked={made === now} onChange={() => choose(made)} />
+          <input
+            type="radio"
+            name={`made-of-${id}`}
+            checked={made === now}
+            onChange={() => {
+              if (made === now) return;
+              commit('Choose what it is made of', (draft) => {
+                draft.theme = madeInstead(draft, id, made);
+              });
+            }}
+          />
           {MADE[made]}
         </label>
       ))}
     </fieldset>
+  ));
+  if (!several) return rows;
+  return (
+    <div className="loves-makings">
+      <p>Made of</p>
+      <div>{rows}</div>
+    </div>
   );
 }
 
