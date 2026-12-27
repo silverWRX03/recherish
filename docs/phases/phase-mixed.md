@@ -76,6 +76,9 @@ All 12 pairs were looked at, close up and in the last view, and nothing more had
 
 **The saved folder** takes along only the pictures of what is in Real, and plays from the PC itself with nothing else.
 
+**The TV video** in Clay, Real and Watercolor at once is made by the test of every look in the real program. It took 446 MB of memory
+at most here; in the other looks it was 250 to 371.
+
 ## Not in this plan
 
 - A style for a single photo, or for a single part of the life.
