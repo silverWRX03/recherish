@@ -3,7 +3,7 @@
  * pools of light over a stage, and the torn edge where one favorite's ground meets the next.
  */
 import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
-import type { ActPlan, Favorite } from '@recherish/themes';
+import type { ActPlan, Favorite, MadeOf } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import { blend } from './brush.ts';
 import { groundColors } from './colors.ts';
@@ -46,7 +46,8 @@ export function buildGrounds(stage: Stage): Drawn {
   const all: Drawn[] = [];
   const round: Round[] = [];
   plan.acts.forEach((act, i) => {
-    const { ground } = stage.fav(act);
+    const fav = stage.fav(act);
+    const { ground } = fav;
     const build = inMaterial(GROUNDS[ground.surface]);
     stretches.forEach((own, index) => {
       if (own.act !== i) return;
@@ -55,7 +56,7 @@ export function buildGrounds(stage: Stage): Drawn {
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
     const { whole, usual, k, coarser, margin } = extentOf(stage, act);
-    const paper = stage.made === 'watercolor';
+    const paper = stage.madeOf(fav) === 'watercolor';
     if (paper) buildSheet(stage, whole, act, round);
     else if (ground.around === 'stands' && !plan.quiet)
       all.push(buildStands(stage, whole, act, coarser, round));
@@ -143,15 +144,16 @@ function buildStands(
   const D = field.maxY + 260;
   // In the stands they wear the team's colors, when it has some.
   const team = teamOf(fav);
-  const real = stage.made === 'real' ? fav.real?.ground.crowd : undefined;
-  const image = real ? realCrowd(real, team) : stage.made ? clayCrowd(team) : crowd(team);
+  const made = stage.madeOf(fav);
+  const real = made === 'real' ? fav.real?.ground.crowd : undefined;
+  const image = real ? realCrowd(real, team) : made ? clayCrowd(team) : crowd(team);
   // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
   const { usual } = extentOf(stage, { left: null, right: null });
   const k = Math.max(3, usual.w / 6000) * coarser;
   // By night they are lost in the dark; under a lamp they can be seen.
   const over = real
     ? 'rgba(14,20,34,.5), rgba(14,20,34,.12) 55%, rgba(14,20,34,0)'
-    : stage.made
+    : made
       ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
       : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
   const stands: HTMLElement[] = [];
@@ -175,7 +177,7 @@ function buildStands(
   if (act.left === null) rail(L - 60, T - 60, 60, D - T + 120);
   if (act.right === null) rail(R, T - 60, 60, D - T + 120);
   // Under a lamp they are lit from far and near. Left alone they cost nothing: a filter is worked out for every picture.
-  if (stage.made) return { draw: () => undefined };
+  if (made) return { draw: () => undefined };
   return {
     draw({ camera }) {
       // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
@@ -215,7 +217,7 @@ function buildSheet(stage: Stage, whole: Area, act: ActPlan, round: Round[]): vo
   }
   const strokes = ground.surface === 'boards';
   for (const [i, e] of edges.entries())
-    ragged(stage, e, i, ground.colors[1] as string, strokes ? 212 : 0);
+    ragged(stage, e, i, ground.colors[1] as string, strokes ? 212 : 0, act);
 }
 
 /**
@@ -228,6 +230,7 @@ function ragged(
   index: number,
   color: string,
   rows: number,
+  act: Pick<ActPlan, 'left' | 'right'>,
 ): void {
   const { field } = stage.plan;
   const r = rng(0x7ea2, `brush:${index}`);
@@ -245,10 +248,14 @@ function ragged(
     { length: Math.ceil((long + 600) / (rows || 1e9)) },
     () => r.next() ** 1.6,
   );
+  // Where another's ground begins it ends under the torn edge, or its white paper would lie on that.
+  const first = flat && act.left !== null ? 0 : -300;
+  const last = flat && act.right !== null ? long : long + 300;
   for (let at = -300; at <= long + 300; at += 34) {
     drift = drift * 0.8 + r.range(-1, 1) * 17;
     // Every so often a stroke of the brush went further than the others.
     const off = -out * (34 + drift + (r.next() < 0.12 ? r.range(-60, 50) : 0) + further(at));
+    if (at < first || at > last) continue;
     inner.push(flat ? [x1 + at, y1 + off] : [x1 + off, y1 + at]);
   }
   for (let i = 0; i < inner.length - 1; i += 60) {
@@ -272,7 +279,7 @@ function ragged(
 const MARK_DOTS = 2e6;
 
 /** A painted line's coats: in clay a thin flat roll pressed into the ground, in watercolor paper that stayed dry. */
-function marked(made: Stage['made'], color: string, width: number, opacity: number) {
+function marked(made: MadeOf | undefined, color: string, width: number, opacity: number) {
   const one = { color, width, opacity, moved: '' };
   if (!made) return [one];
   // On a real floor it is a painted line, which has no thickness.
@@ -299,6 +306,7 @@ function buildMarks(
 ): void {
   const { field, scale } = stage.plan;
   const fav = stage.fav(act);
+  const made = stage.madeOf(fav);
   const L = act.left ?? field.minX;
   const R = act.right ?? field.maxX;
   const T = field.minY;
@@ -317,14 +325,14 @@ function buildMarks(
     }
     // Out on real grass it was put on the blades, and ends as raggedly as they grow.
     const width = shape.width ?? marks.width;
-    const sown = stage.made === 'real' && isSown(fav) ? bladesOn(stage, fav, g) : null;
+    const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g) : null;
     const coats = sown
       ? [
           { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
           { color: `${color.slice(0, 7)}66`, width: width * 0.9, opacity: 0.7, moved: '' },
           { color: sown.thick, width, opacity: 0.8, moved: '' },
         ]
-      : marked(stage.made, color, width, opacity);
+      : marked(made, color, width, opacity);
     // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
     const laid = coats.map((c) =>
       svg(

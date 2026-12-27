@@ -75,16 +75,21 @@ function sheetOf(name: string): [sheet: string, one: string | undefined] {
   return [`${folder}/${sheet}`, one];
 }
 
-const inReal = (plan: LinePlan | undefined): readonly string[] =>
-  plan?.madeOf === 'real' ? realNames(plan.favorites) : [];
+/** Those that are to be the real thing. */
+const areReal = (plan: LinePlan | undefined): Favorite[] =>
+  plan?.favorites.filter((f) => plan.madeOf?.[f.id] === 'real') ?? [];
 
-/** Whether something still has to be fetched before this can be drawn. */
-export const waitsForReal = (plan: LinePlan | undefined): boolean =>
-  inReal(plan).some((n) => !ready.has(n));
+const inReal = (plan: LinePlan | undefined): readonly string[] => realNames(areReal(plan));
 
-/** What it is drawn in: paper as long as, or wherever, a picture of the real thing is missing. */
-export const madeNow = (plan: LinePlan): MadeOf | undefined =>
-  waitsForReal(plan) ? undefined : plan.madeOf;
+/** What this one is drawn in: paper as long as, or wherever, a picture of the real thing is missing. */
+export function madeNow(plan: LinePlan, fav: Favorite): MadeOf | undefined {
+  const made = plan.madeOf?.[fav.id];
+  return made === 'real' && !realNames([fav]).every((n) => ready.has(n)) ? undefined : made;
+}
+
+/** Those that are drawn as the real thing now. */
+export const realNow = (plan: LinePlan): Favorite[] =>
+  areReal(plan).filter((f) => madeNow(plan, f) === 'real');
 
 /** A short address for a picture that is written out in full. */
 export function shortly(address: string): string {

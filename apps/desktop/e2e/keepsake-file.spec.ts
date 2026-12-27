@@ -84,7 +84,14 @@ function saveFolder(
   dir: string,
   look: string,
   movie?: Buffer,
-  loves?: { favoriteId: string; dress?: Dress; madeOf?: MadeOf },
+  loves?: {
+    favoriteId: string;
+    dress?: Dress;
+    madeOf?: MadeOf;
+    madeFor?: Record<string, 'paper' | MadeOf>;
+  },
+  /** What draws each part of the life, one after the other. */
+  parts: readonly string[] = [],
 ): { index: string; movies: readonly MovieWindow[] } {
   const r = rng(11, 'folder');
   const start = Date.UTC(2008, 6, 1);
@@ -132,6 +139,10 @@ function saveFolder(
   const project = buildStory({
     ...built,
     theme: { ...built.theme, themeId: look, ...loves },
+    chapters: built.chapters.map((c, i) => {
+      const favoriteId = parts[i % parts.length];
+      return favoriteId ? { ...c, favoriteId } : c;
+    }),
     nodes: built.nodes.map((n) =>
       n.id === said
         ? { ...n, back: { note: SAID, author: 'Dad', inStory: true } }
@@ -159,10 +170,9 @@ function saveFolder(
     (a) => `media/${a.id}.${a.type === 'video' ? 'mp4' : 'png'}`,
     (a) => `media/${a.id}-still.png`,
   );
-  if (keepsake.line?.madeOf === 'real') {
-    file.real = Object.fromEntries(
-      realNames(keepsake.line.favorites).map((name) => [name, realSheet(name)]),
-    );
+  const real = keepsake.line?.favorites.filter((f) => keepsake.line?.madeOf?.[f.id] === 'real');
+  if (real?.length) {
+    file.real = Object.fromEntries(realNames(real).map((name) => [name, realSheet(name)]));
   }
   const index = join(dir, 'index.html');
   writeFileSync(index, fillPlayer(readFileSync(PLAYER, 'utf8'), file, 'For Emma'));
@@ -534,6 +544,37 @@ for (const loves of ['dance', 'running'])
     expect(asked.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+test('a keepsake folder in three styles has all it needs, and only the pictures of what is real', async ({
+  still: page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const loves = ['softball', 'dance', 'soccer'];
+  const { index } = saveFolder(
+    info.outputPath('folder'),
+    'celebration',
+    undefined,
+    { favoriteId: 'softball', madeFor: { softball: 'clay', dance: 'real' } },
+    loves,
+  );
+  // Each picture by its name, with what is on it. The sheets themselves only say which they would use.
+  const inside = readFileSync(index, 'utf8');
+  expect(inside).toMatch(/"dance\/[a-z-]+":\{/);
+  expect(inside).not.toMatch(/"(softball|soccer)\/[a-z-]+":\{/);
+  await page.goto(pathToFileURL(index).href);
+  const show = page.locator('.show');
+  await expect(show).toHaveAttribute('data-made', 'clay');
+  // Clay and the real thing are painted; what is cut from paper isn't.
+  const painted = await page
+    .locator('.show-world .show-runner')
+    .evaluateAll((all) => all.map((e) => e.querySelector('canvas') !== null));
+  expect(new Set(painted.slice(0, 3))).toEqual(new Set([true, false]));
+  expect(errors).toEqual([]);
+});
 
 test('words painted on real grass can be read from the PC itself', async ({
   still: page,

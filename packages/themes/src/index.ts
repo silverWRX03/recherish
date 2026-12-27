@@ -65,7 +65,7 @@ import remembrance from '../../../themes/remembrance/theme.json' with { type: 'j
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
-import { canBeMade, canBeReal, MATERIALS_BESIDE_PAPER, type MadeOf, madeFrom } from './madeOf.ts';
+import { canBe, canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
 import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts';
 import { partsOf } from './parts.ts';
@@ -284,21 +284,45 @@ export function openingOf(project: Project): Opening | undefined {
   return { own, ...(now === own ? {} : { chosen: now }), others: otherWords(project, fav) };
 }
 
-/**
- * What the keepsake is made of now (Decided #43), or nothing when that can't be chosen: whatever draws the name, in
- * every part of the life, has to be one that can be made of clay or watercolor.
- */
-export function madeOfIn(project: Project): 'paper' | MadeOf | undefined {
-  const all = drawnBy(project);
-  if (!all || !canBeMade(all.map((f) => f?.id ?? ''))) return undefined;
-  return madeFrom(all, project.theme.madeOf) ?? 'paper';
+/** One of the things they love: what it is made of now, and everything it can be made of, in the order it is offered. */
+export interface Making {
+  favorite: Favorite;
+  now: 'paper' | MadeOf;
+  choices: readonly ('paper' | MadeOf)[];
 }
 
-/** Everything it can be made of, in the order it is offered. Real only where all that draws in it has been made in it. */
-export function madeOfThese(project: Project): readonly ('paper' | MadeOf)[] {
-  const all = drawnBy(project);
-  if (!all || !canBeMade(all.map((f) => f?.id ?? ''))) return [];
-  return ['paper', ...MATERIALS_BESIDE_PAPER.filter((m) => m !== 'real' || canBeReal(all))];
+/**
+ * What each thing they love is made of (Decided #43 and #48), in the order they come in the story. None when that can't
+ * be chosen: whatever draws the name, in every part of the life, has to be a favorite.
+ */
+export function makingsOf(project: Project): readonly Making[] {
+  const all = drawnBy(project) ?? [];
+  if (!canBeMade(all.map((f) => f?.id ?? ''))) return [];
+  const made = madeFrom(all, project.theme);
+  const each = new Map(all.map((f) => [(f as Favorite).id, f as Favorite]));
+  return [...each.values()].map((favorite) => ({
+    favorite,
+    now: made[favorite.id] ?? 'paper',
+    choices: ['paper', ...canBe(favorite)],
+  }));
+}
+
+/** The box's own words for one of them being made of something: with only one, it is said for the whole story. */
+export function madeInstead(
+  project: Project,
+  id: string,
+  made: 'paper' | MadeOf,
+): Project['theme'] {
+  const { madeOf, madeFor, ...theme } = project.theme;
+  const { [id]: _was, ...others } = madeFor ?? {};
+  const alone = makingsOf(project).length < 2;
+  const whole = alone ? (made === 'paper' ? undefined : made) : madeOf;
+  const own = alone || made === (madeOf ?? 'paper') ? others : { ...others, [id]: made };
+  return {
+    ...theme,
+    ...(whole ? { madeOf: whole } : {}),
+    ...(Object.keys(own).length ? { madeFor: own } : {}),
+  };
 }
 
 /** Whoever draws each part of the life, or would draw the only one. */

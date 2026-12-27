@@ -123,7 +123,7 @@ function opens(stage: Stage, c: Curtain): Drawn {
   });
   const halves = ([-1, 1] as const).map((side) => ({
     side,
-    e: half(e, side, w, h, c, stage.made),
+    e: half(e, side, w, h, c, stage.madeOf(stage.fav(stage.plan.acts[0] as ActPlan))),
   }));
   const top = swags(e, w, h, c, 'curtain-first');
   return {
@@ -156,7 +156,7 @@ function closes(stage: Stage, c: Curtain): Drawn {
   });
   const halves = ([-1, 1] as const).map((side) => ({
     side,
-    e: half(e, side, w, h, c, stage.made),
+    e: half(e, side, w, h, c, stage.madeOf(stage.lastFav)),
   }));
   const { minX, maxX, minY, maxY } = stage.plan.field;
   const light = box('show-limelight', e, {

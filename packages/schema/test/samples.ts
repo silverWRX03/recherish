@@ -77,6 +77,7 @@ export function withDress(p: Project): Project {
         figure: 'male',
       },
       madeOf: 'clay',
+      madeFor: { softball: 'watercolor', dance: 'paper' },
     },
   };
 }

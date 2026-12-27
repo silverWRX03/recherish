@@ -169,6 +169,63 @@ test('what they love can be made of clay or watercolor, or be the real thing', a
   expect(problems).toEqual([]);
 });
 
+test('each thing they love can be made of something else, in one keepsake', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await openStandInBox(page, 24, { loves: 'softball,dance,softball' });
+  const sheet = await openLoves(page);
+  // One row for each, however often it comes back.
+  const row = (name: string) => sheet.getByRole('group', { name: `${name} made of`, exact: true });
+  await expect(sheet.getByRole('group', { name: /made of/i })).toHaveCount(2);
+  await expect(row('Softball').getByRole('radio', { name: 'Paper' })).toBeChecked();
+  await row('Softball').getByRole('radio', { name: 'Clay' }).check();
+  await row('Dance').getByRole('radio', { name: 'Real' }).check();
+  await expect(row('Softball').getByRole('radio', { name: 'Clay' })).toBeChecked();
+  await page.keyboard.press('Escape');
+
+  const duration = await watch(page);
+  const show = page.locator('.show');
+  /** What draws at each moment, and what it is made of. */
+  const seen = new Map<string | null, string | null>();
+  for (let k = 0; k < 12; k++) {
+    await seek(page, 1 + ((duration - 2) * k) / 11);
+    seen.set(await show.getAttribute('data-act'), await show.getAttribute('data-made'));
+  }
+  expect(Object.fromEntries(seen)).toEqual({ 0: 'clay', 1: 'real', 2: 'clay' });
+  // The same moment is the same picture, whatever was shown before it.
+  await seek(page, duration * 0.5);
+  const once = await world(page);
+  await seek(page, duration - 0.5);
+  await seek(page, duration * 0.5);
+  expect(await world(page)).toBe(once);
+  await page.keyboard.press('Escape');
+
+  // Taken back like anything else.
+  await page.keyboard.press('Control+z');
+  await openLoves(page);
+  await expect(row('Dance').getByRole('radio', { name: 'Paper' })).toBeChecked();
+  await expect(row('Softball').getByRole('radio', { name: 'Clay' })).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+test('beside clay it stays day at the end on paper too', async ({ page }) => {
+  await openStandInBox(page, 24, { loves: 'softball,dance' });
+  await gear(page).click();
+  await page.getByRole('menuitemradio', { name: 'Golden Hour', exact: true }).click();
+  await page.keyboard.press('Escape');
+  // All in paper: the sun goes on both.
+  await watch(page);
+  await expect(page.locator('.show-night')).not.toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const sheet = await openLoves(page);
+  const dance = sheet.getByRole('group', { name: 'Dance made of' });
+  await dance.getByRole('radio', { name: 'Clay' }).check();
+  await page.keyboard.press('Escape');
+  await watch(page);
+  await expect(page.locator('.show')).toHaveCount(1);
+  await expect(page.locator('.show-night')).toHaveCount(0);
+});
+
 test('jumping away while the runner goes by leaves nothing of it behind', async ({ page }) => {
   await openStandInBox(page, 24);
   await chooseLove(page, 'Hockey');

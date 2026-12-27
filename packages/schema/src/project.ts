@@ -111,6 +111,8 @@ export const ThemeRef = z.strictObject({
    * app doesn't know, they are cut from paper.
    */
   madeOf: Id.optional(),
+  /** The same for one of the things they love, by its id, where it isn't as the rest: `{ softball: 'clay' }`. */
+  madeFor: z.record(Id, Id).optional(),
   /**
    * `picked`: just the songs in `songs`, in their order. `none`: no music. Or a set of songs that come with the
    * app. Without it the keepsake has the songs its look suggests, and after them the family's own in `songs`.

@@ -250,7 +250,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const built = document.createElement('div');
   e.append(built);
   const its = stage.fav(stage.plan.acts[title.act] as ActPlan);
-  const paint = stage.made === 'real' && isSown(its) ? paintedWords(stage, its) : null;
+  const paint = stage.madeOf(its) === 'real' && isSown(its) ? paintedWords(stage, its) : null;
   if (paint) {
     e.style.maskImage = paint.image;
     e.style.maskSize = paint.sizeAt(1);

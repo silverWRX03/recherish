@@ -61,13 +61,15 @@ export function comeAndGo(
 }
 
 /** What draws it: something real that lies there and shines, a roll of clay, or the sheet's own strokes. */
-const materialOf = (stage: Stage, { line, real }: Favorite): Material => {
-  if (stage.made === 'real' && real && 'shines' in real.line) return { whole: laidLine };
-  const rolls = stage.made === 'clay' || (stage.made === 'real' && real && 'of' in real.line);
+const materialOf = (stage: Stage, fav: Favorite): Material => {
+  const { line, real } = fav;
+  const made = stage.madeOf(fav);
+  if (made === 'real' && real && 'shines' in real.line) return { whole: laidLine };
+  const rolls = made === 'clay' || (made === 'real' && real && 'of' in real.line);
   if (rolls && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
     return { whole: rolledLine };
   const own = MATERIALS[line.material];
-  const afar = stage.made === 'real' && line.hum && real && 'of' in real.line && real.line.afar;
+  const afar = made === 'real' && line.hum && real && 'of' in real.line && real.line.afar;
   if (!afar || typeof own !== 'function') return own;
   return (stage, spec) => {
     const near = own(stage, spec);
@@ -174,12 +176,19 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
 }
 
 /** One of them, drawn or painted, and what moves it: where it is, and how clear. */
-function beadOf(stage: Stage, picture: FavoritePicture, size: number, n: number): Bead['put'] {
-  if (stage.made) {
+function beadOf(
+  stage: Stage,
+  fav: Favorite,
+  picture: FavoritePicture,
+  size: number,
+  n: number,
+): Bead['put'] {
+  const made = stage.madeOf(fav);
+  if (made) {
     const e = layPicture(
       stage.under,
       picture,
-      stage.made,
+      made,
       size / Math.max(picture.box[2], picture.box[3]),
     );
     return (transform, clear = 1) => {
@@ -239,7 +248,7 @@ function buildBeads(
     }
     if (clash) continue;
     out.push({
-      put: beadOf(stage, picture, beads.size * w, out.length),
+      put: beadOf(stage, fav, picture, beads.size * w, out.length),
       i,
       base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
       size: size / Math.max(picture.box[2], picture.box[3]),
@@ -309,7 +318,7 @@ function buildHops(
       if (clash && beads.goes === 'never') continue;
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       out.push({
-        put: beadOf(stage, picture, size, out.length),
+        put: beadOf(stage, fav, picture, size, out.length),
         i: thereFrom(beads, s, stage.weight) / course.step,
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),

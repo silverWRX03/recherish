@@ -108,16 +108,38 @@ async function measured(pc: HomePC, many: number): Promise<Loud[]> {
   return loud();
 }
 
+/** Each part of the life by another, and each of them made of something else. */
+const MIXED = { softball: 'clay', dance: 'real', gymnastics: 'watercolor' } as const;
+
 /** The video of the box, as the app would ask for it. */
 function videoOf(pc: HomePC, look?: string, favorite?: string, songs?: SongSheet[]): Asked {
   // Photos and drawings lie as this number says. With 13 a present in Celebration lies where Edge, without a
   // graphics card, once left out a strip of it (docs/measurements/tv-video.md).
   const project = { ...boxOf(pc), seed: 13 };
   if (look) project.theme.themeId = look;
-  if (favorite) project.theme.favoriteId = favorite;
+  if (favorite === 'mixed') {
+    // So few photos are one part of a life. Here they are three, each with a pile of its own.
+    const [whole] = project.chapters;
+    const pile = project.groups.find((g) => g.id === whole?.groupId);
+    if (!whole || !pile) throw new Error('there is a part to divide');
+    const parts = Object.keys(MIXED).map((id, order) => ({
+      pile: { ...pile, id: `pile-${id}` },
+      part: { ...whole, id: `part-${id}`, groupId: `pile-${id}`, order, favoriteId: id },
+    }));
+    project.theme.madeFor = MIXED;
+    project.groups = parts.map((q) => q.pile);
+    project.chapters = parts.map((q) => q.part);
+    project.nodes = project.nodes
+      .filter((n) => n.kind !== 'note')
+      .map((n, i) => {
+        const at = parts[i % parts.length] as (typeof parts)[number];
+        return { ...n, groupId: at.pile.id, chapterId: at.part.id };
+      });
+  } else if (favorite) project.theme.favoriteId = favorite;
   const favoriteFor = favoritesOf(project);
   const theme = themeFor(project.theme.themeId);
   const keepsake = layoutKeepsake(project, theme, favoriteFor ? { favoriteFor } : {});
+  if (favorite === 'mixed') expect(keepsake.line?.madeOf).toEqual(MIXED);
   const story = [look, favorite].join(' ');
   const video = toVideo(songs ? { ...keepsake, songs } : keepsake);
   return { id: project.projectId, name: 'Emma', story, video, plays: 'once', again: false };
@@ -500,13 +522,17 @@ test('every look comes out right the faster way, in the memory a family has', as
   const favorites = [
     ['celebration', 'soccer'],
     ['family-table', 'pencil'],
+    // Clay, the real thing and watercolor in one story.
+    ['celebration', 'mixed'],
   ];
   const looks: string[][] = [...THEMES.map((t) => [t.id]), ...favorites];
   // Enough for an opening, and for the memory to fill if nothing were let go of.
   const pictures = process.env.CI ? 30 : 150;
   for (const [look = '', favorite] of looks) {
     const asked = { ...videoOf(pc, look, favorite), name: [look, favorite].join(' ').trim() };
-    asked.video.pictures = pictures;
+    // Of the one in three styles its end, where all of them are seen at once.
+    if (favorite === 'mixed') asked.video.first = asked.video.pictures - pictures;
+    else asked.video.pictures = pictures;
     asked.video.rest = 0;
     const making = makeVideo(app, asked);
     const { film, page } = await lookIn(port);

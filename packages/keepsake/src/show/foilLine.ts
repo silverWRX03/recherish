@@ -76,6 +76,9 @@ export interface Stuff {
 /** Everything below is measured in half its width, so a big story's balloon is the same one, only bigger. */
 const LONGEST = 14;
 const BIT = 1.3;
+/** So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time. */
+const NEAR = 3;
+const TURN_MS = 5;
 /** Two places further apart than this along it can lie over each other. */
 const APART = 4.2;
 /** Dots to half its width: enough to look sharp as the camera goes along with it. */
@@ -611,10 +614,21 @@ export class FoilLine {
 
   private ask(): void {
     if (this.asked || typeof requestIdleCallback === 'undefined') return;
+    // A fast screen, or a slow PC, leaves hardly any time over. What the line comes to next gets a little of it
+    // all the same: painted all at once when it is there, it would hold up the picture for half a second.
+    const soon = { timeout: 50 };
     this.asked = requestIdleCallback((left) => {
       this.asked = 0;
-      if (this.ahead(() => left.timeRemaining() > 2)) this.ask();
-    });
+      const until = performance.now() + TURN_MS;
+      const time = () => left.timeRemaining() > 2 || (this.isNear() && performance.now() < until);
+      if (this.ahead(time)) this.ask();
+    }, soon);
+  }
+
+  /** Whether the line will soon be where it is painted next. */
+  private isNear(): boolean {
+    const piece = this.work?.piece ?? this.next()?.piece;
+    return !!piece && piece.from - this.at < NEAR * LONGEST * this.plan.girth;
   }
 
   /** Paints on as long as there is time; false once everything is painted. */

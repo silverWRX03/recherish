@@ -269,6 +269,7 @@ function rowAt(
     const up = (round ? Math.min(s.half * 0.55, 24) : Math.min(s.half * 0.45, 5)) * (1 - flat);
     // Along a round one it is lower where it is narrower: a dome, and not a roof.
     const top = round ? wide / s.half : 1;
+    const ball = of?.(s.color);
     const from = Math.max(0, Math.floor((at - wide) / each) + m);
     const to = Math.min(m * 2, Math.ceil((at + wide) / each) + m);
     for (let j = from; j <= to; j++) {
@@ -288,14 +289,17 @@ function rowAt(
         if (h > was) high[j] = (high[j] as number) + h - was;
         if (round) domes[j] = Math.max(h, was);
       }
-      if (of && (cover > 0.5 || !balls[j])) balls[j] = of(s.color);
+      if (ball) {
+        if (cover > 0.5 || !balls[j]) balls[j] = ball;
+        continue;
+      }
       const was = colors[j];
       colors[j] = was && cover < 1 ? mix(was, s.color, Math.round(cover * 8) / 8) : s.color;
     }
   }
   for (let j = 0; j <= m * 2; j++) {
     const color = colors[j];
-    lights[j] = color && !of ? lightsOf(color) : undefined;
+    lights[j] = color && lightsOf(color);
   }
 }
 
@@ -511,9 +515,10 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     const run = rolls.findLast((r) => s >= r.from) ?? (rolls[0] as (typeof rolls)[number]);
     return lanesAt(run.roll, (s - run.from) / w);
   };
-  const { line: look, real } = stage.fav(first.act);
+  const fav = stage.fav(first.act);
+  const { line: look, real } = fav;
   const { fresh, afar } = look;
-  const made = stage.made === 'real' && real && 'of' in real.line ? real.line : null;
+  const made = stage.madeOf(fav) === 'real' && real && 'of' in real.line ? real.line : null;
   // Under the line itself: it lights the ground, and the line stays as clear as it is.
   const shines = fresh
     ? runs.map((r) => ({ r, draw: freshOf(stage, r.act, r.course, r.strokes) }))
@@ -536,7 +541,7 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
   });
   const distant = made?.afar
     ? fromAfar(made.afar, known.half * 2 * FAR_WIDE)
-    : afar && (made && isDull(made) ? afar : coats(afar, stage.made));
+    : afar && (made && isDull(made) ? afar : coats(afar, stage.madeOf(fav)));
   const long: LineSpec[] = [];
   for (const run of runs) {
     const before = long[long.length - 1];

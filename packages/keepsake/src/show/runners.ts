@@ -9,8 +9,17 @@ export function buildRunners(stage: Stage): Drawn {
   const { plan, legs, weight } = stage;
   const { course } = stage.track;
   const all = plan.acts.map(
-    (act, i) => new Runner(stage.over, stage.fav(act), course, weight, `runner${i}`, stage.made),
+    (act, i) =>
+      new Runner(
+        stage.over,
+        stage.fav(act),
+        course,
+        weight,
+        `runner${i}`,
+        stage.madeOf(stage.fav(act)),
+      ),
   );
+  const inClay = plan.acts.map((act) => stage.madeOf(stage.fav(act)) === 'clay');
   /** Where each of them is at a moment, and what it is doing. */
   const placeOf = (
     i: number,
@@ -71,12 +80,13 @@ export function buildRunners(stage: Stage): Drawn {
     draw({ t, camera, lens, runner, held, resting }) {
       // Clay is moved by hand between one picture and the next, twelve of them a second. Only how it stands and
       // turns goes in steps: along the line it stays with the camera, which is smooth.
-      const then = stage.made === 'clay' ? inSteps(t) : t;
-      const was = then === t ? runner : seekTo(stage.timeline, then).runner;
-      const look = { t: then, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
+      const step = inClay.includes(true) ? inSteps(t) : t;
+      const was = step === t ? runner : seekTo(stage.timeline, step).runner;
       plan.acts.forEach((act, i) => {
         const one = all[i] as Runner;
         const now = placeOf(i, act, t, runner);
+        const then = inClay[i] ? step : t;
+        const look = { t: then, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
         one.draw(now, look, then === t ? now : placeOf(i, act, then, was));
         one.stepBack(resting, held, camera.rotationDeg);
       });

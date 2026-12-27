@@ -116,8 +116,8 @@ export interface NumberAt {
 /** Everything the player needs besides the photos, as plain data: it goes into the keepsake folder. */
 export interface LinePlan {
   favorites: Favorite[];
-  /** What it is all made of, when it isn't paper. */
-  madeOf?: MadeOf;
+  /** What each favorite is made of, by its id, when it isn't paper. */
+  madeOf?: Readonly<Record<string, MadeOf>>;
   start: readonly [number, number];
   curves: Cubic[];
   /** Dots, crossbars and accents, each drawn once the line has reached `at`. */
@@ -2234,10 +2234,13 @@ function finish(
     camera: { stops, ending: 'gentle_settle', endingSec: 0 },
   };
   void sizes;
-  const made = madeFrom(favorites, story.theme.madeOf);
+  const made = madeFrom(favorites, story.theme);
   const plan: LinePlan = {
-    favorites: made ? favorites.map((f) => repainted(f, made)) : favorites,
-    ...(made ? { madeOf: made } : {}),
+    favorites: favorites.map((f) => {
+      const own = made[f.id];
+      return own ? repainted(f, own) : f;
+    }),
+    ...(Object.keys(made).length ? { madeOf: made } : {}),
     start: p.start,
     curves,
     marks: p.marks,

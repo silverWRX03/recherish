@@ -8,7 +8,7 @@ Full spec: `docs/recherish-antigravity-spec.json`. Decisions log: `docs/decision
 Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25, Decided #43): 32 more favorites, a page to pick
 from, and the styles Clay and Watercolor on all 53. All eight steps are built. The owner asked for one last style, realistic
 3D, called "Real" (`docs/phases/phase-real.md`, Decided #45 and #46). It is built on all 53; how its pictures are made is in
-`scripts/real/README.md`.
+`scripts/real/README.md`. With more than one favorite, each can be made of something else (`docs/phases/phase-mixed.md`, Decided #48).
 What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on

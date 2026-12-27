@@ -71,8 +71,10 @@ const MADE_GROUND = { clay: onSlab, watercolor: onSheet, real: onReal };
 /** The ground as the sheet has it, or as it is in what the story is made of. */
 export const inMaterial =
   (own: GroundBuild): GroundBuild =>
-  (stage, spec) =>
-    (stage.made ? MADE_GROUND[stage.made] : own)(stage, spec);
+  (stage, spec) => {
+    const made = stage.madeOf(stage.fav(spec.act));
+    return (made ? MADE_GROUND[made] : own)(stage, spec);
+  };
 
 export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
