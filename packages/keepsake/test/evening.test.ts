@@ -1,6 +1,6 @@
 /**
  * Four hours of "Keep playing" with music: what the list says over all its rounds, and what the player does
- * with it. "Without a gap" means without any but the plan's own: between two songs, and in the rest.
+ * with it. "Without a gap" means without any but the plan's own: under a home movie, and in the rest.
  */
 import {
   type Heard,
@@ -66,7 +66,7 @@ describe.each(STORIES)(
     const songs = sounds.filter((h) => h.kind === 'song');
     const rounds = Math.ceil(HOURS_SEC / whole);
 
-    it('has the same songs in every round, one at a time, and no silence but the plan’s own', () => {
+    it('has the same songs in every round, each fading into the next, and no silence but the plan’s own', () => {
       expect(Math.abs(duration / 60 - minutes)).toBeLessThan(1);
       // One song may be long enough for two minutes.
       expect(songs.length).toBeGreaterThan(minutes > 2 ? 1 : 0);
@@ -83,12 +83,20 @@ describe.each(STORIES)(
       // From the last note, which has died away before the dark, to the opening.
       const rest = whole - (songs.at(-1) as Heard).end + (songs[0] as Heard).start;
       expect(rest).toBeGreaterThanOrEqual(REST.dark + REST.up - 1e-6);
-      expect(rest).toBeLessThanOrEqual(REST_SEC);
+      // The first song may wait for less than a beat.
+      expect(rest).toBeLessThanOrEqual(REST_SEC + 0.7);
       evening.slice(1).forEach((h, i) => {
         const before = evening[i] as (typeof evening)[number];
         const planned = h.round === before.round ? between[i % songs.length] : rest;
         expect(h.on - before.off).toBeCloseTo(planned as number, 6);
-        expect(h.on - before.off).toBeGreaterThan(0.99);
+        if (h.round !== before.round) expect(h.on - before.off).toBeGreaterThan(0.99);
+        else {
+          // Not even a second, and that only where a last note was heard to its end.
+          expect(h.on - before.off).toBeLessThan(1);
+          const sheet = SONGS.find((song) => song.id === before.source) as SongSheet;
+          const heardTo = before.from + (before.end - before.start);
+          if (h.on > before.off) expect(heardTo).toBeGreaterThan(sheet.lastNote);
+        }
       });
       // Nothing of one round, song or voice, reaches into the next.
       expect(Math.max(...sounds.map((h) => h.end))).toBeLessThan(whole);
@@ -121,7 +129,8 @@ describe.each(STORIES)(
         const say = (what: string) => faults.push(`${round}: ${at.toFixed(2)} s: ${what}`);
         const on = w.all.filter((el) => !el.paused && el.volume > 0.001);
         const music = on.filter((el) => el.dataset.sound?.startsWith('song'));
-        if (music.length > 1) say('two songs at once');
+        const meant = songs.filter((h) => at >= h.start - step && at <= h.end + 2 * step).length;
+        if (music.length > Math.max(1, meant)) say('two songs at once');
         // The first song of the next round may begin with the last picture of this one.
         const [own, others] = [true, false].map((is) =>
           on.filter((el) => (el.dataset.round === String(round)) === is),

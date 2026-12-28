@@ -22,6 +22,13 @@ pub struct Loud {
     /// picture somebody recorded on purpose, and "Love you, kid" is over in a second.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub even: bool,
+    /// The second at which it is first heard. None when that is at once. Not said of movies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    /// The second after which it is never more than a trace of itself: as a song fades, or its last note rings.
+    /// Not said of movies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thins: Option<f64>,
     /// The second after which nothing is heard any more. None when it is heard to its very end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub until: Option<f64>,
@@ -44,6 +51,11 @@ const LONG_ENOUGH: usize = 19_200;
 /// A song has died away when it is this quiet, or so much quieter than all of it.
 const DIED_AWAY: f64 = -50.0;
 const FAR_BELOW: f64 = 30.0;
+/// A song is heard when it is no more than so much quieter than all of it, and thin when it stays so much quieter.
+const HEARD: f64 = 20.0;
+const THIN: f64 = 15.0;
+/// It begins at once when it is heard within so many tenths of a second.
+const AT_ONCE: usize = 4;
 /// The end of a song is worth telling when so many tenths of a second of nothing come after it.
 const NOTHING_AFTER: usize = 10;
 
@@ -124,8 +136,25 @@ impl Told {
         (self.each.len() > end + NOTHING_AFTER).then(|| end as f64 / 10.0)
     }
 
+    /// The second at which it is first heard, if that isn't at once.
+    fn from(&self) -> Option<f64> {
+        let least = self.all? - HEARD;
+        let first = self.each.iter().position(|&loud| loud > least)?;
+        // The first look is over only after 0.4 seconds, but the sound of a moment lifts it at once.
+        #[allow(clippy::cast_precision_loss)]
+        (first > AT_ONCE).then(|| (first - 1) as f64 / 10.0)
+    }
+
+    /// The second after which it is only a trace of itself.
+    fn thins(&self) -> Option<f64> {
+        let least = self.all? - THIN;
+        let last = self.each.iter().rposition(|&loud| loud > least)?;
+        #[allow(clippy::cast_precision_loss)]
+        Some((last + 1).saturating_sub(3) as f64 / 10.0)
+    }
+
     fn loud(mut self) -> Loud {
-        let until = self.until();
+        let (from, thins, until) = (self.from(), self.thins(), self.until());
         self.each.retain(|&loud| loud > SILENT);
         if self.each.is_empty() {
             return Loud::default();
@@ -140,6 +169,8 @@ impl Told {
             lufs: self.all.map(tenth),
             peak: (self.peak > 0.0).then(|| tenth(20.0 * self.peak.log10())),
             even: self.each.len() - begins < A_WORD,
+            from,
+            thins,
             until,
             pauses: None,
         }
@@ -204,6 +235,7 @@ impl Ffmpeg {
         if record.picture.is_none() {
             loud.even = false;
         } else if loud.lufs.is_some() {
+            (loud.from, loud.thins) = (None, None);
             // Also where the wind is so loud that nobody seems to talk: a word is a word.
             loud.pauses = Some(self.pauses(of, sound.track, stopped)?);
         }

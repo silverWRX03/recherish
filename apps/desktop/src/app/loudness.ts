@@ -101,15 +101,29 @@ export function measure(boxId: string, held: () => boolean): () => void {
   };
 }
 
-/** A movie measured by an older Recherish, which didn't listen for pauses, is measured once more. */
+/**
+ * What an older Recherish measured is measured once more: it didn't listen for the pauses in a movie, nor for where a
+ * song fades.
+ */
 const isMeasured = ({ type, loud }: Asset) =>
-  loud !== undefined && (type !== 'video' || loud.lufs === undefined || loud.pauses !== undefined);
+  loud !== undefined &&
+  (loud.lufs === undefined || (type === 'video' ? loud.pauses : loud.thins) !== undefined);
 
 async function howLoud(id: string, asset: Asset): Promise<Loud | null> {
   try {
-    const { until, ...loud } = await ask<Loud>('loudness', { id, asset: fileOf(asset) });
-    // Where a song dies away matters. Of a movie it matters where somebody stops for a moment.
-    if (asset.type === 'audio') return until === undefined ? loud : { ...loud, until };
+    const { from, thins, until, ...loud } = await ask<Loud>('loudness', {
+      id,
+      asset: fileOf(asset),
+    });
+    // Where a song is first heard and dies away matters. Of a movie it matters where somebody stops for a moment.
+    if (asset.type === 'audio') {
+      return {
+        ...loud,
+        ...(from === undefined ? {} : { from }),
+        ...(thins === undefined ? {} : { thins }),
+        ...(until === undefined ? {} : { until }),
+      };
+    }
     return loud.lufs === undefined ? loud : { ...loud, pauses: loud.pauses ?? [] };
   } catch (err) {
     console.warn('could not be measured', asset.id, err);

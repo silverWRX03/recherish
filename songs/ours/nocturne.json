@@ -13,6 +13,8 @@
   "sha256": "a60dfed6e368915cc9073cdec6fb9d28379b751027a0b80ecb60d61e3fd26564",
   "length": 276.608,
   "lastNote": 266.46,
+  "begins": 0.4,
+  "thins": 265.6,
   "tempo": 95,
   "lufs": -20.4,
   "peak": -0.2,

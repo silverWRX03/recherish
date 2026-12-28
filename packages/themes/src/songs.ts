@@ -46,6 +46,9 @@ export const SongFile = z
     /** In seconds: how long the file is, and when its last note begins. */
     length: Seconds.min(1),
     lastNote: Seconds.min(1),
+    /** When it is first really heard, if that isn't at once, and after when it is only a trace of itself. */
+    begins: Seconds.optional(),
+    thins: Seconds.optional(),
     /** Where a tune ends and the next begins: the song can come in or leave there. The first is 0. */
     doors: z.array(Seconds).min(1).max(200),
     /** Beats a minute, and every beat, in seconds. */
@@ -65,6 +68,7 @@ export const SongFile = z
     const say = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message });
     if (s.lastNote > s.length) say('lastNote', 'the last note comes after the end of the song');
+    if ((s.begins ?? 0) >= (s.thins ?? s.length)) say('begins', 'it fades before it begins');
     if (s.doors[0] !== 0) say('doors', 'the first door is the beginning, 0');
     if (!rising(s.doors)) say('doors', 'put the doors in order');
     if ((s.doors.at(-1) ?? 0) >= s.lastNote) {
@@ -235,15 +239,20 @@ export function songsFor(
   return [...(set ? ofSet(set, meta.occasion === 'memorial') : []), ...ownSongs(project)];
 }
 
-const toldOf = ({ key, length, lastNote, doors, beats, bars, lufs }: OurSong): SongSheet => ({
-  id: key,
-  length,
-  lastNote,
-  doors,
-  beats,
-  bars,
-  lufs,
-});
+const toldOf = ({ key, begins, length, lastNote, thins, ...song }: OurSong): SongSheet => {
+  const { doors, beats, bars, lufs } = song;
+  return {
+    id: key,
+    length,
+    lastNote,
+    ...(begins === undefined ? {} : { begins }),
+    ...(thins === undefined ? {} : { thins }),
+    doors,
+    beats,
+    bars,
+    lufs,
+  };
+};
 
 function ofSet({ songs }: SongSet, memorial: boolean): SongSheet[] {
   const { light, full, quiet } = songs;
@@ -267,11 +276,22 @@ const DIES_AWAY_SEC = 3;
 function ownSong(id: string, assets: readonly Asset[]): SongSheet | undefined {
   const asset = assets.find((a) => a.id === id);
   if (!asset?.durationSec || isSilent(asset)) return undefined;
-  const { lufs, until } = asset.loud ?? {};
+  const { lufs, from, thins, until } = asset.loud ?? {};
   const length = Math.min(until ?? asset.durationSec, asset.durationSec);
   const lastNote = Math.max(length - DIES_AWAY_SEC, length / 2);
   const { at: beats = [], bars = [] } = asset.beat ?? {};
-  return { id, length, lastNote, doors: [0], beats, bars, lufs, own: true };
+  return {
+    id,
+    length,
+    lastNote,
+    ...(from === undefined ? {} : { begins: from }),
+    ...(thins === undefined ? {} : { thins }),
+    doors: [0],
+    beats,
+    bars,
+    lufs,
+    own: true,
+  };
 }
 
 /** All of the family's own songs that can be heard. */

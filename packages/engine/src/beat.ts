@@ -39,8 +39,14 @@ export function measureOf(
       say(t, false);
     }
   };
-  for (const { song, start, end, from } of placed) {
-    const sheet = sheets.find((s) => s.id === song);
+  const sheetOf = (song: string) => sheets.find((s) => s.id === song);
+  placed.forEach(({ song, start, end: gone, from }, i) => {
+    const sheet = sheetOf(song);
+    // Where one song fades into the next, the next one leads from its first beat on.
+    const after = placed[i + 1];
+    const theirs = after && sheetOf(after.song)?.beats.find((b) => b >= after.from + COMES_IN_SEC);
+    const end =
+      after && theirs !== undefined ? Math.min(gone, after.start + theirs - after.from) : gone;
     const firsts = new Set(sheet?.bars ?? []);
     for (const beat of sheet?.beats ?? []) {
       const t = start + beat - from;
@@ -49,7 +55,7 @@ export function measureOf(
       if (t - (at.at(-1) ?? 0) > 2 * (steady ?? 0)) fill(t);
       say(t, firsts.has(beat));
     }
-  }
+  });
   fill(until);
   return { at, bar };
 }

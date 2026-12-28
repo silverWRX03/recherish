@@ -86,7 +86,7 @@ export function gainOf(loud: Loud | undefined): { page: number; copy: number } {
  * be heard: so neither hushes the music.
  */
 export function movieSounds(
-  movies: readonly MovieWindow[],
+  movies: readonly Pick<MovieWindow, 'nodeId' | 'assetId' | 'start' | 'end' | 'from'>[],
   { nodes, assets }: Pick<Project, 'nodes' | 'assets'>,
 ): Heard[] {
   const off = new Set(nodes.flatMap((n) => (n.kind === 'video' && n.silent ? [n.id] : [])));
@@ -104,13 +104,23 @@ export function movieSounds(
         start: m.start,
         end: m.end,
         from: m.from,
-        loud: [
-          [Math.max(m.start, m.end - DIES_AWAY_SEC), page],
-          [m.end, 0],
-        ],
+        loud: comesAndGoes(m.start, m.end, measured?.even ? DRIFTS_OFF_SEC : DIES_AWAY_SEC).map(
+          ([at, loud]) => [at, loud * page],
+        ),
       },
     ];
   });
+}
+
+/** A home movie's own sound: up as the music goes, whole, and away in so many seconds at its end. */
+function comesAndGoes(start: number, end: number, away: number): LoudPoint[] {
+  const up = Math.min(COMES_UP_SEC, (end - start) / 4);
+  const off = Math.min(away, (end - start) / 4);
+  const quarter = [0, 0.25, 0.5, 0.75, 1].map((x) => [x, Math.sin((x * Math.PI) / 2)] as const);
+  return [
+    ...quarter.map(([x, loud]): LoudPoint => [start + x * up, loud]),
+    ...quarter.map(([x, loud]): LoudPoint => [end - (1 - x) * off, Math.sqrt(1 - loud * loud)]),
+  ];
 }
 
 /** When a message is heard: a voice, recorded on the back of a photo. All of it, always. */
@@ -143,132 +153,184 @@ export function messageSounds(
 }
 
 /**
- * How the music makes room for a voice: it is down when the voice begins, and comes back slowly. Starting
- * values, to be set by ear (`docs/phases/phase-3.md`, "How loud is right").
+ * How the music makes room for a voice, and comes back (Decided #52). It never drops and never jumps: it sinks
+ * while the camera is on its way to the voice, and swells again to be whole when the camera comes to the next photo.
+ * Around a home movie the two sounds cross: the movie's comes up through the last of the music, and the music is
+ * already stealing back under the movie's last moment, so that there is never a hole between them.
  */
 export const ROOM = {
-  /** So long before the voice it begins to go down, in seconds, and so long it takes to come back. */
-  down: 0.8,
-  up: 2,
-  /** It stays down when the next voice begins sooner than this. */
-  apart: 5,
-  /** What is left of it under a message or a voice over the show. */
+  /** So long before a voice the music begins to go, in seconds, when no way there says when. */
+  down: 2,
+  /** With a way there it begins with it, but no sooner or later than this. */
+  downLeast: 1.2,
+  downMost: 3,
+  /** And so long it takes to come back, when no photo that comes says when; else within these. */
+  up: 2.4,
+  upLeast: 1.4,
+  upMost: 4,
+  /** Between two voices closer than this it comes back only as far as `between`. */
+  apart: 6,
+  between: 0.35,
+  /** What is left of it under a message or a voice over the show: never more under anybody who is heard whole. */
   message: 0.2,
   /** And under a home movie, which often has other music in it. */
   movie: 0.04,
 } as const;
 
-/** The music at `level` from `from` to `to`, going down before and coming back after. */
-export type Dip = { from: number; to: number; level: number };
+/** How long a home movie's own sound takes to come up. Short: somebody may be speaking already. */
+const COMES_UP_SEC = 0.45;
+/** And to die away, where nobody talks. Where somebody does, their last word is whole (`DIES_AWAY_SEC`). */
+const DRIFTS_OFF_SEC = 1.4;
 
-const dipAt = ({ from, to, level }: Dip, at: number): number =>
-  at < from
-    ? lerp(1, level, clamp((at - from + ROOM.down) / ROOM.down, 0, 1))
-    : lerp(level, 1, clamp((at - to) / ROOM.up, 0, 1));
+/** When the camera sets off for each view, and when it comes to it. The music goes and comes with it. */
+export interface Ways {
+  leaves: readonly number[];
+  comes: readonly number[];
+}
+const NO_WAYS: Ways = { leaves: [], comes: [] };
 
-function dipsFor(voices: readonly Heard[]): Dip[] {
-  const dips = voices
-    .filter((v) => v.kind !== 'song' && v.end > v.start)
-    .map(
-      (v): Dip => ({
-        from: v.start,
-        to: v.end,
-        level: v.kind === 'movie' ? ROOM.movie : ROOM.message,
-      }),
-    )
-    .sort((a, b) => a.from - b.from);
-  const out: Dip[] = [];
-  let last: Dip | undefined;
-  for (const dip of dips) {
-    // Not up and down again between two that are close together.
-    if (last && dip.from > last.to && dip.from - last.to < ROOM.apart) {
-      out.push({ from: last.to, to: dip.from, level: Math.max(last.level, dip.level) });
-    }
-    out.push(dip);
-    if (!last || dip.to > last.to) last = dip;
-  }
-  return out;
+/** The music at `level`: it is on its way down from `begins` to `there`, and back up from `stirs` to `whole`. */
+interface Dip {
+  begins: number;
+  there: number;
+  stirs: number;
+  whole: number;
+  level: number;
 }
 
-/** Straight lines are never further than this from how loud a song is meant to be. */
+/** Gentle at both ends. */
+const swell = (x: number): number => (1 - Math.cos(Math.PI * clamp(x, 0, 1))) / 2;
+/** Where on its way the music is as quiet as under a message, when it goes down to `level`. */
+const underVoice = (level: number): number =>
+  Math.acos(1 - (2 * (ROOM.message - level)) / (1 - level)) / Math.PI;
+
+/** Room for a voice from `from` to `to`. */
+function dipFor(
+  { from, to, movie }: { from: number; to: number; movie?: boolean },
+  { leaves, comes }: Ways = NO_WAYS,
+): Dip {
+  const level = movie ? ROOM.movie : ROOM.message;
+  const left = leaves.findLast((at) => at <= from - ROOM.downLeast && at >= from - ROOM.downMost);
+  const next = comes.find((at) => at >= to + ROOM.upLeast && at <= to + ROOM.upMost);
+  const down = from - (left ?? from - ROOM.down);
+  const up = (next ?? to + ROOM.up) - to;
+  if (!movie) return { begins: from - down, there: from, stirs: to, whole: to + up, level };
+  // The music still goes as the movie's sound comes, and comes as that goes. But while the movie is heard whole,
+  // it is never louder than under a message.
+  const x = underVoice(level);
+  const after = (down + COMES_UP_SEC) / (1 - x) - down;
+  const sooner = (x * up + DIES_AWAY_SEC) / (1 - x);
+  return { begins: from - down, there: from + after, stirs: to - sooner, whole: to + up, level };
+}
+
+const dipAt = ({ begins, there, stirs, whole, level }: Dip, at: number): number => {
+  if (at <= begins || at >= whole) return 1;
+  const goes = 1 - swell((at - begins) / (there - begins));
+  const comes = swell((at - stirs) / (whole - stirs));
+  return lerp(level, 1, Math.max(goes, comes));
+};
+
+/** All the room there is to make. Between two voices close together the music only stirs: it isn't up and down again. */
+export function roomFor(voices: readonly Heard[], ways: Ways = NO_WAYS): (at: number) => number {
+  const said = voices
+    .filter((v) => v.kind !== 'song' && v.end > v.start)
+    .sort((a, b) => a.start - b.start);
+  const dips = said.map((v) =>
+    dipFor({ from: v.start, to: v.end, movie: v.kind === 'movie' }, ways),
+  );
+  const between: Dip[] = [];
+  let last: Heard | undefined;
+  for (const v of said) {
+    if (last && v.start > last.end && v.start - last.end < ROOM.apart) {
+      const [a, b] = [last.end, v.start];
+      between.push({ begins: a - 1, there: a, stirs: b, whole: b + 1, level: ROOM.between });
+    }
+    if (!last || v.end > last.end) last = v;
+  }
+  const all = [...dips, ...between];
+  return (at) => all.reduce((least, d) => Math.min(least, dipAt(d, at)), 1);
+}
+
+/** Straight lines are never further than this from how loud a sound is meant to be. */
 const NEAR = 0.004;
+/** And no longer than this where it changes, in seconds: a turn between two of them would be missed. */
+const LONGEST_LINE_SEC = 0.1;
 
 /**
  * The songs with room made in them for every voice: `songs` as loud as they would be if nobody spoke,
  * `voices` the movies and messages of the list. A song's own loudness is in its `loud` already. Pure.
  */
-export function withRoom(songs: readonly PlacedSong[], voices: readonly Heard[]): Heard[] {
-  const dips = dipsFor(voices);
-  return songs.map((song, n): Heard => {
-    const own: Heard = {
-      id: `song-${n}`,
-      kind: 'song',
-      source: song.song,
-      start: song.start,
-      end: song.end,
-      from: song.from,
-      loud: song.loud,
-    };
-    return dipped(own, dips);
-  });
-}
-
-/** A sound with room made in it. */
-export function dipped(song: Heard, all: readonly Dip[]): Heard {
-  const dips = all.filter((d) => d.to + ROOM.up > song.start && d.from - ROOM.down < song.end);
-  return dips.length ? { ...song, loud: hushed(song, dips) } : song;
-}
-
-function hushed(song: Heard, dips: readonly Dip[]): LoudPoint[] {
-  const room = (at: number) => Math.min(1, ...dips.map((d) => dipAt(d, at)));
-  const alone = (at: number) => levelAt(song.loud, at);
-  const corners = [
-    song.start,
-    song.end,
-    ...song.loud.map(([at]) => at),
-    ...dips.flatMap((d) => [d.from - ROOM.down, d.from, d.to, d.to + ROOM.up]),
-  ]
-    .filter((at) => at >= song.start && at <= song.end)
-    .sort((a, b) => a - b)
-    .filter((at, i, all) => i === 0 || at > (all[i - 1] as number));
-
-  const out: LoudPoint[] = [];
-  corners.forEach((a, i) => {
-    out.push([a, alone(a) * room(a)]);
-    const b = corners[i + 1];
-    if (b === undefined) return;
-    // Between two corners every dip is a straight line; where one takes over from another is one more.
-    const turns = crossings(dips.map((d) => [dipAt(d, a), dipAt(d, b)] as const));
-    const ends = [0, ...turns.sort((x, y) => x - y), 1];
-    for (let k = 1; k < ends.length; k++) {
-      const [p, q] = [lerp(a, b, ends[k - 1] as number), lerp(a, b, ends[k] as number)];
-      // A song going one way while it is hushed the other is a curve: as many lines as that takes.
-      const bend = Math.abs((alone(q) - alone(p)) * (room(q) - room(p))) / 4;
-      const pieces = Math.max(1, Math.ceil(Math.sqrt(bend / NEAR)));
-      for (let m = 1; m <= pieces; m++) {
-        const at = lerp(p, q, m / pieces);
-        if (at < b && at > (out[out.length - 1] as LoudPoint)[0])
-          out.push([at, alone(at) * room(at)]);
-      }
-    }
-  });
-  return out;
-}
-
-/** Where lines that begin and end at these heights cross on the way, as shares of it. */
-function crossings(lines: readonly (readonly [number, number])[]): number[] {
-  const low = lines.filter(([a, b]) => a < 1 || b < 1);
-  return low.flatMap(([a, b], i) =>
-    low.slice(i + 1).flatMap(([c, d]) => {
-      const [before, after] = [a - c, b - d];
-      return before * after < 0 ? [before / (before - after)] : [];
-    }),
+export function withRoom(
+  songs: readonly PlacedSong[],
+  voices: readonly Heard[],
+  ways: Ways = NO_WAYS,
+): Heard[] {
+  const room = roomFor(voices, ways);
+  return songs.map(
+    (song, n): Heard =>
+      dipped(
+        {
+          id: `song-${n}`,
+          kind: 'song',
+          source: song.song,
+          start: song.start,
+          end: song.end,
+          from: song.from,
+          loud: song.loud,
+        },
+        room,
+      ),
   );
 }
 
+/** A sound with room made in it: `room` says how much is left of it at a moment, 0..1. */
+export function dipped(sound: Heard, room: (at: number) => number): Heard {
+  const steps = Math.max(1, Math.ceil((sound.end - sound.start) / LONGEST_LINE_SEC));
+  const grid = Array.from({ length: steps + 1 }, (_, i) => lerp(sound.start, sound.end, i / steps));
+  const corners = [...grid, ...sound.loud.map(([at]) => at)]
+    .filter((at) => at >= sound.start && at <= sound.end)
+    .sort((a, b) => a - b)
+    .filter((at, i, all) => i === 0 || at > (all[i - 1] as number) + 1e-6);
+  const left = corners.map(room);
+  if (left.every((x) => x === 1)) return sound;
+  const points = corners.map(
+    (at, i): LoudPoint => [at, levelAt(sound.loud, at) * (left[i] as number)],
+  );
+  return { ...sound, loud: straightened(points) };
+}
+
+/** The same line with as few points as it takes: none is left out that is further than `NEAR` from it. */
+function straightened(points: readonly LoudPoint[]): LoudPoint[] {
+  const first = points[0];
+  if (!first) return [];
+  const out: LoudPoint[] = [first];
+  let from = 0;
+  while (from < points.length - 1) {
+    const [a, low] = points[from] as LoudPoint;
+    let to = from + 1;
+    // As far on as every point passed over still lies on the way.
+    let [least, most] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+    for (let k = from + 1; k < points.length; k++) {
+      const [at, loud] = points[k] as LoudPoint;
+      const slope = (loud - low) / (at - a);
+      if (slope >= least && slope <= most) to = k;
+      least = Math.max(least, (loud - NEAR - low) / (at - a));
+      most = Math.min(most, (loud + NEAR - low) / (at - a));
+      if (least > most) break;
+    }
+    out.push(points[to] as LoudPoint);
+    from = to;
+  }
+  return out;
+}
+
 /** The voices of a story and its songs, in order of time. */
-export function allHeard(voices: readonly Heard[], songs: readonly PlacedSong[] = []): Heard[] {
-  return [...voices, ...withRoom(songs, voices)].sort(
+export function allHeard(
+  voices: readonly Heard[],
+  songs: readonly PlacedSong[] = [],
+  ways: Ways = NO_WAYS,
+): Heard[] {
+  return [...voices, ...withRoom(songs, voices, ways)].sort(
     (a, b) => a.start - b.start || (a.id < b.id ? -1 : 1),
   );
 }
