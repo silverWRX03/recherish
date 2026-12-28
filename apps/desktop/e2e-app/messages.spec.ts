@@ -219,8 +219,8 @@ test('somebody talks over the show, the app is ended in the middle of a word, an
   const lasts = (id?: string) => read(folder).assets.find((a) => a.id === id)?.durationSec;
   expect(lasts(first?.voiceAssetId)).toBeCloseTo(seconds, 2);
 
-  // Another one, further on, and "Done". That one goes with its photo.
-  await talkFrom(again, 16);
+  // Another one, further on, and "Done". That one goes with its photo: the first comes after about 18 seconds.
+  await talkFrom(again, 21);
   await button(again, 'Done').click();
   await expect.poll(() => overs().length).toBe(2);
   const photos = read(folder).nodes.filter((n) => n.kind === 'photo');

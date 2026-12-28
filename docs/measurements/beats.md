@@ -46,3 +46,6 @@ The first two minutes of each recording, against beats somebody had set by hand.
 | Holds that got shorter | none; Party isn't counted, its own beat of half a second gave way to the song's |
 | The ending waits longer for the last note | 1 second in the middle, 3.3 at the most |
 | Time to work it out | 2 thousandths of a second, 34 at the most |
+
+The first photo comes 0 to 3.4 seconds later than before, because the first words, the way and the first part each wait for a
+beat: after about 12 seconds in Celebration, 14 in Party, 17 in Golden Hour and 18 to 21 in Remembrance.
