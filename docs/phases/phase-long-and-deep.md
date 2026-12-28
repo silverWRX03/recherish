@@ -1,6 +1,6 @@
 # Long and deep: as long as they like, with photos to find inside
 
-**Status:** a draft of 2026-12-28, waiting for the owner's yes. Nothing of it is built.
+**Status:** a draft of 2026-12-28, waiting for the owner's yes. The film of step 1 is made and was shown to the owner; nothing of the plan is in the app.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
@@ -73,6 +73,20 @@ length comes depth:
 
 One pull request for each step.
 
+## What the film of step 1 showed
+
+Made on 2026-12-28 with a trial that stays out of the app: Soccer in Celebration, made of Real, 48 made-up photos, five of them in a
+panel of the ball and three on a scrap of confetti. It was looked through in still pictures and measured frame by frame. Only this
+favorite and look were tried, and not how smooth it runs on a slow computer.
+
+- **Photos stay sharp** that deep, once the places of things are written with more decimals than now.
+- **A thing needs a second skin for close by.** The ball's own picture is a blur from there; leather with a grain and a seam, which
+  comes up as the camera does, made it look real. So each spot in a data sheet also says what it is made of from close by.
+- **What lies around it goes soft.** The grass beside the scrap is a blur for about a second on the way in and out. To be mended in step 4.
+- **The shade behind a photo at rest** has to go by the ground it lies on: the usual one turned yellow paper brown.
+- **The runner must not go by** while the camera is inside something: a ball larger than the paper flew past.
+- **In the last view** none of the eight can be made out.
+
 ## What could go wrong
 
 1. **It could make people dizzy.** Going in and out of things for every photo is too often, so it happens once for all that are in
@@ -81,8 +95,8 @@ One pull request for each step.
 3. **Music.** We have 14 songs of about 50 minutes together. A long story plays most of them, some twice; a family's own songs help.
 4. **It takes longer to open and to save.** A video takes about as long to make as it plays: 45 minutes for the longest. Laying out
    takes up to 3 seconds with 1,700 photos, against a third of one today. How long the pictures take to come up isn't measured yet.
-5. **Sharp at both ends.** A photo inside a ball is hundreds of times smaller in the last view than from close by. The browser may
-   blur it, or place it a little off. Step 1 finds out first.
+5. **Sharp at both ends.** A photo inside a ball is hundreds of times smaller in the last view than from close by. In the
+   film of step 1 it was sharp at both ends; a photo inside a photo inside a ball hasn't been tried.
 
 ## What the owner decides
 
