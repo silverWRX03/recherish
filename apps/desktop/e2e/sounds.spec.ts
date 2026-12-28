@@ -223,8 +223,17 @@ test('a home movie is as loud as the list says, and one that is turned off is si
   await leaveMessages(page, [], [film.nodeId as string]);
   const off = await watch(page);
   expect(off.sounds.filter((s) => s.kind === 'movie')).toEqual([]);
-  expect(off.movies).toEqual(movies);
-  await seek(page, film.start + 1);
+  // The same part of it is shown, for as long. When it comes may differ: songs change only under what is heard.
+  const shown = (all: typeof movies) =>
+    all.map(({ nodeId, assetId, from, to, start, end }) => ({
+      nodeId,
+      assetId,
+      from,
+      to,
+      lasts: Math.round((end - start) * 1000),
+    }));
+  expect(shown(off.movies)).toEqual(shown(movies));
+  await seek(page, (off.movies[0]?.start ?? 0) + 1);
   await expect.poll(volume).toBe(0);
 });
 
