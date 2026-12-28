@@ -7,7 +7,6 @@ import {
   keepTime,
   type Measure,
   measureOf,
-  nodAt,
   stepFrom,
 } from './beat.ts';
 import {
@@ -145,9 +144,8 @@ export interface Timeline {
   sounds: readonly Heard[];
   /** The birthdays, one landing on the other (`series.ts`), when the story has them. */
   growing?: { plan: GrowingPlan; when: GrowingUp };
-  /** The beats it keeps time with, and how far the picture nods with them. None without music that has a beat. */
+  /** The beats it keeps time with. None without music that has a beat. */
   measure?: Measure;
-  nod?: number;
   /** One line through the story: its course, and every leg the runner travels, in order. */
   line?: { track: LineTrack; legs: readonly Leg[]; home: number };
 }
@@ -197,12 +195,8 @@ export interface CompileOptions {
    * fall on them.
    */
   beat?: number;
-  /** How far the picture nods with the beat of the songs while a photo is held, 0..1. */
-  nod?: number;
 }
 
-/** How much closer the camera is for a moment as a bar begins, for a look that nods with all its heart. */
-const NOD = 0.024;
 /** So many times songs are laid and the story is fitted to their beats, until both end together. */
 const ROUNDS = 8;
 /** Up to so many seconds more than it needs, the ending may take. */
@@ -624,7 +618,7 @@ export function compile(
     messages,
     voices: windows,
     sounds: allHeard(voices, placed),
-    ...(measure ? { measure, nod: options.nod ?? 0 } : {}),
+    ...(measure ? { measure } : {}),
     ...growingIn(stops, stopTimes, segments, grows, measure),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
@@ -814,22 +808,6 @@ function joined(base: Easing, startSlope: number, endSlope: number): Easing {
   };
 }
 
-/** Coming and going the picture is as it would be without music. */
-const STILL_SEC = 0.15;
-
-/** How much closer the picture is as the beat falls. Not while a movie plays, somebody talks or a note is read. */
-function nodding(
-  { measure, nod = 0, movies, messages, voices }: Timeline,
-  seg: HoldSeg,
-  t: number,
-) {
-  if (!measure || nod <= 0 || seg.nodeId === undefined || seg.flip) return 0;
-  const near = (w: { start: number; end: number }) => t > w.start - 0.8 && t < w.end + 0.8;
-  if (movies.some(near) || messages.some(near) || voices.some(near)) return 0;
-  const left = seg.start + seg.dur - t;
-  return NOD * nod * nodAt(measure, t) * smoothstep(0, STILL_SEC, left);
-}
-
 function isPlacement(p: Placement | undefined): p is Placement {
   return p !== undefined;
 }
@@ -880,8 +858,6 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     if (seg.cut) {
       camera = { ...camera, zoom: camera.zoom * closing(seg.cut, t - seg.start, seg.dur) };
     }
-    const nod = nodding(timeline, seg, t);
-    if (nod > 0) camera = { ...camera, zoom: camera.zoom * (1 + nod) };
     return {
       t,
       camera,
@@ -906,7 +882,6 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       since,
       seg.dur - since,
       timeline.stage,
-      timeline.measure && ((steady) => countAt(timeline.measure as Measure, t, steady)),
     );
   }
   if (seg.fromNode !== undefined) {

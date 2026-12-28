@@ -60,7 +60,7 @@ turned away in plain words. The built-in ones get no special treatment.
 - `strike`: 0 eases away like a boat, 1 is off at once and slowing, like a struck ball.
 - `hop`: how high it leaves the ground, how far each hop carries, how soon the hops die away, and how much of
   each one is in the air (`air`): a hurdler runs most of the way and leaps in the middle.
-- `beat` and `sway`: the time it keeps, and how far the camera rocks with it.
+- `beat`: the time its bounces and the drawings keep. The camera never moves with the music.
 - `rise`: how high the camera climbs between photos.
 
 Two things every favorite gets without asking. While a photo is up close, everything behind it dims. And once

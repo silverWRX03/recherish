@@ -23,7 +23,6 @@ const rolls: MoveFeel = {
   pace: 3000,
   strike: 0.8,
   beat: 0.5,
-  sway: 0,
   hop: { height: 0, length: 400, fade: 0 },
   rise: 1,
 };

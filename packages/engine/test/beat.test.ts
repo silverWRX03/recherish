@@ -7,7 +7,6 @@ import {
   LONGER_SEC,
   type Measure,
   measureOf,
-  nodAt,
   type PlacedSong,
   rng,
   SLOWER_SEC,
@@ -114,24 +113,11 @@ describe('a story in time', () => {
     const clock = keepTime(none, views);
     expect([clock.hold(0, 4, 3), clock.way(1, 7, 1.3)]).toEqual([3, 1.3]);
     expect(stepFrom(none, 5)).toBe(5);
-    expect(nodAt(none, 5)).toBe(0);
     expect(countAt(none, 5, 0.5)).toBe(10);
   });
 });
 
 describe('what moves with the music', () => {
-  it('nods as a beat falls, most on the first of a bar, and is back before the next', () => {
-    const measure = steady(0.5);
-    const top = (t: number) => Math.max(...every(0.01, 30).map((d) => nodAt(measure, t + d)));
-    expect(top(8)).toBeGreaterThan(0.95);
-    expect(top(8.5)).toBeCloseTo(0.55, 1);
-    expect(nodAt(measure, 8.499)).toBeLessThan(0.12);
-    // No leap from one picture of a film to the next.
-    for (let t = 8; t < 10; t += 1 / 240) {
-      expect(Math.abs(nodAt(measure, t + 1 / 240) - nodAt(measure, t))).toBeLessThan(0.1);
-    }
-  });
-
   it('counts on without a leap, also where the song has gone', () => {
     const measure: Measure = { at: [...every(0.5, 10, 3), ...every(0.6, 10, 20)], bar: [] };
     let before = countAt(measure, 0, 0.5);

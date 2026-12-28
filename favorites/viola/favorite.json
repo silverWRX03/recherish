@@ -1347,7 +1347,6 @@
     "pace": 1800,
     "strike": 0.1,
     "beat": 1.15,
-    "sway": 1.6,
     "hop": {
       "length": 2100
     }

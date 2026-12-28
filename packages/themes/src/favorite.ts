@@ -210,7 +210,6 @@ const Move = z.strictObject({
   pace: z.number().min(400).max(4000),
   strike: z.number().min(0).max(1),
   beat: z.number().min(0.2).max(6),
-  sway: z.number().min(0).max(4),
   hop: z.strictObject({
     height: z.number().min(0).max(6),
     length: z.number().min(0).max(6000),

@@ -28,7 +28,7 @@ to memory. At the end it pulls back, and the line has written their name.**
 |---|---|---|
 | Where it happens | A pitch, with stands around it | A wooden stage under warm lights |
 | What draws the line | A rolling ball, laying chalk | A pick, pulling six strings off the neck |
-| How it moves on | Struck: off fast, turf flying, skipping, rolling to rest | On the beat: a steady sway, the strings still ringing |
+| How it moves on | Struck: off fast, turf flying, skipping, rolling to rest | On the beat, the strings still ringing. *(The camera swayed with it until 2026-12-28, Decided #50)* |
 | Drawings | Jersey, trophy, whistle, boot, X's and O's | Tape, microphone, headphones, notes |
 | Photos look like | Player cards | Taped-up instant photos |
 | The finish | The ball hits the net | The last chord rings |

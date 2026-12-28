@@ -125,10 +125,8 @@ export interface MoveFeel {
   pace: number;
   /** 0 eases away like a boat; 1 is off at once and slowing, like a struck ball. */
   strike: number;
-  /** Seconds between beats: what the sway, the bounces and the drawings keep time with. */
+  /** Seconds between beats: what the bounces and the drawings keep time with. The camera never does. */
   beat: number;
-  /** How far the camera rocks with the beat, in degrees. */
-  sway: number;
   /**
    * Leaving the ground: how high, in its own heights; how far each hop carries, in world units; and
    * how much lower each hop is than the one before (0 keeps bouncing, 1 stops after one). `air` is
@@ -354,8 +352,6 @@ export function withRunner(
   since: number,
   left: number,
   stage: Size,
-  /** How many beats of the music have gone by, for a line that has `steady` seconds to a beat by itself. */
-  beats: (steady: number) => number = (steady) => t / steady,
 ): Pose {
   // It lets the runner go little by little: all at once would be a leap from one frame to the next.
   const alone = track.alone ?? Number.POSITIVE_INFINITY;
@@ -370,9 +366,8 @@ export function withRunner(
   const at = course.calm(runner.s + ahead);
   const near = course.at(runner.s);
   const far = course.calm(runner.s + track.follow * 0.24);
-  // It leans into a climb, as a kite does, and rocks with the beat.
+  // It leans into a climb, as a kite does. It never moves with the music: that made people queasy.
   const climb = clamp((at.y - far.y) / (track.follow * 0.24), -1, 1);
-  const rock = Math.sin(beats(feel.beat) * Math.PI) * feel.sway;
   const [x, y] = [lerp(at.x, near.x, 0.16), lerp(at.y, near.y, 0.16)];
   let zoom = Math.exp(lerp(Math.log(plain.zoom), Math.log(stage.width / track.follow), w));
   if (track.bridges) {
@@ -390,6 +385,6 @@ export function withRunner(
   return {
     ...here,
     zoom,
-    rotationDeg: plain.rotationDeg + w * (climb * 7 + rock),
+    rotationDeg: plain.rotationDeg + w * climb * 7,
   };
 }
