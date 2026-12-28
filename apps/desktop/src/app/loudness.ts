@@ -42,11 +42,16 @@ export function measure(boxId: string, held: () => boolean): () => void {
     if (project?.assets !== before.project?.assets || now !== before.project?.theme.songs) wake();
   });
 
+  /**
+   * What was found of this one and isn't in the box yet. Once it is there it is written, however little it says: an
+   * answer without all that is asked for would be written again and again.
+   */
+  const found = (asset: Asset) => {
+    const loud = known.get(asset.id);
+    return loud && !isMeasured(asset) && asset.loud !== loud ? loud : undefined;
+  };
   const unwritten = () =>
-    (boxOf(boxId)?.assets ?? []).some(
-      (asset) =>
-        (!isMeasured(asset) && known.get(asset.id)) || (!asset.beat && beats.get(asset.id)),
-    );
+    (boxOf(boxId)?.assets ?? []).some((a) => found(a) || (!a.beat && beats.get(a.id)));
 
   /** False when it has to wait. */
   const write = async (): Promise<boolean> => {
@@ -57,12 +62,13 @@ export function measure(boxId: string, held: () => boolean): () => void {
       if (project?.projectId !== boxId) return {};
       return {
         project: produce(project, ({ assets }) => {
-          for (const asset of assets) {
-            const loud = known.get(asset.id);
-            if (loud && !isMeasured(asset)) asset.loud = loud;
-            const beat = beats.get(asset.id);
-            if (beat && !asset.beat) asset.beat = beat;
-          }
+          project.assets.forEach((was, i) => {
+            const asset = assets[i] as Asset;
+            const loud = found(was);
+            if (loud) asset.loud = loud;
+            const beat = beats.get(was.id);
+            if (beat && !was.beat) asset.beat = beat;
+          });
         }),
       };
     });

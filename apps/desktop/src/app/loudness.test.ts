@@ -9,13 +9,19 @@ let asked: string[] = [];
 let answers: Record<string, object> = {};
 let left: string[] = [];
 let unfinished: string | null = null;
+/** How often it wanted to write something. */
+let tried = 0;
 
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
   convertFileSrc: () => 'http://box/',
   Channel: class {},
   invoke: async (what: string, more: { id: string; asset: string }) => {
-    if (what === 'unfinished_video') return unfinished;
+    if (what === 'unfinished_video') {
+      // Trying without end, it would keep the test from ever ending.
+      if (++tried > 50) stop();
+      return unfinished;
+    }
     if (what === 'loudness_left') left.push(more.id);
     if (what !== 'loudness' && what !== 'beats') return null;
     asked.push(what === 'beats' ? `the beat of ${more.asset}` : more.asset);
@@ -79,10 +85,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   onThePC();
-  [asked, left, unfinished] = [[], [], null];
+  [asked, left, unfinished, tried] = [[], [], null, 0];
   answers = {
     'm1.mp4': { lufs: -31.2, peak: -9, until: 4, pauses: [2.4, 7.9] },
-    'v1.wav': { lufs: -20, until: 3.5 },
+    'v1.wav': { lufs: -20, thins: 3, until: 3.5 },
   };
 });
 afterEach(() => {
@@ -112,7 +118,7 @@ it('measures movies and voices once, one after another, and no step can be undon
     undefined,
     { lufs: -31.2, peak: -9, pauses: [2.4, 7.9] },
     { lufs: -12, pauses: [] },
-    { lufs: -20, until: 3.5 },
+    { lufs: -20, thins: 3, until: 3.5 },
     {},
   ];
   expect(loud()).toEqual(all);
@@ -122,6 +128,23 @@ it('measures movies and voices once, one after another, and no step can be undon
   expect(asked).toHaveLength(3);
   stop();
   expect(left).toEqual([BOX]);
+});
+
+it('writes down once what it found, also when that is not all it asked for', async () => {
+  answers['s1.mp3'] = { lufs: -9 };
+  answers['the beat of s1.mp3'] = { at: [0.5, 1, 1.5], bars: [0.5] };
+  const loud = boxWith(asset('s1', 'audio', 'mp3'));
+  measures(() => false);
+  await pass(60_000);
+  expect(loud()).toEqual([{ lufs: -9 }]);
+  useApp.getState().commit('Songs', (p) => {
+    p.theme.songs = ['s1'];
+    return undefined;
+  });
+  await pass(60_000);
+  expect(asked).toEqual(['s1.mp3', 'the beat of s1.mp3']);
+  // How loud it is, and its beat.
+  expect(tried).toBe(2);
 });
 
 it('finds the beat of their own songs, when all is measured, and of nothing else', async () => {
@@ -181,22 +204,28 @@ it('writes nothing while the story is watched, or while a video of it may still 
   expect(loud()).toEqual([{ lufs: -31.2, peak: -9, pauses: [2.4, 7.9] }]);
 });
 
-it('listens once more to a movie an older Recherish measured, and never to one it can say nothing of', async () => {
-  answers = { 'm1.mp4': { lufs: -31.2, peak: -9, pauses: [3] }, 'm2.mp4': { lufs: -12 } };
+it('listens once more to what an older Recherish measured, and never to one it can say nothing of', async () => {
+  answers = {
+    'm1.mp4': { lufs: -31.2, peak: -9, pauses: [3] },
+    'm2.mp4': { lufs: -12 },
+    'v1.wav': { lufs: -20, thins: 4.2 },
+  };
   const before = { lufs: -31.2, peak: -9 };
   const loud = boxWith(
     { ...asset('m1', 'video', 'mp4'), loud: before },
     { ...asset('m2', 'video', 'mp4'), loud: { lufs: -12 } },
     { ...asset('quiet', 'video', 'avi'), loud: {} },
     { ...asset('v1', 'audio', 'wav'), loud: { lufs: -20 } },
+    { ...asset('v2', 'audio', 'wav'), loud: { lufs: -20, thins: 5 } },
   );
   measures(() => false);
   await pass(60_000);
-  expect(asked).toEqual(['m1.mp4', 'm2.mp4']);
+  expect(asked).toEqual(['m1.mp4', 'm2.mp4', 'v1.wav']);
   expect(loud()).toEqual([
     { ...before, pauses: [3] },
     { lufs: -12, pauses: [] },
     {},
-    { lufs: -20 },
+    { lufs: -20, thins: 4.2 },
+    { lufs: -20, thins: 5 },
   ]);
 });
