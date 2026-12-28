@@ -90,7 +90,11 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
       : {}),
   };
   // From photo to photo inside a part; where the line has to be drawn the camera still flies.
-  const photos = keepsake.project.camera.stops.filter((s) => s.target.kind === 'node');
+  // Into a thing with photos inside the camera always goes itself: nobody would know where they are.
+  const ways = new Set(plan.nests?.map((n) => `k-${n.photos[0]}`));
+  const photos = keepsake.project.camera.stops.filter(
+    (s) => s.target.kind === 'node' && !ways.has(s.id),
+  );
   return compile(keepsake.project, STAGE, {
     maxTiltDeg: plan.lean,
     stopChapters: keepsake.stopChapters,

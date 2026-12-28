@@ -7,6 +7,7 @@ import { moviesFor, talkedAt } from '@recherish/autobuilder';
 import { moviePart } from '@recherish/engine';
 import { type Node, type Project, type Stop, takenAt } from '@recherish/schema';
 import type { Theme } from './format.ts';
+import { insideOf } from './nests.ts';
 
 /** About how many photos and movies a keepsake shows. */
 export const SHOWN = 240;
@@ -91,6 +92,17 @@ const GROWS_SEC = 15;
 
 type Motion = Theme['motion'];
 
+/**
+ * What it takes to go into things with photos inside and out again, in a story of so many stops. The short steps from
+ * photo to photo in there make up for most of it; where the camera cuts from one to the next they can't.
+ */
+function nestsSec(stops: number, { hold, flight, between }: Motion): number {
+  const { photos, each } = insideOf(stops);
+  return photos
+    ? (photos / each) * (between === 'cut' ? 1.4 * hold + 7.4 * flight : 2 * flight)
+    : 0;
+}
+
 /** How long each stop of the story takes in this look, in seconds, and everything else in it. */
 function times(story: Project, motion: Motion) {
   const { hold, flight, between } = motion;
@@ -117,7 +129,10 @@ function times(story: Project, motion: Motion) {
 export function minutesOf(story: Project, theme: Pick<Theme, 'motion'>): number {
   const told = inTime(story, theme.motion);
   const { of, rest } = times(told, theme.motion);
-  return told.camera.stops.reduce((sum, s) => sum + of(s), rest) / 60;
+  const prints = told.camera.stops.filter((s) => s.target.kind === 'node').length;
+  return (
+    told.camera.stops.reduce((sum, s) => sum + of(s), rest + nestsSec(prints, theme.motion)) / 60
+  );
 }
 
 /** The story with as many stops as its look has time for: in the minutes somebody chose, or by itself. */
@@ -161,6 +176,9 @@ function fitted(story: Project, motion: Motion, minutes: number): Project {
   const some = Math.min(room(movies), Math.max(0, Math.round(usual) - playing));
   add(spread(story, movies, some));
   const photos = free('photo');
+  // The more there are, the more of them live inside things, and going in and out takes its own time.
+  const all = left;
+  for (let i = 0; i < 4; i++) left = all - nestsSec(keep.size + room(photos), motion);
   add(spread(story, photos, room(photos)));
   const more = free('video');
   add(spread(story, more, room(more)));

@@ -21,6 +21,7 @@ import { useOwnDots } from './dots.ts';
 import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
+import { seenInside } from './nests.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
 import { pulledBack, sightOf, stopMoments, stretchAt } from './stage.ts';
@@ -43,6 +44,8 @@ interface Shown {
   /** Half its corner-to-corner length, strip and shadow included. */
   reach: number;
   act: number;
+  /** Inside a thing: how small the little world in it is. */
+  inside: number | undefined;
 }
 
 /** So near to how large it is from close up, a movie is built for that. */
@@ -105,6 +108,9 @@ export function LineShow({
     const lands = new Map(plan.lands);
     const feet = new Map(plan.feet);
     const parts = new Map(keepsake.project.chapters.map((c) => [c.id, c]));
+    const inside = new Map(
+      plan.nests?.flatMap((n) => n.photos.map((id) => [id, n.inside.scale] as const)),
+    );
     return keepsake.project.nodes.flatMap((node, i): Shown[] => {
       const place = places.get(node.id);
       if (!place) return [];
@@ -141,6 +147,7 @@ export function LineShow({
           reach:
             (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
           act,
+          inside: inside.get(node.id),
         },
       ];
     });
@@ -324,7 +331,7 @@ export function LineShow({
       <div
         className="show-world"
         style={{
-          transform: `translate(${hw}px,${hh}px) rotateX(${lens.tiltDeg.toFixed(3)}deg) rotate(${(-camera.rotationDeg).toFixed(3)}deg) scale(${zoom.toFixed(5)}) translate(${(-camera.x).toFixed(2)}px,${(-camera.y).toFixed(2)}px)`,
+          transform: `translate(${hw}px,${hh}px) rotateX(${lens.tiltDeg.toFixed(3)}deg) rotate(${(-camera.rotationDeg).toFixed(3)}deg) scale(${zoom.toFixed(5)}) translate(${(-camera.x).toFixed(4)}px,${(-camera.y).toFixed(4)}px)`,
         }}
       >
         <div ref={under} />
@@ -374,7 +381,9 @@ export function LineShow({
             ] as Favorite;
             const lift = state?.lift ?? 0;
             // Where only the name is seen at last, the photos are gone before the picture's edge cuts one.
-            const lit = plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1;
+            const lit =
+              (plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1) *
+              (q.inside ? seenInside(camera.zoom, q.inside) : 1);
             if (lit <= 0) return null;
             const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const movie = movieOf(node);
@@ -383,7 +392,7 @@ export function LineShow({
                 key={node.id}
                 q={q}
                 paper={fav.prints}
-                transform={`translate(${(spot.x + landing.x).toFixed(2)}px,${(spot.y + landing.y).toFixed(2)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(4)}) translateZ(0)`}
+                transform={`translate(${(spot.x + landing.x).toFixed(4)}px,${(spot.y + landing.y).toFixed(4)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(6)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
                 flat={lies && lift <= 0 && node.id !== coming}

@@ -130,9 +130,9 @@ function clipped(
   return home;
 }
 
-function deeper(color: string): string {
+export function deeper(color: string, by = 0.5): string {
   const [h, s, l] = hsl(color);
-  const [r, g, b] = rgb(h, s, l * 0.5);
+  const [r, g, b] = rgb(h, s, l * by);
   return `#${[r, g, b]
     .map((v) =>
       Math.round(v * 255)

@@ -34,6 +34,8 @@ declare global {
       chapterTimes: number[];
       /** When each home movie plays, which part of it, and the print it is on. */
       movies: MovieWindow[];
+      /** The things with photos inside: when the camera comes up to one, rests on each, and is out again. */
+      nests: { name: string; from: number; holds: number[]; to: number }[];
       /** All that is heard, when and how loud. */
       sounds: Heard[];
       /** Plays on from wherever it is held. */
@@ -55,6 +57,21 @@ const stayAwake = keptOnPC
  * Watch plays the keepsake, not the table (Decided #19): the box laid out afresh by its look, in
  * the same player the keepsake folder will use. Tidying the table never changes what plays here.
  */
+/** For the tests: each thing with photos inside, and when the camera is there. */
+function nestsOf({ keepsake, timeline }: ReturnType<typeof storyOf>) {
+  const rests = timeline.segments.filter((s) => s.kind === 'hold');
+  return (keepsake.line?.nests ?? []).map((nest) => {
+    const at = nest.photos.map((id) => rests.findIndex((s) => s.nodeId === id));
+    const out = rests[(at[at.length - 1] as number) + 1];
+    return {
+      name: nest.name ?? nest.kind,
+      from: rests[(at[0] as number) - 1]?.start ?? 0,
+      holds: at.map((i) => rests[i]?.start ?? 0),
+      to: out ? out.start + out.dur : 0,
+    };
+  });
+}
+
 export function Watch({
   project,
   media,
@@ -141,6 +158,7 @@ export function Watch({
       ),
       chapterTimes: [...timeline.chapterTimes],
       movies: [...timeline.movies],
+      nests: nestsOf(played),
       sounds: [...timeline.sounds],
       growing: timeline.growing?.when ?? null,
       seek: (t) => seek.current(t),
@@ -151,7 +169,7 @@ export function Watch({
     return () => {
       delete window.__recherishWatch;
     };
-  }, [timeline, theme.id]);
+  }, [played, timeline, theme.id]);
 
   return (
     <Player

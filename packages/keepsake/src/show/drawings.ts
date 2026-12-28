@@ -130,7 +130,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     ),
     at: stage.arrival(d.stop) + d.after,
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
-    alive: drawing.alive,
+    alive: d.still ? { ...drawing.alive, kind: 'still' } : drawing.alive,
     swings: (t) => stage.swings(t, fav.move.beat),
   };
 }

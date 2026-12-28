@@ -47,7 +47,12 @@ interface Passer {
 export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
   if (plan.quiet || !plan.curves.length) return [];
   const nobody = plan.acts.map((a) => plan.favorites[a.favorite]?.runner.shape.kind === 'none');
-  const holds = timeline.segments.filter((s) => s.kind === 'hold');
+  const rests = timeline.segments.filter((s) => s.kind === 'hold');
+  // Nobody goes by while the camera is in something, nor on its way in or out.
+  const inside = new Set(plan.nests?.flatMap((n) => n.photos));
+  const isInside = (i: number) => inside.has(rests[i]?.nodeId ?? '');
+  const away = new Set(rests.filter((_, i) => isInside(i - 1) || isInside(i) || isInside(i + 1)));
+  const holds = rests.filter((s) => !away.has(s));
   const course = layLine(plan.start, plan.curves);
   const parts: Pass[][] = [];
   let open = false;
@@ -59,6 +64,7 @@ export function passesIn(plan: LinePlan, timeline: Timeline): Pass[] {
     }
     if (!open) parts.push([]);
     open = true;
+    if (rests[rests.indexOf(a) + 1] !== b) return;
     const from = a.start + a.dur;
     const free = b.start - from;
     if (free < LEAST_SEC) return;
