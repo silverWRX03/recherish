@@ -3,8 +3,10 @@
  * and take minutes to open: 240 are shown, and the rest stay on the table. What a person asked for comes on
  * top of those. It never takes the place of another, and nobody else comes or goes with it.
  */
-import { talkedAt } from '@recherish/autobuilder';
-import { type Node, type Project, takenAt } from '@recherish/schema';
+import { moviesFor, talkedAt } from '@recherish/autobuilder';
+import { moviePart } from '@recherish/engine';
+import { type Node, type Project, type Stop, takenAt } from '@recherish/schema';
+import type { Theme } from './format.ts';
 
 /** About how many photos and movies a keepsake shows. */
 export const SHOWN = 240;
@@ -12,12 +14,17 @@ export const SHOWN = 240;
 const SLOW_STOPS = 42;
 const SLOW_MOVIES = 14;
 const SLOW = 1.3;
+/** Where somebody chose a length, there are so many prints for each stop at one, or more. */
+const FULL = 1.2;
 
 type Print = Exclude<Node, { kind: 'note' }>;
 
 /** The story with no more prints than a keepsake shows. `atLeast` is what its name needs, spelled in photos. */
 export function shownIn(story: Project, atLeast = 0): Project {
-  const most = Math.max(SHOWN, atLeast);
+  // A long story has a moment for more than that: then nearly all that is there has one.
+  const told = story.camera.stops.filter((s) => s.target.kind === 'node').length;
+  const long = story.camera.minutes === undefined ? 0 : Math.round(told * FULL);
+  const most = Math.max(SHOWN, atLeast, long);
   const prints = story.nodes.filter((n): n is Print => n.kind !== 'note');
   if (prints.length <= most) return story;
 
@@ -73,6 +80,98 @@ export function paced(story: Project, slowness: number): Project {
   };
 }
 
+// ---- As long as somebody chose ---------------------------------------------------------------------
+
+/** What waiting for a beat adds to a photo and to a movie, about; the ending; and the way along the line to a part. */
+const WAITS_SEC = 0.25;
+const ENDS_SEC = 14;
+const PART_SEC = 1.5;
+/** Growing up in seconds, where there are birthdays for it. */
+const GROWS_SEC = 15;
+
+type Motion = Theme['motion'];
+
+/** How long each stop of the story takes in this look, in seconds, and everything else in it. */
+function times(story: Project, motion: Motion) {
+  const { hold, flight, between } = motion;
+  const at = new Map(story.nodes.map((n) => [n.id, n]));
+  const assets = new Map(story.assets.map((a) => [a.id, a]));
+  const of = (stop: Stop): number => {
+    const n = stop.target.kind === 'node' ? at.get(stop.target.nodeId) : undefined;
+    if (!n || n.kind === 'note') return 0;
+    const way = between === 'cut' ? 0 : stop.transitionSec * flight;
+    if (n.kind === 'photo') return stop.holdSec * hold + way + WAITS_SEC;
+    const { startSec, endSec } = moviePart(n, assets.get(n.assetId), motion.moviePart);
+    return Math.max(stop.holdSec * hold, endSec - startSec) + way + WAITS_SEC;
+  };
+  const parts = story.camera.stops.filter((s) => s.target.kind === 'group');
+  const rest =
+    ENDS_SEC +
+    3.5 * hold +
+    parts.reduce((sum, s) => sum + s.holdSec * hold + s.transitionSec * flight + PART_SEC, 0) +
+    (story.meta.birthday ? GROWS_SEC : 0);
+  return { of, rest };
+}
+
+/** About how many minutes the story takes in this look. */
+export function minutesOf(story: Project, theme: Pick<Theme, 'motion'>): number {
+  const told = inTime(story, theme.motion);
+  const { of, rest } = times(told, theme.motion);
+  return told.camera.stops.reduce((sum, s) => sum + of(s), rest) / 60;
+}
+
+/** The story with as many stops as its look has time for: in the minutes somebody chose, or by itself. */
+export function inTime(story: Project, motion: Motion): Project {
+  const { minutes } = story.camera;
+  return minutes === undefined ? paced(story, motion.hold) : fitted(story, motion, minutes);
+}
+
+/**
+ * As many of the box's stops as fill so many minutes: what was asked for, then movies, as many as eight minutes
+ * have for their length, then photos. Where there aren't enough photos, more movies.
+ */
+function fitted(story: Project, motion: Motion, minutes: number): Project {
+  const { of, rest } = times(story, motion);
+  const at = new Map(story.nodes.map((n) => [n.id, n]));
+  const over = talkedAt(story);
+  const told = new Map<Print, Stop>();
+  for (const stop of story.camera.stops) {
+    const n = stop.target.kind === 'node' ? at.get(stop.target.nodeId) : undefined;
+    if (n && n.kind !== 'note') told.set(n, stop);
+  }
+  const keep = new Set<Print>();
+  let left = minutes * 60 - rest;
+  const add = (prints: readonly Print[]) => {
+    for (const n of prints) {
+      keep.add(n);
+      left -= of(told.get(n) as Stop);
+    }
+  };
+  const free = (kind: Print['kind']) =>
+    [...told.keys()].filter((n) => n.kind === kind && !keep.has(n));
+  /** How many of these there is time for. */
+  const room = (prints: readonly Print[]) => {
+    const each = prints.reduce((sum, n) => sum + of(told.get(n) as Stop), 0) / prints.length;
+    return prints.length ? Math.min(prints.length, Math.max(0, Math.round(left / each))) : 0;
+  };
+  add([...told.keys()].filter((n) => asked(n) || over.has(n.id) || told.get(n)?.asked));
+  const movies = free('video');
+  const usual = moviesFor(minutes) * (motion.hold < SLOW ? 1 : SLOW_MOVIES / 24);
+  const playing = [...keep].filter((n) => n.kind === 'video').length;
+  const some = Math.min(room(movies), Math.max(0, Math.round(usual) - playing));
+  add(spread(story, movies, some));
+  const photos = free('photo');
+  add(spread(story, photos, room(photos)));
+  const more = free('video');
+  add(spread(story, more, room(more)));
+  const gone = new Set([...told].filter(([n]) => !keep.has(n)).map(([, s]) => s));
+  if (!gone.size) return story;
+  return {
+    ...story,
+    camera: { ...story.camera, stops: story.camera.stops.filter((s) => !gone.has(s)) },
+  };
+}
+
 /** Written or spoken on, picked, or a movie whose scene somebody chose. */
 function asked(n: Print): boolean {
   return Boolean(
@@ -82,6 +181,7 @@ function asked(n: Print): boolean {
 
 /** So many of these, from every part and all through its years, the sharpest of its neighbors each time. */
 function spread(story: Project, prints: readonly Print[], room: number): Print[] {
+  if (room <= 0) return [];
   if (prints.length <= room) return [...prints];
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const piles = new Map<string, Print[]>();

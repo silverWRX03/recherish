@@ -9,13 +9,26 @@ import { ageAt, birthdayNear } from './dates.ts';
 
 type Print = Exclude<Node, { kind: 'note' }>;
 
-/** How many stops at prints a whole story has, about: five to eight minutes. */
+/** How many stops at prints a whole story has, about, when nobody chose a length: up to eight minutes. */
 export const HOLDS = 60;
+/** The lengths somebody can choose, in minutes (Decided #53). */
+export const LENGTHS = [5, 8, 15, 30, 45] as const;
+/** Where nobody chose, it lasts up to this. */
+export const USUAL_LENGTH = 8;
+/**
+ * And how many stops the box then has, at the most: enough for the quickest look, where a photo takes four seconds.
+ * Each look takes as many of them as it has time for (`fitted` in `packages/themes/src/shown.ts`).
+ */
+const QUICKEST_SEC = 4;
+const holdsFor = (minutes: number | undefined): number =>
+  minutes === undefined ? HOLDS : Math.ceil((minutes * 60) / QUICKEST_SEC);
+/** How many movies play in so many minutes. */
+export const moviesFor = (minutes: number): number => Math.round((MOVIES * minutes) / USUAL_LENGTH);
 /** A hundred prints are a story of three minutes at least. Forty or fewer are as short as they are. */
 const LEAST = 28;
 const leastFor = (prints: number) =>
   Math.round(LEAST * Math.min(Math.max((prints - 40) / 60, 0), 1));
-/** How many home movies play. The others are in the keepsake too, as stills. */
+/** How many home movies play in eight minutes. The others are in the keepsake too, as stills. */
 export const MOVIES = 24;
 /** Up to this many seconds is a Live Photo's movie, which has two or three: hardly ever a home movie. */
 const BLINK = 3.5;
@@ -38,6 +51,8 @@ export interface Choosing {
   seed: number;
   birthday?: string | undefined;
   assets: ReadonlyMap<string, Asset>;
+  /** How long it is to be, if somebody chose: then it has as many stops as that takes, while there are prints. */
+  minutes?: number | undefined;
   /** Prints that have a stop now. They keep it: one change by hand never shuffles the rest. */
   now?: ReadonlySet<string> | undefined;
   /** Prints somebody begins to talk at, over the show: they are asked for as well. */
@@ -68,6 +83,7 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
         ),
       };
     }),
+    how.minutes,
   );
   return new Map(
     parts.map(({ pile, prints }, i) => {
@@ -114,20 +130,21 @@ interface Share {
 }
 
 /** The stops shared out: by how full a part is, but half of them evenly, so a quiet year has its place. */
-function shares(parts: readonly Share[]): number[] {
+function shares(parts: readonly Share[], minutes: number | undefined): number[] {
+  const holds = holdsFor(minutes);
   const total = sum(parts.map((p) => p.wants));
   const all = sum(parts.map((p) => p.prints));
   const weight = parts.map((p) => (1 / parts.length + p.prints / all) / 2);
   const most = parts.length > 2 ? MOST : 1;
-  if (total <= HOLDS) {
-    const whole = Math.max(total, leastFor(all));
+  if (total <= holds) {
+    const whole = minutes === undefined ? Math.max(total, leastFor(all)) : holds;
     const counts = parts.map((p) => Math.min(p.room, Math.round((p.wants * whole) / total)));
     const room = parts.map((p) => p.room);
     return level(parts, give(counts, whole, weight, room), weight, most);
   }
   const counts = parts.map((p) => Math.min(p.wants, FEWEST));
-  const room = parts.map((p) => Math.min(p.wants, Math.floor(HOLDS * most)));
-  return level(parts, give(counts, HOLDS, weight, room), weight, most);
+  const room = parts.map((p) => Math.min(p.wants, Math.floor(holds * most)));
+  return level(parts, give(counts, holds, weight, room), weight, most);
 }
 
 /** More of them until there are `whole`, one at a time, to whichever is furthest behind its share. */
@@ -189,7 +206,8 @@ function moviesOf(parts: readonly (readonly Placed[])[], how: Choosing): Set<str
   const home = waiting.filter((m) => (m.asset?.durationSec ?? BLINK + 1) > BLINK);
   const photos = parts.flat().length - movies.length;
   const others = photos + playing.size + home.length >= LEAST ? home : waiting;
-  const room = Math.min(Math.max(0, MOVIES - playing.size), others.length);
+  const most = how.minutes === undefined ? MOVIES : moviesFor(how.minutes) * 2;
+  const room = Math.min(Math.max(0, most - playing.size), others.length);
   const spread = fromEachDay(others, room);
   for (let k = 0; k < room; k++) {
     const m = spread[Math.floor(((k + 0.5) * spread.length) / room)] as Placed;

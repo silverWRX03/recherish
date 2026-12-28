@@ -37,7 +37,7 @@ import {
   revealWord,
 } from './name.ts';
 import { type Part, partsOf } from './parts.ts';
-import { paced, shownIn } from './shown.ts';
+import { inTime, shownIn } from './shown.ts';
 import { onOwnGround } from './spelled.ts';
 
 export { yearsOf } from './parts.ts';
@@ -97,13 +97,19 @@ interface Plan {
   name?: NamePlan;
 }
 
-/** What of a box is in its keepsake, whatever its look. */
-const inKeepsake = (project: Project): Project =>
-  shownIn(storyOnly(project), project.reveal.kind === 'name' ? lettersNeed(project) : 0);
+/** What of a box is in its keepsake, and what of that has a moment of its own in this look. */
+function inKeepsake(project: Project, { motion }: Pick<Theme, 'motion'>): Project {
+  const story = storyOnly(project);
+  const atLeast = project.reveal.kind === 'name' ? lettersNeed(project) : 0;
+  // Where nobody chose a length, the same prints are there in every look.
+  return project.camera.minutes === undefined
+    ? inTime(shownIn(story, atLeast), motion)
+    : shownIn(inTime(story, motion), atLeast);
+}
 
-/** The photos and movies that belong to the story and aren't in its keepsake: the box has more than it shows. */
-export function notShown(project: Project): ReadonlySet<string> {
-  const there = new Set(inKeepsake(project).nodes);
+/** The photos and movies that belong to the story and aren't in its keepsake in this look. */
+export function leftOver(project: Project, theme: Pick<Theme, 'motion'>): ReadonlySet<string> {
+  const there = new Set(inKeepsake(project, theme).nodes);
   return new Set(storyOnly(project).nodes.flatMap((n) => (there.has(n) ? [] : [n.id])));
 }
 
@@ -112,7 +118,7 @@ export function layoutKeepsake(
   theme: Theme,
   options: KeepsakeOptions = {},
 ): Keepsake {
-  const story = paced(inKeepsake(project), theme.motion.hold);
+  const story = inKeepsake(project, theme);
   if (story.chapters.length === 0) {
     return {
       theme,

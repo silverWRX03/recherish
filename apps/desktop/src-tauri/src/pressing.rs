@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use recherish_ffmpeg::{file, words};
 use serde::Deserialize;
 
-use crate::film_room::LARGEST;
+use crate::film_room::{LARGEST, bits_a_second};
 use crate::mixing::PLAIN;
 
 /// What a TV shows (V1).
@@ -72,18 +72,20 @@ pub fn exact(movie: &OnFilm, from: &Path, to: &Path) -> Vec<OsString> {
 }
 
 /// A piece of the TV's kind of video (T1), without its sound: pictures from the page, the first of them
-/// `begins` pictures into the video. Each piece's clock goes on where the one before it ends, and all of them
+/// `begins` pictures into the video, which has `of` them. Each piece's clock goes on where the one before it ends, and all of them
 /// start later than nothing, so that they join without a seam (`docs/phases/phase-4.md`, "The hard parts").
-pub fn piece(begins: u32, to: &Path) -> Vec<OsString> {
+pub fn piece(begins: u32, of: u32, to: &Path) -> Vec<OsString> {
+    let most = bits_a_second(of);
     let mut how: Vec<OsString> = words(&format!(
         "-f rawvideo -pix_fmt bgr0 -s {}x{} -r {EACH_SECOND} -i pipe:0 \
          -vf scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,\
          setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709 \
-         -c:v libx264 -preset medium -profile:v main -level 4.0 -crf 20 -maxrate 12M -bufsize 24M \
+         -c:v libx264 -preset medium -profile:v main -level 4.0 -crf 20 -maxrate {most} -bufsize {} \
          -g 60 -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
          -output_ts_offset {:.6} -f mpegts",
         SIZE.0,
         SIZE.1,
+        2 * most,
         10.0 + f64::from(begins) / f64::from(EACH_SECOND),
     ))
     .collect();
@@ -253,7 +255,8 @@ mod tests {
         let mut pieces = Vec::new();
         for part in [60..90, 90..120, 120..130] {
             let to = temp.path().join(format!("{}.ts", part.start));
-            let mut press = ffmpeg.press(piece(part.start - first, &to), never).unwrap();
+            let how = piece(part.start - first, 70, &to);
+            let mut press = ffmpeg.press(how, never).unwrap();
             for number in part.clone() {
                 press.feed(&vec![gray(number - first); BYTES]).unwrap();
             }

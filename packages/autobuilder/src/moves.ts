@@ -123,6 +123,11 @@ const insteadOf = (project: Project, was: string, now: string): Project => ({
   },
 });
 
+/** As long as somebody wants it, about. Which photos have a moment of their own is chosen again for it. */
+export function setLength(project: Project, minutes: number): Project {
+  return retell({ ...project, camera: { ...project.camera, minutes } }, { afresh: true });
+}
+
 /** Out of the story, into its own pile beside it. Nothing is deleted. */
 export function leaveOut(project: Project, nodeId: string): Project {
   const node = printOf(project, nodeId);

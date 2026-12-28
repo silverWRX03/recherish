@@ -490,6 +490,32 @@ textarea:focus-visible {
   background: radial-gradient(circle, var(--sage) 0 3.5px, transparent 4px);
 }
 
+/* How long the story is to be: a few numbers in a row, one of them chosen. */
+.menu-lengths {
+  display: flex;
+  gap: 4px;
+  padding: 4px 10px;
+}
+.menu-length {
+  flex: 1;
+  min-width: 40px;
+  padding: 8px 0;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.menu-length:hover {
+  background: rgba(35, 31, 27, 0.06);
+}
+.menu-length[aria-checked="true"] {
+  border-color: var(--sage);
+  font-weight: 600;
+}
+
 /* Making it theirs: who or what is drawn, on its own ground, beside the colors it can have. */
 .theirs-all {
   min-width: 0;

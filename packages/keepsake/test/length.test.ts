@@ -1,5 +1,7 @@
 /** A box with a whole life in it still makes a story of a few minutes, in every look. */
-import { GROWING, THEMES } from '@recherish/themes';
+import { LENGTHS, setLength, showLonger } from '@recherish/autobuilder';
+import type { Project } from '@recherish/schema';
+import { GROWING, lasts, notShown, THEMES, type Theme } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../../autobuilder/test/lives.ts';
 import { lineBox } from '../../themes/test/lineBox.ts';
@@ -27,6 +29,66 @@ describe('2,000 photos and 60 movies', () => {
       expect(took).toBeLessThan(3000);
     },
   );
+});
+
+describe('as long as somebody chose', () => {
+  const inLook = (p: Project, theme: Theme) => ({ ...p, theme: { ...p.theme, themeId: theme.id } });
+  const minutesIn = (p: Project, theme: Theme) =>
+    prepare(inLook(p, theme), theme).timeline.duration / 60;
+  const full = {
+    'photos only': lineBox(['Emma'], 1000, { favorite: 'guitar' }),
+    'many movies': lineBox(['Emma'], 1000, { movies: 120, favorite: 'soccer' }),
+  };
+  const all = LENGTHS.flatMap((n) =>
+    THEMES.flatMap((t) => Object.keys(full).map((box) => [n, t.name, box, t] as const)),
+  );
+
+  it.each(all)('%i minutes in %s, %s: within a fifth of it', (minutes, _, box, theme) => {
+    const p = setLength(full[box as keyof typeof full], minutes);
+    const took = minutesIn(p, theme);
+    expect(took / minutes).toBeGreaterThan(0.8);
+    expect(took / minutes).toBeLessThan(1.2);
+    // And what the menu says about it is right.
+    expect(lasts(inLook(p, theme)) / took).toBeGreaterThan(0.85);
+    expect(lasts(inLook(p, theme)) / took).toBeLessThan(1.15);
+  });
+
+  it.each(THEMES.map((t) => [t.name, t] as const))(
+    '%s: with too few photos it is shorter, all of them have a moment, and the guess says so',
+    (_, theme) => {
+      const p = setLength(lineBox(['Emma'], 90, { movies: 3 }), 45);
+      const { timeline, keepsake } = prepare(inLook(p, theme), theme);
+      const told = timeline.stopTimes.length;
+      expect(told).toBeGreaterThanOrEqual(90);
+      expect(keepsake.project.nodes.length).toBeGreaterThanOrEqual(90);
+      const took = timeline.duration / 60;
+      expect(took).toBeLessThan(20);
+      expect(Math.abs(lasts(inLook(p, theme)) - took)).toBeLessThan(1.5);
+    },
+  );
+
+  it.each(THEMES.map((t) => [t.name, t] as const))(
+    '%s: what is asked for has its moment, however short the story is',
+    (_, theme) => {
+      const p = inLook(setLength(full['many movies'], 5), theme);
+      const some = [...notShown(p)].slice(0, 6);
+      expect(some).toHaveLength(6);
+      const q = some.reduce((q, id) => showLonger(q, id), p);
+      const { stops } = prepare(q, theme).keepsake.project.camera;
+      const at = new Set(stops.flatMap((s) => (s.target.kind === 'node' ? s.target.nodeId : [])));
+      for (const id of some) expect(at.has(id)).toBe(true);
+    },
+  );
+
+  it('one change by hand never shuffles the rest of it', () => {
+    const p = setLength(full['photos only'], 15);
+    const ids = (q: Project) =>
+      q.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : []));
+    const other = p.nodes.find((n) => n.kind === 'photo' && !ids(p).includes(n.id));
+    const q = showLonger(p, other?.id as string);
+    expect(q.camera.minutes).toBe(15);
+    expect(new Set(ids(q))).toEqual(new Set([...ids(p), other?.id]));
+  });
 });
 
 describe.each(Object.entries(BOXES))('%s', (_, { p }) => {

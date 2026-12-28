@@ -12,11 +12,13 @@ import {
   putOnTop,
   readAgain,
   renamePart,
+  setLength,
   showLonger,
   takeOut,
   toItsPlace,
   turnPrint,
   UNSURE,
+  USUAL_LENGTH,
   under,
   writeWhen,
 } from '@recherish/autobuilder';
@@ -42,7 +44,15 @@ import {
   screenToWorld,
   Table,
 } from '@recherish/table';
-import { favoritesOf, lookFor, notShown, openingOf, THEMES, themeFor } from '@recherish/themes';
+import {
+  favoritesOf,
+  lasts,
+  lookFor,
+  notShown,
+  openingOf,
+  THEMES,
+  themeFor,
+} from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
@@ -783,6 +793,15 @@ export function TableScreen({ project }: { project: Project }) {
     [commit],
   );
 
+  const chooseLength = useCallback(
+    (minutes: number) => {
+      if (projectNow.current.camera.minutes === minutes) return;
+      commit('Choose how long', () => setLength(projectNow.current, minutes));
+    },
+    [commit],
+  );
+  const lastsNow = useCallback(() => lasts(project), [project]);
+
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(null), []);
   const openLid = (at: LidPlace) => {
@@ -1045,6 +1064,15 @@ export function TableScreen({ project }: { project: Project }) {
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
           choose: chooseLook,
         }}
+        length={
+          empty
+            ? undefined
+            : {
+                chosen: project.camera.minutes ?? USUAL_LENGTH,
+                lasts: lastsNow,
+                choose: chooseLength,
+              }
+        }
         songs={hasSongs(project)}
         loves={
           empty ? undefined : { chosen: lovedIn(project), dressed: dressedIn(project).length > 0 }
