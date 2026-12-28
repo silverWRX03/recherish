@@ -427,7 +427,7 @@ fn turn(from: &[f32], by: &[(f32, f32); HEAD / 2], into: &mut [f32]) {
         .0
         .iter()
         .zip(by)
-        .zip(into.chunks_exact_mut(2))
+        .zip(into.as_chunks_mut::<2>().0)
     {
         to[0] = pair[0] * c - pair[1] * s;
         to[1] = pair[1] * c + pair[0] * s;
