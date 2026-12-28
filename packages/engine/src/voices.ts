@@ -4,6 +4,7 @@
  * under it. It waits in two places only: a message on a back never speaks at the same time, and nobody is cut off at
  * the end. Pure, like all that is on the clock (invariant 1).
  */
+import type { Clock } from './beat.ts';
 import { type Dip, dipped, type Heard, ROOM, voiceLevel } from './sound.ts';
 
 /** The quiet between two voices, in seconds. */
@@ -45,24 +46,33 @@ export interface Seated {
   windows: VoiceWindow[];
   /** By view: how much later what is on its back is told. */
   later: number[];
-  /** By view: for how much longer it is held. */
-  longer: number[];
+  /** By view: how long the way there takes, and how long it is held. */
+  ways: number[];
+  holds: number[];
+  /** When the last view is over, and the ending begins. */
+  ends: number;
 }
 
+/** Everything takes just as long as it asks for. */
+const AS_ASKED: Clock = {
+  hold: (_, __, least) => least,
+  way: (_, __, least) => least,
+};
+
 /**
- * Gives every voice its time. `ending` is how long the story goes on after its last view. `whole` makes a hold as long
- * as the look wants its holds to be (`onBeat`).
+ * Goes through the story view by view, and gives every way, every hold and every voice its time. `ending` is how long
+ * the story goes on after its last view. `clock` makes ways and holds longer where the music or the look wants it.
  */
 export function seat(
   visits: readonly Visit[],
   spoken: readonly Spoken[],
   ending: number,
-  whole: (sec: number) => number = (sec) => sec,
+  clock: Clock = AS_ASKED,
 ): Seated {
   const later = visits.map(() => 0);
-  const longer = visits.map(() => 0);
+  const ways: number[] = [];
+  const holds: number[] = [];
   const windows: VoiceWindow[] = [];
-  if (!spoken.length) return { windows, later, longer };
   const inOrder = [...spoken].sort((a, b) => a.stop - b.stop || a.after - b.after);
   let waiting: (Spoken & { start: number })[] = [];
   /** Until then somebody talks. */
@@ -81,20 +91,23 @@ export function seat(
 
   let t = 0;
   visits.forEach((v, i) => {
-    t += v.way;
+    const way = clock.way(i, t, v.way);
+    ways.push(way);
+    t += way;
     // What was said on the way here isn't said over the next photo, however short the way has become.
     if (v.print) waiting = waiting.map((s) => ({ ...s, start: Math.min(s.start, t) }));
     for (const s of inOrder) if (s.stop === i) waiting.push({ ...s, start: t + s.after });
-    let hold = v.hold;
+    let least = v.hold;
     if (v.message) {
       const at = t + v.message.at;
       begin(at);
       const from = free(at);
       later[i] = from - at;
-      hold = whole(v.hold + from - at);
-      longer[i] = hold - v.hold;
+      least += from - at;
       busy = from + v.message.lasts;
     }
+    const hold = clock.hold(i, t, least);
+    holds.push(hold);
     t += hold;
   });
   const last = visits.length - 1;
@@ -103,10 +116,12 @@ export function seat(
   // The last word is heard before the story is over: the last view waits for it.
   const over = busy + BREATH_SEC - t - ending;
   if (windows.length && over > 0) {
-    const { hold } = visits[last] as Visit;
-    longer[last] = whole(hold + (longer[last] as number) + over) - hold;
+    const held = holds[last] as number;
+    const hold = clock.hold(last, t - held, held + over);
+    holds[last] = hold;
+    t += hold - held;
   }
-  return { windows, later, longer };
+  return { windows, later, ways, holds, ends: t };
 }
 
 /** The voices over the show, as sounds. */

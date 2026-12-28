@@ -358,13 +358,14 @@ Looked up on 24 December 2026. Each of these files was played through once by a 
 
 ## What the machine finds out, and what only an ear can
 
-`node scripts/songs/new.ts` makes a song small enough to go along (about 1.2 MB a minute, so nine songs of three and a half minutes add some 40 MB to the app), takes out what the file says of itself, and measures it. `node scripts/songs/heard.ts` writes down what somebody heard, and only then a song counts as checked. Both say how at their top, and neither downloads anything.
+`node scripts/songs/new.ts` makes a song small enough to go along (about 1.2 MB a minute, so nine songs of three and a half minutes add some 40 MB to the app), takes out what the file says of itself, and measures it. `node scripts/songs/beats.ts` then asks the app's own finder for its beats. `node scripts/songs/heard.ts` writes down what somebody heard, and only then a song counts as checked. All say how at their top, and none downloads anything.
 
 | | How it is found | How far to trust it |
 |---|---|---|
 | Length, how loud it is | Measured | Fully |
 | The last note | The last thing that begins | In 70 of 72 made-up songs to a twentieth of a second. The worst was 1.7 seconds off |
-| Tempo and beats | What the song repeats, and the best way through it | Of 72, 54 were right, 15 half or twice as fast (which still fits), 3 wrong |
+| Beats, and where a bar begins | The app's own finder, the same as for a family's songs (Decided #49) | On 71 real recordings 98 of 100 of its beats were right ([`beats.md`](measurements/beats.md)) |
+| Tempo | What the song repeats | Of 72, 54 were right, 15 half or twice as fast, 3 wrong. Nothing in a story hangs on it |
 | Doors | Bars before which little begins, it gets quieter and the notes change, best so many bars apart | Of 288 ends of tunes 253 were found. Of 268 proposed 15 were wrong |
 
 **These numbers are from songs made up in numbers** (`scripts/songs/standIn.ts`): two hands or a drummer, 60 to 170 beats a minute, in three or in four. Real songs are harder, and no real one has been tried. Expect it to do worse where the player takes their time (the Aria, the Nocturne), where the speed changes all through (*Mountain King*), and in an orchestra, whose notes begin softly. A song without a single right door still works: it is then played from its beginning, and leaves softly.

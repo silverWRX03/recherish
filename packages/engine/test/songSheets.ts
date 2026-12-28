@@ -39,6 +39,7 @@ export function madeUpSheet(seed: number, kind: Kind = {}): SongSheet {
     lastNote,
     doors,
     beats,
+    bars: beats.filter((_, i) => i % inBar === 0),
     lufs: r.range(-24, -8),
     ...(kind.suits ? { suits: kind.suits } : {}),
     ...(kind.own ? { own: true } : {}),

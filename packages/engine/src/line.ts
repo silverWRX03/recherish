@@ -354,6 +354,8 @@ export function withRunner(
   since: number,
   left: number,
   stage: Size,
+  /** How many beats of the music have gone by, for a line that has `steady` seconds to a beat by itself. */
+  beats: (steady: number) => number = (steady) => t / steady,
 ): Pose {
   // It lets the runner go little by little: all at once would be a leap from one frame to the next.
   const alone = track.alone ?? Number.POSITIVE_INFINITY;
@@ -370,7 +372,7 @@ export function withRunner(
   const far = course.calm(runner.s + track.follow * 0.24);
   // It leans into a climb, as a kite does, and rocks with the beat.
   const climb = clamp((at.y - far.y) / (track.follow * 0.24), -1, 1);
-  const rock = Math.sin((t * Math.PI) / feel.beat) * feel.sway;
+  const rock = Math.sin(beats(feel.beat) * Math.PI) * feel.sway;
   const [x, y] = [lerp(at.x, near.x, 0.16), lerp(at.y, near.y, 0.16)];
   let zoom = Math.exp(lerp(Math.log(plain.zoom), Math.log(stage.width / track.follow), w));
   if (track.bridges) {

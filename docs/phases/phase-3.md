@@ -148,6 +148,21 @@ write an age under a photo, the ages count up. Eighteen birthdays take 26 second
 - The kick, the strum and the net can be heard, softly: at the start, as a part begins, and at the finish.
 - **Only after you have heard 3d with real songs.** If it feels like a trick, it is left out, and nothing is missing.
 
+*Built 2026-12-28 (Decided #49)*, for any song and not only for ours: the owner asked for it before anybody had listened to
+the 14. Chosen while building it:
+
+- **The app finds the beat itself**, once for each song, in the background after it has been added; it takes some seconds.
+  Until then the story plays as it did before. A box from before gets its beats when it is opened.
+- **Every look comes to its photos in time**, the quiet ones too: nobody notices why, it only feels right. A photo is held
+  up to 0.6 seconds longer, a flight takes up to a second longer, and before a new part up to 1.6. Party used to cut on a
+  beat of its own, every half second; now it takes the song's.
+- **The picture nods** as a beat falls, 2.4% closer at the most in Celebration and Party, a little in the others, not at
+  all in Remembrance and at a memorial.
+- What waits at the start hops in time, the drawings sway in time, and Party's big figures land in time.
+- **Where a song has no beat, nothing waits for one.** That is so in long stretches of a freely played piano piece.
+- The last note still falls with the last picture. How long a story is now hangs on its songs, by about 7%.
+- Left out: the kick, the strum and the net as sounds. They would lie on top of the family's own song.
+
 ### 3g Talk over the show
 
 *Asked for by the owner on 2026-12-25: "you should be able to add a voice over at any part of the show. It should lower
@@ -237,7 +252,7 @@ light stretch, 55% in the quiet one and 70% at the end.
 | #4, the microphone in Rust | **Changed:** in the page, if the first try in 3b works (hard part 5) |
 | #17, our songs only | Stays, and a family's own song beside them if you say yes (question 2) |
 | #22, a home movie stays face up | **Changed:** it plays, then turns over if there are words on its back |
-| O8, finding the beat | Not in the app. A small script finds it once per song, and it is checked by hand. No aubio |
+| O8, finding the beat | Not in the app. A small script finds it once per song, and it is checked by hand. No aubio **Changed 2026-12-28 (#49): in the app, for any song** |
 | O12, sound in a keepsake folder | Plain players, turned up and down. Measured, but for real Safari (hard part 2) |
 | V1, picking the part | 3c. On screen it says "Choose scene" |
 | V5, evening out | One number for each movie, measured once. Nothing done to the sound within it |

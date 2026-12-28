@@ -135,6 +135,7 @@ fn main() {
             movies::movie_to_play,
             movies::movies_soon,
             movies::sound_to_play,
+            loudness::beats,
             loudness::loudness,
             loudness::loudness_left,
             strip::strip,

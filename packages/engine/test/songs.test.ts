@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AIM_LUFS,
-  beatsAt,
   fitSongs,
   loudnessOf,
+  measureOf,
   type PlacedSong,
   RING_SEC,
   type SongSheet,
@@ -261,7 +261,8 @@ describe('songs somebody picked', () => {
 describe('the beats of the music', () => {
   it("lie on the story's clock, only where a song is heard", () => {
     const placed = fitSongs(SIX_AND_A_HALF, SET, 390);
-    const beats = beatsAt(placed, SET);
+    const { at: beats, bar } = measureOf(placed, SET, 390);
+    expect(bar).toHaveLength(beats.length);
     expect(beats.length).toBeGreaterThan(600);
     expect(beats).toEqual([...beats].sort((a, b) => a - b));
     for (const at of beats) {
@@ -270,6 +271,6 @@ describe('the beats of the music', () => {
       const halves = (at - p.start + p.from) * 2;
       expect(halves).toBeCloseTo(Math.round(halves), 6);
     }
-    expect(beatsAt(placed, [])).toEqual([]);
+    expect(measureOf(placed, [], 390).at).toEqual([]);
   });
 });

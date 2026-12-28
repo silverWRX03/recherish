@@ -142,6 +142,13 @@ export function fromRust({ packages, resolve }: Crates): Part[] {
       license: 'BSD-3-Clause',
       texts: [kept('webview2-loader.txt')],
     },
+    // The numbers of the model that hears the beat of a song.
+    {
+      name: 'Beat This! (small0)',
+      version: '',
+      license: 'MIT',
+      texts: [read(join(root, 'crates/beats/model/LICENSE'))],
+    },
   ];
 }
 

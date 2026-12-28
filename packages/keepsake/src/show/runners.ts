@@ -61,7 +61,7 @@ export function buildRunners(stage: Stage): Drawn {
       strum,
       bounce:
         firstWait && fav.opening.waits === 'hops'
-          ? Math.abs(Math.sin((t * Math.PI) / (fav.move.beat / 2))) *
+          ? Math.abs(Math.sin(stage.swings(t, fav.move.beat / 2) * Math.PI)) *
             (1 - smoothstep(3, 3.4, t)) *
             // One that goes high on its way is only tapped here, or it would leave the picture.
             Math.min(1, 0.55 / Math.max(fav.move.hop.height, 0.01))
@@ -69,7 +69,10 @@ export function buildRunners(stage: Stage): Drawn {
       // It is back in its first picture as it sets off.
       tread:
         firstWait && fav.opening.waits === 'steps' && t < 3
-          ? Math.min(t, Math.floor(3 / fav.move.beat) * fav.move.beat) / fav.move.beat
+          ? Math.min(
+              stage.swings(t, fav.move.beat),
+              Math.floor(stage.swings(3, fav.move.beat) + 1e-9),
+            )
           : 0,
       dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
       shot,

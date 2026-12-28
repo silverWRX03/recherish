@@ -58,10 +58,14 @@ export function play(keepsake: Keepsake): Played {
     ...(keepsake.growing ? { growing: keepsake.growing } : {}),
     // In soft light the light goes down over the ending, whichever ending the story has.
     lightAtEveryEnding: keepsake.theme.world.light === 'soft',
-    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
+    ...toSongs(keepsake),
   });
   return { keepsake, timeline };
 }
+
+/** What it is told to, and how far the picture nods with it. A memorial doesn't nod. */
+const toSongs = ({ songs, project, theme }: Keepsake) =>
+  songs ? { songs, nod: project.meta.occasion === 'memorial' ? 0 : theme.motion.nod } : {};
 
 /** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
 function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
@@ -99,7 +103,7 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     ...(plan.alone !== undefined && ending === 'lights-down'
       ? { rises: new Map([[plan.endStop, 1.9]]) }
       : {}),
-    ...(keepsake.songs ? { songs: keepsake.songs } : {}),
+    ...toSongs(keepsake),
     ...(between === 'cut' && beat ? { cuts: new Set(photos.map((s) => s.id)), beat } : {}),
   });
 }

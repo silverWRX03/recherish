@@ -17,10 +17,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (what: string, more: { id: string; asset: string }) => {
     if (what === 'unfinished_video') return unfinished;
     if (what === 'loudness_left') left.push(more.id);
-    if (what !== 'loudness') return null;
-    asked.push(more.asset);
+    if (what !== 'loudness' && what !== 'beats') return null;
+    asked.push(what === 'beats' ? `the beat of ${more.asset}` : more.asset);
     await new Promise((done) => setTimeout(done, 1000));
-    const answer = answers[more.asset];
+    const answer = answers[asked.at(-1) as string];
     if (!answer) throw { kind: 'failed', more: 'torn' };
     return answer;
   },
@@ -122,6 +122,30 @@ it('measures movies and voices once, one after another, and no step can be undon
   expect(asked).toHaveLength(3);
   stop();
   expect(left).toEqual([BOX]);
+});
+
+it('finds the beat of their own songs, when all is measured, and of nothing else', async () => {
+  const beat = { at: [0.5, 1, 1.5], bars: [0.5] };
+  answers['s1.mp3'] = { lufs: -9 };
+  answers['s2.mp3'] = { lufs: -12 };
+  answers['the beat of s1.mp3'] = beat;
+  boxWith(asset('s1', 'audio', 'mp3'), asset('v1', 'audio', 'wav'), asset('s2', 'audio', 'mp3'));
+  const songs = (...ids: string[]) =>
+    useApp.getState().commit('Songs', (p) => {
+      p.theme.songs = ids;
+      return undefined;
+    });
+  songs('s1');
+  measures(() => false);
+  await pass(6_000);
+  expect(asked).toEqual(['s1.mp3', 'v1.wav', 's2.mp3', 'the beat of s1.mp3']);
+  const beats = () => useApp.getState().project?.assets.map((a) => a.beat);
+  expect(beats()).toEqual([beat, undefined, undefined]);
+  // One that nobody can find is asked for once, and one that is chosen later gets its turn.
+  songs('s1', 's2');
+  await pass(9_000);
+  expect(asked.slice(4)).toEqual(['the beat of s2.mp3']);
+  expect(parseProject(useApp.getState().project).ok).toBe(true);
 });
 
 it('measures what comes in later, and one that is torn only once', async () => {

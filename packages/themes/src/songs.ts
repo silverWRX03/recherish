@@ -51,6 +51,8 @@ export const SongFile = z
     /** Beats a minute, and every beat, in seconds. */
     tempo: z.number().min(30).max(300),
     beats: z.array(Seconds).max(6000),
+    /** Those of them that begin a bar. */
+    bars: z.array(Seconds).max(6000).default([]),
     /** How loud it is as TV stations measure it, and its highest peak in dB. */
     lufs: z.number().min(-60).max(0),
     peak: z.number().min(-60).max(6),
@@ -69,6 +71,8 @@ export const SongFile = z
       say('doors', 'the last door comes before the last note');
     }
     if (!rising(s.beats)) say('beats', 'put the beats in order');
+    const beats = new Set(s.beats);
+    if (!s.bars.every((b) => beats.has(b))) say('bars', 'a bar begins on a beat');
     if ((s.beats.at(-1) ?? 0) > s.length) say('beats', 'a beat comes after the end of the song');
   });
 
@@ -231,12 +235,13 @@ export function songsFor(
   return [...(set ? ofSet(set, meta.occasion === 'memorial') : []), ...ownSongs(project)];
 }
 
-const toldOf = ({ key, length, lastNote, doors, beats, lufs }: OurSong): SongSheet => ({
+const toldOf = ({ key, length, lastNote, doors, beats, bars, lufs }: OurSong): SongSheet => ({
   id: key,
   length,
   lastNote,
   doors,
   beats,
+  bars,
   lufs,
 });
 
@@ -265,7 +270,8 @@ function ownSong(id: string, assets: readonly Asset[]): SongSheet | undefined {
   const { lufs, until } = asset.loud ?? {};
   const length = Math.min(until ?? asset.durationSec, asset.durationSec);
   const lastNote = Math.max(length - DIES_AWAY_SEC, length / 2);
-  return { id, length, lastNote, doors: [0], beats: [], lufs, own: true };
+  const { at: beats = [], bars = [] } = asset.beat ?? {};
+  return { id, length, lastNote, doors: [0], beats, bars, lufs, own: true };
 }
 
 /** All of the family's own songs that can be heard. */

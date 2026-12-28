@@ -1,5 +1,5 @@
 /** A look that cuts from photo to photo on its beat, from its two files to the timeline. */
-import { fitSongs, type SongSheet, seekTo, stretchesOf } from '@recherish/engine';
+import { type PlacedSong, type SongSheet, seekTo, stepFrom } from '@recherish/engine';
 import { layoutKeepsake, loadFavorite, loadTheme } from '@recherish/themes';
 import { expect, it } from 'vitest';
 import { faultsInMusic, madeUpSet } from '../../engine/test/songSheets.ts';
@@ -55,21 +55,20 @@ it('pulls back in one go while the line runs out', () => {
   }
 });
 
-it('is told to songs that go by the times the beat has made, to the last note', () => {
+it('comes to its photos on the beats of the songs, and ends with their last note', () => {
   const songs = madeUpSet(7);
   const { keepsake, timeline } = laid('loud', songs);
-  // The same story, not on the beat: its songs belong elsewhere.
-  const { beat, ...motion } = keepsake.theme.motion;
-  const off = play({ ...keepsake, theme: { ...keepsake.theme, motion } }).timeline;
-  expect(beat).toBe(1);
-  expect(Math.abs(timeline.duration - off.duration)).toBeGreaterThan(1);
+  const { measure } = timeline;
+  if (!measure) throw new Error('no beats');
+  // With a slow song halfway between two beats is in time as well.
+  const on = timeline.stopTimes.filter((t) => Math.abs(stepFrom(measure, t - 1e-6) - t) < 1e-5);
+  expect(on.length / timeline.stopTimes.length).toBeGreaterThan(0.95);
+  // And without the songs on its own.
+  expect(play({ ...keepsake, songs: [] }).timeline.measure).toBeUndefined();
 
   const placed = timeline.sounds.filter((h) => h.kind === 'song');
-  const fitted = fitSongs(stretchesOf(keepsake.project, timeline), songs, timeline.duration);
+  const fitted = placed.map(({ source, ...h }): PlacedSong => ({ ...h, song: source }));
   expect(placed.length).toBeGreaterThan(0);
-  expect(placed.map(({ source, start, end, from }) => [source, start, end, from])).toEqual(
-    fitted.map((p) => [p.song, p.start, p.end, p.from]),
-  );
   expect(faultsInMusic(fitted, songs, timeline.duration)).toEqual([]);
   const last = placed.at(-1);
   const sheet = songs.find((s) => s.id === last?.source);

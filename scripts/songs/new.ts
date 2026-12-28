@@ -36,5 +36,6 @@ console.log(`${title}: ${sheet.length} s, ${sheet.tempo} beats a minute, ${sheet
 console.log(
   `Last note at ${sheet.lastNote} s. Doors that may be right: ${sheet.doors.length - 1}.`,
 );
+console.log(`Now its beats: node scripts/songs/beats.ts ${set}/${id}`);
 console.log(`Listen to what is in ${folder}, then run:`);
 console.log(`  node scripts/songs/heard.ts ${set}/${id} --without <numbers of the wrong doors>`);

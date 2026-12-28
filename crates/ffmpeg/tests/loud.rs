@@ -362,3 +362,40 @@ fn a_message_goes_along_small_and_whole() {
             .is_err()
     );
 }
+
+#[test]
+fn a_song_becomes_numbers_where_they_were_in_time() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    // A short click every second, in the right ear only, for ten seconds.
+    let clicks = "aevalsrc='0|0.8*sin(2*PI*900*t)*lt(mod(t,1),0.02)':s=44100:d=10";
+    for (name, how) in [
+        ("clicks.wav", "-c:a pcm_s16le"),
+        ("clicks.m4a", "-c:a aac -b:a 160k -f mp4"),
+    ] {
+        let song = sound(&ffmpeg, &temp.path().join(name), clicks, how);
+        let numbers = ffmpeg.numbers(&song, 22_050, &|| false).unwrap();
+        assert!(
+            numbers.len().abs_diff(220_500) < 2_300,
+            "{name}: {}",
+            numbers.len()
+        );
+        for second in 1..9_usize {
+            let here = &numbers[second * 22_050 - 2_205..second * 22_050 + 2_205];
+            let first = here.iter().position(|v| v.abs() > 0.1).unwrap();
+            assert!(first.abs_diff(2_205) < 110, "{name}, {second}: {first}");
+        }
+    }
+    // A movie nobody hears anything in gives none, and nobody waits for one that was stopped.
+    let silent = temp.path().join("silent.mp4");
+    let how = "-f lavfi -i testsrc2=size=64x64:rate=30:duration=1 -c:v libx264 -pix_fmt yuv420p";
+    go(&ffmpeg, words(how).chain([file(&silent)]).collect());
+    assert!(
+        ffmpeg
+            .numbers(&silent, 22_050, &|| false)
+            .unwrap()
+            .is_empty()
+    );
+    let song = temp.path().join("clicks.wav");
+    assert!(ffmpeg.numbers(&song, 22_050, &|| true).is_err());
+}

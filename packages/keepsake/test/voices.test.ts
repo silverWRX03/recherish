@@ -109,12 +109,21 @@ describe('a voice over the show', () => {
       const { timeline } = show(p, look, letters);
       for (const share of [0, 0.02, 0.31, 0.5, 0.77, 0.99]) {
         const t = timeline.duration * share;
+        const place = placeOf(timeline, t);
         const again = show(
-          talkedOver(p, { id: 'o1', voiceAssetId: 'more', ...placeOf(timeline, t) }),
+          talkedOver(p, { id: 'o1', voiceAssetId: 'more', ...place }),
           look,
           letters,
-        );
-        expect(again.timeline.voices[0]?.start, `${look} ${share}`).toBeCloseTo(t, 2);
+        ).timeline;
+        // Said over the ending it makes the story longer, and with it the songs lie elsewhere: every photo waits for
+        // another beat, and what is said stays with its photo.
+        const from = (tl: Timeline) => (place.nodeId ? arrives(tl, place.nodeId) : 0);
+        const start = again.voices[0]?.start as number;
+        const name = `${look} ${share}`;
+        const moved = start - from(again) - (t - from(timeline));
+        // The ending itself may be a little shorter then.
+        expect(Math.abs(moved), name).toBeLessThan(share < 0.9 ? 0.005 : 2.5);
+        if (share < 0.9) expect(start, name).toBeCloseTo(t, 2);
       }
     }
   });

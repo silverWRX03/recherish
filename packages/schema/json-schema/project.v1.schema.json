@@ -393,6 +393,34 @@
             },
             "additionalProperties": false
           },
+          "beat": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "maxItems": 6000,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              },
+              "bars": {
+                "maxItems": 6000,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              }
+            },
+            "required": [
+              "at",
+              "bars"
+            ],
+            "additionalProperties": false
+          },
           "bundle": {
             "type": "integer",
             "minimum": 0,

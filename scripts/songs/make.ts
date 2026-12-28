@@ -84,6 +84,8 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
     doors: [0, ...heard.doors.map((d) => to(3)(d.at))],
     tempo: to(1)(heard.tempo),
     beats: heard.beats.map(to(3)),
+    // `beats.ts` knows better, and which of them begin a bar.
+    bars: [],
     lufs: to(1)(lufs),
     peak: to(1)(peak),
     ...(playful ? { playful } : {}),
@@ -103,12 +105,19 @@ export function readSheet(set: string, id: string, songs = SONGS): SongFile {
 }
 
 export function writeSheet(sheet: SongFile, set: string, songs: string) {
-  const { beats, doors, playful, ...rest } = sheet;
-  const shown = { ...rest, ...(playful ? { playful } : {}), doors: '#doors', beats: '#beats' };
+  const { beats, bars, doors, playful, ...rest } = sheet;
+  const shown = {
+    ...rest,
+    ...(playful ? { playful } : {}),
+    doors: '#doors',
+    beats: '#beats',
+    bars: '#bars',
+  };
   // Its many numbers on few lines, so that a person can read the rest.
   const text = JSON.stringify(shown, null, 2)
     .replace('"#doors"', `[${doors.join(', ')}]`)
-    .replace('"#beats"', `[${beats.join(', ')}]`);
+    .replace('"#beats"', `[${beats.join(', ')}]`)
+    .replace('"#bars"', `[${bars.join(', ')}]`);
   writeFileSync(join(songs, set, `${sheet.id}.json`), `${text}\n`);
 }
 

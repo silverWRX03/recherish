@@ -146,7 +146,41 @@ impl Told {
     }
 }
 
+/// Of a sound longer than this only the beginning is listened to: it is hardly a song any more.
+const A_SONG_SEC: u32 = 15 * 60;
+
 impl Ffmpeg {
+    /// A sound as numbers between -1 and 1, its channels made one, `rate` of them a second.
+    pub fn numbers(
+        &self,
+        of: &Path,
+        rate: u32,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Vec<f32>, Failed> {
+        let record = self.record(of, stopped)?;
+        let Some(sound) = &record.sound else {
+            return Ok(Vec::new());
+        };
+        // From the very beginning of the file, as a player counts it, also where the sound begins later.
+        let how = format!(
+            "-map 0:{} -vn -af aresample=async=1:min_hard_comp=0.04:first_pts=0 -ac 1 -ar {rate} \
+             -c:a pcm_f32le -f f32le -",
+            sound.track
+        );
+        let begin = format!("-t {A_SONG_SEC} -i");
+        let how = words(&begin).chain([file(of)]).chain(words(&how));
+        let mut numbers = Vec::new();
+        let mut rest = Vec::new();
+        self.run_and_take(how, long_work(&record), stopped, &mut |bit| {
+            rest.extend_from_slice(bit);
+            let whole = rest.len() - rest.len() % 4;
+            let (read, _) = rest[..whole].as_chunks::<4>();
+            numbers.extend(read.iter().map(|b| f32::from_le_bytes(*b)));
+            rest.drain(..whole);
+        })?;
+        Ok(numbers)
+    }
+
     /// Measures how loud all of a movie, a message or a song is. One without sound, or without anything to be
     /// heard in it, gives an empty answer.
     pub fn loudness(&self, of: &Path, stopped: &dyn Fn() -> bool) -> Result<Loud, Failed> {
