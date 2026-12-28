@@ -176,7 +176,8 @@ export function usePlayback(
     t,
     asOf,
     playing,
-    waiting,
+    // Stopped or sent elsewhere it waits for nothing, from that very picture on.
+    waiting: waiting && playing,
     ended: t >= end,
     play,
     pause,
