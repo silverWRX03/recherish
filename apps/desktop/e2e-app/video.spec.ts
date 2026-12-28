@@ -240,11 +240,13 @@ function showsMovie(path: string, { video: { first, pictures, rest, sounds } }: 
   expect(beeps).toHaveLength(3 * rounds);
   for (const [n, at] of beeps.entries()) {
     const begin = (Math.floor(n / 3) * round - first) / 30;
-    const said = movie.start + (n % 3) - movie.from;
+    let said = movie.start + (n % 3) - movie.from;
+    // One that begins as the sound comes up is heard once there is enough of it.
+    while (loudAt(movie, said) < 0.02) said += 0.001;
     expect(Math.abs(at - (begin + said))).toBeLessThan(0.012);
     const beep = heard.subarray((at + 0.02) * 48000, (at + 0.08) * 48000);
     const loud = Math.sqrt((beep.reduce((sum, v) => sum + v * v, 0) / beep.length) * 2);
-    const should = BEEP.loud * loudAt(movie, said + 0.05);
+    const should = BEEP.loud * loudAt(movie, at - begin + 0.05);
     expect(Math.abs(20 * Math.log10(loud / should))).toBeLessThan(1);
   }
 }
