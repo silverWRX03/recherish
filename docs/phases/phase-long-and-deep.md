@@ -1,6 +1,7 @@
 # Long and deep: as long as they like, with photos to find inside
 
-**Status:** a draft of 2026-12-28, waiting for the owner's yes. The film of step 1 is made and was shown to the owner; nothing of the plan is in the app.
+**Status:** approved by the owner on 2026-12-28, after the film of step 1: "I approve the timing limits on the app and the hidden photos, just make
+sure quality is production level" (Decided #53). Step 3 is being built first.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
@@ -9,7 +10,7 @@ move from one to another, then zoom out once you show them all, to not overwhelm
 ## What you'd see
 
 **1. You choose how long it is.** Under "Look & songs" there is one row more, "How long": *About 5*, *8*, *15*, *30* or *45 minutes*. It
-starts at 8, as today. Everything else follows by itself.
+starts at 8, as today. Everything else follows by itself. With too few photos for it, the menu says how long it will be: "For now, about 7 minutes."
 
 **2. Photos inside photos and things.** The camera goes up to the soccer ball that lies beside the line, and on, into one of its
 dark panels. There are a few photos in it, side by side. It goes from one to the next, quite near, and only when all were seen does it
@@ -37,8 +38,10 @@ back; the pictures weren't watched.
 
 **The stick sets the end.** Many TVs only read sticks on which one file can hold 4 GB. At the most our recipe allows, that is
 43 minutes; the 48 minutes tried for `docs/measurements/tv-video.md` were 3.76 GB. Most videos take less than half of the most: a real
-hour was 1.67 GB. So 45 minutes are the longest choice, and the app looks at the real size before it says a video fits. Where it doesn't
-fit, it says so and offers the next shorter length. Watch, "Keep playing" and the keepsake folder have no such limit.
+hour was 1.67 GB. So 45 minutes are the longest choice. **Built otherwise than first planned:** the app doesn't look at the size when it is done
+and offer a shorter story; it sees to it that every video fits. From about 40 minutes on, a second of video may take a little less than
+a TV allows (11.1 instead of 12 million bits at 45 minutes; most seconds need less than half of that). Nobody is asked anything.
+Watch, "Keep playing" and the keepsake folder have no such limit.
 
 **More photos than that** can still be asked for one at a time, with "Show longer" and "Show it", as today.
 
@@ -73,6 +76,16 @@ length comes depth:
 
 One pull request for each step.
 
+## How a length is kept (step 3, built)
+
+- **The box holds enough for the quickest look:** one stop for every four seconds, as long as there are photos (`packages/autobuilder/src/choose.ts`).
+- **Each look takes as many of them as it has time for** (`fitted` in `packages/themes/src/shown.ts`): first what was picked, written on or talked
+  over, then movies, as many for their minutes as a story of eight has, then photos; more movies where the photos run out. So a change of look
+  chooses anew by itself, and nothing is counted by hand for each of them.
+- **Measured** on 25 kinds of made-up boxes in all six looks: with 20 photos or more for each minute, stories of 5 to 30 minutes came out between 0.92 and 1.14
+  of what was chosen; most of 15 and 30 within a twentieth. A test holds two full boxes to a fifth, at all five lengths and in all six looks.
+- **A box where nobody chose** is told just as before.
+
 ## What the film of step 1 showed
 
 Made on 2026-12-28 with a trial that stays out of the app: Soccer in Celebration, made of Real, 48 made-up photos, five of them in a
@@ -100,6 +113,6 @@ favorite and look were tried, and not how smooth it runs on a slow computer.
 
 ## What the owner decides
 
-1. The five lengths, with 8 minutes at the start.
-2. Going inside things, after the film of step 1.
+1. The five lengths, with 8 minutes at the start: **yes, 2026-12-28.**
+2. Going inside things, after the film of step 1: **yes, 2026-12-28.**
 3. Whether a folder of real bursts may be read for step 6.
