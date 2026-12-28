@@ -18,6 +18,7 @@ import {
   printPose,
   STAGE,
 } from './camera.ts';
+import { type CloseUp, closeUp, moviePose, upClose } from './closeUps.ts';
 import { closing, LEAST_HELD_SEC, onBeat } from './cuts.ts';
 import { type Easing, easingFor } from './easing.ts';
 import {
@@ -136,6 +137,8 @@ export interface Timeline {
   chapterTimes: readonly number[];
   /** When each home movie plays, and which part of it, in story order. */
   movies: readonly MovieWindow[];
+  /** The movies the camera goes up close to while they play. */
+  closeUps: readonly CloseUp[];
   /** When each message on a back is heard, in story order. Its photo is held, face up, all the while. */
   messages: readonly MessageWindow[];
   /** When each voice over the show is heard, in order. */
@@ -316,6 +319,7 @@ export function compile(
       stopTimes,
       chapterTimes: [],
       movies: [],
+      closeUps: [],
       messages: [],
       voices: [],
       sounds: [],
@@ -571,6 +575,7 @@ export function compile(
   // first of all when there is something on its back. It is shown from the flight towards it to the
   // flight away, so it is ready when the camera lands; with a cut, all through the hold before it.
   const movies: MovieWindow[] = [];
+  const closeUps: CloseUp[] = [];
   const messages: MessageWindow[] = [];
   const laterOn = new Map(views.map((v, i) => [v.nodeId, later[i] as number]));
   segments.forEach((seg, k) => {
@@ -601,6 +606,16 @@ export function compile(
       shownFrom: before ? before.start : seg.start,
       shownTo: after ? after.start + after.dur : seg.start + seg.dur,
     });
+    const own = place.get(seg.nodeId);
+    const asset = assets.get(m.assetId);
+    if (!own) return;
+    const dots =
+      asset?.width && asset.height ? { width: asset.width, height: asset.height } : undefined;
+    const close = closeUp(seg.nodeId, seg.pose, moviePose(own, stage, seg.pose, dots), {
+      start,
+      end: start + length,
+    });
+    if (close) closeUps.push(close);
   });
   const over = voiceSounds(windows, project.assets);
   const voices = [
@@ -615,6 +630,7 @@ export function compile(
     stopTimes,
     chapterTimes,
     movies,
+    closeUps,
     messages,
     voices: windows,
     sounds: allHeard(voices, placed),
@@ -860,7 +876,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     }
     return {
       t,
-      camera,
+      camera: upClose(camera, timeline.closeUps, t),
       nodes,
       chapter: seg.chapter,
       light: 0,
@@ -895,7 +911,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
   const light = seg.light ? smoothstep(0.25, 1, local) : 0;
   return {
     t,
-    camera,
+    camera: upClose(camera, timeline.closeUps, t),
     nodes,
     chapter: seg.chapter,
     light,

@@ -14,8 +14,8 @@ const FPS = 60;
  */
 const EVEN = 45;
 
-function told(look: string, who: string[], photos: number) {
-  const box = lineBox(who, photos, { birthday: null });
+function told(look: string, who: string[], photos: number, movies = 0) {
+  const box = lineBox(who, photos, { birthday: null, movies });
   box.theme.themeId = look;
   box.meta.occasion = 'anniversary';
   box.meta.since = '1976-06-12';
@@ -77,6 +77,20 @@ describe('the camera along a line', () => {
     ),
   )('never leaps: $look, $who, $photos photos', ({ look, who, photos }) => {
     const { line, timeline } = told(look, who, photos);
+    expect(leapsIn(line, timeline)).toEqual([]);
+  });
+
+  it.each(looks)('goes up close to its movies and out again, and never leaps: %s', (look) => {
+    const { line, timeline } = told(look, ['Emma'], 40, 6);
+    expect(timeline.closeUps.length).toBeGreaterThan(2);
+    for (const c of timeline.closeUps) {
+      const movie = timeline.movies.find((m) => m.nodeId === c.nodeId);
+      const { camera } = seekTo(timeline, (c.there + c.leaves) / 2);
+      expect(camera.zoom).toBeCloseTo(c.pose.zoom, 9);
+      expect(c.from).toBe(movie?.start);
+      // First out, then on: never both at once.
+      expect(c.gone).toBe(movie?.end);
+    }
     expect(leapsIn(line, timeline)).toEqual([]);
   });
 
