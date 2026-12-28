@@ -45,6 +45,8 @@ interface Shown {
   act: number;
 }
 
+/** So near to how large it is from close up, a movie is built for that. */
+const SOON_CLOSE = 2;
 /** Photos are fetched this long before they are seen. */
 const AHEAD_SEC = 4;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
@@ -280,6 +282,15 @@ export function LineShow({
   const growingSoon =
     growing !== undefined && t > growing.when.start - AHEAD_SEC * 2 && t < growing.when.end;
 
+  /** A movie the camera will go up close to is built for that before it plays: anew in the middle, it could halt. */
+  const closeTo = (id: string, size: number): number => {
+    const c = timeline.closeUps.find((q) => q.nodeId === id);
+    if (!c || t >= c.leaves) return size;
+    const own = shown.find((q) => q.node.id === id)?.place.scale ?? 0;
+    const close = own * c.pose.zoom * fit;
+    return size * SOON_CLOSE > close ? close : size;
+  };
+
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
     if (n.kind !== 'video' || !want || !movieFor) return undefined;
@@ -356,7 +367,8 @@ export function LineShow({
             const spot = waits ? besidePicture(camera, zoom, seen, place, q.reach, hw) : place;
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
             const smaller =
-              (waits && landed[i]) || builtPrint(place.scale * zoom * near, ownShare(i), ahead);
+              (waits && landed[i]) ||
+              builtPrint(closeTo(node.id, place.scale * zoom * near), ownShare(i), ahead);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;

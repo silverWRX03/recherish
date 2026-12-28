@@ -1,6 +1,7 @@
 export * from './backs.ts';
 export * from './beat.ts';
 export * from './camera.ts';
+export * from './closeUps.ts';
 export * from './cuts.ts';
 export * from './easing.ts';
 export * from './line.ts';

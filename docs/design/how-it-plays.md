@@ -66,6 +66,8 @@ Home movies are equals to photos, not an add-on.
   picks a short part to begin with, and "Use another part" makes a second print from the same movie.
 - **In Watch.** The camera arrives, the part plays, and the camera waits for it to finish before moving
   on. The movie's own sound plays, and the music dips under it, just as it does for a voice.
+- **Up close.** As it plays, the camera comes slowly nearer until the movie nearly fills the screen, and stands
+  still. As it ends the camera goes back out, the music returns, and the story goes on (Decided #51).
 - **Long parts are fine.** A chapter can be mostly one movie: the first dance, the school play.
 - **Zoomed out, they hold still.** Far away, movies show a still frame; only the ones up close play.
 - **Every kind of old file.** Families have tapes converted years ago, DVDs they burned, old phone clips
