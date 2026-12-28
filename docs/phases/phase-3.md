@@ -156,8 +156,9 @@ the 14. Chosen while building it:
 - **Every look comes to its photos in time**, the quiet ones too: nobody notices why, it only feels right. A photo is held
   up to 0.6 seconds longer, a flight takes up to a second longer, and before a new part up to 1.6. Party used to cut on a
   beat of its own, every half second; now it takes the song's.
-- **The picture nods** as a beat falls, 2.4% closer at the most in Celebration and Party, a little in the others, not at
-  all in Remembrance and at a memorial.
+- ~~The picture nods as a beat falls.~~ Taken out the same day (Decided #50): the owner saw it in a film and it would make
+  people queasy. So did the camera's rocking in time along the line, from Phase 1c. **The camera never moves with the music**;
+  it only comes to a photo on a beat.
 - What waits at the start hops in time, the drawings sway in time, and Party's big figures land in time.
 - **Where a song has no beat, nothing waits for one.** That is so in long stretches of a freely played piano piece.
 - The last note still falls with the last picture. How long a story is now hangs on its songs, by about 7%.

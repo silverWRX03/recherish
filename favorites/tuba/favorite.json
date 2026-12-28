@@ -79,7 +79,6 @@
     "pace": 1500,
     "strike": 0.05,
     "beat": 1.7,
-    "sway": 2.6,
     "rise": 1.55
   },
   "prints": {

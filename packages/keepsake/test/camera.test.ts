@@ -2,6 +2,7 @@
 import { lensFor, STAGE, seekTo, type Timeline } from '@recherish/engine';
 import { favoritesOf, type LinePlan, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
+import { madeUpSet } from '../../engine/test/songSheets.ts';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { spell } from '../../themes/test/spelledBox.ts';
 import { play } from '../src/keepsake.ts';
@@ -79,25 +80,38 @@ describe('the camera along a line', () => {
     expect(leapsIn(line, timeline)).toEqual([]);
   });
 
+  it.each(looks)('never moves with the music, which only says when a photo comes: %s', (look) => {
+    const box = lineBox(['Emma'], 40, { birthday: null });
+    box.theme.themeId = look;
+    const favoriteFor = favoritesOf(box);
+    const keepsake = layoutKeepsake(box, themeFor(look), favoriteFor ? { favoriteFor } : {});
+    const { timeline } = play({ ...keepsake, songs: madeUpSet(7) });
+    expect(timeline.measure?.at.length).toBeGreaterThan(50);
+    const { measure: _, ...deaf } = timeline;
+    for (let t = 0; t < timeline.duration; t += 0.1) {
+      expect(seekTo(timeline, t).camera).toEqual(seekTo(deaf, t).camera);
+    }
+  });
+
   it('goes with a runner to the end of the way, where a look has one', () => {
     // Halfway each journey along the line: when, then x, y, zoom and turn, as they were before looks
-    // without a runner came.
+    // without a runner came; the turn without the rocking in time that went on 2026-12-28.
     const before = [
       [
         7.698934012964106, 2417.344966697246, -464.33587304282423, 0.6274509803921569,
-        -5.769373783276343,
+        -6.44501362029589,
       ],
       [
         36.65526802592821, 11741.736304570662, -538.9318201324106, 0.6274509803921569,
-        -0.2028668932384028,
+        -0.8955522123115407,
       ],
       [
         73.6353500111798, 14794.215238050709, -398.982412174573, 0.6494920858421682,
-        -0.7066663721702686,
+        -0.14744064531487033,
       ],
       [
         81.17503199643136, 16614.4512169482, -390.9828643332287, 0.7000179303907137,
-        0.8312492418681999,
+        1.2463783684878436,
       ],
     ] as const;
     const { line, timeline } = told('celebration', ['June', 'Walter'], 40);

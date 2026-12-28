@@ -12,7 +12,6 @@
   "titles": { "style": "lettered" },
   "opening": { "name": true, "years": true },
   "motion": {
-    "nod": 1,
     "hold": 1.15,
     "flight": 0.9,
     "between": "cut",

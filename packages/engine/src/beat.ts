@@ -160,22 +160,6 @@ export function keepTime(measure: Measure, views: readonly Coming[]): Clock {
 
 // ---- What moves with it ------------------------------------------------------------------------------
 
-/** Up within so many seconds after a beat, and down again so quickly. */
-const UP_SEC = 0.07;
-const DOWN = 5.5;
-/** Every other beat is only half as strong as the first of a bar. */
-const WEAK = 0.55;
-
-/** How far the picture nods with the beat at `t`, 0..1: up quickly as it falls, and slowly back. */
-export function nodAt(measure: Measure, t: number): number {
-  const i = firstFrom(measure, t + 1e-5) - 1;
-  if (i < 0) return 0;
-  const since = t - (measure.at[i] as number);
-  const up = clamp(since / UP_SEC, 0, 1);
-  const falls = Math.exp(-DOWN * Math.max(0, since - UP_SEC));
-  return up * up * (3 - 2 * up) * falls * (measure.bar[i] ? 1 : WEAK);
-}
-
 /** Closer together than this, one thing after another is a blur. */
 const NEXT_SEC = 0.35;
 

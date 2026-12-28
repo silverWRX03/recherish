@@ -11,5 +11,5 @@
   "prints": { "corners": "black" },
   "titles": { "style": "lettered" },
   "opening": { "name": true, "years": true },
-  "motion": { "nod": 1, "hold": 0.95, "flight": 0.9, "chapterTurn": "confetti" }
+  "motion": { "hold": 0.95, "flight": 0.9, "chapterTurn": "confetti" }
 }

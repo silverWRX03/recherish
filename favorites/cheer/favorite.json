@@ -78,7 +78,6 @@
     "pace": 1700,
     "strike": 0.12,
     "beat": 0.9,
-    "sway": 0.8,
     "hop": { "height": 0.001, "length": 900, "fade": 0 },
     "rise": 1.4
   },

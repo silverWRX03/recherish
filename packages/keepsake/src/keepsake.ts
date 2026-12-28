@@ -63,9 +63,8 @@ export function play(keepsake: Keepsake): Played {
   return { keepsake, timeline };
 }
 
-/** What it is told to, and how far the picture nods with it. A memorial doesn't nod. */
-const toSongs = ({ songs, project, theme }: Keepsake) =>
-  songs ? { songs, nod: project.meta.occasion === 'memorial' ? 0 : theme.motion.nod } : {};
+/** What it is told to: photos come on its beat, and nothing else of the picture moves with it. */
+const toSongs = ({ songs }: Keepsake) => (songs ? { songs } : {});
 
 /** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
 function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {

@@ -124,7 +124,7 @@ describe('a story with cuts', () => {
 
   it('still flies to a view the line has to be drawn to', () => {
     const course = layLine([0, 0], [[1000, 0, 2000, 0, 3000, 0]]);
-    const feel = { pace: 2000, strike: 0.2, beat: 1, sway: 0, rise: 1.2 };
+    const feel = { pace: 2000, strike: 0.2, beat: 1, rise: 1.2 };
     const line: LineTrack = {
       course,
       acts: [

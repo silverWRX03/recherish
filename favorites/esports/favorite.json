@@ -132,7 +132,6 @@
     "pace": 2500,
     "strike": 0.35,
     "beat": 0.9,
-    "sway": 1.2,
     "hop": {
       "height": 0,
       "length": 0,
