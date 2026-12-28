@@ -3,7 +3,8 @@
 **Status:** a draft of 2026-12-28, waiting for the owner's yes. Nothing of it is built.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
-And: "or they could even live in the little decorations you have already in each theme."
+And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
+move from one to another, then zoom out once you show them all, to not overwhelm the user."
 
 ## What you'd see
 
@@ -11,8 +12,8 @@ And: "or they could even live in the little decorations you have already in each
 starts at 8, as today. Everything else follows by itself.
 
 **2. Photos inside photos and things.** The camera goes up to the soccer ball that lies beside the line, and on, into one of its
-dark panels. There is a photo in it, and around that a few more. It looks at them, comes out, and the ball is a ball again. In the
-last view nobody sees they are there. A photo can also be a dot of confetti, the hole of a guitar, a stamp on the map.
+dark panels. There are a few photos in it, side by side. It goes from one to the next, quite near, and only when all were seen does it
+come out, once, and the ball is a ball again. In the last view nobody sees they are there. A photo can also be a dot of confetti, the hole of a guitar, a stamp on the map.
 
 **3. A quick look through what was chosen.** The photos with a moment of their own come up one after another, large, with two
 buttons: "Keep" and "Another". "Another" brings a different one of the same time. Nobody has to do it.
@@ -48,7 +49,8 @@ story of 45 minutes they are 7 to 14 dots long in the last view, too small to re
 length comes depth:
 
 - **Beside the line** lie about as many photos as today, however long the story is. The last view stays as good as it is now.
-- **The others live inside**: each hiding place holds a few photos of one time, laid out small. A long story has more hiding places,
+- **The others live inside**: each hiding place holds three to eight photos of one time, laid out small. One way in, a short step
+  from photo to photo, one way out: a big zoom for each photo would be too much. A long story has more hiding places,
   and a photo in one may have another inside it.
 - **What is picked, written on or talked over is never hidden.** It lies beside the line and is seen at the end.
 - **The way in is part of the show.** The camera goes straight in, on the beat where there is one, never sideways while it does.
@@ -62,7 +64,7 @@ length comes depth:
 
 | # | Step | How we know it is done |
 |---|---|---|
-| 1 | **A try-out to watch:** Soccer, two photos inside the ball and three inside a piece of confetti, in Celebration, as a film | **The owner watches it and says yes or no to going inside things.** Nothing after it depends on a yes but step 4 |
+| 1 | **A try-out to watch:** Soccer, five photos inside the ball and three inside a piece of confetti, in Celebration, as a film | **The owner watches it and says yes or no to going inside things.** Nothing after it depends on a yes but step 4 |
 | 2 | **13,000 photos:** 13,000 made-up photos and movies through the whole program, on E:. What is too slow is mended | On the table and ready to Watch, with the times written down; moving about on the table stays smooth |
 | 3 | **How long:** the row under "Look & songs", the box remembers it, and the video looks at its real size. Leaving out many at once | Every length in every look within a fifth of what it says; a video of 45 minutes made and measured |
 | 4 | **Inside things:** the spots in the data sheets, the camera's way in and out, first Soccer, Guitar and Dance and the six looks, then all 53 | Each watched from start to finish; the last view beside today's; as smooth as today at half the processor's speed |
@@ -73,8 +75,8 @@ One pull request for each step.
 
 ## What could go wrong
 
-1. **It could make people dizzy.** Going in and out of things forty times is too often. At most one in five photos is come to that way,
-   never two hiding places one after the other.
+1. **It could make people dizzy.** Going in and out of things for every photo is too often, so it happens once for all that are in
+   there, not more than about once a minute, and never two hiding places one after the other.
 2. **Long may be boring.** Nobody has watched even 15 minutes yet. The length starts at 8, and the row says minutes, not "better".
 3. **Music.** We have 14 songs of about 50 minutes together. A long story plays most of them, some twice; a family's own songs help.
 4. **It takes longer to open and to save.** A video takes about as long to make as it plays: 45 minutes for the longest. Laying out
