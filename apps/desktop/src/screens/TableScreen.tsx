@@ -945,7 +945,10 @@ export function TableScreen({ project }: { project: Project }) {
     const piles = new Map<string, Placement[]>();
     for (const n of project.nodes) {
       const p = piled.get(n.id);
-      if (p) piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
+      if (!p) continue;
+      const pile = piles.get(n.groupId);
+      if (pile) pile.push(p);
+      else piles.set(n.groupId, [p]);
     }
     return [
       { id: 'all', name: 'Whole table', pose: wholeTable(piled, viewport) },
@@ -986,6 +989,8 @@ export function TableScreen({ project }: { project: Project }) {
       fanned.size ? new Set(fanned.keys()) : drag ? withOthers(project, [drag.id]) : undefined,
     [fanned, drag, project],
   );
+  // It puts every photo of the box in its order, and the table is drawn anew with every few photos that arrive.
+  const opening = useMemo(() => openingOf(project), [project]);
   const empty = project.nodes.length === 0;
   const storyReady = project.camera.stops.length > 1;
 
@@ -1074,7 +1079,7 @@ export function TableScreen({ project }: { project: Project }) {
             : undefined
         }
         onWords={empty || busy ? undefined : () => openLid('words')}
-        onOpening={empty || busy || !openingOf(project) ? undefined : () => openLid('opening')}
+        onOpening={empty || busy || !opening ? undefined : () => openLid('opening')}
         look={{
           current: look.id,
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
@@ -1215,7 +1220,7 @@ export function TableScreen({ project }: { project: Project }) {
           color={lidToWriteOn(project.projectId)}
           written={lidOf(project)}
           lined={favoritesOf(project) !== undefined}
-          opening={openingOf(project)}
+          opening={opening}
           at={lidOpen}
           done="Done"
           onDone={writeLid}

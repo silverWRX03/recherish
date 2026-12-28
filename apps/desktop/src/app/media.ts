@@ -29,6 +29,12 @@ export type Bucket = ThumbSize | 0; // 0 = the original file
 const AT_ONCE = 16;
 /** Photos that come this close together are told of together: a full table takes a while to draw anew. */
 const TOGETHER_MS = 100;
+/**
+ * And the longer that takes, the more of them: a table of ten thousand photos is drawn in half a second, and would do
+ * nothing else until the last one is there. So most of the time is free for the hand, but no photo waits for long.
+ */
+const FREE = 5;
+const LONGEST_MS = 2500;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
 const TOO_LATE_MS = 10_000;
 /** Whole photos that no print shows any more: so many are still held, and so long. The camera may turn back. */
@@ -105,6 +111,9 @@ export class MediaCache {
   private scheduled = false;
   private gathering: ReturnType<typeof setTimeout> | undefined;
   private toldAt = Number.NEGATIVE_INFINITY;
+  /** How long the page took to draw what was told last: not known while it is still at it. */
+  private took: number | undefined = 0;
+  private more = false;
   private assets = new Map<string, Asset>();
   /** Photos whose small copies are being made again. */
   private remaking = new Map<string, Promise<void>>();
@@ -539,7 +548,12 @@ export class MediaCache {
   /** The first of many at once, the others with whatever else has come by a moment later. */
   private bumpTogether() {
     if (this.gathering) return;
-    const wait = this.toldAt + TOGETHER_MS - performance.now();
+    if (this.took === undefined) {
+      this.more = true;
+      return;
+    }
+    const together = Math.min(Math.max(TOGETHER_MS, this.took * FREE), LONGEST_MS);
+    const wait = this.toldAt + this.took + together - performance.now();
     if (wait <= 0) {
       this.bump();
       return;
@@ -557,8 +571,20 @@ export class MediaCache {
       this.scheduled = false;
       this.toldAt = performance.now();
       this.version += 1;
+      this.took = undefined;
+      this.more = false;
       for (const fn of this.listeners) fn();
+      // The next picture of the page comes once this one is drawn, and what waits behind that after its painting.
+      const { toldAt } = this;
+      requestAnimationFrame(() => setTimeout(() => this.isDrawn(toldAt), 0));
     });
+  }
+
+  private isDrawn(toldAt: number) {
+    // Something couldn't wait and was told of meanwhile: that one counts.
+    if (this.toldAt !== toldAt) return;
+    this.took = performance.now() - toldAt;
+    if (this.more) this.bumpTogether();
   }
 
   dispose() {
