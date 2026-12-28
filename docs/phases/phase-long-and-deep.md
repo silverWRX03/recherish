@@ -1,0 +1,105 @@
+# Long and deep: as long as they like, with photos to find inside
+
+**Status:** a draft of 2026-12-28, waiting for the owner's yes. The film of step 1 is made and was shown to the owner; nothing of the plan is in the app.
+**Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
+seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
+And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
+move from one to another, then zoom out once you show them all, to not overwhelm the user."
+
+## What you'd see
+
+**1. You choose how long it is.** Under "Look & songs" there is one row more, "How long": *About 5*, *8*, *15*, *30* or *45 minutes*. It
+starts at 8, as today. Everything else follows by itself.
+
+**2. Photos inside photos and things.** The camera goes up to the soccer ball that lies beside the line, and on, into one of its
+dark panels. There are a few photos in it, side by side. It goes from one to the next, quite near, and only when all were seen does it
+come out, once, and the ball is a ball again. In the last view nobody sees they are there. A photo can also be a dot of confetti, the hole of a guitar, a stamp on the map.
+
+**3. A quick look through what was chosen.** The photos with a moment of their own come up one after another, large, with two
+buttons: "Keep" and "Another". "Another" brings a different one of the same time. Nobody has to do it.
+
+**4. Leave out many at once.** Receipts and parking spots are marked together and go to "Left out" in one move.
+
+**5. Close shots together.** Action shots and slow posing go in one stack more often than now.
+
+## How long it can be
+
+Measured on 2026-12-28 with 4,000 made-up photos and 120 movies in four looks. The numbers in the code were changed for it, then put
+back; the pictures weren't watched.
+
+| Photos with a moment of their own | Photos in the keepsake | It lasts |
+|---|---|---|
+| 30 (21 in a slow look) | 138 | 4.4 to 5.0 minutes |
+| **60 (42), as today** | 258 | 7.3 to 8.5 minutes |
+| 120 (84) | 498 | 12.9 to 15.4 minutes |
+| 240 (168) | 978 | 24.1 to 29.4 minutes |
+| 420 (294) | 1,698 | 37.6 to 50.3 minutes |
+
+**The stick sets the end.** Many TVs only read sticks on which one file can hold 4 GB. At the most our recipe allows, that is
+43 minutes; the 48 minutes tried for `docs/measurements/tv-video.md` were 3.76 GB. Most videos take less than half of the most: a real
+hour was 1.67 GB. So 45 minutes are the longest choice, and the app looks at the real size before it says a video fits. Where it doesn't
+fit, it says so and offers the next shorter length. Watch, "Keep playing" and the keepsake folder have no such limit.
+
+**More photos than that** can still be asked for one at a time, with "Show longer" and "Show it", as today.
+
+## Photos as small as a dot
+
+Today a photo is seen 17 to 35 times larger from close by than in the last view, and none is hidden: all lie beside the line. In a
+story of 45 minutes they are 7 to 14 dots long in the last view, too small to recognize and large enough to look like litter. So with
+length comes depth:
+
+- **Beside the line** lie about as many photos as today, however long the story is. The last view stays as good as it is now.
+- **The others live inside**: each hiding place holds three to eight photos of one time, laid out small. One way in, a short step
+  from photo to photo, one way out: a big zoom for each photo would be too much. A long story has more hiding places,
+  and a photo in one may have another inside it.
+- **What is picked, written on or talked over is never hidden.** It lies beside the line and is seen at the end.
+- **The way in is part of the show.** The camera goes straight in, on the beat where there is one, never sideways while it does.
+- **Quiet looks do it quietly.** At a memorial nothing playful opens: a photo lies in a pool of light, and the camera only comes closer.
+- **Never over a face.** A photo hides in things, not in the picture of a person, and it isn't tinted or cropped to fit in.
+
+**Where they can live** is written in the data sheet of each favorite and look, as a spot on a drawing: which one, where, how large.
+53 favorites have drawings already; each needs at least two spots that work in Paper, Clay, Watercolor and Real.
+
+## Steps
+
+| # | Step | How we know it is done |
+|---|---|---|
+| 1 | **A try-out to watch:** Soccer, five photos inside the ball and three inside a piece of confetti, in Celebration, as a film | **The owner watches it and says yes or no to going inside things.** Nothing after it depends on a yes but step 4 |
+| 2 | **13,000 photos:** 13,000 made-up photos and movies through the whole program, on E:. What is too slow is mended | On the table and ready to Watch, with the times written down; moving about on the table stays smooth |
+| 3 | **How long:** the row under "Look & songs", the box remembers it, and the video looks at its real size. Leaving out many at once | Every length in every look within a fifth of what it says; a video of 45 minutes made and measured |
+| 4 | **Inside things:** the spots in the data sheets, the camera's way in and out, first Soccer, Guitar and Dance and the six looks, then all 53 | Each watched from start to finish; the last view beside today's; as smooth as today at half the processor's speed |
+| 5 | **The quick look:** "Keep" and "Another" | 60 photos gone through in under ten minutes |
+| 6 | **Close shots together,** set on real bursts, if the owner lends a folder of them. They are only read, and never go into the project | No photo hidden that differs in who is in it; most action bursts are one stack |
+
+One pull request for each step.
+
+## What the film of step 1 showed
+
+Made on 2026-12-28 with a trial that stays out of the app: Soccer in Celebration, made of Real, 48 made-up photos, five of them in a
+panel of the ball and three on a scrap of confetti. It was looked through in still pictures and measured frame by frame. Only this
+favorite and look were tried, and not how smooth it runs on a slow computer.
+
+- **Photos stay sharp** that deep, once the places of things are written with more decimals than now.
+- **A thing needs a second skin for close by.** The ball's own picture is a blur from there; leather with a grain and a seam, which
+  comes up as the camera does, made it look real. So each spot in a data sheet also says what it is made of from close by.
+- **What lies around it goes soft.** The grass beside the scrap is a blur for about a second on the way in and out. To be mended in step 4.
+- **The shade behind a photo at rest** has to go by the ground it lies on: the usual one turned yellow paper brown.
+- **The runner must not go by** while the camera is inside something: a ball larger than the paper flew past.
+- **In the last view** none of the eight can be made out.
+
+## What could go wrong
+
+1. **It could make people dizzy.** Going in and out of things for every photo is too often, so it happens once for all that are in
+   there, not more than about once a minute, and never two hiding places one after the other.
+2. **Long may be boring.** Nobody has watched even 15 minutes yet. The length starts at 8, and the row says minutes, not "better".
+3. **Music.** We have 14 songs of about 50 minutes together. A long story plays most of them, some twice; a family's own songs help.
+4. **It takes longer to open and to save.** A video takes about as long to make as it plays: 45 minutes for the longest. Laying out
+   takes up to 3 seconds with 1,700 photos, against a third of one today. How long the pictures take to come up isn't measured yet.
+5. **Sharp at both ends.** A photo inside a ball is hundreds of times smaller in the last view than from close by. In the
+   film of step 1 it was sharp at both ends; a photo inside a photo inside a ball hasn't been tried.
+
+## What the owner decides
+
+1. The five lengths, with 8 minutes at the start.
+2. Going inside things, after the film of step 1.
+3. Whether a folder of real bursts may be read for step 6.
