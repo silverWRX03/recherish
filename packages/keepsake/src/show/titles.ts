@@ -166,6 +166,8 @@ interface Title {
   stands: string[];
   sub: HTMLElement | null;
   at: number;
+  /** When each line lands, and when the next would. */
+  lands: number[];
   goes: number;
   enters: Enters;
   /** So large beside its photos that a held one would show half a word: it goes while one is held. */
@@ -174,7 +176,6 @@ interface Title {
 
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
-  const beat = stage.keepsake.theme.motion.beat ?? 0.3;
   const pulled = pullingBack(stage);
   return {
     draw({ t, reveal, resting, camera, lens, size, down }) {
@@ -183,7 +184,7 @@ export function buildTitles(stage: Stage): Drawn {
       const far = size / toPicture(camera, camera.zoom, lens, foot.x, foot.y).scale;
       const back = pulled(t, camera.zoom);
       for (const q of all) {
-        drawTitle(q, t, beat, resting, reveal);
+        drawTitle(q, t, resting, reveal);
         const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
         const larger = q.grows ? q.grows.by ** back : 1;
         build(q, wordsBuilt(far * near * larger), larger);
@@ -306,7 +307,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   const at =
     title.kind === 'opening'
       ? number
-        ? beat * (number.text.length + 1)
+        ? (stage.figuresLand(number.text.length).at(-1) as number)
         : enters === 'slowly'
           ? 0.7 // with the light
           : -9
@@ -339,13 +340,14 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     stands,
     sub,
     at,
+    lands: [at, ...stage.strikes(at + beat, lines.length, beat)],
     goes,
     enters,
     makesWay: title.beside === true || (alone && title.kind === 'part'),
   };
 }
 
-function drawTitle(q: Title, t: number, beat: number, resting: number, reveal: number) {
+function drawTitle(q: Title, t: number, resting: number, reveal: number) {
   const seen = q.makesWay ? 1 - smoothstep(0.1, 0.8, resting) : 1;
   const on = t > q.at && t < q.goes + 1.4 && seen > 0;
   show(q.e, on);
@@ -356,7 +358,7 @@ function drawTitle(q: Title, t: number, beat: number, resting: number, reveal: n
   if (q.enters === 'lines') {
     // One line after another, on the beat.
     q.lines.forEach((e, n) => {
-      const k = clamp((t - q.at - n * beat) / 0.4, 0, 1);
+      const k = clamp((t - (q.lands[n] as number)) / 0.4, 0, 1);
       style(e, 'opacity', Math.min(1, k * 3).toFixed(3));
       style(
         e,
@@ -364,7 +366,7 @@ function drawTitle(q: Title, t: number, beat: number, resting: number, reveal: n
         k >= 1 ? 'none' : `${rise(k)} scale(${(1.25 - overshoot(k) * 0.25).toFixed(4)})`,
       );
     });
-    whole = q.lines.length * beat;
+    whole = (q.lands[q.lines.length] as number) - q.at;
   } else if (q.enters === 'slowly') {
     q.lines.forEach((e, n) => {
       const k = smoothstep(0, 1, (t - q.at - n * 0.35) / 1.8);

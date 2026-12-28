@@ -11,8 +11,8 @@ from, and the styles Clay and Watercolor on all 53. All eight steps are built. T
 `scripts/real/README.md`. With more than one favorite, each can be made of something else (`docs/phases/phase-mixed.md`, Decided #48).
 What is left of the first release waits for the owner.
 
-Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41 and #42), is built and merged, but for 3f, on
-the beat, which waits until somebody has listened to the songs (`docs/music.md`). The three looks
+Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41, #42 and #49), is built: photos come on the
+beat of any song, which the app finds by itself. Nobody has listened to our 14 songs yet (`docs/music.md`). The three looks
 (`docs/phases/phase-looks.md`, Decided #34 and #36) are built and merged. Phase 4 (`docs/phases/phase-4.md`: Save & Share,
 the keepsake folder and the TV video, Decided #32) is built and merged, but for 4d (the stick), which waits for the
 owner's TV test.
@@ -145,7 +145,7 @@ favorites/        What they love: one data sheet each (soccer, guitar, ...); `<i
 materials/        Finished pictures several of them use in "Real": grass, boards, brass. Made by scripts/real, never by hand
 packages/autobuilder  Deterministic 1-click builder
 packages/keepsake HTML keepsake player
-crates/*          Rust: boxes, ffmpeg, indexer; later beats, voice, export, mcp
+crates/*          Rust: boxes, ffmpeg, indexer, beats; later voice, export, mcp
 ffmpeg/           How our own FFmpeg is built, from pinned sources
 docs/             Spec, decisions, design briefs, phase plans, measurements
 spikes/           Short experiments, never part of the app

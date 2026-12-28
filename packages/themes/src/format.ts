@@ -74,7 +74,9 @@ const Motion = z
      * part to part it always flies.
      */
     between: z.enum(['glide', 'cut']).default('glide'),
-    /** Seconds from beat to beat, for the cuts to fall on. */
+    /** How far the picture nods with the beat of the songs, 0 for not at all. Never at a memorial. */
+    nod: z.number().min(0).max(1).default(0.5),
+    /** Seconds from beat to beat where no song gives one, for the cuts to fall on. */
     beat: z.number().min(0.3).max(2).optional(),
     /**
      * What happens as each chapter begins: nothing, a throw of confetti, the sun straight into the

@@ -204,8 +204,23 @@ describe("a song of the family's own", () => {
       'a1',
     ]);
     expect(songsFor(p, NO_SONGS)).toEqual([
-      { id: 'a1', length: 190.5, lastNote: 187.5, doors: [0], beats: [], lufs: -9, own: true },
+      {
+        id: 'a1',
+        length: 190.5,
+        lastNote: 187.5,
+        doors: [0],
+        beats: [],
+        bars: [],
+        lufs: -9,
+        own: true,
+      },
     ]);
+  });
+
+  it('has its beats as soon as they are found', () => {
+    const beat = { at: [0.5, 1, 1.5, 2], bars: [0.5] };
+    const p = box('anniversary', { songs: ['a1'] }, [theirs('a1', { beat })]);
+    expect(ownSongs(p)).toMatchObject([{ id: 'a1', beats: beat.at, bars: beat.bars }]);
   });
 
   it('is played before it has been measured, and not when nothing is on it', () => {

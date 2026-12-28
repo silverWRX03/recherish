@@ -1,6 +1,16 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
 import { flipAt, type Telling, tell } from './backs.ts';
 import {
+  type Clock,
+  type Coming,
+  countAt,
+  keepTime,
+  type Measure,
+  measureOf,
+  nodAt,
+  stepFrom,
+} from './beat.ts';
+import {
   type FlyPath,
   fitPose,
   flyPath,
@@ -34,7 +44,14 @@ import {
 } from './series.ts';
 import { fitSongs, type PlacedSong, type SongSheet, stretchesOf } from './songs.ts';
 import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
-import { type Spoken, seat, underVoices, type VoiceWindow, voiceSounds } from './voices.ts';
+import {
+  type Seated,
+  type Spoken,
+  seat,
+  underVoices,
+  type VoiceWindow,
+  voiceSounds,
+} from './voices.ts';
 import {
   type Bounds,
   type Placement,
@@ -128,6 +145,9 @@ export interface Timeline {
   sounds: readonly Heard[];
   /** The birthdays, one landing on the other (`series.ts`), when the story has them. */
   growing?: { plan: GrowingPlan; when: GrowingUp };
+  /** The beats it keeps time with, and how far the picture nods with them. None without music that has a beat. */
+  measure?: Measure;
+  nod?: number;
   /** One line through the story: its course, and every leg the runner travels, in order. */
   line?: { track: LineTrack; legs: readonly Leg[]; home: number };
 }
@@ -172,9 +192,24 @@ export interface CompileOptions {
   cuts?: ReadonlySet<string>;
   /** How high the camera rises on its way to a stop, where that is not as whoever draws the line has it. */
   rises?: ReadonlyMap<string, number>;
-  /** Seconds from beat to beat: every view and every flight lasts whole beats, so changes fall on them. */
+  /**
+   * Seconds from beat to beat where no song gives one: every view and every flight lasts whole beats, so changes
+   * fall on them.
+   */
   beat?: number;
+  /** How far the picture nods with the beat of the songs while a photo is held, 0..1. */
+  nod?: number;
 }
+
+/** How much closer the camera is for a moment as a bar begins, for a look that nods with all its heart. */
+const NOD = 0.024;
+/** So many times songs are laid and the story is fitted to their beats, until both end together. */
+const ROUNDS = 8;
+/** Up to so many seconds more than it needs, the ending may take. */
+const SPARE_SEC = 2.5;
+/** What is more than that goes to the photos, a little to each: up to so much, in such steps. */
+const EACH_SEC = 0.8;
+const STEP_SEC = 0.05;
 
 /**
  * Turns a project's camera stops into a timeline with absolute times. Pure and deterministic:
@@ -303,20 +338,18 @@ export function compile(
       stop: s,
       pose: poseFor(s),
       nodeId,
-      hold: onBeat(
-        Math.max(
-          s.holdSec,
-          i === 0 ? OPENING_SEC : 0,
-          telling?.lasts ?? partLength(nodeId ?? ''),
-          growing,
-          options.cuts && nodeId !== undefined ? LEAST_HELD_SEC : 0,
-        ),
-        options.beat,
+      hold: Math.max(
+        s.holdSec,
+        i === 0 ? OPENING_SEC : 0,
+        telling?.lasts ?? partLength(nodeId ?? ''),
+        growing,
+        options.cuts && nodeId !== undefined ? LEAST_HELD_SEC : 0,
       ),
       telling,
       // Whoever reads or listens isn't carried off: the camera drifts no further than in any other hold.
       // And while somebody grows up it as good as stands still.
       drifts: telling || growing ? s.holdSec : undefined,
+      grows: growing > 0,
     };
   });
   const chapters: number[] = [];
@@ -404,11 +437,12 @@ export function compile(
         ? planLegs(track, rest[i - 1] as number, rest[i] as number)
         : undefined;
     // A journey along the line takes as long as the runner needs; any other, what the stop asks.
-    const dur = onBeat(
-      Math.max(run ? run.dur : v.stop.transitionSec, (path.length * middle) / MAX_PATH_SPEED, 0.1),
-      options.beat,
+    const least = Math.max(
+      run ? run.dur : v.stop.transitionSec,
+      (path.length * middle) / MAX_PATH_SPEED,
+      0.1,
     );
-    return { path, leave, arrive, middle, run, dur };
+    return { path, leave, arrive, middle, run, least };
   });
   const farewell = ending && {
     ...ending,
@@ -424,31 +458,54 @@ export function compile(
   };
 
   // Who talks over the show, and what waits for them. The camera drifts no further while it waits.
-  const { windows, later, longer } = seat(
-    views.map((v, i) => {
-      const back = v.nodeId === undefined ? undefined : backs.get(v.nodeId);
-      const at = back?.telling.message;
-      return {
-        way: ways[i]?.dur ?? 0,
-        hold: v.hold,
-        print: v.nodeId !== undefined,
-        ...(back && at !== undefined ? { message: { at, lasts: back.voiceSec } } : {}),
-      };
-    }),
-    spokenOver(project, stops, chapters),
-    farewell?.dur ?? 0,
-    (sec) => onBeat(sec, options.beat),
-  );
-  views.forEach((v, i) => {
+  const visits = views.map((v, i) => {
     v.drifts = drifting(i);
-    v.hold += longer[i] as number;
+    const back = v.nodeId === undefined ? undefined : backs.get(v.nodeId);
+    const at = back?.telling.message;
+    return {
+      way: ways[i]?.least ?? 0,
+      hold: v.hold,
+      print: v.nodeId !== undefined,
+      ...(back && at !== undefined ? { message: { at, lasts: back.voiceSec } } : {}),
+    };
   });
+  const spoken = spokenOver(project, stops, chapters);
+  const told = (clock: Clock) => seat(visits, spoken, farewell?.dur ?? 0, clock);
+  const chapterTimesOf = ({ ways, holds }: Seated) => {
+    const times = Array.from({ length: chapterOrder.size }, () => Number.NaN);
+    let at = 0;
+    chapters.forEach((c, i) => {
+      at += ways[i] as number;
+      if (c >= 0 && Number.isNaN(times[c] as number)) times[c] = at;
+      at += holds[i] as number;
+    });
+    return times;
+  };
+  const { seated, placed, measure, duration } = inTimeWith(project, options, {
+    told,
+    chapterTimesOf,
+    ending: farewell?.dur ?? 0,
+    comings: views.map((v, i) => ({
+      way: ways[i]?.least ?? 0,
+      turn: (chapters[i] as number) >= 0 && chapters[i] !== chapters[i - 1],
+      photo: v.nodeId !== undefined && !v.telling && !v.grows,
+      ...(v.grows && grows ? { grows: grows.prints.map(([id]) => id) } : {}),
+    })),
+  });
+  const { windows, later } = seated;
+  views.forEach((v, i) => {
+    v.hold = seated.holds[i] as number;
+  });
+  // Without a farewell the last picture stays until the last note.
+  const lastView = views.at(-1);
+  if (lastView && !farewell) lastView.hold += Math.max(0, duration - seated.ends);
 
   let t = 0;
   views.forEach((v, i) => {
     const way = ways[i];
     if (way) {
-      const { path, leave, arrive, middle, run, dur } = way;
+      const { path, leave, arrive, middle, run } = way;
+      const dur = seated.ways[i] as number;
       if (run) {
         // Whatever time is left over is spent before setting off.
         const spare = (dur - run.dur) / 2;
@@ -495,7 +552,9 @@ export function compile(
 
   // The ending.
   if (farewell) {
-    const { leave, dur } = farewell;
+    const { leave } = farewell;
+    // It ends with the last note.
+    const dur = Math.max(farewell.dur, duration - t);
     const middle = Math.max(1 - leave.share, 1e-6);
     segments.push({
       kind: 'ending',
@@ -512,10 +571,7 @@ export function compile(
     t += dur;
   }
 
-  const chapterTimes = Array.from({ length: chapterOrder.size }, () => Number.NaN);
-  chapters.forEach((c, i) => {
-    if (c >= 0 && Number.isNaN(chapterTimes[c] as number)) chapterTimes[c] = stopTimes[i] as number;
-  });
+  const chapterTimes = chapterTimesOf(seated);
 
   // Each movie plays through its hold: the whole hold when the part fills it, else in its middle, or
   // first of all when there is something on its back. It is shown from the flight towards it to the
@@ -558,7 +614,6 @@ export function compile(
     ...messageSounds(messages, project),
     ...over,
   ];
-  const stretches = stretchesOf(project, { duration: t, chapterTimes });
   return {
     duration: t,
     stage,
@@ -568,8 +623,9 @@ export function compile(
     movies,
     messages,
     voices: windows,
-    sounds: allHeard(voices, fitSongs(stretches, options.songs ?? [], t)),
-    ...growingIn(stops, stopTimes, segments, grows),
+    sounds: allHeard(voices, placed),
+    ...(measure ? { measure, nod: options.nod ?? 0 } : {}),
+    ...growingIn(stops, stopTimes, segments, grows, measure),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }
@@ -626,6 +682,7 @@ function growingIn(
   times: readonly number[],
   segments: readonly Segment[],
   plan: GrowingPlan | undefined,
+  measure: Measure | undefined,
 ): Pick<Timeline, 'growing'> {
   const at = plan && times[stops.findIndex((s) => s.id === plan.stop)];
   if (!plan || at === undefined) return {};
@@ -635,7 +692,89 @@ function growingIn(
     (s) => s.kind !== 'hold' && s.start < at && s.start + s.dur >= at - 1e-6,
   );
   const from = way?.start ?? at;
-  return { growing: { plan, when: growingUp(ids, at, from) } };
+  return { growing: { plan, when: growingUp(ids, at, from, landing(measure)) } };
+}
+
+/** With music the birthdays land in time with it. */
+const landing = (measure: Measure | undefined) =>
+  measure ? (t: number) => stepFrom(measure, t) : undefined;
+
+/** A story that has its times, and the songs it was fitted to. */
+interface InTime {
+  seated: Seated;
+  placed: readonly PlacedSong[];
+  /** None when it keeps no time with them. */
+  measure?: Measure;
+  duration: number;
+}
+
+/**
+ * Fits the songs to the story, and the story to their beats. Where a song lies hangs on how long the story is, and
+ * that on where the beats are, so it goes back and forth until both end together: the last note falls with the last
+ * picture. What is left over then goes into the ending.
+ */
+function inTimeWith(
+  project: Project,
+  { songs = [], beat }: CompileOptions,
+  story: {
+    told: (clock: Clock) => Seated;
+    chapterTimesOf: (seated: Seated) => number[];
+    ending: number;
+    comings: readonly (Coming & { photo: boolean; grows?: readonly string[] })[];
+  },
+): InTime {
+  const { told, chapterTimesOf, ending, comings } = story;
+  const whole = (_: number, __: number, least: number) => onBeat(least, beat);
+  const plain = told({ hold: whole, way: whole });
+  const lay = (seated: Seated, duration: number) =>
+    fitSongs(
+      stretchesOf(project, { duration, chapterTimes: chapterTimesOf(seated) }),
+      songs,
+      duration,
+    );
+  const long = plain.ends + ending;
+  const first: InTime = { seated: plain, placed: lay(plain, long), duration: long };
+  const lead = new Set(songs.flatMap((s) => (s.beats.length ? [s.id] : [])));
+  if (!first.placed.some((p) => lead.has(p.song))) return first;
+
+  /** Goes through the story by these beats, with so much `more` time for each photo. */
+  const walk = (measure: Measure, more = 0) => {
+    const clock = keepTime(measure, comings);
+    return told({
+      way: clock.way,
+      hold: (i, from, asked) => {
+        const { grows, photo } = comings[i] ?? {};
+        const grown = grows ? growingUp(grows, from, from, landing(measure)).end - from : 0;
+        return clock.hold(i, from, Math.max(asked + (photo ? more : 0), grown));
+      },
+    });
+  };
+  const spareIn = ({ seated, duration }: InTime) => duration - seated.ends - ending;
+
+  let best: InTime | undefined;
+  let now = plain;
+  let duration = long;
+  for (let round = 0; round < ROUNDS && !(best && spareIn(best) <= SPARE_SEC); round++) {
+    const placed = lay(now, duration);
+    const measure = measureOf(placed, songs, duration, beat);
+    now = walk(measure);
+    const tried: InTime = { seated: now, placed, measure, duration };
+    const spare = spareIn(tried);
+    if (spare >= 0 && (!best || spare < spareIn(best))) best = tried;
+    // A little more than it needed: where the songs then lie it may need a little more, and more each time.
+    duration += (SPARE_SEC / 2) * (1 + round / 4) - spare;
+  }
+  if (!best) return first;
+  const { measure } = best;
+  for (
+    let more = STEP_SEC;
+    measure && more <= EACH_SEC && spareIn(best) > SPARE_SEC;
+    more += STEP_SEC
+  ) {
+    const tried: InTime = { ...best, seated: walk(measure, more) };
+    if (spareIn(tried) >= 0 && spareIn(tried) < spareIn(best)) best = tried;
+  }
+  return best;
 }
 
 type View = {
@@ -647,6 +786,8 @@ type View = {
   telling: Telling | undefined;
   /** For how much of the hold the camera drifts on, when that isn't all of it, in seconds. */
   drifts: number | undefined;
+  /** Somebody grows up in it. */
+  grows: boolean;
 };
 
 /**
@@ -671,6 +812,22 @@ function joined(base: Easing, startSlope: number, endSlope: number): Easing {
     const p3 = p2 * p;
     return base(p) + (p3 - 2 * p2 + p) * startSlope + (p3 - p2) * endSlope;
   };
+}
+
+/** Coming and going the picture is as it would be without music. */
+const STILL_SEC = 0.15;
+
+/** How much closer the picture is as the beat falls. Not while a movie plays, somebody talks or a note is read. */
+function nodding(
+  { measure, nod = 0, movies, messages, voices }: Timeline,
+  seg: HoldSeg,
+  t: number,
+) {
+  if (!measure || nod <= 0 || seg.nodeId === undefined || seg.flip) return 0;
+  const near = (w: { start: number; end: number }) => t > w.start - 0.8 && t < w.end + 0.8;
+  if (movies.some(near) || messages.some(near) || voices.some(near)) return 0;
+  const left = seg.start + seg.dur - t;
+  return NOD * nod * nodAt(measure, t) * smoothstep(0, STILL_SEC, left);
 }
 
 function isPlacement(p: Placement | undefined): p is Placement {
@@ -723,6 +880,8 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
     if (seg.cut) {
       camera = { ...camera, zoom: camera.zoom * closing(seg.cut, t - seg.start, seg.dur) };
     }
+    const nod = nodding(timeline, seg, t);
+    if (nod > 0) camera = { ...camera, zoom: camera.zoom * (1 + nod) };
     return {
       t,
       camera,
@@ -747,6 +906,7 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
       since,
       seg.dur - since,
       timeline.stage,
+      timeline.measure && ((steady) => countAt(timeline.measure as Measure, t, steady)),
     );
   }
   if (seg.fromNode !== undefined) {

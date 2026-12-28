@@ -74,6 +74,13 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   expect(readFileSync(file)).toEqual(before);
   await expect(prints(app)).toHaveCount(6);
 
+  // Its beat is found by itself, a moment later: this one has one every half second.
+  const beat = () => saved().assets.find((a) => a.id === asset?.id)?.beat;
+  await expect.poll(() => beat()?.at.length, PATIENCE).toBeGreaterThan(140);
+  for (const at of beat()?.at ?? [])
+    expect(Math.abs(at * 2 - Math.round(at * 2))).toBeLessThan(0.06);
+  expect(beat()?.bars.length).toBeGreaterThan(30);
+
   // Still there when the box is opened again.
   await pc.close();
   const again = await pc.open();

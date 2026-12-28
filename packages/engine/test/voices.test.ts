@@ -27,6 +27,9 @@ const said = (id: string, stop: number, after: number, lasts: number): Spoken =>
 });
 const times = (s: ReturnType<typeof seat>) => s.windows.map((w) => [w.id, w.start, w.end]);
 const NONE = [0, 0, 0, 0];
+/** How much longer each view is held than it asks for. */
+const longer = (views: readonly Visit[], s: ReturnType<typeof seat>) =>
+  s.holds.map((hold, i) => hold - (views[i] as Visit).hold);
 /** Views at 0, 7, 12 and 17, and the last ends at 20. */
 const four = [print(5, { way: 0 }), print(3), print(3), print(3)];
 
@@ -34,11 +37,17 @@ describe('a voice over the show', () => {
   it('begins where it was begun, and the story goes on under it', () => {
     const s = seat(four, [said('one', 1, 1.5, 6)], 4);
     expect(times(s)).toEqual([['one', 8.5, 14.5]]);
-    expect([s.later, s.longer]).toEqual([NONE, NONE]);
+    expect([s.later, longer(four, s)]).toEqual([NONE, NONE]);
   });
 
   it('leaves a story nobody talks over as it is', () => {
-    expect(seat(four, [], 4)).toEqual({ windows: [], later: NONE, longer: NONE });
+    expect(seat(four, [], 4)).toEqual({
+      windows: [],
+      later: NONE,
+      ways: [0, 2, 2, 2],
+      holds: [5, 3, 3, 3],
+      ends: 20,
+    });
   });
 
   it('is not said over the next photo when the way there has become shorter', () => {
@@ -59,7 +68,7 @@ describe('a voice over the show', () => {
     // It ends at 16; the message would have begun at 12.9.
     expect(s.windows[0]?.end).toBe(16);
     expect(s.later[2]).toBeCloseTo(16.9 - 12.9);
-    expect(s.longer[2]).toBeCloseTo(4);
+    expect(longer(views, s)[2]).toBeCloseTo(4);
   });
 
   it('waits itself, begun while a message is heard', () => {
@@ -71,7 +80,8 @@ describe('a voice over the show', () => {
 
   it('is never cut off at the end', () => {
     const s = seat(four, [said('one', 3, 1, 30)], 4);
-    const total = 20 + (s.longer[3] as number) + 4;
+    const total = 20 + (longer(four, s)[3] as number) + 4;
+    expect(s.ends + 4).toBeCloseTo(total);
     expect(total).toBeCloseTo((s.windows[0]?.end as number) + 0.9);
   });
 
@@ -94,19 +104,23 @@ describe('a voice over the show', () => {
         said(`${i}`, r.int(0, views.length - 1), r.next() * 9, 0.5 + r.next() * 25),
       );
       const ending = r.next() < 0.5 ? 0 : 12;
-      const { windows, later, longer } = seat(views, spoken, ending, whole);
+      const clock = {
+        hold: (_: number, __: number, l: number) => whole(l),
+        way: (_: number, __: number, l: number) => l,
+      };
+      const { windows, later, holds } = seat(views, spoken, ending, clock);
       expect(windows.map((w) => w.id).sort()).toEqual(spoken.map((s) => s.id).sort());
       const all = windows.map((w) => [w.start, w.end] as const);
       let t = 0;
       views.forEach((v, i) => {
         t += v.way;
-        const hold = v.hold + (longer[i] as number);
+        const hold = holds[i] as number;
         if (v.message) {
           const from = t + v.message.at + (later[i] as number);
           all.push([from, from + v.message.lasts]);
           expect(from + v.message.lasts).toBeLessThan(t + hold + 1e-6);
         }
-        expect(longer[i]).toBeGreaterThanOrEqual((later[i] as number) - 1e-6);
+        expect(hold - v.hold).toBeGreaterThanOrEqual((later[i] as number) - 1e-6);
         expect(later[i]).toBeGreaterThanOrEqual(0);
         if (beat) expect(Math.abs(hold / beat - Math.round(hold / beat))).toBeLessThan(1e-6);
         t += hold;

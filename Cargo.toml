@@ -1,7 +1,7 @@
 # The Rust side of Recherish: the app's window and the libraries it leans on.
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/boxes", "crates/ffmpeg", "crates/indexer"]
+members = ["apps/desktop/src-tauri", "crates/beats", "crates/boxes", "crates/ffmpeg", "crates/indexer"]
 
 [workspace.package]
 # The one place it is written in: the program, its setup file and "About" all take it from here.
@@ -34,6 +34,10 @@ strip = true
 # Pictures are opened and shrunk by other people's libraries: without this, a test run would spend
 # minutes on work that takes seconds.
 [profile.dev.package."*"]
+opt-level = 3
+
+# So does the sum that finds the beat of a song.
+[profile.dev.package.recherish-beats]
 opt-level = 3
 
 # Never set `panic = "abort"`: a damaged photo that makes a decoder panic must cost only that photo.

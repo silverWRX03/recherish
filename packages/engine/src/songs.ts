@@ -24,6 +24,8 @@ export interface SongSheet {
   doors: readonly number[];
   /** Its beats, in order. */
   beats: readonly number[];
+  /** Those of them that begin a bar. */
+  bars?: readonly number[];
   /** Its loudness as TV stations measure it. None when it was never measured. */
   lufs?: number;
   /** The stretches it was chosen for. Without it, any. */
@@ -437,16 +439,4 @@ function placed(
       .sort((a, b) => a - b)
       .map((at) => [at, lineAt(comesAndGoes, at) * lineAt(level, at) * page]),
   };
-}
-
-/**
- * The beats of the songs on the story's clock, in order, as long as each is heard. Nothing uses them yet: they
- * are for a story that keeps time with its music (3f).
- */
-export function beatsAt(placed: readonly PlacedSong[], sheets: readonly SongSheet[]): number[] {
-  return placed.flatMap(({ song, start, end, from }) =>
-    (sheets.find((s) => s.id === song)?.beats ?? [])
-      .map((beat) => start + beat - from)
-      .filter((at) => at >= start && at < end),
-  );
 }

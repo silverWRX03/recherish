@@ -34,7 +34,8 @@ interface Doodle {
   at: number;
   base: string;
   alive: FavoriteDrawing['alive'];
-  beat: number;
+  /** How often it has swung. */
+  swings: (t: number) => number;
 }
 
 /** The big picture the line comes out of: what lies under the line, and what lies over it. */
@@ -130,7 +131,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     at: stage.arrival(d.stop) + d.after,
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
     alive: drawing.alive,
-    beat: fav.move.beat,
+    swings: (t) => stage.swings(t, fav.move.beat),
   };
 }
 
@@ -159,7 +160,8 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
   });
   const l = Math.max(0, t - d.at - 1);
   const { kind, about, amount, beats } = d.alive;
-  const wave = Math.sin((l * Math.PI * 2) / (beats * d.beat)) * Math.min(1, l / 0.6);
+  const swung = l > 0 ? d.swings(t) - d.swings(d.at + 1) : 0;
+  const wave = Math.sin((swung * Math.PI * 2) / beats) * Math.min(1, l / 0.6);
   const [x, y] = about;
   const live =
     kind === 'rock'

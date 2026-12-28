@@ -16,3 +16,4 @@
 *.ico  binary
 *.exe  binary
 *.zip  binary
+*.f16  binary

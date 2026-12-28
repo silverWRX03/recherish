@@ -1,0 +1,15 @@
+[package]
+name = "recherish-beats"
+description = "Finds the beat of any song: when somebody would tap along, and where each bar begins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+matrixmultiply = "0.3"
+
+[lints]
+workspace = true

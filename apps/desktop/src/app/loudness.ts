@@ -1,9 +1,9 @@
 /**
- * How loud each home movie, message and song in the open box is: measured once by the app
- * (`src-tauri/src/loudness.rs`), in the background, and written into the box's file. Nobody sees it happen,
- * and it is no step that Undo takes back.
+ * How loud each home movie, message and song in the open box is, and where the beat of each song of their own is:
+ * found once by the app (`src-tauri/src/loudness.rs`), in the background, and written into the box's file. Nobody
+ * sees it happen, and it is no step that Undo takes back.
  */
-import type { Asset, Loud } from '@recherish/schema';
+import type { Asset, Beat, Loud, Project } from '@recherish/schema';
 import { produce } from 'immer';
 import { useEffect, useRef } from 'react';
 import { fault } from './faults.ts';
@@ -19,16 +19,17 @@ const TRY_AGAIN_MS = 3_000;
 
 const fileOf = (asset: Asset) => asset.path.split('/').at(-1) as string;
 
-/** The assets of the box, or null when it isn't open any more. */
-function assetsOf(boxId: string): readonly Asset[] | null {
+/** The box, or null when it isn't open any more. */
+function boxOf(boxId: string): Project | null {
   const { project } = useApp.getState();
-  return project?.projectId === boxId ? project.assets : null;
+  return project?.projectId === boxId ? project : null;
 }
 
 /** Measures what isn't yet, for as long as the box is open. `held`: nothing may change in it just now. */
 export function measure(boxId: string, held: () => boolean): () => void {
   /** Null for one that can't be measured: it is tried again when the box is next opened. */
   const known = new Map<string, Loud | null>();
+  const beats = new Map<string, Beat | null>();
   let open = true;
   let wake: () => void = () => undefined;
   const until = (ms?: number) =>
@@ -37,11 +38,15 @@ export function measure(boxId: string, held: () => boolean): () => void {
       if (ms !== undefined) setTimeout(done, ms);
     });
   const unsubscribe = useApp.subscribe(({ project }, before) => {
-    if (project?.assets !== before.project?.assets) wake();
+    const now = project?.theme.songs;
+    if (project?.assets !== before.project?.assets || now !== before.project?.theme.songs) wake();
   });
 
   const unwritten = () =>
-    (assetsOf(boxId) ?? []).some((asset) => !isMeasured(asset) && known.get(asset.id));
+    (boxOf(boxId)?.assets ?? []).some(
+      (asset) =>
+        (!isMeasured(asset) && known.get(asset.id)) || (!asset.beat && beats.get(asset.id)),
+    );
 
   /** False when it has to wait. */
   const write = async (): Promise<boolean> => {
@@ -55,6 +60,8 @@ export function measure(boxId: string, held: () => boolean): () => void {
           for (const asset of assets) {
             const loud = known.get(asset.id);
             if (loud && !isMeasured(asset)) asset.loud = loud;
+            const beat = beats.get(asset.id);
+            if (beat && !asset.beat) asset.beat = beat;
           }
         }),
       };
@@ -65,14 +72,16 @@ export function measure(boxId: string, held: () => boolean): () => void {
   const work = async () => {
     let written = performance.now();
     while (open) {
-      const next = assetsOf(boxId)?.find(
+      const { assets = [], theme } = boxOf(boxId) ?? {};
+      // How loud things are comes first: that is quickly found, and heard at once.
+      const loudNext = assets.find(
         (asset) => asset.type !== 'image' && !isMeasured(asset) && !known.has(asset.id),
       );
-      if (next) {
-        const loud = await howLoud(boxId, next);
-        if (!open) return;
-        known.set(next.id, loud);
-      }
+      const next =
+        loudNext ?? assets.find((a) => theme?.songs?.includes(a.id) && !a.beat && !beats.has(a.id));
+      if (loudNext) known.set(loudNext.id, await howLoud(boxId, loudNext));
+      else if (next) beats.set(next.id, await beatOf(boxId, next));
+      if (!open) return;
       const wants = unwritten() && (!next || performance.now() - written > WRITE_EVERY_MS);
       if (wants) {
         const done = await write();
@@ -104,6 +113,16 @@ async function howLoud(id: string, asset: Asset): Promise<Loud | null> {
     return loud.lufs === undefined ? loud : { ...loud, pauses: loud.pauses ?? [] };
   } catch (err) {
     console.warn('could not be measured', asset.id, err);
+    return null;
+  }
+}
+
+async function beatOf(id: string, asset: Asset): Promise<Beat | null> {
+  try {
+    const { at, bars } = await ask<Beat>('beats', { id, asset: fileOf(asset) });
+    return { at, bars };
+  } catch (err) {
+    console.warn('its beat could not be found', asset.id, err);
     return null;
   }
 }

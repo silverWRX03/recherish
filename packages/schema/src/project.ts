@@ -174,6 +174,13 @@ export const Loud = z.strictObject({
   pauses: z.array(z.number().nonnegative().max(100)).max(200).optional(),
 });
 
+/** When somebody would tap along with a song, found once: every beat, in seconds, and those that begin a bar. */
+export const Beat = z.strictObject({
+  /** Empty when it has none to tap along with. */
+  at: z.array(z.number().nonnegative().max(1000)).max(6000),
+  bars: z.array(z.number().nonnegative().max(1000)).max(6000),
+});
+
 export const Asset = z.strictObject({
   id: Id,
   type: z.enum(['image', 'video', 'audio']),
@@ -188,6 +195,8 @@ export const Asset = z.strictObject({
   when: When.optional(),
   look: Look.optional(),
   loud: Loud.optional(),
+  /** For a song of the family's own. */
+  beat: Beat.optional(),
   /** Undated photos with the same number came together. Never the name of the folder they were in. */
   bundle: z.number().int().nonnegative().max(1_000_000).optional(),
   /** SHA-256 of the original file, lowercase hex. Finds duplicates (G6). */
@@ -475,6 +484,7 @@ export type Asset = z.infer<typeof Asset>;
 export type When = z.infer<typeof When>;
 export type Look = z.infer<typeof Look>;
 export type Loud = z.infer<typeof Loud>;
+export type Beat = z.infer<typeof Beat>;
 export type Group = z.infer<typeof Group>;
 export type Chapter = z.infer<typeof Chapter>;
 export type Back = z.infer<typeof Back>;

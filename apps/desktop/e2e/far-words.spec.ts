@@ -104,7 +104,7 @@ for (const name of ['Celebration', 'Golden Hour', 'Postcards']) {
       return (await partTitles(page)).find((q) => q.small)?.small?.shown;
     };
     const there: [t: number, shown: number][] = [];
-    for (let t = end - 14; t < end; t += 0.4) {
+    for (let t = end - 14; t < end; t += 0.2) {
       // While a photo is held up, a title beside it steps aside.
       const now = await shown(t);
       if (now !== undefined) there.push([t, now]);

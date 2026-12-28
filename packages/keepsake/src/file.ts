@@ -236,7 +236,19 @@ export function toFile(
 
 /** What the player needs to fit a song: never who made it, or where it came from. */
 const toldSong = (song: SongSheet): SongSheet =>
-  only(song, 'id', 'length', 'lastNote', 'doors', 'beats', 'lufs', 'suits', 'own', 'picked');
+  only(
+    song,
+    'id',
+    'length',
+    'lastNote',
+    'doors',
+    'beats',
+    'bars',
+    'lufs',
+    'suits',
+    'own',
+    'picked',
+  );
 
 export type Opened =
   | {

@@ -87,13 +87,13 @@ still to come, and can happen in the app.
 | "Real", the last thing a keepsake can be made of, on three of the 53: Soccer, Trumpet and Dance (Decided #45, step 1 of `phase-real.md`) | `main`, PR #94 (merge `cfe5952`) | Merged 2026-12-26; CI passed; watched from start to finish; how heavy, how smooth and how large: `docs/phases/phase-real.md` |
 | "Real" on the other 50 favorites: all 53 can be picked in it (steps 2 to 7 of `phase-real.md`) | `main`, PR #98 (merge `31cbce4`) | Merged 2026-12-26; CI passed; each looked at at its beginning and its end, twenty of them in other team colors, skin and hair |
 | "Real", measured on all 53 and mended: football, flag football, e-sports and the strings (step 8 of `phase-real.md`) | `main`, PR #99 (merge `d6e8528`) | Merged 2026-12-26; CI passed; unit tests; every one looked at in twelve moments from start to finish; the numbers: `docs/phases/phase-real.md` |
-| Mixed styles: with more than one thing they love, each can be made of something else, and all of it stands in one last view (Decided #48, `phase-mixed.md`) | `mixed-styles` | Unit, browser and Rust tests; all 12 pairs of styles looked at close up and in the last view; the numbers: `docs/phases/phase-mixed.md` |
+| Mixed styles: with more than one thing they love, each can be made of something else, and all of it stands in one last view (Decided #48, `phase-mixed.md`) | `main`, PR #100 (merge `2623a46`) | Merged 2026-12-27; CI passed. Unit, browser and Rust tests; all 12 pairs of styles looked at close up and in the last view; the numbers: `docs/phases/phase-mixed.md` |
+| Photos move with any music: the app finds the beat of every song, and the story comes to its photos on it (Decided #49, 3f) | `on-the-beat` | Unit, browser and Rust tests; the finder measured on 71 recordings with known beats (`docs/measurements/beats.md`); films watched |
 | Clay that stands up: every ball, instrument and figure in Clay, and the name itself, is a solid of clay with its own light and shadow, on all 53 (Decided #46) | `main`, PR #95 (merge `e264a40`) | Merged 2026-12-26; CI passed; all 53 looked at, beginning, middle and end |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 
 ## Approved but not built yet
 
-- Phase 3 (`docs/phases/phase-3.md`): 3f, cuts on the beat, once somebody has listened to the songs.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
@@ -141,7 +141,7 @@ still to come, and can happen in the app.
 
 1. Phase 4 (sharing), then Phase 3 (music and voices): Decided #30. Phase 4 is approved
    ([`phase-4.md`](phases/phase-4.md)); 4a to 4c and 4e are merged. 4d, onto a stick, waits for the TV test.
-   Phase 3 and the three looks are built; what is left of them is listening to the songs, and then 3f.
+   Phase 3 and the three looks are built; what is left of them is listening to the songs.
    2.4 when the iPhone files are here.
 2. Look through the keepsake on a plain laptop.
 3. Owner's feel check with real photos and home movies; fix what it finds.

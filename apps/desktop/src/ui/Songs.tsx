@@ -1,4 +1,4 @@
-import type { Timeline } from '@recherish/engine';
+import type { Played } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Draft } from 'immer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import {
 } from '../app/songs.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
-import { songsWithRoom, untold } from '../app/story.ts';
+import { songsWithRoom, storyOf } from '../app/story.ts';
 import { useListen } from '../app/useListen.ts';
 import { Sheet } from './Sheet.tsx';
 import '../styles/songs.css';
@@ -240,11 +240,11 @@ function useAdd(say: (line: string) => void): { adding: boolean; add: () => void
  * songs change. With a whole life in the box that takes a moment, so the sheet is there first.
  */
 function useRoom(project: Project): Set<string> | null {
-  const [story, setStory] = useState<Timeline | null>(null);
+  const [story, setStory] = useState<Played | null>(null);
   const [asItWas] = useState(project);
   useEffect(() => {
     if (asItWas.camera.stops.length < 2) return;
-    const soon = setTimeout(() => setStory(untold(asItWas)), 80);
+    const soon = setTimeout(() => setStory(storyOf(asItWas)), 80);
     return () => clearTimeout(soon);
   }, [asItWas]);
   return useMemo(() => (story ? songsWithRoom(project, story) : null), [project, story]);

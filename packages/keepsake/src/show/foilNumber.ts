@@ -15,9 +15,8 @@ export interface NumberPlan {
   height: number;
   rotationDeg: number;
   color: string;
-  /** When the first one begins to fill, and how long after it each of the others does. */
-  at: number;
-  beat: number;
+  /** When each of them begins to fill. */
+  at: readonly number[];
   seed: number;
 }
 
@@ -94,7 +93,7 @@ export class FoilNumber {
       fulls.push(...breaths);
       const shade = this.shade(course, L, girth, left, foot, stroke.closed);
       shades.push(shade);
-      this.digits.push({ breaths, shade, at: plan.at + plan.beat * i });
+      this.digits.push({ breaths, shade, at: plan.at[i] as number });
     });
     this.home.prepend(...shades);
   }

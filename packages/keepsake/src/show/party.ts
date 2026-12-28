@@ -187,8 +187,7 @@ export const goldNumbers: OpeningBuild = (stage) => {
   const it = new FoilNumber(stage.under, {
     ...number,
     color: gold,
-    at: beat,
-    beat,
+    at: stage.figuresLand(number.text.length),
     seed: stage.seed,
   });
   // Gone by the time all is seen: there the name stands by itself.

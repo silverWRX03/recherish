@@ -6,6 +6,7 @@
 import {
   type Bounds,
   clamp,
+  countAt,
   fromPicture,
   type Leg,
   type Lens,
@@ -16,6 +17,7 @@ import {
   STAGE,
   seekTo,
   smoothstep,
+  strikes,
   type Timeline,
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
@@ -301,6 +303,23 @@ export class Stage {
   /** When it sets off from it again. */
   leaving(stop: string): number {
     return this.leaves.get(stop) ?? 0;
+  }
+
+  /** How often something has swung or hopped at `t`, about `steady` seconds each time: in time with the music. */
+  swings(t: number, steady: number): number {
+    const { measure } = this.timeline;
+    return measure ? countAt(measure, t, steady) : t / steady;
+  }
+
+  /** When `many` things land one after another from `from` on: on the beat, or `apart` seconds without one. */
+  strikes(from: number, many: number, apart: number): number[] {
+    return strikes(this.timeline.measure, from, many, apart);
+  }
+
+  /** When each of the big figures of an age comes, and last of all the words beside them. */
+  figuresLand(figures: number): number[] {
+    const beat = this.keepsake.theme.motion.beat ?? 0.5;
+    return this.strikes(this.timeline.measure ? 0.3 : beat, figures + 1, beat);
   }
 
   /** When the runner comes to rest at the very end of the line. */
