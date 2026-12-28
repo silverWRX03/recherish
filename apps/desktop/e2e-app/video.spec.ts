@@ -231,7 +231,9 @@ function showsMovie(path: string, { video: { first, pictures, rest, sounds } }: 
   const [heard] = heardIn(path);
   const beeps: number[] = [];
   for (let i = 0; i < heard.length; i++) {
-    if (Math.abs(heard[i] ?? 0) < (BEEP.loud * (movie.loud[0]?.[1] ?? 0)) / 5) continue;
+    // Its sound comes up as it begins and dies away at its end. Where it is hardly there, nothing is a beep.
+    const loud = loudAt(movie, (first + ((i / 1600) % round)) / 30);
+    if (loud < 0.02 || Math.abs(heard[i] ?? 0) < (BEEP.loud * loud) / 5) continue;
     beeps.push(i / 48000);
     i += 24000;
   }

@@ -154,13 +154,22 @@ for (const loves of ['', 'loves=soccer']) {
       return { titles, grown };
     };
 
+    // The camera sets off for the last view when the music has room for its last note: not always as long before the end.
+    const still = await page.evaluate(() => {
+      const last = (window.__recherishWatch?.holds ?? []).findLast((h) => h.nodeId);
+      return last ? last.start + last.dur - 1.5 : 0;
+    });
+    expect(end - still).toBeGreaterThan(12);
+    expect(end - still).toBeLessThan(25);
+
     // At the parts, and until the camera sets off, they are as they were lettered.
-    for (const t of [...parts.map((p) => p + 1.9), end - 13.5])
+    for (const t of [...parts.map((p) => p + 1.9), still])
       for (const g of (await at(t)).grown) expect(g).toBeCloseTo(1, 3);
 
     // On the way every one of them gets smaller all the time, only less so than the photos.
     const way: Awaited<ReturnType<typeof at>>[] = [];
-    const times = Array.from({ length: 36 }, (_, i) => end - 13.5 + i * 0.2);
+    const step = (end - 6.5 - still) / 35;
+    const times = Array.from({ length: 36 }, (_, i) => still + i * step);
     for (const t of times) way.push(await at(t));
     let seen = 0;
     for (const [i, now] of way.entries()) {
