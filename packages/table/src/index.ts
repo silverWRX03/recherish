@@ -4,6 +4,8 @@ export { Message, type MessageProps, type MessageTrouble } from './Message.tsx';
 export {
   type Arrival,
   type BackChange,
+  CELLS_ACROSS,
+  type Cell,
   type MovieFile,
   type OnMovieElement,
   Print,

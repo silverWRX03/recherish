@@ -119,6 +119,8 @@ export interface Keeper {
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */
   smallCopy(id: string, name: string): Promise<string | null>;
+  /** What is in a small copy, for one of many that are only looked at once. */
+  smallCopyData(id: string, name: string): Promise<Blob | null>;
   /** Somebody begins to speak: about this photo, or over the show, `afterSec` after this photo came. */
   speak(id: string, nodeId: string, afterSec?: number): Promise<Speaking>;
   /** What was said in this box and is on no photo, as the PC stopped before the box was saved with it. */

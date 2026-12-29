@@ -103,6 +103,7 @@ export const {
   makeCopiesAgain,
   putSmallCopy,
   smallCopy,
+  smallCopyData,
   speak,
   bringSound,
 } = keeper;

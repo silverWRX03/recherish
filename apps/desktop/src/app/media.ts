@@ -6,7 +6,8 @@
  */
 import { gainOf, type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
-import type { MovieFile } from '@recherish/table';
+import type { Cell, MovieFile } from '@recherish/table';
+import { ContactSheets } from './contactSheets.ts';
 import { type MovieCopy, type PartOfMovie, troubleOf } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
 import { songAddress } from './songs.ts';
@@ -16,6 +17,7 @@ import {
   moviesSoon,
   sceneStill,
   smallCopy,
+  smallCopyData,
   sound,
   wholePhoto,
 } from './storage.ts';
@@ -122,6 +124,8 @@ export class MediaCache {
   /** What each home movie's print plays. */
   private scenes = new Map<string, Scene>();
   private scenesOf: { nodes: Project['nodes']; partSec: number } | undefined;
+  /** The box as it was last told. */
+  private project: Project | undefined;
   /** Scenes and small copies that can't be had (the file is gone, or torn): their prints show what they have. */
   private missing = new Set<string>();
   /** Messages and songs that are here to play, or null for one that can't be had. */
@@ -135,9 +139,14 @@ export class MediaCache {
   private round = 0;
   version = 0;
   private readonly boxId: string;
+  private readonly sheets: ContactSheets;
 
   constructor(boxId: string) {
     this.boxId = boxId;
+    this.sheets = new ContactSheets(
+      (assetId) => smallCopyData(boxId, thumbName(assetId, 160)),
+      () => this.bumpTogether(),
+    );
   }
 
   /** How many photos are still on their way. */
@@ -148,6 +157,9 @@ export class MediaCache {
   /** The box as it is now, and how long a movie plays in its look. */
   setProject(project: Project, partSec: number) {
     let sameParts = this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec;
+    // Told at every drawing of the page, while a photo is dragged and as photos arrive.
+    if (sameParts && this.project === project) return;
+    this.project = project;
     for (const a of project.assets) {
       const before = this.assets.get(a.id);
       this.assets.set(a.id, a);
@@ -209,6 +221,13 @@ export class MediaCache {
     this.missing.delete(key);
     this.bump();
   }
+
+  /**
+   * Where a photo is on a contact sheet, for a table with thousands: undefined while that is made, null when there
+   * is no picture of it, or the print shows another.
+   */
+  cellFor = (assetId: string, nodeId?: string): Cell | null | undefined =>
+    nodeId !== undefined && this.scenes.get(nodeId)?.chosen ? null : this.sheets.cellFor(assetId);
 
   srcFor = (assetId: string, longEdgePx: number, nodeId?: string): string | undefined => {
     this.drawn();
@@ -589,6 +608,7 @@ export class MediaCache {
 
   dispose() {
     this.round++;
+    this.sheets.dispose();
     clearTimeout(this.gathering);
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);
