@@ -77,6 +77,8 @@ export function useStandIns(
       ]);
       await addFiles([...photos, ...movies]);
       writeSampleNotes();
+      // For the tests: all of them are in the box now, and so are the notes.
+      document.documentElement.dataset.standIns = 'there';
     })();
   }, [project.assets.length, addFiles, busy]);
 }
