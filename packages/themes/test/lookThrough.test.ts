@@ -37,8 +37,11 @@ describe.each(LOOKS)('%s', (_, look) => {
   it('what was kept is shown, and not asked about again', () => {
     const kept = keepAll(p);
     expect(shown(p).filter((id) => !shown(kept).includes(id))).toEqual([]);
-    // Fitted into its minutes anew, there may be room for one more.
-    expect(toLookThrough(kept).length).toBeLessThanOrEqual(1);
+    // Fitted into its minutes anew, there may be room for one more. With nothing left to ask, it is all of them again.
+    const left = toLookThrough(kept);
+    const asked = left.filter((id) => nodeOf(kept, id).seen !== 'kept');
+    expect(asked.length).toBeLessThanOrEqual(1);
+    expect(left).toEqual(asked.length ? asked : shown(kept));
   });
 
   it('somebody who stops halfway goes on with the others the next time', () => {
