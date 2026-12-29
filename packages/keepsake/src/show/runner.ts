@@ -142,6 +142,91 @@ function facing(path: readonly Vec[], R: Turn, flat: Flat): string {
   return d;
 }
 
+/** A ball turned until this place on it, seen from above as it lies at first, is in the middle; then round by `deg`. */
+export function lookingUp(shape: BallShape, [x, y]: readonly [number, number], deg = 0): Turn {
+  const p: Vec = [x / shape.long, y, Math.sqrt(Math.max(0, 1 - (x / shape.long) ** 2 - y ** 2))];
+  const off = Math.hypot(p[0], p[1]);
+  // About the line in the picture that goes across the way to that place.
+  const [ax, ay] = off > 1e-6 ? [p[1] / off, -p[0] / off] : [1, 0];
+  const [c, s] = [p[2], off];
+  const [cz, sz] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+  return (
+    [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ] as const
+  ).map((v): Vec => {
+    const k = (ax * v[0] + ay * v[1]) * (1 - c);
+    const q: Vec = [
+      v[0] * c + ay * v[2] * s + ax * k,
+      v[1] * c - ax * v[2] * s + ay * k,
+      v[2] * c + (ax * v[1] - ay * v[0]) * s,
+    ];
+    return [q[0] * cz - q[1] * sz, q[0] * sz + q[1] * cz, q[2]];
+  }) as unknown as Turn;
+}
+
+/** On a hard ball they are no patches, but hollows. */
+const isHollow = ({ inside }: BallShape) => inside?.grain === 'smooth';
+
+/** The lines and the patches on the side of a ball that is seen, in hundredths of its radius. */
+export function drawnOn(shape: BallShape, R: Turn): { lines: string; patches: string } {
+  const flat = shape.long > 1 ? longer(shape.long) : round;
+  return {
+    lines: shape.lines.paths.map((p) => facing(p, R, flat)).join(''),
+    patches: (shape.patches?.shapes ?? []).map((p) => patch(p, R, flat, isHollow(shape))).join(''),
+  };
+}
+
+/** The light on a ball in clay, watercolor or Real that lies there turned by `deg`, over what turns with it. */
+export function lightOn(
+  g: Element,
+  fav: Favorite,
+  shape: BallShape,
+  made: MadeOf,
+  deg: number,
+): void {
+  const real = made === 'real' ? fav.real?.ball : undefined;
+  if (shape.long <= 1) {
+    const href = real ? realBall(real) : ballShade(made);
+    const at = { x: -100, y: -100, width: 200, height: 200 };
+    svg('image', { href, ...at, transform: `rotate(${-deg})` }, g);
+    return;
+  }
+  const href = real ? realLongBall(real, shape.long) : longBallShade(made, shape.long);
+  const { w, h } = cellOf(shape.long);
+  const [left, top] = placeOf(wayOf((deg * Math.PI) / 180), shape.long);
+  const seen = {
+    x: -100 * shape.long,
+    y: -100,
+    width: 200 * shape.long,
+    height: 200,
+    viewBox: `${left} ${top} ${w} ${h}`,
+    preserveAspectRatio: 'none',
+    overflow: 'hidden',
+  };
+  const { w: width, h: height } = allOf(shape.long);
+  svg('image', { href, width, height }, svg('svg', seen, g));
+}
+
+export type BallShape = Extract<Favorite['runner']['shape'], { kind: 'ball' }>;
+
+/** Nowhere to go: for a ball that only lies there. */
+const lyingAt = (x: number, y: number, deg: number): LineCourse => {
+  const a = (deg * Math.PI) / 180;
+  const at = () => ({ x, y });
+  return {
+    step: 1,
+    length: Number.POSITIVE_INFINITY,
+    points: new Float64Array([x, y]),
+    ends: [],
+    at,
+    heading: () => ({ x: Math.cos(a), y: Math.sin(a) }),
+    calm: at,
+  };
+};
+
 export interface RunnerLook {
   /** The camera's turn and lean, to undo, so a ball stays round. */
   rotationDeg: number;
@@ -182,7 +267,7 @@ export class Runner {
   private readonly shadow: HTMLDivElement | null = null;
   private readonly glow: HTMLDivElement | null = null;
   private readonly body: HTMLDivElement;
-  private readonly turns: Turn[] | null = null;
+  private turns: Turn[] | null = null;
   /** For one that is drawn step by step: each picture it goes through, by name. */
   private readonly poses = new Map<string, SVGGElement | HTMLElement>();
   /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
@@ -375,6 +460,48 @@ export class Runner {
     }
   }
 
+  /** The same ball once more, lying still with one place on it up: how to draw it, `up` off the ground. */
+  static lying(
+    parent: Element,
+    fav: Favorite,
+    shape: BallShape,
+    {
+      x,
+      y,
+      radius,
+      deg,
+      up,
+    }: { x: number; y: number; radius: number; deg: number; up: readonly [number, number] },
+    id: string,
+    made?: MadeOf,
+  ): { root: HTMLElement; draw(look: RunnerLook, above: number): void } {
+    const scale = (2 * radius) / fav.runner.size;
+    const ball = new Runner(parent, fav, lyingAt(x, y, deg), scale, id, made);
+    if (ball.turns) ball.turns = [lookingUp(shape, up, deg)];
+    // A long one is only turned about its own length.
+    const s = Math.asin(up[1]) * -2 * radius * 0.62;
+    const { height } = fav.move.hop;
+    return {
+      root: ball.root,
+      draw: (look, above) =>
+        ball.draw(
+          {
+            s,
+            aside: 0,
+            state: null,
+            gone: 0,
+            left: 0,
+            strum: 0,
+            bounce: height ? above / height : 0,
+            dropped: 0,
+            shot: 0,
+            seen: true,
+          },
+          look,
+        ),
+    };
+  }
+
   /** The same thing in clay or watercolor: each of its pictures painted, and one of them seen at a time. */
   private pose(shape: Extract<Favorite['runner']['shape'], { kind: 'thing' }>, made: MadeOf): void {
     const { fav, size } = this;
@@ -536,7 +663,7 @@ export class Runner {
       put(
         this.patches as SVGPathElement,
         'd',
-        (shape.patches?.shapes ?? []).map((p) => patch(p, R, flat)).join(''),
+        (shape.patches?.shapes ?? []).map((p) => patch(p, R, flat, isHollow(shape))).join(''),
       );
     } else {
       const ang = (Math.atan2(h.y, h.x) * 180) / Math.PI;
@@ -782,7 +909,7 @@ function outline(flat: Flat): string {
 }
 
 /** A patch on the ball, flattened to its edge where it goes round the back. */
-function patch(shape: readonly Vec[], R: Turn, flat: Flat): string {
+function patch(shape: readonly Vec[], R: Turn, flat: Flat, hollow = false): string {
   let some = false;
   let far = false;
   const pts = shape.map((raw) => {
@@ -790,7 +917,18 @@ function patch(shape: readonly Vec[], R: Turn, flat: Flat): string {
     if (p[2] > 0) some = true;
     if (p[2] < -0.75) far = true;
     const l = p[2] < 0 ? 1 / Math.hypot(p[0], p[1]) : 1;
-    return flat(p[0] * l, p[1] * l);
+    return [p[0] * l, p[1] * l] as const;
   });
-  return some && !far ? `M${pts.join('L')}Z` : '';
+  if (!some || far) return '';
+  if (!hollow) return `M${pts.map(([x, y]) => flat(x, y)).join('L')}Z`;
+  // A hollow in it is round: from the middle of one side to the middle of the next.
+  const next = [...pts.slice(1), pts[0] as (typeof pts)[number]];
+  const middles = pts.map(([x, y], i) => {
+    const [u, v] = next[i] as (typeof pts)[number];
+    return flat((x + u) / 2, (y + v) / 2);
+  });
+  const rounds = middles.map((m, i) =>
+    i ? `Q${flat(...(pts[i] as (typeof pts)[number]))} ${m}` : '',
+  );
+  return `M${middles[0]}${rounds.join('')}Q${flat(...(pts[0] as (typeof pts)[number]))} ${middles[0]}Z`;
 }

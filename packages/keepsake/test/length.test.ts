@@ -24,8 +24,9 @@ describe('2,000 photos and 60 movies', () => {
       ).length;
       expect(prints).toBe(240);
       expect(timeline.duration / 60).toBeGreaterThan(5);
-      // Growing up in seconds, with eighteen birthdays, is close to half a minute of it.
-      expect(timeline.duration / 60).toBeLessThan(8.5);
+      // Growing up in seconds, with eighteen birthdays, is close to half a minute of it, and going into a thing
+      // with photos inside and out again takes some seconds each time.
+      expect(timeline.duration / 60).toBeLessThan(9);
       expect(took).toBeLessThan(3000);
     },
   );

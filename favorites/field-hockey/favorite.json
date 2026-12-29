@@ -2784,7 +2784,7 @@
       },
       "color": null,
       "shade": null,
-      "lines": null,
+      "lines": null, "inside": null,
       "patches": null
     }
   },

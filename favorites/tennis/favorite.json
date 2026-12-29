@@ -76,6 +76,7 @@
     "scuff": ["#ffffff", "#e6f57a"],
     "shape": {
       "kind": "ball",
+      "inside": {"at": [0, 0], "w": 0.66, "h": 0.46, "grain": "felt"},
       "color": "#e3f550",
       "shade": "#93a816",
       "lines": {

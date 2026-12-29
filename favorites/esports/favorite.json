@@ -1386,9 +1386,11 @@
     "sign": "pad",
     "big": ["headset", "mouse", "keys", "monitor"],
     "small": ["dots", "pointer"],
+    "hiding": [],
     "color": "#cdd6ff",
     "weight": 15,
     "set": {
+      "hole": null,
       "tape": null,
       "phones": null,
       "mic": null,

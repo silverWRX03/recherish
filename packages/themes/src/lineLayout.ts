@@ -123,8 +123,9 @@ export interface NestPlan {
   /** The middle of the little world, how large it is in its own units, and how small in the world. */
   inside: { x: number; y: number; w: number; h: number; scale: number };
   photos: string[];
-  /** The stop at which it is there, and the one from which the camera goes in. */
+  /** The stop at which it is there, so many seconds after the camera; and the one from which it goes in. */
   stop: string;
+  after: number;
   from: string;
 }
 
@@ -1898,6 +1899,8 @@ function finish(
   const nests: NestPlan[] = [];
   /** Drawings with photos inside: they lie among the photos, and not in the gaps around them. */
   const nestDrawings: DrawingPlan[] = [];
+  /** From when each is there, by its first photo. */
+  const comesAfter = new Map<string, number>();
   /** Up to a thing, into it, from photo to photo in there, and out again once. Gives all its stops. */
   const goInside = (
     nest: Laid & Nest,
@@ -1948,6 +1951,7 @@ function finish(
       inside: { x, y, w: nest.w, h: nest.h, scale: nest.scale },
       photos: nest.photos.map((n) => n.id),
       stop: there,
+      after: comesAfter.get(first) ?? 0,
       from: ids[0] as string,
     });
     return ids;
@@ -1985,6 +1989,7 @@ function finish(
     const lay = (item: Item, after: number) => {
       if (item.nest) {
         const { thing } = item.nest;
+        comesAfter.set(item.nest.photos[0]?.id as string, after);
         if (thing.kind !== 'drawing') return;
         const { x, y, deg } = turned(photoBox(item, fav), spot.x, spot.y, set.turn);
         const size = item.base.width;

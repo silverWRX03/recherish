@@ -53,7 +53,7 @@ const SONGS: SongSheet[] = madeUpSet(3);
 const STORIES = [
   [2, 'family-table', 24, [6, 11]],
   [4, 'party', 100, [6, 11]],
-  [5, 'family-table', 300, [6, 11]],
+  [6, 'family-table', 300, [6, 11]],
   [8, 'remembrance', 300, [40, 55]],
 ] as const;
 

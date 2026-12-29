@@ -469,14 +469,11 @@ function around(
   return `${[...out, length - from + 10].map((d) => d.toFixed(0)).join(' ')} ${clearOfWords ? length.toFixed(0) : 0}`;
 }
 
-/** Pools of warm light that come up over each part as the camera reaches it. */
-function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
+/** Pools of warm light that come up over each part as the camera reaches it: where, how wide, and from when. */
+function poolsOf(stage: Stage, act: ActPlan, index: number) {
   const { plan } = stage;
-  const pools: { e: HTMLElement; at: number }[] = [];
-  const pool = (x: number, y: number, r: number, at: number) => {
-    const e = big(stage.under, 'show-pool', { x: x - r, y: y - r * 0.8, w: r * 2, h: r * 1.6 }, 8);
-    pools.push({ e, at });
-  };
+  const pools: { x: number; y: number; r: number; at: number }[] = [];
+  const pool = (x: number, y: number, r: number, at: number) => pools.push({ x, y, r, at });
   const framing = new Map(plan.framing);
   if (index === 0) {
     const open = framing.get('k-open');
@@ -491,6 +488,42 @@ function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
     const f = plan.finish;
     pool(f.x - 500, f.y + 300, 1700, stage.endAt - 2.2);
   }
+  return pools;
+}
+
+/** From its middle to its edge, as red, green, blue and how much of it; the same in `show.css`. */
+const WARM = [
+  [0, [255, 170, 100, 0.38]],
+  [0.52, [236, 118, 74, 0.16]],
+  [1, [236, 118, 74, 0]],
+] as const;
+
+/** The warm light on one small place at a time, for whatever covers the ground there. */
+export function warmthAt(stage: Stage, x: number, y: number, t: number): string[] {
+  const all = stage.plan.acts.flatMap((act, i) =>
+    stage.fav(act).ground.light === 'stage' ? poolsOf(stage, act, i) : [],
+  );
+  return all.flatMap((p) => {
+    const far = Math.hypot((x - p.x) / p.r, (y - p.y) / (p.r * 0.8));
+    const next = WARM.findIndex(([at]) => at > far);
+    if (next < 1 || p.at > t) return [];
+    const [[a, from], [b, to]] = [WARM[next - 1], WARM[next]] as [
+      (typeof WARM)[number],
+      (typeof WARM)[number],
+    ];
+    const k = (far - a) / (b - a);
+    const [red, green, blue, much] = from.map((v, c) => lerp(v, to[c] as number, k));
+    return [
+      `rgba(${red?.toFixed(0)},${green?.toFixed(0)},${blue?.toFixed(0)},${much?.toFixed(3)})`,
+    ];
+  });
+}
+
+function buildPools(stage: Stage, act: ActPlan, index: number): Drawn {
+  const pools = poolsOf(stage, act, index).map(({ x, y, r, at }) => ({
+    e: big(stage.under, 'show-pool', { x: x - r, y: y - r * 0.8, w: r * 2, h: r * 1.6 }, 8),
+    at,
+  }));
   return {
     draw({ t, reveal }) {
       for (const p of pools) {

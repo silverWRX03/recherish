@@ -68,18 +68,6 @@ const Inside = z.strictObject({
   at: Point,
   w: z.number().positive(),
   h: z.number().positive(),
-  /** Its edge, when the photos lie on something of its own: the hole of a guitar, the page of a book. */
-  edge: Path.optional(),
-  /** And what that is. Without it they lie on the ground, as if it were drawn round them. */
-  on: z
-    .strictObject({
-      color: Color,
-      /** What it is made of, seen from close by. */
-      grain: z.enum(['leather', 'wood', 'metal', 'paper', 'cloth', 'felt', 'smooth']),
-      /** How much darker it is toward its edge, 0..1: a hole more than a page. */
-      deep: z.number().min(0).max(1).default(0.3),
-    })
-    .optional(),
 });
 
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
@@ -130,7 +118,6 @@ export const Picture = z.strictObject({
    * light, such as a glow or a sound, and stays as it is drawn.
    */
   real: z.union([z.literal('nothing'), z.literal('light'), RealLook]).optional(),
-  inside: Inside.optional(),
 });
 
 /** A drawing that draws itself on the ground: strokes in a 400 by 400 box, first to last. */
@@ -186,8 +173,14 @@ const Ball = z.strictObject({
         .max(90),
     })
     .optional(),
-  /** Seen from above with the ball as it lies at first; 1 is from its middle to its edge. */
-  inside: Inside.optional(),
+  /**
+   * Which place on it looks up at the camera when it lies there with photos inside, seen from above with the ball
+   * as it lies at first; 1 is from its middle to its edge. They lie on its own skin, or on the patch that is there.
+   */
+  inside: Inside.extend({
+    /** What the ball is covered with, seen from close by. */
+    grain: z.enum(['leather', 'felt', 'smooth']).default('leather'),
+  }).optional(),
 });
 
 const Thing = z.strictObject({

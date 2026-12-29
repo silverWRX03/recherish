@@ -24,8 +24,8 @@ export interface Room {
 
 /** One of a favorite's things that has room in it. */
 export interface Thing {
-  kind: 'ball' | 'picture' | 'drawing' | 'page';
-  /** Which of its pictures or drawings; none for its ball. */
+  kind: 'ball' | 'drawing' | 'page';
+  /** Which of its drawings; none for its ball. */
   name?: string;
   /** From edge to edge, in its own units, and its middle. */
   box: Bounds;
@@ -82,22 +82,12 @@ export function thingsOf(fav: Favorite): Thing[] {
   const things: Thing[] = [];
   const { shape } = fav.runner;
   if (shape.kind === 'ball' && shape.inside) {
-    const { at, w, h } = shape.inside;
+    const { w, h } = shape.inside;
+    // It is turned until that place is in the middle.
     things.push({
       kind: 'ball',
       box: { minX: -shape.long, maxX: shape.long, minY: -1, maxY: 1 },
-      room: { at, w, h },
-    });
-  }
-  for (const [name, { box, inside }] of Object.entries(fav.pictures)) {
-    if (!inside) continue;
-    const [x, y, w, h] = box;
-    const { at, w: wide, h: high } = inside;
-    things.push({
-      kind: 'picture',
-      name,
-      box: { minX: x, minY: y, maxX: x + w, maxY: y + h },
-      room: { at, w: wide, h: high },
+      room: { at: [0, 0], w, h },
     });
   }
   for (const name of new Set([...fav.drawings.big, ...fav.drawings.hiding])) {

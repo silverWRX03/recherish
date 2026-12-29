@@ -3490,9 +3490,11 @@
     "sign": "bot",
     "big": ["cogs", "wrench", "glasses", "reach"],
     "small": ["nut", "screw"],
+    "hiding": [],
     "color": "#dfeeff",
     "weight": 13,
     "set": {
+      "hole": null,
       "tape": null,
       "phones": null,
       "mic": null,

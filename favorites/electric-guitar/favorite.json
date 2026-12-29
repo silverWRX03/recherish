@@ -1773,9 +1773,11 @@
     "sign": "electric",
     "big": ["amp", "pedal", "cable", "plectrum", "fork"],
     "small": ["notes", "bolt"],
+    "hiding": [],
     "color": "#cfeaff",
     "weight": 15,
     "set": {
+      "hole": null,
       "tape": null,
       "phones": null,
       "mic": null,

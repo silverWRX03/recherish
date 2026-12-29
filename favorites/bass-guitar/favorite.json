@@ -1897,9 +1897,11 @@
     "sign": "bass",
     "big": ["cabinet", "clef", "reel", "metronome"],
     "small": ["notes", "wave"],
+    "hiding": [],
     "color": "#ffdcb8",
     "weight": 15,
     "set": {
+      "hole": null,
       "tape": null,
       "phones": null,
       "mic": null,

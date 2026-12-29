@@ -84,6 +84,11 @@
 .show-nest > div {
   position: absolute;
 }
+/* On a ball: its patches, each of a piece of its own, and its lines over them. */
+.show-piece,
+.show-skin {
+  position: absolute;
+}
 .show-clip {
   position: absolute;
   overflow: hidden;
