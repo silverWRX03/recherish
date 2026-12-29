@@ -1,7 +1,7 @@
 # Long and deep: as long as they like, with photos to find inside
 
 **Status:** approved by the owner on 2026-12-28, after the film of step 1: "I approve the timing limits on the app and the hidden photos, just make
-sure quality is production level" (Decided #53). Step 3 is being built first.
+sure quality is production level" (Decided #53). Steps 2, 3 and 4 are built.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,

@@ -174,7 +174,9 @@ function bent(s: Stroke, first: boolean, cord: boolean): Coat[] {
   });
   return [
     ...(first
-      ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')]
+      ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')].map(
+          (c) => ({ ...c, shade: true as const }),
+        )
       : []),
     ...(cord ? CORD : width < FINE ? STRING : WIRE).map(([wide, lean, light]) =>
       at(wide, lean, hexOf(inLight(rgbOf(s.color), light))),
