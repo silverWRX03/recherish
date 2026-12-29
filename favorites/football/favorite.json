@@ -91,7 +91,7 @@
     "scuff": ["#7fb24a", "#2f6a2c", "#8a5a32"],
     "shape": {
       "kind": "ball",
-      "inside": {"at": [0, -0.59], "w": 0.66, "h": 0.4},
+      "inside": { "at": [0, -0.59], "w": 0.66, "h": 0.4 },
       "long": 1.62,
       "color": "#a8602f",
       "shade": "#3f1a0a",

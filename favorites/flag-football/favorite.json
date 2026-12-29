@@ -57,7 +57,8 @@
       "long": null,
       "color": null,
       "shade": null,
-      "lines": null, "inside": null
+      "lines": null,
+      "inside": null
     }
   },
   "move": {

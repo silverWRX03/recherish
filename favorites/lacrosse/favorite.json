@@ -123,7 +123,8 @@
       "turns": "upright",
       "color": null,
       "shade": null,
-      "lines": null, "inside": null,
+      "lines": null,
+      "inside": null,
       "patches": null,
       "long": null
     }
