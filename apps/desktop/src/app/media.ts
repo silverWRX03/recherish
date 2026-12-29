@@ -139,14 +139,11 @@ export class MediaCache {
   private round = 0;
   version = 0;
   private readonly boxId: string;
-  private readonly sheets: ContactSheets;
+  private sheets: ContactSheets;
 
   constructor(boxId: string) {
     this.boxId = boxId;
-    this.sheets = new ContactSheets(
-      (assetId) => smallCopyData(boxId, thumbName(assetId, 160)),
-      () => this.bumpTogether(),
-    );
+    this.sheets = this.newSheets();
   }
 
   /** How many photos are still on their way. */
@@ -547,6 +544,16 @@ export class MediaCache {
     return here ? url : here === undefined ? undefined : null;
   }
 
+  private newSheets() {
+    return new ContactSheets(
+      async (assetId) => {
+        const copy = () => smallCopyData(this.boxId, thumbName(assetId, 160));
+        return (await copy()) ?? this.remake(assetId).then(copy);
+      },
+      () => this.bumpTogether(),
+    );
+  }
+
   /** The box came without its small copies, or they were cleared: they are made again, once. */
   private remake(assetId: string): Promise<void> {
     const asset = this.assets.get(assetId);
@@ -609,6 +616,8 @@ export class MediaCache {
   dispose() {
     this.round++;
     this.sheets.dispose();
+    // It may be opened again: while we work on it, React does that every time.
+    this.sheets = this.newSheets();
     clearTimeout(this.gathering);
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);

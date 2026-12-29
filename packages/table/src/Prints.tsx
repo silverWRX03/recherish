@@ -70,7 +70,7 @@ export interface PrintsProps {
  * With so many in view each is as large as a fingernail, and is drawn as one picture with a paper edge: ten thousand
  * whole prints, each with a back, a card and a shadow that can rise, are more than any PC moves smoothly.
  */
-export const SMALL_FROM = 1200;
+export const SMALL_FROM = 700;
 
 /** Where a print on the move is at this moment. */
 function movedBy(p: Placement, m: Moved): Placement {

@@ -739,7 +739,8 @@ export function Table(props: TableProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       style={{
-        ['--zoom' as string]: String(zoom),
+        // Every print is given it, so with thousands of them it only changes with a new drawing.
+        ['--zoom' as string]: String(many.current ? drawn.zoom : zoom),
         perspective: `${lens.distance}px`,
       }}
       data-zoom={zoom.toFixed(4)}
