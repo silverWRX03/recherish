@@ -6,7 +6,8 @@
  */
 import { gainOf, type MoviePart, moviePart } from '@recherish/engine';
 import type { Asset, Project } from '@recherish/schema';
-import type { MovieFile } from '@recherish/table';
+import type { Cell, MovieFile } from '@recherish/table';
+import { ContactSheets } from './contactSheets.ts';
 import { type MovieCopy, type PartOfMovie, troubleOf } from './keeper.ts';
 import { makeAgain, THUMB_SIZES, type ThumbSize, thumbName } from './smallCopies.ts';
 import { songAddress } from './songs.ts';
@@ -16,6 +17,7 @@ import {
   moviesSoon,
   sceneStill,
   smallCopy,
+  smallCopyData,
   sound,
   wholePhoto,
 } from './storage.ts';
@@ -29,6 +31,12 @@ export type Bucket = ThumbSize | 0; // 0 = the original file
 const AT_ONCE = 16;
 /** Photos that come this close together are told of together: a full table takes a while to draw anew. */
 const TOGETHER_MS = 100;
+/**
+ * And the longer that takes, the more of them: a table of ten thousand photos is drawn in half a second, and would do
+ * nothing else until the last one is there. So most of the time is free for the hand, but no photo waits for long.
+ */
+const FREE = 5;
+const LONGEST_MS = 2500;
 /** One that hasn't come by then gives up its place. It isn't here for now, and may be asked for again. */
 const TOO_LATE_MS = 10_000;
 /** Whole photos that no print shows any more: so many are still held, and so long. The camera may turn back. */
@@ -105,6 +113,9 @@ export class MediaCache {
   private scheduled = false;
   private gathering: ReturnType<typeof setTimeout> | undefined;
   private toldAt = Number.NEGATIVE_INFINITY;
+  /** How long the page took to draw what was told last: not known while it is still at it. */
+  private took: number | undefined = 0;
+  private more = false;
   private assets = new Map<string, Asset>();
   /** Photos whose small copies are being made again. */
   private remaking = new Map<string, Promise<void>>();
@@ -113,6 +124,8 @@ export class MediaCache {
   /** What each home movie's print plays. */
   private scenes = new Map<string, Scene>();
   private scenesOf: { nodes: Project['nodes']; partSec: number } | undefined;
+  /** The box as it was last told. */
+  private project: Project | undefined;
   /** Scenes and small copies that can't be had (the file is gone, or torn): their prints show what they have. */
   private missing = new Set<string>();
   /** Messages and songs that are here to play, or null for one that can't be had. */
@@ -126,9 +139,11 @@ export class MediaCache {
   private round = 0;
   version = 0;
   private readonly boxId: string;
+  private sheets: ContactSheets;
 
   constructor(boxId: string) {
     this.boxId = boxId;
+    this.sheets = this.newSheets();
   }
 
   /** How many photos are still on their way. */
@@ -139,6 +154,9 @@ export class MediaCache {
   /** The box as it is now, and how long a movie plays in its look. */
   setProject(project: Project, partSec: number) {
     let sameParts = this.scenesOf?.nodes === project.nodes && this.scenesOf.partSec === partSec;
+    // Told at every drawing of the page, while a photo is dragged and as photos arrive.
+    if (sameParts && this.project === project) return;
+    this.project = project;
     for (const a of project.assets) {
       const before = this.assets.get(a.id);
       this.assets.set(a.id, a);
@@ -200,6 +218,13 @@ export class MediaCache {
     this.missing.delete(key);
     this.bump();
   }
+
+  /**
+   * Where a photo is on a contact sheet, for a table with thousands: undefined while that is made, null when there
+   * is no picture of it, or the print shows another.
+   */
+  cellFor = (assetId: string, nodeId?: string): Cell | null | undefined =>
+    nodeId !== undefined && this.scenes.get(nodeId)?.chosen ? null : this.sheets.cellFor(assetId);
 
   srcFor = (assetId: string, longEdgePx: number, nodeId?: string): string | undefined => {
     this.drawn();
@@ -519,6 +544,16 @@ export class MediaCache {
     return here ? url : here === undefined ? undefined : null;
   }
 
+  private newSheets() {
+    return new ContactSheets(
+      async (assetId) => {
+        const copy = () => smallCopyData(this.boxId, thumbName(assetId, 160));
+        return (await copy()) ?? this.remake(assetId).then(copy);
+      },
+      () => this.bumpTogether(),
+    );
+  }
+
   /** The box came without its small copies, or they were cleared: they are made again, once. */
   private remake(assetId: string): Promise<void> {
     const asset = this.assets.get(assetId);
@@ -539,7 +574,12 @@ export class MediaCache {
   /** The first of many at once, the others with whatever else has come by a moment later. */
   private bumpTogether() {
     if (this.gathering) return;
-    const wait = this.toldAt + TOGETHER_MS - performance.now();
+    if (this.took === undefined) {
+      this.more = true;
+      return;
+    }
+    const together = Math.min(Math.max(TOGETHER_MS, this.took * FREE), LONGEST_MS);
+    const wait = this.toldAt + this.took + together - performance.now();
     if (wait <= 0) {
       this.bump();
       return;
@@ -557,12 +597,27 @@ export class MediaCache {
       this.scheduled = false;
       this.toldAt = performance.now();
       this.version += 1;
+      this.took = undefined;
+      this.more = false;
       for (const fn of this.listeners) fn();
+      // The next picture of the page comes once this one is drawn, and what waits behind that after its painting.
+      const { toldAt } = this;
+      requestAnimationFrame(() => setTimeout(() => this.isDrawn(toldAt), 0));
     });
+  }
+
+  private isDrawn(toldAt: number) {
+    // Something couldn't wait and was told of meanwhile: that one counts.
+    if (this.toldAt !== toldAt) return;
+    this.took = performance.now() - toldAt;
+    if (this.more) this.bumpTogether();
   }
 
   dispose() {
     this.round++;
+    this.sheets.dispose();
+    // It may be opened again: while we work on it, React does that every time.
+    this.sheets = this.newSheets();
     clearTimeout(this.gathering);
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
     for (const m of [...this.movies.values()].flat()) URL.revokeObjectURL(m.src);

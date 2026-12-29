@@ -124,6 +124,10 @@ export const onPC: Keeper = {
   },
   smallCopy: async (id, name) =>
     (await ask<boolean>('has_small_copy', { id, name })) ? address(id, 'small', name) : null,
+  async smallCopyData(id, name) {
+    const copy = await fetch(address(id, 'small', name));
+    return copy.ok ? copy.blob() : null;
+  },
   async speak(id, nodeId, afterSec) {
     const afterMs = afterSec === undefined ? null : Math.round(afterSec * 1000);
     const message = await ask<number>('message_begin', { id, nodeId, afterMs });

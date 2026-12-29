@@ -18,14 +18,8 @@ import { Confetti } from './Confetti.tsx';
 import { knownDate } from './days.ts';
 import { wordsBuilt } from './farAway.ts';
 import { grainTexture } from './grain.ts';
-import {
-  type Arrival,
-  type BackChange,
-  type MovieFile,
-  type OnMovieElement,
-  Print,
-  type PrintMovie,
-} from './Print.tsx';
+import type { Arrival, BackChange, Cell, MovieFile, OnMovieElement, PrintMovie } from './Print.tsx';
+import { Prints, SMALL_FROM } from './Prints.tsx';
 import { type Slip, SlipOfPaper } from './Slip.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
@@ -86,6 +80,8 @@ export interface TableProps {
    * that asks: two scenes of one movie each have a still of their own.
    */
   srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
+  /** Where a photo is on a contact sheet, for when there are thousands: see `Cell`. */
+  cellFor?: ((assetId: string, nodeId?: string) => Cell | null | undefined) | undefined;
   /** Bumps when new photo URLs become available. */
   mediaVersion: number;
   /**
@@ -181,18 +177,6 @@ export function screenToWorld(
   return fromPicture(camera, zoom, lens, sx - viewport.width / 2, sy - viewport.height / 2);
 }
 
-/** Where a print on the move is at this moment. */
-function movedBy(p: Placement, m: Moved): Placement {
-  const { x, y, scale, rotationDeg } = p;
-  return {
-    ...p,
-    x: x + m.x,
-    y: y + m.y,
-    scale: scale * m.scale,
-    rotationDeg: rotationDeg + m.turn,
-  };
-}
-
 /** The middle of a print's lower edge, on the table. */
 function lowerEdge(p: Placement): { x: number; y: number } {
   const r = (p.rotationDeg * Math.PI) / 180;
@@ -205,6 +189,7 @@ const SEEN_UNDER = 2;
 
 const MARGIN = 0.35;
 const DRAG_THRESHOLD = 5;
+const NO_MOVIES: ReadonlyMap<string, PrintMovie> = new Map();
 /** From this many prints in view they are drawn together (fewer on a screen with small pixels). */
 const TOGETHER = 100;
 
@@ -265,6 +250,70 @@ export function Table(props: TableProps) {
     maxY: seenMaxY + padY,
   };
 
+  /**
+   * The table is moving (panned, coasting, gliding to a zoom, flying to a pile). While it is, the wood
+   * is stretched from its last drawing instead of drawn afresh each frame (see "Drawing").
+   */
+  const [moving, setMoving] = useState(false);
+  const woodDrawing = useRef<WoodDrawing | null>(null);
+  /** There were more than a thousand prints in the last drawing: a new one takes seconds, so it waits for a rest. */
+  const many = useRef(false);
+  const editing = mode === 'edit';
+  // The wood covers what the window sees of the plane (the far side reaches further).
+  const t = (tilt * Math.PI) / 180;
+  const reach = Math.max(
+    ...[
+      [-hwv, -hhv],
+      [hwv, -hhv],
+      [-hwv, hhv],
+      [hwv, hhv],
+    ].map(([sx, sy]) => {
+      const v =
+        ((sy as number) * lens.distance) /
+        (lens.distance * Math.cos(t) + (sy as number) * Math.sin(t));
+      const f = lens.distance / (lens.distance - v * Math.sin(t));
+      return Math.hypot((sx as number) / f, v);
+    }),
+  );
+  // Drawing the leaning wood afresh is the costliest thing on screen without a graphics card. While
+  // the table is moving, the last drawing is slid and stretched instead, and drawn afresh
+  // only when it no longer covers the window or has stretched too far; once the table is still,
+  // it is drawn exactly again. Watch always draws exactly, so every frame of it is the same each time.
+  const exact: WoodDrawing = { zoom, x: camera.x, y: camera.y, side: Math.ceil(reach * 2.1) };
+  let drawn = exact;
+  if (editing && (moving || many.current)) {
+    const b = woodDrawing.current;
+    const s = b ? zoom / b.zoom : 0;
+    const need = reach * 1.05;
+    // At rest it is as sharp as can be, unless it lies as large as it was drawn.
+    const fits = moving ? s > 0.75 && s < (many.current ? 5 : 1.5) : Math.abs(s - 1) < 1e-4;
+    drawn =
+      b &&
+      fits &&
+      Math.abs((b.x - camera.x) * zoom) + need <= (b.side / 2) * s &&
+      Math.abs((b.y - camera.y) * zoom) + need <= (b.side / 2) * s
+        ? b
+        : { ...exact, side: Math.ceil(reach * 2.1 * 1.4) };
+  }
+  // Remembered for the next frame (the same inputs always give the same drawing).
+  woodDrawing.current = drawn;
+  // The prints are drawn from where the wood was drawn from: while the table moves both are only slid along,
+  // and then what is in view, and how large, is as it was for all that was drawn.
+  const [fromX, fromY, fromZoom] = [drawn.x, drawn.y, drawn.zoom];
+  const seenFrom = useMemo(
+    () => ({
+      camera: { x: fromX, y: fromY, zoom: fromZoom, rotationDeg: camera.rotationDeg },
+      zoom: fromZoom,
+      lens: lensOf(fromZoom, viewport, stage, world.maxTiltDeg),
+    }),
+    [fromX, fromY, fromZoom, camera.rotationDeg, viewport, stage, world.maxTiltDeg],
+  );
+  const half = drawn.side / 2 / drawn.zoom;
+  const { minX, maxX, minY, maxY } =
+    drawn === exact
+      ? view
+      : { minX: fromX - half, maxX: fromX + half, minY: fromY - half, maxY: fromY + half };
+
   const chapterInfo = useMemo(
     () => new Map(project.chapters.map((c) => [c.id, c])),
     [project.chapters],
@@ -318,17 +367,43 @@ export function Table(props: TableProps) {
     }
     return [tops, deep];
   }, [project.nodes]);
-  const visible = project.nodes.filter((n) => {
-    // On its way to a pile out of sight, a print is still seen to go.
-    if (glideIds?.has(n.id) || carried?.has(n.id)) return placements.has(n.id);
-    if (buried.has(n.id) && !above?.has(n.id) && !frameNodes?.[n.id]?.moved) return false;
-    const b = bounds.get(n.id);
-    return (
-      b && b.maxX >= view.minX && b.minX <= view.maxX && b.maxY >= view.minY && b.minY <= view.maxY
-    );
+  const visible = useMemo(
+    () =>
+      project.nodes.filter((n) => {
+        // On its way to a pile out of sight, a print is still seen to go.
+        if (glideIds?.has(n.id) || carried?.has(n.id)) return placements.has(n.id);
+        if (buried.has(n.id) && !above?.has(n.id) && !frameNodes?.[n.id]?.moved) return false;
+        const b = bounds.get(n.id);
+        return b && b.maxX >= minX && b.minX <= maxX && b.maxY >= minY && b.minY <= maxY;
+      }),
+    [
+      project.nodes,
+      placements,
+      bounds,
+      buried,
+      glideIds,
+      carried,
+      above,
+      frameNodes,
+      minX,
+      maxX,
+      minY,
+      maxY,
+    ],
+  );
+  const { turned, faceUp, frameMovies } = props;
+  const shown = visible.filter((n) =>
+    editing ? faceUp && turned?.has(n.id) : frameMovies?.[n.id] !== undefined,
+  );
+  const playing = shown.flatMap((n) => {
+    const movie = movieOf(n, turned?.has(n.id) ?? false);
+    return movie ? [[n.id, movie] as const] : [];
   });
+  const movies = playing.length ? new Map(playing) : NO_MOVIES;
+  // Many prints are drawn together on one sheet, a few each by themselves (see `.table-sheet`).
+  const together = visible.length * dpr * dpr > TOGETHER;
+  many.current = visible.length > SMALL_FROM;
 
-  const editing = mode === 'edit';
   const { onCameraChange, onDragNode, onToggleTurn, onBeside } = props;
 
   // The print in the hand, and where the middle of its lower edge is on screen.
@@ -358,11 +433,6 @@ export function Table(props: TableProps) {
     set?: Pose;
   } | null>(null);
 
-  /**
-   * The table is moving (panned, coasting, gliding to a zoom, flying to a pile). While it is, the wood
-   * is stretched from its last drawing instead of drawn afresh each frame (see "Drawing").
-   */
-  const [moving, setMoving] = useState(false);
   const movingNow = useRef(moving);
   movingNow.current = moving;
 
@@ -450,8 +520,6 @@ export function Table(props: TableProps) {
   );
 
   useEffect(() => stopMotion, [stopMotion]);
-
-  const woodDrawing = useRef<WoodDrawing | null>(null);
 
   // ---- Editing: pan, zoom, drag, turn over --------------------------------------------------
   const gesture = useRef<{
@@ -620,54 +688,10 @@ export function Table(props: TableProps) {
   // The hand near a slip of paper: the prints it lies on stir.
   const [reached, setReached] = useState<string | null>(null);
   const stirred = props.slips?.find((s) => s.id === reached)?.nodeIds;
-  const lifted = (id: string) =>
-    carried?.has(id) || props.held?.has(id) || stirred?.includes(id) ? 1 : 0;
 
   // ---- Drawing -------------------------------------------------------------------------------
   // The table is a plane, leaned back by the lens; the wood and the prints lie on it.
   const planeTransform = `translate(${hwv}px, ${hhv}px) rotateX(${tilt}deg)`;
-  // The wood covers what the window sees of the plane (the far side reaches further).
-  const t = (tilt * Math.PI) / 180;
-  const reach = Math.max(
-    ...[
-      [-hwv, -hhv],
-      [hwv, -hhv],
-      [-hwv, hhv],
-      [hwv, hhv],
-    ].map(([sx, sy]) => {
-      const v =
-        ((sy as number) * lens.distance) /
-        (lens.distance * Math.cos(t) + (sy as number) * Math.sin(t));
-      const f = lens.distance / (lens.distance - v * Math.sin(t));
-      return Math.hypot((sx as number) / f, v);
-    }),
-  );
-  // Many prints are drawn together on one sheet, a few each by themselves (see `.table-sheet`).
-  const together = visible.length * dpr * dpr > TOGETHER;
-  // Drawing the leaning wood afresh is the costliest thing on screen without a graphics card. While
-  // the table is moving, the last drawing is slid and stretched instead, and drawn afresh
-  // only when it no longer covers the window or has stretched too far; once the table is still,
-  // it is drawn exactly again. Watch always draws exactly, so every frame of it is the same each time.
-  const exact: WoodDrawing = { zoom, x: camera.x, y: camera.y, side: Math.ceil(reach * 2.1) };
-  let drawn = exact;
-  if (editing && moving) {
-    const b = woodDrawing.current;
-    const s = b ? zoom / b.zoom : 0;
-    const need = reach * 1.05;
-    if (
-      b &&
-      s > 0.75 &&
-      s < 1.5 &&
-      Math.abs((b.x - camera.x) * zoom) + need <= (b.side / 2) * s &&
-      Math.abs((b.y - camera.y) * zoom) + need <= (b.side / 2) * s
-    ) {
-      drawn = b;
-    } else {
-      drawn = { ...exact, side: Math.ceil(reach * 2.1 * 1.4) };
-    }
-  }
-  // Remembered for the next frame (the same inputs always give the same drawing).
-  woodDrawing.current = drawn;
   const tileW = wood.tileWorld.width * drawn.zoom;
   const tileH = wood.tileWorld.height * drawn.zoom;
   const stretch = zoom / drawn.zoom;
@@ -715,7 +739,8 @@ export function Table(props: TableProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       style={{
-        ['--zoom' as string]: String(zoom),
+        // Every print is given it, so with thousands of them it only changes with a new drawing.
+        ['--zoom' as string]: String(many.current ? drawn.zoom : zoom),
         perspective: `${lens.distance}px`,
       }}
       data-zoom={zoom.toFixed(4)}
@@ -805,71 +830,46 @@ export function Table(props: TableProps) {
               <div
                 className={`table-dim${dimmed ? ' table-dim--on' : ''}`}
                 style={{
-                  left: view.minX,
-                  top: view.minY,
-                  width: view.maxX - view.minX,
-                  height: view.maxY - view.minY,
+                  left: minX,
+                  top: minY,
+                  width: maxX - minX,
+                  height: maxY - minY,
                 }}
               />
             ) : null}
-            {visible.map((n) => {
-              const laid = placements.get(n.id) as Placement;
-              const state = frameNodes?.[n.id];
-              const { moved } = state ?? {};
-              const p = moved ? movedBy(laid, moved) : laid;
-              const turnedByHand = props.turned?.has(n.id) ?? false;
-              const near = tilt > 0.01 ? toPicture(camera, zoom, lens, p.x, p.y).scale : 1;
-              const onScreen = PRINT_LONG_EDGE * p.scale * zoom * near * dpr;
-              // One of the birthdays, not in sight yet: from close by it is about to be, so it is fetched.
-              if (moved && moved.shown <= 0 && onScreen < 300) return null;
-              const asset = n.kind === 'note' ? undefined : assetInfo.get(n.assetId);
-              const chapter =
-                n.kind === 'note' && n.chapterId ? chapterInfo.get(n.chapterId) : undefined;
-              const print = (
-                <Print
-                  key={n.id}
-                  node={n}
-                  placement={p}
-                  src={n.kind === 'note' ? undefined : props.srcFor(n.assetId, onScreen, n.id)}
-                  title={chapter?.title}
-                  subtitle={chapter?.subtitle}
-                  lift={state?.lift ?? (turnedByHand ? 1 : lifted(n.id))}
-                  shown={moved?.shown}
-                  flip={state?.flip ?? (turnedByHand && !props.faceUp ? 1 : 0)}
-                  animate={editing}
-                  editable={editing}
-                  dragging={props.draggingId === n.id}
-                  gliding={glideIds?.has(n.id) ?? false}
-                  carried={carried?.has(n.id) ?? false}
-                  // The birthdays are one pile, whichever of them is lifted.
-                  above={moved !== undefined || (above?.has(n.id) ?? false)}
-                  taking={props.takerId === n.id}
-                  marked={props.marked?.has(n.id) ?? false}
-                  arrival={props.arrivals?.get(n.id)}
-                  movie={movieOf(n, turnedByHand)}
-                  naming={props.namingId === n.id}
-                  onBackChange={props.onBackChange}
-                  message={turnedByHand && !props.faceUp ? props.message?.(n) : undefined}
-                  when={asset?.when?.words}
-                  known={turnedByHand && asset ? knownDate(asset) : undefined}
-                  onWhen={props.onWhen}
-                  onDated={turnedByHand ? props.onDated : undefined}
-                  onTurn={onToggleTurn}
-                  onName={props.onName}
-                />
-              );
-              if (editing || n.kind !== 'note') return print;
-              const k = farBuilt(p.x, p.y, p.scale);
-              return (
-                <div
-                  key={n.id}
-                  className="table-far-words"
-                  style={k > 1 ? { transform: `scale(${k})`, zoom: 1 / k } : undefined}
-                >
-                  {print}
-                </div>
-              );
-            })}
+            <Prints
+              nodes={visible}
+              placements={placements}
+              assets={assetInfo}
+              chapters={chapterInfo}
+              from={seenFrom}
+              dpr={dpr}
+              editing={editing}
+              together={together}
+              frameNodes={frameNodes}
+              movies={movies}
+              srcFor={props.srcFor}
+              cellFor={props.cellFor}
+              mediaVersion={props.mediaVersion}
+              turned={props.turned}
+              faceUp={props.faceUp}
+              draggingId={props.draggingId}
+              arrivals={props.arrivals}
+              glideIds={glideIds}
+              held={props.held}
+              stirred={stirred}
+              carried={carried}
+              above={above}
+              takerId={props.takerId}
+              marked={props.marked}
+              namingId={props.namingId}
+              onToggleTurn={onToggleTurn}
+              onBackChange={props.onBackChange}
+              message={props.turned?.size ? props.message : undefined}
+              onWhen={props.onWhen}
+              onDated={props.onDated}
+              onName={props.onName}
+            />
           </div>
         </div>
       </div>

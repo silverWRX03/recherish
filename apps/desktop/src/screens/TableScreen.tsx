@@ -88,6 +88,8 @@ import { useSorting } from './useSorting.ts';
 import { inHand, inView, lyingOn, pileUnder, samePose, toSort, wholeTable } from './views.ts';
 import { Watch } from './Watch.tsx';
 
+/** Up to so many photos the small copy of each is brought as a box is opened. */
+const WARMED = 2500;
 /** About how many prints fly out of the box when photos are added. */
 const FLYING = 110;
 
@@ -134,8 +136,9 @@ export function TableScreen({ project }: { project: Project }) {
   }, [media]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: warm once per box, not on every edit.
   useEffect(() => {
-    // Photos, and the stills on home movies' prints.
-    void media.warm(project.assets.filter((a) => a.type !== 'audio').map((a) => a.id));
+    // Photos, and the stills on home movies' prints. With thousands of them the contact sheets see to that.
+    const all = project.assets.filter((a) => a.type !== 'audio');
+    if (all.length <= WARMED) void media.warm(all.map((a) => a.id));
   }, [media]);
   // Home movies on the table are made ready to play: those here already, and any that are added.
   const movieCount = project.nodes.filter((n) => n.kind === 'video').length;
@@ -945,7 +948,10 @@ export function TableScreen({ project }: { project: Project }) {
     const piles = new Map<string, Placement[]>();
     for (const n of project.nodes) {
       const p = piled.get(n.id);
-      if (p) piles.set(n.groupId, [...(piles.get(n.groupId) ?? []), p]);
+      if (!p) continue;
+      const pile = piles.get(n.groupId);
+      if (pile) pile.push(p);
+      else piles.set(n.groupId, [p]);
     }
     return [
       { id: 'all', name: 'Whole table', pose: wholeTable(piled, viewport) },
@@ -986,6 +992,8 @@ export function TableScreen({ project }: { project: Project }) {
       fanned.size ? new Set(fanned.keys()) : drag ? withOthers(project, [drag.id]) : undefined,
     [fanned, drag, project],
   );
+  // It puts every photo of the box in its order, and the table is drawn anew with every few photos that arrive.
+  const opening = useMemo(() => openingOf(project), [project]);
   const empty = project.nodes.length === 0;
   const storyReady = project.camera.stops.length > 1;
 
@@ -1017,6 +1025,7 @@ export function TableScreen({ project }: { project: Project }) {
           mode="edit"
           light={light}
           srcFor={media.srcFor}
+          cellFor={media.cellFor}
           mediaVersion={mediaVersion}
           movieFor={media.movieFor}
           onMovieFail={media.movieFailed}
@@ -1074,7 +1083,7 @@ export function TableScreen({ project }: { project: Project }) {
             : undefined
         }
         onWords={empty || busy ? undefined : () => openLid('words')}
-        onOpening={empty || busy || !openingOf(project) ? undefined : () => openLid('opening')}
+        onOpening={empty || busy || !opening ? undefined : () => openLid('opening')}
         look={{
           current: look.id,
           options: THEMES.map((t) => ({ id: t.id, name: t.name })),
@@ -1215,7 +1224,7 @@ export function TableScreen({ project }: { project: Project }) {
           color={lidToWriteOn(project.projectId)}
           written={lidOf(project)}
           lined={favoritesOf(project) !== undefined}
-          opening={openingOf(project)}
+          opening={opening}
           at={lidOpen}
           done="Done"
           onDone={writeLid}

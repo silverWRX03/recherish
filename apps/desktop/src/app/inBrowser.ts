@@ -127,12 +127,10 @@ export const inBrowser: Keeper = {
     await writeFile(await dir(['cache', id]), name, data);
   },
   async smallCopy(id, name) {
-    try {
-      return URL.createObjectURL(await fileIn(['cache', id], name));
-    } catch {
-      return null;
-    }
+    const copy = await inBrowser.smallCopyData(id, name);
+    return copy && URL.createObjectURL(copy);
   },
+  smallCopyData: (id, name) => fileIn(['cache', id], name).catch(() => null),
   ...spokenInBrowser,
 };
 

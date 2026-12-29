@@ -57,6 +57,28 @@ export type OnMovieElement = (
   startSec: number,
 ) => void;
 
+/** A photo on a contact sheet: which of its squares, counted from the upper left, and how many rows there are. */
+export interface Cell {
+  src: string;
+  col: number;
+  row: number;
+  rows: number;
+}
+/** How many are beside each other on such a sheet. */
+export const CELLS_ACROSS = 16;
+/** How much of a square is shown: a little less than all of it, or its neighbor's edge would be seen. */
+const INNER = 1 - 2 / 64;
+
+/** The photo of a cell, as large as this. */
+function cellStyle({ src, col, row, rows }: Cell, width: number, height: number) {
+  const [w, h] = [width / INNER, height / INNER];
+  return {
+    backgroundImage: `url(${src})`,
+    backgroundSize: `${w * CELLS_ACROSS}px ${h * rows}px`,
+    backgroundPosition: `${-(col * w + (w - width) / 2)}px ${-(row * h + (h - height) / 2)}px`,
+  };
+}
+
 export interface PrintFoot {
   frame: 'card' | 'instant' | 'album' | 'pinned';
   height: number;
@@ -72,6 +94,8 @@ export interface PrintProps {
   node: Node;
   placement: Placement;
   src: string | undefined;
+  /** Until it is here: the photo as small as it is on a contact sheet. */
+  cell?: Cell | undefined;
   /** For chapter cards. */
   title?: string;
   subtitle?: string;
@@ -201,7 +225,13 @@ function PrintImpl(props: PrintProps) {
                 onRename={editable && !props.naming ? props.onTurn : undefined}
               />
             ) : (
-              <PhotoFace src={props.src} quarterTurns={node.quarterTurns} bw={bw} bh={bh}>
+              <PhotoFace
+                src={props.src}
+                cell={props.cell}
+                quarterTurns={node.quarterTurns}
+                bw={bw}
+                bh={bh}
+              >
                 {node.kind === 'video' && props.movie ? (
                   <Movie
                     nodeId={node.id}
@@ -278,26 +308,28 @@ function useQuarterTurn(
 
 function PhotoFace({
   src,
+  cell,
   quarterTurns,
   bw,
   bh,
   children,
 }: {
   src: string | undefined;
+  cell?: Cell | undefined;
   quarterTurns: number;
   bw: number;
   bh: number;
   children?: React.ReactNode;
 }) {
+  const style = pictureStyle(quarterTurns, bw, bh);
   return (
     <div className="print-photo" style={{ inset: BORDER }}>
       {src ? (
-        <img
-          src={src}
-          alt=""
-          draggable={false}
-          decoding="async"
-          style={pictureStyle(quarterTurns, bw, bh)}
+        <img src={src} alt="" draggable={false} decoding="async" style={style} />
+      ) : cell ? (
+        <i
+          className="print-cell"
+          style={{ ...style, ...cellStyle(cell, style.width, style.height) }}
         />
       ) : null}
       {children}
@@ -306,7 +338,7 @@ function PhotoFace({
 }
 
 /** The picture inside the border, turned as the person chose. */
-function pictureStyle(quarterTurns: number, bw: number, bh: number): React.CSSProperties {
+function pictureStyle(quarterTurns: number, bw: number, bh: number) {
   const iw = bw - BORDER * 2;
   const ih = bh - BORDER * 2;
   const sideways = quarterTurns % 2 === 1;
@@ -912,3 +944,45 @@ export function noteSize(note: string, paper: Size, taken = 0): number {
 }
 
 export const Print = memo(PrintImpl);
+
+/**
+ * A print among thousands, as large as a fingernail on the screen: a paper with one picture on it, from a contact
+ * sheet. Picked up, moved or marked it is a whole print again.
+ */
+export const SmallPrint = memo(function SmallPrint({
+  node,
+  placement: p,
+  cell,
+  src,
+}: {
+  node: Exclude<Node, { kind: 'note' }>;
+  placement: Placement;
+  cell: Cell | undefined;
+  /** Where it is on no sheet. */
+  src: string | undefined;
+}) {
+  // Its paper is the same all around, so a picture that was turned is turned with its paper.
+  const sideways = node.quarterTurns % 2 === 1;
+  const width = sideways ? p.base.height : p.base.width;
+  const height = sideways ? p.base.width : p.base.height;
+  const turn = p.rotationDeg + node.quarterTurns * 90;
+  const inner = { width: width - BORDER * 2, height: height - BORDER * 2 };
+  const photo = cell && !src ? { ...inner, ...cellStyle(cell, inner.width, inner.height) } : inner;
+  return (
+    <div
+      className={`print print--${node.kind} print--editable print--small`}
+      data-node-id={node.id}
+      style={{
+        width,
+        height,
+        transform: `translate(${p.x - width / 2}px, ${p.y - height / 2}px) rotate(${turn}deg) scale(${p.scale})`,
+      }}
+    >
+      {src ? (
+        <img src={src} alt="" draggable={false} decoding="async" style={photo} />
+      ) : (
+        <i style={photo} />
+      )}
+    </div>
+  );
+});
