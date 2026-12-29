@@ -10,11 +10,11 @@ async function watchLife(page: Page, asked: string, photos: number, pick?: strin
   const wrong: string[] = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   await page.goto(`/?standins=${photos}&${asked}`);
-  await expect(page.locator('.table')).toBeVisible();
   // A full table holds only the prints near the view.
   await expect
     .poll(() => page.locator('.table .print').count(), { timeout: 60_000 + photos * 500 })
     .toBeGreaterThanOrEqual(Math.min(photos, 60));
+  await expect(page.locator('.table')).toBeVisible();
   await expect(page.getByText('Adding photos…')).toBeHidden();
   if (pick) {
     await page.getByRole('button', { name: 'Settings' }).click();

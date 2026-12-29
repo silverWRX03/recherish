@@ -87,13 +87,14 @@ const SMALL_FROM = 700;
 
 async function tipOut(page: Page, address: string, count: number, movies: number): Promise<void> {
   await page.goto(address);
-  await expect(page.locator('.table')).toBeVisible();
   // The stand-ins are drawn (and movies recorded) before they are added; without a graphics card that
   // takes a while. They say so themselves once every one has been added and the sample notes are written.
   // ("Adding photos…" can come and go too quickly to be seen with a few stand-ins.)
   await expect(page.locator('html[data-stand-ins="there"]')).toBeAttached({
     timeout: 60_000 + count * 500 + (movies ? 30_000 : 0),
   });
+  // Not before: an empty box shows no table, and drawing eighty photos has taken longer than any other wait here.
+  await expect(page.locator('.table')).toBeVisible();
   // On a very full table each print is as small as a stamp and has no back, so no note is there to be found.
   if (count + movies <= SMALL_FROM)
     await expect.poll(() => page.locator('.back-note').count()).toBeGreaterThan(0);

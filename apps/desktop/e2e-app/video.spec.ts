@@ -455,9 +455,13 @@ test('movies, messages, voices over the show and music are heard when and as lou
       if (s.file.startsWith(over)) return 'voice';
       return itsFile(s)?.kind === 'song' ? 'ours' : 'own';
     };
-    /** How loud a tone is to be then: that of every sound made of it, added up. */
+    /**
+     * How loud a tone is to be then: that of every sound made of it, added up. A short story's one song fades over into
+     * itself, and is there twice for a moment. Two of the same tone are only as loud as both where their waves meet, so
+     * each goes in with where it is in its wave, from the sample it begins at.
+     */
     const should = (tone: keyof typeof TONES, at: number) => {
-      let all = 0;
+      let [sin, cos] = [0, 0];
       for (const s of sounds) {
         if (toneOf(s) !== tone || at < s.start || at >= s.start + s.lasts) continue;
         const inIt = at - s.start + s.from;
@@ -465,9 +469,13 @@ test('movies, messages, voices over the show and music are heard when and as lou
         if (tone === 'movie' && inIt >= HUSH.from - BEGINS) continue;
         const its = itsFile(s);
         const more = its && 'louder' in its ? (its.louder ?? 0) : 0;
-        all += TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);
+        const loud = TONES[tone].loud * 10 ** (more / 20) * loudAt(s, at);
+        const turn =
+          2 * Math.PI * TONES[tone].hertz * (s.from - Math.round(s.start * 48000) / 48000);
+        sin += loud * Math.sin(turn);
+        cos += loud * Math.cos(turn);
       }
-      return all;
+      return Math.hypot(sin, cos);
     };
     const ears = heardIn(path);
     const wrong: string[] = [];
