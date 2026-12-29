@@ -348,9 +348,11 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
   const { songs, duration } = await songsInWatch(page);
   const names = songs.map((s) => s.source).filter((s, i, all) => s !== all[i - 1]);
   expect(names).toEqual(['ours/one', 'ours/two', 'ours/three']);
-  // Never two at once, and a breath between them.
+  // Each fades into the next: there is no silence between them, and they are together for no more than a moment.
   songs.slice(1).forEach((s, i) => {
-    expect(s.start - (songs[i]?.end ?? 0)).toBeGreaterThan(0.9);
+    const both = (songs[i]?.end ?? 0) - s.start;
+    expect(both).toBeGreaterThan(0);
+    expect(both).toBeLessThan(4);
   });
   // The last note falls as the picture comes to rest.
   const last = songs.at(-1);

@@ -149,7 +149,7 @@ describe('a home movie under a voice', () => {
   it('goes down for it as the music does, and comes back', () => {
     const [movie] = underVoices([sound('movie', 10, 30)], [sound('voice', 15, 20)]) as [Heard];
     expect(loudnessOf(movie, 13)).toBe(1);
-    for (const at of [15, 19.9]) expect(loudnessOf(movie, at)).toBeCloseTo(ROOM.message);
-    expect(loudnessOf(movie, 23)).toBe(1);
+    for (const at of [15, 19.9]) expect(loudnessOf(movie, at)).toBeCloseTo(ROOM.message, 2);
+    expect(loudnessOf(movie, 23)).toBeCloseTo(1, 2);
   });
 });

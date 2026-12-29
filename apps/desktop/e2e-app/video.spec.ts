@@ -231,18 +231,22 @@ function showsMovie(path: string, { video: { first, pictures, rest, sounds } }: 
   const [heard] = heardIn(path);
   const beeps: number[] = [];
   for (let i = 0; i < heard.length; i++) {
-    if (Math.abs(heard[i] ?? 0) < (BEEP.loud * (movie.loud[0]?.[1] ?? 0)) / 5) continue;
+    // Its sound comes up as it begins and dies away at its end. Where it is hardly there, nothing is a beep.
+    const loud = loudAt(movie, (first + ((i / 1600) % round)) / 30);
+    if (loud < 0.02 || Math.abs(heard[i] ?? 0) < (BEEP.loud * loud) / 5) continue;
     beeps.push(i / 48000);
     i += 24000;
   }
   expect(beeps).toHaveLength(3 * rounds);
   for (const [n, at] of beeps.entries()) {
     const begin = (Math.floor(n / 3) * round - first) / 30;
-    const said = movie.start + (n % 3) - movie.from;
+    let said = movie.start + (n % 3) - movie.from;
+    // One that begins as the sound comes up is heard once there is enough of it.
+    while (loudAt(movie, said) < 0.02) said += 0.001;
     expect(Math.abs(at - (begin + said))).toBeLessThan(0.012);
     const beep = heard.subarray((at + 0.02) * 48000, (at + 0.08) * 48000);
     const loud = Math.sqrt((beep.reduce((sum, v) => sum + v * v, 0) / beep.length) * 2);
-    const should = BEEP.loud * loudAt(movie, said + 0.05);
+    const should = BEEP.loud * loudAt(movie, at - begin + 0.05);
     expect(Math.abs(20 * Math.log10(loud / should))).toBeLessThan(1);
   }
 }

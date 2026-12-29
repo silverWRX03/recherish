@@ -42,8 +42,22 @@ import {
   growingUpSec,
   type Moved,
 } from './series.ts';
-import { fitSongs, type PlacedSong, type SongSheet, stretchesOf } from './songs.ts';
-import { allHeard, type Heard, type MessageWindow, messageSounds, movieSounds } from './sound.ts';
+import {
+  fitSongs,
+  type PlacedSong,
+  type SongSheet,
+  type Span,
+  stretchesOf,
+  underMovies,
+} from './songs.ts';
+import {
+  allHeard,
+  type Heard,
+  type MessageWindow,
+  messageSounds,
+  movieSounds,
+  type Ways,
+} from './sound.ts';
 import {
   type Seated,
   type Spoken,
@@ -479,9 +493,24 @@ export function compile(
     });
     return times;
   };
+  const moviesOf = ({ ways, holds }: Seated): Span[] => {
+    let at = 0;
+    const plays = views.flatMap(({ nodeId = '' }, i) => {
+      at += ways[i] as number;
+      const from = at;
+      at += holds[i] as number;
+      const m = movieParts.get(nodeId);
+      if (!m) return [];
+      const length = m.part.endSec - m.part.startSec;
+      const start = from + movieStart(backs.get(nodeId), holds[i] as number, length);
+      return [{ nodeId, assetId: m.assetId, start, end: start + length, from: 0 }];
+    });
+    return movieSounds(plays, project).map(({ start, end }) => ({ start, end }));
+  };
   const { seated, placed, measure, duration } = inTimeWith(project, options, {
     told,
     chapterTimesOf,
+    moviesOf,
     ending: farewell?.dur ?? 0,
     comings: views.map((v, i) => ({
       way: ways[i]?.least ?? 0,
@@ -593,7 +622,7 @@ export function compile(
     const m = movieParts.get(seg.nodeId);
     if (!m) return;
     const length = m.part.endSec - m.part.startSec;
-    const start = seg.start + (back?.telling.movie ?? Math.max(0, (seg.dur - length) / 2));
+    const start = seg.start + movieStart(back, seg.dur, length);
     const before = segments[k - 1];
     const after = segments[k + 1];
     movies.push({
@@ -633,12 +662,16 @@ export function compile(
     closeUps,
     messages,
     voices: windows,
-    sounds: allHeard(voices, placed),
+    sounds: allHeard(voices, placed, waysOf(segments, stopTimes)),
     ...(measure ? { measure } : {}),
     ...growingIn(stops, stopTimes, segments, grows, measure),
     ...(track ? { line: { track, legs, home: rest[0] as number } } : {}),
   };
 }
+
+/** How far into its hold a movie begins: in its middle, or first of all when something on its back comes after it. */
+const movieStart = (back: { telling: Telling } | undefined, hold: number, length: number): number =>
+  back?.telling.movie ?? Math.max(0, (hold - length) / 2);
 
 /**
  * The voices somebody left over the show, each at the view it began at. One nobody knows the length of isn't heard
@@ -684,8 +717,15 @@ export function placeOf(timeline: Timeline, t: number): { nodeId?: string; after
  */
 export function withSongs(timeline: Timeline, songs: readonly PlacedSong[]): Timeline {
   const voices = timeline.sounds.filter((s) => s.kind !== 'song');
-  return { ...timeline, sounds: allHeard(voices, songs) };
+  const ways = waysOf(timeline.segments, timeline.stopTimes);
+  return { ...timeline, sounds: allHeard(voices, songs, ways) };
 }
+
+/** When the camera sets off for each view and comes to it: the music goes and comes back with it. */
+const waysOf = (segments: readonly Segment[], comes: readonly number[]): Ways => ({
+  leaves: segments.flatMap((s) => (s.kind === 'move' ? [s.start] : [])),
+  comes,
+});
 
 function growingIn(
   stops: readonly Stop[],
@@ -729,11 +769,13 @@ function inTimeWith(
   story: {
     told: (clock: Clock) => Seated;
     chapterTimesOf: (seated: Seated) => number[];
+    /** When its home movies are heard. */
+    moviesOf: (seated: Seated) => Span[];
     ending: number;
     comings: readonly (Coming & { photo: boolean; grows?: readonly string[] })[];
   },
 ): InTime {
-  const { told, chapterTimesOf, ending, comings } = story;
+  const { told, chapterTimesOf, moviesOf, ending, comings } = story;
   const whole = (_: number, __: number, least: number) => onBeat(least, beat);
   const plain = told({ hold: whole, way: whole });
   const lay = (seated: Seated, duration: number) =>
@@ -741,6 +783,7 @@ function inTimeWith(
       stretchesOf(project, { duration, chapterTimes: chapterTimesOf(seated) }),
       songs,
       duration,
+      moviesOf(seated),
     );
   const long = plain.ends + ending;
   const first: InTime = { seated: plain, placed: lay(plain, long), duration: long };
@@ -774,8 +817,12 @@ function inTimeWith(
     // A little more than it needed: where the songs then lie it may need a little more, and more each time.
     duration += (SPARE_SEC / 2) * (1 + round / 4) - spare;
   }
-  if (!best) return first;
+  if (!best) return { ...first, placed: underMovies(first.placed, moviesOf(first.seated)) };
   const { measure } = best;
+  const inPlace = (it: InTime): InTime => ({
+    ...it,
+    placed: underMovies(it.placed, moviesOf(it.seated)),
+  });
   for (
     let more = STEP_SEC;
     measure && more <= EACH_SEC && spareIn(best) > SPARE_SEC;
@@ -784,7 +831,7 @@ function inTimeWith(
     const tried: InTime = { ...best, seated: walk(measure, more) };
     if (spareIn(tried) >= 0 && spareIn(tried) < spareIn(best)) best = tried;
   }
-  return best;
+  return inPlace(best);
 }
 
 type View = {

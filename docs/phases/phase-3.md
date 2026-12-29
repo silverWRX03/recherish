@@ -102,7 +102,9 @@ you choose by hand stays when the look changes. *All proposed:*
 | The last part, the letting go | Softer: a quiet song, sometimes only just there. Room for a voice |
 | The ending | That song's own ending. Its last note falls as the camera comes to rest, and dies away with the light |
 
-- **Songs change where one part turns to the next.** One dies away, a breath, the other begins; never two at once. A song
+- **Songs change where one part turns to the next.** ~~One dies away, a breath, the other begins; never two at once.~~
+  Changed 2026-12-28 (Decided #52): the new song's first beat falls where the old one's next would have, and the old one
+  fades away beneath it. Where a home movie is near, they change under it, and the next photo comes with the new song. A song
   that is too short goes round again, one that is too long leaves early, always at the end of a tune. A story of
   two minutes has one song.
 - **At a memorial** the music is quiet at both ends and never playful, like the pictures.
@@ -220,7 +222,9 @@ from there without another press.
 
 **4. Songs of 3 to 4 minutes, stories of 5 to 8.** Each song has a sheet, made once: its beats, its last note, how loud
 it is, and its "doors", the places where a tune ends and one can come in or go out. The first songs are fitted from the
-front, the last one from its last note backwards. What doesn't come out even goes into the fade. The program can check
+front, the last one from its last note backwards. What doesn't come out even goes into the fade. Since 2026-12-28 songs
+overlap there for a second or three (Decided #52), so a sheet also says when a song is first really heard and after when it
+is only a trace of itself; of a family's own song the app measures both. The program can check
 that a join is on the beat, but not that it sounds right, so the doors are chosen by ear and joins are kept few.
 
 **5. The microphone: the page or Rust?** Decided #4 says Rust, for fear of recordings that play on one PC and not on
@@ -242,8 +246,10 @@ taking away noise eats a soft voice; it can be turned off. If it fails, Rust, as
 makes small stills for the strip, which fills up as they come, and the copy when you let go. In Phase 2 the copy of a
 scene took 0.7 to 5.7 seconds here. Discs have to be read from the start, and will be slower. Measured in 3c.
 
-**7. How loud is right.** Starting values, to be set by ear: the dip begins 0.8 seconds before a voice and takes 2 to
-come back; it stays down when the next voice is less than 5 seconds away. Against its fullest, the music is at 80% in the
+**7. How loud is right.** Starting values, to be set by ear: the music sinks for about 2 seconds, as the camera sets off to
+a home movie, and comes back in 2 to 4, whole again as the camera reaches the next photo. It swells and sinks in a curve, not a
+straight line. When the next voice is less than 6 seconds away it only half comes back (Decided #52; it was 0.8 and 2 seconds,
+in straight lines). Against its fullest, the music is at 80% in the
 light stretch, 55% in the quiet one and 70% at the end.
 
 ## What this settles in the decision log
@@ -284,7 +290,7 @@ to the app and at most 15 MB to a folder.
 
 ## Tests
 
-- **The list**, for all the made-up lives of Phase 2.5: never two songs at once, the last note before the last picture,
+- **The list**, for all the made-up lives of Phase 2.5: one song fades into the next in step and without a hole, the last note before the last picture,
   the music down under every voice, and the same moment always the same.
 - **The same sound three times:** each stand-in song has a tone of its own and a tick on every beat, so a test knows
   which song it hears and where in it. Fifty moments of the TV video, of Watch and of the folder against the list.

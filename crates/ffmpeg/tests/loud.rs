@@ -80,6 +80,27 @@ fn it_knows_when_a_song_has_died_away() {
 }
 
 #[test]
+fn it_knows_when_a_song_is_really_heard() {
+    let Some(ffmpeg) = ours() else { return };
+    let temp = tempfile::tempdir().unwrap();
+    let edges = |name: &str, tone: &str| {
+        let to = temp.path().join(name);
+        let loud = measured(&ffmpeg, &sound(&ffmpeg, &to, tone, "-c:a pcm_s16le"));
+        (loud.from, loud.thins)
+    };
+    // From one end to the other.
+    let whole = "aevalsrc='0.2*sin(2*PI*440*t)':s=48000:d=10";
+    let (from, thins) = edges("whole.wav", whole);
+    assert_eq!(from, None);
+    near(thins, 9.7, 0.15);
+    // Silent for two seconds, then as loud as it gets, and from 6 on 20 dB quieter: only a trace of itself.
+    let faint = "aevalsrc='0.2*sin(2*PI*440*t)*gte(t,2)*if(lt(t,6),1,0.1)':s=48000:d=12";
+    let (from, thins) = edges("faint.wav", faint);
+    near(from, 2.0, 0.15);
+    near(thins, 6.0, 0.3);
+}
+
+#[test]
 fn a_voice_is_told_from_hiss() {
     let Some(ffmpeg) = ours() else { return };
     let temp = tempfile::tempdir().unwrap();

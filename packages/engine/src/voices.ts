@@ -5,7 +5,7 @@
  * the end. Pure, like all that is on the clock (invariant 1).
  */
 import type { Clock } from './beat.ts';
-import { type Dip, dipped, type Heard, ROOM, voiceLevel } from './sound.ts';
+import { dipped, type Heard, roomFor, voiceLevel } from './sound.ts';
 
 /** The quiet between two voices, in seconds. */
 const BREATH_SEC = 0.9;
@@ -142,6 +142,6 @@ export function voiceSounds(
 
 /** Home movies with room made in them for whoever talks over them. */
 export function underVoices(movies: readonly Heard[], voices: readonly Heard[]): Heard[] {
-  const dips = voices.map((v): Dip => ({ from: v.start, to: v.end, level: ROOM.message }));
-  return movies.map((m) => dipped(m, dips));
+  const room = roomFor(voices);
+  return movies.map((m) => dipped(m, room));
 }

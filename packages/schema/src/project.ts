@@ -165,6 +165,10 @@ export const Loud = z.strictObject({
   peak: z.number().min(-120).max(40).optional(),
   /** Nobody talks in it, as far as can be told: only hiss or wind. It is never made louder. */
   even: z.boolean().optional(),
+  /** It is first heard after this many seconds. None when that is at once, and for a movie. */
+  from: z.number().nonnegative().max(1_000_000).optional(),
+  /** After this many seconds it is only a trace of itself: a song that fades, or its last note ringing. */
+  thins: z.number().nonnegative().max(1_000_000).optional(),
   /** After this many seconds nothing is heard any more. None when it is heard to its very end. */
   until: z.number().nonnegative().max(1_000_000).optional(),
   /**

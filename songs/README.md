@@ -20,6 +20,8 @@ songs/<set>/
 - A song and its sheet are made by `node scripts/songs/new.ts`, our own by `node scripts/songs/own/new.ts`.
 - Its `beats`, and the `bars` among them, come from the app's own finder: `node scripts/songs/beats.ts` writes them. Photos
   come and go by them. A song played freely has none in places, and there nothing waits for a beat.
+- `begins` and `thins` are measured by `new.ts`: when it is first really heard (left out when that is at once), and after
+  when it is only a trace of itself. By them the next song knows when to come in.
 - `words` is what the list says under the title: what the song is like, in a few plain words, at most 40 characters
   ("Slow, peaceful piano, by Bach"). `place` is its place in the list; songs without one come last.
 - **`heard` is the day somebody listened to it** as `docs/music.md` says, and `node scripts/songs/heard.ts` writes it

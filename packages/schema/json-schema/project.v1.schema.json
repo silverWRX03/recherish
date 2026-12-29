@@ -376,6 +376,16 @@
               "even": {
                 "type": "boolean"
               },
+              "from": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "thins": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
               "until": {
                 "type": "number",
                 "minimum": 0,

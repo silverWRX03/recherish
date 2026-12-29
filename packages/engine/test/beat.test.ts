@@ -48,6 +48,14 @@ describe('the measure of a story', () => {
     expect(at.filter((_, i) => bar[i])).toEqual([11, 13]);
   });
 
+  it('goes over from one song to the next on the first beat of the next', () => {
+    const first = sheet(every(0.5, 100));
+    const next = { ...sheet(every(0.8, 100, 0.2)), id: 'n' };
+    // The one goes on beneath until 12. The other's first beat falls on one of its own, at 10.
+    const { at } = measureOf([placed(8, 12), { ...placed(9.8, 13), song: 'n' }], [first, next], 14);
+    expect(at.map((t) => Math.round(t * 10) / 10)).toEqual([8.5, 9, 9.5, 10, 10.8, 11.6, 12.4]);
+  });
+
   it('goes on by itself where no song leads, for a look that wants that', () => {
     const song = sheet(every(0.6, 100, 0.1));
     const { at } = measureOf([placed(4, 10)], [song], 14, 0.5);

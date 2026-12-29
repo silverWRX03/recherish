@@ -42,11 +42,16 @@ export function measure(boxId: string, held: () => boolean): () => void {
     if (project?.assets !== before.project?.assets || now !== before.project?.theme.songs) wake();
   });
 
+  /**
+   * What was found of this one and isn't in the box yet. Once it is there it is written, however little it says: an
+   * answer without all that is asked for would be written again and again.
+   */
+  const found = (asset: Asset) => {
+    const loud = known.get(asset.id);
+    return loud && !isMeasured(asset) && asset.loud !== loud ? loud : undefined;
+  };
   const unwritten = () =>
-    (boxOf(boxId)?.assets ?? []).some(
-      (asset) =>
-        (!isMeasured(asset) && known.get(asset.id)) || (!asset.beat && beats.get(asset.id)),
-    );
+    (boxOf(boxId)?.assets ?? []).some((a) => found(a) || (!a.beat && beats.get(a.id)));
 
   /** False when it has to wait. */
   const write = async (): Promise<boolean> => {
@@ -57,12 +62,13 @@ export function measure(boxId: string, held: () => boolean): () => void {
       if (project?.projectId !== boxId) return {};
       return {
         project: produce(project, ({ assets }) => {
-          for (const asset of assets) {
-            const loud = known.get(asset.id);
-            if (loud && !isMeasured(asset)) asset.loud = loud;
-            const beat = beats.get(asset.id);
-            if (beat && !asset.beat) asset.beat = beat;
-          }
+          project.assets.forEach((was, i) => {
+            const asset = assets[i] as Asset;
+            const loud = found(was);
+            if (loud) asset.loud = loud;
+            const beat = beats.get(was.id);
+            if (beat && !was.beat) asset.beat = beat;
+          });
         }),
       };
     });
@@ -101,15 +107,29 @@ export function measure(boxId: string, held: () => boolean): () => void {
   };
 }
 
-/** A movie measured by an older Recherish, which didn't listen for pauses, is measured once more. */
+/**
+ * What an older Recherish measured is measured once more: it didn't listen for the pauses in a movie, nor for where a
+ * song fades.
+ */
 const isMeasured = ({ type, loud }: Asset) =>
-  loud !== undefined && (type !== 'video' || loud.lufs === undefined || loud.pauses !== undefined);
+  loud !== undefined &&
+  (loud.lufs === undefined || (type === 'video' ? loud.pauses : loud.thins) !== undefined);
 
 async function howLoud(id: string, asset: Asset): Promise<Loud | null> {
   try {
-    const { until, ...loud } = await ask<Loud>('loudness', { id, asset: fileOf(asset) });
-    // Where a song dies away matters. Of a movie it matters where somebody stops for a moment.
-    if (asset.type === 'audio') return until === undefined ? loud : { ...loud, until };
+    const { from, thins, until, ...loud } = await ask<Loud>('loudness', {
+      id,
+      asset: fileOf(asset),
+    });
+    // Where a song is first heard and dies away matters. Of a movie it matters where somebody stops for a moment.
+    if (asset.type === 'audio') {
+      return {
+        ...loud,
+        ...(from === undefined ? {} : { from }),
+        ...(thins === undefined ? {} : { thins }),
+        ...(until === undefined ? {} : { until }),
+      };
+    }
     return loud.lufs === undefined ? loud : { ...loud, pauses: loud.pauses ?? [] };
   } catch (err) {
     console.warn('could not be measured', asset.id, err);

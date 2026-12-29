@@ -59,8 +59,22 @@ export function wav(sound: Float32Array, rate: number): Buffer {
   return out;
 }
 
-/** How loud a file is as TV stations measure it (LUFS), and its highest peak in dB. */
-export function loudness(path: string): { lufs: number; peak: number } {
+export interface Loudness {
+  /** As TV stations measure it (LUFS). */
+  lufs: number;
+  /** Its highest peak, in dB. */
+  peak: number;
+  /** When it is first heard, in seconds, if that isn't at once. */
+  begins?: number;
+  /** After when it is only a trace of itself. */
+  thins?: number;
+}
+
+/** A song is heard when it is no more than so much quieter than all of it, and thin when it stays so much quieter. */
+const [HEARD, THIN] = [20, 15];
+
+/** How loud a file is, and when it is first and last really heard: the same as `crates/ffmpeg/src/loud.rs` finds. */
+export function loudness(path: string): Loudness {
   const said = ffmpeg(
     ['-i', path, '-map', '0:a:0', '-af'].concat(
       'ebur128=metadata=1:peak=true,ametadata=print:file=-',
@@ -69,9 +83,16 @@ export function loudness(path: string): { lufs: number; peak: number } {
   ).toString();
   const all = (key: RegExp) => [...said.matchAll(key)].map((m) => Number(m[1]));
   const peak = Math.max(0, ...all(/lavfi\.r128\.true_peaks_ch\d+=([\d.]+)/g));
+  const lufs = all(/lavfi\.r128\.I=(-?[\d.]+)/g).at(-1) ?? Number.NEGATIVE_INFINITY;
+  // Ten times a second, 0.4 seconds at a time.
+  const each = all(/lavfi\.r128\.M=(-?[\d.]+)/g);
+  const first = each.findIndex((loud) => loud > lufs - HEARD);
+  const last = each.findLastIndex((loud) => loud > lufs - THIN);
   return {
-    lufs: all(/lavfi\.r128\.I=(-?[\d.]+)/g).at(-1) ?? Number.NEGATIVE_INFINITY,
+    lufs,
     peak: peak > 0 ? 20 * Math.log10(peak) : Number.NEGATIVE_INFINITY,
+    ...(first > 4 ? { begins: (first - 1) / 10 } : {}),
+    ...(last < 0 ? {} : { thins: Math.max(0, last - 2) / 10 }),
   };
 }
 

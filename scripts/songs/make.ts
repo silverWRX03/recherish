@@ -70,7 +70,7 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
   );
   // From here on only the small one counts: it is the one that is played.
   const heard = listen(read(file, RATE));
-  const { lufs, peak } = loudness(file);
+  const { lufs, peak, begins, thins } = loudness(file);
   const sheet = check({
     format: 0,
     id,
@@ -81,6 +81,8 @@ export function makeSong(source: string, about: About, songs = SONGS): SongFile 
     sha256: sha256(file),
     length: to(3)(heard.length),
     lastNote: to(3)(heard.lastNote),
+    ...(begins === undefined ? {} : { begins }),
+    ...(thins === undefined ? {} : { thins }),
     doors: [0, ...heard.doors.map((d) => to(3)(d.at))],
     tempo: to(1)(heard.tempo),
     beats: heard.beats.map(to(3)),
