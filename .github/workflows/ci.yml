@@ -55,10 +55,10 @@ jobs:
         run: |
           files=$(node scripts/browser-group.ts ${{ matrix.group }} 6)
           npm run test:browser -- $files
-      - name: What the page showed when a test failed
-        if: failure()
+      - name: What the page showed when a test failed, also one that passed at the second try
+        if: ${{ !cancelled() }}
         shell: bash
-        run: find test-results -name error-context.md -print -exec cat {} \;
+        run: if [ -d test-results ]; then find test-results -name error-context.md -print -exec cat {} \;; fi
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v4
