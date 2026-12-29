@@ -1,3 +1,4 @@
+import { storyOnly } from '@recherish/engine';
 import type { Chapter, Dress, Occasion, Project } from '@recherish/schema';
 import art from '../../../favorites/art/favorite.json' with { type: 'json' };
 import baritone from '../../../favorites/baritone/favorite.json' with { type: 'json' };
@@ -65,10 +66,12 @@ import remembrance from '../../../themes/remembrance/theme.json' with { type: 'j
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
+import { leftOver } from './layout.ts';
 import { canBe, canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
 import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts';
 import { partsOf } from './parts.ts';
+import { minutesOf } from './shown.ts';
 
 export * from './burst.ts';
 export * from './classYear.ts';
@@ -332,3 +335,11 @@ function drawnBy(project: Project): (Favorite | undefined)[] | undefined {
   if (project.chapters.length) return project.chapters.map((c) => of(c));
   return [FAVORITES.find((f) => f.id === project.theme.favoriteId)];
 }
+
+/** The photos and movies that belong to the story and aren't in its keepsake: the box has more than it shows. */
+export const notShown = (project: Project): ReadonlySet<string> =>
+  leftOver(project, themeFor(project.theme.themeId));
+
+/** About how many minutes its story takes. A guess, but soon there: nothing is laid out for it. */
+export const lasts = (project: Project): number =>
+  minutesOf(storyOnly(project), themeFor(project.theme.themeId));

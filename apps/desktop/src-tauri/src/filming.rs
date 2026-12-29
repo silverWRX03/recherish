@@ -265,7 +265,7 @@ pub fn drawn_by(app: &AppHandle) -> Option<Vec<String>> {
 }
 
 fn with_the_page(page: &str) -> Vec<String> {
-    let pressed = pressing::piece(0, Path::new("piece"));
+    let pressed = pressing::piece(0, 0, Path::new("piece"));
     let pressed: Vec<_> = pressed.iter().map(|word| word.to_string_lossy()).collect();
     let ffmpeg = include_str!("../../../../ffmpeg/fingerprints.txt");
     let ffmpeg: Vec<_> = ffmpeg.split_whitespace().collect();
@@ -516,7 +516,8 @@ impl Making<'_> {
                 .whole(&self.work.piece(*whole), self.stop, |half| {
                     let begins = pictures.start - self.video.first;
                     let stop = self.stop.clone();
-                    let how = pressing::piece(begins, half);
+                    let of = pressing::length(&self.all());
+                    let how = pressing::piece(begins, of, half);
                     let mut press = self.ffmpeg.press(how, move || stop.asked())?;
                     for number in pictures.clone() {
                         press.feed(&window.next(&said, number)?)?;

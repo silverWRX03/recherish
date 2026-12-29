@@ -9,7 +9,8 @@ Build what `docs/phases/phase-more-favorites.md` describes (approved 2026-12-25,
 from, and the styles Clay and Watercolor on all 53. All eight steps are built. The owner asked for one last style, realistic
 3D, called "Real" (`docs/phases/phase-real.md`, Decided #45 and #46). It is built on all 53; how its pictures are made is in
 `scripts/real/README.md`. With more than one favorite, each can be made of something else (`docs/phases/phase-mixed.md`, Decided #48).
-What is left of the first release waits for the owner.
+**Being built now:** `docs/phases/phase-long-and-deep.md` (approved 2026-12-28, Decided #53): a length they choose, up to 45 minutes, and photos to
+find inside the drawings. What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41, #42 and #49), is built: photos come on the
 beat of any song, which the app finds by itself. Nobody has listened to our 14 songs yet (`docs/music.md`). The three looks

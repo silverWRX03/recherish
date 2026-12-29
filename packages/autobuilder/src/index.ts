@@ -1,5 +1,6 @@
 /** The 1-click builder, and what a person can change about the piles afterwards. */
 export { arrange, type BuildOptions, buildStory, type PileSize } from './build.ts';
+export { LENGTHS, moviesFor, USUAL_LENGTH } from './choose.ts';
 export { ageAt } from './dates.ts';
 export {
   byFolder,
@@ -22,6 +23,7 @@ export {
   putOnTop,
   putPileIn,
   renamePart,
+  setLength,
   showLonger,
   takeOut,
   turnPrint,

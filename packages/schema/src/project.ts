@@ -350,6 +350,8 @@ export const Camera = z.strictObject({
   stops: z.array(Stop).max(5000),
   ending: z.enum(['open_horizon', 'gentle_settle', 'big_finish']),
   endingSec: z.number().nonnegative().max(120),
+  /** How long the story is to be, in minutes, once somebody chose it. Without it, up to eight. */
+  minutes: z.number().int().min(1).max(60).optional(),
 });
 
 const ProjectShape = z.strictObject({

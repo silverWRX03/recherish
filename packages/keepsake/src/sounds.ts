@@ -238,8 +238,9 @@ export class Sounds {
       if (s && !s.begun && !s.broken && !isVoice(h) && from <= h.start && to > h.start + LATE)
         wait(h.start, `${key} begins`, PATIENCE.song);
       // Its first word and the story together, and the first song and the opening. Only there: the picture
-      // is as good as still, so nobody sees it wait.
-      if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || h.start < 0.05))
+      // is as good as still, so nobody sees it wait. Not where somebody jumped to before it had set off.
+      const opens = h.start < 0.05 && begins < 0.3;
+      if (s && setsOff(s) && begins <= to && begins < h.end && (isVoice(h) || opens))
         wait(begins, `${key} sets off`, PATIENCE.song);
       // The last word: a voice that was held up isn't cut off for it.
       if (s && unfinished(s) && !s.el.paused && h.end <= to && from <= h.end + 0.001) {

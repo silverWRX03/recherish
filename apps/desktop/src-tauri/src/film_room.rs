@@ -6,9 +6,11 @@ use recherish_indexer::Disk;
 
 use crate::boxes_on_pc::{Answer, Why};
 
-/// The most one picture of the video takes, with its share of the sound: 12 and 0.192 million bits a second
-/// are as much as the recipe allows (`filming.rs`). Most take less than half of it.
-const PICTURE: u64 = (12_000_000 + 192_000) / 8 / 30;
+/// The most bits a second a TV is given (T1), and what the sound takes of them.
+const BITS: u64 = 12_000_000;
+const SOUND: u64 = 192_000;
+/// The most one picture of the video takes, with its share of the sound (`pressing.rs`). Most take less than half of it.
+const PICTURE: u64 = (BITS + SOUND) / 8 / 30;
 /// No video gets larger than this. The older kind of stick holds no file of 4 GB and more (4,294,967,295 bytes),
 /// and this leaves room for what comes to it besides pictures and sound.
 pub const LARGEST: u64 = 4_000_000_000;
@@ -25,9 +27,17 @@ const SPARE_THERE: u64 = 20 * 1024 * 1024;
 /// What the sound of one picture takes while everything heard is added up (`mixing.rs`).
 const HEARD: u64 = crate::mixing::A_PICTURE;
 
-/// The most so many pictures take.
+/// The most so many pictures of one video take. However long it is, it goes into one file (`bits_a_second`).
 pub fn at_most(pictures: u32) -> u64 {
-    u64::from(pictures) * PICTURE
+    (u64::from(pictures) * PICTURE).min(LARGEST)
+}
+
+/// The most bits a second the pictures of a video get, that has so many of them. From about 40 minutes on it is a little
+/// less than a TV takes, so that the video still goes onto the older kind of stick. A twentieth is left over: each piece
+/// may begin with more than its share.
+pub fn bits_a_second(pictures: u32) -> u64 {
+    let all = LARGEST / 20 * 19 * 8 * 30 / u64::from(pictures.max(1));
+    all.saturating_sub(SOUND).min(BITS)
 }
 
 /// `to_make` pictures are still to be made, of `round` that are told once, or more often. The pieces and the
@@ -104,7 +114,7 @@ mod tests {
 
     /// Eight minutes.
     const PICTURES: u32 = 8 * 60 * 30;
-    const SOUND: u64 = PICTURES as u64 * HEARD;
+    const LOUD: u64 = PICTURES as u64 * HEARD;
     const MB: u64 = 1024 * 1024;
 
     /// How much is free on C and on E. E can't be asked when that isn't said.
@@ -139,12 +149,12 @@ mod tests {
         let video = u64::from(PICTURES) * PICTURE;
         assert!((650 * MB..750 * MB).contains(&video));
         // And while they are joined, all that is heard.
-        assert!((150 * MB..200 * MB).contains(&SOUND));
+        assert!((150 * MB..200 * MB).contains(&LOUD));
         for place in ["C:\\Videos", "E:\\"] {
             let there = Some(64 * SPARE);
-            let enough = Drives(2 * video + SOUND + SPARE, there);
+            let enough = Drives(2 * video + LOUD + SPARE, there);
             assert_eq!(trouble(place, PICTURES, &enough), None);
-            let short = Drives(2 * video + SOUND + SPARE - 1, there);
+            let short = Drives(2 * video + LOUD + SPARE - 1, there);
             assert_eq!(trouble(place, PICTURES, &short), Some("pc full"));
         }
     }
@@ -152,7 +162,7 @@ mod tests {
     #[test]
     fn what_is_made_already_takes_no_more_room() {
         let video = u64::from(PICTURES) * PICTURE;
-        let drives = Drives(video + video / 2 + SOUND + SPARE, None);
+        let drives = Drives(video + video / 2 + LOUD + SPARE, None);
         assert_eq!(trouble("C:\\Videos", PICTURES, &drives), Some("pc full"));
         assert_eq!(trouble("C:\\Videos", PICTURES / 2, &drives), None);
     }
@@ -203,12 +213,29 @@ mod tests {
             assert_eq!(told(rounds, "E:\\", PICTURES, &short), Some("no room"));
 
             // The pieces, one round joined, and all of it. On the same drive, all of it twice at last.
-            let elsewhere = Drives(2 * once + SOUND + video + SPARE, Some(64 * SPARE));
+            let elsewhere = Drives(2 * once + LOUD + video + SPARE, Some(64 * SPARE));
             assert_eq!(told(rounds, "E:\\", PICTURES, &elsewhere), None);
             let same = |short| Drives(2 * video + SPARE - short, None);
             assert_eq!(told(rounds, "C:\\Videos", PICTURES, &same(0)), None);
             let short = told(rounds, "C:\\Videos", PICTURES, &same(1));
             assert_eq!(short, Some("pc full"));
+        }
+    }
+
+    #[test]
+    fn however_long_the_story_is_its_video_goes_onto_an_old_stick() {
+        let minutes = |n: u32| n * 60 * 30;
+        // As much as a TV takes, for nearly every story there is.
+        for n in [1, 8, 15, 30, 40] {
+            assert_eq!(bits_a_second(minutes(n)), BITS);
+        }
+        // Then a little less: hardly any story needs even half of it.
+        assert!((10_500_000..BITS).contains(&bits_a_second(minutes(45))));
+        for n in [45, 54, 90, 180] {
+            let pictures = minutes(n);
+            let bytes = (bits_a_second(pictures) + SOUND) / 8 * u64::from(pictures) / 30;
+            assert!(bytes <= LARGEST, "{n} minutes: {bytes}");
+            assert_eq!(at_most(pictures), LARGEST);
         }
     }
 }

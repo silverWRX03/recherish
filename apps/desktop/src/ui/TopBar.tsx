@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
 import { useApp } from '../app/store.ts';
 import { Gear, GearEnd, type ToRead } from './Gear.tsx';
+import { HowLong, type Length } from './HowLong.tsx';
 import { Sign } from './Loves.tsx';
 import { Popover, twice } from './Popover.tsx';
 import { type InIt, ShareCards } from './ShareCards.tsx';
@@ -30,6 +31,8 @@ interface TopBarProps {
   onOpening?: (() => void) | undefined;
   /** The keepsake's look: what Watch shows. */
   look?: Look | undefined;
+  /** How long the story is to be. Offered once there are photos. */
+  length?: Length | undefined;
   /** There are songs to pick from. */
   songs: boolean;
   /** What they love: the keepsake is drawn by it. Offered once there are photos. */
@@ -198,6 +201,7 @@ export function TopBar(props: TopBarProps) {
         onWords={props.onWords}
         onOpening={props.onOpening}
         look={props.look}
+        length={props.length}
         songs={props.songs}
         loves={props.loves}
         onRead={props.onRead}
@@ -212,10 +216,14 @@ function LookAndSongs({
   onWords,
   onOpening,
   look,
+  length,
   songs,
   loves,
   onRead,
-}: Pick<TopBarProps, 'spell' | 'onWords' | 'onOpening' | 'look' | 'songs' | 'loves' | 'onRead'>) {
+}: Pick<
+  TopBarProps,
+  'spell' | 'onWords' | 'onOpening' | 'look' | 'length' | 'songs' | 'loves' | 'onRead'
+>) {
   const { light, setLight } = useApp();
   return (
     // It begins with the words on it, for whoever says them, and "settings" is what others look for.
@@ -302,6 +310,7 @@ function LookAndSongs({
               ))}
             </fieldset>
           ) : null}
+          {length ? <HowLong length={length} /> : null}
           {songs ? (
             <fieldset className="menu-group">
               <legend className="menu-heading">Music</legend>

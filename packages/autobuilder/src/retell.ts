@@ -64,7 +64,8 @@ export function retell(project: Project, { afresh = false } = {}): Project {
     prints: piles.get(c.groupId) ?? [],
     rate: PACE[moods[i] as Mood].rate,
   }));
-  const plainly = { seed: project.seed, birthday: project.meta.birthday, assets };
+  const { minutes } = project.camera;
+  const plainly = { seed: project.seed, birthday: project.meta.birthday, assets, minutes };
   const over = talkedAt(project);
   const how = { ...plainly, talkedAt: over };
   const wanted = (n: Node) => asked(n) || over.has(n.id);
@@ -114,6 +115,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
       stops,
       ending: project.meta.occasion === 'memorial' ? 'gentle_settle' : 'open_horizon',
       endingSec: project.camera.endingSec || 12,
+      ...(minutes === undefined ? {} : { minutes }),
     },
     ...(project.voiceOvers
       ? { voiceOvers: goneAlong(project.voiceOvers, project.camera.stops, stops) }

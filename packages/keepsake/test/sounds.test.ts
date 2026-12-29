@@ -193,6 +193,23 @@ describe('a sound that takes its time to set off', () => {
     expect(w.of('message-0').moves).toEqual([]);
   });
 
+  it('does not wait for the first song elsewhere, when somebody jumps before it has set off', () => {
+    const w = watch(allHeard([], [song(0, 80)]), 90);
+    const el = w.of('song-0');
+    // The PC's sound sleeps on, so the opening waits for it.
+    el.pace = 0;
+    w.run(0.4);
+    expect(el.starts).toBe(1);
+    expect(w.waiting).toBe(true);
+    w.jump(54);
+    w.run(0.4, () => expect(w.waiting).toBe(false));
+    expect(w.t).toBeCloseTo(54.4, 1);
+    el.pace = 1;
+    w.run(3);
+    expect(Math.abs(el.currentTime - w.t)).toBeLessThan(0.13);
+    expect(el.volume).toBeCloseTo(0.8, 5);
+  });
+
   it('never makes the story wait for a song along the way, which is silent until it is in its place', () => {
     const w = watch(allHeard([], [song(20, 80)]), 90, { make: slow });
     let heardAt = 0;
