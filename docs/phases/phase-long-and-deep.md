@@ -128,8 +128,9 @@ favorite and look were tried, and not how smooth it runs on a slow computer.
    there, not more than about once a minute, and never two hiding places one after the other.
 2. **Long may be boring.** Nobody has watched even 15 minutes yet. The length starts at 8, and the row says minutes, not "better".
 3. **Music.** We have 14 songs of about 50 minutes together. A long story plays most of them, some twice; a family's own songs help.
-4. **It takes longer to open and to save.** A video takes about as long to make as it plays: 45 minutes for the longest. Laying out
-   takes up to 3 seconds with 1,700 photos, against a third of one today. How long the pictures take to come up isn't measured yet.
+4. **It takes longer to open and to save.** Measured on 2026-12-28 with a box of 13,000 made-up photos and movies: a video of 44.6 minutes, 1.32 GB
+   large, took 1 hour 48 minutes on a PC that was busy with other work all the while. The app says about how long it will be, and that the PC
+   has to stay on. Laying out takes up to 3 seconds with 1,700 photos, against a third of one today.
 5. **Sharp at both ends.** A photo inside a ball is hundreds of times smaller in the last view than from close by. In the
    film of step 1 it was sharp at both ends; a photo inside a photo inside a ball hasn't been tried.
 
