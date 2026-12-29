@@ -390,18 +390,39 @@ function viewsOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight): V
   });
 }
 
+/** What is seen on the way from each view to the next: worked out once, as hundreds of pieces ask for it. */
+const ways = new WeakMap<readonly View[], readonly Bounds[]>();
+function waysOf(views: readonly View[]): readonly Bounds[] {
+  let all = ways.get(views);
+  if (!all) {
+    all = views.map((view, i) => around([view, views[i + 1] ?? view]));
+    ways.set(views, all);
+  }
+  return all;
+}
+
 /** From when to when a piece of the world is in the picture, or will be a second later. */
 export function nearly({ x, y, w, h }: Area, views: readonly View[]): [number, number][] {
   const all: [number, number][] = [];
+  const seen = waysOf(views);
   views.forEach((view, i) => {
     const next = views[i + 1] ?? view;
-    const { minX, minY, maxX, maxY } = around([view, next]);
+    const { minX, minY, maxX, maxY } = seen[i] as Bounds;
     if (x > maxX || x + w < minX || y > maxY || y + h < minY) return;
     const last = all[all.length - 1];
     if (last && view.t - 1 <= last[1]) last[1] = next.t + 0.3;
     else all.push([view.t - 1, next.t + 0.3]);
   });
   return all;
+}
+
+/**
+ * Tells whether a piece of the world is in the picture, or will be a second later. The browser goes through all that is
+ * on the page for every picture, seen or not: in a story of 15 minutes that took more time than all the rest.
+ */
+export function nearBy(at: Area, views: readonly View[]): (t: number) => boolean {
+  const when = nearly(at, views);
+  return (t) => when.some(([from, to]) => t >= from && t <= to);
 }
 
 /** Ground this small a share of its size, by the lens, is as good as at the horizon. */
