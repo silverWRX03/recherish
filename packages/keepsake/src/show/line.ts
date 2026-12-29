@@ -26,6 +26,7 @@ import {
   type MarkSpec,
   type Material,
   markDrawn,
+  nearBy,
   type Placed,
   type Stage,
 } from './stage.ts';
@@ -42,6 +43,8 @@ interface Bead {
   /** When it is hit, for one that comes and goes instead of staying. */
   hit?: number;
   goes: 'never' | 'rings' | 'after';
+  /** Whether it is in the picture, or will be in a moment. */
+  seen: (t: number) => boolean;
 }
 
 /** How large and how clear something that comes and goes is, so many seconds after it was hit. */
@@ -158,6 +161,10 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
       for (const l of lines) l.draw(frame, i);
       for (const { spec, drawn } of short) drawn.draw(frame, markDrawn(spec, s) * spec.to);
       for (const b of beads) {
+        if (!b.seen(frame.t)) {
+          b.put('', 0);
+          continue;
+        }
         if (b.goes !== 'never' && b.hit !== undefined) {
           const now = comeAndGo(b.goes, frame.t - b.hit);
           if (now) b.put(`${b.base} scale(${(b.size * now.size).toFixed(4)})`, now.clear);
@@ -166,7 +173,7 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
         }
         const k = clamp((s / course.step - b.i) / 22, 0, 1);
         const size = b.size * (k > 0 ? overshoot(k) : 0);
-        b.put(`${b.base} scale(${size.toFixed(4)})`);
+        b.put(`${b.base} scale(${size.toFixed(4)})`, 1);
       }
     },
     dispose() {
@@ -210,6 +217,10 @@ function beadOf(
   };
 }
 
+/** Whether one that stands there is in the picture. It springs up past its own size, and throws a shadow. */
+const standing = (stage: Stage, x: number, y: number, size: number) =>
+  nearBy({ x: x - size, y: y - size, w: size * 2, h: size * 2 }, stage.views);
+
 /** Little drawings that spring up beside the line as the runner goes by, clear of everything. */
 function buildBeads(
   stage: Stage,
@@ -250,6 +261,7 @@ function buildBeads(
     out.push({
       put: beadOf(stage, fav, picture, beads.size * w, out.length),
       i,
+      seen: standing(stage, x, y, size),
       base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`,
       size: size / Math.max(picture.box[2], picture.box[3]),
       goes: 'never',
@@ -320,6 +332,7 @@ function buildHops(
       out.push({
         put: beadOf(stage, fav, picture, size, out.length),
         i: thereFrom(beads, s, stage.weight) / course.step,
+        seen: standing(stage, p.x, p.y, size),
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
         goes: beads.goes,
