@@ -40,7 +40,7 @@ test('a report is put on the desktop, in plain words, and none is written over',
   const page = await pc.open();
   await emptyBox(page, 'Emma');
   await saveReport(page);
-  const said = page.locator('.menu-said');
+  const said = page.locator('.menu-kept .menu-said');
   await expect(said).toHaveText('“Recherish report” is on your desktop.');
   await expect(said).toBeInViewport({ ratio: 1 });
   expect(await surfaceText(page)).not.toMatch(BANNED);
@@ -126,7 +126,7 @@ test('what breaks is in the report, and nobody it broke for', async ({ pc }) => 
   page = await pc.open();
   await openBox(page, 'Emmeline');
   await saveReport(page);
-  await expect(page.locator('.menu-said')).toContainText('is on your desktop.');
+  await expect(page.locator('.menu-kept .menu-said')).toContainText('is on your desktop.');
   const whole = report(pc, 'Recherish report.txt');
   for (const words of broke) expect(whole).toContain(words);
   for (const text of [diary(pc), whole]) {
