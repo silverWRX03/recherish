@@ -106,9 +106,15 @@ it.each(THEMES.map((t) => [t.name, t] as const))(
       .reduce((q, n) => showLonger(q, n.id), p);
     expect(shown(more)).toHaveLength(340);
     const told = (q: Project) =>
-      prepare({ ...q, theme: { ...q.theme, themeId: theme.id } }, theme).timeline;
+      new Set(
+        prepare(
+          { ...q, theme: { ...q.theme, themeId: theme.id } },
+          theme,
+        ).timeline.segments.flatMap((s) => (s.kind === 'hold' && s.nodeId ? [s.nodeId] : [])),
+      );
     const [was, now] = [told(p), told(more)];
-    expect(now.stopTimes.length).toBe(was.stopTimes.length + 100);
+    expect(now.size).toBe(was.size + 100);
+    expect([...was].filter((id) => !now.has(id))).toEqual([]);
   },
 );
 

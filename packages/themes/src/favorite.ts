@@ -63,6 +63,13 @@ const RealLook = z.strictObject({
   tint: z.array(Color).max(4).optional(),
 });
 
+/** Where there is room for a few photos in a drawing or a picture: its middle and its size, in the same units. */
+const Inside = z.strictObject({
+  at: Point,
+  w: z.number().positive(),
+  h: z.number().positive(),
+});
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -131,6 +138,7 @@ export const Drawing = z.strictObject({
       beats: z.number().min(0.25).max(16).default(4),
     })
     .default({ kind: 'still', about: [200, 200], amount: 0, beats: 4 }),
+  inside: Inside.optional(),
 });
 
 const Ball = z.strictObject({
@@ -165,6 +173,14 @@ const Ball = z.strictObject({
         .max(90),
     })
     .optional(),
+  /**
+   * Which place on it looks up at the camera when it lies there with photos inside, seen from above with the ball
+   * as it lies at first; 1 is from its middle to its edge. They lie on its own skin, or on the patch that is there.
+   */
+  inside: Inside.extend({
+    /** What the ball is covered with, seen from close by. */
+    grain: z.enum(['leather', 'felt', 'smooth']).default('leather'),
+  }).optional(),
 });
 
 const Thing = z.strictObject({
@@ -520,6 +536,8 @@ export const FavoriteFile = z
       big: z.array(Name).max(12),
       /** Little ones that fill the gaps. Or none at all. */
       small: z.array(Name).max(6),
+      /** Those that only lie there with photos inside; so may a big one that has room. */
+      hiding: z.array(Name).max(6).default([]),
       color: Color,
       weight: z.number().positive().max(60),
       texture: z.enum(['smooth', 'chalk']).default('smooth'),
@@ -643,7 +661,12 @@ export const FavoriteFile = z
     need(f.finish.over, f.pictures, ['finish', 'over']);
     need(f.finish.hit, f.pictures, ['finish', 'hit']);
     need(f.finish.post, f.pictures, ['finish', 'post']);
-    for (const d of [f.drawings.sign, ...f.drawings.big, ...f.drawings.small]) {
+    for (const d of [
+      f.drawings.sign,
+      ...f.drawings.big,
+      ...f.drawings.small,
+      ...f.drawings.hiding,
+    ]) {
       need(d, f.drawings.set, ['drawings']);
     }
     // Whichever figure is chosen, there is one head for the hair to go on.

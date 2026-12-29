@@ -35,6 +35,7 @@ import type { Keepsake } from './layout.ts';
 import { type MadeOf, madeFrom } from './madeOf.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
+import { type Laid, layNest, type Nest, nestsFor, type Thing, thingsOf } from './nests.ts';
 import { writeNumber } from './numerals.ts';
 import { openingWords } from './opening.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
@@ -102,6 +103,30 @@ export interface DrawingPlan {
   stop: string;
   /** Seconds after the first drawing at that stop. */
   after: number;
+  /** There are photos inside, so it keeps still. */
+  still?: boolean;
+}
+
+/** One of their things with photos inside: where it lies, and the little world in it. */
+export interface NestPlan {
+  act: number;
+  /** Which stretch of the ground it lies on. */
+  stretch: number;
+  kind: Thing['kind'];
+  /** Which of the sheet's pictures or drawings it is. */
+  name?: string;
+  /** Its middle, and how large one of its own units is. */
+  x: number;
+  y: number;
+  unit: number;
+  rotationDeg: number;
+  /** The middle of the little world, how large it is in its own units, and how small in the world. */
+  inside: { x: number; y: number; w: number; h: number; scale: number };
+  photos: string[];
+  /** The stop at which it is there, so many seconds after the camera; and the one from which it goes in. */
+  stop: string;
+  after: number;
+  from: string;
 }
 
 /** A number standing in the first picture: its middle, and how high it is from edge to edge. */
@@ -152,6 +177,8 @@ export interface LinePlan {
   feet: [string, { name: string; when: string }][];
   titles: TitlePlan[];
   drawings: DrawingPlan[];
+  /** Things with photos inside. */
+  nests?: NestPlan[];
   /** Where the line leaves the opening picture, and which way that picture stands. */
   opening: {
     x: number;
@@ -311,7 +338,14 @@ export function lineLayout(
     if (s.target.kind === 'group') groupStop.set(s.target.groupId, s);
   }
   const sizes = sizesOf(story);
-  const sets = told.map((part, i) => setOf(part, i, favs[i] as Favorite, visited, sizes, story));
+  const roomIn = (part: number) => {
+    const fav = favs[part] as Favorite;
+    return { of: fav.id, things: thingsOf(fav) };
+  };
+  const nests = nestsFor(story, told, roomIn, visited);
+  const sets = told.map((part, i) =>
+    setOf(part, i, favs[i] as Favorite, visited, sizes, story, nests[i] as Nest[]),
+  );
   sets.forEach((set, i) => {
     const fav = favs[i] as Favorite;
     if (theme.motion.chapterTurn !== 'stamp' || fav.ground.surface !== 'map') return;
@@ -359,6 +393,8 @@ interface Item {
   x: number;
   y: number;
   deg: number;
+  /** It is a thing with photos inside, and `node` is the first of them. */
+  nest?: Laid & Nest;
 }
 
 /** A part's title, its big photos and movies, and the rest of its photos, about (0, 0). */
@@ -405,6 +441,7 @@ function setOf(
   visited: ReadonlyMap<string, Stop>,
   sizes: (n: Node) => Size,
   story: Project,
+  nests: readonly Nest[] = [],
 ): PhotoSet {
   const item = (node: Node, scale: number): Item => ({
     node,
@@ -414,7 +451,24 @@ function setOf(
     y: 0,
     deg: 0,
   });
-  const heroes = part.prints.filter((n) => visited.has(n.id));
+  const nested = (nest: Nest): Item => {
+    const laid = layNest(nest, sizes, (base) => footOf(fav, base), HERO);
+    const { size: base } = laid;
+    return {
+      node: nest.photos[0] as Node,
+      base,
+      scale: 1,
+      x: 0,
+      y: 0,
+      deg: 0,
+      nest: { ...laid, ...nest },
+    };
+  };
+  const inside = new Map(nests.flatMap((q) => q.photos.map((n) => [n.id, q])));
+  // A thing takes the place of the first photo in it.
+  const heroes = part.prints.filter(
+    (n) => visited.has(n.id) && (inside.get(n.id)?.photos[0] ?? n) === n,
+  );
   const rest = part.prints.filter((n) => !visited.has(n.id));
   const wanted = Math.max(0, 3 - heroes.length);
   const step = rest.length / Math.max(wanted, 1);
@@ -425,7 +479,10 @@ function setOf(
   const small = others.length > 48 ? 0.58 : others.length > 24 ? 0.7 : 0.84;
   const set: PhotoSet = {
     part,
-    heroes: heroes.map((n) => item(n, HERO)),
+    heroes: heroes.map((n) => {
+      const nest = inside.get(n.id);
+      return nest ? nested(nest) : item(n, HERO);
+    }),
     company: company.map((n) => item(n, COMPANY)),
     others: others.map((n) => item(n, small)),
     title: {
@@ -463,6 +520,9 @@ function subtitleOf(chapter: Chapter, story: Project, fav: Favorite, index: numb
 export function footOf(fav: Favorite, base: Size): number {
   return fav.prints.frame === 'plain' ? 0 : Math.round(Math.max(base.width, 240) * FOOT);
 }
+
+/** The same under one of a set; there is none under a thing. */
+const footUnder = (fav: Favorite, i: Item): number => (i.nest ? 0 : footOf(fav, i.base) * i.scale);
 
 /** Lays a set out in rows: its title, the big photos under it, and the others on the outside. */
 function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
@@ -507,11 +567,11 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   const top = -10;
   let frontBottom = y;
   for (const row of rows) {
-    const h = Math.max(...row.map((i) => i.base.height * i.scale + footOf(fav, i.base) * i.scale));
+    const h = Math.max(...row.map((i) => i.base.height * i.scale + footUnder(fav, i)));
     let x = -rowWidth(row, GAP) / 2;
     for (const i of row) {
       const w = i.base.width * i.scale;
-      const foot = footOf(fav, i.base) * i.scale;
+      const foot = footUnder(fav, i);
       i.x = x + w / 2;
       i.y = y + h / 2 - foot / 2 + r.range(-22, 22);
       i.deg = r.range(2, 5) * (r.next() < 0.5 ? -1 : 1);
@@ -600,7 +660,7 @@ function besideThem(
     const wide = Math.max(...rows.map((row) => rowWidth(row, GAP)));
     const high = rows.reduce(
       (sum, row) =>
-        sum + Math.max(...row.map((i) => (i.base.height + footOf(fav, i.base)) * i.scale)) + GAP,
+        sum + Math.max(...row.map((i) => i.base.height * i.scale + footUnder(fav, i))) + GAP,
       -GAP,
     );
     const column = Math.min(room - wide - ASIDE, Math.max(wide * 0.95, 900), 1500);
@@ -649,7 +709,7 @@ function rowWidth(row: readonly Item[], gap: number): number {
 
 /** A photo with its strip, as a turned box in its set. */
 function photoBox(i: Item, fav: Favorite): Box {
-  const foot = footOf(fav, i.base) * i.scale;
+  const foot = footUnder(fav, i);
   const a = (i.deg * Math.PI) / 180;
   return {
     x: i.x - (Math.sin(a) * foot) / 2,
@@ -1811,7 +1871,15 @@ function finish(
     });
   }
 
-  const photoStop = (item: Item, box: Box, s: number, n: number, fav: Favorite) => {
+  const photoStop = (
+    item: Item,
+    box: Box,
+    s: number,
+    n: number,
+    fav: Favorite,
+    /** Seconds on the way, when it isn't as long as usual. */
+    way?: number,
+  ) => {
     const own = visited.get(item.node.id);
     // The whole photo, never cropped: now close, now with room around it.
     const close = [0.92, 0.83, 0.945, 0.87][n % 4] as number;
@@ -1822,10 +1890,71 @@ function finish(
       { x: seen.x, y: seen.y, zoom, rotationDeg: box.deg },
       s,
       hold(own?.holdSec ?? 3.4),
-      flight(Math.max((own?.transitionSec ?? 1.6) * 0.86, 1.25)),
+      flight(way ?? Math.max((own?.transitionSec ?? 1.6) * 0.86, 1.25)),
       { kind: 'node', nodeId: item.node.id },
       own?.easing ?? 'gentle',
     );
+  };
+
+  const nests: NestPlan[] = [];
+  /** Drawings with photos inside: they lie among the photos, and not in the gaps around them. */
+  const nestDrawings: DrawingPlan[] = [];
+  /** From when each is there, by its first photo. */
+  const comesAfter = new Map<string, number>();
+  /** Up to a thing, into it, from photo to photo in there, and out again once. Gives all its stops. */
+  const goInside = (
+    nest: Laid & Nest,
+    box: Box,
+    s: number,
+    set: number,
+    fav: Favorite,
+    there: string,
+  ): string[] => {
+    const a = (box.deg * Math.PI) / 180;
+    const x = box.x + Math.cos(a) * nest.at.x - Math.sin(a) * nest.at.y;
+    const y = box.y + Math.sin(a) * nest.at.x + Math.cos(a) * nest.at.y;
+    const first = nest.photos[0]?.id as string;
+    const ids = [`k-to-${first}`, ...nest.photos.map((n) => `k-${n.id}`), `k-from-${first}`];
+    const whole = Math.min(STAGE.height / box.h, STAGE.width / box.w);
+    // The thing itself, with what is in it in the middle: from there the camera goes straight in.
+    const view: Pose = {
+      x: box.x + (x - box.x) * 0.5,
+      y: box.y + (y - box.y) * 0.5,
+      zoom: whole * 0.74,
+      rotationDeg: box.deg,
+    };
+    stop(ids[0] as string, view, s, hold(0.6), flight(1.6));
+    nest.photos.forEach((node, n) => {
+      const q = nest.laid[n] as (typeof nest.laid)[number];
+      const base = sizes(node);
+      const scale = q.scale * nest.scale;
+      const deg = box.deg + q.deg;
+      const at = {
+        x: x + (Math.cos(a) * q.x - Math.sin(a) * q.y) * nest.scale,
+        y: y + (Math.sin(a) * q.x + Math.cos(a) * q.y) * nest.scale,
+      };
+      places.set(node.id, { ...at, scale, rotationDeg: deg });
+      lands.push([node.id, { stop: there, after: -20 }]);
+      const item: Item = { node, base, scale, x: at.x, y: at.y, deg };
+      photoStop(item, photoBox(item, fav), s, set + n, fav, n ? undefined : 3);
+    });
+    stop(ids[ids.length - 1] as string, view, s, hold(0.8), flight(2.8));
+    nests.push({
+      act: actOf(set),
+      stretch: p.stretchOf[set] as number,
+      kind: nest.thing.kind,
+      ...(nest.thing.name ? { name: nest.thing.name } : {}),
+      x: box.x,
+      y: box.y,
+      unit: nest.unit,
+      rotationDeg: box.deg,
+      inside: { x, y, w: nest.w, h: nest.h, scale: nest.scale },
+      photos: nest.photos.map((n) => n.id),
+      stop: there,
+      after: comesAfter.get(first) ?? 0,
+      from: ids[0] as string,
+    });
+    return ids;
   };
 
   // Growing up in seconds, just before the quiet last part; in a story of one part, at its end.
@@ -1858,6 +1987,26 @@ function finish(
     const shown = [...set.heroes, ...set.company];
     const byDate = new Map(set.part.prints.map((n, k) => [n.id, k]));
     const lay = (item: Item, after: number) => {
+      if (item.nest) {
+        const { thing } = item.nest;
+        comesAfter.set(item.nest.photos[0]?.id as string, after);
+        if (thing.kind !== 'drawing') return;
+        const { x, y, deg } = turned(photoBox(item, fav), spot.x, spot.y, set.turn);
+        const size = item.base.width;
+        const name = thing.name as string;
+        nestDrawings.push({
+          act: actOf(i),
+          name,
+          x,
+          y,
+          size,
+          rotationDeg: deg,
+          stop: id,
+          after,
+          still: true,
+        });
+        return;
+      }
       const b = turned(
         { x: item.x, y: item.y, w: 0, h: 0, deg: item.deg },
         spot.x,
@@ -1930,7 +2079,13 @@ function finish(
       ...(set.title.beside ? { beside: true } : {}),
     });
     set.heroes.forEach((item, n) => {
-      photoStop(item, turned(photoBox(item, fav), spot.x, spot.y, set.turn), s, i + n, fav);
+      const at = turned(photoBox(item, fav), spot.x, spot.y, set.turn);
+      if (item.nest) {
+        for (const q of goInside(item.nest, at, s, i, fav, id))
+          stopChapters.set(q, set.part.chapter.id);
+        return;
+      }
+      photoStop(item, at, s, i + n, fav);
       stopChapters.set(`k-${item.node.id}`, set.part.chapter.id);
     });
     // A part with many more photos: step back and see them all.
@@ -2073,6 +2228,7 @@ function finish(
     ]);
     standAside(drawings, larger, new Map(near), p.ground, rng(story.seed, 'aside'));
   }
+  drawings.push(...nestDrawings);
   // How far the page reaches past the finish has a rule of its own, below.
   for (const b of kept) p.ground.boxes.splice(p.ground.boxes.indexOf(b), 1);
 
@@ -2267,6 +2423,7 @@ function finish(
     titles,
     ...(stamps.length ? { stamps } : {}),
     drawings,
+    ...(nests.length ? { nests } : {}),
     opening: {
       x: p.leaves.x,
       y: p.leaves.y,

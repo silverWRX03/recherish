@@ -76,6 +76,7 @@ function TableShow({
         world={world}
         corners={theme.prints.corners}
         words={keepsake.words}
+        {...(keepsake.pages ? { pages: keepsake.pages } : {})}
         stage={STAGE}
         frameNodes={frame.nodes}
         frameMovies={frame.movies}

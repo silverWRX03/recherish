@@ -124,6 +124,15 @@ export const plaster: GroundBuild = (stage, { into, act, u, colors }) => {
   return { draw: ({ camera, reveal }) => wall.draw(camera, turns && reveal >= 1) };
 };
 
+/** Only what the trowel left, over the wall that is there: as fine as it is beside the line, inside something small. */
+export const onRelief: GroundBuild = (_stage, { into, whole, u }) => {
+  const fine = (TILE * u) / FINE;
+  big(into, 'show-near', whole, fine, {
+    background: `url(${reliefTile()}) 0 0/${FINE}px ${FINE}px`,
+  });
+  return { draw: () => undefined };
+};
+
 /** Even noise that repeats after `n` cells: smooth hills, 0 to 1. */
 function hills(r: Rng, nx: number, ny: number) {
   const v = Float32Array.from({ length: nx * ny }, () => r.next());

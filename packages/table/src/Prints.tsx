@@ -39,6 +39,8 @@ export interface PrintsProps {
   /** They are drawn on one sheet. */
   together: boolean;
   frameNodes?: Readonly<Record<string, NodeState>> | undefined;
+  /** Those that lie on an album page. */
+  onPages?: ReadonlySet<string> | undefined;
   /** Movies that are shown now, by print. */
   movies: ReadonlyMap<string, PrintMovie>;
   srcFor: (assetId: string, longEdgePx: number, nodeId?: string) => string | undefined;
@@ -139,6 +141,7 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         carried={carried?.has(n.id) ?? false}
         // The birthdays are one pile, whichever of them is lifted.
         above={above}
+        onPage={props.onPages?.has(n.id)}
         taking={props.takerId === n.id}
         marked={marked}
         arrival={arrival}

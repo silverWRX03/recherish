@@ -113,6 +113,8 @@ export interface PrintProps {
   carried?: boolean;
   /** One of a stack that is fanned out, or that is dragged along: over the others. */
   above?: boolean;
+  /** It lies on an album page, and that on the prints around it. */
+  onPage?: boolean | undefined;
   /** A pile's card, when the pile would take what is in the hand. */
   taking?: boolean;
   /** One of several that are marked, to go together. */
@@ -179,9 +181,11 @@ function PrintImpl(props: PrintProps) {
     zIndex:
       dragging || props.gliding || props.above || lift > 0.01
         ? 10
-        : node.kind === 'note'
-          ? 4
-          : undefined,
+        : props.onPage
+          ? 6
+          : node.kind === 'note'
+            ? 4
+            : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
     ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
   };

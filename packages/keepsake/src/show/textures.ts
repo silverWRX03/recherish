@@ -28,6 +28,88 @@ function wrap(w: number, h: number, x: number, y: number, fn: (x: number, y: num
   for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) fn(x + dx, y + dy);
 }
 
+/** Leather from close by, as a relief: little cushions with creases between them. */
+const cushions = (n: number) => (g: CanvasRenderingContext2D, r: Rng, w: number) => {
+  const dots = Array.from({ length: n * n }, (_, i) => [
+    ((i % n) + 0.15 + r.next() * 0.7) / n,
+    (Math.floor(i / n) + 0.15 + r.next() * 0.7) / n,
+  ]);
+  const high = new Float32Array(w * w);
+  for (let y = 0; y < w; y++)
+    for (let x = 0; x < w; x++) {
+      const [u, v] = [x / w, y / w];
+      const [cx, cy] = [Math.floor(u * n), Math.floor(v * n)];
+      let [a, b] = [9, 9];
+      for (let j = -2; j <= 2; j++)
+        for (let i = -2; i <= 2; i++) {
+          const [gx, gy] = [cx + i, cy + j];
+          const [px, py] = dots[((gy + n) % n) * n + ((gx + n) % n)] as [number, number];
+          const d = Math.hypot(px + Math.floor(gx / n) - u, py + Math.floor(gy / n) - v) * n;
+          if (d < a) [a, b] = [d, a];
+          else if (d < b) b = d;
+        }
+      high[y * w + x] = Math.min(1, (b - a) * 2.6) ** 0.6;
+    }
+  return high;
+};
+/** Felt from close by: hairs lying every way, one over the other. */
+const hairs = (g: CanvasRenderingContext2D, r: Rng, w: number) => {
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, w, w);
+  g.lineCap = 'round';
+  for (let i = 0; i < 9000; i++) {
+    const [x, y, a, l] = [r.next() * w, r.next() * w, r.next() * 7, 9 + r.next() * 30];
+    const bend = (r.next() - 0.5) * 1.6;
+    const v = Math.round(128 + (r.next() - 0.42) * 170);
+    g.strokeStyle = `rgba(${v},${v},${v},0.5)`;
+    g.lineWidth = 0.8 + r.next() * 1.5;
+    wrap(w, w, x, y, (px, py) => {
+      if (px < -45 || py < -45 || px > w + 45 || py > w + 45) return;
+      g.beginPath();
+      g.moveTo(px, py);
+      g.quadraticCurveTo(
+        px + Math.cos(a) * l * 0.5,
+        py + Math.sin(a) * l * 0.5,
+        px + Math.cos(a + bend) * l,
+        py + Math.sin(a + bend) * l,
+      );
+      g.stroke();
+    });
+  }
+  const { data } = g.getImageData(0, 0, w, w);
+  return Float32Array.from({ length: w * w }, (_, i) => (data[i * 4] as number) / 255);
+};
+const SKINS = { leather: cushions(30), felt: hairs, smooth: null } as const;
+
+/** What a ball is covered with, seen from close by and lit from the upper left, in this color. */
+export const skin = (color: string, grain: keyof typeof SKINS) =>
+  tile(`skin|${grain}|${color}`, 768, 768, (g, r) => {
+    const relief = SKINS[grain]?.(g, r, 768);
+    const image = g.createImageData(768, 768);
+    const n = Number.parseInt(color.slice(1, 7), 16);
+    const own = [n >> 16, (n >> 8) & 255, n & 255] as const;
+    // On something dark the light on each cushion is all there is to see.
+    const dark = 1 - (0.299 * own[0] + 0.587 * own[1] + 0.114 * own[2]) / 255;
+    const [slopes, creases] =
+      grain === 'felt' ? [0.2, 0.34] : [0.12 + dark * 0.2, 0.07 + dark * 0.12];
+    const at = (x: number, y: number) =>
+      relief ? (relief[((y + 768) % 768) * 768 + ((x + 768) % 768)] as number) : 1;
+    // As light as the ball is, all in all.
+    const usual = relief ? relief.reduce((sum, v) => sum + v, 0) / relief.length : 1;
+    const whole = 1 - (1 - usual) * creases;
+    for (let y = 0; y < 768; y++)
+      for (let x = 0; x < 768; x++) {
+        const lit =
+          Math.max(-0.5, Math.min(0.8, (at(x + 1, y + 1) - at(x - 1, y - 1)) * 1.7)) * slopes;
+        const deep = (1 - (1 - at(x, y)) * creases) / whole;
+        const i = (y * 768 + x) * 4;
+        for (const [c, v] of own.entries())
+          image.data[i + c] = v * deep + (lit > 0 ? (255 - v) * lit : v * lit);
+        image.data[i + 3] = 255;
+      }
+    g.putImageData(image, 0, 0);
+  });
+
 /** A color with a see-through amount, 0..1. */
 export function clear(color: string, alpha: number): string {
   const n = Number.parseInt(color.slice(1, 7), 16);

@@ -26,6 +26,7 @@ import {
   type LinePlan,
   loadFavorite,
   loadTheme,
+  type Page,
   type Word,
 } from '@recherish/themes';
 import { type Played, play } from './keepsake.ts';
@@ -39,6 +40,8 @@ export interface KeepsakeFile {
     theme: Keepsake['theme'];
     project: Keepsake['project'];
     words: Word[];
+    /** Pages with little photos on them. */
+    pages?: Page[];
     bounds: Bounds | null;
     stopChapters: [string, string][];
     spelled: boolean;
@@ -222,6 +225,7 @@ export function toFile(
       theme: keepsake.theme,
       project: toldOnly(project, kept, mediaFor, new Set(messages.map((m) => m.nodeId))),
       words: keepsake.words,
+      ...(keepsake.pages ? { pages: keepsake.pages } : {}),
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
@@ -291,6 +295,7 @@ export function openFile(data: unknown): Opened {
     theme: theme.theme,
     project: project.project,
     words: k.words ?? [],
+    ...(Array.isArray(k.pages) ? { pages: k.pages } : {}),
     bounds: k.bounds ?? null,
     stopChapters: new Map(k.stopChapters ?? []),
     spelled: Boolean(k.spelled),

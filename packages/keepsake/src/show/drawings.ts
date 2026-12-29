@@ -1,5 +1,5 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
-import { clamp } from '@recherish/engine';
+import { clamp, smoothstep } from '@recherish/engine';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import {
@@ -31,6 +31,8 @@ interface Doodle {
   /** Each stroke, and in clay or watercolor each coat of it. */
   strokes: SVGPathElement[][];
   fills: SVGPathElement[][];
+  /** The shadow under it, where the camera goes in among its lines. */
+  shades: SVGElement[];
   at: number;
   /** Whether it is in the picture, or will be in a moment. */
   seen: (t: number) => boolean;
@@ -130,11 +132,12 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     fills: drawing.fills.map((s) =>
       fills.map((coat) => svg('path', { d: s, fill: 'inherit' }, coat)),
     ),
+    shades: d.still ? strokes.filter((_, n) => look[n]?.shade) : [],
     at: stage.arrival(d.stop) + d.after,
     // As far again as it reaches: it sways, and some of its lines go past its edge.
     seen: nearBy({ x: d.x - d.size, y: d.y - d.size, w: d.size * 2, h: d.size * 2 }, stage.views),
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
-    alive: drawing.alive,
+    alive: d.still ? { ...drawing.alive, kind: 'still' } : drawing.alive,
     swings: (t) => stage.swings(t, fav.move.beat),
   };
 }
@@ -147,6 +150,9 @@ function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
   }
   clipped(g, id, area, weight);
 }
+
+/** So many of the picture's dots is a line wide as its shadow begins to go, and as it is gone. */
+const BANDS = [90, 260] as const;
 
 function drawDrawing(d: Doodle, { t, size }: Frame) {
   const on = t > d.at && d.seen(t);
@@ -176,6 +182,10 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
         : kind === 'throb'
           ? `translate(${x}px,${y}px) scale(${(1 + (Math.max(0, wave) * amount) / 100).toFixed(4)}) translate(${-x}px,${-y}px)`
           : '';
+  // Its shadow is laid in bands, each a little darker. From among its lines they would be seen one by one.
+  const dots = d.weight * d.size * size;
+  for (const e of d.shades)
+    put(e, 'opacity', (1 - smoothstep(BANDS[0], BANDS[1], dots)).toFixed(2));
   const k = builtSmaller(size * d.size, 0.5);
   if (k !== d.k) {
     if (d.chalk && !d.k) reachOut(d, `${d.chalk}-in`);

@@ -52,6 +52,43 @@
   transform-origin: 0 0;
   will-change: transform;
 }
+/* The ground again inside a thing with photos in it: it has no edge, it only comes to an end. */
+.show-nest {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(0, 0, 0, 0.16) calc(var(--soft) * 0.3),
+      rgba(0, 0, 0, 0.84) calc(var(--soft) * 0.7),
+      #000 var(--soft) calc(100% - var(--soft)),
+      rgba(0, 0, 0, 0.84) calc(100% - var(--soft) * 0.7),
+      rgba(0, 0, 0, 0.16) calc(100% - var(--soft) * 0.3),
+      transparent
+    ),
+    linear-gradient(
+      transparent,
+      rgba(0, 0, 0, 0.16) calc(var(--soft) * 0.3),
+      rgba(0, 0, 0, 0.84) calc(var(--soft) * 0.7),
+      #000 var(--soft) calc(100% - var(--soft)),
+      rgba(0, 0, 0, 0.84) calc(100% - var(--soft) * 0.7),
+      rgba(0, 0, 0, 0.16) calc(100% - var(--soft) * 0.3),
+      transparent
+    );
+  mask-composite: intersect;
+}
+.show-nest > div {
+  position: absolute;
+}
+/* On a ball: its patches, each of a piece of its own, and its lines over them. */
+.show-piece,
+.show-skin {
+  position: absolute;
+}
 .show-clip {
   position: absolute;
   overflow: hidden;

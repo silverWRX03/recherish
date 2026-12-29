@@ -16,6 +16,7 @@ import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
 import { buildLine } from './line.ts';
 import { AIRS, ENDINGS, FALLS, LIGHTS, OPENINGS, TURNS } from './looks.ts';
+import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
 import { buildRunners } from './runners.ts';
 import {
@@ -50,6 +51,7 @@ export class Scene {
     const { motion, world } = keepsake.theme;
 
     const grounds = buildGrounds(stage);
+    const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
     if (written) buildOpeningPicture(stage, 'picture');
@@ -62,7 +64,7 @@ export class Scene {
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
-    this.drawn = [grounds, ...line, ...runners, finish, drawings, titles];
+    this.drawn = [grounds, nests, ...line, ...runners, finish, drawings, titles];
 
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);

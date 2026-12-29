@@ -1897,9 +1897,11 @@
     "sign": "bass",
     "big": ["cabinet", "clef", "reel", "metronome"],
     "small": ["notes", "wave"],
+    "hiding": [],
     "color": "#ffdcb8",
     "weight": 15,
     "set": {
+      "hole": null,
       "tape": null,
       "phones": null,
       "mic": null,
@@ -1929,6 +1931,7 @@
         }
       },
       "cabinet": {
+        "inside": { "at": [200, 237], "w": 40, "h": 42 },
         "strokes": [
           "M112,58 L288,58 L288,120 L112,120 Z",
           "M142,89 l1,0 M174,89 l1,0 M212,89 L256,89",
@@ -1965,6 +1968,7 @@
         }
       },
       "reel": {
+        "inside": { "at": [121, 151], "w": 54, "h": 58 },
         "strokes": [
           "M64,186 a122,122 0 1 1 244,0 a122,122 0 1 1 -244,0 Z",
           "M159,120 a27,27 0 1 1 54,0 a27,27 0 1 1 -54,0 Z",
@@ -1981,6 +1985,7 @@
         }
       },
       "metronome": {
+        "inside": { "at": [173, 306], "w": 106, "h": 44 },
         "strokes": [
           "M158,70 L242,70 L304,340 L96,340 Z",
           "M112,272 L288,272",

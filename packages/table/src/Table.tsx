@@ -23,7 +23,14 @@ import { Prints, SMALL_FROM } from './Prints.tsx';
 import { type Slip, SlipOfPaper } from './Slip.tsx';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
-import { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
+import {
+  type AlbumPage,
+  type Corners,
+  type Lettering,
+  WORLDS,
+  type World,
+  type WorldSpec,
+} from './worlds.ts';
 import './table.css';
 
 /** How the wood was last drawn: at which zoom, around which point, and how large. */
@@ -69,6 +76,8 @@ export interface TableProps {
   corners?: Corners;
   /** Words lettered on the surface, under the prints: the name, the years, chapter titles. */
   words?: readonly Lettering[];
+  /** Album pages among the prints, with some of them on each. */
+  pages?: readonly AlbumPage[];
   /** Watch: the picture is framed for this stage and scaled to fit the window. */
   stage?: Size;
   /** Watch: per-print lift and turn from seekTo. */
@@ -319,6 +328,8 @@ export function Table(props: TableProps) {
     [project.chapters],
   );
   const assetInfo = useMemo(() => new Map(project.assets.map((a) => [a.id, a])), [project.assets]);
+
+  const onPages = useMemo(() => new Set(props.pages?.flatMap((q) => q.photos)), [props.pages]);
 
   /** A home movie's print, while its movie is shown: in Watch by the clock, on the table by hand. */
   const movieOf = (n: Project['nodes'][number], pickedUp: boolean): PrintMovie | undefined => {
@@ -816,6 +827,17 @@ export function Table(props: TableProps) {
                 </div>
               );
             })}
+            {props.pages?.map((page) => (
+              <div
+                key={page.id}
+                className="table-page"
+                style={{
+                  width: page.width,
+                  height: page.height,
+                  transform: `translate(${page.x - page.width / 2}px, ${page.y - page.height / 2}px) rotate(${page.rotationDeg}deg)`,
+                }}
+              />
+            ))}
             {props.slips?.map((s) => (
               <SlipOfPaper
                 key={s.id}
@@ -847,6 +869,7 @@ export function Table(props: TableProps) {
               editing={editing}
               together={together}
               frameNodes={frameNodes}
+              onPages={onPages}
               movies={movies}
               srcFor={props.srcFor}
               cellFor={props.cellFor}
