@@ -1,20 +1,23 @@
 import { rng } from '@recherish/engine';
 import type { Asset, Node } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { choose, HOLDS, MOVIES, type Pile } from '../src/choose.ts';
+import { anotherFor, choose, HOLDS, MOVIES, type Pile } from '../src/choose.ts';
 
 type Print = Exclude<Node, { kind: 'note' }>;
 const DAY = 86_400_000;
 const assets = new Map<string, Asset>();
 
 function print(id: string, day: string | undefined, more: Partial<Asset & Print> = {}): Node {
-  const { look, picked, back, durationSec, kind = 'photo' } = more;
+  const { look, picked, back, durationSec, capturedAt, kind = 'photo' } = more;
   assets.set(id, {
     id,
     type: kind === 'video' ? 'video' : 'image',
     path: `media/originals/${id}`,
     ...(day
-      ? { capturedAt: `${day.slice(0, 10)}T12:00:00.000Z`, dateSource: 'exif' as const }
+      ? {
+          capturedAt: capturedAt ?? `${day.slice(0, 10)}T12:00:00.000Z`,
+          dateSource: 'exif' as const,
+        }
       : { dateSource: 'unknown' as const }),
     ...(look ? { look } : {}),
     ...(durationSec ? { durationSec } : {}),
@@ -144,6 +147,119 @@ describe('which ones', () => {
     const ids = (q: Pile) => (pick([q]).get('a') as Node[]).map((n) => n.id);
     expect(ids(p)).toEqual(ids(p));
     expect(ids({ ...p, prints: [...p.prints].reverse() })).toEqual(ids(p));
+  });
+});
+
+describe('photos taken in one go', () => {
+  /** So many photos of one vault, a third of a second apart, each looking different. */
+  const vault = (id: string, day: string, many: number, more: (i: number) => object = () => ({})) =>
+    Array.from({ length: many }, (_, i) =>
+      print(`${id}-${i}`, day, {
+        capturedAt: new Date(Date.parse(`${day}T14:03:20Z`) + i * 333).toISOString(),
+        look: { sharp: 400, mark: (0x1234_5678 * (i + 3) * 977).toString(16).padStart(16, '0') },
+        ...more(i),
+      }),
+    );
+  const from = (got: Node[], id: string) => got.filter((n) => n.id.startsWith(`n-${id}-`));
+  const others = pile('o', 60, '2015-01-01', 3, { look: { sharp: 400 } }).prints;
+
+  it('have one moment in the story, however many there are and however different', () => {
+    const prints = [...others, ...vault('v', '2016-03-05', 25), ...vault('w', '2017-03-05', 25)];
+    for (const minutes of [undefined, 5, 15]) {
+      const got = pick([{ id: 'x', rate: 0.5, prints }], { minutes }).get('x') as Node[];
+      expect(from(got, 'v').length).toBeLessThanOrEqual(1);
+      expect(from(got, 'w').length).toBeLessThanOrEqual(1);
+      expect(got.length).toBeGreaterThan(20);
+    }
+  });
+
+  it('make a year no fuller than one photo would', () => {
+    const quiet = pile('q', 60, '2018-02-01', 1).prints;
+    const vaults = Array.from({ length: 40 }, (_, k) =>
+      vault(`k${k}`, `2016-${String(1 + (k % 12)).padStart(2, '0')}-${10 + (k % 18)}`, 20),
+    ).flat();
+    const got = pick([
+      { id: 'sport', rate: 0.5, prints: vaults },
+      { id: 'quiet', rate: 0.5, prints: quiet },
+    ]);
+    expect((got.get('quiet') as Node[]).length).toBeGreaterThan(
+      (got.get('sport') as Node[]).length,
+    );
+  });
+
+  it('are shown by the sharpest of them', () => {
+    const shots = vault('v', '2016-03-05', 12, (i) => ({ look: { sharp: i === 7 ? 420 : 390 } }));
+    const got = pick([{ id: 'x', rate: 1, prints: [...others, ...shots] }], { minutes: 5 });
+    expect(from(got.get('x') as Node[], 'v').map((n) => n.id)).toEqual(['n-v-7']);
+  });
+
+  it('are all shown where somebody picked them', () => {
+    const shots = vault('v', '2016-03-05', 12, (i) => (i < 3 ? { picked: true } : {}));
+    const got = pick([{ id: 'x', rate: 0.5, prints: [...others, ...shots] }]).get('x') as Node[];
+    expect(from(got, 'v').map((n) => n.id)).toEqual(['n-v-0', 'n-v-1', 'n-v-2']);
+  });
+
+  it('are still a part of the story where there is nothing else', () => {
+    const got = pick([{ id: 'x', rate: 0.5, prints: vault('v', '2016-03-05', 12) }]);
+    expect(count(got)).toEqual([3]);
+  });
+
+  it('only for as long as a moment lasts: a long routine has several', () => {
+    const prints = vault('v', '2016-03-05', 120);
+    expect(count(pick([{ id: 'x', rate: 1, prints }], { minutes: 5 }))).toEqual([4]);
+  });
+
+  it('are what "Another" offers, but not where another of them has its moment', () => {
+    const shots = vault('v', '2016-03-05', 12);
+    const prints = [...others, ...shots];
+    const other = (id: string, now: string[]) =>
+      anotherFor(id, prints, { seed: 2026, assets, now: new Set([id, ...now]) })?.id;
+    expect(other('n-v-5', [])).toMatch(/^n-v-/);
+    expect(other('n-o3', ['n-v-5'])).toMatch(/^n-o/);
+  });
+
+  it('and never where only their day is known', () => {
+    const prints = Array.from({ length: 30 }, (_, i) => print(`noon${i}`, '2012-07-04'));
+    expect(count(pick([{ id: 'x', rate: 1, prints }]))).toEqual([30]);
+  });
+});
+
+describe('a blurry photo', () => {
+  /** One a week, some of them blurry. */
+  const prints = (many: number, blurry: (i: number) => boolean) =>
+    Array.from({ length: many }, (_, i) =>
+      print(`f${i}`, new Date(Date.UTC(2014, 0, 1 + i * 7)).toISOString(), {
+        look: { sharp: blurry(i) ? 90 : 420 },
+      }),
+    );
+  const at = (got: Map<string, Node[]>) =>
+    (got.get('f') as Node[]).map((n) => Number(n.id.slice(3)));
+
+  it('is not shown while there are clear ones, even where several lie in a row', () => {
+    const blurry = (i: number) => i % 12 < 4;
+    const some = prints(120, blurry);
+    for (const rate of [0.1, 0.3, 0.45]) {
+      const got = at(pick([{ id: 'f', rate, prints: some }]));
+      expect(got.length).toBeGreaterThanOrEqual(28);
+      expect(got.filter(blurry)).toEqual([]);
+    }
+  });
+
+  it('has its place when the clear ones run out', () => {
+    const some = prints(60, (i) => i % 3 === 0);
+    expect(at(pick([{ id: 'f', rate: 1, prints: some }], { minutes: 15 }))).toHaveLength(60);
+  });
+
+  it('is only held against those around it: old soft scans are as good as new photos', () => {
+    const some = prints(200, (i) => i < 100);
+    const got = at(pick([{ id: 'f', rate: 0.2, prints: some }]));
+    expect(got.filter((i) => i < 100).length).toBeGreaterThan(got.length / 3);
+  });
+
+  it('is shown all the same when it is the only one of a birthday', () => {
+    const some = prints(100, (i) => i === 50);
+    const birthday = `2005-${new Date(Date.UTC(2014, 0, 1 + 350)).toISOString().slice(5, 10)}`;
+    expect(at(pick([{ id: 'f', rate: 0.2, prints: some }], { birthday }))).toContain(50);
   });
 });
 
