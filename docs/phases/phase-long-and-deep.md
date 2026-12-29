@@ -1,7 +1,7 @@
 # Long and deep: as long as they like, with photos to find inside
 
 **Status:** approved by the owner on 2026-12-28, after the film of step 1: "I approve the timing limits on the app and the hidden photos, just make
-sure quality is production level" (Decided #53). Step 3 is being built first.
+sure quality is production level" (Decided #53). Steps 2 to 5 are built.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
@@ -85,6 +85,28 @@ One pull request for each step.
 - **Measured** on 25 kinds of made-up boxes in all six looks: with 20 photos or more for each minute, stories of 5 to 30 minutes came out between 0.92 and 1.14
   of what was chosen; most of 15 and 30 within a twentieth. A test holds two full boxes to a fifth, at all five lengths and in all six looks.
 - **A box where nobody chose** is told just as before.
+
+## How photos live inside things (step 4, built)
+
+- **The more there are, the more go inside.** Up to about 33 photos with a moment, all lie beside the line. From there on:
+
+  | Photos with a moment | Beside the line | Inside | In one thing |
+  |---|---|---|---|
+  | 60 | 50 | 10 | 4 |
+  | 120 | 80 | 40 | 5 |
+  | 240 | 109 | 131 | 6 |
+  | 420 | 122 | 298 | 8 |
+
+- **Which ones:** a run of photos taken close to each other in time (`nestsFor` in `packages/themes/src/nests.ts`). Never one that was picked, written
+  on, talked over or asked for, and never a home movie. At least five others come between two hiding places.
+- **What they are in:** eight kinds of balls, and 184 drawings in the 53 favorites, one after the other. Each data sheet says where in a
+  drawing there is room (`inside`), and a test sees to it that no line runs under the photos. What they had was enough for all but
+  the guitar, which got a body with an open hole.
+- **The ball turns until its empty place looks up,** and from close by it has a skin: leather with a grain, felt, smooth hide; clay in Clay,
+  paper with a tooth in Watercolor. It has the ball's own light, so nobody sees where one begins and the other ends.
+- **In a drawing** they lie on the ground that is there, sharp, with a shade that fits it.
+- **In the two quiet looks nothing opens.** A small album page lies among the prints with little photos on it, and the camera comes closer.
+- **Not built:** a photo inside a photo inside a thing. There was room for all of them without it.
 
 ## A quick look (step 5, built)
 

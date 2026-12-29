@@ -12,6 +12,8 @@ export interface Coat extends Omit<Stroke, 'texture'> {
   texture: Stroke['texture'] | 'lumps' | 'wash' | 'blades' | 'few';
   /** How far it lies toward the light, in the same measure as its width. */
   lean?: number;
+  /** Not the clay itself, but the shadow it throws. */
+  shade?: true;
   /** How far it strays from side to side, and which way of its own it goes. */
   strays?: readonly [far: number, way: number];
 }
@@ -92,6 +94,7 @@ function rolled(s: Stroke, first: boolean): Coat[] {
       ...SHADE.map(([wide, lean, color]) => ({
         ...s,
         texture: 'smooth' as const,
+        shade: true as const,
         color: `#1a0d06${color}`,
         width: width * wide,
         lean: -width * lean,
@@ -171,7 +174,9 @@ function bent(s: Stroke, first: boolean, cord: boolean): Coat[] {
   });
   return [
     ...(first
-      ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')]
+      ? [at(1.5, -0.62, '#0a060424'), at(1.2, -0.56, '#0a06043d'), at(0.9, -0.5, '#0a060447')].map(
+          (c) => ({ ...c, shade: true as const }),
+        )
       : []),
     ...(cord ? CORD : width < FINE ? STRING : WIRE).map(([wide, lean, light]) =>
       at(wide, lean, hexOf(inLight(rgbOf(s.color), light))),
