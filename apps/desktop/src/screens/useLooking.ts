@@ -65,7 +65,7 @@ export function useLooking({ project, turned, pickUp, putDown }: Hand) {
     if (!p) return;
     const ids = toLookThrough(p);
     if (ids.length) take(ids, [], false);
-    else useApp.getState().setProblem('You chose all of these yourself.');
+    else useApp.getState().setProblem('You wrote on all of these, or picked them.');
   }, [take]);
 
   const keep = useCallback(() => {

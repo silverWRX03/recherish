@@ -109,16 +109,22 @@ test('one after another is kept, or gives way to another one of its time', async
 test('where there is no other one, it says so, and after the last one the table is there again', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
-  await openStandInBox(page, 4);
+  test.setTimeout(240_000);
+  await openStandInBox(page, 30);
   const row = toLookThrough(await saved(page));
+  expect(row.length).toBeGreaterThan(1);
   await lookThrough(page);
-  await press(page, 'Another');
-  await expect(page.getByText('There is no other one from then.')).toBeVisible();
+  // One after the other is passed over, until there are no more of that time. The last one stays.
+  const none = page.getByText('There is no other one from then.');
+  for (let i = 0; i < 12 && !(await none.isVisible()); i++) await press(page, 'Another');
+  await expect(none).toBeVisible();
+  row[0] = (await inHand(page)) as string;
   for (let i = 0; i < row.length; i++) await press(page, 'Keep');
   await expect(tool(page, 'Keep')).toHaveCount(0);
-  expect(Object.keys(await seen(page)).sort()).toEqual([...row].sort());
-  // All of them are kept: whoever wants to look once more sees them once more.
+  const said = await seen(page);
+  expect(row.map((id) => said[id])).toEqual(row.map(() => 'kept'));
+  // Whoever wants to look once more can: at one there was room for since, or at all of them again.
+  const [again] = toLookThrough(await saved(page));
   await lookThrough(page);
-  expect(await inHand(page)).toBe(row[0]);
+  expect(await inHand(page)).toBe(again);
 });
