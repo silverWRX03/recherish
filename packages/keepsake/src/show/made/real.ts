@@ -1,5 +1,6 @@
 /** Real: the finished pictures (`../../real.ts`) in the family's own colors, laid on the world and turned round. */
 
+import { lerp, smoothstep } from '@recherish/engine';
 import type { Favorite, FavoritePicture } from '@recherish/themes';
 import { GRASS, isSown, realPicture, shortly, WHITE_GRASS } from '../../real.ts';
 import { box, show, style, svg } from '../draw.ts';
@@ -186,13 +187,15 @@ const used = new Set<string>();
 /**
  * Where a picture made here is found. By a short address: written out in full they are megabytes, a pitch has eighty
  * places with one, and the browser reads them all again for every picture it shows.
+ *
+ * Light that is seen from very near is kept `exact`: the other way it comes in little squares.
  */
-function kept(key: string, make: () => HTMLCanvasElement): string {
+function kept(key: string, make: () => HTMLCanvasElement, exact = false): string {
   used.add(key);
   const had = made.get(key);
   if (had) return had.image.src;
   const image = new Image();
-  image.src = shortly(make().toDataURL('image/webp', 0.9));
+  image.src = shortly(exact ? make().toDataURL('image/png') : make().toDataURL('image/webp', 0.9));
   made.set(key, { image, taken: false });
   return image.src;
 }
@@ -388,20 +391,58 @@ export function realCrowd(name: string, team: readonly string[]): string {
 }
 
 /** The light on a ball, to lay over one that turns under it: dark where the white is in the shade, white where it shines. */
-export const realBall = (name: string): string => kept(name, () => ballOf(name));
+export const realBall = (name: string): string => kept(name, () => ballOf(name), true);
 
 /** The same on one that is longer than it is high: `longBall.ts` says which part of the picture is seen. */
 export const realLongBall = (name: string, long: number): string =>
-  kept(`${name}|${long}`, () => {
-    const ball = ballOf(name);
-    const { width: w, height: h } = ball;
-    const { data } = (ball.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, w, h);
-    return longLight((u, v, out) => {
-      const x = Math.min(w - 1, Math.floor(((u + 1) / 2) * w));
-      const y = Math.min(h - 1, Math.floor(((v + 1) / 2) * h));
-      for (let c = 0; c < 4; c++) out[c] = data[(y * w + x) * 4 + c] as number;
-    }, long);
+  kept(
+    `${name}|${long}`,
+    () => {
+      const ball = ballOf(name);
+      const { width: w, height: h } = ball;
+      const { data } = (ball.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, w, h);
+      return longLight((u, v, out) => {
+        const x = Math.min(w - 1, Math.floor(((u + 1) / 2) * w));
+        const y = Math.min(h - 1, Math.floor(((v + 1) / 2) * h));
+        for (let c = 0; c < 4; c++) out[c] = data[(y * w + x) * 4 + c] as number;
+      }, long);
+    },
+    true,
+  );
+
+/**
+ * The light in the picture of a ball without the little squares it was stored in, a shade apart: photos lie on it, and
+ * from as near as that they can be seen. Where the light changes fast, at a shine or at the edge, it stays as it is.
+ */
+export function evened(light: Float32Array, w: number, h: number, reach = 8): Float32Array {
+  const on = (x: number, y: number) =>
+    Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5) < 0.5 - 1 / w ? 1 : 0;
+  const much = Float32Array.from(light, (_, i) => on(i % w, Math.floor(i / w)));
+  let soft = light.map((v, i) => v * (much[i] as number));
+  let count: Float32Array = much;
+  const along = (d: Float32Array, step: number, n: number, other: number, lines: number) => {
+    const out = new Float32Array(d.length);
+    for (let l = 0; l < lines; l++) {
+      let sum = 0;
+      for (let i = -reach; i < n + reach; i++) {
+        if (i + reach < n) sum += d[l * other + (i + reach) * step] as number;
+        if (i - reach - 1 >= 0) sum -= d[l * other + (i - reach - 1) * step] as number;
+        if (i >= 0 && i < n) out[l * other + i * step] = sum;
+      }
+    }
+    return out;
+  };
+  // Three times the middle of all around is as good as a soft lens.
+  for (let i = 0; i < 3; i++) {
+    soft = along(along(soft, 1, w, w, h), w, h, 1, w);
+    count = along(along(count, 1, w, w, h), w, h, 1, w);
+  }
+  return light.map((v, i) => {
+    if (!much[i]) return v;
+    const even = (soft[i] as number) / (count[i] as number);
+    return lerp(even, v, smoothstep(4, 10, Math.abs(even - v)));
   });
+}
 
 function ballOf(name: string): HTMLCanvasElement {
   const { picture } = realPicture(name);
@@ -411,13 +452,20 @@ function ballOf(name: string): HTMLCanvasElement {
   const image = g.getImageData(0, 0, w, h);
   const d = image.data;
   const plain = PLAIN * 255;
+  const lit = evened(
+    Float32Array.from({ length: w * h }, (_, i) => {
+      const [r, gr, b] = [d[i * 4] as number, d[i * 4 + 1] as number, d[i * 4 + 2] as number];
+      return r * 0.3 + gr * 0.5 + b * 0.2;
+    }),
+    w,
+    h,
+  );
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const off = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5) * 2;
       const edge = Math.min(1, Math.max(0, (1 - off) * w * 0.5));
-      const [r, gr, b] = [d[i] as number, d[i + 1] as number, d[i + 2] as number];
-      const light = r * 0.3 + gr * 0.5 + b * 0.2;
+      const light = lit[y * w + x] as number;
       const shines = light > plain;
       const k = shines ? ((light - plain) / (255 - plain)) * 0.75 : 1 - (light / plain) ** 1.6;
       const color = shines ? [255, 255, 250] : [12, 30, 16];
