@@ -36,6 +36,14 @@ const BLINK = 3.5;
 const A_DAY = 3;
 /** Every part has at least this many, when it has as many prints. */
 const FEWEST = 3;
+/** Photos taken this soon after one another are one moment: a vault, a kick, everybody saying cheese. */
+const SOON_MS = 3_000;
+/** But one moment lasts no longer than this, however long somebody kept the button down. */
+const MOMENT_MS = 10_000;
+/** A photo with less than this of the sharpness usual around it is a blurry one. */
+const BLURRY = 0.5;
+/** So many photos before it and after it say what is usual: old scans are only ever held against old scans. */
+const AROUND = 12;
 /** However full it is, one part of several never has more of the story than this. */
 const MOST = 0.45;
 
@@ -74,15 +82,14 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
   const counts = shares(
     parts.map(({ pile, prints }, i) => {
       const least = (always[i] as Placed[]).length;
+      const showable = prints.filter((p) => canShow(p, playing));
+      // Forty photos of one kick are one moment, and make a part no fuller than one photo would.
+      const moments = momentsIn(prints);
       return {
-        prints: prints.length,
-        room: prints.filter((p) => canShow(p, playing)).length,
+        prints: moments,
+        room: Math.max(momentsIn(showable), Math.min(showable.length, FEWEST)),
         least,
-        wants: Math.max(
-          Math.min(prints.length, FEWEST),
-          Math.round(prints.length * pile.rate),
-          least,
-        ),
+        wants: Math.max(Math.min(prints.length, FEWEST), Math.round(moments * pile.rate), least),
       };
     }),
     how.minutes,
@@ -129,8 +136,9 @@ export function tells(n: Node): boolean {
 // ---- How many --------------------------------------------------------------------------------------
 
 interface Share {
+  /** How many it has, those of one moment counted once. */
   prints: number;
-  /** Those that can have a stop: every photo, and the movies that play. */
+  /** Those that can have a stop: a photo of every moment, and the movies that play. */
   room: number;
   /** Those that have one whatever the others have. */
   least: number;
@@ -256,8 +264,11 @@ interface Placed {
   asset: Asset | undefined;
   /** How far through its part, from 0 to 1: half by its number in the row, half by the day. */
   at: number;
+  /** The same number for photos taken within seconds of each other. */
+  moment: number;
 }
 
+const momentsIn = (prints: readonly Placed[]) => new Set(prints.map((p) => p.moment)).size;
 const isMovie = (p: Placed) => p.node.kind === 'video';
 /** Every photo, and the movies that play, but none that was passed over. */
 const canShow = (p: Placed, playing: ReadonlySet<string>) =>
@@ -300,7 +311,9 @@ export function anotherFor(
   const widest = Math.max(1e-9, ...near.map(far));
   const worth = (p: Placed) =>
     (p.asset?.look ? Math.sqrt(p.asset.look.sharp / sharpest) : 0.6) -
-    (alike(p, one) || told.some((q) => far(q) < 0.1 && alike(p, q)) ? 1.5 : 0) -
+    (alike(p, one) || told.some((q) => q.moment === p.moment || (far(q) < 0.1 && alike(p, q)))
+      ? 1.5
+      : 0) -
     far(p) / widest / 2;
   return near.reduce<Placed | undefined>((a, b) => (a && worth(a) >= worth(b) ? a : b), undefined)
     ?.node;
@@ -323,15 +336,56 @@ function inOrder(pile: readonly Node[], { assets }: Choosing): Placed[] {
     .filter((p): p is typeof p & { day: number } => p.day !== undefined)
     .sort((a, b) => a.day - b.day || a.k - b.k);
   const undated = prints.filter((p) => p.day === undefined);
+  const { moments, begun } = momentsOf(dated);
+  const all = begun.at(-1) ?? 0;
   return [
-    ...dated.map((p, i) => ({ ...p, at: ((i + 0.5) / dated.length + through(p.day)) / 2 })),
-    ...undated.map((p, i) => ({ ...p, at: (i + 0.5) / undated.length })),
+    ...dated.map((p, i) => ({
+      ...p,
+      at: (((begun[i] as number) - 0.5) / all + through(p.day)) / 2,
+      moment: moments[i] as number,
+    })),
+    ...undated.map((p, i) => ({ ...p, at: (i + 0.5) / undated.length, moment: -1 - i })),
   ]
     .sort((a, b) => a.at - b.at || a.k - b.k)
-    .map(({ node, asset, at }) => ({ node, asset, at }));
+    .map(({ node, asset, at, moment }) => ({ node, asset, at, moment }));
 }
 
-/** Cuts the part into as many stretches as it has stops, and takes the best of each that has none yet. */
+/**
+ * Which moment each belongs to, and how many had begun by then. It goes by the time alone: the photos of a somersault
+ * look nothing like each other. A movie is a moment of its own.
+ */
+function momentsOf(
+  dated: readonly { node: Print; asset: Asset | undefined; day: number }[],
+): Record<'moments' | 'begun', number[]> {
+  const moments: number[] = [];
+  const begun: number[] = [];
+  let count = 0;
+  let now: { number: number; from: number; last: number } | undefined;
+  for (const { node, asset, day } of dated) {
+    const timed = node.kind !== 'video' && asset && onTheClock(asset);
+    if (timed && now && day - now.last <= SOON_MS && day - now.from <= MOMENT_MS) {
+      now.last = day;
+      moments.push(now.number);
+    } else {
+      moments.push(++count);
+      if (timed) now = { number: count, from: day, last: day };
+    }
+    begun.push(count);
+  }
+  return { moments, begun };
+}
+
+/** Whether its time is a moment. Noon or midnight to the second is what a photo gets when only its day is known. */
+function onTheClock(asset: Asset): boolean {
+  const time = takenAt(asset)?.slice(11, 19);
+  return Boolean(time && time !== '12:00:00' && time !== '00:00:00');
+}
+
+/**
+ * Cuts the part into as many stretches as it has stops, and takes the best of each that has none yet. Of each
+ * moment only the sharpest photo, and a second only where the part would have hardly any otherwise. A blurry one waits
+ * until all the clear ones have been taken, unless it is the only one of a birthday.
+ */
 function fill(
   chosen: Set<string>,
   want: number,
@@ -340,10 +394,24 @@ function fill(
   how: Choosing,
 ): void {
   const taken = prints.filter((p) => chosen.has(p.node.id));
-  const free = new Set(prints.filter((p) => !chosen.has(p.node.id)));
+  const told = new Set(taken.map((p) => p.moment));
+  const rest = prints.filter((p) => !chosen.has(p.node.id));
+  const ofMoment = new Map<number, Placed>();
+  for (const p of rest) {
+    const other = ofMoment.get(p.moment);
+    if (!told.has(p.moment) && (!other || sharpOf(p) > sharpOf(other))) ofMoment.set(p.moment, p);
+  }
   const sharpest = Math.max(1, ...prints.map((p) => p.asset?.look?.sharp ?? 0));
   const luck = new Map(prints.map((p) => [p, rng(how.seed, `${part}:${p.node.id}`).next()]));
   const birthdays = new Map(prints.map((p) => [p, birthdayOf(p, how.birthday)]));
+  const blurry = blurryOnes(prints);
+  const clear = new Set(prints.filter((p) => !blurry.has(p)).map((p) => birthdays.get(p)));
+  const waits = [...ofMoment.values()].filter((p) => {
+    const turned = birthdays.get(p);
+    return blurry.has(p) && (turned === undefined || clear.has(turned));
+  });
+  const free = new Set(ofMoment.values());
+  for (const p of waits) free.delete(p);
   const worth = (p: Placed) => {
     const nextTo = nearestTo(p, taken);
     // Each birthday once: the second photo of the same cake is like any other.
@@ -371,7 +439,8 @@ function fill(
 
   // A life begins with a baby, even where there are only two or three photos of them so small.
   const small = (p: Placed) => isBaby(p, how.birthday);
-  if (chosen.size < want && !taken.some(small)) takeBest([...free].filter(small));
+  if (chosen.size < want && !taken.some(small))
+    takeBest(some([...free].filter(small), [...ofMoment.values()].filter(small)));
 
   const stretchOf = (p: Placed) => Math.min(want - 1, Math.floor(p.at * want));
   const stretches = Array.from({ length: want }, (): Placed[] => []);
@@ -383,12 +452,36 @@ function fill(
     takeBest(open[Math.floor(((k + 0.5) * open.length) / room)] as Placed[]);
   }
   // Long years with nothing in them leave stops over: they go where the story has the longest wait.
-  while (chosen.size < want && free.size > 0) {
+  const takeFarthest = (from: readonly Placed[]) => {
     const far = (p: Placed) => Math.min(1, ...taken.map((q) => Math.abs(q.at - p.at)));
-    const waits = [...free].map((p) => ({ p, wait: far(p) }));
-    const longest = Math.max(...waits.map((w) => w.wait));
-    takeBest(waits.filter((w) => w.wait >= longest * 0.7).map((w) => w.p));
+    const all = from.map((p) => ({ p, wait: far(p) }));
+    const longest = Math.max(...all.map((w) => w.wait));
+    takeBest(all.filter((w) => w.wait >= longest * 0.7).map((w) => w.p));
+  };
+  while (chosen.size < want && free.size > 0) takeFarthest([...free]);
+  for (const p of waits) if (!chosen.has(p.node.id)) free.add(p);
+  while (chosen.size < want && free.size > 0) takeFarthest([...free]);
+  // A few photos, all of one moment, are still a part of the story.
+  while (chosen.size < Math.min(want, FEWEST)) {
+    const others = rest.filter((p) => !chosen.has(p.node.id));
+    if (!others.length) break;
+    takeFarthest(others);
   }
+}
+
+const some = <T>(these: readonly T[], or: readonly T[]) => (these.length ? these : or);
+const sharpOf = (p: Placed) => p.asset?.look?.sharp ?? 0;
+
+/** Those much softer than the photos taken around them. One nobody has looked at yet is never among them. */
+function blurryOnes(prints: readonly Placed[]): Set<Placed> {
+  const looked = prints.filter((p) => p.asset?.look && !isMovie(p));
+  return new Set(
+    looked.filter((p, i) => {
+      const near = looked.slice(Math.max(0, i - AROUND), i + AROUND + 1).map(sharpOf);
+      near.sort((a, b) => a - b);
+      return sharpOf(p) < (near[near.length >> 1] as number) * BLURRY;
+    }),
+  );
 }
 
 function nearestTo(p: Placed, taken: readonly Placed[]): Placed | undefined {

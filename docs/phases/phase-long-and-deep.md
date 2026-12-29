@@ -1,7 +1,7 @@
 # Long and deep: as long as they like, with photos to find inside
 
 **Status:** approved by the owner on 2026-12-28, after the film of step 1: "I approve the timing limits on the app and the hidden photos, just make
-sure quality is production level" (Decided #53). Steps 2 to 5 are built.
+sure quality is production level" (Decided #53). All six steps are built.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
@@ -21,7 +21,7 @@ buttons: "Keep" and "Another". "Another" brings a different one of the same time
 
 **4. Leave out many at once.** Receipts and parking spots are marked together and go to "Left out" in one move.
 
-**5. Close shots together.** Action shots and slow posing go in one stack more often than now.
+**5. One photo of each moment.** Forty shots of one kick stay on the table, and the story shows the sharpest of them.
 
 ## How long it can be
 
@@ -72,7 +72,7 @@ length comes depth:
 | 3 | **How long:** the row under "Look & songs", the box remembers it, and the video looks at its real size. Leaving out many at once | Every length in every look within a fifth of what it says; a video of 45 minutes made and measured |
 | 4 | **Inside things:** the spots in the data sheets, the camera's way in and out, first Soccer, Guitar and Dance and the six looks, then all 53 | Each watched from start to finish; the last view beside today's; as smooth as today at half the processor's speed |
 | 5 | **The quick look:** "Keep" and "Another" | 60 photos gone through in under ten minutes |
-| 6 | **Close shots together,** set on real bursts, if the owner lends a folder of them. They are only read, and never go into the project | No photo hidden that differs in who is in it; most action bursts are one stack |
+| 6 | **One photo of each moment,** and no blurry one while there are clear ones. Changed on 2026-12-29 from stacking action shots (Decided #54) | No photo hidden; a burst has one moment in the story, unless somebody chose more |
 
 One pull request for each step.
 
@@ -120,6 +120,16 @@ One pull request for each step.
   how many are left: at 45 minutes that would be hundreds, and nobody has to do it.
 - What was picked, written on or talked over isn't asked about: somebody has chosen that already.
 
+## One photo of each moment (step 6, built)
+
+- **By the time alone** (`momentsOf` in `packages/autobuilder/src/choose.ts`): the photos of a somersault look nothing like each other. Photos at
+  most 3 seconds apart are one moment, of 10 seconds at most, so a long routine has several. A photo of which only the day is known is on its own.
+- **A burst counts once** when the story is shared out, so a year with 3,000 photos of games doesn't push out a quiet one.
+- **The sharpest of a moment** is taken, always. "Another" brings the others of it.
+- **A blurry photo** has less than half the sharpness usual among the 24 around it. It waits until the clear ones are used up, unless it is the
+  only one of a birthday, or of them as a baby.
+- **What it can't see:** closed eyes, and somebody blurred in front of a sharp background.
+
 ## What the film of step 1 showed
 
 Made on 2026-12-28 with a trial that stays out of the app: Soccer in Celebration, made of Real, 48 made-up photos, five of them in a
@@ -150,4 +160,4 @@ favorite and look were tried, and not how smooth it runs on a slow computer.
 
 1. The five lengths, with 8 minutes at the start: **yes, 2026-12-28.**
 2. Going inside things, after the film of step 1: **yes, 2026-12-28.**
-3. Whether a folder of real bursts may be read for step 6.
+3. Whether a folder of real bursts may be read for step 6: **not needed any more, 2026-12-29** (Decided #54).
