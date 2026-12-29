@@ -67,14 +67,16 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
     how,
   );
   const always = parts.map(({ prints }) =>
-    prints.filter(({ node }) => asked(node) || how.talkedAt?.has(node.id) || playing.has(node.id)),
+    prints.filter(
+      ({ node }) => asked(node) || kept(node) || how.talkedAt?.has(node.id) || playing.has(node.id),
+    ),
   );
   const counts = shares(
     parts.map(({ pile, prints }, i) => {
       const least = (always[i] as Placed[]).length;
       return {
         prints: prints.length,
-        room: prints.filter((p) => !isMovie(p) || playing.has(p.node.id)).length,
+        room: prints.filter((p) => canShow(p, playing)).length,
         least,
         wants: Math.max(
           Math.min(prints.length, FEWEST),
@@ -89,7 +91,8 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
     parts.map(({ pile, prints }, i) => {
       const chosen = new Set((always[i] as Placed[]).map((p) => p.node.id));
       // As many as before, unless something was asked for since.
-      const had = how.now && prints.filter((p) => how.now?.has(p.node.id) && !isMovie(p));
+      const had =
+        how.now && prints.filter((p) => how.now?.has(p.node.id) && !isMovie(p) && !passed(p.node));
       if (had?.length) for (const p of had) chosen.add(p.node.id);
       const want = had?.length
         ? Math.min(prints.length, Math.max(FEWEST, chosen.size))
@@ -97,7 +100,7 @@ export function choose(piles: readonly Pile[], how: Choosing): Map<string, Node[
       fill(
         chosen,
         want,
-        prints.filter((p) => !isMovie(p) || playing.has(p.node.id)),
+        prints.filter((p) => canShow(p, playing)),
         pile.id,
         how,
       );
@@ -112,6 +115,11 @@ export function asked(n: Node): boolean {
     tells(n) || (n.kind !== 'note' && n.picked) || (n.kind === 'video' && n.videoPart),
   );
 }
+
+/** Kept, as somebody looked through them: it stays among those with a moment, but is shown no longer than others. */
+const kept = (n: Node) => n.kind !== 'note' && n.seen === 'kept';
+/** Passed over for another. It has a moment only if somebody asks for that. */
+const passed = (n: Node) => n.kind !== 'note' && n.seen === 'passed' && !asked(n);
 
 /** Whether a photo's back is turned over for everyone during Watch. */
 export function tells(n: Node): boolean {
@@ -199,10 +207,13 @@ const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
  */
 function moviesOf(parts: readonly (readonly Placed[])[], how: Choosing): Set<string> {
   const movies = parts.flat().filter(isMovie);
-  const playing = new Set(movies.filter((m) => asked(m.node)).map((m) => m.node.id));
+  const playing = new Set(
+    movies.filter((m) => asked(m.node) || kept(m.node)).map((m) => m.node.id),
+  );
   for (const { node } of movies)
-    if (how.now?.has(node.id) || how.talkedAt?.has(node.id)) playing.add(node.id);
-  const waiting = movies.filter((m) => !playing.has(m.node.id));
+    if ((how.now?.has(node.id) && !passed(node)) || how.talkedAt?.has(node.id))
+      playing.add(node.id);
+  const waiting = movies.filter((m) => !playing.has(m.node.id) && !passed(m.node));
   const home = waiting.filter((m) => (m.asset?.durationSec ?? BLINK + 1) > BLINK);
   const photos = parts.flat().length - movies.length;
   const others = photos + playing.size + home.length >= LEAST ? home : waiting;
@@ -248,6 +259,54 @@ interface Placed {
 }
 
 const isMovie = (p: Placed) => p.node.kind === 'video';
+/** Every photo, and the movies that play, but none that was passed over. */
+const canShow = (p: Placed, playing: ReadonlySet<string>) =>
+  playing.has(p.node.id) || (!isMovie(p) && !passed(p.node));
+
+/**
+ * Another print of the same time instead of this one: the best of those between the moment before and the one after,
+ * or of the nearest, where there are none. A photo for a photo, and a movie for a movie, if there is one. None
+ * that has its own moment already, and none that was passed over before.
+ */
+export function anotherFor(
+  id: string,
+  pile: readonly Node[],
+  how: Choosing & { now: ReadonlySet<string> },
+): Node | undefined {
+  const prints = inOrder(pile, how);
+  const one = prints.find((p) => p.node.id === id);
+  if (!one) return undefined;
+  const blink = (p: Placed) => isMovie(p) && (p.asset?.durationSec ?? BLINK + 1) <= BLINK;
+  const free = prints.filter(
+    (p) => p !== one && !how.now.has(p.node.id) && !passed(p.node) && !blink(p),
+  );
+  const same = free.filter((p) => p.node.kind === one.node.kind);
+  const pool = same.length ? same : free.filter((p) => !isMovie(p));
+  const told = prints.filter((p) => p !== one && how.now.has(p.node.id));
+  const before = Math.max(
+    Number.NEGATIVE_INFINITY,
+    ...told.map((p) => p.at).filter((at) => at < one.at),
+  );
+  const after = Math.min(
+    Number.POSITIVE_INFINITY,
+    ...told.map((p) => p.at).filter((at) => at > one.at),
+  );
+  const between = pool.filter((p) => p.at > before && p.at < after);
+  const far = (p: Placed) => Math.abs(p.at - one.at);
+  const near = between.length
+    ? between
+    : [...pool].sort((a, b) => far(a) - far(b)).slice(0, NEAREST);
+  const sharpest = Math.max(1, ...near.map((p) => p.asset?.look?.sharp ?? 0));
+  const widest = Math.max(1e-9, ...near.map(far));
+  const worth = (p: Placed) =>
+    (p.asset?.look ? Math.sqrt(p.asset.look.sharp / sharpest) : 0.6) -
+    (alike(p, one) || told.some((q) => far(q) < 0.1 && alike(p, q)) ? 1.5 : 0) -
+    far(p) / widest / 2;
+  return near.reduce<Placed | undefined>((a, b) => (a && worth(a) >= worth(b) ? a : b), undefined)
+    ?.node;
+}
+/** So many are looked at where no other lies between the moment before and the one after. */
+const NEAREST = 6;
 
 /** The pile's prints as they were taken; those nobody has a date for come where they lie among them. */
 function inOrder(pile: readonly Node[], { assets }: Choosing): Placed[] {

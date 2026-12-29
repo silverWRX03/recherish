@@ -279,6 +279,11 @@ const PrintBase = {
   under: Id.nullable().optional(),
   /** Picked by a person to be shown longer. */
   picked: z.boolean().optional(),
+  /**
+   * What a person said as they looked through the photos with a moment of their own: this one is `kept`, or it was
+   * `passed` over for another. One that was passed over is never chosen again by itself.
+   */
+  seen: z.enum(['kept', 'passed']).optional(),
 };
 
 const Focal = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });

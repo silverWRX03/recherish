@@ -1,3 +1,4 @@
+import { talkedAt } from '@recherish/autobuilder';
 import { storyOnly } from '@recherish/engine';
 import type { Chapter, Dress, Occasion, Project } from '@recherish/schema';
 import art from '../../../favorites/art/favorite.json' with { type: 'json' };
@@ -71,7 +72,7 @@ import { canBe, canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
 import { canSpell } from './name.ts';
 import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts';
 import { partsOf } from './parts.ts';
-import { minutesOf } from './shown.ts';
+import { asked, inTime, minutesOf } from './shown.ts';
 
 export * from './burst.ts';
 export * from './classYear.ts';
@@ -339,6 +340,23 @@ function drawnBy(project: Project): (Favorite | undefined)[] | undefined {
 /** The photos and movies that belong to the story and aren't in its keepsake: the box has more than it shows. */
 export const notShown = (project: Project): ReadonlySet<string> =>
   leftOver(project, themeFor(project.theme.themeId));
+
+/**
+ * The photos and movies with a moment of their own in its look, in the order they come. Without those somebody has
+ * chosen: written or spoken on, picked, or kept as they looked through them. Once all are kept, it is all of them again.
+ */
+export function toLookThrough(project: Project): string[] {
+  const story = storyOnly(project);
+  const over = talkedAt(story);
+  const at = new Map(story.nodes.map((n) => [n.id, n]));
+  const { stops } = inTime(story, themeFor(project.theme.themeId).motion).camera;
+  const own = stops.flatMap((s) => {
+    const n = s.target.kind === 'node' ? at.get(s.target.nodeId) : undefined;
+    return n && n.kind !== 'note' && !asked(n) && !over.has(n.id) ? [n] : [];
+  });
+  const left = own.filter((n) => n.seen !== 'kept');
+  return (left.length ? left : own).map((n) => n.id);
+}
 
 /** About how many minutes its story takes. A guess, but soon there: nothing is laid out for it. */
 export const lasts = (project: Project): number =>

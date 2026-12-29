@@ -33,6 +33,8 @@ interface TopBarProps {
   look?: Look | undefined;
   /** How long the story is to be. Offered once there are photos. */
   length?: Length | undefined;
+  /** Through the photos with a moment of their own, one after another. */
+  onLook?: (() => void) | undefined;
   /** There are songs to pick from. */
   songs: boolean;
   /** What they love: the keepsake is drawn by it. Offered once there are photos. */
@@ -202,6 +204,7 @@ export function TopBar(props: TopBarProps) {
         onOpening={props.onOpening}
         look={props.look}
         length={props.length}
+        onLook={props.onLook}
         songs={props.songs}
         loves={props.loves}
         onRead={props.onRead}
@@ -217,12 +220,13 @@ function LookAndSongs({
   onOpening,
   look,
   length,
+  onLook,
   songs,
   loves,
   onRead,
 }: Pick<
   TopBarProps,
-  'spell' | 'onWords' | 'onOpening' | 'look' | 'length' | 'songs' | 'loves' | 'onRead'
+  'spell' | 'onWords' | 'onOpening' | 'look' | 'length' | 'onLook' | 'songs' | 'loves' | 'onRead'
 >) {
   const { light, setLight } = useApp();
   return (
@@ -311,6 +315,21 @@ function LookAndSongs({
             </fieldset>
           ) : null}
           {length ? <HowLong length={length} /> : null}
+          {onLook ? (
+            <fieldset className="menu-group">
+              <legend className="menu-heading">Photos it shows</legend>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  close();
+                  onLook();
+                }}
+              >
+                Look through
+              </button>
+            </fieldset>
+          ) : null}
           {songs ? (
             <fieldset className="menu-group">
               <legend className="menu-heading">Music</legend>

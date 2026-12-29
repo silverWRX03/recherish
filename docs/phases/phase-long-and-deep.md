@@ -1,7 +1,7 @@
 # Long and deep: as long as they like, with photos to find inside
 
 **Status:** approved by the owner on 2026-12-28, after the film of step 1: "I approve the timing limits on the app and the hidden photos, just make
-sure quality is production level" (Decided #53). Steps 2, 3 and 4 are built.
+sure quality is production level" (Decided #53). Steps 2 to 5 are built.
 **Asked for by the owner, 2026-12-28:** "some pics can be really small, we zoom in really far to see them, they all do not need to be
 seen in the finale … they could literally be a dot on the page. Yes you should be able to set a length, and it may be even longer."
 And: "or they could even live in the little decorations you have already in each theme." And: "put multiple photos in the decoration,
@@ -107,6 +107,18 @@ One pull request for each step.
 - **In a drawing** they lie on the ground that is there, sharp, with a shade that fits it.
 - **In the two quiet looks nothing opens.** A small album page lies among the prints with little photos on it, and the camera comes closer.
 - **Not built:** a photo inside a photo inside a thing. There was room for all of them without it.
+
+## A quick look (step 5, built)
+
+- **"Look through"** stands under "Look & songs". The photos and movies with a moment of their own come to the hand one after another, large,
+  in the order they are told. "Keep", "Another" and "Done" are always in the same place, so nobody has to look for them.
+- **"Another"** takes the best one between the moment before and the one after: sharp, near in time, not almost the same picture. A
+  photo for a photo, and a movie for a movie as long as there is one. Where there is none, it says so.
+- **What was kept stays,** in another look and at another length too. What was passed over is never chosen again by itself, but it
+  lies where it was, and "Show it" brings it in.
+- **It can be stopped at any time.** The next time it goes on with the others. Undo brings the one before back into the hand. Nothing counts
+  how many are left: at 45 minutes that would be hundreds, and nobody has to do it.
+- What was picked, written on or talked over isn't asked about: somebody has chosen that already.
 
 ## What the film of step 1 showed
 
