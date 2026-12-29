@@ -81,6 +81,7 @@ import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
+import { useLooking } from './useLooking.ts';
 import { useMarking } from './useMarking.ts';
 import { useMessages } from './useMessages.tsx';
 import { useScenes } from './useScenes.tsx';
@@ -376,6 +377,9 @@ export function TableScreen({ project }: { project: Project }) {
 
   // ---- Several at once ---------------------------------------------------------------------------
   const { marked: marks, ...marking } = useMarking({ project, putDown, slide });
+
+  // ---- One after another -------------------------------------------------------------------------
+  const looking = useLooking({ project, turned, pickUp, putDown });
 
   // ---- A stack fanned out ------------------------------------------------------------------------
   const fannedNow = useRef(fanned);
@@ -748,7 +752,7 @@ export function TableScreen({ project }: { project: Project }) {
   }, [heldId]);
   const handTools = useCallback(
     (node: Node): HandTool[] =>
-      talking || scenes.open || toMove || node.groupId === UNSURE
+      looking.on || talking || scenes.open || toMove || node.groupId === UNSURE
         ? []
         : [
             ...turnTools(node),
@@ -772,6 +776,7 @@ export function TableScreen({ project }: { project: Project }) {
               : [{ label: 'Mark several', onPress: () => marking.begin(node.id) }]),
           ],
     [
+      looking.on,
       marking.begin,
       turnTools,
       setAside,
@@ -1098,6 +1103,15 @@ export function TableScreen({ project }: { project: Project }) {
                 choose: chooseLength,
               }
         }
+        onLook={
+          empty || busy || !storyReady
+            ? undefined
+            : () => {
+                marking.end();
+                forget();
+                looking.begin();
+              }
+        }
         songs={hasSongs(project)}
         loves={
           empty ? undefined : { chosen: lovedIn(project), dressed: dressedIn(project).length > 0 }
@@ -1168,6 +1182,24 @@ export function TableScreen({ project }: { project: Project }) {
           </button>
           <button type="button" className="print-tool" onClick={once(marking.end)}>
             Not now
+          </button>
+        </div>
+      ) : null}
+
+      {looking.on ? (
+        // Always in the same place, whatever the photo's shape: the hand stays where it is.
+        <div className="print-tools print-tools--low">
+          <p className="print-says">
+            {looking.only ? 'There is no other one from then.' : 'Show this one?'}
+          </p>
+          <button type="button" className="print-tool" onClick={once(looking.keep)}>
+            Keep
+          </button>
+          <button type="button" className="print-tool" onClick={once(looking.another)}>
+            Another
+          </button>
+          <button type="button" className="print-tool" onClick={once(putDown)}>
+            Done
           </button>
         </div>
       ) : null}

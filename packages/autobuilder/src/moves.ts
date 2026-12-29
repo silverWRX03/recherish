@@ -23,6 +23,7 @@ import {
   titleFor,
 } from '@recherish/schema';
 import { buildStory, partsByDate } from './build.ts';
+import { anotherFor } from './choose.ts';
 import { belongs } from './parts.ts';
 import {
   ASIDE_GAP,
@@ -72,7 +73,13 @@ export function putOnTop(project: Project, nodeId: string): Project {
       const { picked: _picked, back, ...rest } = n;
       const said = words ? (n.id === nodeId ? was.back : now.back) : back;
       const picked = n.id === nodeId && (was.picked || now.picked);
-      return { ...rest, ...(said ? { back: said } : {}), ...(picked ? { picked: true } : {}) };
+      const kept = n.id === nodeId && was.seen === 'kept';
+      return {
+        ...rest,
+        ...(said ? { back: said } : {}),
+        ...(picked ? { picked: true } : {}),
+        ...(kept ? { seen: 'kept' } : {}),
+      };
     }),
   });
 }
@@ -243,6 +250,45 @@ export function showLonger(project: Project, nodeId: string): Project {
     }),
   });
 }
+
+/** They looked at it among those with a moment of their own, and kept it. */
+export function keepShown(project: Project, nodeId: string): Project {
+  if (printOf(project, nodeId)?.seen === 'kept') return project;
+  return looked(project, new Map([[nodeId, 'kept']]));
+}
+
+/**
+ * They looked at it, and wanted another one of that time. The other one has its moment instead, for as long, and this
+ * one stays where it lies. Nothing at all where there is no other.
+ */
+export function showAnother(
+  project: Project,
+  nodeId: string,
+): { project: Project; nodeId: string } | undefined {
+  const node = printOf(project, nodeId);
+  if (!node) return undefined;
+  const now = new Set(
+    project.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+  );
+  const pile = project.nodes.filter((n) => n.groupId === node.groupId && under(n) === undefined);
+  const other = anotherFor(nodeId, pile, {
+    seed: project.seed,
+    birthday: project.meta.birthday,
+    assets: new Map(project.assets.map((a) => [a.id, a])),
+    now,
+  });
+  if (!other) return undefined;
+  const next = looked(insteadOf(project, nodeId, other.id), new Map([[nodeId, 'passed']]));
+  return { project: retell(next), nodeId: other.id };
+}
+
+const looked = (project: Project, said: ReadonlyMap<string, 'kept' | 'passed'>): Project => ({
+  ...project,
+  nodes: project.nodes.map((n) => {
+    const seen = said.get(n.id);
+    return seen && n.kind !== 'note' ? { ...n, seen } : n;
+  }),
+});
 
 /** Another name on a part's card. With nothing written, it keeps the one it had. */
 export function renamePart(project: Project, chapterId: string, words: string): Project {

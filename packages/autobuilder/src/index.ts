@@ -12,6 +12,7 @@ export {
 } from './dating.ts';
 export {
   changeLid,
+  keepShown,
   type Lid,
   leaveOut,
   moveAbout,
@@ -24,6 +25,7 @@ export {
   putPileIn,
   renamePart,
   setLength,
+  showAnother,
   showLonger,
   takeOut,
   turnPrint,

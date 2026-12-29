@@ -37,7 +37,7 @@ export function shownIn(story: Project, atLeast = 0): Project {
   const keep = new Set(prints.filter(own).map((n) => n.id));
   // Movies before photos: there are few of them, and each took someone the trouble to film.
   for (const kind of ['video', 'photo'] as const) {
-    const rest = prints.filter((n) => n.kind === kind && !keep.has(n.id));
+    const rest = prints.filter((n) => n.kind === kind && !keep.has(n.id) && n.seen !== 'passed');
     const room = most - keep.size;
     if (room <= 0) break;
     for (const n of spread(story, rest, room)) keep.add(n.id);
@@ -55,14 +55,18 @@ export function paced(story: Project, slowness: number): Project {
   const stops = story.camera.stops.flatMap((stop) => {
     const n = stop.target.kind === 'node' && !stop.asked ? at.get(stop.target.nodeId) : undefined;
     return n && n.kind !== 'note'
-      ? [{ stop, kind: n.kind, free: !asked(n) && !over.has(n.id) }]
+      ? [{ stop, kind: n.kind, free: !asked(n) && !over.has(n.id), kept: n.seen === 'kept' }]
       : [];
   });
   const drop = new Set<(typeof stops)[number]>();
   const dropDownTo = (most: number, of: typeof stops) => {
     const free = of.filter((s) => s.free && !drop.has(s));
     const over = of.filter((s) => !drop.has(s)).length - most;
-    for (const s of evenly(free, Math.min(Math.max(over, 0), free.length))) drop.add(s);
+    // What somebody kept goes last.
+    const [others, theirs] = [free.filter((s) => !s.kept), free.filter((s) => s.kept)];
+    const some = Math.min(Math.max(over, 0), others.length);
+    for (const s of evenly(others, some)) drop.add(s);
+    for (const s of evenly(theirs, Math.min(Math.max(over - some, 0), theirs.length))) drop.add(s);
   };
   dropDownTo(
     SLOW_MOVIES,
@@ -170,6 +174,9 @@ function fitted(story: Project, motion: Motion, minutes: number): Project {
     return prints.length ? Math.min(prints.length, Math.max(0, Math.round(left / each))) : 0;
   };
   add([...told.keys()].filter((n) => asked(n) || over.has(n.id) || told.get(n)?.asked));
+  // Then what somebody kept as they looked through them, as far as there is time.
+  const kept = [...told.keys()].filter((n) => n.seen === 'kept' && !keep.has(n));
+  add(spread(story, kept, room(kept)));
   const movies = free('video');
   const usual = moviesFor(minutes) * (motion.hold < SLOW ? 1 : SLOW_MOVIES / 24);
   const playing = [...keep].filter((n) => n.kind === 'video').length;
@@ -191,7 +198,7 @@ function fitted(story: Project, motion: Motion, minutes: number): Project {
 }
 
 /** Written or spoken on, picked, or a movie whose scene somebody chose. */
-function asked(n: Print): boolean {
+export function asked(n: Print): boolean {
   return Boolean(
     n.picked || n.back?.note?.trim() || n.back?.voiceAssetId || (n.kind === 'video' && n.videoPart),
   );

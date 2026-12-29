@@ -86,6 +86,18 @@ One pull request for each step.
   of what was chosen; most of 15 and 30 within a twentieth. A test holds two full boxes to a fifth, at all five lengths and in all six looks.
 - **A box where nobody chose** is told just as before.
 
+## A quick look (step 5, built)
+
+- **"Look through"** stands under "Look & songs". The photos and movies with a moment of their own come to the hand one after another, large,
+  in the order they are told. "Keep", "Another" and "Done" are always in the same place, so nobody has to look for them.
+- **"Another"** takes the best one between the moment before and the one after: sharp, near in time, not almost the same picture. A
+  photo for a photo, and a movie for a movie as long as there is one. Where there is none, it says so.
+- **What was kept stays,** in another look and at another length too. What was passed over is never chosen again by itself, but it
+  lies where it was, and "Show it" brings it in.
+- **It can be stopped at any time.** The next time it goes on with the others. Undo brings the one before back into the hand. Nothing counts
+  how many are left: at 45 minutes that would be hundreds, and nobody has to do it.
+- What was picked, written on or talked over isn't asked about: somebody has chosen that already.
+
 ## What the film of step 1 showed
 
 Made on 2026-12-28 with a trial that stays out of the app: Soccer in Celebration, made of Real, 48 made-up photos, five of them in a

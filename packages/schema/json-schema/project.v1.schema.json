@@ -694,6 +694,13 @@
               "picked": {
                 "type": "boolean"
               },
+              "seen": {
+                "type": "string",
+                "enum": [
+                  "kept",
+                  "passed"
+                ]
+              },
               "kind": {
                 "type": "string",
                 "const": "photo"
@@ -851,6 +858,13 @@
               },
               "picked": {
                 "type": "boolean"
+              },
+              "seen": {
+                "type": "string",
+                "enum": [
+                  "kept",
+                  "passed"
+                ]
               },
               "kind": {
                 "type": "string",
