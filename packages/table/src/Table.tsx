@@ -131,6 +131,8 @@ export interface TableProps {
   dimmed?: boolean;
   /** The card of the pile that would take what is in the hand. */
   takerId?: string | undefined;
+  /** Prints that are marked, to go together. */
+  marked?: ReadonlySet<string> | undefined;
   onCameraChange?: (pose: Pose) => void;
   /** A press on the table itself, beside everything. */
   onBeside?: () => void;
@@ -842,6 +844,7 @@ export function Table(props: TableProps) {
                   // The birthdays are one pile, whichever of them is lifted.
                   above={moved !== undefined || (above?.has(n.id) ?? false)}
                   taking={props.takerId === n.id}
+                  marked={props.marked?.has(n.id) ?? false}
                   arrival={props.arrivals?.get(n.id)}
                   movie={movieOf(n, turnedByHand)}
                   naming={props.namingId === n.id}

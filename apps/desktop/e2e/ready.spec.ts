@@ -372,6 +372,7 @@ test('a movie can be turned and left out too', async ({ page }) => {
     'Show longer',
     'Move',
     'Leave out',
+    'Mark several',
   ]);
   await press(page, 'Rotate');
   await expect.poll(async () => (await nodeOf(page, at.id)).quarterTurns).toBe(1);

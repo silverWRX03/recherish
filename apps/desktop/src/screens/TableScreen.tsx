@@ -40,6 +40,7 @@ import {
   type BackChange,
   type Hand,
   type HandTool,
+  once,
   SAVE_NOW,
   screenToWorld,
   Table,
@@ -80,6 +81,7 @@ import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
+import { useMarking } from './useMarking.ts';
 import { useMessages } from './useMessages.tsx';
 import { useScenes } from './useScenes.tsx';
 import { useSorting } from './useSorting.ts';
@@ -369,6 +371,9 @@ export function TableScreen({ project }: { project: Project }) {
   });
   const { onOver, onDrop, onSlip, letGo, forget, onDated: goOn, onKey: onSortingKey } = sorting;
 
+  // ---- Several at once ---------------------------------------------------------------------------
+  const { marked: marks, ...marking } = useMarking({ project, putDown, slide });
+
   // ---- A stack fanned out ------------------------------------------------------------------------
   const fannedNow = useRef(fanned);
   fannedNow.current = fanned;
@@ -442,12 +447,14 @@ export function TableScreen({ project }: { project: Project }) {
   /** Click something: it comes to the hand. Again: it is put down. */
   const onToggleTurn = useCallback(
     (nodeId: string) => {
+      const bundle = bundles.find((b) => b.id === nodeId);
+      if (marking.press(bundle?.nodeIds ?? [nodeId])) return;
       if (fannedNow.current.has(nodeId)) gather(nodeId);
       else if (nodeId.startsWith('slip-')) onSlip(nodeId);
       else if (turnedNow.current.has(nodeId)) letGo();
       else pickUp(nodeId);
     },
-    [pickUp, letGo, onSlip, gather],
+    [pickUp, letGo, onSlip, gather, bundles, marking.press],
   );
 
   // ---- Changes to the box ----------------------------------------------------------------------
@@ -757,8 +764,12 @@ export function TableScreen({ project }: { project: Project }) {
                   ...(movable ? [{ label: 'Move', onPress: () => askWhere(node.id) }] : []),
                 ]),
             { label: isLeftOut(node) ? 'Put back' : 'Leave out', onPress: () => setAside(node.id) },
+            ...(isLeftOut(node) || node.kind === 'note'
+              ? []
+              : [{ label: 'Mark several', onPress: () => marking.begin(node.id) }]),
           ],
     [
+      marking.begin,
       turnTools,
       setAside,
       commit,
@@ -853,6 +864,7 @@ export function TableScreen({ project }: { project: Project }) {
       await messages.end();
       emptyHand();
       forget();
+      marking.end();
       watchingNow.current = true;
       setWatching(keep ? 'keep' : 'once');
       void fillScreen(keep).then(() => {
@@ -860,7 +872,7 @@ export function TableScreen({ project }: { project: Project }) {
         if (!watchingNow.current) giveScreenBack();
       });
     },
-    [messages.end, emptyHand, forget],
+    [messages.end, emptyHand, forget, marking.end],
   );
   const endWatch = useCallback(() => {
     watchingNow.current = false;
@@ -887,7 +899,8 @@ export function TableScreen({ project }: { project: Project }) {
       } else if (onSortingKey(e)) {
         e.preventDefault();
       } else if (e.key === 'Escape') {
-        if (fannedNow.current.size) gather();
+        if (marks) marking.end();
+        else if (fannedNow.current.size) gather();
         else putDown();
       } else if (e.key === 'Delete' && turnedNow.current.size) {
         // Never deleted: it goes to the pile of photos left out.
@@ -900,6 +913,8 @@ export function TableScreen({ project }: { project: Project }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
+    marks,
+    marking.end,
     messages.key,
     scenes.key,
     watching,
@@ -1020,6 +1035,7 @@ export function TableScreen({ project }: { project: Project }) {
           dimmed={fanned.size > 0}
           onBeside={gather}
           takerId={sorting.takerId}
+          marked={marks ?? undefined}
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
           onCameraChange={onCameraChange}
@@ -1111,11 +1127,40 @@ export function TableScreen({ project }: { project: Project }) {
           }
           sorting={sorting.sorting}
           tools={
-            talking ? [] : [...(inHandToSort ? turnTools(inHandToSort) : []), ...sorting.tools]
+            talking
+              ? []
+              : [
+                  ...(inHandToSort ? turnTools(inHandToSort) : []),
+                  ...sorting.tools,
+                  ...(inHandToSort
+                    ? [{ label: 'Mark several', onPress: () => marking.begin(inHandToSort.id) }]
+                    : []),
+                ]
           }
           taker={sorting.taker}
-          onPress={sorting.onPill}
+          onPress={(view, byMouse) => {
+            // While several are marked, a name is only a place to go to.
+            if (!marks) sorting.onPill(view, byMouse);
+            else if (view.pose) flyTo(view.pose);
+          }}
         />
+      ) : null}
+
+      {marks && !turned.size ? (
+        <div className="print-tools print-tools--low">
+          <p className="print-says">What else can go?</p>
+          <button
+            type="button"
+            className="print-tool"
+            disabled={!marks.size}
+            onClick={once(marking.leaveOut)}
+          >
+            {marks.size ? `Leave out ${marks.size}` : 'Leave out'}
+          </button>
+          <button type="button" className="print-tool" onClick={once(marking.end)}>
+            Not now
+          </button>
+        </div>
       ) : null}
 
       {fanned.size ? <p className="which-one">Press the one you like best.</p> : null}

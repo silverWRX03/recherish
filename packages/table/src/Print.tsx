@@ -91,6 +91,8 @@ export interface PrintProps {
   above?: boolean;
   /** A pile's card, when the pile would take what is in the hand. */
   taking?: boolean;
+  /** One of several that are marked, to go together. */
+  marked?: boolean;
   arrival: Arrival | undefined;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
@@ -169,6 +171,7 @@ function PrintImpl(props: PrintProps) {
     props.gliding ? 'print--gliding' : '',
     props.carried ? 'print--carried' : '',
     props.taking ? 'print--taking' : '',
+    props.marked ? 'print--marked' : '',
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',

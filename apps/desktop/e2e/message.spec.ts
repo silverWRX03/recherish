@@ -603,20 +603,21 @@ test('it can all be done from the keyboard', async ({ page }) => {
   await expect(page.locator('.back-input')).toBeFocused();
   // Around the back and what can be done with the photo, and nowhere else.
   const around: string[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await page.keyboard.press('Tab');
     around.push(await at());
   }
-  expect(around.slice(0, 7)).toEqual([
+  expect(around.slice(0, 8)).toEqual([
     'Leave a message',
     'Add recording',
     'Turn over',
     'Rotate',
     'Show longer',
     'Leave out',
+    'Mark several',
     'When was this?',
   ]);
-  expect(around[8]).toBe('Leave a message');
+  expect(around[9]).toBe('Leave a message');
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('.back-input')).toBeFocused();
 
