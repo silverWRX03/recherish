@@ -35,7 +35,7 @@ import type { Keepsake } from './layout.ts';
 import { type MadeOf, madeFrom } from './madeOf.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
-import { type Laid, layNest, type Nest, nestsFor, type Thing } from './nests.ts';
+import { type Laid, layNest, type Nest, nestsFor, type Thing, thingsOf } from './nests.ts';
 import { writeNumber } from './numerals.ts';
 import { openingWords } from './opening.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
@@ -337,7 +337,11 @@ export function lineLayout(
     if (s.target.kind === 'group') groupStop.set(s.target.groupId, s);
   }
   const sizes = sizesOf(story);
-  const nests = nestsFor(story, told, favs, visited);
+  const roomIn = (part: number) => {
+    const fav = favs[part] as Favorite;
+    return { of: fav.id, things: thingsOf(fav) };
+  };
+  const nests = nestsFor(story, told, roomIn, visited);
   const sets = told.map((part, i) =>
     setOf(part, i, favs[i] as Favorite, visited, sizes, story, nests[i] as Nest[]),
   );

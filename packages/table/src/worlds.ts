@@ -25,6 +25,18 @@ export interface WorldSpec {
 /** Little paper pockets holding each photo to the surface. */
 export type Corners = 'none' | 'black' | 'white' | 'gold';
 
+/** A page from an album, lying on the prints around it. Its middle and its size, in world units. */
+export interface AlbumPage {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotationDeg: number;
+  /** The prints that lie on it. */
+  photos: readonly string[];
+}
+
 /** A word lettered on the surface, in world units: the name, the years, a chapter's title. */
 export interface Lettering {
   id: string;

@@ -38,4 +38,11 @@ export {
   type TableMode,
   type TableProps,
 } from './Table.tsx';
-export { type Corners, type Lettering, WORLDS, type World, type WorldSpec } from './worlds.ts';
+export {
+  type AlbumPage,
+  type Corners,
+  type Lettering,
+  WORLDS,
+  type World,
+  type WorldSpec,
+} from './worlds.ts';

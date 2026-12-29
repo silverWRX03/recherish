@@ -57,10 +57,11 @@ const stayAwake = keptOnPC
  * Watch plays the keepsake, not the table (Decided #19): the box laid out afresh by its look, in
  * the same player the keepsake folder will use. Tidying the table never changes what plays here.
  */
-/** For the tests: each thing with photos inside, and when the camera is there. */
+/** For the tests: each thing with photos inside, or page with little ones, and when the camera is there. */
 function nestsOf({ keepsake, timeline }: ReturnType<typeof storyOf>) {
   const rests = timeline.segments.filter((s) => s.kind === 'hold');
-  return (keepsake.line?.nests ?? []).map((nest) => {
+  const pages = keepsake.pages?.map(({ photos }) => ({ name: 'page', kind: 'page', photos }));
+  return (keepsake.line?.nests ?? pages ?? []).map((nest) => {
     const at = nest.photos.map((id) => rests.findIndex((s) => s.nodeId === id));
     const out = rests[(at[at.length - 1] as number) + 1];
     return {

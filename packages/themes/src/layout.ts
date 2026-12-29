@@ -36,6 +36,7 @@ import {
   planName,
   revealWord,
 } from './name.ts';
+import { layNest, type Nest, nestsFor, PAGE } from './nests.ts';
 import { type Part, partsOf } from './parts.ts';
 import { inTime, shownIn } from './shown.ts';
 import { onOwnGround } from './spelled.ts';
@@ -56,11 +57,25 @@ export interface Word {
   rotationDeg: number;
 }
 
+/** An album page among the prints, with little photos on it (Decided #53). Its middle, and its size, in world units. */
+export interface Page {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotationDeg: number;
+  /** The photos that lie on it. */
+  photos: string[];
+}
+
 export interface Keepsake {
   theme: Theme;
   /** The story laid out in the keepsake's world, with its own camera stops: what Watch plays. */
   project: Project;
   words: Word[];
+  /** In a look without a line: pages with little photos on them. */
+  pages?: Page[];
   /** Everything in the keepsake, words included. */
   bounds: Bounds | null;
   /** The chapter of each view the layout framed itself (its target is a pose, which can't say). */
@@ -95,6 +110,8 @@ interface Plan {
   grownAt?: { x: number; y: number };
   /** The name, when photos spell it. */
   name?: NamePlan;
+  /** Pages with little photos on them. */
+  pages?: Page[];
 }
 
 /** What of a box is in its keepsake, and what of that has a moment of its own in this look. */
@@ -138,11 +155,15 @@ export function layoutKeepsake(
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);
   const own = spelled ? options.ground : undefined;
   const grown = growingUpIn(project, GROWN, own && ((base) => footOf(own, base)));
+  // In a name made of photos every one of them is a piece of a letter.
+  const nests = spelled ? [] : pagesIn(story, parts);
+  const lying = nests.length ? withPages(parts, nests) : parts;
   const plan = spelled
     ? nameLayout(parts, story, theme, options.letters as Letters)
     : theme.layout.kind === 'spreads'
-      ? spreadsLayout(parts, story, theme, grown)
-      : pilesLayout(parts, story, theme, grown);
+      ? spreadsLayout(lying, story, theme, grown)
+      : pilesLayout(lying, story, theme, grown);
+  if (nests.length) plan.pages = nests.flat().map((nest) => layPage(nest, plan.places, story));
   // Words somebody chose are lettered in every look, also where a name alone isn't.
   const lettered = !spelled && (theme.opening.name || Boolean(story.reveal.word?.trim()));
   if (lettered) plan.words.push(...titleWords(story, theme, plan));
@@ -228,11 +249,13 @@ export function layoutKeepsake(
   const bounds = unionBounds([
     ...[...placements(laid).values()].map(placementBounds),
     ...plan.words.map(wordBounds),
+    ...(plan.pages ?? []).map(pageBounds),
   ]);
   const keepsake: Keepsake = {
     theme,
     project: laid,
     words: plan.words,
+    ...(plan.pages ? { pages: plan.pages } : {}),
     bounds,
     stopChapters,
     spelled,
@@ -272,11 +295,82 @@ function sizeOf(n: Node, story: Project): { width: number; height: number } {
   return baseSize(n, asset);
 }
 
+// ---- Pages with little photos on them -------------------------------------------------------------
+
+/** Which photos lie on a page together, for each part. None in a story that is short. */
+function pagesIn(story: Project, parts: readonly Part[]): Nest[][] {
+  const visited = new Map<string, Stop>();
+  for (const s of story.camera.stops) {
+    if (s.target.kind === 'node') visited.set(s.target.nodeId, s);
+  }
+  const nests = nestsFor(story, parts, () => ({ of: 'page', things: [PAGE] }), visited);
+  return nests.some((n) => n.length) ? nests : [];
+}
+
+const pageOf = (nest: Nest) => `page-${nest.photos[0]?.id}`;
+
+/** The parts as they are laid out: a page lies where its first photo would, and picked out like a large one. */
+function withPages(parts: readonly Part[], nests: readonly Nest[][]): Part[] {
+  return parts.map((part, i) => {
+    const mine = nests[i] as Nest[];
+    if (!mine.length) return part;
+    const first = new Map(mine.map((nest) => [nest.photos[0]?.id, nest]));
+    const inside = new Set(mine.flatMap((nest) => nest.photos.map((n) => n.id)));
+    const prints = part.prints.flatMap((n): Node[] => {
+      const nest = first.get(n.id);
+      if (!nest) return inside.has(n.id) ? [] : [n];
+      const { groupId, transform } = n;
+      const page = { id: pageOf(nest), groupId, transform, quarterTurns: 0, text: '' } as const;
+      return [{ ...page, kind: 'note', style: 'chapter_card' }];
+    });
+    return { ...part, prints, picked: new Set([...part.picked, ...mine.map(pageOf)]) };
+  });
+}
+
+/** A page where the layout put it, and its photos on it, each in its own place in the world. */
+function layPage(nest: Nest, places: Map<string, Transform>, story: Project): Page {
+  const id = pageOf(nest);
+  const at = places.get(id) as Transform;
+  places.delete(id);
+  const laid = layNest(
+    nest,
+    (n) => sizeOf(n, story),
+    () => 0,
+    1,
+  );
+  const a = (at.rotationDeg * Math.PI) / 180;
+  for (const q of laid.laid) {
+    const [x, y] = [q.x * laid.scale * at.scale, q.y * laid.scale * at.scale];
+    places.set(q.id, {
+      x: at.x + Math.cos(a) * x - Math.sin(a) * y,
+      y: at.y + Math.sin(a) * x + Math.cos(a) * y,
+      scale: q.scale * laid.scale * at.scale,
+      rotationDeg: at.rotationDeg + q.deg,
+    });
+  }
+  // As large as its photos need, with the same edge all round.
+  const edge = CARD_SIZE.height * 0.16;
+  return {
+    id,
+    x: at.x,
+    y: at.y,
+    width: (laid.w * laid.scale + edge) * at.scale,
+    height: (laid.h * laid.scale + edge) * at.scale,
+    rotationDeg: at.rotationDeg,
+    photos: nest.photos.map((n) => n.id),
+  };
+}
+
+const pageBounds = ({ id, x, y, width, height, rotationDeg }: Page): Bounds =>
+  placementBounds({ id, x, y, base: { width, height }, scale: 1, rotationDeg });
+
 // ---- Piles: the family table, laid fresh for the story -------------------------------------------
 
 const CELL_W = PRINT_LONG_EDGE * 1.02;
 const CELL_H = PRINT_LONG_EDGE * 0.86;
 const CARD_GAP = 120;
+/** A page is a little larger than a print, and leaves its neighbors their room. */
+const PAGE_IN_PILE = (PRINT_LONG_EDGE * 1.2) / CARD_SIZE.width;
 
 function pilesLayout(parts: Part[], story: Project, theme: Theme, grown?: Growing): Plan {
   const layout = theme.layout.kind === 'piles' ? theme.layout : { looseness: 0.16, tiltDeg: 4 };
@@ -320,7 +414,12 @@ function pilesLayout(parts: Part[], story: Project, theme: Theme, grown?: Growin
       places.set(n.id, {
         x: cx - pileW / 2 + CELL_W * (col + 0.5) + r.range(-1, 1) * layout.looseness * CELL_W,
         y: cy - pileH / 2 + CELL_H * (row + 0.5) + r.range(-1, 1) * layout.looseness * CELL_H,
-        scale: part.picked.has(n.id) ? 1.1 : 1,
+        scale:
+          n.kind === 'note' && n.style === 'chapter_card'
+            ? PAGE_IN_PILE
+            : part.picked.has(n.id)
+              ? 1.1
+              : 1,
         rotationDeg: r.range(-layout.tiltDeg, layout.tiltDeg),
       });
     });
@@ -625,6 +724,7 @@ function storyStops(
   named: boolean,
   stopChapters: Map<string, string>,
 ): Stop[] {
+  const first = new Map((plan.pages ?? []).map((page) => [page.photos[0], page]));
   const byNode = new Map<string, Stop>();
   const byGroup = new Map<string, Stop>();
   for (const s of story.camera.stops) {
@@ -642,6 +742,25 @@ function storyStops(
       easing: 'gentle',
     },
   ];
+  const last = new Map(
+    (plan.pages ?? []).map((page) => [page.photos[page.photos.length - 1], page]),
+  );
+  /** The page as a whole: so that everybody knows where they are, and what they have seen. */
+  const pageStop = (which: 'to' | 'from', page: Page, part: Part) => {
+    const id = `k-${which}-${page.photos[0]}`;
+    const whole = pageBounds({ ...page, rotationDeg: 0 });
+    stops.push({
+      id,
+      target: {
+        kind: 'pose',
+        pose: fitPose(whole, STAGE, 0.72, page.rotationDeg, theme.world.lean),
+      },
+      holdSec: hold(0.9),
+      transitionSec: flight(1.9),
+      easing: 'drift',
+    });
+    stopChapters.set(id, part.chapter.id);
+  };
   for (const part of parts) {
     const own = byGroup.get(part.chapter.groupId);
     const opening = plan.openings.get(part.chapter.id);
@@ -659,12 +778,16 @@ function storyStops(
     for (const n of part.prints) {
       const s = byNode.get(n.id);
       if (!s) continue;
+      const page = first.get(n.id);
+      if (page) pageStop('to', page, part);
       stops.push({
         ...s,
         id: `k-${n.id}`,
         holdSec: hold(s.holdSec),
         transitionSec: flight(s.transitionSec),
       });
+      const seen = last.get(n.id);
+      if (seen) pageStop('from', seen, part);
     }
   }
   return stops;

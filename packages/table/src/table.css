@@ -1085,6 +1085,37 @@
     1.5px 4px 9px rgba(70, 46, 22, 0.12);
 }
 
+/* A leaf from an old album, with little photos on it: dark card, two holes where it was tied in. */
+.table-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* On the prints beside it, and under the one that is lifted. */
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 2.6% 28%, #17120e 0 0.75%, transparent 0.95%),
+    radial-gradient(circle at 2.6% 72%, #17120e 0 0.75%, transparent 0.95%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0, rgba(0, 0, 0, 0) 7%),
+    linear-gradient(128deg, #5a4b3e 0%, #4a3d32 55%, #3f342b 100%);
+  box-shadow:
+    inset 0 0 0 0.6px rgba(255, 240, 218, 0.16),
+    0.6px 1.4px 1.4px rgba(22, 12, 4, 0.42),
+    4px 8px 14px rgba(22, 12, 4, 0.28),
+    10px 22px 36px rgba(22, 12, 4, 0.18);
+}
+/* On paper it is a lighter one, pasted in. The paper's own grain shows through it. */
+.table--world-page .table-page {
+  background:
+    linear-gradient(90deg, rgba(70, 48, 26, 0.16) 0, rgba(70, 48, 26, 0) 5%),
+    linear-gradient(128deg, rgba(112, 88, 62, 0.5) 0%, rgba(98, 74, 50, 0.62) 100%);
+  box-shadow:
+    inset 0 0 0 0.8px rgba(255, 250, 238, 0.34),
+    0.6px 1.2px 1.4px rgba(70, 46, 22, 0.3),
+    2px 6px 14px rgba(70, 46, 22, 0.16);
+}
+
 /* Photo corners: little paper pockets holding each print to the page, home movies' too. */
 .table--corners-black :is(.print--photo, .print--video) .print-front::before,
 .table--corners-white :is(.print--photo, .print--video) .print-front::before,
