@@ -279,7 +279,8 @@
 }
 
 .print-photo img,
-.print-photo video {
+.print-photo video,
+.print-cell {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -1361,6 +1362,22 @@
   .print:not(.print--dragging, .print--turned, .print--gliding, :hover)
   .print-face::after {
   display: none;
+}
+
+/* With more than a thousand, each is a paper with one picture (`SmallPrint`). */
+.print--small {
+  background: #f8f2e6;
+  box-shadow:
+    2px 4px 0 2px rgba(22, 12, 4, 0.26),
+    7px 14px 0 3px rgba(22, 12, 4, 0.1);
+}
+
+.print--small > :is(i, img) {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  object-fit: cover;
+  background-color: #e9e1d2;
 }
 
 /* ---- While sorting ----------------------------------------------------------------------------- */

@@ -409,3 +409,27 @@ it('gives the place of a copy that never comes to the next, and may ask for it a
     vi.useRealTimers();
   }
 });
+
+it('leaves the page most of its time where it takes long to draw, as with ten thousand photos', async () => {
+  const media = await cacheOf(box());
+  let told = 0;
+  let wanted = 0;
+  /** How many were wanted when the page was last told and none was on its way any more. */
+  let knows = 0;
+  media.subscribe(() => {
+    told++;
+    if (media.pending === 0) knows = wanted;
+    const from = performance.now();
+    while (performance.now() - from < 100);
+  });
+  const began = performance.now();
+  while (performance.now() - began < 1500) {
+    media.srcFor(`p${wanted++}`, 100);
+    await new Promise((done) => setTimeout(done, 1));
+  }
+  // One drawing after the other would be about fourteen.
+  expect(told).toBeGreaterThan(1);
+  expect(told).toBeLessThan(6);
+  // And nothing that came is left untold.
+  await expect.poll(() => knows, { timeout: 3000 }).toBe(wanted);
+});

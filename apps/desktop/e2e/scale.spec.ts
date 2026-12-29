@@ -3,7 +3,7 @@
  * card, so the limits here are loose; the numbers are printed for a person to compare over time.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox } from './helpers.ts';
+import { openStandInBox, visiblePoint } from './helpers.ts';
 
 test.describe.configure({ timeout: 420_000 });
 
@@ -85,4 +85,69 @@ test('500 prints pan and zoom smoothly', async ({ page }) => {
   for (const r of Object.values(report)) {
     expect(r.median).toBeLessThan(process.env.CI ? 68 : 51);
   }
+});
+
+test('with 800 on the table each is on a contact sheet, and whole again in the hand', async ({
+  page,
+}) => {
+  await openStandInBox(page, 800);
+  const small = page.locator('.print--small');
+  await expect.poll(() => small.count(), { timeout: 30_000 }).toBeGreaterThan(700);
+  const sheets = () =>
+    small.evaluateAll((all) =>
+      all.map((p) => p.querySelector<HTMLElement>('i')?.style.backgroundImage ?? ''),
+    );
+  // Every one of them shows a photo, and all of these come from a few pictures.
+  await expect.poll(async () => (await sheets()).includes(''), { timeout: 60_000 }).toBe(false);
+  expect(new Set(await sheets()).size).toBeLessThan(16);
+
+  // It is the right photo: the one the print has when it is drawn by itself.
+  const off = await page.evaluate(async () => {
+    const ink = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true });
+    const media = window.__recherishMedia;
+    if (!ink || !media) return [];
+    const colors = () => [...ink.getImageData(0, 0, 8, 8).data];
+    const open = async (src: string) => {
+      const picture = new Image();
+      picture.src = src;
+      await picture.decode();
+      return picture;
+    };
+    const all = [...document.querySelectorAll<HTMLElement>('.print--small')];
+    const differ: number[] = [];
+    for (let i = 0; i < all.length; i += 30) {
+      const id = (all[i]?.dataset.nodeId ?? '').replace(/^n-/, '');
+      const cell = media.cellFor(id);
+      if (!cell) return [];
+      while (!media.srcFor(id, 100)) await new Promise((r) => setTimeout(r, 20));
+      ink.drawImage(await open(media.srcFor(id, 100) as string), 0, 0, 8, 8);
+      const own = colors();
+      ink.drawImage(await open(cell.src), cell.col * 64, cell.row * 64, 64, 64, 0, 0, 8, 8);
+      const from = colors();
+      differ.push(own.reduce((sum, v, k) => sum + Math.abs(v - (from[k] ?? 0)), 0) / own.length);
+    }
+    return differ;
+  });
+  expect(off.length).toBeGreaterThan(20);
+  expect(Math.max(...off)).toBeLessThan(12);
+
+  const table = await page.locator('.table').boundingBox();
+  if (!table) throw new Error('no table');
+  const [cx, cy] = [table.x + table.width / 2, table.y + table.height / 2];
+  const zooming = await frameTimes(page, async () => {
+    await page.mouse.move(cx, cy);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(1200);
+  });
+  console.log('frame times (ms) with 800 prints:', JSON.stringify(summary(zooming)));
+  expect(summary(zooming).median).toBeLessThan(process.env.CI ? 101 : 51);
+
+  // Picked up, it is a whole print with its own photo, and the others stay as they are.
+  const { id, x, y } = await visiblePoint(page, small.nth(400));
+  await page.mouse.click(x, y);
+  const held = page.locator(`[data-node-id="${id}"]`);
+  await expect(held).not.toHaveClass(/print--small/);
+  await expect(held.locator('.print-photo img')).toHaveCount(1);
+  await expect(page.locator('.print-tools')).toBeVisible();
 });

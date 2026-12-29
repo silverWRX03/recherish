@@ -762,12 +762,17 @@ function corners(b: Box, grow = 0): [number, number][] {
 }
 
 export function boundsOf(b: Box): Bounds {
-  const pts = corners(b);
+  // Asked many thousand times for a long story, so without its corners. To the last digit it is what they say.
+  const a = (b.deg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a));
+  const s = Math.abs(Math.sin(a));
+  const hw = b.w / 2;
+  const hh = b.h / 2;
   return {
-    minX: Math.min(...pts.map((p) => p[0])),
-    maxX: Math.max(...pts.map((p) => p[0])),
-    minY: Math.min(...pts.map((p) => p[1])),
-    maxY: Math.max(...pts.map((p) => p[1])),
+    minX: b.x - hw * c - hh * s,
+    maxX: b.x + hw * c + hh * s,
+    minY: b.y - hw * s - hh * c,
+    maxY: b.y + hw * s + hh * c,
   };
 }
 
