@@ -18,7 +18,7 @@ import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
 import { drawPicture } from './runner.ts';
-import type { Drawn, Frame, Stage } from './stage.ts';
+import { type Drawn, type Frame, nearBy, type Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
 interface Doodle {
@@ -32,6 +32,8 @@ interface Doodle {
   strokes: SVGPathElement[][];
   fills: SVGPathElement[][];
   at: number;
+  /** Whether it is in the picture, or will be in a moment. */
+  seen: (t: number) => boolean;
   base: string;
   alive: FavoriteDrawing['alive'];
   /** How often it has swung. */
@@ -129,6 +131,8 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
       fills.map((coat) => svg('path', { d: s, fill: 'inherit' }, coat)),
     ),
     at: stage.arrival(d.stop) + d.after,
+    // As far again as it reaches: it sways, and some of its lines go past its edge.
+    seen: nearBy({ x: d.x - d.size, y: d.y - d.size, w: d.size * 2, h: d.size * 2 }, stage.views),
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
     alive: drawing.alive,
     swings: (t) => stage.swings(t, fav.move.beat),
@@ -145,8 +149,9 @@ function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
 }
 
 function drawDrawing(d: Doodle, { t, size }: Frame) {
-  show(d.drawn.svg, t > d.at);
-  if (t <= d.at) return;
+  const on = t > d.at && d.seen(t);
+  show(d.drawn.svg, on);
+  if (!on) return;
   d.strokes.forEach((all, n) => {
     const k = clamp((t - d.at - n * 0.16) / 0.9, 0, 1);
     for (const e of all) {

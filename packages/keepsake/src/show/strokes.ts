@@ -11,7 +11,14 @@ import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
 import { weave } from './made/pixels.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
-import type { Frame, LineBuild, LineDrawn, LineSpec, Stage } from './stage.ts';
+import {
+  type Frame,
+  type LineBuild,
+  type LineDrawn,
+  type LineSpec,
+  nearBy,
+  type Stage,
+} from './stage.ts';
 import { chalk } from './textures.ts';
 
 /** Points in one piece of the line: each piece is a layer of its own. */
@@ -62,6 +69,8 @@ interface Piece {
   near: Coat;
   /** How it looks from far away, for a line that says so: laid over the other. */
   afar: Coat | null;
+  /** Whether it is in the picture, or will be in a moment. */
+  seen: (t: number) => boolean;
 }
 
 /** A dot, a crossbar or an accent in one look of the line. */
@@ -188,7 +197,7 @@ function strokesLine(
     }
     return all[i - from] as [number, number];
   };
-  const coat = (strokes: Look, first: number, last: number): Coat => {
+  const coat = (strokes: Look, first: number, last: number, all: [number, number][]): Coat => {
     const base = Math.max(0, ...strokes.filter((s) => s.color.length <= 7 && !s.dash).map(reachOf));
     const g = stage.ink('show-piece', 2);
     const out: Stroke[] = [];
@@ -204,6 +213,7 @@ function strokesLine(
         const q = pts[i - 1] as [number, number];
         lens.push((lens[i - 1] as number) + Math.hypot(p[0] - q[0], p[1] - q[1]));
       }
+      all.push(...pts);
       const total = lens[lens.length - 1] as number;
       const see = s.color.length > 7;
       // Coats lie on each other, and the lower ones begin a hair later: so each covers only its own kind of the piece
@@ -260,9 +270,13 @@ function strokesLine(
   const shine = fav.line.fresh && look.length ? freshOf(stage, act, course, own) : null;
   const pieces: Piece[] = [];
   const cuts = piecesOf(from, to, PIECE, folds);
+  /** Half a stroke lies beside its middle, and its rounded end past it. */
+  const room = Math.max(...[...look, ...(afar ?? [])].map((s) => s.width)) * w + 20;
   for (const [n, b] of cuts.entries()) {
     const a = cuts[n - 1] ?? from;
-    pieces.push({ a, b, near: coat(look, a, b), afar: afar ? coat(afar, a, b) : null });
+    const all: [number, number][] = [];
+    const both = { near: coat(look, a, b, all), afar: afar ? coat(afar, a, b, all) : null };
+    pieces.push({ a, b, ...both, seen: nearBy(withRoom(areaOf(all), room), stage.views) });
   }
   const capsOf = (strokes: Look): Cap[] =>
     strokes.flatMap((s, n) =>
@@ -303,7 +317,7 @@ function strokesLine(
       const span: [number, number] | null =
         hum && i > first ? [waiting ? first : Math.max(first, head - HUM), head] : null;
       for (const p of pieces) {
-        const on = i > p.a;
+        const on = i > p.a && p.seen(frame.t);
         const looks = looksSeen(p.near, p.afar, on, far);
         if (!on) continue;
         for (const q of looks.flatMap((c) => c.strokes)) {
@@ -391,6 +405,14 @@ function areaOf(pts: readonly (readonly [number, number])[]) {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
+/** That area and a little round it, as the world has it. */
+const withRoom = ({ x, y, width, height }: ReturnType<typeof areaOf>, room: number) => ({
+  x: x - room,
+  y: y - room,
+  w: width + 2 * room,
+  h: height + 2 * room,
+});
+
 /** Dots, crossbars and accents: short strokes that are drawn in one go. */
 function strokesMark(
   stage: Stage,
@@ -441,12 +463,14 @@ function strokesMark(
     }));
     return { e, g: g.ownerSVGElement as SVGElement };
   };
+  const reach = [...look, ...(afar ?? [])].map((s) => s.width + Math.abs(s.offset));
+  const inSight = nearBy(withRoom(area, Math.max(...reach) * w + 20), stage.views);
   const near = coat(look, 'near');
   const far = afar ? coat(afar, 'afar') : null;
   return {
     draw(frame: Frame, i: number) {
       const k = clamp((i - from) / (to - from), 0, 1);
-      const seen = looksSeen(near, far, k > 0, farOff(stage, frame.t));
+      const seen = looksSeen(near, far, k > 0 && inSight(frame.t), farOff(stage, frame.t));
       for (const { path, dash } of seen.flatMap((c) => c.e)) {
         if (dash) putDashes(path, dash(k));
         else put(path, 'stroke-dasharray', k >= 1 ? 'none' : `${k.toFixed(3)} 2`);
