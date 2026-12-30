@@ -2,8 +2,14 @@ import type { Things } from '../things.ts';
 
 // Silk: it shines, and light comes through where it is thrown up.
 const silk = 'satin slab 7 edge=.9 rough=.24 coat=.7 thin=.4';
+// What she wears: a top that stretches, a sash and a scarf of the flag's own cloth, soft shoes of leather.
 const dressed = {
+  role2: 'satin rough=.3',
+  role3: 'satin rough=.3',
+  '#c98518': 'none',
+  '#fff8ea': 'satin rough=.3 #fff6e6',
   '#241a33': 'cloth own #231a31',
+  '#1d0f26': 'cloth own #1c1427',
   '#cdb497': 'leather size=5 #c9ae8e',
   '#a58c70': 'rubber flat #94795c',
 };
@@ -15,18 +21,18 @@ const moon = {
 };
 export default {
   place: 'stage',
-  dots: 0.55,
   of: {
     role2: silk,
     role3: silk,
     '#fff8ea': `${silk} #fff6e6`,
-    '#dfe3ea': 'chrome',
+    '#dfe3ea': 'silver rough=.35',
     '#1d0f26': 'rubber own #17101c',
     '#ffffff': 'none',
   },
   pictures: {
-    'catch*': { dots: 0.8, of: { role2: 'satin rough=.3', role3: 'satin rough=.3', ...dressed } },
-    guard: { dots: 0.8, of: { ...dressed, ...moon } },
-    moon: { dots: 0.8, of: moon },
+    'body-*': { of: dressed },
+    'teammate*': { dots: 0.9, of: dressed },
+    'flag*': { dots: 0.8 },
+    'moon*': { dots: 0.8, of: moon },
   },
 } satisfies Things;

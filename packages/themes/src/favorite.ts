@@ -908,6 +908,11 @@ export function jointed(fav: Favorite, wood = false): Favorite {
       pictures,
       piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
     );
+    // Under a cap no hair is to be seen: none is drawn on that head.
+    if (!fav.wears.hair) {
+      const { head: _, ...bare } = pictures[pieceName('head', who)] as FavoritePicture;
+      pictures[pieceName('head', who)] = bare;
+    }
     const along = 'along' in one && one.along;
     const still = (name: string, stance: string) => {
       const pose = STANCES[stance] ?? UPRIGHT;

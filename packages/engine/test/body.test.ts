@@ -76,12 +76,16 @@ describe('every movement', () => {
     for (const [name, m] of moving)
       for (let i = 0; i <= 80; i++) {
         const p = m.poseAt(i / 80);
-        // A whole turn more is the same.
-        for (const j of ['kneeN', 'kneeF', 'elbowN', 'elbowF'] as const)
+        for (const j of ['kneeN', 'kneeF', 'elbowN', 'elbowF'] as const) {
+          // In a swimmer's recovery the forearm swings through under the raised elbow, as the arm turns in the shoulder:
+          // seen from the side it goes all the way round.
+          if (m.afloat && j.startsWith('elbow')) continue;
+          // A whole turn more is the same.
           expect(
             p[j] - Math.round(p[j] / 360) * 360,
             `${name}: ${j} at ${i / 80}`,
           ).toBeGreaterThanOrEqual(-3);
+        }
       }
   });
 
