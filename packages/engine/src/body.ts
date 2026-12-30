@@ -513,13 +513,21 @@ export interface Routine {
   readonly way: number;
   /**
    * The body `gone` along it, in the body's units, with x from where it is said to be. It may be `truly` further on than
-   * its pose is: then its feet still stand where they stand.
+   * its pose is: then its feet still stand where they stand. Somebody who is seen to `lean` so many degrees with the line
+   * holds their back and their head up against it.
    */
-  at(gone: number, ground?: Ground, truly?: number): { body: Body; spin: number; up: number };
+  at(
+    gone: number,
+    ground?: Ground,
+    truly?: number,
+    lean?: number,
+  ): { body: Body; spin: number; up: number };
 }
 
 /** The first and the last bit of a stretch, in which somebody at rest sets off and comes to rest again. */
 const SETS_OFF = 150;
+/** So much of a lean the back makes good. */
+const HOLDS_UP = 0.6;
 /** Two movements flow into each other over so much of the way. */
 const FLOWS = 130;
 
@@ -569,7 +577,7 @@ export function routine(
   };
   return {
     way,
-    at(gone, ground = LEVEL, truly = gone) {
+    at(gone, ground = LEVEL, truly = gone, lean = 0) {
       const i = Math.max(
         0,
         parts.findIndex((q) => gone <= q.to),
@@ -608,6 +616,10 @@ export function routine(
         x *= 1 - stands;
         y = lerp(y, near ? restHips : endHips, stands);
       }
+      // Not while they are upside down: there is no up to hold on to.
+      const against = lean * Math.max(0, Math.cos(pose.turn * RAD));
+      pose.bend -= against * HOLDS_UP;
+      pose.head -= against * HOLDS_UP * 0.4;
       const under = ground(x);
       // The picture mirrors them about where they are said to be.
       const wide = wideOf(pose.spin);

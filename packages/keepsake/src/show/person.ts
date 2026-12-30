@@ -189,6 +189,7 @@ export class Person {
           };
         },
         gone + (s - place.s) / k,
+        this.sheet.along ? 0 : deg,
       );
       body = now.body;
       spin = now.spin;

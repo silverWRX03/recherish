@@ -9,6 +9,28 @@ export default {
   floor: '#2b6fae',
   of: { '#6f7c9d': 'none', '#b9c2d6': DIMPLE, '#e6eaf3': 'none' },
   pictures: {
+    'body-*': {
+      of: {
+        role2: 'cloth deep=.12',
+        role3: 'cloth deep=.12 most=.008',
+        '#1f2648': 'cloth own deep=.14 #1f2648',
+        '#151a35': 'cloth own deep=.14 #151a35',
+        '#3d4778': 'cloth own flat #323b68',
+        '#f6f7fb': 'leather size=5 #f4f5f8',
+        '#cdd4e2': 'leather size=5 #cbd1dd',
+      },
+    },
+    'hockey-stick': {
+      of: {
+        role2: 'lacquer',
+        '#fbfaf6': 'lacquer',
+        role3: 'leather size=5 deep=.2 rough=.45',
+        '#141a36': 'rubber own',
+      },
+    },
+    'hockey-ball': {
+      of: { '#fdfdfb': BALL, '#aab4cc': DIMPLE, '#7f8cab': 'none', '#c2cade': 'none' },
+    },
     // A stick of carbon and glass, varnished, with a grip of soft tape.
     hook: {
       apart: [13, 14],
@@ -43,6 +65,7 @@ export default {
         '#ffffff': 'thread size=4 #ecebe4',
       },
     },
-    in: { apart: [2, 3], of: { '#f7f8fb': BALL, role3: 'none' } },
+    // The ball itself is the one that was hit.
+    in: { of: { role3: 'paint flat' } },
   },
 } satisfies Things;
