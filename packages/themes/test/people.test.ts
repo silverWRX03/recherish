@@ -43,7 +43,10 @@ describe('people with joints', () => {
   it.each(people.map((f) => [f.id, f] as const))('%s: has every piece, dressed', (_, f) => {
     for (const [who, one] of Object.entries(peopleOf(f))) {
       const { pieces, nameOf } = cutOf(one);
-      for (const p of pieces) expect(f.pictures[nameOf(p, who)], `${who} ${p}`).toBeDefined();
+      // Loose cloth is only there on whoever wears some, and loose hair once it is known how they wear it.
+      for (const p of pieces)
+        if (!/^(tails|skirt|hair\d)$/.test(p))
+          expect(f.pictures[nameOf(p, who)], `${who} ${p}`).toBeDefined();
       if ('coat' in one && one.coat) {
         expect(HORSE_STANCES[one.stands]).toBeDefined();
         continue;

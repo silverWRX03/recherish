@@ -140,6 +140,7 @@ export const over = [
   'butterfly',
   'dolphin',
   'breaststroke',
+  'backstroke',
   'tread',
   'flagRun',
   'dropSpin',
@@ -602,12 +603,12 @@ const later = (stroke: Stroke): Stroke => [
 /** Bubbles about the feet, by where they are from the hips. */
 const foam = (ballX: number, ballY: number) => ({ ballX, ballY, ballHeld: 1 });
 /** The water a near hand throws up from this share on, for so long, and how it falls back. */
-const splash = (from: number, long: number): Poses => [
-  [0, { toolLook: 0, tool: 180 }],
+const splash = (from: number, long: number, tool = 180): Poses => [
+  [0, { toolLook: 0, tool }],
   ...(from > 0 ? [[from, { toolLook: 0 }] as const] : []),
   [from + long, { toolLook: 1 }],
   [from + long + 0.002, { toolLook: 0 }],
-  [1, { toolLook: 0, tool: 180 }],
+  [1, { toolLook: 0, tool }],
 ];
 /**
  * Legs that beat up and down: `beats` in all, each `deep` from the hips, with the knees `bent` a little later and the feet
@@ -672,6 +673,54 @@ export const frontCrawl: Movement = {
   ],
   holds: [],
   afloat: 860,
+};
+
+/**
+ * On the back an arm comes straight up out of the water and goes in behind the head, the little finger first; then it is
+ * drawn under the body with the elbow bent, down to the hip.
+ */
+const BACK: Stroke = [
+  [0, 178, 180],
+  [0.08, 192, 200],
+  [0.18, 216, 262],
+  [0.28, 248, 316],
+  [0.37, 288, 346],
+  [0.45, 326, 358],
+  [0.53, 354, 362],
+  [0.6, 380, 382],
+  [0.7, 428, 429],
+  [0.8, 474, 474],
+  [0.9, 512, 513],
+  [1, 538, 540],
+];
+/** The other arm is at the hip as this one goes in. */
+const behind = (stroke: Stroke): Stroke => [
+  [0, 340, 360] as const,
+  ...stroke.filter(([p]) => p > 0.5).map(([p, a, b]) => [p - 0.5, a, b] as const),
+  ...stroke
+    .filter(([p]) => p > 0 && p < 0.5)
+    .map(([p, a, b]) => [p + 0.5, a + 360, b + 360] as const),
+  [1, 700, 720] as const,
+];
+/** Backstroke: the face stays above the water and looks up, one arm after the other, six kicks to a stroke. */
+export const backstroke: Movement = {
+  poses: [
+    [0, { turn: -87, bend: 5, head: 9 }],
+    [0.25, { turn: -85, bend: 2, head: 11 }],
+    [0.5, { turn: -87, bend: 5, head: 9 }],
+    [0.75, { turn: -85, bend: 2, head: 11 }],
+    [1, { turn: -87, bend: 5, head: 9 }],
+    ...armIn('N', BACK),
+    ...armIn('F', behind(BACK)),
+    ...kicks(3, 14, 12, [0, 0.5]).map(
+      ([share, p]) => [share, { ...p, ballX: -(p.ballX ?? 0) }] as const,
+    ),
+    // What it throws up is thrown up on this side, too.
+    ...splash(0, 0.15, 0),
+  ],
+  holds: [],
+  backwards: true,
+  afloat: 800,
 };
 
 /** Both arms at once: in ahead, round under the body and out past the hips, and straight over the water. */

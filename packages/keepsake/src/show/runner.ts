@@ -5,6 +5,7 @@ import {
   hopAt,
   hopsIn,
   type LineCourse,
+  landingsIn,
   leapAt,
   type MoveFeel,
   type RunnerState,
@@ -234,6 +235,8 @@ export interface RunnerLook {
   rotationDeg: number;
   tiltDeg: number;
   t: number;
+  /** Where it was at another moment, for what swings after it. */
+  was?: ((t: number) => { place: RunnerPlace; rotationDeg: number }) | undefined;
 }
 
 export interface RunnerPlace {
@@ -265,6 +268,21 @@ export interface RunnerPlace {
   /** How large it is, times its own size: just out of a hand it is as large as it was there. */
   big?: number;
   seen: boolean;
+}
+
+/** Something that comes down on the line on a stretch, all of it measured from where the stretch begins. */
+export interface Lands {
+  /** Where on the line, and where it is taken up again, for one that glides. */
+  s: number;
+  leaves: number;
+  /** After how much of the way it comes down, and is taken up. */
+  at: number;
+  to: number;
+  /** The near foot, the far one, or neither: hands, or a ball. */
+  side: 1 | -1 | 0;
+  hands: boolean;
+  /** How hard, 1 as usual. */
+  hard: number;
 }
 
 /** Whoever has more pictures than this has them for a throw or a roll, each seen for a twelfth of a second. */
@@ -604,6 +622,26 @@ export class Runner {
     }
   }
 
+  /** Where whatever touches the ground comes down on a stretch so long. */
+  landsOn(leg: number, way: number, last: boolean): Lands[] {
+    const { fav, person } = this;
+    if (way <= 0) return [];
+    if (person) return person.landsOn(leg, way, last);
+    const { height, fade, length } = fav.move.hop;
+    if (fav.runner.shape.kind !== 'ball' || height <= 0) return [];
+    return landingsIn(fav.move, way, false)
+      .filter((s) => way - s > length * 0.3)
+      .map((s, n) => ({
+        s,
+        leaves: s,
+        at: s,
+        to: s,
+        side: 0,
+        hands: false,
+        hard: (1 - fade) ** n,
+      }));
+  }
+
   /** It is nowhere near the picture. */
   hide(): void {
     show(this.root, false);
@@ -667,8 +705,10 @@ export class Runner {
     const way = place.gone + place.left;
     const steps = shape.kind === 'thing' ? shape.steps : undefined;
     if (this.person && this.faces) {
-      const at = Math.round(clamp(place.s / course.step, 0, this.faces.length - 1));
-      const high = this.person.draw(place, look, truly.s, this.faces[at] as number);
+      const faces = this.faces;
+      const faceAt = (s: number) =>
+        faces[Math.round(clamp(s / course.step, 0, faces.length - 1))] as number;
+      const high = this.person.draw(place, look, truly.s, faceAt);
       this.dropShadow(high, 0, '');
       if (this.shadow) show(this.shadow, !this.person.gone);
       const back = 1 / Math.cos((look.tiltDeg * Math.PI) / 180);

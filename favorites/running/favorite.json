@@ -45,19 +45,6 @@
         "width": 84,
         "offset": -8,
         "texture": "chalk"
-      },
-      {
-        "color": "#a27b48",
-        "width": 17,
-        "offset": -17,
-        "dash": [34, 122]
-      },
-      {
-        "color": "#a27b48",
-        "width": 17,
-        "offset": 17,
-        "dash": [34, 122],
-        "start": 78
       }
     ],
     "afar": [
@@ -172,6 +159,10 @@
         "passes": ["surge", "surge", "surge"]
       },
       "ends": "won"
+    },
+    "leaves": {
+      "marks": { "kind": "soles", "color": "#86602fd0" },
+      "flies": [{ "kind": "dust", "colors": ["#e2c596", "#cfae7c"], "much": 0.8 }]
     }
   },
   "move": {

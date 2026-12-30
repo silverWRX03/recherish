@@ -1,6 +1,6 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
 
-import { clamp, smoothstep, TALL } from '@recherish/engine';
+import { clamp, rng, smoothstep, TALL } from '@recherish/engine';
 import { builtSmaller } from '@recherish/table';
 import type { ActPlan, DrawingPlan, Favorite, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
@@ -45,6 +45,8 @@ interface Doodle {
   /** Has them there now, if they weren't made ahead. */
   ready: () => void;
   fills: SVGPathElement[][];
+  /** Chalk that hands left on it. */
+  chalked: Sized | null;
   /** The shadow under it, where the camera goes in among its lines. */
   shades: SVGElement[];
   at: number;
@@ -120,7 +122,10 @@ export function buildOpeningPerson(stage: Stage): Drawn | null {
 }
 
 export function buildDrawings(stage: Stage): Drawn {
-  const all = stage.plan.drawings.map((d, i) => buildDrawing(stage, d, i));
+  const all = stage.plan.drawings.map((d, i) => {
+    const doodle = buildDrawing(stage, d, i);
+    return { ...doodle, chalked: chalkOn(stage, d, doodle.weight, i) };
+  });
   return {
     draw(frame) {
       for (const d of all) drawDrawing(d, frame);
@@ -128,7 +133,9 @@ export function buildDrawings(stage: Stage): Drawn {
   };
 }
 
-function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
+type Undusted = Omit<Doodle, 'chalked'>;
+
+function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Undusted {
   const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
   const drawing = fav.drawings.set[d.name] as FavoriteDrawing;
   const drawn = sized(stage.under, 'show-drawing');
@@ -212,6 +219,38 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   };
 }
 
+/** So wide and so thick each layer of chalk lies: powder at its edges, and rubbed in where it was held. */
+const CHALK = [
+  [1.34, 0.34],
+  [0.98, 0.5],
+  [0.62, 0.72],
+] as const;
+
+function chalkOn(stage: Stage, d: DrawingPlan, weight: number, index: number): Doodle['chalked'] {
+  const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
+  const { chalked } = fav.drawings.set[d.name] as FavoriteDrawing;
+  if (!chalked) return null;
+  const next = rng(stage.seed, `your-name:chalk:${index}`);
+  const all = sized(stage.under, 'show-drawing');
+  for (const at of chalked)
+    for (const [wide, much] of CHALK)
+      svg(
+        'path',
+        {
+          d: at,
+          stroke: '#ffffff',
+          'stroke-width': (weight * wide).toFixed(1),
+          'stroke-opacity': much,
+          'stroke-dasharray': Array.from({ length: 6 }, (_, i) =>
+            (i % 2 ? next.range(9, 20) * wide : next.range(1, 22)).toFixed(1),
+          ).join(' '),
+          'stroke-dashoffset': next.range(0, 60).toFixed(1),
+        },
+        all.g,
+      );
+  return all;
+}
+
 /** Where a drawing is, when it is drawn and what it does afterwards. */
 function placeOf(stage: Stage, d: DrawingPlan, drawing: FavoriteDrawing, fav: Favorite) {
   return {
@@ -237,7 +276,7 @@ function brushDrawing(
     color,
     weight,
   }: { drawn: Sized; drawing: FavoriteDrawing; color: string; weight: number },
-): Doodle {
+): Undusted {
   const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
   const { g } = drawn;
   const id = `show-draw-${index}`;
@@ -308,7 +347,7 @@ function laidDrawing(
   }: { drawing: FavoriteDrawing; weight: number } & Required<Pick<Doodle, 'laid' | 'clock'>> & {
       laid: LaidOn | CutOut;
     },
-): Doodle {
+): Undusted {
   const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
   stage.under.append(laid.e);
   const work = function* () {
@@ -355,6 +394,20 @@ function swaying(d: Doodle, t: number): string {
         : '';
 }
 
+/** Once it is there, somebody has held it. */
+function dustIt(d: Doodle, dust: Sized, t: number, size: number, on: boolean) {
+  const there = smoothstep(0.9, 1.6, t - d.at);
+  show(dust.svg, on && there > 0);
+  if (!on || !there) return;
+  const k = builtSmaller(size * d.size, 0.5);
+  if (dust.svg.dataset.k !== `${k}`) {
+    dust.svg.dataset.k = `${k}`;
+    dust.build(k);
+  }
+  put(dust.g, 'opacity', there.toFixed(2));
+  style(dust.svg, 'transform', `${d.base} ${swaying(d, d.clock(t))} scale(${k}) translateZ(0)`);
+}
+
 /** So many of the picture's dots is a line wide as its shadow begins to go, and as it is gone. */
 const BANDS = [90, 260] as const;
 
@@ -364,6 +417,7 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
   const e = d.drawn?.svg ?? d.laid?.e;
   if (!e) return;
   show(e, on);
+  if (d.chalked) dustIt(d, d.chalked, t, size, on);
   if (!on) return;
   d.ready();
   const { laid } = d;

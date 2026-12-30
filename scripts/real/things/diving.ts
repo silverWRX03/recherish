@@ -8,6 +8,8 @@ export default {
     '#a81f2c': 'satin rough=.18 coat=1 role=2',
   },
   pictures: {
+    // Drops of water: the wood shows through them, and only their light is seen.
+    'body-*': { of: { '#a9dcec': 'lacquer round much=1.1 rough=.02 role=1', '#ffffff': 'none' } },
     board: {
       apart: [3, 4],
       of: {

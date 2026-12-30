@@ -153,6 +153,8 @@ export const Drawing = z.strictObject({
     })
     .default({ kind: 'still', about: [200, 200], amount: 0, beats: 4 }),
   inside: Inside.optional(),
+  /** Where hands go: chalk is left there, a stroke's width wide. */
+  chalked: z.array(Path).max(4).optional(),
   /**
    * Cut out of paper, a thing that has one color wherever it is, as a tree has, keeps it: what its lines are cut from,
    * and what lies in whatever they close in, the largest first and then over again.
@@ -237,7 +239,7 @@ const Clothes = z.strictObject({
       z
         .string()
         .regex(
-          /^(head|chest|hips|(arm|forearm|hand|thigh|shin|foot)[NF]?)$/,
+          /^(head|chest|hips|skirt|tails|(arm|forearm|hand|thigh|shin|foot)[NF]?)$/,
           'name a piece of the body',
         ),
       PieceShapes,
@@ -361,6 +363,38 @@ const Thing = z.strictObject({
   /** They have joints: then `picture` is only how they look where nothing moves. */
   person: Person.optional(),
 });
+
+/** What it leaves where it goes. Snow, sand and mud can use the same words later. */
+const Leaves = z.strictObject({
+  /** Where a foot stood, or where a ball came down: it lies on the line, exactly there. */
+  marks: z
+    .strictObject({
+      /** The sole of a running shoe, one with cleats, the cut of a skate, or a dent. */
+      kind: z.enum(['soles', 'cleats', 'blades', 'dents']),
+      color: Color,
+      /** Seconds until it is gone again. Without, it is there for good. */
+      stays: z.number().min(1).max(600).optional(),
+      /** It isn't from the one on the line: somebody was there before, and walked about so many times. */
+      before: z.number().int().min(1).max(8).optional(),
+    })
+    .optional(),
+  /** What flies up there, one after the other: soft dust, snow off the ice, bits of the ground, or drops. */
+  flies: z
+    .array(
+      z.strictObject({
+        kind: z.enum(['dust', 'snow', 'bits', 'drops']),
+        colors: z.array(Color).min(1).max(3),
+        /** From under the feet, or where the hands come down. */
+        by: z.enum(['feet', 'hands', 'both']).default('feet'),
+        much: z.number().min(0.1).max(3).default(1),
+      }),
+    )
+    .max(3)
+    .optional(),
+  /** Rings on the water that go outwards from it. */
+  ripples: Color.optional(),
+});
+export type FavoriteLeaves = z.infer<typeof Leaves>;
 
 /** Nobody is seen drawing it: the line grows by itself, as a balloon fills or a thread is laid. */
 const Nobody = z.strictObject({ kind: z.literal('none') });
@@ -625,6 +659,7 @@ export const FavoriteFile = z
       across: z.array(z.number().min(-600).max(600)).min(1).max(64).optional(),
       /** Flakes thrown up as it sets off: turf, dust. */
       scuff: z.array(Color).max(4).default([]),
+      leaves: Leaves.optional(),
     }),
     move: Move,
     prints: z.strictObject({
@@ -706,6 +741,26 @@ export const FavoriteFile = z
       picture: Name.optional(),
       /** What lies over the line on that picture, such as valves or keys, in the same place. */
       cover: Name.optional(),
+      /**
+       * Birds over that picture, seen from above. The body flies up the page and has its middle at (0, 0); the wing is the
+       * right one, drawn from where it is joined on.
+       */
+      birds: z
+        .strictObject({
+          body: Name,
+          wing: Name,
+          at: z
+            .array(
+              z.strictObject({
+                at: Point,
+                turn: z.number().min(-180).max(180).default(0),
+                size: z.number().min(0.1).max(10).default(1),
+              }),
+            )
+            .min(1)
+            .max(6),
+        })
+        .optional(),
       /** One of the sheet's `people`, standing on that picture: all in the picture's own measures. */
       who: z
         .strictObject({
@@ -829,6 +884,8 @@ export const FavoriteFile = z
     }
     need(f.opening.picture, drawn, ['opening', 'picture']);
     need(f.opening.cover, drawn, ['opening', 'cover']);
+    need(f.opening.birds?.body, drawn, ['opening', 'birds']);
+    need(f.opening.birds?.wing, drawn, ['opening', 'birds']);
     need(f.opening.who?.name, f.people ?? {}, ['opening', 'who']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
@@ -851,7 +908,10 @@ export const FavoriteFile = z
     if (f.finish.falls === 'balloons' && !f.finish.confetti) {
       wrong('say "confetti": true for the balloons to fall', 'finish', 'falls');
     }
-    if ((f.opening.cover || f.opening.view) && !(f.opening.picture && f.opening.ready)) {
+    if (
+      (f.opening.cover || f.opening.view || f.opening.birds) &&
+      !(f.opening.picture && f.opening.ready)
+    ) {
       wrong('needs a "picture" with some of the line "ready" on it', 'opening');
     }
     if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {

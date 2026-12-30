@@ -14,6 +14,7 @@ import {
   PEOPLE_CUT,
 } from '@recherish/themes';
 import { box, layer, show, style, svg } from './draw.ts';
+import type { Hanging } from './loose.ts';
 import { FLEETING, layPicture, needNow } from './made/figure.ts';
 import { turnReal } from './made/real.ts';
 import { drawPicture } from './runner.ts';
@@ -133,11 +134,17 @@ export class Doll {
   }
 
   /** `spin` turns it round about itself: a flat thing is thinner seen from the side, but never gone. */
-  draw(body: Body | HorseBody, scale: number, spin = 0): void {
+  draw(
+    body: Body | HorseBody,
+    scale: number,
+    spin = 0,
+    loose: Readonly<Record<string, Hanging>> = {},
+  ): void {
+    const bones = body as unknown as Record<string, Bone>;
     const wide = wideOf(spin);
     style(this.root, 'transform', `scale(${(scale * wide).toFixed(4)},${scale.toFixed(4)})`);
     for (const { name, looks } of this.pieces) {
-      const { x, y, deg } = (body as unknown as Record<string, Bone>)[name] as Bone;
+      const { x, y, deg, aside }: Hanging = loose[name] ?? bones[name] ?? (bones.hips as Bone);
       const seen = Math.round(clamp(body.look ?? 0, 0, 1) * (looks.length - 1));
       if (looks.length > 1) for (const [i, l] of looks.entries()) show(l.e, i === seen);
       const { e, lit, painted } = looks[seen] as Look;
@@ -145,8 +152,14 @@ export class Doll {
       const turned = deg - this.cut.drawnAt(name);
       // Something loose doesn't turn round with them, so it isn't seen from its edge.
       const whole = name === 'ball' ? ` scale(${(1 / Math.abs(wide)).toFixed(3)},1)` : '';
+      // Cloth keeps to where it is held, and is the further aside the lower down it is.
+      const hangs = aside
+        ? ` translate(0,${aside.from}px) skewX(${(-aside.deg).toFixed(2)}deg) translate(0,${-aside.from}px)`
+        : '';
       if (lit) {
-        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole}`);
+        const round = turned.toFixed(2);
+        const sways = hangs && ` rotate(${round}deg)${hangs} rotate(${-round}deg)`;
+        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole}${sways}`);
         const k = turned / 360;
         // The light comes from up on the left, also for somebody who is seen in a mirror.
         turnReal(lit, k, wide < 0 ? k - MIRRORED : k);
@@ -155,7 +168,7 @@ export class Doll {
       style(
         e,
         'transform',
-        `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole} rotate(${turned.toFixed(2)}deg)`,
+        `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole} rotate(${turned.toFixed(2)}deg)${hangs}`,
       );
     }
   }

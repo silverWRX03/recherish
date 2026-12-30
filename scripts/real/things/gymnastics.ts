@@ -7,6 +7,8 @@ export default {
     role2: leotard,
     '#b5305b': `${leotard} role=2`,
     role3: 'satin rough=.2 coat=.9 most=.008',
+    // Chalk, rubbed in up to over the wrists.
+    '#fbf7ef': 'foam flat size=3 deep=.5 rough=1 coat=0 #f3efe6',
   },
   pictures: {
     mat: {

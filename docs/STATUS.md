@@ -106,11 +106,12 @@ still to come, and can happen in the app.
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
 | The little details, stage 1: Watercolor is really painted: a brushed name, painted titles and field lines, strokes and grain in the ground, pencil under it, drops at the end, photos taped into a wash (Decided #58) | `main`, PR #124 (merge `31ed112`) | Merged 2026-12-30; CI passed; all 53 looked at |
 | The little details, stage 2: Clay is really modelled: letters, small drawings and field lines of clay, balls with seams, tufts and pebbles, pellets and curls at the end; Color guard opens in 3 s instead of 7 (Decided #58) | `main`, PR #125 (merge `029e0cc`) | Merged 2026-12-30; CI passed; all 53 looked at; `painted.spec.ts` covers Clay too |
-| The little details, stage 3: Paper is cut (drawings in layers, tape, folds, scraps) and Real is real (nets that give, grass that is pressed, worn lines, cloth tape); no two pieces of confetti alike (Decided #58) | `little-details-paper-real`, PR #126 | All 53 looked at in Paper and Real; `paper.test.ts`, and `painted.spec.ts` covers all four |
+| The little details, stage 3: Paper is cut (drawings in layers, tape, folds, scraps) and Real is real (nets that give, grass that is pressed, worn lines, cloth tape); no two pieces of confetti alike (Decided #58) | `main`, PR #126 (merge `b373928`) | Merged 2026-12-30; CI passed; all 53 looked at in Paper and Real; try-out 0.0.9 |
+| The little details, stage 4: People leave traces: footprints, scraped ice, ripples, dust; hair, skirts and shirts swing; hands with fingers, chalk, drops of water; birds that fly (Decided #58) | `little-details-people`, PR #127 | Everybody looked at in all four; `loose.test.ts`, `stands.test.ts`, `hair.test.ts` |
 
 ## Approved but not built yet
 
-- The little details (`docs/phases/phase-little-details.md`, Decided #58, 2026-12-30): all 37, in nine stages, Watercolor first. Stages 1 to 3 are built; stages 4 to 9 aren't yet.
+- The little details (`docs/phases/phase-little-details.md`, Decided #58, 2026-12-30): all 37, in nine stages, Watercolor first. Stages 1 to 4 are built; stages 5 to 9 aren't yet.
 - **After them:** back, pause and next while watching, leaving a photo or video out right there, and a video cut to its one moment (`docs/phases/phase-look-over.md`). The owner asked
   for it on 2026-12-30. The plan is a draft and waits for a yes.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few

@@ -21,6 +21,7 @@ import {
   dressed,
   FAVORITES,
   type Favorite,
+  type FavoritePicture,
   jointed,
   peopleOf,
   realTurns,
@@ -115,13 +116,22 @@ function rolesOf({ wears }: Favorite): SolidAsk['roles'] {
 
 /** Somebody with joints is an artist's wooden figure in their own clothes, whatever they do. */
 const WOODEN: Look & { of: Of } = {
-  of: { role1: 'bare rough=.38 coat=.55 size=17 deep=.03 way=90 tone=.42' },
+  of: {
+    role1: 'bare rough=.38 coat=.55 size=17 deep=.03 way=90 tone=.42',
+    // Between the fingers it is carved.
+    '#1c0f0a': 'bare follows sinks much=-.6 role=1 tone=.42',
+  },
   stands: true,
   views: 4,
   room: 5,
   dots: 1.15,
   rays: 260,
 };
+
+/** Drawn thinly on somebody, and a thing of its own all the same: the lines between fingers, chalk, drops of water. */
+const THIN = ['#1c0f0a', '#fbf7ef', '#a9dcec'];
+const thinOn = (p: FavoritePicture): number[] =>
+  p.shapes.flatMap((s, i) => (THIN.includes(s.fill ?? s.stroke ?? '') ? [i] : []));
 
 /** Every thing that belongs on a favorite's one picture: its name there, and what has to be followed for it. */
 async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: Ask }[]> {
@@ -151,28 +161,40 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     const { of, ...own } = lookOf({ ...things, of: {} }, name, male);
     return {
       ...WOODEN,
-      ...(limbs.has(name) ? {} : { dots: undefined }),
+      ...(limbs.has(name) || name in locks ? {} : { dots: undefined }),
       ...own,
       of: { ...things.of, ...WOODEN.of, ...of },
     };
   };
   const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
-  for (const [name, p] of Object.entries(pictures)) {
+  /** Hair that hangs from a head and swings: a picture of each piece of it, for each way it is worn. */
+  const locks = Object.fromEntries(
+    (['medium', 'long'] as const).flatMap((worn) => {
+      const own = { ...fav, pictures, real: undefined };
+      const all = dressed(own, { figure: fav.wears.figure, hair: { worn } }).pictures;
+      return Object.entries(all).flatMap(([name, p]) =>
+        /(^|-)hair\d$/.test(name) ? [[`${name}-${worn}`, p] as const] : [],
+      );
+    }),
+  );
+  for (const [name, p] of Object.entries({ ...pictures, ...locks })) {
     if (one ? name !== one : p.real) continue;
-    const body = limbs.get(name);
+    const hangs = name in locks;
+    const body = hangs ? TALL : limbs.get(name);
     const said = lookOf(things, name);
-    const known = wood.includes(name)
-      ? wooden(name)
-      : realTurns(fav, name) === 'points'
-        ? { views: 4, room: 5, stands: true, ...said }
-        : said;
+    const known =
+      wood.includes(name) || hangs
+        ? wooden(name)
+        : realTurns(fav, name) === 'points'
+          ? { views: 4, room: 5, stands: true, ...said }
+          : said;
     const steps = runner.kind === 'thing' ? runner.steps : undefined;
     const runs =
       runner.kind === 'thing' &&
       [runner.picture, runner.ends, ...(steps?.pictures ?? []), ...(steps?.thrown ?? [])].includes(
         name,
       );
-    const turns = realTurns(fav, name);
+    const turns = hangs ? 'points' : realTurns(fav, name);
     const say: Look = {
       floats: runs && turns !== 'points',
       stands: runs && ['faces', 'tumbles', 'swings'].includes(runner.turns),
@@ -195,7 +217,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
           ? [tip[0] - far - room, y - room, (far + room) * 2, h + room * 2]
           : [x - room, y - room, w + room * 2, h + room * 2];
     const of = turns === 'points' ? (say.views ?? 16) : turns === 'faces' ? 2 : 1;
-    const ask = (picture: typeof p, only?: number, { of: made, apart }: Look = say): Ask => ({
+    const ask = (picture: typeof p, only?: number, { of: made, apart = [] }: Look = say): Ask => ({
       source: solidScene(things.place, say.floor),
       p: {
         name: `${id}/all/${name}`,
@@ -222,19 +244,26 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
         tip,
         stands: Boolean(say.stands),
         floats: Boolean(say.floats || say.stands),
-        ...(apart ? { apart } : {}),
+        apart: [...apart, ...(body ? thinOn(picture) : [])],
         ...(only ? { only } : {}),
       },
     });
+    if (hangs) {
+      out.push({ name, ask: ask(p, 4) });
+      continue;
+    }
+    // A skirt is only there on the one who wears one.
     const drawn = (figure: 'female' | 'male') =>
-      dressed(bald, { figure }).pictures[name] as typeof p;
+      dressed(bald, { figure }).pictures[name] as typeof p | undefined;
     const both = p.shapes.some((s) => s.figure);
-    out.push({ name, ask: ask(both ? drawn('female') : drawn(fav.wears.figure ?? 'female')) });
-    if (both)
+    const hers = drawn(both ? 'female' : (fav.wears.figure ?? 'female'));
+    if (hers?.shapes.length) out.push({ name, ask: ask(hers) });
+    const his = both ? drawn('male') : undefined;
+    if (his?.shapes.length)
       out.push({
         name: `${name}-male`,
         ask: ask(
-          drawn('male'),
+          his,
           undefined,
           wood.includes(name) ? wooden(name, true) : lookOf(things, name, true),
         ),

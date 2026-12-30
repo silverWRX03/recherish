@@ -4,14 +4,20 @@
   "name": "Women's gymnastics",
   "version": "1",
   "description": "A gymnast tumbles along the beam, over and over, and lands it.",
-  "license": { "name": "CC0-1.0", "credits": [] },
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  },
   "wears": {
     "team": [
       ["#d63c6c", "#b52a55", "#93204a", "#8a2347"],
       ["#ffd75c", "#eeb233", "#c8901d", "#b57f14"]
     ],
     "skin": ["#33284d", "#271e3d"],
-    "hair": { "colors": ["#19122a", "#3b3056"], "worn": "up" }
+    "hair": {
+      "colors": ["#19122a", "#3b3056"],
+      "worn": "up"
+    }
   },
   "colors": ["#d63c6c", "#ffd75c", "#ffffff", "#7fb2ee"],
   "ground": {
@@ -19,17 +25,56 @@
     "colors": ["#4a7fc4", "#4477ba"],
     "around": "stands",
     "light": "evening",
-    "marks": { "color": "#ffffff", "width": 46, "opacity": 0.72, "shapes": [{ "at": "edge" }] }
+    "marks": {
+      "color": "#ffffff",
+      "width": 46,
+      "opacity": 0.72,
+      "shapes": [
+        {
+          "at": "edge"
+        }
+      ]
+    }
   },
   "line": {
     "strokes": [
-      { "color": "#0c1f4470", "width": 138, "offset": 16 },
-      { "color": "#8f5f3a", "width": 118, "offset": 3 },
-      { "color": "#d9a877", "width": 106, "offset": -3 },
-      { "color": "#e6bd90", "width": 84, "offset": -5 },
-      { "color": "#f3d5b0", "width": 10, "offset": -46 },
-      { "color": "#a87547", "width": 4, "offset": -34, "dash": [10, 8] },
-      { "color": "#a87547", "width": 4, "offset": 28, "dash": [10, 8] }
+      {
+        "color": "#0c1f4470",
+        "width": 138,
+        "offset": 16
+      },
+      {
+        "color": "#8f5f3a",
+        "width": 118,
+        "offset": 3
+      },
+      {
+        "color": "#d9a877",
+        "width": 106,
+        "offset": -3
+      },
+      {
+        "color": "#e6bd90",
+        "width": 84,
+        "offset": -5
+      },
+      {
+        "color": "#f3d5b0",
+        "width": 10,
+        "offset": -46
+      },
+      {
+        "color": "#a87547",
+        "width": 4,
+        "offset": -34,
+        "dash": [10, 8]
+      },
+      {
+        "color": "#a87547",
+        "width": 4,
+        "offset": 28,
+        "dash": [10, 8]
+      }
     ]
   },
   "runner": {
@@ -44,16 +89,67 @@
         "wears": {
           "skin": "#33284d",
           "skinFar": "#271e3d",
-          "chest": { "color": "#d63c6c", "edge": "#d63c6c" },
-          "hips": { "color": "#d63c6c", "edge": "#d63c6c" },
-          "arm": [{ "color": "#d63c6c", "far": "#93204a", "to": 1, "loose": 1.5 }],
+          "chest": {
+            "color": "#d63c6c",
+            "edge": "#d63c6c"
+          },
+          "hips": {
+            "color": "#d63c6c",
+            "edge": "#d63c6c"
+          },
+          "arm": [
+            {
+              "color": "#d63c6c",
+              "far": "#93204a",
+              "to": 1,
+              "loose": 1.5
+            }
+          ],
           "forearm": [
-            { "color": "#d63c6c", "far": "#93204a", "to": 0.9, "loose": 1.5, "band": "#ffd75c" }
+            {
+              "color": "#d63c6c",
+              "far": "#93204a",
+              "to": 0.9,
+              "loose": 1.5,
+              "band": "#ffd75c"
+            }
           ],
           "own": {
             "chest": [
-              { "d": "M-14,-108 C6,-80 14,-40 16,10", "stroke": "#ffd75c", "width": 6 },
-              { "d": "M-2,-112 C14,-84 20,-52 20,-20", "stroke": "#ffffff", "width": 3 }
+              {
+                "d": "M-14,-108 C6,-80 14,-40 16,10",
+                "stroke": "#ffd75c",
+                "width": 6
+              },
+              {
+                "d": "M-2,-112 C14,-84 20,-52 20,-20",
+                "stroke": "#ffffff",
+                "width": 3
+              }
+            ],
+            "hand": [
+              {
+                "d": "M5.1,11.4 Q5.9,15.0 5.4,19.0 Q5.0,23.0 2.8,24.7 Q0.7,26.4 -1.7,26.2 Q-4.1,25.9 -5.8,22.7 Q-7.4,19.4 -6.7,15.4 Q-6.1,11.5 -4.7,8.9 Q-3.4,6.3 -1.3,3.9 Q0.9,1.5 2.6,4.7 Q4.4,7.8 5.1,11.4 Z",
+                "fill": "#fbf7ef",
+                "opacity": 0.62
+              },
+              {
+                "d": "M12.9,12.3 Q13.1,14.0 12.9,15.6 Q12.6,17.1 11.8,18.0 Q11.0,18.9 10.0,18.7 Q9.0,18.5 8.5,17.1 Q7.9,15.7 7.8,13.9 Q7.8,12.2 8.6,11.5 Q9.4,10.8 10.2,10.2 Q10.9,9.6 11.8,10.1 Q12.8,10.7 12.9,12.3 Z",
+                "fill": "#fbf7ef",
+                "opacity": 0.55
+              }
+            ],
+            "forearm": [
+              {
+                "d": "M3.4,63.4 Q3.7,66.0 3.7,68.9 Q3.7,71.8 1.3,72.2 Q-1.0,72.7 -3.2,73.0 Q-5.4,73.3 -6.2,70.8 Q-7.1,68.3 -7.2,65.9 Q-7.4,63.6 -6.6,60.8 Q-5.7,58.0 -3.4,58.6 Q-1.0,59.1 1.0,59.9 Q3.1,60.7 3.4,63.4 Z",
+                "fill": "#fbf7ef",
+                "opacity": 0.34
+              },
+              {
+                "d": "M5.9,52.7 Q6.3,54.0 5.8,55.2 Q5.4,56.4 4.5,56.9 Q3.5,57.3 2.3,57.6 Q1.1,57.8 0.8,56.5 Q0.4,55.1 0.2,53.9 Q-0.1,52.7 0.5,51.4 Q1.1,50.1 2.3,50.4 Q3.5,50.7 4.5,51.1 Q5.6,51.4 5.9,52.7 Z",
+                "fill": "#fbf7ef",
+                "opacity": 0.26
+              }
             ]
           }
         },
@@ -69,13 +165,27 @@
         "passes": ["run", "split-leap", "run"]
       },
       "ends": "salute"
+    },
+    "leaves": {
+      "flies": [
+        {
+          "kind": "dust",
+          "colors": ["#ffffff"],
+          "by": "hands",
+          "much": 1.3
+        }
+      ]
     }
   },
   "move": {
     "pace": 1450,
     "strike": 0.2,
     "beat": 1,
-    "hop": { "height": 0.001, "length": 900, "fade": 0 },
+    "hop": {
+      "height": 0.001,
+      "length": 900,
+      "fade": 0
+    },
     "rise": 1.4
   },
   "prints": {
@@ -85,11 +195,21 @@
     "strip": ["#d63c6c", "#b52a55"],
     "lands": "dealt"
   },
-  "titles": { "face": "block", "color": "#ffffff", "accent": "#ffd75c", "shadow": "#0c1f4499" },
+  "titles": {
+    "face": "block",
+    "color": "#ffffff",
+    "accent": "#ffd75c",
+    "shadow": "#0c1f4499"
+  },
   "pictures": {
     "mat": {
       "box": [-440, -420, 860, 840],
-      "blends": { "foam": { "kind": "down", "stops": [[0, "#ffd75c"], [1, "#eeb233"]] } },
+      "blends": {
+        "foam": {
+          "kind": "down",
+          "stops": [[0, "#ffd75c"], [1, "#eeb233"]]
+        }
+      },
       "shapes": [
         {
           "d": "M -380 -350 L 360 -350 L 360 390 L -380 390 Z",
@@ -109,7 +229,11 @@
           "width": 9,
           "dash": [26, 18]
         },
-        { "d": "M -170 -390 L -170 390 M 110 -390 L 110 390", "stroke": "#c8901d", "width": 7 },
+        {
+          "d": "M -170 -390 L -170 390 M 110 -390 L 110 390",
+          "stroke": "#c8901d",
+          "width": 7
+        },
         {
           "d": "M -30 -150 L 8 -62 L 104 -54 L 30 8 L 54 102 L -30 50 L -114 102 L -90 8 L -164 -54 L -68 -62 Z",
           "fill": "#fff6d8"
@@ -119,7 +243,10 @@
     "springboard": {
       "box": [-420, -250, 560, 500],
       "blends": {
-        "top": { "kind": "across", "stops": [[0, "#e7b98a"], [0.7, "#f2d2ab"], [1, "#f9e3c6"]] }
+        "top": {
+          "kind": "across",
+          "stops": [[0, "#e7b98a"], [0.7, "#f2d2ab"], [1, "#f9e3c6"]]
+        }
       },
       "shapes": [
         {
@@ -134,9 +261,19 @@
           "stroke": "#a87547",
           "width": 10
         },
-        { "d": "M-300,-186 L-300,186 M-240,-184 L-240,184", "stroke": "#b52a55", "width": 0.1 },
-        { "d": "M-352,-168 L-210,-164 L-210,164 L-352,168 Z", "fill": "#d63c6c" },
-        { "d": "M-196,-163 L-172,-162 L-172,162 L-196,163 Z", "fill": "#ffd75c" },
+        {
+          "d": "M-300,-186 L-300,186 M-240,-184 L-240,184",
+          "stroke": "#b52a55",
+          "width": 0.1
+        },
+        {
+          "d": "M-352,-168 L-210,-164 L-210,164 L-352,168 Z",
+          "fill": "#d63c6c"
+        },
+        {
+          "d": "M-196,-163 L-172,-162 L-172,162 L-196,163 Z",
+          "fill": "#ffd75c"
+        },
         {
           "d": "M-140,-150 L30,-145 M-140,-75 L40,-72 M-140,0 L44,0 M-140,75 L40,72 M-140,150 L30,145",
           "stroke": "#a87547",
@@ -154,12 +291,21 @@
     "weight": 23,
     "set": {
       "leotard": {
-        "inside": { "at": [200, 133], "w": 104, "h": 50 },
+        "inside": {
+          "at": [200, 133],
+          "w": 104,
+          "h": 50
+        },
         "strokes": [
           "M132,60 L60,120 L88,196 L136,166 C146,206 130,240 124,276 C150,290 176,316 184,346 L216,346 C224,316 250,290 276,276 C270,240 254,206 264,166 L312,196 L340,120 L268,60 C244,104 156,104 132,60 Z",
           "M136,170 C190,190 236,226 262,282"
         ],
-        "alive": { "kind": "rock", "about": [200, 60], "amount": 3, "beats": 5 }
+        "alive": {
+          "kind": "rock",
+          "about": [200, 60],
+          "amount": 3,
+          "beats": 5
+        }
       },
       "medal": {
         "strokes": [
@@ -167,7 +313,12 @@
           "M200,166 a86,86 0 1 1 -1,0",
           "M200,206 L213,236 L246,239 L221,260 L229,292 L200,275 L171,292 L179,260 L154,239 L187,236 Z"
         ],
-        "alive": { "kind": "rock", "about": [200, 40], "amount": 6, "beats": 3 }
+        "alive": {
+          "kind": "rock",
+          "about": [200, 40],
+          "amount": 6,
+          "beats": 3
+        }
       },
       "trophy": {
         "strokes": [
@@ -179,7 +330,12 @@
           "M136,322 L264,322 L264,350 L136,350 Z",
           "M200,92 L211,122 L243,122 L217,141 L227,172 L200,153 L173,172 L183,141 L157,122 L189,122 Z"
         ],
-        "alive": { "kind": "rock", "about": [200, 350], "amount": 4, "beats": 4 }
+        "alive": {
+          "kind": "rock",
+          "about": [200, 350],
+          "amount": 4,
+          "beats": 4
+        }
       },
       "ten": {
         "strokes": [
@@ -187,7 +343,12 @@
           "M246,100 C306,100 322,150 322,200 C322,250 306,300 246,300 C186,300 170,250 170,200 C170,150 186,100 246,100 Z"
         ],
         "weight": 36,
-        "alive": { "kind": "throb", "about": [200, 200], "amount": 7, "beats": 2 }
+        "alive": {
+          "kind": "throb",
+          "about": [200, 200],
+          "amount": 7,
+          "beats": 2
+        }
       },
       "star": {
         "strokes": [
@@ -200,7 +361,12 @@
           "M200,330 C90,250 60,190 70,140 C82,88 160,76 200,140 C240,76 318,88 330,140 C340,190 310,250 200,330 Z"
         ],
         "weight": 28,
-        "alive": { "kind": "throb", "about": [200, 220], "amount": 9, "beats": 1 }
+        "alive": {
+          "kind": "throb",
+          "about": [200, 220],
+          "amount": 9,
+          "beats": 1
+        }
       },
       "beam": {
         "strokes": [
@@ -212,14 +378,20 @@
         "weight": 20
       },
       "bars": {
-        "inside": { "at": [136, 249], "w": 92, "h": 115 },
+        "inside": {
+          "at": [136, 249],
+          "w": 92,
+          "h": 115
+        },
         "strokes": [
           "M56,96 L214,70 M186,176 L352,150",
           "M76,94 L76,336 M196,74 L196,336",
           "M206,174 L206,300 M332,154 L332,336",
           "M44,336 L228,336 M300,336 L364,336"
         ],
-        "weight": 21
+        "weight": 21,
+        "color": "#ecc893",
+        "chalked": ["M92,90 L176,76.3", "M226,169.7 L310,156.6"]
       }
     }
   },
@@ -247,7 +419,12 @@
       "colors": ["#4a7fc4", "#4477ba"],
       "light": "stage"
     },
-    "line": { "of": { "*": "materials/leather" }, "flat": 0.5 },
+    "line": {
+      "of": {
+        "*": "materials/leather"
+      },
+      "flat": 0.5
+    },
     "skin": "#e0b190",
     "hair": "#5a3820"
   }

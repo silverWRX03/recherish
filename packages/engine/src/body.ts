@@ -609,9 +609,22 @@ interface Part<K extends Kind> {
 export type Ground = (x: number) => Point;
 const LEVEL: Ground = (x) => ({ x, y: 0 });
 
+/** A foot, or the hands, put down on a stretch: it stands there while the body goes over it. */
+export interface Stand<K extends Kind = People> {
+  by: K['foot'];
+  /** Where on the stretch that is, and where it is taken up again: further on, for one that glides. */
+  x: number;
+  leaves: number;
+  /** How far the body has gone as it comes down, and as it is taken up. */
+  from: number;
+  to: number;
+}
+
 /** Everything somebody does between one rest and the next. */
 export interface Routine<K extends Kind = People> {
   readonly way: number;
+  /** All it stands on between them, in the order it comes down. */
+  readonly stands: readonly Stand<K>[];
   /**
    * The body `gone` along it, in the body's units, with x from where it is said to be. It may be `truly` further on than
    * its pose is: then its feet still stand where they stand. Somebody who is seen to `lean` so many degrees with the line
@@ -726,6 +739,9 @@ export function routine<K extends Kind>(
   };
   return {
     way,
+    get stands() {
+      return standsOf(parts, astride !== undefined);
+    },
     at(gone, ground = LEVEL, truly = gone, lean = 0) {
       const i = Math.max(
         0,
@@ -800,6 +816,24 @@ export function routine<K extends Kind>(
       };
     },
   };
+}
+
+/** So near to where it was already, a foot that is down as one movement ends and the next begins was never taken up. */
+const STAYED = 24;
+
+function standsOf<K extends Kind>(parts: readonly Part<K>[], astride: boolean): Stand<K>[] {
+  const out: Stand<K>[] = [];
+  for (const { m, k, from, to } of parts)
+    for (const h of m.holds) {
+      const more = from + (astride ? asItStood(m, h, k) : 0);
+      const [x, leaves] = [heldAt(h, h.from) * k + more, heldAt(h, h.to) * k + more];
+      const at = (p: number) => from + (to - from) * p;
+      const was = out.findLast((s) => s.by === h.by);
+      if (was && at(h.from) - was.to < 1 && Math.abs(x - was.leaves) < STAYED)
+        Object.assign(was, { leaves: was.leaves + leaves - x, to: at(h.to) });
+      else out.push({ by: h.by, x, leaves, from: at(h.from), to: at(h.to) });
+    }
+  return out.sort((a, b) => a.from - b.from);
 }
 
 /** When all of a foot stands: in the middle of it, or as the movement begins or ends where it is down already or still. */

@@ -143,7 +143,11 @@
         "width": 5.5
       }
     },
-    "scuff": ["#e8c19a", "#c58a58", "#fff1dc"]
+    "scuff": ["#e8c19a", "#c58a58", "#fff1dc"],
+    "leaves": {
+      "flies": [{ "kind": "dust", "colors": ["#dcaa78", "#c89360"], "much": 1.3 }],
+      "marks": { "color": "#8a5128a8" }
+    }
   },
   "move": {
     "pace": 2150,
