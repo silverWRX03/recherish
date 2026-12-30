@@ -315,38 +315,49 @@ function useQuarterTurn(
 /** Even once it is there, a sharper picture can take a moment before it is painted. */
 const PAINTED_MS = 500;
 
+/** The picture that is wanted, the one under it, and whether either of them is surely painted. */
+interface Laid {
+  src?: string;
+  there: boolean;
+  under?: string;
+  underThere?: boolean;
+}
+
 /**
  * A picture that is swapped for a sharper one stays under it until that one is surely painted, so a
  * print is never seen empty in between.
  */
 function useNeverEmpty(src: string | undefined) {
-  const [seen, setSeen] = useState<{ src?: string; under?: string; there: boolean }>({
-    ...(src ? { src } : {}),
-    there: false,
-  });
-  const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const [seen, setSeen] = useState<Laid>({ there: false, ...(src ? { src } : {}) });
   let now = seen;
   if (seen.src !== src) {
     // One that never got as far as being painted has nothing to stay for.
-    const under = seen.there ? seen.src : (seen.under ?? seen.src);
-    now = {
-      ...(src ? { src } : {}),
-      ...(src && under && under !== src ? { under } : {}),
-      there: false,
-    };
+    const was =
+      seen.there || !seen.under
+        ? { src: seen.src, there: seen.there }
+        : { src: seen.under, there: seen.underThere === true };
+    if (!src) now = { there: false };
+    // Back to the one that is still lying there: it is there already.
+    else if (src === was.src) now = { src, there: was.there };
+    else
+      now = {
+        src,
+        there: false,
+        ...(was.src ? { under: was.src, underThere: was.there } : {}),
+      };
     setSeen(now);
   }
-  const onLoad = () => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(
-      () => setSeen((s) => (s.src === src && src ? { src, there: true } : s)),
-      PAINTED_MS,
-    );
+  const onLoad = (one: string) => {
+    // For a print that is gone by then it does nothing.
+    window.setTimeout(() => {
+      setSeen((s) => {
+        if (s.src === one) return { src: one, there: true };
+        return s.under === one ? { ...s, underThere: true } : s;
+      });
+    }, PAINTED_MS);
   };
   return { under: now.under, there: now.there, onLoad };
 }
-
 function PhotoFace({
   src,
   cell,
@@ -365,7 +376,10 @@ function PhotoFace({
   const style = pictureStyle(quarterTurns, bw, bh);
   const { under, there, onLoad } = useNeverEmpty(src);
   return (
-    <div className="print-photo" style={{ inset: BORDER }}>
+    <div
+      className={src && !there ? 'print-photo print-photo--changing' : 'print-photo'}
+      style={{ inset: BORDER }}
+    >
       {cell && !there ? (
         <i
           className="print-cell"
@@ -381,7 +395,7 @@ function PhotoFace({
             draggable={false}
             decoding="async"
             style={style}
-            onLoad={one === src ? onLoad : undefined}
+            onLoad={() => onLoad(one)}
           />
         ) : null,
       )}

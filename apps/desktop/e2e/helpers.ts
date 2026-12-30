@@ -121,12 +121,18 @@ export async function chooseLove(page: Page, name: string): Promise<void> {
   await sheet.getByRole('button', { name: 'Done' }).click();
 }
 
+/** How many pictures are still laid over what was there before them: at their very edge that can be told, by a hair. */
+export const changing = () =>
+  [...document.querySelectorAll('.print-photo--changing')].filter((e) =>
+    [...e.querySelectorAll('img')].some((i) => i.complete && i.naturalWidth > 0),
+  ).length;
+
 /** Waits until every photo on screen has loaded, the surface is painted and nothing is changing. */
 export async function settle(page: Page): Promise<void> {
   await expect
     .poll(
-      () =>
-        page.evaluate(async () => {
+      async () => {
+        const still = await page.evaluate(async () => {
           const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
           const snap = () =>
             [...document.querySelectorAll<HTMLImageElement>('.print img')]
@@ -149,7 +155,9 @@ export async function settle(page: Page): Promise<void> {
           const painting = document.querySelector('.table[data-wood="painting"]') !== null;
           if (loading || painting) return false;
           return photos === withImage && before === after && !after.includes(':false') && !moving;
-        }),
+        });
+        return still && (await page.evaluate(changing)) === 0;
+      },
       { timeout: 30_000, intervals: [100, 250, 500] },
     )
     .toBe(true);
