@@ -55,7 +55,7 @@ function splash(r: Chance, wild: number): Splash {
 }
 
 const n = (v: number) => v.toFixed(1);
-const round = (x: number, y: number, r: number) =>
+export const round = (x: number, y: number, r: number) =>
   `M${n(x - r)},${n(y)}a${n(r)},${n(r)} 0 1 0 ${n(r * 2)},0a${n(r)},${n(r)} 0 1 0 ${n(-r * 2)},0Z`;
 
 /** A splash `k` of the way out, with what runs down from it. */
@@ -185,7 +185,7 @@ function rain(
 }
 
 /** What a drop may not fall on: a photo, or words. */
-const clear = (stage: Stage, placed: readonly Placed[], x: number, y: number, r: number) =>
+export const clear = (stage: Stage, placed: readonly Placed[], x: number, y: number, r: number) =>
   placed.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r * 1.6) &&
   stage.plan.titles.every((q) => {
     const by = q.grows?.by ?? 1;
@@ -197,7 +197,7 @@ const clear = (stage: Stage, placed: readonly Placed[], x: number, y: number, r:
   });
 
 /** Whether the line comes that close to a place. */
-function onLine({ track }: Stage, x: number, y: number, close: number): boolean {
+export function onLine({ track }: Stage, x: number, y: number, close: number): boolean {
   const { points } = track.course;
   for (let i = 0; i < points.length; i += 10) {
     if (Math.hypot((points[i] as number) - x, (points[i + 1] as number) - y) < close) return true;

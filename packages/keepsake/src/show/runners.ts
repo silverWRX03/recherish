@@ -10,22 +10,37 @@ import {
 } from '@recherish/engine';
 import type { ActPlan } from '@recherish/themes';
 import { THROWN } from './line.ts';
+import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
-import type { Drawn, Stage } from './stage.ts';
+import { type Drawn, nearly, type Stage } from './stage.ts';
 
 export function buildRunners(stage: Stage): Drawn {
   const { plan, legs, weight } = stage;
   const { course } = stage.track;
-  const all = plan.acts.map(
-    (act, i) =>
-      new Runner(
-        stage.over,
-        stage.fav(act),
-        course,
-        weight,
-        `runner${i}`,
-        stage.madeOf(stage.fav(act)),
-      ),
+  /** Whether one of them is in the picture while it waits for its turn, or once that is over. */
+  const near = plan.acts.map((act) => {
+    const size = stage.fav(act).runner.size * weight * 2.5;
+    const [from, to] = [act.from, Math.min(act.to, course.length)].map((s) => {
+      const { x, y } = course.at(s);
+      return nearly({ x: x - size, y: y - size, w: size * 2, h: size * 2 }, stage.views);
+    }) as [[number, number][], [number, number][]];
+    return [...from, ...to];
+  });
+  const all = plan.acts.map((act, i) =>
+    // What is not needed to begin with is painted as the show goes on.
+    laidLater(
+      stage.ahead,
+      i ? Math.min(...(near[i] as [number, number][]).map(([from]) => from)) : 0,
+      () =>
+        new Runner(
+          stage.over,
+          stage.fav(act),
+          course,
+          weight,
+          `runner${i}`,
+          stage.madeOf(stage.fav(act)),
+        ),
+    ),
   );
   const inClay = plan.acts.map((act) => stage.madeOf(stage.fav(act)) === 'clay');
   // Until it is let go, whoever stands at the start has it in their hand, as large as it is there.
@@ -113,6 +128,11 @@ export function buildRunners(stage: Stage): Drawn {
       const was = step === t ? runner : seekTo(stage.timeline, step).runner;
       plan.acts.forEach((act, i) => {
         const one = all[i] as Runner;
+        const there = near[i] as [number, number][];
+        if (runner?.act !== i && !there.some(([from, to]) => t >= from && t <= to)) {
+          one.hide();
+          return;
+        }
         const now = placeOf(i, act, t, runner);
         const then = inClay[i] ? step : t;
         const look = { t: then, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };

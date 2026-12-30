@@ -111,6 +111,15 @@ describe('what a photo wears', () => {
     expect(all.size).toBeGreaterThan(5);
   });
 
+  it('is a strip of clay in clay, where a strip of tape would hold it', () => {
+    const art = FAVORITES.find((f) => f.id === 'art') as (typeof FAVORITES)[number];
+    expect(art.prints.frame).toBe('instant');
+    expect(dressOf('clay', art, 4, 'photo-1')?.cls).toMatch(
+      /^show-print--strip show-strip-\w+-\d$/,
+    );
+    expect(dressOf('clay', soccer, 4, 'photo-1')).toBeNull();
+  });
+
   it('is nothing of the kind in the others', () => {
     expect(dressOf(undefined, soccer, 4, 'photo-1')).toBeNull();
   });

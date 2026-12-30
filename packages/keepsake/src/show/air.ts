@@ -7,8 +7,10 @@
  * browser holds each as a picture by itself, and seven of them were as large as the window.
  */
 import { clamp, rng } from '@recherish/engine';
-import { confettiAt, throwAt } from '@recherish/themes';
+import { confettiAt, type MadeOf, throwAt } from '@recherish/themes';
 import { put, show, svg } from './draw.ts';
+import { hexOf, rgbOf } from './made/coats.ts';
+import { inLight } from './made/paint.ts';
 import { clear } from './textures.ts';
 
 export interface AirView {
@@ -36,7 +38,7 @@ export interface AirPlan {
     petals: boolean;
   } | null;
   /** A throw as each part of the life begins: when, by part (NaN for none), and in which colors. */
-  throws: { at: number[]; colors: string[][] };
+  throws: { at: number[]; colors: string[][]; made: (MadeOf | undefined)[] };
   flashes: { minX: number; maxX: number; minY: number; maxY: number } | null;
   beams: string[] | null;
   /** Dust hanging in the light, for each act that has a stage. */
@@ -283,13 +285,22 @@ export class Air {
     const now = v.resting < 1 ? throwAt(this.plan.throws.at, v.t) : null;
     const colors = now ? (this.plan.throws.colors[now.chapter] as string[]) : [];
     const paths = this.thrown.map(() => '');
+    const made = now ? this.plan.throws.made[now.chapter] : undefined;
+    const thick = made === 'clay' || made === 'watercolor';
     if (now) {
       const seed = (this.plan.seed + now.chapter * 104_729) >>> 0;
       for (const p of confettiAt(seed, now.since)) {
         const [x, y, w, h] = [p.x * 1920, p.y * 1080, p.w * 1080, p.h * 1080];
-        const n = (p.key % colors.length) * 2 + (p.turn < 0 ? 1 : 0);
+        const own = (p.key % colors.length) * 2;
+        if (thick) {
+          // A pellet of clay, or a drop of paint: round however it turns, and brighter where the light is.
+          paths[own] += disc(x, y, w * 0.46);
+          paths[own + 1] += disc(x - w * 0.1, y - w * 0.12, w * (made === 'clay' ? 0.27 : 0.12));
+          continue;
+        }
+        const n = own + (p.turn < 0 ? 1 : 0);
         paths[n] += p.round
-          ? `M${(x - w / 2).toFixed(1)},${y.toFixed(1)}a${(w / 2).toFixed(1)},${(w / 2).toFixed(1)} 0 1 0 ${w.toFixed(1)},0a${(w / 2).toFixed(1)},${(w / 2).toFixed(1)} 0 1 0 ${(-w).toFixed(1)},0Z`
+          ? disc(x, y, w / 2)
           : quad(x, y, w * Math.max(Math.abs(p.turn), 0.08), h, (p.rotationDeg * Math.PI) / 180);
       }
     }
@@ -297,13 +308,21 @@ export class Air {
       put(e, 'd', paths[i] as string);
       const color = colors[i >> 1];
       if (!now || !color) return;
-      put(e, 'fill', i % 2 ? farSide(color) : color);
+      const lit = made === 'clay' ? hexOf(inLight(rgbOf(color), i % 2 ? 1.1 : 0.72)) : '#ffffffb0';
+      put(
+        e,
+        'fill',
+        thick ? (i % 2 || made === 'clay' ? lit : color) : i % 2 ? farSide(color) : color,
+      );
       put(e, 'fill-opacity', (1 - v.resting).toFixed(2));
     });
   }
 }
 
 const around = (v: number, n: number) => ((v % n) + n) % n;
+
+const disc = (x: number, y: number, r: number) =>
+  `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)},0a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)},0Z`;
 
 /** A small turned rectangle, as path data. */
 function quad(x: number, y: number, w: number, h: number, a: number): string {

@@ -12,7 +12,7 @@ import {
 import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { shadeOf } from '../real.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
-import { FLEETING, layPicture } from './made/figure.ts';
+import { FLEETING, layPicture, needNow } from './made/figure.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
 import { ballShade, longBallShade } from './made/tiles.ts';
@@ -269,6 +269,15 @@ export interface RunnerPlace {
 /** Whoever has more pictures than this has them for a throw or a roll, each seen for a twelfth of a second. */
 const MANY = 16;
 
+/** The two sides of a seam in clay, in hundredths of the ball's radius: the lamp is up on the left. */
+const SEAMS = [
+  { stroke: '#1a0d0621', wide: 13, x: -2.6, y: -3.2 },
+  { stroke: '#1a0d0633', wide: 7.5, x: -1.6, y: -2 },
+  { stroke: '#ffffff38', wide: 8, x: 3, y: 3.7 },
+  { stroke: '#ffffff59', wide: 3.6, x: 2, y: 2.5 },
+  { stroke: '#1a0d064d', wide: 3.4, x: 0, y: 0 },
+];
+
 export class Runner {
   private readonly root: HTMLDivElement;
   private readonly shadow: HTMLDivElement | null = null;
@@ -279,6 +288,8 @@ export class Runner {
   private turns: Turn[] | null = null;
   /** For one that is drawn step by step: each picture it goes through, by name. */
   private readonly poses = new Map<string, SVGGElement | HTMLElement>();
+  /** The picture of something that has only one. */
+  private only: Element | null = null;
   /** For one that looks where it goes: 1 when that is right, -1 when it is left. */
   private readonly faces: Float32Array | null = null;
   /** Somebody real who turns round where they stand, seen from every side, and their shadow on the floor. */
@@ -287,6 +298,8 @@ export class Runner {
   private readonly turned = new Map<string, NonNullable<RealLook['turns']>>();
   private readonly lines: SVGPathElement | null = null;
   private readonly patches: SVGPathElement | null = null;
+  /** In clay it is put together from pressed patches: beside each seam an edge in the shade, and one in the light. */
+  private readonly seams: SVGPathElement[] = [];
   /** For a long ball: what turns with it, and the light that doesn't. */
   private readonly nose: {
     g: SVGGElement;
@@ -409,6 +422,21 @@ export class Runner {
       if (long) svg('path', { d: outline(this.flat) }, edge);
       else svg('circle', { r: 100 }, edge);
       const skin = svg('g', { 'clip-path': `url(#${id}-edge)` }, g);
+      if (made === 'clay')
+        this.seams = SEAMS.map(({ stroke, wide, x, y }) =>
+          svg(
+            'path',
+            {
+              fill: 'none',
+              stroke,
+              'stroke-width': shape.lines.width * 0.55 + wide,
+              'stroke-linejoin': 'round',
+              'stroke-linecap': 'round',
+              transform: `translate(${x} ${y})`,
+            },
+            skin,
+          ),
+        );
       this.lines = svg(
         'path',
         {
@@ -563,7 +591,13 @@ export class Runner {
       const turns = real?.turns;
       if (turns) this.turned.set(name, turns);
       if (shape.steps || turns) this.poses.set(name, e);
+      else if (name === shape.picture) this.only = e;
     }
+  }
+
+  /** It is nowhere near the picture. */
+  hide(): void {
+    show(this.root, false);
   }
 
   /** `posed` is how it stands and turns, when that is an earlier moment than where it is: clay moves in steps. */
@@ -702,16 +736,13 @@ export class Runner {
         R = turns[Math.round(clamp(place.s / course.step, 0, turns.length - 1))] as Turn;
       }
       const { flat } = this;
-      put(
-        this.lines as SVGPathElement,
-        'd',
-        shape.lines.paths.map((p) => facing(p, R, flat)).join(''),
-      );
-      put(
-        this.patches as SVGPathElement,
-        'd',
-        (shape.patches?.shapes ?? []).map((p) => patch(p, R, flat, isHollow(shape))).join(''),
-      );
+      const lines = shape.lines.paths.map((p) => facing(p, R, flat)).join('');
+      const patches = (shape.patches?.shapes ?? [])
+        .map((p) => patch(p, R, flat, isHollow(shape)))
+        .join('');
+      put(this.lines as SVGPathElement, 'd', lines);
+      put(this.patches as SVGPathElement, 'd', patches);
+      for (const e of this.seams) put(e, 'd', lines + patches);
     } else {
       const ang = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       const wobble = moving ? Math.sin(look.t * 24) * 5 : Math.sin(look.t * 2) * 3;
@@ -730,7 +761,8 @@ export class Runner {
                   : (place.s / (size / 2)) * (180 / Math.PI)
                 : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
       if (shape.turns === 'points') this.reach = this.reachAt((turn * Math.PI) / 180);
-      const { poses, faces } = this;
+      const { poses, faces, only } = this;
+      if (only) needNow(only);
       let pose: string | undefined = shape.picture;
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);
       if (shape.steps) {
@@ -752,6 +784,8 @@ export class Runner {
                 ? part(pictures, (once / hops) % 1)
                 : pictures[Math.floor(gone / every) % pictures.length];
         pose = now;
+        const shown = poses.get(now ?? '');
+        if (shown) needNow(shown);
         for (const [name, e] of poses) {
           if (e instanceof HTMLElement) show(e, name === now);
           else put(e, 'display', name === now ? 'inline' : 'none');

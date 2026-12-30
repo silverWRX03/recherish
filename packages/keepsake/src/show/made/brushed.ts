@@ -452,14 +452,16 @@ export const brushedLetter = (shade: string): Made => {
   const around = rgbOf(shade.length > 7 ? shade : '#000000');
   const deepest = shade.length > 7 ? seenThrough(shade) : 0;
   return function* (l, color, out) {
-    const { w, h, q, thick, way, seed, covers } = l;
+    const { w, h, q, seed, covers } = l;
+    const strokes = l.strokes();
+    const { thick, way } = strokes;
     const paint = paintOf(color);
     const solid = paint.solid;
     const pools = weave('pools', 6, 3);
     const hairs = weave('hairs', 64, 2);
     const tooth = weave('tooth', 52, 3);
     const rag = weave('rag', 24, 4);
-    const [inside, along] = [reader(l, l.inside), reader(l, l.along)];
+    const [inside, along] = [reader(strokes, strokes.inside), reader(strokes, strokes.along)];
     const r = rng(seed, 'your-name:letter');
     // Small letters and whole words are painted with a full brush: those have to be read at a glance.
     const full = clamp(thick / q / 13, 0.3, 1) * (l.words ? 0.35 : 1);

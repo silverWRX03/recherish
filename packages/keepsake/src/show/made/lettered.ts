@@ -8,12 +8,27 @@
 import { clamp, rng } from '@recherish/engine';
 import { canvasOf } from '../foil.ts';
 
-/** One letter, or one word of a script whose letters join, as a brush sees it. All in squares of `every` dots. */
+/** One letter, or one word of a script whose letters join. */
 export interface Letter {
   /** The picture of it: its size in dots, and how much of each dot is letter, 0..1. */
   w: number;
   h: number;
   covers: Float32Array;
+  /** Dots to one of the world's units, and how many a letter of its size measures from line to line. */
+  q: number;
+  em: number;
+  /** For whatever differs from one letter to the next. */
+  seed: number;
+  /** More than one letter in one go: a word in a joined script, or a small line under a title. */
+  words: boolean;
+  /** Not a letter, but what lies under some. */
+  box: boolean;
+  /** How it looks to a brush. */
+  strokes: () => Strokes;
+}
+
+/** A letter as a brush sees it. All in squares of `every` dots. */
+export interface Strokes {
   every: number;
   cols: number;
   rows: number;
@@ -24,12 +39,6 @@ export interface Letter {
   way: number;
   /** Half as thick as its thickest stroke, in dots. */
   thick: number;
-  /** Dots to one of the world's units. */
-  q: number;
-  /** For whatever differs from one letter to the next. */
-  seed: number;
-  /** More than one letter in one go: a word in a joined script, or a small line under a title. */
-  words: boolean;
 }
 
 /** What it is made of: red, green, blue and how solid, 0..255, for each dot of a letter. It pauses now and then. */
@@ -69,14 +78,7 @@ interface Reads {
 }
 
 /** How a letter looks to a brush. */
-function look(
-  covers: Float32Array,
-  w: number,
-  h: number,
-  q: number,
-  seed: number,
-  reads: Reads,
-): Letter {
+function look(covers: Float32Array, w: number, h: number, reads: Reads): Strokes {
   // A letter this many squares high is fine enough: only its edge is done dot by dot.
   const every = Math.max(1, Math.round(h / 90));
   const [cols, rows] = [Math.ceil(w / every) + 1, Math.ceil(h / every) + 1];
@@ -102,21 +104,7 @@ function look(
     inside[i] = (inside[i] as number) * every;
     along[i] = (along[i] as number) * every;
   }
-  return {
-    w,
-    h,
-    covers,
-    every,
-    cols,
-    rows,
-    words: reads.words,
-    inside,
-    along,
-    way: way * every,
-    thick: Math.max(thick * every, 1),
-    q,
-    seed,
-  };
+  return { every, cols, rows, inside, along, way: way * every, thick: Math.max(thick * every, 1) };
 }
 
 /** To the nearest edge from each square, inside it and, less than nothing, outside. */
@@ -257,8 +245,10 @@ function spread(along: Float32Array, on: Uint8Array, cols: number, rows: number)
 }
 
 /** Reads one of a letter's fields at a dot of its picture. */
-export function reader(l: Letter, field: Float32Array): (x: number, y: number) => number {
-  const { every, cols, rows } = l;
+export function reader(
+  { every, cols, rows }: Strokes,
+  field: Float32Array,
+): (x: number, y: number) => number {
   return (x, y) => {
     const u = clamp((x + 0.5) / every - 0.5, 0, cols - 1.001);
     const v = clamp((y + 0.5) / every - 0.5, 0, rows - 1.001);
@@ -382,7 +372,21 @@ function drawn(set: Set, { w, h, room, foot }: Spot, q: number, seed: number): L
   const covers = new Float32Array(w * h);
   for (let i = 0; i < covers.length; i++) covers[i] = (data[i * 4 + 3] as number) / 255;
   const words = set.box === undefined && [...set.text].length > 1;
-  return look(covers, w, h, q, seed, { rtl: set.rtl, words });
+  let strokes: Strokes | undefined;
+  return {
+    w,
+    h,
+    covers,
+    q,
+    em: set.high * q,
+    seed,
+    words,
+    box: set.box !== undefined,
+    strokes: () => {
+      strokes ??= look(covers, w, h, { rtl: set.rtl, words });
+      return strokes;
+    },
+  };
 }
 
 /** How ragged the front of what is being painted is, as a share of a letter's time. */
@@ -407,6 +411,8 @@ interface Making {
   overlap?: number;
   /** Nobody sees them come. */
   there?: boolean;
+  /** Each is a piece that is set down and pressed on, and not painted stroke by stroke. */
+  pressed?: boolean;
 }
 
 /** Some words as one picture, that comes letter by letter. */
@@ -421,11 +427,16 @@ export class Lettered {
   private readonly made: Made;
   private readonly seed: number;
   private readonly there: boolean;
+  private readonly pressed: boolean;
   private readonly at: readonly [x: number, y: number];
   private shown = '';
 
-  constructor(sets: readonly Set[], { q, made, seed, overlap = 2.6, there = false }: Making) {
+  constructor(
+    sets: readonly Set[],
+    { q, made, seed, overlap = 2.6, there = false, pressed = false }: Making,
+  ) {
     this.there = there;
+    this.pressed = pressed;
     this.q = q;
     this.made = made;
     this.seed = seed % 8191;
@@ -472,7 +483,7 @@ export class Lettered {
       yield* this.made(letter, set.color, dots.data);
       g.putImageData(dots, 0, 0);
       yield;
-      let when = this.there ? undefined : cameWhen(letter);
+      let when = this.there || this.pressed ? undefined : cameWhen(letter);
       turn.part = {
         picture,
         dots,
@@ -534,6 +545,10 @@ export class Lettered {
         g.drawImage(p.picture, p.x, p.y);
         continue;
       }
+      if (this.pressed) {
+        press(g, p, own);
+        continue;
+      }
       const { width: w, height: h, data } = p.dots;
       this.spare ??= canvasOf(
         Math.max(...this.turns.map((q) => q.spot.w)),
@@ -553,20 +568,34 @@ export class Lettered {
   }
 }
 
+/** A piece on its way down: held up it is larger and hardly there, and pressed on it gives a little and settles. */
+function press(g: CanvasRenderingContext2D, { picture: e, x, y }: Part, k: number): void {
+  const down = clamp(k / 0.5, 0, 1);
+  const gives = k > 0.5 ? Math.sin(((k - 0.5) / 0.5) * Math.PI) * 0.05 : 0;
+  const size = 1 + (1 - down) ** 2 * 0.42 - gives;
+  g.save();
+  g.globalAlpha = clamp(k * 5, 0, 1);
+  g.translate(x + e.width / 2, y + e.height * 0.55 - (1 - down) * e.height * 0.1);
+  g.scale(size, size);
+  g.drawImage(e, -e.width / 2, -e.height * 0.55);
+  g.restore();
+}
+
 /** When the brush gets to each dot of a letter: along its strokes, some hairs of it a little before the others. */
 function cameWhen(l: Letter): Uint8Array {
-  const { w, h, way, thick } = l;
-  const along = reader(l, l.along);
-  const inside = reader(l, l.inside);
+  const { w, h } = l;
+  const s = l.strokes();
+  const { way, thick } = s;
+  const [along, inside] = [reader(s, s.along), reader(s, s.inside)];
   const r = rng(l.seed, 'your-name:hairs');
   const hairs = Array.from({ length: 24 }, () => (r.next() - 0.5) * 0.09);
   const out = new Uint8Array(w * h).fill(255);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const s = along(x, y);
-      if (s >= way * 4) continue;
+      const gone = along(x, y);
+      if (gone >= way * 4) continue;
       const hair = hairs[Math.abs(Math.floor((inside(x, y) / thick) * 14)) % 24] as number;
-      out[y * w + x] = clamp(s / way + hair, 0, 1) * 254;
+      out[y * w + x] = clamp(gone / way + hair, 0, 1) * 254;
     }
   return out;
 }

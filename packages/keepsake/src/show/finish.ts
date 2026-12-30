@@ -1,11 +1,12 @@
 /** What the line ends in: a goal, a hoop, the last bars, or a picture of the sheet's own. */
 import { clamp, smoothstep } from '@recherish/engine';
-import type { FavoritePicture } from '@recherish/themes';
+import type { FavoritePicture, MadeOf } from '@recherish/themes';
 import { layer, put, style, svg } from './draw.ts';
-import { coats, TOWARD } from './made/coats.ts';
-import { asBox, layPicture } from './made/figure.ts';
+import { coats, hexOf, rgbOf, TOWARD } from './made/coats.ts';
+import { asBox, laidLater, layPicture, needNow } from './made/figure.ts';
+import { inLight } from './made/paint.ts';
 import { drawPicture } from './runner.ts';
-import type { Drawn, Stage } from './stage.ts';
+import { type Drawn, nearly, type Stage } from './stage.ts';
 import { clear } from './textures.ts';
 
 /** A post or a bar, in as many coats as what it is made of has. */
@@ -37,6 +38,38 @@ function bar(
   return drawn;
 }
 
+/** The cords of a net. They have a shadow where it is a thing that stands there, and in clay each is a thin roll. */
+function corded(
+  g: SVGGElement,
+  at: string,
+  color: string,
+  width: number,
+  made: MadeOf | undefined,
+): SVGElement[] {
+  const cord = (stroke: string, k: number, [x, y]: readonly [number, number] = [0, 0]) =>
+    svg(
+      'path',
+      {
+        class: 'show-net',
+        stroke,
+        'stroke-width': width * k,
+        transform: x ? `${at} translate(${x} ${y})` : at,
+      },
+      g,
+    );
+  if (!made || made === 'watercolor') return [cord(color, 1)];
+  const shade = cord('#1a0d0640', 1, [width * 2.3, width * 2.9]);
+  if (made !== 'clay') return [shade, cord(color, 1)];
+  const c = rgbOf(color);
+  const near = (k: number) => [TOWARD.x * width * k, TOWARD.y * width * k] as const;
+  return [
+    shade,
+    cord(hexOf(inLight(c, 0.6)), 1.7),
+    cord(hexOf(inLight(c, 0.94)), 1.25, near(0.14)),
+    cord(hexOf(inLight(c, 1.16)), 0.5, near(0.36)),
+  ];
+}
+
 /** `fore` is what lies over the runner: the lip of a cup, the near post of a gate. */
 export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
   const { finish } = stage.plan;
@@ -51,26 +84,19 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
   const arrives = stage.lastArrival() - 0.16;
   if (kind === 'goal') {
     // The goal from above: a net behind the line, pushed out where the ball hits it.
-    const net = svg(
-      'path',
-      { class: 'show-net', stroke: clear(color, 0.62), 'stroke-width': 5, transform: at },
-      g,
-    );
-    bar(stage, g, { class: 'show-post', d: 'M-250,-430 L-250,430', transform: at }, color, 40);
+    const nets = corded(g, at, made === 'clay' ? color : clear(color, 0.62), 5, made);
+    // A roll of clay has its own shadow with it.
+    const post = made === 'clay' ? 'show-post--clay' : 'show-post';
+    bar(stage, g, { class: post, d: 'M-250,-430 L-250,430', transform: at }, color, 40);
     draw = (t) => {
       const d = t - arrives;
-      put(net, 'd', goalNet(d > 0 ? 185 * Math.exp(-d * 2.1) * Math.cos(d * 9) + 40 : 0));
+      const d2 = goalNet(d > 0 ? 185 * Math.exp(-d * 2.1) * Math.cos(d * 9) + 40 : 0);
+      for (const net of nets) put(net, 'd', d2);
     };
   } else if (kind === 'hoop') {
     bar(stage, g, { d: 'M150,-250 L150,250', transform: at }, '#fdfaf2', 34);
     svg('path', { d: 'M133,-86 L133,86', stroke: color, 'stroke-width': 9, transform: at }, g);
-    const cords = (stroke: string, transform: string) =>
-      svg('path', { class: 'show-net', stroke, 'stroke-width': 7, transform }, g);
-    // Cords have a shadow where the hoop is a thing that stands there.
-    const nets = [
-      ...(made && made !== 'watercolor' ? [cords('#1a0d0640', `${at} translate(16 20)`)] : []),
-      cords('#ffffffd9', at),
-    ];
+    const nets = corded(g, at, made === 'clay' ? '#f4efe6' : '#ffffffd9', 7, made);
     const top = layer(stage.over);
     const rim = bar(stage, top, { r: 132, transform: at }, color, 22);
     bar(stage, top, { d: 'M132,-30 L150,-30 M132,30 L150,30', transform: at }, color, 20);
@@ -83,11 +109,26 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
     };
   } else if (kind === 'picture') {
     const { picture, over, post } = fav.finish;
+    const far =
+      Math.max(
+        ...[picture, over, post, hit].map((n) => {
+          const [x, y, wide, high] = (n && fav.pictures[n]?.box) || [0, 0, 0, 0];
+          return Math.max(-x, -y, x + wide, y + high);
+        }),
+      ) * w;
+    const near = nearly(
+      { x: finish.x - far, y: finish.y - far, w: far * 2, h: far * 2 },
+      stage.views,
+    );
+    const laid: Element[] = [];
     /** One of its pictures, drawn or painted, and what moves it. */
     const place = (name: string, id: string, above = false) => {
       const drawing = fav.pictures[name] as FavoritePicture;
       if (made) {
-        const e = layPicture(above ? stage.over : stage.under, drawing, made, w);
+        const e = laidLater(stage.ahead, near[0]?.[0] ?? arrives, () =>
+          layPicture(above ? stage.over : stage.under, drawing, made, w),
+        );
+        laid.push(e);
         return {
           e: e as Element,
           put: (transform: string, clear = 1) => {
@@ -127,6 +168,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
     }
     // It gives a little as the runner lands in it.
     draw = (t) => {
+      if (near.some(([from, to]) => t >= from && t <= to)) for (const e of laid) needNow(e);
       const d = t - arrives;
       const give = d > 0 ? Math.exp(-d * 3.2) * Math.sin(d * 13) * 0.07 : 0;
       for (const e of parts) {

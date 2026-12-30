@@ -11,6 +11,10 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { THIN_ROLL } from './made/bits.ts';
+import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
+import { inLight, type Rgb } from './made/paint.ts';
+import { weave } from './made/pixels.ts';
 import { bladesOn, realCrowd, teamOf } from './made/real.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import { clayCrowd } from './made/tiles.ts';
@@ -279,26 +283,10 @@ function ragged(
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
 
-/** A painted line's coats: in clay a thin flat roll pressed into the ground, in watercolor paper that stayed dry. */
-function marked(made: MadeOf | undefined, color: string, width: number, opacity: number) {
-  const one = { color, width, opacity, moved: '' };
-  if (!made) return [one];
-  // On a real floor it is a painted line, which has no thickness.
-  if (made === 'real') return [{ ...one, opacity: Math.min(1, opacity * 1.7) }];
-  const k = Math.min(1, opacity * 1.5);
-  const away = (n: number) =>
-    `translate(${(n * width * 0.62).toFixed(1)} ${(n * width * 0.78).toFixed(1)}) `;
-  return made === 'clay'
-    ? [
-        { color: '#1a0d06', width, opacity: k * 0.5, moved: away(0.16) },
-        { ...one, opacity: k },
-        { color: '#ffffff', width: width * 0.4, opacity: k * 0.5, moved: away(-0.16) },
-      ]
-    : [
-        { ...one, width: width * 1.25, opacity: k * 0.45 },
-        { ...one, width: width * 0.8, opacity: k * 0.75, moved: away(0.06) },
-      ];
-}
+/** A painted line's coat. On a real floor it has no thickness, and is seen better. */
+const marked = (made: MadeOf | undefined, color: string, width: number, opacity: number) => [
+  { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity, moved: '' },
+];
 
 function buildMarks(
   stage: Stage,
@@ -321,14 +309,26 @@ function buildMarks(
     const color = shape.color ?? marks.color;
     const opacity = shape.opacity ?? marks.opacity;
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
+    const clay = made === 'clay' ? solidOf(fav, color, opacity) : null;
     if (shape.fill) {
-      svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      if (clay) {
+        // A flat piece, pressed on: its edge is lit on one side and dark on the other.
+        const at = (n: number) => `translate(${n} ${n * 1.25}) ${transform}`;
+        svg('path', { d, transform: at(9), fill: '#1a0d06', stroke: 'none', opacity: 0.3 }, g);
+        svg('path', { d, transform, fill: hexOf(inLight(clay, 1.16)), stroke: 'none' }, g);
+        svg('path', { d, transform: at(3), fill: hexOf(clay), stroke: 'none' }, g);
+      } else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
       return;
     }
-    if (made === 'watercolor') {
+    if (made === 'watercolor' || clay) {
       const spot = (p: Dot): Dot => [x + p[0] * sx, y + p[1] * sy];
       const free = ([px, py]: Dot) => !under(words, { x: px, y: py });
       const name = `mark:${drawn++}`;
+      if (clay) {
+        const width = shape.width ?? marks.width;
+        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx) }, clay, width);
+        return;
+      }
       brushMark(
         stage,
         g,
@@ -510,6 +510,89 @@ function brushMark(
       });
     });
   });
+}
+
+/** What a line on the ground is made of in clay: as pale as it is drawn on paper, and nothing to see through. */
+function solidOf({ ground }: Favorite, color: string, opacity: number): Rgb {
+  const on = rgbOf(ground.colors[0] as string);
+  const k = clamp(0.24 + opacity * 1.15, 0, 0.94);
+  return rgbOf(color).map((c, n) => lerp(on[n] as number, c, k)) as unknown as Rgb;
+}
+
+/** Thin rolls of clay laid end to end: each as long as hands can roll it, and none of them quite straight. */
+function rollMark(
+  stage: Stage,
+  g: SVGGElement,
+  d: string,
+  at: { spot: (p: Dot) => Dot; free: (p: Dot) => boolean; name: string; grown: number },
+  color: Rgb,
+  width: number,
+): void {
+  const wide = Math.max(width * at.grown, 15) * 1.12;
+  const every = clamp(wide * 1.4, 12, 40);
+  const strays = weave('strays', 9, 2);
+  const [rolls, joints]: [string[], string[]] = [[], []];
+  runsOf(d, g, every / at.grown).forEach((run, n) => {
+    const r = rng(stage.seed, `your-name:${at.name}:${n}`);
+    const own = r.next() * 256;
+    const dots = run.map(at.spot);
+    const bent = dots.map((p, i): Dot => {
+      const [a, b] = [
+        dots[Math.max(0, i - 1)] as Dot,
+        dots[Math.min(dots.length - 1, i + 1)] as Dot,
+      ];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const off = strays.at((i * every) / 42 + own, own) * wide * 0.3;
+      return [p[0] - ((b[1] - a[1]) / l) * off, p[1] + ((b[0] - a[0]) / l) * off];
+    });
+    let some: Dot[] = [];
+    let left = 0;
+    const end = () => {
+      if (some.length > 2) rolls.push(poly(some));
+      some = [];
+    };
+    for (const [i, p] of bent.entries()) {
+      if (!at.free(dots[i] as Dot)) {
+        end();
+        continue;
+      }
+      if (!some.length) left = r.range(26, 58) * wide;
+      some.push(p);
+      left -= every;
+      // The next one is pushed up against its end, and a small dent stays between them.
+      if (left > 0 || i > bent.length - 8 || i < 1) continue;
+      const q = bent[i - 1] as Dot;
+      const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+      const [nx, ny] = [((p[1] - q[1]) / l) * wide * 0.44, ((p[0] - q[0]) / l) * wide * -0.44];
+      joints.push(
+        poly([
+          [p[0] - nx, p[1] - ny],
+          [p[0] + nx, p[1] + ny],
+        ]),
+      );
+      end();
+      some.push(p);
+      left = r.range(26, 58) * wide;
+    }
+    end();
+  });
+  const all = rolls.join('');
+  if (!all) return;
+  const laid = (stroke: string, k: number, lean: number) =>
+    svg(
+      'path',
+      {
+        d: all,
+        stroke,
+        'stroke-width': (wide * k).toFixed(1),
+        transform: `translate(${(TOWARD.x * lean * wide).toFixed(1)} ${(TOWARD.y * lean * wide).toFixed(1)})`,
+      },
+      g,
+    );
+  laid('#1a0d0626', 1.25, -0.42);
+  laid('#1a0d0640', 1.06, -0.28);
+  for (const [k, lean, light] of THIN_ROLL) laid(hexOf(inLight(color, light)), k, lean);
+  svg('path', { d: joints.join(''), stroke: hexOf(inLight(color, 0.62)), 'stroke-width': 3 }, g);
 }
 
 const hex = (k: number) =>
