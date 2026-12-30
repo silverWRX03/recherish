@@ -107,6 +107,7 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
+- The little details (`docs/phases/phase-little-details.md`, Decided #58, 2026-12-30): all 37, in nine stages, Watercolor first.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
