@@ -23,6 +23,7 @@
     "figure": "female"
   },
   "ground": {
+    "worn": ["soles"],
     "surface": "paper",
     "colors": ["#5a2c68", "#41204e"],
     "around": "dark",

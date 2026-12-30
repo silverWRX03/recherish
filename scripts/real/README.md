@@ -61,7 +61,7 @@ Look at it before it is made, one drawing at a time:
 ## 2. What the sheet says: `"real"` in `favorites/<id>/favorite.json`
 
 - `all`: `"<id>/all"`. Every drawing in `pictures` is found there by its name.
-- `ground`: `tile` (one of `materials/`), `wide` (2400 for `stage` and `studio`, else 1200), `colors` (light, dark: they
+- `ground`: `tile` (one of `materials/`), `wide` (2400 for `stage`, 1700 for `herringbone`, 1800 for `parquet` and `decks`, which are laid as `floors.ts` in the keepsake lays them, else 1200), `colors` (light, dark: they
   also color the words' surroundings), `dyed: true` for a tile that takes the first of these colors, `light` `day` or
   `stage`, and `crowd` (`soccer/crowd`) where people sit round it. Beside it lie the same people standing (`crowd-up`) and waving (`crowd-wave`).
 - `line`: `{"of": {"*": "materials/leather", "#dfe5ec": "materials/silver"}}`: the sheet's own line as a solid roll, and what

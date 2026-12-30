@@ -10,6 +10,7 @@
   },
   "colors": ["#d9694a", "#f1b833", "#3f7f8c", "#f7ead2", "#86a35b"],
   "ground": {
+    "worn": ["smudges"],
     "surface": "paper",
     "colors": ["#f6efe1", "#e9dfcb"],
     "around": "open",

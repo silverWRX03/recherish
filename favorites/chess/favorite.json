@@ -10,6 +10,7 @@
   },
   "colors": ["#f4e2b8", "#d8a055", "#c9783c", "#a5402c"],
   "ground": {
+    "worn": ["scratches"],
     "surface": "squares",
     "colors": ["#9d6c3e", "#4b2c1b"],
     "around": "dark",

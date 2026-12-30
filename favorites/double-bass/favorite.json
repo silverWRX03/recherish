@@ -1425,6 +1425,7 @@
   "description": "A short, heavy bow draws the four thick strings of a double bass out beyond its scroll and writes the name, slowly.",
   "colors": ["#e9b565", "#b9583a", "#fdf0da", "#8fb0c4"],
   "ground": {
+    "worn": ["pins"],
     "colors": ["#566f82", "#3a4f60"]
   },
   "move": {
@@ -1530,8 +1531,8 @@
   "real": {
     "all": "double-bass/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/herringbone",
+      "wide": 1700,
       "dyed": true,
       "colors": ["#56534d", "#33312d"],
       "light": "stage"

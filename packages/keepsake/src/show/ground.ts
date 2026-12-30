@@ -23,6 +23,7 @@ import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
+import { buildWorn } from './worn.ts';
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -53,7 +54,11 @@ export function buildGrounds(stage: Stage): Drawn {
       if (own.act !== i) return;
       const { whole, k, u } = extentOf(stage, own);
       const colors = groundColors(ground, own.part);
-      all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
+      const spec = { into: stage.under, act: own, index, whole, k, u, colors };
+      all.push(build(stage, spec));
+      const laid = [...stage.under.querySelectorAll<HTMLElement>('.show-ground')].pop();
+      const worn = laid && buildWorn(stage, spec, laid);
+      if (worn) all.push(worn);
     });
     const { whole, usual, k, margin } = extentOf(stage, act);
     const paper = stage.madeOf(fav) === 'watercolor';

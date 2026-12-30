@@ -20,6 +20,7 @@
     "figure": "female"
   },
   "ground": {
+    "worn": ["trampled"],
     "surface": "grass",
     "colors": ["#2c7a50", "#236a44"],
     "bands": 3196,

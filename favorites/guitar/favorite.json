@@ -10,6 +10,7 @@
   },
   "colors": ["#f2b65a", "#ff7a59", "#fff2dc", "#c58bff"],
   "ground": {
+    "worn": ["scuffs"],
     "surface": "boards",
     "colors": ["#3a2430", "#20151f"],
     "around": "dark",

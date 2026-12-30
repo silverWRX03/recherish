@@ -1371,6 +1371,7 @@
   "description": "A bow plays the four strings of a violin, goes along them out beyond the scroll and writes the name.",
   "colors": ["#ffd27a", "#ff8a4c", "#fff4dc", "#f29bb4"],
   "ground": {
+    "laid": "herringbone",
     "colors": ["#7c3350", "#571f38"],
     "light": "evening"
   },
@@ -1466,8 +1467,8 @@
   "real": {
     "all": "violin/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/herringbone",
+      "wide": 1700,
       "dyed": true,
       "colors": ["#5c2d22", "#3a1a14"],
       "light": "stage"

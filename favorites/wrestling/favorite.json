@@ -19,6 +19,7 @@
   },
   "colors": ["#c22533", "#f4b731", "#ffffff"],
   "ground": {
+    "worn": ["soles"],
     "surface": "paper",
     "colors": ["#474c59", "#3e434f"],
     "around": "dark",

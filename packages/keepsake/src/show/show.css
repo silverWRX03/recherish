@@ -178,6 +178,13 @@
   transform-origin: 0 0;
   will-change: transform;
 }
+/* A place that was used, seen from close by. It has a place of its own, as the table has. */
+.show-worn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
 /* What the front rows hold up. */
 .show-banner {
   position: absolute;

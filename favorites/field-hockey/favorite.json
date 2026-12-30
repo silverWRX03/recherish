@@ -15,6 +15,7 @@
   },
   "colors": ["#c81d5e", "#ffdb3d", "#ffffff", "#8fd3ff"],
   "ground": {
+    "worn": [],
     "colors": ["#2c86d4", "#2476c2"],
     "bands": 0,
     "light": "day",

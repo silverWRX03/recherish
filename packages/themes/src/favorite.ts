@@ -39,6 +39,27 @@ const Point = z.tuple([z.number(), z.number()]);
 
 const Figure = z.enum(['female', 'male']);
 
+/** What use leaves on a ground (`show/wear.ts` in the keepsake draws each of them). */
+const Wear = z.enum([
+  'goal',
+  'trampled',
+  'divots',
+  'hooves',
+  'tires',
+  'cracks',
+  'skates',
+  'soles',
+  'chalk',
+  'turns',
+  'scuffs',
+  'pins',
+  'scratches',
+  'cleats',
+  'wiped',
+  'smudges',
+  'ring',
+]);
+
 /** Someone's head, for the hair the family chose to be drawn on (Decided #27). */
 const Head = z.strictObject({
   at: Point,
@@ -556,6 +577,10 @@ export const FavoriteFile = z
       dusk: z.strictObject({ colors: z.tuple([Color, Color]), words: Color.optional() }).optional(),
       /** Bands of the two colors this wide, as a mown pitch has. 0 for none. */
       bands: z.number().min(0).max(4000).default(0),
+      /** How a floor of boards is laid: a stage, a gym and a music room don't have the same. */
+      laid: z.enum(['planks', 'strips', 'herringbone', 'parquet', 'decks']).default('planks'),
+      /** What use has done to it, here and there, and `goal` right before both ends. */
+      worn: z.array(Wear).max(4).default([]),
       /** What lies beyond the edge. */
       around: z.enum(['stands', 'dark', 'open']),
       /** The light over it all: a floodlit evening, a dark stage with warm pools, or plain day. */
@@ -1054,6 +1079,7 @@ export const FavoriteFile = z
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;
+export type FavoriteWear = z.infer<typeof Wear>;
 export type PersonSheet = z.infer<typeof Person>;
 export type FavoritePicture = z.infer<typeof Picture>;
 export type FavoriteReal = z.infer<typeof Real>;

@@ -1,6 +1,7 @@
 /** What repeats without a seam in clay and in watercolor: the ground, the lumps on a roll, the wash of a stroke. */
 
 import { rng } from '@recherish/engine';
+import { floorOf, type Laying, RIM } from '../floors.ts';
 import { rgbOf } from './coats.ts';
 import { longLight } from './longBall.ts';
 import { INKED, inLight, lit, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
@@ -154,8 +155,29 @@ function toward(out: Float64Array, c: ArrayLike<number>, k: number): void {
     out[n] = (out[n] as number) + ((c[n] as number) - (out[n] as number)) * k;
 }
 
-/** Where something else begins, how far away that is in dots, and which of its two colors a place has. */
-type Laid = (x: number, y: number) => readonly [edge: number, tone: number];
+/**
+ * Where something else begins, how far away that is in dots, and which of its two colors a place has. Of a floor that
+ * is laid any other way than in rows: how far along and across its own board a place is, too.
+ */
+type Laid = (
+  x: number,
+  y: number,
+) => readonly [edge: number, tone: number, along?: number, across?: number];
+
+/** A floor that isn't of planks, in dots of the tile. */
+function flooring(name: Laying): Laid {
+  const { side, at } = floorOf(name);
+  const [out, k] = [new Float64Array(4), side / SIDE];
+  const uneven = weave('laid', 8, 3);
+  return (x, y) => {
+    // Nobody draws a line quite straight.
+    const [px, py] = [(x * 256) / SIDE, (y * 256) / SIDE];
+    const [dx, dy] = [uneven.at(px, py + 77) * 2.4, uneven.at(px, py + 5) * 2.4];
+    at((x + 0.5 + dx) * k, (y + 0.5 + dy) * k, out);
+    const [edge, tone, u, v] = out as unknown as readonly [number, number, number, number];
+    return [edge / k, tone, u / k, v / k];
+  };
+}
 
 /** Two bands, as a mown pitch has, each edge a little uneven. */
 const bands: Laid = (x, y) => {
@@ -327,9 +349,11 @@ const waves: Laid = (x, y) => {
 };
 
 /** What lies on a ground: the bands of a mown one, a board's squares, a floor's boards, or nothing. */
-const laidOn = (surface: string, mown: boolean): Laid =>
+const laidOn = (surface: string, mown: boolean, floor?: Laying): Laid =>
   surface === 'boards'
-    ? boards(8)
+    ? floor
+      ? flooring(floor)
+      : boards(8)
     : surface === 'squares'
       ? squares
       : surface === 'grass' && mown
@@ -383,20 +407,24 @@ function tufts(): Float32Array {
   return high;
 }
 
-/** Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. */
-function modelled(laid: Laid, calm: boolean, on?: Float32Array): Float32Array {
+/**
+ * Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. Where
+ * it is `scored`, it is one slab, and somebody drew the boards into it with a tool.
+ */
+function modelled(laid: Laid, calm: boolean, on?: Float32Array, scored = false): Float32Array {
+  const [reach, deep] = scored ? [13, 8.5] : [46, 17];
   const high = new Float32Array(SIDE * SIDE);
   const lumps = weave('lumps', 7, 2);
   const slow = weave('slow', 3, 2);
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
       const [edge] = laid(x, y);
-      const round = edge < 46 ? (1 - edge / 46) ** 2.4 : 0;
+      const round = edge < reach ? (1 - edge / reach) ** 2.4 : 0;
       const n = y * SIDE + x;
       high[n] =
         lumps.at(x / 2, y / 2) * 3.4 +
         slow.at(x / 4, y / 4) * (calm ? 1.5 : 9) -
-        round * 17 +
+        round * deep +
         (on ? (on[n] as number) : 0);
     }
   }
@@ -412,34 +440,47 @@ export function clayGround(
   [light, dark]: readonly [string, string],
   mown: boolean,
   far = false,
+  floor?: Laying,
 ): string {
   const [a, b] = [rgbOf(light), rgbOf(dark)];
-  const laid = laidOn(surface, mown);
-  const calm = far && laid === whole;
+  const laid = laidOn(surface, mown, floor);
+  // A floor of clay is one slab: rolls laid side by side would be a raft of logs.
+  const scored = surface === 'boards';
+  const calm = far && (laid === whole || scored);
   const meadow = surface === 'grass' && laid === whole ? tufts() : undefined;
   let lights: Float32Array | undefined;
-  return dotted(`${surface}|${light}|${dark}|${mown}|${calm}`, SIDE, (x, y, out) => {
-    lights ??= modelled(laid, calm, meadow);
-    const [edge, own] = laid(x, y);
+  return dotted(`${surface}|${light}|${dark}|${mown}|${calm}|${floor}`, SIDE, (x, y, out) => {
+    lights ??= modelled(laid, calm, meadow, scored);
+    const [edge, one] = laid(x, y);
+    const own = scored ? whole(x, y)[1] + (one - 0.5) * 0.34 : one;
     const flat = calm ? 0.4 + (own - 0.4) * 0.25 : own;
     // A blade is of fresher clay than the ground it stands in.
     const tone = meadow?.[y * SIDE + x] ? flat - 1.7 : flat;
     const gap = Math.exp(-((edge / 3.2) ** 2)) * 0.4;
-    out.set(inLight(mix(a, b, tone), (lights[y * SIDE + x] as number) * (1 - gap)));
+    const of = floor === 'decks' && isRim(edge) ? METAL : mix(a, b, tone);
+    out.set(inLight(of, (lights[y * SIDE + x] as number) * (1 - gap)));
   });
 }
+
+/** The metal round a platform. */
+const METAL: Rgb = [150, 152, 160];
+const isRim = (edge: number) => {
+  const at = (edge * floorOf('decks').side) / SIDE;
+  return at > RIM[0] && at < RIM[1];
+};
 
 /** A ground in watercolor, as a square that repeats: each band or board is a stroke of its own, in its own green. */
 export function paintedGround(
   surface: string,
   [light, dark]: readonly [string, string],
   mown: boolean,
+  floor?: Laying,
 ): string {
   const [a, b] = [rgbOf(light), rgbOf(dark)];
   const night = 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] < 70;
   const boarded = surface === 'boards';
   const wet = surface === 'water';
-  const laid = wet ? net(5) : laidOn(surface, mown);
+  const laid = wet ? net(5) : laidOn(surface, mown, floor);
   // One wash over all of it, with nothing to go round.
   const flowing = wet || laid === whole;
   const wood = weave('wood', 8, 4);
@@ -459,9 +500,9 @@ export function paintedGround(
   const settles = grainy();
   const pools = slowly((x, y) => slow.at(x / 2, y / 2));
   const strays = slowly((x, y) => slow.at(x / 2 + 60, y / 2));
-  return dotted(`painted|${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
+  return dotted(`painted|${surface}|${light}|${dark}|${mown}|${floor}`, SIDE, (x, y, out) => {
     if (!brush && !wet) brush = strokes(upright ? 4 : 6);
-    const [edge, tone] = laid(x, y);
+    const [edge, tone, along, across] = laid(x, y);
     const [px, py] = [x / 2, y / 2];
     const fine = grain.at(px * 4, py * 4) * 0.05;
     if (flowing) {
@@ -499,7 +540,11 @@ export function paintedGround(
     // A pale floor needs more paint than the sheet's color has, or on white paper there would be no floor.
     const paint = boarded ? (night ? 0.8 + tone * 0.5 : 0.5 + tone * 0.8) : tone > 0.5 ? 1.12 : 0.8;
     // Wood: a dry brush drawn along each board, so its hairs leave long thin lines, no two boards the same.
-    const hairs = boarded ? wood.at(x / 4 + tone * 700, y * 2 + tone * 900) : 0;
+    const hairs = !boarded
+      ? 0
+      : along === undefined || across === undefined
+        ? wood.at(x / 4 + tone * 700, y * 2 + tone * 900)
+        : wood.at(along / 7 + tone * 700, across * 1.7 + tone * 900);
     const drawn = hairs > 0.1 ? (hairs - 0.1) * (night ? 0.7 : 1.1) : (hairs + 0.05) * 0.25;
     const n = x * SIDE + y;
     const [more, bare] =
@@ -508,6 +553,8 @@ export function paintedGround(
       paint + drawn + more * 0.9 + pools(x, y) * 0.16 + fine + settles(x, y) * (night ? 0.4 : 0.8);
     lay(boarded ? tone : tone > 0.5 ? 1 : 0, much + rim, out);
     toward(out, PAPER, Math.max(dry * 0.85, bare * 0.24));
+    // Round a platform goes a line of pale gray, put on with a small brush.
+    if (floor === 'decks' && isRim(at)) toward(out, METAL, 0.62 + rag.at(px, py) * 0.3);
     // A floor was drawn in ink before it was painted: a line that breaks off and begins again.
     if (!boarded || edge > 8) return;
     const pen =

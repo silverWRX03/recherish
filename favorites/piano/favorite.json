@@ -10,6 +10,8 @@
   },
   "colors": ["#ffe3ae", "#9fb6ff", "#ffffff", "#ffb98a"],
   "ground": {
+    "laid": "strips",
+    "worn": ["scuffs"],
     "surface": "boards",
     "colors": ["#33343f", "#17181f"],
     "around": "dark",
@@ -356,8 +358,8 @@
   "real": {
     "all": "piano/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/gym",
+      "wide": 1800,
       "dyed": true,
       "colors": ["#6e4727", "#402814"],
       "light": "stage"

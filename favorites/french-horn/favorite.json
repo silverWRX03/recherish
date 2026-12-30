@@ -11,6 +11,7 @@
   },
   "colors": ["#e9b84c", "#f7ecd2", "#6f9e7c", "#c9743f"],
   "ground": {
+    "laid": "parquet",
     "surface": "boards",
     "colors": ["#1f3d31", "#0f221b"],
     "around": "dark",
@@ -1351,8 +1352,8 @@
   "real": {
     "all": "french-horn/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/parquet",
+      "wide": 1800,
       "dyed": true,
       "colors": ["#684429", "#3c2516"],
       "light": "stage"

@@ -13,6 +13,7 @@
   },
   "colors": ["#f1b833", "#ffffff", "#2f55a8", "#ffd866", "#e2574a"],
   "ground": {
+    "worn": ["goal", "trampled"],
     "surface": "grass",
     "colors": ["#4f9a3f", "#428a37"],
     "bands": 1220,

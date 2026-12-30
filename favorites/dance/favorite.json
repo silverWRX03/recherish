@@ -18,6 +18,8 @@
   },
   "colors": ["#f3b6c8", "#e58aa8", "#ffe6ec", "#c9718f"],
   "ground": {
+    "laid": "strips",
+    "worn": ["turns"],
     "surface": "boards",
     "colors": ["#f4e3d8", "#e3c9bb"],
     "around": "open",
@@ -96,8 +98,9 @@
   "real": {
     "all": "dance/all",
     "ground": {
-      "tile": "materials/studio",
-      "wide": 2400,
+      "tile": "materials/gym",
+      "wide": 2100,
+      "dyed": true,
       "colors": ["#e3c39a", "#cfa878"],
       "light": "day"
     },

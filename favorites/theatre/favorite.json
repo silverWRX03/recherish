@@ -21,6 +21,8 @@
     "trim": "#e8b04a"
   },
   "ground": {
+    "laid": "planks",
+    "worn": ["scuffs"],
     "surface": "boards",
     "colors": ["#5b3923", "#3a2214"],
     "around": "dark",

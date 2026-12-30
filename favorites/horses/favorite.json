@@ -10,6 +10,7 @@
   },
   "colors": ["#c9483a", "#f3e2c2", "#2f5d8a", "#f4c23d"],
   "ground": {
+    "worn": ["hooves"],
     "surface": "grass",
     "colors": ["#668c3c", "#53752f"],
     "around": "open",

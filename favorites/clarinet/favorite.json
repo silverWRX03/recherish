@@ -11,6 +11,7 @@
   },
   "colors": ["#d8a24a", "#a2432f", "#fff6e4", "#3f6f73"],
   "ground": {
+    "laid": "herringbone",
     "surface": "boards",
     "colors": ["#d9b88c", "#c49d6c"],
     "around": "dark",
@@ -1006,8 +1007,8 @@
   "real": {
     "all": "clarinet/all",
     "ground": {
-      "tile": "materials/studio",
-      "wide": 2400,
+      "tile": "materials/herringbone",
+      "wide": 1700,
       "colors": ["#c8935a", "#a8743f"],
       "light": "day",
       "dyed": true

@@ -187,18 +187,21 @@ export const MADE_HERE: readonly Picture[] = [
     quality: 0.7,
     floor: STAGE,
   },
-  {
-    name: 'materials/studio',
-    scene: 'planks',
-    box: [0, 0, 2400, 1200],
-    dots: 0.6,
-    which: [1],
-    rays: 200,
-    calm: 0,
-    bright: 0.85,
-    quality: 0.7,
-    floor: STAGE,
-  },
+  // As large as the squares they repeat in: see `floors.ts` in the keepsake.
+  ...(['herringbone', 'parquet', 'decks'] as const).map(
+    (name, n): Picture => ({
+      name: `materials/${name}`,
+      scene: 'floors',
+      box: n ? [0, 0, 1800, 1800] : [0, 0, 1697.056, 1697.056],
+      dots: n ? 0.5 : 860 / 1697.056,
+      which: [n],
+      rays: 200,
+      calm: 0,
+      bright: 0.85,
+      quality: 0.62,
+      floor: STAGE,
+    }),
+  ),
   {
     name: 'trumpet/trumpet',
     scene: 'trumpet',

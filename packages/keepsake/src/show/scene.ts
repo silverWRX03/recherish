@@ -278,6 +278,16 @@ function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
   };
 }
 
+/** The lights of a stage come on while the camera pulls back, and the last of them before it stands still. */
+function lampsPlan({ lastFav, revealFrom, revealAt }: Stage): AirPlan['beams'] {
+  const long = revealAt - revealFrom;
+  return {
+    colors: beamColors(lastFav.colors),
+    from: revealFrom + long * 0.3,
+    apart: Math.min(0.55, (long * 0.62) / 5),
+  };
+}
+
 /** `paper` is whether confetti falls at the end, and `fills` what is in the air then. */
 function airPlan(
   stage: Stage,
@@ -318,7 +328,7 @@ function airPlan(
       fills === 'flashes' && !quiet && watched
         ? { ...plan.field, deep: lastMade === 'watercolor' ? 0.58 : 1 }
         : null,
-    beams: fills === 'beams' && !quiet ? beamColors(lastFav.colors) : null,
+    beams: fills === 'beams' && !quiet ? lampsPlan(stage) : null,
     dust: plan.acts.some((a) => stage.fav(a).ground.light === 'stage'),
     scuffs: stage.legs.flatMap((leg) => {
       const fav = stage.fav(plan.acts[leg.act] as ActPlan);

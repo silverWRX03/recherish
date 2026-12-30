@@ -1386,6 +1386,7 @@
   "description": "A bow draws long strokes over the four strings of a cello, follows them out beyond the scroll and writes the name.",
   "colors": ["#f0b45a", "#c9472c", "#fff0d6", "#e3835a"],
   "ground": {
+    "worn": ["pins"],
     "colors": ["#35261f", "#1f1512"],
     "light": "stage"
   },
@@ -1493,8 +1494,8 @@
   "real": {
     "all": "cello/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/herringbone",
+      "wide": 1700,
       "dyed": true,
       "colors": ["#33231a", "#1d130d"],
       "light": "stage"

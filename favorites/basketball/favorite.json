@@ -13,6 +13,8 @@
   },
   "colors": ["#e8762b", "#ffffff", "#27406e", "#ffc46b", "#c23b2e"],
   "ground": {
+    "laid": "strips",
+    "worn": ["soles"],
     "surface": "boards",
     "colors": ["#dba765", "#c98f4e"],
     "around": "stands",

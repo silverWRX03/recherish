@@ -14,6 +14,7 @@
   },
   "colors": ["#ff7a2f", "#3f7ee6", "#ffd9a0", "#ffffff"],
   "ground": {
+    "laid": "decks",
     "colors": ["#2c2622", "#14100e"]
   },
   "line": {
@@ -2057,8 +2058,8 @@
   "real": {
     "all": "bass-guitar/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/decks",
+      "wide": 1800,
       "dyed": true,
       "colors": ["#33241a", "#17100c"],
       "light": "stage"
