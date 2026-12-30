@@ -13,7 +13,7 @@ export default {
     '#f7f8fc': 'plastic #f1f1ef',
     '#c3cadb': 'none',
     '#dfe5ef': 'chrome much=.3',
-    '#a9b3c4': 'satin own #c3c9d0',
+    '#a9b3c4': 'satin own #9aa1ad',
     '#5a6478': 'none',
     '#262b3a': 'none',
     // Sticks of hickory, their grips wound with white tape.
@@ -65,6 +65,8 @@ export default {
     drumstick: { of: { '#5b3413': 'none', '#ffffff': 'cloth deep=.1 #eeeeea' } },
     // The shell of that drum, as it runs out into the line.
     shell: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
+    // The end of it, over where the line begins.
+    sleeve: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
     above: {
       of: {
         '2': 'lacquer rough=.06',
