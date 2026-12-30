@@ -258,6 +258,11 @@
   width: calc(var(--size) * 0.44);
   height: calc(var(--size) * 0.19);
 }
+/* Under four legs. */
+.show-shadow--long {
+  width: calc(var(--size) * 0.72);
+  height: calc(var(--size) * 0.17);
+}
 /* A pick or a pencil casts its own shape. */
 .show-body--lies .show-ink {
   filter: drop-shadow(

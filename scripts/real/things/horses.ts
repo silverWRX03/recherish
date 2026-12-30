@@ -1,25 +1,26 @@
 import type { Things } from '../things.ts';
 
-// Short hair lies along the body, and down the legs.
-const coat = 'hair size=1.5 deep=.1 rough=.36 coat=.6';
+// Turned from chestnut and rubbed with oil: the grain runs along the body, and down the legs.
+const wood = 'bare rough=.36 coat=.6 size=17 deep=.03 tone=.42';
 export default {
   place: 'day',
   of: {
-    '#915732': `${coat} way=84 #75401f`,
-    '#935833': `${coat} way=84 #75401f`,
-    '#8f5531': `${coat} way=8 #75401f`,
-    '#6a3b20': `${coat} way=8 #4a2815`,
+    '#a8683f': `${wood} way=0 #633c25`,
+    '#8f5531': `${wood} way=90 #5b3620`,
+    '#74421f': `${wood} way=0 #4b2b19`,
+    '#6a3b20': `${wood} way=90 #3c2212`,
     '#201310': 'bone #15100e rough=.3 coat=.6',
-    '#2e1a12': 'hair size=11 deep=.8 way=52 #21130c',
+    '#2e1a12': 'hair size=11 deep=.8 way=0 #21130c',
     '#140b08': 'glass #070505',
     '#2a1610': 'hole',
-    // The halter and the pad under the saddle.
-    '#c9483a': 'cloth slab 5 size=6 #a3221a',
-    '#f3e2c2': 'cloth size=5 #efe3cb',
+    // The halter, and the cloth on its back.
+    '#2f5d8a': 'cloth slab 4 size=6 #24507e',
+    '#f3e2c2': 'cloth slab 5 size=5 #efe3cb',
   },
   pictures: {
-    'gallop*': { apart: [21, 23, 24, 25] },
-    stand: { apart: [21, 23, 24, 25] },
+    // Along the back, where the drawing goes from one of these colors to another.
+    'body-croup': { of: { '#8f5531': `${wood} way=0 #603a23` } },
+    'body-chest': { of: { '#8f5531': `${wood} way=0 #603a23` } },
     fence: {
       of: {
         '#2f6b33': 'leather size=17 deep=2.4 rough=.6 coat=.25 #17350f',

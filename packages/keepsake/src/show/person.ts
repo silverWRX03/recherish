@@ -1,33 +1,55 @@
-/** Somebody with joints who draws the line: which way they look, what they do on each stretch, and where they stand. */
+/**
+ * Somebody with joints who draws the line: which way they look, what they do on each stretch, and where they stand. A
+ * horse is one of them, with another body (`Cast`).
+ */
 import {
   type Body,
+  type BodyOf,
+  type Build,
   bodyOf,
   clamp,
+  type Ground,
+  HORSE,
+  HORSE_STANCES,
+  HORSE_STANDS,
+  HORSE_TALL,
+  type Horse,
+  type HorseBody,
+  horseDoes,
   inPlace,
+  type Kind,
   type LineCourse,
   lerp,
-  looseAt,
   type Moving,
   movementOf,
+  PEOPLE,
+  type People,
   type Pose3,
+  type PoseOf,
   phrased,
   type Routine,
   routine,
   STANCES,
+  type Strides,
+  smoothstep,
   standing,
+  strideOut,
   TALL,
   UPRIGHT,
   underWay,
 } from '@recherish/engine';
-import type { Favorite, MadeOf, PersonSheet } from '@recherish/themes';
+import { cutOf, type Favorite, type MadeOf, type PersonSheet } from '@recherish/themes';
 import { Doll } from './doll.ts';
 import { box, show, style } from './draw.ts';
 import type { RunnerLook, RunnerPlace } from './runner.ts';
 
-/** A line steeper than this is climbed bent, and not lying down. */
-const STEEPEST = 42;
 /** So far either way along the line it goes by how steep the line is, in their own units. */
 const AROUND = 130;
+/** So far from where it rests the ground is as the line goes again, for one that stands on more than two feet. */
+const LEVEL = 270;
+
+/** A few steps are drawn out to this many times as far, and beyond that there is room to set off. */
+const SHORT = 1.7;
 
 /** Everything above where they go in. */
 const WATER = 'polygon(-3000px -3000px, 3000px -3000px, 3000px 0, -3000px 0)';
@@ -50,24 +72,63 @@ function alive(at: Pose3, t: number): Pose3 {
   };
 }
 
-export class Person {
+/** Which body somebody has, and what they can do with it. */
+interface Cast<K extends Kind> {
+  build: Build<K>;
+  does(name: string): Moving<K>;
+  stands(name: string): PoseOf<K>;
+  alive(at: PoseOf<K>, t: number): PoseOf<K>;
+  /** How high they stand. */
+  tall: number;
+  /** A line steeper than this is climbed bent, and not lying down: going up it, and going down. */
+  steepest: { up: number; down: number };
+}
+const SOMEBODY: Cast<People> = {
+  build: PEOPLE,
+  does: movementOf,
+  stands: stance,
+  alive,
+  tall: TALL,
+  steepest: { up: 42, down: 42 },
+};
+/** It breathes and shifts its weight as part of its waiting. On four legs it lies along a steep line further than on two. */
+const A_HORSE: Cast<Horse> = {
+  build: HORSE,
+  does: horseDoes,
+  stands: (name) => HORSE_STANCES[name] ?? HORSE_STANDS,
+  alive: (at) => at,
+  tall: HORSE_TALL,
+  steepest: { up: 60, down: 60 },
+};
+
+export const personOf = (
+  ...of: ConstructorParameters<typeof Person<People>> extends [...infer A, unknown] ? A : never
+): Person<People> | Person<Horse> =>
+  of[2].coat ? new Person(...of, A_HORSE) : new Person(...of, SOMEBODY);
+
+export class Person<K extends Kind> {
+  private readonly cast: Cast<K>;
   private readonly doll: Doll;
   private readonly lean: HTMLDivElement;
   private readonly sheet: PersonSheet;
   private readonly course: LineCourse;
   /** How large the world shows one of their units. */
   private readonly k: number;
-  private readonly phrases: readonly (readonly Moving[])[];
-  private readonly passes: readonly Moving[];
-  private readonly lands: readonly Moving[];
-  private readonly waits: Moving | null;
+  private readonly phrases: readonly (readonly Moving<K>[])[];
+  private readonly passes: readonly Moving<K>[];
+  private readonly lands: readonly Moving<K>[];
+  private readonly waits: Moving<K> | null;
+  private readonly arrives: Moving<K> | null;
+  /** For one that needs a few strides to set off and to stop; and what it does where there is no room for them. */
+  private readonly strides: Strides<K> | null;
+  private readonly short: Moving<K> | null;
   /** They are in the water, and not seen any more. */
   gone = false;
   /** How far before the end the line stops. */
   private readonly gap: number;
   private readonly hop: number;
   private readonly world: number;
-  private readonly routines = new Map<string, Routine>();
+  private readonly routines = new Map<string, Routine<K>>();
 
   constructor(
     parent: Element,
@@ -80,23 +141,39 @@ export class Person {
     paintedFor: number,
     /** How large the world is drawn: a hop is that much longer. */
     world: number,
+    cast: Cast<K>,
   ) {
+    const all = (names: readonly string[] = []) => names.map(cast.does);
+    this.cast = cast;
     this.sheet = sheet;
     this.course = course;
     this.world = world;
     this.k = size;
     this.lean = box('show-made-body', parent);
-    this.doll = new Doll(this.lean, fav.pictures, this.k * paintedFor, made, sheet);
-    this.phrases = sheet.does.map((p) => p.map(movementOf));
-    this.waits = sheet.waits ? movementOf(sheet.waits) : null;
+    this.doll = new Doll(
+      this.lean,
+      fav.pictures,
+      this.k * paintedFor,
+      made,
+      sheet,
+      'body',
+      cutOf(sheet),
+    );
+    this.phrases = sheet.does.map(all);
+    this.waits = sheet.waits ? cast.does(sheet.waits) : null;
+    this.arrives = sheet.arrives ? cast.does(sheet.arrives) : null;
+    const { sets, halts, short } = sheet;
+    this.strides =
+      sets && halts ? { sets: all(sets), halts: all(halts), phrases: this.phrases } : null;
+    this.short = short ? cast.does(short) : null;
     this.hop = sheet.every === 'hop' ? fav.move.hop.length : 0;
-    this.lands = (sheet.lands ?? []).map(movementOf);
+    this.lands = all(sheet.lands);
     this.gap = fav.finish.gap * world;
-    this.passes = (sheet.passes ?? sheet.does[0] ?? []).map(movementOf);
+    this.passes = all(sheet.passes ?? sheet.does[0]);
   }
 
   /** What they do on one stretch: the same every time it is asked for. */
-  private does(place: RunnerPlace, way: number): Routine {
+  private does(place: RunnerPlace, way: number): Routine<K> {
     const leg = place.pass ? -1 : (place.state?.leg ?? 0);
     const key = `${leg}|${way.toFixed(0)}`;
     let now = this.routines.get(key);
@@ -107,16 +184,21 @@ export class Person {
     return now;
   }
 
-  private goesBy(way: number): Routine {
+  private goesBy(way: number): Routine<K> {
     const own = this.passes.reduce((sum, m) => sum + m.go, 0);
     return routine(this.passes, Math.max(way, own), null);
   }
 
-  private goes(way: number, leg: number, last: boolean): Routine {
+  private goes(way: number, leg: number, last: boolean): Routine<K> {
     const { stands, ends = stands, dives } = this.sheet;
-    const rest = stance(stands);
-    const after = last ? (dives ? null : stance(ends)) : rest;
+    const rest = this.cast.stands(stands);
+    const after = last ? (dives ? null : this.cast.stands(ends)) : rest;
     const lands = last ? this.lands : [];
+    if (this.strides) {
+      if (this.short && way < this.short.go * SHORT)
+        return routine([this.short], way, rest, [], after);
+      return strideOut({ ...this.strides, lands }, way, leg, rest, after);
+    }
     if (!this.hop || lands.length) {
       const own = lands.reduce((sum, m) => sum + m.go, 0);
       // A stretch too short for anything else is all landing. A landing is as long as it is: it leaves the line where
@@ -129,10 +211,10 @@ export class Person {
     // One phrase for every hop, however long it is: what stands under the hops is at its middle.
     const hops = Math.max(1, Math.round((way * this.k) / (this.hop * this.world)));
     const each = way / hops;
-    const list: Moving[] = [];
+    const list: Moving<K>[] = [];
     const fits: number[] = [];
     for (let i = 0; i < hops; i++) {
-      const phrase = this.phrases[(leg + i) % this.phrases.length] as readonly Moving[];
+      const phrase = this.phrases[(leg + i) % this.phrases.length] as readonly Moving<K>[];
       const own = phrase.reduce((sum, m) => sum + m.go, 0);
       for (const m of phrase) {
         list.push(m);
@@ -142,18 +224,41 @@ export class Person {
     return routine(list, way, rest, fits, after);
   }
 
+  /**
+   * The ground for one that has two feet before it and two behind: where it rests it stands level, whichever way the line
+   * goes on from there. The hollow lies still, so that a hoof stays where it was put.
+   */
+  private levelled(line: Ground, place: RunnerPlace, s: number): Ground {
+    const moving = place.state?.moving ?? false;
+    if (moving && place.pass) return line;
+    const [gone, left] = moving ? [place.gone, place.left] : [0, 0];
+    const [from, to] = [place.s - gone, place.s + left].map((e) => (e - s) / this.k) as [
+      number,
+      number,
+    ];
+    const far = moving ? Math.min(LEVEL, (to - from) / 2) : LEVEL;
+    return (x) => {
+      const near = x - from < to - x ? from : to;
+      const own = smoothstep(far * 0.4, far, Math.abs(x - near));
+      const p = line(x);
+      if (own === 1) return p;
+      const rest = line(near);
+      return { x: lerp(rest.x + x - near, p.x, own), y: lerp(rest.y, p.y, own) };
+    };
+  }
+
   /** `face` is 1 when they look right and -1 when left; between them they are turning round. */
   draw(place: RunnerPlace, look: RunnerLook, s: number, face: number): number {
-    const { k, course } = this;
+    const { k, course, cast } = this;
     const dir = face < 0 ? -1 : 1;
     const moving = place.state?.moving ?? false;
-    let body: Body;
+    let body: BodyOf<K>;
     let spin = 0;
     let up = 0;
     const a = (look.rotationDeg * Math.PI) / 180;
     const here = course.at(s);
     /** Where the line is, `x` of their units further on, as they stand: upright on the picture. */
-    const ground = (x: number) => {
+    const line = (x: number) => {
       const at = clamp(s + x * k, 0, course.length);
       const p = course.at(at);
       // Beyond either end of the line it goes on straight.
@@ -164,6 +269,7 @@ export class Person {
       const down = dy * Math.cos(a) - dx * Math.sin(a);
       return { x: (right * dir) / k, y: down / k };
     };
+    const ground = cast.build.astride ? this.levelled(line, place, s) : line;
     if (moving) {
       const way = (place.gone + place.left) / k;
       const [behind, ahead] = [ground(-AROUND), ground(AROUND)];
@@ -172,20 +278,25 @@ export class Person {
         : (Math.atan2(ahead.y - behind.y, Math.abs(ahead.x - behind.x)) * 180) / Math.PI;
       // They stand upright before and after, and lean into it as they get under way.
       const deg =
-        (this.sheet.along ? steep : STEEPEST * Math.tanh(steep / 60)) *
+        (this.sheet.along
+          ? steep
+          : cast.steepest[steep > 0 ? 'down' : 'up'] * Math.tanh(steep / 60)) *
         (place.pass ? 1 : underWay(place.gone / k, way));
       // They stand on the line as it lies there, so the ground is turned back by as much as they lean.
       const r = (deg * Math.PI) / 180;
       const all = this.does(place, way);
       // Going by, the middle of what they do is in the middle of the picture.
       const gone = place.gone / k + (all.way - way) / 2;
+      // Four feet can't follow a line that falls away from under them: there it goes on as on a slope of its own.
+      const falls = Math.abs((Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI);
+      const own = cast.build.astride && !place.pass ? smoothstep(12, 30, falls - Math.abs(deg)) : 0;
       const now = all.at(
         gone,
         (x) => {
           const g = ground(x);
           return {
-            x: g.x * Math.cos(r) + g.y * Math.sin(r),
-            y: g.y * Math.cos(r) - g.x * Math.sin(r),
+            x: lerp(g.x * Math.cos(r) + g.y * Math.sin(r), x, own),
+            y: lerp(g.y * Math.cos(r) - g.x * Math.sin(r), 0, own),
           };
         },
         gone + (s - place.s) / k,
@@ -198,13 +309,20 @@ export class Person {
     } else {
       const ended = place.s > course.length - 1;
       const { stands, ends = stands } = this.sheet;
-      const at = stance(ended ? ends : stands);
-      const pose = alive(at, look.t);
-      if (this.waits && !ended) {
-        ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1, ground));
+      const at = cast.stands(ended ? ends : stands);
+      const pose = cast.alive(at, look.t);
+      // What they do as they have arrived is done once, and then they wait there as anywhere.
+      const { arrives } = this;
+      const since = place.state?.sinceRest ?? Number.POSITIVE_INFINITY;
+      if (ended && arrives && since < arrives.takes)
+        ({ body, spin } = inPlace(arrives, since, pose, 1, ground));
+      else if (this.waits && (!ended || arrives)) {
+        const much = arrives && ended ? smoothstep(0, 1, since - arrives.takes) : 1;
+        ({ body, spin } = inPlace(this.waits, look.t, pose, (place.settled ?? 1) * much, ground));
       } else {
-        body = bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
-        Object.assign(body.ball, looseAt(pose, 0, ground));
+        const { build } = cast;
+        body = build.bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : build.standing(pose) });
+        build.loose?.(body, pose, 0, ground);
       }
       style(this.lean, 'transform', 'none');
     }
@@ -217,8 +335,8 @@ export class Person {
     }
     // Quickly: a flat thing seen from its edge is no pretty sight.
     const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);
-    this.doll.draw(body, k, lerp(0, 1, turned) + spin);
-    return up / TALL;
+    this.doll.draw(body as unknown as Body | HorseBody, k, lerp(0, 1, turned) + spin);
+    return up / cast.tall;
   }
 }
 

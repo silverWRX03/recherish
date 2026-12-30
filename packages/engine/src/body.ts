@@ -7,6 +7,24 @@
  */
 import { clamp, lerp, smoothstep } from './math.ts';
 
+/** What kind of body it is: the names of its joints, its parts, and what it stands on. A horse is another (`horse.ts`). */
+export interface Kind {
+  joint: string;
+  bone: string;
+  foot: string;
+}
+/** Whatever moves turns, rounds its back, carries its head and can look back. */
+export type Shared = 'turn' | 'bend' | 'head' | 'spin';
+export type PoseOf<K extends Kind> = Record<K['joint'] | Shared, number>;
+/** One part of the body: where it begins, and which way it goes, in degrees round from straight up. */
+export interface Bone extends Point {
+  deg: number;
+}
+export type BodyOf<K extends Kind> = Record<K['bone'], Bone> & {
+  /** Which of its pictures what they hold shows, 0..1. */
+  look?: number;
+};
+
 /** How high somebody stands, in the body's own units, and how long each part of it is. */
 export const TALL = 500;
 export const BONES = {
@@ -74,7 +92,12 @@ const WHOLE_WAY_ROUND = 230;
 /** What a joint is to go to from `to`, without a turn that nobody would see the sense of. */
 const goesTo = (j: Joint, from: number, to: number): number =>
   ROUND.has(j) || (ARMS.has(j) && Math.abs(from - to) > WHOLE_WAY_ROUND) ? nearest(from, to) : from;
-export type Pose3 = Record<Joint, number>;
+export interface People extends Kind {
+  joint: Joint;
+  bone: BoneName;
+  foot: Support;
+}
+export type Pose3 = PoseOf<People>;
 
 export const UPRIGHT: Pose3 = {
   turn: 0,
@@ -106,14 +129,14 @@ export const UPRIGHT: Pose3 = {
 /** What holds it up: the near or the far foot, or the hands. */
 export type Support = 'N' | 'F' | 'H';
 
-export interface Movement {
+export interface Movement<K extends Kind = People> {
   /** Poses at shares of the way, 0..1; what one doesn't say stays between the ones that do. */
-  poses: readonly (readonly [at: number, pose: Partial<Pose3>])[];
+  poses: readonly (readonly [at: number, pose: Partial<PoseOf<K>>])[];
   /**
    * What is on the ground, and from when to when. Nothing between two of them: then it flies. On ice it `glides` so far
    * meanwhile.
    */
-  holds: readonly (readonly [by: Support, from: number, to: number, glides?: number])[];
+  holds: readonly (readonly [by: K['foot'], from: number, to: number, glides?: number])[];
   /** Each flight in turn: how far it goes and how high it rises, in the body's units. */
   flies?: readonly { go: number; rise: number }[];
   /** Looks the other way than it goes, as in a handspring backwards. */
@@ -122,15 +145,16 @@ export interface Movement {
   afloat?: number;
   /** Seconds it takes, for one that is done in place. */
   takes?: number;
+  /** Where its hips are at shares of the way, evenly: for one that says so itself, instead of leaving it to its feet. */
+  path?: readonly Point[];
+  /** It begins as they stand, or ends so: then nothing has to be made of standing and going to come from one to the other. */
+  sets?: boolean;
+  stops?: boolean;
 }
 
 export interface Point {
   x: number;
   y: number;
-}
-/** One part of the body: where it begins, and which way it goes, in degrees round from straight up. */
-export interface Bone extends Point {
-  deg: number;
 }
 export type BoneName =
   | 'hips'
@@ -139,14 +163,37 @@ export type BoneName =
   | 'tool'
   | 'ball'
   | `${'arm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'foot'}${'N' | 'F'}`;
-export type Body = Record<BoneName, Bone> & {
-  /** Which of its pictures what they hold shows, 0..1. */
-  look?: number;
-};
+export type Body = BodyOf<People>;
+
+/** How a kind of body hangs together: all that whatever moves one has to know of it. */
+export interface Build<K extends Kind> {
+  joints: readonly (K['joint'] | Shared)[];
+  /** How it stands when nobody says anything else. */
+  upright: PoseOf<K>;
+  /** What a joint is to go to from `to`, without a turn that nobody would see the sense of. */
+  goesTo(j: K['joint'] | Shared, from: number, to: number): number;
+  bodyOf(p: PoseOf<K>, at?: Point): BodyOf<K>;
+  /** Where a foot touches the ground. */
+  touch(b: BodyOf<K>, by: K['foot']): Point;
+  /** Bends a leg so that what is on the ground stays at `to`; `much` 0..1. The ground there goes down by so many degrees. */
+  plant(b: BodyOf<K>, by: K['foot'], to: Point, much?: number, down?: number): void;
+  /** The middle of it all, which flies as a stone does. */
+  middleOf(b: BodyOf<K>): Point;
+  /** How high its place is above the ground, less than nothing being up. */
+  standing(p: PoseOf<K>): number;
+  /** Bends it against a line that leans so many degrees. */
+  against(p: PoseOf<K>, deg: number): void;
+  /** Its feet are so far from its middle, before and behind, that the ground under them may be another. */
+  astride?: number;
+  /** All it stands on, for one whose feet never go through the ground on their way, however that lies. */
+  feet?: readonly K['foot'][];
+  /** Puts what goes with it in its place, when its own is `x` on the ground. */
+  loose?(b: BodyOf<K>, p: PoseOf<K>, x: number, ground: Ground, against?: number): void;
+}
 
 const RAD = Math.PI / 180;
 /** From a point so far along `deg`, round from straight up. */
-const along = (p: Point, long: number, deg: number): Point => ({
+export const along = (p: Point, long: number, deg: number): Point => ({
   x: p.x + Math.sin(deg * RAD) * long,
   y: p.y - Math.cos(deg * RAD) * long,
 });
@@ -281,7 +328,7 @@ export function standing(p: Pose3): number {
 }
 
 /** One joint through all the poses that name it: smooth, and never beyond what they say. */
-function through(at: readonly number[], v: readonly number[]): (p: number) => number {
+export function through(at: readonly number[], v: readonly number[]): (p: number) => number {
   const n = at.length;
   if (n === 1) return () => v[0] as number;
   const d = Array.from(
@@ -319,7 +366,7 @@ function through(at: readonly number[], v: readonly number[]): (p: number) => nu
 }
 
 /** The same all the way round, for something that goes over and over: its last pose is its first. */
-function round(at: readonly number[], v: readonly number[]): (p: number) => number {
+export function round(at: readonly number[], v: readonly number[]): (p: number) => number {
   const n = at.length;
   if (n < 3) return through(at, v);
   const once = (v[n - 1] as number) - (v[0] as number);
@@ -331,15 +378,15 @@ function round(at: readonly number[], v: readonly number[]): (p: number) => numb
   );
 }
 
-interface Held {
-  by: Support;
+interface Held<K extends Kind> {
+  by: K['foot'];
   from: number;
   to: number;
   x: number;
   glides: number;
 }
 /** Where a foot or hand that is down is at `p`. */
-const heldAt = (h: Held, p: number): number =>
+const heldAt = (h: Pick<Held<Kind>, 'x' | 'glides' | 'from' | 'to'>, p: number): number =>
   h.x + (h.glides * (clamp(p, h.from, h.to) - h.from)) / Math.max(h.to - h.from, 1e-6);
 
 /**
@@ -352,15 +399,18 @@ export function wideOf(spin: number): number {
 }
 
 /** A movement worked out: where the hips are all through it, and where each foot and hand is put down. */
-export interface Moving {
+export interface Moving<K extends Kind = People> {
+  build: Build<K>;
   /** How far it goes, in the body's units. */
   go: number;
   backwards: boolean;
   afloat: boolean;
   takes: number;
-  poseAt(p: number): Pose3;
+  sets: boolean;
+  stops: boolean;
+  poseAt(p: number): PoseOf<K>;
   hipsAt(p: number): Point;
-  holds: readonly Held[];
+  holds: readonly Held<K>[];
 }
 
 /** So many places are worked out along a movement. */
@@ -369,18 +419,25 @@ const PLACES = 240;
 const SHIFT = 0.035;
 
 /** `over`: it goes over and over, so that its end is its beginning. */
-export function moving(m: Movement, over = false): Moving {
-  const joints = JOINTS.map((j) => {
+export function moving(m: Movement, over?: boolean): Moving;
+export function moving<K extends Kind>(m: Movement<K>, over: boolean, build: Build<K>): Moving<K>;
+export function moving<K extends Kind>(
+  m: Movement<K>,
+  over = false,
+  build: Build<K> = PEOPLE as unknown as Build<K>,
+): Moving<K> {
+  const { bodyOf, touch, middleOf } = build;
+  const joints = build.joints.map((j) => {
     const said = m.poses.filter(([, p]) => p[j] !== undefined);
-    if (!said.length) return () => UPRIGHT[j];
+    if (!said.length) return () => build.upright[j];
     const at = said.map(([a]) => a);
     const v = said.map(([, p]) => p[j] as number);
     return over && at[0] === 0 && at.at(-1) === 1 ? round(at, v) : through(at, v);
   });
   const poseAt = (p: number) => {
     const now = Object.fromEntries(
-      JOINTS.map((j, i) => [j, (joints[i] as (p: number) => number)(p)]),
-    ) as Pose3;
+      build.joints.map((j, i) => [j, (joints[i] as (p: number) => number)(p)]),
+    ) as PoseOf<K>;
     if (m.backwards) now.spin += 0.5;
     return now;
   };
@@ -389,17 +446,17 @@ export function moving(m: Movement, over = false): Moving {
   const bodies = poses.map((p) => bodyOf(p));
   // Somebody who looks back is seen in a mirror: what is ahead of them is behind on their way.
   const wide = poses.map((p) => wideOf(p.spin));
-  const touches = (i: number, by: Support) => {
-    const t = touch(bodies[i] as Body, by);
+  const touches = (i: number, by: K['foot']) => {
+    const t = touch(bodies[i] as BodyOf<K>, by);
     return { x: t.x * (wide[i] as number), y: t.y };
   };
   const middle = (i: number) => {
-    const c = middleOf(bodies[i] as Body);
+    const c = middleOf(bodies[i] as BodyOf<K>);
     return { x: c.x * (wide[i] as number), y: c.y };
   };
   const xs = new Float64Array(PLACES + 1);
   const ys = new Float64Array(PLACES + 1);
-  const holds: Held[] = [];
+  const holds: Held<K>[] = [];
   const on = (i: number) =>
     m.holds.filter(([, from, to]) => i / PLACES >= from - 1e-9 && i / PLACES <= to + 1e-9);
   const heldBy = (i: number) => {
@@ -434,8 +491,21 @@ export function moving(m: Movement, over = false): Moving {
     return { x: x / all, y: y / all };
   };
   let flight = 0;
-  const { afloat } = m;
-  for (let i = 0; i <= PLACES; i++) {
+  const { afloat, path } = m;
+  if (path) {
+    for (let i = 0; i <= PLACES; i++) {
+      const k = (i / PLACES) * (path.length - 1);
+      const [a, b] = [path[Math.floor(k)] as Point, path[Math.ceil(k)] as Point];
+      xs[i] = lerp(a.x, b.x, k % 1);
+      ys[i] = lerp(a.y, b.y, k % 1);
+    }
+    for (const [by, from, to, glides = 0] of m.holds) {
+      const i = Math.round(standsAt(from, to) * PLACES);
+      const h = { by, from, to, glides, x: 0 };
+      holds.push({ ...h, x: (xs[i] as number) + touches(i, by).x - heldAt(h, i / PLACES) });
+    }
+  }
+  for (let i = 0; i <= PLACES && !path; i++) {
     if (afloat !== undefined) {
       xs[i] = (afloat * i) / PLACES;
       continue;
@@ -452,7 +522,7 @@ export function moving(m: Movement, over = false): Moving {
     const before = Math.max(i - 1, 0);
     const { go, rise } = m.flies?.[flight++] ?? { go: 0, rise: 0 };
     const [m0, m1] = [middle(before), middle(Math.min(end, PLACES))];
-    const lands = end <= PLACES ? (on(end)[0]?.[0] as Support) : (m.holds[0]?.[0] as Support);
+    const lands = (end <= PLACES ? on(end)[0]?.[0] : m.holds[0]?.[0]) as K['foot'];
     const downY = -touches(Math.min(end, PLACES), lands).y;
     const a = { x: (xs[before] as number) + m0.x, y: (ys[before] as number) + m0.y };
     const b = { x: a.x + go, y: downY + m1.y };
@@ -472,6 +542,9 @@ export function moving(m: Movement, over = false): Moving {
     return lerp(all[i] as number, all[i + 1] as number, k - i);
   };
   return {
+    build,
+    sets: m.sets ?? false,
+    stops: m.stops ?? false,
     go: Math.max(0, (xs[PLACES] as number) - first),
     backwards: m.backwards ?? false,
     afloat: afloat !== undefined,
@@ -501,9 +574,31 @@ export function plant(b: Body, by: Support, to: Point, much = 1): void {
 /** Which side an elbow or a knee is on doesn't change by itself. */
 const nearest = (deg: number, to: number) => deg + Math.round((to - deg) / 360) * 360;
 
+/** People, as whatever moves them has to know them. */
+export const PEOPLE: Build<People> = {
+  joints: JOINTS,
+  upright: UPRIGHT,
+  goesTo,
+  bodyOf,
+  touch,
+  plant,
+  middleOf,
+  standing,
+  against(p, deg) {
+    p.bend -= deg * HOLDS_UP;
+    p.head -= deg * HOLDS_UP * 0.4;
+  },
+  loose(b, p, x, ground, against) {
+    Object.assign(b.ball, looseAt(p, x, ground));
+    // What is carried turns with the back about the waist, as the arms and the stick do.
+    if (against === undefined) return;
+    turnAbout(b.ball, b.chest, -against * HOLDS_UP * clamp(p.ballHeld, 0, 1));
+  },
+};
+
 /** A movement in its place among the others of one stretch. */
-interface Part {
-  m: Moving;
+interface Part<K extends Kind> {
+  m: Moving<K>;
   /** How much it is drawn out. */
   k: number;
   from: number;
@@ -515,7 +610,7 @@ export type Ground = (x: number) => Point;
 const LEVEL: Ground = (x) => ({ x, y: 0 });
 
 /** Everything somebody does between one rest and the next. */
-export interface Routine {
+export interface Routine<K extends Kind = People> {
   readonly way: number;
   /**
    * The body `gone` along it, in the body's units, with x from where it is said to be. It may be `truly` further on than
@@ -527,7 +622,7 @@ export interface Routine {
     ground?: Ground,
     truly?: number,
     lean?: number,
-  ): { body: Body; spin: number; up: number };
+  ): { body: BodyOf<K>; spin: number; up: number };
 }
 
 /** The first and the last bit of a stretch, in which somebody at rest sets off and comes to rest again. */
@@ -536,6 +631,36 @@ const SETS_OFF = 150;
 const HOLDS_UP = 0.6;
 /** Two movements flow into each other over so much of the way. */
 const FLOWS = 130;
+
+/**
+ * Where on the ground something is whose own place is `x`: on it there, or in the middle between its feet, before and
+ * behind.
+ */
+const placeOn = (ground: Ground, x: number, astride = 0): Point => {
+  if (!astride) return ground(x);
+  const [a, b] = [ground(x - astride), ground(x + astride)];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
+
+/** How far down the ground goes at `x`, in degrees, as whoever turned so far sees it. */
+const slopeOf = (ground: Ground, x: number, wide: number): number => {
+  const [a, b] = [ground(x - 14), ground(x + 14)];
+  return (degOf(a, b) - 90) * (wide < 0 ? -1 : 1);
+};
+
+/** Lifts every foot that is under the ground onto it. */
+function overGround<K extends Kind>(
+  { feet = [], touch, plant }: Build<K>,
+  body: BodyOf<K>,
+  ground: Ground,
+  wide: number,
+): void {
+  for (const by of feet) {
+    const t = touch(body, by);
+    const g = ground(t.x * wide);
+    if (t.y > g.y + 0.5) plant(body, by, { x: t.x, y: g.y });
+  }
+}
 
 /** Where the loose thing is that goes with somebody whose place is `x` on the ground: on it, or carried. */
 export function looseAt(pose: Pose3, x: number, ground: Ground): Point {
@@ -549,9 +674,9 @@ export function looseAt(pose: Pose3, x: number, ground: Ground): Point {
 }
 
 /** How much of a stretch's movement there is, 0..1: it sets off from standing, and ends standing. */
-export function underWay(gone: number, way: number): number {
+export function underWay(gone: number, way: number, sets = false, stops = false): number {
   const e = Math.min(SETS_OFF, way * 0.3);
-  return Math.min(smoothstep(0, e, gone), smoothstep(0, e, way - gone));
+  return Math.min(sets ? 1 : smoothstep(0, e, gone), stops ? 1 : smoothstep(0, e, way - gone));
 }
 
 /**
@@ -559,25 +684,43 @@ export function underWay(gone: number, way: number): number {
  * after; without it they are on their way already, and still when they are gone. `fits` says where some are drawn out
  * more than others. `ends` is how it stands after, where that is something else; null, and it never comes to rest.
  */
+export function routine<K extends Kind>(
+  list: readonly Moving<K>[],
+  way: number,
+  rest: PoseOf<K> | null,
+  fits?: readonly number[],
+  ends?: PoseOf<K> | null,
+): Routine<K>;
 export function routine(
   list: readonly Moving[],
   way: number,
   rest: Pose3 | null,
+  fits?: readonly number[],
+  ends?: Pose3 | null,
+): Routine;
+export function routine<K extends Kind>(
+  list: readonly Moving<K>[],
+  way: number,
+  rest: PoseOf<K> | null,
   fits: readonly number[] = [],
-  ends: Pose3 | null = rest,
-): Routine {
+  ends: PoseOf<K> | null = rest,
+): Routine<K> {
+  const { build, sets } = list[0] as Moving<K>;
+  const { joints, goesTo, bodyOf, plant, astride } = build;
+  const { stops } = list.at(-1) as Moving<K>;
   const all = list.reduce((sum, m, i) => sum + m.go * (fits[i] ?? 1), 0) || 1;
   const k = way / all;
-  const parts: Part[] = [];
+  const parts: Part<K>[] = [];
   let from = 0;
   for (const [i, m] of list.entries()) {
     const own = (fits[i] ?? 1) * k;
     parts.push({ m, k: own, from, to: from + m.go * own });
     from += m.go * own;
   }
-  const hipsOf = (p: Pose3 | null) => (list[0]?.afloat ? 0 : standing(p ?? UPRIGHT));
+  const hipsOf = (p: PoseOf<K> | null) =>
+    list[0]?.afloat ? 0 : build.standing(p ?? build.upright);
   const [restHips, endHips] = [hipsOf(rest), hipsOf(ends)];
-  const poseIn = ({ m, from: a, to: b }: Part, gone: number) => {
+  const poseIn = ({ m, from: a, to: b }: Part<K>, gone: number) => {
     const p = clamp((gone - a) / Math.max(b - a, 1e-6), 0, 1);
     return { p, pose: m.poseAt(p), hips: m.hipsAt(p) };
   };
@@ -588,7 +731,7 @@ export function routine(
         0,
         parts.findIndex((q) => gone <= q.to),
       );
-      const part = (gone >= way ? parts.at(-1) : parts[i]) as Part;
+      const part = (gone >= way ? parts.at(-1) : parts[i]) as Part<K>;
       const { p, pose, hips } = poseIn(part, gone);
       const before = parts[parts.indexOf(part) - 1];
       const { k } = part;
@@ -602,7 +745,7 @@ export function routine(
         const left =
           1 - smoothstep(0, Math.min(FLOWS, (part.to - part.from) * 0.4), gone - part.from);
         if (left > 0) {
-          for (const j of JOINTS) {
+          for (const j of joints) {
             const off = was.pose[j] - fresh.pose[j];
             pose[j] += (j === 'spin' ? off - Math.round(off) : goesTo(j, off, 0)) * left;
           }
@@ -613,9 +756,9 @@ export function routine(
       // It sets off from standing, and ends standing.
       const near = gone < way / 2;
       const still = near ? rest : ends;
-      const stands = still ? 1 - underWay(gone, way) : 0;
+      const stands = still ? 1 - underWay(gone, way, sets, stops) : 0;
       if (still && stands > 0) {
-        for (const j of JOINTS) {
+        for (const j of joints) {
           const to = j === 'spin' ? Math.round(pose.spin) : goesTo(j, still[j], pose[j]);
           pose[j] = lerp(pose[j], to, stands);
         }
@@ -624,16 +767,13 @@ export function routine(
       }
       // Not while they are upside down: there is no up to hold on to.
       const against = lean * Math.max(0, Math.cos(pose.turn * RAD));
-      pose.bend -= against * HOLDS_UP;
-      pose.head -= against * HOLDS_UP * 0.4;
-      const under = ground(x);
+      build.against(pose, against);
+      const under = placeOn(ground, x, astride);
       // The picture mirrors them about where they are said to be.
       const wide = wideOf(pose.spin);
       const seen = Math.min(1, Math.abs(wide) * 2);
       const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
-      Object.assign(body.ball, looseAt(pose, x, ground));
-      // What is carried turns with the back about the waist, as the arms and the stick do.
-      turnAbout(body.ball, body.chest, -against * HOLDS_UP * clamp(pose.ballHeld, 0, 1));
+      build.loose?.(body, pose, x, ground, against);
       for (const h of part.m.holds) {
         const much =
           Math.min(
@@ -642,9 +782,17 @@ export function routine(
           ) *
           (1 - stands) *
           own;
-        const to = ground(heldAt(h, p) * k - (truly - part.from));
-        plant(body, h.by, { x: to.x / wide, y: to.y }, p < h.from || p > h.to ? 0 : much * seen);
+        const on = heldAt(h, p) * k + (astride ? asItStood(part.m, h, k) : 0) - (truly - part.from);
+        const to = ground(on);
+        plant(
+          body,
+          h.by,
+          { x: to.x / wide, y: to.y },
+          p < h.from || p > h.to ? 0 : much * seen,
+          astride ? slopeOf(ground, on, wide) : 0,
+        );
       }
+      overGround(build, body, ground, wide);
       return {
         body,
         spin: pose.spin,
@@ -654,19 +802,31 @@ export function routine(
   };
 }
 
+/** When all of a foot stands: in the middle of it, or as the movement begins or ends where it is down already or still. */
+const standsAt = (from: number, to: number) => (from <= 0 ? 0 : to >= 1 ? 1 : (from + to) / 2);
+
+/**
+ * How much further on a foot is put down in a movement drawn out to `k` times as far, so that it is as far from the body
+ * as ever: four feet would be pulled apart by it. One that is down as the movement begins or ends is as it was then.
+ */
+function asItStood<K extends Kind>(m: Moving<K>, h: Held<K>, k: number): number {
+  const then = standsAt(h.from, h.to);
+  return (heldAt(h, then) - m.hipsAt(then).x) * (1 - k);
+}
+
 /**
  * What to do on a stretch: one phrase after the other from `phrases`, beginning with the `first`, until it is long enough.
  * A stretch too short for a phrase takes as much of it as fits.
  */
-export function phrased(
-  phrases: readonly (readonly Moving[])[],
+export function phrased<K extends Kind = People>(
+  phrases: readonly (readonly Moving<K>[])[],
   way: number,
   first: number,
-): Moving[] {
-  const out: Moving[] = [];
+): Moving<K>[] {
+  const out: Moving<K>[] = [];
   let all = 0;
   for (let i = 0; i < 400; i++) {
-    const phrase = phrases[(first + i) % phrases.length] as readonly Moving[];
+    const phrase = phrases[(first + i) % phrases.length] as readonly Moving<K>[];
     for (const m of phrase) {
       if (out.length && all + m.go * 0.5 > way) return out;
       out.push(m);
@@ -676,26 +836,97 @@ export function phrased(
   return out;
 }
 
+/** What one that can neither set off nor stop at once does: see `strideOut`. */
+export interface Strides<K extends Kind> {
+  /** How it sets off and how it stops, with what goes between while it isn't as fast yet, or any more. */
+  sets: readonly Moving<K>[];
+  halts: readonly Moving<K>[];
+  phrases: readonly (readonly Moving<K>[])[];
+  /** What comes before it stops, at a place of its own, such as a fence. */
+  lands?: readonly Moving<K>[];
+}
+
+/**
+ * A stretch for one that can neither set off nor stop at once. As many strides go into it as fit it best, and all are
+ * drawn out or shortened by the same share: nobody sees that one is a little longer than the last time, but anybody would
+ * see one twice as long.
+ */
+export function strideOut<K extends Kind>(
+  { sets, halts, phrases, lands = [] }: Strides<K>,
+  way: number,
+  first: number,
+  rest: PoseOf<K> | null,
+  ends: PoseOf<K> | null = rest,
+): Routine<K> {
+  const [off, ...faster] = sets as [Moving<K>, ...Moving<K>[]];
+  const slower = halts.slice(0, -1);
+  const last = [...lands, halts.at(-1) as Moving<K>];
+  const goes = (all: readonly Moving<K>[]) => all.reduce((sum, m) => sum + m.go, 0);
+  // What has to come down at its place is as long as it is, and the strides before it fill the rest.
+  const own = lands.length && way > goes(last) + off.go * 0.8 ? goes(last) : 0;
+  const parts: [Moving<K>[], Moving<K>[], Moving<K>[]] = [[off], [], []];
+  let all = off.go + (own ? 0 : goes(last));
+  /** One more, unless they are nearer to how long they are without it. */
+  const more = (to: Moving<K>[], m: Moving<K>, under = false): boolean => {
+    if ((way - own) / all < (all + m.go) / (way - own)) return false;
+    if (under) to.unshift(m);
+    else to.push(m);
+    all += m.go;
+    return true;
+  };
+  const room =
+    faster.every((m) => more(parts[0], m)) &&
+    [...slower].reverse().every((m) => more(parts[2], m, true));
+  for (let i = 0, on = room; on && i < 400; i++)
+    for (const m of phrases[(first + i) % phrases.length] as readonly Moving<K>[]) {
+      on = more(parts[1], m);
+      if (!on) break;
+    }
+  const before = parts.flat();
+  const each = own ? (way - own) / all : 1;
+  return routine(
+    [...before, ...last],
+    way,
+    rest,
+    [...before.map(() => each), ...last.map(() => 1)],
+    ends,
+  );
+}
+
 /** Somebody who does something in place, over and over: `much` of it, 0..1, and the rest of them stands as they stand. */
-export function inPlace(
-  m: Moving,
+export function inPlace<K extends Kind = People>(
+  m: Moving<K>,
   t: number,
-  stands: Pose3,
+  stands: PoseOf<K>,
   much: number,
   ground: Ground = LEVEL,
-): { body: Body; spin: number } {
+): { body: BodyOf<K>; spin: number } {
+  const { joints, goesTo, bodyOf, standing, touch, plant, astride } = m.build;
   const p = (((t / m.takes) % 1) + 1) % 1;
   const now = m.poseAt(p);
   const pose = Object.fromEntries(
-    JOINTS.map((j) => [j, lerp(goesTo(j, stands[j], now[j]), now[j], much)]),
-  ) as Pose3;
+    joints.map((j) => [j, lerp(goesTo(j, stands[j], now[j]), now[j], much)]),
+  ) as PoseOf<K>;
   const hips = m.hipsAt(p);
   const wide = wideOf(pose.spin);
   const y = m.afloat ? 0 : lerp(standing(stands), hips.y, much);
-  const body = bodyOf(pose, { x: (hips.x * much) / wide, y });
-  Object.assign(body.ball, looseAt(pose, hips.x * much, ground));
+  // Whoever stands on two feet stands level, however the ground lies.
+  const under = astride ? placeOn(ground, hips.x * much, astride) : { x: hips.x * much, y: 0 };
+  const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
+  m.build.loose?.(body, pose, hips.x * much, ground);
+  const standsThere = bodyOf(stands);
   for (const h of m.holds)
-    if (p >= h.from && p <= h.to)
-      plant(body, h.by, { x: heldAt(h, p) / wide, y: 0 }, much * Math.min(1, Math.abs(wide) * 2));
+    if (p >= h.from && p <= h.to) {
+      const x = astride ? lerp(touch(standsThere, h.by).x, heldAt(h, p), much) : heldAt(h, p);
+      const to = astride ? ground(x) : { x, y: 0 };
+      plant(
+        body,
+        h.by,
+        { x: to.x / wide, y: to.y },
+        (astride ? 1 : much) * Math.min(1, Math.abs(wide) * 2),
+        astride ? slopeOf(ground, x, wide) : 0,
+      );
+    }
+  overGround(m.build, body, ground, wide);
   return { body, spin: pose.spin };
 }

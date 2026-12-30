@@ -7,9 +7,21 @@
  * in `favorites/<id>/favorite.json`, in the format people (and later an AI helper) fill in.
  */
 
-import { MOVEMENTS, STANCES, standing, UPRIGHT } from '@recherish/engine';
+import {
+  bodyOf,
+  HORSE,
+  HORSE_MOVES,
+  HORSE_STANCES,
+  HORSE_STANDS,
+  horseOf,
+  MOVEMENTS,
+  STANCES,
+  standing,
+  UPRIGHT,
+} from '@recherish/engine';
 import * as z from 'zod';
-import { pieceName, piecesOf, stillOf, type Wears } from './doll.ts';
+import { type Cut, PEOPLE_CUT, piecesOf, stillOf, type Wears } from './doll.ts';
+import { HORSE_CUT, piecesOfHorse } from './horse.ts';
 
 export const FAVORITE_FORMAT = 0;
 
@@ -243,12 +255,27 @@ const Beside = z.strictObject({
   under: z.boolean().optional(),
 });
 
+/** What color a horse is, and its halter and the pad on its back: see `Coat` in `horse.ts`. */
+const HorseCoat = z.strictObject({
+  color: Color,
+  under: Color,
+  legs: Color,
+  far: Color,
+  hair: Color,
+  shine: Color,
+  hoof: Color,
+  tack: Color,
+  cloth: Color,
+});
+
 /**
  * Somebody with joints, instead of pictures that take turns: what they wear, how they stand, and what they do on their
  * way, by the names in `packages/engine/src/moves`. The pieces are cut from this as the sheet is read (`doll.ts`).
  */
 const Person = z.strictObject({
-  wears: Clothes,
+  /** Somebody in their clothes; or a horse, and the color of its coat. */
+  wears: Clothes.optional(),
+  coat: HorseCoat.optional(),
   hold: InHand.optional(),
   with: Beside.optional(),
   /** What they do over and over while they wait. */
@@ -268,6 +295,17 @@ const Person = z.strictObject({
   dives: z.boolean().optional(),
   /** What they do as they go by close to the camera. */
   passes: z.array(Name).min(1).max(8).optional(),
+  /**
+   * For one that can't simply set off, or stand still at once: what every stretch begins with and ends with, outside in
+   * as long as there is room for it; and what they do instead where it is too short for any of it.
+   */
+  sets: z.array(Name).min(1).max(4).optional(),
+  halts: z.array(Name).min(1).max(4).optional(),
+  short: Name.optional(),
+  /** What they do once as they have arrived at the very end; after it they wait there. */
+  arrives: Name.optional(),
+  /** So far before the end they wait at the last photo at least, in their own units: a fence needs room before it. */
+  runUp: z.number().min(0).max(4000).optional(),
 });
 
 /** Somebody who stays where they are, such as a drummer at the start. */
@@ -702,6 +740,8 @@ export const FavoriteFile = z
       thrown: z.boolean().default(false),
       /** How many times it turns over in that throw; a half more, and it comes down on its hands. */
       turns: z.number().min(0).max(5).multipleOf(0.5).optional(),
+      /** The last stretch takes so many seconds at least, however short it is: a fence is jumped in its own time. */
+      takes: z.number().min(1.5).max(8).optional(),
       /** The whole finish lies on the ground, clear of its edge, as a landing mat does. */
       inside: z.boolean().default(false),
       /** How far before the finish the line itself stops, as a diving board does. */
@@ -733,11 +773,30 @@ export const FavoriteFile = z
       for (const name of [all.hold?.picture, ...(all.hold?.looks ?? [])])
         need(name, f.pictures, [who, 'hold']);
       need(all.with?.picture, f.pictures, [who, 'with']);
-      need(all.stands, STANCES, [who, 'stands']);
-      need(all.ends, STANCES, [who, 'ends']);
-      need(all.waits, MOVEMENTS, [who, 'waits']);
-      for (const name of [...(all.does ?? []).flat(), ...(all.passes ?? []), ...(all.lands ?? [])])
-        need(name, MOVEMENTS, [who, 'does']);
+      const [stances, moves] = all.coat ? [HORSE_STANCES, HORSE_MOVES] : [STANCES, MOVEMENTS];
+      if (!all.coat === !all.wears)
+        ctx.addIssue({
+          code: 'custom',
+          message: 'say what they wear, or what color its "coat" is when it is a horse',
+          path: [who],
+        });
+      need(all.stands, stances, [who, 'stands']);
+      need(all.ends, stances, [who, 'ends']);
+      if (!all.sets !== !all.halts)
+        ctx.addIssue({ code: 'custom', message: '"sets" and "halts" go together', path: [who] });
+      const {
+        waits,
+        short,
+        arrives,
+        does = [],
+        passes = [],
+        lands = [],
+        sets = [],
+        halts = [],
+      } = all;
+      for (const name of [waits, short, arrives]) need(name, moves, [who, 'waits']);
+      for (const name of [...does.flat(), ...passes, ...lands, ...sets, ...halts])
+        need(name, moves, [who, 'does']);
     }
     if (f.runner.shape.kind === 'thing') {
       need(f.runner.shape.picture, drawn, ['runner']);
@@ -879,6 +938,9 @@ export function peopleOf(fav: Favorite): Record<string, z.infer<typeof Other> | 
   return { ...(person ? { body: person } : {}), ...fav.people };
 }
 
+/** How whoever it is, is cut into pieces: a horse is known by its coat. */
+export const cutOf = (one: object): Cut => ('coat' in one && one.coat ? HORSE_CUT : PEOPLE_CUT);
+
 /** Which pictures of whole people nobody ever sees: whoever moves is only seen in their pieces. */
 function neverWhole(fav: Favorite): Set<string> {
   const { pictures: _, people = {}, opening, runner, ...rest } = fav;
@@ -902,21 +964,33 @@ export function jointed(fav: Favorite, wood = false): Favorite {
   const { shape } = fav.runner;
   const never = neverWhole(fav);
   for (const [who, one] of everybody) {
+    const horse = 'coat' in one ? one.coat : undefined;
+    const cut = cutOf(one);
+    const head = cut.nameOf('head', who);
     // In a keepsake that was saved they are there already, in the family's colors and with their hair.
-    if (!wood && pictures[pieceName('head', who)]) continue;
+    if (!wood && pictures[head]) continue;
     Object.assign(
       pictures,
-      piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
+      horse
+        ? piecesOfHorse(horse, wood, who)
+        : piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
     );
     // Under a cap no hair is to be seen: none is drawn on that head.
     if (!fav.wears.hair) {
-      const { head: _, ...bare } = pictures[pieceName('head', who)] as FavoritePicture;
-      pictures[pieceName('head', who)] = bare;
+      const { head: _, ...bare } = pictures[head] as FavoritePicture;
+      pictures[head] = bare;
     }
     const along = 'along' in one && one.along;
-    const still = (name: string, stance: string) => {
+    const standsAs = (stance: string) => {
+      if (horse) {
+        const pose = HORSE_STANCES[stance] ?? HORSE_STANDS;
+        return horseOf(pose, { x: 0, y: HORSE.standing(pose) });
+      }
       const pose = STANCES[stance] ?? UPRIGHT;
-      const whole = stillOf(pictures, who, pose, along ? 0 : standing(pose), one);
+      return bodyOf(pose, { x: 0, y: along ? 0 : standing(pose) });
+    };
+    const still = (name: string, stance: string) => {
+      const whole = stillOf(pictures, who, standsAs(stance), one, cut);
       pictures[name] = never.has(name) ? { ...whole, real: 'nothing' } : whole;
     };
     if (who !== 'body') still(who, one.stands);

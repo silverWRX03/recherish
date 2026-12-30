@@ -7,12 +7,12 @@
  * A piece hangs from its joint at (0, 0): limbs go down from there, the hips, the chest and the head up. The face is to
  * the right.
  */
-import { BONES, bodyOf, type Pose3 } from '@recherish/engine';
+import { BONES, type Body, type Bone, type HorseBody } from '@recherish/engine';
 import type { FavoritePicture } from './favorite.ts';
+import { n, type Pt, pt, ring, roomFor, soft } from './path.ts';
 import { type Spot, turnedPath } from './turned.ts';
 
 type Shape = FavoritePicture['shapes'][number];
-type Pt = readonly [x: number, y: number];
 export type Figure = 'female' | 'male';
 
 /** Cloth on a limb: which color, and from where to where along it, in shares of its length. */
@@ -74,21 +74,6 @@ export type Piece = (typeof PIECES)[number];
 /** What a piece is called among a sheet's pictures: whoever draws the line has a `body`, anybody else their own name. */
 export const pieceName = (p: Piece, who = 'body'): string =>
   `${who}-${p.replace(/[NF]$/, (side) => `-${side.toLowerCase()}`)}`;
-
-const n = (v: number) => (Math.round(v * 10) / 10).toString();
-const pt = ([x, y]: Pt) => `${n(x)},${n(y)}`;
-
-/** A soft outline through points, all the way round. */
-function soft(points: readonly Pt[], tension = 0.5): string {
-  const at = (i: number) => points[(i + points.length) % points.length] as Pt;
-  return `M${pt(at(0))} ${points
-    .map((_, i) => {
-      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-      const k = tension / 3;
-      return `C${pt([b[0] + (c[0] - a[0]) * k, b[1] + (c[1] - a[1]) * k])} ${pt([c[0] - (d[0] - b[0]) * k, c[1] - (d[1] - b[1]) * k])} ${pt(c)}`;
-    })
-    .join(' ')} Z`;
-}
 
 /** How wide a limb is to its back and to its front, at shares of its length. */
 type Widths = readonly (readonly [at: number, back: number, front: number])[];
@@ -188,9 +173,6 @@ function sleeve(
   };
   return `M${pt(front[0] as Pt)} ${curve(front)} ${cap(front.at(-1) as Pt, back[0] as Pt, cutB)} ${curve(back)} ${cap(back.at(-1) as Pt, front[0] as Pt, cutA)} Z`;
 }
-
-const ring = ([x, y]: Pt, r: number): string =>
-  `M${n(x - r)},${n(y)} a${n(r)},${n(r)} 0 1 1 ${n(2 * r)},0 a${n(r)},${n(r)} 0 1 1 ${n(-2 * r)},0 Z`;
 
 const HIPS: Record<Figure, readonly Pt[]> = {
   female: [
@@ -434,7 +416,8 @@ export function piecesOf(
       const base = /[NF]$/.test(p) ? p.slice(0, -1) : p;
       const shapes = [...own(p, base, true), ...drawn[p](), ...own(p, base, false)];
       const picture: FavoritePicture = {
-        box: roomFor(BOXES[base] as FavoritePicture['box'], shapes),
+        // A drum, a skirt or a plume reaches beyond the piece it is on.
+        box: roomFor(shapes, BOXES[base] as FavoritePicture['box']),
         blends: {},
         shapes,
         ...(p === 'head'
@@ -454,22 +437,6 @@ export function piecesOf(
   );
 }
 
-/** A drum, a skirt or a plume reaches beyond the piece it is on, and nothing beyond a picture's box is ever seen. */
-function roomFor(box: FavoritePicture['box'], shapes: readonly Shape[]): FavoritePicture['box'] {
-  let [x0, y0, x1, y1] = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
-  for (const s of shapes) {
-    const room = (s.stroke ? (s.width ?? 1) / 2 : 0) + 6;
-    for (const [x, y] of turnedPath(s.d, { x: 0, y: 0, deg: 0 }).through) {
-      x0 = Math.min(x0, x - room);
-      y0 = Math.min(y0, y - room);
-      x1 = Math.max(x1, x + room);
-      y1 = Math.max(y1, y + room);
-    }
-  }
-  [x0, y0, x1, y1] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1)];
-  return [x0, y0, x1 - x0, y1 - y0];
-}
-
 const BOXES: Record<string, readonly [number, number, number, number]> = {
   arm: [-40, -30, 80, 150],
   forearm: [-34, -26, 68, 130],
@@ -482,8 +449,12 @@ const BOXES: Record<string, readonly [number, number, number, number]> = {
   head: [-110, -150, 200, 180],
 };
 
-/** How far a piece reaches from its joint, and how wide it is: where a brush would go along it. */
-const REACH: Readonly<Record<string, readonly [long: number, wide: number]>> = {
+/**
+ * How far a piece reaches from its joint, and how wide it is: where a brush would go along it. It goes down from there
+ * without `deg`, or that way.
+ */
+export type Reach = readonly [long: number, wide: number, deg?: number];
+const REACH: Readonly<Record<string, Reach>> = {
   arm: [BONES.arm, 11],
   forearm: [BONES.forearm, 8],
   thigh: [BONES.thigh, 17],
@@ -492,15 +463,46 @@ const REACH: Readonly<Record<string, readonly [long: number, wide: number]>> = {
   chest: [-BONES.chest * 0.86, 17],
 };
 
+/** How a kind of body is cut into pieces: what they are called, which is before which, and how each is drawn. */
+export interface Cut {
+  /** From the one furthest back to the nearest. */
+  pieces: readonly string[];
+  /** What a piece is called among a sheet's pictures. */
+  nameOf(piece: string, who?: string): string;
+  /** Which way it points as it is drawn, in degrees round from straight up. */
+  drawnAt(piece: string): number;
+  reach(piece: string): Reach | undefined;
+  /** How large the pin is that it hangs on, where one is seen: at the top of a piece, over whatever that hangs from. */
+  pin(piece: string): number;
+}
+
+/** Something loose, and what stands up from its joint or lies about it; everything else hangs from it. */
+const STANDS: ReadonlySet<string> = new Set(['hips', 'chest', 'head', 'ball']);
+const PINNED: ReadonlySet<string> = new Set<Piece>([
+  'hips',
+  'chest',
+  'armN',
+  'forearmN',
+  'shinN',
+  'footN',
+  'forearmF',
+  'shinF',
+]);
+export const PEOPLE_CUT: Cut = {
+  pieces: PIECES,
+  nameOf: (piece, who) => pieceName(piece as Piece, who),
+  drawnAt: (piece) => (STANDS.has(piece) ? 0 : 180),
+  reach: (piece) => REACH[piece.replace(/[NF]$/, '')],
+  pin: (piece) => (PINNED.has(piece) ? 6.8 : 0),
+};
+
 /**
  * A piece as one stroke of a loaded brush: the hairs leave their lines along it, and the color has run together where the
  * stroke ends.
  */
-export function brushed(piece: Piece, picture: FavoritePicture): FavoritePicture {
-  const base = /[NF]$/.test(piece) ? piece.slice(0, -1) : piece;
-  const reach = REACH[base];
+export function brushed(reach: Reach | undefined, picture: FavoritePicture): FavoritePicture {
   if (!reach) return picture;
-  const [long, wide] = reach;
+  const [long, wide, deg] = reach;
   const at = (x: number, y: number) => pt([x * wide, y * long]);
   const hair = (x: number, from: number, to: number, bend: number): string =>
     `M${at(x, from)} C${at(x + bend, from + (to - from) * 0.35)} ${at(x - bend, from + (to - from) * 0.7)} ${at(x * 0.86, to)}`;
@@ -517,7 +519,11 @@ export function brushed(piece: Piece, picture: FavoritePicture): FavoritePicture
       opacity: 0.2,
     },
   ];
-  return { ...picture, shapes: [...picture.shapes, ...lines] };
+  const own =
+    deg === undefined
+      ? lines
+      : lines.map((s) => ({ ...s, d: turnedPath(s.d, { x: 0, y: 0, deg: deg - 180 }).d }));
+  return { ...picture, shapes: [...picture.shapes, ...own] };
 }
 
 /** What somebody has in their near hand: a drawing that is held at its (0, 0) and hangs down from there. */
@@ -537,42 +543,37 @@ export interface Has {
 }
 
 /** Every piece there is to draw, from the one furthest back to the nearest. */
-export function inOrder(has: Has): (Piece | 'tool' | 'ball')[] {
+export function inOrder(has: Has, { pieces }: Cut = PEOPLE_CUT): string[] {
   const behind = has.hold?.under ? 'hips' : 'armN';
-  const body = PIECES.flatMap((q) => (has.hold && q === behind ? (['tool', q] as const) : [q]));
+  const body = pieces.flatMap((q) => (has.hold && q === behind ? ['tool', q] : [q]));
   if (!has.with) return body;
   return has.with.under ? ['ball', ...body] : [...body, 'ball'];
 }
 
-/** The pieces that stand up from their joint, or lie about it; everything else hangs from it. */
-export const standsUp = (name: Piece | 'tool' | 'ball'): boolean =>
-  name === 'hips' || name === 'chest' || name === 'head' || name === 'ball';
-
-/** All of somebody in one drawing, standing still: for wherever nobody moves. Their feet are at (0, 0). */
+/** All of somebody in one drawing, standing still as their `body` does: for wherever nobody moves. */
 export function stillOf(
   pictures: Readonly<Record<string, FavoritePicture>>,
   who: string,
-  pose: Pose3,
-  floor: number,
+  body: Body | HorseBody,
   has: Has = {},
+  cut: Cut = PEOPLE_CUT,
 ): FavoritePicture {
-  const body = bodyOf(pose, { x: 0, y: floor });
   const shapes: Shape[] = [];
   let head: FavoritePicture['head'];
   const [min, max] = [
     [1e9, 1e9],
     [-1e9, -1e9],
   ] as [[number, number], [number, number]];
-  for (const name of inOrder(has)) {
+  for (const name of inOrder(has, cut)) {
     const picture =
       name === 'tool'
         ? pictures[has.hold?.picture ?? '']
         : name === 'ball'
           ? pictures[has.with?.picture ?? '']
-          : pictures[pieceName(name, who)];
+          : pictures[cut.nameOf(name, who)];
     if (!picture) continue;
-    const { x, y, deg } = body[name];
-    const spot: Spot = { x, y, deg: standsUp(name) ? deg : deg - 180 };
+    const { x, y, deg } = (body as unknown as Record<string, Bone>)[name] as Bone;
+    const spot: Spot = { x, y, deg: deg - cut.drawnAt(name) };
     for (const s of picture.shapes) {
       const { d, through } = turnedPath(s.d, spot);
       shapes.push({ ...s, d });

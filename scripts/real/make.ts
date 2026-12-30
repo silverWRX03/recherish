@@ -17,13 +17,12 @@ import { chromium } from '@playwright/test';
 import { build } from 'vite';
 import { TALL } from '../../packages/engine/src/index.ts';
 import {
+  cutOf,
   dressed,
   FAVORITES,
   type Favorite,
   jointed,
-  PIECES,
   peopleOf,
-  pieceName,
   realTurns,
 } from '../../packages/themes/src/index.ts';
 import { MADE_HERE, type Picture } from './pictures.ts';
@@ -134,8 +133,14 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
   const out: { name: string; ask: Ask }[] = [];
   // Everybody with joints is made of wood here, and whole ones are only for where nobody moves.
   const { pictures: all } = jointed(fav, true);
-  const limbs = new Set(
-    Object.keys(peopleOf(fav)).flatMap((who) => PIECES.map((q) => pieceName(q, who))),
+  /** Every piece of a body, and how long that body is on the picture of all of it that the runner's size is for. */
+  const limbs = new Map(
+    Object.entries(peopleOf(fav)).flatMap(([who, one]) => {
+      const { pieces, nameOf } = cutOf(one);
+      const still = runner.kind === 'thing' ? all[runner.picture] : undefined;
+      const long = 'coat' in one && still ? Math.max(still.box[2], still.box[3]) : TALL;
+      return pieces.map((q) => [nameOf(q, who), long] as const);
+    }),
   );
   const wood = Object.keys(all).filter((name) => all[name] !== fav.pictures[name]);
   const pictures = Object.fromEntries(
@@ -154,7 +159,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
   const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
   for (const [name, p] of Object.entries(pictures)) {
     if (one ? name !== one : p.real) continue;
-    const body = limbs.has(name);
+    const body = limbs.get(name);
     const said = lookOf(things, name);
     const known = wood.includes(name)
       ? wooden(name)
@@ -175,7 +180,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     };
     const [x, y, w, h] = say.box ?? p.box;
     const long = Math.max(w, h);
-    const k = body ? fav.runner.size / TALL : runs ? fav.runner.size / long : 1;
+    const k = body ? fav.runner.size / body : runs ? fav.runner.size / long : 1;
     const dots = say.dots ?? (long <= 300 ? 1.2 : Math.min(0.8, 1500 / long)) * Math.min(1, k);
     const room = say.room ?? (say.stands || say.floats ? 6 : long * 0.17);
     const tip = runs ? runner.tip : ([0, 0] as const);

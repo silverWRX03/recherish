@@ -16,7 +16,7 @@ import { FLEETING, layPicture } from './made/figure.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
 import { ballShade, longBallShade } from './made/tiles.ts';
-import { Person } from './person.ts';
+import { personOf } from './person.ts';
 
 type Vec = readonly [number, number, number];
 type Turn = readonly [Vec, Vec, Vec];
@@ -274,7 +274,7 @@ export class Runner {
   private readonly shadow: HTMLDivElement | null = null;
   private readonly glow: HTMLDivElement | null = null;
   /** For somebody with joints. */
-  private readonly person: Person | null = null;
+  private readonly person: ReturnType<typeof personOf> | null = null;
   private readonly body: HTMLDivElement;
   private turns: Turn[] | null = null;
   /** For one that is drawn step by step: each picture it goes through, by name. */
@@ -350,7 +350,8 @@ export class Runner {
       !real &&
       (shape.kind === 'ball' || jointed || (shape.kind === 'thing' && fav.move.hop.height > 0))
     ) {
-      const of = made ? ` show-shadow--${made}` : '';
+      const long = shape.kind === 'thing' && shape.person?.coat ? ' show-shadow--long' : '';
+      const of = made ? `${long} show-shadow--${made}` : long;
       this.shadow = box(`show-shadow show-shadow--${shape.kind}${of}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
     }
@@ -358,7 +359,7 @@ export class Runner {
     this.body = box(`show-body${this.shadow || real ? '' : ' show-body--lies'}`, this.root);
     this.body.style.setProperty('--size', `${this.size}px`);
     if (shape.kind === 'thing' && shape.person) {
-      this.person = new Person(
+      this.person = personOf(
         this.body,
         fav,
         shape.person,

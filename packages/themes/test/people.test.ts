@@ -1,11 +1,11 @@
-import { bodyOf, STANCES, standing, UPRIGHT } from '@recherish/engine';
+import { bodyOf, HORSE_STANCES, STANCES, standing, UPRIGHT } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
 import {
+  cutOf,
   dressed,
   FAVORITES,
   jointed,
   loadFavorite,
-  PIECES,
   peopleOf,
   pieceName,
   piecesOf,
@@ -42,7 +42,12 @@ describe('people with joints', () => {
 
   it.each(people.map((f) => [f.id, f] as const))('%s: has every piece, dressed', (_, f) => {
     for (const [who, one] of Object.entries(peopleOf(f))) {
-      for (const p of PIECES) expect(f.pictures[pieceName(p, who)], `${who} ${p}`).toBeDefined();
+      const { pieces, nameOf } = cutOf(one);
+      for (const p of pieces) expect(f.pictures[nameOf(p, who)], `${who} ${p}`).toBeDefined();
+      if ('coat' in one && one.coat) {
+        expect(HORSE_STANCES[one.stands]).toBeDefined();
+        continue;
+      }
       const head = f.pictures[pieceName('head', who)];
       expect(head?.shapes.filter((s) => s.hair === 'over')).toHaveLength(1);
       expect(STANCES[one.stands]).toBeDefined();
@@ -74,6 +79,47 @@ describe('people with joints', () => {
     const read = loadFavorite(JSON.parse(JSON.stringify(theirs)));
     expect(read.ok ? '' : read.problem).toBe('');
     if (read.ok) expect(read.favorite.pictures).toEqual(theirs.pictures);
+  });
+
+  it('may be a horse, and one that was saved as whole pictures still loads', () => {
+    const f = FAVORITES.find((q) => q.id === 'horses');
+    if (f?.runner.shape.kind !== 'thing') throw new Error('no horse');
+    const { person: _, picture, ...shape } = f.runner.shape;
+    const whole = f.pictures[picture];
+    const old = {
+      ...f,
+      pictures: { ...f.pictures, stand: whole, gallop1: whole, gallop2: whole },
+      runner: {
+        ...f.runner,
+        shape: {
+          ...shape,
+          picture: 'stand',
+          steps: { pictures: ['gallop1', 'gallop2'], every: 64 },
+        },
+      },
+      finish: { ...f.finish, thrown: true, takes: undefined },
+    };
+    const read = loadFavorite(JSON.parse(JSON.stringify(old)));
+    expect(read.ok ? '' : read.problem).toBe('');
+    if (!read.ok || read.favorite.runner.shape.kind !== 'thing') return;
+    expect(read.favorite.runner.shape.steps?.pictures).toEqual(['gallop1', 'gallop2']);
+    expect(Object.keys(peopleOf(read.favorite))).toHaveLength(0);
+  });
+
+  it('are either somebody in clothes or a horse with a coat', () => {
+    const f = FAVORITES.find((q) => q.id === 'horses');
+    if (f?.runner.shape.kind !== 'thing') throw new Error('no horse');
+    const { shape } = f.runner;
+    const read = (more: object) => {
+      const person = { ...shape.person, ...more };
+      return loadFavorite(
+        JSON.parse(JSON.stringify({ ...f, runner: { ...f.runner, shape: { ...shape, person } } })),
+      );
+    };
+    expect(read({}).ok).toBe(true);
+    expect(read({ coat: undefined }).ok).toBe(false);
+    expect(read({ waits: 'run' }).ok).toBe(false);
+    expect(read({ halts: undefined }).ok).toBe(false);
   });
 
   it('stand still where nobody moves, on their own feet', () => {

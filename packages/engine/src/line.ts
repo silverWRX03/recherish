@@ -152,6 +152,8 @@ export interface LineTrack {
   thrownFrom?: number;
   /** How far along the line the runner waits at each stop, by stop. */
   rests: ReadonlyMap<string, number>;
+  /** The very last stretch takes so many seconds at least, however short it is: a fence is jumped in its own time. */
+  lastTakes?: number;
   /** World units across the picture while the camera goes with the runner. */
   follow: number;
   /** From this far along, the camera lets the runner go: it is already pulling back to see it all. */
@@ -203,7 +205,8 @@ export function planLegs(track: LineTrack, from: number, to: number): { legs: Le
     const a = track.acts[act] as LineAct;
     const end = act === track.acts.length - 1 ? to : Math.min(to, a.to);
     const handsOver = end < to - 1;
-    const dur = clamp((end - at) / a.feel.pace, LEG_SEC.min, LEG_SEC.max);
+    const least = end > track.course.length - 1 ? (track.lastTakes ?? 0) : 0;
+    const dur = Math.max(clamp((end - at) / a.feel.pace, LEG_SEC.min, LEG_SEC.max), least);
     legs.push({
       start: t,
       dur,

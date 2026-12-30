@@ -149,6 +149,9 @@ export class Passes {
 
 const keyOf = (p: Pass) => `${p.act}:${p.dir}`;
 
+/** A horse is lower than anybody, and much longer: so large that all of it is seen going by. */
+const A_HORSE = 1.3;
+
 const PASSING: RunnerState = {
   s: 0,
   act: 0,
@@ -174,7 +177,7 @@ function going({ runner: { shape, size }, pictures }: Favorite): {
   // Somebody with joints is as tall as anybody, whatever they stand like; a swimmer is halfway up.
   if (shape.person)
     return {
-      wanted: (760 / TALL) * Math.max(wide, tall),
+      wanted: (shape.person.coat ? A_HORSE : 760 / TALL) * Math.max(wide, tall),
       low: shape.person.along ? height * 0.8 : height + 10,
       rise: 0,
     };
