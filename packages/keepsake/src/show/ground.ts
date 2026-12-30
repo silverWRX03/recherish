@@ -20,7 +20,7 @@ import { weave } from './made/pixels.ts';
 import { bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
-import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
+import { type Area, type Drawn, extentOf, nearly, paintedOf, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
 import { buildWorn } from './worn.ts';
@@ -169,16 +169,10 @@ function buildRails(stage: Stage, act: ActPlan, { L, R, T, D }: ReturnType<typeo
   if (act.right === null) rail(R, T - 60, 60, D - T + 120);
 }
 
-/** The sheet a watercolor is painted on: white all round, from where the brush stopped. */
+/** The sheet a watercolor is painted on: white all round, from where the brush stopped (`paintedOf`). */
 function buildSheet(stage: Stage, whole: Area, act: ActPlan, round: Round[]): void {
-  const { field } = stage.plan;
   const { ground } = stage.fav(act);
-  // A pitch ends where it always does. A floor or a stage has no edge of its own, and gets more room.
-  const room = ground.around === 'stands' ? 0 : 160;
-  const L = act.left ?? field.minX - 260 - room;
-  const R = act.right ?? field.maxX + 460 + room;
-  const T = field.minY - 260 - room;
-  const D = field.maxY + 260 + room;
+  const { L, R, T, D } = paintedOf(stage, act);
   const bare = (x: number, y: number, w: number, h: number) => {
     const e = big(stage.under, '', { x, y, w, h }, 16, { background: '#fbf8f0' });
     round.push({ e, at: { x, y, w, h } });

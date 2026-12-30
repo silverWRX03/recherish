@@ -701,7 +701,7 @@
     "heading": -26,
     "beside": [
       { "picture": "mirror", "at": [-420, -330], "size": 1.15 },
-      { "picture": "pointe", "at": [-330, 70], "size": 0.9, "turn": 6 }
+      { "picture": "pointe", "at": [-330, 128], "size": 0.85, "turn": 6 }
     ]
   },
   "finish": {

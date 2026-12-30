@@ -127,6 +127,8 @@
     ]
   },
   "pictures": {
+    "boots": null,
+    "sack": null,
     "stick": {
       "real": "light",
       "box": [-97, 606, 468, 943],

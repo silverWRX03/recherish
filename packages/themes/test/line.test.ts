@@ -258,6 +258,58 @@ describe('small drawings, and titles that are larger in the last view', () => {
     },
   );
 
+  it.each(FAVORITES.filter((f) => f.opening.beside.length).map((f) => f.id))(
+    '%s: what lies round the beginning lies on nothing, and always in the same place',
+    (favorite) => {
+      const many: number[] = [];
+      for (const names of [['Emma'], ['Jo'], ['Benjamin'], ['Christopher'], ['Anna', 'Tom']])
+        for (const photos of [3, 24, 60]) {
+          const box = lineBox(names, photos, { favorite });
+          const laid = lay(box);
+          const { line } = laid;
+          const where = `${names.join(' and ')}, ${photos} photos`;
+          const things = line.opening.beside ?? [];
+          expect(lay(box).line.opening.beside ?? [], where).toEqual(things);
+          many.push(things.length);
+          const [fav] = line.favorites as [Favorite];
+          const boxes = things.map((o): Box => {
+            const [left, top, w, h] = (fav.pictures[o.picture] as { box: number[] }).box as [
+              number,
+              number,
+              number,
+              number,
+            ];
+            const k = o.scale;
+            const own = { x: o.x, y: o.y, w: w * k * 0.9, h: h * k * 0.9, deg: o.rotationDeg };
+            return turned(own, (left + w / 2) * k, (top + h / 2) * k);
+          });
+          const { face } = fav.titles;
+          const words = line.titles
+            .filter((t) => t.kind === 'opening')
+            .map((t) => ({
+              x: t.x,
+              y: t.y,
+              w: Math.max(...t.lines.map((l) => l.length)) * WIDE[face] * t.size,
+              h: t.lines.length * t.size,
+              deg: t.rotationDeg,
+            }));
+          expect(words, where).toHaveLength(1);
+          expect(touching(boxes, words), `on the words: ${where}`).toEqual([]);
+          expect(touching(boxes, printBoxes(laid)), `on photos: ${where}`).toEqual([]);
+          expect(touching(boxes, drawingsOf(line)), `on drawings: ${where}`).toEqual([]);
+          expect(amongThemselves(boxes), `on each other: ${where}`).toEqual([]);
+          // What the line comes out of may lie behind where it begins; the others are off it.
+          const free = boxes.filter(
+            (_, i) => !fav.opening.beside.some((b) => b.at && b.picture === things[i]?.picture),
+          );
+          expect(touching(free, inkOf(line)), `on the line: ${where}`).toEqual([]);
+        }
+      // Now and then there is no room for all of them, but it never opens on nothing.
+      expect(Math.min(...many)).toBeGreaterThan(0);
+      expect(many.reduce((a, b) => a + b) / many.length).toBeGreaterThan(1.3);
+    },
+  );
+
   it.each(['Class of 2026', 'Why not?', 'Go, Leo, go!'])(
     'nor on any of the words chosen for the middle: %s',
     (word) => {

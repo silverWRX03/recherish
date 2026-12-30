@@ -492,6 +492,29 @@ export function extentOf(stage: Stage, act: Pick<Stretch, 'left' | 'right'>) {
   };
 }
 
+/** As far in as a brush stops at most on a floor, where each board is a stroke that ends by itself (`ragged`). */
+const SHORT_OF = 340;
+
+/**
+ * How far a watercolor is painted: a little past what is on it, and always past the first view. An instrument that the
+ * line comes out of reaches so far back that the bare paper was in the corner of the picture as it began.
+ */
+export function paintedOf(stage: Stage, act: ActPlan) {
+  const { field } = stage.plan;
+  const { around } = stage.fav(act).ground;
+  // A pitch ends where it always does. A floor or a stage has no edge of its own, and gets more room.
+  const room = around === 'stands' ? 260 : 420;
+  const [first] = stage.views as [View];
+  const left = Math.min(field.minX - room, first.minX - SHORT_OF);
+  return {
+    L: act.left ?? left,
+    // As much further here too: at the end one bare side alone looks as if it had slipped.
+    R: act.right ?? field.maxX + room + 200 + (field.minX - room - left),
+    T: Math.min(field.minY - room, first.minY - SHORT_OF),
+    D: Math.max(field.maxY + room, first.maxY + SHORT_OF),
+  };
+}
+
 /** The plan's own stretches, or one for each act when no part has a color of its own. */
 export function stretchesOf(plan: LinePlan): readonly Stretch[] {
   return plan.stretches ?? plan.acts.map((a, act) => ({ ...a, act, part: act }));

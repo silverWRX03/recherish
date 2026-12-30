@@ -71,6 +71,7 @@
     ]
   },
   "real": {
+    "all": "soccer/all",
     "ground": {
       "tile": "materials/grass",
       "wide": 1220,

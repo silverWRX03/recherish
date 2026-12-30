@@ -604,6 +604,7 @@
     "confetti": true
   },
   "real": {
+    "all": "basketball/all",
     "ground": {
       "tile": "materials/gym",
       "wide": 1200,

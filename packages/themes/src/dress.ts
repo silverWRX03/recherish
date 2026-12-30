@@ -268,11 +268,12 @@ function realLook(fav: Favorite, all: string | undefined, name: string): Favorit
 function inReal(fav: Favorite, own: Favorite, real: FavoriteReal, dress: Dress | undefined) {
   const { team, skin, hair, figure } = fav.wears;
   const [first, second] = (team ?? []).map((shades) => shades[0]);
+  // Whose skin and hair they chose is said only where somebody is drawn: it is in what they save.
   const tint = [
-    dress?.skin ?? real.skin ?? '#c08a63',
+    (skin && dress?.skin) ?? real.skin ?? '#c08a63',
     first ?? '#ffffff',
     second ?? '#ffffff',
-    dress?.hair?.color ?? real.hair ?? '#3a2418',
+    (hair && dress?.hair?.color) ?? real.hair ?? '#3a2418',
   ].map((c) => c.slice(0, 7));
   return everyPicture(fav, (p, name) => {
     // Hair that swings is there for each way it is worn, and not on the sheet itself.

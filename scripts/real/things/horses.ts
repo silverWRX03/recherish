@@ -18,6 +18,34 @@ export default {
     '#f3e2c2': 'cloth slab 5 size=5 #efe3cb',
   },
   pictures: {
+    stable: {
+      stands: true,
+      of: {
+        '#a5432f': 'bare slab 12 edge=.1 way=90 size=24 rough=.6 coat=.1 #6d2b1f',
+        '#7f2f20': 'ink flat #4d1a10',
+        '#24160f': 'hole',
+        '#3a2417': 'hole',
+        '#d9b45a': 'hair size=9 deep=.8 #b18b45',
+        '#c98f52': 'bare slab 20 edge=.15 way=90 size=22 #a06a38',
+        '#9a6832': 'ink flat #5f3a17',
+        '#f3e2c2': 'bare slab 28 edge=.15 cut size=20 tone=.3 rough=.5 #efe0c4',
+        '#2b2f36': 'steel slab 30 #2b2f36',
+        '#aab2bd': 'steel own slab 24 edge=.4',
+        '#4a3528': 'bare slab 40 edge=.2 cut size=22 #46301f',
+        '#6d5140': 'none',
+        '#2f5d8a': 'cloth own slab 34 size=6 #24507e',
+        '#f4c23d': 'brass own slab 38',
+        '#6b2519': 'none',
+      },
+    },
+    bale: {
+      of: {
+        '#dcb85e': 'hair size=8 deep=1.4 way=0 rough=.6 coat=.1 #ad8743',
+        '#d9b45a': 'bare most=.02 #b8934c',
+        '#b48d38': 'bare most=.015 #96742f',
+        '#c9483a': 'wound size=8 deep=.5 #b83a2c',
+      },
+    },
     // Along the back, where the drawing goes from one of these colors to another.
     'body-croup': { of: { '#8f5531': `${wood} way=0 #603a23` } },
     'body-chest': { of: { '#8f5531': `${wood} way=0 #603a23` } },

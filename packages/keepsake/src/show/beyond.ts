@@ -12,7 +12,7 @@ import { inLight } from './made/paint.ts';
 import { painting } from './made/picture.ts';
 import { weave } from './made/pixels.ts';
 import { teamOf } from './made/real.ts';
-import type { Area, Drawn, Stage } from './stage.ts';
+import { type Area, type Drawn, paintedOf, type Stage } from './stage.ts';
 
 type Hands = 'clay' | 'watercolor';
 type Shape = FavoritePicture['shapes'][number];
@@ -558,6 +558,14 @@ export function buildBeyond(stage: Stage, act: ActPlan, made: Hands, room: numbe
     T: field.minY - far(room, before && field.minY - before.y),
     D: field.maxY + far(room, before && before.y + before.h - field.maxY),
   };
+  if (made === 'watercolor') {
+    // Some of it is left bare all round.
+    const { L, R, T, D } = paintedOf(stage, act);
+    if (open.left) sheet.L = Math.min(sheet.L, L - 300);
+    if (open.right) sheet.R = Math.max(sheet.R, R + 300);
+    sheet.T = Math.min(sheet.T, T - 300);
+    sheet.D = Math.max(sheet.D, D + 300);
+  }
   const spare = 80;
   /** How far in the tape reaches, or the light on the edge of a slab. */
   const inner = 420;

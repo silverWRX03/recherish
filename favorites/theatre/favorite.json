@@ -192,6 +192,8 @@
     "falls": "paper"
   },
   "pictures": {
+    "mirror": null,
+    "pointe": null,
     "dancer": null,
     "petal": null,
     "bow": null,

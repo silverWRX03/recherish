@@ -411,6 +411,8 @@
     "hair": "#3a2418"
   },
   "pictures": {
+    "boots": null,
+    "sack": null,
     "ball": {
       "box": [-108, -108, 216, 216],
       "blends": {
