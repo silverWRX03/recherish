@@ -385,7 +385,8 @@ test('a keepsake folder plays a home movie from the PC itself, with its sound', 
       timeout: 60_000,
     })
     .toBeGreaterThan(w.start + 1.5);
-  await expect(print.locator('img')).toHaveAttribute('src', 'media/v0000-still.png');
+  // While a print changes, the picture before still lies under it.
+  await expect(print.locator('img').last()).toHaveAttribute('src', 'media/v0000-still.png');
   const video = print.locator('video');
   await expect(video).toHaveAttribute('src', 'media/v0000.mp4');
   const now = await page.evaluate((id) => {
