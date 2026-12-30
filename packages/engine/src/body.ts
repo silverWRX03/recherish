@@ -68,6 +68,12 @@ export const JOINTS = [
 export type Joint = (typeof JOINTS)[number];
 /** These go round and round, and a whole turn more is the same again. */
 const ROUND: ReadonlySet<Joint> = new Set(['turn', 'tool', 'ballTurn'] as const);
+/** So do these in a swimmer's stroke or a windmill pitch, but never by themselves: an arm comes down in front. */
+const ARMS: ReadonlySet<Joint> = new Set(['armN', 'armF', 'elbowN', 'elbowF'] as const);
+const WHOLE_WAY_ROUND = 230;
+/** What a joint is to go to from `to`, without a turn that nobody would see the sense of. */
+const goesTo = (j: Joint, from: number, to: number): number =>
+  ROUND.has(j) || (ARMS.has(j) && Math.abs(from - to) > WHOLE_WAY_ROUND) ? nearest(from, to) : from;
 export type Pose3 = Record<Joint, number>;
 
 export const UPRIGHT: Pose3 = {
@@ -517,6 +523,17 @@ const SETS_OFF = 150;
 /** Two movements flow into each other over so much of the way. */
 const FLOWS = 130;
 
+/** Where the loose thing is that goes with somebody whose place is `x` on the ground: on it, or carried. */
+export function looseAt(pose: Pose3, x: number, ground: Ground): Point {
+  const wide = wideOf(pose.spin);
+  const [under, beside] = [ground(x), ground(x + pose.ballX)];
+  const held = clamp(pose.ballHeld, 0, 1);
+  return {
+    x: lerp(beside.x / wide, under.x / wide + pose.ballX, held),
+    y: lerp(beside.y, under.y, held) - pose.ballY,
+  };
+}
+
 /** How much of a stretch's movement there is, 0..1: it sets off from standing, and ends standing. */
 export function underWay(gone: number, way: number): number {
   const e = Math.min(SETS_OFF, way * 0.3);
@@ -573,8 +590,7 @@ export function routine(
         if (left > 0) {
           for (const j of JOINTS) {
             const off = was.pose[j] - fresh.pose[j];
-            pose[j] +=
-              (ROUND.has(j) ? nearest(off, 0) : j === 'spin' ? off - Math.round(off) : off) * left;
+            pose[j] += (j === 'spin' ? off - Math.round(off) : goesTo(j, off, 0)) * left;
           }
           y += (was.hips.y - fresh.hips.y) * left;
           own = 1 - left;
@@ -586,11 +602,7 @@ export function routine(
       const stands = still ? 1 - underWay(gone, way) : 0;
       if (still && stands > 0) {
         for (const j of JOINTS) {
-          const to = ROUND.has(j)
-            ? nearest(still[j], pose[j])
-            : j === 'spin'
-              ? Math.round(pose.spin)
-              : still[j];
+          const to = j === 'spin' ? Math.round(pose.spin) : goesTo(j, still[j], pose[j]);
           pose[j] = lerp(pose[j], to, stands);
         }
         x *= 1 - stands;
@@ -601,10 +613,7 @@ export function routine(
       const wide = wideOf(pose.spin);
       const seen = Math.min(1, Math.abs(wide) * 2);
       const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
-      const beside = ground(x + pose.ballX);
-      const held = clamp(pose.ballHeld, 0, 1);
-      body.ball.x = lerp(beside.x / wide, under.x / wide + pose.ballX, held);
-      body.ball.y += lerp(beside.y, under.y, held);
+      Object.assign(body.ball, looseAt(pose, x, ground));
       for (const h of part.m.holds) {
         const much =
           Math.min(
@@ -653,21 +662,18 @@ export function inPlace(
   t: number,
   stands: Pose3,
   much: number,
+  ground: Ground = LEVEL,
 ): { body: Body; spin: number } {
   const p = (((t / m.takes) % 1) + 1) % 1;
   const now = m.poseAt(p);
   const pose = Object.fromEntries(
-    JOINTS.map((j) => [
-      j,
-      lerp(ROUND.has(j) ? nearest(stands[j], now[j]) : stands[j], now[j], much),
-    ]),
+    JOINTS.map((j) => [j, lerp(goesTo(j, stands[j], now[j]), now[j], much)]),
   ) as Pose3;
   const hips = m.hipsAt(p);
   const wide = wideOf(pose.spin);
   const y = m.afloat ? 0 : lerp(standing(stands), hips.y, much);
   const body = bodyOf(pose, { x: (hips.x * much) / wide, y });
-  const held = clamp(pose.ballHeld, 0, 1);
-  body.ball.x = (hips.x * much) / wide + pose.ballX * lerp(1 / wide, 1, held);
+  Object.assign(body.ball, looseAt(pose, hips.x * much, ground));
   for (const h of m.holds)
     if (p >= h.from && p <= h.to)
       plant(body, h.by, { x: heldAt(h, p) / wide, y: 0 }, much * Math.min(1, Math.abs(wide) * 2));

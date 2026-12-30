@@ -6,6 +6,7 @@ import {
   inPlace,
   type LineCourse,
   lerp,
+  looseAt,
   type Moving,
   movementOf,
   type Pose3,
@@ -149,20 +150,22 @@ export class Person {
     let body: Body;
     let spin = 0;
     let up = 0;
+    const a = (look.rotationDeg * Math.PI) / 180;
+    const here = course.at(s);
+    /** Where the line is, `x` of their units further on, as they stand: upright on the picture. */
+    const ground = (x: number) => {
+      const at = clamp(s + x * k, 0, course.length);
+      const p = course.at(at);
+      // Beyond either end of the line it goes on straight.
+      const over = s + x * k - at;
+      const h = over ? course.heading(at) : { x: 0, y: 0 };
+      const [dx, dy] = [p.x + h.x * over - here.x, p.y + h.y * over - here.y];
+      const right = dx * Math.cos(a) + dy * Math.sin(a);
+      const down = dy * Math.cos(a) - dx * Math.sin(a);
+      return { x: (right * dir) / k, y: down / k };
+    };
     if (moving) {
       const way = (place.gone + place.left) / k;
-      const a = (look.rotationDeg * Math.PI) / 180;
-      const here = course.at(s);
-      /** Where the line is, `x` of their units further on, as they stand: upright on the picture. */
-      const ground = (x: number) => {
-        const p = course.at(clamp(s + x * k, 0, course.length));
-        // Beyond either end of the line it goes on straight.
-        const over = s + x * k - clamp(s + x * k, 0, course.length);
-        const [dx, dy] = [p.x - here.x, p.y - here.y];
-        const right = dx * Math.cos(a) + dy * Math.sin(a);
-        const down = dy * Math.cos(a) - dx * Math.sin(a);
-        return { x: (right * dir + over) / k, y: down / k };
-      };
       const [behind, ahead] = [ground(-AROUND), ground(AROUND)];
       const steep = place.pass
         ? 0
@@ -197,8 +200,11 @@ export class Person {
       const at = stance(ended ? ends : stands);
       const pose = alive(at, look.t);
       if (this.waits && !ended) {
-        ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1));
-      } else body = bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
+        ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1, ground));
+      } else {
+        body = bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
+        Object.assign(body.ball, looseAt(pose, 0, ground));
+      }
       style(this.lean, 'transform', 'none');
     }
     if (this.sheet.dives) {

@@ -76,8 +76,12 @@ describe('every movement', () => {
     for (const [name, m] of moving)
       for (let i = 0; i <= 80; i++) {
         const p = m.poseAt(i / 80);
+        // A whole turn more is the same.
         for (const j of ['kneeN', 'kneeF', 'elbowN', 'elbowF'] as const)
-          expect(p[j], `${name}: ${j} at ${i / 80}`).toBeGreaterThanOrEqual(-3);
+          expect(
+            p[j] - Math.round(p[j] / 360) * 360,
+            `${name}: ${j} at ${i / 80}`,
+          ).toBeGreaterThanOrEqual(-3);
       }
   });
 
