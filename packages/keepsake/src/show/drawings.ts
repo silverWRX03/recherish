@@ -4,12 +4,14 @@ import { clamp, smoothstep } from '@recherish/engine';
 import { builtSmaller } from '@recherish/table';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
-import { clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
+import { box, clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
+import { Stays } from './person.ts';
 import { drawPicture } from './runner.ts';
+import { inSteps } from './runners.ts';
 import { type Drawn, type Frame, nearBy, type Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
@@ -35,17 +37,40 @@ interface Doodle {
 }
 
 /** The big picture the line comes out of: what lies under the line, and what lies over it. */
-export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): void {
+export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): Drawn | null {
   const { opening, acts } = stage.plan;
   const fav = stage.fav(acts[0] as ActPlan);
   const name = fav.opening[part];
   const picture = name ? fav.pictures[name] : undefined;
   const made = stage.madeOf(fav);
-  if (!picture || (made === 'real' && picture.real === 'nothing')) return;
+  const who = name ? fav.people?.[name] : undefined;
+  if (name && who) {
+    // Somebody with joints: they do what they do from the first moment on.
+    const home = box('show-made', stage.under);
+    home.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg)`;
+    const stays = new Stays(home, fav, name, who, opening.scale, made);
+    const seen = nearBy(
+      {
+        x: opening.x - 600 * opening.scale,
+        y: opening.y - 700 * opening.scale,
+        w: 1200 * opening.scale,
+        h: 1000 * opening.scale,
+      },
+      stage.views,
+    );
+    return {
+      draw({ t }) {
+        const on = seen(t);
+        show(home, on);
+        if (on) stays.draw(made === 'clay' ? inSteps(t) : t);
+      },
+    };
+  }
+  if (!picture || (made === 'real' && picture.real === 'nothing')) return null;
   if (made) {
     const e = layPicture(stage.under, picture, made, opening.scale);
     e.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`;
-    return;
+    return null;
   }
   const g = stage.ink(
     '',
@@ -53,6 +78,7 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
     `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`,
   );
   drawPicture(g, picture, `opening-${part}`);
+  return null;
 }
 
 export function buildDrawings(stage: Stage): Drawn {

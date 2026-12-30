@@ -249,6 +249,8 @@ export interface RunnerPlace {
   strum: number;
   /** Hopping in place while it waits, 0..1 of its own hop. */
   bounce: number;
+  /** How fully it is at rest, 0..1: less just after it came and just before it goes. */
+  settled?: number;
   /** Beats it has gone through its steps in place while it waits. */
   tread?: number;
   /** It has gone in: through the hoop, or into the net. */
@@ -357,9 +359,10 @@ export class Runner {
         fav,
         shape.person,
         course,
-        this.size,
+        this.size / Math.max(...(fav.pictures[shape.picture] as FavoritePicture).box.slice(2)),
         made,
         this.paintedFor / this.scale,
+        this.scale,
       );
       this.faces = facesOf(course);
       return;
@@ -567,7 +570,7 @@ export class Runner {
     this.at = this.whereAt(place, look.t);
     const { x, y } = this.at;
     style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
-    this.stand(posed, look);
+    this.stand(posed, look, place);
   }
 
   /** Where on the ground it is. */
@@ -600,7 +603,7 @@ export class Runner {
   }
 
   /** How it stands there: how high off the ground, turned which way, in which of its pictures. */
-  private stand(place: RunnerPlace, look: RunnerLook): void {
+  private stand(place: RunnerPlace, look: RunnerLook, truly: RunnerPlace): void {
     const { fav, course, size } = this;
     const { shape } = fav.runner;
     if (shape.kind === 'none') return;
@@ -611,7 +614,7 @@ export class Runner {
     const steps = shape.kind === 'thing' ? shape.steps : undefined;
     if (this.person && this.faces) {
       const at = Math.round(clamp(place.s / course.step, 0, this.faces.length - 1));
-      const high = this.person.draw(place, look, this.faces[at] as number);
+      const high = this.person.draw(place, look, truly.s, this.faces[at] as number);
       this.dropShadow(high, 0, '');
       const back = 1 / Math.cos((look.tiltDeg * Math.PI) / 180);
       style(

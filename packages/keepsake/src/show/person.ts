@@ -3,6 +3,7 @@ import {
   type Body,
   bodyOf,
   clamp,
+  inPlace,
   type LineCourse,
   lerp,
   type Moving,
@@ -16,13 +17,10 @@ import {
   TALL,
   UPRIGHT,
 } from '@recherish/engine';
-import type { Favorite, MadeOf } from '@recherish/themes';
+import type { Favorite, MadeOf, PersonSheet } from '@recherish/themes';
 import { Doll } from './doll.ts';
 import { box, style } from './draw.ts';
 import type { RunnerLook, RunnerPlace } from './runner.ts';
-
-type Thing = Extract<Favorite['runner']['shape'], { kind: 'thing' }>;
-export type PersonSheet = NonNullable<Thing['person']>;
 
 /** A line steeper than this is climbed bent, and not lying down. */
 const STEEPEST = 42;
@@ -30,6 +28,22 @@ const STEEPEST = 42;
 const AROUND = 130;
 
 const stance = (name: string): Pose3 => STANCES[name] ?? UPRIGHT;
+
+/** Nobody stands like a post: they breathe, and shift their weight a little. */
+function alive(at: Pose3, t: number): Pose3 {
+  const breath = Math.sin(t * 2.1);
+  const sway = Math.sin(t * 0.9 + 1);
+  return {
+    ...at,
+    bend: at.bend + breath * 0.9,
+    head: at.head - breath * 0.8,
+    turn: at.turn + sway * 0.5,
+    hipN: at.hipN + sway * 0.5,
+    hipF: at.hipF + sway * 0.5,
+    armN: at.armN + breath * 1.6,
+    armF: at.armF - breath * 1.3,
+  };
+}
 
 export class Person {
   private readonly doll: Doll;
@@ -40,6 +54,9 @@ export class Person {
   private readonly k: number;
   private readonly phrases: readonly (readonly Moving[])[];
   private readonly passes: readonly Moving[];
+  private readonly waits: Moving | null;
+  private readonly hop: number;
+  private readonly world: number;
   private readonly routines = new Map<string, Routine>();
 
   constructor(
@@ -47,16 +64,22 @@ export class Person {
     fav: Favorite,
     sheet: PersonSheet,
     course: LineCourse,
+    /** How large the world shows one of their units. */
     size: number,
     made: MadeOf | undefined,
     paintedFor: number,
+    /** How large the world is drawn: a hop is that much longer. */
+    world: number,
   ) {
     this.sheet = sheet;
     this.course = course;
-    this.k = size / TALL;
+    this.world = world;
+    this.k = size;
     this.lean = box('show-made-body', parent);
-    this.doll = new Doll(this.lean, fav.pictures, this.k * paintedFor, made);
+    this.doll = new Doll(this.lean, fav.pictures, this.k * paintedFor, made, sheet.hold);
     this.phrases = sheet.does.map((p) => p.map(movementOf));
+    this.waits = sheet.waits ? movementOf(sheet.waits) : null;
+    this.hop = sheet.every === 'hop' ? fav.move.hop.length : 0;
     this.passes = (sheet.passes ?? sheet.does[0] ?? []).map(movementOf);
   }
 
@@ -66,18 +89,38 @@ export class Person {
     const key = `${leg}|${way.toFixed(0)}`;
     let now = this.routines.get(key);
     if (!now) {
-      const list = place.pass ? this.passes : phrased(this.phrases, way, Math.max(leg, 0));
-      const own = list.reduce((sum, m) => sum + m.go, 0);
-      now = place.pass
-        ? routine(list, Math.max(way, own), null)
-        : routine(list, way, stance(this.sheet.stands));
+      now = place.pass ? this.goesBy(way) : this.goes(way, Math.max(leg, 0));
       this.routines.set(key, now);
     }
     return now;
   }
 
+  private goesBy(way: number): Routine {
+    const own = this.passes.reduce((sum, m) => sum + m.go, 0);
+    return routine(this.passes, Math.max(way, own), null);
+  }
+
+  private goes(way: number, leg: number): Routine {
+    const rest = stance(this.sheet.stands);
+    if (!this.hop) return routine(phrased(this.phrases, way, leg), way, rest);
+    // One phrase for every hop, however long it is: what stands under the hops is at its middle.
+    const hops = Math.max(1, Math.round((way * this.k) / (this.hop * this.world)));
+    const each = way / hops;
+    const list: Moving[] = [];
+    const fits: number[] = [];
+    for (let i = 0; i < hops; i++) {
+      const phrase = this.phrases[(leg + i) % this.phrases.length] as readonly Moving[];
+      const own = phrase.reduce((sum, m) => sum + m.go, 0);
+      for (const m of phrase) {
+        list.push(m);
+        fits.push(each / own);
+      }
+    }
+    return routine(list, way, rest, fits);
+  }
+
   /** `face` is 1 when they look right and -1 when left; between them they are turning round. */
-  draw(place: RunnerPlace, look: RunnerLook, face: number): number {
+  draw(place: RunnerPlace, look: RunnerLook, s: number, face: number): number {
     const { k, course } = this;
     const dir = face < 0 ? -1 : 1;
     const moving = place.state?.moving ?? false;
@@ -87,12 +130,12 @@ export class Person {
     if (moving) {
       const way = (place.gone + place.left) / k;
       const a = (look.rotationDeg * Math.PI) / 180;
-      const here = course.at(place.s);
+      const here = course.at(s);
       /** Where the line is, `x` of their units further on, as they stand: upright on the picture. */
       const ground = (x: number) => {
-        const p = course.at(clamp(place.s + x * k, 0, course.length));
+        const p = course.at(clamp(s + x * k, 0, course.length));
         // Beyond either end of the line it goes on straight.
-        const over = place.s + x * k - clamp(place.s + x * k, 0, course.length);
+        const over = s + x * k - clamp(s + x * k, 0, course.length);
         const [dx, dy] = [p.x - here.x, p.y - here.y];
         const right = dx * Math.cos(a) + dy * Math.sin(a);
         const down = dy * Math.cos(a) - dx * Math.sin(a);
@@ -102,44 +145,71 @@ export class Person {
       const steep = place.pass
         ? 0
         : (Math.atan2(ahead.y - behind.y, Math.abs(ahead.x - behind.x)) * 180) / Math.PI;
-      const deg = STEEPEST * Math.tanh(steep / 60);
+      const deg = this.sheet.along ? steep : STEEPEST * Math.tanh(steep / 60);
       // They stand on the line as it lies there, so the ground is turned back by as much as they lean.
       const r = (deg * Math.PI) / 180;
       const all = this.does(place, way);
       // Going by, the middle of what they do is in the middle of the picture.
-      const now = all.at(place.gone / k + (all.way - way) / 2, (x) => {
-        const g = ground(x);
-        return {
-          x: g.x * Math.cos(r) + g.y * Math.sin(r),
-          y: g.y * Math.cos(r) - g.x * Math.sin(r),
-        };
-      });
+      const gone = place.gone / k + (all.way - way) / 2;
+      const now = all.at(
+        gone,
+        (x) => {
+          const g = ground(x);
+          return {
+            x: g.x * Math.cos(r) + g.y * Math.sin(r),
+            y: g.y * Math.cos(r) - g.x * Math.sin(r),
+          };
+        },
+        gone + (s - place.s) / k,
+      );
       body = now.body;
       spin = now.spin;
       up = now.up;
       style(this.lean, 'transform', `rotate(${(deg * dir).toFixed(2)}deg)`);
     } else {
-      // Nobody stands like a post: they breathe, and shift their weight a little.
       const ended = place.s > course.length - 1;
       const at = stance(ended ? (this.sheet.ends ?? this.sheet.stands) : this.sheet.stands);
-      const breath = Math.sin(look.t * 2.1);
-      const sway = Math.sin(look.t * 0.9 + 1);
-      const pose = {
-        ...at,
-        bend: at.bend + breath * 0.9,
-        head: at.head - breath * 0.8,
-        turn: at.turn + sway * 0.5,
-        hipN: at.hipN + sway * 0.5,
-        hipF: at.hipF + sway * 0.5,
-        armN: at.armN + breath * 1.6,
-        armF: at.armF - breath * 1.3,
-      };
-      body = bodyOf(pose, { x: 0, y: standing(pose) });
+      const pose = alive(at, look.t);
+      body =
+        this.waits && !ended
+          ? inPlace(this.waits, look.t, pose, place.settled ?? 1)
+          : bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
       style(this.lean, 'transform', 'none');
     }
     // Quickly: a flat thing seen from its edge is no pretty sight.
     const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);
     this.doll.draw(body, k, lerp(0, 1, turned) + spin);
     return up / TALL;
+  }
+}
+
+/** Somebody who stays where they are, and does what they do there. */
+export class Stays {
+  private readonly doll: Doll;
+  private readonly stands: Pose3;
+  private readonly waits: Moving | null;
+  private readonly k: number;
+
+  constructor(
+    parent: Element,
+    fav: Favorite,
+    who: string,
+    sheet: Pick<PersonSheet, 'stands' | 'waits' | 'hold'>,
+    /** How large the world shows one of their units. */
+    k: number,
+    made: MadeOf | undefined,
+  ) {
+    this.k = k;
+    this.stands = stance(sheet.stands);
+    this.waits = sheet.waits ? movementOf(sheet.waits) : null;
+    this.doll = new Doll(parent, fav.pictures, k, made, sheet.hold, who);
+  }
+
+  draw(t: number): void {
+    const pose = alive(this.stands, t);
+    const body = this.waits
+      ? inPlace(this.waits, t, pose, 1)
+      : bodyOf(pose, { x: 0, y: standing(pose) });
+    this.doll.draw(body, this.k);
   }
 }

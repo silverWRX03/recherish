@@ -7,8 +7,9 @@
  * A piece hangs from its joint at (0, 0): limbs go down from there, the hips, the chest and the head up. The face is to
  * the right.
  */
-import { BONES } from '@recherish/engine';
+import { BONES, bodyOf, type Pose3 } from '@recherish/engine';
 import type { FavoritePicture } from './favorite.ts';
+import { type Spot, turnedPath } from './turned.ts';
 
 type Shape = FavoritePicture['shapes'][number];
 type Pt = readonly [x: number, y: number];
@@ -68,8 +69,8 @@ export const PIECES = [
   'handN',
 ] as const;
 export type Piece = (typeof PIECES)[number];
-/** What a piece is called among a sheet's pictures. */
-export const pieceName = (p: Piece): string => `body-${p}`;
+/** What a piece is called among a sheet's pictures: whoever draws the line has a `body`, anybody else their own name. */
+export const pieceName = (p: Piece, who = 'body'): string => `${who}-${p}`;
 
 const n = (v: number) => (Math.round(v * 10) / 10).toString();
 const pt = ([x, y]: Pt) => `${n(x)},${n(y)}`;
@@ -334,7 +335,12 @@ const turned = (w: Widths): Widths =>
  * The pieces of somebody, dressed. Both figures are in each drawing, as in all sheets. Of `wood` they are for Real only,
  * where they are followed by light (`scripts/real`).
  */
-export function piecesOf(w: Wears, both = true, wood = false): Record<string, FavoritePicture> {
+export function piecesOf(
+  w: Wears,
+  both = true,
+  wood = false,
+  who = 'body',
+): Record<string, FavoritePicture> {
   const figures: readonly Figure[] = both ? ['female', 'male'] : ['female'];
   const each = (draw: (f: Figure) => Omit<Shape, 'figure'>): Shape[] => {
     if (!both) return [draw('female') as Shape];
@@ -440,7 +446,7 @@ export function piecesOf(w: Wears, both = true, wood = false): Record<string, Fa
             }
           : {}),
       };
-      return [pieceName(p), picture];
+      return [pieceName(p, who), picture];
     }),
   );
 }
@@ -493,4 +499,75 @@ export function brushed(piece: Piece, picture: FavoritePicture): FavoritePicture
     },
   ];
   return { ...picture, shapes: [...picture.shapes, ...lines] };
+}
+
+/** What somebody has in their near hand: a drawing that is held at its (0, 0) and hangs down from there. */
+export interface Held {
+  picture: string;
+  /** Behind the body, and not before it. */
+  under?: boolean | undefined;
+}
+
+/** All of somebody in one drawing, standing still: for wherever nobody moves. Their feet are at (0, 0). */
+export function stillOf(
+  pictures: Readonly<Record<string, FavoritePicture>>,
+  who: string,
+  pose: Pose3,
+  floor: number,
+  hold?: Held,
+): FavoritePicture {
+  const body = bodyOf(pose, { x: 0, y: floor });
+  const shapes: Shape[] = [];
+  let head: FavoritePicture['head'];
+  const [min, max] = [
+    [1e9, 1e9],
+    [-1e9, -1e9],
+  ] as [[number, number], [number, number]];
+  const behind = hold?.under ? 'hips' : 'armN';
+  for (const name of PIECES.flatMap((q) => (hold && q === behind ? (['tool', q] as const) : [q]))) {
+    const picture =
+      name === 'tool' ? pictures[hold?.picture ?? ''] : pictures[pieceName(name, who)];
+    if (!picture) continue;
+    const { x, y, deg } = body[name];
+    const up = name === 'hips' || name === 'chest' || name === 'head';
+    const spot: Spot = { x, y, deg: up ? deg : deg - 180 };
+    for (const s of picture.shapes) {
+      const { d, through } = turnedPath(s.d, spot);
+      shapes.push({ ...s, d });
+      const wide = s.stroke ? (s.width ?? 1) / 2 : 0;
+      for (const p of through)
+        for (const i of [0, 1] as const) {
+          min[i] = Math.min(min[i], p[i] - wide);
+          max[i] = Math.max(max[i], p[i] + wide);
+        }
+    }
+    if (picture.head) {
+      const a = (spot.deg * Math.PI) / 180;
+      const way = ([u, v]: readonly number[]): [number, number] => [
+        (u as number) * Math.cos(a) - (v as number) * Math.sin(a),
+        (u as number) * Math.sin(a) + (v as number) * Math.cos(a),
+      ];
+      const [hx, hy] = way(picture.head.at);
+      head = {
+        ...picture.head,
+        at: [x + hx, y + hy],
+        crown: way(picture.head.crown),
+        flow: way(picture.head.flow),
+      };
+    }
+  }
+  // Room for hair over the head, too.
+  const room = 14;
+  const box = [
+    min[0] - room,
+    min[1] - room,
+    max[0] - min[0] + room * 2,
+    max[1] - min[1] + room * 2,
+  ];
+  return {
+    box: box.map(Math.round) as unknown as FavoritePicture['box'],
+    blends: {},
+    shapes,
+    ...(head ? { head } : {}),
+  };
 }

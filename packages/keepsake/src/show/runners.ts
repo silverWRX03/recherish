@@ -52,9 +52,12 @@ export function buildRunners(stage: Stage): Drawn {
       firstWait && fav.opening.waits === 'strums'
         ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
         : 0;
+    const next = legs.find((q) => q.act === i && q.start > t);
+    const since = mine && runner && leg ? runner.sinceRest : Number.POSITIVE_INFINITY;
     return {
       s,
       aside,
+      settled: smoothstep(0, 0.5, since) * smoothstep(0, 0.5, next ? next.start - t : 1),
       state: mine ? (runner as RunnerState) : null,
       gone: mine && leg ? s - leg.from : 0,
       left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,

@@ -69,9 +69,9 @@ function card(parent: Element, picture: FavoritePicture, pinned: boolean): void 
 
 export class Doll {
   readonly root: HTMLDivElement;
-  private readonly pieces = new Map<Piece, HTMLElement>();
+  private readonly pieces = new Map<Piece | 'tool', HTMLElement>();
   /** Real ones are kept still under the light, and their pictures turned. */
-  private readonly lit = new Map<Piece, HTMLElement>();
+  private readonly lit = new Map<Piece | 'tool', HTMLElement>();
 
   /** `scale` is how large the world shows one of the body's units. */
   constructor(
@@ -79,16 +79,28 @@ export class Doll {
     pictures: Readonly<Record<string, FavoritePicture | null>>,
     scale: number,
     made?: MadeOf,
+    hold?: { picture: string; under?: boolean | undefined },
+    /** Whose pieces: the runner's own, or somebody's of the sheet's other people. */
+    who = 'body',
   ) {
     this.root = box(`show-doll show-doll--${made ?? 'paper'}`, parent);
-    for (const name of PIECES) {
-      const picture = pictures[pieceName(name)];
+    const under = hold?.under ? 'hips' : 'armN';
+    for (const name of PIECES.flatMap((q) =>
+      hold && q === under ? (['tool', q] as const) : [q],
+    )) {
+      const picture =
+        name === 'tool' ? pictures[hold?.picture ?? ''] : pictures[pieceName(name, who)];
       if (!picture) continue;
       const e = box('show-limb', this.root);
       if (made === 'real') this.lit.set(name, layPicture(e, picture, made, scale));
       else if (made)
-        layPicture(e, made === 'watercolor' ? brushed(name, picture) : picture, made, scale);
-      else card(e, picture, PINNED.has(name));
+        layPicture(
+          e,
+          made === 'watercolor' && name !== 'tool' ? brushed(name, picture) : picture,
+          made,
+          scale,
+        );
+      else card(e, picture, name !== 'tool' && PINNED.has(name));
       this.pieces.set(name, e);
     }
   }

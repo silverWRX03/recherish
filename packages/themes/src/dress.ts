@@ -6,7 +6,13 @@
  * sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
-import type { Favorite, FavoritePicture, FavoriteReal, FavoriteRealLook } from './favorite.ts';
+import {
+  type Favorite,
+  type FavoritePicture,
+  type FavoriteReal,
+  type FavoriteRealLook,
+  peopleOf,
+} from './favorite.ts';
 import { hairOf, type Worn } from './hair.ts';
 
 /** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
@@ -203,10 +209,12 @@ const FEW = 8;
 
 /** Whose light has to stay where it is as they turn: whoever draws the line, by what its sheet says of it. */
 export function realTurns(fav: Favorite, name: string): 'points' | 'faces' | undefined {
+  // Somebody's own limbs turn every way, and so does what is in their hand.
+  for (const [who, one] of Object.entries(peopleOf(fav)))
+    if (one.hold?.picture === name || (name.startsWith(`${who}-`) && fav.pictures[name]))
+      return 'points';
   const { shape } = fav.runner;
   if (shape.kind !== 'thing') return undefined;
-  // Somebody's own limbs turn every way.
-  if (shape.person && name.startsWith('body-')) return 'points';
   const { pictures = [], thrown = [] } = shape.steps ?? {};
   const all = new Set([shape.picture, shape.ends, ...pictures, ...thrown]);
   if (!all.has(name)) return undefined;

@@ -55,17 +55,26 @@ export class Scene {
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
-    if (written) buildOpeningPicture(stage, 'picture');
+    const opens = written ? [buildOpeningPicture(stage, 'picture')] : [];
     const below = new Set(stage.under.children);
     const line = written ? [buildLine(stage, placed)] : [];
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
-    if (written) buildOpeningPicture(stage, 'cover');
+    if (written) opens.push(buildOpeningPicture(stage, 'cover'));
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
-    this.drawn = [grounds, nests, ...line, ...runners, finish, drawings, titles];
+    this.drawn = [
+      ...opens.filter((o) => o !== null),
+      grounds,
+      nests,
+      ...line,
+      ...runners,
+      finish,
+      drawings,
+      titles,
+    ];
 
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);

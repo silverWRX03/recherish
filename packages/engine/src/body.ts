@@ -31,6 +31,9 @@ const PALM = 7;
  * overhead at 180. A leg is straight down at 0 and out in front at 90. Elbows and knees bend one way only. An ankle is at
  * 90 on a flat foot, and near 0 with the toes pointed. `N` is the near side, `F` the far one. `spin` turns it round about
  * itself, in whole turns: 0.5 looks back where it came from.
+ *
+ * What is in the near hand is the `tool`: it points like an arm does, down at 0, out in front at 90, up at 180. Thrown,
+ * it is `toolX` and `toolY` away from the hand. With `grip` at 1 the far hand holds it too, `gripAt` along it.
  */
 export const JOINTS = [
   'turn',
@@ -47,6 +50,11 @@ export const JOINTS = [
   'kneeF',
   'ankleF',
   'spin',
+  'tool',
+  'toolX',
+  'toolY',
+  'grip',
+  'gripAt',
 ] as const;
 export type Joint = (typeof JOINTS)[number];
 export type Pose3 = Record<Joint, number>;
@@ -66,6 +74,11 @@ export const UPRIGHT: Pose3 = {
   kneeF: 0,
   ankleF: 90,
   spin: 0,
+  tool: 0,
+  toolX: 0,
+  toolY: 0,
+  grip: 0,
+  gripAt: 0,
 };
 
 /** What holds it up: the near or the far foot, or the hands. */
@@ -74,12 +87,19 @@ export type Support = 'N' | 'F' | 'H';
 export interface Movement {
   /** Poses at shares of the way, 0..1; what one doesn't say stays between the ones that do. */
   poses: readonly (readonly [at: number, pose: Partial<Pose3>])[];
-  /** What is on the ground, and from when to when. Nothing between two of them: then it flies. */
-  holds: readonly (readonly [by: Support, from: number, to: number])[];
+  /**
+   * What is on the ground, and from when to when. Nothing between two of them: then it flies. On ice it `glides` so far
+   * meanwhile.
+   */
+  holds: readonly (readonly [by: Support, from: number, to: number, glides?: number])[];
   /** Each flight in turn: how far it goes and how high it rises, in the body's units. */
   flies?: readonly { go: number; rise: number }[];
   /** Looks the other way than it goes, as in a handspring backwards. */
   backwards?: boolean;
+  /** Nothing holds it up, as in water: it goes so far, with its hips on the line. */
+  afloat?: number;
+  /** Seconds it takes, for one that is done in place. */
+  takes?: number;
 }
 
 export interface Point {
@@ -94,6 +114,7 @@ export type BoneName =
   | 'hips'
   | 'chest'
   | 'head'
+  | 'tool'
   | `${'arm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'foot'}${'N' | 'F'}`;
 export type Body = Record<BoneName, Bone>;
 
@@ -127,7 +148,14 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
   const [armF, forearmF, handF] = arm(p.armF, p.elbowF);
   const [thighN, shinN, footN] = leg(p.hipN, p.kneeN, p.ankleN);
   const [thighF, shinF, footF] = leg(p.hipF, p.kneeF, p.ankleF);
-  return {
+  const tool = {
+    ...along(handN, BONES.hand * 0.5, handN.deg),
+    deg: back + 180 - p.tool,
+  };
+  tool.x += p.toolX;
+  tool.y += p.toolY;
+  const b: Body = {
+    tool,
     hips: { ...at, deg: p.turn },
     chest: { ...waist, deg: back },
     head: { ...along(waist, BONES.chest, back), deg: back + p.head },
@@ -144,6 +172,38 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
     shinF,
     footF,
   };
+  if (p.grip > 0) {
+    // The palm goes there, so the wrist stops a little short of it.
+    const on = along(tool, p.gripAt, tool.deg);
+    const far = degOf(shoulder, on);
+    const to = along(on, -BONES.hand * 0.45, far);
+    const e = b.handF;
+    bent(
+      b.armF,
+      b.forearmF,
+      e,
+      { x: lerp(e.x, to.x, p.grip), y: lerp(e.y, to.y, p.grip) },
+      BONES.arm,
+      BONES.forearm,
+      1,
+    );
+    e.deg = b.forearmF.deg;
+  }
+  return b;
+}
+
+/** Bends two bones so that what they carry comes to `end`, or as near as they reach. */
+function bent(a: Bone, m: Bone, e: Bone, end: Point, l1: number, l2: number, way: 1 | -1): void {
+  const far = Math.hypot(end.x - a.x, end.y - a.y);
+  const d = clamp(far, Math.abs(l1 - l2) + 1, (l1 + l2) * 0.9995);
+  const k = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) / RAD;
+  const straight = degOf(a, end);
+  a.deg = straight + way * k;
+  Object.assign(m, along(a, l1, a.deg));
+  const tip = along(a, d, straight);
+  m.deg = degOf(m, tip);
+  // The foot itself keeps lying as it lay.
+  Object.assign(e, tip);
 }
 
 /** Where a foot or the hands touch the ground: under the ball of the foot, under the palms. */
@@ -242,13 +302,19 @@ interface Held {
   from: number;
   to: number;
   x: number;
+  glides: number;
 }
+/** Where a foot or hand that is down is at `p`. */
+const heldAt = (h: Held, p: number): number =>
+  h.x + (h.glides * (clamp(p, h.from, h.to) - h.from)) / Math.max(h.to - h.from, 1e-6);
 
 /** A movement worked out: where the hips are all through it, and where each foot and hand is put down. */
 export interface Moving {
   /** How far it goes, in the body's units. */
   go: number;
   backwards: boolean;
+  afloat: boolean;
+  takes: number;
   poseAt(p: number): Pose3;
   hipsAt(p: number): Point;
   holds: readonly Held[];
@@ -285,7 +351,13 @@ export function moving(m: Movement, over = false): Moving {
       let held = holds.find((q) => q.by === h[0] && q.from === h[1]);
       const t = touches(i, h[0]);
       if (!held) {
-        held = { by: h[0], from: h[1], to: h[2], x: (xs[Math.max(i - 1, 0)] as number) + t.x };
+        held = {
+          by: h[0],
+          from: h[1],
+          to: h[2],
+          x: (xs[Math.max(i - 1, 0)] as number) + t.x,
+          glides: h[3] ?? 0,
+        };
         if (i > 0 && all === 0 && on(i - 1).length === 0) held.x = (xs[i] as number) + t.x;
         holds.push(held);
       }
@@ -297,14 +369,19 @@ export function moving(m: Movement, over = false): Moving {
           (h[2] - p) / SHIFT + (h[2] === 1 ? 1 : 0),
         ),
       );
-      x += (held.x - t.x) * w;
+      x += (heldAt(held, p) - t.x) * w;
       y += -t.y * w;
       all += w;
     }
     return { x: x / all, y: y / all };
   };
   let flight = 0;
+  const { afloat } = m;
   for (let i = 0; i <= PLACES; i++) {
+    if (afloat !== undefined) {
+      xs[i] = (afloat * i) / PLACES;
+      continue;
+    }
     if (on(i).length) {
       const h = heldBy(i);
       xs[i] = h.x;
@@ -342,6 +419,8 @@ export function moving(m: Movement, over = false): Moving {
   return {
     go: Math.abs((xs[PLACES] as number) - first),
     backwards: m.backwards ?? false,
+    afloat: afloat !== undefined,
+    takes: m.takes ?? 2,
     poseAt,
     hipsAt: (p) => ({ x: at(xs, p) - first, y: at(ys, p) }),
     holds: holds.map((h) => ({ ...h, x: h.x - first })),
@@ -353,19 +432,8 @@ export function plant(b: Body, by: Support, to: Point, much = 1): void {
   if (much <= 0) return;
   const now = touch(b, by);
   const [dx, dy] = [(to.x - now.x) * much, (to.y - now.y) * much];
-  const reach = (a: Bone, m: Bone, e: Bone, l1: number, l2: number, way: 1 | -1) => {
-    const end = { x: e.x + dx, y: e.y + dy };
-    const far = Math.hypot(end.x - a.x, end.y - a.y);
-    const d = clamp(far, Math.abs(l1 - l2) + 1, (l1 + l2) * 0.9995);
-    const k = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) / RAD;
-    const straight = degOf(a, end);
-    a.deg = straight + way * k;
-    Object.assign(m, along(a, l1, a.deg));
-    const tip = along(a, d, straight);
-    m.deg = degOf(m, tip);
-    // The foot itself keeps lying as it lay.
-    Object.assign(e, tip);
-  };
+  const reach = (a: Bone, m: Bone, e: Bone, l1: number, l2: number, way: 1 | -1) =>
+    bent(a, m, e, { x: e.x + dx, y: e.y + dy }, l1, l2, way);
   if (by === 'H') {
     reach(b.armN, b.forearmN, b.handN, BONES.arm, BONES.forearm, 1);
     reach(b.armF, b.forearmF, b.handF, BONES.arm, BONES.forearm, 1);
@@ -381,6 +449,8 @@ const nearest = (deg: number, to: number) => deg + Math.round((to - deg) / 360) 
 /** A movement in its place among the others of one stretch. */
 interface Part {
   m: Moving;
+  /** How much it is drawn out. */
+  k: number;
   from: number;
   to: number;
 }
@@ -392,8 +462,11 @@ const LEVEL: Ground = (x) => ({ x, y: 0 });
 /** Everything somebody does between one rest and the next. */
 export interface Routine {
   readonly way: number;
-  /** The body `gone` along it, in the body's units, with x from where it is said to be. */
-  at(gone: number, ground?: Ground): { body: Body; spin: number; up: number };
+  /**
+   * The body `gone` along it, in the body's units, with x from where it is said to be. It may be `truly` further on than
+   * its pose is: then its feet still stand where they stand.
+   */
+  at(gone: number, ground?: Ground, truly?: number): { body: Body; spin: number; up: number };
 }
 
 /** The first and the last bit of a stretch, in which somebody at rest sets off and comes to rest again. */
@@ -403,25 +476,32 @@ const FLOWS = 130;
 
 /**
  * Strings movements together over `way`, each drawn out or shortened by the same share. `rest` is how it stands before and
- * after; without it they are on their way already, and still when they are gone.
+ * after; without it they are on their way already, and still when they are gone. `fits` says where some are drawn out
+ * more than others.
  */
-export function routine(list: readonly Moving[], way: number, rest: Pose3 | null): Routine {
-  const all = list.reduce((sum, m) => sum + m.go, 0) || 1;
+export function routine(
+  list: readonly Moving[],
+  way: number,
+  rest: Pose3 | null,
+  fits: readonly number[] = [],
+): Routine {
+  const all = list.reduce((sum, m, i) => sum + m.go * (fits[i] ?? 1), 0) || 1;
   const k = way / all;
   const parts: Part[] = [];
   let from = 0;
-  for (const m of list) {
-    parts.push({ m, from, to: from + m.go * k });
-    from += m.go * k;
+  for (const [i, m] of list.entries()) {
+    const own = (fits[i] ?? 1) * k;
+    parts.push({ m, k: own, from, to: from + m.go * own });
+    from += m.go * own;
   }
-  const restHips = standing(rest ?? UPRIGHT);
+  const restHips = list[0]?.afloat ? 0 : standing(rest ?? UPRIGHT);
   const poseIn = ({ m, from: a, to: b }: Part, gone: number) => {
     const p = clamp((gone - a) / Math.max(b - a, 1e-6), 0, 1);
     return { p, pose: m.poseAt(p), hips: m.hipsAt(p) };
   };
   return {
     way,
-    at(gone, ground = LEVEL) {
+    at(gone, ground = LEVEL, truly = gone) {
       const i = Math.max(
         0,
         parts.findIndex((q) => gone <= q.to),
@@ -429,6 +509,7 @@ export function routine(list: readonly Moving[], way: number, rest: Pose3 | null
       const part = (gone >= way ? parts.at(-1) : parts[i]) as Part;
       const { p, pose, hips } = poseIn(part, gone);
       const before = parts[parts.indexOf(part) - 1];
+      const { k } = part;
       let x = hips.x * k - (gone - part.from);
       let y = hips.y;
       let own = 1;
@@ -474,7 +555,12 @@ export function routine(list: readonly Moving[], way: number, rest: Pose3 | null
           ) *
           (1 - stands) *
           own;
-        plant(body, h.by, ground(h.x * k - (gone - part.from)), p < h.from || p > h.to ? 0 : much);
+        plant(
+          body,
+          h.by,
+          ground(heldAt(h, p) * k - (truly - part.from)),
+          p < h.from || p > h.to ? 0 : much,
+        );
       }
       return {
         body,
@@ -505,4 +591,17 @@ export function phrased(
     }
   }
   return out;
+}
+
+/** Somebody who does something in place, over and over: `much` of it, 0..1, and the rest of them stands as they stand. */
+export function inPlace(m: Moving, t: number, stands: Pose3, much: number): Body {
+  const p = (((t / m.takes) % 1) + 1) % 1;
+  const now = m.poseAt(p);
+  const pose = Object.fromEntries(JOINTS.map((j) => [j, lerp(stands[j], now[j], much)])) as Pose3;
+  const hips = m.hipsAt(p);
+  const y = m.afloat ? 0 : lerp(standing(stands), hips.y, much);
+  const body = bodyOf(pose, { x: hips.x * much, y });
+  for (const h of m.holds)
+    if (p >= h.from && p <= h.to) plant(body, h.by, { x: heldAt(h, p), y: 0 }, much);
+  return body;
 }

@@ -5,6 +5,7 @@ import {
   type RunnerState,
   STAGE,
   seekTo,
+  TALL,
   type Timeline,
 } from '@recherish/engine';
 import type { Favorite, LinePlan } from '@recherish/themes';
@@ -169,8 +170,14 @@ function going({ runner: { shape, size }, pictures }: Favorite): {
 } {
   const { height } = STAGE;
   if (shape.kind !== 'thing') return { wanted: 400, low: height * 0.98, rise: 330 };
-  if (shape.person) return { wanted: 760, low: height + 10, rise: 0 };
   const [, top, wide, tall] = pictures[shape.picture]?.box ?? [0, 0, 1, 1];
+  // Somebody with joints is as tall as anybody, whatever they stand like; a swimmer is halfway up.
+  if (shape.person)
+    return {
+      wanted: (760 / TALL) * Math.max(wide, tall),
+      low: shape.person.along ? height * 0.8 : height + 10,
+      rise: 0,
+    };
   // Nobody on foot, but something thrown, such as a flag: held at its middle, half of it would be below the edge.
   if (shape.turns === 'faces' && top + tall - shape.tip[1] > Math.max(wide, tall) / 3)
     return { wanted: 800, low: height * 0.86, rise: 150 };

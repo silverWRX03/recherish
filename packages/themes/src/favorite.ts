@@ -6,8 +6,10 @@
  * the rest: it writes the name, finds places for the photos and moves the camera. Built-in ones live
  * in `favorites/<id>/favorite.json`, in the format people (and later an AI helper) fill in.
  */
+
+import { MOVEMENTS, STANCES, standing, UPRIGHT } from '@recherish/engine';
 import * as z from 'zod';
-import { piecesOf, type Wears } from './doll.ts';
+import { piecesOf, stillOf, type Wears } from './doll.ts';
 
 export const FAVORITE_FORMAT = 0;
 
@@ -197,27 +199,53 @@ const Cloth = z.strictObject({
 const Two = z.strictObject({ color: Color, edge: Color });
 const PieceShapes = z.array(OwnShape).max(60);
 
+/** What somebody wears, in the pieces of `doll.ts`. */
+const Clothes = z.strictObject({
+  skin: Color,
+  skinFar: Color,
+  chest: Two,
+  hips: Two,
+  arm: z.array(Cloth).max(4).optional(),
+  forearm: z.array(Cloth).max(4).optional(),
+  thigh: z.array(Cloth).max(4).optional(),
+  shin: z.array(Cloth).max(4).optional(),
+  shoe: z
+    .strictObject({ color: Color, far: Color, sole: Color, boot: Share.optional() })
+    .optional(),
+  glove: z.strictObject({ color: Color, far: Color }).optional(),
+  own: z
+    .record(
+      z
+        .string()
+        .regex(
+          /^(head|chest|hips|(arm|forearm|hand|thigh|shin|foot)[NF]?)$/,
+          'name a piece of the body',
+        ),
+      PieceShapes,
+    )
+    .optional(),
+  covered: z.boolean().optional(),
+});
+/** Something in the near hand: a drawing held at its (0, 0), and hanging down from there. */
+const InHand = z.strictObject({
+  picture: Name,
+  /** Behind the body, and not before it. */
+  under: z.boolean().optional(),
+});
+
 /**
  * Somebody with joints, instead of pictures that take turns: what they wear, how they stand, and what they do on their
  * way, by the names in `packages/engine/src/moves`. The pieces are cut from this as the sheet is read (`doll.ts`).
  */
 const Person = z.strictObject({
-  wears: z.strictObject({
-    skin: Color,
-    skinFar: Color,
-    chest: Two,
-    hips: Two,
-    arm: z.array(Cloth).max(4).optional(),
-    forearm: z.array(Cloth).max(4).optional(),
-    thigh: z.array(Cloth).max(4).optional(),
-    shin: z.array(Cloth).max(4).optional(),
-    shoe: z
-      .strictObject({ color: Color, far: Color, sole: Color, boot: Share.optional() })
-      .optional(),
-    glove: z.strictObject({ color: Color, far: Color }).optional(),
-    own: z.record(Name, PieceShapes).optional(),
-    covered: z.boolean().optional(),
-  }),
+  wears: Clothes,
+  hold: InHand.optional(),
+  /** What they do over and over while they wait. */
+  waits: Name.optional(),
+  /** They go lying along the line, as a swimmer does. */
+  along: z.boolean().optional(),
+  /** Each phrase of what they do takes one of the hops its `move` tells of, so that it fits what stands there. */
+  every: z.literal('hop').optional(),
   /** How they stand while they wait, and at the very end. */
   stands: Name,
   ends: Name.optional(),
@@ -225,6 +253,14 @@ const Person = z.strictObject({
   does: z.array(z.array(Name).min(1).max(12)).min(1).max(12),
   /** What they do as they go by close to the camera. */
   passes: z.array(Name).min(1).max(8).optional(),
+});
+
+/** Somebody who stays where they are, such as a drummer at the start. */
+const Other = z.strictObject({
+  wears: Clothes,
+  stands: Name,
+  waits: Name.optional(),
+  hold: InHand.optional(),
 });
 
 const Thing = z.strictObject({
@@ -575,6 +611,8 @@ export const FavoriteFile = z
       beside: z.boolean().default(false),
     }),
     pictures: z.record(Name, Picture).default({}),
+    /** People with joints who stay in one place, by the name of the picture they are. */
+    people: z.record(Name, Other).optional(),
     drawings: z.strictObject({
       /** The one that stands for it in the menu, beside its name. */
       sign: Name,
@@ -653,14 +691,33 @@ export const FavoriteFile = z
         ctx.addIssue({ code: 'custom', message: `there is no "${name}" in this sheet`, path });
       }
     };
+    const { shape } = f.runner;
+    const person = shape.kind === 'thing' ? shape.person : undefined;
+    // Pictures of people with joints are made out of their pieces.
+    const drawn: Record<string, unknown> = { ...f.pictures, ...f.people };
+    if (person && shape.kind === 'thing')
+      for (const name of [shape.picture, shape.ends]) if (name) drawn[name] = person;
+    for (const [who, one] of Object.entries({ ...f.people, ...(person ? { runner: person } : {}) }))
+      need(one.hold?.picture, f.pictures, [who, 'hold']);
+    for (const [who, one] of Object.entries({
+      ...f.people,
+      ...(person ? { runner: person } : {}),
+    })) {
+      const all = one as Partial<z.infer<typeof Person>>;
+      need(all.stands, STANCES, [who, 'stands']);
+      need(all.ends, STANCES, [who, 'ends']);
+      need(all.waits, MOVEMENTS, [who, 'waits']);
+      for (const name of [...(all.does ?? []).flat(), ...(all.passes ?? [])])
+        need(name, MOVEMENTS, [who, 'does']);
+    }
     if (f.runner.shape.kind === 'thing') {
-      need(f.runner.shape.picture, f.pictures, ['runner']);
-      need(f.runner.shape.ends, f.pictures, ['runner', 'ends']);
+      need(f.runner.shape.picture, drawn, ['runner']);
+      need(f.runner.shape.ends, drawn, ['runner', 'ends']);
       for (const p of f.runner.shape.steps?.pictures ?? []) need(p, f.pictures, ['runner']);
       for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
-    need(f.opening.picture, f.pictures, ['opening', 'picture']);
-    need(f.opening.cover, f.pictures, ['opening', 'cover']);
+    need(f.opening.picture, drawn, ['opening', 'picture']);
+    need(f.opening.cover, drawn, ['opening', 'cover']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
         code: 'custom',
@@ -688,7 +745,7 @@ export const FavoriteFile = z
     if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {
       wrong('only a map can unfold', 'opening', 'kind');
     }
-    need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
+    need(f.line.beads?.picture, drawn, ['line', 'beads']);
     if (f.runner.across && f.move.hop.length === 0) {
       wrong('say in "move" how long each hop is', 'runner', 'across');
     }
@@ -702,11 +759,11 @@ export const FavoriteFile = z
       wrong('say in "wears" which figure is drawn at first', 'ground', 'marks');
     }
     if (f.finish.kind === 'picture') {
-      need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
+      need(f.finish.picture ?? 'picture', drawn, ['finish', 'picture']);
     }
-    need(f.finish.over, f.pictures, ['finish', 'over']);
-    need(f.finish.hit, f.pictures, ['finish', 'hit']);
-    need(f.finish.post, f.pictures, ['finish', 'post']);
+    need(f.finish.over, drawn, ['finish', 'over']);
+    need(f.finish.hit, drawn, ['finish', 'hit']);
+    need(f.finish.post, drawn, ['finish', 'post']);
     for (const d of [
       f.drawings.sign,
       ...f.drawings.big,
@@ -734,6 +791,7 @@ export const FavoriteFile = z
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;
+export type PersonSheet = z.infer<typeof Person>;
 export type FavoritePicture = z.infer<typeof Picture>;
 export type FavoriteReal = z.infer<typeof Real>;
 export type FavoriteRealLook = z.infer<typeof RealLook>;
@@ -784,18 +842,45 @@ function withoutReal(sheet: unknown): unknown {
   return { ...rest, pictures: Object.fromEntries(pictures) };
 }
 
+/** Everybody with joints in a sheet: whoever draws the line is the `body`, and the others have names. */
+export function peopleOf(fav: Favorite): Record<string, z.infer<typeof Other> | PersonSheet> {
+  const { shape } = fav.runner;
+  const person = shape.kind === 'thing' ? shape.person : undefined;
+  return { ...(person ? { body: person } : {}), ...fav.people };
+}
+
+/**
+ * The pieces of everybody with joints, among the sheet's other pictures, and a still picture of each: of `wood` for Real
+ * (`scripts/real`).
+ */
+export function jointed(fav: Favorite, wood = false): Favorite {
+  const everybody = Object.entries(peopleOf(fav));
+  if (!everybody.length) return fav;
+  const pictures = { ...fav.pictures };
+  const { shape } = fav.runner;
+  for (const [who, one] of everybody) {
+    Object.assign(
+      pictures,
+      piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
+    );
+    const along = 'along' in one && one.along;
+    const still = (stance: string) => {
+      const pose = STANCES[stance] ?? UPRIGHT;
+      return stillOf(pictures, who, pose, along ? 0 : standing(pose), one.hold);
+    };
+    if (who !== 'body') pictures[who] = still(one.stands);
+    else if (shape.kind === 'thing') {
+      pictures[shape.picture] = still(one.stands);
+      if (shape.ends) pictures[shape.ends] = still(('ends' in one && one.ends) || one.stands);
+    }
+  }
+  return { ...fav, pictures };
+}
+
 /**
  * Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. A sheet that is
  * `like` another says only what is different; what comes out is whole, and knows nothing of the other any more.
  */
-/** The pieces of whoever has joints, among the sheet's other pictures. */
-function withPieces(fav: Favorite): Favorite {
-  const { shape } = fav.runner;
-  if (shape.kind !== 'thing' || !shape.person) return fav;
-  const pieces = piecesOf(shape.person.wears as Wears, fav.wears.figure !== undefined);
-  return { ...fav, pictures: { ...fav.pictures, ...pieces } };
-}
-
 export function loadFavorite(input: unknown, find: FindSheet = () => undefined): FavoriteResult {
   const no = (why: string): FavoriteResult => ({
     ok: false,
@@ -808,7 +893,7 @@ export function loadFavorite(input: unknown, find: FindSheet = () => undefined):
     return no((err as Error).message);
   }
   const result = FavoriteFile.safeParse(sheet);
-  if (result.success) return { ok: true, favorite: withPieces(result.data) };
+  if (result.success) return { ok: true, favorite: jointed(result.data) };
   const issue = result.error.issues[0];
   const where = issue?.path.length ? issue.path.join(' → ') : 'the file';
   return no(`${where}: ${issue?.message ?? 'something is missing'}`);

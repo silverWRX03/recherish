@@ -1,6 +1,22 @@
 /** What gymnasts and cheerleaders do. Everything goes right; feet, hands and flight are as in the real thing. */
 import type { Movement } from '../body.ts';
 
+export const over = ['run'];
+export const stances = {
+  /** A gymnast before and after: tall, chest out, both arms up. */
+  salute: {
+    turn: -2,
+    bend: -7,
+    head: -4,
+    armN: 158,
+    elbowN: 4,
+    armF: 172,
+    elbowF: 4,
+    hipF: 5,
+    kneeF: 4,
+  },
+};
+
 /** A long, light run: a foot down under the body, pushed off behind it, and a moment in the air. */
 export const run: Movement = {
   poses: [

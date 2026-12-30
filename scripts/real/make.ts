@@ -20,9 +20,11 @@ import {
   dressed,
   FAVORITES,
   type Favorite,
-  piecesOf,
+  jointed,
+  PIECES,
+  peopleOf,
+  pieceName,
   realTurns,
-  type Wears,
 } from '../../packages/themes/src/index.ts';
 import { MADE_HERE, type Picture } from './pictures.ts';
 import type { SolidAsk } from './solid.ts';
@@ -130,16 +132,30 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
   const roles = rolesOf(fav);
   const { shape: runner } = fav.runner;
   const out: { name: string; ask: Ask }[] = [];
-  const person = runner.kind === 'thing' ? runner.person : undefined;
-  const wooden = person
-    ? piecesOf(person.wears as Wears, fav.wears.figure !== undefined, true)
-    : {};
-  const pictures = { ...fav.pictures, ...wooden };
+  // Everybody with joints is made of wood here, and whole ones are only for where nobody moves.
+  const { pictures: all } = jointed(fav, true);
+  const limbs = new Set(
+    Object.keys(peopleOf(fav)).flatMap((who) => PIECES.map((q) => pieceName(q, who))),
+  );
+  const wood = Object.keys(all).filter((name) => all[name] !== fav.pictures[name]);
+  const { opening } = fav;
+  const never = new Set<string | undefined>(
+    runner.kind === 'thing' && runner.person ? [runner.picture, runner.ends] : [],
+  );
+  if (fav.people?.[opening.picture ?? '']) never.add(opening.picture);
+  const pictures = Object.fromEntries(
+    Object.entries(all).filter(([name]) => !never.has(name) || name === fav.finish.over),
+  );
   const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
   for (const [name, p] of Object.entries(pictures)) {
     if (one ? name !== one : p.real) continue;
-    const body = name in wooden;
-    const known = body ? { ...WOODEN, of: { ...things.of, ...WOODEN.of } } : lookOf(things, name);
+    const body = limbs.has(name);
+    const said = lookOf(things, name);
+    const known = wood.includes(name)
+      ? { ...WOODEN, of: { ...things.of, ...WOODEN.of }, ...(body ? {} : { dots: undefined }) }
+      : realTurns(fav, name) === 'points'
+        ? { views: 4, room: 5, stands: true, ...said }
+        : said;
     const steps = runner.kind === 'thing' ? runner.steps : undefined;
     const runs =
       runner.kind === 'thing' &&
