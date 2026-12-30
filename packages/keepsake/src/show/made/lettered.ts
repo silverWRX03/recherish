@@ -283,11 +283,16 @@ const hexed = (color: string) =>
     .join('')}`;
 let probe: CanvasRenderingContext2D | undefined;
 
-/** The line a letter stands on: the browser keeps the same room above and below each. */
-function footOf(font: string, top: number, high: number): number {
+function measured(text: string, font: string, spacing = '0px'): TextMetrics {
   probe ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
   probe.font = font;
-  const m = probe.measureText('H');
+  probe.letterSpacing = spacing;
+  return probe.measureText(text);
+}
+
+/** The line a letter stands on: the browser keeps the same room above and below each. */
+function footOf(font: string, top: number, high: number): number {
+  const m = measured('H', font);
   return top + (high + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
 }
 
@@ -311,13 +316,18 @@ export function setLetters(all: readonly HTMLElement[]): Set[] {
         : [0, 0, 0, 0];
     const [l, t, r, b] = pad as [number, number, number, number];
     const high = e.offsetHeight - t - b;
+    const said = s.textTransform === 'uppercase' ? text.toLocaleUpperCase() : text;
+    const spacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
+    const room = e.offsetWidth - l - r;
+    // The small line's box is as wide as the title over it, and its words stand in the middle of that.
+    const wide = e === home ? Math.min(room, measured(said, font, spacing).width) : room;
     return {
-      text: s.textTransform === 'uppercase' ? text.toLocaleUpperCase() : text,
+      text: said,
       font,
-      spacing: s.letterSpacing === 'normal' ? '0px' : s.letterSpacing,
-      x: left + l,
+      spacing,
+      x: left + l + (room - wide) / 2,
       y: footOf(font, top + t, high),
-      wide: e.offsetWidth - l - r,
+      wide,
       high: Number.parseFloat(s.fontSize),
       rtl: getComputedStyle(e).direction === 'rtl' || /[\p{sc=Arabic}\p{sc=Hebrew}]/u.test(text),
       color: hexed(s.color),
