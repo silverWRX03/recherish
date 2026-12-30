@@ -927,6 +927,9 @@ const NAME_HEIGHT = 34;
 const letterWidth = (size: number) => (size < 12 ? 0.54 : 0.46);
 /** A line of it. */
 const LINE = 1.4;
+/** A word of this many letters is never broken, nor a shorter one, even with many wide letters in it. */
+const LONG_WORD = 12;
+const WIDE_LETTER = 0.52;
 
 /**
  * Short notes are written larger, as people do; long ones smaller, until all of it is on the paper, however
@@ -942,8 +945,11 @@ export function noteSize(note: string, paper: Size, taken = 0): number {
     const lines = paragraphs.reduce((n, p) => n + Math.ceil(p / inLine), 0);
     return lines * size * LINE <= height;
   };
-  let size = Math.round(Math.min(Math.max(34 - note.length / 7, 17), 30));
-  while (size > 2 && !fits(size)) size -= 0.5;
+  // Nor is a word broken in two, but for one that is longer than any line.
+  const longest = Math.min(Math.max(...note.split(/\s+/).map((w) => w.length)), LONG_WORD);
+  const whole = (size: number) => longest * size * WIDE_LETTER <= width;
+  let size = Math.round(Math.min(Math.max(40 - note.length / 7, 17), 36));
+  while (size > 2 && !(fits(size) && whole(size))) size -= 0.5;
   return size;
 }
 

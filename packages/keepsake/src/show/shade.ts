@@ -21,10 +21,26 @@ export function hsl(color: string): [number, number, number] {
   return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
 }
 
-/** How strong it is in the middle, on the way out and at the edge. */
+/** The other way round. */
+export function fromHsl(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const part = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${part(0)}${part(8)}${part(4)}`;
+}
+
+/**
+ * How strong it is right behind the photo, at the edge of the picture and far outside it: a lamp hangs over the
+ * photo, so the ground close to it keeps its own color, and the room around falls into the dark.
+ */
 const STRENGTH = {
-  light: [0.16, 0.34, 0.56],
-  deep: [0.2, 0.42, 0.62],
+  light: [0.03, 0.5, 0.8],
+  deep: [0.03, 0.58, 0.84],
 } as const;
 
 /** `color` is the ground's own, the light one; `surface` is what it is made of. */
@@ -35,7 +51,7 @@ export function shadeOver(color: string, surface?: Favorite['ground']['surface']
     const red = h > 14 && h < 60 ? 10 : h;
     const at = (light: number, a: number) =>
       `hsla(${red.toFixed(0)}, ${(Math.min(s, 0.55) * 100).toFixed(0)}%, ${light}%, ${a})`;
-    return `radial-gradient(closest-side, ${at(22, 0.36)}, ${at(18, 0.55)} 45%, ${at(13, 0.72)})`;
+    return `radial-gradient(closest-side, ${at(24, 0.12)}, ${at(17, 0.58)} 45%, ${at(11, 0.82)})`;
   }
   const light = l > 0.68;
   // Cream and pale wood go amber, like lamp light: taken as they are, they would turn olive.
