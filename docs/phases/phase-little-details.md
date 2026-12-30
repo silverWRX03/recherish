@@ -1,0 +1,217 @@
+# The little details: everything looks made by hand
+
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Nothing is built yet.
+**Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
+details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
+
+The question behind every one of them: **how would somebody make this by hand, and can you see that they did?**
+
+## The stages
+
+| # | Stage | Details | Size | Try-out |
+|---|---|---|---|---|
+| 1 | **Watercolor is painted** | 1 to 7 | Large: it also opens the places stages 2 and 3 need | |
+| 2 | **Clay is modelled** | 8 to 12 | Medium | |
+| 3 | **Paper is cut, and Real is real** | 13 to 18 | Medium | 0.0.9 |
+| 4 | **People leave traces** | 19 to 23 | Large | |
+| 5 | **Instruments and tools are alive** | 24 to 26 | Medium | |
+| 6 | **Places** | 27 to 31 | The largest: many of the 53 data sheets | 0.0.10 |
+| 7 | **Notes, photos and Remembrance** | 32 to 34 | Medium | |
+| 8 | **The table, and quiet sounds** | 35 to 37 | Medium | |
+| 9 | **Everything together** | all 53 in all four materials | Looking, measuring, mending | 0.0.11 |
+
+One pull request for each stage; stage 6 may be two or three. Each stage ends with a short film for the owner, in
+their try-out folder. The work goes on meanwhile, and whatever they say about a film is mended in the next stage.
+
+**Why in this order.** Watercolor is what the owner asked about. Titles, small drawings, tape and what falls at the end are drawn in
+one place for all four materials today, so stage 1 makes it possible for each material to have its own, and stages 2 and 3 fill them in. Traces
+come before places, because both lie on the same ground. Sound comes last: it follows pictures that have to be finished first.
+
+## Stage 1: Watercolor is painted
+
+| # | Detail | Today |
+|---|---|---|
+| 1 | The name is brushed on: bristle marks, dry and streaky where the brush is fast, a dark pool where it stops and turns, a wet edge, a tapered end | An even ribbon with a thin dark edge and square ends |
+| 2 | Titles and years are painted stroke by stroke, with uneven edges and pooled color | Printed letters |
+| 3 | Long brush strokes and the grain of the pigment in grass, water and sky, and rims where two washes met | Pools and thin places, but no strokes |
+| 4 | Pencil lines underneath, a few splashes, bare paper here and there | Only at the edge of the sheet |
+| 5 | Field lines and small drawings are single strokes with a beginning and an end | Outlines, equally wide all along |
+| 6 | Drops and splashes fall at the end, run a little and dry | Cut paper, as in every material |
+| 7 | Photos lie in a wash with a torn paper edge, held by painter's tape with paint on it | The same print and tape as in Paper |
+
+**Where:** the line in `made/coats.ts` and `strokes.ts` (all in `packages/keepsake/src/show/`), titles in `titles.ts`, washes in `made/tiles.ts` and
+`ground.ts`, small drawings in `drawings.ts`, what falls in `air.ts` (and `FALLS` in `looks.ts`), tape and prints in `show.css`.
+
+**How:**
+- **The brush goes by how fast the line is drawn there.** `packages/engine/src/line.ts` knows that for every spot, so fast, slow and turning come
+  from the line itself, and the same story always gets the same strokes.
+- **Titles are live letters today,** which come in one by one. Painted, they still have to be right in every script: letters that join, such as Arabic,
+  are one stroke together (`letters.ts`).
+- **First three favorites** (Soccer, Guitar, Art), a film of them, then all 53.
+
+**Done when:** a still at phone size is told from Paper at a glance; the strokes can be seen from near and in the last view; every title can be read as
+easily as before.
+
+## Stage 2: Clay is modelled
+
+| # | Detail | Today |
+|---|---|---|
+| 8 | Titles are pressed or cut out of clay, with soft edges and a shadow | Printed letters on clay |
+| 9 | Field lines and small drawings are thin rolls and small pressed pieces | Thin flat outlines beside the thick name |
+| 10 | Balls are put together from pressed patches with seams | A smooth, printed ball |
+| 11 | Pebbles, tufts and a few tool marks on every ground | Only the horses' pasture has tufts |
+| 12 | Little clay pellets and curls fall at the end | Cut paper |
+
+**Where:** `made/clay.ts` and `made/paint.ts` make a round body out of any flat shape, so they can do it with letters as well; the roll in
+`made/roll.ts`; balls in `runner.ts` and `made/tiles.ts`.
+
+**Careful:** the owner's rules for clay hold: solid and true in its proportions like Gumby, only gently uneven, **no thumbprints**. A ball still has to roll
+as one, so its seams turn with it. Color guard takes 7 seconds to open in Clay already, and letters must not add to that.
+
+**Done when:** nothing in a picture of Clay looks printed, and no favorite opens slower than in 0.0.8.
+
+## Stage 3: Paper is cut, and Real is real
+
+| # | Detail | Today |
+|---|---|---|
+| 13 | Paper: tape with a torn or pinked edge and a little shine, each piece of its own length and slant | One flat dark block, always the same |
+| 14 | Paper: small drawings are cut paper in layers, with a shadow | Outlines |
+| 15 | Paper: folds, a few pencil marks and scissor cuts in the ground; the end of the name curls up a little | A clean sheet |
+| 16 | Real: nets are nets, and bulge when the ball goes in | A flat grid of lines |
+| 17 | Real: the ball presses the grass, single blades stand close to the camera, lines are worn chalk | Clean white lines, no trace of the ball |
+| 18 | Real: tape shines and is torn at its ends, and no two pieces of confetti are alike | A black block without shine |
+
+**Where:** `finish.ts` for the soccer goal and the hoop; the nets of hockey, field hockey and lacrosse are pictures in their sheets. `made/real.ts` for grass
+and chalk, `scripts/real/` for whatever has to be made beforehand.
+
+**Careful:** a net that bulges is worked out from the moment alone, as everything is. A keepsake in Real may be 2 MB larger at most, and Color
+guard is close to that.
+
+**Done when:** the ball goes into the net in every sport that has one, and the net gives; the owner has 0.0.9, with all four materials side by side in one film.
+
+## Stage 4: People leave traces
+
+| # | Detail | Today |
+|---|---|---|
+| 19 | Footprints in the infield, scraped ice behind the skater, ripples behind the swimmer, dust behind the horse | Turf flies as a ball is struck, and there is a little foam in the pool; nobody leaves anything else behind |
+| 20 | Long hair and loose clothes swing after the movement, and hang down when somebody is upside down | Hair goes by how they stand or run, and stays stiff upside down |
+| 21 | The far hand gets a wrist and fingers; a backstroke for the swimmer; pompoms all the way through for the cheerleader | A plain far hand; no backstroke; pompoms only at the end |
+| 22 | Chalk on the hands and the bars in gymnastics, drops of water on the diver | None |
+| 23 | The birds on the farm beat their wings | Their wings are still |
+
+**Where:** `packages/engine/src/body.ts` and `moves/`, `packages/themes/src/doll.ts` and `hair.ts`, and `person.ts`, `doll.ts` and `air.ts` in the show.
+
+**How:**
+- **A footprint lies exactly where a foot stood.** The movements say already which foot is on the ground from when to when (`holds`).
+- **Swinging without a memory.** Any moment can be asked for in any order, so nothing may remember where the hair was. It is reckoned
+  each time from where the body was during the half second before.
+- **A new word in the sheets** says what somebody leaves behind and how long it stays. Snow, sand and mud can use it later.
+
+**Done when:** somebody who does the sport nods; no foot slides over its own print; the horse, too.
+
+## Stage 5: Instruments and tools are alive
+
+| # | Detail | Today |
+|---|---|---|
+| 24 | Strings swing where they are plucked, valves and keys go down with the notes, dust of rosin comes off the bow | The strings of the line shiver behind the pick; the instruments themselves stand still |
+| 25 | The brush in Art dips into a color and changes, with a water jar beside it | One red tip paints a whole rainbow |
+| 26 | The yellow pencil draws in graphite, with a little shine, stronger where it presses, and crumbs of the eraser | It draws in blue |
+
+**Careful:** 21 favorites are instruments or bands, and 15 of them take whatever the trumpet has unless they say otherwise (`like`). Check for each
+instrument how it is really played: a trombone has a slide and no valves, and the four strings of a violin are bowed one or two at a time. The camera still never moves with the music.
+
+**Done when:** somebody who plays the instrument sees nothing wrong, in all four materials.
+
+## Stage 6: Places
+
+| # | Detail | Today |
+|---|---|---|
+| 27 | Something around the bare openings: boots and a bag, a desk, a stable door, a mirror with a barre | Eight favorites open on bare ground: soccer, football, basketball, pencil, horses, dance, swimming, volleyball |
+| 28 | The crowd is people in rows who stand up at the end, and a banner | Dots of color; 15 favorites have one, and four more take it from them |
+| 29 | Stage lights come on one after another, and each stage has a floor of its own | Mostly the same planks in another color |
+| 30 | Wear and tear: chalk dust, scuffed grass at the goal, skate marks, tire dust | Every ground is new |
+| 31 | What lies beyond the edge in the last view: a table, an easel, a studio floor | An empty white rim in Watercolor and Clay |
+
+**In three parts,** each a pull request if it gets large: first 31 and 28, which all of them share; then 29 and 30; then 27, one favorite after the other.
+
+**Careful:**
+- **The people in the crowd have no faces** either, and wear the family's colors. The banner is empty or carries only words somebody wrote.
+- **They stand up in a few groups,** not one by one: hundreds of things that move by themselves would make the last view stutter, and that is when everybody watches.
+- **Nothing lies where a photo, a title or the line goes,** and nothing stands before the name in the last view.
+- **No marks of a maker, a team or a league** on a bag, a boot or a banner.
+- **Look up what belongs there** before drawing it: how a barre is mounted, what a starting block looks like.
+
+**Done when:** all 53 openings are seen side by side and none looks empty; the last view is as smooth as in 0.0.8; the owner has 0.0.10.
+
+## Stage 7: Notes, photos and Remembrance
+
+| # | Detail | Today |
+|---|---|---|
+| 32 | Notes on paper with a fold, faint lines and a paper clip, in another handwriting for each person who wrote | The same blank white card, in the same letters |
+| 33 | Small signs of the year on a print: a date stamp of its time, a deckled edge for old ones, a slight curl | Every print is new |
+| 34 | Remembrance: light that moves slowly over the wall as the day goes by, a pressed flower, a ribbon, a candle's glow | A plain, even wall |
+
+**Where:** `packages/table/src/Print.tsx` and `table.css`, `show.css`, and `themes/remembrance/`. A note already knows who wrote it (`author` in the
+schema), so nothing new has to be asked.
+
+**Careful:**
+- **The photo itself is never touched.** The stamp, the edge and the curl belong to the paper round it. There is a date only where the date is known.
+- **One person, one hand,** in every note and in every look. Whoever left no name gets the usual one. The new letters have to be free to pass on (the open font license,
+  as the four we have), come with the app, and fall back to a plain hand for scripts they don't know.
+- **It must be easy to read** for a grandparent, at the size it is seen.
+- **Remembrance stays quiet.** The light takes minutes to cross the wall, the flame hardly moves, and nothing asks to be looked at.
+
+**Done when:** notes by three people can be told apart without reading the names; a box from 1965 and one from 2005 look their age.
+
+## Stage 8: The table, and quiet sounds
+
+| # | Detail | Today |
+|---|---|---|
+| 35 | On the table in the app: a paper clip or a rubber band round a pile, a pencil, a ring from a mug; old prints curl a little | Good wood, flat prints |
+| 36 | "Look & songs" shows a tiny picture beside each look | Only names |
+| 37 | Very quiet sounds under the music: a pencil on paper, a ball bouncing, a page, a brush | None |
+
+**Careful:**
+- **Things on the table are only there to be seen.** They can't be clicked, never lie on a photo, and get out of the way of whatever is dragged. The table stays as open as it is.
+- **The tiny pictures are taken from the real show,** so nobody is promised something else.
+- **Sounds go into the same list as music and voices** (`packages/engine/src/sound.ts`), so Watch, the saved folder and the TV video sound alike. They make
+  room for every voice, message and home movie. One row in "Look & songs", "Small sounds", switches them off. Remembrance has none.
+- **We make them ourselves,** as we make the songs (`scripts/songs/`). A page can start a sound only to about a tenth of a second, and a bounce
+  that comes too late is worse than none. So measure first; what can't be on time is left out, and we say so.
+
+**Done when:** a story sounds right with the sounds and without them, in all three ways to play it, with a voice over it as well.
+
+## Stage 9: Everything together
+
+- All 53 in all four materials, from the opening to the last view, seen side by side and judged honestly: does it look professional, or only busy? **What is too much is taken out again.**
+- A whole evening: a big box, 45 minutes, on a slow computer, and as a TV video.
+- Try-out 0.0.11, with a film of what is new.
+
+## What holds in every stage
+
+| | The limit | Today (0.0.8) |
+|---|---|---|
+| Smooth at half the processor's speed, without a graphics card | No worse than today | Beginning, middle and end, in pictures a second, in Paper: soccer 140, 108, 44; gymnastics 143, 143, 37; dance 105, 95, 30; color guard 80, 97, 28 |
+| Time until a show opens | No longer than today | Color guard in Clay is the slowest, at 6.9 seconds |
+| A saved keepsake in Real | 2 MB more than in Paper, at most | Color guard is just under it |
+| All of Real in the app | 60 MB at most | 22 MB |
+| The setup file | No more than 10 MB larger after all nine stages | 99 MB |
+
+- **The same moment always looks the same.** Everything comes from the moment and stored seeds: strokes, drops, footprints, waving people.
+- **Photos and faces are never changed,** and nothing lies over a photo that is being looked at.
+- **A detail is found, not shown off.** It is there for whoever looks closely; the photos stay what everybody looks at.
+- **Boxes stay as they are.** New words in a sheet have a usual value, so everything made before loads; a keepsake saved earlier doesn't change.
+- **Data, not code, in the sheets,** and one engine for all 53.
+- **Looked at, not only tested.** Every stage is judged in pictures, at phone size first, then up close, in all four materials, and beside 0.0.8.
+
+## Two weak spots from the last round
+
+Not on the list of 37. Whoever has the same files open mends them: the horse on very steep pieces of the line (stage 4), and the 7
+seconds until Color guard opens in Clay (stage 2).
+
+## What could go wrong
+
+1. **It gets busy.** 37 details at once can bury the photos. That is why each stage is watched as a whole, and stage 9 may take things out.
+2. **It gets slow.** Paint and clay are worked out dot by dot. So each thing is painted once, in the quiet moments before it is needed, and from then on only moved.
+3. **It looks computer made after all.** The same torn edge ten times is worse than a straight one. So there are several of everything, each with its own seed.
+4. **Small sounds annoy.** Hence the switch. If the owner doesn't like them in the film, they go.
