@@ -50,6 +50,8 @@ interface Shown {
 
 /** So near to how large it is from close up, a movie is built for that. */
 const SOON_CLOSE = 2;
+/** How far out of focus everything behind a held photo is, in the picture's dots. */
+const SOFT = 5;
 /** Photos are fetched this long before they are seen. */
 const AHEAD_SEC = 4;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
@@ -342,6 +344,7 @@ export function LineShow({
               style={{
                 opacity: resting,
                 background: shade && shadeOver(shade, ground?.surface),
+                ['--soft' as string]: `${((SOFT * fit) / ((2.4 * Math.max(hw, hh)) / 100)).toFixed(4)}px`,
                 transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
               }}
             />
@@ -386,6 +389,7 @@ export function LineShow({
               (q.inside ? seenInside(camera.zoom, q.inside) : 1);
             if (lit <= 0) return null;
             const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
+            const onPile = piled && node.id !== growing.when.prints[0]?.nodeId;
             const movie = movieOf(node);
             return (
               <ShownPrint
@@ -395,6 +399,7 @@ export function LineShow({
                 transform={`translate(${(spot.x + landing.x).toFixed(4)}px,${(spot.y + landing.y).toFixed(4)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(6)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
+                piled={onPile}
                 flat={lies && lift <= 0 && node.id !== coming}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
@@ -435,6 +440,7 @@ const ShownPrint = memo(function ShownPrint({
   transform,
   opacity,
   raised,
+  piled,
   flat,
   smaller,
   src,
@@ -447,6 +453,8 @@ const ShownPrint = memo(function ShownPrint({
   transform: string;
   opacity: number;
   raised: boolean;
+  /** On the pile of birthdays, over the first: the pile has one shadow, not one for each. */
+  piled: boolean;
   /** It lies still, and isn't about to come up: it needs no lifted shadow. */
   flat: boolean;
   smaller: number;
@@ -457,7 +465,7 @@ const ShownPrint = memo(function ShownPrint({
 }) {
   return (
     <div
-      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}`}
+      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}${piled ? ' show-print--piled' : ''}`}
       style={{
         transform,
         opacity,

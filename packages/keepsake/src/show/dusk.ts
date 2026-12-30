@@ -6,6 +6,7 @@ import { clamp, type LineCourse, layLine, placements, smoothstep } from '@recher
 import { NAME_CELL } from '@recherish/themes';
 import { blend, laid, painted } from './brush.ts';
 import { big, show, style } from './draw.ts';
+import { staysDay } from './evening.ts';
 import type { Whole } from './plaster.ts';
 import type { Area, SceneBuild, Stage } from './stage.ts';
 
@@ -25,6 +26,8 @@ export interface DuskPlan {
   whole: Whole;
   /** What gives off light: every stretch of the line there is to see, or the photos that write the name. */
   glow: Glow & { behind?: boolean };
+  /** How much of the night comes over it all. */
+  deep?: number;
 }
 
 export interface Glow {
@@ -34,15 +37,20 @@ export interface Glow {
 }
 
 const NIGHT = '#2c1030';
+const DEEP = 0.26;
+/** On clay and in watercolor it stays day (evening.ts): as much would only turn them gray. */
+const BY_DAY = 0.09;
 
 export class Dusk {
   private readonly veil: HTMLElement;
   private readonly halo: HTMLElement;
   private readonly core: HTMLElement | null = null;
+  private readonly deep: number;
 
   /** `grounds` lies under the line and the photos, `over` above them. */
   constructor(plan: DuskPlan, grounds: HTMLElement, over: HTMLElement) {
     const { whole, glow } = plan;
+    this.deep = plan.deep ?? DEEP;
     // Photos that write the name themselves keep their colors: the evening is only round them.
     this.veil = big(glow.behind ? grounds : over, '', whole, 100, { background: NIGHT });
     this.halo = shine(glow, grounds, [
@@ -58,7 +66,7 @@ export class Dusk {
 
   /** `k` is how far the day has gone, and `glow` how much light the names give. */
   draw(k: number, glow: number): void {
-    style(this.veil, 'opacity', (k * 0.26).toFixed(3));
+    style(this.veil, 'opacity', (k * this.deep).toFixed(3));
     show(this.veil, k > 0);
     for (const e of [this.halo, this.core]) {
       if (!e) continue;
@@ -149,6 +157,7 @@ export const dusk: SceneBuild = (stage) => {
   const end = new Dusk(
     {
       whole: veilOf(stage),
+      deep: staysDay(plan) ? BY_DAY : DEEP,
       glow: plan.curves.length
         ? {
             color: glows ?? '#ffb866',

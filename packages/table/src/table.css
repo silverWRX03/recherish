@@ -1363,10 +1363,10 @@
 .table--light-soft .table-horizon {
   background: radial-gradient(
     ellipse 64% 60% at 50% 46%,
-    rgba(48, 30, 16, 0.06) 0%,
-    rgba(40, 25, 13, 0.3) 46%,
-    rgba(28, 17, 9, 0.66) 80%,
-    rgba(20, 12, 6, 0.82) 100%
+    rgba(255, 214, 150, 0.16) 0%,
+    rgba(168, 98, 38, 0.2) 44%,
+    rgba(98, 50, 18, 0.5) 78%,
+    rgba(58, 27, 10, 0.74) 100%
   );
 }
 

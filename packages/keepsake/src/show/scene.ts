@@ -12,6 +12,7 @@ import { Air, type AirPlan, beamColors } from './air.ts';
 import { curtain } from './curtain.ts';
 import { box, style } from './draw.ts';
 import { buildDrawings, buildOpeningPicture } from './drawings.ts';
+import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
 import { buildLine } from './line.ts';
@@ -90,6 +91,7 @@ export class Scene {
     const first = keepsake.project.camera.stops[0]?.id;
     add(OPENINGS[opening.kind]?.(stage, { until: first ? stage.leaving(first) : 0 }));
     add(ENDINGS[motion.ending]?.(stage));
+    if (litAtTheEnd(motion.ending)) add(finale(stage));
 
     // With the lights going down, the look says what falls and what fills the air.
     const down = motion.ending === 'lights-down';
