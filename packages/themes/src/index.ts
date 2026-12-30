@@ -106,7 +106,7 @@ export { MATERIALS_BESIDE_PAPER, type MadeOf, ofALook } from './madeOf.ts';
 export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';
-export { type FirstWords, inLines } from './opening.ts';
+export { type FirstWords, inLines, ownWords } from './opening.ts';
 export * from './script.ts';
 export * from './songs.ts';
 export * from './spelled.ts';

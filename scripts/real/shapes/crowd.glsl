@@ -1,5 +1,6 @@
 // The people in the stands from above, as a tile without a seam: twelve rows of sixteen seats, a few of them empty.
-// The shirts of most are in the team's colors, which are put on later.
+// The shirts of most are in the team's colors, which are put on later. KIND: 0 they sit, 1 the same people have got up
+// and hold an arm or both of them up, 2 they hold them the other way.
 #define STEPS 200
 #define EPS .06
 #define NEAR .25
@@ -15,15 +16,29 @@ vec3 floorOf(vec3 p){ float edge=smoothstep(2.,4.,abs(mod(p.z,CELL.y)-4.)); retu
 vec2 idOf(vec2 q){ return mod(floor(q/CELL),SIDE/CELL); }
 // One of them, looking down the picture. `h` and `g` are all that is their own.
 vec2 person(vec3 p,vec3 h,vec3 g,float shirt){
-  p.x-=(h.x-.5)*8.; p.z-=(h.y-.5)*6.; float big_=mix(.86,1.06,h.z); p/=big_; p.xz=rot((g.x-.5)*.5)*p.xz;
+  p.x-=(h.x-.5)*8.; p.z-=(h.y-.5)*6.; float big_=mix(.86,1.06,h.z); p/=big_;
+#if KIND==0
+  p.xz=rot((g.x-.5)*.5)*p.xz;
+#else
+  p.z-=9.; p.xz=rot((g.x-.5)*.3)*p.xz;
+#endif
   vec3 q=vec3(abs(p.x),p.yz); bool up=g.y>.80; float one=sign(p.x);
   float body=limb(p,vec3(0,18,-3),vec3(0,43,-1),12.,12.5,1.); body=smin(body,cone(q,vec3(4,47,-1),vec3(15,45,-1),7.,6.2),4.);
+#if KIND==0
   vec3 elbow=up?vec3(24,58,3):vec3(20.5,30,6),hand=up?vec3(19.+3.*one*(g.z-.5),82,7):vec3(9.,24,19);
+#else
+  float arms=g.y*3.; up=arms>2.||(arms>1.)==((KIND==1)==(one>0.));
+  vec3 elbow=up?(KIND==1?vec3(23,60,-3):vec3(21,61,-9)):vec3(20.5,30,8),hand=up?(KIND==1?vec3(25.,82,-17):vec3(17.,84,-24)):vec3(10.,25,19);
+#endif
   float sleeve=cone(q,vec3(16,45,-1),mix(vec3(16,45,-1),elbow,.92),5.8,4.8); body=smin(body,sleeve,2.);
   float arm=min(cone(q,elbow,hand,3.9,3.),length(q-hand-(up?vec3(0,4,0):vec3(-1,0,3)))-3.9);
   vec3 k=p-vec3((g.z-.5)*3.,63,2.5); float face=length(k*vec3(1.1,.92,1.))-9.3; float neck=cone(p,vec3(0,48,-.5),vec3(0,58,1),4.6,4.4);
   float cap_=max(length(k*vec3(1.05,.93,.98)-vec3(0,1.,-1.2))-10.,-(length(k-vec3(0,-3.,11.5))-10.5)); if(h.x>.55) cap_=smin(cap_,cone(k,vec3(0,1,-7),vec3(0,-16,-9),6.5,5.),4.);
+#if KIND==0
   float legs=min(cone(q,vec3(6,17,0),vec3(8,19,25),7.6,6.2),cone(q,vec3(8,18,26),vec3(8,3,28),5.6,4.2)); float shoe=cone(q,vec3(8,3,28),vec3(8.6,2.4,37),4.,3.6);
+#else
+  float legs=cone(q,vec3(6.5,5,2),vec3(6,22,-1),6.4,8.),shoe=cone(q,vec3(7,3,2),vec3(8.4,2.4,15),4.2,3.8);
+#endif
   vec2 r=vec2(body,shirt); r=U(r,vec2(min(min(arm,face),neck),3.)); r=U(r,vec2(cap_,2.)); r=U(r,vec2(legs,5.)); r=U(r,vec2(shoe,6.)); r.x*=big_; return r;
 }
 float shirtOf(vec3 h){ return h.y<.42?float(FIRST):h.y<.66?float(SECOND):4.; }

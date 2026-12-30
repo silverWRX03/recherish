@@ -119,6 +119,7 @@ export const graphiteLine: WholeLineBuild = (stage, { runs, marks }) => {
     itself: NONE,
   };
   const line = new FoilLine(stage.under, {
+    rests: stage.rests,
     course,
     runs: runs.map((r) => ({ from: r.from * step, to: r.to * step, color: r.color })),
     girth: girth * ROOM,

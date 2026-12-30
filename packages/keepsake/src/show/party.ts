@@ -159,6 +159,7 @@ export const foilBalloon: WholeLineBuild = (stage, { runs, marks }) => {
   const { line } = stage.fav(first.act);
   const name = stage.plan.name;
   const lines = new FoilLine(stage.under, {
+    rests: stage.rests,
     course: stage.track.course,
     runs: runs.map((r) => ({ from: r.from * step, to: r.to * step, color: r.color })),
     girth: girthOf(stage, first.strokes[0]?.width ?? 230),

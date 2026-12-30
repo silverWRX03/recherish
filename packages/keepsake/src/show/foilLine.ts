@@ -47,6 +47,8 @@ export interface FoilPlan {
   /** When the line comes to its end: from then on the end fills up too. */
   ends: number;
   seed: number;
+  /** From when on it is only seen from far away, and how large everything is then: one unit, by the camera's zoom. */
+  rests?: { at: number; zoom: number };
   /** What it is, when it isn't a balloon. */
   stuff?: Stuff;
 }
@@ -79,6 +81,8 @@ const BIT = 1.3;
 /** So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time. */
 const NEAR = 3;
 const TURN_MS = 5;
+/** From far away it is one picture, or a few when it is wider than this: dots. */
+const WIDEST = 2048;
 /** Two places further apart than this along it can lie over each other. */
 const APART = 4.2;
 /** Dots to half its width: enough to look sharp as the camera goes along with it. */
@@ -134,9 +138,10 @@ export class FoilLine {
   private readonly paper: Shade[] = [];
   private readonly itself: Shade[] = [];
   private readonly marks: {
-    e: HTMLElement;
-    shade: HTMLElement;
+    e: HTMLCanvasElement;
+    shade: HTMLCanvasElement;
     on: Painted;
+    under: Painted;
     at: number;
     x: number;
     y: number;
@@ -146,6 +151,9 @@ export class FoilLine {
   private readonly live: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string };
   private readonly room = new Room();
   private work: { piece: Piece; own: number; bits: ReturnType<typeof foilInBits> } | null = null;
+  /** All of it as one picture, once it is finished: made ahead, for when it is only seen from far away. */
+  private one: { level: number; parts: HTMLElement[]; work: Generator<void, void> | null } | null =
+    null;
   private asked = 0;
   private gone = 0;
 
@@ -419,7 +427,8 @@ export class FoilLine {
     return ending > 0 ? lerp(filled(back), roundEnd(back / 0.757), ending) : filled(back);
   }
 
-  private drawShade(q: Shade, end: number, ending: number): void {
+  /** One shadow as it is at this moment; false where there is none of it. */
+  private paintShade(q: Shade, end: number, ending: number): boolean {
     // Soft as it is, larger steps are enough.
     const tip = Math.min(rounded(end, 10), this.length);
     const last = q.spans[q.spans.length - 1] as [number, number];
@@ -428,14 +437,12 @@ export class FoilLine {
     const piece = q.piece;
     const upTo = piece ? piece.to : last[1];
     const from = piece ? piece.from : first[0];
-    const on = tip > from && (piece ? piece.to : last[1]) > this.gone;
-    show(q.canvas, on);
-    if (!on) return;
+    if (tip <= from || (piece ? piece.to : last[1]) <= this.gone) return false;
     // Only as long as the end is on its way through does it change.
     const inside = tip - full < upTo;
     const passing = inside ? `${this.nearest(q, tip).toFixed(1)}/${ending.toFixed(3)}` : 'all';
     const key = `${passing}/${this.gone}`;
-    if (q.key === key) return;
+    if (q.key === key) return true;
     q.key = key;
     const { g, on: at } = q;
     const by = piece ? this.falls.itself : this.falls.paper;
@@ -446,7 +453,7 @@ export class FoilLine {
     this.outline(g, at, piece ? [[piece.from, piece.to]] : q.spans, by, tip, ending);
     g.fill();
     g.filter = 'none';
-    if (!piece) return;
+    if (!piece) return true;
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = '#000';
     const still = { x: 0, y: 0 };
@@ -463,6 +470,7 @@ export class FoilLine {
       ending,
     );
     g.fill();
+    return true;
   }
 
   /** The end, or where it left this square for a while: as long as it is elsewhere nothing changes here. */
@@ -548,7 +556,7 @@ export class FoilLine {
     const z = this.pieces.length * 2 + 4;
     const shade = this.place(canvas, z, under);
     const e = this.place(look.canvas, z + 1, on);
-    this.marks.push({ e, shade, on, at: mark.at, x: middle.x, y: middle.y });
+    this.marks.push({ e, shade, on, under, at: mark.at, x: middle.x, y: middle.y });
   }
 
   // ---- Its pieces -------------------------------------------------------------------------------------
@@ -638,7 +646,11 @@ export class FoilLine {
     while (time()) {
       if (!this.work) {
         const next = this.next();
-        if (!next) return false;
+        if (!next) {
+          if (!this.one?.work) return false;
+          if (this.one.work.next().done) this.one.work = null;
+          continue;
+        }
         const stretch = this.stretch(next.piece.from, next.piece.to, next.own === 1);
         this.work = { ...next, bits: foilInBits(stretch, this.room, this.lay) };
       }
@@ -660,6 +672,128 @@ export class FoilLine {
       if (free && Math.abs(piece.from - free.from) < 1 && !piece.looks[1]) return { piece, own: 1 };
     }
     return null;
+  }
+
+  /** With a round end of its own, where the name begins there. */
+  private own(piece: Piece): 0 | 1 {
+    return this.gone > 0 && Math.abs(piece.from - this.gone) < 1 ? 1 : 0;
+  }
+
+  /** What of it is full already, up to where the last piece can be cut; from there on it is still filling. */
+  private reached(tip: number) {
+    const full = tip - this.full * this.plan.girth;
+    const whole: Piece[] = [];
+    let from = (this.plan.runs[0] as FoilRun).from;
+    let live: { piece: Piece; to: number } | null = null;
+    for (const piece of this.pieces) {
+      if (piece.from >= full) break;
+      if (piece.to <= full) {
+        from = piece.to;
+        whole.push(piece);
+        continue;
+      }
+      from = piece.bits.filter((b) => b <= full).pop() ?? piece.from;
+      if (from > piece.from) live = { piece, to: from };
+    }
+    return { whole, live, from };
+  }
+
+  // ---- All of it, from far away --------------------------------------------------------------------------
+
+  /** Lays every picture there is of it into one, in the order they lie in. */
+  private *melt(
+    level: number,
+    parts: HTMLElement[],
+    tip: number,
+    ending: number,
+  ): Generator<void, void> {
+    const q = this.q / 2 ** level;
+    const all: { z: number; on: Painted; of: () => HTMLCanvasElement | null }[] = [];
+    for (const s of this.paper)
+      all.push({ z: 0, on: s.on, of: () => (this.paintShade(s, tip, ending) ? s.canvas : null) });
+    for (const s of this.itself) {
+      const { z } = s.piece as Piece;
+      const of = () => (this.paintShade(s, tip, ending) ? s.canvas : null);
+      all.push({ z: z - 1, on: s.on, of });
+    }
+    const { whole, live, from } = this.reached(tip);
+    for (const piece of whole) {
+      if (piece.to <= this.gone + 1) continue;
+      const own = this.own(piece);
+      const { on } = this.look(piece, own).whole;
+      yield;
+      all.push({ z: piece.z, on, of: () => this.sized(piece, own, level) });
+    }
+    if (live) {
+      const { on } = this.look(live.piece, this.own(live.piece)).whole;
+      const of = () => {
+        this.drawLive(live);
+        return this.live.canvas;
+      };
+      all.push({ z: live.piece.z, on, of });
+    }
+    this.drawTip(from, tip, ending);
+    const { canvas: end, on: at } = this.tip;
+    all.push({ z: this.pieces.length * 2 + 2, on: at, of: () => end });
+    const last = this.pieces.length * 2 + 4;
+    for (const m of this.marks)
+      all.push(
+        { z: last, on: m.under, of: () => m.shade },
+        { z: last + 1, on: m.on, of: () => m.e },
+      );
+    all.sort((a, b) => a.z - b.z);
+    const right = (on: Painted) => on.x + on.w / on.q;
+    const [x, y] = [Math.min(...all.map((a) => a.on.x)), Math.min(...all.map((a) => a.on.y))];
+    const w = Math.max(...all.map((a) => right(a.on))) - x;
+    const h = Math.max(...all.map((a) => a.on.y + a.on.h / a.on.q)) - y;
+    const many = Math.ceil((w * q) / WIDEST);
+    // Whole dots, so that two of them meet exactly.
+    const wide = Math.ceil((w * q) / many);
+    const into = Array.from({ length: many }, (_, i) => {
+      const [canvas, g] = canvasOf(wide, h * q);
+      g.imageSmoothingQuality = 'high';
+      const on = { x: x + (i * wide) / q, y, w: canvas.width, h: canvas.height, q };
+      parts.push(this.place(canvas, 1, on));
+      return { g, on };
+    });
+    for (const { on, of } of all) {
+      const picture = of();
+      if (!picture) continue;
+      for (const { g, on: own } of into)
+        if (right(on) > own.x && on.x < right(own))
+          g.drawImage(
+            picture,
+            (on.x - own.x) * q,
+            (on.y - own.y) * q,
+            (on.w / on.q) * q,
+            (on.h / on.q) * q,
+          );
+      yield;
+    }
+  }
+
+  /** Whether all of it is finished and far enough away to be seen as one picture. */
+  private asOne(t: number, tip: number, ending: number, size: number, zoom: number): boolean {
+    const { rests, free, girth } = this.plan;
+    const late = this.marks.some((m) => this.at - m.at < girth * 7);
+    // Where nothing goes on after it, what isn't a balloon keeps the round end it has.
+    const last = this.plan.stuff && this.length > this.plan.course.length - 1;
+    const full = tip >= this.length && (last || ending >= 1);
+    const finished = full && !late && (!free || t >= free.after);
+    if (!rests || !finished) return false;
+    const then = Math.max((size / zoom) * rests.zoom, 1e-3);
+    const level = clamp(Math.floor(Math.log2(this.q / then)), 0, 3);
+    if (this.one?.level !== level) {
+      for (const e of this.one?.parts ?? []) e.remove();
+      const parts: HTMLElement[] = [];
+      this.one = { level, parts, work: this.melt(level, parts, tip, ending) };
+      this.ask();
+    }
+    if (t < rests.at) return false;
+    // Somebody went right to the end: then it is made there and then.
+    if (this.one.work) for (const _ of this.one.work);
+    this.one.work = null;
+    return true;
   }
 
   // ---- One moment ----------------------------------------------------------------------------------------
@@ -692,34 +826,32 @@ export class FoilLine {
       Math.abs(on.y + on.h / on.q / 2 - camera.y) < reach + on.h / on.q / 2;
     const level = clamp(Math.floor(Math.log2(this.q / Math.max(size, 1e-3))), 0, 3);
 
-    // All of it that is full is there already; from the last place it can be cut on, it is still filling.
-    const full = tip - this.full * girth;
-    let from = (runs[0] as FoilRun).from;
-    let live: { piece: Piece; to: number } | null = null;
+    const one = this.asOne(t, tip, ending, size, camera.zoom);
+    for (const e of this.one?.parts ?? []) show(e, one);
+    if (one) {
+      for (const e of this.home.children)
+        if (!this.one?.parts.includes(e as HTMLElement)) show(e as HTMLElement, false);
+      return;
+    }
+
+    const { whole, live, from } = this.reached(tip);
     const shown = new Set<HTMLElement>();
-    for (const piece of this.pieces) {
-      if (piece.from >= full) break;
-      const own = this.gone > 0 && Math.abs(piece.from - this.gone) < 1 ? 1 : 0;
-      if (piece.to <= full) {
-        from = piece.to;
-        if (piece.to <= this.gone + 1) continue;
-        const known = piece.looks[own];
-        if (known && !seen(known.whole.on)) continue;
-        if (!known && !seen(extent(this.stretch(piece.from, piece.to, own === 1)))) continue;
-        shown.add(this.sized(piece, own, level));
-      } else {
-        const cut = piece.bits.filter((b) => b <= full).pop() ?? piece.from;
-        from = cut;
-        if (cut > piece.from) live = { piece, to: cut };
-      }
+    for (const piece of whole) {
+      if (piece.to <= this.gone + 1) continue;
+      const own = this.own(piece);
+      const known = piece.looks[own];
+      if (known && !seen(known.whole.on)) continue;
+      if (!known && !seen(extent(this.stretch(piece.from, piece.to, own === 1)))) continue;
+      shown.add(this.sized(piece, own, level));
     }
     for (const piece of this.pieces)
       for (const look of piece.looks)
         for (const e of look?.sizes ?? []) if (e) show(e, shown.has(e));
     this.drawLive(live);
     this.drawTip(begun ? from : -1, tip, ending);
-    for (const q of this.paper) this.drawShade(q, tip, ending);
-    for (const q of this.itself) this.drawShade(q, tip, ending);
+    // The browser goes through all that is there for every picture of the show, in sight or not.
+    for (const q of [...this.paper, ...this.itself])
+      show(q.canvas, seen(q.on) && this.paintShade(q, tip, ending));
     for (const m of this.marks) {
       // It pops up once the line has gone by, a little too big at first.
       const k = clamp((s - m.at) / (girth * 7), 0, 1);
@@ -741,7 +873,7 @@ export class FoilLine {
     show(canvas, live !== null);
     if (!live) return;
     const { piece, to } = live;
-    const own = this.gone > 0 && Math.abs(piece.from - this.gone) < 1 ? 1 : 0;
+    const own = this.own(piece);
     const key = `${piece.from}/${to}/${own}`;
     if (this.live.key === key) return;
     this.live.key = key;
@@ -792,6 +924,7 @@ export class FoilLine {
     const at = extent(o);
     at.w = Math.min(at.w, dots.width);
     at.h = Math.min(at.h, dots.height);
+    this.tip.on = { ...at, w: dots.width, h: dots.height };
     dots.data.fill(0);
     paintFoil(o, at, dots.data, dots.width, this.lay);
     g.putImageData(dots, 0, 0);

@@ -164,6 +164,41 @@
   );
 }
 
+/* People who get up: they lie exactly over those who sit. */
+.show-block {
+  position: absolute;
+  visibility: hidden;
+  will-change: opacity;
+}
+/* The table past the edge of it all. Moved to its place, not laid there: see `.show-lettered`. */
+.show-table {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+/* What the front rows hold up. */
+.show-banner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.show-banner b {
+  position: relative;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.show-cloth {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
 .show-rail {
   background: #1b2233;
   box-shadow: inset 0 0 0 1.5px var(--accent);

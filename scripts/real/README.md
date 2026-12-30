@@ -63,7 +63,7 @@ Look at it before it is made, one drawing at a time:
 - `all`: `"<id>/all"`. Every drawing in `pictures` is found there by its name.
 - `ground`: `tile` (one of `materials/`), `wide` (2400 for `stage` and `studio`, else 1200), `colors` (light, dark: they
   also color the words' surroundings), `dyed: true` for a tile that takes the first of these colors, `light` `day` or
-  `stage`, and `crowd` (`soccer/crowd`) where people sit round it.
+  `stage`, and `crowd` (`soccer/crowd`) where people sit round it. Beside it lie the same people standing (`crowd-up`) and waving (`crowd-wave`).
 - `line`: `{"of": {"*": "materials/leather", "#dfe5ec": "materials/silver"}}`: the sheet's own line as a solid roll, and what
   each of its strips is of. `afar` is its one color in the last view, where the strips would be too fine.
   A line that hums is drawn as the sheet draws it, string by string, and `afar` makes each string thick from afar.

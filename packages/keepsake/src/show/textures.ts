@@ -1,6 +1,6 @@
 /**
- * The show's surfaces, drawn once in code from a stored seed: grass, floor boards, paper, chalk and a
- * crowd. Each is a tile that repeats without a seam, made from the colors in a favorite's sheet.
+ * The show's surfaces, drawn once in code from a stored seed: grass, floor boards, paper and
+ * chalk. Each is a tile that repeats without a seam, made from the colors in a favorite's sheet.
  */
 import { type Rng, rng } from '@recherish/engine';
 
@@ -244,48 +244,6 @@ export const chalk = (color: string) =>
       const w = 1 + r.next() * 2.4;
       const h = 2 + r.next() * 7;
       wrap(256, 256, x, y, (px, py) => g.fillRect(px, py, w, h));
-    }
-  });
-
-/** People in the stands, far away and out of focus. */
-export const crowd = (team: string[] = []) =>
-  tile(`crowd|${team.join('|')}`, 960, 960, (g, r) => {
-    g.fillStyle = '#1d2430';
-    g.fillRect(0, 0, 960, 960);
-    // Plenty come in the team's colors, and the rest in whatever they had on.
-    const shirts = team.length
-      ? [
-          ...team,
-          ...team,
-          '#cfc9bb',
-          '#8a93a0',
-          '#2b3a63',
-          '#5b6474',
-          '#6d4a3a',
-          '#39424f',
-          '#a08c74',
-        ]
-      : ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
-    const heads = ['#7a5038', '#e2ad86', '#3a261c', '#c78a5e'];
-    for (let y = 0; y < 16; y++) {
-      g.fillStyle = 'rgba(255,255,255,.045)';
-      g.fillRect(0, y * 60 + 50, 960, 6);
-      for (let x = 0; x < 20; x++) {
-        if (r.next() < 0.14) continue;
-        const cx = x * 48 + 24 + (r.next() - 0.5) * 12;
-        const cy = y * 60 + 26 + (r.next() - 0.5) * 8;
-        g.fillStyle = shirts[Math.floor(r.next() * shirts.length)] as string;
-        g.beginPath();
-        g.ellipse(cx, cy + 9, 18, 13, 0, 0, 7);
-        g.fill();
-        // Some sit further back in the dark.
-        g.fillStyle = `rgba(20,26,36,${(r.next() * 0.45).toFixed(2)})`;
-        g.fill();
-        g.fillStyle = heads[Math.floor(r.next() * heads.length)] as string;
-        g.beginPath();
-        g.arc(cx, cy - 4, 10, 0, 7);
-        g.fill();
-      }
     }
   });
 

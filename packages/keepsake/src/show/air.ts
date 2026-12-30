@@ -43,7 +43,8 @@ export interface AirPlan {
   } | null;
   /** A throw as each part of the life begins: when, by part (NaN for none), and in which colors. */
   throws: { at: number[]; colors: string[][]; made: (MadeOf | undefined)[] };
-  flashes: { minX: number; maxX: number; minY: number; maxY: number } | null;
+  /** Round this, and `deep` is how far back people sit there: 1 as far as they do, less where fewer rows are. */
+  flashes: { minX: number; maxX: number; minY: number; maxY: number; deep: number } | null;
   beams: string[] | null;
   /** Dust hanging in the light, for each act that has a stage. */
   dust: boolean;
@@ -206,7 +207,9 @@ export class Air {
       const above = f2 > 0.35;
       const p = v.at(
         field.minX + f0 * (field.maxX - field.minX),
-        above ? field.minY - 250 - f1 * 1500 : field.maxY + 250 + f1 * 900,
+        above
+          ? field.minY - 250 - (1 - field.deep) * 300 - f1 * 1500 * field.deep
+          : field.maxY + 250 + (1 - field.deep) * 300 + f1 * 900 * field.deep,
       );
       const inWindow =
         Math.abs(p.x - 960) < v.across + FLASH && Math.abs(p.y - 540) < v.down + FLASH;

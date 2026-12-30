@@ -291,6 +291,10 @@ function airPlan(
   });
   const { quiet } = plan;
   const { course } = stage.track;
+  const lastMade = stage.madeOf(lastFav);
+  // Past the sheet or the clay lies the table: nobody takes a picture from there.
+  const watched =
+    lastFav.ground.around === 'stands' || !(lastMade === 'clay' || lastMade === 'watercolor');
   return {
     seed: stage.seed,
     confetti: paper
@@ -301,7 +305,7 @@ function airPlan(
           y: plan.finish.y,
           fallsFrom: stage.revealFrom + 1.2,
           petals: lastFav.finish.falls === 'petals',
-          shines: stage.madeOf(lastFav) === 'real',
+          shines: lastMade === 'real',
         }
       : null,
     raised,
@@ -310,7 +314,10 @@ function airPlan(
       colors: begins.map((b) => (b.fav.chapterTurn === 'confetti' ? [...b.fav.colors] : [])),
       made: begins.map((b) => stage.madeOf(b.fav)),
     },
-    flashes: fills === 'flashes' && !quiet ? plan.field : null,
+    flashes:
+      fills === 'flashes' && !quiet && watched
+        ? { ...plan.field, deep: lastMade === 'watercolor' ? 0.58 : 1 }
+        : null,
     beams: fills === 'beams' && !quiet ? beamColors(lastFav.colors) : null,
     dust: plan.acts.some((a) => stage.fav(a).ground.light === 'stage'),
     scuffs: stage.legs.flatMap((leg) => {

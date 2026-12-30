@@ -2,8 +2,9 @@
 
 import { lerp, smoothstep } from '@recherish/engine';
 import type { Favorite, FavoritePicture } from '@recherish/themes';
-import { GRASS, isSown, realPicture, shortly, WHITE_GRASS } from '../../real.ts';
+import { GRASS, isSown, realPicture, risenOf, shortly, WHITE_GRASS } from '../../real.ts';
 import { box, show, style, svg } from '../draw.ts';
+import { DOTS, type Doing, SIDES, type Side, TILE } from '../spectators.ts';
 import type { Stage } from '../stage.ts';
 import { rgbOf } from './coats.ts';
 import { longLight } from './longBall.ts';
@@ -257,7 +258,11 @@ export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
       for (const few of [true, false]) bladesOf(few);
       if (fav.ground.marks) bladesOf(false, true);
     }
-    if (ground.crowd) realCrowd(ground.crowd, teamOf(fav));
+    if (ground.crowd)
+      for (const side of ['top', 'bottom', 'left', 'right'] as const)
+        for (const doing of ['sit', 'up', 'wave'] as const)
+          if (doing === 'sit' || side === 'top' || side === 'bottom')
+            realCrowd(ground.crowd, teamOf(fav), side, doing);
     const { shape } = fav.runner;
     const long = shape.kind === 'ball' ? shape.long : 1;
     if (ball) long > 1 ? realLongBall(ball, long) : realBall(ball);
@@ -456,14 +461,24 @@ export const paintedWords = (stage: Stage, fav: Favorite) => {
 };
 
 /** Whoever sits round it, in the team's colors. */
-export function realCrowd(name: string, team: readonly string[]): string {
-  return kept(`${name}|${team.join('|')}`, () => {
-    const { picture } = realPicture(name);
-    const image = viewOf(name, 0, team.length ? ['#d8a27a', ...team] : [], false);
-    const [canvas, g] = canvasOf(picture.naturalWidth, picture.naturalHeight);
+export function realCrowd(
+  name: string,
+  team: readonly string[],
+  side: Side = 'top',
+  doing: Doing = 'sit',
+): string {
+  const [own, dots] = [doing === 'sit' ? name : risenOf(name, doing), TILE * DOTS];
+  return kept([own, side, ...team].join('|'), () => {
+    const { picture } = realPicture(own);
+    const image = viewOf(own, 0, team.length ? ['#d8a27a', ...team] : [], false);
+    const [canvas, g] = canvasOf(dots, dots);
     // From where the whole field is seen, a thousand people run into one gray: their colors have to be stronger.
     g.filter = 'saturate(1.7) brightness(1.12)';
-    g.drawImage(image, 0, 0);
+    g.translate(dots / 2, dots / 2);
+    g.rotate((SIDES[side] * Math.PI) / 2);
+    // Of those who have got up there are only the front rows.
+    const high = (dots * picture.naturalHeight) / picture.naturalWidth;
+    g.drawImage(image, -dots / 2, dots / 2 - high, dots, high);
     return canvas;
   });
 }
