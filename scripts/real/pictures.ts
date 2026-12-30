@@ -159,18 +159,23 @@ export const MADE_HERE: readonly Picture[] = [
     quality: 0.62,
     floor: PITCH,
   },
-  {
-    name: 'soccer/crowd',
-    scene: 'crowd',
-    box: [0, 0, 960, 960],
-    dots: 1,
-    rays: 300,
-    calm: 0.1,
-    bright: 0.85,
-    quality: 0.7,
-    mask: true,
-    floor: PITCH,
-  },
+  // Of those who have got up, the front rows: whole blocks of them do so at the end.
+  ...['', '-up', '-wave'].map(
+    (doing, n): Picture => ({
+      name: `soccer/crowd${doing}`,
+      scene: 'crowd',
+      box: n ? [0, 480, 960, 480] : [0, 0, 960, 960],
+      // Those who stand up are only seen from far away.
+      dots: n ? 0.75 : 1,
+      which: [n],
+      rays: 300,
+      calm: 0.1,
+      bright: 0.85,
+      quality: 0.62,
+      mask: true,
+      floor: PITCH,
+    }),
+  ),
   {
     name: 'materials/stage',
     scene: 'planks',

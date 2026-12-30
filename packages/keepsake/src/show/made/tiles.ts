@@ -3,19 +3,8 @@
 import { rng } from '@recherish/engine';
 import { rgbOf } from './coats.ts';
 import { longLight } from './longBall.ts';
-import {
-  blank,
-  INKED,
-  inLight,
-  lit,
-  type MadeOf,
-  PAPER,
-  pressClay,
-  type Rgb,
-  type Shape,
-  washed,
-} from './paint.ts';
-import { field, weave, wovenLater } from './pixels.ts';
+import { INKED, inLight, lit, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
+import { weave, wovenLater } from './pixels.ts';
 
 const LUMP = wovenLater('lumps', 7, 2);
 const [POOLS, BLOOMS] = [wovenLater('pools', 5, 3), wovenLater('blooms', 5, 3)];
@@ -138,7 +127,7 @@ const SIDE = 1024;
 /** How many times wider than high a tile of boards is laid. */
 export const WIDER = 3;
 
-const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
+const clamp01 = (k: number) => (k < 0 ? 0 : Math.min(k, 1));
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[0] + (b[0] - a[0]) * k,
   a[1] + (b[1] - a[1]) * k,
@@ -615,58 +604,6 @@ export function drape(
     const much = 1.25 - lit * 0.62 + hairs + slow.at(x / 2, y / 4) * 0.16;
     const line = Math.exp(-(((edge - 2) / 2.6) ** 2)) * (0.45 + slow.at(x / 2, y / 2) * 0.6);
     out.set(mix(washed(mix(b, a, 0.35 + lit * 0.65), Math.max(0.3, much)), INKED, clamp01(line)));
-  });
-}
-
-// ---- People in the stands --------------------------------------------------------------------------
-
-/** A crowd of little figures in clay, each a shirt and a head. */
-export function clayCrowd(team: readonly string[]): string {
-  const key = `crowd|${team.join('|')}`;
-  const had = known.get(key);
-  if (had) return had;
-  const side = 768;
-  const on = blank(side, side);
-  on.a.fill(1);
-  for (let i = 0; i < side * side; i++) on.rgb.set([176, 148, 122], i * 3);
-  const r = rng(0x11e, 'crowd');
-  const others = ['#cfc9bb', '#8a93a0', '#2b3a63', '#5b6474', '#6d4a3a', '#a08c74'];
-  const shirts = team.length
-    ? [...team, ...team, ...others]
-    : ['#e8e2d4', '#f1b833', '#c4483e', '#3a5a94', '#8a93a0', '#d8a27a', '#2b3a63'];
-  const heads = ['#7a5038', '#e2ad86', '#3a261c', '#c78a5e'];
-  const oval = (cx: number, cy: number, rx: number, ry: number, color: string): Shape => {
-    const pad = 5;
-    const [x, y] = [Math.floor(cx - rx - pad), Math.floor(cy - ry - pad)];
-    const covers = field(Math.ceil(rx * 2 + pad * 2) + 1, Math.ceil(ry * 2 + pad * 2) + 1);
-    for (let j = 0; j < covers.h; j++) {
-      for (let i = 0; i < covers.w; i++) {
-        const d = Math.hypot((i + x - cx) / rx, (j + y - cy) / ry);
-        covers.v[j * covers.w + i] = Math.min(1, Math.max(0, (1 - d) * Math.min(rx, ry) + 0.5));
-      }
-    }
-    return { x, y, covers, every: 1, color: rgbOf(color), solid: 1 };
-  };
-  for (let y = 0; y < 14; y++) {
-    for (let x = 0; x < 16; x++) {
-      if (r.next() < 0.12) continue;
-      const cx = x * 48 + 24 + (r.next() - 0.5) * 6;
-      const cy = y * 54.8 + 26 + (r.next() - 0.5) * 6;
-      pressClay(
-        on,
-        oval(cx, cy + 9, 17, 12, shirts[Math.floor(r.next() * shirts.length)] as string),
-        0.8,
-      );
-      pressClay(
-        on,
-        oval(cx, cy - 4, 9.5, 9.5, heads[Math.floor(r.next() * heads.length)] as string),
-        0.8,
-      );
-    }
-  }
-  return dotted(key, side, (x, y, out) => {
-    const i = (y * side + x) * 3;
-    for (let n = 0; n < 3; n++) out[n] = on.rgb[i + n] as number;
   });
 }
 

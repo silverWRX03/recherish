@@ -7,6 +7,7 @@ import {
   type Keepsake,
   layoutKeepsake,
   openingOf,
+  ownWords,
   THEMES,
 } from '../src/index.ts';
 import { lineBox } from './lineBox.ts';
@@ -25,6 +26,15 @@ const laid = (box: Project): Keepsake => {
   return layoutKeepsake(box, theme, favoriteFor ? { favoriteFor } : {});
 };
 const opens = (box: Project) => laid(box).line?.titles.find((t) => t.kind === 'opening')?.lines;
+
+describe('what is written on the banner in the stands', () => {
+  const box = lineBox(['Emma'], 3);
+  it('is what the family wrote itself, and nothing that was counted', () => {
+    expect(ownWords(saying(box, ' Go Emma go '))).toBe('Go Emma go');
+    expect(ownWords(saying(box, '{years} years of goals'))).toBeUndefined();
+    expect(ownWords(box)).toBeUndefined();
+  });
+});
 
 describe('what somebody wrote, in lines', () => {
   it.each([

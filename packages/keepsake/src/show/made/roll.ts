@@ -524,6 +524,7 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     ? runs.map((r) => ({ r, draw: freshOf(stage, r.act, r.course, r.strokes) }))
     : [];
   const line = new FoilLine(stage.under, {
+    rests: stage.rests,
     course: stage.track.course,
     runs: runs.map((r) => ({ from: r.from * step, to: r.to * step, color: r.color })),
     girth: known.half * w,

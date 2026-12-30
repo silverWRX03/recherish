@@ -41,6 +41,9 @@ export function realFrom(source: RealFrom): void {
 /** The shadow of something that leaves the ground. */
 export const shadeOf = (name: string): string => `${name}-shade`;
 
+/** The people of a crowd once they have got up, their arms one way or the other. */
+export const risenOf = (crowd: string, doing: 'up' | 'wave'): string => `${crowd}-${doing}`;
+
 /** What grows, and the same with white on it: whatever is drawn beside a line on grass is put on the blades. */
 export const GRASS = 'materials/grass';
 export const WHITE_GRASS = 'materials/grass-white';
@@ -59,6 +62,7 @@ export function realNames(favorites: readonly Favorite[]): string[] {
     const lines = 'on' in line ? [line.on] : 'of' in line ? Object.values(line.of) : [line.shines];
     const white = isSown(fav) ? WHITE_GRASS : undefined;
     for (const n of [ground.tile, white, ground.crowd, ...lines, ball]) if (n) names.add(n);
+    if (ground.crowd) for (const d of ['up', 'wave'] as const) names.add(risenOf(ground.crowd, d));
     for (const { real: look } of Object.values(pictures)) {
       if (!look || look === 'nothing' || look === 'light') continue;
       names.add(look.picture);

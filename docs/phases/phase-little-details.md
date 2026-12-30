@@ -239,6 +239,21 @@ can say now that it is `apart`. In Watercolor the brush went dry halfway along t
 
 **Done when:** all 53 openings are seen side by side and none looks empty; the last view is as smooth as in 0.0.8; the owner has 0.0.10.
 
+**How the crowd and the table were built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `spectators.ts` | Who sits there, as plain shapes: someone every seat or two, seen from above and behind, in the family's colors and in everyday ones. No faces |
+| `crowd.ts` | One piece of the stands, painted once and laid over and over. Whole blocks of three to five rows get up at the end, and some of those wave. All of it is painted ahead, a little at a time |
+| `banner.ts` | The banner over the far side: the words somebody wrote for the opening, or the name. Nothing at all where there is no room for one |
+| `beyond.ts` | The wooden table past the edge: in Watercolor the sheet is taped down on it, beside brushes, a paint box, a jar and a rag; in Clay lie a rolling pin, a loop tool and blocks of clay in the show's own colors |
+
+- **Remembrance has no crowd and no banner,** only the table.
+- **In Real** three pictures show the crowd: seated, standing, and waving. They add about 130 KB to a saved keepsake.
+- **A finished name is one picture** (`foilLine.ts`). In Watercolor it was 92 pieces in the last view, and that cost more than the whole crowd. As soon as
+  it is only seen from far away, they are laid into two larger ones.
+- **What else came of it:** the dot on an i was missing where the name is made of strings. It is a little round one of strings now.
+
 ## Stage 7: Notes, photos and Remembrance
 
 | # | Detail | Today |

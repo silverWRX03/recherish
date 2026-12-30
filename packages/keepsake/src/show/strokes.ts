@@ -431,9 +431,17 @@ function strokesMark(
   const { start, curves } = mark as NonNullable<LineSpec['mark']>;
   const middle = `M${start.join(',')}${curves.map((c) => `C${c.join(',')}`).join('')}`;
   // Strands lie beside each other whichever way it goes: moved down alone, those of a 7 were all one.
-  const beside = ({ offset }: Look[number]) =>
-    offset ? poly(besides(course, from, to, () => offset * w)) : middle;
   const length = markLength(start, curves);
+  const round = Math.max(...[...look, ...(afar ?? [])].map((s) => Math.abs(s.offset))) * 1.12;
+  const beside = ({ offset }: Look[number]) => {
+    if (!offset) return middle;
+    // A dot runs no way at all, so nothing is beside it: its strands make a round one.
+    if (length < course.step) {
+      const half = Math.sqrt(Math.max(0.01, round ** 2 - offset ** 2)) * w;
+      return `M${start[0] - half},${start[1] + offset * w}h${2 * half}`;
+    }
+    return poly(besides(course, from, to, () => offset * w));
+  };
   // A curve stays inside the four points it is made from.
   const area = areaOf([
     start,

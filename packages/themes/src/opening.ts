@@ -21,10 +21,17 @@ export interface FirstWords {
 /** Where a number is told. */
 const COUNTS = /\{(years|days)\}/i;
 
+/** What the family wrote itself to open with, if it did: not what it picked, and nothing with a number to count. */
+export function ownWords(story: Project): string | undefined {
+  const kept = story.meta.opening?.trim();
+  return kept && !COUNTS.test(kept) ? kept : undefined;
+}
+
 /** What it opens with, a line each: what the family chose or wrote, or else the sheet's own words. */
 export function openingWords(story: Project, fav: Favorite): string[] {
+  const own = ownWords(story);
+  if (own) return inLines(own);
   const kept = story.meta.opening?.trim();
-  if (kept && !COUNTS.test(kept)) return inLines(kept);
   // One that was picked goes with what they love: with another favorite it is that one's own words again.
   const picked = kept ? offered(fav).find((o) => o.lines.join(' ') === kept) : undefined;
   return (picked && counted(picked.lines, story, picked.playful)) ?? itsOwn(story, fav);

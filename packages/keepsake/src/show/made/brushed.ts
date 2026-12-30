@@ -430,6 +430,7 @@ export const brushedLine: WholeLineBuild = (stage, { runs, marks }) => {
       itself: { x: 0, y: 0, soft: 0.16, dots: 20, color: 'rgba(38,34,58,.15)' },
     };
     return new FoilLine(stage.under, {
+      rests: stage.rests,
       course: stage.track.course,
       runs: lines.map(({ from, to }, i) => ({ from, to, color: (runs[i] as LineSpec).color })),
       girth: girth * ROOM,

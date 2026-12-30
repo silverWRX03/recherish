@@ -5,8 +5,10 @@
 import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, Favorite, MadeOf } from '@recherish/themes';
 import { isSown } from '../real.ts';
+import { buildBeyond } from './beyond.ts';
 import { blend } from './brush.ts';
 import { groundColors } from './colors.ts';
+import { buildStands, type Round } from './crowd.ts';
 import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
@@ -15,20 +17,12 @@ import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
-import { bladesOn, paintOn, realCrowd, teamOf } from './made/real.ts';
+import { bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
-import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
-import { crowd } from './textures.ts';
 import { WIDE } from './titles.ts';
-
-/** What stands round the ground, and where. */
-interface Round {
-  e: HTMLElement;
-  at: Area;
-}
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -61,11 +55,21 @@ export function buildGrounds(stage: Stage): Drawn {
       const colors = groundColors(ground, own.part);
       all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
     });
-    const { whole, usual, k, coarser, margin } = extentOf(stage, act);
+    const { whole, usual, k, margin } = extentOf(stage, act);
     const paper = stage.madeOf(fav) === 'watercolor';
     if (paper) buildSheet(stage, whole, act, round);
-    else if (ground.around === 'stands' && !plan.quiet)
-      all.push(buildStands(stage, whole, act, coarser, round));
+    if (ground.around === 'stands' && !plan.quiet) {
+      const edges = edgesOf(stage, act);
+      all.push(buildStands(stage, whole, act, edges, round));
+      if (!paper) buildRails(stage, act, edges);
+    }
+    const made = stage.madeOf(fav);
+    // Past the edge of a sheet or a slab lies the table it was made on. Round a field of clay everything is people.
+    if (made === 'watercolor' || (made === 'clay' && (ground.around !== 'stands' || plan.quiet))) {
+      const crowd = ground.around === 'stands' && !plan.quiet;
+      const beyond = buildBeyond(stage, act, made, crowd ? 1240 : 760);
+      if (beyond) all.push(beyond);
+    }
     if (ground.around === 'dark' && !paper) {
       // Past the usual ground it is dark all the way: `past` is how much of that there is on this side.
       const fade = (at: Area, side: string, past: number, long: number) => {
@@ -139,62 +143,25 @@ function buildDusk(stage: Stage): Drawn {
 
 // ---- Round it, and on it ---------------------------------------------------------------------------
 
-function buildStands(
-  stage: Stage,
-  whole: Area,
-  act: ActPlan,
-  coarser: number,
-  round: Round[],
-): Drawn {
-  const { field, follow } = stage.plan;
-  const fav = stage.fav(act);
-  const L = act.left ?? field.minX - 260;
-  const R = act.right ?? field.maxX + 460;
-  const T = field.minY - 260;
-  const D = field.maxY + 260;
-  // In the stands they wear the team's colors, when it has some.
-  const team = teamOf(fav);
-  const made = stage.madeOf(fav);
-  const real = made === 'real' ? fav.real?.ground.crowd : undefined;
-  const image = real ? realCrowd(real, team) : made ? clayCrowd(team) : crowd(team);
-  // As sharp as in a story with one favorite, however few parts this one has: together they are no more.
-  const { usual } = extentOf(stage, { left: null, right: null });
-  const k = Math.max(3, usual.w / 6000) * coarser;
-  // By night they are lost in the dark; under a lamp they can be seen.
-  const over = real
-    ? 'rgba(14,20,34,.5), rgba(14,20,34,.12) 55%, rgba(14,20,34,0)'
-    : made
-      ? 'rgba(96,66,48,.55), rgba(96,66,48,.16) 60%, rgba(96,66,48,0)'
-      : 'rgba(6,9,18,.94), rgba(6,9,18,.6) 55%, rgba(6,9,18,.12)';
-  const stands: HTMLElement[] = [];
-  const stand = (x: number, y: number, w: number, h: number, side: string) => {
-    const e = big(stage.under, 'show-stand', { x, y, w, h }, k, {
-      background: `linear-gradient(to ${side}, ${over}), url(${image}) 0 0/${960 / k}px ${960 / k}px`,
-    });
-    stands.push(e);
-    round.push({ e, at: { x, y, w, h } });
+/** Where a field with people round it ends: the front row is right behind that. */
+function edgesOf({ plan: { field } }: Stage, act: ActPlan) {
+  return {
+    L: act.left ?? field.minX - 260,
+    R: act.right ?? field.maxX + 460,
+    T: field.minY - 260,
+    D: field.maxY + 260,
   };
-  stand(whole.x, whole.y, whole.w, T - whole.y, 'bottom');
-  stand(whole.x, D, whole.w, whole.y + whole.h - D, 'top');
-  if (act.left === null) stand(whole.x, T, L - whole.x, D - T, 'right');
-  if (act.right === null) stand(R, T, whole.x + whole.w - R, D - T, 'left');
-  // The boards round the edge, with a line of the favorite's own color.
-  const accent = fav.titles.accent;
+}
+
+/** The boards round the edge, with a line of the favorite's own color. */
+function buildRails(stage: Stage, act: ActPlan, { L, R, T, D }: ReturnType<typeof edgesOf>): void {
+  const accent = stage.fav(act).titles.accent;
   const rail = (x: number, y: number, w: number, h: number) =>
     big(stage.under, 'show-rail', { x, y, w, h }, 5, { '--accent': accent });
   rail(L, T - 60, R - L, 60);
   rail(L, D, R - L, 60);
   if (act.left === null) rail(L - 60, T - 60, 60, D - T + 120);
   if (act.right === null) rail(R, T - 60, 60, D - T + 120);
-  // Under a lamp they are lit from far and near. Left alone they cost nothing: a filter is worked out for every picture.
-  if (made) return { draw: () => undefined };
-  return {
-    draw({ camera }) {
-      // From across the ground the crowd is a dark blur: seen sharply, thousands of heads are only noise.
-      const lit = lerp(0.4, 1, smoothstep(0.09, 0.3, camera.zoom * (follow / 3060)));
-      for (const e of stands) style(e, 'filter', `brightness(${lit.toFixed(2)})`);
-    },
-  };
 }
 
 /** The sheet a watercolor is painted on: white all round, from where the brush stopped. */

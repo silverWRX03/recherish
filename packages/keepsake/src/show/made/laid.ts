@@ -175,6 +175,7 @@ export const laidLine: WholeLineBuild = (stage, { runs, marks }) => {
   const line = first && stage.fav(first.act).real?.line;
   if (!line || !('shines' in line)) return { draw: () => undefined };
   const lines = new FoilLine(stage.under, {
+    rests: stage.rests,
     course: stage.track.course,
     runs: runs.map((r) => ({ from: r.from * step, to: r.to * step, color: r.color })),
     girth: line.half * stage.weight,
