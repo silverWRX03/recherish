@@ -28,6 +28,11 @@ body,
   overflow: clip;
 }
 
+/* Nor on a touch screen: two fingers zoom the table, not the page with its buttons. */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   font-family: var(--sans);
   color: var(--ink);
@@ -752,6 +757,66 @@ textarea:focus-visible {
 .pills--away {
   opacity: 0;
   visibility: hidden;
+}
+/* Nearer and further off, in the corner under the right hand. */
+.zoom {
+  position: absolute;
+  right: 18px;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.9);
+  box-shadow: 0 2px 8px rgba(20, 10, 2, 0.25);
+  font-size: 15px;
+  user-select: none;
+  z-index: 15;
+  transition:
+    opacity 260ms ease,
+    visibility 260ms;
+}
+.zoom--away {
+  opacity: 0;
+  visibility: hidden;
+}
+.zoom-step {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.zoom-step:hover {
+  background: rgba(35, 31, 27, 0.08);
+}
+.zoom-step svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* With the names along the bottom there, it stands above them where they need the whole width. */
+.pills {
+  max-width: calc(100% - 2 * 176px);
+}
+@media (max-width: 1040px) {
+  .pills {
+    max-width: 100%;
+  }
+  .zoom {
+    bottom: 76px;
+  }
+  .table-screen:has(.print-tools--low) .zoom {
+    bottom: 168px;
+  }
 }
 /* With a stack fanned out, what a press does is said where the names were. */
 .which-one {

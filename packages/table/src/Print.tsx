@@ -144,6 +144,8 @@ export interface PrintProps {
   onName?: ((nodeId: string, words: string | undefined) => void) | undefined;
 }
 
+/** In the hand, and in Watch when the story comes to it, a print is a little nearer (`.print-lift`). */
+export const LIFTED = { grow: 0.035, up: 6 };
 const BORDER = 11;
 
 function PrintImpl(props: PrintProps) {
@@ -494,10 +496,13 @@ function steer(v: HTMLVideoElement, want: MovieState, start: number): boolean {
     if (v.seeking) sent = false;
     else v.currentTime = target;
     v.playbackRate = 1;
-  } else if (Math.abs(drift) > NUDGE_SEC) {
-    v.playbackRate = drift > 0 ? 0.92 : 1.08;
   } else {
-    v.playbackRate = 1;
+    // Once it goes a little faster or slower it does so until it is well in step again: back and forth between two
+    // speeds many times a second can be heard, and seen.
+    const nudged = v.playbackRate !== 1 && drift > 0 === v.playbackRate < 1;
+    const rate =
+      Math.abs(drift) > (nudged ? NUDGE_SEC / 4 : NUDGE_SEC) ? (drift > 0 ? 0.92 : 1.08) : 1;
+    if (v.playbackRate !== rate) v.playbackRate = rate;
   }
   if (v.paused) playWithSound(v);
   return sent;
@@ -905,14 +910,12 @@ const shapeOf = ({ width, height }: Size) => {
  * the most of the paper's own units a pixel of them may take. And the size of the handwriting on it.
  */
 
-/** In the hand a print is a little nearer (`.print-lift`). */
-const LIFTED = 1.035;
 function roomOn({ width, height }: Size, scale: number): React.CSSProperties {
   const [wide, narrow] = [width / height > WIDE, width / height < NARROW];
   const across = (width - 28) / (wide ? 108 : narrow ? 120 : 170);
   const most = Math.min(across, wide ? (height - 20) / 100 : (height - 110) / 104);
   return {
-    ['--own' as string]: String(scale * LIFTED),
+    ['--own' as string]: String(scale * (1 + LIFTED.grow)),
     ['--most' as string]: `${Math.round(Math.max(most, 0.3) * 100) / 100}px`,
     ...(wide ? { ['--pen' as string]: `${Math.round(Math.min(21, height * 0.115))}px` } : {}),
   };

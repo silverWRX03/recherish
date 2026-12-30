@@ -34,6 +34,7 @@ mod shutting_down;
 mod songs;
 mod starting;
 mod strip;
+mod watches;
 mod window;
 
 use tauri::http::StatusCode;
@@ -146,6 +147,8 @@ fn main() {
             keepsakes::show_saved,
             page_faults::note_fault,
             report::save_report,
+            watches::note_watch,
+            watches::is_copying,
             filming::make_video,
             filming::film_job,
             filming::film_picture,

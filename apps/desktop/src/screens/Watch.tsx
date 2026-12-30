@@ -2,13 +2,14 @@ import type { GrowingUp, Heard, MovieWindow } from '@recherish/engine';
 import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
-import { themeFor } from '@recherish/themes';
+import { makingsOf, themeFor } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaCache } from '../app/media.ts';
 import { stayAwakeOnPC } from '../app/onPC.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { storyOf } from '../app/story.ts';
 import { fillScreen } from '../app/wholeScreen.ts';
+import { useSmooth } from './useSmooth.ts';
 import { useVoiceOver } from './useVoiceOver.tsx';
 
 declare global {
@@ -126,16 +127,25 @@ export function Watch({
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, [onClose]);
 
+  const inside = useMemo(() => nestsOf(played), [played]);
+  const countAlong = useSmooth(played, inside, {
+    seconds: Math.round(timeline.duration),
+    prints: played.keepsake.project.nodes.length,
+    movies: timeline.movies.length,
+    look: theme.id,
+    made: makingsOf(project).map((q) => q.now),
+  });
   const onPlayback = useCallback(
     (p: Playback) => {
       tellVoices(p);
+      countAlong(p);
       seek.current = p.seek;
       playOn.current = p.play;
       hurry.current = p.hurry;
       const goes = p.playing && !p.waiting;
       now.current = () => p.t + (goes ? (performance.now() - p.asOf) / 1000 : 0);
     },
-    [tellVoices],
+    [tellVoices, countAlong],
   );
 
   useEffect(() => {

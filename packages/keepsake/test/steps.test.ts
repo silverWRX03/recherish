@@ -1,12 +1,21 @@
 /** Prints built again at another size while the camera moves: a few in any one frame, never all of them. */
+
 import { fromPicture, lensFor, placements, STAGE, seekTo, toPicture } from '@recherish/engine';
+import { builtSmaller } from '@recherish/table';
 import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { play } from '../src/keepsake.ts';
-import { builtSmaller } from '../src/show/draw.ts';
 import { stopMoments } from '../src/show/stage.ts';
-import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from '../src/show/steps.ts';
+import {
+  aheadOf,
+  besidePicture,
+  builtForLooking,
+  builtPrint,
+  comingAt,
+  ownShare,
+  waitsAt,
+} from '../src/show/steps.ts';
 
 const FPS = 60;
 
@@ -111,7 +120,7 @@ describe('prints built again while the camera moves, in the four looks with a li
       const whole = t > timeline.duration - 3;
       for (const p of at(t)) {
         if (!p) continue;
-        const plain = builtSmaller(p.size, 0.5);
+        const plain = builtSmaller(p.size, 0.25);
         expect(p.smaller).toBeLessThanOrEqual(plain);
         if ((rests && t < timeline.duration - 15) || whole) expect(p.smaller).toBe(plain);
       }
@@ -165,5 +174,18 @@ describe('photos drawn before they come down, in the four looks with a line', ()
     expect(new Set(starts.map((t) => t.toFixed(2))).size).toBe(5);
     for (const t of starts) expect(t).toBeLessThan(18.5);
     expect(waitsAt(20.01, 20.01, 0.5)).toBe(false);
+  });
+});
+
+describe('what the camera stops at', () => {
+  it('is built larger than it is seen, from before it gets there until it leaves', () => {
+    const { timeline } = told('celebration', 40);
+    const lookedAt = builtForLooking(timeline);
+    const holds = timeline.segments.flatMap((s) => (s.kind === 'hold' && s.nodeId ? [s] : []));
+    expect(holds.length).toBeGreaterThan(5);
+    for (const s of holds) {
+      expect(lookedAt.get(s.nodeId as string)).toBeGreaterThanOrEqual(s.pose.zoom * 1.5);
+      expect(comingAt(timeline, s.start - 0.1)).toBe(s.nodeId);
+    }
   });
 });

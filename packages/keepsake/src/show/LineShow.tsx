@@ -10,7 +10,7 @@ import {
   toPicture,
 } from '@recherish/engine';
 import type { Node } from '@recherish/schema';
-import { Print, type PrintFoot, type PrintMovie } from '@recherish/table';
+import { LEAST_LEAN, LIFTED, Print, type PrintFoot, type PrintMovie } from '@recherish/table';
 import { type Favorite, footOf, written } from '@recherish/themes';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LAND_SEC } from '../inTime.ts';
@@ -25,7 +25,16 @@ import { seenInside } from './nests.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
 import { pulledBack, sightOf, stopMoments, stretchAt } from './stage.ts';
-import { aheadOf, besidePicture, builtPrint, ownShare, waitsAt } from './steps.ts';
+import {
+  AHEAD_SEC,
+  aheadOf,
+  besidePicture,
+  builtForLooking,
+  builtPrint,
+  comingAt,
+  ownShare,
+  waitsAt,
+} from './steps.ts';
 import './show.css';
 
 /** One photo, home movie or note, and when and how it comes down. */
@@ -48,12 +57,8 @@ interface Shown {
   inside: number | undefined;
 }
 
-/** So near to how large it is from close up, a movie is built for that. */
-const SOON_CLOSE = 2;
 /** How far out of focus everything behind a held photo is, in the picture's dots. */
 const SOFT = 5;
-/** Photos are fetched this long before they are seen. */
-const AHEAD_SEC = 4;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
 const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
 
@@ -155,6 +160,7 @@ export function LineShow({
     });
   }, [keepsake, arrives, plan]);
   const aheadAt = useMemo(() => aheadOf(timeline, pull), [timeline, pull]);
+  const lookedAt = useMemo(() => builtForLooking(timeline), [timeline]);
 
   // The ground is laid once the window has been measured, and anew for one that sees more or less of it.
   const ready = measured !== undefined;
@@ -282,23 +288,11 @@ export function LineShow({
     });
   });
 
-  /** The photo the camera is on its way to: fetched sharp before it gets there. */
-  const next = timeline.segments.find((q) => q.kind === 'hold' && q.start > t);
-  const coming =
-    next?.kind === 'hold' && next.start - t < AHEAD_SEC && next.nodeId ? next.nodeId : undefined;
+  const coming = comingAt(timeline, t);
   // And the birthdays: once the first lies there, the next is a second away.
   const { growing } = timeline;
   const growingSoon =
     growing !== undefined && t > growing.when.start - AHEAD_SEC * 2 && t < growing.when.end;
-
-  /** A movie the camera will go up close to is built for that before it plays: anew in the middle, it could halt. */
-  const closeTo = (id: string, size: number): number => {
-    const c = timeline.closeUps.find((q) => q.nodeId === id);
-    if (!c || t >= c.leaves) return size;
-    const own = shown.find((q) => q.node.id === id)?.place.scale ?? 0;
-    const close = own * c.pose.zoom * fit;
-    return size * SOON_CLOSE > close ? close : size;
-  };
 
   const movieOf = (n: Node): PrintMovie | undefined => {
     const want = n.kind === 'video' ? frame.movies[n.id] : undefined;
@@ -333,7 +327,7 @@ export function LineShow({
       <div
         className="show-world"
         style={{
-          transform: `translate(${hw}px,${hh}px) rotateX(${lens.tiltDeg.toFixed(3)}deg) rotate(${(-camera.rotationDeg).toFixed(3)}deg) scale(${zoom.toFixed(5)}) translate(${(-camera.x).toFixed(4)}px,${(-camera.y).toFixed(4)}px)`,
+          transform: `translate(${hw}px,${hh}px) rotateX(${Math.max(lens.tiltDeg, LEAST_LEAN).toFixed(3)}deg) rotate(${(-camera.rotationDeg).toFixed(3)}deg) scale(${zoom.toFixed(5)}) translate(${(-camera.x).toFixed(4)}px,${(-camera.y).toFixed(4)}px)`,
         }}
       >
         <div ref={under} />
@@ -376,13 +370,20 @@ export function LineShow({
                 : comeDown(q, k);
             const spot = waits ? besidePicture(camera, zoom, seen, place, q.reach, hw) : place;
             // Built at the size it is seen: sharp up close, small when the whole world is in view.
+            // One the camera is with, or on its way to, is built once for all that time: anew on the way, a movie
+            // could halt.
+            const stays =
+              moved || !(soon || (state?.lift ?? 0) > 0) ? undefined : lookedAt.get(node.id);
             const smaller =
+              (stays !== undefined && 1 / (place.scale * stays * fit)) ||
               (waits && landed[i]) ||
-              builtPrint(closeTo(node.id, place.scale * zoom * near), ownShare(i), ahead);
+              builtPrint(place.scale * zoom * near, ownShare(i), ahead);
             const fav = plan.favorites[
               (plan.acts[q.act] as (typeof plan.acts)[number]).favorite
             ] as Favorite;
             const lift = state?.lift ?? 0;
+            const up = Math.max(lift, landing.lift);
+            const large = place.scale * landing.scale;
             // Where only the name is seen at last, the photos are gone before the picture's edge cuts one.
             const lit =
               (plan.nameOnly ? 1 - smoothstep(0, 0.45, reveal) : 1) *
@@ -396,14 +397,14 @@ export function LineShow({
                 key={node.id}
                 q={q}
                 paper={fav.prints}
-                transform={`translate(${(spot.x + landing.x).toFixed(4)}px,${(spot.y + landing.y).toFixed(4)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) scale(${(place.scale * landing.scale * smaller).toFixed(6)}) translateZ(0)`}
+                transform={`translate(${(spot.x + landing.x).toFixed(4)}px,${(spot.y + landing.y).toFixed(4)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) translateY(${(-LIFTED.up * up * large).toFixed(4)}px) scale(${(large * smaller * (1 + LIFTED.grow * up)).toFixed(6)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
                 raised={lift > 0.01 || piled}
                 piled={onPile}
                 flat={lies && lift <= 0 && node.id !== coming}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
-                lift={Math.max(lift, landing.lift)}
+                lift={up}
                 flip={state?.flip ?? 0}
                 movie={movie}
               />

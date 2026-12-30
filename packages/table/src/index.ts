@@ -1,4 +1,4 @@
-export { wordsBuilt } from './farAway.ts';
+export { builtSmaller, wordsBuilt } from './farAway.ts';
 export { grainTexture } from './grain.ts';
 export { Message, type MessageProps, type MessageTrouble } from './Message.tsx';
 export {
@@ -6,6 +6,7 @@ export {
   type BackChange,
   CELLS_ACROSS,
   type Cell,
+  LIFTED,
   type MovieFile,
   type OnMovieElement,
   Print,
@@ -16,6 +17,7 @@ export {
 } from './Print.tsx';
 export type { Slip } from './Slip.tsx';
 export { Strip, type StripProps } from './Strip.tsx';
+export { LEAST_LEAN } from './stepped.ts';
 export {
   type Light,
   type Surface,
@@ -37,6 +39,7 @@ export {
   Table,
   type TableMode,
   type TableProps,
+  type Zoomer,
 } from './Table.tsx';
 export {
   type AlbumPage,

@@ -82,6 +82,23 @@ test('the page can do nothing on the PC but what the app allows', async ({ pc })
   expect(answers).toEqual({ title: 'refused', second: 'refused', web: 'refused' });
 });
 
+test('two fingers zoom the table, on a laptop’s touchpad and on a touch screen', async ({ pc }) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emma', 6);
+  const table = page.locator('.table');
+  const zoom = () => table.evaluate((el) => Number((el as HTMLElement).dataset.zoom));
+  const cdp = await page.context().newCDPSession(page);
+  for (const gestureSourceType of ['mouse', 'touch'] as const) {
+    await page.waitForTimeout(800);
+    const was = await zoom();
+    const at = { x: 500, y: 400, scaleFactor: 2, relativeSpeed: 800 };
+    await cdp.send('Input.synthesizePinchGesture', { ...at, gestureSourceType });
+    await expect.poll(zoom, { message: gestureSourceType }).toBeGreaterThan(was * 1.4);
+  }
+  // The table came nearer, not the page: the buttons are as large as ever.
+  expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+});
+
 test('what opens old home movies comes with it, and its license beside it', () => {
   const built = existsSync(resolve('ffmpeg/built/ffmpeg.exe'));
   test.skip(!built && !process.env.CI, 'FFmpeg has not been built here');

@@ -52,7 +52,7 @@ test('the table stays open: few controls, no jargon, no panels', async ({ page }
 
   // At least 85% of the window is table.
   const chrome = await page.evaluate(() => {
-    const parts = ['.topbar-bar', '.gear-button', '.pills', '.box-name'];
+    const parts = ['.topbar-bar', '.gear-button', '.pills', '.box-name', '.zoom'];
     let area = 0;
     for (const sel of parts) {
       for (const el of document.querySelectorAll(sel)) {
@@ -94,7 +94,7 @@ test('the bar, the box’s name and the gear never touch, however small the wind
   for (const width of [640, 700, 820, 821, 920, 921, 1093, 1180, 1181, 1280, 1920]) {
     await page.setViewportSize({ width, height: 600 });
     const parts = await page.evaluate(() =>
-      ['.topbar-bar', '.box-name', '.gear-button'].map((s) => {
+      ['.topbar-bar', '.box-name', '.gear-button', '.pills', '.zoom'].map((s) => {
         const part = document.querySelector(s) as Element;
         const { left, right, top, bottom } = part.getBoundingClientRect();
         return { s, left, right, top, bottom };

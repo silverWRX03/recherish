@@ -27,7 +27,7 @@ for (const name of LOOKS) {
     const words = await page.evaluate(() =>
       [
         ...document.querySelectorAll<HTMLElement>(
-          '.watch .show-title, .watch .lettering, .watch .table-far-words .print',
+          '.watch .show-title, .watch .lettering, .watch .print-moved .print:not(.print--photo, .print--video)',
         ),
       ].map((e) => {
         const seen = e.getBoundingClientRect();

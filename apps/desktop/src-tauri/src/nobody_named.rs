@@ -233,7 +233,7 @@ fn nobody_can_be_known_from_the_diary_or_the_report() {
     }
 
     let desktop = pc.path().join("desktop");
-    let text = report::words("1.2.3", "Windows 11 (10.0.22631)", &faults);
+    let text = report::words("1.2.3", "Windows 11 (10.0.22631)", &faults, "");
     let name = report::put(&desktop, &text).unwrap();
     let report = fs::read_to_string(desktop.join(name).with_extension("txt")).unwrap();
     assert!(report.contains("it failed its check"));

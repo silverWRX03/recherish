@@ -15,6 +15,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
     COREWEBVIEW2_PERMISSION_STATE_ALLOW, COREWEBVIEW2_PERMISSION_STATE_DENY,
     ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2PermissionRequestedEventArgs3,
+    ICoreWebView2Settings5,
 };
 use webview2_com::{PermissionRequestedEventHandler, take_pwstr};
 use windows_core::{Interface, PWSTR};
@@ -110,6 +111,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         let window = shown_by_edge(window, MAIN, &ways, keeps).build()?;
         asks_nobody(&window)?;
         answer_for_microphone(&window)?;
+        let_pinch(&window)?;
         return shutting_down::answer_for(&window);
     }
 
@@ -126,6 +128,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .build()?;
     asks_nobody(&window)?;
     answer_for_microphone(&window)?;
+    let_pinch(&window)?;
     shutting_down::answer_for(&window)?;
     show_out_of_sight(&window, None)
 }
@@ -143,6 +146,23 @@ fn answer_for_microphone(window: &WebviewWindow) -> tauri::Result<()> {
         if let Err(err) = unsafe { answer_edge(&page, ours) } {
             eprintln!("the microphone can't be allowed: {err}");
             diary::note("the microphone can't be allowed", [(&err).into()]);
+        }
+    })
+}
+
+/// Two fingers apart on a touchpad are for the table. Tauri has Edge leave them out altogether, and then the page never
+/// hears of them. The page sees to it that they enlarge nothing else (`main.tsx`).
+fn let_pinch(window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|page| {
+        // SAFETY: on the window's own thread, with what Tauri has open there.
+        let let_through = || unsafe {
+            let settings = page.controller().CoreWebView2()?.Settings()?;
+            settings
+                .cast::<ICoreWebView2Settings5>()?
+                .SetIsPinchZoomEnabled(true)
+        };
+        if let Err(err) = let_through() {
+            diary::note("two fingers can't zoom", [(&err).into()]);
         }
     })
 }

@@ -1,4 +1,5 @@
 import {
+  type Bounds,
   fromPicture,
   type Lens,
   lensFor,
@@ -16,11 +17,12 @@ import type { Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
 import { knownDate } from './days.ts';
-import { wordsBuilt } from './farAway.ts';
+import { lettersBuilt } from './farAway.ts';
 import { grainTexture } from './grain.ts';
 import type { Arrival, BackChange, Cell, MovieFile, OnMovieElement, PrintMovie } from './Print.tsx';
 import { Prints, SMALL_FROM } from './Prints.tsx';
 import { type Slip, SlipOfPaper } from './Slip.tsx';
+import { type Drawing, LEAST_LEAN, steppedDrawing } from './stepped.ts';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
 import { DETAIL_TILE } from './wood.ts';
 import {
@@ -33,13 +35,6 @@ import {
 } from './worlds.ts';
 import './table.css';
 
-/** How the wood was last drawn: at which zoom, around which point, and how large. */
-interface WoodDrawing {
-  zoom: number;
-  x: number;
-  y: number;
-  side: number;
-}
 export type TableMode = 'edit' | 'watch';
 
 /** Something a person can do with the print in their hand. */
@@ -64,6 +59,9 @@ export interface Hand {
   table: { x: number; y: number };
 }
 
+/** Glides `by` so many times nearer, but never further off than `least`. */
+export type Zoomer = (by: number, least?: number) => void;
+
 export interface TableProps {
   project: Project;
   placements: ReadonlyMap<string, Placement>;
@@ -80,6 +78,11 @@ export interface TableProps {
   pages?: readonly AlbumPage[];
   /** Watch: the picture is framed for this stage and scaled to fit the window. */
   stage?: Size;
+  /**
+   * Watch: the zoom of the camera a print is built for while the story is with it, or on its way there. Built once for
+   * all that time it needn't be drawn anew next to a movie.
+   */
+  builtFor?: (nodeId: string) => number | undefined;
   /** Watch: per-print lift and turn from seekTo. */
   frameNodes?: Readonly<Record<string, NodeState>>;
   /** Watch: the light of the ending, 0..1 (the open horizon, or evening in soft light). */
@@ -139,6 +142,8 @@ export interface TableProps {
   /** Prints that are marked, to go together. */
   marked?: ReadonlySet<string> | undefined;
   onCameraChange?: (pose: Pose) => void;
+  /** Filled in with a way to zoom around the middle of the window, for a button or a key: `by` 2 is twice as near. */
+  zoomer?: React.RefObject<Zoomer | null>;
   /** A press on the table itself, beside everything. */
   onBeside?: () => void;
   /** World-space movement of a print being dragged. `done` on release. */
@@ -198,9 +203,34 @@ const SEEN_UNDER = 2;
 
 const MARGIN = 0.35;
 const DRAG_THRESHOLD = 5;
+/** Further off a photo is a dot, and nearer only its grain. */
+const FURTHEST = 0.02;
+const NEAREST = 12;
+const within = (zoom: number, least = FURTHEST) => Math.min(Math.max(zoom, least), NEAREST);
+/** From this zoom on, the sizes in `table.css` that go by `--zoom` no longer change. */
+const NOTHING_GOES_BY_IT = 0.65;
 const NO_MOVIES: ReadonlyMap<string, PrintMovie> = new Map();
 /** From this many prints in view they are drawn together (fewer on a screen with small pixels). */
 const TOGETHER = 100;
+
+/** How far apart two fingers are, and the middle between them in the window. */
+function between(fingers: ReadonlyMap<number, { x: number; y: number }>, el: Element) {
+  const [a, b] = [...fingers.values()] as [{ x: number; y: number }, { x: number; y: number }];
+  const rect = el.getBoundingClientRect();
+  return {
+    apart: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1),
+    sx: (a.x + b.x) / 2 - rect.left,
+    sy: (a.y + b.y) / 2 - rect.top,
+  };
+}
+
+/** How many of the prints are at least partly in a piece of the table. */
+function countIn(all: ReadonlyMap<string, Bounds>, q: Bounds): number {
+  let n = 0;
+  for (const b of all.values())
+    if (b.maxX >= q.minX && b.minX <= q.maxX && b.maxY >= q.minY && b.minY <= q.maxY) n++;
+  return n;
+}
 
 export function Table(props: TableProps) {
   const { project, placements, camera, mode, light, stage, frameNodes } = props;
@@ -264,32 +294,35 @@ export function Table(props: TableProps) {
    * is stretched from its last drawing instead of drawn afresh each frame (see "Drawing").
    */
   const [moving, setMoving] = useState(false);
-  const woodDrawing = useRef<WoodDrawing | null>(null);
+  const woodDrawing = useRef<Drawing | null>(null);
   /** There were more than a thousand prints in the last drawing: a new one takes seconds, so it waits for a rest. */
   const many = useRef(false);
   const editing = mode === 'edit';
   // The wood covers what the window sees of the plane (the far side reaches further).
-  const t = (tilt * Math.PI) / 180;
-  const reach = Math.max(
-    ...[
+  const reachOf = (at: number): number => {
+    const { tiltDeg, distance } = lensOf(at, viewport, stage, world.maxTiltDeg);
+    const lean = (tiltDeg * Math.PI) / 180;
+    const corners = [
       [-hwv, -hhv],
       [hwv, -hhv],
       [-hwv, hhv],
       [hwv, hhv],
-    ].map(([sx, sy]) => {
-      const v =
-        ((sy as number) * lens.distance) /
-        (lens.distance * Math.cos(t) + (sy as number) * Math.sin(t));
-      const f = lens.distance / (lens.distance - v * Math.sin(t));
-      return Math.hypot((sx as number) / f, v);
-    }),
-  );
+    ] as const;
+    return Math.max(
+      ...corners.map(([sx, sy]) => {
+        const v = (sy * distance) / (distance * Math.cos(lean) + sy * Math.sin(lean));
+        const f = distance / (distance - v * Math.sin(lean));
+        return Math.hypot(sx / f, v);
+      }),
+    );
+  };
   // Drawing the leaning wood afresh is the costliest thing on screen without a graphics card. While
   // the table is moving, the last drawing is slid and stretched instead, and drawn afresh
   // only when it no longer covers the window or has stretched too far; once the table is still,
-  // it is drawn exactly again. Watch always draws exactly, so every frame of it is the same each time.
-  const exact: WoodDrawing = { zoom, x: camera.x, y: camera.y, side: Math.ceil(reach * 2.1) };
-  let drawn = exact;
+  // it is drawn exactly again. In Watch it goes in steps (see `steppedDrawing`).
+  const reach = reachOf(zoom);
+  const exact: Drawing = { zoom, x: camera.x, y: camera.y, side: Math.ceil(reach * 2.1) };
+  let drawn = editing ? exact : steppedDrawing(camera, zoom, reachOf);
   if (editing && (moving || many.current)) {
     const b = woodDrawing.current;
     const s = b ? zoom / b.zoom : 0;
@@ -317,9 +350,13 @@ export function Table(props: TableProps) {
     }),
     [fromX, fromY, fromZoom, camera.rotationDeg, viewport, stage, world.maxTiltDeg],
   );
+  /** In Watch each print is moved by itself, so where the camera is matters at every moment. */
+  const watchedFrom = editing ? undefined : { camera, zoom, lens, fit: zoom / camera.zoom };
   const half = drawn.side / 2 / drawn.zoom;
+  // In Watch, unless they are on one sheet, only what is in view: the browser has to hold every other one.
+  const crowded = !editing && countIn(bounds, view) * dpr * dpr > TOGETHER;
   const { minX, maxX, minY, maxY } =
-    drawn === exact
+    drawn === exact || !(editing || crowded)
       ? view
       : { minX: fromX - half, maxX: fromX + half, minY: fromY - half, maxY: fromY + half };
 
@@ -412,7 +449,7 @@ export function Table(props: TableProps) {
   });
   const movies = playing.length ? new Map(playing) : NO_MOVIES;
   // Many prints are drawn together on one sheet, a few each by themselves (see `.table-sheet`).
-  const together = visible.length * dpr * dpr > TOGETHER;
+  const together = editing ? visible.length * dpr * dpr > TOGETHER : crowded;
   many.current = visible.length > SMALL_FROM;
 
   const { onCameraChange, onDragNode, onToggleTurn, onBeside } = props;
@@ -548,6 +585,15 @@ export function Table(props: TableProps) {
     trail: { t: number; x: number; y: number }[];
   } | null>(null);
 
+  /** Fingers on a touch screen, and what two of them took hold of. */
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{
+    apart: number;
+    grip: { x: number; y: number };
+    camera: Pose;
+    zoom: number;
+  } | null>(null);
+
   // A flight to a pile moves the table too. It is still again once the camera has rested a moment, and a
   // couple of frames have gone by: one slow frame is not a rest.
   const wasAt = useRef(camera);
@@ -584,6 +630,20 @@ export function Table(props: TableProps) {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
       stopMotion();
+      if (e.pointerType === 'touch') {
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.current.size > 2) return;
+        if (fingers.current.size === 2) {
+          // The first finger let go of what it had, and turned nothing over.
+          const g = gesture.current;
+          if (g?.kind === 'print' && g.nodeId && g.moved) onDragNode?.(g.nodeId, 0, 0, true);
+          gesture.current = null;
+          const { apart, sx, sy } = between(fingers.current, e.currentTarget);
+          const grip = screenToWorld(sx, sy, camera, viewport, zoom, stage);
+          pinch.current = { apart, grip, camera, zoom };
+          return;
+        }
+      }
       gesture.current = {
         trail: [],
         grip: screenToWorld(
@@ -604,11 +664,42 @@ export function Table(props: TableProps) {
         camera,
       };
     },
-    [editing, camera, props.turned, viewport, zoom, stage, stopMotion, topOf, above, dimmed],
+    [
+      editing,
+      camera,
+      props.turned,
+      viewport,
+      zoom,
+      stage,
+      stopMotion,
+      topOf,
+      above,
+      dimmed,
+      onDragNode,
+    ],
   );
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
+      if (fingers.current.has(e.pointerId))
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const held = pinch.current;
+      if (held) {
+        if (fingers.current.size !== 2) return;
+        // What the two fingers took hold of stays between them.
+        const { apart, sx, sy } = between(fingers.current, e.currentTarget);
+        const near = within((held.camera.zoom * apart) / held.apart);
+        const cam = { ...held.camera, zoom: near };
+        const at = (held.zoom * near) / held.camera.zoom;
+        const under = screenToWorld(sx, sy, cam, viewport, at, stage);
+        setMoving(true);
+        onCameraChange?.({
+          ...cam,
+          x: cam.x + held.grip.x - under.x,
+          y: cam.y + held.grip.y - under.y,
+        });
+        return;
+      }
       const g = gesture.current;
       if (!g) return;
       if (!g.moved && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < DRAG_THRESHOLD)
@@ -646,27 +737,38 @@ export function Table(props: TableProps) {
     [camera, viewport, zoom, stage, onCameraChange, onDragNode],
   );
 
-  const onPointerUp = useCallback(() => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (!g) return;
-    if (g.kind === 'print' && g.nodeId) {
-      if (g.moved) onDragNode?.(g.nodeId, 0, 0, true);
-      else onToggleTurn?.(g.nodeId);
-    } else if (!g.moved) onBeside?.();
-    // A table let go while moving coasts on, slowing, as if slid across the room.
-    let coasting = false;
-    if (g.kind === 'pan' && g.moved && g.trail.length >= 2) {
-      const a = g.trail[0] as { t: number; x: number; y: number };
-      const b = g.trail[g.trail.length - 1] as { t: number; x: number; y: number };
-      const dt = b.t - a.t;
-      if (dt > 8 && performance.now() - b.t < 60) {
-        startMotion({ vel: { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt } });
-        coasting = true;
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent) => {
+      fingers.current.delete(e.pointerId);
+      if (pinch.current) {
+        // The finger that is left does nothing until it is lifted too.
+        if (fingers.current.size) return;
+        pinch.current = null;
+        setMoving(false);
+        return;
       }
-    }
-    if (!coasting && !motion.current) setMoving(false);
-  }, [onDragNode, onToggleTurn, onBeside, startMotion]);
+      const g = gesture.current;
+      gesture.current = null;
+      if (!g) return;
+      if (g.kind === 'print' && g.nodeId) {
+        if (g.moved) onDragNode?.(g.nodeId, 0, 0, true);
+        else onToggleTurn?.(g.nodeId);
+      } else if (!g.moved) onBeside?.();
+      // A table let go while moving coasts on, slowing, as if slid across the room.
+      let coasting = false;
+      if (g.kind === 'pan' && g.moved && g.trail.length >= 2) {
+        const a = g.trail[0] as { t: number; x: number; y: number };
+        const b = g.trail[g.trail.length - 1] as { t: number; x: number; y: number };
+        const dt = b.t - a.t;
+        if (dt > 8 && performance.now() - b.t < 60) {
+          startMotion({ vel: { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt } });
+          coasting = true;
+        }
+      }
+      if (!coasting && !motion.current) setMoving(false);
+    },
+    [onDragNode, onToggleTurn, onBeside, startMotion],
+  );
 
   // Wheel zooms around the pointer (non-passive, so the page itself never scrolls).
   useEffect(() => {
@@ -683,10 +785,17 @@ export function Table(props: TableProps) {
         onCameraChange?.({ ...cam, x: cam.x + e.deltaY / z });
         return;
       }
+      // Two fingers going sideways on a touchpad take the table along.
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        stopMotion();
+        onCameraChange?.({ ...cam, x: cam.x + e.deltaX / z });
+        return;
+      }
+      // Two fingers apart or together on a touchpad come as a wheel with Ctrl held down.
       const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016));
       const from = motion.current?.zoomGoal ?? cam.zoom;
       startMotion({
-        zoomGoal: Math.min(Math.max(from * k, 0.02), 12),
+        zoomGoal: within(from * k),
         anchor: { sx, sy },
         tau: e.ctrlKey ? 40 : 80,
         vel: undefined,
@@ -696,13 +805,32 @@ export function Table(props: TableProps) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [editing, onCameraChange, startMotion, stopMotion]);
 
+  const { zoomer } = props;
+  useEffect(() => {
+    if (!zoomer || !editing) return;
+    zoomer.current = (by, least) => {
+      const { camera: cam, viewport: vp } = wheelState.current;
+      const from = motion.current?.zoomGoal ?? cam.zoom;
+      startMotion({
+        zoomGoal: by < 1 ? within(from * by, Math.min(least ?? FURTHEST, from)) : within(from * by),
+        anchor: { sx: vp.width / 2, sy: vp.height / 2 },
+        tau: 110,
+        vel: undefined,
+      });
+    };
+    return () => {
+      zoomer.current = null;
+    };
+  }, [zoomer, editing, startMotion]);
+
   // The hand near a slip of paper: the prints it lies on stir.
   const [reached, setReached] = useState<string | null>(null);
   const stirred = props.slips?.find((s) => s.id === reached)?.nodeIds;
 
   // ---- Drawing -------------------------------------------------------------------------------
   // The table is a plane, leaned back by the lens; the wood and the prints lie on it.
-  const planeTransform = `translate(${hwv}px, ${hhv}px) rotateX(${tilt}deg)`;
+  const lean = editing ? tilt : Math.max(tilt, LEAST_LEAN);
+  const planeTransform = `translate(${hwv}px, ${hhv}px) rotateX(${lean}deg)`;
   const tileW = wood.tileWorld.width * drawn.zoom;
   const tileH = wood.tileWorld.height * drawn.zoom;
   const stretch = zoom / drawn.zoom;
@@ -724,7 +852,9 @@ export function Table(props: TableProps) {
   const farBuilt = (x: number, y: number, scale: number) =>
     editing || together
       ? 1
-      : wordsBuilt(scale * zoom * (tilt > 0.01 ? toPicture(camera, zoom, lens, x, y).scale : 1));
+      : lettersBuilt(scale * zoom * toPicture(camera, zoom, lens, x, y).scale);
+  /** In Watch each thing on the table is held by itself, as it was drawn, unless all are on one sheet. */
+  const alone = editing || together ? '' : ' translateZ(0)';
   // The prints on their sheet slide and stretch along with the wood they lie on.
   const slid = together && drawn !== exact;
   const turn = `rotate(${-camera.rotationDeg}deg)`;
@@ -750,8 +880,11 @@ export function Table(props: TableProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       style={{
-        // Every print is given it, so with thousands of them it only changes with a new drawing.
-        ['--zoom' as string]: String(many.current ? drawn.zoom : zoom),
+        // Every print is given it, so with thousands of them it only changes with a new drawing, and in Watch from
+        // near by, where nothing's size goes by it.
+        ['--zoom' as string]: String(
+          many.current || (!editing && zoom > NOTHING_GOES_BY_IT) ? drawn.zoom : zoom,
+        ),
         perspective: `${lens.distance}px`,
       }}
       data-zoom={zoom.toFixed(4)}
@@ -810,8 +943,8 @@ export function Table(props: TableProps) {
             {props.words?.map((w) => {
               const k = farBuilt(w.x, w.y, 1);
               // Enlarged around its middle: what is set from the left has to come back by half of that.
-              const left = w.align === 'center' ? '-50%' : k > 1 ? `${(k - 1) * 50}%` : '0';
-              const larger = k > 1 ? ` scale(${k})` : '';
+              const left = w.align === 'center' ? '-50%' : k !== 1 ? `${(k - 1) * 50}%` : '0';
+              const larger = k !== 1 ? ` scale(${k})` : '';
               return (
                 <div
                   key={w.id}
@@ -820,24 +953,27 @@ export function Table(props: TableProps) {
                     left: w.x,
                     top: w.y,
                     fontSize: w.size / k,
-                    transform: `translate(${left}, -50%) rotate(${w.rotationDeg}deg)${larger}`,
+                    transform: `translate(${left}, -50%) rotate(${w.rotationDeg}deg)${larger}${alone}`,
                   }}
                 >
                   {w.text}
                 </div>
               );
             })}
-            {props.pages?.map((page) => (
-              <div
-                key={page.id}
-                className="table-page"
-                style={{
-                  width: page.width,
-                  height: page.height,
-                  transform: `translate(${page.x - page.width / 2}px, ${page.y - page.height / 2}px) rotate(${page.rotationDeg}deg)`,
-                }}
-              />
-            ))}
+            {props.pages?.map((page) => {
+              const place = `translate(${page.x - page.width / 2}px, ${page.y - page.height / 2}px) rotate(${page.rotationDeg}deg)`;
+              return (
+                <div
+                  key={page.id}
+                  className="table-page"
+                  style={{
+                    width: page.width,
+                    height: page.height,
+                    transform: place + alone,
+                  }}
+                />
+              );
+            })}
             {props.slips?.map((s) => (
               <SlipOfPaper
                 key={s.id}
@@ -869,6 +1005,8 @@ export function Table(props: TableProps) {
               editing={editing}
               together={together}
               frameNodes={frameNodes}
+              watchedFrom={watchedFrom}
+              builtFor={props.builtFor}
               onPages={onPages}
               movies={movies}
               srcFor={props.srcFor}
