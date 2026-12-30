@@ -182,18 +182,19 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     const hangs = name in locks;
     const body = hangs ? TALL : limbs.get(name);
     const said = lookOf(things, name);
-    const known =
-      wood.includes(name) || hangs
-        ? wooden(name)
-        : realTurns(fav, name) === 'points'
-          ? { views: 4, room: 5, stands: true, ...said }
-          : said;
     const steps = runner.kind === 'thing' ? runner.steps : undefined;
     const runs =
       runner.kind === 'thing' &&
       [runner.picture, runner.ends, ...(steps?.pictures ?? []), ...(steps?.thrown ?? [])].includes(
         name,
       );
+    const known =
+      wood.includes(name) || hangs
+        ? wooden(name)
+        : // What is in somebody's hand turns with it. Whoever draws the line itself is seen from many more sides.
+          realTurns(fav, name) === 'points' && !runs
+          ? { views: 4, room: 5, stands: true, ...said }
+          : said;
     const turns = hangs ? 'points' : realTurns(fav, name);
     const say: Look = {
       floats: runs && turns !== 'points',

@@ -757,7 +757,8 @@
     "picture": "guitar",
     "heading": -60,
     "ready": 2620,
-    "waits": "strums"
+    "waits": "strums",
+    "strings": [0, 2320]
   },
   "finish": {
     "kind": "bars",

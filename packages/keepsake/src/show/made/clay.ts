@@ -89,7 +89,7 @@ export function lumpsOf(
   if (was) return was;
   const [bx, by, bw, bh] = picture.box;
   const marks: Mark[] = picture.shapes.flatMap((drawn, i) => {
-    const alone = apart.includes(i);
+    const alone = drawn.apart || apart.includes(i);
     const s = alone ? { ...drawn, opacity: 1 } : drawn;
     const path = new Path2D(s.d);
     return (['fill', 'stroke'] as const).flatMap((kind) => {
@@ -286,6 +286,8 @@ export function* modelling(
   paints: Paints,
   /** Its pieces, when somebody knows them already. */
   known?: readonly Lump[],
+  /** How long the thing is that this is only a part of, a key of a clarinet: it is made by the same hands. */
+  whole = 0,
 ): Generator<void, Canvas> {
   const [bx, by, bw, bh] = picture.box;
   const on = blank(Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2);
@@ -298,7 +300,7 @@ export function* modelling(
   const q = Math.max(1, Math.ceil(long / SQUARES));
   const [W, H] = [Math.ceil(on.w / q) + 1, Math.ceil(on.h / q) + 1];
   /** The whole thing's length, in squares. */
-  const L = long / q;
+  const L = Math.max(long, whole * dots) / q;
   const per = 420 / L;
   const height = field(W, H);
   /** What the topmost piece lies on, and which that is. */
@@ -358,7 +360,7 @@ export function* modelling(
     each(high, (i, x, y) => {
       const up = own.v[i] as number;
       if (!up) return;
-      const base = Math.max((lies.v[i] as number) * 0.92, LIFTED * L);
+      const base = Math.max((lies.v[i] as number) * 0.92, whole ? 0 : LIFTED * L);
       let h = base + most * (1 - Math.exp((-up * 1.05) / most));
       const o = (y + at.y) * W + x + at.x;
       // Smoothed into what it goes on from, as a finger does it.

@@ -30,12 +30,11 @@ export default {
         '34': 'nickel much=.4',
         '41': 'nickel much=.4',
         '48': 'nickel much=.4',
-        '60': 'nickel slab 12 edge=.8',
-        '65': 'nickel slab 12 edge=.8',
-        '67': 'nickel slab 12 edge=.8',
-        '69': 'nickel slab 12 edge=.8',
+        '51': 'nickel slab 12 edge=.8',
       },
     },
+    // What the fingers press, and what turns the valves with it.
+    lever: { of: { '*': 'nickel slab 12 edge=.8' } },
     bell: {
       of: {
         // We look into it.

@@ -343,8 +343,8 @@ export class FoilLine {
       const made = shade(i * side, j * side, side, side, onPaper.dots, 0);
       this.paper.push({ ...made, spans: spansOf(all, step) });
     }
-    // On itself: one for each piece that comes to lie over an earlier one.
-    for (const piece of this.pieces) {
+    // On itself: one for each piece that comes to lie over an earlier one. What a pencil draws casts none.
+    for (const piece of onItself.color ? this.pieces : []) {
       const before = piece.from - APART * 1.5 * girth;
       const b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
       for (let s = piece.from; s <= piece.to; s += step) {

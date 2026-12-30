@@ -74,6 +74,9 @@
       "goes": "rings",
       "every": 2000,
       "size": 760
+    },
+    "sounds": {
+      "strings": [[0], [0], [1], [0], [2], [1], [0], [1]]
     }
   },
   "runner": {
@@ -2040,7 +2043,8 @@
       "wide": 4400
     },
     "side": "over",
-    "waits": "steps"
+    "waits": "steps",
+    "strings": [0, 2858]
   },
   "finish": {
     "kind": "picture",

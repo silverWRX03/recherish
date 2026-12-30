@@ -100,9 +100,11 @@ export function* painting(
   made: MadeOf,
   dots: number,
   scale = 1,
+  /** How long the thing is that this is a part of. */
+  whole = 0,
 ): Generator<void, PaintedPicture> {
   const [bx, by, bw, bh] = picture.box;
-  const unit = (hair(Math.max(bw, bh) * scale) * dots) / scale;
+  const unit = (hair(Math.max(bw, bh, whole) * scale) * dots) / scale;
   // What stands up in clay throws its shadow further than a painted edge runs.
   const room = Math.ceil(
     made === 'clay' ? Math.max(EDGE * unit, Math.max(bw, bh) * dots * THROWN) : EDGE * unit,
@@ -110,7 +112,8 @@ export function* painting(
   const near = Math.ceil(ROOM * unit);
   const [w, h] = [Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2];
   if (made === 'clay') {
-    return placed(yield* modelling(picture, dots, room, paintsOf(picture)), picture, dots, room);
+    const on = yield* modelling(picture, dots, room, paintsOf(picture), undefined, whole);
+    return placed(on, picture, dots, room);
   }
   const on = blank(w, h);
   const g = document.createElement('canvas').getContext('2d', {

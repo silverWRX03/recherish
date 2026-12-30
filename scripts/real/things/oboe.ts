@@ -27,17 +27,14 @@ export default {
         '6': 'none',
         '23': 'silver much=.35',
         '26': 'silver much=.35',
-        '29': 'silver much=.35',
-        '32': 'silver much=.35',
-        '34': 'silver much=.35',
-        '50': 'silver much=.35',
-        '53': 'silver much=.35',
-        '55': 'silver much=.35',
+        '28': 'silver much=.35',
+        '45': 'silver much=.35',
         '21': 'silver much=.35',
-        '36': 'silver much=.35',
-        '57': 'silver much=.35',
       },
     },
+    // The plates that go down with the notes, and the pad far below them.
+    'plate*': { of: { '*': 'silver much=.35' } },
+    pad: { of: { '*': 'silver much=.35' } },
     bell: {
       of: {
         '1': 'ebony #0f0f14 coat=1 rough=.08 deep=.01',

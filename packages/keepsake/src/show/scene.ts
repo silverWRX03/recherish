@@ -11,11 +11,13 @@ import type { ActPlan, Keepsake } from '@recherish/themes';
 import { Air, type AirPlan, beamColors } from './air.ts';
 import { buildBirds } from './birds.ts';
 import { curtain } from './curtain.ts';
+import { buildDips } from './dips.ts';
 import { box, style } from './draw.ts';
 import { buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
 import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
+import { buildKeys } from './keys.ts';
 import { buildLine } from './line.ts';
 import { AIRS, ENDINGS, FALLS, LIGHTS, OPENINGS, TURNS } from './looks.ts';
 import { leftOver, theBits } from './made/bits.ts';
@@ -23,6 +25,7 @@ import { dresses, washes } from './made/dress.ts';
 import { flecks, theDrops } from './made/drops.ts';
 import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
+import { buildPlays } from './plays.ts';
 import { buildPuffs, type RaisedPlan } from './raised.ts';
 import { buildRunners, inSteps } from './runners.ts';
 import {
@@ -35,8 +38,16 @@ import {
   type Sight,
   Stage,
 } from './stage.ts';
+import { PLAYS } from './strings.ts';
 import { buildTitles } from './titles.ts';
-import { buildRipples, buildTraces, buildTracks, type Landings, landingsOf } from './traces.ts';
+import {
+  buildRipples,
+  buildTraces,
+  buildTracks,
+  type Landing,
+  type Landings,
+  landingsOf,
+} from './traces.ts';
 
 export class Scene {
   private readonly stage: Stage;
@@ -77,7 +88,14 @@ export class Scene {
     // Who draws it is made last, and says where their feet come down: that lies on the line.
     const prints = box('show-prints', stage.under);
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
-    if (written) buildOpeningPicture(stage, 'cover');
+    const plays: Drawn[] = [];
+    if (written) {
+      const under = buildPlays(stage, true);
+      const water = buildDips(stage);
+      buildOpeningPicture(stage, 'cover');
+      const over = buildPlays(stage, false);
+      plays.push(...[under, water, over].filter((one) => one !== null));
+    }
     const birds = written ? buildBirds(stage) : null;
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
@@ -86,9 +104,11 @@ export class Scene {
     const landings = runners[0] && landingsOf(stage, runners[0].all);
     const raised = landings && !plan.quiet ? raisedPlan(stage, landings) : undefined;
     const chance = rng(stage.seed, 'your-name:puffs');
+    const keys = landings && buildKeys(stage, landings, prints);
     const traces = landings
       ? [
           ...tracks,
+          ...(keys ? [keys] : []),
           buildTraces(stage, landings, { on: prints, under: cuts }),
           ...(raised ? [buildPuffs(prints, raised, () => chance.next())] : []),
         ]
@@ -97,6 +117,7 @@ export class Scene {
     this.drawn = [
       ...(opens ? [opens] : []),
       ...(birds ? [birds] : []),
+      ...plays,
       grounds,
       ...wet,
       nests,
@@ -210,6 +231,9 @@ export class Scene {
 }
 
 /** What flies up under whoever draws the line, if anything does. */
+/** Seconds from one little cloud of rosin to the next, while a bow is drawn in place. */
+const RUBS = 0.2;
+
 function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
   const { plan, legs, weight } = stage;
   const { course } = stage.track;
@@ -219,6 +243,17 @@ function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
     return flies?.length ? { flies, made: stage.madeOf(fav) } : null;
   });
   if (!acts.some(Boolean)) return undefined;
+  // Whoever bows in place before setting out leaves some there, too.
+  const { opening, line } = stage.fav(plan.acts[0] as ActPlan);
+  const [begins, , ends] = PLAYS;
+  const s = plan.ready * opening.waitsAt;
+  const waits: Landing[] =
+    acts[0] && line.sounds?.bowed && opening.waits === 'strums'
+      ? Array.from({ length: Math.floor((ends - begins) / RUBS) }, (_, n) => {
+          const at = begins + (n + 1) * RUBS;
+          return { s, leaves: s, at, to: at, side: 0, hands: false, hard: 1 };
+        })
+      : [];
   return {
     acts,
     size: weight,
@@ -227,8 +262,11 @@ function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
       const [p, h] = [course.at(s), course.heading(s)];
       return { x: p.x, y: p.y, hx: h.x, hy: h.y };
     },
-    now: (t, back) =>
-      legs.flatMap((leg, i) => {
+    now: (t, back) => [
+      ...waits.flatMap((landing, n) =>
+        landing.at <= t && landing.at > t - back ? [{ landing, act: 0, n: 7 + n }] : [],
+      ),
+      ...legs.flatMap((leg, i) => {
         if (!acts[leg.act] || t < leg.start || t > leg.start + leg.dur + back) return [];
         return landings(i).flatMap((landing, n) =>
           landing.at <= t && landing.at > t - back
@@ -236,6 +274,7 @@ function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
             : [],
         );
       }),
+    ],
   };
 }
 

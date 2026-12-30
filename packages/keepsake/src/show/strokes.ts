@@ -2,7 +2,7 @@
  * A line of plain strokes, laid side by side or on top of each other: chalk, a pencil's, guitar strings.
  * It can look different from far away, and its strings can shiver behind the runner.
  */
-import { clamp, type LineCourse, lerp, type RunnerState, smoothstep } from '@recherish/engine';
+import { clamp, type LineCourse, lerp, smoothstep } from '@recherish/engine';
 import type { Favorite } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import { besides, foldsOf, piecesOf } from './beside.ts';
@@ -19,6 +19,7 @@ import {
   nearBy,
   type Stage,
 } from './stage.ts';
+import { type Strings, stringsIn, stringsOf } from './strings.ts';
 import { chalk } from './textures.ts';
 
 /** Points in one piece of the line: each piece is a layer of its own. */
@@ -297,14 +298,16 @@ function strokesLine(
   const strings = hum ? stage.ink() : null;
   // Of clay or of metal a string is round while it shivers, too.
   const round = made === 'clay' || made === 'real';
+  const kept = (round ? look : own).filter((s) => s.color.length <= 7);
+  const row = stringsIn(kept.filter((s) => s.width >= 1).map((s) => s.offset));
+  const swing = hum ? stringsOf(stage, act.act, hum, row.gap) : null;
   const hums = strings
-    ? (round ? look : own)
-        .filter((s) => s.color.length <= 7)
-        .map((s) => ({
-          e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
-          k: s.offset,
-          lean: 'lean' in s ? (s.lean ?? 0) : 0,
-        }))
+    ? kept.map((s) => ({
+        e: svg('path', { stroke: s.color, 'stroke-width': s.width * w, fill: 'none' }, strings),
+        k: s.offset,
+        lean: 'lean' in s ? (s.lean ?? 0) : 0,
+        string: row.of(s.offset),
+      }))
     : [];
 
   return {
@@ -339,7 +342,9 @@ function strokesLine(
         put(
           p.e,
           'd',
-          span && hum ? humPath(stage, { act: act.act, course, hum }, p, span, frame, waiting) : '',
+          span && hum && swing
+            ? humPath(stage, { act: act.act, course, hum, strings: swing }, p, span, frame, waiting)
+            : '',
         );
       }
     },
@@ -545,23 +550,24 @@ function drawCaps(
   cap(both.afar, at.afar);
 }
 
-/** A string behind the runner, still shivering, between two points of the line. */
+/** A string on its instrument, or behind the runner and still shivering, between two points of the line. */
 function humPath(
   stage: Stage,
-  { act, course, hum }: { act: number; course: LineCourse; hum: number },
-  { k: offset, lean }: { k: number; lean: number },
+  { act, course, hum, strings }: { act: number; course: LineCourse; hum: number; strings: Strings },
+  { k: offset, lean, string }: { k: number; lean: number; string: number },
   [from, to]: [number, number],
-  { t, runner }: { t: number; runner: RunnerState | undefined },
+  frame: Frame,
   waiting: boolean,
 ): string {
+  const { t, runner } = frame;
   const w = stage.weight;
   const mine = runner?.act === act;
-  const loud = mine && runner?.moving ? 1 : Math.exp(-Math.min(runner?.sinceRest ?? 9, 9) * 1.5);
-  // The last chord rings on, and the first ones are strummed on the neck.
+  const rests = mine && runner?.moving ? 1 : Math.exp(-Math.min(runner?.sinceRest ?? 9, 9) * 1.5);
+  // The last chord rings on.
   const ended = stage.lastArrival();
   const ring = t > ended ? Math.exp(-(t - ended) * 0.5) * 1.6 : 0;
-  const strummed = waiting ? smoothstep(0.4, 0.9, t) * 1.35 : 0;
-  const k = offset / 21;
+  const k = string * 0.9;
+  const loud = waiting ? 0 : rests * strings.loud(string, frame);
   const a = Math.floor(from);
   const b = Math.floor(to);
   const every = waiting ? 3 : 1;
@@ -569,17 +575,14 @@ function humPath(
   const add = (i: number) => {
     const q = clamp((i - from) / Math.max(1, to - from), 0, 1);
     const swell = Math.sin(Math.PI * q);
-    const shiver =
-      Math.sin(i * 0.33 + k) *
-        Math.sin(t * 46 + k * 1.7) *
-        hum *
-        Math.max(waiting ? 0 : loud, 0) *
-        swell +
-      Math.sin(i * 0.05) * Math.sin(t * 38 + k) * hum * 0.64 * ring * swell +
-      Math.sin(Math.PI * q * 3) * Math.sin(t * 52 + k * 2) * hum * strummed;
-    const p = course.at(i * course.step);
-    const h = course.heading(i * course.step);
-    const off = (offset + lean * (h.x * TOWARD.y - h.y * TOWARD.x)) * w + shiver;
+    const s = i * course.step;
+    const shiver = waiting
+      ? strings.waiting(string, offset, s, t)
+      : Math.sin(i * 0.33 + k) * Math.sin(t * 46 + k * 1.7) * hum * loud * swell +
+        Math.sin(i * 0.05) * Math.sin(t * 38 + k) * hum * 0.64 * ring * swell;
+    const p = course.at(s);
+    const h = course.heading(s);
+    const off = (offset + lean * (h.x * TOWARD.y - h.y * TOWARD.x) + shiver) * w;
     pts.push([p.x - h.y * off, p.y + h.x * off]);
   };
   for (let i = a; i < b; i += every) add(i);

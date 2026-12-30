@@ -9,10 +9,12 @@ import {
   TALL,
 } from '@recherish/engine';
 import type { ActPlan } from '@recherish/themes';
+import { dipsOf } from './dips.ts';
 import { THROWN } from './line.ts';
 import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { type Drawn, nearly, type Stage } from './stage.ts';
+import { PLAYS } from './strings.ts';
 
 export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
   const { plan, legs, weight } = stage;
@@ -56,6 +58,7 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
             (inHand.box[2] * who.tall * plan.opening.scale) / (TALL * first.runner.size * weight),
         }
       : undefined;
+  const dips = dipsOf(stage);
   /** Where each of them is at a moment, and what it is doing. */
   const placeOf = (
     i: number,
@@ -86,7 +89,7 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
     const firstWait = i === 0 && runner ? runner.leg < 0 : false;
     const strum =
       firstWait && fav.opening.waits === 'strums'
-        ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
+        ? smoothstep(PLAYS[0], PLAYS[1], t) * (1 - smoothstep(PLAYS[2], PLAYS[3], t))
         : 0;
     const next = legs.find((q) => q.act === i && q.start > t);
     const since = mine && runner && leg ? runner.sinceRest : Number.POSITIVE_INFINITY;
@@ -98,6 +101,7 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
       gone: mine && leg ? s - leg.from : 0,
       left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
       strum,
+      dip: firstWait && dips ? dips(t) : undefined,
       bounce:
         firstWait && fav.opening.waits === 'hops'
           ? Math.abs(Math.sin(stage.swings(t, fav.move.beat / 2) * Math.PI)) *

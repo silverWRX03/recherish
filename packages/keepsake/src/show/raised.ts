@@ -144,14 +144,16 @@ export class Raised {
         const u = age / lives;
         const drops = one.kind === 'drops';
         const dust = one.kind === 'dust' || one.kind === 'snow';
+        // A little dust, as off a bow, is fine crumbs that hardly rise.
+        const fine = dust ? Math.min(1, one.much) ** 1.6 : 1;
         for (let i = 0; i < manyOf(one, one.much * landing.hard); i++) {
           const c = (k: number) => this.chance(n, f, i, k);
-          const speed = (drops ? 90 : 60) + 170 * c(0);
-          const rise = ((drops ? 190 : 150) + 190 * c(1)) * (dust ? 0.55 : 1);
-          const px = o.x + (bx * speed * age + (c(2) - 0.5) * 150 * age) * z;
-          const py = o.y + (by * speed * age - (rise * age - 520 * age * age)) * z;
+          const speed = ((drops ? 90 : 60) + 170 * c(0)) * fine;
+          const rise = ((drops ? 190 : 150) + 190 * c(1)) * (dust ? 0.55 : 1) * fine;
+          const px = o.x + (bx * speed * age + (c(2) - 0.5) * 150 * age * fine) * z;
+          const py = o.y + (by * speed * age - (rise * age - 520 * fine * age * age)) * z;
           const size =
-            ((drops ? 3 : 4.5) + (drops ? 3.6 : 6) * c(3)) * clamp((1 - u) * 3, 0, 1) * z;
+            ((drops ? 3 : 4.5) + (drops ? 3.6 : 6) * c(3)) * clamp((1 - u) * 3, 0, 1) * fine * z;
           if (size < 0.3) continue;
           const color = one.colors[i % one.colors.length] as string;
           if (!drops && own.made !== 'clay' && own.made !== 'watercolor') {

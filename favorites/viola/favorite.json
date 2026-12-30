@@ -1335,7 +1335,8 @@
     "view": {
       "at": [-70, 880],
       "wide": 2520
-    }
+    },
+    "strings": [190, 1204]
   },
   "name": "Viola",
   "description": "A bow draws the four darker strings of a viola out beyond its scroll and writes the name with them, unhurried.",

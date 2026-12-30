@@ -43,6 +43,8 @@ export interface Brushed {
   gaps: boolean;
   /** What the sheet laid under the line, to be seen through. */
   under: string | null;
+  /** How dry the brush gets on it, at the most. */
+  least: number;
 }
 
 const seenThrough = (color: string) =>
@@ -67,8 +69,18 @@ export function paintOf(color: string): Paint {
   };
 }
 
+/**
+ * How dry a brush gets on a line. Small things in a row, such as marchers, would be no more to be told apart; and black
+ * under white keys looks like a broken keyboard.
+ */
+const dries = (bands: readonly Band[], gaps: boolean, keys: boolean): number => {
+  if (keys) return 0.14;
+  if (gaps && bands.some((b) => b.first && b.dash)) return 0.45;
+  return bands.some((b) => b.dash) ? 0.8 : 1;
+};
+
 /** What a sheet's strokes are with a brush, from the lowest to the topmost. */
-export function brushedOf(strokes: readonly Stroke[]): Brushed {
+export function brushedOf(strokes: readonly Stroke[], keys = false): Brushed {
   // What can be seen through and lies under everything is a shade: that is one soft wash round the line.
   const solid = strokes.findIndex((s) => seenThrough(s.color) >= 0.7);
   const from = Math.max(0, solid);
@@ -101,11 +113,13 @@ export function brushedOf(strokes: readonly Stroke[]): Brushed {
     left = Math.min(left, b.offset - b.half);
     right = Math.max(right, b.offset + b.half);
   }
+  gaps ||= firsts.every((b) => b.dash);
   return {
     bands,
     half: (right - left) / 2,
     middle: (left + right) / 2,
-    gaps: gaps || firsts.every((b) => b.dash),
+    gaps,
+    least: dries(bands, gaps, keys),
     under: strokes[from - 1]?.color ?? null,
   };
 }
@@ -207,10 +221,23 @@ interface Row {
   /** To the edge of what lies on the ground, and to the edge of the topmost band, in the sheet's own measure. */
   edge: Float32Array;
   own: Float32Array;
+  /** Whose it is, and how wide each of its bands is there: along a dash one row is as the next. */
+  of: Brushed | null;
+  wide: number[];
 }
 
-function rowAt({ bands, half, middle }: Brushed, d: number, m: number, row: Row): void {
+function rowAt(line: Brushed, d: number, m: number, row: Row): void {
+  const { bands, half, middle } = line;
+  let same = row.of === line && row.m === m;
+  for (const [i, b] of bands.entries()) {
+    const wide = halfAt(b, d);
+    if (row.wide[i] === wide) continue;
+    row.wide[i] = wide;
+    same = false;
+  }
+  if (same) return;
   const many = m * 2 + 1;
+  row.of = line;
   row.m = m;
   if (row.solid.length < many) {
     row.paint = new Float32Array(many * 9);
@@ -223,8 +250,8 @@ function rowAt({ bands, half, middle }: Brushed, d: number, m: number, row: Row)
   edge.fill(-99);
   own.fill(0);
   const each = half / m;
-  for (const b of bands) {
-    const wide = halfAt(b, d);
+  for (const [i, b] of bands.entries()) {
+    const wide = row.wide[i] as number;
     if (wide <= 0) continue;
     const at = b.offset - middle;
     const from = Math.max(0, Math.floor((at - wide) / each) + m);
@@ -250,8 +277,6 @@ function rowAt({ bands, half, middle }: Brushed, d: number, m: number, row: Row)
 
 /** So far before its end the brush is lifted off the paper, little by little. */
 const LIFTS = 5;
-/** Broken up into many small ones. */
-const fine = ({ bands }: Brushed) => bands.some((b) => b.dash);
 /** Room at both sides for hairs that stray. */
 const ROOM = 1.07;
 
@@ -277,8 +302,9 @@ function brushing(
       solid: new Float32Array(0),
       edge: new Float32Array(0),
       own: new Float32Array(0),
+      of: null,
+      wide: [],
     };
-    let known = '';
     let ds = step;
     let rest = 0;
     const mark = o.place !== undefined;
@@ -297,21 +323,14 @@ function brushing(
       const run = runs.findLast((r) => place >= r.from) ?? runs[0];
       if (!run) return;
       const { line } = run;
-      const key = `${run.from}/${m}`;
-      if (key !== known || line.bands.some((b) => b.dash)) {
-        known = key;
-        rowAt(line, (s - (mark ? o.from : run.from)) / weight, m, row);
-      }
+      rowAt(line, (s - (mark ? o.from : run.from)) / weight, m, row);
       // Everything about the hand is measured in half widths of the line.
       const g = s / o.girth + (o.seed ?? 0) * 7.3;
-      // Small things in a row, such as keys or marchers, would be no more to be told apart.
-      const least =
-        line.gaps && line.bands.some((b) => b.first && b.dash) ? 0.45 : fine(line) ? 0.8 : 1;
       const slow = mark ? (1 - smoothstep(0, 1.4, (s - o.from) / o.girth)) * 0.8 : hand.slow(s);
       const lifts =
         mark || hand.end - s > o.girth * LIFTS ? 0 : 1 - (hand.end - s) / (o.girth * LIFTS);
       const dry =
-        least *
+        line.least *
         (mark
           ? smoothstep(0.35, 1, (s - o.from) / long) * 0.62
           : Math.max(hand.dry(s), lifts * 0.95));
@@ -397,7 +416,7 @@ export const brushedLine: WholeLineBuild = (stage, { runs, marks }) => {
     const lines = runs.map((r) => ({
       from: r.from * step,
       to: r.to * step,
-      line: brushedOf(strokesOf(r)),
+      line: brushedOf(strokesOf(r), Boolean(stage.fav(r.act).line.keys)),
     }));
     const known = (lines[0] as (typeof lines)[number]).line;
     const girth = known.half * w;

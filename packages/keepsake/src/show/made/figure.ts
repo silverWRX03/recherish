@@ -36,9 +36,11 @@ function makeRoom(): void {
 export interface Fineness {
   sharp: number;
   largest: number;
+  /** It is only a part of something this long, and lies on it. */
+  whole?: number;
 }
 /** The camera goes along at 0.63, and comes closer than 1 only for a photo. */
-const FINE: Fineness = { sharp: 1.1, largest: 2600 };
+export const FINE: Fineness = { sharp: 1.1, largest: 2600 };
 /** One of very many, such as every moment of a thrown flag: each is gone at once, and all of them have to be painted. */
 export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
 
@@ -46,8 +48,8 @@ export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
 function dotsFor(picture: FavoritePicture, scale: number, { sharp, largest }: Fineness): number {
   return Math.min(scale * sharp, largest / Math.max(picture.box[2], picture.box[3]));
 }
-const nameOf = (picture: FavoritePicture, made: MadeOf, dots: number) =>
-  `${numberOf(picture)}|${made}|${dots.toFixed(3)}`;
+const nameOf = (picture: FavoritePicture, made: MadeOf, dots: number, whole = 0) =>
+  `${numberOf(picture)}|${made}|${dots.toFixed(3)}|${whole}`;
 
 /** It is painted once, however often it is shown. `scale` is how large the world shows one of its units. */
 function* paintingAt(
@@ -57,9 +59,9 @@ function* paintingAt(
   fine: Fineness,
 ): Generator<void, PaintedPicture> {
   const dots = dotsFor(picture, scale, fine);
-  const key = nameOf(picture, made, dots);
+  const key = nameOf(picture, made, dots, fine.whole);
   const was = kept.get(key);
-  const one = was ?? (yield* painting(picture, made, dots, scale));
+  const one = was ?? (yield* painting(picture, made, dots, scale, fine.whole));
   // Asked for last, so let go of last.
   kept.delete(key);
   kept.set(key, one);
@@ -104,7 +106,7 @@ export function layPicture(
     return e;
   }
   const e = box('show-made', parent);
-  if (later && !kept.has(nameOf(picture, made, dotsFor(picture, scale, fine)))) {
+  if (later && !kept.has(nameOf(picture, made, dotsFor(picture, scale, fine), fine.whole))) {
     const work = function* () {
       const one = yield* paintingAt(picture, made, scale, fine);
       return () => {
@@ -150,3 +152,11 @@ export const asBox = (transform: string): string =>
       .map((n) => n + unit)
       .join(',')})`;
   });
+
+/** All of it as dark as its shadow on the ground. */
+export const shadowOf = (p: FavoritePicture): FavoritePicture => ({
+  ...p,
+  shapes: p.shapes.map(({ d, fill, stroke, width }) =>
+    fill || !stroke ? { d, ...(fill ? { fill: '#1d0f04' } : {}) } : { d, stroke: '#1d0f04', width },
+  ),
+});

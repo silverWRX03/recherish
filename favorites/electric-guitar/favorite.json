@@ -1918,7 +1918,8 @@
       "wide": 3200
     },
     "side": "under",
-    "waits": "strums"
+    "waits": "strums",
+    "strings": [0, 1845]
   },
   "finish": {
     "kind": "picture",

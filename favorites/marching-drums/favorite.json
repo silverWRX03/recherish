@@ -269,6 +269,9 @@
     "lead": "Cadence {n} · "
   },
   "pictures": {
+    "valve-1": null,
+    "valve-2": null,
+    "valve-3": null,
     "trumpet": null,
     "valves": null,
     "bell": null,
@@ -2116,7 +2119,8 @@
       "at": [265, 1396.8],
       "turn": -77,
       "tall": 820
-    }
+    },
+    "plays": null
   },
   "finish": {
     "kind": "picture",

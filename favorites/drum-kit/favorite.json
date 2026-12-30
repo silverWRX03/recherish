@@ -316,6 +316,9 @@
     "lead": "Beat {n} · "
   },
   "pictures": {
+    "valve-1": null,
+    "valve-2": null,
+    "valve-3": null,
     "trumpet": null,
     "valves": null,
     "bell": null,
@@ -3012,7 +3015,8 @@
     "view": {
       "at": [-184, 771],
       "wide": 2950
-    }
+    },
+    "plays": null
   },
   "finish": {
     "kind": "picture",

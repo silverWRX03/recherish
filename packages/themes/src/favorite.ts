@@ -104,6 +104,8 @@ const Shape = z.strictObject({
   hair: z.enum(['over', 'under']).optional(),
   /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
   written: z.boolean().optional(),
+  /** A piece of its own, though it is nearly the color of what it lies on: orange paint on wood. In clay and in Real. */
+  apart: z.boolean().optional(),
 });
 /** One of a person's pieces has more on it, or `under` it. */
 const OwnShape = Shape.extend({ under: z.boolean().optional() });
@@ -360,6 +362,10 @@ const Thing = z.strictObject({
   lean: z.number().min(-80).max(80).default(0),
   /** A pool of light that goes with it. */
   glow: Color.optional(),
+  /** What is on it, each a picture that lies over it in the same place: the colors on the tip of a brush. */
+  carries: z.array(Name).min(1).max(8).optional(),
+  /** The same for what it looks like in water. */
+  wet: Name.optional(),
   /** They have joints: then `picture` is only how they look where nothing moves. */
   person: Person.optional(),
 });
@@ -601,7 +607,7 @@ export const FavoriteFile = z
        * What it is made of: plain strokes, a foil balloon that blows itself up, gold threads or a
        * felt pen. The strokes give its widths and colors, whatever it is made of; threads have one each.
        */
-      material: z.enum(['strokes', 'foil', 'strands', 'marker']).default('strokes'),
+      material: z.enum(['strokes', 'foil', 'strands', 'marker', 'graphite']).default('strokes'),
       /** Strokes laid side by side or on top of each other, bottom first. */
       strokes: z.array(Stroke).min(1).max(16),
       /** Its color in each part of the life, in turn, instead of the first stroke's own. */
@@ -627,6 +633,33 @@ export const FavoriteFile = z
       fresh: Color.optional(),
       /** How far the strokes shiver behind the runner, as plucked strings do. */
       hum: z.number().min(0).max(40).default(0),
+      /**
+       * It is a keyboard: white keys as wide as this, with a gap before each, and from there to there across the line.
+       * `black` says which of the strokes the black ones are. The key somebody hops on goes down.
+       */
+      keys: z
+        .strictObject({
+          wide: z.number().min(20).max(400),
+          gap: z.number().min(0).max(20).default(0),
+          from: z.number().min(-200).max(200),
+          to: z.number().min(-200).max(200),
+          black: z.number().int().min(0).max(11),
+        })
+        .optional(),
+      /**
+       * Which strings sound with each stroke of the bow, or are plucked on each beat, one after another and over again: 0
+       * is the first from the left. Without it, whatever goes across them plucks them.
+       */
+      sounds: z
+        .strictObject({
+          strings: z
+            .array(z.array(z.number().int().min(0).max(11)).min(1))
+            .min(1)
+            .max(32),
+          /** Played with a bow, a string goes on swinging for as long as the bow is drawn. */
+          bowed: z.boolean().default(false),
+        })
+        .optional(),
       /**
        * A small drawing that springs up beside the line every so often; or, with `leaps`, one that
        * stands across the line under each leap, facing the way it goes, there before the runner is;
@@ -761,6 +794,51 @@ export const FavoriteFile = z
             .max(6),
         })
         .optional(),
+      /**
+       * Before it sets off it takes up what it carries: it stands in the water, so `wide` from the middle to the edge of
+       * the jar, and is dipped into one color after the other. Places on that picture.
+       */
+      dips: z
+        .strictObject({
+          water: Point,
+          wide: z.number().min(20).max(600),
+          colors: z.array(Point).min(1).max(8),
+        })
+        .optional(),
+      /** It plays: valves, a slide or keys on that picture go down with the notes, one note after another and over again. */
+      plays: z
+        .strictObject({
+          parts: z
+            .array(
+              z.strictObject({
+                picture: Name,
+                /** Where on the big picture that picture's own (0, 0) is. */
+                at: Point.default([0, 0]),
+                /** It lies under the cover, as a valve that slides into its casing. */
+                under: z.boolean().default(false),
+                /** All the way down it has gone this far, */
+                goes: Point.default([0, 0]),
+                /** is turned by this about its middle, in degrees, */
+                turns: z.number().min(-180).max(180).default(0),
+                /** or is this much smaller, as a key seen from above that lies closer to what it covers. */
+                sinks: z.number().min(0).max(0.4).default(0),
+                /** The line has it already, as a ring round a hole: here is only how it darkens when it goes down. */
+                drawn: z.boolean().default(true),
+              }),
+            )
+            .min(1)
+            .max(14),
+          /** How far down each of them is for a note: 0 up, 1 down. The rest are up. */
+          notes: z
+            .array(z.array(z.number().min(0).max(1)).max(14))
+            .min(2)
+            .max(32),
+          /** How many of the look's beats a note lasts. */
+          beats: z.number().min(0.125).max(8).default(0.5),
+          /** So much of a note goes by until everything is where it belongs: a slide takes longer than a key. */
+          takes: z.number().min(0.02).max(1).default(0.2),
+        })
+        .optional(),
       /** One of the sheet's `people`, standing on that picture: all in the picture's own measures. */
       who: z
         .strictObject({
@@ -788,6 +866,8 @@ export const FavoriteFile = z
        * way), hop on the beat, or go through its `steps` in place, a hop's worth on each beat.
        */
       waits: z.enum(['still', 'strums', 'hops', 'steps']).default('still'),
+      /** Its strings are held at these two places, so far along the line, and swing between them: the bridge and the nut. */
+      strings: Point.optional(),
     }),
     finish: z.strictObject({
       kind: z.enum(['goal', 'hoop', 'bars', 'picture', 'none']),
@@ -879,6 +959,8 @@ export const FavoriteFile = z
     if (f.runner.shape.kind === 'thing') {
       need(f.runner.shape.picture, drawn, ['runner']);
       need(f.runner.shape.ends, drawn, ['runner', 'ends']);
+      const { carries = [], wet } = f.runner.shape;
+      for (const p of [...carries, wet]) need(p, f.pictures, ['runner', 'carries']);
       for (const p of f.runner.shape.steps?.pictures ?? []) need(p, f.pictures, ['runner']);
       for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
@@ -886,6 +968,8 @@ export const FavoriteFile = z
     need(f.opening.cover, drawn, ['opening', 'cover']);
     need(f.opening.birds?.body, drawn, ['opening', 'birds']);
     need(f.opening.birds?.wing, drawn, ['opening', 'birds']);
+    for (const { picture } of f.opening.plays?.parts ?? [])
+      need(picture, drawn, ['opening', 'plays']);
     need(f.opening.who?.name, f.people ?? {}, ['opening', 'who']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
@@ -897,6 +981,10 @@ export const FavoriteFile = z
     const wrong = (message: string, ...path: string[]) =>
       ctx.addIssue({ code: 'custom', message, path });
     const { material, strokes } = f.line;
+    const { keys } = f.line;
+    if (keys && !strokes[keys.black]?.dash) {
+      wrong('the black keys are a stroke with a "dash"', 'line', 'keys');
+    }
     if (material !== 'strokes') {
       if (f.line.hum) wrong('only a line of strokes can hum', 'line', 'hum');
       if (f.line.afar) wrong('only a line of strokes can look different from afar', 'line', 'afar');
@@ -909,11 +997,13 @@ export const FavoriteFile = z
       wrong('say "confetti": true for the balloons to fall', 'finish', 'falls');
     }
     if (
-      (f.opening.cover || f.opening.view || f.opening.birds) &&
+      (f.opening.cover || f.opening.view || f.opening.birds || f.opening.plays) &&
       !(f.opening.picture && f.opening.ready)
     ) {
       wrong('needs a "picture" with some of the line "ready" on it', 'opening');
     }
+    if (f.opening.dips && !f.opening.picture)
+      wrong('needs a "picture" with paint on it', 'opening');
     if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {
       wrong('only a map can unfold', 'opening', 'kind');
     }

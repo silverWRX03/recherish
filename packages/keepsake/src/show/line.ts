@@ -69,11 +69,13 @@ const materialOf = (stage: Stage, fav: Favorite): Material => {
   const { line, real } = fav;
   const made = stage.madeOf(fav);
   if (made === 'real' && real && 'shines' in real.line) return { whole: laidLine };
-  const rolls = made === 'clay' || (made === 'real' && real && 'of' in real.line);
-  if (rolls && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
-    return { whole: rolledLine };
-  if (made === 'watercolor' && line.material === 'strokes' && !line.hum)
-    return { whole: brushedLine };
+  // A pencil's line is of clay as any other is there, and of paint; on paper and in Real it is a pencil's.
+  const asDrawn = line.material === 'strokes' || line.material === 'graphite';
+  const rolls =
+    made === 'clay' ||
+    (made === 'real' && line.material === 'strokes' && real && 'of' in real.line);
+  if (rolls && asDrawn && !line.hum && rollOf(line.strokes)) return { whole: rolledLine };
+  if (made === 'watercolor' && asDrawn && !line.hum) return { whole: brushedLine };
   const own = MATERIALS[line.material];
   const afar = made === 'real' && line.hum && real && 'of' in real.line && real.line.afar;
   if (!afar || typeof own !== 'function') return own;
