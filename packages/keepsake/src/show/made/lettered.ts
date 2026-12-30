@@ -444,7 +444,8 @@ export class Lettered {
     this.g = g;
     this.sizes[0] = canvas;
     this.e.className = 'show-lettered';
-    this.e.style.cssText = `left:${x0}px;top:${y0}px;width:${(x1 - x0).toFixed(2)}px;height:${(y1 - y0).toFixed(2)}px`;
+    // Moved there and not laid there: drawn into a canvas, as for the TV video, Edge forgets where one was laid.
+    this.e.style.cssText = `left:0;top:0;transform:translate(${x0}px,${y0}px);width:${(x1 - x0).toFixed(2)}px;height:${(y1 - y0).toFixed(2)}px`;
     this.e.append(canvas);
     // A word takes as long as its letters do, and what lies under some words is there before them.
     const lasts = all.map((a) =>
