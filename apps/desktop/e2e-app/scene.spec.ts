@@ -88,8 +88,9 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   await button(page, 'Done').click();
   await expect(page.locator('.strip')).toHaveCount(0);
   const start = Math.floor(part.startSec * 1000);
-  const still = page.locator(`[data-node-id="${id}"] img`);
-  await expect(still).toHaveAttribute('src', new RegExp(`-scene-${start}\\.jpg`), {
+  // While it changes the one before still lies under it, so the last one is the one that is meant.
+  const still = () => page.locator(`[data-node-id="${id}"] img`).last();
+  await expect(still()).toHaveAttribute('src', new RegExp(`-scene-${start}\\.jpg`), {
     timeout: 30_000,
   });
   const seen = await momentIn(page, `[data-node-id="${id}"] img`);
@@ -104,10 +105,8 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   await pc.close();
   page = await pc.open();
   await openBox(page, 'Emma');
-  await expect(page.locator(`[data-node-id="${id}"] img`)).toHaveAttribute(
-    'src',
-    new RegExp(`-scene-${start}\\.jpg`),
-    { timeout: 30_000 },
-  );
+  await expect(still()).toHaveAttribute('src', new RegExp(`-scene-${start}\\.jpg`), {
+    timeout: 30_000,
+  });
   expect(partIn()).toEqual(part);
 });

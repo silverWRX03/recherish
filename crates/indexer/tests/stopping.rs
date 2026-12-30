@@ -9,7 +9,7 @@ use std::fs::{self, File};
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -552,15 +552,24 @@ fn what_is_taken_away_while_it_is_added_costs_only_itself() {
     let found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
     assert_eq!(found.files.len(), 60);
     let (places, known) = (places(&temp), HashSet::new());
-    // The stick is pulled out once the first few are in.
+    // The stick is pulled out once the first few are in. That takes a moment, and whoever has finished a file
+    // meanwhile waits for it: on a slow PC the others had added some of what was still being taken away.
+    let gone = AtomicBool::new(false);
     let pulled = |p: Progress| {
         if p.done == 8 {
-            for i in 15..30 {
-                fs::remove_dir_all(root.join(format!("{i:02}"))).unwrap();
-            }
+            let away = (15..30).try_for_each(|i| fs::remove_dir_all(root.join(format!("{i:02}"))));
+            gone.store(true, Relaxed);
+            away.unwrap();
+        }
+        while p.done > 8 && !gone.load(Relaxed) {
+            thread::sleep(Duration::from_millis(1));
         }
     };
-    let result = adding(&places, &known).add(&found, &Stop::default(), &pulled);
+    let four = Adding {
+        threads: 4,
+        ..adding(&places, &known)
+    };
+    let result = four.add(&found, &Stop::default(), &pulled);
     assert_eq!(result.ended, Ended::Finished);
     assert_eq!((result.assets.len(), result.turned_away.len()), (30, 30));
     assert!(result.turned_away.iter().all(|a| a.why == Why::Unreadable));
