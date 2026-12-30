@@ -128,6 +128,7 @@
       "kind": "thing",
       "picture": "spot",
       "turns": "upright",
+      "person": null,
       "tip": [0, 0],
       "ends": "full",
       "steps": {
