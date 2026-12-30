@@ -1,18 +1,10 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
+
 import { clamp, smoothstep } from '@recherish/engine';
+import { builtSmaller } from '@recherish/table';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
-import {
-  builtSmaller,
-  clipped,
-  corners,
-  put,
-  type Sized,
-  show,
-  sized,
-  style,
-  svg,
-} from './draw.ts';
+import { clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';

@@ -137,6 +137,32 @@ test('what breaks is in the report, and nobody it broke for', async ({ pc }) => 
   }
 });
 
+test('how smoothly a story played is in the report too, and nobody in it', async ({ pc }) => {
+  const page = await pc.open();
+  await newBox(page, pc, 'Emmeline', 6);
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await page.waitForFunction(
+    () => Number(document.querySelector<HTMLElement>('[data-t]')?.dataset.t) > 9,
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeVisible();
+  await expect.poll(() => files(pc.home).includes('watches.txt')).toBe(true);
+  // What isn't a number or a word of ours never gets there.
+  await asks(page, 'note_watch', { watch: { look: 'Emmeline', seconds: 'Quillhaven' } });
+
+  await saveReport(page);
+  await expect(page.locator('.menu-kept .menu-said')).toContainText('is on your desktop.');
+  const whole = report(pc, 'Recherish report.txt');
+  expect(whole).toContain('How smoothly the last stories played, the newest last:');
+  expect(whole).toMatch(/ {2}a story of \d+:\d\d, 6 prints, 0 movies, [a-z-]+/);
+  expect(whole).toMatch(
+    /shown \d+ x \d+ at \d+ %, drawn by .+; movies were being copied for \d+ s/,
+  );
+  expect(whole).toMatch(/PC: .+, \d+ threads; \d+ MB of memory, \d+ free; /);
+  expect(whole).toMatch(/^ {2}photo held( +\d+){9}\r$/m);
+  expect(whole).not.toMatch(/Emmeline|Quillhaven|IMG_|\\|[a-z]:\/|!/i);
+});
+
 test('where it can’t open it says what to do, and notes why', async ({ pc }) => {
   const missing = await pc.cantOpen({ RECHERISH_TEST_NO_EDGE: '1' });
   expect(missing.code).toBe(1);

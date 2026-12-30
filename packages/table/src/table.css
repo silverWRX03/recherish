@@ -30,6 +30,13 @@
 .table--moving .table-surface {
   will-change: transform;
 }
+/* In a story only where they are and how much of each is seen changes, but for a step now and then (`stepped.ts`). */
+.table--watch .table-surface {
+  will-change: transform, opacity;
+}
+.table--watch .table-far {
+  will-change: opacity;
+}
 
 /* The table top, leaned back by the lens. Its origin is the middle of the window. */
 .table-plane {
@@ -184,6 +191,25 @@
   inset: 0;
   transform: translateY(calc(var(--lift) * -6px)) scale(calc(1 + var(--lift) * 0.035));
   transform-origin: 50% 50%;
+}
+
+/*
+ * In Watch a print is moved and lifted from outside (`Prints.tsx`): moved inside, all of it would be drawn anew at every
+ * step, and next to a home movie that is seen. Only how dark its lifted shadow is changes, on a sheet of its own.
+ */
+.print-moved {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.print-moved .print-lift {
+  transform: none;
+}
+.print-moved .print-front::after {
+  will-change: opacity;
 }
 
 .print--animate .print-lift {
@@ -1240,16 +1266,6 @@
   line-height: 1;
   font-family: "Fraunces Variable", Georgia, serif;
   color: #2b2533;
-}
-
-/* Holds a card that is built smaller while it is seen from far away (`farAway.ts`). Enlarged, it is a
-   stack of its own, so it is what lies over the photos, as the card does (`Print.tsx`). */
-.table-far-words {
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
 }
 
 /* The name, lettered by hand in ink: big, warm, a little wonky. */

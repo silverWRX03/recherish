@@ -22,6 +22,12 @@ pressOnce();
 window.addEventListener('contextmenu', (e) => {
   if (!(e.target as Element).closest('input, textarea')) e.preventDefault();
 });
+// Two fingers apart on a touchpad come as a wheel with Ctrl held down. They are for the table (`Table.tsx`): nowhere
+// may Edge enlarge the whole page with them, buttons and all.
+window.addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), {
+  capture: true,
+  passive: false,
+});
 // The name made of photos is measured in its own font: have it ready before anything can spell.
 void loadLetters().then(() =>
   createRoot(root).render(

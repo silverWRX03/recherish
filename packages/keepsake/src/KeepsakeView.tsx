@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Burst } from './Burst.tsx';
 import { type Played, worldOf } from './keepsake.ts';
 import { LineShow } from './show/LineShow.tsx';
+import { builtForLooking, comingAt } from './show/steps.ts';
 import { type FetchFor, type SrcFor, useLastView } from './useLastView.ts';
 import './keepsake.css';
 
@@ -65,6 +66,8 @@ function TableShow({
   const placements = useMemo(() => placeAll(keepsake.project), [keepsake.project]);
   const world = useMemo(() => worldOf(theme), [theme]);
   const frame = seekTo(timeline, t);
+  const lookedAt = useMemo(() => builtForLooking(timeline), [timeline]);
+  const coming = comingAt(timeline, t);
   return (
     <div className="keepsake" data-look={theme.id} data-chapter={frame.chapter}>
       <Table
@@ -79,6 +82,9 @@ function TableShow({
         {...(keepsake.pages ? { pages: keepsake.pages } : {})}
         stage={STAGE}
         frameNodes={frame.nodes}
+        builtFor={(id) =>
+          id === coming || (frame.nodes[id]?.lift ?? 0) > 0 ? lookedAt.get(id) : undefined
+        }
         frameMovies={frame.movies}
         running={running}
         horizon={frame.light}

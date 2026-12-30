@@ -1,4 +1,5 @@
-//! "Save report" in Settings → Advanced: one text file on their desktop with what went wrong, for whoever helps them.
+//! "Save report" in Settings → Advanced: one text file on their desktop with what went wrong and how smoothly the last
+//! stories played (`watches.rs`), for whoever helps them.
 //! They can read all of it first, and nobody but them sends it anywhere.
 
 use std::fs;
@@ -13,11 +14,12 @@ use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 
 use crate::boxes_on_pc::Answer;
 use crate::keepsakes::names;
-use crate::{diary, places};
+use crate::{diary, places, watches};
 
 const CALLED: &str = "Recherish report";
 
-const ABOUT: &str = "This file says what went wrong in Recherish on this PC, and when. It is for whoever helps you with it.
+const ABOUT: &str = "This file says what went wrong in Recherish on this PC, and when, how smoothly the last stories played, and what
+the PC is made of. It is for whoever helps you with it.
 
 It names no person, no photo and no place, and says nothing you wrote or recorded.
 Nothing was sent to anybody. Read it if you like. Send it to whoever helps you, or don't: that is up to you.
@@ -28,7 +30,9 @@ Nothing was sent to anybody. Read it if you like. Send it to whoever helps you, 
 #[allow(clippy::needless_pass_by_value)] // Tauri hands it over.
 pub fn save_report(app: AppHandle) -> Answer<String> {
     diary::settle(Duration::from_secs(2));
-    let file = places::own_folder(&app.config().identifier).map(|own| own.join(diary::NAME));
+    let own = places::own_folder(&app.config().identifier);
+    let played = own.as_deref().map(watches::kept).unwrap_or_default();
+    let file = own.map(|own| own.join(diary::NAME));
     let faults = match file.map(|file| patiently(|| fs::read(&file))) {
         Some(Err(e)) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
         Some(Ok(faults)) => String::from_utf8_lossy(&faults).into_owned(),
@@ -41,16 +45,23 @@ pub fn save_report(app: AppHandle) -> Answer<String> {
         &version,
         &format!("{}\nWebView2 {page}", windows()),
         &faults,
+        &played,
     );
     Ok(put(&places::desktop(&app)?, &text)?)
 }
 
-pub fn words(version: &str, windows: &str, faults: &str) -> String {
+pub fn words(version: &str, windows: &str, faults: &str, played: &str) -> String {
     let faults = match faults {
         "" => "Recherish has noticed nothing that went wrong.",
         faults => &format!("What went wrong, the newest last:\n\n{faults}"),
     };
-    let text = format!("{CALLED}\n\n{ABOUT}\nRecherish {version}\n{windows}\n\n{faults}");
+    let played = match played {
+        "" => "No story was watched yet.",
+        played => &format!("How smoothly the last stories played, the newest last:\n\n{played}"),
+    };
+    let faults = faults.trim_end();
+    let text =
+        format!("{CALLED}\n\n{ABOUT}\nRecherish {version}\n{windows}\n\n{faults}\n\n{played}");
     // As Notepad has always wanted its lines.
     let lines: Vec<_> = text.trim_end().lines().collect();
     format!("{}\r\n", lines.join("\r\n"))
@@ -107,11 +118,16 @@ mod tests {
     #[test]
     fn says_in_plain_words_what_it_is_and_then_what_went_wrong() {
         let faults = "2026-12-24 21:14:05  1.2.3  a box couldn't be opened\r\n";
-        let text = words("1.2.3", "Windows 11 (10.0.22631)", faults);
+        let text = words(
+            "1.2.3",
+            "Windows 11 (10.0.22631)",
+            faults,
+            "a story\r\n  more",
+        );
         let lines: Vec<_> = text.split("\r\n").collect();
         assert_eq!(lines[0], CALLED);
         assert_eq!(
-            lines[lines.len() - 7..],
+            lines[lines.len() - 12..],
             [
                 "Recherish 1.2.3",
                 "Windows 11 (10.0.22631)",
@@ -119,6 +135,11 @@ mod tests {
                 "What went wrong, the newest last:",
                 "",
                 faults.trim_end(),
+                "",
+                "How smoothly the last stories played, the newest last:",
+                "",
+                "a story",
+                "  more",
                 "",
             ]
         );
@@ -131,8 +152,10 @@ mod tests {
         }
         assert!(!text.replace("\r\n", "").contains(['\r', '\n', '!']));
 
-        let nothing = words("1.2.3", "Windows 10 (10.0.19045)", "");
-        assert!(nothing.ends_with("Recherish has noticed nothing that went wrong.\r\n"));
+        let nothing = words("1.2.3", "Windows 10 (10.0.19045)", "", "");
+        let ends =
+            "Recherish has noticed nothing that went wrong.\r\n\r\nNo story was watched yet.\r\n";
+        assert!(nothing.ends_with(ends));
     }
 
     #[test]

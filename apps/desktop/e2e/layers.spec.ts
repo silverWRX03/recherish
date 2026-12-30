@@ -175,7 +175,8 @@ for (const [what, names, most, box, look] of [
             const inside = left < innerWidth && right > 0 && top < innerHeight && bottom > 0;
             return inside && q.checkVisibility();
           });
-        return Number(lean) === 0 && Number(zoom) > 1.2 && all.every(there);
+        // It always leans a hair, or everything would be drawn anew in every picture of a zoom.
+        return Number(lean) < 0.05 && Number(zoom) > 1.2 && all.every(there);
       }, names);
     let t = 5;
     await seek(page, t);

@@ -4,9 +4,10 @@
  * in one frame, seventy of them and more, and the picture would stand still at the moment everybody
  * watches.
  */
+
 import { type Lens, seekTo, type Timeline, toPicture } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
-import { builtSmaller } from './draw.ts';
+import { builtSmaller } from '@recherish/table';
 
 /** After the pull-back, the last prints come to the size they are seen at within this long. */
 const SETTLE_SEC = 4;
@@ -52,7 +53,24 @@ export function aheadOf(
 
 /** How many times smaller to build a print seen at `size`: sharper than needed at times, never less. */
 export function builtPrint(size: number, own: number, ahead: number): number {
-  return builtSmaller(size * 2 ** (own * ahead), 0.5);
+  return builtSmaller(size * 2 ** (own * ahead), 0.25);
+}
+
+/** Measured: built this much larger than it is seen, a photo keeps its finest detail when the browser makes it smaller. */
+const FINER = 1.5;
+
+/**
+ * How large each photo and home movie the camera stops at is built, as a zoom of the camera, for all the time it is
+ * looked at. Up close to a movie only its paper is drawn at that size: the moving picture comes as it is.
+ */
+export function builtForLooking(timeline: Timeline): ReadonlyMap<string, number> {
+  const all = new Map<string, number>();
+  const seen = (id: string | undefined, zoom: number) => {
+    if (id !== undefined) all.set(id, Math.max(all.get(id) ?? 0, zoom));
+  };
+  for (const s of timeline.segments) if (s.kind === 'hold') seen(s.nodeId, s.pose.zoom * FINER);
+  for (const c of timeline.closeUps) seen(c.nodeId, c.pose.zoom);
+  return all;
 }
 
 /**
@@ -82,4 +100,13 @@ export function besidePicture(
   const by = ((half + 30) * far + r - at.x / at.scale) / zoom;
   const turn = (pose.rotationDeg * Math.PI) / 180;
   return { x: place.x + Math.cos(turn) * by, y: place.y + Math.sin(turn) * by };
+}
+
+/** Photos are fetched this long before they are seen. */
+export const AHEAD_SEC = 4;
+
+/** The photo the camera is on its way to: fetched sharp, and built as large as it will be seen, before it gets there. */
+export function comingAt(timeline: Timeline, t: number): string | undefined {
+  const next = timeline.segments.find((s) => s.kind === 'hold' && s.start > t);
+  return next?.kind === 'hold' && next.start - t < AHEAD_SEC ? next.nodeId : undefined;
 }

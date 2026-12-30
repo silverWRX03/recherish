@@ -444,6 +444,10 @@
   /* And out of focus, as behind a face in a portrait. */
   backdrop-filter: blur(var(--soft));
 }
+/* A print is lifted from outside (`LIFTED`), so that it needn't be drawn anew while it comes up. */
+.show .print-lift {
+  transform: none;
+}
 .show .print-face {
   background: var(--card);
 }
@@ -454,6 +458,10 @@
    for it: twice as much for every photo in the picture. It is back before the photo comes up. */
 .show-print--flat .print-face::after {
   display: none;
+}
+/* On its way up only how dark this shadow is changes: drawn once, on a sheet of its own. */
+.show .print-front::after {
+  will-change: opacity;
 }
 /* Card, not a white rectangle: light on its upper edge, its own thickness below, and three shadows as a real
    print has them, tight where it touches, then wider and fainter. */

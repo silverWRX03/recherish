@@ -9,11 +9,12 @@ import {
 import type { Asset, Chapter, Node, Pose } from '@recherish/schema';
 import { memo } from 'react';
 import { knownDate } from './days.ts';
-import { wordsBuilt } from './farAway.ts';
+import { builtSmaller, lettersBuilt } from './farAway.ts';
 import {
   type Arrival,
   type BackChange,
   type Cell,
+  LIFTED,
   Print,
   type PrintMovie,
   SmallPrint,
@@ -39,6 +40,10 @@ export interface PrintsProps {
   /** They are drawn on one sheet. */
   together: boolean;
   frameNodes?: Readonly<Record<string, NodeState>> | undefined;
+  /** Watch: where the camera is at this moment, and how much the stage is scaled to fit the window. */
+  watchedFrom?: (SeenFrom & { fit: number }) | undefined;
+  /** Watch: the zoom of the camera a print is built for now, if not for the one it is seen at. */
+  builtFor?: ((nodeId: string) => number | undefined) | undefined;
   /** Those that lie on an album page. */
   onPages?: ReadonlySet<string> | undefined;
   /** Movies that are shown now, by print. */
@@ -86,6 +91,18 @@ function movedBy(p: Placement, m: Moved): Placement {
   };
 }
 
+/** A print as it lies in a frame that is moved from outside. The same one for the same print, or it is built again. */
+const stills = new WeakMap<Placement, Placement>();
+function still(p: Placement): Placement {
+  const known = stills.get(p);
+  if (known) return known;
+  const made = { ...p, x: 0, y: 0, rotationDeg: 0, scale: 1 };
+  stills.set(p, made);
+  return made;
+}
+/** Not all the prints of one size are drawn anew in the same picture of a zoom: each has a share of its own. */
+const ownShare = (p: Placement) => Math.abs(p.x * 0.618 + p.y * 0.382) % 1;
+
 /** The prints on the table. While it is moved by hand nothing here changes, and none of them is gone through. */
 export const Prints = memo(function Prints(props: PrintsProps) {
   const { nodes, placements, from, dpr, editing, together, frameNodes, turned, carried } = props;
@@ -122,11 +139,12 @@ export const Prints = memo(function Prints(props: PrintsProps) {
     const asset = n.kind === 'note' ? undefined : props.assets.get(n.assetId);
     const chapter = n.kind === 'note' && n.chapterId ? props.chapters.get(n.chapterId) : undefined;
     const faceUp = props.faceUp ?? false;
+    const onPage = props.onPages?.has(n.id) ?? false;
     const print = (
       <Print
         key={n.id}
         node={n}
-        placement={p}
+        placement={props.watchedFrom && !together ? still(moved ? laid : p) : p}
         src={src}
         cell={cell ?? undefined}
         title={chapter?.title}
@@ -141,7 +159,7 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         carried={carried?.has(n.id) ?? false}
         // The birthdays are one pile, whichever of them is lifted.
         above={above}
-        onPage={props.onPages?.has(n.id)}
+        onPage={onPage}
         taking={props.takerId === n.id}
         marked={marked}
         arrival={arrival}
@@ -157,16 +175,29 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         onName={props.onName}
       />
     );
-    if (editing || n.kind !== 'note') return print;
-    // How many times smaller words lying there are built. On the sheet they are drawn as seen anyway.
-    const k = together ? 1 : wordsBuilt(p.scale * zoom * near);
+    const now = props.watchedFrom;
+    // On the sheet they are drawn as they are seen anyway.
+    if (!now || together) return print;
+    // How many times smaller it is built, and then enlarged again: what leans is held as it was drawn.
+    const lift = state?.lift ?? 0;
+    const seen = now.zoom * toPicture(now.camera, now.zoom, now.lens, p.x, p.y).scale;
+    const looked = props.builtFor?.(n.id);
+    const k =
+      n.kind === 'note'
+        ? lettersBuilt(p.scale * seen)
+        : looked !== undefined
+          ? 1 / (looked * p.scale * now.fit)
+          : builtSmaller(p.scale * seen * 2 ** (ownShare(laid) / 2), 0.25);
     return (
       <div
         key={n.id}
-        className="table-far-words"
-        style={k > 1 ? { transform: `scale(${k})`, zoom: 1 / k } : undefined}
+        className="print-moved"
+        style={{
+          transform: `translate(${p.x.toFixed(4)}px, ${p.y.toFixed(4)}px) rotate(${p.rotationDeg.toFixed(4)}deg) translateY(${(-LIFTED.up * lift * p.scale).toFixed(4)}px) scale(${(k * p.scale * (1 + LIFTED.grow * lift)).toFixed(6)}) translateZ(0)`,
+          zIndex: above || lift > 0.01 ? 10 : onPage ? 6 : n.kind === 'note' ? 4 : undefined,
+        }}
       >
-        {print}
+        <div style={{ zoom: 1 / k }}>{print}</div>
       </div>
     );
   });

@@ -3,6 +3,7 @@
  * paints, and what it returns is told of each moment. Whatever moves is set from the moment alone
  * (invariant 1), so any moment can be shown at any time, in any order.
  */
+
 import {
   type Bounds,
   clamp,
@@ -21,9 +22,10 @@ import {
   type Timeline,
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
+import { builtSmaller } from '@recherish/table';
 import type { ActPlan, Favorite, Keepsake, LinePlan, MadeOf, Stretch } from '@recherish/themes';
 import { madeNow } from '../real.ts';
-import { builtSmaller, type Sized, sized, svg } from './draw.ts';
+import { type Sized, sized, svg } from './draw.ts';
 
 export interface SceneFrame {
   t: number;

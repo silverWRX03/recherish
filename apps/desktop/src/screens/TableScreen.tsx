@@ -44,6 +44,7 @@ import {
   SAVE_NOW,
   screenToWorld,
   Table,
+  type Zoomer,
 } from '@recherish/table';
 import {
   favoritesOf,
@@ -73,6 +74,7 @@ import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { dressedIn, Loves, lovedIn } from '../ui/Loves.tsx';
 import { Songs } from '../ui/Songs.tsx';
 import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
+import { Zoom } from '../ui/Zoom.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
@@ -224,6 +226,16 @@ export function TableScreen({ project }: { project: Project }) {
     goal.current = null;
     setCamera(pose);
   }, []);
+
+  /** With the buttons and the keys it goes no further off than a little beyond the whole table. */
+  const zoomer = useRef<Zoomer | null>(null);
+  const zoomBy = useCallback(
+    (by: number) => {
+      const vp = viewportNow.current;
+      zoomer.current?.(by, vp ? overview(vp).zoom * 0.6 : undefined);
+    },
+    [overview],
+  );
 
   // The first look at a box is the whole table. It stays the whole table when the window changes size.
   const measured = useRef<Size | null>(null);
@@ -902,6 +914,9 @@ export function TableScreen({ project }: { project: Project }) {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
+      } else if (!e.altKey && ZOOM_KEYS[e.key]) {
+        e.preventDefault();
+        zoomBy(ZOOM_KEYS[e.key] as number);
       } else if (messages.key(e) || scenes.key(e)) {
         e.preventDefault();
       } else if (onSortingKey(e)) {
@@ -937,6 +952,7 @@ export function TableScreen({ project }: { project: Project }) {
     gather,
     setAside,
     onSortingKey,
+    zoomBy,
   ]);
 
   const chapters = useMemo(
@@ -1053,6 +1069,7 @@ export function TableScreen({ project }: { project: Project }) {
           draggingId={drag?.id ?? null}
           arrivals={arrivals}
           onCameraChange={onCameraChange}
+          zoomer={zoomer}
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
           onBackChange={onBackChange}
@@ -1169,6 +1186,13 @@ export function TableScreen({ project }: { project: Project }) {
         />
       ) : null}
 
+      {empty || watching ? null : (
+        <Zoom
+          onZoom={zoomBy}
+          away={talking || turned.size > 0 || naming !== null || fanned.size > 0}
+        />
+      )}
+
       {marks && !turned.size ? (
         <div className="print-tools print-tools--low">
           <p className="print-says">What else can go?</p>
@@ -1267,6 +1291,14 @@ export function TableScreen({ project }: { project: Project }) {
     </div>
   );
 }
+
+/** How much nearer a key goes. With Ctrl held down they do the same, as people know it from the internet. */
+const ZOOM_KEYS: Readonly<Record<string, number>> = {
+  '+': 1.6,
+  '=': 1.6,
+  '-': 1 / 1.6,
+  _: 1 / 1.6,
+};
 
 function sameLid(p: Project, lid: LidWords): boolean {
   const { subjects, occasion, birthday, since, until } = p.meta;

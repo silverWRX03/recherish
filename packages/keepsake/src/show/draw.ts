@@ -108,17 +108,6 @@ interface Area {
 }
 
 /**
- * How many times smaller to build something that is seen at `size` of its own size. The browser
- * keeps every layer of a tilted world at its full built size, however far away it is; a big box seen
- * whole would need more memory than it allows, and pieces of the picture would go missing. Whole
- * doublings only, so nothing is built again at every step of a flight.
- */
-export function builtSmaller(size: number, least: number, most = 16): number {
-  const k = 2 ** Math.floor(Math.log2(1 / Math.max(size * 1.04, 1e-3)));
-  return Math.min(Math.max(k, least), most);
-}
-
-/**
  * Put at the end of an enlarged picture's `transform`: a lean of 0.01 degrees, seen from a million dots away.
  * It is no slip. Nobody can see it (it moves nothing by a tenth of a dot), but the browser goes by it: what
  * leans is held at the size it is built, what doesn't is held as large as it looks. With `will-change: transform`
