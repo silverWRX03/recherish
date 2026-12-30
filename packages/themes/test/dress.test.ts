@@ -262,7 +262,10 @@ describe('dressing a favorite', () => {
 
   it('writes the number so that it is seen on the jersey, whatever the team', () => {
     const hockey = sheet('hockey');
-    const number = (f: Favorite) => f.pictures.won?.shapes.find((s) => s.written)?.stroke ?? '';
+    const number = (f: Favorite) =>
+      Object.values(f.pictures)
+        .flatMap((p) => p.shapes)
+        .find((s) => s.written)?.stroke ?? '';
     expect(number(hockey)).toBe('#ffffff');
     for (const team of TEAMS) {
       const now = number(dressed(hockey, { teams: { hockey: team } }));
@@ -278,7 +281,9 @@ describe('dressing a favorite', () => {
     const team = diving.wears.team?.flat().map((c) => c.toLowerCase()) ?? [];
     /** How far down the diver the suit begins, standing with both arms up. */
     const top = (dress: Dress) => {
-      const p = dressed(diving, dress).pictures.stand as FavoritePicture;
+      const { shape } = diving.runner;
+      const name = shape.kind === 'thing' ? shape.picture : '';
+      const p = dressed(diving, dress).pictures[name] as FavoritePicture;
       const suit = p.shapes.filter((s) => {
         const paint = s.fill ?? '';
         const colors = p.blends[paint]?.stops.map(([, c]) => c) ?? [paint];
