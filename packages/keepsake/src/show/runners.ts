@@ -100,6 +100,7 @@ export function buildRunners(stage: Stage): Drawn {
           : 0,
       dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
       shot,
+      last: mine && leg !== undefined && !legs.some((q) => q.act === i && q.start > leg.start),
       seen: i > 0 || !thrown || t >= thrown.at,
       big: i > 0 || !thrown ? 1 : lerp(thrown.from, 1, smoothstep(0, 0.35, t - thrown.at)),
     };

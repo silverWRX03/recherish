@@ -76,7 +76,7 @@ says only the rest. Whoever draws the line is `runner.shape.person`; others stan
   place meanwhile.
 - `does`: phrases of movements. On each stretch of the line they do one after the other, beginning with another one each time;
   with `every: "hop"` a phrase takes just one hop, so that a hurdle is cleared where it stands. `passes`: what they do as they
-  go by close to the camera, the best of it in the middle.
+  go by close to the camera, the best of it in the middle. `lands`: what the very last stretch ends with, such as a dismount.
 - `hold`: a picture in the near hand, held at its (0, 0), and the same as it bends (`looks`), as silk does. `with`: something
   loose that goes with them, such as a puck. `along`: they lie along the line, as a swimmer does.
 

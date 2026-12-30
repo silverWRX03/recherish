@@ -261,6 +261,8 @@ const Person = z.strictObject({
   ends: Name.optional(),
   /** What they do on their way: one phrase after the other, each a few movements. */
   does: z.array(z.array(Name).min(1).max(12)).min(1).max(12),
+  /** What the very last stretch ends with, whatever comes before it: a dismount. */
+  lands: z.array(Name).min(1).max(6).optional(),
   /** What they do as they go by close to the camera. */
   passes: z.array(Name).min(1).max(8).optional(),
 });
@@ -731,7 +733,7 @@ export const FavoriteFile = z
       need(all.stands, STANCES, [who, 'stands']);
       need(all.ends, STANCES, [who, 'ends']);
       need(all.waits, MOVEMENTS, [who, 'waits']);
-      for (const name of [...(all.does ?? []).flat(), ...(all.passes ?? [])])
+      for (const name of [...(all.does ?? []).flat(), ...(all.passes ?? []), ...(all.lands ?? [])])
         need(name, MOVEMENTS, [who, 'does']);
     }
     if (f.runner.shape.kind === 'thing') {

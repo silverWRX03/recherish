@@ -260,10 +260,10 @@ function middleOf(b: Body): Point {
   return { x, y };
 }
 
-/** How high the hips are above the ground, less than nothing being up, when both feet carry it. */
+/** How high the hips are above the ground, less than nothing being up: on the feet, or on the hands in a handstand. */
 export function standing(p: Pose3): number {
   const b = bodyOf(p);
-  return -Math.max(touch(b, 'N').y, touch(b, 'F').y);
+  return -Math.max(touch(b, 'N').y, touch(b, 'F').y, touch(b, 'H').y);
 }
 
 /** One joint through all the poses that name it: smooth, and never beyond what they say. */
@@ -515,6 +515,12 @@ const SETS_OFF = 150;
 /** Two movements flow into each other over so much of the way. */
 const FLOWS = 130;
 
+/** How much of a stretch's movement there is, 0..1: it sets off from standing, and ends standing. */
+export function underWay(gone: number, way: number): number {
+  const e = Math.min(SETS_OFF, way * 0.3);
+  return Math.min(smoothstep(0, e, gone), smoothstep(0, e, way - gone));
+}
+
 /**
  * Strings movements together over `way`, each drawn out or shortened by the same share. `rest` is how it stands before and
  * after; without it they are on their way already, and still when they are gone. `fits` says where some are drawn out
@@ -571,8 +577,7 @@ export function routine(
         }
       }
       // It sets off from standing, and ends standing.
-      const e = Math.min(SETS_OFF, way * 0.3);
-      const stands = rest ? 1 - Math.min(smoothstep(0, e, gone), smoothstep(0, e, way - gone)) : 0;
+      const stands = rest ? 1 - underWay(gone, way) : 0;
       if (rest && stands > 0) {
         for (const j of JOINTS) {
           const to = ROUND.has(j)

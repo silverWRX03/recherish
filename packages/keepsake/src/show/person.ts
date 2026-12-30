@@ -4,6 +4,7 @@ import {
   bodyOf,
   clamp,
   inPlace,
+  JOINTS,
   type LineCourse,
   lerp,
   type Moving,
@@ -16,6 +17,7 @@ import {
   standing,
   TALL,
   UPRIGHT,
+  underWay,
 } from '@recherish/engine';
 import type { Favorite, MadeOf, PersonSheet } from '@recherish/themes';
 import { Doll } from './doll.ts';
@@ -45,6 +47,9 @@ function alive(at: Pose3, t: number): Pose3 {
   };
 }
 
+const between = (a: Pose3, b: Pose3, much: number): Pose3 =>
+  Object.fromEntries(JOINTS.map((j) => [j, lerp(a[j], b[j], much)])) as Pose3;
+
 export class Person {
   private readonly doll: Doll;
   private readonly lean: HTMLDivElement;
@@ -54,6 +59,7 @@ export class Person {
   private readonly k: number;
   private readonly phrases: readonly (readonly Moving[])[];
   private readonly passes: readonly Moving[];
+  private readonly lands: readonly Moving[];
   private readonly waits: Moving | null;
   private readonly hop: number;
   private readonly world: number;
@@ -80,6 +86,7 @@ export class Person {
     this.phrases = sheet.does.map((p) => p.map(movementOf));
     this.waits = sheet.waits ? movementOf(sheet.waits) : null;
     this.hop = sheet.every === 'hop' ? fav.move.hop.length : 0;
+    this.lands = (sheet.lands ?? []).map(movementOf);
     this.passes = (sheet.passes ?? sheet.does[0] ?? []).map(movementOf);
   }
 
@@ -89,7 +96,7 @@ export class Person {
     const key = `${leg}|${way.toFixed(0)}`;
     let now = this.routines.get(key);
     if (!now) {
-      now = place.pass ? this.goesBy(way) : this.goes(way, Math.max(leg, 0));
+      now = place.pass ? this.goesBy(way) : this.goes(way, Math.max(leg, 0), place.last ?? false);
       this.routines.set(key, now);
     }
     return now;
@@ -100,9 +107,15 @@ export class Person {
     return routine(this.passes, Math.max(way, own), null);
   }
 
-  private goes(way: number, leg: number): Routine {
+  private goes(way: number, leg: number, last: boolean): Routine {
     const rest = stance(this.sheet.stands);
-    if (!this.hop) return routine(phrased(this.phrases, way, leg), way, rest);
+    const lands = last ? this.lands : [];
+    if (!this.hop || lands.length) {
+      const own = lands.reduce((sum, m) => sum + m.go, 0);
+      // A stretch too short for anything else is all landing.
+      const before = way - own > own * 0.25 ? phrased(this.phrases, way - own, leg) : [];
+      return routine([...before, ...lands], way, rest);
+    }
     // One phrase for every hop, however long it is: what stands under the hops is at its middle.
     const hops = Math.max(1, Math.round((way * this.k) / (this.hop * this.world)));
     const each = way / hops;
@@ -145,7 +158,10 @@ export class Person {
       const steep = place.pass
         ? 0
         : (Math.atan2(ahead.y - behind.y, Math.abs(ahead.x - behind.x)) * 180) / Math.PI;
-      const deg = this.sheet.along ? steep : STEEPEST * Math.tanh(steep / 60);
+      // They stand upright before and after, and lean into it as they get under way.
+      const deg =
+        (this.sheet.along ? steep : STEEPEST * Math.tanh(steep / 60)) *
+        (place.pass ? 1 : underWay(place.gone / k, way));
       // They stand on the line as it lies there, so the ground is turned back by as much as they lean.
       const r = (deg * Math.PI) / 180;
       const all = this.does(place, way);
@@ -168,7 +184,11 @@ export class Person {
       style(this.lean, 'transform', `rotate(${(deg * dir).toFixed(2)}deg)`);
     } else {
       const ended = place.s > course.length - 1;
-      const at = stance(ended ? (this.sheet.ends ?? this.sheet.stands) : this.sheet.stands);
+      const from = stance(this.sheet.stands);
+      const at =
+        ended && this.sheet.ends
+          ? between(from, stance(this.sheet.ends), place.settled ?? 1)
+          : from;
       const pose = alive(at, look.t);
       if (this.waits && !ended) {
         ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1));

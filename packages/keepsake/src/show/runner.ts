@@ -259,6 +259,8 @@ export interface RunnerPlace {
   shot: number;
   /** Going by close to the camera: the way it goes is its flight, and it turns over once at most. */
   pass?: boolean;
+  /** This is the last stretch it draws. */
+  last?: boolean;
   /** How large it is, times its own size: just out of a hand it is as large as it was there. */
   big?: number;
   seen: boolean;
