@@ -6,6 +6,8 @@ import { isSown } from '../real.ts';
 import { box, inkOn, overshoot, show, style } from './draw.ts';
 import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
+import { brushedLetter } from './made/brushed.ts';
+import { Lettered, type Set as Lettering, setLetters } from './made/lettered.ts';
 import { paintedWords } from './made/real.ts';
 import { type Drawn, partOver, type Stage } from './stage.ts';
 
@@ -172,11 +174,24 @@ interface Title {
   enters: Enters;
   /** So large beside its photos that a held one would show half a word: it goes while one is held. */
   makesWay: boolean;
+  /** Painted, or made of clay: its words and the small line under them, once they are ready. */
+  made: Words | null;
+}
+
+/** Words that are made of something, and how long they take to come. */
+interface Words {
+  takes: number;
+  words: Lettered;
+  sub?: Lettered;
+  /** Has as much of them made as is needed now, if their turn hasn't come yet. */
+  ready: (enough: () => boolean) => void;
+  subReady?: (enough: () => boolean) => void;
 }
 
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const pulled = pullingBack(stage);
+  for (const [i, q] of all.entries()) makeWords(stage, q, stage.plan.titles[i] as TitlePlan);
   return {
     draw({ t, reveal, resting, camera, lens, size, down }) {
       // `size` is at the foot of the window, and the ground there is nearer than where a title lies.
@@ -188,6 +203,7 @@ export function buildTitles(stage: Stage): Drawn {
         const near = toPicture(camera, camera.zoom, lens, q.x, q.y).scale;
         const larger = q.grows ? q.grows.by ** back : 1;
         build(q, wordsBuilt(far * near * larger), larger);
+        if (q.made) drawWords(q, q.made, t, far * near * larger);
         if (!q.inks) continue;
         // In a few steps: every one of them is lettered anew.
         const share = `${Math.round(reveal * 12) * (100 / 12)}%`;
@@ -344,7 +360,89 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     goes,
     enters,
     makesWay: title.beside === true || (alone && title.kind === 'part'),
+    made: null,
   };
+}
+
+/** Dots to each one that is seen of them: enough for a large screen, too. */
+const FINER = 1.5;
+/** No title is made of more dots than this. */
+const MOST_DOTS = 2.6e6;
+
+/** Has the words made of what the story is made of there: after all are laid out, as the browser says where each is. */
+function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
+  const fav = stage.fav(stage.plan.acts[title.act] as ActPlan);
+  const { face, shadow } = fav.titles;
+  if (stage.madeOf(fav) !== 'watercolor' || q.enters !== 'letters') return;
+  if (face !== 'block' && face !== 'serif' && face !== 'hand') return;
+  const { zoom } = seekTo(stage.timeline, Math.max(0, Math.min(q.at + 1, q.goes))).camera;
+  const [wide, high] = [q.e.offsetWidth, q.e.offsetHeight];
+  const sharp = Math.min(
+    clamp(
+      zoom * FINER * (title.kind === 'years' || title.kind === 'name' ? (title.grows?.by ?? 1) : 1),
+      0.3,
+      2.4,
+    ),
+    Math.sqrt(MOST_DOTS / Math.max(1, wide * high)),
+  );
+  const letters = setLetters(q.letters);
+  const under: Lettering[] = [];
+  if (q.sub) {
+    const [words] = setLetters([q.sub]);
+    if (words) {
+      if (face === 'block') under.push(boxOf(q.sub, words, titlesAccent(q)));
+      under.push(words);
+    }
+  }
+  const seed = stage.seed + Math.round(title.x);
+  const there = q.at < -3;
+  const words = new Lettered(letters, { q: sharp, made: brushedLetter(shadow), seed, there });
+  q.built.append(words.e);
+  const pale = brushedLetter('#00000000');
+  const sub = under.length
+    ? new Lettered(under, { q: sharp * 1.15, made: pale, seed, overlap: 1.3, there })
+    : undefined;
+  if (sub) q.built.append(sub.e);
+  const takes = clamp(0.5 + q.letters.length * 0.07, 0.9, 2);
+  const work = function* (all: Lettered) {
+    yield* all.make();
+    return () => undefined;
+  };
+  const made: Words = {
+    takes,
+    words,
+    ready: stage.ahead.add(q.at, work(words)),
+    ...(sub ? { sub, subReady: stage.ahead.add(q.at + takes * 0.75, work(sub)) } : {}),
+  };
+  q.made = made;
+  q.e.classList.add('show-title--made');
+}
+
+const titlesAccent = (q: Title) => q.e.style.getPropertyValue('--accent');
+
+/** What the small line of a title in capitals lies on: one stroke of a broad brush, leaning as the letters do. */
+const boxOf = (sub: HTMLElement, words: Lettering, color: string): Lettering => ({
+  ...words,
+  text: '',
+  box: Math.tan((10 * Math.PI) / 180),
+  x: sub.offsetLeft,
+  y: sub.offsetTop + sub.offsetHeight,
+  wide: sub.offsetWidth,
+  high: sub.offsetHeight,
+  color,
+});
+
+function drawWords(q: Title, made: Words, t: number, size: number): void {
+  if (t <= q.at || t >= q.goes + 1.4) return;
+  const k = clamp((t - q.at) / made.takes, 0, 1);
+  made.ready(() => made.words.has(k));
+  made.words.draw(k, size);
+  if (!made.sub || !q.sub) return;
+  const { sub } = made;
+  const own = clamp((t - q.at - made.takes * 0.75) / 0.9, 0, 1);
+  made.subReady?.(() => sub.has(own));
+  sub.draw(own, size);
+  style(sub.e, 'opacity', q.sub.style.opacity);
 }
 
 function drawTitle(q: Title, t: number, resting: number, reveal: number) {

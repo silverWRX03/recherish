@@ -26,6 +26,7 @@ import { builtSmaller } from '@recherish/table';
 import type { ActPlan, Favorite, Keepsake, LinePlan, MadeOf, Stretch } from '@recherish/themes';
 import { madeNow } from '../real.ts';
 import { type Sized, sized, svg } from './draw.ts';
+import { Ahead } from './made/ahead.ts';
 
 export interface SceneFrame {
   t: number;
@@ -69,6 +70,11 @@ export interface Placed {
   x: number;
   y: number;
   r: number;
+  /** How large the print itself is, which way it is turned, and when it comes down. */
+  w?: number;
+  h?: number;
+  deg?: number;
+  land?: number;
 }
 
 /** A piece of the world. */
@@ -225,10 +231,14 @@ export class Stage {
   private readonly arrives: ReadonlyMap<string, number>;
   private readonly leaves: ReadonlyMap<string, number>;
   private readonly inks: Ink[] = [];
+  /** For pictures that nobody sees yet: they are made in the moments between two others. */
+  readonly ahead = new Ahead();
   /** How far the window sees. */
   readonly sight: Sight;
   /** What the window sees of the world, all through the story. */
   readonly views: readonly View[];
+  /** From here on, at the end, all of it is seen and everything is small: many little things can be one picture. */
+  readonly smallFrom: number;
   /** All of the world that the window shows, from the first moment to the last. */
   private readonly seen: Bounds;
 
@@ -264,6 +274,11 @@ export class Stage {
     this.sight = sight;
     this.views = viewsOf(timeline, plan, sight);
     this.seen = around(this.views);
+    const across = (v: View | undefined) => (v ? v.maxX - v.minX : 0);
+    const all = across(this.views[this.views.length - 1]);
+    this.smallFrom =
+      this.views.find((v) => v.t > this.revealFrom && across(v) > all * 0.5)?.t ??
+      Number.POSITIVE_INFINITY;
   }
 
   /**

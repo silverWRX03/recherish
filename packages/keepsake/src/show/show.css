@@ -441,6 +441,23 @@
   letter-spacing: 0.01em;
 }
 
+/* Words that are made of something: the browser's own are still there, for whoever has them read out. */
+.show-title--made :is(b, em, i, span) {
+  background: none;
+  color: transparent !important;
+  text-shadow: none !important;
+}
+.show-lettered {
+  position: absolute;
+  pointer-events: none;
+}
+.show-lettered canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* ---- Photos ----------------------------------------------------------------------------------------- */
 
 .show-print,
@@ -640,6 +657,33 @@
   transform: translateX(-50%) rotate(-3deg);
   background: linear-gradient(var(--strip, #2c2630), var(--strip-end, #1b171f));
   box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
+}
+/* On a picture somebody painted: paper torn along a ruler, and painter's tape with paint on it (`made/dress.ts`). */
+.show .show-print--taped .print--framed .print-face {
+  border: 0 solid;
+  border-radius: 0;
+}
+.show .show-print--taped .print--framed .print-foot {
+  border-radius: 0;
+}
+.show .show-print--taped .print--framed .print-front::before {
+  content: "";
+  position: absolute;
+  inset: auto;
+  left: calc(var(--tape-left) - 76px);
+  top: -38px;
+  z-index: 1;
+  width: 152px;
+  height: 58px;
+  background: none 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+  filter: none;
+}
+.show-wash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-size: 100% 100%;
 }
 /* An old print on a brass pin, in low sun: torn edges, and long shadows down to the right. */
 .show .print--pinned .print-face {

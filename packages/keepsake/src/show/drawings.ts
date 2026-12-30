@@ -2,18 +2,28 @@
 
 import { clamp, smoothstep, TALL } from '@recherish/engine';
 import { builtSmaller } from '@recherish/table';
-import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
+import type { ActPlan, DrawingPlan, Favorite, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import { box, clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
-import { coats, TOWARD } from './made/coats.ts';
+import { paintOf } from './made/brushed.ts';
+import { coats, hexOf, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';
+import { type Brushstroke, brushstroke, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import { brushful, lumpy } from './made/tiles.ts';
 import { Stays } from './person.ts';
 import { drawPicture } from './runner.ts';
 import { inSteps } from './runners.ts';
-import { type Drawn, type Frame, nearBy, type Stage } from './stage.ts';
+import { type Drawn, type Frame, nearBy, nearly, type Stage } from './stage.ts';
 import { chalk } from './textures.ts';
+
+/** One stroke of the brush, and when it is painted. */
+interface Brushwork {
+  e: SVGPathElement;
+  stroke: Brushstroke;
+  from: number;
+  takes: number;
+}
 
 interface Doodle {
   drawn: Sized;
@@ -24,6 +34,10 @@ interface Doodle {
   chalk: string | null;
   /** Each stroke, and in clay or watercolor each coat of it. */
   strokes: SVGPathElement[][];
+  /** With a brush each is a shape instead, that grows. */
+  brushed: Brushwork[] | null;
+  /** Has them there now, if they weren't made ahead. */
+  ready: () => void;
   fills: SVGPathElement[][];
   /** The shadow under it, where the camera goes in among its lines. */
   shades: SVGElement[];
@@ -117,6 +131,8 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const weight = drawing.weight ?? fav.drawings.weight;
   const id = `show-draw-${index}`;
   const made = stage.madeOf(fav);
+  if (made === 'watercolor')
+    return brushDrawing(stage, d, index, { drawn, drawing, color, weight });
   const look = coats(
     [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
     made,
@@ -157,11 +173,12 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     ? solid.map((c) => svg('g', { fill: c.fill, stroke: 'none', transform: toLight(c.lean) }, g))
     : [];
   return {
+    ...placeOf(stage, d, drawing, fav),
     drawn,
-    k: 0,
-    size: d.size / 400,
     weight,
     chalk: patterned ? id : null,
+    brushed: null,
+    ready: () => undefined,
     strokes: drawing.strokes.map((s) =>
       strokes.map((coat) => svg('path', { d: s, pathLength: 1 }, coat)),
     ),
@@ -169,12 +186,85 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
       fills.map((coat) => svg('path', { d: s, fill: 'inherit' }, coat)),
     ),
     shades: d.still ? strokes.filter((_, n) => look[n]?.shade) : [],
+  };
+}
+
+/** Where a drawing is, when it is drawn and what it does afterwards. */
+function placeOf(stage: Stage, d: DrawingPlan, drawing: FavoriteDrawing, fav: Favorite) {
+  return {
+    k: 0,
+    size: d.size / 400,
     at: stage.arrival(d.stop) + d.after,
     // As far again as it reaches: it sways, and some of its lines go past its edge.
     seen: nearBy({ x: d.x - d.size, y: d.y - d.size, w: d.size * 2, h: d.size * 2 }, stage.views),
     base: `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) rotate(${d.rotationDeg.toFixed(1)}deg) scale(${(d.size / 400).toFixed(4)}) translate(-200px,-200px)`,
     alive: d.still ? { ...drawing.alive, kind: 'still' } : drawing.alive,
-    swings: (t) => stage.swings(t, fav.move.beat),
+    swings: (t: number) => stage.swings(t, fav.move.beat),
+  } satisfies Partial<Doodle>;
+}
+
+/** Painted: a pencil sketch that is there before, and over it each line in one stroke of the brush. */
+function brushDrawing(
+  stage: Stage,
+  d: DrawingPlan,
+  index: number,
+  {
+    drawn,
+    drawing,
+    color,
+    weight,
+  }: { drawn: Sized; drawing: FavoriteDrawing; color: string; weight: number },
+): Doodle {
+  const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
+  const { g } = drawn;
+  const id = `show-draw-${index}`;
+  const { deep, solid } = paintOf(color);
+  const p = svg(
+    'pattern',
+    { id, width: 420, height: 420, patternUnits: 'userSpaceOnUse' },
+    svg('defs', {}, g),
+  );
+  svg('image', { href: brushful(color), width: 420, height: 420 }, p);
+  const paint = { fill: `url(#${id})`, stroke: `${hexOf(deep)}b0`, 'stroke-width': weight * 0.1 };
+  const sketch = svg('g', { stroke: `${GRAPHITE}99`, 'stroke-width': 2.6 }, g);
+  const flats = svg('g', { ...paint, opacity: solid }, g);
+  const lines = svg('g', { ...paint, opacity: solid }, g);
+  const brushed: Brushwork[] = [];
+  const reach = { x: d.x - d.size, y: d.y - d.size, w: d.size * 2, h: d.size * 2 };
+  const ready = stage.ahead.add(
+    nearly(reach, stage.views)[0]?.[0] ?? stage.arrival(d.stop),
+    (function* () {
+      for (const [n, s] of drawing.strokes.entries()) {
+        const runs = runsOf(s, g, clamp(weight * 0.4, 3, 8));
+        yield;
+        const all = runs.reduce((sum, run) => sum + run.length, 0);
+        let gone = 0;
+        for (const [i, run] of runs.entries()) {
+          const name = `draw:${index}:${n}:${i}`;
+          svg('path', { d: penciled(run, weight * 0.32, stage.seed, name) }, sketch);
+          brushed.push({
+            e: svg('path', { fill: 'inherit' }, lines),
+            stroke: brushstroke(run, weight * 1.12, stage.seed, name),
+            from: n * 0.16 + 0.9 * (gone / all),
+            takes: 0.9 * (run.length / all),
+          });
+          gone += run.length;
+          yield;
+        }
+      }
+      return () => undefined;
+    })(),
+  );
+  return {
+    ...placeOf(stage, d, drawing, fav),
+    drawn,
+    weight,
+    chalk: null,
+    strokes: [],
+    brushed,
+    ready,
+    fills: drawing.fills.map((s) => [svg('path', { d: s, fill: 'inherit' }, flats)]),
+    shades: [],
   };
 }
 
@@ -191,9 +281,11 @@ function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
 const BANDS = [90, 260] as const;
 
 function drawDrawing(d: Doodle, { t, size }: Frame) {
-  const on = t > d.at && d.seen(t);
+  // A sketch in pencil lies there before anyone paints it.
+  const on = (t > d.at || d.brushed !== null) && d.seen(t);
   show(d.drawn.svg, on);
   if (!on) return;
+  d.ready();
   d.strokes.forEach((all, n) => {
     const k = clamp((t - d.at - n * 0.16) / 0.9, 0, 1);
     for (const e of all) {
@@ -201,6 +293,8 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
       put(e, 'visibility', k > 0 ? 'inherit' : 'hidden');
     }
   });
+  for (const { e, stroke, from, takes } of d.brushed ?? [])
+    put(e, 'd', stroke.upTo(clamp((t - d.at - from) / takes, 0, 1)));
   d.fills.forEach((all, n) => {
     const k = clamp((t - d.at - 0.7 - n * 0.16) / 0.3, 0, 1).toFixed(2);
     for (const e of all) put(e, 'opacity', k);

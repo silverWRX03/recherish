@@ -12,6 +12,7 @@ import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
 import { bladesOn, realCrowd, teamOf } from './made/real.ts';
+import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
@@ -313,6 +314,7 @@ function buildMarks(
   const D = field.maxY;
   const midY = clamp(-330 * scale, T + 1700, D - 1700);
   const words = wordBoxes(stage);
+  let drawn = 0;
   let shape = marks.shapes[0] as (typeof marks.shapes)[number];
   const add = (d: string, x = 0, y = 0, sx = 1, sy = sx) => {
     const g = stage.ink('show-marks', 2, '', 1, stage.under, MARK_DOTS);
@@ -321,6 +323,23 @@ function buildMarks(
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
     if (shape.fill) {
       svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      return;
+    }
+    if (made === 'watercolor') {
+      const spot = (p: Dot): Dot => [x + p[0] * sx, y + p[1] * sy];
+      const free = ([px, py]: Dot) => !under(words, { x: px, y: py });
+      const name = `mark:${drawn++}`;
+      brushMark(
+        stage,
+        g,
+        d,
+        { spot, free, name, grown: Math.abs(sx) },
+        {
+          color,
+          opacity,
+          width: shape.width ?? marks.width,
+        },
+      );
       return;
     }
     // Out on real grass it was put on the blades, and ends as raggedly as they grow.
@@ -440,6 +459,64 @@ function wordBoxes(stage: Stage): WordBox[] {
   });
 }
 
+/** Whether a place lies under words. */
+const under = (words: readonly WordBox[], p: { x: number; y: number }) =>
+  words.some((w) => {
+    const dx = p.x - w.x;
+    const dy = p.y - w.y;
+    return Math.abs(dx * w.c + dy * w.s) < w.hw && Math.abs(dy * w.c - dx * w.s) < w.hh;
+  });
+
+/**
+ * A line on a painted ground: drawn with a pencil first, and then gone over with a brush, one brushful after another.
+ * It stops short of the words.
+ */
+function brushMark(
+  stage: Stage,
+  g: SVGGElement,
+  d: string,
+  at: { spot: (p: Dot) => Dot; free: (p: Dot) => boolean; name: string; grown: number },
+  { color, width, opacity }: { color: string; width: number; opacity: number },
+): void {
+  const wide = width * at.grown;
+  const every = clamp(wide * 0.4, 4, 26);
+  const paint = `${color.slice(0, 7)}${hex(Math.min(0.92, opacity * 1.75))}`;
+  const pencil = svg('g', { stroke: `${GRAPHITE}8c`, 'stroke-width': 3.4 }, g);
+  const brush = svg('g', { fill: paint, stroke: 'none' }, g);
+  runsOf(d, g, every / at.grown).forEach((run, n) => {
+    const all = run.map(at.spot);
+    svg('path', { d: penciled(all, 6, stage.seed, `${at.name}:${n}`) }, pencil);
+    // The pieces of it that no word lies on.
+    let some: Dot[] = [];
+    const pieces: Dot[][] = [];
+    for (const p of all) {
+      if (at.free(p)) some.push(p);
+      else if (some.length) {
+        pieces.push(some);
+        some = [];
+      }
+    }
+    pieces.push(some);
+    pieces.forEach((piece, i) => {
+      if (piece.length < 3) return;
+      const name = `${at.name}:${n}:${i}`;
+      brushfuls(piece, wide, stage.seed, name).forEach((one, j) => {
+        if (one.length < 3) return;
+        svg(
+          'path',
+          { d: brushstroke(one, wide, stage.seed, `${name}:${j}`).upTo(1), fill: 'inherit' },
+          brush,
+        );
+      });
+    });
+  });
+}
+
+const hex = (k: number) =>
+  Math.round(k * 255)
+    .toString(16)
+    .padStart(2, '0');
+
 /** The dashes that leave out whatever part of a painted line lies under words; null for none. */
 function around(
   e: SVGPathElement,
@@ -454,11 +531,7 @@ function around(
   for (let i = 0; i <= n; i++) {
     const at = (length * i) / n;
     const p = place(e.getPointAtLength(at));
-    const free = !words.some((w) => {
-      const dx = p.x - w.x;
-      const dy = p.y - w.y;
-      return Math.abs(dx * w.c + dy * w.s) < w.hw && Math.abs(dy * w.c - dx * w.s) < w.hh;
-    });
+    const free = !under(words, p);
     if (free === clearOfWords) continue;
     out.push(at - from);
     from = at;

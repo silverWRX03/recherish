@@ -123,7 +123,14 @@ function brushed(s: Stroke, first: boolean, n: number): Coat[] {
       strays: [far, n * 3 + 2],
     });
     out.push({ ...s, texture: 'wash', width: width * 0.88, strays: [far, n * 3 + 3] });
-  } else out.push({ ...s, texture: 'smooth', width: width * 0.62, strays: [far, n * 3 + 2] });
+  } else {
+    out.push({ ...s, texture: 'smooth', width: width * 0.62, strays: [far, n * 3 + 2] });
+    // One hair of the brush: here it left much and there little, and each string has it elsewhere.
+    const some = (color: string, wide: number, dash: number[], start: number) =>
+      out.push({ ...s, texture: 'smooth', width: width * wide, color, dash, start, ends: 'round' });
+    some(hexOf(washed(c, 1.45)), 0.8, [210, 640, 90, 380, 330, 910, 60, 260], 173 * n);
+    some(hexOf(washed(c, 0.5)), 0.3, [420, 510, 160, 830, 700, 370], 311 * n + 90);
+  }
   if (first)
     out.unshift({
       ...s,

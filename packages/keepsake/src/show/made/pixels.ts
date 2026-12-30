@@ -181,15 +181,28 @@ export function weave(name: string, hills: number, finer: number): Weave {
     const dots = Float32Array.from({ length: n * n }, () => r.next() * 2 - 1);
     const high = 0.55 ** o;
     all += high;
+    // Which two hills each dot lies between, and how far from the one to the other: the same across as down.
+    const [from, to] = [new Uint16Array(SIDE), new Uint16Array(SIDE)];
+    const share = new Float64Array(SIDE);
+    for (let x = 0; x < SIDE; x++) {
+      const u = (x / SIDE) * n;
+      const i = Math.floor(u);
+      from[x] = i % n;
+      to[x] = (i + 1) % n;
+      share[x] = ease(u - i);
+    }
+    const row = new Float64Array(n);
     for (let y = 0; y < SIDE; y++) {
+      const [j0, j1, b] = [(from[y] as number) * n, (to[y] as number) * n, share[y] as number];
+      for (let i = 0; i < n; i++) {
+        const p = dots[j0 + i] as number;
+        row[i] = (p + ((dots[j1 + i] as number) - p) * b) * high;
+      }
+      const o = y * SIDE;
       for (let x = 0; x < SIDE; x++) {
-        const [u, w] = [(x / SIDE) * n, (y / SIDE) * n];
-        const [i, j] = [Math.floor(u), Math.floor(w)];
-        const [a, b] = [ease(u - i), ease(w - j)];
-        const p = (di: number, dj: number) => dots[((j + dj) % n) * n + ((i + di) % n)] as number;
-        const top = p(0, 0) + (p(1, 0) - p(0, 0)) * a;
-        const low = p(0, 1) + (p(1, 1) - p(0, 1)) * a;
-        v[y * SIDE + x] = (v[y * SIDE + x] as number) + (top + (low - top) * b) * high;
+        const p = row[from[x] as number] as number;
+        v[o + x] =
+          (v[o + x] as number) + p + ((row[to[x] as number] as number) - p) * (share[x] as number);
       }
     }
   }
@@ -197,6 +210,17 @@ export function weave(name: string, hills: number, finer: number): Weave {
   const made = smooth(v);
   woven.set(key, made);
   return made;
+}
+
+/** The same, woven only once it is needed: for what is asked dot by dot. */
+export function wovenLater(name: string, hills: number, finer: number): Weave {
+  let made: Weave | undefined;
+  return {
+    at(x, y) {
+      made ??= weave(name, hills, finer);
+      return made.at(x, y);
+    },
+  };
 }
 
 const ease = (k: number) => k * k * (3 - 2 * k);

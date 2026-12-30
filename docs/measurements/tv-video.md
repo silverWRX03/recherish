@@ -391,6 +391,23 @@ after the mend above), once each:
 
 Just as smooth, again but for one frame while panning.
 
+## Painted letters stood a little off (2026-12-30)
+
+GitHub's video test found it: at the end of the box of three materials one patch was 26.3 apart, a date in it. Words that are
+painted, or modelled in clay, are canvases since the little details, and each lay where its title began by `left` and `top`.
+
+- **It was the faster way that was wrong.** Drawn into a canvas, Edge forgets where a canvas in the page was *laid* (its offset),
+  but not where it was *moved*. Painted titles stood up to 80 dots off in the opening, and 8 in the last view.
+- **What was done:** their picture is moved there with a transform (`made/lettered.ts`). Most apart now, without the card:
+
+| | Before | Now |
+|---|---|---|
+| Three materials in one story, 11 moments | 183 | 7.2 |
+| Soccer and Art in Watercolor, 7 moments each | not taken | 13.4 |
+
+- **To remember:** a canvas in the show is always moved into its place, never laid there with `left`, `top` or `inset`.
+- **What it means for a family:** nothing came out wrong. Such a box would have been made the slower way.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.

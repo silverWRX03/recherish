@@ -104,10 +104,11 @@ still to come, and can happen in the app.
 | Everybody drawn in a keepsake, and the horse, has a body with joints and moves the way people move, in all four materials (Decided #57) | `main`, PR #120 (merge `586c3c2`) | Merged 2026-12-30; CI passed. The finished program is in try-out 0.0.8 |
 | Clay that stands up: every ball, instrument and figure in Clay, and the name itself, is a solid of clay with its own light and shadow, on all 53 (Decided #46) | `main`, PR #95 (merge `e264a40`) | Merged 2026-12-26; CI passed; all 53 looked at, beginning, middle and end |
 | The Phase 2 plan: the app on the PC, box folders, every old photo and movie | `docs/phases/phase-2.md`, `main`, PR #6 | Merged as a plan 2026-12-21; approved 2026-12-22 (Decided #29). Its answers are marked "Proposed in phase-2.md" in the decision log |
+| The little details, stage 1: Watercolor is really painted: a brushed name, painted titles and field lines, strokes and grain in the ground, pencil under it, drops at the end, photos taped into a wash (Decided #58) | `little-details-watercolor` | All 53 looked at; unit tests and `painted.spec.ts` pass |
 
 ## Approved but not built yet
 
-- The little details (`docs/phases/phase-little-details.md`, Decided #58, 2026-12-30): all 37, in nine stages, Watercolor first.
+- The little details (`docs/phases/phase-little-details.md`, Decided #58, 2026-12-30): all 37, in nine stages, Watercolor first. Stage 1 is built; stages 2 to 9 aren't yet.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are

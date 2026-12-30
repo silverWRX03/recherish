@@ -17,6 +17,8 @@ import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
 import { buildLine } from './line.ts';
 import { AIRS, ENDINGS, FALLS, LIGHTS, OPENINGS, TURNS } from './looks.ts';
+import { dresses, washes } from './made/dress.ts';
+import { flecks, theDrops } from './made/drops.ts';
 import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
 import { buildRunners } from './runners.ts';
@@ -52,6 +54,10 @@ export class Scene {
     const { motion, world } = keepsake.theme;
 
     const grounds = buildGrounds(stage);
+    const painted = plan.acts.some((a) => stage.madeOf(stage.fav(a)) === 'watercolor');
+    const wet = painted
+      ? [dresses(stage, placed), washes(stage, placed), flecks(stage, placed)]
+      : [];
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
@@ -69,6 +75,7 @@ export class Scene {
     this.drawn = [
       ...(opens ? [opens] : []),
       grounds,
+      ...wet,
       nests,
       ...line,
       ...runners,
@@ -108,12 +115,18 @@ export class Scene {
     const falls = down ? 'balloons' : stage.lastFav.finish.falls;
     const fills = down ? 'mirror' : stage.lastFav.finish.air;
     const wanted = (down || stage.lastFav.finish.confetti) && !plan.quiet;
-    if (wanted) add(FALLS[falls]?.(stage));
+    // In watercolor it is paint that falls, and no paper.
+    const drips = wanted && falls === 'paper' && stage.madeOf(stage.lastFav) === 'watercolor';
+    if (wanted) add((drips ? theDrops(placed) : FALLS[falls])?.(stage));
     if (!plan.quiet) add(AIRS[fills]?.(stage));
-    this.air = new Air(layers.air, airPlan(stage, { paper: wanted && !FALLS[falls], fills }));
+    this.air = new Air(
+      layers.air,
+      airPlan(stage, { paper: wanted && !drips && !FALLS[falls], fills }),
+    );
   }
 
   dispose(): void {
+    this.stage.ahead.dispose();
     for (const d of this.drawn) d.dispose?.();
     this.stage.under.textContent = '';
     this.stage.over.textContent = '';
@@ -141,6 +154,7 @@ export class Scene {
     for (const { e, act } of this.lights) {
       style(e, 'opacity', ((weights[act] as number) * over).toFixed(3));
     }
+    stage.ahead.now(t);
     stage.sharpen(frame.size);
     this.passes.draw(t);
     for (const d of this.drawn) d.draw(frame);

@@ -15,7 +15,12 @@ import {
   type Shape,
   washed,
 } from './paint.ts';
-import { field, weave } from './pixels.ts';
+import { field, weave, wovenLater } from './pixels.ts';
+
+const LUMP = wovenLater('lumps', 7, 2);
+const [POOLS, BLOOMS] = [wovenLater('pools', 5, 3), wovenLater('blooms', 5, 3)];
+const [GRAIN, TONE] = [wovenLater('grain', 128, 2), wovenLater('tone', 4, 2)];
+const [MOWN, LAID] = [wovenLater('mown', 8, 3), wovenLater('laid', 8, 3)];
 
 const known = new Map<string, string>();
 
@@ -46,7 +51,7 @@ function dotted(
 }
 
 /** How high the clay stands at a place in the weaves' own dots: slow lumps, as hands leave them. */
-const clayAt = (x: number, y: number): number => weave('lumps', 7, 2).at(x * 2, y * 2) * 2.1;
+const clayAt = (x: number, y: number): number => LUMP.at(x * 2, y * 2) * 2.1;
 
 /** How the clay leans at each dot of a square that repeats, as light: 1 where it lies flat. `step` weave dots each. */
 function clayLight(side: number, step: number): Float32Array {
@@ -102,13 +107,13 @@ function shade(k: number, out: Float64Array): void {
 
 /** How much color lies at a place of a wash that has no edge near. The weaves' own dots. */
 const pooled = (x: number, y: number) => {
-  const b = weave('blooms', 5, 3).at(x + 90, y);
+  const b = BLOOMS.at(x + 90, y);
   return (
     1 +
-    weave('pools', 5, 3).at(x, y) * 0.5 +
+    POOLS.at(x, y) * 0.5 +
     Math.exp(-(((b - 0.46) / 0.05) ** 2)) * 0.15 -
     Math.max(0, b - 0.47) * 0.8 +
-    weave('grain', 128, 2).at(x * 4, y * 4) * 0.1
+    GRAIN.at(x * 4, y * 4) * 0.1
   );
 };
 
@@ -140,12 +145,32 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[2] + (b[2] - a[2]) * k,
 ];
 
+/** A color with more or less of it on the paper, as `washed` has it, looked up: there are a million dots in a tile. */
+function washes(c: Rgb): (much: number, out: Float64Array) => void {
+  const [steps, most] = [1024, 4];
+  const all = new Float32Array((steps + 1) * 3);
+  for (let n = 0; n <= steps; n++) all.set(washed(c, (n / steps) * most), n * 3);
+  return (much, out) => {
+    const n = Math.round(clamp01(much / most) * steps) * 3;
+    out[0] = all[n] as number;
+    out[1] = all[n + 1] as number;
+    out[2] = all[n + 2] as number;
+  };
+}
+
+/** So much of another color over what is there. */
+function toward(out: Float64Array, c: ArrayLike<number>, k: number): void {
+  if (k <= 0) return;
+  for (let n = 0; n < 3; n++)
+    out[n] = (out[n] as number) + ((c[n] as number) - (out[n] as number)) * k;
+}
+
 /** Where something else begins, how far away that is in dots, and which of its two colors a place has. */
 type Laid = (x: number, y: number) => readonly [edge: number, tone: number];
 
 /** Two bands, as a mown pitch has, each edge a little uneven. */
 const bands: Laid = (x, y) => {
-  const at = x + weave('mown', 8, 3).at((y * 256) / SIDE, 11) * 7;
+  const at = x + MOWN.at((y * 256) / SIDE, 11) * 7;
   const half = SIDE / 2;
   const n = Math.floor(at / half);
   return [Math.min(at - n * half, (n + 1) * half - at), ((n % 2) + 2) % 2];
@@ -213,23 +238,92 @@ function net(cells: number): Laid {
   };
 }
 
-/** The strokes of a wide brush, one under the other: where two of them overlap there is twice the paint. */
-function strokes(rows: number): (x: number, y: number) => number {
+/** What changes slowly along a row of the tile is looked up at every eighth dot of it only, and read between them. */
+const EIGHTH = 8;
+function slowly(of: (x: number, y: number) => number): (x: number, y: number) => number {
+  const some = new Float64Array(SIDE / EIGHTH + 2);
+  let row = -1;
+  return (x, y) => {
+    if (y !== row) {
+      row = y;
+      for (let i = 0; i < some.length; i++) some[i] = of(i * EIGHTH, y);
+    }
+    const i = (x / EIGHTH) | 0;
+    const at = some[i] as number;
+    return at + ((some[i + 1] as number) - at) * (x / EIGHTH - i);
+  };
+}
+
+/** How much paint there is more at each dot, and how much paper is bare. */
+interface Brushed {
+  more: Float32Array;
+  bare: Float32Array;
+}
+const brushedBy = new Map<number, Brushed>();
+
+/**
+ * The strokes of a wide brush, one under the other: where two of them overlap there is twice the paint, and along the
+ * edge that was wet last it dried in a thin dark line. Each hair of the brush leaves a thread of its own as it goes
+ * along, and where little paint was left on it the paper shows between them.
+ */
+function strokes(rows: number): Brushed {
+  const had = brushedBy.get(rows);
+  if (had) return had;
+  const all: Brushed = {
+    more: new Float32Array(SIDE * SIDE),
+    bare: new Float32Array(SIDE * SIDE),
+  };
   const r = rng(0x3ade, `strokes${rows}`);
   const full = Array.from({ length: rows }, () => (r.next() - 0.5) * 0.3);
   const [bend, rag] = [weave('laid', 8, 3), weave('rag', 24, 4)];
+  const [long, hair] = [weave('slow', 3, 2), weave('wood', 8, 4)];
   const high = SIDE / rows;
+  const bent = slowly((x, y) => bend.at(x / 4, y / 4));
+  const broad = slowly((x, y) => bend.at(x / 4 + 120, y / 4));
+  const rowAt = (x: number, y: number) =>
+    Math.floor((y + bend.at(x / 4, y / 4) * 26 + SIDE) / high);
+  // The threads are long, and hardly bend: a wide brush is drawn along in one go.
+  const threads = slowly((x, y) => {
+    const px = x / 4 + rowAt(x, y) * 31;
+    const to = (y + bend.at(x / 4, y / 4) * 9 + SIDE) / 4;
+    return long.at(px, to * 24) * 0.62 + hair.at(px, to * 12) * 0.5;
+  });
+  const dries = slowly((x, y) => {
+    const row = rowAt(x, y);
+    return Math.max(0, bend.at(x / 2 + row * 57, y / 2 + row * 40));
+  });
+  for (let y = 0; y < SIDE; y++) {
+    for (let x = 0; x < SIDE; x++) {
+      // Here a broad one and there none, as the hand went; and it dried along its lower edge last.
+      const wide = 30 + broad(x, y) * 44;
+      let at = y + bent(x, y) * 26 + SIDE;
+      let edge = at - Math.floor(at / high) * high - wide;
+      if (Math.abs(edge) < 20 || edge + wide < 9 || edge + wide > high - 9) {
+        at += rag.at(x / 2, y / 2) * 7;
+        edge = at - Math.floor(at / high) * high - wide;
+      }
+      const row = Math.floor(at / high) % rows;
+      const near = wide > 4 && edge < 16;
+      const over = near ? 0.17 / (1 + Math.exp(edge / 1.8)) : 0;
+      const rim = near && edge > -12 ? Math.exp(-((edge / 2.6) ** 2)) * 0.13 : 0;
+      const thread = threads(x, y);
+      const lines = thread < -0.1 ? (-thread - 0.1) * 0.5 : -(thread + 0.1) * 0.14;
+      const n = y * SIDE + x;
+      all.more[n] = (full[row] as number) + over + rim + lines;
+      all.bare[n] = clamp01((thread - 0.66 + dries(x, y) * 0.6) * 2.4);
+    }
+  }
+  brushedBy.set(rows, all);
+  return all;
+}
+
+/** Color sinks into the hollows of the paper and stays there as fine dark grain: most of all where it lay wet. */
+function grainy(): (x: number, y: number) => number {
+  const [grain, spread] = [weave('grain', 128, 2), weave('pools', 5, 3)];
+  const wet = slowly((x, y) => 0.45 + Math.max(-0.35, spread.at(x / 4 + 90, y / 4)) * 1.1);
   return (x, y) => {
-    const [px, py] = [(x * 256) / SIDE, (y * 256) / SIDE];
-    const at = y + bend.at(px, py) * 26 + rag.at(px * 2, py * 2) * 7 + SIDE;
-    const row = Math.floor(at / high);
-    const into = at - row * high;
-    // Here a broad one and there none, as the hand went; and it dried along its lower edge last.
-    const wide = 30 + bend.at(px + 120, py) * 44;
-    const edge = into - wide;
-    const over = wide > 4 ? 0.17 / (1 + Math.exp(edge / 2.2)) : 0;
-    const rim = wide > 4 ? Math.exp(-((edge / 4) ** 2)) * 0.06 : 0;
-    return (full[row % rows] as number) + over + rim;
+    const hollow = grain.at(x / 2, y / 2) - 0.08;
+    return hollow > 0 ? hollow * wet(x, y) : 0;
   };
 }
 
@@ -238,7 +332,7 @@ const waves: Laid = (x, y) => {
   const rows = 6;
   const high = SIDE / rows;
   const [px, turn] = [(x * 256) / SIDE, (x / SIDE) * Math.PI * 2];
-  const at = y + Math.sin(turn * 3) * 17 + weave('laid', 8, 3).at(px, (y * 256) / SIDE) * 15 + SIDE;
+  const at = y + Math.sin(turn * 3) * 17 + LAID.at(px, (y * 256) / SIDE) * 15 + SIDE;
   const row = Math.floor(at / high);
   return [Math.min(at - row * high, (row + 1) * high - at) * 0.62, row % 2 ? 0.2 : 0.8];
 };
@@ -258,7 +352,7 @@ const laidOn = (surface: string, mown: boolean): Laid =>
 /** All one piece, darker here and lighter there. */
 const whole: Laid = (x, y) => [
   999,
-  Math.min(1, Math.max(0, 0.4 + weave('tone', 4, 2).at((x * 256) / SIDE, (y * 256) / SIDE) * 0.5)),
+  Math.min(1, Math.max(0, 0.4 + TONE.at((x * 256) / SIDE, (y * 256) / SIDE) * 0.5)),
 ];
 
 /** A meadow: little tufts pinched out of the clay, a few blades each. How high they stand at each dot. */
@@ -359,45 +453,78 @@ export function paintedGround(
   const laid = wet ? net(5) : laidOn(surface, mown);
   // One wash over all of it, with nothing to go round.
   const flowing = wet || laid === whole;
-  const brush = strokes(6);
   const wood = weave('wood', 8, 4);
   const [slow, rag, grain] = [weave('pools', 5, 3), weave('rag', 24, 4), weave('grain', 128, 2)];
+  // A mown band was painted from end to end, with a brush half as wide as it is.
+  const upright = !flowing && !boarded && laid !== squares;
+  let brush: Brushed | undefined;
+  const [thinA, thinB, other] = [washes(a), washes(b), new Float64Array(3)];
+  /** So much of the light color mixed with the dark one, and `much` of it. */
+  const lay = (k: number, much: number, out: Float64Array) => {
+    if (k >= 1) return thinB(much, out);
+    thinA(much, out);
+    if (k <= 0) return;
+    thinB(much, other);
+    toward(out, other, k);
+  };
+  const settles = grainy();
+  const pools = slowly((x, y) => slow.at(x / 2, y / 2));
+  const strays = slowly((x, y) => slow.at(x / 2 + 60, y / 2));
   return dotted(`painted|${surface}|${light}|${dark}|${mown}`, SIDE, (x, y, out) => {
+    if (!brush && !wet) brush = strokes(upright ? 4 : 6);
     const [edge, tone] = laid(x, y);
     const [px, py] = [x / 2, y / 2];
+    const fine = grain.at(px * 4, py * 4) * 0.05;
     if (flowing) {
       // A wide brush goes along, and leaves its hairs in it.
-      const hairs = wood.at(x / 4, y) * 0.13 + grain.at(px * 4, py * 4) * 0.05;
+      const hairs = wood.at(x / 4, y) * 0.13 + fine;
       // No blot in it is large: from far away the same one in every square would be spots.
       const calm = 0.4 + (tone - 0.4) * 0.22;
+      const n = y * SIDE + x;
+      const [more, dry] =
+        wet || !brush ? [0, 0] : [brush.more[n] as number, brush.bare[n] as number];
       const much =
-        0.98 + (tone - 0.4) * 0.12 + slow.at(px, py) * 0.05 + hairs + (wet ? 0 : brush(x, y));
-      const c = washed(mix(a, b, clamp01(calm)), much);
+        0.98 +
+        (tone - 0.4) * 0.12 +
+        pools(x, y) * 0.05 +
+        hairs +
+        more +
+        settles(x, y) * (night ? 0.5 : 0.7);
+      lay(calm, much, out);
+      toward(out, PAPER, dry * (night ? 0.1 : 0.42));
+      if (!wet) return;
       // The light on the water is paper that was left bare, wide here and gone there.
       const wide = 5 + slow.at(px * 2 + 40, py * 2) * 9;
-      const bare = wet && wide > 1 ? Math.exp(-((edge / wide) ** 2)) * 0.62 : 0;
-      out.set(mix(c, PAPER, bare));
+      if (wide > 1) toward(out, PAPER, Math.exp(-((edge / wide) ** 2)) * 0.62);
       return;
     }
-    const at = edge + rag.at(px * 2, py * 2) * 4 + slow.at(px + 60, py) * 5;
+    const close = edge < 70;
+    const at = close ? edge + rag.at(px * 2, py * 2) * 4 + strays(x, y) * 5 : edge;
     // Two strokes that meet are both darkest there; now and then they don't, and a hair of paper is left.
-    const rim = Math.exp(-Math.max(0, at) / (boarded ? 5 : 9)) * (night ? 0.3 : 0.55);
-    const dry =
-      Math.min(1, Math.max(0, (slow.at(px + 21, py + 77) - 0.34) * 9)) * Math.exp(-((at / 3) ** 2));
+    const rim = close ? Math.exp(-Math.max(0, at) / (boarded ? 5 : 9)) * (night ? 0.3 : 0.55) : 0;
+    const gap =
+      boarded || edge > 14
+        ? 0
+        : rag.at(px + 21, py / 4 + 77) * 4 + slow.at(px + 21, py + 77) * 5 - 0.6;
+    const dry = gap > 0.3 ? clamp01((gap - edge) * 0.9) : 0;
     // A pale floor needs more paint than the sheet's color has, or on white paper there would be no floor.
     const paint = boarded ? (night ? 0.8 + tone * 0.5 : 0.5 + tone * 0.8) : tone > 0.5 ? 1.12 : 0.8;
     // Wood: a dry brush drawn along each board, so its hairs leave long thin lines, no two boards the same.
     const hairs = boarded ? wood.at(x / 4 + tone * 700, y * 2 + tone * 900) : 0;
     const drawn = hairs > 0.1 ? (hairs - 0.1) * (night ? 0.7 : 1.1) : (hairs + 0.05) * 0.25;
-    const much = paint + drawn + slow.at(px, py) * 0.16 + grain.at(px * 4, py * 4) * 0.05;
-    const c = boarded ? mix(a, b, tone) : tone > 0.5 ? b : a;
+    const n = x * SIDE + y;
+    const [more, bare] =
+      upright && brush ? [brush.more[n] as number, brush.bare[n] as number] : [0, 0];
+    const much =
+      paint + drawn + more * 0.9 + pools(x, y) * 0.16 + fine + settles(x, y) * (night ? 0.4 : 0.8);
+    lay(boarded ? tone : tone > 0.5 ? 1 : 0, much + rim, out);
+    toward(out, PAPER, Math.max(dry * 0.85, bare * 0.24));
     // A floor was drawn in ink before it was painted: a line that breaks off and begins again.
-    const pen = boarded
-      ? Math.exp(-(((edge + rag.at(px * 2, py * 2) * 1.2 - 1) / 1.5) ** 2)) *
-        Math.min(1, Math.max(0, 0.62 + slow.at(px * 2 + 33, py * 2) * 1.5))
-      : 0;
-    const painted = mix(washed(c, much + rim), PAPER, boarded ? 0 : dry * 0.85);
-    out.set(mix(painted, INKED, pen * (night ? 0.55 : 0.5)));
+    if (!boarded || edge > 8) return;
+    const pen =
+      Math.exp(-(((edge + rag.at(px * 2, py * 2) * 1.2 - 1) / 1.5) ** 2)) *
+      clamp01(0.62 + slow.at(px * 2 + 33, py * 2) * 1.5);
+    toward(out, INKED, pen * (night ? 0.55 : 0.5));
   });
 }
 
@@ -416,15 +543,24 @@ export function pooling(deep: string, most: number, thin: Rgb = PAPER): string {
   all.sort((a, b) => a - b);
   const share = (k: number) => all[Math.floor(k * 4095)] as number;
   const [first, second, pool] = [share(0.76), share(0.92), share(0.2)];
-  return dotted(`pooling|${deep}|${most}|${thin}`, SIDE, (x, y, out) => {
-    const high = highAt(x / 4, y / 4);
+  // What a place looks like hangs on how high the water stood there alone, so that is reckoned once for each height.
+  const [least, steps] = [-1.6, 4096];
+  const looks = new Float32Array((steps + 1) * 4);
+  for (let n = 0; n <= steps; n++) {
+    const high = least - (n / steps) * least * 2;
     // Thin on one side of a shore, and full on the other, with a dark line along it.
     const shore = (at: number) => 1 / (1 + Math.exp(-(high - at) * 46));
     const line = (at: number) => Math.exp(-(((high - at + 0.022) / 0.017) ** 2));
     const paper = (shore(first) * 0.55 + shore(second) * 0.45) * most;
     const full = (1 - shore(pool)) * 0.2 + (line(first) + line(second)) * 0.24 + line(pool) * 0.12;
-    out.set(mix(c, thin, paper / Math.max(paper + full, 0.001)));
-    out[3] = Math.min(0.9, paper + full) * 255;
+    looks.set(mix(c, thin, paper / Math.max(paper + full, 0.001)), n * 4);
+    looks[n * 4 + 3] = Math.min(0.9, paper + full) * 255;
+  }
+  const calm = slowly((x, y) => slow.at(x / 4, y / 4) * 0.9 + bloom.at(x / 2, y / 2) * 0.34);
+  return dotted(`pooling|${deep}|${most}|${thin}`, SIDE, (x, y, out) => {
+    const high = calm(x, y) + rag.at(x, y) * 0.035;
+    const n = Math.round(clamp01((high / least - 1) / -2) * steps) * 4;
+    for (let i = 0; i < 4; i++) out[i] = looks[n + i] as number;
   });
 }
 

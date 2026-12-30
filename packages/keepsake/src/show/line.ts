@@ -15,6 +15,7 @@ import {
 import type { ActPlan, Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
+import { brushedLine } from './made/brushed.ts';
 import { asBox, layPicture } from './made/figure.ts';
 import { laidLine, stringsFromAfar } from './made/laid.ts';
 import { rolledLine, rollOf } from './made/roll.ts';
@@ -63,7 +64,7 @@ export function comeAndGo(
   return { size: overshoot(come), clear: 1 - smoothstep(0.3, 0.75, since) };
 }
 
-/** What draws it: something real that lies there and shines, a roll of clay, or the sheet's own strokes. */
+/** What draws it: something real that lies there and shines, a roll of clay, a wet brush, or the sheet's own strokes. */
 const materialOf = (stage: Stage, fav: Favorite): Material => {
   const { line, real } = fav;
   const made = stage.madeOf(fav);
@@ -71,6 +72,8 @@ const materialOf = (stage: Stage, fav: Favorite): Material => {
   const rolls = made === 'clay' || (made === 'real' && real && 'of' in real.line);
   if (rolls && line.material === 'strokes' && !line.hum && rollOf(line.strokes))
     return { whole: rolledLine };
+  if (made === 'watercolor' && line.material === 'strokes' && !line.hum)
+    return { whole: brushedLine };
   const own = MATERIALS[line.material];
   const afar = made === 'real' && line.hum && real && 'of' in real.line && real.line.afar;
   if (!afar || typeof own !== 'function') return own;
