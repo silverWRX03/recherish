@@ -377,7 +377,8 @@ function PhotoFace({
   const { under, there, onLoad } = useNeverEmpty(src);
   return (
     <div
-      className={src && !there ? 'print-photo print-photo--changing' : 'print-photo'}
+      className="print-photo"
+      data-changing={src && !there ? '' : undefined}
       style={{ inset: BORDER }}
     >
       {cell && !there ? (

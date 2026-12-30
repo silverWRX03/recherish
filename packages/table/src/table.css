@@ -304,6 +304,14 @@
   background: #e9e1d2;
 }
 
+/*
+ * As the picture below another one goes, all of the print is drawn anew, by an edge round it that nobody can see. Drawn
+ * anew in part, the soft edge of a tiny print would lie there twice.
+ */
+.print-photo[data-changing] {
+  outline: 40px solid rgba(0, 0, 0, 0.001);
+}
+
 .print-photo img,
 .print-photo video,
 .print-cell {

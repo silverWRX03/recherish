@@ -123,7 +123,7 @@ export async function chooseLove(page: Page, name: string): Promise<void> {
 
 /** How many pictures are still laid over what was there before them: at their very edge that can be told, by a hair. */
 export const changing = () =>
-  [...document.querySelectorAll('.print-photo--changing')].filter((e) =>
+  [...document.querySelectorAll('.print-photo[data-changing]')].filter((e) =>
     [...e.querySelectorAll('img')].some((i) => i.complete && i.naturalWidth > 0),
   ).length;
 
@@ -287,7 +287,10 @@ export const pageNow = (page: Page): Promise<Piece[]> =>
       if (all.every((q) => getComputedStyle(q).visibility === 'hidden')) return;
       if (e.hasAttribute('hidden') || getComputedStyle(e).opacity === '0') return;
       if (e.getAttribute('d') === '') return;
+      // A picture that only stays until the sharper one over it is surely painted, and the word that it does.
+      if (e.matches('.print-photo > :is(img, .print-cell):has(~ img)')) return;
       const said = [...e.attributes].map(({ name, value }) => {
+        if (name === 'data-changing') return '';
         if (name !== 'style') return `${name}=${value}`;
         // The order in which a style says things means nothing, and an empty one is none.
         const things = value.split(/; */).filter(Boolean).sort();
