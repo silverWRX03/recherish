@@ -407,3 +407,38 @@ for (const loves of ['football', 'piano']) {
     if (loves === 'piano') expect(found.filled).toBeGreaterThan(0);
   });
 }
+
+test('a photo that gives way to a sharper copy stays under it, so no print is ever empty', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const duration = await play(page, 'standins=16&loves=piano');
+  await page.evaluate(() => {
+    const seen = { swapped: 0, bare: 0 };
+    Object.assign(window, { seen });
+    new MutationObserver((notes) => {
+      for (const { target, addedNodes } of notes) {
+        if (!(target instanceof HTMLElement) || !target.matches('.print-photo')) continue;
+        const came = [...addedNodes].find((n) => n instanceof HTMLImageElement);
+        if (!came) continue;
+        seen.swapped++;
+        const under = [...target.querySelectorAll('img')].some(
+          (img) => img !== came && img.complete && img.naturalWidth > 0,
+        );
+        if (!under && !target.querySelector('.print-cell')) seen.bare++;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  for (let i = 0; i <= 24; i++) {
+    await seek(page, (duration * i) / 24);
+    // Long enough for one to be there before the next takes its place.
+    await page.waitForTimeout(700);
+  }
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: { swapped: number; bare: number } }).seen,
+  );
+  expect(seen.swapped).toBeGreaterThan(3);
+  expect(seen.bare).toBe(0);
+  // Once the sharper one is surely painted, the other goes.
+  await expect.poll(() => page.locator('.print-photo:has(img + img)').count()).toBe(0);
+});
