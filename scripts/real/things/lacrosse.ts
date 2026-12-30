@@ -28,23 +28,31 @@ export default {
         '#f3f4f6': 'rubber most=5 much=1.41 rough=.42 coat=.5 #e2e2de',
       },
     },
-    thrower: {
-      dots: 0.52,
-      apart: [26, 32],
-      of: { '20': 'plastic', '23': SHAFT, '26': 'rubber', '28': 'plastic' },
-    },
-    'thrower-male': {
-      apart: [32, 38],
-      // A helmet of hard plastic with a cage of steel; hers are only goggles.
+    'thrower-*': { of: { role2: 'cloth deep=.12', role3: 'cloth deep=.12 most=.008' } },
+    // The pleats of her kilt.
+    'thrower-hips': { apart: [2] },
+    'thrower-hips-male': { apart: [] },
+    // A helmet of hard plastic with a cage of steel; hers are only goggles.
+    'thrower-head': {
       of: {
-        '11': 'cloth',
-        '16': 'lacquer rough=.12',
-        '20': 'cloth',
-        '23': 'none',
-        '26': 'none',
-        '27': SHAFT,
-        '28': 'none',
-        '30': 'plastic',
+        '#ffffff': 'lacquer rough=.12 #f4f4f2',
+        role2: 'lacquer rough=.12',
+        '#171b22': 'rubber',
+      },
+    },
+    stick: {
+      of: {
+        '#171b22': SHAFT,
+        '#ffffff': 'plastic #f4f4f2',
+        '#7d868c': 'felt flat sinks -9 #16301a',
+        role2: 'cloth size=2',
+        role3: 'thread size=3',
+      },
+    },
+    'ball-held': {
+      of: {
+        '#f4ec3f': 'rubber most=5 much=1.41 rough=.42 coat=.5 #d6cc1c',
+        '#f3f4f6': 'rubber most=5 much=1.41 rough=.42 coat=.5 #e2e2de',
       },
     },
     catch: {

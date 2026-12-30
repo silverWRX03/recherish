@@ -17,6 +17,10 @@ export default {
     '#e9e9ee': 'leather size=5 deep=.15',
   },
   pictures: {
+    'pitcher-*': { of: { role2: 'cloth deep=.12', role3: 'cloth deep=.12 most=.008' } },
+    'ball-held': { of: { '#e3f24e': 'leather most=5 much=1.41 size=5 deep=.1 #cfdc2e' } },
+    // The plate they push off from: white rubber, let into the clay.
+    plate: { of: { '#fffaf0': 'rubber slab 6 #efece4' } },
     mitt: {
       apart: [2, 5],
       of: { '4': 'thread', '5': 'thread' },

@@ -150,6 +150,12 @@ const along = (p: Point, long: number, deg: number): Point => ({
   x: p.x + Math.sin(deg * RAD) * long,
   y: p.y - Math.cos(deg * RAD) * long,
 });
+/** Moves `p` round `about`, so many degrees the way a clock goes. */
+function turnAbout(p: Point, about: Point, deg: number): void {
+  const [sin, cos] = [Math.sin(deg * RAD), Math.cos(deg * RAD)];
+  const [dx, dy] = [p.x - about.x, p.y - about.y];
+  Object.assign(p, { x: about.x + dx * cos - dy * sin, y: about.y + dx * sin + dy * cos });
+}
 const degOf = (a: Point, b: Point) => Math.atan2(b.x - a.x, a.y - b.y) / RAD;
 
 /** Every part of it, with the hips at (0, 0). */
@@ -626,6 +632,8 @@ export function routine(
       const seen = Math.min(1, Math.abs(wide) * 2);
       const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
       Object.assign(body.ball, looseAt(pose, x, ground));
+      // What is carried turns with the back about the waist, as the arms and the stick do.
+      turnAbout(body.ball, body.chest, -against * HOLDS_UP * clamp(pose.ballHeld, 0, 1));
       for (const h of part.m.holds) {
         const much =
           Math.min(
