@@ -141,13 +141,23 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
   const pictures = Object.fromEntries(
     Object.entries(all).filter(([name, p]) => !(wood.includes(name) && p.real === 'nothing')),
   );
+  /** Wood under their own clothes, and whatever the list says of this one piece. */
+  const wooden = (name: string, male?: boolean): Look => {
+    const { of, ...own } = lookOf({ ...things, of: {} }, name, male);
+    return {
+      ...WOODEN,
+      ...(limbs.has(name) ? {} : { dots: undefined }),
+      ...own,
+      of: { ...things.of, ...WOODEN.of, ...of },
+    };
+  };
   const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
   for (const [name, p] of Object.entries(pictures)) {
     if (one ? name !== one : p.real) continue;
     const body = limbs.has(name);
     const said = lookOf(things, name);
     const known = wood.includes(name)
-      ? { ...WOODEN, of: { ...things.of, ...WOODEN.of }, ...(body ? {} : { dots: undefined }) }
+      ? wooden(name)
       : realTurns(fav, name) === 'points'
         ? { views: 4, room: 5, stands: true, ...said }
         : said;
@@ -218,7 +228,11 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     if (both)
       out.push({
         name: `${name}-male`,
-        ask: ask(drawn('male'), undefined, lookOf(things, name, true)),
+        ask: ask(
+          drawn('male'),
+          undefined,
+          wood.includes(name) ? wooden(name, true) : lookOf(things, name, true),
+        ),
       });
     if (!p.head) continue;
     for (const worn of ['short', 'medium', 'long', 'up'] as const) {
