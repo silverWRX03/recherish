@@ -3,16 +3,19 @@
  * smoothly as the screen can show. How the pieces hold together goes with what they are made of: card on brass pins, clay
  * pressed together, watercolor that runs into itself where two strokes meet, wood on balls.
  */
-import type { Body, Bone } from '@recherish/engine';
+import { type Body, type Bone, clamp, wideOf } from '@recherish/engine';
 import {
   brushed,
   type FavoritePicture,
+  type Has,
+  inOrder,
   type MadeOf,
   PIECES,
   type Piece,
   pieceName,
+  standsUp,
 } from '@recherish/themes';
-import { box, layer, style, svg } from './draw.ts';
+import { box, layer, show, style, svg } from './draw.ts';
 import { layPicture } from './made/figure.ts';
 import { turnReal } from './made/real.ts';
 import { drawPicture } from './runner.ts';
@@ -67,11 +70,16 @@ function card(parent: Element, picture: FavoritePicture, pinned: boolean): void 
   svg('path', { d: 'M-3.4,0 L3.4,0', stroke: '#6b4410', 'stroke-width': 1.3, opacity: 0.7 }, ink);
 }
 
+/** One picture of a piece; `lit` is what is turned in it, where the light stays. */
+interface Look {
+  e: HTMLElement;
+  lit?: HTMLElement;
+}
+
 export class Doll {
   readonly root: HTMLDivElement;
-  private readonly pieces = new Map<Piece | 'tool', HTMLElement>();
-  /** Real ones are kept still under the light, and their pictures turned. */
-  private readonly lit = new Map<Piece | 'tool', HTMLElement>();
+  /** Each of its pieces, and its pictures: one, but for what bends in their hand. */
+  private readonly pieces: { name: ReturnType<typeof inOrder>[number]; looks: Look[] }[] = [];
 
   /** `scale` is how large the world shows one of the body's units. */
   constructor(
@@ -79,44 +87,61 @@ export class Doll {
     pictures: Readonly<Record<string, FavoritePicture | null>>,
     scale: number,
     made?: MadeOf,
-    hold?: { picture: string; under?: boolean | undefined },
+    has: Has = {},
     /** Whose pieces: the runner's own, or somebody's of the sheet's other people. */
     who = 'body',
   ) {
     this.root = box(`show-doll show-doll--${made ?? 'paper'}`, parent);
-    const under = hold?.under ? 'hips' : 'armN';
-    for (const name of PIECES.flatMap((q) =>
-      hold && q === under ? (['tool', q] as const) : [q],
-    )) {
-      const picture =
-        name === 'tool' ? pictures[hold?.picture ?? ''] : pictures[pieceName(name, who)];
-      if (!picture) continue;
-      const e = box('show-limb', this.root);
-      if (made === 'real') this.lit.set(name, layPicture(e, picture, made, scale));
-      else if (made)
-        layPicture(
-          e,
-          made === 'watercolor' && name !== 'tool' ? brushed(name, picture) : picture,
-          made,
-          scale,
-        );
-      else card(e, picture, name !== 'tool' && PINNED.has(name));
-      this.pieces.set(name, e);
+    for (const name of inOrder(has)) {
+      const own = name !== 'tool' && name !== 'ball';
+      const names = own
+        ? [pieceName(name, who)]
+        : name === 'ball'
+          ? [has.with?.picture ?? '']
+          : [has.hold?.picture ?? '', ...(has.hold?.looks ?? [])];
+      const looks: Look[] = [];
+      for (const one of names) {
+        const picture = pictures[one];
+        if (!picture) continue;
+        const e = box('show-limb', this.root);
+        // Real ones are kept still under the light, and their pictures turned.
+        if (made === 'real') looks.push({ e, lit: layPicture(e, picture, made, scale) });
+        else {
+          if (made)
+            layPicture(
+              e,
+              made === 'watercolor' && own ? brushed(name, picture) : picture,
+              made,
+              scale,
+            );
+          else card(e, picture, own && PINNED.has(name));
+          looks.push({ e });
+        }
+      }
+      if (looks.length) this.pieces.push({ name, looks });
     }
+  }
+
+  /** What goes with them is let go, and somewhere else now. */
+  letsGo(gone: boolean): void {
+    const ball = this.pieces.find(({ name }) => name === 'ball');
+    for (const { e } of ball?.looks ?? []) show(e, !gone);
   }
 
   /** `spin` turns it round about itself: a flat thing is thinner seen from the side, but never gone. */
   draw(body: Body, scale: number, spin = 0): void {
-    const c = Math.cos(spin * Math.PI * 2);
-    const wide = (c < 0 ? -1 : 1) * Math.max(Math.abs(c), 0.1);
+    const wide = wideOf(spin);
     style(this.root, 'transform', `scale(${(scale * wide).toFixed(4)},${scale.toFixed(4)})`);
-    for (const [name, e] of this.pieces) {
+    for (const { name, looks } of this.pieces) {
       const { x, y, deg } = body[name] as Bone;
-      // The hips, the chest and the head stand up from their joint; everything else hangs from it.
-      const turned = name === 'hips' || name === 'chest' || name === 'head' ? deg : deg - 180;
-      const lit = this.lit.get(name);
+      const seen = Math.round(clamp(body.look ?? 0, 0, 1) * (looks.length - 1));
+      if (looks.length > 1) for (const [i, l] of looks.entries()) show(l.e, i === seen);
+      const { e, lit } = looks[seen] as Look;
+      const turned = standsUp(name) ? deg : deg - 180;
+      // Something loose doesn't turn round with them, so it isn't seen from its edge.
+      const whole = name === 'ball' ? ` scale(${(1 / Math.abs(wide)).toFixed(3)},1)` : '';
       if (lit) {
-        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`);
+        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole}`);
         const k = turned / 360;
         // The light comes from up on the left, also for somebody who is seen in a mirror.
         turnReal(lit, k, wide < 0 ? k - MIRRORED : k);
@@ -125,7 +150,7 @@ export class Doll {
       style(
         e,
         'transform',
-        `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${turned.toFixed(2)}deg)`,
+        `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole} rotate(${turned.toFixed(2)}deg)`,
       );
     }
   }

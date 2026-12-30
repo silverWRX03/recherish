@@ -211,7 +211,12 @@ const FEW = 8;
 export function realTurns(fav: Favorite, name: string): 'points' | 'faces' | undefined {
   // Somebody's own limbs turn every way, and so does what is in their hand.
   for (const [who, one] of Object.entries(peopleOf(fav)))
-    if (one.hold?.picture === name || (name.startsWith(`${who}-`) && fav.pictures[name]))
+    if (
+      one.hold?.picture === name ||
+      one.hold?.looks?.includes(name) ||
+      one.with?.picture === name ||
+      (name.startsWith(`${who}-`) && fav.pictures[name])
+    )
       return 'points';
   const { shape } = fav.runner;
   if (shape.kind !== 'thing') return undefined;

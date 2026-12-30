@@ -9,7 +9,7 @@
 
 import { MOVEMENTS, STANCES, standing, UPRIGHT } from '@recherish/engine';
 import * as z from 'zod';
-import { piecesOf, stillOf, type Wears } from './doll.ts';
+import { pieceName, piecesOf, stillOf, type Wears } from './doll.ts';
 
 export const FAVORITE_FORMAT = 0;
 
@@ -229,7 +229,16 @@ const Clothes = z.strictObject({
 /** Something in the near hand: a drawing held at its (0, 0), and hanging down from there. */
 const InHand = z.strictObject({
   picture: Name,
+  /** The same as it bends, one after the other, as a flag's silk does: `toolLook` goes from the first to the last. */
+  looks: z.array(Name).min(1).max(24).optional(),
   /** Behind the body, and not before it. */
+  under: z.boolean().optional(),
+});
+
+/** Something loose that goes with them, such as a puck: drawn about its middle, at its (0, 0). */
+const Beside = z.strictObject({
+  picture: Name,
+  /** Behind them, and not before them. */
   under: z.boolean().optional(),
 });
 
@@ -240,6 +249,7 @@ const InHand = z.strictObject({
 const Person = z.strictObject({
   wears: Clothes,
   hold: InHand.optional(),
+  with: Beside.optional(),
   /** What they do over and over while they wait. */
   waits: Name.optional(),
   /** They go lying along the line, as a swimmer does. */
@@ -261,6 +271,7 @@ const Other = z.strictObject({
   stands: Name,
   waits: Name.optional(),
   hold: InHand.optional(),
+  with: Beside.optional(),
 });
 
 const Thing = z.strictObject({
@@ -643,6 +654,18 @@ export const FavoriteFile = z
       picture: Name.optional(),
       /** What lies over the line on that picture, such as valves or keys, in the same place. */
       cover: Name.optional(),
+      /** One of the sheet's `people`, standing on that picture: all in the picture's own measures. */
+      who: z
+        .strictObject({
+          name: Name,
+          /** Where their feet are, and how far they are turned, in degrees; 0 stands up as the picture does. */
+          at: Point,
+          turn: z.number().min(-180).max(180).default(0),
+          tall: z.number().min(300).max(3000),
+          /** They do it once, and the line sets off at this share of it: as the ball leaves the hand. */
+          lets: z.number().min(0).max(1).optional(),
+        })
+        .optional(),
       /** Which way the line leaves, in degrees; 0 is right, -90 is up. */
       heading: z.number().min(-90).max(20),
       /** How much of the line is there already, on the picture. */
@@ -697,13 +720,14 @@ export const FavoriteFile = z
     const drawn: Record<string, unknown> = { ...f.pictures, ...f.people };
     if (person && shape.kind === 'thing')
       for (const name of [shape.picture, shape.ends]) if (name) drawn[name] = person;
-    for (const [who, one] of Object.entries({ ...f.people, ...(person ? { runner: person } : {}) }))
-      need(one.hold?.picture, f.pictures, [who, 'hold']);
     for (const [who, one] of Object.entries({
       ...f.people,
       ...(person ? { runner: person } : {}),
     })) {
       const all = one as Partial<z.infer<typeof Person>>;
+      for (const name of [all.hold?.picture, ...(all.hold?.looks ?? [])])
+        need(name, f.pictures, [who, 'hold']);
+      need(all.with?.picture, f.pictures, [who, 'with']);
       need(all.stands, STANCES, [who, 'stands']);
       need(all.ends, STANCES, [who, 'ends']);
       need(all.waits, MOVEMENTS, [who, 'waits']);
@@ -718,6 +742,7 @@ export const FavoriteFile = z
     }
     need(f.opening.picture, drawn, ['opening', 'picture']);
     need(f.opening.cover, drawn, ['opening', 'cover']);
+    need(f.opening.who?.name, f.people ?? {}, ['opening', 'who']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
         code: 'custom',
@@ -849,6 +874,18 @@ export function peopleOf(fav: Favorite): Record<string, z.infer<typeof Other> | 
   return { ...(person ? { body: person } : {}), ...fav.people };
 }
 
+/** Which pictures of whole people nobody ever sees: whoever moves is only seen in their pieces. */
+function neverWhole(fav: Favorite): Set<string> {
+  const { pictures: _, people = {}, opening, runner, ...rest } = fav;
+  const said = JSON.stringify([rest, opening.picture, opening.cover]);
+  const { shape } = runner;
+  const whole = [
+    ...Object.keys(people),
+    ...(shape.kind === 'thing' && shape.person ? [shape.picture, shape.ends ?? ''] : []),
+  ];
+  return new Set(whole.filter((name) => !said.includes(`"${name}"`)));
+}
+
 /**
  * The pieces of everybody with joints, among the sheet's other pictures, and a still picture of each: of `wood` for Real
  * (`scripts/real`).
@@ -858,20 +895,24 @@ export function jointed(fav: Favorite, wood = false): Favorite {
   if (!everybody.length) return fav;
   const pictures = { ...fav.pictures };
   const { shape } = fav.runner;
+  const never = neverWhole(fav);
   for (const [who, one] of everybody) {
+    // In a keepsake that was saved they are there already, in the family's colors and with their hair.
+    if (!wood && pictures[pieceName('head', who)]) continue;
     Object.assign(
       pictures,
       piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
     );
     const along = 'along' in one && one.along;
-    const still = (stance: string) => {
+    const still = (name: string, stance: string) => {
       const pose = STANCES[stance] ?? UPRIGHT;
-      return stillOf(pictures, who, pose, along ? 0 : standing(pose), one.hold);
+      const whole = stillOf(pictures, who, pose, along ? 0 : standing(pose), one);
+      pictures[name] = never.has(name) ? { ...whole, real: 'nothing' } : whole;
     };
-    if (who !== 'body') pictures[who] = still(one.stands);
+    if (who !== 'body') still(who, one.stands);
     else if (shape.kind === 'thing') {
-      pictures[shape.picture] = still(one.stands);
-      if (shape.ends) pictures[shape.ends] = still(('ends' in one && one.ends) || one.stands);
+      still(shape.picture, one.stands);
+      if (shape.ends) still(shape.ends, ('ends' in one && one.ends) || one.stands);
     }
   }
   return { ...fav, pictures };

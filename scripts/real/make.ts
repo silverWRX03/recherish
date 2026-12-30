@@ -138,13 +138,8 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     Object.keys(peopleOf(fav)).flatMap((who) => PIECES.map((q) => pieceName(q, who))),
   );
   const wood = Object.keys(all).filter((name) => all[name] !== fav.pictures[name]);
-  const { opening } = fav;
-  const never = new Set<string | undefined>(
-    runner.kind === 'thing' && runner.person ? [runner.picture, runner.ends] : [],
-  );
-  if (fav.people?.[opening.picture ?? '']) never.add(opening.picture);
   const pictures = Object.fromEntries(
-    Object.entries(all).filter(([name]) => !never.has(name) || name === fav.finish.over),
+    Object.entries(all).filter(([name, p]) => !(wood.includes(name) && p.real === 'nothing')),
   );
   const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
   for (const [name, p] of Object.entries(pictures)) {

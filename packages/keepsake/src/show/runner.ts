@@ -259,6 +259,8 @@ export interface RunnerPlace {
   shot: number;
   /** Going by close to the camera: the way it goes is its flight, and it turns over once at most. */
   pass?: boolean;
+  /** How large it is, times its own size: just out of a hand it is as large as it was there. */
+  big?: number;
   seen: boolean;
 }
 
@@ -569,7 +571,13 @@ export class Runner {
     if (!seen) return;
     this.at = this.whereAt(place, look.t);
     const { x, y } = this.at;
-    style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
+    const { big = 1 } = place;
+    const sized = big === 1 ? '' : ` scale(${big.toFixed(3)})`;
+    style(
+      this.root,
+      'transform',
+      `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)${sized}`,
+    );
     this.stand(posed, look, place);
   }
 

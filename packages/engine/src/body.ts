@@ -33,7 +33,11 @@ const PALM = 7;
  * itself, in whole turns: 0.5 looks back where it came from.
  *
  * What is in the near hand is the `tool`: it points like an arm does, down at 0, out in front at 90, up at 180. Thrown,
- * it is `toolX` and `toolY` away from the hand. With `grip` at 1 the far hand holds it too, `gripAt` along it.
+ * it is `toolX` and `toolY` away from the hand. With `grip` at 1 the far hand holds it too, `gripAt` along it. What bends,
+ * as a flag does, has several pictures, and `toolLook` says which: 0 the first, 1 the last.
+ *
+ * Something loose, such as a puck, goes its own way: `ballX` on from the hips, whichever way they look, and `ballY` up
+ * from the ground.
  */
 export const JOINTS = [
   'turn',
@@ -55,8 +59,14 @@ export const JOINTS = [
   'toolY',
   'grip',
   'gripAt',
+  'toolLook',
+  'ballX',
+  'ballY',
+  'ballTurn',
 ] as const;
 export type Joint = (typeof JOINTS)[number];
+/** These go round and round, and a whole turn more is the same again. */
+const ROUND: ReadonlySet<Joint> = new Set(['turn', 'tool', 'ballTurn'] as const);
 export type Pose3 = Record<Joint, number>;
 
 export const UPRIGHT: Pose3 = {
@@ -79,6 +89,10 @@ export const UPRIGHT: Pose3 = {
   toolY: 0,
   grip: 0,
   gripAt: 0,
+  toolLook: 0,
+  ballX: 0,
+  ballY: 0,
+  ballTurn: 0,
 };
 
 /** What holds it up: the near or the far foot, or the hands. */
@@ -115,8 +129,12 @@ export type BoneName =
   | 'chest'
   | 'head'
   | 'tool'
+  | 'ball'
   | `${'arm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'foot'}${'N' | 'F'}`;
-export type Body = Record<BoneName, Bone>;
+export type Body = Record<BoneName, Bone> & {
+  /** Which of its pictures what they hold shows, 0..1. */
+  look?: number;
+};
 
 const RAD = Math.PI / 180;
 /** From a point so far along `deg`, round from straight up. */
@@ -156,6 +174,7 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
   tool.y += p.toolY;
   const b: Body = {
     tool,
+    ball: { x: at.x + p.ballX, y: -p.ballY, deg: p.ballTurn },
     hips: { ...at, deg: p.turn },
     chest: { ...waist, deg: back },
     head: { ...along(waist, BONES.chest, back), deg: back + p.head },
@@ -171,6 +190,7 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
     thighF,
     shinF,
     footF,
+    look: p.toolLook,
   };
   if (p.grip > 0) {
     // The palm goes there, so the wrist stops a little short of it.
@@ -207,7 +227,7 @@ function bent(a: Bone, m: Bone, e: Bone, end: Point, l1: number, l2: number, way
 }
 
 /** Where a foot or the hands touch the ground: under the ball of the foot, under the palms. */
-function touch(b: Body, by: Support): Point {
+export function touch(b: Body, by: Support): Point {
   if (by === 'H') {
     const n = along(b.handN, BONES.hand * 0.6, b.handN.deg);
     const f = along(b.handF, BONES.hand * 0.6, b.handF.deg);
@@ -308,6 +328,15 @@ interface Held {
 const heldAt = (h: Held, p: number): number =>
   h.x + (h.glides * (clamp(p, h.from, h.to) - h.from)) / Math.max(h.to - h.from, 1e-6);
 
+/**
+ * How wide somebody is seen who has turned round so far: 1 as they are drawn, -1 looking back where they came from, and
+ * never quite nothing.
+ */
+export function wideOf(spin: number): number {
+  const c = Math.cos(spin * Math.PI * 2);
+  return (c < 0 ? -1 : 1) * Math.max(Math.abs(c), 0.1);
+}
+
 /** A movement worked out: where the hips are all through it, and where each foot and hand is put down. */
 export interface Moving {
   /** How far it goes, in the body's units. */
@@ -334,11 +363,26 @@ export function moving(m: Movement, over = false): Moving {
     const v = said.map(([, p]) => p[j] as number);
     return over && at[0] === 0 && at.at(-1) === 1 ? round(at, v) : through(at, v);
   });
-  const poseAt = (p: number) =>
-    Object.fromEntries(JOINTS.map((j, i) => [j, (joints[i] as (p: number) => number)(p)])) as Pose3;
+  const poseAt = (p: number) => {
+    const now = Object.fromEntries(
+      JOINTS.map((j, i) => [j, (joints[i] as (p: number) => number)(p)]),
+    ) as Pose3;
+    if (m.backwards) now.spin += 0.5;
+    return now;
+  };
 
-  const bodies = Array.from({ length: PLACES + 1 }, (_, i) => bodyOf(poseAt(i / PLACES)));
-  const touches = (i: number, by: Support) => touch(bodies[i] as Body, by);
+  const poses = Array.from({ length: PLACES + 1 }, (_, i) => poseAt(i / PLACES));
+  const bodies = poses.map((p) => bodyOf(p));
+  // Somebody who looks back is seen in a mirror: what is ahead of them is behind on their way.
+  const wide = poses.map((p) => wideOf(p.spin));
+  const touches = (i: number, by: Support) => {
+    const t = touch(bodies[i] as Body, by);
+    return { x: t.x * (wide[i] as number), y: t.y };
+  };
+  const middle = (i: number) => {
+    const c = middleOf(bodies[i] as Body);
+    return { x: c.x * (wide[i] as number), y: c.y };
+  };
   const xs = new Float64Array(PLACES + 1);
   const ys = new Float64Array(PLACES + 1);
   const holds: Held[] = [];
@@ -393,17 +437,14 @@ export function moving(m: Movement, over = false): Moving {
     while (end <= PLACES && !on(end).length) end++;
     const before = Math.max(i - 1, 0);
     const { go, rise } = m.flies?.[flight++] ?? { go: 0, rise: 0 };
-    const [m0, m1] = [
-      middleOf(bodies[before] as Body),
-      middleOf(bodies[Math.min(end, PLACES)] as Body),
-    ];
+    const [m0, m1] = [middle(before), middle(Math.min(end, PLACES))];
     const lands = end <= PLACES ? (on(end)[0]?.[0] as Support) : (m.holds[0]?.[0] as Support);
     const downY = -touches(Math.min(end, PLACES), lands).y;
     const a = { x: (xs[before] as number) + m0.x, y: (ys[before] as number) + m0.y };
     const b = { x: a.x + go, y: downY + m1.y };
     for (let k = i; k <= Math.min(end, PLACES); k++) {
       const u = (k - before) / (Math.min(end, PLACES) - before);
-      const c = middleOf(bodies[k] as Body);
+      const c = middle(k);
       xs[k] = lerp(a.x, b.x, u) - c.x;
       ys[k] = lerp(a.y, b.y, u) - 4 * rise * u * (1 - u) - c.y;
     }
@@ -417,7 +458,7 @@ export function moving(m: Movement, over = false): Moving {
     return lerp(all[i] as number, all[i + 1] as number, k - i);
   };
   return {
-    go: Math.abs((xs[PLACES] as number) - first),
+    go: Math.max(0, (xs[PLACES] as number) - first),
     backwards: m.backwards ?? false,
     afloat: afloat !== undefined,
     takes: m.takes ?? 2,
@@ -523,7 +564,7 @@ export function routine(
           for (const j of JOINTS) {
             const off = was.pose[j] - fresh.pose[j];
             pose[j] +=
-              (j === 'turn' ? nearest(off, 0) : j === 'spin' ? off - Math.round(off) : off) * left;
+              (ROUND.has(j) ? nearest(off, 0) : j === 'spin' ? off - Math.round(off) : off) * left;
           }
           y += (was.hips.y - fresh.hips.y) * left;
           own = 1 - left;
@@ -534,19 +575,24 @@ export function routine(
       const stands = rest ? 1 - Math.min(smoothstep(0, e, gone), smoothstep(0, e, way - gone)) : 0;
       if (rest && stands > 0) {
         for (const j of JOINTS) {
-          const to =
-            j === 'turn'
-              ? nearest(rest.turn, pose.turn)
-              : j === 'spin'
-                ? Math.round(pose.spin)
-                : rest[j];
+          const to = ROUND.has(j)
+            ? nearest(rest[j], pose[j])
+            : j === 'spin'
+              ? Math.round(pose.spin)
+              : rest[j];
           pose[j] = lerp(pose[j], to, stands);
         }
         x *= 1 - stands;
         y = lerp(y, restHips, stands);
       }
       const under = ground(x);
-      const body = bodyOf(pose, { x: under.x, y: under.y + y });
+      // The picture mirrors them about where they are said to be.
+      const wide = wideOf(pose.spin);
+      const seen = Math.min(1, Math.abs(wide) * 2);
+      const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
+      const beside = ground(x + pose.ballX);
+      body.ball.x = beside.x / wide;
+      body.ball.y += beside.y;
       for (const h of part.m.holds) {
         const much =
           Math.min(
@@ -555,16 +601,12 @@ export function routine(
           ) *
           (1 - stands) *
           own;
-        plant(
-          body,
-          h.by,
-          ground(heldAt(h, p) * k - (truly - part.from)),
-          p < h.from || p > h.to ? 0 : much,
-        );
+        const to = ground(heldAt(h, p) * k - (truly - part.from));
+        plant(body, h.by, { x: to.x / wide, y: to.y }, p < h.from || p > h.to ? 0 : much * seen);
       }
       return {
         body,
-        spin: pose.spin + (part.m.backwards ? 0.5 : 0),
+        spin: pose.spin,
         up: Math.max(0, restHips - y),
       };
     },
@@ -594,14 +636,27 @@ export function phrased(
 }
 
 /** Somebody who does something in place, over and over: `much` of it, 0..1, and the rest of them stands as they stand. */
-export function inPlace(m: Moving, t: number, stands: Pose3, much: number): Body {
+export function inPlace(
+  m: Moving,
+  t: number,
+  stands: Pose3,
+  much: number,
+): { body: Body; spin: number } {
   const p = (((t / m.takes) % 1) + 1) % 1;
   const now = m.poseAt(p);
-  const pose = Object.fromEntries(JOINTS.map((j) => [j, lerp(stands[j], now[j], much)])) as Pose3;
+  const pose = Object.fromEntries(
+    JOINTS.map((j) => [
+      j,
+      lerp(ROUND.has(j) ? nearest(stands[j], now[j]) : stands[j], now[j], much),
+    ]),
+  ) as Pose3;
   const hips = m.hipsAt(p);
+  const wide = wideOf(pose.spin);
   const y = m.afloat ? 0 : lerp(standing(stands), hips.y, much);
-  const body = bodyOf(pose, { x: hips.x * much, y });
+  const body = bodyOf(pose, { x: (hips.x * much) / wide, y });
+  body.ball.x = (hips.x * much + pose.ballX) / wide;
   for (const h of m.holds)
-    if (p >= h.from && p <= h.to) plant(body, h.by, { x: heldAt(h, p), y: 0 }, much);
-  return body;
+    if (p >= h.from && p <= h.to)
+      plant(body, h.by, { x: heldAt(h, p) / wide, y: 0 }, much * Math.min(1, Math.abs(wide) * 2));
+  return { body, spin: pose.spin };
 }

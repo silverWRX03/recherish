@@ -80,12 +80,15 @@ export {
   brushed,
   type Cloth,
   type Figure as DollFigure,
+  type Has,
   HEAD_AT,
+  inOrder,
   type Own,
   PIECES,
   type Piece,
   pieceName,
   piecesOf,
+  standsUp,
   type Wears,
 } from './doll.ts';
 export * from './dress.ts';
@@ -104,6 +107,7 @@ export * from './script.ts';
 export * from './songs.ts';
 export * from './spelled.ts';
 export * from './trip.ts';
+export { turnedPath } from './turned.ts';
 
 function builtIn(json: unknown): Theme {
   const loaded = loadTheme(json);

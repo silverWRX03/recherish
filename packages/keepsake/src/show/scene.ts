@@ -11,7 +11,7 @@ import type { ActPlan, Keepsake } from '@recherish/themes';
 import { Air, type AirPlan, beamColors } from './air.ts';
 import { curtain } from './curtain.ts';
 import { box, style } from './draw.ts';
-import { buildDrawings, buildOpeningPicture } from './drawings.ts';
+import { buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
 import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
@@ -55,18 +55,19 @@ export class Scene {
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
-    const opens = written ? [buildOpeningPicture(stage, 'picture')] : [];
+    if (written) buildOpeningPicture(stage, 'picture');
+    const opens = written ? buildOpeningPerson(stage) : null;
     const below = new Set(stage.under.children);
     const line = written ? [buildLine(stage, placed)] : [];
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
-    if (written) opens.push(buildOpeningPicture(stage, 'cover'));
+    if (written) buildOpeningPicture(stage, 'cover');
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
     this.drawn = [
-      ...opens.filter((o) => o !== null),
+      ...(opens ? [opens] : []),
       grounds,
       nests,
       ...line,

@@ -76,7 +76,7 @@ export class Person {
     this.world = world;
     this.k = size;
     this.lean = box('show-made-body', parent);
-    this.doll = new Doll(this.lean, fav.pictures, this.k * paintedFor, made, sheet.hold);
+    this.doll = new Doll(this.lean, fav.pictures, this.k * paintedFor, made, sheet);
     this.phrases = sheet.does.map((p) => p.map(movementOf));
     this.waits = sheet.waits ? movementOf(sheet.waits) : null;
     this.hop = sheet.every === 'hop' ? fav.move.hop.length : 0;
@@ -170,10 +170,9 @@ export class Person {
       const ended = place.s > course.length - 1;
       const at = stance(ended ? (this.sheet.ends ?? this.sheet.stands) : this.sheet.stands);
       const pose = alive(at, look.t);
-      body =
-        this.waits && !ended
-          ? inPlace(this.waits, look.t, pose, place.settled ?? 1)
-          : bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
+      if (this.waits && !ended) {
+        ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1));
+      } else body = bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
       style(this.lean, 'transform', 'none');
     }
     // Quickly: a flat thing seen from its edge is no pretty sight.
@@ -189,27 +188,38 @@ export class Stays {
   private readonly stands: Pose3;
   private readonly waits: Moving | null;
   private readonly k: number;
+  private readonly once: { at: number; share: number } | undefined;
 
   constructor(
     parent: Element,
     fav: Favorite,
     who: string,
-    sheet: Pick<PersonSheet, 'stands' | 'waits' | 'hold'>,
+    sheet: Pick<PersonSheet, 'stands' | 'waits' | 'hold' | 'with'>,
     /** How large the world shows one of their units. */
     k: number,
     made: MadeOf | undefined,
+    /** They do it once, and are so far with it, 0..1, `at` this second; without, over and over. */
+    once?: { at: number; share: number },
   ) {
     this.k = k;
+    this.once = once;
     this.stands = stance(sheet.stands);
     this.waits = sheet.waits ? movementOf(sheet.waits) : null;
-    this.doll = new Doll(parent, fav.pictures, k, made, sheet.hold, who);
+    this.doll = new Doll(parent, fav.pictures, k, made, sheet, who);
   }
 
-  draw(t: number): void {
+  /** `truly` is the moment itself, where they are moved in steps. */
+  draw(t: number, truly = t): void {
+    if (this.once) this.doll.letsGo(truly >= this.once.at);
     const pose = alive(this.stands, t);
-    const body = this.waits
-      ? inPlace(this.waits, t, pose, 1)
-      : bodyOf(pose, { x: 0, y: standing(pose) });
-    this.doll.draw(body, this.k);
+    const { body, spin } = this.waits
+      ? inPlace(this.waits, this.clock(t, this.waits.takes), pose, 1)
+      : { body: bodyOf(pose, { x: 0, y: standing(pose) }), spin: 0 };
+    this.doll.draw(body, this.k, spin);
+  }
+
+  private clock(t: number, takes: number): number {
+    if (!this.once) return t;
+    return clamp(t - this.once.at + this.once.share * takes, 0, takes * 0.9999);
   }
 }
