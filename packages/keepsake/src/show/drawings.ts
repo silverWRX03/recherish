@@ -79,6 +79,21 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
   drawPicture(g, picture, `opening-${part}`);
 }
 
+/** What lies round the beginning. */
+export function buildBeside(stage: Stage): void {
+  const { opening, acts } = stage.plan;
+  const fav = stage.fav(acts[0] as ActPlan);
+  const made = stage.madeOf(fav);
+  for (const [i, { picture: name, x, y, rotationDeg, scale }] of (opening.beside ?? []).entries()) {
+    const picture = fav.pictures[name];
+    if (!picture) continue;
+    const place = (much: number) =>
+      `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rotationDeg.toFixed(2)}deg) scale(${much})`;
+    if (made) layPicture(stage.under, picture, made, scale).style.transform = place(scale);
+    else drawPicture(stage.ink('', 1, place(scale)), picture, `beside-${i}`);
+  }
+}
+
 /** Who stands on that picture: with joints, they do what they do from the first moment on. */
 export function buildOpeningPerson(stage: Stage): Drawn | null {
   const { opening, acts } = stage.plan;

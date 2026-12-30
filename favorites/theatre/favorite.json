@@ -178,7 +178,8 @@
     "view": {
       "at": [-651, 489],
       "wide": 3880
-    }
+    },
+    "beside": []
   },
   "finish": {
     "kind": "picture",

@@ -13,7 +13,7 @@ import { buildBirds } from './birds.ts';
 import { curtain } from './curtain.ts';
 import { buildDips } from './dips.ts';
 import { box, style } from './draw.ts';
-import { buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
+import { buildBeside, buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
 import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
@@ -79,7 +79,10 @@ export class Scene {
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
-    if (written) buildOpeningPicture(stage, 'picture');
+    if (written) {
+      buildBeside(stage);
+      buildOpeningPicture(stage, 'picture');
+    }
     const opens = written ? buildOpeningPerson(stage) : null;
     const below = new Set(stage.under.children);
     const tracks = written ? [buildTracks(stage), buildRipples(stage, stage.under)] : [];

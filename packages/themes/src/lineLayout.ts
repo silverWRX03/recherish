@@ -26,6 +26,7 @@ import {
 } from '@recherish/engine';
 import type { Chapter, Group, Node, Pose, Project, Stop, Transform } from '@recherish/schema';
 import { ageUnder } from './ages.ts';
+import { type BesidePlan, besideFirst } from './beside.ts';
 import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
@@ -187,6 +188,8 @@ export interface LinePlan {
     scale: number;
     /** How old they are, in figures. */
     number?: NumberAt;
+    /** What lies round it. */
+    beside?: BesidePlan[];
   };
   finish: { x: number; y: number };
   /** The edge of the ground's own markings. */
@@ -925,6 +928,7 @@ interface Placed {
   open: Pose;
   openTitle: { lines: string[]; x: number; y: number; size: number; deg: number };
   number: NumberAt | undefined;
+  beside: BesidePlan[];
   wordEnd: number;
   /** Where along the line the name begins. */
   wordFrom: number;
@@ -1111,6 +1115,18 @@ function place(
     ? { ...way, boxes: [], number: undefined }
     : openingView(story, firstFav, leaves, start, picture !== undefined, ground, scale);
   ground.boxes.push(...opened.boxes);
+  const hold = { x: start[0], y: start[1] };
+  const beside = way
+    ? { things: [], boxes: [] }
+    : besideFirst(firstFav, {
+        pose: opened.pose,
+        lean: leanOf(firstFav),
+        from: hold,
+        taken: [...opened.boxes, standingAt(firstFav, scale, hold, opened.pose.rotationDeg)],
+        scale: standsTall(firstFav, scale) > 0 ? scale ** 0.6 : 1,
+        free: (b, gap) => ground.free([b], gap),
+      });
+  ground.boxes.push(...beside.boxes);
   const shines = theme.motion.ending === 'dusk';
   const alone =
     (theme.motion.ending === 'lights-down' || shines) && own
@@ -1239,6 +1255,7 @@ function place(
     open: opened.pose,
     openTitle: opened.title,
     number: opened.number,
+    beside: beside.things,
     wordEnd: right,
     wordFrom: rough.ends[before.length - 1] as number,
     alone,
@@ -2441,6 +2458,7 @@ function finish(
       rotationDeg: p.leaves.deg + 90,
       scale: stoodOnSize(p.drawnBy[0] as Favorite, p.scale),
       ...(p.number ? { number: p.number } : {}),
+      ...(p.beside.length ? { beside: p.beside } : {}),
     },
     finish: { x: endX, y: endY },
     field,

@@ -649,7 +649,8 @@
     "view": {
       "at": [40, -60],
       "wide": 3500
-    }
+    },
+    "beside": []
   },
   "finish": {
     "kind": "picture",
