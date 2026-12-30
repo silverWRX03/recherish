@@ -14,7 +14,7 @@ import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { type Drawn, nearly, type Stage } from './stage.ts';
 
-export function buildRunners(stage: Stage): Drawn {
+export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
   const { plan, legs, weight } = stage;
   const { course } = stage.track;
   /** Whether one of them is in the picture while it waits for its turn, or once that is over. */
@@ -120,7 +120,12 @@ export function buildRunners(stage: Stage): Drawn {
       big: i > 0 || !thrown ? 1 : lerp(thrown.from, 1, smoothstep(0, 0.35, t - thrown.at)),
     };
   };
+  const wasAt = plan.acts.map((act, i) => (t: number) => {
+    const then = seekTo(stage.timeline, t);
+    return { place: placeOf(i, act, t, then.runner), rotationDeg: then.camera.rotationDeg };
+  });
   return {
+    all,
     draw({ t, camera, lens, runner, held, resting }) {
       // Clay is moved by hand between one picture and the next, twelve of them a second. Only how it stands and
       // turns goes in steps: along the line it stays with the camera, which is smooth.
@@ -135,7 +140,12 @@ export function buildRunners(stage: Stage): Drawn {
         }
         const now = placeOf(i, act, t, runner);
         const then = inClay[i] ? step : t;
-        const look = { t: then, rotationDeg: camera.rotationDeg, tiltDeg: lens.tiltDeg };
+        const look = {
+          t: then,
+          rotationDeg: camera.rotationDeg,
+          tiltDeg: lens.tiltDeg,
+          was: wasAt[i],
+        };
         one.draw(now, look, then === t ? now : placeOf(i, act, then, was));
         one.stepBack(resting, held, camera.rotationDeg);
       });

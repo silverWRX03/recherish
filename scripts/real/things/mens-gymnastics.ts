@@ -10,6 +10,8 @@ export default {
     // The long white trousers.
     '#f7f4ec': 'knit size=3 deep=.08 #f6f3ea',
     '#cfd2d6': 'knit size=3 deep=.08 #cdd0d3',
+    // Chalk, rubbed in up to over the wrists.
+    '#fbf7ef': 'foam flat size=3 deep=.5 rough=1 coat=0 #f3efe6',
   },
   pictures: {
     mat: {

@@ -12,6 +12,7 @@ import { type Drawn, lay, type Piece, pieceOf } from './confetti.ts';
 import { put, show, svg } from './draw.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { inLight } from './made/paint.ts';
+import { Raised, type RaisedPlan } from './raised.ts';
 import { clear } from './textures.ts';
 
 export interface AirView {
@@ -47,6 +48,8 @@ export interface AirPlan {
   /** Dust hanging in the light, for each act that has a stage. */
   dust: boolean;
   scuffs: { at: number; x: number; y: number; dir: number; colors: string[]; size: number }[];
+  /** What flies up under whoever goes along the line. */
+  raised?: RaisedPlan | undefined;
 }
 
 const PIECES = 320;
@@ -78,6 +81,7 @@ export class Air {
   private readonly dust: { e: SVGCircleElement; f: number[] }[] = [];
   private readonly beams: SVGPathElement[] = [];
   private readonly scuffs: SVGPathElement[] = [];
+  private readonly raised: Raised | null = null;
   private readonly plan: AirPlan;
 
   constructor(root: SVGSVGElement, plan: AirPlan) {
@@ -125,6 +129,10 @@ export class Air {
       }
     }
     for (let i = 0; i < 4; i++) this.scuffs.push(svg('path', {}, root));
+    if (plan.raised) {
+      const own = rng(plan.seed, 'your-name:raised');
+      this.raised = new Raised(root, plan.raised, () => own.next());
+    }
     for (const color of plan.confetti?.colors ?? []) {
       this.confetti.push(svg('path', { fill: color }, root));
       this.confetti.push(svg('path', { fill: farSide(color) }, root));
@@ -141,6 +149,7 @@ export class Air {
     this.drawBeams(v);
     this.drawFlashes(v);
     this.drawScuffs(v);
+    this.raised?.draw(v);
     this.drawConfetti(v);
     this.drawThrow(v);
   }

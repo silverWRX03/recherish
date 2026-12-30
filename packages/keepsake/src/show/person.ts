@@ -38,10 +38,18 @@ import {
   UPRIGHT,
   underWay,
 } from '@recherish/engine';
-import { cutOf, type Favorite, type MadeOf, type PersonSheet } from '@recherish/themes';
+import {
+  cutOf,
+  type Favorite,
+  type Hangs,
+  looseOn,
+  type MadeOf,
+  type PersonSheet,
+} from '@recherish/themes';
 import { Doll } from './doll.ts';
 import { box, show, style } from './draw.ts';
-import type { RunnerLook, RunnerPlace } from './runner.ts';
+import { Loose, type Posed } from './loose.ts';
+import type { Lands, RunnerLook, RunnerPlace } from './runner.ts';
 
 /** So far either way along the line it goes by how steep the line is, in their own units. */
 const AROUND = 130;
@@ -98,7 +106,7 @@ const A_HORSE: Cast<Horse> = {
   stands: (name) => HORSE_STANCES[name] ?? HORSE_STANDS,
   alive: (at) => at,
   tall: HORSE_TALL,
-  steepest: { up: 60, down: 60 },
+  steepest: { up: 44, down: 44 },
 };
 
 export const personOf = (
@@ -129,6 +137,10 @@ export class Person<K extends Kind> {
   private readonly hop: number;
   private readonly world: number;
   private readonly routines = new Map<string, Routine<K>>();
+  /** What swings on them, and how it does as long as somebody says where they were before. */
+  private readonly hangs: readonly Hangs[];
+  private loose: Loose | undefined;
+  private was: RunnerLook['was'];
 
   constructor(
     parent: Element,
@@ -159,6 +171,7 @@ export class Person<K extends Kind> {
       'body',
       cutOf(sheet),
     );
+    this.hangs = cast.build.astride ? [] : looseOn(fav.pictures, 'body', fav.wears.hair?.worn);
     this.phrases = sheet.does.map(all);
     this.waits = sheet.waits ? cast.does(sheet.waits) : null;
     this.arrives = sheet.arrives ? cast.does(sheet.arrives) : null;
@@ -175,13 +188,33 @@ export class Person<K extends Kind> {
   /** What they do on one stretch: the same every time it is asked for. */
   private does(place: RunnerPlace, way: number): Routine<K> {
     const leg = place.pass ? -1 : (place.state?.leg ?? 0);
+    return this.doing(leg, way, () =>
+      place.pass ? this.goesBy(way) : this.goes(way, Math.max(leg, 0), place.last ?? false),
+    );
+  }
+
+  private doing(leg: number, way: number, make: () => Routine<K>): Routine<K> {
     const key = `${leg}|${way.toFixed(0)}`;
-    let now = this.routines.get(key);
-    if (!now) {
-      now = place.pass ? this.goesBy(way) : this.goes(way, Math.max(leg, 0), place.last ?? false);
-      this.routines.set(key, now);
-    }
+    const now = this.routines.get(key) ?? make();
+    this.routines.set(key, now);
     return now;
+  }
+
+  /** Where each foot and the hands come down on a stretch so long, and how far they have gone by then: in the world. */
+  landsOn(leg: number, way: number, last: boolean): Lands[] {
+    const { k } = this;
+    const all = this.doing(leg, way / k, () => this.goes(way / k, leg, last)).stands;
+    return all.map((q, i) => ({
+      s: q.x * k,
+      leaves: q.leaves * k,
+      at: q.from * k,
+      to: q.to * k,
+      // Of a horse's feet the ones on the near side have an N in their names, too.
+      side: q.by === 'H' ? 0 : q.by.includes('N') ? 1 : -1,
+      hands: q.by === 'H',
+      // The last step of all is the one that stops them.
+      hard: i === all.length - 1 && i > 0 ? 2 : 1,
+    }));
   }
 
   private goesBy(way: number): Routine<K> {
@@ -247,14 +280,20 @@ export class Person<K extends Kind> {
     };
   }
 
-  /** `face` is 1 when they look right and -1 when left; between them they are turning round. */
-  draw(place: RunnerPlace, look: RunnerLook, s: number, face: number): number {
+  /** How they are where `place` has them; `s` is where on the line that is seen, and `up` how high in the air they are. */
+  private posed(
+    place: RunnerPlace,
+    look: Pick<RunnerLook, 't' | 'rotationDeg'>,
+    s: number,
+    face: number,
+  ): Omit<Posed, 'body'> & { body: BodyOf<K>; up: number } {
     const { k, course, cast } = this;
     const dir = face < 0 ? -1 : 1;
     const moving = place.state?.moving ?? false;
     let body: BodyOf<K>;
     let spin = 0;
     let up = 0;
+    let lean = 0;
     const a = (look.rotationDeg * Math.PI) / 180;
     const here = course.at(s);
     /** Where the line is, `x` of their units further on, as they stand: upright on the picture. */
@@ -305,7 +344,7 @@ export class Person<K extends Kind> {
       body = now.body;
       spin = now.spin;
       up = now.up;
-      style(this.lean, 'transform', `rotate(${(deg * dir).toFixed(2)}deg)`);
+      lean = deg * dir;
     } else {
       const ended = place.s > course.length - 1;
       const { stands, ends = stands } = this.sheet;
@@ -324,8 +363,24 @@ export class Person<K extends Kind> {
         body = build.bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : build.standing(pose) });
         build.loose?.(body, pose, 0, ground);
       }
-      style(this.lean, 'transform', 'none');
     }
+    // Quickly: a flat thing seen from its edge is no pretty sight.
+    const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);
+    return {
+      body,
+      spin: lerp(0, 1, turned) + spin,
+      up: up / cast.tall,
+      lean,
+      at: { x: here.x / k, y: here.y / k },
+      turned: a,
+    };
+  }
+
+  /** `faceAt` a place on the line is 1 when they look right there and -1 when left; between them they are turning round. */
+  draw(place: RunnerPlace, look: RunnerLook, s: number, faceAt: (s: number) => number): number {
+    const { course } = this;
+    const now = this.posed(place, look, s, faceAt(place.s));
+    style(this.lean, 'transform', now.lean ? `rotate(${now.lean.toFixed(2)}deg)` : 'none');
     if (this.sheet.dives) {
       this.gone = place.s > course.length - 1;
       show(this.lean, !this.gone);
@@ -333,10 +388,16 @@ export class Person<K extends Kind> {
       const over = !place.pass && place.s > course.length - this.gap;
       style(this.lean, 'clip-path', over ? WATER : 'none');
     }
-    // Quickly: a flat thing seen from its edge is no pretty sight.
-    const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);
-    this.doll.draw(body as unknown as Body | HorseBody, k, lerp(0, 1, turned) + spin);
-    return up / cast.tall;
+    const body = now.body as unknown as Body | HorseBody;
+    this.was = look.was;
+    if (this.hangs.length && look.was)
+      this.loose ??= new Loose(this.hangs, (t) => {
+        const { place: there, rotationDeg } = (this.was as NonNullable<RunnerLook['was']>)(t);
+        const then = this.posed(there, { t, rotationDeg }, there.s, faceAt(there.s));
+        return { ...then, body: then.body as unknown as Body };
+      });
+    this.doll.draw(body, this.k, now.spin, this.loose?.at(look.t, { ...now, body }));
+    return now.up;
   }
 }
 
@@ -347,6 +408,7 @@ export class Stays {
   private readonly waits: Moving | null;
   private readonly k: number;
   private readonly once: { at: number; share: number } | undefined;
+  private readonly loose: Loose | undefined;
 
   constructor(
     parent: Element,
@@ -364,16 +426,23 @@ export class Stays {
     this.stands = stance(sheet.stands);
     this.waits = sheet.waits ? movementOf(sheet.waits) : null;
     this.doll = new Doll(parent, fav.pictures, k, made, sheet, who);
+    const hangs = looseOn(fav.pictures, who, fav.wears.hair?.worn);
+    if (hangs.length) this.loose = new Loose(hangs, (t) => this.posed(t));
+  }
+
+  private posed(t: number): Posed {
+    const pose = alive(this.stands, t);
+    const { body, spin } = this.waits
+      ? inPlace(this.waits, this.clock(t, this.waits.takes), pose, 1)
+      : { body: bodyOf(pose, { x: 0, y: standing(pose) }), spin: 0 };
+    return { body, spin, lean: 0, at: { x: 0, y: 0 }, turned: 0 };
   }
 
   /** `truly` is the moment itself, where they are moved in steps. */
   draw(t: number, truly = t): void {
     if (this.once) this.doll.letsGo(truly >= this.once.at);
-    const pose = alive(this.stands, t);
-    const { body, spin } = this.waits
-      ? inPlace(this.waits, this.clock(t, this.waits.takes), pose, 1)
-      : { body: bodyOf(pose, { x: 0, y: standing(pose) }), spin: 0 };
-    this.doll.draw(body, this.k, spin);
+    const now = this.posed(t);
+    this.doll.draw(now.body, this.k, now.spin, this.loose?.at(t, now));
   }
 
   private clock(t: number, takes: number): number {

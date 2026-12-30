@@ -308,6 +308,10 @@
         }
       },
       "ends": "scored"
+    },
+    "leaves": {
+      "marks": { "kind": "blades", "color": "#8fb4cbd9" },
+      "flies": [{ "kind": "snow", "colors": ["#ffffff", "#e6f3fb"], "much": 0.9 }]
     }
   },
   "move": {

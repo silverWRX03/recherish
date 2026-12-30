@@ -7,6 +7,7 @@ import {
   type FavoriteHead,
   hairOf,
   loadFavorite,
+  peopleOf,
   type Worn,
   wearing,
 } from '../src/index.ts';
@@ -67,7 +68,11 @@ describe('hair', () => {
         expect(read.ok ? '' : read.problem, told).toBe('');
         for (const [name, p] of Object.entries(now.pictures)) {
           if (!p.head) continue;
-          const hair = p.shapes.filter((s) => s.fill === '#b98d4f');
+          // On somebody with joints what falls from the head is a piece of its own.
+          const falls = now.pictures[name.replace(/head$/, 'hair1')];
+          const hair = [...p.shapes, ...(falls !== p ? (falls?.shapes ?? []) : [])].filter(
+            (s) => s.fill === '#b98d4f',
+          );
           const hidden = p.head.seen === 'covered' && (worn === 'short' || worn === 'up');
           expect(hair.length > 0, `${told} ${name}`).toBe(!hidden);
           expect(JSON.stringify(p), `${told} ${name}`).not.toContain('NaN');
@@ -204,5 +209,25 @@ describe('a sheet with someone in it', () => {
         if (s) s.figure = 'female';
       }),
     ).toContain('which figure is drawn at first');
+  });
+});
+
+describe('hair that swings', () => {
+  const jointed = combed.flatMap((f) =>
+    Object.keys(peopleOf(f)).flatMap((who) =>
+      f.pictures[`${who}-head`]?.head ? [[f.id, who, f] as const] : [],
+    ),
+  );
+  it.each(jointed)('%s, %s: hangs in pieces, and not from the head as well', (_, who, f) => {
+    for (const worn of WORN) {
+      const { pictures } = dressed(f, { hair: { worn } });
+      const pieces = [1, 2].filter((n) => pictures[`${who}-hair${n}`]);
+      expect(pieces.length, worn).toBe(worn === 'long' ? 2 : worn === 'medium' ? 1 : 0);
+      // What stays on the head is the same, whatever falls from it.
+      if (pieces.length)
+        expect(pictures[`${who}-head`]?.shapes.length).toBe(
+          dressed(f, { hair: { worn: 'short' } }).pictures[`${who}-head`]?.shapes.length,
+        );
+    }
   });
 });

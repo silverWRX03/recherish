@@ -335,7 +335,8 @@
           ]
         ]
       }
-    }
+    },
+    "leaves": { "flies": [{ "kind": "dust", "colors": ["#ffffff"], "much": 0.9 }] }
   },
   "move": {
     "pace": 2050,

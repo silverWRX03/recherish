@@ -191,6 +191,47 @@
 
 /* ---- The runner ------------------------------------------------------------------------------------ */
 
+/* Where they have been: over the line, and under whoever draws it. */
+.show-prints {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+/* A puff of dust, or of snow. */
+.show-puff {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
+  background: radial-gradient(
+    closest-side,
+    currentColor 12%,
+    color-mix(in srgb, currentColor 62%, transparent) 48%,
+    transparent
+  );
+  will-change: transform, opacity;
+}
+/* A ring on the water, moved and enlarged but never drawn anew. */
+.show-ring {
+  position: absolute;
+  left: -165px;
+  top: -165px;
+  width: 330px;
+  height: 330px;
+  background: radial-gradient(
+    closest-side,
+    transparent 66%,
+    currentColor 72%,
+    transparent 78%,
+    transparent 86%,
+    currentColor 93%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
 .show-runner {
   width: 0;
   height: 0;

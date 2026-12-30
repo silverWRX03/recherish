@@ -524,6 +524,12 @@
           ]
         ]
       }
+    },
+    "leaves": {
+      "flies": [
+        { "kind": "dust", "colors": ["#ffffff"], "much": 0.9 },
+        { "kind": "bits", "colors": ["#5b9a45", "#3f7a30"], "much": 0.8 }
+      ]
     }
   },
   "move": {

@@ -155,6 +155,12 @@
         "runUp": 2060,
         "passes": ["gallop"]
       }
+    },
+    "leaves": {
+      "flies": [
+        { "kind": "dust", "colors": ["#e3cfa2", "#c8ad78"], "much": 1.6 },
+        { "kind": "bits", "colors": ["#5d7f33", "#6a4a28"] }
+      ]
     }
   },
   "move": {

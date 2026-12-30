@@ -6,9 +6,10 @@
  * Each kind of thing is a module of its own, and what they share is `stage.ts`. The order they are
  * built in is the order they lie in, one over the other.
  */
-import { clamp, seekTo, smoothstep, type Timeline, toPicture } from '@recherish/engine';
+import { clamp, rng, seekTo, smoothstep, type Timeline, toPicture } from '@recherish/engine';
 import type { ActPlan, Keepsake } from '@recherish/themes';
 import { Air, type AirPlan, beamColors } from './air.ts';
+import { buildBirds } from './birds.ts';
 import { curtain } from './curtain.ts';
 import { box, style } from './draw.ts';
 import { buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
@@ -22,7 +23,8 @@ import { dresses, washes } from './made/dress.ts';
 import { flecks, theDrops } from './made/drops.ts';
 import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
-import { buildRunners } from './runners.ts';
+import { buildPuffs, type RaisedPlan } from './raised.ts';
+import { buildRunners, inSteps } from './runners.ts';
 import {
   type Drawn,
   type Frame,
@@ -34,6 +36,7 @@ import {
   Stage,
 } from './stage.ts';
 import { buildTitles } from './titles.ts';
+import { buildRipples, buildTraces, buildTracks, type Landings, landingsOf } from './traces.ts';
 
 export class Scene {
   private readonly stage: Stage;
@@ -68,20 +71,37 @@ export class Scene {
     if (written) buildOpeningPicture(stage, 'picture');
     const opens = written ? buildOpeningPerson(stage) : null;
     const below = new Set(stage.under.children);
+    const tracks = written ? [buildTracks(stage), buildRipples(stage, stage.under)] : [];
+    const cuts = box('show-prints', stage.under);
     const line = written ? [buildLine(stage, placed)] : [];
+    // Who draws it is made last, and says where their feet come down: that lies on the line.
+    const prints = box('show-prints', stage.under);
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
     if (written) buildOpeningPicture(stage, 'cover');
+    const birds = written ? buildBirds(stage) : null;
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
+    const landings = runners[0] && landingsOf(stage, runners[0].all);
+    const raised = landings && !plan.quiet ? raisedPlan(stage, landings) : undefined;
+    const chance = rng(stage.seed, 'your-name:puffs');
+    const traces = landings
+      ? [
+          ...tracks,
+          buildTraces(stage, landings, { on: prints, under: cuts }),
+          ...(raised ? [buildPuffs(prints, raised, () => chance.next())] : []),
+        ]
+      : [];
     for (const e of finish.fore) stage.over.append(e);
     this.drawn = [
       ...(opens ? [opens] : []),
+      ...(birds ? [birds] : []),
       grounds,
       ...wet,
       nests,
       ...line,
+      ...traces,
       ...runners,
       finish,
       drawings,
@@ -132,7 +152,7 @@ export class Scene {
     if (!plan.quiet) add(AIRS[fills]?.(stage));
     this.air = new Air(
       layers.air,
-      airPlan(stage, { paper: wanted && !own && !FALLS[falls], fills }),
+      airPlan(stage, { paper: wanted && !own && !FALLS[falls], fills, raised }),
     );
   }
 
@@ -189,8 +209,41 @@ export class Scene {
   }
 }
 
+/** What flies up under whoever draws the line, if anything does. */
+function raisedPlan(stage: Stage, landings: Landings): RaisedPlan | undefined {
+  const { plan, legs, weight } = stage;
+  const { course } = stage.track;
+  const acts = plan.acts.map((act) => {
+    const fav = stage.fav(act);
+    const flies = fav.runner.leaves?.flies;
+    return flies?.length ? { flies, made: stage.madeOf(fav) } : null;
+  });
+  if (!acts.some(Boolean)) return undefined;
+  return {
+    acts,
+    size: weight,
+    steps: inSteps,
+    spot: (s) => {
+      const [p, h] = [course.at(s), course.heading(s)];
+      return { x: p.x, y: p.y, hx: h.x, hy: h.y };
+    },
+    now: (t, back) =>
+      legs.flatMap((leg, i) => {
+        if (!acts[leg.act] || t < leg.start || t > leg.start + leg.dur + back) return [];
+        return landings(i).flatMap((landing, n) =>
+          landing.at <= t && landing.at > t - back
+            ? [{ landing, act: leg.act, n: i * 41 + n }]
+            : [],
+        );
+      }),
+  };
+}
+
 /** `paper` is whether confetti falls at the end, and `fills` what is in the air then. */
-function airPlan(stage: Stage, { paper, fills }: { paper: boolean; fills: string }): AirPlan {
+function airPlan(
+  stage: Stage,
+  { paper, fills, raised }: { paper: boolean; fills: string; raised: RaisedPlan | undefined },
+): AirPlan {
   const { plan, timeline, lastFav } = stage;
   // Whoever draws a part of the life says what happens as it begins.
   const begins = timeline.chapterTimes.map((at) => {
@@ -212,6 +265,7 @@ function airPlan(stage: Stage, { paper, fills }: { paper: boolean; fills: string
           shines: stage.madeOf(lastFav) === 'real',
         }
       : null,
+    raised,
     throws: {
       at: begins.map((b) => (b.fav.chapterTurn === 'confetti' && !quiet ? b.at : Number.NaN)),
       colors: begins.map((b) => (b.fav.chapterTurn === 'confetti' ? [...b.fav.colors] : [])),

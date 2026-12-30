@@ -30,8 +30,7 @@ export default {
     },
     'thrower-*': { of: { role2: 'cloth deep=.12', role3: 'cloth deep=.12 most=.008' } },
     // The pleats of her kilt.
-    'thrower-hips': { apart: [2] },
-    'thrower-hips-male': { apart: [] },
+    'thrower-skirt': { apart: [1] },
     // A helmet of hard plastic with a cage of steel; hers are only goggles.
     'thrower-head': {
       of: {

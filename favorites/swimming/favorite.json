@@ -193,6 +193,7 @@
         "does": [
           ["dolphin", "dolphin", "front-crawl", "front-crawl"],
           ["front-crawl", "front-crawl", "front-crawl"],
+          ["backstroke", "backstroke"],
           ["dolphin", "butterfly", "butterfly"],
           ["front-crawl", "front-crawl"],
           ["dolphin", "breaststroke", "breaststroke"]
@@ -208,6 +209,9 @@
           "under": true
         }
       }
+    },
+    "leaves": {
+      "ripples": "#ffffffb0"
     }
   },
   "move": {

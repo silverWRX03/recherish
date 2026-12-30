@@ -9,6 +9,7 @@
  */
 import { BONES, type Body, type Bone, type HorseBody } from '@recherish/engine';
 import type { FavoritePicture } from './favorite.ts';
+import { locksOf, type Worn } from './hair.ts';
 import { n, type Pt, pt, ring, roomFor, soft } from './path.ts';
 import { type Spot, turnedPath } from './turned.ts';
 
@@ -45,7 +46,10 @@ export interface Wears {
   /** Bare feet without; else the shoe and its sole. */
   shoe?: { color: string; far: string; sole: string; boot?: number };
   glove?: { color: string; far: string };
-  /** More on a piece, by its name: `chest`, `hips`, `head`, `arm`, ... Near and far side alike, but for `armN` and such. */
+  /**
+   * More on a piece, by its name: `chest`, `hips`, `head`, `arm`, ... Near and far side alike, but for `armN` and such.
+   * `skirt` hangs before the hips and `tails` behind them, drawn as on the hips: they swing as somebody moves.
+   */
   own?: Readonly<Record<string, readonly Own[]>>;
   /** Nothing of the hair but what hangs out is seen, as under a helmet. */
   covered?: boolean;
@@ -63,14 +67,21 @@ export const PIECES = [
   'thighN',
   'shinN',
   'footN',
+  'tails',
   'hips',
+  'skirt',
   'chest',
+  'hair2',
+  'hair1',
   'head',
   'armN',
   'forearmN',
   'handN',
 ] as const;
 export type Piece = (typeof PIECES)[number];
+/** What a body has only when it wears it: cloth that hangs from the hips, before or behind them, and long hair. */
+const LOOSE = ['tails', 'skirt', 'hair1', 'hair2'] as const;
+const isLoose = (p: string): p is (typeof LOOSE)[number] => LOOSE.some((q) => q === p);
 /** What a piece is called among a sheet's pictures: whoever draws the line has a `body`, anybody else their own name. */
 export const pieceName = (p: Piece, who = 'body'): string =>
   `${who}-${p.replace(/[NF]$/, (side) => `-${side.toLowerCase()}`)}`;
@@ -282,19 +293,27 @@ const SHOE = soft([
   [6, 32],
   [13, 12],
 ]);
+/** From the wrist to the fingertips, the thumb before them. */
 const HAND = soft([
-  [8, -4],
-  [0, -7],
-  [-8, -4],
-  [-9, 8],
-  [-7.5, 20],
-  [-3, 27],
-  [2, 26],
-  [5.5, 17],
-  [10, 15],
-  [13.5, 7],
-  [10.5, 2],
+  [6.8, -5],
+  [0, -8],
+  [-6.8, -5],
+  [-8.6, 5],
+  [-9.4, 14],
+  [-8.4, 24],
+  [-4.6, 29.5],
+  [0.6, 30.5],
+  [4.4, 27],
+  [6.2, 20],
+  [7.4, 15.5],
+  [11, 20],
+  [14.6, 20.5],
+  [15.2, 16],
+  [12, 8.5],
+  [8.6, 2],
 ]);
+/** Between the fingers: a groove, as dark as the hand of whoever it is lets it be. */
+const FINGERS = 'M-5,28 L-4.6,16.5 M-1,29.5 L-0.9,15.5 M2.9,27.5 L2.8,16.5';
 const FIST = soft([
   [10, -6],
   [0, -9],
@@ -305,6 +324,8 @@ const FIST = soft([
   [10, 18],
   [13.5, 6],
 ]);
+const KNUCKLES = 'M-5.5,20 L-5,11 M0,21.5 L0,11.5 M5.5,20 L5,11';
+const GROOVE = { stroke: '#1c0f0a', width: 1.5, opacity: 0.42 } as const;
 
 /**
  * A limb of an artist's wooden figure: turned, so it is thickest at its middle, with a ball at its joint. Cloth on it is
@@ -382,7 +403,7 @@ export function piecesOf(
       }),
     ];
   };
-  const drawn: Record<Piece, () => Shape[]> = {
+  const drawn: Record<Exclude<Piece, (typeof LOOSE)[number]>, () => Shape[]> = {
     armF: () => limb('armF', 'arm', true),
     armN: () => limb('armN', 'arm', false),
     forearmF: () => limb('forearmF', 'forearm', true),
@@ -391,8 +412,8 @@ export function piecesOf(
     thighN: () => limb('thighN', 'thigh', false),
     shinF: () => limb('shinF', 'shin', true),
     shinN: () => limb('shinN', 'shin', false),
-    handF: () => [{ d: w.glove ? FIST : HAND, fill: w.glove?.far ?? w.skinFar } as Shape],
-    handN: () => [{ d: w.glove ? FIST : HAND, fill: w.glove?.color ?? w.skin } as Shape],
+    handF: () => hand(w.glove?.far ?? w.skinFar),
+    handN: () => hand(w.glove?.color ?? w.skin),
     footF: () => foot(true),
     footN: () => foot(false),
     hips: () =>
@@ -404,6 +425,10 @@ export function piecesOf(
       { d: PROFILE, fill: w.skin, hair: 'over' } as Shape,
     ],
   };
+  const hand = (fill: string): Shape[] => [
+    { d: w.glove ? FIST : HAND, fill } as Shape,
+    { d: w.glove ? KNUCKLES : FINGERS, ...GROOVE } as Shape,
+  ];
   const foot = (far: boolean): Shape[] => {
     if (!w.shoe) return [{ d: BARE_FOOT, fill: far ? w.skinFar : w.skin } as Shape];
     return [
@@ -412,11 +437,17 @@ export function piecesOf(
     ];
   };
   return Object.fromEntries(
-    PIECES.map((p) => {
+    PIECES.flatMap((p) => {
+      if (isLoose(p)) {
+        const shapes = own(p, p, false);
+        return shapes.length
+          ? [[pieceName(p, who), { box: roomFor(shapes), blends: {}, shapes }]]
+          : [];
+      }
       const base = /[NF]$/.test(p) ? p.slice(0, -1) : p;
       const shapes = [...own(p, base, true), ...drawn[p](), ...own(p, base, false)];
       const picture: FavoritePicture = {
-        // A drum, a skirt or a plume reaches beyond the piece it is on.
+        // A drum or a plume reaches beyond the piece it is on.
         box: roomFor(shapes, BOXES[base] as FavoritePicture['box']),
         blends: {},
         shapes,
@@ -432,7 +463,7 @@ export function piecesOf(
             }
           : {}),
       };
-      return [pieceName(p, who), picture];
+      return [[pieceName(p, who), picture]];
     }),
   );
 }
@@ -477,7 +508,7 @@ export interface Cut {
 }
 
 /** Something loose, and what stands up from its joint or lies about it; everything else hangs from it. */
-const STANDS: ReadonlySet<string> = new Set(['hips', 'chest', 'head', 'ball']);
+const STANDS: ReadonlySet<string> = new Set(['hips', 'chest', 'head', 'ball', 'skirt', 'tails']);
 const PINNED: ReadonlySet<string> = new Set<Piece>([
   'hips',
   'chest',
@@ -550,6 +581,50 @@ export function inOrder(has: Has, { pieces }: Cut = PEOPLE_CUT): string[] {
   return has.with.under ? ['ball', ...body] : [...body, 'ball'];
 }
 
+/** Something that swings on somebody. */
+export interface Hangs {
+  /** Its pieces, each hanging from the one before, and how long they are. */
+  pieces: readonly string[];
+  links: readonly number[];
+  on: 'head' | 'hips';
+  /** Where, as that piece is drawn. */
+  at: readonly [number, number];
+  /** Cloth is held along its top and only sways; hair hangs by itself. */
+  cloth: boolean;
+}
+
+/** All that swings on somebody, dressed as they are now. */
+export function looseOn(
+  pictures: Readonly<Record<string, FavoritePicture | null>>,
+  who: string,
+  worn: Worn | undefined,
+): Hangs[] {
+  const out: Hangs[] = [];
+  for (const piece of ['tails', 'skirt'] as const) {
+    const box = pictures[pieceName(piece, who)]?.box;
+    // Above its top there is a little room.
+    if (box)
+      out.push({
+        pieces: [piece],
+        links: [box[3] * 0.6],
+        on: 'hips',
+        at: [0, box[1] + 8],
+        cloth: true,
+      });
+  }
+  const { head } = pictures[pieceName('head', who)] ?? {};
+  const locks = head && worn && pictures[pieceName('hair1', who)] ? locksOf(head, worn) : [];
+  if (locks[0])
+    out.push({
+      pieces: locks.map((_, i) => `hair${i + 1}`),
+      links: locks.map(({ long }) => long),
+      on: 'head',
+      at: locks[0].at,
+      cloth: false,
+    });
+  return out;
+}
+
 /** All of somebody in one drawing, standing still as their `body` does: for wherever nobody moves. */
 export function stillOf(
   pictures: Readonly<Record<string, FavoritePicture>>,
@@ -572,7 +647,8 @@ export function stillOf(
           ? pictures[has.with?.picture ?? '']
           : pictures[cut.nameOf(name, who)];
     if (!picture) continue;
-    const { x, y, deg } = (body as unknown as Record<string, Bone>)[name] as Bone;
+    const bones = body as unknown as Record<string, Bone>;
+    const { x, y, deg } = (bones[name] ?? bones.hips) as Bone;
     const spot: Spot = { x, y, deg: deg - cut.drawnAt(name) };
     for (const s of picture.shapes) {
       const { d, through } = turnedPath(s.d, spot);

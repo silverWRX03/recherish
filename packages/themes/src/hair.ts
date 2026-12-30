@@ -149,3 +149,71 @@ export function hairOf(
     ? { fall: lock(on(-0.36, 0.3), on(-0.95, -0.2), 1.75, 1.6, 1.15), top }
     : { fall: lock(on(-0.5, 0.35), on(-1.3, 0.05), 3.4, 1.3, 0.45), top };
 }
+
+/** A piece of the hair that swings by itself, for somebody with joints: it hangs down from (0, 0). */
+export interface Lock {
+  /** Where on the head it hangs, and how long it is as far as the next one hangs on it. */
+  at: Pt;
+  long: number;
+  shapes: Shape[];
+}
+
+/**
+ * What falls from the head of somebody who moves, in pieces that hang one from the other. They are as long and as thick
+ * as `hairOf` has them, from the side or from under a helmet.
+ */
+export function locksOf(
+  head: FavoriteHead,
+  worn: Worn,
+  [main, light]: readonly [string, string] = ['#000000', '#000000'],
+): Lock[] {
+  if (worn !== 'medium' && worn !== 'long') return [];
+  const r = head.size;
+  const up = Math.hypot(...head.crown) || 1;
+  const [ux, uy] = [head.crown[0] / up, head.crown[1] / up];
+  const on = (u: number, v: number): Pt => [
+    head.at[0] + r * (u * -uy + v * ux),
+    head.at[1] + r * (u * ux + v * uy),
+  ];
+  /** One piece: so wide at its top and its end, round at both, and `tip` when nothing hangs from it. */
+  const piece = (at: Pt, long: number, a: number, b: number, tip: number): Lock => {
+    const [A, B, L] = [(a * r) / 2, (b * r) / 2, long * r];
+    const end = L + tip * r;
+    const side = (x: number) => (q: number) => x * (A + (B - A) * q);
+    const strand = (x: number): Shape => {
+      const w = side(x);
+      return {
+        d: `M${pt([w(0), 0])} C${pt([w(0.3) * 1.06, L * 0.33])} ${pt([w(0.7), L * 0.66])} ${pt([w(1), L + tip * r * 0.4])}`,
+        stroke: light,
+        width: Math.max(1.5, r * 0.09),
+        opacity: 0.55,
+      };
+    };
+    // Hair comes to an end a little to the side it curls to, and what goes on is round as a joint is.
+    const last = tip
+      ? `C${pt([B * 0.96, L + tip * r * 0.55])} ${pt([B * 0.3, end])} ${pt([-B * 0.35, end])} C${pt([-B * 0.95, end])} ${pt([-B * 1.02, L + tip * r * 0.4])} ${pt([-B, L])}`
+      : `A${n(B)},${n(B)} 0 0 1 ${pt([-B, L])}`;
+    return {
+      at,
+      long: L,
+      shapes: [
+        {
+          d: `M${pt([-A, 0])} A${n(A)},${n(A)} 0 0 1 ${pt([A, 0])} C${pt([A * 1.05, L * 0.35])} ${pt([B * 1.05, L * 0.7])} ${pt([B, L])} ${last} C${pt([-B * 1.08, L * 0.66])} ${pt([-A * 1.08, L * 0.3])} ${pt([-A, 0])} Z`,
+          fill: main,
+          stroke: main,
+          width: 2,
+        },
+        strand(0.52),
+        strand(-0.34),
+      ],
+    };
+  };
+  const under: Pt = [0, 0];
+  if (head.seen === 'covered')
+    return worn === 'medium'
+      ? [piece(on(-0.72, -0.42), 0.5, 1.15, 0.95, 0.35)]
+      : [piece(on(-0.72, -0.42), 1.25, 1.1, 0.85, 0), piece(under, 1.1, 0.85, 0.5, 0.4)];
+  return worn === 'medium'
+    ? [piece(on(-0.4, 0.1), 1.25, 1.55, 1.3, 0.4)]
+    : [piece(on(-0.5, 0.12), 1.65, 1.42, 1.0, 0), piece(under, 1.35, 1.0, 0.56, 0.5)];
+}

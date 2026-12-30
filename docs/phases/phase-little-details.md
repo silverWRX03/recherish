@@ -164,6 +164,30 @@ where 0.0.8 took 1.9.
 
 **Done when:** somebody who does the sport nods; no foot slides over its own print; the horse, too.
 
+**How it was built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `packages/engine/src/body.ts` (`stands`) | Where each foot and the hands come down on a stretch, and from when to when they stay |
+| `traces.ts`, `raised.ts` | What stays behind: soles in the infield and on a trail, cleats on turf, cuts in the ice that grow as the skate pushes, dents; and what flies up and goes again: dust, turf, ice, rings on the water |
+| `packages/engine/src/loose.ts`, `loose.ts` | Hair, skirts and shirt tails as pendulums on a body that moves: reckoned anew for every moment from where the body was just before. Hair never comes through the head to the face |
+| `packages/themes/src/hair.ts` (`locksOf`), `doll.ts` | Long hair is one or two pieces of its own; every hand has a wrist and fingers |
+| `birds.ts` | Birds that beat their wings for a while, and then glide |
+| `drawings.ts` (`chalked`) | Chalk on the bars and the rings where hands hold them |
+
+New words in the sheets, all with a default (`favorites/README.md`): `leaves` for what somebody leaves behind, `birds`, `chalked`, and the pieces
+`skirt` and `tails`. The Real pictures of the 18 favorites with people and of the farm were made anew: all of Real is still 22 MB.
+
+**What else came of it.** Where the line goes steeply up or down the horse leaps now, instead of standing upright on its hind legs. The backstroke
+was there as a movement but seldom seen; it comes on every long way, after the crawl.
+
+**Measured** against 0.0.8, at half speed on a 1920 x 1080 screen, in Paper (Running, Horses, Gymnastics, Cheer, Swimming), Real (Hockey, Running, the
+farm), Clay (Cheer) and Watercolor (Horses): it opens as fast or faster, and is as smooth, but for two: the farm in Real (74 pictures a second at the
+start instead of 85) and Horses in Watercolor (85 to 90 instead of 100), which was so after stage 1 already. Both are looked at again in stage 9.
+
+**Pompoms all the way through:** school rules don't allow every tumble with pompoms in the hands. The owner asked for them throughout, and this is a
+drawing, so they stay in the hands in a cartwheel, too.
+
 ## Stage 5: Instruments and tools are alive
 
 | # | Detail | Today |

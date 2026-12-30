@@ -20,6 +20,8 @@ export default {
         '#cdd4e2': 'leather size=5 #cbd1dd',
       },
     },
+    // The pleats of her skirt.
+    'body-skirt': { apart: [1] },
     'hockey-stick': {
       of: {
         role2: 'lacquer',

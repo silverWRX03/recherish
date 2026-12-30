@@ -148,7 +148,8 @@ export class Passes {
         };
       };
       const then = p.inClay ? inSteps(t) : t;
-      p.runner.draw(placeOf(t), { t: then, rotationDeg: 0, tiltDeg: 0 }, placeOf(then));
+      const was = (at: number) => ({ place: placeOf(at), rotationDeg: 0 });
+      p.runner.draw(placeOf(t), { t: then, rotationDeg: 0, tiltDeg: 0, was }, placeOf(then));
     }
   }
 }

@@ -20,7 +20,7 @@ export default {
         '#ffffff': 'satin slab 4 edge=.5 rough=.12 coat=1',
       },
     },
-    poms: {
+    'body-hand*': {
       of: {
         role2: 'satin slab 4 edge=.5 rough=.12 coat=1',
         role3: 'satin slab 4 edge=.5 rough=.12 coat=1',

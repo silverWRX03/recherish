@@ -25,7 +25,7 @@ export default {
       },
     },
     // The folds of the gown.
-    'singer-hips': { apart: [2, 3] },
+    'singer-skirt': { apart: [2, 3] },
     'singer-chest': { apart: [2, 3] },
     microphone: {
       of: {

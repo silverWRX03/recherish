@@ -6,6 +6,7 @@
  * sheet and the same choices give the same colors.
  */
 import type { Dress } from '@recherish/schema';
+import { pieceName } from './doll.ts';
 import {
   type Favorite,
   type FavoritePicture,
@@ -13,7 +14,8 @@ import {
   type FavoriteRealLook,
   peopleOf,
 } from './favorite.ts';
-import { hairOf, type Worn } from './hair.ts';
+import { hairOf, locksOf, type Worn } from './hair.ts';
+import { roomFor } from './path.ts';
 
 /** Lightness 0..1, and two axes of color, as the eye sees them (OKLab). */
 type Lab = readonly [number, number, number];
@@ -176,6 +178,9 @@ function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
       ...p,
       shapes: p.shapes.filter((s) => s.figure === undefined || s.figure === figure),
     }));
+    // A skirt that only the other one wears isn't there at all.
+    for (const [name, p] of Object.entries(out.pictures))
+      if (/-(skirt|tails)$/.test(name) && !p.shapes.length) delete out.pictures[name];
     const { marks } = out.ground;
     if (marks) {
       const shapes = marks.shapes.filter((s) => s.figure === undefined || s.figure === figure);
@@ -198,8 +203,20 @@ function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
   // Someone who chose the other figure and said nothing of hair gets hair that goes with it.
   const other = figure !== undefined && figure !== fav.wears.figure;
   const worn = dress?.hair?.worn ?? (other ? (figure === 'female' ? 'long' : 'short') : hair.worn);
+  const people = new Set(jointedIn(fav).map((who) => pieceName('head', who)));
+  const all = everyPicture(out, (p, name) => combed(p, worn, shades, people.has(name)));
+  for (const name of people) {
+    const { head } = all.pictures[name] ?? {};
+    if (!head) continue;
+    for (const [i, { shapes }] of locksOf(head, worn, shades).entries())
+      all.pictures[name.replace(/head$/, `hair${i + 1}`)] = {
+        box: roomFor(shapes),
+        blends: {},
+        shapes,
+      };
+  }
   return {
-    ...everyPicture(out, (p) => combed(p, worn, shades)),
+    ...all,
     wears: { ...out.wears, hair: { colors: shades, worn }, ...(figure ? { figure } : {}) },
   };
 }
@@ -258,7 +275,15 @@ function inReal(fav: Favorite, own: Favorite, real: FavoriteReal, dress: Dress |
     dress?.hair?.color ?? real.hair ?? '#3a2418',
   ].map((c) => c.slice(0, 7));
   return everyPicture(fav, (p, name) => {
-    const known = realLook(own, real.all, name);
+    // Hair that swings is there for each way it is worn, and not on the sheet itself.
+    const swings = !own.pictures[name] && real.all && hair;
+    const known: FavoriteRealLook | null = swings
+      ? {
+          picture: `${real.all}/${name}-${hair.worn}`,
+          hair: `${real.all}/${name}`,
+          turns: 'points',
+        }
+      : realLook(own, real.all, name);
     if (!known) return p;
     const { male, hair: worn, ...look } = known;
     return {
@@ -281,10 +306,15 @@ function everyPicture(
   return { ...fav, pictures: Object.fromEntries(pictures) };
 }
 
-/** The picture with hair on whoever is in it. */
-function combed(p: FavoritePicture, worn: Worn, shades: readonly [string, string]) {
+/** Everybody who has pieces of their own, but for a horse. */
+const jointedIn = (fav: Favorite): string[] =>
+  Object.entries(peopleOf(fav)).flatMap(([who, one]) => ('coat' in one && one.coat ? [] : [who]));
+
+/** The picture with hair on whoever is in it: for one who moves only what stays on the head, unless it is worn up. */
+function combed(p: FavoritePicture, worn: Worn, shades: readonly [string, string], moves: boolean) {
   if (!p.head) return p;
-  const { fall, top } = hairOf(p.head, worn, shades);
+  const { fall: all, top } = hairOf(p.head, worn, shades);
+  const fall = moves && locksOf(p.head, worn).length ? [] : all;
   const under = p.shapes.find((s) => s.hair === 'under') ?? p.shapes.find((s) => s.hair === 'over');
   return {
     ...p,

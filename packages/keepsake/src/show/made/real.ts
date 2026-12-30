@@ -124,7 +124,16 @@ export function layReal(
   const home = box('show-made', parent);
   const [skin, first, second, hair] = look.tint ?? [];
   const parts = [
-    { name: look.picture, tint: [skin, first, second].filter((c) => c !== undefined), all: false },
+    // What falls from a head is nothing but hair.
+    ...(look.hair === look.picture
+      ? []
+      : [
+          {
+            name: look.picture,
+            tint: [skin, first, second].filter((c) => c !== undefined),
+            all: false,
+          },
+        ]),
     ...(look.hair && hair ? [{ name: look.hair, tint: [hair], all: true }] : []),
   ];
   const count = realPicture(look.picture).views.length;

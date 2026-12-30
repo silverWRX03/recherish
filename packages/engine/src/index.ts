@@ -7,6 +7,7 @@ export * from './cuts.ts';
 export * from './easing.ts';
 export * from './horse.ts';
 export * from './line.ts';
+export * from './loose.ts';
 export * from './math.ts';
 export * from './moves/horse.ts';
 export * from './moves/index.ts';
