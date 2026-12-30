@@ -1,13 +1,13 @@
 /** What the line ends in: a goal, a hoop, the last bars, or a picture of the sheet's own. */
 import { clamp, smoothstep } from '@recherish/engine';
-import type { FavoritePicture, MadeOf } from '@recherish/themes';
+import type { Favorite, FavoritePicture } from '@recherish/themes';
 import { layer, put, style, svg } from './draw.ts';
-import { coats, hexOf, rgbOf, TOWARD } from './made/coats.ts';
+import { coats, TOWARD } from './made/coats.ts';
 import { asBox, laidLater, layPicture, needNow } from './made/figure.ts';
-import { inLight } from './made/paint.ts';
+import { runsOf } from './made/stroke.ts';
+import { corded, goalNet, Net } from './net.ts';
 import { drawPicture } from './runner.ts';
 import { type Drawn, nearly, type Stage } from './stage.ts';
-import { clear } from './textures.ts';
 
 /** A post or a bar, in as many coats as what it is made of has. */
 function bar(
@@ -38,77 +38,45 @@ function bar(
   return drawn;
 }
 
-/** The cords of a net. They have a shadow where it is a thing that stands there, and in clay each is a thin roll. */
-function corded(
-  g: SVGGElement,
-  at: string,
-  color: string,
-  width: number,
-  made: MadeOf | undefined,
-): SVGElement[] {
-  const cord = (stroke: string, k: number, [x, y]: readonly [number, number] = [0, 0]) =>
-    svg(
-      'path',
-      {
-        class: 'show-net',
-        stroke,
-        'stroke-width': width * k,
-        transform: x ? `${at} translate(${x} ${y})` : at,
-      },
-      g,
-    );
-  if (!made || made === 'watercolor') return [cord(color, 1)];
-  const shade = cord('#1a0d0640', 1, [width * 2.3, width * 2.9]);
-  if (made !== 'clay') return [shade, cord(color, 1)];
-  const c = rgbOf(color);
-  const near = (k: number) => [TOWARD.x * width * k, TOWARD.y * width * k] as const;
-  return [
-    shade,
-    cord(hexOf(inLight(c, 0.6)), 1.7),
-    cord(hexOf(inLight(c, 0.94)), 1.25, near(0.14)),
-    cord(hexOf(inLight(c, 1.16)), 0.5, near(0.36)),
-  ];
-}
-
-/** `fore` is what lies over the runner: the lip of a cup, the near post of a gate. */
-export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
+/** `fore` is what lies over the runner: the lip of a cup, the near post of a gate, a net it went into. */
+export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } {
   const { finish } = stage.plan;
   const fav = stage.lastFav;
   const made = stage.madeOf(fav);
   const { kind, color, hit } = fav.finish;
   const w = stage.weight;
   const g = stage.ink();
-  let fore: Element | null = null;
+  const fore: Element[] = [];
   let draw: (t: number) => void = () => undefined;
   const at = `translate(${finish.x} ${finish.y}) scale(${w})`;
   const arrives = stage.lastArrival() - 0.16;
   if (kind === 'goal') {
-    // The goal from above: a net behind the line, pushed out where the ball hits it.
-    const nets = corded(g, at, made === 'clay' ? color : clear(color, 0.62), 5, made);
+    // The goal from above, over the ball that is in it: its bar, and the net that hangs down behind that.
+    const top = layer(stage.over);
+    fore.push(top.ownerSVGElement as Element);
+    const net = new Net(corded(top, at, color, 5, made), goalNet(), 5);
     // A roll of clay has its own shadow with it.
     const post = made === 'clay' ? 'show-post--clay' : 'show-post';
-    bar(stage, g, { class: post, d: 'M-250,-430 L-250,430', transform: at }, color, 40);
-    draw = (t) => {
-      const d = t - arrives;
-      const d2 = goalNet(d > 0 ? 185 * Math.exp(-d * 2.1) * Math.cos(d * 9) + 40 : 0);
-      for (const net of nets) put(net, 'd', d2);
-    };
+    bar(stage, top, { class: post, d: 'M-250,-430 L-250,430', transform: at }, color, 40);
+    draw = (t) => net.draw(t - arrives);
   } else if (kind === 'hoop') {
     bar(stage, g, { d: 'M150,-250 L150,250', transform: at }, '#fdfaf2', 34);
     svg('path', { d: 'M133,-86 L133,86', stroke: color, 'stroke-width': 9, transform: at }, g);
-    const nets = corded(g, at, made === 'clay' ? '#f4efe6' : '#ffffffd9', 7, made);
+    const nets = corded(g, at, made === 'clay' ? '#f4efe6' : '#fbf8f0', 7, made);
     const top = layer(stage.over);
     const rim = bar(stage, top, { r: 132, transform: at }, color, 22);
     bar(stage, top, { d: 'M132,-30 L150,-30 M132,30 L150,30', transform: at }, color, 20);
     draw = (t) => {
       const d = t - arrives;
       const swish = d > 0 ? Math.exp(-d * 2.4) * Math.cos(d * 11) : 0;
-      for (const net of nets) put(net, 'd', hoopNet(0.62 + swish * 0.24));
+      const cords = hoopNet(0.62 + swish * 0.24);
+      for (const { e, shade } of nets)
+        put(e, 'd', shade ? hoopNet(0.62 + swish * 0.24, 16) : cords);
       for (const { e, wide } of rim)
         put(e, 'stroke-width', ((22 + Math.max(0, swish) * 7) * wide).toFixed(1));
     };
   } else if (kind === 'picture') {
-    const { picture, over, post } = fav.finish;
+    const { picture, over, post, net } = fav.finish;
     const far =
       Math.max(
         ...[picture, over, post, hit].map((n) => {
@@ -148,6 +116,22 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
         },
       };
     };
+    /** The sheet's own net: each straight piece of its picture is a cord, tied at both ends. */
+    const buildNet = (net: NonNullable<Favorite['finish']['net']>): Net | null => {
+      const drawn = fav.pictures[net.picture]?.shapes.find((s) => s.stroke);
+      if (!drawn) return null;
+      const into = net.over ? layer(stage.over) : g;
+      if (net.over) fore.push(into.ownerSVGElement as Element);
+      const runs = runsOf(drawn.d, into, 26);
+      return new Net(
+        corded(into, at, drawn.stroke as string, drawn.width ?? 6, made),
+        {
+          cords: runs.map((run) => ({ at: run, tied: [true, true] as const })),
+          hit: { at: net.at, by: net.by, far: net.far },
+        },
+        drawn.width ?? 6,
+      );
+    };
     const parts = picture ? [place(picture, 'finish')] : [];
     if (post) {
       const { points, step, length } = stage.track.course;
@@ -161,15 +145,17 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
     }
     // A group of its own: the rest stands there from the start, and only this waits for the landing.
     const struck = hit ? place(hit, 'finish-hit') : null;
+    const cords = net ? buildNet(net) : null;
     if (over) {
       const lip = place(over, 'finish-over', true);
-      fore = lip.e;
+      fore.push(lip.e);
       parts.push(lip);
     }
     // It gives a little as the runner lands in it.
     draw = (t) => {
       if (near.some(([from, to]) => t >= from && t <= to)) for (const e of laid) needNow(e);
       const d = t - arrives;
+      cords?.draw(d - (net?.after ?? 0));
       const give = d > 0 ? Math.exp(-d * 3.2) * Math.sin(d * 13) * 0.07 : 0;
       for (const e of parts) {
         e.put(
@@ -191,32 +177,12 @@ export function buildFinish(stage: Stage): Drawn & { fore: Element | null } {
   return { fore, draw: ({ t }) => draw(t) };
 }
 
-function goalNet(push: number): string {
-  let d = '';
-  const back = (x: number, y: number) => {
-    const f = Math.exp(-((y / 190) ** 2)) * clamp((x + 250) / 330, 0, 1);
-    return (x + f * push).toFixed(1);
-  };
-  for (let i = 0; i <= 17; i++) {
-    const y = -410 + (i * 820) / 17;
-    d += `M-250,${y.toFixed(1)}`;
-    for (let k = 1; k <= 7; k++) d += `L${back(-250 + k * 47, y)},${y.toFixed(1)}`;
-  }
-  for (let k = 1; k <= 7; k++) {
-    for (let i = 0; i <= 34; i++) {
-      const y = -410 + (i * 820) / 34;
-      d += `${i ? 'L' : 'M'}${back(-250 + k * 47, y)},${y.toFixed(1)}`;
-    }
-  }
-  return d;
-}
-
 /** A hoop's net from above: cords from the rim to a smaller ring below it. */
-function hoopNet(inner: number): string {
+function hoopNet(inner: number, off = 0): string {
   const n = 14;
   let d = '';
   const at = (r: number, a: number) =>
-    `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+    `${(Math.cos(a) * r + off).toFixed(1)},${(Math.sin(a) * r + off * 1.25).toFixed(1)}`;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     const step = Math.PI / n;

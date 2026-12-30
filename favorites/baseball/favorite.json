@@ -459,6 +459,9 @@
           "about": [86, 330],
           "amount": 5,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#d3a062", "#fbf8f0"]
         }
       },
       "glove": {
@@ -473,6 +476,9 @@
           "about": [190, 340],
           "amount": 5,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#b06c37"]
         }
       },
       "pennant": {
@@ -516,6 +522,10 @@
           "about": [200, 200],
           "amount": 20,
           "beats": 6
+        },
+        "papers": {
+          "lines": "#c8302e",
+          "pieces": ["#fbf8f0"]
         }
       },
       "diamond": {

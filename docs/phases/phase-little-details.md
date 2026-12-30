@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 and 2 are built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 3 are built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -12,7 +12,7 @@ The question behind every one of them: **how would somebody make this by hand, a
 |---|---|---|---|---|
 | 1 | **Watercolor is painted** (PR #124) | 1 to 7 | Large: it also opens the places stages 2 and 3 need | |
 | 2 | **Clay is modelled** (PR #125) | 8 to 12 | Medium | |
-| 3 | **Paper is cut, and Real is real** | 13 to 18 | Medium | 0.0.9 |
+| 3 | **Paper is cut, and Real is real** (PR #126) | 13 to 18 | Medium | 0.0.9 |
 | 4 | **People leave traces** | 19 to 23 | Large | |
 | 5 | **Instruments and tools are alive** | 24 to 26 | Medium | |
 | 6 | **Places** | 27 to 31 | The largest: many of the 53 data sheets | 0.0.10 |
@@ -122,6 +122,27 @@ and chalk, `scripts/real/` for whatever has to be made beforehand.
 guard is close to that.
 
 **Done when:** the ball goes into the net in every sport that has one, and the net gives; the owner has 0.0.9, with all four materials side by side in one film.
+
+**How it was built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `net.ts` | A net that gives: its cords are lines of many places, and each place says where it is so many seconds after the ball struck it. Thread in Real, thin rolls in Clay. The goal and the hoop have their own; any other is a picture whose lines are its cords (`finish.net` in the sheet) |
+| `made/cutOut.ts` | A small drawing cut out of paper: a card, a piece of paper in whatever its lines close in, and the lines as strips on top, laid down one after another. The colors are found among the sheet's own (`cutColors`) |
+| `made/dress.ts` | Tape in Paper (printed paper with a torn or a pinked edge) and in Real (cloth with a shine), five pieces of each, and every photo has it somewhere else |
+| `made/scraps.ts` | What is left lying round the line in Paper: offcuts, snips, pencil marks; and the folds of the sheet, which go on to its edge |
+| `made/grass.ts`, `made/real.ts` | Tall blades and daisies in Real, straw on the farm; the ring of bent grass round a ball on a chalk line; lines that were walked on |
+| `confetti.ts` | A piece of confetti for each number: corners off, triangles, round ones out of a punch, streamers. It curls as it turns over, and in Real some of it is foil |
+
+**Left out: the end of the name doesn't curl up** (part of 15). On all 53 something lies on that end: the ball, a bow, somebody standing there.
+Nobody would ever see it.
+
+**Measured** against 0.0.8, at half speed on a 1920 x 1080 screen: as smooth in Soccer, Gymnastics, Dance and Color guard in Paper, and in
+Soccer, Guitar and Hockey in Real (each within 4 pictures a second, or better). Soccer in Real took 0.8 s longer to open at first, because one more
+large picture is put together before it. Now those pictures are written several at once (`kept` and `mixReal` in `made/real.ts`): it opens in 1.3 s,
+where 0.0.8 took 1.9.
+
+**Lines that are worn** looked broken from afar at first, like dashes. Now the wear takes away half of the white at most.
 
 ## Stage 4: People leave traces
 

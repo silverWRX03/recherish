@@ -7,6 +7,7 @@ import { box, show, style, svg } from '../draw.ts';
 import type { Stage } from '../stage.ts';
 import { rgbOf } from './coats.ts';
 import { longLight } from './longBall.ts';
+import { weave } from './pixels.ts';
 
 export type RealLook = Exclude<NonNullable<FavoritePicture['real']>, 'nothing' | 'light'>;
 
@@ -184,6 +185,8 @@ interface Kept {
 }
 const made = new Map<string, Kept>();
 const used = new Set<string>();
+/** While they are made ahead, those that are being written: several at once, which takes a quarter of the time. */
+let writing: Promise<void>[] | null = null;
 
 /**
  * Where a picture made here is found. By a short address: written out in full they are megabytes, a pitch has eighty
@@ -194,10 +197,27 @@ const used = new Set<string>();
 function kept(key: string, make: () => HTMLCanvasElement, exact = false): string {
   used.add(key);
   const had = made.get(key);
-  if (had) return had.image.src;
-  const image = new Image();
-  image.src = shortly(exact ? make().toDataURL('image/png') : make().toDataURL('image/webp', 0.9));
+  if (had && (had.image.src || writing)) return had.image.src;
+  const [kind, good] = exact ? ['image/png'] : ['image/webp', 0.9];
+  const image = had?.image ?? new Image();
   made.set(key, { image, taken: false });
+  const canvas = make();
+  // Whoever can't wait for one that is being written gets it at once.
+  const now = () => {
+    image.src ||= shortly(canvas.toDataURL(kind, good));
+  };
+  if (!writing) now();
+  else
+    writing.push(
+      new Promise((done) => {
+        const wrote = (all: Blob | null) => {
+          if (all) image.src ||= URL.createObjectURL(all);
+          else now();
+          done();
+        };
+        canvas.toBlob(wrote, kind, good);
+      }),
+    );
   return image.src;
 }
 
@@ -214,6 +234,7 @@ export function realUnderWay(): Promise<void>[] {
 /** Puts together all that these favorites will ask for before anything of them is drawn, and lets the rest go. */
 export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
   used.clear();
+  writing = [];
   for (const fav of favorites) {
     if (!fav.real) continue;
     const { ground, ball } = fav.real;
@@ -223,17 +244,23 @@ export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
         mown: grown && fav.ground.bands > 0,
         dyed: ground.dyed,
       });
-    if (isSown(fav)) for (const few of [true, false]) bladesOf(few);
+    if (isSown(fav)) {
+      for (const few of [true, false]) bladesOf(few);
+      if (fav.ground.marks) bladesOf(false, true);
+    }
     if (ground.crowd) realCrowd(ground.crowd, teamOf(fav));
     const { shape } = fav.runner;
     const long = shape.kind === 'ball' ? shape.long : 1;
     if (ball) long > 1 ? realLongBall(ball, long) : realBall(ball);
   }
+  const written = Promise.all(writing);
+  writing = null;
   for (const [key, { image }] of made) {
     if (used.has(key)) continue;
     URL.revokeObjectURL(image.src);
     made.delete(key);
   }
+  await written;
   await Promise.all(realUnderWay());
 }
 
@@ -323,9 +350,38 @@ function byMean(d: Uint8ClampedArray, color: string): number[] {
   return rgbOf(color).map((v, c) => (v * (d.length / 4)) / Math.max(1, mean[c] as number));
 }
 
-/** White on the blades and nothing between them; `thin` is where only some of them got any. */
-export function onBlades(name: string, thin: boolean): string {
-  return kept(`${name}|${thin}`, () => {
+/** How much of a line is still there: here and there a hundred feet went over it. */
+function worn(x: number, y: number, side: number): number {
+  const at = 256 / side;
+  const away = wear.at(x * at, y * at) + feet.at(x * at, y * at) * 0.45;
+  return 1 - 0.5 * smoothstep(0.04, 0.8, away);
+}
+const [wear, feet] = [weave('worn', 5, 3), weave('feet', 24, 3)];
+
+/** Paint on a floor or a track, worn as `worn` says and chipped where it is thin. */
+export const wornPaint = (color: string): string =>
+  kept(`worn|${color}`, () => {
+    const side = 512;
+    const [canvas, g] = canvasOf(side, side);
+    const image = g.createImageData(side, side);
+    const chips = weave('chips', 64, 2);
+    const c = rgbOf(color);
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++) {
+        const k = worn(x, y, side);
+        const chip = smoothstep(k * 0.9 - 0.1, k * 0.9 + 0.12, chips.at(x / 2, y / 2) * 0.5 + 0.32);
+        image.data.set([...c, 255 * (1 - chip * 0.6) * (0.5 + k * 0.5)], (y * side + x) * 4);
+      }
+    g.putImageData(image, 0, 0);
+    return canvas;
+  });
+
+/**
+ * White on the blades and nothing between them; `thin` is where only some of them got any, and `old` where it was put
+ * on a week ago.
+ */
+export function onBlades(name: string, thin: boolean, old = false): string {
+  return kept(`${name}|${thin}|${old}`, () => {
     const { picture } = realPicture(name);
     const { naturalWidth: w, naturalHeight: h } = picture;
     const [canvas, g] = canvasOf(w, h);
@@ -337,7 +393,8 @@ export function onBlades(name: string, thin: boolean): string {
       const k = Math.min(1, Math.max(0, ((d[i + 1] as number) - low) / (high - low)));
       // Fresh paint: whiter than the blades it dried on last week.
       for (let c = 0; c < 3; c++) d[i + c] = Math.min(252, (d[i + c] as number) * 1.3 + 14);
-      d[i + 3] = 255 * k * (thin ? 0.8 : 1);
+      const left = old ? worn((i >> 2) % w, Math.floor((i >> 2) / w), w) : 1;
+      d[i + 3] = 255 * k * (thin ? 0.8 : 1) * left;
     }
     g.putImageData(image, 0, 0);
     return canvas;
@@ -348,11 +405,21 @@ export function onBlades(name: string, thin: boolean): string {
 export const groundWide = (stage: Stage, fav: Favorite): number =>
   (fav.real?.ground.wide ?? 1200) * stage.weight;
 /** The white blades of what this one draws on. `few` for beside the line, where only some of them got any. */
-export const bladesOf = (few: boolean): string => onBlades(WHITE_GRASS, few);
+export const bladesOf = (few: boolean, old = false): string => onBlades(WHITE_GRASS, few, old);
+
+/** A line on a floor or a track, as a pattern in the units of the world. */
+export function paintOn(stage: Stage, into: Element, color: string): string {
+  const id = `show-worn-${++patterns}`;
+  const side = 1700 * stage.weight;
+  const at = { id, width: side, height: side, patternUnits: 'userSpaceOnUse' };
+  const p = svg('pattern', at, svg('defs', {}, into));
+  svg('image', { href: wornPaint(color), width: side, height: side }, p);
+  return `url(#${id})`;
+}
 
 let patterns = 0;
 /** The same as paint in a drawing of its own, whose units are `scale` of the world's. */
-export function bladesOn(stage: Stage, fav: Favorite, into: Element, scale = 1) {
+export function bladesOn(stage: Stage, fav: Favorite, into: Element, scale = 1, old = false) {
   const defs = svg('defs', {}, into);
   const side = groundWide(stage, fav) / scale;
   const [thin, thick] = [true, false].map((few) => {
@@ -362,7 +429,8 @@ export function bladesOn(stage: Stage, fav: Favorite, into: Element, scale = 1) 
       { id, width: side, height: side, patternUnits: 'userSpaceOnUse' },
       defs,
     );
-    svg('image', { href: bladesOf(few), width: side, height: side }, p);
+    // Of the thin ones round a line nobody sees how old they are.
+    svg('image', { href: bladesOf(few, old && !few), width: side, height: side }, p);
     return `url(#${id})`;
   }) as [string, string];
   return { thin, thick };

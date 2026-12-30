@@ -7,6 +7,7 @@ import { isSown } from '../real.ts';
 import { box, clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
 import { paintOf } from './made/brushed.ts';
 import { coats, hexOf, TOWARD } from './made/coats.ts';
+import { CutOut, cutColors, cutLines } from './made/cutOut.ts';
 import { layPicture } from './made/figure.ts';
 import { LaidOn } from './made/laidOn.ts';
 import { bladesOf, groundWide } from './made/real.ts';
@@ -28,8 +29,10 @@ interface Brushwork {
 
 interface Doodle {
   drawn: Sized | null;
-  /** In clay it is modelled instead. */
-  laid: LaidOn | null;
+  /** In clay it is modelled instead, and in paper cut out. */
+  laid: LaidOn | CutOut | null;
+  /** The time it goes by: what is moved by hand stands still in between. */
+  clock: (t: number) => number;
   k: number;
   size: number;
   weight: number;
@@ -139,14 +142,24 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   // One that the camera goes into has to be sharp from however near.
   if (made === 'clay' && !d.still) {
     drawn.svg.remove();
-    return clayDrawing(stage, d, { drawing, color, weight });
+    const laid = new LaidOn(drawing, color, weight, (d.size / 400) * SHARP);
+    return laidDrawing(stage, d, { drawing, weight, laid, clock: inSteps });
   }
-  const look = coats(
-    [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
-    made,
-    isSown(fav),
-    fav.real?.drawings,
-  );
+  const cut = stage.ofPaper(fav) && fav.drawings.cut;
+  if (cut && !d.still) {
+    drawn.svg.remove();
+    const seed = stage.seed + index * 7919;
+    const laid = new CutOut(drawing, cutColors(fav, drawing), weight, (d.size / 400) * SHARP, seed);
+    return laidDrawing(stage, d, { drawing, weight, laid, clock: (t) => t });
+  }
+  const look = cut
+    ? cutLines(cutColors(fav, drawing), weight)
+    : coats(
+        [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
+        made,
+        isSown(fav),
+        fav.real?.drawings,
+      );
   const defs = svg('defs', {}, g);
   /** A pattern of so many of its own units, drawn once. */
   const pattern = (n: number, side: number, href: string) => {
@@ -184,6 +197,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
     ...placeOf(stage, d, drawing, fav),
     drawn,
     laid: null,
+    clock: (t) => t,
     weight,
     chalk: patterned ? id : null,
     brushed: null,
@@ -268,6 +282,7 @@ function brushDrawing(
     ...placeOf(stage, d, drawing, fav),
     drawn,
     laid: null,
+    clock: (t) => t,
     weight,
     chalk: null,
     strokes: [],
@@ -281,14 +296,20 @@ function brushDrawing(
 /** Dots to one of the world's units: the camera goes along at 0.63, and a large screen has twice as many. */
 const SHARP = 1.15;
 
-/** Modelled: thin rolls of clay, laid down one after another. */
-function clayDrawing(
+/** Modelled, thin rolls of clay laid down one after another, or cut out of paper, one piece on the other. */
+function laidDrawing(
   stage: Stage,
   d: DrawingPlan,
-  { drawing, color, weight }: { drawing: FavoriteDrawing; color: string; weight: number },
+  {
+    drawing,
+    weight,
+    laid,
+    clock,
+  }: { drawing: FavoriteDrawing; weight: number } & Required<Pick<Doodle, 'laid' | 'clock'>> & {
+      laid: LaidOn | CutOut;
+    },
 ): Doodle {
   const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
-  const laid = new LaidOn(drawing, color, weight, (d.size / 400) * SHARP);
   stage.under.append(laid.e);
   const work = function* () {
     yield* laid.make();
@@ -298,6 +319,7 @@ function clayDrawing(
     ...placeOf(stage, d, drawing, fav),
     drawn: null,
     laid,
+    clock,
     weight,
     chalk: null,
     strokes: [],
@@ -346,8 +368,7 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
   d.ready();
   const { laid } = d;
   if (laid) {
-    // What is moved by hand stands still in between, twelve times a second.
-    const now = inSteps(t);
+    const now = d.clock(t);
     laid.draw(now - d.at, d.size * size < SHARP * 0.42 * d.size);
     style(laid.e, 'transform', `${d.base} ${swaying(d, now)} translateZ(0)`);
     return;

@@ -3718,7 +3718,10 @@
           "amount": 0,
           "beats": 4
         },
-        "weight": 13
+        "weight": 13,
+        "papers": {
+          "pieces": ["#bf4030", "#fbf3e2", "#e7b84a"]
+        }
       },
       "silo": {
         "inside": { "at": [180, 162], "w": 86, "h": 36 },
@@ -3734,6 +3737,9 @@
           "about": [200, 200],
           "amount": 0,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#c9d3d8", "#aebbc2"]
         }
       },
       "wheat": {
@@ -3767,7 +3773,19 @@
           "amount": 2,
           "beats": 4
         },
-        "weight": 14
+        "weight": 14,
+        "papers": {
+          "pieces": [
+            "#8bb556",
+            "#f2c23c",
+            "#f2c23c",
+            "#f2c23c",
+            "#f2c23c",
+            "#f2c23c",
+            "#f2c23c",
+            "#f2c23c"
+          ]
+        }
       },
       "hen": {
         "inside": { "at": [144, 202], "w": 64, "h": 76 },
@@ -3784,6 +3802,9 @@
           "about": [200, 352],
           "amount": 3,
           "beats": 2
+        },
+        "papers": {
+          "pieces": ["#fbf3e2"]
         }
       },
       "gate": {

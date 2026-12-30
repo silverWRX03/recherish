@@ -743,6 +743,9 @@
           "about": [150, 300],
           "amount": 5,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#d98a3d", "#6e3c24", "#8a4b2a"]
         }
       }
     }

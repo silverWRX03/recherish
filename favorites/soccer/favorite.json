@@ -468,6 +468,10 @@
           "about": [200, 200],
           "amount": 16,
           "beats": 6
+        },
+        "papers": {
+          "lines": "#23262e",
+          "pieces": ["#fbf8f0"]
         }
       }
     }

@@ -478,6 +478,9 @@
           "about": [190, 350],
           "amount": 5,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#e58aa8", "#7fb277", "#7fb277"]
         }
       },
       "crown": {

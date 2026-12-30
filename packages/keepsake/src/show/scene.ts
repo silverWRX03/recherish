@@ -56,11 +56,11 @@ export class Scene {
 
     const grounds = buildGrounds(stage);
     const madeOf = new Set(plan.acts.map((a) => stage.madeOf(stage.fav(a))));
-    const [painted, modelled] = [madeOf.has('watercolor'), madeOf.has('clay')];
+    const painted = madeOf.has('watercolor');
     const wet = [
-      ...(painted || modelled ? [dresses(stage, placed)] : []),
+      dresses(stage, placed),
       ...(painted ? [washes(stage, placed), flecks(stage, placed)] : []),
-      ...(modelled ? [leftOver(stage, placed)] : []),
+      leftOver(stage, placed),
     ];
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
@@ -75,7 +75,7 @@ export class Scene {
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
-    if (finish.fore) stage.over.append(finish.fore);
+    for (const e of finish.fore) stage.over.append(e);
     this.drawn = [
       ...(opens ? [opens] : []),
       grounds,
@@ -209,6 +209,7 @@ function airPlan(stage: Stage, { paper, fills }: { paper: boolean; fills: string
           y: plan.finish.y,
           fallsFrom: stage.revealFrom + 1.2,
           petals: lastFav.finish.falls === 'petals',
+          shines: stage.madeOf(lastFav) === 'real',
         }
       : null,
     throws: {

@@ -124,6 +124,7 @@
     "small": ["heart", "star", "spiral"],
     "color": "#c0674a",
     "weight": 13,
+    "cut": false,
     "set": {
       "house": {
         "inside": { "at": [200, 171], "w": 136, "h": 66 },
