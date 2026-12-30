@@ -37,7 +37,7 @@ const PALM = 7;
  * as a flag does, has several pictures, and `toolLook` says which: 0 the first, 1 the last.
  *
  * Something loose, such as a puck, goes its own way: `ballX` on from the hips, whichever way they look, and `ballY` up
- * from the ground.
+ * from the ground, which may go up and down there. With `ballHeld` at 1 it goes with the body, as in a hand or on a stick.
  */
 export const JOINTS = [
   'turn',
@@ -63,6 +63,7 @@ export const JOINTS = [
   'ballX',
   'ballY',
   'ballTurn',
+  'ballHeld',
 ] as const;
 export type Joint = (typeof JOINTS)[number];
 /** These go round and round, and a whole turn more is the same again. */
@@ -93,6 +94,7 @@ export const UPRIGHT: Pose3 = {
   ballX: 0,
   ballY: 0,
   ballTurn: 0,
+  ballHeld: 0,
 };
 
 /** What holds it up: the near or the far foot, or the hands. */
@@ -596,8 +598,9 @@ export function routine(
       const seen = Math.min(1, Math.abs(wide) * 2);
       const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
       const beside = ground(x + pose.ballX);
-      body.ball.x = beside.x / wide;
-      body.ball.y += beside.y;
+      const held = clamp(pose.ballHeld, 0, 1);
+      body.ball.x = lerp(beside.x / wide, under.x / wide + pose.ballX, held);
+      body.ball.y += lerp(beside.y, under.y, held);
       for (const h of part.m.holds) {
         const much =
           Math.min(
@@ -659,7 +662,8 @@ export function inPlace(
   const wide = wideOf(pose.spin);
   const y = m.afloat ? 0 : lerp(standing(stands), hips.y, much);
   const body = bodyOf(pose, { x: (hips.x * much) / wide, y });
-  body.ball.x = (hips.x * much + pose.ballX) / wide;
+  const held = clamp(pose.ballHeld, 0, 1);
+  body.ball.x = (hips.x * much) / wide + pose.ballX * lerp(1 / wide, 1, held);
   for (const h of m.holds)
     if (p >= h.from && p <= h.to)
       plant(body, h.by, { x: heldAt(h, p) / wide, y: 0 }, much * Math.min(1, Math.abs(wide) * 2));
