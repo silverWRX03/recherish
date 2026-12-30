@@ -12,7 +12,7 @@ import {
   smoothstep,
   whenAt,
 } from '@recherish/engine';
-import type { Favorite, FavoritePicture, Stretch } from '@recherish/themes';
+import type { ActPlan, Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
 import { MATERIALS } from './looks.ts';
 import { asBox, layPicture } from './made/figure.ts';
@@ -154,10 +154,13 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
     return typeof material === 'function' ? [{ spec, drawn: material(stage, spec) }] : [];
   });
 
+  const thrown = stage.fav(plan.acts[0] as ActPlan).opening.who?.lets !== undefined;
   return {
     draw(frame) {
       const s = frame.runner?.s ?? 0;
-      const i = Math.min(Math.max(s, plan.ready), stops) / course.step;
+      // Nothing of it is there before it is thrown.
+      const waits = thrown && (frame.runner?.leg ?? -1) < 0;
+      const i = waits ? -1 : Math.min(Math.max(s, plan.ready), stops) / course.step;
       for (const l of lines) l.draw(frame, i);
       for (const { spec, drawn } of short) drawn.draw(frame, markDrawn(spec, s) * spec.to);
       for (const b of beads) {

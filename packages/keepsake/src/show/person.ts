@@ -4,7 +4,6 @@ import {
   bodyOf,
   clamp,
   inPlace,
-  JOINTS,
   type LineCourse,
   lerp,
   type Moving,
@@ -21,13 +20,16 @@ import {
 } from '@recherish/engine';
 import type { Favorite, MadeOf, PersonSheet } from '@recherish/themes';
 import { Doll } from './doll.ts';
-import { box, style } from './draw.ts';
+import { box, show, style } from './draw.ts';
 import type { RunnerLook, RunnerPlace } from './runner.ts';
 
 /** A line steeper than this is climbed bent, and not lying down. */
 const STEEPEST = 42;
 /** So far either way along the line it goes by how steep the line is, in their own units. */
 const AROUND = 130;
+
+/** Everything above where they go in. */
+const WATER = 'polygon(-3000px -3000px, 3000px -3000px, 3000px 0, -3000px 0)';
 
 const stance = (name: string): Pose3 => STANCES[name] ?? UPRIGHT;
 
@@ -47,9 +49,6 @@ function alive(at: Pose3, t: number): Pose3 {
   };
 }
 
-const between = (a: Pose3, b: Pose3, much: number): Pose3 =>
-  Object.fromEntries(JOINTS.map((j) => [j, lerp(a[j], b[j], much)])) as Pose3;
-
 export class Person {
   private readonly doll: Doll;
   private readonly lean: HTMLDivElement;
@@ -61,6 +60,10 @@ export class Person {
   private readonly passes: readonly Moving[];
   private readonly lands: readonly Moving[];
   private readonly waits: Moving | null;
+  /** They are in the water, and not seen any more. */
+  gone = false;
+  /** How far before the end the line stops. */
+  private readonly gap: number;
   private readonly hop: number;
   private readonly world: number;
   private readonly routines = new Map<string, Routine>();
@@ -87,6 +90,7 @@ export class Person {
     this.waits = sheet.waits ? movementOf(sheet.waits) : null;
     this.hop = sheet.every === 'hop' ? fav.move.hop.length : 0;
     this.lands = (sheet.lands ?? []).map(movementOf);
+    this.gap = fav.finish.gap * world;
     this.passes = (sheet.passes ?? sheet.does[0] ?? []).map(movementOf);
   }
 
@@ -108,13 +112,18 @@ export class Person {
   }
 
   private goes(way: number, leg: number, last: boolean): Routine {
-    const rest = stance(this.sheet.stands);
+    const { stands, ends = stands, dives } = this.sheet;
+    const rest = stance(stands);
+    const after = last ? (dives ? null : stance(ends)) : rest;
     const lands = last ? this.lands : [];
     if (!this.hop || lands.length) {
       const own = lands.reduce((sum, m) => sum + m.go, 0);
-      // A stretch too short for anything else is all landing.
+      // A stretch too short for anything else is all landing. A landing is as long as it is: it leaves the line where
+      // that ends, and comes down where it should. What is before it fills the rest.
       const before = way - own > own * 0.25 ? phrased(this.phrases, way - own, leg) : [];
-      return routine([...before, ...lands], way, rest);
+      const each = (way - own) / before.reduce((sum, m) => sum + m.go, 0);
+      const fits = [...before.map(() => each), ...lands.map(() => 1)];
+      return routine([...before, ...lands], way, rest, fits, after);
     }
     // One phrase for every hop, however long it is: what stands under the hops is at its middle.
     const hops = Math.max(1, Math.round((way * this.k) / (this.hop * this.world)));
@@ -129,7 +138,7 @@ export class Person {
         fits.push(each / own);
       }
     }
-    return routine(list, way, rest, fits);
+    return routine(list, way, rest, fits, after);
   }
 
   /** `face` is 1 when they look right and -1 when left; between them they are turning round. */
@@ -184,16 +193,20 @@ export class Person {
       style(this.lean, 'transform', `rotate(${(deg * dir).toFixed(2)}deg)`);
     } else {
       const ended = place.s > course.length - 1;
-      const from = stance(this.sheet.stands);
-      const at =
-        ended && this.sheet.ends
-          ? between(from, stance(this.sheet.ends), place.settled ?? 1)
-          : from;
+      const { stands, ends = stands } = this.sheet;
+      const at = stance(ended ? ends : stands);
       const pose = alive(at, look.t);
       if (this.waits && !ended) {
         ({ body, spin } = inPlace(this.waits, look.t, pose, place.settled ?? 1));
       } else body = bodyOf(pose, { x: 0, y: this.sheet.along ? 0 : standing(pose) });
       style(this.lean, 'transform', 'none');
+    }
+    if (this.sheet.dives) {
+      this.gone = place.s > course.length - 1;
+      show(this.lean, !this.gone);
+      // Over the water, what is under it isn't seen.
+      const over = !place.pass && place.s > course.length - this.gap;
+      style(this.lean, 'clip-path', over ? WATER : 'none');
     }
     // Quickly: a flat thing seen from its edge is no pretty sight.
     const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);

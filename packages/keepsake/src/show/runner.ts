@@ -259,7 +259,7 @@ export interface RunnerPlace {
   shot: number;
   /** Going by close to the camera: the way it goes is its flight, and it turns over once at most. */
   pass?: boolean;
-  /** This is the last stretch it draws. */
+  /** This is the very last stretch of all. */
   last?: boolean;
   /** How large it is, times its own size: just out of a hand it is as large as it was there. */
   big?: number;
@@ -626,6 +626,7 @@ export class Runner {
       const at = Math.round(clamp(place.s / course.step, 0, this.faces.length - 1));
       const high = this.person.draw(place, look, truly.s, this.faces[at] as number);
       this.dropShadow(high, 0, '');
+      if (this.shadow) show(this.shadow, !this.person.gone);
       const back = 1 / Math.cos((look.tiltDeg * Math.PI) / 180);
       style(
         this.body,

@@ -82,6 +82,9 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     }),
     rests: new Map(plan.rests),
     follow: plan.follow,
+    ...(plan.favorites[plan.acts[0]?.favorite ?? 0]?.opening.who?.lets === undefined
+      ? {}
+      : { thrownFrom: plan.home }),
     ...(plan.alone === undefined ? {} : { alone: plan.alone }),
     ...(ending === 'dusk' ? { bridges: true } : {}),
     // From the open map to where the line begins: with a long name that is far to the left.

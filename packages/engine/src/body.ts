@@ -526,13 +526,14 @@ export function underWay(gone: number, way: number): number {
 /**
  * Strings movements together over `way`, each drawn out or shortened by the same share. `rest` is how it stands before and
  * after; without it they are on their way already, and still when they are gone. `fits` says where some are drawn out
- * more than others.
+ * more than others. `ends` is how it stands after, where that is something else; null, and it never comes to rest.
  */
 export function routine(
   list: readonly Moving[],
   way: number,
   rest: Pose3 | null,
   fits: readonly number[] = [],
+  ends: Pose3 | null = rest,
 ): Routine {
   const all = list.reduce((sum, m, i) => sum + m.go * (fits[i] ?? 1), 0) || 1;
   const k = way / all;
@@ -543,7 +544,8 @@ export function routine(
     parts.push({ m, k: own, from, to: from + m.go * own });
     from += m.go * own;
   }
-  const restHips = list[0]?.afloat ? 0 : standing(rest ?? UPRIGHT);
+  const hipsOf = (p: Pose3 | null) => (list[0]?.afloat ? 0 : standing(p ?? UPRIGHT));
+  const [restHips, endHips] = [hipsOf(rest), hipsOf(ends)];
   const poseIn = ({ m, from: a, to: b }: Part, gone: number) => {
     const p = clamp((gone - a) / Math.max(b - a, 1e-6), 0, 1);
     return { p, pose: m.poseAt(p), hips: m.hipsAt(p) };
@@ -579,18 +581,20 @@ export function routine(
         }
       }
       // It sets off from standing, and ends standing.
-      const stands = rest ? 1 - underWay(gone, way) : 0;
-      if (rest && stands > 0) {
+      const near = gone < way / 2;
+      const still = near ? rest : ends;
+      const stands = still ? 1 - underWay(gone, way) : 0;
+      if (still && stands > 0) {
         for (const j of JOINTS) {
           const to = ROUND.has(j)
-            ? nearest(rest[j], pose[j])
+            ? nearest(still[j], pose[j])
             : j === 'spin'
               ? Math.round(pose.spin)
-              : rest[j];
+              : still[j];
           pose[j] = lerp(pose[j], to, stands);
         }
         x *= 1 - stands;
-        y = lerp(y, restHips, stands);
+        y = lerp(y, near ? restHips : endHips, stands);
       }
       const under = ground(x);
       // The picture mirrors them about where they are said to be.
@@ -615,7 +619,7 @@ export function routine(
       return {
         body,
         spin: pose.spin,
-        up: Math.max(0, restHips - y),
+        up: Math.max(0, lerp(restHips, endHips, smoothstep(0.4 * way, way, gone)) - y),
       };
     },
   };

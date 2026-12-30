@@ -49,6 +49,8 @@ export interface Wears {
   own?: Readonly<Record<string, readonly Own[]>>;
   /** Nothing of the hair but what hangs out is seen, as under a helmet. */
   covered?: boolean;
+  /** Whose body it is in a sheet that draws only one, such as men's gymnastics; female, unless it says so. */
+  figure?: Figure;
 }
 
 export const PIECES = [
@@ -342,9 +344,9 @@ export function piecesOf(
   wood = false,
   who = 'body',
 ): Record<string, FavoritePicture> {
-  const figures: readonly Figure[] = both ? ['female', 'male'] : ['female'];
+  const figures: readonly Figure[] = both ? ['female', 'male'] : [w.figure ?? 'female'];
   const each = (draw: (f: Figure) => Omit<Shape, 'figure'>): Shape[] => {
-    if (!both) return [draw('female') as Shape];
+    if (!both) return [draw(figures[0] as Figure) as Shape];
     return figures.map((figure) => ({ ...draw(figure), figure }) as Shape);
   };
   const own = (piece: Piece, base: string, under: boolean): Shape[] =>

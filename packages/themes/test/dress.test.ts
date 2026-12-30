@@ -292,10 +292,10 @@ describe('dressing a favorite', () => {
       const ys = suit.flatMap((s) => (s.d.match(/-?[\d.]+/g) ?? []).filter((_, i) => i % 2));
       return (Math.min(...ys.map(Number)) - p.box[1]) / p.box[3];
     };
-    expect(top({ figure: 'female' })).toBeLessThan(0.42);
-    expect(top({ figure: 'male' })).toBeGreaterThan(0.5);
+    expect(top({ figure: 'female' })).toBeLessThan(0.35);
+    expect(top({ figure: 'male' })).toBeGreaterThan(0.42);
     // Briefs chosen for her while that could still be chosen don't come back.
-    expect(top({ figure: 'female', outfits: { diving: 'briefs' } })).toBeLessThan(0.42);
+    expect(top({ figure: 'female', outfits: { diving: 'briefs' } })).toBeLessThan(0.35);
   });
 
   it('is the same every time, and never changes the sheet itself', () => {

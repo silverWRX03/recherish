@@ -225,6 +225,7 @@ const Clothes = z.strictObject({
     )
     .optional(),
   covered: z.boolean().optional(),
+  figure: Figure.optional(),
 });
 /** Something in the near hand: a drawing held at its (0, 0), and hanging down from there. */
 const InHand = z.strictObject({
@@ -263,6 +264,8 @@ const Person = z.strictObject({
   does: z.array(z.array(Name).min(1).max(12)).min(1).max(12),
   /** What the very last stretch ends with, whatever comes before it: a dismount. */
   lands: z.array(Name).min(1).max(6).optional(),
+  /** What they land in is water: nothing of them is seen under it, and nothing at all once they are in. */
+  dives: z.boolean().optional(),
   /** What they do as they go by close to the camera. */
   passes: z.array(Name).min(1).max(8).optional(),
 });
