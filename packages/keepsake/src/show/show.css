@@ -200,6 +200,9 @@
   left: 0;
   top: 0;
 }
+.show-pressed {
+  transform-origin: 0 0;
+}
 /* Right under a toe that touches the floor. */
 .show-touch {
   position: absolute;

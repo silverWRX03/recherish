@@ -438,6 +438,9 @@
           "about": [200, 200],
           "amount": 14,
           "beats": 3
+        },
+        "papers": {
+          "pieces": ["#d6ea4c"]
         }
       },
       "star": {

@@ -8,7 +8,7 @@ export const MATERIALS_BESIDE_PAPER = ['clay', 'watercolor', 'real'] as const;
 export type MadeOf = (typeof MATERIALS_BESIDE_PAPER)[number];
 
 /** A look's own line (`themes/<look>/line.json`): a balloon, a gold thread and a map are made of something already. */
-const ofALook = (id: string) => id.endsWith('-line');
+export const ofALook = (id: string): boolean => id.endsWith('-line');
 
 /** Whether what draws in a story can be made of something else than paper: every favorite can. */
 export const canBeMade = (ids: readonly string[]): boolean =>

@@ -153,6 +153,13 @@ export const Drawing = z.strictObject({
     })
     .default({ kind: 'still', about: [200, 200], amount: 0, beats: 4 }),
   inside: Inside.optional(),
+  /**
+   * Cut out of paper, a thing that has one color wherever it is, as a tree has, keeps it: what its lines are cut from,
+   * and what lies in whatever they close in, the largest first and then over again.
+   */
+  papers: z
+    .strictObject({ lines: Color.optional(), pieces: z.array(Color).min(1).max(8).optional() })
+    .optional(),
 });
 
 const Ball = z.strictObject({
@@ -679,6 +686,8 @@ export const FavoriteFile = z
       color: Color,
       weight: z.number().positive().max(60),
       texture: z.enum(['smooth', 'chalk']).default('smooth'),
+      /** On paper they are cut out of paper, in layers. Or somebody drew them there, and they are lines. */
+      cut: z.boolean().default(true),
       set: z.record(Name, Drawing),
     }),
     opening: z.strictObject({
@@ -736,6 +745,20 @@ export const FavoriteFile = z
       hit: Name.optional(),
       /** What stands where the line stops, facing the way it was going: the post a net hangs from. */
       post: Name.optional(),
+      /** A net that gives as the ball lands in it: a picture whose lines are its cords, each tied at both ends. */
+      net: z
+        .strictObject({
+          picture: Name,
+          /** Where it is struck, which way and how far it gives there, and how far round that place. */
+          at: Point,
+          by: Point,
+          far: z.number().min(40).max(1200),
+          /** Seconds from when the runner has come to rest until the ball gets there. */
+          after: z.number().min(0).max(2).default(0),
+          /** The runner itself goes in, so the net lies over it. */
+          over: z.boolean().default(false),
+        })
+        .optional(),
       /** The runner is thrown over the last stretch, instead of going along the ground. */
       thrown: z.boolean().default(false),
       /** How many times it turns over in that throw; a half more, and it comes down on its hands. */
@@ -853,6 +876,7 @@ export const FavoriteFile = z
     need(f.finish.over, drawn, ['finish', 'over']);
     need(f.finish.hit, drawn, ['finish', 'hit']);
     need(f.finish.post, drawn, ['finish', 'post']);
+    need(f.finish.net?.picture, drawn, ['finish', 'net']);
     for (const d of [
       f.drawings.sign,
       ...f.drawings.big,

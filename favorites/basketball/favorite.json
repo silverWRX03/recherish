@@ -426,6 +426,9 @@
           "about": [200, 200],
           "amount": 16,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#e8762b"]
         }
       }
     }

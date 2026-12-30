@@ -1,9 +1,10 @@
 /**
- * How a photo lies on a picture that somebody painted: its paper torn along a ruler, a strip of painter's tape across
- * its top that got some paint on it, and a wash round it that spread as the photo was laid in it. The photo itself is
- * never touched.
+ * What holds a photo down. On a picture that somebody painted its paper is torn along a ruler, there is painter's tape
+ * across its top that got some paint on it, and a wash round it that spread as the photo was laid in it. Elsewhere an
+ * instant picture has a strip over its edge, of whatever all of it is made of: paper tape, cloth tape, or clay. The
+ * photo itself is never touched.
  */
-import { clamp, rng, smoothstep } from '@recherish/engine';
+import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { Favorite, MadeOf } from '@recherish/themes';
 import { groundColors } from '../colors.ts';
 import { box, show, style, svg } from '../draw.ts';
@@ -116,7 +117,7 @@ function strip(colors: readonly string[], n: number): Generator<void, string> {
 }
 
 /** In clay it is a strip of that instead, rolled flat and pressed over the top of the photo with a finger's width. */
-function pressedStrip(color: string, n: number): Generator<void, string> {
+function pressedStrip(color: string, _end: string, n: number): Generator<void, string> {
   const { box, fine } = TAPE;
   const [w, h] = [box[0] * fine, box[1] * fine];
   const r = rng(0xc1a9, `strip:${n}`);
@@ -153,6 +154,138 @@ function pressedStrip(color: string, n: number): Generator<void, string> {
   });
 }
 
+/** On paper it is paper tape with a sheen: cut with zigzag scissors or torn off, and nobody's two pieces are as long. */
+function paperTape(color: string, end: string, n: number): Generator<void, string> {
+  const { box, fine } = TAPE;
+  const [w, h] = [box[0] * fine, box[1] * fine];
+  const r = rng(0x9a9e, `paper-tape:${n}`);
+  const [wide, high, slant] = [r.range(84, 118), r.range(28, 32), r.range(-0.09, 0.07)];
+  const [cos, sin] = [Math.cos(slant), Math.sin(slant)];
+  const [a, b] = [rgbOf(color), rgbOf(end)];
+  const [rag, hairs, slow] = [weave('rag', 24, 4), weave('hairs', 64, 2), weave('pools', 5, 3)];
+  const own = r.next() * 256;
+  const pinked = n % 2 === 0;
+  const [lean, other] = [r.range(-0.16, 0.16), r.range(-0.16, 0.16)];
+  // Where the light lies on it, and which way across.
+  const [glint, way] = [r.range(-0.3, 0.3) * wide, r.range(0.35, 0.75)];
+  const inside = (u: number, v: number) => {
+    const cut = (side: number) =>
+      pinked
+        ? Math.abs((((((v + high) / 5.2) % 1) + 1) % 1) - 0.5) * 5.4
+        : 1.6 +
+          rag.at(v * 3.4 + own, side * 90 + own) * 3.6 +
+          rag.at(v * 11 + own, side * 50) * 1.2;
+    return Math.min(
+      u + wide / 2 - cut(0) - v * lean,
+      wide / 2 - u - cut(1) - v * other,
+      v + high / 2,
+      high / 2 - v,
+    );
+  };
+  return dots(`paper-tape|${color}|${end}|${n}`, [w, h], (x, y, out, at) => {
+    const [dx, dy] = [x / fine - box[0] / 2, y / fine - box[1] / 2];
+    const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
+    const deep = inside(u, v);
+    const cover = clamp(deep * fine + 0.5, 0, 1);
+    const shade = 0.36 * smoothstep(-3, 1.4, inside(u - 1, v - 1.7));
+    if (cover <= 0 && shade < 0.01) return;
+    const along = (u - glint) / wide + (v / high) * 0.2 * way;
+    const sheen =
+      0.3 * Math.exp(-((along / 0.085) ** 2)) + 0.14 * Math.exp(-(((along - 0.25) / 0.05) ** 2));
+    const fiber = hairs.at(u * 2 + own, v * 5 + own) * 0.05 + slow.at(u * 1.4 + own, v) * 0.04;
+    // The inside of the paper shows where it was torn.
+    const torn = !pinked && Math.abs(u) > wide * 0.4;
+    const white = torn ? 0.7 * (1 - smoothstep(0.3, 1.9, deep + slow.at(v * 9 + own, u))) : 0;
+    const edge = 1 - 0.1 * Math.exp(-deep * 1.6);
+    const solid = cover * 0.93;
+    const under = shade * (1 - solid);
+    const all = solid + under;
+    for (let i = 0; i < 3; i++) {
+      const base = lerp(a[i] as number, b[i] as number, v / high + 0.5) * (1 + fiber) * edge;
+      const lit = base + (255 - base) * Math.min(1, sheen + white);
+      out[at + i] = (lit * solid + (INKED[i] as number) * 0.4 * under) / all;
+    }
+    out[at + 3] = all * 255;
+  });
+}
+
+/** The real one is of cloth: a fine weave under a skin that shines, wrinkled, and at its ends the threads hang out. */
+function clothTape(color: string, end: string, n: number): Generator<void, string> {
+  const { box, fine } = TAPE;
+  const [w, h] = [box[0] * fine, box[1] * fine];
+  const r = rng(0xc707, `cloth-tape:${n}`);
+  const [wide, high, slant] = [r.range(88, 120), r.range(29, 33), r.range(-0.09, 0.07)];
+  const [cos, sin] = [Math.cos(slant), Math.sin(slant)];
+  const [a, b] = [rgbOf(color), rgbOf(end)];
+  const [rag, slow, folds] = [weave('rag', 24, 4), weave('pools', 5, 3), weave('lumps', 7, 2)];
+  const own = r.next() * 256;
+  const [lean, other] = [r.range(-0.2, 0.2), r.range(-0.2, 0.2)];
+  /** Loose threads at an end: how high, how long, and how they hang. */
+  const threads = Array.from({ length: r.int(4, 7) }, () => ({
+    side: r.next() < 0.5 ? -1 : 1,
+    v: r.range(-0.46, 0.46) * high,
+    long: r.range(3, 11),
+    bow: r.range(-0.5, 0.5),
+  }));
+  const inside = (u: number, v: number) => {
+    const tear = (side: number) =>
+      2.6 + rag.at(v * 2.4 + own, side * 90 + own) * 3.4 + slow.at(v * 2 + own, side * 40) * 2.4;
+    return Math.min(
+      u + wide / 2 - tear(0) - v * lean,
+      wide / 2 - u - tear(1) - v * other,
+      v + high / 2 + rag.at(u + own, 5) * 0.25,
+      high / 2 - v + rag.at(u + own, 77) * 0.25,
+    );
+  };
+  /** How high it stands: a wrinkle here and there, where it wasn't pulled tight. */
+  const height = (u: number, v: number) => {
+    const fold = folds.at(u * 1.5 + v * 0.55 + own, v * 0.35 + own);
+    return Math.max(0, fold) ** 1.5 * 6 + slow.at(u * 2 + own, v * 2) * 0.7;
+  };
+  return dots(`cloth-tape|${color}|${end}|${n}`, [w, h], (x, y, out, at) => {
+    const [dx, dy] = [x / fine - box[0] / 2, y / fine - box[1] / 2];
+    const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
+    let cover = clamp(inside(u, v) * fine + 0.5, 0, 1);
+    let thread = 0;
+    if (cover < 1)
+      for (const q of threads) {
+        const from = q.side * (wide / 2 - 4);
+        const k = ((u - from) * q.side) / (q.long + 4);
+        if (k < 0 || k > 1) continue;
+        thread = Math.max(thread, clamp(1.1 - Math.abs(v - q.v - q.bow * k * k * 9) * 2.4, 0, 1));
+      }
+    const shade = 0.46 * smoothstep(-3.8, 1.6, inside(u - 1.2, v - 2.1));
+    if (cover <= 0 && shade < 0.01 && !thread) return;
+    const [nx, ny] = [
+      height(u - 0.6, v) - height(u + 0.6, v),
+      height(u, v - 0.6) - height(u, v + 0.6),
+    ];
+    const l = Math.hypot(nx, ny, 1);
+    const toward = (nx * LAMP.x + ny * LAMP.y) / l;
+    // Over and under, thread by thread; pressed flat where the skin over it is worn.
+    const [p, q] = [Math.floor(u * 1.25 + 400), Math.floor(v * 1.25 + 400)];
+    const over = (p + q) % 2 ? 1 : -1;
+    const [f, g] = [((((u * 1.25) % 1) + 1) % 1) - 0.5, ((((v * 1.25) % 1) + 1) % 1) - 0.5];
+    const cloth = over * 0.045 + (0.25 - (over > 0 ? g * g : f * f)) * 0.16;
+    const shine =
+      0.5 * clamp(toward * 1.5 - 0.18, 0, 1) ** 1.4 +
+      0.11 * smoothstep(-0.9, 0.5, -v / high + slow.at(u + own, v) * 0.35);
+    const light = 1 + toward * 0.6 + cloth;
+    const some = Math.max(cover, thread * 0.85);
+    if (thread > cover) cover = some;
+    const solid = some;
+    const under = shade * (1 - solid);
+    const all = solid + under;
+    const bare = thread > 0.2 && inside(u, v) < 0.4 ? 0.4 : 0;
+    for (let i = 0; i < 3; i++) {
+      const base = clamp(lerp(a[i] as number, b[i] as number, v / high + 0.5) * light, 0, 255);
+      const lit = base + (255 - base) * Math.min(1, shine + bare);
+      out[at + i] = (lit * solid + (INKED[i] as number) * 0.3 * under) / all;
+    }
+    out[at + 3] = all * 255;
+  });
+}
+
 // ---- The paper --------------------------------------------------------------------------------------------
 
 /** How a sheet is torn along a ruler: a corner, a side, and how far out the longest shreds reach. */
@@ -174,7 +307,7 @@ function torn(paper: string, n: number): Generator<void, string> {
     const deep = near - edge;
     const cover = clamp(deep * fine + 0.5, 0, 1);
     if (!cover) return;
-    const inner = smoothstep(2.6, 0.4, deep + rag.at(u * 5, v * 5 + n * 13) * 0.9);
+    const inner = 1 - smoothstep(0.4, 2.6, deep + rag.at(u * 5, v * 5 + n * 13) * 0.9);
     for (let i = 0; i < 3; i++) {
       const plain = c[i] as number;
       out[at + i] = plain + (255 - plain) * 0.75 * inner - (1 - Math.min(1, deep)) * 16;
@@ -192,8 +325,23 @@ const colorsOf = (fav: Favorite): string[] => [
   ]),
 ];
 const tapeName = (fav: Favorite) => `show-tape-${named(colorsOf(fav).join())}`;
-const stripOf = (fav: Favorite) => (fav.prints.strip?.[0] ?? '#8a7a6c').slice(0, 7);
-const stripName = (fav: Favorite) => `show-strip-${named(stripOf(fav))}`;
+/** What holds an instant picture to the floor, by what all of it is made of. */
+const STICKS = { clay: pressedStrip, real: clothTape, paper: paperTape };
+/** The colors of a sheet's tape, at its upper edge and at its lower one. */
+const stripOf = ({ prints: { strip } }: Favorite, plain: string): readonly [string, string] => [
+  (strip?.[0] ?? plain).slice(0, 7),
+  (strip?.[1] ?? strip?.[0] ?? plain).slice(0, 7),
+];
+/** The tape of that sheet, or null where nothing of it is taped down like that. */
+function sticks(made: MadeOf | undefined, fav: Favorite) {
+  if (made === 'watercolor' || fav.prints.frame !== 'instant') return null;
+  const kind = made ?? 'paper';
+  const [from, to] = stripOf(fav, kind === 'clay' ? '#8a7a6c' : '#2c2630');
+  return {
+    name: `show-strip-${kind}-${named(`${from}${to}`)}`,
+    make: (n: number) => STICKS[kind](from, to, n),
+  };
+}
 const tornName = (fav: Favorite) => `show-torn-${named(fav.prints.paper)}`;
 
 /** What a photo wears in what its part of the story is made of: the names of the rules that `dresses` makes. */
@@ -204,18 +352,18 @@ export function dressOf(
   id: string,
 ): { cls: string; vars: Record<string, string> } | null {
   const own = rng(seed, `your-name:dress:${id}`);
-  // Only what is taped on the floor has something over it that could be of clay.
-  if (made === 'clay' && fav.prints.frame === 'instant')
+  const tape = sticks(made, fav);
+  if (tape)
     return {
-      cls: `show-print--strip ${stripName(fav)}-${own.int(0, STRIPS - 1)}`,
+      cls: `show-print--strip ${tape.name}-${own.int(0, STRIPS - 1)}`,
       vars: { '--tape-left': `${own.range(42, 58).toFixed(1)}%` },
     };
   if (made !== 'watercolor' || fav.prints.frame === 'plain' || fav.prints.frame === 'pinned')
     return null;
   const r = own;
-  const [tape, sheet] = [r.int(0, STRIPS - 1), r.int(0, SHEETS - 1)];
+  const [strip, sheet] = [r.int(0, STRIPS - 1), r.int(0, SHEETS - 1)];
   return {
-    cls: `show-print--taped ${tapeName(fav)}-${tape} ${tornName(fav)}-${sheet}`,
+    cls: `show-print--taped ${tapeName(fav)}-${strip} ${tornName(fav)}-${sheet}`,
     vars: { '--tape-left': `${r.range(38, 62).toFixed(1)}%` },
   };
 }
@@ -253,14 +401,14 @@ export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
   const { corner, fine, reach } = TORN;
   const cut = `${corner * fine} fill / ${corner}px / ${reach}px stretch`;
   for (const fav of plan.favorites) {
-    if (stage.madeOf(fav) === 'clay' && fav.prints.frame === 'instant')
-      for (let n = 0; n < STRIPS; n++)
-        put(
-          `${stripName(fav)}-${n}`,
-          () => pressedStrip(stripOf(fav), n),
-          (url) =>
-            `.show .${stripName(fav)}-${n} .print--framed .print-front::before{background-image:${url}}`,
-        );
+    const held = sticks(stage.madeOf(fav), fav);
+    for (let n = 0; held && n < STRIPS; n++)
+      put(
+        `${held.name}-${n}`,
+        () => held.make(n),
+        (url) =>
+          `.show .${held.name}-${n} .print--framed .print-front::before{background-image:${url}}`,
+      );
     if (stage.madeOf(fav) !== 'watercolor') continue;
     const [tape, sheet, colors] = [tapeName(fav), tornName(fav), colorsOf(fav)];
     for (let n = 0; n < STRIPS; n++)

@@ -100,7 +100,7 @@ export * from './hair.ts';
 export { type Coat, HORSE_CUT, HORSE_PIECES, piecesOfHorse } from './horse.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
-export { MATERIALS_BESIDE_PAPER, type MadeOf } from './madeOf.ts';
+export { MATERIALS_BESIDE_PAPER, type MadeOf, ofALook } from './madeOf.ts';
 export * from './meeting.ts';
 export * from './name.ts';
 export * from './numerals.ts';

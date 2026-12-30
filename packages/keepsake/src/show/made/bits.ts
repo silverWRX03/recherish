@@ -11,7 +11,9 @@ import { inSteps } from '../runners.ts';
 import { type Drawn, nearBy, type Placed, type SceneBuild, type Stage } from '../stage.ts';
 import { hexOf, rgbOf, TOWARD } from './coats.ts';
 import { clear, onLine, round } from './drops.ts';
+import { growing } from './grass.ts';
 import { inLight, type Rgb } from './paint.ts';
+import { scrapsOn } from './scraps.ts';
 import type { Dot } from './stroke.ts';
 
 type Chance = ReturnType<typeof rng>;
@@ -66,7 +68,7 @@ const petal = (r: Chance) => {
 // ---- Around the line ----------------------------------------------------------------------------------------
 
 /** Paths by the coat they belong to, in the order in which they lie on each other. */
-class Heap {
+export class Heap {
   private readonly all = new Map<string, { d: string; at: Record<string, string | number> }>();
 
   add(d: string, at: Record<string, string | number>): void {
@@ -84,8 +86,8 @@ class Heap {
   }
 }
 
-const filled = (coat: number, fill: string) => ({ 'data-coat': coat, fill, stroke: 'none' });
-const rolled = (coat: number, stroke: string, wide: number) => ({
+export const filled = (coat: number, fill: string) => ({ 'data-coat': coat, fill, stroke: 'none' });
+export const rolled = (coat: number, stroke: string, wide: number) => ({
   'data-coat': coat,
   fill: 'none',
   stroke,
@@ -94,7 +96,14 @@ const rolled = (coat: number, stroke: string, wide: number) => ({
   'stroke-linejoin': 'round',
 });
 
-type Lay = (heaps: readonly Heap[], r: Chance, x: number, y: number, size: number, c: Rgb) => void;
+export type Lay = (
+  heaps: readonly Heap[],
+  r: Chance,
+  x: number,
+  y: number,
+  size: number,
+  c: Rgb,
+) => void;
 
 /** A few round ones side by side, a large one and small ones. */
 const lumps: Lay = (heaps, r, x, y, size, c) => {
@@ -205,7 +214,7 @@ function lyingOn({ ground, line, titles }: Favorite, part: number, r: Chance): [
   return [lumps, rgbOf(colors[r.int(0, colors.length - 1)] as string)];
 }
 
-/** They lie along the line, on both its sides, and away from every photo and every word. */
+/** What is left lies along the line, on both its sides, and away from every photo and every word. */
 export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
   const { plan, track, weight } = stage;
   const { course } = track;
@@ -215,8 +224,19 @@ export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
   const together = new Heap();
   for (const [i, act] of plan.acts.entries()) {
     const fav = stage.fav(act as ActPlan);
-    if (stage.madeOf(fav) !== 'clay') continue;
+    const cut = stage.ofPaper(fav) && fav.drawings.cut;
+    const made = stage.madeOf(fav);
     const r = rng(stage.seed, `your-name:bits:${i}`);
+    /** What lies in this part, and how often. */
+    const lies = (part: number) =>
+      cut
+        ? scrapsOn(fav, part, r)
+        : made === 'clay'
+          ? lyingOn(fav, part, r)
+          : made === 'real'
+            ? growing(fav, r)
+            : null;
+    if (!lies(0)) continue;
     const half = (Math.max(...fav.line.strokes.map((s) => s.width)) / 2) * weight;
     for (let s = act.from + r.range(0, 400); s < act.to; s += r.range(560, 1250)) {
       const [p, h] = [course.at(s), course.heading(s)];
@@ -225,7 +245,7 @@ export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
       const [x, y] = [p.x - h.y * off * side, p.y + h.x * off * side];
       const part =
         plan.stretches?.find((q) => (q.left ?? -1e9) <= x && x < (q.right ?? 1e9))?.part ?? i;
-      const [lay, c] = lyingOn(fav, part, r);
+      const [lay, c] = lies(part) as [Lay, Rgb];
       const size = r.range(0.8, 1.25) * weight;
       const far = 90 * size;
       if (!clear(stage, placed, x, y, far) || onLine(stage, x, y, far + half)) continue;

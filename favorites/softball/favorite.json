@@ -242,7 +242,21 @@
           "M284,100 C238,138 238,208 284,248",
           "M70,262 C100,322 164,350 240,346"
         ],
-        "weight": 30
+        "weight": 30,
+        "papers": {
+          "lines": "#c8302e",
+          "pieces": ["#dcef4a"]
+        }
+      },
+      "ball": {
+        "papers": {
+          "pieces": ["#dcef4a"]
+        }
+      },
+      "bat": {
+        "papers": {
+          "pieces": ["#d3a062", "#dcef4a"]
+        }
       }
     }
   },

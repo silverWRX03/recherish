@@ -8,6 +8,7 @@
  */
 import { clamp, rng } from '@recherish/engine';
 import { confettiAt, type MadeOf, throwAt } from '@recherish/themes';
+import { type Drawn, lay, type Piece, pieceOf } from './confetti.ts';
 import { put, show, svg } from './draw.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { inLight } from './made/paint.ts';
@@ -36,6 +37,8 @@ export interface AirPlan {
     y: number;
     fallsFrom: number;
     petals: boolean;
+    /** Real: some of it is foil. */
+    shines: boolean;
   } | null;
   /** A throw as each part of the life begins: when, by part (NaN for none), and in which colors. */
   throws: { at: number[]; colors: string[][]; made: (MadeOf | undefined)[] };
@@ -67,6 +70,9 @@ export class Air {
   private readonly confetti: SVGPathElement[] = [];
   private readonly thrown: SVGPathElement[] = [];
   private readonly bits: number[][];
+  private readonly cuts: Piece[];
+  /** Where foil flashes. */
+  private shine: SVGPathElement | null = null;
   private readonly flecks: number[][];
   private readonly flashes: { e: SVGCircleElement; f: number[] }[] = [];
   private readonly dust: { e: SVGCircleElement; f: number[] }[] = [];
@@ -79,6 +85,7 @@ export class Air {
     const r = rng(plan.seed, 'air');
     const row = (n: number) => Array.from({ length: n }, () => r.next());
     this.bits = Array.from({ length: PIECES }, () => row(9));
+    this.cuts = this.bits.map((f) => pieceOf((f[3] as number) + (f[8] as number)));
     this.flecks = Array.from({ length: 34 }, () => row(8));
     const defs = svg('defs', {}, root);
     const glow = (id: string, inner: string, outer: string) => {
@@ -122,6 +129,7 @@ export class Air {
       this.confetti.push(svg('path', { fill: color }, root));
       this.confetti.push(svg('path', { fill: farSide(color) }, root));
     }
+    if (plan.confetti?.shines) this.shine = svg('path', { fill: '#ffffffa8' }, root);
     const most = Math.max(0, ...plan.throws.colors.map((c) => c.length));
     for (let i = 0; i < most * 2; i++) {
       this.thrown.push(svg('path', { class: 'air-throw' }, root));
@@ -237,6 +245,7 @@ export class Air {
     const c = this.plan.confetti;
     if (!c) return;
     const paths = this.confetti.map(() => '');
+    const all = c.colors.map((): Drawn => ({ front: '', back: '', shine: '' }));
     const since = v.t - c.at;
     if (since > 0) {
       const o = v.at(c.x, c.y);
@@ -263,20 +272,23 @@ export class Air {
         }
         if (k <= 0 || y > 1150) return;
         const w = (first ? 16 + f[3] * 18 : 12 + f[3] * 13) * k;
-        const turn = Math.cos(e * (3 + f[7] * 5) + f[8] * 6);
-        const n = (i % c.colors.length) * 2 + (turn < 0 ? 1 : 0);
-        paths[n] += (c.petals ? petal : quad)(
-          x,
-          y,
-          w * (c.petals ? 1.5 : 1),
-          w * (c.petals ? 1 : 0.62) * Math.max(Math.abs(turn), 0.1),
-          f[4] * 6 + e * (f[5] - 0.5) * 7,
-        );
+        const own = i % c.colors.length;
+        const turned = e * (3 + f[7] * 5) + f[8] * 6;
+        const lies = f[4] * 6 + e * (f[5] - 0.5) * 7;
+        if (!c.petals) {
+          lay(all[own] as Drawn, this.cuts[i] as Piece, x, y, w * 1.06, lies, turned);
+          return;
+        }
+        const turn = Math.cos(turned);
+        const high = w * Math.max(Math.abs(turn), 0.1);
+        paths[own * 2 + (turn < 0 ? 1 : 0)] += petal(x, y, w * 1.5, high, lies);
       });
     }
     this.confetti.forEach((e, i) => {
-      put(e, 'd', paths[i] as string);
+      const one = all[i >> 1] as Drawn;
+      put(e, 'd', c.petals ? (paths[i] as string) : i % 2 ? one.back : one.front);
     });
+    if (this.shine) put(this.shine, 'd', all.map((one) => one.shine).join(''));
   }
 
   /** The handful thrown as a part of the life begins, thinning out as the camera nears a face. */
@@ -298,10 +310,19 @@ export class Air {
           paths[own + 1] += disc(x - w * 0.1, y - w * 0.12, w * (made === 'clay' ? 0.27 : 0.12));
           continue;
         }
-        const n = own + (p.turn < 0 ? 1 : 0);
-        paths[n] += p.round
-          ? disc(x, y, w / 2)
-          : quad(x, y, w * Math.max(Math.abs(p.turn), 0.08), h, (p.rotationDeg * Math.PI) / 180);
+        const one: Drawn = { front: '', back: '', shine: '' };
+        const turn = Math.acos(clamp(p.turn, -1, 1));
+        lay(
+          one,
+          pieceOf(p.key * 0.377),
+          x,
+          y,
+          Math.max(w, h),
+          (p.rotationDeg * Math.PI) / 180,
+          turn,
+        );
+        paths[own] += one.front;
+        paths[own + 1] += one.back;
       }
     }
     this.thrown.forEach((e, i) => {

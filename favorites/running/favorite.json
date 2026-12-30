@@ -451,6 +451,9 @@
           "about": [200, 350],
           "amount": 3,
           "beats": 5
+        },
+        "papers": {
+          "pieces": ["#5fa657"]
         }
       },
       "hills": {
@@ -465,7 +468,10 @@
           "M296,96 a36,36 0 1 1 -1,0",
           "M296,56 L296,36 M340,84 L358,72 M252,84 L234,72"
         ],
-        "weight": 21
+        "weight": 21,
+        "papers": {
+          "pieces": ["#5fa657", "#4b8c4b", "#f4b63c"]
+        }
       },
       "leaf": {
         "strokes": [
@@ -478,6 +484,9 @@
           "about": [80, 320],
           "amount": 8,
           "beats": 4
+        },
+        "papers": {
+          "pieces": ["#8cc152"]
         }
       }
     }

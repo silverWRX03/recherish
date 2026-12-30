@@ -15,7 +15,8 @@ import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
-import { bladesOn, realCrowd, teamOf } from './made/real.ts';
+import { bladesOn, paintOn, realCrowd, teamOf } from './made/real.ts';
+import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import { clayCrowd } from './made/tiles.ts';
 import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
@@ -86,6 +87,10 @@ export function buildGrounds(stage: Stage): Drawn {
         fade({ x: x + w - reach - right, y, w: reach + right, h }, 'left', right, reach + right);
     }
     if (ground.marks) buildMarks(stage, act, ground.marks);
+    if (stage.ofPaper(fav)) {
+      const bare = ground.around !== 'stands' || plan.quiet;
+      all.push(folds(stage, act, `${i}`, bare ? whole : null));
+    }
     if (ground.light === 'stage') all.push(buildPools(stage, act, i));
   });
   all.push(away(stage, round));
@@ -283,6 +288,10 @@ function ragged(
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
 
+/** Where people run about on painted lines, in shoes. Under water nobody does, and a mat's are of tape. */
+const trodden = ({ real, ground }: Favorite) =>
+  ground.surface !== 'water' && /(gym|court|track|clay|grass)$/.test(real?.ground.tile ?? '');
+
 /** A painted line's coat. On a real floor it has no thickness, and is seen better. */
 const marked = (made: MadeOf | undefined, color: string, width: number, opacity: number) => [
   { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity, moved: '' },
@@ -344,14 +353,19 @@ function buildMarks(
     }
     // Out on real grass it was put on the blades, and ends as raggedly as they grow.
     const width = shape.width ?? marks.width;
-    const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g) : null;
+    const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g, 1, true) : null;
     const coats = sown
       ? [
           { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
-          { color: `${color.slice(0, 7)}66`, width: width * 0.9, opacity: 0.7, moved: '' },
-          { color: sown.thick, width, opacity: 0.8, moved: '' },
+          { color: `${color.slice(0, 7)}40`, width: width * 0.9, opacity: 0.7, moved: '' },
+          { color: sown.thick, width, opacity: 0.86, moved: '' },
         ]
-      : marked(made, color, width, opacity);
+      : marked(
+          made,
+          made === 'real' && trodden(fav) ? paintOn(stage, g, color.slice(0, 7)) : color,
+          width,
+          opacity,
+        );
     // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
     const laid = coats.map((c) =>
       svg(

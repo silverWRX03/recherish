@@ -23,7 +23,15 @@ import {
 } from '@recherish/engine';
 import type { Pose } from '@recherish/schema';
 import { builtSmaller } from '@recherish/table';
-import type { ActPlan, Favorite, Keepsake, LinePlan, MadeOf, Stretch } from '@recherish/themes';
+import {
+  type ActPlan,
+  type Favorite,
+  type Keepsake,
+  type LinePlan,
+  type MadeOf,
+  ofALook,
+  type Stretch,
+} from '@recherish/themes';
 import { madeNow } from '../real.ts';
 import { type Sized, sized, svg } from './draw.ts';
 import { Ahead } from './made/ahead.ts';
@@ -305,6 +313,11 @@ export class Stage {
   /** What one of them is made of: clay, watercolor or the real thing, or nothing for paper. */
   madeOf(fav: Favorite): MadeOf | undefined {
     return this.made.get(fav.id);
+  }
+
+  /** Whether it is cut out of paper. A look's own line is not: a balloon and a gold thread are something already. */
+  ofPaper(fav: Favorite): boolean {
+    return !this.made.get(fav.id) && !ofALook(fav.id);
   }
 
   /** Whoever draws the end of the line. */

@@ -111,17 +111,22 @@ describe('what a photo wears', () => {
     expect(all.size).toBeGreaterThan(5);
   });
 
-  it('is a strip of clay in clay, where a strip of tape would hold it', () => {
+  it('is tape where a sheet has its photos taped down, or a strip of clay in clay', () => {
     const art = FAVORITES.find((f) => f.id === 'art') as (typeof FAVORITES)[number];
     expect(art.prints.frame).toBe('instant');
-    expect(dressOf('clay', art, 4, 'photo-1')?.cls).toMatch(
-      /^show-print--strip show-strip-\w+-\d$/,
-    );
-    expect(dressOf('clay', soccer, 4, 'photo-1')).toBeNull();
-  });
-
-  it('is nothing of the kind in the others', () => {
-    expect(dressOf(undefined, soccer, 4, 'photo-1')).toBeNull();
+    for (const [made, kind] of [
+      [undefined, 'paper'],
+      ['clay', 'clay'],
+      ['real', 'real'],
+    ] as const) {
+      const strip = new RegExp(`^show-print--strip show-strip-${kind}-\\w+-\\d$`);
+      const all = Array.from({ length: 30 }, (_, i) => dressOf(made, art, 4, `${i}`));
+      for (const one of all) expect(one?.cls).toMatch(strip);
+      // Not the same piece everywhere, and not always in the middle.
+      expect(new Set(all.map((one) => one?.cls)).size).toBeGreaterThan(3);
+      expect(new Set(all.map((one) => one?.vars['--tape-left'])).size).toBeGreaterThan(20);
+      expect(dressOf(made, soccer, 4, 'photo-1')).toBeNull();
+    }
   });
 
   it('goes by names that can stand in a rule', () => {

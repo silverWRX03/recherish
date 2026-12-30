@@ -490,6 +490,7 @@
     "color": "#3f7f94",
     "weight": 17,
     "texture": "chalk",
+    "cut": false,
     "set": {
       "palette": {
         "inside": { "at": [228, 238], "w": 84, "h": 105 },

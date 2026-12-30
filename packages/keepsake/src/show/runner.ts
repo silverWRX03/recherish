@@ -10,9 +10,10 @@ import {
   type RunnerState,
 } from '@recherish/engine';
 import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
-import { shadeOf } from '../real.ts';
+import { isSown, shadeOf } from '../real.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
 import { FLEETING, layPicture, needNow } from './made/figure.ts';
+import { pressed } from './made/grass.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
 import { ballShade, longBallShade } from './made/tiles.ts';
@@ -281,6 +282,8 @@ const SEAMS = [
 export class Runner {
   private readonly root: HTMLDivElement;
   private readonly shadow: HTMLDivElement | null = null;
+  /** On real grass, the blades it lies on. */
+  private readonly pressed: HTMLElement | null = null;
   private readonly glow: HTMLDivElement | null = null;
   /** For somebody with joints. */
   private readonly person: ReturnType<typeof personOf> | null = null;
@@ -367,6 +370,12 @@ export class Runner {
       const of = made ? `${long} show-shadow--${made}` : long;
       this.shadow = box(`show-shadow show-shadow--${shape.kind}${of}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
+    }
+    // Only where it rolls on the grass itself, along a line of chalk, and not on a strip laid over it.
+    const chalked = fav.line.strokes.some((s) => s.texture === 'chalk');
+    if (made === 'real' && shape.kind === 'ball' && isSown(fav) && chalked) {
+      this.pressed = pressed(this.size);
+      this.root.append(this.pressed);
     }
     // Something that leaves the ground has its shadow there; anything else casts its own shape.
     this.body = box(`show-body${this.shadow || real ? '' : ' show-body--lies'}`, this.root);
@@ -933,6 +942,7 @@ export class Runner {
     if (!shadow) return;
     // Under a ball it peeks out to the side; whatever stands on a point has it round its foot.
     const ball = this.fav.runner.shape.kind === 'ball';
+    if (this.pressed) style(this.pressed, 'opacity', clamp(1.2 - up * 4, 0, 1).toFixed(2));
     if (ball && this.inSun) {
       const [x, y] = [0.62, 0.78].map((k) => (size * k * (0.34 + up * 0.9)).toFixed(1));
       style(

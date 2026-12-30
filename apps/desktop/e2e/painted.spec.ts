@@ -1,6 +1,7 @@
 /**
- * What is painted or modelled as the show goes on (the words, the small drawings, what falls, the washes under the
- * photos) is made for the moment, however one got there: half a title is the same half after a jump forward and back.
+ * What is painted, modelled or cut out as the show goes on (the words, the small drawings, what falls, the net, the
+ * washes under the photos) is made for the moment, however one got there: half a title is the same half after a jump
+ * forward and back.
  */
 
 import { expect } from '@playwright/test';
@@ -9,11 +10,14 @@ import { seek, settle, test, watchDuration } from './helpers.ts';
 for (const [made, love] of [
   ['watercolor', 'soccer'],
   ['clay', 'art'],
+  ['paper', 'soccer'],
+  ['real', 'soccer'],
 ] as const) {
   test(`${love} in ${made} is the same at the same moment, however one got there`, async ({
     still: page,
   }) => {
-    await page.goto(`/?standins=24&loves=${love}&made=${made}&name=Jackson`);
+    const of = made === 'paper' ? '' : `&made=${made}`;
+    await page.goto(`/?standins=24&loves=${love}${of}&name=Jackson`);
     await expect(page.locator('html')).toHaveAttribute('data-stand-ins', 'there');
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.show-world')).toBeAttached();
@@ -38,10 +42,13 @@ for (const [made, love] of [
           laid: [...document.querySelectorAll<HTMLCanvasElement>('.show-laid canvas')]
             .filter(seen)
             .map((c) => short(c.toDataURL())),
-          drops: [...document.querySelectorAll('.show-drops, .show-bits')]
+          drops: [...document.querySelectorAll('.show-drops, .show-bits, .show-air')]
             .filter(seen)
             .map((s) => [...s.querySelectorAll('path')].map((p) => p.getAttribute('d')).join('|'))
             .map(short),
+          net: [...document.querySelectorAll('.show-net')]
+            .filter(seen)
+            .map((p) => short(p.getAttribute('d') ?? '')),
           washes: [...document.querySelectorAll<HTMLElement>('.show-wash')]
             .filter(seen)
             .map(
@@ -61,8 +68,8 @@ for (const [made, love] of [
         };
       });
 
-    // Half of a title, the drops on their way down, and the very end.
-    for (const t of [11.6, 12.4, duration - 7, duration - 0.3]) {
+    // Half of a title, the ball just in the net, what falls on its way down, and the very end.
+    for (const t of [11.6, 12.4, duration - 15.5, duration - 7, duration - 0.3]) {
       await seek(page, t);
       await settle(page);
       const first = await painted();
