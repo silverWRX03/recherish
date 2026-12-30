@@ -168,11 +168,11 @@ describe('the real thing', () => {
       const { real } = dressed(fav, dress).pictures[name] as Favorite['pictures'][string];
       return typeof real === 'object' ? real : undefined;
     };
-    expect(look('run3')).toMatchObject({
-      picture: 'field-hockey/all/run3',
-      hair: `field-hockey/all/run3-hair-${fav.wears.hair?.worn}`,
+    expect(look('body-head')).toMatchObject({
+      picture: 'field-hockey/all/body-head',
+      hair: `field-hockey/all/body-head-hair-${fav.wears.hair?.worn}`,
     });
-    expect(look('run3', { figure: 'male' })?.picture).toBe('field-hockey/all/run3-male');
+    expect(look('body-hips', { figure: 'male' })?.picture).toBe('field-hockey/all/body-hips-male');
     expect(look('goal')).toMatchObject({ picture: 'field-hockey/all/goal' });
     expect(look('goal')?.hair).toBeUndefined();
     // One who points along the line lies in its light whichever way that goes.
@@ -186,26 +186,34 @@ describe('the real thing', () => {
     expect('of' in line && line.of['*']).toBeTruthy();
     const hockey = has.find((f) => f.id === 'field-hockey') as Favorite;
     const teams = { [hockey.id]: ['#114422', '#eeeeee'] as [string, string] };
-    const { real } = dressed(hockey, { teams }).pictures.run3 as Favorite['pictures'][string];
+    const { real } = dressed(hockey, { teams }).pictures[
+      'body-chest'
+    ] as Favorite['pictures'][string];
     expect(typeof real === 'object' && real.tint?.slice(1, 3)).toEqual(['#114422', '#eeeeee']);
   });
 
   it('has the skin, the hair and the figure that were chosen, and a skin of its own until then', () => {
     const dance = has.find((f) => f.id === 'dance') as Favorite;
     const look = (dress?: Parameters<typeof dressed>[1]) => {
-      const { real } = dressed(dance, dress).pictures.dancer as Favorite['pictures'][string];
+      const { real } = dressed(dance, dress).pictures['body-head'] as Favorite['pictures'][string];
       return typeof real === 'object' ? real : undefined;
     };
-    expect(look()).toMatchObject({ picture: 'dance/her', hair: 'dance/hair-up' });
+    expect(look()).toMatchObject({
+      picture: 'dance/all/body-head',
+      hair: 'dance/all/body-head-hair-up',
+    });
     expect(look()?.tint?.[0]).toBe(dance.real?.skin);
     const him = look({
       figure: 'male',
       skin: '#7a5038',
       hair: { color: '#e0b060', worn: 'medium' },
     });
-    expect(him).toMatchObject({ picture: 'dance/him', hair: 'dance/hair-medium' });
+    expect(him).toMatchObject({
+      picture: 'dance/all/body-head-male',
+      hair: 'dance/all/body-head-hair-medium',
+    });
     expect([him?.tint?.[0], him?.tint?.[3]]).toEqual(['#7a5038', '#e0b060']);
-    expect(look({ figure: 'male' })?.hair).toBe('dance/hair-short');
+    expect(look({ figure: 'male' })?.hair).toBe('dance/all/body-head-hair-short');
   });
 });
 
