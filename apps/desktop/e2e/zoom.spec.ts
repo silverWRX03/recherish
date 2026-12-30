@@ -128,7 +128,8 @@ for (const [look, loves] of [
     await cdp.send('Tracing.end');
     await done;
     console.log(`${look}: ${pieces} pieces in ${PICTURES} pictures`);
-    // It was twenty and more for every picture.
-    expect(pieces / PICTURES).toBeLessThan(8);
+    // It was 21 to 36 for every picture, and is 0 to 5. Without a graphics card, as on GitHub, the pieces are smaller,
+    // and it is 10.
+    expect(pieces / PICTURES).toBeLessThan(14);
   });
 }
