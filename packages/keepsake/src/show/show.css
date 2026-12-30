@@ -118,7 +118,7 @@
 }
 
 .show-doll,
-.show-piece {
+.show-limb {
   position: absolute;
   left: 0;
   top: 0;
@@ -126,7 +126,7 @@
   height: 0;
   transform-origin: 0 0;
 }
-.show-piece {
+.show-limb {
   will-change: transform;
 }
 

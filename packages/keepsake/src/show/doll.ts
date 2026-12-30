@@ -84,7 +84,7 @@ export class Doll {
     for (const name of PIECES) {
       const picture = pictures[pieceName(name)];
       if (!picture) continue;
-      const e = box('show-piece', this.root);
+      const e = box('show-limb', this.root);
       if (made === 'real') this.lit.set(name, layPicture(e, picture, made, scale));
       else if (made)
         layPicture(e, made === 'watercolor' ? brushed(name, picture) : picture, made, scale);

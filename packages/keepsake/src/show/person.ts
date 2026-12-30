@@ -137,7 +137,8 @@ export class Person {
       body = bodyOf(pose, { x: 0, y: standing(pose) });
       style(this.lean, 'transform', 'none');
     }
-    const turned = Math.acos(clamp(face, -1, 1)) / (Math.PI * 2);
+    // Quickly: a flat thing seen from its edge is no pretty sight.
+    const turned = Math.acos(clamp(face * 2.4, -1, 1)) / (Math.PI * 2);
     this.doll.draw(body, k, lerp(0, 1, turned) + spin);
     return up / TALL;
   }
