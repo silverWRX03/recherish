@@ -15,9 +15,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build } from 'vite';
-import { dressed, FAVORITES, type Favorite, realTurns } from '../../packages/themes/src/index.ts';
+import { TALL } from '../../packages/engine/src/index.ts';
+import {
+  dressed,
+  FAVORITES,
+  type Favorite,
+  piecesOf,
+  realTurns,
+  type Wears,
+} from '../../packages/themes/src/index.ts';
 import { MADE_HERE, type Picture } from './pictures.ts';
 import type { SolidAsk } from './solid.ts';
+import type { Of } from './stuffs.ts';
 import { type Look, lookOf, type Things } from './things.ts';
 import type { Ask, Sheet } from './trace.ts';
 
@@ -103,18 +112,34 @@ function rolesOf({ wears }: Favorite): SolidAsk['roles'] {
   );
 }
 
+/** Somebody with joints is an artist's wooden figure in their own clothes, whatever they do. */
+const WOODEN: Look & { of: Of } = {
+  of: { role1: 'bare rough=.38 coat=.55 size=17 deep=.03 way=90 tone=.42' },
+  stands: true,
+  views: 4,
+  room: 5,
+  dots: 1.15,
+  rays: 260,
+};
+
 /** Every thing that belongs on a favorite's one picture: its name there, and what has to be followed for it. */
 async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: Ask }[]> {
   const fav = FAVORITES.find((f) => f.id === id);
   if (!fav) throw new Error(`there is no favorite called ${id}`);
   const things: Things = (await import(`./things/${id}.ts`)).default;
   const roles = rolesOf(fav);
-  const bald = { ...fav, real: undefined, wears: { ...fav.wears, hair: undefined } };
   const { shape: runner } = fav.runner;
   const out: { name: string; ask: Ask }[] = [];
-  for (const [name, p] of Object.entries(fav.pictures)) {
+  const person = runner.kind === 'thing' ? runner.person : undefined;
+  const wooden = person
+    ? piecesOf(person.wears as Wears, fav.wears.figure !== undefined, true)
+    : {};
+  const pictures = { ...fav.pictures, ...wooden };
+  const bald = { ...fav, pictures, real: undefined, wears: { ...fav.wears, hair: undefined } };
+  for (const [name, p] of Object.entries(pictures)) {
     if (one ? name !== one : p.real) continue;
-    const known = lookOf(things, name);
+    const body = name in wooden;
+    const known = body ? { ...WOODEN, of: { ...things.of, ...WOODEN.of } } : lookOf(things, name);
     const steps = runner.kind === 'thing' ? runner.steps : undefined;
     const runs =
       runner.kind === 'thing' &&
@@ -129,7 +154,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
     };
     const [x, y, w, h] = say.box ?? p.box;
     const long = Math.max(w, h);
-    const k = runs ? fav.runner.size / long : 1;
+    const k = body ? fav.runner.size / TALL : runs ? fav.runner.size / long : 1;
     const dots = say.dots ?? (long <= 300 ? 1.2 : Math.min(0.8, 1500 / long)) * Math.min(1, k);
     const room = say.room ?? (say.stands || say.floats ? 6 : long * 0.17);
     const tip = runs ? runner.tip : ([0, 0] as const);
@@ -186,9 +211,9 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
       });
     if (!p.head) continue;
     for (const worn of ['short', 'medium', 'long', 'up'] as const) {
-      const own = { ...fav, real: undefined };
-      const { pictures } = dressed(own, { figure: fav.wears.figure, hair: { worn } });
-      out.push({ name: `${name}-hair-${worn}`, ask: ask(pictures[name] as typeof p, 4) });
+      const own = { ...fav, pictures, real: undefined };
+      const { pictures: combed } = dressed(own, { figure: fav.wears.figure, hair: { worn } });
+      out.push({ name: `${name}-hair-${worn}`, ask: ask(combed[name] as typeof p, 4) });
     }
   }
   return out;

@@ -76,6 +76,18 @@ import { asked, inTime, minutesOf } from './shown.ts';
 
 export * from './burst.ts';
 export * from './classYear.ts';
+export {
+  brushed,
+  type Cloth,
+  type Figure as DollFigure,
+  HEAD_AT,
+  type Own,
+  PIECES,
+  type Piece,
+  pieceName,
+  piecesOf,
+  type Wears,
+} from './doll.ts';
 export * from './dress.ts';
 export * from './favorite.ts';
 export * from './format.ts';

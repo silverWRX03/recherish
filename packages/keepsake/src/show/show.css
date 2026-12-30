@@ -117,6 +117,19 @@
   transform-origin: 0 0;
 }
 
+.show-doll,
+.show-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-piece {
+  will-change: transform;
+}
+
 /* A stage's curtain: before everything as it opens, and right behind the name as it closes. */
 .show-stagefront,
 .show-backdrop {

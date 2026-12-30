@@ -7,6 +7,7 @@
  * in `favorites/<id>/favorite.json`, in the format people (and later an AI helper) fill in.
  */
 import * as z from 'zod';
+import { piecesOf, type Wears } from './doll.ts';
 
 export const FAVORITE_FORMAT = 0;
 
@@ -70,6 +71,29 @@ const Inside = z.strictObject({
   h: z.number().positive(),
 });
 
+const Shape = z.strictObject({
+  d: Path,
+  fill: Paint.optional(),
+  stroke: Paint.optional(),
+  width: z.number().positive().max(200).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  /** Dashes and gaps, for a rosette or a row of stitches. */
+  dash: z.array(z.number().positive()).max(6).optional(),
+  /** Softened, for a shadow. */
+  blur: z.number().min(0).max(80).optional(),
+  /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
+  figure: Figure.optional(),
+  /**
+   * Where the hair goes: the hair on the head right over the shape marked `over`, which is the
+   * head, and loose hair right under the one marked `under`, or else under the head.
+   */
+  hair: z.enum(['over', 'under']).optional(),
+  /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
+  written: z.boolean().optional(),
+});
+/** One of a person's pieces has more on it, or `under` it. */
+const OwnShape = Shape.extend({ under: z.boolean().optional() });
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -86,31 +110,7 @@ export const Picture = z.strictObject({
       }),
     )
     .default({}),
-  shapes: z
-    .array(
-      z.strictObject({
-        d: Path,
-        fill: Paint.optional(),
-        stroke: Paint.optional(),
-        width: z.number().positive().max(200).optional(),
-        opacity: z.number().min(0).max(1).optional(),
-        /** Dashes and gaps, for a rosette or a row of stitches. */
-        dash: z.array(z.number().positive()).max(6).optional(),
-        /** Softened, for a shadow. */
-        blur: z.number().min(0).max(80).optional(),
-        /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
-        figure: Figure.optional(),
-        /**
-         * Where the hair goes: the hair on the head right over the shape marked `over`, which is the
-         * head, and loose hair right under the one marked `under`, or else under the head.
-         */
-        hair: z.enum(['over', 'under']).optional(),
-        /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
-        written: z.boolean().optional(),
-      }),
-    )
-    .min(1)
-    .max(160),
+  shapes: z.array(Shape).min(1).max(160),
   /** For a picture of someone. A swimmer in a cap has none. */
   head: Head.optional(),
   /**
@@ -183,6 +183,50 @@ const Ball = z.strictObject({
   }).optional(),
 });
 
+const Share = z.number().min(0).max(1);
+const Cloth = z.strictObject({
+  color: Color,
+  far: Color,
+  from: Share.optional(),
+  to: Share,
+  loose: z.number().min(0).max(20).optional(),
+  band: Color.optional(),
+  stripe: Color.optional(),
+  figure: Figure.optional(),
+});
+const Two = z.strictObject({ color: Color, edge: Color });
+const PieceShapes = z.array(OwnShape).max(60);
+
+/**
+ * Somebody with joints, instead of pictures that take turns: what they wear, how they stand, and what they do on their
+ * way, by the names in `packages/engine/src/moves`. The pieces are cut from this as the sheet is read (`doll.ts`).
+ */
+const Person = z.strictObject({
+  wears: z.strictObject({
+    skin: Color,
+    skinFar: Color,
+    chest: Two,
+    hips: Two,
+    arm: z.array(Cloth).max(4).optional(),
+    forearm: z.array(Cloth).max(4).optional(),
+    thigh: z.array(Cloth).max(4).optional(),
+    shin: z.array(Cloth).max(4).optional(),
+    shoe: z
+      .strictObject({ color: Color, far: Color, sole: Color, boot: Share.optional() })
+      .optional(),
+    glove: z.strictObject({ color: Color, far: Color }).optional(),
+    own: z.record(Name, PieceShapes).optional(),
+    covered: z.boolean().optional(),
+  }),
+  /** How they stand while they wait, and at the very end. */
+  stands: Name,
+  ends: Name.optional(),
+  /** What they do on their way: one phrase after the other, each a few movements. */
+  does: z.array(z.array(Name).min(1).max(12)).min(1).max(12),
+  /** What they do as they go by close to the camera. */
+  passes: z.array(Name).min(1).max(8).optional(),
+});
+
 const Thing = z.strictObject({
   kind: z.literal('thing'),
   picture: Name,
@@ -217,6 +261,8 @@ const Thing = z.strictObject({
   lean: z.number().min(-80).max(80).default(0),
   /** A pool of light that goes with it. */
   glow: Color.optional(),
+  /** They have joints: then `picture` is only how they look where nothing moves. */
+  person: Person.optional(),
 });
 
 /** Nobody is seen drawing it: the line grows by itself, as a balloon fills or a thread is laid. */
@@ -742,6 +788,14 @@ function withoutReal(sheet: unknown): unknown {
  * Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. A sheet that is
  * `like` another says only what is different; what comes out is whole, and knows nothing of the other any more.
  */
+/** The pieces of whoever has joints, among the sheet's other pictures. */
+function withPieces(fav: Favorite): Favorite {
+  const { shape } = fav.runner;
+  if (shape.kind !== 'thing' || !shape.person) return fav;
+  const pieces = piecesOf(shape.person.wears as Wears, fav.wears.figure !== undefined);
+  return { ...fav, pictures: { ...fav.pictures, ...pieces } };
+}
+
 export function loadFavorite(input: unknown, find: FindSheet = () => undefined): FavoriteResult {
   const no = (why: string): FavoriteResult => ({
     ok: false,
@@ -754,7 +808,7 @@ export function loadFavorite(input: unknown, find: FindSheet = () => undefined):
     return no((err as Error).message);
   }
   const result = FavoriteFile.safeParse(sheet);
-  if (result.success) return { ok: true, favorite: result.data };
+  if (result.success) return { ok: true, favorite: withPieces(result.data) };
   const issue = result.error.issues[0];
   const where = issue?.path.length ? issue.path.join(' → ') : 'the file';
   return no(`${where}: ${issue?.message ?? 'something is missing'}`);

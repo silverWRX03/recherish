@@ -169,6 +169,7 @@ function going({ runner: { shape, size }, pictures }: Favorite): {
 } {
   const { height } = STAGE;
   if (shape.kind !== 'thing') return { wanted: 400, low: height * 0.98, rise: 330 };
+  if (shape.person) return { wanted: 760, low: height + 10, rise: 0 };
   const [, top, wide, tall] = pictures[shape.picture]?.box ?? [0, 0, 1, 1];
   // Nobody on foot, but something thrown, such as a flag: held at its middle, half of it would be below the edge.
   if (shape.turns === 'faces' && top + tall - shape.tip[1] > Math.max(wide, tall) / 3)

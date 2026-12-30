@@ -110,8 +110,9 @@ function viewOf(name: string, n: number, tint: readonly string[], all: boolean):
 }
 
 /** What turns something that was laid, `k` of the way round, 0..1. */
-const turning = new WeakMap<Element, (k: number) => void>();
-export const turnReal = (e: Element, k: number): void => turning.get(e)?.(k);
+const turning = new WeakMap<Element, (k: number, light: number) => void>();
+/** `light` is which way round the light finds it, where that is another way than it points: in a mirror. */
+export const turnReal = (e: Element, k: number, light = k): void => turning.get(e)?.(k, light);
 
 /** Lays the real thing into `parent`, whose (0, 0) and measure are the drawing's own. It turns about its `tip`. */
 export function layReal(
@@ -152,8 +153,8 @@ export function layReal(
     });
     turnReal(home, 0);
   } else if (count > 1) {
-    turning.set(home, (k) => {
-      const at = (((k % 1) + 1) % 1) * count;
+    turning.set(home, (k, light) => {
+      const at = (((light % 1) + 1) % 1) * count;
       // In between two views the next one comes up over the last; and lying on the ground, seen straight from above,
       // both are turned to exactly where it points.
       const points = look.turns === 'points';
@@ -165,7 +166,7 @@ export function layReal(
         if (i !== n && !next) return;
         style(e, 'opacity', next ? over.toFixed(3) : '1');
         style(e, 'z-index', next ? '1' : '0');
-        const rest = ((next ? over - 1 : over) * 360) / count;
+        const rest = ((next ? over - 1 : over) * 360) / count + (k - light) * 360;
         style(e, 'transform', points ? `rotate(${rest.toFixed(3)}deg)` : 'none');
       });
     });

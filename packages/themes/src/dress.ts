@@ -205,6 +205,8 @@ const FEW = 8;
 export function realTurns(fav: Favorite, name: string): 'points' | 'faces' | undefined {
   const { shape } = fav.runner;
   if (shape.kind !== 'thing') return undefined;
+  // Somebody's own limbs turn every way.
+  if (shape.person && name.startsWith('body-')) return 'points';
   const { pictures = [], thrown = [] } = shape.steps ?? {};
   const all = new Set([shape.picture, shape.ends, ...pictures, ...thrown]);
   if (!all.has(name)) return undefined;
