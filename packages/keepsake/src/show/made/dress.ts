@@ -8,6 +8,7 @@ import type { Favorite, MadeOf } from '@recherish/themes';
 import { groundColors } from '../colors.ts';
 import { box, show, style, svg } from '../draw.ts';
 import { type Drawn, nearBy, nearly, type Placed, type Stage } from '../stage.ts';
+import { BRIGHT, brightness, LAMP, LIGHTEST, lightsOf } from './clay.ts';
 import { rgbOf } from './coats.ts';
 import { INKED, type Rgb, washed } from './paint.ts';
 import { weave } from './pixels.ts';
@@ -114,6 +115,44 @@ function strip(colors: readonly string[], n: number): Generator<void, string> {
   });
 }
 
+/** In clay it is a strip of that instead, rolled flat and pressed over the top of the photo with a finger's width. */
+function pressedStrip(color: string, n: number): Generator<void, string> {
+  const { box, fine } = TAPE;
+  const [w, h] = [box[0] * fine, box[1] * fine];
+  const r = rng(0xc1a9, `strip:${n}`);
+  const [wide, high, slant] = [r.range(96, 116), r.range(27, 31), r.range(-0.07, 0.07)];
+  const [cos, sin] = [Math.cos(slant), Math.sin(slant)];
+  const lights = lightsOf(rgbOf(color));
+  const [lumps, own] = [weave('lumps', 7, 2), r.next() * 256];
+  /** How far inside it a place lies: its corners are round, and its edges not quite straight. */
+  const inside = (u: number, v: number) => {
+    const bent = lumps.at(u * 1.3 + own, v * 0.6 + own) * 1.5;
+    const [a, b] = [Math.abs(u) - wide / 2 + 11, Math.abs(v) - high / 2 + 11];
+    return 11 - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0) + bent;
+  };
+  const height = (u: number, v: number) => {
+    const k = clamp(inside(u, v) / 5, 0, 1);
+    return Math.sqrt(1 - (1 - k) ** 2) * 3.4 + lumps.at(u * 2.2 + own, v * 2.2) * 0.9;
+  };
+  return dots(`strip|${color}|${n}`, [w, h], (x, y, out, at) => {
+    const [dx, dy] = [x / fine - box[0] / 2, y / fine - box[1] / 2];
+    const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
+    const cover = clamp(inside(u, v) * fine + 0.5, 0, 1);
+    const shade = 0.42 * smoothstep(-4.5, 2, inside(u - 1.8, v - 2.6));
+    if (cover <= 0 && shade < 0.01) return;
+    const [nx, ny] = [
+      height(u - 0.5, v) - height(u + 0.5, v),
+      height(u, v - 0.5) - height(u, v + 0.5),
+    ];
+    const l = Math.hypot(nx, ny, 1);
+    const k = brightness((nx * LAMP.x + ny * LAMP.y) / l, 1 / l, 1, 1);
+    const m = Math.round(clamp(k / LIGHTEST, 0, 1) * BRIGHT) * 3;
+    const all = cover + shade * (1 - cover);
+    for (let i = 0; i < 3; i++) out[at + i] = ((lights[m + i] as number) * cover) / all;
+    out[at + 3] = all * 255;
+  });
+}
+
 // ---- The paper --------------------------------------------------------------------------------------------
 
 /** How a sheet is torn along a ruler: a corner, a side, and how far out the longest shreds reach. */
@@ -153,6 +192,8 @@ const colorsOf = (fav: Favorite): string[] => [
   ]),
 ];
 const tapeName = (fav: Favorite) => `show-tape-${named(colorsOf(fav).join())}`;
+const stripOf = (fav: Favorite) => (fav.prints.strip?.[0] ?? '#8a7a6c').slice(0, 7);
+const stripName = (fav: Favorite) => `show-strip-${named(stripOf(fav))}`;
 const tornName = (fav: Favorite) => `show-torn-${named(fav.prints.paper)}`;
 
 /** What a photo wears in what its part of the story is made of: the names of the rules that `dresses` makes. */
@@ -162,9 +203,16 @@ export function dressOf(
   seed: number,
   id: string,
 ): { cls: string; vars: Record<string, string> } | null {
+  const own = rng(seed, `your-name:dress:${id}`);
+  // Only what is taped on the floor has something over it that could be of clay.
+  if (made === 'clay' && fav.prints.frame === 'instant')
+    return {
+      cls: `show-print--strip ${stripName(fav)}-${own.int(0, STRIPS - 1)}`,
+      vars: { '--tape-left': `${own.range(42, 58).toFixed(1)}%` },
+    };
   if (made !== 'watercolor' || fav.prints.frame === 'plain' || fav.prints.frame === 'pinned')
     return null;
-  const r = rng(seed, `your-name:dress:${id}`);
+  const r = own;
   const [tape, sheet] = [r.int(0, STRIPS - 1), r.int(0, SHEETS - 1)];
   return {
     cls: `show-print--taped ${tapeName(fav)}-${tape} ${tornName(fav)}-${sheet}`,
@@ -205,6 +253,14 @@ export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
   const { corner, fine, reach } = TORN;
   const cut = `${corner * fine} fill / ${corner}px / ${reach}px stretch`;
   for (const fav of plan.favorites) {
+    if (stage.madeOf(fav) === 'clay' && fav.prints.frame === 'instant')
+      for (let n = 0; n < STRIPS; n++)
+        put(
+          `${stripName(fav)}-${n}`,
+          () => pressedStrip(stripOf(fav), n),
+          (url) =>
+            `.show .${stripName(fav)}-${n} .print--framed .print-front::before{background-image:${url}}`,
+        );
     if (stage.madeOf(fav) !== 'watercolor') continue;
     const [tape, sheet, colors] = [tapeName(fav), tornName(fav), colorsOf(fav)];
     for (let n = 0; n < STRIPS; n++)

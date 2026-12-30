@@ -666,6 +666,7 @@
 .show .show-print--taped .print--framed .print-foot {
   border-radius: 0;
 }
+.show .show-print--strip .print--framed .print-front::before,
 .show .show-print--taped .print--framed .print-front::before {
   content: "";
   position: absolute;
@@ -677,6 +678,7 @@
   height: 58px;
   background: none 0 0 / 100% 100% no-repeat;
   box-shadow: none;
+  transform: none;
   filter: none;
 }
 .show-wash {

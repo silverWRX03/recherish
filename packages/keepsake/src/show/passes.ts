@@ -11,6 +11,8 @@ import {
 import type { Favorite, LinePlan } from '@recherish/themes';
 import { madeNow } from '../real.ts';
 import { box, show } from './draw.ts';
+import type { Ahead } from './made/ahead.ts';
+import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { inSteps } from './runners.ts';
 
@@ -107,13 +109,17 @@ export class Passes {
   private readonly list: Pass[];
   private readonly passers = new Map<string, Passer>();
 
-  constructor(parent: HTMLElement, plan: LinePlan, timeline: Timeline) {
+  constructor(parent: HTMLElement, plan: LinePlan, timeline: Timeline, ahead: Ahead) {
     this.list = passesIn(plan, timeline);
     for (const p of this.list) {
       const key = keyOf(p);
       if (this.passers.has(key)) continue;
       const fav = plan.favorites[plan.acts[p.act]?.favorite ?? 0] as Favorite;
-      this.passers.set(key, passer(parent, fav, p.dir, `pass${this.passers.size}`, plan));
+      const id = `pass${this.passers.size}`;
+      this.passers.set(
+        key,
+        laidLater(ahead, p.from, () => passer(parent, fav, p.dir, id, plan)),
+      );
     }
   }
 

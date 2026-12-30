@@ -14,7 +14,7 @@ import {
   PEOPLE_CUT,
 } from '@recherish/themes';
 import { box, layer, show, style, svg } from './draw.ts';
-import { FLEETING, layPicture } from './made/figure.ts';
+import { FLEETING, layPicture, needNow } from './made/figure.ts';
 import { turnReal } from './made/real.ts';
 import { drawPicture } from './runner.ts';
 
@@ -70,6 +70,8 @@ function card(parent: Element, picture: FavoritePicture, pin: number): void {
 interface Look {
   e: HTMLElement;
   lit?: HTMLElement;
+  /** What was painted, or will be once it is seen. */
+  painted?: Element;
 }
 
 export class Doll {
@@ -105,17 +107,18 @@ export class Doll {
         const e = box('show-limb', this.root);
         // Real ones are kept still under the light, and their pictures turned.
         if (made === 'real') looks.push({ e, lit: layPicture(e, picture, made, scale) });
-        else {
-          if (made)
-            layPicture(
-              e,
-              made === 'watercolor' && own ? brushed(cut.reach(name), picture) : picture,
-              made,
-              scale,
-              // Silk that bends has many pictures, and each of them is gone at once.
-              names.length > MANY ? FLEETING : undefined,
-            );
-          else card(e, picture, own ? cut.pin(name) : 0);
+        else if (made) {
+          const painted = layPicture(
+            e,
+            made === 'watercolor' && own ? brushed(cut.reach(name), picture) : picture,
+            made,
+            scale,
+            // Silk that bends has many pictures, and each of them is gone at once.
+            names.length > MANY ? FLEETING : undefined,
+          );
+          looks.push({ e, painted });
+        } else {
+          card(e, picture, own ? cut.pin(name) : 0);
           looks.push({ e });
         }
       }
@@ -137,7 +140,8 @@ export class Doll {
       const { x, y, deg } = (body as unknown as Record<string, Bone>)[name] as Bone;
       const seen = Math.round(clamp(body.look ?? 0, 0, 1) * (looks.length - 1));
       if (looks.length > 1) for (const [i, l] of looks.entries()) show(l.e, i === seen);
-      const { e, lit } = looks[seen] as Look;
+      const { e, lit, painted } = looks[seen] as Look;
+      if (painted) needNow(painted);
       const turned = deg - this.cut.drawnAt(name);
       // Something loose doesn't turn round with them, so it isn't seen from its edge.
       const whole = name === 'ball' ? ` scale(${(1 / Math.abs(wide)).toFixed(3)},1)` : '';

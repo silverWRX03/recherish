@@ -8,6 +8,7 @@ import { box, clipped, corners, put, type Sized, show, sized, style, svg } from 
 import { paintOf } from './made/brushed.ts';
 import { coats, hexOf, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
+import { LaidOn } from './made/laidOn.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { type Brushstroke, brushstroke, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import { brushful, lumpy } from './made/tiles.ts';
@@ -26,7 +27,9 @@ interface Brushwork {
 }
 
 interface Doodle {
-  drawn: Sized;
+  drawn: Sized | null;
+  /** In clay it is modelled instead. */
+  laid: LaidOn | null;
   k: number;
   size: number;
   weight: number;
@@ -133,6 +136,11 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   const made = stage.madeOf(fav);
   if (made === 'watercolor')
     return brushDrawing(stage, d, index, { drawn, drawing, color, weight });
+  // One that the camera goes into has to be sharp from however near.
+  if (made === 'clay' && !d.still) {
+    drawn.svg.remove();
+    return clayDrawing(stage, d, { drawing, color, weight });
+  }
   const look = coats(
     [{ color, width: weight, offset: 0, start: 0, ends: 'cut', texture: fav.drawings.texture }],
     made,
@@ -175,6 +183,7 @@ function buildDrawing(stage: Stage, d: DrawingPlan, index: number): Doodle {
   return {
     ...placeOf(stage, d, drawing, fav),
     drawn,
+    laid: null,
     weight,
     chalk: patterned ? id : null,
     brushed: null,
@@ -258,6 +267,7 @@ function brushDrawing(
   return {
     ...placeOf(stage, d, drawing, fav),
     drawn,
+    laid: null,
     weight,
     chalk: null,
     strokes: [],
@@ -268,13 +278,59 @@ function brushDrawing(
   };
 }
 
+/** Dots to one of the world's units: the camera goes along at 0.63, and a large screen has twice as many. */
+const SHARP = 1.15;
+
+/** Modelled: thin rolls of clay, laid down one after another. */
+function clayDrawing(
+  stage: Stage,
+  d: DrawingPlan,
+  { drawing, color, weight }: { drawing: FavoriteDrawing; color: string; weight: number },
+): Doodle {
+  const fav = stage.fav(stage.plan.acts[d.act] as ActPlan);
+  const laid = new LaidOn(drawing, color, weight, (d.size / 400) * SHARP);
+  stage.under.append(laid.e);
+  const work = function* () {
+    yield* laid.make();
+    return () => undefined;
+  };
+  return {
+    ...placeOf(stage, d, drawing, fav),
+    drawn: null,
+    laid,
+    weight,
+    chalk: null,
+    strokes: [],
+    brushed: null,
+    ready: stage.ahead.add(stage.arrival(d.stop) + d.after, work()),
+    fills: [],
+    shades: [],
+  };
+}
+
 /** Makes sure all of a chalk stroke is painted, see `corners`. */
-function reachOut({ drawn: { g }, strokes, weight }: Doodle, id: string): void {
+function reachOut({ strokes, weight }: Doodle, g: SVGGElement, id: string): void {
   const area = g.getBBox();
   for (const e of strokes.flat()) {
     e.setAttribute('d', `${e.getAttribute('d')}${corners(area, weight)}`);
   }
   clipped(g, id, area, weight);
+}
+
+/** What it does once it is there: it rocks, floats or throbs, as a place in its own units. */
+function swaying(d: Doodle, t: number): string {
+  const l = Math.max(0, t - d.at - 1);
+  const { kind, about, amount, beats } = d.alive;
+  const swung = l > 0 ? d.swings(t) - d.swings(d.at + 1) : 0;
+  const wave = Math.sin((swung * Math.PI * 2) / beats) * Math.min(1, l / 0.6);
+  const [x, y] = about;
+  return kind === 'rock'
+    ? `translate(${x}px,${y}px) rotate(${(wave * amount).toFixed(2)}deg) translate(${-x}px,${-y}px)`
+    : kind === 'float'
+      ? `translate(0,${(wave * amount).toFixed(1)}px)`
+      : kind === 'throb'
+        ? `translate(${x}px,${y}px) scale(${(1 + (Math.max(0, wave) * amount) / 100).toFixed(4)}) translate(${-x}px,${-y}px)`
+        : '';
 }
 
 /** So many of the picture's dots is a line wide as its shadow begins to go, and as it is gone. */
@@ -283,9 +339,19 @@ const BANDS = [90, 260] as const;
 function drawDrawing(d: Doodle, { t, size }: Frame) {
   // A sketch in pencil lies there before anyone paints it.
   const on = (t > d.at || d.brushed !== null) && d.seen(t);
-  show(d.drawn.svg, on);
+  const e = d.drawn?.svg ?? d.laid?.e;
+  if (!e) return;
+  show(e, on);
   if (!on) return;
   d.ready();
+  const { laid } = d;
+  if (laid) {
+    // What is moved by hand stands still in between, twelve times a second.
+    const now = inSteps(t);
+    laid.draw(now - d.at, d.size * size < SHARP * 0.42 * d.size);
+    style(laid.e, 'transform', `${d.base} ${swaying(d, now)} translateZ(0)`);
+    return;
+  }
   d.strokes.forEach((all, n) => {
     const k = clamp((t - d.at - n * 0.16) / 0.9, 0, 1);
     for (const e of all) {
@@ -299,28 +365,17 @@ function drawDrawing(d: Doodle, { t, size }: Frame) {
     const k = clamp((t - d.at - 0.7 - n * 0.16) / 0.3, 0, 1).toFixed(2);
     for (const e of all) put(e, 'opacity', k);
   });
-  const l = Math.max(0, t - d.at - 1);
-  const { kind, about, amount, beats } = d.alive;
-  const swung = l > 0 ? d.swings(t) - d.swings(d.at + 1) : 0;
-  const wave = Math.sin((swung * Math.PI * 2) / beats) * Math.min(1, l / 0.6);
-  const [x, y] = about;
-  const live =
-    kind === 'rock'
-      ? `translate(${x}px,${y}px) rotate(${(wave * amount).toFixed(2)}deg) translate(${-x}px,${-y}px)`
-      : kind === 'float'
-        ? `translate(0,${(wave * amount).toFixed(1)}px)`
-        : kind === 'throb'
-          ? `translate(${x}px,${y}px) scale(${(1 + (Math.max(0, wave) * amount) / 100).toFixed(4)}) translate(${-x}px,${-y}px)`
-          : '';
   // Its shadow is laid in bands, each a little darker. From among its lines they would be seen one by one.
   const dots = d.weight * d.size * size;
   for (const e of d.shades)
     put(e, 'opacity', (1 - smoothstep(BANDS[0], BANDS[1], dots)).toFixed(2));
   const k = builtSmaller(size * d.size, 0.5);
+  const { drawn } = d;
+  if (!drawn) return;
   if (k !== d.k) {
-    if (d.chalk && !d.k) reachOut(d, `${d.chalk}-in`);
+    if (d.chalk && !d.k) reachOut(d, drawn.g, `${d.chalk}-in`);
     d.k = k;
-    d.drawn.build(k);
+    drawn.build(k);
   }
-  style(d.drawn.svg, 'transform', `${d.base} ${live} scale(${k}) translateZ(0)`);
+  style(drawn.svg, 'transform', `${d.base} ${swaying(d, t)} scale(${k}) translateZ(0)`);
 }

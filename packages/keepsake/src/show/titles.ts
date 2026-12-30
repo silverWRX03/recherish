@@ -8,7 +8,9 @@ import { shaded } from './evening.ts';
 import { inCapitals, lettersOf } from './letters.ts';
 import { brushedLetter } from './made/brushed.ts';
 import { Lettered, type Set as Lettering, setLetters } from './made/lettered.ts';
+import { clayLetter } from './made/pressed.ts';
 import { paintedWords } from './made/real.ts';
+import { inSteps } from './runners.ts';
 import { type Drawn, partOver, type Stage } from './stage.ts';
 
 /** How wide a title's letters run, as a share of their height. */
@@ -181,6 +183,8 @@ interface Title {
 /** Words that are made of something, and how long they take to come. */
 interface Words {
   takes: number;
+  /** Each letter is set down by hand, a dozen moves a second. */
+  inSteps: boolean;
   words: Lettered;
   sub?: Lettered;
   /** Has as much of them made as is needed now, if their turn hasn't come yet. */
@@ -373,7 +377,8 @@ const MOST_DOTS = 2.6e6;
 function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
   const fav = stage.fav(stage.plan.acts[title.act] as ActPlan);
   const { face, shadow } = fav.titles;
-  if (stage.madeOf(fav) !== 'watercolor' || q.enters !== 'letters') return;
+  const made = stage.madeOf(fav);
+  if ((made !== 'watercolor' && made !== 'clay') || q.enters !== 'letters') return;
   if (face !== 'block' && face !== 'serif' && face !== 'hand') return;
   const { zoom } = seekTo(stage.timeline, Math.max(0, Math.min(q.at + 1, q.goes))).camera;
   const [wide, high] = [q.e.offsetWidth, q.e.offsetHeight];
@@ -396,11 +401,21 @@ function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
   }
   const seed = stage.seed + Math.round(title.x);
   const there = q.at < -3;
-  const words = new Lettered(letters, { q: sharp, made: brushedLetter(shadow), seed, there });
+  const pressed = made === 'clay';
+  const making = { seed, there, pressed };
+  const words = new Lettered(letters, {
+    ...making,
+    q: sharp,
+    made: pressed ? clayLetter : brushedLetter(shadow),
+  });
   q.built.append(words.e);
-  const pale = brushedLetter('#00000000');
   const sub = under.length
-    ? new Lettered(under, { q: sharp * 1.15, made: pale, seed, overlap: 1.3, there })
+    ? new Lettered(under, {
+        ...making,
+        q: sharp * 1.15,
+        made: pressed ? clayLetter : brushedLetter('#00000000'),
+        overlap: 1.3,
+      })
     : undefined;
   if (sub) q.built.append(sub.e);
   const takes = clamp(0.5 + q.letters.length * 0.07, 0.9, 2);
@@ -408,13 +423,14 @@ function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
     yield* all.make();
     return () => undefined;
   };
-  const made: Words = {
+  const all: Words = {
     takes,
+    inSteps: pressed,
     words,
     ready: stage.ahead.add(q.at, work(words)),
     ...(sub ? { sub, subReady: stage.ahead.add(q.at + takes * 0.75, work(sub)) } : {}),
   };
-  q.made = made;
+  q.made = all;
   q.e.classList.add('show-title--made');
 }
 
@@ -434,12 +450,14 @@ const boxOf = (sub: HTMLElement, words: Lettering, color: string): Lettering => 
 
 function drawWords(q: Title, made: Words, t: number, size: number): void {
   if (t <= q.at || t >= q.goes + 1.4) return;
-  const k = clamp((t - q.at) / made.takes, 0, 1);
+  // Whatever is moved by hand stands still in between, twelve times a second.
+  const now = made.inSteps ? inSteps(t) : t;
+  const k = clamp((now - q.at) / made.takes, 0, 1);
   made.ready(() => made.words.has(k));
   made.words.draw(k, size);
   if (!made.sub || !q.sub) return;
   const { sub } = made;
-  const own = clamp((t - q.at - made.takes * 0.75) / 0.9, 0, 1);
+  const own = clamp((now - q.at - made.takes * 0.75) / 0.9, 0, 1);
   made.subReady?.(() => sub.has(own));
   sub.draw(own, size);
   style(sub.e, 'opacity', q.sub.style.opacity);

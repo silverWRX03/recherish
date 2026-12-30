@@ -1,6 +1,6 @@
 /** A favorite's drawing, painted once in clay or in watercolor, dot by dot. */
 import type { FavoritePicture } from '@recherish/themes';
-import { modelled, type Paints, THROWN } from './clay.ts';
+import { modelling, type Paints, THROWN } from './clay.ts';
 import {
   blank,
   type Canvas,
@@ -92,13 +92,15 @@ export interface PaintedPicture {
  */
 export const hair = (size: number) => 0.93 * (size / 560) ** 0.55;
 
-/** Paints it so many dots across for each of its own units. It is as large as its box, and some room. */
-export function painted(
+/**
+ * Paints it so many dots across for each of its own units, a little at a time. It is as large as its box, and some room.
+ */
+export function* painting(
   picture: FavoritePicture,
   made: MadeOf,
   dots: number,
   scale = 1,
-): PaintedPicture {
+): Generator<void, PaintedPicture> {
   const [bx, by, bw, bh] = picture.box;
   const unit = (hair(Math.max(bw, bh) * scale) * dots) / scale;
   // What stands up in clay throws its shadow further than a painted edge runs.
@@ -108,7 +110,7 @@ export function painted(
   const near = Math.ceil(ROOM * unit);
   const [w, h] = [Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2];
   if (made === 'clay') {
-    return placed(modelled(picture, dots, room, paintsOf(picture)), picture, dots, room);
+    return placed(yield* modelling(picture, dots, room, paintsOf(picture)), picture, dots, room);
   }
   const on = blank(w, h);
   const g = document.createElement('canvas').getContext('2d', {
@@ -164,6 +166,7 @@ export function painted(
         solid: (s.opacity ?? 1) * (blend ? 1 : clearness(color)) * (s.blur ? 0.5 : 1),
       };
       washOver(on, shape, unit);
+      yield;
     }
   }
   return placed(on, picture, dots, room);

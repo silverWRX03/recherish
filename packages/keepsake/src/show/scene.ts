@@ -17,6 +17,7 @@ import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
 import { buildLine } from './line.ts';
 import { AIRS, ENDINGS, FALLS, LIGHTS, OPENINGS, TURNS } from './looks.ts';
+import { leftOver, theBits } from './made/bits.ts';
 import { dresses, washes } from './made/dress.ts';
 import { flecks, theDrops } from './made/drops.ts';
 import { buildNests } from './nests.ts';
@@ -54,10 +55,13 @@ export class Scene {
     const { motion, world } = keepsake.theme;
 
     const grounds = buildGrounds(stage);
-    const painted = plan.acts.some((a) => stage.madeOf(stage.fav(a)) === 'watercolor');
-    const wet = painted
-      ? [dresses(stage, placed), washes(stage, placed), flecks(stage, placed)]
-      : [];
+    const madeOf = new Set(plan.acts.map((a) => stage.madeOf(stage.fav(a))));
+    const [painted, modelled] = [madeOf.has('watercolor'), madeOf.has('clay')];
+    const wet = [
+      ...(painted || modelled ? [dresses(stage, placed)] : []),
+      ...(painted ? [washes(stage, placed), flecks(stage, placed)] : []),
+      ...(modelled ? [leftOver(stage, placed)] : []),
+    ];
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
@@ -88,7 +92,7 @@ export class Scene {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);
       this.lights.push({ e, act });
     }
-    this.passes = new Passes(stage.close, plan, timeline);
+    this.passes = new Passes(stage.close, plan, timeline, stage.ahead);
     // A curtain that closes is over the photos, but the name and whoever wrote it stand before it.
     const before = [...stage.over.children] as HTMLElement[];
     this.drawn.push(curtain(stage), {
@@ -115,13 +119,20 @@ export class Scene {
     const falls = down ? 'balloons' : stage.lastFav.finish.falls;
     const fills = down ? 'mirror' : stage.lastFav.finish.air;
     const wanted = (down || stage.lastFav.finish.confetti) && !plan.quiet;
-    // In watercolor it is paint that falls, and no paper.
-    const drips = wanted && falls === 'paper' && stage.madeOf(stage.lastFav) === 'watercolor';
-    if (wanted) add((drips ? theDrops(placed) : FALLS[falls])?.(stage));
+    // In watercolor it is paint that falls, in clay bits of it, and no paper.
+    const last = stage.madeOf(stage.lastFav);
+    const petals = last === 'clay' && falls === 'petals';
+    const own =
+      last === 'watercolor' && falls === 'paper'
+        ? theDrops(placed)
+        : last === 'clay' && (falls === 'paper' || petals)
+          ? theBits(placed, petals)
+          : undefined;
+    if (wanted) add((own ?? FALLS[falls])?.(stage));
     if (!plan.quiet) add(AIRS[fills]?.(stage));
     this.air = new Air(
       layers.air,
-      airPlan(stage, { paper: wanted && !drips && !FALLS[falls], fills }),
+      airPlan(stage, { paper: wanted && !own && !FALLS[falls], fills }),
     );
   }
 
@@ -203,6 +214,7 @@ function airPlan(stage: Stage, { paper, fills }: { paper: boolean; fills: string
     throws: {
       at: begins.map((b) => (b.fav.chapterTurn === 'confetti' && !quiet ? b.at : Number.NaN)),
       colors: begins.map((b) => (b.fav.chapterTurn === 'confetti' ? [...b.fav.colors] : [])),
+      made: begins.map((b) => stage.madeOf(b.fav)),
     },
     flashes: fills === 'flashes' && !quiet ? plan.field : null,
     beams: fills === 'beams' && !quiet ? beamColors(lastFav.colors) : null,

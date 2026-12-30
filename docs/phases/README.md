@@ -21,6 +21,7 @@ One file per phase, written and approved **before** coding that phase.
 | Mixed | A style of its own for each thing they love, in one keepsake | [`phase-mixed.md`](phase-mixed.md) | Approved and built 2026-12-27 (Decided #48) |
 | Long and deep | As long as they like, up to about 45 minutes, with photos to find inside the drawings; a quick look through what was chosen; 13,000 photos | [`phase-long-and-deep.md`](phase-long-and-deep.md) | Approved 2026-12-28 (Decided #53). Step 3, how long, is built |
 | Little details | 37 details that show how each thing is made by hand: brush strokes, pressed clay, torn tape, footprints, strings that swing, a crowd that stands up | [`phase-little-details.md`](phase-little-details.md) | The owner asked for all 37 on 2026-12-30 (Decided #58), in nine stages; nothing is built yet |
+| Look it over | Back, pause and next while watching; leave a photo or video out right there; a video down to its one moment | [`phase-look-over.md`](phase-look-over.md) | Asked for 2026-12-30, after the little details; a draft that waits for a yes |
 | 5 | Optional AI helper (MCP) | — | — |
 
 Source of truth: `docs/recherish-antigravity-spec.json` → `phased_build_roadmap`, as changed by the

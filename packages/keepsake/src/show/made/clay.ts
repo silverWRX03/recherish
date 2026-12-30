@@ -278,19 +278,22 @@ export function lightsOf([r, g, b]: Rgb): Float32Array {
   return all;
 }
 
-/** Models a drawing, `dots` for each of its units, with `room` round it. */
-export function modelled(
+/** Models a drawing, `dots` for each of its units, with `room` round it. It pauses now and then. */
+export function* modelling(
   picture: FavoritePicture,
   dots: number,
   room: number,
   paints: Paints,
-): Canvas {
+  /** Its pieces, when somebody knows them already. */
+  known?: readonly Lump[],
+): Generator<void, Canvas> {
   const [bx, by, bw, bh] = picture.box;
   const on = blank(Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2);
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
-  const lumps = lumpsOf(picture, g, paints);
+  const lumps = known ?? lumpsOf(picture, g, paints);
+  yield;
   const long = Math.max(bw, bh) * dots;
   const q = Math.max(1, Math.ceil(long / SQUARES));
   const [W, H] = [Math.ceil(on.w / q) + 1, Math.ceil(on.h / q) + 1];
@@ -367,11 +370,12 @@ export function modelled(
       rests.v[o] = base;
     });
     bodies.push({ ...lump, x: at.x, y: at.y, covers, high });
+    yield;
   }
   // First the shadow on the ground, where it lies on any.
   const lies = lumps.some(({ marks }) => isShadow(marks[0] as Mark));
-  const light = lampOver(height, L, lies);
-  if (lies) thrown(on, light, q);
+  const light = yield* lampOver(height, L, lies);
+  if (lies) yield* thrown(on, light, q);
   let next = 0;
   for (const lump of lumps) {
     const { marks, color } = lump;
@@ -379,6 +383,7 @@ export function modelled(
     if (color && body && body.marks === marks) {
       next++;
       lay(on, body, light, q, per);
+      yield;
     } else if (!color && !isShadow(marks[0] as Mark))
       rub(on, marks[0] as Mark, g, dots, room - bx * dots, room - by * dots, paints);
   }
@@ -420,7 +425,7 @@ interface Light {
 }
 
 /** Follows the lamp over all that stands there, and over the ground beside it if anybody sees that. */
-function lampOver(height: Field, L: number, ground: boolean): Light {
+function* lampOver(height: Field, L: number, ground: boolean): Generator<void, Light> {
   const { w, h } = height;
   const smooth = soften(height, Math.max(0.8, L * 0.0016)).v;
   const lamp = field(w, h);
@@ -438,7 +443,8 @@ function lampOver(height: Field, L: number, ground: boolean): Light {
       up: s * rise,
       soft: 1 / (s * 0.42 + 1),
     });
-  for (let y = 0; y < h; y++)
+  for (let y = 0; y < h; y++) {
+    if (y % 64 === 63) yield;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const here = smooth[i] as number;
@@ -459,6 +465,7 @@ function lampOver(height: Field, L: number, ground: boolean): Light {
         }
       lamp.v[i] = free;
     }
+  }
   const open = field(w, h);
   const [near, far] = [soften(height, L * 0.008), soften(height, L * 0.03)];
   each(open, (i) => {
@@ -546,8 +553,9 @@ function lay(on: Canvas, b: Body, light: Light, q: number, per: number): void {
 }
 
 /** The shadow of all of it on the ground. */
-function thrown(on: Canvas, { lamp, open }: Light, q: number): void {
-  for (let y = 0; y < on.h; y++)
+function* thrown(on: Canvas, { lamp, open }: Light, q: number): Generator<void, void> {
+  for (let y = 0; y < on.h; y++) {
+    if (y % 64 === 63) yield;
     for (let x = 0; x < on.w; x++) {
       const [fx, fy] = [(x + 0.5) / q - 0.5, (y + 0.5) / q - 0.5];
       const k =
@@ -559,6 +567,7 @@ function thrown(on: Canvas, { lamp, open }: Light, q: number): void {
       on.rgb[i * 3 + 1] = 11 * k;
       on.rgb[i * 3 + 2] = 8 * k;
     }
+  }
 }
 
 /** What is only light, or can be seen through: a glow, a net. Laid on as it was drawn. */

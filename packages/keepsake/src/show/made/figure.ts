@@ -2,8 +2,9 @@
 import type { FavoritePicture } from '@recherish/themes';
 import { box, layer } from '../draw.ts';
 import { drawPicture } from '../runner.ts';
+import type { Ahead } from './ahead.ts';
 import type { MadeOf } from './paint.ts';
-import { type PaintedPicture, painted } from './picture.ts';
+import { type PaintedPicture, painting } from './picture.ts';
 import { layReal, lookOf } from './real.ts';
 
 /** The paintings of the last keepsakes watched, so that watching one again starts at once: the latest last. */
@@ -41,18 +42,24 @@ const FINE: Fineness = { sharp: 1.1, largest: 2600 };
 /** One of very many, such as every moment of a thrown flag: each is gone at once, and all of them have to be painted. */
 export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
 
+/** How many dots for each of its units, and the name of a painting of it with so many. */
+function dotsFor(picture: FavoritePicture, scale: number, { sharp, largest }: Fineness): number {
+  return Math.min(scale * sharp, largest / Math.max(picture.box[2], picture.box[3]));
+}
+const nameOf = (picture: FavoritePicture, made: MadeOf, dots: number) =>
+  `${numberOf(picture)}|${made}|${dots.toFixed(3)}`;
+
 /** It is painted once, however often it is shown. `scale` is how large the world shows one of its units. */
-export function paintedAt(
+function* paintingAt(
   picture: FavoritePicture,
   made: MadeOf,
   scale: number,
-  { sharp, largest } = FINE,
-): PaintedPicture {
-  const most = Math.max(picture.box[2], picture.box[3]);
-  const dots = Math.min(scale * sharp, largest / most);
-  const key = `${numberOf(picture)}|${made}|${dots.toFixed(3)}`;
+  fine: Fineness,
+): Generator<void, PaintedPicture> {
+  const dots = dotsFor(picture, scale, fine);
+  const key = nameOf(picture, made, dots);
   const was = kept.get(key);
-  const one = was ?? painted(picture, made, dots, scale);
+  const one = was ?? (yield* painting(picture, made, dots, scale));
   // Asked for last, so let go of last.
   kept.delete(key);
   kept.set(key, one);
@@ -60,13 +67,32 @@ export function paintedAt(
   return one;
 }
 
+/** Whoever builds something that is seen only later: what is laid meanwhile is painted when its turn comes. */
+let later: { ahead: Ahead; at: number } | null = null;
+/** What isn't painted yet, and has it painted at once. */
+const waiting = new WeakMap<Element, () => void>();
+
+/** Builds something that is needed `at` this second. Whoever shows a picture of it says so first (`needNow`). */
+export function laidLater<T>(ahead: Ahead, at: number, build: () => T): T {
+  const was = later;
+  later = { ahead, at };
+  try {
+    return build();
+  } finally {
+    later = was;
+  }
+}
+
+/** Is about to be seen: it has to be there. */
+export const needNow = (e: Element): void => waiting.get(e)?.();
+
 /** Lays it into `parent`, whose (0, 0) and measure are the picture's own. */
 export function layPicture(
   parent: Element,
   picture: FavoritePicture,
   made: MadeOf,
   scale: number,
-  fine?: Fineness,
+  fine: Fineness = FINE,
 ): HTMLDivElement {
   const real = made === 'real' ? lookOf(picture) : null;
   if (real) return layReal(parent, real);
@@ -77,8 +103,26 @@ export function layPicture(
     drawPicture(layer(e, '', 2), picture, `real-${++drawn}`);
     return e;
   }
-  const { canvas, x, y, w } = paintedAt(picture, made, scale, fine);
   const e = box('show-made', parent);
+  if (later && !kept.has(nameOf(picture, made, dotsFor(picture, scale, fine)))) {
+    const work = function* () {
+      const one = yield* paintingAt(picture, made, scale, fine);
+      return () => {
+        waiting.delete(e);
+        fill(e, one);
+      };
+    };
+    waiting.set(e, later.ahead.add(later.at, work()));
+    return e;
+  }
+  const work = paintingAt(picture, made, scale, fine);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  fill(e, step.value);
+  return e;
+}
+
+function fill(e: HTMLElement, { canvas, x, y, w }: PaintedPicture): void {
   // The first place it is laid in gets the painting itself, and only a second one a copy.
   let own = canvas;
   if (canvas.parentNode) {
@@ -94,7 +138,6 @@ export function layPicture(
   own.style.height = `${canvas.height}px`;
   own.style.transform = `translate(${x}px,${y}px) scale(${w / canvas.width})`;
   e.appendChild(own);
-  return e;
 }
 
 /** A place as a drawing takes it, `translate(10 20) rotate(5)`, as a box takes it. */

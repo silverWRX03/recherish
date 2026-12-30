@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stage 1 is built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 and 2 are built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -10,8 +10,8 @@ The question behind every one of them: **how would somebody make this by hand, a
 
 | # | Stage | Details | Size | Try-out |
 |---|---|---|---|---|
-| 1 | **Watercolor is painted** | 1 to 7 | Large: it also opens the places stages 2 and 3 need | |
-| 2 | **Clay is modelled** | 8 to 12 | Medium | |
+| 1 | **Watercolor is painted** (PR #124) | 1 to 7 | Large: it also opens the places stages 2 and 3 need | |
+| 2 | **Clay is modelled** (PR #125) | 8 to 12 | Medium | |
 | 3 | **Paper is cut, and Real is real** | 13 to 18 | Medium | 0.0.9 |
 | 4 | **People leave traces** | 19 to 23 | Large | |
 | 5 | **Instruments and tools are alive** | 24 to 26 | Medium | |
@@ -87,6 +87,22 @@ well above 60.
 as one, so its seams turn with it. Color guard takes 7 seconds to open in Clay already, and letters must not add to that.
 
 **Done when:** nothing in a picture of Clay looks printed, and no favorite opens slower than in 0.0.8.
+
+**How it was built (2026-12-30).** More files in `made/`:
+
+| File | What it does |
+|---|---|
+| `pressed.ts` | A letter cut out of clay: soft edges, its own shadow, under the same lamp as the rest. `lettered.ts` asks it, as it asks the brush in Watercolor |
+| `laidOn.ts` | A small drawing, modelled once as a whole; how far each roll is laid down says how much of it is there, twelve steps a second |
+| `bits.ts` | What lies round the line (tufts and pebbles outside, crumbs and a few tool marks inside, foam on water), and the pellets, curls and petals that fall |
+| `dress.ts` | The strip of clay over a photo where Paper has tape |
+
+Field lines are thin rolls laid end to end (`rollMark` in `ground.ts`), a ball has a dark and a light side along each seam (`SEAMS` in
+`runner.ts`), and nets are cords. Tool marks were first everywhere and looked like pencil ticks: now there are few.
+
+**Color guard opens in 3 seconds instead of 7.** 70 pictures were modelled before it opened, and most of them aren't seen for a while. Whoever
+builds something for later says so (`laidLater` in `figure.ts`): it is modelled in the free moments of the show, or at once if it is needed
+before that. Every favorite gains by it, in Watercolor as well.
 
 ## Stage 3: Paper is cut, and Real is real
 
