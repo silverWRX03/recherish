@@ -167,7 +167,7 @@ function most(seen: readonly { color: Rgb; much: number }[]): Rgb {
 }
 
 /** Half as wide as a strip is `d` along the line: nothing in a gap, and less and less at a round end. */
-export function halfAt({ half, dash }: Strip, d: number): number {
+export function halfAt({ half, dash }: Pick<Strip, 'half' | 'dash'>, d: number): number {
   if (!dash) return half;
   const { pattern, start, period, round } = dash;
   let at = (((d - start) % period) + period) % period;

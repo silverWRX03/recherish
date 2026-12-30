@@ -9,7 +9,17 @@
  * are done dot by dot. So a large picture takes little longer than a small one.
  */
 import type { MadeOf } from '@recherish/themes';
-import { type Area, areaOf, type Field, field, runsAt, soften, weave, wider } from './pixels.ts';
+import {
+  type Area,
+  areaOf,
+  type Field,
+  field,
+  runsAt,
+  soften,
+  weave,
+  wider,
+  wovenLater,
+} from './pixels.ts';
 
 export type { MadeOf };
 export type Rgb = readonly [number, number, number];
@@ -347,10 +357,12 @@ export const washed = (c: Rgb, much: number): Rgb => [
   thinner(c[2], PAPER[2], much),
 ];
 
+const [POOLS, BLOOMS] = [wovenLater('pools', 5, 3), wovenLater('blooms', 5, 3)];
+
 /** How much color lies at a place of a wash away from any edge, 1 on the whole. */
 export function wash(x: number, y: number): number {
-  const pool = weave('pools', 5, 3).at(x * 0.4, y * 0.4) * 0.46;
-  const b = weave('blooms', 5, 3).at(x * 0.36 + 90, y * 0.36);
+  const pool = POOLS.at(x * 0.4, y * 0.4) * 0.46;
+  const b = BLOOMS.at(x * 0.36 + 90, y * 0.36);
   // Where a drop fell in, the color was pushed to a line around it.
   const bloom = Math.exp(-(((b - 0.46) / 0.05) ** 2)) * 0.16 - Math.max(0, b - 0.47) * 0.9;
   return 1 + pool + bloom;

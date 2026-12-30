@@ -120,7 +120,7 @@ export function paintsOf(stage: Stage): Paint {
 }
 
 /** How much of its look from far away is seen, 0 to 1. */
-function farOff(stage: Stage, t: number): number {
+export function farOff(stage: Stage, t: number): number {
   const back = (part: number) => lerp(stage.revealFrom, stage.revealAt, part);
   return smoothstep(back(AFAR[0]), back(AFAR[1]), t);
 }

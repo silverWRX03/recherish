@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Nothing is built yet.
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stage 1 is built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -51,6 +51,24 @@ come before places, because both lie on the same ground. Sound comes last: it fo
 
 **Done when:** a still at phone size is told from Paper at a glance; the strokes can be seen from near and in the last view; every title can be read as
 easily as before.
+
+**How it was built (2026-12-30).** New files in `packages/keepsake/src/show/made/`, each for one thing, so that the next stages can put
+their own beside it:
+
+| File | What it does |
+|---|---|
+| `brushed.ts` | The name as one brush paints it, and a painter for single letters |
+| `lettered.ts` | Titles as pictures: it asks the browser where each letter stands, and a painter (`Made`) fills them in. Words that join are one piece. Clay's titles come in here too |
+| `ahead.ts` | Makes pictures in the moments between two of the show's, the next one needed first; what isn't ready when it is needed is finished on the spot, so a moment always looks the same |
+| `stroke.ts` | One stroke of a brush as a shape, for field lines and small drawings, and the pencil line under it |
+| `drops.ts` | Drops beside the line, and those that fall at the end |
+| `dress.ts`, `rules.ts` | What a photo wears: tape and paper edge, each picture once in a style rule; and the wash it lies in |
+
+A picture on a `--name` that a print inherits is read again by the browser for every moment of the show: that cost 3 ms each. `rules.ts` is
+there for that. Things that fall are two paths for each color, one for what moves and one for what lies still.
+Opening takes as long as in 0.0.8 (soccer 1.7 s, guitar 2.2 s, art 2.3 s against 1.7, 2.3 and 2.9). At half speed and without help from a
+graphics card the last view of soccer runs at 51 pictures a second (62 before) and guitar's at 30 to 40 (36 to 47 before); everything else is
+well above 60.
 
 ## Stage 2: Clay is modelled
 

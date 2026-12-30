@@ -21,6 +21,7 @@ import { useOwnDots } from './dots.ts';
 import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
 import { inCapitals } from './letters.ts';
+import { dressOf } from './made/dress.ts';
 import { seenInside } from './nests.ts';
 import { Scene } from './scene.ts';
 import { shadeOver } from './shade.ts';
@@ -55,6 +56,8 @@ interface Shown {
   act: number;
   /** Inside a thing: how small the little world in it is. */
   inside: number | undefined;
+  /** How it is held where it lies, in what that part is made of. */
+  dress: ReturnType<typeof dressOf>;
 }
 
 /** How far out of focus everything behind a held photo is, in the picture's dots. */
@@ -155,6 +158,10 @@ export function LineShow({
             (Math.hypot(place.base.width, place.base.height + height * 2) / 2 + 40) * place.scale,
           act,
           inside: inside.get(node.id),
+          dress:
+            node.kind === 'note'
+              ? null
+              : dressOf(madeNow(plan, fav), fav, keepsake.project.seed, node.id),
         },
       ];
     });
@@ -177,7 +184,15 @@ export function LineShow({
       },
       keepsake,
       timeline,
-      shown.map((q) => ({ x: q.place.x, y: q.place.y, r: q.reach })),
+      shown.map((q) => ({
+        x: q.place.x,
+        y: q.place.y,
+        r: q.reach,
+        w: q.place.base.width * q.place.scale,
+        h: (q.place.base.height + (q.foot?.height ?? 0)) * q.place.scale,
+        deg: q.place.rotationDeg,
+        land: q.land,
+      })),
       { across, down },
     );
     scene.current = made;
@@ -466,7 +481,7 @@ const ShownPrint = memo(function ShownPrint({
 }) {
   return (
     <div
-      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}${piled ? ' show-print--piled' : ''}`}
+      className={`show-print${paper.back === 'postcard' ? ' show-print--postcard' : ''}${flat ? ' show-print--flat' : ''}${piled ? ' show-print--piled' : ''}${q.dress ? ` ${q.dress.cls}` : ''}`}
       style={{
         transform,
         opacity,
@@ -479,6 +494,7 @@ const ShownPrint = memo(function ShownPrint({
         ['--strip' as string]: paper.strip?.[0],
         ['--strip-end' as string]: paper.strip?.[1],
         ['--strip-ink' as string]: paper.strip && written(paper.strip[0], paper.strip[1], 3.3),
+        ...q.dress?.vars,
       }}
     >
       <div className="show-built" style={{ zoom: 1 / smaller }}>

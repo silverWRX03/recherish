@@ -51,7 +51,7 @@ export interface FoilPlan {
   stuff?: Stuff;
 }
 
-/** How a shadow falls: how far, how soft, how many dots it is painted in, and its color. */
+/** How a shadow falls: how far, how soft, how many dots it is painted in, and its color: none for no shadow. */
 interface Falls {
   x: number;
   y: number;
@@ -329,6 +329,7 @@ export class FoilLine {
         }
     }
     const { paper: onPaper, itself: onItself } = this.falls;
+    if (!onPaper.color) squares.clear();
     const shade = (x: number, y: number, w: number, h: number, dots: number, z: number) => {
       const q = dots / girth;
       const [canvas, g] = canvasOf(Math.round(w * q), Math.round(h * q));
@@ -532,6 +533,7 @@ export class FoilLine {
       to.fill();
     };
     for (const by of [onPaper, onItself]) {
+      if (!by.color) continue;
       const [part, to] = canvasOf(canvas.width, canvas.height);
       to.filter = `blur(${(by.soft * onItself.dots).toFixed(1)}px)`;
       to.fillStyle = by.color;
@@ -661,6 +663,12 @@ export class FoilLine {
   }
 
   // ---- One moment ----------------------------------------------------------------------------------------
+
+  /** All of it, or none; and as clear as it is asked to be, where it takes the place of another one. */
+  show(on: boolean, clear = 1): void {
+    show(this.home, on);
+    if (on) style(this.home, 'opacity', clear >= 1 ? '' : clear.toFixed(3));
+  }
 
   /** `s` is how far along the line it is, `size` how many dots of the screen one unit takes. */
   draw({ t, s, size, camera }: { t: number; s: number; size: number; camera: Pose }): void {

@@ -1,0 +1,67 @@
+/**
+ * What is painted as the show goes on (the words, the drops, the washes under the photos) is painted for the moment,
+ * however one got there: half a title is the same half after a jump forward and back.
+ */
+
+import { expect } from '@playwright/test';
+import { seek, settle, test, watchDuration } from './helpers.ts';
+
+test('a painted keepsake is the same at the same moment, however one got there', async ({
+  still: page,
+}) => {
+  await page.goto('/?standins=24&loves=soccer&made=watercolor&name=Jackson');
+  await expect(page.locator('html')).toHaveAttribute('data-stand-ins', 'there');
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.show-world')).toBeAttached();
+  const duration = await watchDuration(page);
+
+  /** All that was painted: the words' pictures, the drops, and what each photo wears. */
+  const painted = () =>
+    page.evaluate(() => {
+      // Long pictures make long complaints: a few letters of each will do.
+      const short = (all: string) => {
+        let k = 7;
+        for (let i = 0; i < all.length; i++) k = (Math.imul(k, 31) + all.charCodeAt(i)) | 0;
+        return `${all.length}:${k}`;
+      };
+      const seen = (e: Element) => e.checkVisibility({ visibilityProperty: true });
+      return {
+        words: [...document.querySelectorAll<HTMLElement>('.show-title--made')]
+          .filter(seen)
+          .flatMap((q) => [...q.querySelectorAll<HTMLCanvasElement>('.show-lettered canvas')])
+          .filter(seen)
+          .map((c) => short(c.toDataURL())),
+        drops: [...document.querySelectorAll('.show-drops')]
+          .filter(seen)
+          .map((s) => [...s.querySelectorAll('path')].map((p) => p.getAttribute('d')).join('|'))
+          .map(short),
+        washes: [...document.querySelectorAll<HTMLElement>('.show-wash')]
+          .filter(seen)
+          .map((w) => `${w.style.transform} ${w.style.opacity} ${w.style.backgroundImage.length}`),
+        // Before a photo is there nobody sees what it will wear.
+        bare: [...document.querySelectorAll<HTMLElement>('.show-print--taped')].filter((p) => {
+          const front = p.querySelector('.print--framed .print-front');
+          return (
+            front &&
+            Number(p.style.opacity) > 0 &&
+            getComputedStyle(front, '::before').backgroundImage === 'none'
+          );
+        }).length,
+      };
+    });
+
+  // Half of a title, the drops on their way down, and the very end.
+  for (const t of [11.6, 12.4, duration - 7, duration - 0.3]) {
+    await seek(page, t);
+    await settle(page);
+    const first = await painted();
+    expect(first.words.length + first.drops.length, `something painted at ${t} s`).toBeGreaterThan(
+      0,
+    );
+    await seek(page, (t + duration / 2) % duration);
+    await settle(page);
+    await seek(page, t);
+    await settle(page);
+    expect(await painted(), `at ${t} s`).toEqual(first);
+  }
+});
