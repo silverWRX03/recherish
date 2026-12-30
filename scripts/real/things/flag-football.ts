@@ -16,8 +16,11 @@ export default {
     '#8d4a22': 'leather size=5 deep=.8 #8a4520',
     '#4e2610': 'none',
     '#ffffff': 'paint 1',
+    '#c98a55': 'none',
   },
   pictures: {
+    // The one on the near hip, and its clip.
+    flag: { of: { '#0f1118': 'plastic own slab 8 #101218', '#ffffff': 'none' } },
     belt: {
       of: {
         '#0b0d13': 'cloth own slab 12 size=9 deep=.4 #111319',

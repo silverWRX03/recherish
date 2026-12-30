@@ -6,7 +6,22 @@
  * the rest: it writes the name, finds places for the photos and moves the camera. Built-in ones live
  * in `favorites/<id>/favorite.json`, in the format people (and later an AI helper) fill in.
  */
+
+import {
+  bodyOf,
+  HORSE,
+  HORSE_MOVES,
+  HORSE_STANCES,
+  HORSE_STANDS,
+  horseOf,
+  MOVEMENTS,
+  STANCES,
+  standing,
+  UPRIGHT,
+} from '@recherish/engine';
 import * as z from 'zod';
+import { type Cut, PEOPLE_CUT, piecesOf, stillOf, type Wears } from './doll.ts';
+import { HORSE_CUT, piecesOfHorse } from './horse.ts';
 
 export const FAVORITE_FORMAT = 0;
 
@@ -70,6 +85,29 @@ const Inside = z.strictObject({
   h: z.number().positive(),
 });
 
+const Shape = z.strictObject({
+  d: Path,
+  fill: Paint.optional(),
+  stroke: Paint.optional(),
+  width: z.number().positive().max(200).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  /** Dashes and gaps, for a rosette or a row of stitches. */
+  dash: z.array(z.number().positive()).max(6).optional(),
+  /** Softened, for a shadow. */
+  blur: z.number().min(0).max(80).optional(),
+  /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
+  figure: Figure.optional(),
+  /**
+   * Where the hair goes: the hair on the head right over the shape marked `over`, which is the
+   * head, and loose hair right under the one marked `under`, or else under the head.
+   */
+  hair: z.enum(['over', 'under']).optional(),
+  /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
+  written: z.boolean().optional(),
+});
+/** One of a person's pieces has more on it, or `under` it. */
+const OwnShape = Shape.extend({ under: z.boolean().optional() });
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -86,31 +124,7 @@ export const Picture = z.strictObject({
       }),
     )
     .default({}),
-  shapes: z
-    .array(
-      z.strictObject({
-        d: Path,
-        fill: Paint.optional(),
-        stroke: Paint.optional(),
-        width: z.number().positive().max(200).optional(),
-        opacity: z.number().min(0).max(1).optional(),
-        /** Dashes and gaps, for a rosette or a row of stitches. */
-        dash: z.array(z.number().positive()).max(6).optional(),
-        /** Softened, for a shadow. */
-        blur: z.number().min(0).max(80).optional(),
-        /** Drawn only when this is the figure chosen, in a sheet that can draw either. */
-        figure: Figure.optional(),
-        /**
-         * Where the hair goes: the hair on the head right over the shape marked `over`, which is the
-         * head, and loose hair right under the one marked `under`, or else under the head.
-         */
-        hair: z.enum(['over', 'under']).optional(),
-        /** Written on the team's first color, as a number is on a jersey: it is always seen there. */
-        written: z.boolean().optional(),
-      }),
-    )
-    .min(1)
-    .max(160),
+  shapes: z.array(Shape).min(1).max(160),
   /** For a picture of someone. A swimmer in a cap has none. */
   head: Head.optional(),
   /**
@@ -183,6 +197,126 @@ const Ball = z.strictObject({
   }).optional(),
 });
 
+const Share = z.number().min(0).max(1);
+const Cloth = z.strictObject({
+  color: Color,
+  far: Color,
+  from: Share.optional(),
+  to: Share,
+  loose: z.number().min(0).max(20).optional(),
+  band: Color.optional(),
+  stripe: Color.optional(),
+  figure: Figure.optional(),
+});
+const Two = z.strictObject({ color: Color, edge: Color });
+const PieceShapes = z.array(OwnShape).max(60);
+
+/** What somebody wears, in the pieces of `doll.ts`. */
+const Clothes = z.strictObject({
+  skin: Color,
+  skinFar: Color,
+  chest: Two,
+  hips: Two,
+  arm: z.array(Cloth).max(4).optional(),
+  forearm: z.array(Cloth).max(4).optional(),
+  thigh: z.array(Cloth).max(4).optional(),
+  shin: z.array(Cloth).max(4).optional(),
+  shoe: z
+    .strictObject({ color: Color, far: Color, sole: Color, boot: Share.optional() })
+    .optional(),
+  glove: z.strictObject({ color: Color, far: Color }).optional(),
+  own: z
+    .record(
+      z
+        .string()
+        .regex(
+          /^(head|chest|hips|(arm|forearm|hand|thigh|shin|foot)[NF]?)$/,
+          'name a piece of the body',
+        ),
+      PieceShapes,
+    )
+    .optional(),
+  covered: z.boolean().optional(),
+  figure: Figure.optional(),
+});
+/** Something in the near hand: a drawing held at its (0, 0), and hanging down from there. */
+const InHand = z.strictObject({
+  picture: Name,
+  /** The same as it bends, one after the other, as a flag's silk does: `toolLook` goes from the first to the last. */
+  looks: z.array(Name).min(1).max(24).optional(),
+  /** Behind the body, and not before it. */
+  under: z.boolean().optional(),
+});
+
+/** Something loose that goes with them, such as a puck: drawn about its middle, at its (0, 0). */
+const Beside = z.strictObject({
+  picture: Name,
+  /** Behind them, and not before them. */
+  under: z.boolean().optional(),
+});
+
+/** What color a horse is, and its halter and the pad on its back: see `Coat` in `horse.ts`. */
+const HorseCoat = z.strictObject({
+  color: Color,
+  under: Color,
+  legs: Color,
+  far: Color,
+  hair: Color,
+  shine: Color,
+  hoof: Color,
+  tack: Color,
+  cloth: Color,
+});
+
+/**
+ * Somebody with joints, instead of pictures that take turns: what they wear, how they stand, and what they do on their
+ * way, by the names in `packages/engine/src/moves`. The pieces are cut from this as the sheet is read (`doll.ts`).
+ */
+const Person = z.strictObject({
+  /** Somebody in their clothes; or a horse, and the color of its coat. */
+  wears: Clothes.optional(),
+  coat: HorseCoat.optional(),
+  hold: InHand.optional(),
+  with: Beside.optional(),
+  /** What they do over and over while they wait. */
+  waits: Name.optional(),
+  /** They go lying along the line, as a swimmer does. */
+  along: z.boolean().optional(),
+  /** Each phrase of what they do takes one of the hops its `move` tells of, so that it fits what stands there. */
+  every: z.literal('hop').optional(),
+  /** How they stand while they wait, and at the very end. */
+  stands: Name,
+  ends: Name.optional(),
+  /** What they do on their way: one phrase after the other, each a few movements. */
+  does: z.array(z.array(Name).min(1).max(12)).min(1).max(12),
+  /** What the very last stretch ends with, whatever comes before it: a dismount. */
+  lands: z.array(Name).min(1).max(6).optional(),
+  /** What they land in is water: nothing of them is seen under it, and nothing at all once they are in. */
+  dives: z.boolean().optional(),
+  /** What they do as they go by close to the camera. */
+  passes: z.array(Name).min(1).max(8).optional(),
+  /**
+   * For one that can't simply set off, or stand still at once: what every stretch begins with and ends with, outside in
+   * as long as there is room for it; and what they do instead where it is too short for any of it.
+   */
+  sets: z.array(Name).min(1).max(4).optional(),
+  halts: z.array(Name).min(1).max(4).optional(),
+  short: Name.optional(),
+  /** What they do once as they have arrived at the very end; after it they wait there. */
+  arrives: Name.optional(),
+  /** So far before the end they wait at the last photo at least, in their own units: a fence needs room before it. */
+  runUp: z.number().min(0).max(4000).optional(),
+});
+
+/** Somebody who stays where they are, such as a drummer at the start. */
+const Other = z.strictObject({
+  wears: Clothes,
+  stands: Name,
+  waits: Name.optional(),
+  hold: InHand.optional(),
+  with: Beside.optional(),
+});
+
 const Thing = z.strictObject({
   kind: z.literal('thing'),
   picture: Name,
@@ -217,6 +351,8 @@ const Thing = z.strictObject({
   lean: z.number().min(-80).max(80).default(0),
   /** A pool of light that goes with it. */
   glow: Color.optional(),
+  /** They have joints: then `picture` is only how they look where nothing moves. */
+  person: Person.optional(),
 });
 
 /** Nobody is seen drawing it: the line grows by itself, as a balloon fills or a thread is laid. */
@@ -529,6 +665,8 @@ export const FavoriteFile = z
       beside: z.boolean().default(false),
     }),
     pictures: z.record(Name, Picture).default({}),
+    /** People with joints who stay in one place, by the name of the picture they are. */
+    people: z.record(Name, Other).optional(),
     drawings: z.strictObject({
       /** The one that stands for it in the menu, beside its name. */
       sign: Name,
@@ -559,6 +697,18 @@ export const FavoriteFile = z
       picture: Name.optional(),
       /** What lies over the line on that picture, such as valves or keys, in the same place. */
       cover: Name.optional(),
+      /** One of the sheet's `people`, standing on that picture: all in the picture's own measures. */
+      who: z
+        .strictObject({
+          name: Name,
+          /** Where their feet are, and how far they are turned, in degrees; 0 stands up as the picture does. */
+          at: Point,
+          turn: z.number().min(-180).max(180).default(0),
+          tall: z.number().min(300).max(3000),
+          /** They do it once, and the line sets off at this share of it: as the ball leaves the hand. */
+          lets: z.number().min(0).max(1).optional(),
+        })
+        .optional(),
       /** Which way the line leaves, in degrees; 0 is right, -90 is up. */
       heading: z.number().min(-90).max(20),
       /** How much of the line is there already, on the picture. */
@@ -590,6 +740,8 @@ export const FavoriteFile = z
       thrown: z.boolean().default(false),
       /** How many times it turns over in that throw; a half more, and it comes down on its hands. */
       turns: z.number().min(0).max(5).multipleOf(0.5).optional(),
+      /** The last stretch takes so many seconds at least, however short it is: a fence is jumped in its own time. */
+      takes: z.number().min(1.5).max(8).optional(),
       /** The whole finish lies on the ground, clear of its edge, as a landing mat does. */
       inside: z.boolean().default(false),
       /** How far before the finish the line itself stops, as a diving board does. */
@@ -607,14 +759,54 @@ export const FavoriteFile = z
         ctx.addIssue({ code: 'custom', message: `there is no "${name}" in this sheet`, path });
       }
     };
+    const { shape } = f.runner;
+    const person = shape.kind === 'thing' ? shape.person : undefined;
+    // Pictures of people with joints are made out of their pieces.
+    const drawn: Record<string, unknown> = { ...f.pictures, ...f.people };
+    if (person && shape.kind === 'thing')
+      for (const name of [shape.picture, shape.ends]) if (name) drawn[name] = person;
+    for (const [who, one] of Object.entries({
+      ...f.people,
+      ...(person ? { runner: person } : {}),
+    })) {
+      const all = one as Partial<z.infer<typeof Person>>;
+      for (const name of [all.hold?.picture, ...(all.hold?.looks ?? [])])
+        need(name, f.pictures, [who, 'hold']);
+      need(all.with?.picture, f.pictures, [who, 'with']);
+      const [stances, moves] = all.coat ? [HORSE_STANCES, HORSE_MOVES] : [STANCES, MOVEMENTS];
+      if (!all.coat === !all.wears)
+        ctx.addIssue({
+          code: 'custom',
+          message: 'say what they wear, or what color its "coat" is when it is a horse',
+          path: [who],
+        });
+      need(all.stands, stances, [who, 'stands']);
+      need(all.ends, stances, [who, 'ends']);
+      if (!all.sets !== !all.halts)
+        ctx.addIssue({ code: 'custom', message: '"sets" and "halts" go together', path: [who] });
+      const {
+        waits,
+        short,
+        arrives,
+        does = [],
+        passes = [],
+        lands = [],
+        sets = [],
+        halts = [],
+      } = all;
+      for (const name of [waits, short, arrives]) need(name, moves, [who, 'waits']);
+      for (const name of [...does.flat(), ...passes, ...lands, ...sets, ...halts])
+        need(name, moves, [who, 'does']);
+    }
     if (f.runner.shape.kind === 'thing') {
-      need(f.runner.shape.picture, f.pictures, ['runner']);
-      need(f.runner.shape.ends, f.pictures, ['runner', 'ends']);
+      need(f.runner.shape.picture, drawn, ['runner']);
+      need(f.runner.shape.ends, drawn, ['runner', 'ends']);
       for (const p of f.runner.shape.steps?.pictures ?? []) need(p, f.pictures, ['runner']);
       for (const p of f.runner.shape.steps?.thrown ?? []) need(p, f.pictures, ['runner']);
     }
-    need(f.opening.picture, f.pictures, ['opening', 'picture']);
-    need(f.opening.cover, f.pictures, ['opening', 'cover']);
+    need(f.opening.picture, drawn, ['opening', 'picture']);
+    need(f.opening.cover, drawn, ['opening', 'cover']);
+    need(f.opening.who?.name, f.people ?? {}, ['opening', 'who']);
     if (f.line.afar && f.line.hum) {
       ctx.addIssue({
         code: 'custom',
@@ -642,7 +834,7 @@ export const FavoriteFile = z
     if (f.opening.kind === 'unfolds' && f.ground.surface !== 'map') {
       wrong('only a map can unfold', 'opening', 'kind');
     }
-    need(f.line.beads?.picture, f.pictures, ['line', 'beads']);
+    need(f.line.beads?.picture, drawn, ['line', 'beads']);
     if (f.runner.across && f.move.hop.length === 0) {
       wrong('say in "move" how long each hop is', 'runner', 'across');
     }
@@ -656,11 +848,11 @@ export const FavoriteFile = z
       wrong('say in "wears" which figure is drawn at first', 'ground', 'marks');
     }
     if (f.finish.kind === 'picture') {
-      need(f.finish.picture ?? 'picture', f.pictures, ['finish', 'picture']);
+      need(f.finish.picture ?? 'picture', drawn, ['finish', 'picture']);
     }
-    need(f.finish.over, f.pictures, ['finish', 'over']);
-    need(f.finish.hit, f.pictures, ['finish', 'hit']);
-    need(f.finish.post, f.pictures, ['finish', 'post']);
+    need(f.finish.over, drawn, ['finish', 'over']);
+    need(f.finish.hit, drawn, ['finish', 'hit']);
+    need(f.finish.post, drawn, ['finish', 'post']);
     for (const d of [
       f.drawings.sign,
       ...f.drawings.big,
@@ -688,6 +880,7 @@ export const FavoriteFile = z
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;
+export type PersonSheet = z.infer<typeof Person>;
 export type FavoritePicture = z.infer<typeof Picture>;
 export type FavoriteReal = z.infer<typeof Real>;
 export type FavoriteRealLook = z.infer<typeof RealLook>;
@@ -738,6 +931,77 @@ function withoutReal(sheet: unknown): unknown {
   return { ...rest, pictures: Object.fromEntries(pictures) };
 }
 
+/** Everybody with joints in a sheet: whoever draws the line is the `body`, and the others have names. */
+export function peopleOf(fav: Favorite): Record<string, z.infer<typeof Other> | PersonSheet> {
+  const { shape } = fav.runner;
+  const person = shape.kind === 'thing' ? shape.person : undefined;
+  return { ...(person ? { body: person } : {}), ...fav.people };
+}
+
+/** How whoever it is, is cut into pieces: a horse is known by its coat. */
+export const cutOf = (one: object): Cut => ('coat' in one && one.coat ? HORSE_CUT : PEOPLE_CUT);
+
+/** Which pictures of whole people nobody ever sees: whoever moves is only seen in their pieces. */
+function neverWhole(fav: Favorite): Set<string> {
+  const { pictures: _, people = {}, opening, runner, ...rest } = fav;
+  const said = JSON.stringify([rest, opening.picture, opening.cover]);
+  const { shape } = runner;
+  const whole = [
+    ...Object.keys(people),
+    ...(shape.kind === 'thing' && shape.person ? [shape.picture, shape.ends ?? ''] : []),
+  ];
+  return new Set(whole.filter((name) => !said.includes(`"${name}"`)));
+}
+
+/**
+ * The pieces of everybody with joints, among the sheet's other pictures, and a still picture of each: of `wood` for Real
+ * (`scripts/real`).
+ */
+export function jointed(fav: Favorite, wood = false): Favorite {
+  const everybody = Object.entries(peopleOf(fav));
+  if (!everybody.length) return fav;
+  const pictures = { ...fav.pictures };
+  const { shape } = fav.runner;
+  const never = neverWhole(fav);
+  for (const [who, one] of everybody) {
+    const horse = 'coat' in one ? one.coat : undefined;
+    const cut = cutOf(one);
+    const head = cut.nameOf('head', who);
+    // In a keepsake that was saved they are there already, in the family's colors and with their hair.
+    if (!wood && pictures[head]) continue;
+    Object.assign(
+      pictures,
+      horse
+        ? piecesOfHorse(horse, wood, who)
+        : piecesOf(one.wears as Wears, fav.wears.figure !== undefined, wood, who),
+    );
+    // Under a cap no hair is to be seen: none is drawn on that head.
+    if (!fav.wears.hair) {
+      const { head: _, ...bare } = pictures[head] as FavoritePicture;
+      pictures[head] = bare;
+    }
+    const along = 'along' in one && one.along;
+    const standsAs = (stance: string) => {
+      if (horse) {
+        const pose = HORSE_STANCES[stance] ?? HORSE_STANDS;
+        return horseOf(pose, { x: 0, y: HORSE.standing(pose) });
+      }
+      const pose = STANCES[stance] ?? UPRIGHT;
+      return bodyOf(pose, { x: 0, y: along ? 0 : standing(pose) });
+    };
+    const still = (name: string, stance: string) => {
+      const whole = stillOf(pictures, who, standsAs(stance), one, cut);
+      pictures[name] = never.has(name) ? { ...whole, real: 'nothing' } : whole;
+    };
+    if (who !== 'body') still(who, one.stands);
+    else if (shape.kind === 'thing') {
+      still(shape.picture, one.stands);
+      if (shape.ends) still(shape.ends, ('ends' in one && one.ends) || one.stands);
+    }
+  }
+  return { ...fav, pictures };
+}
+
 /**
  * Checks a sheet before it is used; a broken one is turned away in plain words, one thing at a time. A sheet that is
  * `like` another says only what is different; what comes out is whole, and knows nothing of the other any more.
@@ -754,7 +1018,7 @@ export function loadFavorite(input: unknown, find: FindSheet = () => undefined):
     return no((err as Error).message);
   }
   const result = FavoriteFile.safeParse(sheet);
-  if (result.success) return { ok: true, favorite: result.data };
+  if (result.success) return { ok: true, favorite: jointed(result.data) };
   const issue = result.error.issues[0];
   const where = issue?.path.length ? issue.path.join(' → ') : 'the file';
   return no(`${where}: ${issue?.message ?? 'something is missing'}`);

@@ -312,6 +312,52 @@ function useQuarterTurn(
   }, [ref, quarterTurns, flip, animate]);
 }
 
+/** Even once it is there, a sharper picture can take a moment before it is painted. */
+const PAINTED_MS = 500;
+
+/** The picture that is wanted, the one under it, and whether either of them is surely painted. */
+interface Laid {
+  src?: string;
+  there: boolean;
+  under?: string;
+  underThere?: boolean;
+}
+
+/**
+ * A picture that is swapped for a sharper one stays under it until that one is surely painted, so a
+ * print is never seen empty in between.
+ */
+function useNeverEmpty(src: string | undefined) {
+  const [seen, setSeen] = useState<Laid>({ there: false, ...(src ? { src } : {}) });
+  let now = seen;
+  if (seen.src !== src) {
+    // One that never got as far as being painted has nothing to stay for.
+    const was =
+      seen.there || !seen.under
+        ? { src: seen.src, there: seen.there }
+        : { src: seen.under, there: seen.underThere === true };
+    if (!src) now = { there: false };
+    // Back to the one that is still lying there: it is there already.
+    else if (src === was.src) now = { src, there: was.there };
+    else
+      now = {
+        src,
+        there: false,
+        ...(was.src ? { under: was.src, underThere: was.there } : {}),
+      };
+    setSeen(now);
+  }
+  const onLoad = (one: string) => {
+    // For a print that is gone by then it does nothing.
+    window.setTimeout(() => {
+      setSeen((s) => {
+        if (s.src === one) return { src: one, there: true };
+        return s.under === one ? { ...s, underThere: true } : s;
+      });
+    }, PAINTED_MS);
+  };
+  return { under: now.under, there: now.there, onLoad };
+}
 function PhotoFace({
   src,
   cell,
@@ -328,16 +374,32 @@ function PhotoFace({
   children?: React.ReactNode;
 }) {
   const style = pictureStyle(quarterTurns, bw, bh);
+  const { under, there, onLoad } = useNeverEmpty(src);
   return (
-    <div className="print-photo" style={{ inset: BORDER }}>
-      {src ? (
-        <img src={src} alt="" draggable={false} decoding="async" style={style} />
-      ) : cell ? (
+    <div
+      className="print-photo"
+      data-changing={src && !there ? '' : undefined}
+      style={{ inset: BORDER }}
+    >
+      {cell && !there ? (
         <i
           className="print-cell"
           style={{ ...style, ...cellStyle(cell, style.width, style.height) }}
         />
       ) : null}
+      {[under, src].map((one) =>
+        one ? (
+          <img
+            key={one}
+            src={one}
+            alt=""
+            draggable={false}
+            decoding="async"
+            style={style}
+            onLoad={() => onLoad(one)}
+          />
+        ) : null,
+      )}
       {children}
     </div>
   );

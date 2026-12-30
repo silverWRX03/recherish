@@ -16,6 +16,7 @@ import { FLEETING, layPicture } from './made/figure.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
 import { ballShade, longBallShade } from './made/tiles.ts';
+import { personOf } from './person.ts';
 
 type Vec = readonly [number, number, number];
 type Turn = readonly [Vec, Vec, Vec];
@@ -248,6 +249,8 @@ export interface RunnerPlace {
   strum: number;
   /** Hopping in place while it waits, 0..1 of its own hop. */
   bounce: number;
+  /** How fully it is at rest, 0..1: less just after it came and just before it goes. */
+  settled?: number;
   /** Beats it has gone through its steps in place while it waits. */
   tread?: number;
   /** It has gone in: through the hoop, or into the net. */
@@ -256,6 +259,10 @@ export interface RunnerPlace {
   shot: number;
   /** Going by close to the camera: the way it goes is its flight, and it turns over once at most. */
   pass?: boolean;
+  /** This is the very last stretch of all. */
+  last?: boolean;
+  /** How large it is, times its own size: just out of a hand it is as large as it was there. */
+  big?: number;
   seen: boolean;
 }
 
@@ -266,6 +273,8 @@ export class Runner {
   private readonly root: HTMLDivElement;
   private readonly shadow: HTMLDivElement | null = null;
   private readonly glow: HTMLDivElement | null = null;
+  /** For somebody with joints. */
+  private readonly person: ReturnType<typeof personOf> | null = null;
   private readonly body: HTMLDivElement;
   private turns: Turn[] | null = null;
   /** For one that is drawn step by step: each picture it goes through, by name. */
@@ -336,14 +345,33 @@ export class Runner {
     const look = made === 'real' && picture ? lookOf(picture) : null;
     // What lies there, or turns round, brings its own shadow.
     const real = look?.shade || look?.turns === 'points';
-    if (!real && (shape.kind === 'ball' || (shape.kind === 'thing' && fav.move.hop.height > 0))) {
-      const of = made ? ` show-shadow--${made}` : '';
+    const jointed = shape.kind === 'thing' && shape.person !== undefined;
+    if (
+      !real &&
+      (shape.kind === 'ball' || jointed || (shape.kind === 'thing' && fav.move.hop.height > 0))
+    ) {
+      const long = shape.kind === 'thing' && shape.person?.coat ? ' show-shadow--long' : '';
+      const of = made ? `${long} show-shadow--${made}` : long;
       this.shadow = box(`show-shadow show-shadow--${shape.kind}${of}`, this.root);
       this.shadow.style.setProperty('--size', `${this.size}px`);
     }
     // Something that leaves the ground has its shadow there; anything else casts its own shape.
     this.body = box(`show-body${this.shadow || real ? '' : ' show-body--lies'}`, this.root);
     this.body.style.setProperty('--size', `${this.size}px`);
+    if (shape.kind === 'thing' && shape.person) {
+      this.person = personOf(
+        this.body,
+        fav,
+        shape.person,
+        course,
+        this.size / Math.max(...(fav.pictures[shape.picture] as FavoritePicture).box.slice(2)),
+        made,
+        this.paintedFor / this.scale,
+        this.scale,
+      );
+      this.faces = facesOf(course);
+      return;
+    }
     if (made && shape.kind === 'thing') {
       this.pose(shape, made);
       if (['faces', 'tumbles', 'swings'].includes(shape.turns)) this.faces = facesOf(course);
@@ -546,8 +574,14 @@ export class Runner {
     if (!seen) return;
     this.at = this.whereAt(place, look.t);
     const { x, y } = this.at;
-    style(this.root, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)`);
-    this.stand(posed, look);
+    const { big = 1 } = place;
+    const sized = big === 1 ? '' : ` scale(${big.toFixed(3)})`;
+    style(
+      this.root,
+      'transform',
+      `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateZ(0)${sized}`,
+    );
+    this.stand(posed, look, place);
   }
 
   /** Where on the ground it is. */
@@ -580,7 +614,7 @@ export class Runner {
   }
 
   /** How it stands there: how high off the ground, turned which way, in which of its pictures. */
-  private stand(place: RunnerPlace, look: RunnerLook): void {
+  private stand(place: RunnerPlace, look: RunnerLook, truly: RunnerPlace): void {
     const { fav, course, size } = this;
     const { shape } = fav.runner;
     if (shape.kind === 'none') return;
@@ -589,6 +623,19 @@ export class Runner {
     const moving = place.state?.moving ?? false;
     const way = place.gone + place.left;
     const steps = shape.kind === 'thing' ? shape.steps : undefined;
+    if (this.person && this.faces) {
+      const at = Math.round(clamp(place.s / course.step, 0, this.faces.length - 1));
+      const high = this.person.draw(place, look, truly.s, this.faces[at] as number);
+      this.dropShadow(high, 0, '');
+      if (this.shadow) show(this.shadow, !this.person.gone);
+      const back = 1 / Math.cos((look.tiltDeg * Math.PI) / 180);
+      style(
+        this.body,
+        'transform',
+        `rotate(${look.rotationDeg.toFixed(2)}deg) scaleY(${back.toFixed(4)})`,
+      );
+      return;
+    }
 
     // Off the ground: hopping along, or thrown at the finish.
     const ended = place.s > course.length - 1;

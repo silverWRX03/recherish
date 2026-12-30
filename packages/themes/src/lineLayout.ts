@@ -1556,6 +1556,14 @@ function standsTall(fav: Favorite, scale: number): number {
   return (reach * size * scale ** 0.6 * 1.15) / Math.max(w, h);
 }
 
+/** So much of the line somebody with joints needs before the end, such as to gallop up to the last fence. */
+function runUpOf(fav: Favorite, scale: number): number {
+  const { shape, size } = fav.runner;
+  if (shape.kind !== 'thing' || !shape.person?.runUp) return 0;
+  const [, , w, h] = (fav.pictures[shape.picture] as Favorite['pictures'][string]).box;
+  return (shape.person.runUp * size * scale ** 0.6) / Math.max(w, h);
+}
+
 /**
  * The room the runner takes as it waits at a place on the line. Whoever stands does so upright on the
  * picture, and a part is looked at with the camera turned as the part is.
@@ -2150,6 +2158,9 @@ function finish(
       }
       s = q;
     }
+    const runUp = runUpOf(lastFav, p.scale);
+    // Whoever needs it waits further back, but not where they waited at the part before.
+    if (runUp) s = Math.min(s, Math.max(course.length - runUp, (p.rests.at(-1) ?? 0) + 300));
     photoStop(closing, box, s, 0, lastFav);
     stopChapters.set(`k-${closing.node.id}`, lastChapter.id);
     const holdLast = stops[stops.length - 1] as Stop;

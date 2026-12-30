@@ -66,6 +66,12 @@ export function play(keepsake: Keepsake): Played {
 /** What it is told to: photos come on its beat, and nothing else of the picture moves with it. */
 const toSongs = ({ songs }: Keepsake) => (songs ? { songs } : {});
 
+/** How long the last stretch takes at least, where whoever draws it needs that. */
+function lastTakes({ favorites, acts }: LinePlan): Pick<LineTrack, 'lastTakes'> {
+  const takes = favorites[acts.at(-1)?.favorite ?? 0]?.finish.takes;
+  return takes ? { lastTakes: takes } : {};
+}
+
 /** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
 function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
   const { flight, between, beat, ending } = keepsake.theme.motion;
@@ -82,6 +88,10 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
     }),
     rests: new Map(plan.rests),
     follow: plan.follow,
+    ...(plan.favorites[plan.acts[0]?.favorite ?? 0]?.opening.who?.lets === undefined
+      ? {}
+      : { thrownFrom: plan.home }),
+    ...lastTakes(plan),
     ...(plan.alone === undefined ? {} : { alone: plan.alone }),
     ...(ending === 'dusk' ? { bridges: true } : {}),
     // From the open map to where the line begins: with a long name that is far to the left.

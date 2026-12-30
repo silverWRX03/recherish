@@ -5,7 +5,7 @@ export default {
   of: {
     role2: 'satin rough=.18 coat=1',
     role3: 'satin rough=.18 coat=1 most=.008',
-    '#c82a36': 'satin rough=.18 coat=1 role=2',
+    '#a81f2c': 'satin rough=.18 coat=1 role=2',
   },
   pictures: {
     board: {

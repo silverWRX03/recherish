@@ -20,6 +20,13 @@ export default {
         '#ffffff': 'satin slab 4 edge=.5 rough=.12 coat=1',
       },
     },
+    poms: {
+      of: {
+        role2: 'satin slab 4 edge=.5 rough=.12 coat=1',
+        role3: 'satin slab 4 edge=.5 rough=.12 coat=1',
+        '#ffffff': 'satin slab 4 edge=.5 rough=.12 coat=1',
+      },
+    },
     megaphone: {
       of: {
         role2: 'lacquer',

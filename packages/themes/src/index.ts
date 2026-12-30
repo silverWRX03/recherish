@@ -76,11 +76,28 @@ import { asked, inTime, minutesOf } from './shown.ts';
 
 export * from './burst.ts';
 export * from './classYear.ts';
+export {
+  brushed,
+  type Cloth,
+  type Cut,
+  type Figure as DollFigure,
+  type Has,
+  HEAD_AT,
+  inOrder,
+  type Own,
+  PEOPLE_CUT,
+  PIECES,
+  type Piece,
+  pieceName,
+  piecesOf,
+  type Wears,
+} from './doll.ts';
 export * from './dress.ts';
 export * from './favorite.ts';
 export * from './format.ts';
 export * from './growing.ts';
 export * from './hair.ts';
+export { type Coat, HORSE_CUT, HORSE_PIECES, piecesOfHorse } from './horse.ts';
 export * from './layout.ts';
 export * from './lineLayout.ts';
 export { MATERIALS_BESIDE_PAPER, type MadeOf } from './madeOf.ts';
@@ -92,6 +109,7 @@ export * from './script.ts';
 export * from './songs.ts';
 export * from './spelled.ts';
 export * from './trip.ts';
+export { turnedPath } from './turned.ts';
 
 function builtIn(json: unknown): Theme {
   const loaded = loadTheme(json);

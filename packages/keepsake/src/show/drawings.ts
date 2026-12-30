@@ -1,15 +1,17 @@
 /** The drawings beside each part, which draw themselves and then stay alive, and the opening picture. */
 
-import { clamp, smoothstep } from '@recherish/engine';
+import { clamp, smoothstep, TALL } from '@recherish/engine';
 import { builtSmaller } from '@recherish/table';
 import type { ActPlan, DrawingPlan, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
-import { clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
+import { box, clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { layPicture } from './made/figure.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { brushful, lumpy } from './made/tiles.ts';
+import { Stays } from './person.ts';
 import { drawPicture } from './runner.ts';
+import { inSteps } from './runners.ts';
 import { type Drawn, type Frame, nearBy, type Stage } from './stage.ts';
 import { chalk } from './textures.ts';
 
@@ -53,6 +55,48 @@ export function buildOpeningPicture(stage: Stage, part: 'picture' | 'cover'): vo
     `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale})`,
   );
   drawPicture(g, picture, `opening-${part}`);
+}
+
+/** Who stands on that picture: with joints, they do what they do from the first moment on. */
+export function buildOpeningPerson(stage: Stage): Drawn | null {
+  const { opening, acts } = stage.plan;
+  const fav = stage.fav(acts[0] as ActPlan);
+  const { who } = fav.opening;
+  const sheet = who && fav.people?.[who.name];
+  if (!who || !sheet) return null;
+  const made = stage.madeOf(fav);
+  const k = who.tall / TALL;
+  const home = box('show-made', stage.under);
+  home.style.transform = `translate(${opening.x}px,${opening.y}px) rotate(${opening.rotationDeg}deg) scale(${opening.scale}) translate(${who.at[0]}px,${who.at[1]}px) rotate(${who.turn}deg)`;
+  const sets = stage.legs[0]?.start ?? 0;
+  const stays = new Stays(
+    home,
+    fav,
+    who.name,
+    sheet,
+    k,
+    made,
+    who.lets === undefined ? undefined : { at: sets, share: who.lets },
+  );
+  const a = (opening.rotationDeg * Math.PI) / 180;
+  const [x, y] = [who.at[0] * opening.scale, who.at[1] * opening.scale];
+  const far = who.tall * opening.scale * 1.4;
+  const seen = nearBy(
+    {
+      x: opening.x + x * Math.cos(a) - y * Math.sin(a) - far,
+      y: opening.y + x * Math.sin(a) + y * Math.cos(a) - far,
+      w: far * 2,
+      h: far * 2,
+    },
+    stage.views,
+  );
+  return {
+    draw({ t }) {
+      const on = seen(t);
+      show(home, on);
+      if (on) stays.draw(made === 'clay' ? inSteps(t) : t, t);
+    },
+  };
 }
 
 export function buildDrawings(stage: Stage): Drawn {

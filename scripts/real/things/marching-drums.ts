@@ -13,7 +13,7 @@ export default {
     '#f7f8fc': 'plastic #f1f1ef',
     '#c3cadb': 'none',
     '#dfe5ef': 'chrome much=.3',
-    '#a9b3c4': 'satin own #c3c9d0',
+    '#a9b3c4': 'satin own #9aa1ad',
     '#5a6478': 'none',
     '#262b3a': 'none',
     // Sticks of hickory, their grips wound with white tape.
@@ -24,26 +24,49 @@ export default {
     '#f4f6fb': 'cloth deep=.1 #eeeeea',
   },
   pictures: {
-    drummer: {
+    'drummer-*': {
       of: {
-        // Wool trousers, white shoes and gloves, a hat with a plume and a shining peak.
+        // A jacket and trousers of wool, white shoes and gauntlets, a hat with a plume and a shining peak.
+        '#153579': 'cloth role=2',
         '#191b22': 'cloth own #17181d',
         '#23262f': 'cloth own #1b1c22',
         '#f4f5f9': 'leather size=5 #f1f1ef',
         '#b9bfce': 'leather size=5 #e2e3e6',
-        '#d5dae6': 'cloth deep=.1 #eeeeec',
+        '#cdd2de': 'rubber #d5d8de',
+        '#d5dae6': 'cloth deep=.1 #e4e4e2',
         '#ffffff': 'cloth deep=.1 #f1f1ef',
-        '#16181f': 'lacquer own #0d0e12',
-        '13': 'none',
-        '37': feather,
-        '38': feather,
-        // The drums that are carried: shells in lacquer.
-        '17': 'lacquer rough=.06',
-        '#dfe5ef': 'leather size=5 #eeeeec',
-        '21': 'chrome slab 5 edge=.2',
-        '#e3e6ee': 'plastic #f1f1ef',
       },
     },
+    // The drum they carry: a shell and hoops in lacquer, rods of chrome, a head of white plastic.
+    'drummer-chest': {
+      apart: [15, 16],
+      of: {
+        // What it hangs on: painted aluminum over the shoulder.
+        '5': 'lacquer rough=.3 #e6e7e8',
+        // Its three hoops.
+        '12': 'lacquer rough=.06',
+        '14': 'lacquer rough=.06',
+        '16': 'lacquer rough=.06',
+        '#f7f8fc': 'lacquer rough=.12 #f1f1ef',
+        '#fbfcff': 'plastic #f1f1ef',
+      },
+    },
+    'drummer-head': {
+      of: {
+        '2': feather,
+        '3': feather,
+        '#f7f8fc': 'cloth deep=.1 #f1f1ef',
+        '#c8881a': 'none',
+        '#16181f': 'lacquer own #0d0e12',
+        '#ffffff': 'none',
+      },
+    },
+    'drummer-hand-f': { of: { '#5b3413': 'none' } },
+    drumstick: { of: { '#5b3413': 'none', '#ffffff': 'cloth deep=.1 #eeeeea' } },
+    // The shell of that drum, as it runs out into the line.
+    shell: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
+    // The end of it, over where the line begins.
+    sleeve: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
     above: {
       of: {
         '2': 'lacquer rough=.06',

@@ -148,8 +148,12 @@ export interface LineAct {
 export interface LineTrack {
   course: LineCourse;
   acts: readonly LineAct[];
+  /** Whatever draws it is thrown from here, and off at once. */
+  thrownFrom?: number;
   /** How far along the line the runner waits at each stop, by stop. */
   rests: ReadonlyMap<string, number>;
+  /** The very last stretch takes so many seconds at least, however short it is: a fence is jumped in its own time. */
+  lastTakes?: number;
   /** World units across the picture while the camera goes with the runner. */
   follow: number;
   /** From this far along, the camera lets the runner go: it is already pulling back to see it all. */
@@ -176,7 +180,12 @@ export interface Leg {
   /** It hands the line over at its end, or takes it over at its start. */
   handsOver: boolean;
   takesOver: boolean;
+  /** It sets off otherwise than whoever draws it does as a rule (`strike` of its feel). */
+  strike?: number;
 }
+
+/** Out of a hand, it is as fast as it gets. */
+const THROWN_STRIKE = 0.85;
 
 /** Seconds the camera has to leave the photo before the runner sets off. */
 const LEAD_SEC = 0.5;
@@ -196,8 +205,20 @@ export function planLegs(track: LineTrack, from: number, to: number): { legs: Le
     const a = track.acts[act] as LineAct;
     const end = act === track.acts.length - 1 ? to : Math.min(to, a.to);
     const handsOver = end < to - 1;
-    const dur = clamp((end - at) / a.feel.pace, LEG_SEC.min, LEG_SEC.max);
-    legs.push({ start: t, dur, from: at, to: end, act, handsOver, takesOver: legs.length > 0 });
+    const least = end > track.course.length - 1 ? (track.lastTakes ?? 0) : 0;
+    const dur = Math.max(clamp((end - at) / a.feel.pace, LEG_SEC.min, LEG_SEC.max), least);
+    legs.push({
+      start: t,
+      dur,
+      from: at,
+      to: end,
+      act,
+      handsOver,
+      takesOver: legs.length > 0,
+      ...(Math.abs(at - (track.thrownFrom ?? -9)) < 1
+        ? { strike: Math.max(a.feel.strike, THROWN_STRIKE) }
+        : {}),
+    });
     t += dur + (handsOver ? HANDOVER_SEC : 0);
     at = end;
   }
@@ -256,11 +277,12 @@ export function runnerAt(
   const leg = legs[k] as Leg;
   const feel = (acts[leg.act] as LineAct).feel;
   const v = (t - leg.start) / leg.dur;
-  const s = lerp(leg.from, leg.to, stride(feel.strike, v));
+  const { strike = feel.strike } = leg;
+  const s = lerp(leg.from, leg.to, stride(strike, v));
   const moving = v < 1;
   const dv = 0.004;
   const speed = moving
-    ? ((stride(feel.strike, v + dv) - stride(feel.strike, v)) / dv / leg.dur) *
+    ? ((stride(strike, v + dv) - stride(strike, v)) / dv / leg.dur) *
       ((leg.to - leg.from) / feel.pace)
     : 0;
   return {
@@ -313,12 +335,13 @@ export function acrossAt(
 
 /** When the runner is at `s`, a place on this leg. */
 export function whenAt(leg: Leg, feel: MoveFeel, s: number): number {
+  const { strike = feel.strike } = leg;
   const share = (s - leg.from) / Math.max(leg.to - leg.from, 1e-6);
   let low = 0;
   let high = 1;
   for (let i = 0; i < 24; i++) {
     const middle = (low + high) / 2;
-    if (stride(feel.strike, middle) < share) low = middle;
+    if (stride(strike, middle) < share) low = middle;
     else high = middle;
   }
   return leg.start + leg.dur * high;

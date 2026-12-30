@@ -5,6 +5,7 @@ import {
   type RunnerState,
   STAGE,
   seekTo,
+  TALL,
   type Timeline,
 } from '@recherish/engine';
 import type { Favorite, LinePlan } from '@recherish/themes';
@@ -148,6 +149,9 @@ export class Passes {
 
 const keyOf = (p: Pass) => `${p.act}:${p.dir}`;
 
+/** A horse is lower than anybody, and much longer: so large that all of it is seen going by. */
+const A_HORSE = 1.3;
+
 const PASSING: RunnerState = {
   s: 0,
   act: 0,
@@ -170,6 +174,13 @@ function going({ runner: { shape, size }, pictures }: Favorite): {
   const { height } = STAGE;
   if (shape.kind !== 'thing') return { wanted: 400, low: height * 0.98, rise: 330 };
   const [, top, wide, tall] = pictures[shape.picture]?.box ?? [0, 0, 1, 1];
+  // Somebody with joints is as tall as anybody, whatever they stand like; a swimmer is halfway up.
+  if (shape.person)
+    return {
+      wanted: (shape.person.coat ? A_HORSE : 760 / TALL) * Math.max(wide, tall),
+      low: shape.person.along ? height * 0.8 : height + 10,
+      rise: 0,
+    };
   // Nobody on foot, but something thrown, such as a flag: held at its middle, half of it would be below the edge.
   if (shape.turns === 'faces' && top + tall - shape.tip[1] > Math.max(wide, tall) / 3)
     return { wanted: 800, low: height * 0.86, rise: 150 };

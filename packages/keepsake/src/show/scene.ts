@@ -11,7 +11,7 @@ import type { ActPlan, Keepsake } from '@recherish/themes';
 import { Air, type AirPlan, beamColors } from './air.ts';
 import { curtain } from './curtain.ts';
 import { box, style } from './draw.ts';
-import { buildDrawings, buildOpeningPicture } from './drawings.ts';
+import { buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
 import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
 import { buildGrounds } from './ground.ts';
@@ -56,6 +56,7 @@ export class Scene {
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
     if (written) buildOpeningPicture(stage, 'picture');
+    const opens = written ? buildOpeningPerson(stage) : null;
     const below = new Set(stage.under.children);
     const line = written ? [buildLine(stage, placed)] : [];
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
@@ -65,7 +66,16 @@ export class Scene {
     const titles = buildTitles(stage);
     const runners = written ? [buildRunners(stage)] : [];
     if (finish.fore) stage.over.append(finish.fore);
-    this.drawn = [grounds, nests, ...line, ...runners, finish, drawings, titles];
+    this.drawn = [
+      ...(opens ? [opens] : []),
+      grounds,
+      nests,
+      ...line,
+      ...runners,
+      finish,
+      drawings,
+      titles,
+    ];
 
     for (const [act, a] of plan.acts.entries()) {
       const e = box(`show-light show-light--${stage.fav(a).ground.light}`, stage.light);

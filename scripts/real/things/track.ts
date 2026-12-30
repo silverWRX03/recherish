@@ -6,7 +6,7 @@ export default {
   of: {
     role2: 'cloth deep=.12',
     role3: 'cloth deep=.12 most=.008',
-    '#2455b6': 'cloth deep=.12 role=2',
+    '#1c4596': 'cloth deep=.12 role=2',
     '#121929': 'satin own rough=.42 coat=.4 #131a2a',
     '#1b2436': 'satin own rough=.42 coat=.4 #1b2437',
     '#cfd6e2': 'leather size=5 #cdd3dd',
@@ -37,7 +37,6 @@ export default {
       of: {
         '#ffffff': 'satin slab 5 edge=.6 rough=.4 #f8f8f5',
         '#20242c': 'paint rough=.4 #16181d',
-        '#fedd86': 'gold',
         '#8a5d10': 'none',
         '#fff6df': 'satin slab 5 edge=.9 #fbf5e6',
         '#e8502f': 'paint rough=.3 #e04a28',

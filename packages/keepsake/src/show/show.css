@@ -117,6 +117,19 @@
   transform-origin: 0 0;
 }
 
+.show-doll,
+.show-limb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.show-limb {
+  will-change: transform;
+}
+
 /* A stage's curtain: before everything as it opens, and right behind the name as it closes. */
 .show-stagefront,
 .show-backdrop {
@@ -244,6 +257,11 @@
 .show-shadow--thing {
   width: calc(var(--size) * 0.44);
   height: calc(var(--size) * 0.19);
+}
+/* Under four legs. */
+.show-shadow--long {
+  width: calc(var(--size) * 0.72);
+  height: calc(var(--size) * 0.17);
 }
 /* A pick or a pencil casts its own shape. */
 .show-body--lies .show-ink {

@@ -1,5 +1,14 @@
 import { readdirSync } from 'node:fs';
-import { layLine, placements, storyOnly } from '@recherish/engine';
+import {
+  inPlace,
+  layLine,
+  movementOf,
+  placements,
+  STANCES,
+  storyOnly,
+  TALL,
+  UPRIGHT,
+} from '@recherish/engine';
 import type { Project } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
 import soccer from '../../../favorites/soccer/favorite.json' with { type: 'json' };
@@ -439,10 +448,42 @@ describe('what lies or stands there at the start', () => {
         expect(s.d, `${f.id}: ${name}`).toMatch(/^[MLCQZAa\d\s.,-]+$/);
         return reachOf(s.d);
       });
+  /** Everywhere somebody who stands there comes with their joints, before the line sets off: they do something. */
+  const reachesOf = (f: Favorite): [number, number][] => {
+    const { who } = f.opening;
+    const sheet = who && f.people?.[who.name];
+    if (!who || !sheet) return [];
+    const rest = STANCES[sheet.stands] ?? UPRIGHT;
+    const does = sheet.waits ? movementOf(sheet.waits) : null;
+    const k = who.tall / TALL;
+    const a = (who.turn * Math.PI) / 180;
+    return Array.from({ length: 41 }, (_, i) => (i / 40) * (who.lets ?? 0.999)).flatMap((p) => {
+      const { body } = inPlace(
+        does ?? movementOf('stand'),
+        p * (does?.takes ?? 1),
+        rest,
+        does ? 1 : 0,
+      );
+      return Object.values(body).flatMap((bone): [number, number][] => {
+        if (typeof bone !== 'object') return [];
+        const [x, y] = [bone.x * k, bone.y * k];
+        return [
+          [
+            who.at[0] + x * Math.cos(a) - y * Math.sin(a),
+            who.at[1] + x * Math.sin(a) + y * Math.cos(a),
+          ],
+        ];
+      });
+    });
+  };
   it.each(lying.map((f) => f.id))('is seen whole in %s, however big the story is drawn', (id) => {
     const f = lying.find((q) => q.id === id) as Favorite;
     const { shape, size } = f.runner;
-    const places = [...reaches(f, f.opening.picture), ...reaches(f, f.opening.cover)];
+    const places = [
+      ...reaches(f, f.opening.picture),
+      ...reaches(f, f.opening.cover),
+      ...reachesOf(f),
+    ];
     if (shape.kind === 'thing') {
       const { box } = f.pictures[shape.picture] as Favorite['pictures'][string];
       const k = size / Math.max(box[2], box[3]);

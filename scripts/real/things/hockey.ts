@@ -7,8 +7,6 @@ export default {
   floor: '#dfe9f0',
   // The blades reach below the box.
   room: 20,
-  // His back sock is hardly seen, and would be taken for a line round the leg.
-  apart: [0],
   of: {
     // Boots and gloves of leather, a stick of wood with tape round its blade. The blades of the skates and the cage are
     // of steel, but not mirrors: by day those show a lawn, and this is ice.
@@ -25,17 +23,10 @@ export default {
     '#ffffff': 'cloth follows much=.3',
   },
   pictures: {
-    // The helmet, which is a piece further on where her braid is under it.
-    'stride*': { of: { '27': HELMET, '28': HELMET, '29': 'paint' } },
-    'stride*-male': {
-      of: { '26': HELMET, '27': HELMET, '28': 'paint', '29': 'leather size=4 own' },
-    },
-    glide: { box: [-260, -600, 620, 650], of: { '24': HELMET, '25': HELMET, '26': 'paint' } },
-    won: {
-      box: [-260, -715, 620, 750],
-      of: { '27': HELMET, '28': 'paint', '#c79a5d': 'wood size=8 deep=.01 way=-72 #b07c3e' },
-    },
-    'won-male': { of: { '26': HELMET } },
+    'body-head*': { of: { '#c8202f': HELMET, '#ffffff': 'paint' } },
+    // The one in his hands: straight, and seen from the side.
+    stick: { of: { '#c79a5d': 'wood size=8 deep=.01 way=90 #b07c3e' } },
+    biscuit: { of: { '#12151d': 'rubber own #0a0b0d', '#3a4150': 'none' } },
     // Red posts of steel, a net of cord, and the crease as it is painted under the ice.
     net: {
       apart: [0, 1, 2, 4],

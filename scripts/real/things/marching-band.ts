@@ -18,16 +18,13 @@ export default {
     '#262b3a': 'none',
     '#16181f': 'lacquer own #0d0e12',
     '#8791a6': 'none',
-    '#98a3b9': 'none',
     '#e3a42b': 'brass',
     '#7d4c0f': 'brass',
     '#dfe5ee': 'silver',
     '#fbe6a4': 'none',
+    '#ffffff': 'none',
   },
   pictures: {
-    'step*': { apart: [28] },
-    ready: { apart: [28] },
-    won: { apart: [28] },
     front: {
       of: {
         '#f5f6fa': 'leather size=9 deep=.12 rough=.3 #f4f4f3',

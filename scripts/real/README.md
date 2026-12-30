@@ -45,6 +45,11 @@ numbers, and `box` says where a drawing is that lies outside the box its sheet g
 what is right for its size), `stands` (seen from the front, no shadow on the ground), `floats` (from above, no shadow),
 `views` (how many ways one is seen that points along the line), `room` (space for its shadow), `rays`, `bright`.
 
+Nobody needs a list for people: whoever has joints is turned from wood by itself, a ball at each joint, under the cloth the
+sheet puts on them (`WOODEN` in `make.ts`). Each piece is made four times, lit from another side each time, so that the light
+stays where it is while a limb turns. Only what they carry or wear besides is said here, as for any drawing: `body-head` for a
+helmet, `body-hips` for a skirt.
+
 Look at it before it is made, one drawing at a time:
 
     node scripts/real/make.ts guitar/all/guitar --look=<folder> --pieces

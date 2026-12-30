@@ -5,7 +5,7 @@ export default {
   of: {
     role2: 'cloth deep=.12',
     role3: 'cloth deep=.12 most=.008',
-    '#d84c23': 'cloth deep=.12 role=2',
+    '#bd3d17': 'cloth deep=.12 role=2',
     '#182338': 'satin own rough=.5 coat=.25 #192439',
     '#22304a': 'satin own rough=.5 coat=.25 #22304a',
     '#c9a11f': 'knit size=4 deep=.2 #b8861a',
@@ -13,6 +13,9 @@ export default {
     // The number on the chest, and the stripe on a shoe.
     '#ffffff': 'paper slab 2 #fafaf7',
     '#3a3a44': 'ink',
+    // The watch.
+    '#14161c': 'rubber own #14161c',
+    '#dfe6ee': 'lacquer #dfe6ee',
   },
   pictures: {
     start: {

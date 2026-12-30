@@ -1,5 +1,13 @@
 /** Whoever draws the line, one for each act: on their way, waiting for their turn, or done. */
-import { clamp, type Leg, type RunnerState, seekTo, smoothstep } from '@recherish/engine';
+import {
+  clamp,
+  type Leg,
+  lerp,
+  type RunnerState,
+  seekTo,
+  smoothstep,
+  TALL,
+} from '@recherish/engine';
 import type { ActPlan } from '@recherish/themes';
 import { THROWN } from './line.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
@@ -20,6 +28,19 @@ export function buildRunners(stage: Stage): Drawn {
       ),
   );
   const inClay = plan.acts.map((act) => stage.madeOf(stage.fav(act)) === 'clay');
+  // Until it is let go, whoever stands at the start has it in their hand, as large as it is there.
+  const first = stage.fav(plan.acts[0] as ActPlan);
+  const { who } = first.opening;
+  const hand = who?.lets === undefined ? undefined : first.people?.[who.name]?.with;
+  const inHand = hand && first.pictures[hand.picture];
+  const thrown =
+    who && inHand
+      ? {
+          at: legs[0]?.start ?? 0,
+          from:
+            (inHand.box[2] * who.tall * plan.opening.scale) / (TALL * first.runner.size * weight),
+        }
+      : undefined;
   /** Where each of them is at a moment, and what it is doing. */
   const placeOf = (
     i: number,
@@ -52,9 +73,12 @@ export function buildRunners(stage: Stage): Drawn {
       firstWait && fav.opening.waits === 'strums'
         ? smoothstep(0.35, 0.9, t) * (1 - smoothstep(3.0, 3.5, t))
         : 0;
+    const next = legs.find((q) => q.act === i && q.start > t);
+    const since = mine && runner && leg ? runner.sinceRest : Number.POSITIVE_INFINITY;
     return {
       s,
       aside,
+      settled: smoothstep(0, 0.5, since) * smoothstep(0, 0.5, next ? next.start - t : 1),
       state: mine ? (runner as RunnerState) : null,
       gone: mine && leg ? s - leg.from : 0,
       left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,
@@ -76,7 +100,9 @@ export function buildRunners(stage: Stage): Drawn {
           : 0,
       dropped: final && kind === 'hoop' ? smoothstep(-0.05, 0.3, sinceEnd) : 0,
       shot,
-      seen: true,
+      last: mine && final && leg !== undefined && leg === legs.at(-1),
+      seen: i > 0 || !thrown || t >= thrown.at,
+      big: i > 0 || !thrown ? 1 : lerp(thrown.from, 1, smoothstep(0, 0.35, t - thrown.at)),
     };
   };
   return {

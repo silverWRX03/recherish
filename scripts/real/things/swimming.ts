@@ -3,18 +3,17 @@ import type { Things } from '../things.ts';
 export default {
   place: 'room',
   of: {
-    '#1d598f': 'skin role=1',
     role2: 'satin rough=.16 coat=1',
     role3: 'satin',
     '#ffe9c9': 'satin flat #fff0d6',
-    // The cap is of silicone.
-    '#eb6c43': 'rubber rough=.16 coat=1 role=2',
+    // The goggles and their strap.
     '#23324e': 'rubber own rough=.2 coat=1 #141b28',
   },
   pictures: {
-    // What is under water is seen all the same, a little darker.
-    'stroke*': { apart: [0, 1, 4], dots: 0.6, views: 6 },
-    'stroke*-male': { apart: [0, 1, 4, 5, 9] },
+    // The cap is of silicone.
+    'body-head*': {
+      of: { '#ff8a5c': 'rubber rough=.16 coat=1 role=2', '#b03a1f': 'none' },
+    },
     wall: {
       of: {
         '#eef3f2': 'lacquer slab 30 edge=.1 #eef2f0',
