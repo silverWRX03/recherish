@@ -13,7 +13,7 @@ import { hexOf, rgbOf, TOWARD } from './coats.ts';
 import { clear, onLine, round } from './drops.ts';
 import { growing } from './grass.ts';
 import { inLight, type Rgb } from './paint.ts';
-import { scrapsOn } from './scraps.ts';
+import { rubbedOut, scrapsOn } from './scraps.ts';
 import type { Dot } from './stroke.ts';
 
 type Chance = ReturnType<typeof rng>;
@@ -229,13 +229,15 @@ export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
     const r = rng(stage.seed, `your-name:bits:${i}`);
     /** What lies in this part, and how often. */
     const lies = (part: number) =>
-      cut
-        ? scrapsOn(fav, part, r)
-        : made === 'clay'
-          ? lyingOn(fav, part, r)
-          : made === 'real'
-            ? growing(fav, r)
-            : null;
+      fav.line.material === 'graphite' && (!made || made === 'real')
+        ? rubbedOut()
+        : cut
+          ? scrapsOn(fav, part, r)
+          : made === 'clay'
+            ? lyingOn(fav, part, r)
+            : made === 'real'
+              ? growing(fav, r)
+              : null;
     if (!lies(0)) continue;
     const half = (Math.max(...fav.line.strokes.map((s) => s.width)) / 2) * weight;
     for (let s = act.from + r.range(0, 400); s < act.to; s += r.range(560, 1250)) {

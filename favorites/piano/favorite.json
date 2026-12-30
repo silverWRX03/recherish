@@ -60,6 +60,13 @@
       "every": 760,
       "size": 150,
       "off": 190
+    },
+    "keys": {
+      "wide": 60,
+      "gap": 4,
+      "from": -66,
+      "to": 60,
+      "black": 5
     }
   },
   "runner": {

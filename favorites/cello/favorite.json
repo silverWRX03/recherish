@@ -1379,7 +1379,8 @@
     "view": {
       "at": [-212, 1806],
       "wide": 4120
-    }
+    },
+    "strings": [316, 2062]
   },
   "name": "Cello",
   "description": "A bow draws long strokes over the four strings of a cello, follows them out beyond the scroll and writes the name.",

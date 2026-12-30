@@ -87,6 +87,10 @@
       "every": 820,
       "size": 150,
       "off": 205
+    },
+    "sounds": {
+      "bowed": true,
+      "strings": [[2], [3], [2], [1], [0, 1], [1], [2], [2, 3]]
     }
   },
   "runner": {
@@ -95,9 +99,21 @@
     "shape": {
       "picture": "bow",
       "glow": null
+    },
+    "leaves": {
+      "flies": [
+        {
+          "kind": "dust",
+          "colors": ["#fffaf0", "#f3e7cf"],
+          "much": 0.55
+        }
+      ]
     }
   },
   "pictures": {
+    "valve-1": null,
+    "valve-2": null,
+    "valve-3": null,
     "violin": {
       "box": [-340, -61, 680, 1677],
       "blends": {
@@ -1347,7 +1363,9 @@
       "at": [-20, 752],
       "wide": 2260
     },
-    "side": "over"
+    "side": "over",
+    "plays": null,
+    "strings": [162, 1043]
   },
   "name": "Violin",
   "description": "A bow plays the four strings of a violin, goes along them out beyond the scroll and writes the name.",

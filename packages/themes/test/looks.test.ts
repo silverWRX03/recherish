@@ -25,7 +25,8 @@ const problem = (r: ReturnType<typeof sheet> | ReturnType<typeof look>) => (r.ok
 describe("what is new in a look's line", () => {
   it('changes nothing for a sheet that leaves it out', () => {
     for (const f of FAVORITES) {
-      expect(f.line.material, f.id).toBe('strokes');
+      // Only the pencil draws with something of its own.
+      expect(f.line.material, f.id).toBe(f.id === 'pencil' ? 'graphite' : 'strokes');
       expect(f.line.free, f.id).toBe(false);
       expect(f.titles.enters, f.id).toBe('letters');
       expect(f.titles.size, f.id).toBe(1);

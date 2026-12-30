@@ -22,7 +22,9 @@ export default {
         '11': 'none',
       },
     },
-    keys: { of: { '17': 'brass much=.35', '35': 'brass much=.35' } },
+    keys: { of: { '18': 'brass much=.35', '34': 'brass much=.35' } },
+    // The keys that go down with the notes.
+    'cup*': { of: { '*': 'brass much=.35' } },
     bell: {
       of: {
         // One looks into it.

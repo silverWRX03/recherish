@@ -39,7 +39,7 @@ Some that turned out well: `leather follows sinks much=-.2` is a hollow, as a mi
 a groove; `most=5 much=1.41` makes half a ball of a disc.
 
 Lines round a piece and shines along it are left out by themselves. A shape that is taken for a part of what it lies on
-is kept apart with `apart: [2]`, its place in the drawing from 0; so are the faint white lines of a net or a racket's
+is kept apart with `apart: [2]`, its place in the drawing from 0, or with `"apart": true` in the sheet, which Clay goes by as well; so are the faint white lines of a net or a racket's
 strings, which would be taken for shines. `run1-male` (or `run*-male`) adds what is said of him alone, whose pieces have other
 numbers, and `box` says where a drawing is that lies outside the box its sheet gives it. For the whole drawing: `dots` (how fine; without it
 what is right for its size), `stands` (seen from the front, no shadow on the ground), `floats` (from above, no shadow),

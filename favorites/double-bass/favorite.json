@@ -1418,7 +1418,8 @@
     "view": {
       "at": [-289, 1914],
       "wide": 4500
-    }
+    },
+    "strings": [358, 2604]
   },
   "name": "Double bass",
   "description": "A short, heavy bow draws the four thick strings of a double bass out beyond its scroll and writes the name, slowly.",

@@ -23,12 +23,13 @@ export default {
         '9': 'brass',
       },
     },
-    keys: {
-      of: {
-        '11': 'silver much=.35',
-        '13': 'silver much=.35',
-      },
-    },
+    // Drawn round a key as its edge.
+    keys: { of: { '13': 'none', '23': 'none' } },
+    // The pads and the keys under the thumbs, that go down with the notes.
+    'pad*': { of: { '*': 'silver much=.35' } },
+    bar: { of: { '*': 'silver much=.6' } },
+    pancake: { of: { '*': 'silver much=.6' } },
+    thumb: { of: { '*': 'silver much=.6' } },
     bell: {
       of: {
         '1': 'wood #4e2212 size=14 tone=.6',

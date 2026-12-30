@@ -1,4 +1,4 @@
-// ENDS: how far along it its bell is cut off.
+// ENDS: how far along it its bell is cut off. Its three pistons are pictures of their own, for they go down with the notes.
 // A whole trumpet, lying on its side: along it, up the instrument, and toward us, in centimeters.
 float tuned(vec3 p,float a,float b,float y,float z,float r){ return cap(p,vec3(a,y,z),vec3(b,y,z),r); }
 vec2 horn(vec3 p){
@@ -26,10 +26,13 @@ vec2 horn(vec3 p){
   // Of nickel: the sleeves where it slides, and the mouthpiece.
   float n=tuned(p,13.2,17.4,3.2,-1.9,.70); n=min(n,tuned(p,13.2,17.4,-4.2,-1.9,.70)); n=min(n,tuned(p,-20.2,-17.4,3.2,-1.9,.68));
   n=min(n,tuned(p,-7.9,-5.6,.1,-.4,.63)); n=min(n,tuned(p,-7.9,-5.6,-2.3,-.4,.63)); n=min(n,tuned(p,8.6,12.3,.1,.5,.63)); n=min(n,tuned(p,8.6,12.3,-2.3,.5,.63));
-  for(int i=-1;i<2;i++) n=min(n,rcyl(p-vec3(2.7*float(i),6.55,0),.24,1.25,.05));
   n=min(n,cone(p,vec3(-25.4,3.2,-1.9),vec3(-20.,3.2,-1.9),.62,.44)); n=min(n,cone(p,vec3(-27.6,3.2,-1.9),vec3(-25.2,3.2,-1.9),1.18,.6));
   { vec3 q=p-vec3(-28.2,3.2,-1.9); float l=length(q.yz); n=min(n,length(vec2(max(abs(q.x)-.35,0.),l-1.12))-.24); }
-  r=U(r,vec2(n,2.));
-  float c=1e3; for(int i=-1;i<2;i++) c=min(c,rcyl(p-vec3(2.7*float(i),7.95,0),.92,.2,.12)); r=U(r,vec2(c,2.));
-  c=1e3; for(int i=-1;i<2;i++) c=min(c,rcyl(p-vec3(2.7*float(i),8.12,0),.72,.14,.1)); return U(r,vec2(c,3.));
+  return U(r,vec2(n,2.));
+}
+// One of them, `i` from the one in the middle: its stem, its button, and the pearl on that.
+vec2 piston(vec3 p,float i){
+  p.x-=2.7*i;
+  vec2 r=vec2(min(rcyl(p-vec3(0,6.55,0),.24,1.25,.05),rcyl(p-vec3(0,7.95,0),.92,.2,.12)),2.);
+  return U(r,vec2(rcyl(p-vec3(0,8.12,0),.72,.14,.1),3.));
 }

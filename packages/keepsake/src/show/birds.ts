@@ -5,7 +5,7 @@
 import { clamp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, FavoritePicture } from '@recherish/themes';
 import { box, layer, style } from './draw.ts';
-import { layPicture } from './made/figure.ts';
+import { layPicture, shadowOf } from './made/figure.ts';
 import { drawPicture } from './runner.ts';
 import { inSteps } from './runners.ts';
 import { type Drawn, nearBy, type Stage } from './stage.ts';
@@ -46,12 +46,6 @@ function wingsAt(seed: string, stage: Stage): (t: number) => number {
   };
 }
 
-/** All of it as dark as its shadow. */
-const dark = (p: FavoritePicture): FavoritePicture => ({
-  ...p,
-  shapes: p.shapes.map((s) => ({ d: s.d, ...(s.fill ? { fill: '#1d0f04' } : {}) })),
-});
-
 export function buildBirds(stage: Stage): Drawn | null {
   const { opening, acts } = stage.plan;
   const fav = stage.fav(acts[0] as ActPlan);
@@ -72,7 +66,7 @@ export function buildBirds(stage: Stage): Drawn | null {
     shade.style.opacity = '0.3';
     const shades = [wing, wing, body].map((p, n) => {
       const e = box('show-made', shade);
-      drawPicture(layer(e), dark(p), `bird${i}-shade${n}`);
+      drawPicture(layer(e), shadowOf(p), `bird${i}-shade${n}`);
       return e;
     });
     const e = box('show-made', home);

@@ -16,15 +16,15 @@
     "light": "day"
   },
   "line": {
+    "material": "graphite",
     "strokes": [
       {
-        "color": "#2b3a5e1f",
+        "color": "#3a39441f",
         "width": 92
       },
       {
-        "color": "#33497c",
-        "width": 74,
-        "texture": "chalk"
+        "color": "#4a4952",
+        "width": 78
       }
     ]
   },

@@ -4,6 +4,7 @@
  */
 import type { Favorite, Theme } from '@recherish/themes';
 import { dusk } from './dusk.ts';
+import { graphiteLine } from './made/graphite.ts';
 import { onMap } from './map.ts';
 import { marker } from './marker.ts';
 import {
@@ -44,6 +45,7 @@ export const MATERIALS: Record<Favorite['line']['material'], Material> = {
   foil: { whole: foilBalloon },
   strands,
   marker,
+  graphite: { whole: graphiteLine },
 };
 
 /** The look's own light, over everything. `clear` and `soft` have none of their own here. */

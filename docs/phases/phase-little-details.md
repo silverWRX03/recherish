@@ -201,6 +201,23 @@ instrument how it is really played: a trombone has a slide and no valves, and th
 
 **Done when:** somebody who plays the instrument sees nothing wrong, in all four materials.
 
+**How it was built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `plays.ts`, `opening.plays` | Valves go down into their casings, a slide goes in and out, keys close and open: ten wind instruments, each with notes of its own that it could really play |
+| `strings.ts`, `opening.strings`, `line.sounds` | A string swings only when it is played, and only between the bridge and the nut. Plucked, it is widest at once and dies away; under a bow it swings for as long as the bow is drawn, one string or two at a time |
+| `raised.ts` | A little dust of rosin where the bow is drawn |
+| `keys.ts`, `line.keys` | The piano's key goes down under the note that hops on it, and comes up again |
+| `dips.ts`, `opening.dips`, `carries`, `wet` | The brush stands in the jar, is rinsed, and takes up six colors one after the other, and has all of them on its tip when it sets off |
+| `made/graphite.ts` | The pencil's line: the paper's tooth shows where the hand is light, and it is dark and shines a little where it presses. Crumbs of the eraser lie about at the end |
+
+**In Real** every part that moves is a picture of its own now, and twelve instruments were made anew for it. All of Real is still 22 MB. The horns,
+the saxophone and the rest are lit from sixteen sides again as they draw the line; four was a leftover from when people got their joints.
+
+**What else came of it.** Orange and yellow paint were missing on the palette in Clay and in Real, because they are nearly the color of the wood; a shape
+can say now that it is `apart`. In Watercolor the brush went dry halfway along the piano, and black showed through the white keys; it stays wet there.
+
 ## Stage 6: Places
 
 | # | Detail | Today |

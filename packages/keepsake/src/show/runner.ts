@@ -12,6 +12,7 @@ import {
 } from '@recherish/engine';
 import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { isSown, shadeOf } from '../real.ts';
+import type { Dip } from './dips.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
 import { FLEETING, layPicture, needNow } from './made/figure.ts';
 import { pressed } from './made/grass.ts';
@@ -19,6 +20,7 @@ import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
 import { ballShade, longBallShade } from './made/tiles.ts';
 import { personOf } from './person.ts';
+import { STRUMS } from './strings.ts';
 
 type Vec = readonly [number, number, number];
 type Turn = readonly [Vec, Vec, Vec];
@@ -255,6 +257,8 @@ export interface RunnerPlace {
   bounce: number;
   /** How fully it is at rest, 0..1: less just after it came and just before it goes. */
   settled?: number;
+  /** It takes up paint before it sets off (`dips.ts`): how far from its place it is, and what is on it already. */
+  dip?: Dip | undefined;
   /** Beats it has gone through its steps in place while it waits. */
   tread?: number;
   /** It has gone in: through the hoop, or into the net. */
@@ -270,6 +274,8 @@ export interface RunnerPlace {
   seen: boolean;
 }
 
+type ThingShape = Extract<Favorite['runner']['shape'], { kind: 'thing' }>;
+
 /** Something that comes down on the line on a stretch, all of it measured from where the stretch begins. */
 export interface Lands {
   /** Where on the line, and where it is taken up again, for one that glides. */
@@ -284,6 +290,15 @@ export interface Lands {
   /** How hard, 1 as usual. */
   hard: number;
 }
+
+/** So many little clouds of rosin with each stroke of a bow. */
+const RUBS = 7;
+/** Where a bow rubs on the strings of a stretch, over and over: a little rosin comes off it there. */
+const rubs = (way: number, stroke: number): Lands[] =>
+  Array.from({ length: Math.floor((way * RUBS) / stroke) }, (_, n) => {
+    const s = ((n + 0.5) * stroke) / RUBS;
+    return { s, leaves: s, at: s, to: s, side: 0, hands: false, hard: 1 };
+  });
 
 /** Whoever has more pictures than this has them for a throw or a roll, each seen for a twelfth of a second. */
 const MANY = 16;
@@ -328,6 +343,7 @@ export class Runner {
     shine?: SVGElement;
     light?: SVGElement;
   } | null = null;
+  private carried: { all: HTMLElement[]; wet: HTMLElement | undefined } | null = null;
   private readonly flat: Flat = round;
   private readonly size: number;
   private readonly scale: number;
@@ -414,6 +430,7 @@ export class Runner {
     }
     if (made && shape.kind === 'thing') {
       this.pose(shape, made);
+      this.carry(shape, id, made);
       if (['faces', 'tumbles', 'swings'].includes(shape.turns)) this.faces = facesOf(course);
       return;
     }
@@ -539,6 +556,7 @@ export class Runner {
           this.poses.set(name, pose);
         }
       } else drawPicture(g, picture, id);
+      this.carry(shape, id);
       if (['faces', 'tumbles', 'swings'].includes(shape.turns)) this.faces = facesOf(course);
     }
   }
@@ -586,7 +604,7 @@ export class Runner {
   }
 
   /** The same thing in clay or watercolor: each of its pictures painted, and one of them seen at a time. */
-  private pose(shape: Extract<Favorite['runner']['shape'], { kind: 'thing' }>, made: MadeOf): void {
+  private pose(shape: ThingShape, made: MadeOf): void {
     const { fav, size } = this;
     const first = fav.pictures[shape.picture] as FavoritePicture;
     const k = size / Math.max(first.box[2], first.box[3]);
@@ -622,13 +640,37 @@ export class Runner {
     }
   }
 
+  /** What is on it lies over it, each in a layer of its own: it comes and goes. */
+  private carry(shape: ThingShape, id: string, made?: MadeOf): void {
+    const { fav, size } = this;
+    const names = [...(shape.carries ?? []), ...(shape.wet ? [shape.wet] : [])];
+    if (!names.length) return;
+    const [, , w, h] = (fav.pictures[shape.picture] as FavoritePicture).box;
+    const k = size / Math.max(w, h);
+    const home = box('show-made-body', this.body, {
+      transform: `scale(${k}) translate(${-shape.tip[0]}px, ${-shape.tip[1]}px)`,
+    });
+    const all = names.map((name, i) => {
+      const e = box('show-made', home);
+      const picture = fav.pictures[name] as FavoritePicture;
+      if (made) layPicture(e, picture, made, (k * this.paintedFor) / this.scale);
+      else drawPicture(layer(e), picture, `${id}-carries${i}`);
+      return e;
+    });
+    this.carried = {
+      all: all.slice(0, shape.carries?.length ?? 0),
+      wet: shape.wet ? all.at(-1) : undefined,
+    };
+  }
+
   /** Where whatever touches the ground comes down on a stretch so long. */
   landsOn(leg: number, way: number, last: boolean): Lands[] {
     const { fav, person } = this;
     if (way <= 0) return [];
     if (person) return person.landsOn(leg, way, last);
     const { height, fade, length } = fav.move.hop;
-    if (fav.runner.shape.kind !== 'ball' || height <= 0) return [];
+    if (fav.line.sounds?.bowed) return rubs(way, length);
+    if ((fav.runner.shape.kind !== 'ball' && !fav.line.keys) || height <= 0) return [];
     return landingsIn(fav.move, way, false)
       .filter((s) => way - s > length * 0.3)
       .map((s, n) => ({
@@ -687,10 +729,11 @@ export class Runner {
           : moving
             ? acrossAt(places, each, place.gone, place.left)
             : 0) * this.scale;
-    } else if (place.strum > 0) across = Math.sin(t * 5.2) * size * 0.7 * place.strum;
+    } else if (place.strum > 0)
+      across = Math.sin(t * STRUMS.turns) * size * STRUMS.far * place.strum;
     return {
-      x: at.x - h.y * (place.aside + across),
-      y: at.y + h.x * (place.aside + across),
+      x: at.x - h.y * (place.aside + across) + (place.dip?.x ?? 0),
+      y: at.y + h.x * (place.aside + across) + (place.dip?.y ?? 0),
     };
   }
 
@@ -737,7 +780,11 @@ export class Runner {
             : place.bounce) * feel.hop.height;
     const up = place.pass
       ? 0
-      : Math.max(hop, Math.sin(Math.PI * place.shot) * (shape.kind === 'ball' ? 3.4 : 560 / size));
+      : Math.max(
+          hop,
+          place.dip?.high ?? 0,
+          Math.sin(Math.PI * place.shot) * (shape.kind === 'ball' ? 3.4 : 560 / size),
+        );
     // It flattens a little as it lands.
     const squash =
       moving && !place.pass && feel.hop.fade < 0.1 && feel.hop.height > 0
@@ -810,7 +857,16 @@ export class Runner {
                   : (place.s / (size / 2)) * (180 / Math.PI)
                 : (shape.lean ? h.x * 7 : ang * 0.35) + wobble * (shape.lean ? 0.35 : 1);
       if (shape.turns === 'points') this.reach = this.reachAt((turn * Math.PI) / 180);
-      const { poses, faces, only } = this;
+      const { poses, faces, only, carried } = this;
+      if (carried) {
+        const { has = carried.all.length, wet = 0 } = place.dip ?? {};
+        for (const [i, e] of carried.all.entries())
+          style(e, 'opacity', clamp(has - i, 0, 1).toFixed(3));
+        if (carried.wet) {
+          show(carried.wet, wet > 0);
+          style(carried.wet, 'opacity', wet.toFixed(3));
+        }
+      }
       if (only) needNow(only);
       let pose: string | undefined = shape.picture;
       const swung = turnedOver(over, turns === 'swings' ? 0.78 : 0.45);

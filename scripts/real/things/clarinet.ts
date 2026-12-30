@@ -22,10 +22,10 @@ export default {
         '3': 'bare #b8955c way=90 size=12',
         '4': 'none',
         '17': 'foam #7d5634',
-        '56': 'silver much=.35',
-        '58': 'silver much=.35',
       },
     },
+    // The keys that go down with the notes.
+    'pad*': { of: { '*': 'silver much=.35' } },
     bell: {
       of: {
         '1': 'ebony #0f0f14 coat=1 rough=.08 deep=.01',

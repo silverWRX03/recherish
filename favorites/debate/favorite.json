@@ -117,7 +117,9 @@
       "picture": "pen",
       "turns": "leans",
       "tip": [0, 0],
-      "lean": 30
+      "lean": 30,
+      "carries": null,
+      "wet": null
     }
   },
   "move": {
@@ -158,7 +160,8 @@
     "view": {
       "at": [154, -621],
       "wide": 3960
-    }
+    },
+    "dips": null
   },
   "finish": {
     "kind": "picture",
@@ -173,6 +176,13 @@
     "brush": null,
     "palette": null,
     "flower": null,
+    "tip-red": null,
+    "tip-orange": null,
+    "tip-yellow": null,
+    "tip-green": null,
+    "tip-blue": null,
+    "tip-violet": null,
+    "in-water": null,
     "lectern": {
       "box": [-1207, -612, 2180, 1990],
       "blends": {

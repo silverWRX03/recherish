@@ -145,6 +145,57 @@ function pencil(ink: string): Lay {
   };
 }
 
+/** What an eraser leaves: a paler place where something was drawn before, and crumbs of it, rolled up and gray. */
+const crumbs: Lay = (heaps, r, x, y, size, c) => {
+  const way = r.next() * Math.PI;
+  const [cos, sin] = [Math.cos(way), Math.sin(way)];
+  // Whatever was there, not all of it is gone: gray that was rubbed to and fro.
+  const was = (off: number, long: number): Dot[] => {
+    const [ox, oy] = [x - sin * off * size, y + cos * off * size];
+    return [-1, 0, 1].map(
+      (k): Dot => [
+        ox + (cos * k * long - sin * k * k * 9) * size,
+        oy + (sin * k * long + cos * k * k * 9) * size,
+      ],
+    );
+  };
+  const strokes = Array.from({ length: 4 }, (_, i) => was(i * 13 - 20, r.range(34, 62)));
+  for (const heap of heaps)
+    for (const d of strokes) {
+      heap.add(poly(d), rolled(0, `${GRAPHITE}0d`, 21 * size));
+      heap.add(poly(d), rolled(1, `${GRAPHITE}0d`, 11 * size));
+    }
+  for (let i = r.int(5, 10); i > 0; i--) {
+    // They were rubbed away from it, to one side.
+    const far = r.range(16, 70) * size;
+    const [px, py] = [
+      x - sin * far + r.range(-1, 1) * 62 * size * cos,
+      y + cos * far + r.range(-1, 1) * 62 * size * sin,
+    ];
+    const [a, half, bow] = [way + r.range(-0.7, 0.7), r.range(6, 15) * size, r.range(-0.7, 0.7)];
+    const wide = r.range(5.5, 9) * size;
+    const worm = (off: number) =>
+      poly(
+        [-1, -0.4, 0.3, 1].map((k): Dot => {
+          const [u, v] = [k * half, bow * (1 - k * k) * half];
+          return [
+            px + u * Math.cos(a) - v * Math.sin(a) + off * 0.7,
+            py + u * Math.sin(a) + v * Math.cos(a) + off,
+          ];
+        }),
+      );
+    const own = inLight(c, r.range(0.66, 1));
+    for (const heap of heaps) {
+      heap.add(worm(2.6 * size), rolled(2, '#140a0438', wide));
+      heap.add(worm(0), rolled(3, hexOf(inLight(own, 0.66)), wide));
+      heap.add(worm(-0.7 * size), rolled(4, hexOf(own), wide * 0.72));
+      heap.add(worm(-1.3 * size), rolled(5, hexOf(inLight(own, 1.25)), wide * 0.3));
+    }
+  }
+};
+/** The eraser on the end of the pencil, with some of the graphite in it. */
+export const rubbedOut = (): [Lay, Rgb] => [crumbs, [226, 176, 166]];
+
 /** What lies on this sheet: how often each, and of what color. */
 export function scrapsOn(fav: Favorite, part: number, r: Chance): [Lay, Rgb] {
   const [light] = groundColors(fav.ground, part).map(rgbOf) as [Rgb, Rgb];
