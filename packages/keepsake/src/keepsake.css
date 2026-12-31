@@ -98,6 +98,7 @@
   font-size: 16px;
   font-weight: 600;
   color: #fbf6ee;
+  white-space: nowrap;
   background: rgba(30, 20, 12, 0.66);
   cursor: pointer;
 }
@@ -107,6 +108,127 @@
 .player-button:focus-visible {
   outline: 2px solid #b85d3b;
   outline-offset: 2px;
+}
+
+/* Over a story one watches: what is about all of it along the top, and where one is in it at the bottom. */
+.player-chrome--watch {
+  top: 0;
+  bottom: 0;
+  display: block;
+}
+.player .player-chrome--watch {
+  padding: 0;
+}
+.player-chrome--watch.player-chrome--on {
+  pointer-events: none;
+}
+.player-top {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.player-top > .player-button,
+.player-more {
+  flex: none;
+}
+.player-more {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.player-row {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 8px;
+}
+.player-row .player-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  touch-action: manipulation;
+  user-select: none;
+}
+/* Always as wide, so that "Next" stays under the finger when "Pause" becomes "Play". */
+.player-button--play {
+  justify-content: center;
+  min-width: 112px;
+}
+.player-button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.player-mark {
+  width: 18px;
+  height: 18px;
+  margin: 0 -4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.player-mark--play {
+  fill: currentColor;
+}
+/* The parts, as they stand along the table. Where there are more than fit, they go out of sight softly. */
+.player-parts {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px 22px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #0000, #000 22px, #000 calc(100% - 22px), #0000);
+}
+.player-part {
+  flex: none;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  background: rgba(30, 20, 12, 0.5);
+}
+.player-part[aria-current] {
+  color: #2b2119;
+  background: #f4efe6;
+}
+.player-chrome--watch.player-chrome--on :is(.player-button, .player-parts) {
+  pointer-events: auto;
+}
+/* The photos that go by while "Back" or "Next" is held down. */
+.player-passing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 13, 8, 0.42);
+  pointer-events: none;
+}
+.player-passing > div {
+  position: relative;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.4));
+}
+.player-passing-words {
+  margin: 0;
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(24px, 4vh, 56px);
+  color: #fbf6ee;
+}
+/* From one photo to another one picture goes over into the other (`softly.ts`). */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 380ms;
+  animation-timing-function: ease-in-out;
 }
 
 /* On the TV the buttons are read from across the room, and many TVs cut off the edge of the picture. */

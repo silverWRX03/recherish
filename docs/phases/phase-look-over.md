@@ -1,7 +1,7 @@
 # Look it over: back and forth, leave out, and a video down to its one moment
 
 **Status:** asked for by the owner on 2026-12-30, to come right after the nine stages of the
-[little details](phase-little-details.md). Nothing of it is built. This is the plan as a draft: the owner says yes to it before any code is written.
+[little details](phase-little-details.md). Approved 2026-12-31 (Decided #59); being built. What was built and measured stands step by step at the end.
 
 The owner's words: "we need a way to preview and move through back and forth, pause, reject a photo or video, there also needs
 to be a simple way for people to edit video length to focus on say one moment. put this as a step after the details plan".
@@ -49,3 +49,32 @@ to be a simple way for people to edit video length to focus on say one moment. p
   they are made at once: in a long story with five favorites, on a slow PC, that was a stop of up to a second and a half (2026-12-31). "Back" and
   "Next" need a way round that, such as a soft fade that lasts until all of it is there.
 - **At a party nobody should stop it by accident.** "Keep playing" stays as it is, without the new buttons.
+
+## What was built and measured
+
+### Step 1: "Back", "Pause" and "Next" (2026-12-31)
+
+- **Three buttons with their names on them, at the bottom on the left,** where no words of a photo ever are. What is about the whole show ("Back
+  to the table", "Keep playing", "Add voice") stands along the top. All of them come when the mouse moves, the screen is touched or a key is pressed,
+  and go by themselves; while the mouse rests on one of them they stay longer.
+- **One press is one photo or home movie.** The opening and the ending are places of their own, a part's card is none. Playing, the story goes on
+  from there; paused, it stays there. The arrow keys do the same, and so do the little clickers people hold when they show slides.
+- **Held down, the photos go by** as small prints over the picture that stands still, slowly first and then faster, and where it is let go of the
+  story goes to that one. Several quick presses in a row do the same. So any photo of a 45-minute story is a few presses away.
+- **Paused, the parts of the story stand along the top** by their names, and one of them can be pressed. No timeline (UI rule 7).
+- **One picture goes over into the other.** The old one stands still until all of the new one is made and its photo is there, however long a slow PC
+  takes; then it goes over in 0.4 seconds. The browser does that itself (View Transitions). The sound of a home movie goes down just before
+  its picture leaves, and the story's clock stands until the new picture is seen.
+- **A saved keepsake has them too,** and nothing with which anything could be changed. "Keep playing" at a party is as it was: no new buttons.
+- What draws the TV video has not changed.
+
+Measured on a production build at half speed, 1920 by 1080, from the press until the new picture begins to be seen:
+
+| Story | To the next photo or back | Held down, far away | A part far away |
+|---|---|---|---|
+| Five favorites in Paper, 17 minutes | 0.03 to 0.08 s | 0.2 to 0.7 s | 0.4 to 0.6 s |
+| Five favorites in Watercolor, 35 minutes | 0.03 to 0.1 s | 0.1 to 0.4 s | 0.2 to 1.3 s |
+| Three favorites in Real, 9 minutes | 0.03 to 0.14 s | 0.2 to 0.5 s | 0.2 s |
+
+Playing without any press there are no more stops than in 0.0.12: in 35 seconds of Guitar in Paper at half speed 8 and 10 of 40 ms and more
+in 0.0.12, and 2 and none now.

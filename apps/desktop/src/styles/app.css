@@ -1283,7 +1283,7 @@ textarea:focus-visible {
   z-index: 50;
 }
 /* A photo is held in the middle, its words under it: the buttons wait in the corner, off them. */
-.watch .player-chrome {
+.watch .player-chrome:not(.player-chrome--watch) {
   justify-content: flex-start;
   gap: 8px;
   padding-left: 20px;

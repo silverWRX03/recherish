@@ -1,11 +1,21 @@
-import { REST, roundAt, roundLength } from '@recherish/engine';
+import { REST, roundAt, roundLength, STAGE } from '@recherish/engine';
 import type { Light, MovieFile } from '@recherish/table';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Buttons } from './Buttons.tsx';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
 import { useSmall } from './small/useSmall.ts';
 import type { Moment, SoundFor } from './sounds.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
+import { useGoing, type Way } from './useGoing.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
 import { useLaidOut } from './useLaidOut.ts';
 import type { FetchFor, SrcFor } from './useLastView.ts';
@@ -60,6 +70,11 @@ export interface PlayerProps {
 }
 
 const NOBODY = { idleSeconds: 60, takeScreen: () => undefined };
+/** The buttons go by themselves after so long, and later while the mouse lies on one: it is about to press. */
+const SHOWN_MS = 2200;
+const RESTING_MS = 7000;
+/** A held photo is as high as this share of the picture. */
+const HELD = 1.05;
 
 /**
  * The keepsake player: Watch in the app, and the page the keepsake folder opens. The keepsake fills
@@ -93,9 +108,11 @@ export function Player({
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
   const { begun, laid } = useLaidOut(played.keepsake.line);
+  /** The story is on its way to another moment, and the picture of that isn't seen yet. */
+  const coming = useRef(false);
   const holdAt = useCallback(
     (from: number, to: number, waited: number) => {
-      if (!laid.current) return from;
+      if (!laid.current || coming.current) return from;
       const a = movies.holdAt(from, to, waited);
       const b = hushed ? null : sounds.holdAt(from, to, waited);
       return a === null || b === null ? (a ?? b) : Math.min(a, b);
@@ -103,7 +120,7 @@ export function Player({
     [movies.holdAt, sounds.holdAt, hushed, laid],
   );
   const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
-  const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, restart } =
+  const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, goTo, restart } =
     playback;
   const { round, at, dark } = keeping
     ? roundAt(timeline.duration, t)
@@ -115,7 +132,40 @@ export function Player({
   const hidden = useHidden();
   const running = playing && !hidden;
 
-  useLoudness(movies.shown, timeline, at, hushed);
+  const root = useRef<HTMLDivElement>(null);
+  const { unhush } = movies;
+  const assetOf = useMemo(
+    () =>
+      new Map(
+        played.keepsake.project.nodes.flatMap((n) =>
+          n.kind === 'note' ? [] : [[n.id, n.assetId]],
+        ),
+      ),
+    [played.keepsake.project.nodes],
+  );
+  const going = useGoing({
+    timeline,
+    t,
+    // From the end one goes back to look at something: it plays there.
+    goes: playing || ended,
+    show: (to) => {
+      unhush();
+      if (ended) playFrom(to);
+      else goTo(to);
+    },
+    bring: async (nodeId) => {
+      const assetId = assetOf.get(nodeId);
+      if (assetId === undefined) return;
+      const { clientWidth = 0, clientHeight = 0 } = root.current ?? {};
+      const high = Math.min(clientHeight, (clientWidth * STAGE.height) / STAGE.width);
+      await bringPicture(assetId, high * devicePixelRatio * HELD, nodeId, srcFor, fetchFor);
+    },
+    hush: movies.hush,
+    coming,
+    root,
+  });
+
+  useLoudness(movies.shown, timeline, at, hushed, movies.share);
   const over = ended && !keeping;
   const moment: Moment = {
     round,
@@ -134,13 +184,18 @@ export function Player({
   useAwake(playing || keeping, stayAwake);
   useEffect(() => onPlayback?.(playback), [onPlayback, playback]);
 
-  const showChrome = useCallback(() => {
+  const showChrome = useCallback((e?: { target: EventTarget | null }) => {
     setChromeVisible(true);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setChromeVisible(false), 2200);
+    const onOne = e?.target instanceof Element && e.target.closest('button') !== null;
+    hideTimer.current = setTimeout(() => setChromeVisible(false), onOne ? RESTING_MS : SHOWN_MS);
   }, []);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
+  /** A keepsake just opened from its folder asks one thing only: Play. */
+  const waits = !autoplay && !playing && t === 0;
+  const { press, hold, letGo } = going;
+  const byKey = useRef<Way>(undefined);
   useEffect(() => {
     if (keeping || asked) return;
     const onKey = (e: KeyboardEvent) => {
@@ -151,10 +206,28 @@ export function Player({
         else toggle();
         showChrome();
       }
+      const way = WAYS[e.key];
+      if (!way || waits || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      showChrome();
+      if (!e.repeat) press(way);
+      else if (byKey.current !== way) {
+        byKey.current = way;
+        hold(way);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!WAYS[e.key] || !byKey.current) return;
+      byKey.current = undefined;
+      letGo();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [keeping, asked, onClose, showChrome, toggle, restart, ended]);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [keeping, asked, onClose, showChrome, toggle, restart, ended, waits, press, hold, letGo]);
 
   const keepOn = () => {
     keepPlaying?.takeScreen();
@@ -178,16 +251,20 @@ export function Player({
   });
 
   const chromeOn = keeping ? !playing && !holding : !hushed && (chromeVisible || ended || !playing);
-  const root = [
+  const classes = [
     'player',
     className,
     keeping ? 'player--keeping' : '',
     keeping && playing ? 'player--alone' : '',
   ];
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: whatever somebody does here only brings the buttons.
     <div
-      className={root.filter(Boolean).join(' ')}
+      ref={root}
+      className={classes.filter(Boolean).join(' ')}
       onPointerMove={keeping ? undefined : showChrome}
+      onPointerDown={keeping ? undefined : showChrome}
+      onFocus={keeping ? undefined : showChrome}
       data-t={t.toFixed(3)}
       data-round={keeping ? round : undefined}
       data-duration={timeline.duration.toFixed(3)}
@@ -224,25 +301,20 @@ export function Player({
           <HoldToStop holding={holding} lingers={playing} />
         </>
       ) : (
-        <div
-          className={chromeOn ? 'player-chrome player-chrome--on' : 'player-chrome'}
-          inert={hushed}
+        <Buttons
+          keepsake={played.keepsake}
+          going={going}
+          on={chromeOn}
+          asleep={hushed}
+          playing={playing}
+          ended={ended}
+          waits={waits}
+          partTimes={timeline.chapterTimes}
+          onPlay={toggle}
+          onAgain={restart}
+          close={close}
+          srcFor={srcFor}
         >
-          {close ? (
-            <button type="button" className="player-button" onClick={close.onClose}>
-              {close.label}
-            </button>
-          ) : null}
-          {ended ? (
-            <button type="button" className="player-button" onClick={restart}>
-              Watch again
-            </button>
-          ) : (
-            <button type="button" className="player-button" onClick={toggle}>
-              {playing ? 'Pause' : 'Play'}
-            </button>
-          )}
-          {/* A keepsake just opened from its folder asks one thing only: Play. */}
           {keepPlaying && t > 0 ? (
             <button type="button" className="player-button" onClick={keepOn}>
               Keep playing
@@ -253,11 +325,36 @@ export function Player({
               {talk.label}
             </button>
           ) : null}
-        </div>
+        </Buttons>
       )}
       {keeping ? null : talk?.slip}
     </div>
   );
+}
+
+/** The arrows, and the buttons of the little clickers people hold when they show slides. */
+const WAYS: Readonly<Record<string, Way>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  PageUp: -1,
+  PageDown: 1,
+};
+
+/** Has a photo come and be unpacked, so that it can be shown at once. */
+async function bringPicture(
+  assetId: string,
+  longEdgePx: number,
+  nodeId: string,
+  srcFor: SrcFor,
+  fetchFor: FetchFor | undefined,
+): Promise<void> {
+  const src = fetchFor
+    ? await fetchFor(assetId, longEdgePx, nodeId)
+    : srcFor(assetId, longEdgePx, nodeId);
+  if (!src) return;
+  const picture = new Image();
+  picture.src = src;
+  await picture.decode().catch(() => undefined);
 }
 
 /** After no more than a tap on Esc the words stay this long, to be read. */

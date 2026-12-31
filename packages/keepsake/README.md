@@ -7,6 +7,9 @@ Share, Phase 4), so what you watch is what you save.
   "Back to the table"; a keepsake folder has nowhere to go back to. Home movies follow its clock, and
   the clock waits at a movie that isn't ready yet, then carries on from the same moment
   (`usePlayback`, Decided #22).
+- `Buttons.tsx` and `useGoing.ts`: "Back" and "Next", a photo at a time, or many while one is held down. The engine
+  says where they go (`placesIn`). `softly.ts` shows the new moment: the old picture stands still until all of the new
+  one is made, and then one goes over into the other.
 - **Keep playing** (2.5h): the same player round and round all evening, in Watch and in a keepsake
   folder. The clock runs on past the end, and `roundAt` in the engine says which moment is shown, so
   every round is the same to the last dot. `useKeepPlaying.ts` is what guests can and can't do to it: a
