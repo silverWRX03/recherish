@@ -350,7 +350,7 @@ function LookAndSongs({
           ) : null}
           {songs || small ? (
             <fieldset className="menu-group">
-              <legend className="menu-heading">Music</legend>
+              <legend className="menu-heading">{songs ? 'Music' : 'Sounds'}</legend>
               {songs ? (
                 <button
                   type="button"
