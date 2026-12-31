@@ -499,6 +499,10 @@ export function washes(stage: Stage, placed: readonly Placed[]): Drawn {
   const there: Placed[] = [];
   // At the end, when all of them are seen, they are one picture.
   const once = stage.ink('show-washes', 2, '', 1, stage.under, 2e6);
+  // The browser puts together only what lies close to each other. In a long story it made a hundred pictures of them,
+  // and there was no room left for others. So a sheet lies under them all, too thin to be seen.
+  const sheet = svg('rect', { fill: '#fff', 'fill-opacity': 0.001 }, once);
+  let [left, top, right, bottom] = [1e9, 1e9, -1e9, -1e9];
   for (const [n, q] of placed.entries()) {
     let act = 0;
     plan.acts.forEach((a, i) => {
@@ -525,6 +529,8 @@ export function washes(stage: Stage, placed: readonly Placed[]): Drawn {
     const flip = [chance.next() < 0.5 ? -2 : 2, chance.next() < 0.5 ? -2 : 2];
     const base = `translate(${(q.x - w / 4).toFixed(1)}px,${(q.y - h / 4).toFixed(1)}px) rotate(${((q.deg ?? 0) + chance.range(-3, 3)).toFixed(1)}deg) scale(${flip.join()})`;
     const [wide, high] = [Math.round(w / 2), Math.round(h / 2)];
+    [left, top] = [Math.min(left, q.x - w), Math.min(top, q.y - w)];
+    [right, bottom] = [Math.max(right, q.x + w), Math.max(bottom, q.y + w)];
     const image = svg('image', { width: wide, height: high, preserveAspectRatio: 'none' }, once);
     image.style.transform = `${base}`;
     image.style.transformOrigin = `${wide / 2}px ${high / 2}px`;
@@ -546,6 +552,10 @@ export function washes(stage: Stage, placed: readonly Placed[]): Drawn {
       seen: nearBy({ x: q.x - w, y: q.y - w, w: w * 2, h: w * 2 }, stage.views),
       base,
     });
+  }
+  if (all.length) {
+    const at = { x: left, y: top, width: right - left, height: bottom - top };
+    for (const [name, v] of Object.entries(at)) sheet.setAttribute(name, v.toFixed(0));
   }
   return {
     draw({ t }) {
