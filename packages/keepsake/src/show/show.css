@@ -6,6 +6,14 @@
   background: #0a0e16;
   contain: strict;
 }
+/* Nothing in a show is there to be pressed. The browser asks for every picture what lies under the mouse, and with many
+   hundred things on the page the answer took a seventh of all the time: a clear sheet over them is found at once. */
+.show::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 99;
+}
 .show[data-surface="boards"] {
   background: #0d0810;
 }

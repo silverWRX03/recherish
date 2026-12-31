@@ -86,12 +86,16 @@ for (const [made, love] of [
   });
 }
 
-// Each strip of tape and each torn sheet is made for the first photo that wears it, so every photo is asked.
+// Each strip of tape and each torn sheet is made for the first photo that wears it, so every photo is asked. On a fast PC
+// all of it would be made between two pictures long before: here nothing is.
 for (const made of ['watercolor', 'clay']) {
   test(`what holds a photo is there as soon as the photo is, in ${made}`, async ({
     still: page,
   }) => {
     test.setTimeout(180_000);
+    await page.addInitScript(() => {
+      window.requestIdleCallback = () => 0;
+    });
     await page.goto(`/?standins=60&loves=soccer,piano&made=${made}`);
     await expect(page.locator('html')).toHaveAttribute('data-stand-ins', 'there');
     await page.getByRole('button', { name: 'Watch', exact: true }).click();

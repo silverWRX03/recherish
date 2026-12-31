@@ -45,4 +45,7 @@ to be a simple way for people to edit video length to focus on say one moment. p
   does the moment one is at; otherwise "Leave out" feels like losing one's place.
 - **While watching, the screen belongs to the photos** (AGENTS.md). The buttons come only when asked for, and never over the words under a photo.
 - **A saved keepsake is a present.** Whoever gets one can go back and forth and pause, but not leave anything out.
+- **After a jump nothing is made ahead yet.** A story played in a row makes its next things in the pauses between two pictures. Right after a jump
+  they are made at once: in a long story with five favorites, on a slow PC, that was a stop of up to a second and a half (2026-12-31). "Back" and
+  "Next" need a way round that, such as a soft fade that lasts until all of it is there.
 - **At a party nobody should stop it by accident.** "Keep playing" stays as it is, without the new buttons.

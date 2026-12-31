@@ -406,7 +406,13 @@ schema), so nothing new has to be asked.
     one story that was a stop of two seconds, five seconds in.
   - `:has()` in a style sheet is dear. One rule asked whether the strip under a print has no name on it, and the browser went through the whole page for it
     whenever a print came or went. In the flight to the next part of a long story that was half of all the time. The strip has a class for it now.
+  - For every picture the browser asks what lies under the mouse. With a thousand pieces on the page that was a seventh of all the time in a last view;
+    a clear sheet over the show answers at once.
   - What the first seven seconds need is made before the story begins, while "One moment…" stands there: 0.9 seconds of it at most.
+- **A whole evening** was played for real, at half the processor's speed: 600 photos, five favorites in all four materials, 47.4 minutes. It opens in 16
+  seconds instead of 19.5. On the way 75 to 90 pictures a second, and nearly every minute without one stop. What stops is the flight from one part to the
+  next, for some seconds four times in the story, and the last view of everything, both about as much as in 0.0.8. Its memory stays level from beginning
+  to end (150 to 185 MB).
 - **It opens as fast as 0.0.8, or much faster.** Seven favorites in all four materials, three times each: Color guard in Clay 3.3 seconds instead of 6.6 and in
   Watercolor 2.3 instead of 5.7, the marching band in Clay 2.4 instead of 5.5. Only Art, Guitar and the pencil in Paper, and Guitar in Real, take 0.1 seconds
   more, 0.4 to 0.7 in all.
