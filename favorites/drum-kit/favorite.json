@@ -11,6 +11,7 @@
   },
   "colors": ["#ff4d5e", "#ffd166", "#4cc9f0", "#ff9f5a", "#fff2dc"],
   "ground": {
+    "laid": "decks",
     "surface": "boards",
     "colors": ["#2a2832", "#17161d"],
     "around": "dark",
@@ -3029,9 +3030,10 @@
   "real": {
     "all": "drum-kit/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
-      "colors": ["#5a3a24", "#3a2416"],
+      "tile": "materials/decks",
+      "wide": 1800,
+      "dyed": true,
+      "colors": ["#2b282c", "#161417"],
       "light": "stage"
     },
     "line": {

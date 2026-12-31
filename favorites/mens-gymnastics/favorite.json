@@ -18,6 +18,7 @@
   },
   "colors": ["#c8283c", "#ffc94d", "#ffffff", "#35548f"],
   "ground": {
+    "worn": ["chalk"],
     "surface": "paper",
     "colors": ["#2e6f78", "#28626b"],
     "around": "stands",

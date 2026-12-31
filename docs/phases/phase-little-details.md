@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 3 are built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 6 are built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -253,6 +253,29 @@ can say now that it is `apart`. In Watercolor the brush went dry halfway along t
 - **A finished name is one picture** (`foilLine.ts`). In Watercolor it was 92 pieces in the last view, and that cost more than the whole crowd. As soon as
   it is only seen from far away, they are laid into two larger ones.
 - **What else came of it:** the dot on an i was missing where the name is made of strings. It is a little round one of strings now.
+
+**How the floors, the wear and the things at the beginning were built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `floors.ts` | How a floor of wood is laid: herringbone under the strings, parquet under flute, oboe and horn, black platforms under a band, narrow strips in a gym, planks for the rest. It only says where each board lies; every material draws them in its own way |
+| `wear.ts`, `worn.ts` | What use has done to a ground: skate marks, rubber soles, chalk, tire tracks, grass worn thin before a goal. A sheet names it (`ground.worn`). Never under a title |
+| `packages/themes/src/beside.ts` | Where the things round the beginning go. The first view is asked where it is still empty, so nothing lies under the words, on the line or in front of anybody |
+| `made/along.ts` | How long a drawn line is, and where one is along it. The browser knows too, but took a tenth of a second for the lines of one field |
+
+- **Looked up first:** what a starting block looks like and how its wall is tiled, how a barre stands before a mirror, how a stable door is braced.
+- **The lights of a stage come on one after another** in the last view.
+- **It opens no later for all this.** At first Soccer took 0.6 seconds longer to open in Clay and Watercolor. Now what isn't seen at once is painted later,
+  in idle moments, and the squares a ground is made of are worked out faster.
+- **Watercolor and Clay had become slower than 0.0.8, in the middle and most of all where a title is written.** Four things did it, and none of them is
+  seen: a style rule for the voice slip asked with `:has` and an attribute, and for that the browser looked through all of the show at every picture;
+  the line's shadow was softened as a whole each time, and now only round its end (`changed` in `foilLine.ts`); a title that is being written was one
+  large picture, and now each letter is a small one; the shadow under a photo that comes down goes in 24 steps. **So: no `:has` with an attribute or a
+  state in it anywhere while a story plays.**
+- **Measured** against 0.0.8 at half speed on a 1920 x 1080 screen, in pictures a second at 9 %, 45 % and the end: Swimming in Watercolor 62, 111, 65
+  and now 73, 96, 63; Soccer in Watercolor 103, 116, 66 and 87, 110, 60; the Piano 101, 111, 49 and 93, 103, 49; Farming in Real 90, 142, 61 and 90,
+  139, 67. All of them are above what a screen shows. Each opens as fast as in 0.0.8 or faster, but for the pencil: 0.7 seconds instead of 0.5.
+- **What else came of it:** a pale strip of bare paper in the corner of several openings with an instrument is gone. It was in 0.0.8 too.
 
 ## Stage 7: Notes, photos and Remembrance
 

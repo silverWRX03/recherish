@@ -21,6 +21,7 @@
     "figure": "female"
   },
   "ground": {
+    "worn": ["cracks"],
     "surface": "clay",
     "colors": ["#828b99", "#6e7787"],
     "around": "open",

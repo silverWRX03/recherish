@@ -6,7 +6,7 @@
  * No shape has a `transform`, an `opacity` or a filter of its own, only a place, a size and a fill: with one, the
  * browser holds each as a picture by itself, and seven of them were as large as the window.
  */
-import { clamp, rng } from '@recherish/engine';
+import { clamp, rng, smoothstep } from '@recherish/engine';
 import { confettiAt, type MadeOf, throwAt } from '@recherish/themes';
 import { type Drawn, lay, type Piece, pieceOf } from './confetti.ts';
 import { put, show, svg } from './draw.ts';
@@ -45,7 +45,8 @@ export interface AirPlan {
   throws: { at: number[]; colors: string[][]; made: (MadeOf | undefined)[] };
   /** Round this, and `deep` is how far back people sit there: 1 as far as they do, less where fewer rows are. */
   flashes: { minX: number; maxX: number; minY: number; maxY: number; deep: number } | null;
-  beams: string[] | null;
+  /** Stage lights in these colors, and from when on one after another of them comes on. */
+  beams: { colors: string[]; from: number; apart: number } | null;
   /** Dust hanging in the light, for each act that has a stage. */
   dust: boolean;
   scuffs: { at: number; x: number; y: number; dir: number; colors: string[]; size: number }[];
@@ -57,6 +58,17 @@ const PIECES = 320;
 const FIRST = 130;
 /** Widths of the cones that make up one stage light. */
 const BEAM = [1, 0.8, 0.6, 0.4] as const;
+/** Which of the stage lights comes on first, and which after it: nobody at a desk goes along the row. */
+const LAMPS = [2, 0, 4, 1, 3] as const;
+/** How bright one is that is on for good; as it comes on it is brighter than that for a moment. */
+const STEADY = 0.76;
+
+/** How bright a lamp is, so many seconds after it was switched on: it flares up, and settles as it gets warm. */
+export const lampAt = (since: number): number =>
+  since <= 0
+    ? 0
+    : smoothstep(0, 0.14, since) * (STEADY + (1 - STEADY) * (1 - smoothstep(0.1, 0.9, since)));
+
 /** How large a camera's flash is on the picture. */
 const FLASH = 40;
 
@@ -102,17 +114,17 @@ export class Air {
     glow('air-flash', '#ffffff', '#c8dcff');
     glow('air-dust', '#ffd696', '#ffb46e');
     if (plan.beams) {
-      plan.beams.forEach((color, i) => {
+      plan.beams.colors.forEach((color, i) => {
         const g = svg(
           'linearGradient',
           { id: `air-beam-${i}`, x1: 0, y1: 0, x2: 0, y2: 1080, gradientUnits: 'userSpaceOnUse' },
           defs,
         );
-        svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': 0.13 }, g);
+        svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': 0.17 }, g);
         svg('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }, g);
       });
       for (let i = 0; i < 5 * BEAM.length; i++) {
-        const color = Math.floor(i / BEAM.length) % plan.beams.length;
+        const color = Math.floor(i / BEAM.length) % plan.beams.colors.length;
         this.beams.push(svg('path', { class: 'air-beam', fill: `url(#air-beam-${color})` }, root));
       }
     }
@@ -180,9 +192,12 @@ export class Air {
   stage = 1;
 
   private drawBeams(v: AirView) {
-    const a = v.reveal * this.stage;
+    const { beams } = this.plan;
+    if (!beams) return;
     this.beams.forEach((e, n) => {
       const i = Math.floor(n / BEAM.length);
+      const comes = beams.from + LAMPS.indexOf(i as (typeof LAMPS)[number]) * beams.apart;
+      const a = lampAt(v.t - comes) * this.stage;
       show(e, a > 0.01);
       if (a <= 0.01) return;
       const x = 1920 * (0.1 + i * 0.2);

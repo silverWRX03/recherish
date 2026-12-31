@@ -4,40 +4,24 @@
  * And the pencil line that was there before it.
  */
 import { clamp, rng, smoothstep } from '@recherish/engine';
-import { svg } from '../draw.ts';
+import { along } from './along.ts';
 import { weave } from './pixels.ts';
 
 export type Dot = readonly [x: number, y: number];
 
 const at = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`;
 
-const STRAIGHT = /^M(-?[\d.]+)[ ,](-?[\d.]+) *L(-?[\d.]+)[ ,](-?[\d.]+)\s*$/;
-
 /** The dots of a path, evenly spaced, one run for each piece of it. A run ends at a sharp corner, unless `whole`. */
-export function runsOf(d: string, into: Element, every: number, whole = false): Dot[][] {
+export function runsOf(d: string, every: number, whole = false): Dot[][] {
   const all: Dot[][] = [];
-  const e = svg('path', {}, into);
   for (const piece of d.split(/(?=M)/)) {
-    // A straight line needn't be measured by the browser, which takes its time over that.
-    const line = STRAIGHT.exec(piece);
-    if (line) {
-      const [x0, y0, x1, y1] = line.slice(1).map(Number) as [number, number, number, number];
-      const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / every));
-      all.push(
-        Array.from(
-          { length: n + 1 },
-          (_, i): Dot => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n],
-        ),
-      );
-      continue;
-    }
-    e.setAttribute('d', piece);
-    const long = e.getTotalLength();
+    const line = along(piece);
+    const long = line.length;
     if (!(long > 0)) continue;
     const n = Math.max(2, Math.round(long / every));
     let run: Dot[] = [];
     for (let i = 0; i <= n; i++) {
-      const { x, y } = e.getPointAtLength((long * i) / n);
+      const { x, y } = line.at((long * i) / n);
       const [a, b] = [run[run.length - 2], run[run.length - 1]];
       if (!whole && a && b) {
         const was = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -51,7 +35,6 @@ export function runsOf(d: string, into: Element, every: number, whole = false): 
     }
     if (run.length > 1) all.push(run);
   }
-  e.remove();
   return all;
 }
 

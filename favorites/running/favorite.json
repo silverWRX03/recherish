@@ -19,6 +19,7 @@
   },
   "colors": ["#f0592b", "#ffffff", "#1f3f73", "#ffd23f"],
   "ground": {
+    "worn": ["trampled"],
     "surface": "grass",
     "colors": ["#568a3a", "#4b7c34"],
     "around": "open",

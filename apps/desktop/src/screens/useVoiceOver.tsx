@@ -182,10 +182,14 @@ export function useVoiceOver(boxId: string, timeline: Timeline): VoiceOver {
   const slip = (() => {
     if (!spot) return null;
     const { id } = spot;
+    const does = keeping ? 'keeping' : (live ?? 'still');
     return (
-      <section className="talk-slip" aria-label="Your voice">
+      <section
+        className={`talk-slip${does === 'talking' ? ' talk-slip--talking' : ''}`}
+        aria-label="Your voice"
+      >
         <Message
-          now={keeping ? 'keeping' : (live ?? 'still')}
+          now={does}
           has={id !== undefined}
           asks="Add voice"
           before="The show goes on while you talk."

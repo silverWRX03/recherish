@@ -111,8 +111,6 @@ export function repainted(fav: Favorite, made: MadeOf): Favorite {
       ground: {
         ...rest,
         ...all,
-        // A slab, not a floor of boards.
-        surface: surface === 'boards' ? 'paper' : surface,
         colors,
         around: rest.around === 'dark' ? 'open' : rest.around,
         light: 'day',

@@ -21,6 +21,8 @@
     "trim": "#e8b04a"
   },
   "ground": {
+    "laid": "planks",
+    "worn": ["scuffs"],
     "surface": "boards",
     "colors": ["#5b3923", "#3a2214"],
     "around": "dark",
@@ -176,7 +178,8 @@
     "view": {
       "at": [-651, 489],
       "wide": 3880
-    }
+    },
+    "beside": []
   },
   "finish": {
     "kind": "picture",
@@ -189,6 +192,8 @@
     "falls": "paper"
   },
   "pictures": {
+    "mirror": null,
+    "pointe": null,
     "dancer": null,
     "petal": null,
     "bow": null,

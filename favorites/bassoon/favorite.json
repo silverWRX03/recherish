@@ -11,6 +11,7 @@
   },
   "colors": ["#2f6b4d", "#b4532b", "#e3b551", "#fff8e6"],
   "ground": {
+    "laid": "strips",
     "surface": "boards",
     "colors": ["#d5cfae", "#b9b189"],
     "around": "dark",

@@ -13,6 +13,7 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { along as measured } from './made/along.ts';
 import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
@@ -20,9 +21,10 @@ import { weave } from './made/pixels.ts';
 import { bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
-import { type Area, type Drawn, extentOf, nearly, type Stage } from './stage.ts';
+import { type Area, type Drawn, extentOf, nearly, paintedOf, type Stage } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
+import { buildWorn } from './worn.ts';
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -53,7 +55,11 @@ export function buildGrounds(stage: Stage): Drawn {
       if (own.act !== i) return;
       const { whole, k, u } = extentOf(stage, own);
       const colors = groundColors(ground, own.part);
-      all.push(build(stage, { into: stage.under, act: own, index, whole, k, u, colors }));
+      const spec = { into: stage.under, act: own, index, whole, k, u, colors };
+      all.push(build(stage, spec));
+      const laid = [...stage.under.querySelectorAll<HTMLElement>('.show-ground')].pop();
+      const worn = laid && buildWorn(stage, spec, laid);
+      if (worn) all.push(worn);
     });
     const { whole, usual, k, margin } = extentOf(stage, act);
     const paper = stage.madeOf(fav) === 'watercolor';
@@ -164,16 +170,10 @@ function buildRails(stage: Stage, act: ActPlan, { L, R, T, D }: ReturnType<typeo
   if (act.right === null) rail(R, T - 60, 60, D - T + 120);
 }
 
-/** The sheet a watercolor is painted on: white all round, from where the brush stopped. */
+/** The sheet a watercolor is painted on: white all round, from where the brush stopped (`paintedOf`). */
 function buildSheet(stage: Stage, whole: Area, act: ActPlan, round: Round[]): void {
-  const { field } = stage.plan;
   const { ground } = stage.fav(act);
-  // A pitch ends where it always does. A floor or a stage has no edge of its own, and gets more room.
-  const room = ground.around === 'stands' ? 0 : 160;
-  const L = act.left ?? field.minX - 260 - room;
-  const R = act.right ?? field.maxX + 460 + room;
-  const T = field.minY - 260 - room;
-  const D = field.maxY + 260 + room;
+  const { L, R, T, D } = paintedOf(stage, act);
   const bare = (x: number, y: number, w: number, h: number) => {
     const e = big(stage.under, '', { x, y, w, h }, 16, { background: '#fbf8f0' });
     round.push({ e, at: { x, y, w, h } });
@@ -349,7 +349,7 @@ function buildMarks(
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
       const all = laid.map((coat) => svg('path', { d: path }, coat));
-      const broken = around(all[0] as SVGPathElement, words, (p) => ({
+      const broken = around(path, words, (p) => ({
         x: x + p.x * sx,
         y: y + p.y * sy,
       }));
@@ -464,7 +464,7 @@ function brushMark(
   const paint = `${color.slice(0, 7)}${hex(Math.min(0.92, opacity * 1.75))}`;
   const pencil = svg('g', { stroke: `${GRAPHITE}8c`, 'stroke-width': 3.4 }, g);
   const brush = svg('g', { fill: paint, stroke: 'none' }, g);
-  runsOf(d, g, every / at.grown).forEach((run, n) => {
+  runsOf(d, every / at.grown).forEach((run, n) => {
     const all = run.map(at.spot);
     svg('path', { d: penciled(all, 6, stage.seed, `${at.name}:${n}`) }, pencil);
     // The pieces of it that no word lies on.
@@ -513,7 +513,7 @@ function rollMark(
   const every = clamp(wide * 1.4, 12, 40);
   const strays = weave('strays', 9, 2);
   const [rolls, joints]: [string[], string[]] = [[], []];
-  runsOf(d, g, every / at.grown).forEach((run, n) => {
+  runsOf(d, every / at.grown).forEach((run, n) => {
     const r = rng(stage.seed, `your-name:${at.name}:${n}`);
     const own = r.next() * 256;
     const dots = run.map(at.spot);
@@ -583,18 +583,19 @@ const hex = (k: number) =>
 
 /** The dashes that leave out whatever part of a painted line lies under words; null for none. */
 function around(
-  e: SVGPathElement,
+  d: string,
   words: readonly WordBox[],
   place: (p: { x: number; y: number }) => { x: number; y: number },
 ): string | null {
-  const length = e.getTotalLength();
+  const line = measured(d);
+  const { length } = line;
   const n = Math.min(2400, Math.ceil(length / 12));
   const out: number[] = [];
   let from = 0;
   let clearOfWords = true;
   for (let i = 0; i <= n; i++) {
     const at = (length * i) / n;
-    const p = place(e.getPointAtLength(at));
+    const p = place(line.at(at));
     const free = !under(words, p);
     if (free === clearOfWords) continue;
     out.push(at - from);

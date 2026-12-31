@@ -1456,8 +1456,8 @@
   "real": {
     "all": "viola/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/herringbone",
+      "wide": 1700,
       "dyed": true,
       "colors": ["#66533c", "#3d3123"],
       "light": "stage"

@@ -13,6 +13,7 @@
   },
   "colors": ["#f2cf6b", "#e08a2e", "#f4ead0", "#6fa9bd", "#b43f2a"],
   "ground": {
+    "worn": ["tires"],
     "surface": "grass",
     "colors": ["#dcae5a", "#d0a04c"],
     "bands": 800,

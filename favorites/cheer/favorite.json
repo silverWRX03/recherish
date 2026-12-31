@@ -20,6 +20,7 @@
   "colors": ["#d4202c", "#ffffff", "#ffc62e", "#8fb4ff"],
   "chapterTurn": "confetti",
   "ground": {
+    "worn": ["soles"],
     "surface": "paper",
     "colors": ["#2b57b0", "#234a99"],
     "around": "stands",

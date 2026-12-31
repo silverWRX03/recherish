@@ -5,7 +5,6 @@
  */
 import { clamp, rng } from '@recherish/engine';
 import type { Favorite, FavoriteDrawing } from '@recherish/themes';
-import { svg } from '../draw.ts';
 import { canvasOf } from '../foil.ts';
 import { hexOf, rgbOf } from './coats.ts';
 import type { Rgb } from './paint.ts';
@@ -131,13 +130,12 @@ export class CutOut {
     if (this.pieces) return;
     const { drawing, dots, weight, colors } = this;
     const r = rng(this.seed, 'your-name:cut');
-    const ruler = svg('svg', {}, this.e);
     const side = Math.ceil((400 + ROOM * 2) * dots);
     /** What was drawn, as somebody with scissors follows it. */
     const snipped = (d: string): Path2D => {
       const path = new Path2D();
       const closes = /z\s*$/i.test(d);
-      for (const fine of runsOf(d, ruler, SNIP / 4, true)) {
+      for (const fine of runsOf(d, SNIP / 4, true)) {
         // What is small is cut in small snips, or a button would have corners.
         const every = clamp(Math.round(fine.length / 18), 1, 4);
         const run = fine.filter((_, i) => i % every === 0 || i === fine.length - 1);
@@ -154,7 +152,6 @@ export class CutOut {
     const lines = drawing.strokes.map(snipped);
     yield;
     const solids = drawing.fills.map(snipped);
-    ruler.remove();
     const sheet = () => {
       const [canvas, g] = canvasOf(side, side);
       g.setTransform(dots, 0, 0, dots, ROOM * dots, ROOM * dots);

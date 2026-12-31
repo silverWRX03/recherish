@@ -11,6 +11,7 @@
   },
   "colors": ["#f0b548", "#d9dfe6", "#e07a5f", "#fff0dc"],
   "ground": {
+    "laid": "strips",
     "surface": "boards",
     "colors": ["#4a2029", "#2a1018"],
     "around": "dark",
@@ -1173,8 +1174,8 @@
   "real": {
     "all": "trombone/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/gym",
+      "wide": 1800,
       "dyed": true,
       "colors": ["#6a3022", "#421b13"],
       "light": "stage"

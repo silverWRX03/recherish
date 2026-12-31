@@ -419,7 +419,7 @@ export function LineShow({
                 flat={lies && lift <= 0 && node.id !== coming}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
-                lift={up}
+                lift={Math.ceil(up * SHADES) / SHADES}
                 flip={state?.flip ?? 0}
                 movie={movie}
               />
@@ -516,6 +516,12 @@ const ShownPrint = memo(function ShownPrint({
     </div>
   );
 });
+
+/**
+ * On its way up or down only its shadow goes by how high it is, and that in so many steps: nobody can see one, and for
+ * each the browser goes through the whole photo.
+ */
+const SHADES = 24;
 
 /** How far a photo still is from its place, `k` of the way through coming down. */
 function comeDown(q: Shown, k: number) {

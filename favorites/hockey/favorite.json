@@ -19,6 +19,7 @@
   },
   "colors": ["#c8202f", "#16305c", "#ffffff", "#8cc8f0"],
   "ground": {
+    "worn": ["skates"],
     "surface": "paper",
     "colors": ["#e9f3f8", "#d5e6ef"],
     "around": "stands",

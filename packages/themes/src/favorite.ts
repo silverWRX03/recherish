@@ -39,6 +39,27 @@ const Point = z.tuple([z.number(), z.number()]);
 
 const Figure = z.enum(['female', 'male']);
 
+/** What use leaves on a ground (`show/wear.ts` in the keepsake draws each of them). */
+const Wear = z.enum([
+  'goal',
+  'trampled',
+  'divots',
+  'hooves',
+  'tires',
+  'cracks',
+  'skates',
+  'soles',
+  'chalk',
+  'turns',
+  'scuffs',
+  'pins',
+  'scratches',
+  'cleats',
+  'wiped',
+  'smudges',
+  'ring',
+]);
+
 /** Someone's head, for the hair the family chose to be drawn on (Decided #27). */
 const Head = z.strictObject({
   at: Point,
@@ -556,6 +577,10 @@ export const FavoriteFile = z
       dusk: z.strictObject({ colors: z.tuple([Color, Color]), words: Color.optional() }).optional(),
       /** Bands of the two colors this wide, as a mown pitch has. 0 for none. */
       bands: z.number().min(0).max(4000).default(0),
+      /** How a floor of boards is laid: a stage, a gym and a music room don't have the same. */
+      laid: z.enum(['planks', 'strips', 'herringbone', 'parquet', 'decks']).default('planks'),
+      /** What use has done to it, here and there, and `goal` right before both ends. */
+      worn: z.array(Wear).max(4).default([]),
       /** What lies beyond the edge. */
       around: z.enum(['stands', 'dark', 'open']),
       /** The light over it all: a floodlit evening, a dark stage with warm pools, or plain day. */
@@ -772,6 +797,23 @@ export const FavoriteFile = z
       playful: Words.optional(),
       /** A big picture the line comes out of; its own (0, 0) is where the line leaves it, going up. */
       picture: Name.optional(),
+      /**
+       * What lies round the beginning, such as boots and a bag. Each finds a place by itself where the first view is
+       * empty, and stays away where there is none; or it is always `at` the same one, from where the line sets off.
+       */
+      beside: z
+        .array(
+          z.strictObject({
+            picture: Name,
+            /** So many of the world's units are one of the drawing's. */
+            size: z.number().min(0.1).max(10).default(1),
+            /** From upright in the first view, in degrees. */
+            turn: z.number().min(-180).max(180).default(0),
+            at: Point.optional(),
+          }),
+        )
+        .max(4)
+        .default([]),
       /** What lies over the line on that picture, such as valves or keys, in the same place. */
       cover: Name.optional(),
       /**
@@ -966,6 +1008,7 @@ export const FavoriteFile = z
     }
     need(f.opening.picture, drawn, ['opening', 'picture']);
     need(f.opening.cover, drawn, ['opening', 'cover']);
+    for (const { picture } of f.opening.beside) need(picture, drawn, ['opening', 'beside']);
     need(f.opening.birds?.body, drawn, ['opening', 'birds']);
     need(f.opening.birds?.wing, drawn, ['opening', 'birds']);
     for (const { picture } of f.opening.plays?.parts ?? [])
@@ -1054,6 +1097,7 @@ export const FavoriteFile = z
   });
 
 export type Favorite = z.infer<typeof FavoriteFile>;
+export type FavoriteWear = z.infer<typeof Wear>;
 export type PersonSheet = z.infer<typeof Person>;
 export type FavoritePicture = z.infer<typeof Picture>;
 export type FavoriteReal = z.infer<typeof Real>;
@@ -1118,7 +1162,7 @@ export const cutOf = (one: object): Cut => ('coat' in one && one.coat ? HORSE_CU
 /** Which pictures of whole people nobody ever sees: whoever moves is only seen in their pieces. */
 function neverWhole(fav: Favorite): Set<string> {
   const { pictures: _, people = {}, opening, runner, ...rest } = fav;
-  const said = JSON.stringify([rest, opening.picture, opening.cover]);
+  const said = JSON.stringify([rest, opening.picture, opening.cover, opening.beside]);
   const { shape } = runner;
   const whole = [
     ...Object.keys(people),

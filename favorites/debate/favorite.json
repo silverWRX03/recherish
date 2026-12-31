@@ -11,6 +11,7 @@
   },
   "colors": ["#ffe433", "#e5472c", "#fffdf5", "#5fb3a1"],
   "ground": {
+    "worn": ["wiped"],
     "surface": "paper",
     "colors": ["#24594f", "#12362f"],
     "around": "dark",

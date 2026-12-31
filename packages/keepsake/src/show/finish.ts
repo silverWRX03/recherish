@@ -122,7 +122,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
       if (!drawn) return null;
       const into = net.over ? layer(stage.over) : g;
       if (net.over) fore.push(into.ownerSVGElement as Element);
-      const runs = runsOf(drawn.d, into, 26);
+      const runs = runsOf(drawn.d, 26);
       return new Net(
         corded(into, at, drawn.stroke as string, drawn.width ?? 6, made),
         {

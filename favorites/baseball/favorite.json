@@ -13,6 +13,7 @@
   },
   "colors": ["#c43b36", "#ffffff", "#1f3157", "#f2c14e"],
   "ground": {
+    "worn": ["cleats"],
     "surface": "clay",
     "colors": ["#a9673c", "#77431f"],
     "around": "stands",

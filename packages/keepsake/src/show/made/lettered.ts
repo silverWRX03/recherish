@@ -60,13 +60,49 @@ export interface Set {
 }
 
 interface Part {
+  /** The letter by itself, as much of it as is there: only what changes is handed to the graphics card again. */
   picture: HTMLCanvasElement;
+  g: CanvasRenderingContext2D;
   dots: ImageData;
+  /** The same dots while it is being painted, and whether all of them are there. */
+  coming?: Coming;
+  whole: boolean;
   /** When each dot comes, 0..255 of the letter's own time. Words that are there from the start need none. */
   when: () => Uint8Array;
   /** Where it lies on the words' picture. */
   x: number;
   y: number;
+}
+
+/** A letter while it is painted. Only the dots the brush is just coming to are worked out anew. */
+interface Coming {
+  dots: ImageData;
+  /** All that are any of the letter in the order they come, and where those of each moment begin among them. */
+  order: Uint32Array;
+  starts: Uint32Array;
+  /** How far the brush was. */
+  front: number;
+}
+
+/** Sorts the dots of a letter by when they come. */
+function comingOf(dots: ImageData, when: Uint8Array): Coming {
+  const { data, width, height } = dots;
+  const starts = new Uint32Array(257);
+  for (let i = 0; i < when.length; i++)
+    if (data[i * 4 + 3])
+      starts[(when[i] as number) + 1] = (starts[(when[i] as number) + 1] as number) + 1;
+  for (let k = 1; k <= 256; k++) starts[k] = (starts[k] as number) + (starts[k - 1] as number);
+  const next = starts.slice();
+  const order = new Uint32Array(starts[256] as number);
+  for (let i = 0; i < when.length; i++) {
+    if (!data[i * 4 + 3]) continue;
+    const k = when[i] as number;
+    order[next[k] as number] = i;
+    next[k] = (next[k] as number) + 1;
+  }
+  const none = new Uint8ClampedArray(data);
+  for (let i = 3; i < none.length; i += 4) none[i] = 0;
+  return { dots: new ImageData(none, width, height), order, starts, front: 0 };
 }
 
 const FAR = 1e6;
@@ -422,7 +458,8 @@ export class Lettered {
   private readonly turns: Turn[] = [];
   private readonly sizes: (HTMLCanvasElement | null)[] = [null, null, null, null];
   private readonly g: CanvasRenderingContext2D;
-  private spare: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
+  /** One of the words' dots, as a share of the title's own measure. */
+  private readonly dot: readonly [x: number, y: number];
   private readonly q: number;
   private readonly made: Made;
   private readonly seed: number;
@@ -454,6 +491,7 @@ export class Lettered {
     const [canvas, g] = canvasOf((x1 - x0) * q, (y1 - y0) * q);
     this.g = g;
     this.sizes[0] = canvas;
+    this.dot = [(x1 - x0) / canvas.width, (y1 - y0) / canvas.height];
     this.e.className = 'show-lettered';
     // Moved there and not laid there: drawn into a canvas, as for the TV video, Edge forgets where one was laid.
     this.e.style.cssText = `left:0;top:0;transform:translate(${x0}px,${y0}px);width:${(x1 - x0).toFixed(2)}px;height:${(y1 - y0).toFixed(2)}px`;
@@ -482,11 +520,15 @@ export class Lettered {
       const dots = g.createImageData(letter.w, letter.h);
       yield* this.made(letter, set.color, dots.data);
       g.putImageData(dots, 0, 0);
+      picture.className = 'show-letter';
+      [picture.style.width, picture.style.height] = [`${letter.w}px`, `${letter.h}px`];
       yield;
       let when = this.there || this.pressed ? undefined : cameWhen(letter);
       turn.part = {
         picture,
+        g,
         dots,
+        whole: true,
         when: () => {
           when ??= cameWhen(letter);
           return when;
@@ -510,16 +552,29 @@ export class Lettered {
       // Somebody went back to where they came.
       if (!this.has(k)) for (const _ of this.make()) if (this.has(k)) break;
       this.shown = now;
-      this.paint(now === 'all' ? 1 : Number(now));
-      // Once all of it is there its letters aren't needed any more, unless somebody goes back to where it came.
-      if (now === 'all') for (const q of this.turns) q.part = undefined;
+      for (const turn of this.turns) this.come(turn, now === 'all' ? 1 : Number(now));
       for (const [n, e] of this.sizes.entries()) if (n && e) e.remove();
       this.sizes.fill(null, 1);
+      if (now === 'all') this.finish();
     }
-    const level =
-      now === 'all' ? clamp(Math.floor(Math.log2(this.q / Math.max(size, 1e-3))), 0, 3) : 0;
-    const wanted = this.sized(level);
+    // While they come each is a picture of its own, and after that all of them are one.
+    const wanted =
+      now === 'all'
+        ? this.sized(clamp(Math.floor(Math.log2(this.q / Math.max(size, 1e-3))), 0, 3))
+        : null;
     for (const e of this.sizes) if (e) e.style.display = e === wanted ? '' : 'none';
+  }
+
+  /** All of them laid into one picture. They aren't needed any more, unless somebody goes back to where they came. */
+  private finish(): void {
+    const { g } = this;
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    for (const turn of this.turns) {
+      const p = turn.part;
+      if (p) g.drawImage(p.picture, p.x, p.y);
+      p?.picture.remove();
+      turn.part = undefined;
+    }
   }
 
   /** Far away, a picture made smaller shimmers less. */
@@ -535,50 +590,60 @@ export class Lettered {
     return half;
   }
 
-  private paint(k: number): void {
-    const { g } = this;
-    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-    for (const { part: p, from, takes } of this.turns) {
-      const own = clamp((k - from) / takes, 0, 1);
-      if (own <= 0 || !p) continue;
-      if (own >= 1) {
-        g.drawImage(p.picture, p.x, p.y);
-        continue;
-      }
-      if (this.pressed) {
-        press(g, p, own);
-        continue;
-      }
-      const { width: w, height: h, data } = p.dots;
-      this.spare ??= canvasOf(
-        Math.max(...this.turns.map((q) => q.spot.w)),
-        Math.max(...this.turns.map((q) => q.spot.h)),
-      );
-      const [, to] = this.spare;
-      const now = new ImageData(new Uint8ClampedArray(data), w, h);
-      const front = own * (1 + SOFT) * 255;
-      const when = p.when();
-      for (let i = 0; i < when.length; i++) {
-        const a = data[i * 4 + 3] as number;
-        if (a) now.data[i * 4 + 3] = a * clamp((front - (when[i] as number)) / (SOFT * 255), 0, 1);
-      }
-      to.putImageData(now, 0, 0);
-      g.drawImage(to.canvas, 0, 0, w, h, p.x, p.y, w, h);
+  /** One letter, `k` of the way through all of them. */
+  private come({ part: p, from, takes }: Turn, k: number): void {
+    const own = clamp((k - from) / takes, 0, 1);
+    if (!p || own <= 0) {
+      if (p) p.picture.style.display = 'none';
+      return;
     }
+    const { picture: e } = p;
+    if (!e.parentNode) {
+      // Whatever comes later lies over what was there before it.
+      const after = this.turns.find((q) => q.from > from && q.part?.picture.parentNode);
+      this.e.insertBefore(e, after?.part?.picture ?? null);
+    }
+    e.style.display = '';
+    const { size, down, clear } = this.pressed ? pressed(own) : LYING;
+    const x = p.x + (e.width * (1 - size)) / 2;
+    const y = p.y + e.height * (0.55 * (1 - size) - (1 - down) * 0.1);
+    const [w, h] = this.dot;
+    e.style.transform = `translate(${(x * w).toFixed(3)}px,${(y * h).toFixed(3)}px) scale(${w * size},${h * size})`;
+    e.style.opacity = clear < 1 ? clear.toFixed(3) : '';
+    if (this.pressed) return;
+    if (own >= 1) {
+      if (!p.whole) p.g.putImageData(p.dots, 0, 0);
+      p.whole = true;
+      return;
+    }
+    const { data } = p.dots;
+    p.coming ??= comingOf(p.dots, p.when());
+    const { order, starts, dots, front: was } = p.coming;
+    const front = own * (1 + SOFT) * 255;
+    // From where not everything was there yet, to where nothing is; the other way round for somebody who goes back.
+    const first = clamp(Math.floor(Math.min(was, front) - SOFT * 255), 0, 255);
+    const to = clamp(Math.ceil(Math.max(was, front)), 0, 255);
+    for (let when = first; when <= to; when++) {
+      const much = clamp((front - when) / (SOFT * 255), 0, 1);
+      for (let n = starts[when] as number; n < (starts[when + 1] as number); n++) {
+        const o = (order[n] as number) * 4 + 3;
+        dots.data[o] = (data[o] as number) * much;
+      }
+    }
+    p.coming.front = front;
+    p.g.putImageData(dots, 0, 0);
+    p.whole = false;
   }
 }
 
-/** A piece on its way down: held up it is larger and hardly there, and pressed on it gives a little and settles. */
-function press(g: CanvasRenderingContext2D, { picture: e, x, y }: Part, k: number): void {
+/** How a piece lies: how large it is seen, how far down it is, and how clearly. */
+const LYING = { size: 1, down: 1, clear: 1 };
+
+/** On its way down: held up it is larger and hardly there, and pressed on it gives a little and settles. */
+function pressed(k: number): typeof LYING {
   const down = clamp(k / 0.5, 0, 1);
   const gives = k > 0.5 ? Math.sin(((k - 0.5) / 0.5) * Math.PI) * 0.05 : 0;
-  const size = 1 + (1 - down) ** 2 * 0.42 - gives;
-  g.save();
-  g.globalAlpha = clamp(k * 5, 0, 1);
-  g.translate(x + e.width / 2, y + e.height * 0.55 - (1 - down) * e.height * 0.1);
-  g.scale(size, size);
-  g.drawImage(e, -e.width / 2, -e.height * 0.55);
-  g.restore();
+  return { size: 1 + (1 - down) ** 2 * 0.42 - gives, down, clear: clamp(k * 5, 0, 1) };
 }
 
 /** When the brush gets to each dot of a letter: along its strokes, some hairs of it a little before the others. */

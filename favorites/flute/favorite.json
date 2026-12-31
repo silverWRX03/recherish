@@ -7,6 +7,7 @@
   "description": "A silver flute runs on from its last joint, cup after cup, and writes the name on an evening blue stage.",
   "colors": ["#dfe8f8", "#8fb2f5", "#ffd2ae", "#f2a7b5"],
   "ground": {
+    "laid": "parquet",
     "colors": ["#3b4a7a", "#232d50"],
     "light": "stage"
   },
@@ -1055,8 +1056,8 @@
   "real": {
     "all": "flute/all",
     "ground": {
-      "tile": "materials/stage",
-      "wide": 2400,
+      "tile": "materials/parquet",
+      "wide": 1800,
       "colors": ["#454a56", "#2b2f3a"],
       "light": "stage",
       "dyed": true

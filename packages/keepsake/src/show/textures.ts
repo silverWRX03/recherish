@@ -3,6 +3,7 @@
  * chalk. Each is a tile that repeats without a seam, made from the colors in a favorite's sheet.
  */
 import { type Rng, rng } from '@recherish/engine';
+import { floorOf, type Laying, RIM } from './floors.ts';
 
 const made = new Map<string, string>();
 
@@ -333,6 +334,73 @@ export const boards = (light: string, dark: string) =>
       const jw = night ? 5 : 3;
       g.fillRect(joint, y, jw, high);
       g.fillRect((joint + 800) % 1600, y, jw, high);
+    }
+  });
+
+/** A floor that isn't of planks (`floors.ts`), in the sheet's own two woods. */
+export const floorTile = (name: Laying, light: string, dark: string) =>
+  tile(`floor:${name}|${light}|${dark}`, 1536, 1536, (g, r) => {
+    const n = Number.parseInt(dark.slice(1, 7), 16);
+    const night = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 90;
+    const { side, boards: all } = floorOf(name);
+    const k = 1536 / side;
+    const plain = name === 'decks';
+    g.fillStyle = dark;
+    g.fillRect(0, 0, 1536, 1536);
+    for (const b of all) {
+      const [long, wide] = [b.long * k, b.wide * k];
+      const hairs = Array.from(
+        { length: Math.ceil((wide * long) / (plain ? 9000 : 2600)) },
+        () => ({
+          y: r.next() * wide,
+          from: r.range(-0.3, 0.8) * long,
+          far: r.range(0.25, 0.9) * long,
+          bend: r.range(-0.03, 0.03) * wide,
+          // Paint on a platform is scratched, and has no grain.
+          color:
+            r.next() > 0.5
+              ? `rgba(255,214,170,${(r.next() * (night ? 0.06 : 0.15)).toFixed(3)})`
+              : `rgba(40,16,4,${(r.next() * (night ? 0.22 : 0.14)).toFixed(3)})`,
+          width: 0.8 + r.next() * 1.8,
+        }),
+      );
+      const lit = clear(light, 0.1 + b.tone * 0.62);
+      // Whatever crosses an edge of the tile is drawn at the other one too.
+      for (const dx of [-1536, 0, 1536])
+        for (const dy of [-1536, 0, 1536]) {
+          const [x, y] = [b.x * k + dx, b.y * k + dy];
+          if (Math.max(x, y) > 1536 + long || Math.min(x, y) < -long - wide) continue;
+          g.save();
+          g.translate(x, y);
+          g.rotate((b.deg * Math.PI) / 180);
+          g.beginPath();
+          g.rect(0, 0, long, wide);
+          g.clip();
+          g.fillStyle = lit;
+          g.fill();
+          for (const h of hairs) {
+            g.strokeStyle = h.color;
+            g.lineWidth = h.width;
+            g.beginPath();
+            g.moveTo(h.from, h.y);
+            g.quadraticCurveTo(h.from + h.far / 2, h.y + h.bend * 2, h.from + h.far, h.y);
+            g.stroke();
+          }
+          // Lit along the side nearer to the lamp, and dark in the gap.
+          if (plain) {
+            const [a, z] = [RIM[0] * k, RIM[1] * k];
+            g.strokeStyle = '#8d8f99';
+            g.lineWidth = z - a;
+            g.strokeRect((a + z) / 2, (a + z) / 2, long - a - z, wide - a - z);
+            g.strokeStyle = 'rgba(255,255,255,.35)';
+            g.lineWidth = 1.2;
+            g.strokeRect(a + 1, a + 1, long - a * 2 - 2, wide - a * 2 - 2);
+          }
+          g.strokeStyle = `rgba(20,8,2,${night ? 0.62 : 0.36})`;
+          g.lineWidth = night ? 5 : 3.4;
+          g.strokeRect(0, 0, long, wide);
+          g.restore();
+        }
     }
   });
 

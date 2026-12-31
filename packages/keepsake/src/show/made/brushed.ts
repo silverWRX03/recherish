@@ -464,6 +464,9 @@ export const brushedLine: WholeLineBuild = (stage, { runs, marks }) => {
 
 // ---- Words --------------------------------------------------------------------------------------------------
 
+/** So many steps from the edge of a letter to where the wash round it ends. */
+const FAINTER = 600;
+
 /**
  * Letters painted with the same brush. No edge is any thinner than the letter's own, so they are read as easily as
  * before; the hairs run along the strokes, and `shade` is what the title has round it: here a pale wash.
@@ -491,6 +494,11 @@ export const brushedLetter = (shade: string): Made => {
     // Pools are wide: where the color gathers is asked every few dots only.
     const every = Math.max(1, Math.floor(q * 6));
     const row = new Float64Array(Math.ceil(w / every) + 2);
+    // How much of the wash there is so far from the letter, in steps too small to be seen.
+    const washes = new Float32Array(FAINTER + 1);
+    if (deepest)
+      for (let i = 0; i <= FAINTER; i++)
+        washes[i] = deepest * Math.exp(-(((i / FAINTER) * (3 / 1.05)) ** 1.4)) * 0.85;
     for (let y = 0; y < h; y++) {
       if (y % 24 === 23) yield;
       const gy = y / q;
@@ -508,9 +516,9 @@ export const brushedLetter = (shade: string): Made => {
           deep + ((near ? rag.at(gx * 0.9 + ox, gy * 0.9 + oy) * 0.8 : 0) + 0.35) * strays;
         const cover = Math.max(covers[y * w + x] as number, clamp(edge / 1.4 + 0.5, 0, 1));
         // The wash round it, and a hair of it under the letter's own edge.
-        const pale = deepest
-          ? deepest * Math.exp(-((Math.max(0, -deep) / (thick * 1.05)) ** 1.4)) * 0.85
-          : 0;
+        const pale = washes[
+          deep > 0 ? 0 : Math.min(FAINTER, Math.round((-deep / (thick * 3)) * FAINTER))
+        ] as number;
         const n = (y * w + x) * 4;
         if (cover <= 0.003) {
           if (pale < 0.01) continue;

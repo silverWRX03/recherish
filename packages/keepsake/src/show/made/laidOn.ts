@@ -4,7 +4,6 @@
  * down says how much of that picture is there.
  */
 import type { FavoriteDrawing, FavoritePicture } from '@recherish/themes';
-import { svg } from '../draw.ts';
 import { canvasOf } from '../foil.ts';
 import { type Lump, type Mark, modelling, THROWN } from './clay.ts';
 import { rgbOf } from './coats.ts';
@@ -55,8 +54,6 @@ export class LaidOn {
 
   /** Models it, a little at a time. */
   *make(): Generator<void, void> {
-    // The browser measures how long a line is, and for that it has to be on the page.
-    const ruler = svg('svg', {}, this.e);
     const { drawing, dots, width, color } = this;
     const room = Math.ceil(400 * THROWN * dots);
     const cols = Math.ceil((400 + (room / dots) * 2) / CELL);
@@ -93,7 +90,7 @@ export class LaidOn {
     };
     // Flat pieces first: the rolls lie on them.
     for (const [n, d] of drawing.fills.entries()) {
-      const runs = runsOf(d, ruler, 5, true);
+      const runs = runsOf(d, 5, true);
       piece(d, 'fill', runs);
       const [, g] = canvasOf(cols, cols);
       g.setTransform(1 / CELL, 0, 0, 1 / CELL, at(0), at(0));
@@ -107,7 +104,7 @@ export class LaidOn {
       yield;
     }
     for (const [n, d] of drawing.strokes.entries()) {
-      const runs = runsOf(d, ruler, 4, true);
+      const runs = runsOf(d, 4, true);
       piece(d, 'stroke', runs);
       const all = runs.reduce((sum, run) => sum + run.length, 0);
       let gone = 0;
@@ -133,7 +130,6 @@ export class LaidOn {
     }
     canvas.style.cssText = `width:${w}px;height:${h}px;transform:translate(${(x - room) / dots}px,${(y - room) / dots}px) scale(${1 / dots})`;
     canvas.dataset.still = '';
-    ruler.remove();
     this.e.append(canvas);
     this.picture = { canvas, g, when: comes };
     this.shown = NEVER;
