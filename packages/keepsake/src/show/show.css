@@ -6,6 +6,14 @@
   background: #0a0e16;
   contain: strict;
 }
+/* Nothing in a show is there to be pressed. The browser asks for every picture what lies under the mouse, and with many
+   hundred things on the page the answer took a seventh of all the time: a clear sheet over them is found at once. */
+.show::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 99;
+}
 .show[data-surface="boards"] {
   background: #0d0810;
 }
@@ -49,6 +57,8 @@
 
 .show-big {
   position: absolute;
+  left: 0;
+  top: 0;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -165,8 +175,11 @@
 }
 
 /* People who get up: they lie exactly over those who sit. */
+/* A canvas is always moved to its place: for the TV video it is drawn into another one, and there Edge forgets where it was laid. */
 .show-block {
   position: absolute;
+  left: 0;
+  top: 0;
   visibility: hidden;
   will-change: opacity;
 }
@@ -244,16 +257,10 @@
 /* A puff of dust, or of snow. */
 .show-puff {
   position: absolute;
-  left: -50px;
-  top: -50px;
+  left: 0;
+  top: 0;
   width: 100px;
   height: 100px;
-  background: radial-gradient(
-    closest-side,
-    currentColor 12%,
-    color-mix(in srgb, currentColor 62%, transparent) 48%,
-    transparent
-  );
   will-change: transform, opacity;
 }
 /* A ring on the water, moved and enlarged but never drawn anew. */
@@ -675,11 +682,12 @@
 .print--card .print-when {
   color: var(--strip-ink);
 }
-/* From before they were born: no name goes on it, so the year has the whole strip. */
-.print--card .print-name:empty {
+/* From before they were born: no name goes on it, so the year has the whole strip. The strip says so itself: asked with
+   `:has`, the browser went through all of the page whenever a print came or went, half of its time in a long story. */
+.print--card .print-foot--nameless .print-name {
   display: none;
 }
-.show .print--card .print-foot:has(.print-name:empty) {
+.show .print--card .print-foot--nameless {
   justify-content: center;
   background: var(--strip-end);
 }

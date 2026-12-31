@@ -102,6 +102,8 @@ export function* painting(
   scale = 1,
   /** How long the thing is that this is a part of. */
   whole = 0,
+  /** So many squares along it are enough for the light on clay, where nobody has the time to look. */
+  squares?: number,
 ): Generator<void, PaintedPicture> {
   const [bx, by, bw, bh] = picture.box;
   const unit = (hair(Math.max(bw, bh, whole) * scale) * dots) / scale;
@@ -112,8 +114,8 @@ export function* painting(
   const near = Math.ceil(ROOM * unit);
   const [w, h] = [Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2];
   if (made === 'clay') {
-    const on = yield* modelling(picture, dots, room, paintsOf(picture), undefined, whole);
-    return placed(on, picture, dots, room);
+    const on = yield* modelling(picture, dots, room, paintsOf(picture), undefined, whole, squares);
+    return yield* placed(on, picture, dots, room);
   }
   const on = blank(w, h);
   const g = document.createElement('canvas').getContext('2d', {
@@ -168,17 +170,23 @@ export function* painting(
         ...(blend ? blended(blend, at) : { color: rgb(color) }),
         solid: (s.opacity ?? 1) * (blend ? 1 : clearness(color)) * (s.blur ? 0.5 : 1),
       };
-      washOver(on, shape, unit);
+      yield* washOver(on, shape, unit);
       yield;
     }
   }
-  return placed(on, picture, dots, room);
+  return yield* placed(on, picture, dots, room);
 }
 
 /** What was painted, as a picture that knows where on the drawing it lies. */
-function placed(on: Canvas, picture: FavoritePicture, dots: number, room: number): PaintedPicture {
+function* placed(
+  on: Canvas,
+  picture: FavoritePicture,
+  dots: number,
+  room: number,
+): Generator<void, PaintedPicture> {
   const [bx, by] = picture.box;
-  const { canvas, x, y } = seen(on);
+  yield;
+  const { canvas, x, y } = yield* seen(on);
   return {
     canvas,
     x: bx + (x - room) / dots,
@@ -218,7 +226,9 @@ function bounds(
 }
 
 /** The numbers as a picture that can be shown, no larger than what is on it, and where on the whole that lies. */
-export function seen(on: Canvas): { canvas: HTMLCanvasElement; x: number; y: number } {
+export function* seen(
+  on: Canvas,
+): Generator<void, { canvas: HTMLCanvasElement; x: number; y: number }> {
   let [x0, y0, x1, y1] = [on.w, on.h, -1, -1];
   for (let y = 0; y < on.h; y++) {
     const o = y * on.w;
@@ -238,6 +248,7 @@ export function seen(on: Canvas): { canvas: HTMLCanvasElement; x: number; y: num
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   const image = g.createImageData(w, h);
   for (let y = 0; y < h; y++) {
+    if (y % 128 === 0) yield;
     for (let x = 0; x < w; x++) {
       const i = (y + y0) * on.w + x + x0;
       const a = on.a[i] as number;

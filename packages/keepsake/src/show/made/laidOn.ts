@@ -116,12 +116,13 @@ export class LaidOn {
     const picture = { box: [0, 0, 400, 400], shapes: [], blends: {} } as unknown as FavoritePicture;
     const on = yield* modelling(picture, dots, room, () => () => [0, 0, 0, 0], lumps);
     yield;
-    const { canvas, x, y } = seen(on);
+    const { canvas, x, y } = yield* seen(on);
     const g = canvas.getContext('2d') as CanvasRenderingContext2D;
     // When each of its dots comes, in the squares between which it lies.
     const { width: w, height: h } = canvas;
     const comes = new Uint16Array(w * h);
     for (let j = 0; j < h; j++) {
+      if (j % 128 === 0) yield;
       const v = Math.min(cols - 1, Math.round((j + y) / dots / CELL)) * cols;
       for (let i = 0; i < w; i++)
         comes[j * w + i] = when[

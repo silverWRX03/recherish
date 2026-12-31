@@ -147,7 +147,10 @@ export function solidOf({ picture, of, fine, room, roles, apart }: SolidAsk): So
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
-  const lumps = lumpsOf(picture, g, paintsOf(picture), apart);
+  const finding = lumpsOf(picture, g, paintsOf(picture), apart);
+  let step = finding.next();
+  while (!step.done) step = finding.next();
+  const lumps = step.value;
   const L = Math.max(bw, bh) * fine;
   g.canvas.width = W;
   g.canvas.height = H;

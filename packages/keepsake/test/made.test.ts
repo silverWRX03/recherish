@@ -13,7 +13,11 @@ import { type Field, field, soften } from '../src/show/made/pixels.ts';
 import { inSteps } from '../src/show/runners.ts';
 
 const SIDE = 160;
-const PAINT = { clay: pressClay, watercolor: washOver } as const;
+/** All of a wash at once. */
+const washes = (...of: Parameters<typeof washOver>): void => {
+  for (const _ of washOver(...of));
+};
+const PAINT = { clay: pressClay, watercolor: washes } as const;
 const MADE = ['clay', 'watercolor'] as const;
 
 /** A round spot in the middle of the picture. */
@@ -109,7 +113,7 @@ describe('a drawing in clay or watercolor', () => {
     };
     expect(bright(clay, -36, -42)).toBeGreaterThan(bright(clay, 36, 42) + 20);
     const wash = blank(SIDE, SIDE);
-    washOver(wash, spot('#a9693f', 60), 1.2);
+    washes(wash, spot('#a9693f', 60), 1.2);
     const rim = [0, 1, 2, 3].map((n) => {
       const a = (n * Math.PI) / 2;
       return bright(wash, Math.round(Math.cos(a) * 53), Math.round(Math.sin(a) * 53));

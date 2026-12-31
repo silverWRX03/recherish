@@ -78,13 +78,13 @@ const SMALL = 260;
 /** The pieces of a drawing: found once, however large it is made. */
 const found = new WeakMap<FavoritePicture, Lump[]>();
 
-export function lumpsOf(
+export function* lumpsOf(
   picture: FavoritePicture,
   g: CanvasRenderingContext2D,
   paints: Paints,
   /** Shapes that are pieces of their own, by their place in the drawing. */
   apart: readonly number[] = [],
-): Lump[] {
+): Generator<void, Lump[]> {
   const was = found.get(picture);
   if (was) return was;
   const [bx, by, bw, bh] = picture.box;
@@ -102,7 +102,8 @@ export function lumpsOf(
   g.canvas.width = w;
   g.canvas.height = h;
   const boxes: [number, number, number, number][] = [];
-  const outlines = marks.map((m): Outline => {
+  const outlines: Outline[] = [];
+  for (const m of marks) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
     draw(g, m, k, 1 - bx * k, 1 - by * k);
@@ -127,14 +128,16 @@ export function lumpsOf(
     boxes.push([x0, y0, x1, y1]);
     const seen = paints(m, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     const middle = seen((x0 + x1) / 2, (y0 + y1) / 2)[3];
-    return {
+    outlines.push({
       dots: Uint32Array.from(dots),
       color: (dot) => seen(dot % w, Math.floor(dot / w)) as unknown as Rgb,
       solid: isGlint(m) ? 0 : (m.s.opacity ?? 1) * Math.min(middle, seen(x0, y0)[3]),
       blurred: m.s.blur !== undefined,
       ...(m.apart ? { apart: true } : {}),
-    };
-  });
+    });
+    if (outlines.length % 6 === 0) yield;
+  }
+  yield;
   /** The first dot any of them is on, a dot before it; or, turned round, the last one and a dot after it. */
   const least = (of: number[], side: 0 | 1 | 2 | 3) =>
     Math.min(...of.map((n) => ((boxes[n] as number[])[side] as number) * (side < 2 ? 1 : -1))) - 2;
@@ -288,16 +291,17 @@ export function* modelling(
   known?: readonly Lump[],
   /** How long the thing is that this is only a part of, a key of a clarinet: it is made by the same hands. */
   whole = 0,
+  squares = SQUARES,
 ): Generator<void, Canvas> {
   const [bx, by, bw, bh] = picture.box;
   const on = blank(Math.ceil(bw * dots) + room * 2, Math.ceil(bh * dots) + room * 2);
   const g = document.createElement('canvas').getContext('2d', {
     willReadFrequently: true,
   }) as CanvasRenderingContext2D;
-  const lumps = known ?? lumpsOf(picture, g, paints);
+  const lumps = known ?? (yield* lumpsOf(picture, g, paints));
   yield;
   const long = Math.max(bw, bh) * dots;
-  const q = Math.max(1, Math.ceil(long / SQUARES));
+  const q = Math.max(1, Math.ceil(long / squares));
   const [W, H] = [Math.ceil(on.w / q) + 1, Math.ceil(on.h / q) + 1];
   /** The whole thing's length, in squares. */
   const L = Math.max(long, whole * dots) / q;
@@ -391,7 +395,7 @@ export function* modelling(
       yield* lay(on, body, light, q, per);
       yield;
     } else if (!color && !isShadow(marks[0] as Mark))
-      rub(on, marks[0] as Mark, g, dots, room - bx * dots, room - by * dots, paints);
+      yield* rub(on, lump, g, dots, room - bx * dots, room - by * dots, paints);
   }
   return on;
 }
@@ -507,13 +511,16 @@ function* lay(on: Canvas, b: Body, light: Light, q: number, per: number): Genera
   // How it leans, across and down, with the lumps and dents that hands leave.
   const [lumps, dents] = [weave('lumps', 7, 2), weave('dents', 9, 1)];
   const skin = field(w, h);
-  each(skin, (i, x, y) => {
-    if (!high.v[i]) return;
-    const [px, py] = [(x + b.x) * per, (y + b.y) * per];
-    skin.v[i] =
-      (high.v[i] as number) +
-      (lumps.at(px * 1.1, py * 1.1) * 0.75 - Math.max(0, dents.at(px, py) - 0.2) * 2.2) / per;
-  });
+  for (let y = 0; y < h; y++) {
+    if (y % 96 === 95) yield;
+    for (let x = 0, i = y * w; x < w; x++, i++) {
+      if (!high.v[i]) continue;
+      const [px, py] = [(x + b.x) * per, (y + b.y) * per];
+      skin.v[i] =
+        (high.v[i] as number) +
+        (lumps.at(px * 1.1, py * 1.1) * 0.75 - Math.max(0, dents.at(px, py) - 0.2) * 2.2) / per;
+    }
+  }
   yield;
   const soft = yield* softened(skin, 1.1);
   yield;
@@ -582,32 +589,46 @@ function* thrown(on: Canvas, { lamp, open }: Light, q: number): Generator<void, 
 }
 
 /** What is only light, or can be seen through: a glow, a net. Laid on as it was drawn. */
-function rub(
+function* rub(
   on: Canvas,
-  m: Mark,
+  { marks, from, to }: Lump,
   g: CanvasRenderingContext2D,
   dots: number,
   ox: number,
   oy: number,
   paints: Paints,
-): void {
+): Generator<void> {
+  const m = marks[0] as Mark;
   const every = Math.max(1, Math.ceil(Math.max(on.w, on.h) / 1100));
-  const [w, h] = [Math.ceil(on.w / every), Math.ceil(on.h / every)];
-  g.canvas.width = w;
-  g.canvas.height = h;
-  const blur = m.s.blur;
-  if (blur) g.filter = `blur(${((blur * dots) / every).toFixed(1)}px)`;
-  draw(g, m, dots / every, ox / every, oy / every);
+  const blur = ((m.s.blur ?? 0) * dots) / every;
+  // Only where it is, and some room: a glint is small on a thing that is large.
+  const far = 4 + Math.ceil(blur * 3);
+  const edge = (n: number, o: number, most: number) =>
+    Math.min(Math.ceil(most / every), Math.max(0, Math.floor((n * dots + o) / every)));
+  const [left, up] = [
+    Math.max(0, edge(from[0], ox, on.w) - far),
+    Math.max(0, edge(from[1], oy, on.h) - far),
+  ];
+  const w = Math.min(Math.ceil(on.w / every), edge(to[0], ox, on.w) + far) - left;
+  const h = Math.min(Math.ceil(on.h / every), edge(to[1], oy, on.h) + far) - up;
+  g.canvas.width = Math.max(1, w);
+  g.canvas.height = Math.max(1, h);
+  if (blur) g.filter = `blur(${blur.toFixed(1)}px)`;
+  draw(g, m, dots / every, ox / every - left, oy / every - up);
   const { data } = g.getImageData(0, 0, w, h);
+  yield;
   const f = field(w, h);
   for (let i = 0; i < f.v.length; i++) f.v[i] = (data[i * 4 + 3] as number) / 255;
   const at = cut(f, 0);
+  yield;
   if (!at) return;
-  const seen = paints(m, at.x * every, at.y * every, at.f.w * every, at.f.h * every);
+  const [x0, y0] = [(at.x + left) * every, (at.y + up) * every];
+  const seen = paints(m, x0, y0, at.f.w * every, at.f.h * every);
   const solid = (m.s.opacity ?? 1) * (blur ? 0.5 : 1);
-  for (let y = at.y * every; y < Math.min(on.h, (at.y + at.f.h) * every); y++)
-    for (let x = at.x * every; x < Math.min(on.w, (at.x + at.f.w) * every); x++) {
-      const c = between(f, (x + 0.5) / every - 0.5, (y + 0.5) / every - 0.5);
+  for (let y = y0; y < Math.min(on.h, y0 + at.f.h * every); y++) {
+    if ((y - y0) % 48 === 47) yield;
+    for (let x = x0; x < Math.min(on.w, x0 + at.f.w * every); x++) {
+      const c = between(f, (x + 0.5) / every - 0.5 - left, (y + 0.5) / every - 0.5 - up);
       if (c < 0.004) continue;
       const [r, gr, b, much] = seen(x, y);
       const cover = c * solid * much;
@@ -619,4 +640,5 @@ function rub(
       on.rgb[n + 1] = (on.rgb[n + 1] as number) * rest + gr * cover;
       on.rgb[n + 2] = (on.rgb[n + 2] as number) * rest + b * cover;
     }
+  }
 }

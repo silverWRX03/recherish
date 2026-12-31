@@ -262,6 +262,8 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
   const far = places.map((p) => {
     const worn = shapeOf(p);
     const e = document.createElement('canvas');
+    e.className = 'show-worn';
+    e.style.willChange = 'opacity';
     ground.append(e);
     const work = function* (): Generator<void, () => void> {
       const key = `${p.kind}:${p.n}`;
@@ -270,12 +272,11 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
       return () => {
         [e.width, e.height] = [one.width, one.height];
         (e.getContext('2d') as Paint).drawImage(one, 0, 0);
-        e.className = 'show-worn';
         // Turned as it is from close by, or both would be seen as one fades into the other.
         e.style.transform = `translate(${((p.x - whole.x) / k).toFixed(1)}px,${((p.y - whole.y) / k).toFixed(1)}px) rotate(${p.deg.toFixed(2)}deg) scale(${(worn.w * p.u) / k / one.width}) translate(${-one.width / 2}px,${-one.height / 2}px)`;
       };
     };
-    return stage.ahead.add(back ?? Number.POSITIVE_INFINITY, work());
+    return { e, ready: stage.ahead.add(back ?? Number.POSITIVE_INFINITY, work()) };
   });
   // From close by: a picture for each place, once the camera comes there.
   const large = new Map<string, HTMLCanvasElement>();
@@ -302,13 +303,16 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
     };
     return [{ e, here: nearBy(at, stage.views), ready: stage.ahead.add(first[0], work()) }];
   });
-  let there = false;
   return {
     draw({ t, camera }) {
       const seen = smoothstep(...NEAR, closeness(camera.zoom));
-      if (seen < 1 && !there) {
-        for (const ready of far) ready();
-        there = true;
+      // One goes as the other comes. If the small ones stayed under the large ones, a place would be twice as worn
+      // once the camera had been far away.
+      for (const { e, ready } of far) {
+        show(e, seen < 1);
+        if (seen >= 1) continue;
+        ready();
+        style(e, 'opacity', (1 - seen).toFixed(3));
       }
       for (const { e, here, ready } of near) {
         const on = seen > 0.001 && here(t);

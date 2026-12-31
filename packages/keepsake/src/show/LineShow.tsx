@@ -194,6 +194,7 @@ export function LineShow({
         h: (q.place.base.height + (q.foot?.height ?? 0)) * q.place.scale,
         deg: q.place.rotationDeg,
         land: q.land,
+        wears: q.dress?.cls,
       })),
       { across, down },
     );
@@ -283,6 +284,8 @@ export function LineShow({
       ? `color-mix(in srgb, ${ground.dusk.colors[0]} ${(reveal * 100).toFixed(1)}%, ${day})`
       : day;
 
+  // Filled as the prints are put on the page, below, and read once they are.
+  const wears = new Set<string>();
   useLayoutEffect(() => {
     scene.current?.draw({
       t,
@@ -302,6 +305,7 @@ export function LineShow({
         h: (held.place.base.height + (held.foot?.height ?? 0)) * held.place.scale,
         deg: held.place.rotationDeg,
       },
+      wears,
     });
   });
 
@@ -409,6 +413,7 @@ export function LineShow({
             const piled = moved !== undefined && growing !== undefined && growingOn(growing, t);
             const onPile = piled && node.id !== growing.when.prints[0]?.nodeId;
             const movie = movieOf(node);
+            if (q.dress) wears.add(q.dress.cls);
             return (
               <ShownPrint
                 key={node.id}

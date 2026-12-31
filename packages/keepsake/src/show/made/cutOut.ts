@@ -164,21 +164,30 @@ export class CutOut {
       g.stroke(path);
     };
     // What its lines close in: everything that can't be reached from the edge.
-    const rooms = this.roomsOf(lines, stroke);
+    const rooms = yield* this.roomsOf(lines, stroke);
+    yield;
+    weave('hairs', 64, 2);
+    yield;
+    grain();
     yield;
 
     const done: Piece[] = [];
     let n = 0;
-    const add = (color: string, high: number, cut: (g: CanvasRenderingContext2D) => void) => {
+    const add = function* (
+      this: CutOut,
+      color: string,
+      high: number,
+      cut: (g: CanvasRenderingContext2D) => void,
+    ): Generator<void, void> {
       const [mask, g] = sheet();
       g.fillStyle = color;
       g.strokeStyle = color;
       cut(g);
-      const piece = this.finished(mask, high, r);
+      const piece = yield* this.finished(mask, high, r);
       if (piece) done.push({ ...piece, from: n * STEP, turn: r.range(-0.16, 0.16) });
-    };
+    }.bind(this);
     // The card.
-    add(colors.card, 1.5, (g) => {
+    yield* add(colors.card, 1.5, (g) => {
       for (const path of lines) stroke(g, path, RIM * 2);
       for (const path of solids) {
         g.fill(path);
@@ -193,7 +202,7 @@ export class CutOut {
     n++;
     yield;
     for (const [i, room] of rooms.entries()) {
-      add(colors.pieces[i % colors.pieces.length] as string, 1, (g) => {
+      yield* add(colors.pieces[i % colors.pieces.length] as string, 1, (g) => {
         g.drawImage(room.canvas, room.x, room.y, room.w, room.h);
         g.globalCompositeOperation = 'source-in';
         g.fillRect(-ROOM, -ROOM, 400 + ROOM * 2, 400 + ROOM * 2);
@@ -204,7 +213,7 @@ export class CutOut {
     const all = [...lines, ...solids];
     const each = Math.ceil(all.length / MOST);
     for (let i = 0; i < all.length; i += each) {
-      add(colors.strip, 1.15, (g) => {
+      yield* add(colors.strip, 1.15, (g) => {
         for (const [k, path] of all.slice(i, i + each).entries())
           if (i + k < lines.length) stroke(g, path, 0);
           else g.fill(path);
@@ -226,10 +235,10 @@ export class CutOut {
   }
 
   /** The rooms between the lines, the largest first, each reaching half under them. */
-  private roomsOf(
+  private *roomsOf(
     lines: readonly Path2D[],
     stroke: (g: CanvasRenderingContext2D, path: Path2D, more: number) => void,
-  ) {
+  ): Generator<void, { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }[]> {
     // A quarter of its size is fine enough: their edges lie under the lines.
     const [k, pad] = [0.5, 12];
     const side = Math.ceil((400 + pad * 2) * k);
@@ -239,6 +248,7 @@ export class CutOut {
     g.lineCap = 'round';
     for (const path of lines) stroke(g, path, 0);
     const { data } = g.getImageData(0, 0, side, side);
+    yield;
     const room = new Int32Array(side * side).fill(-1);
     const wall = (i: number) => (data[i * 4 + 3] as number) > 110;
     const sizes: number[] = [];
@@ -272,12 +282,23 @@ export class CutOut {
       .filter(({ size, own }) => own > 0 && size > TINY)
       .sort((a, b) => b.size - a.size);
     const reach = Math.max(2, Math.round((this.weight / 2) * k));
-    return wanted.map(({ own }) => {
+    const all = [];
+    for (const { own } of wanted) {
+      yield;
       const [canvas, g] = canvasOf(side, side);
       const image = g.createImageData(side, side);
       for (let y = 0; y < side; y++)
         for (let x = 0; x < side; x++) {
-          if (room[y * side + x] !== own) continue;
+          const n = y * side + x;
+          if (room[n] !== own) continue;
+          image.data[n * 4 + 3] = 255;
+          // Whatever lies further in reaches no further out than its edge does.
+          const inside =
+            room[n - 1] === own &&
+            room[n + 1] === own &&
+            room[n - side] === own &&
+            room[n + side] === own;
+          if (inside) continue;
           for (let j = -reach; j <= reach; j++)
             for (let i = -reach; i <= reach; i++) {
               if (i * i + j * j > reach * reach) continue;
@@ -287,16 +308,17 @@ export class CutOut {
             }
         }
       g.putImageData(image, 0, 0);
-      return { canvas, x: -pad, y: -pad, w: side / k, h: side / k };
-    });
+      all.push({ canvas, x: -pad, y: -pad, w: side / k, h: side / k });
+    }
+    return all;
   }
 
   /** Paper: its fibers, light on its upper edge and dark on its lower one, and its shadow. */
-  private finished(
+  private *finished(
     mask: HTMLCanvasElement,
     high: number,
     r: ReturnType<typeof rng>,
-  ): Pick<Piece, 'canvas' | 'x' | 'y'> | null {
+  ): Generator<void, Pick<Piece, 'canvas' | 'x' | 'y'> | null> {
     const { width: side } = mask;
     const g = mask.getContext('2d') as CanvasRenderingContext2D;
     const { data } = g.getImageData(0, 0, side, side);
@@ -310,6 +332,7 @@ export class CutOut {
           y1 = Math.max(y1, y);
         }
     if (x1 <= x0 || y1 <= y0) return null;
+    yield;
     const { dots } = this;
     const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
     const thick = Math.max(0.7, 1.3 * dots);
@@ -328,6 +351,7 @@ export class CutOut {
       edge(thick, thick * 1.2, '#ffffffa0'),
       edge(-thick, -thick * 1.2, '#1a0d0666'),
     ];
+    yield;
     const [paper, on] = canvasOf(w, h);
     on.drawImage(mask, -x0, -y0);
     on.globalCompositeOperation = 'source-atop';
@@ -343,6 +367,7 @@ export class CutOut {
     on.fillRect(0, 0, w, h);
     on.drawImage(lit, 0, 0);
     on.drawImage(deep, 0, 0);
+    yield;
     const off = high * 3.1 * dots;
     const soft = high * 4.6 * dots;
     const room = Math.ceil(off * 1.3 + soft * 1.6);

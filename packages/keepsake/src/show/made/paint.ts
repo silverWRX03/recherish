@@ -16,6 +16,7 @@ import {
   field,
   runsAt,
   soften,
+  softened,
   weave,
   wider,
   wovenLater,
@@ -95,13 +96,24 @@ export function thickness(f: Field): number {
   return edge ? (inside * 4) / edge : 0;
 }
 
+type Dot = (i: number, x: number, y: number, v: Float64Array) => void;
+
 /** Each dot of the picture that the shape's field reaches, with what the fields say there. */
-function eachDot(
+function eachDot(on: Canvas, s: Shape, fields: readonly Field[], paint: Dot): void {
+  for (const _ of dotByDot(on, s, fields, paint));
+}
+
+/** After so many dots, or squares of a field, there may be a picture of the show. */
+const TURN = 6000;
+
+/** The same, for somebody who may stop between two rows. */
+function* dotByDot(
   on: Canvas,
   s: Shape,
   fields: readonly Field[],
-  paint: (i: number, x: number, y: number, v: Float64Array) => void,
-): void {
+  paint: Dot,
+): Generator<void, void> {
+  let done = 0;
   const { every: q } = s;
   const { w, h } = s.covers;
   const v = new Float64Array(fields.length);
@@ -131,7 +143,12 @@ function eachDot(
           v[n] = top * (1 - b) + low * b;
         }
         paint(y * on.w + x, x, y, v);
+        done++;
       }
+    }
+    if (done > TURN) {
+      done = 0;
+      yield;
     }
   }
 }
@@ -368,8 +385,8 @@ export function wash(x: number, y: number): number {
   return 1 + pool + bloom;
 }
 
-/** Washes a shape onto the picture. */
-export function washOver(on: Canvas, s: Shape, unit: number): void {
+/** Washes a shape onto the picture, a little at a time. */
+export function* washOver(on: Canvas, s: Shape, unit: number): Generator<void, void> {
   if (s.solid < 0.8 || s.fades) {
     rub(on, s, 0.7);
     return;
@@ -386,15 +403,18 @@ export function washOver(on: Canvas, s: Shape, unit: number): void {
   const { w, h } = s.covers;
   const round = Math.min(1.6 * u, thick * 0.14);
   // A steady hand: what lies on it, such as strings, stays as it was drawn.
-  const soft = soften(uneven(s, Math.min(2 * u, thick * 0.045), 0.7 / unit), round);
+  const pushed = uneven(s, Math.min(2 * u, thick * 0.045), 0.7 / unit);
+  yield;
+  const soft = yield* softened(pushed, round);
   const steep = Math.max(1, round * 2.6) * q;
   // A thin thing has a fainter outline, or it would be all ink.
   const inked = clamp01((thick * q) / unit / 9 - 0.3);
   const ragged = Math.min(0.2, 0.05 + round * 0.09);
   const rag = weave('rag', 24, 4);
   const grain = weave('grain', 128, 2);
-  const near = soften(soft, Math.min(3 * u, thick * 0.18));
-  const far = soften(soft, Math.min(14 * u, thick * 0.45));
+  const near = yield* softened(soft, Math.min(3 * u, thick * 0.18));
+  const far = yield* softened(soft, Math.min(14 * u, thick * 0.45));
+  yield;
   const much = field(w, h, areaOf(soft));
   let sum = 0;
   let all = 0;
@@ -410,7 +430,8 @@ export function washOver(on: Canvas, s: Shape, unit: number): void {
   });
   // As much color in all as the sheet asked for: thinner here is deeper there.
   const even = all ? all / sum : 1;
-  eachDot(on, s, [soft, much], (i, x, y, v) => {
+  yield;
+  yield* dotByDot(on, s, [soft, much], (i, x, y, v) => {
     const edge = (v[0] as number) + rag.at((x / unit) * 1.1, (y / unit) * 1.1) * ragged;
     const dry = clamp01((edge - 0.3) * steep + 0.5) * s.solid;
     if (dry < 0.004) return;

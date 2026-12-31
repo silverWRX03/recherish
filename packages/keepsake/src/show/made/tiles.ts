@@ -24,7 +24,7 @@ function dotted(
   if (had) return had;
   const c = document.createElement('canvas');
   c.width = c.height = side;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
   const image = g.createImageData(side, side);
   const out = new Float64Array(4);
   const { data } = image;
@@ -489,6 +489,8 @@ export function paintedGround(
   const laid = wet ? net(5) : laidOn(surface, mown, floor);
   // One wash over all of it, with nothing to go round.
   const flowing = wet || laid === whole;
+  // Earth has no grain that runs one way, or a brown one would be a floor of wood: it is dabbed on, and gritty.
+  const earth = surface === 'clay';
   const wood = weave('wood', 8, 4);
   const [slow, rag, grain] = [weave('pools', 5, 3), weave('rag', 24, 4), weave('grain', 128, 2)];
   // A mown band was painted from end to end, with a brush half as wide as it is.
@@ -513,7 +515,7 @@ export function paintedGround(
     const fine = grain.at(px * 4, py * 4) * 0.05;
     if (flowing) {
       // A wide brush goes along, and leaves its hairs in it.
-      const hairs = wood.at(x / 4, y) * 0.13 + fine;
+      const hairs = (earth ? rag.at(px * 1.5, py * 1.5) * 0.17 : wood.at(x / 4, y) * 0.13) + fine;
       // No blot in it is large: from far away the same one in every square would be spots.
       const calm = 0.4 + (tone - 0.4) * 0.22;
       const n = y * SIDE + x;
@@ -524,10 +526,10 @@ export function paintedGround(
         (tone - 0.4) * 0.12 +
         pools(x, y) * 0.05 +
         hairs +
-        more +
-        settles(x, y) * (night ? 0.5 : 0.7);
+        more * (earth ? 0.3 : 1) +
+        settles(x, y) * (earth ? 1.1 : night ? 0.5 : 0.7);
       lay(calm, much, out);
-      toward(out, PAPER, dry * (night ? 0.1 : 0.42));
+      toward(out, PAPER, dry * (night || earth ? 0.1 : 0.42));
       if (!wet) return;
       // The light on the water is paper that was left bare, wide here and gone there.
       const wide = 5 + slow.at(px * 2 + 40, py * 2) * 9;

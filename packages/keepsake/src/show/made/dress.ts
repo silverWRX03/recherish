@@ -9,6 +9,7 @@ import type { Favorite, MadeOf } from '@recherish/themes';
 import { groundColors } from '../colors.ts';
 import { box, show, style, svg } from '../draw.ts';
 import { type Drawn, nearBy, nearly, type Placed, type Stage } from '../stage.ts';
+import { AHEAD_SEC } from '../steps.ts';
 import type { Work } from './ahead.ts';
 import { BRIGHT, brightness, LAMP, LIGHTEST, lightsOf } from './clay.ts';
 import { rgbOf } from './coats.ts';
@@ -28,7 +29,8 @@ function* dots(
   if (had) return had;
   const c = document.createElement('canvas');
   [c.width, c.height] = [w, h];
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  // It is read again at once: from the graphics card that would hold up the show.
+  const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
   const image = g.createImageData(w, h);
   for (let y = 0; y < h; y++) {
     if (y % 12 === 11) yield;
@@ -371,25 +373,38 @@ export function dressOf(
   };
 }
 
-/** The tape and the torn paper themselves, there before the first photo is. */
+/** About when each of them is first on the page: a photo is put there a little before it is seen. */
+function firstWorn(stage: Stage, placed: readonly Placed[]): Map<string, number> {
+  const first = new Map<string, number>();
+  for (const q of placed) {
+    if (!q.wears) continue;
+    const reach = { x: q.x - q.r, y: q.y - q.r, w: q.r * 2, h: q.r * 2 };
+    const there = (q.land ?? 0) - AHEAD_SEC;
+    const seen = nearly(reach, stage.views).find(([, to]) => to > there);
+    const at = Math.max(there, (seen?.[0] ?? Number.POSITIVE_INFINITY) - AHEAD_SEC);
+    for (const name of q.wears.split(' '))
+      first.set(name, Math.min(at, first.get(name) ?? Number.POSITIVE_INFINITY));
+  }
+  return first;
+}
+
+/**
+ * The tape and the torn paper themselves, each there before the first photo that wears it is. All of them for the very
+ * first photo stopped a long story with many things in it for two seconds, right at its beginning.
+ */
 export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
   const { plan, ahead } = stage;
   const rules = new Rules();
-  const first = Math.min(
-    ...placed.map((q) => {
-      const reach = { x: q.x - q.r, y: q.y - q.r, w: q.r * 2, h: q.r * 2 };
-      const seen = nearly(reach, stage.views).find(([, to]) => to > (q.land ?? 0));
-      return Math.max(q.land ?? 0, seen?.[0] ?? Number.POSITIVE_INFINITY);
-    }),
-  );
+  const worn = firstWorn(stage, placed);
   const ready = new Map<string, () => void>();
   const put = (name: string, work: () => Work<string>, rule: (url: string) => string) => {
-    if (ready.has(name)) return;
+    const at = worn.get(name);
+    if (at === undefined || ready.has(name)) return;
     const all = work();
     ready.set(
       name,
       ahead.add(
-        first,
+        at,
         (function* () {
           const url = yield* all;
           return () => rules.add(rule(`url(${url})`));
@@ -424,10 +439,13 @@ export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
       );
   }
   return {
-    draw({ t }) {
-      if (t < first || !ready.size) return;
-      for (const now of ready.values()) now();
-      ready.clear();
+    draw({ wears }) {
+      if (!ready.size) return;
+      for (const all of wears)
+        for (const name of all.split(' ')) {
+          ready.get(name)?.();
+          ready.delete(name);
+        }
     },
     dispose: () => rules.dispose(),
   };

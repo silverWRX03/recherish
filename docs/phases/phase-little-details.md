@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 7 are built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). All nine stages are built (2026-12-31).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -13,11 +13,11 @@ The question behind every one of them: **how would somebody make this by hand, a
 | 1 | **Watercolor is painted** (PR #124) | 1 to 7 | Large: it also opens the places stages 2 and 3 need | |
 | 2 | **Clay is modelled** (PR #125) | 8 to 12 | Medium | |
 | 3 | **Paper is cut, and Real is real** (PR #126) | 13 to 18 | Medium | 0.0.9 |
-| 4 | **People leave traces** | 19 to 23 | Large | |
-| 5 | **Instruments and tools are alive** | 24 to 26 | Medium | |
-| 6 | **Places** | 27 to 31 | The largest: many of the 53 data sheets | 0.0.10 |
-| 7 | **Notes, photos and Remembrance** | 32 to 34 | Medium | |
-| 8 | **The table, and quiet sounds** | 35 to 37 | Medium | |
+| 4 | **People leave traces** (PR #127) | 19 to 23 | Large | |
+| 5 | **Instruments and tools are alive** (PR #128) | 24 to 26 | Medium | |
+| 6 | **Places** (PR #129 and #130) | 27 to 31 | The largest: many of the 53 data sheets | 0.0.10 |
+| 7 | **Notes, photos and Remembrance** (PR #131) | 32 to 34 | Medium | |
+| 8 | **The table, and quiet sounds** (PR #132) | 35 to 37 | Medium | |
 | 9 | **Everything together** | all 53 in all four materials | Looking, measuring, mending | 0.0.11 |
 
 One pull request for each stage; stage 6 may be two or three. Each stage ends with a short film for the owner, in
@@ -365,6 +365,60 @@ schema), so nothing new has to be asked.
 - All 53 in all four materials, from the opening to the last view, seen side by side and judged honestly: does it look professional, or only busy? **What is too much is taken out again.**
 - A whole evening: a big box, 45 minutes, on a slow computer, and as a TV video.
 - Try-out 0.0.11, with a film of what is new.
+
+**How it was built (2026-12-31).**
+
+- **All 53 in all four materials were looked at,** four moments each, side by side. Nothing was so busy that it had to come out. Two things in
+  Watercolor were wrong and are mended: the marching band's chalk line was missing, and the dirt of an infield looked like planks of wood.
+- **A part of one was left out:** the end of the name doesn't curl up (number 15). A ball, a bow or somebody always lies on it, so nobody would see it.
+- **The work went into stops.** An average says nothing about them: a show can have 100 pictures a second and still stand still for a third of a second
+  once. So whole beginnings were played for real, at half the processor's speed, and every stop of 0.04 seconds and more was counted. In the first 40
+  seconds of a story, as many stops, and how long they are together:
+
+| | 0.0.8 | Now |
+|---|---|---|
+| Color guard, Clay | 95, 4.5 s | 25, 1.2 s |
+| Farm, Real | 95, 4.5 s | 7, 0.3 s |
+| Baseball, Clay | 67, 3.1 s | 13, 0.7 s |
+| Piano, Real | 27, 1.4 s | 1, 0.04 s |
+| Soccer, Clay | 14, 0.7 s | 4, 0.2 s |
+| Basketball, Real | 8, 0.4 s | 1, 0.1 s |
+| Soccer, Paper | 6, 0.4 s | 2, 0.1 s |
+| Dance, Paper | 3, 0.2 s | 1, 0.1 s |
+| Pencil and Gymnastics, Paper | 0 | 0 |
+| Guitar, Clay | 1, 0.04 s | 2, 0.1 s |
+| Marching band, Clay | 3, 0.1 s | 9, 0.5 s |
+| Piano, Watercolor | 6, 0.4 s | 3, 0.2 s |
+| Guitar, Watercolor | 2, 0.1 s | 2, 0.1 s |
+| Horses, Watercolor | 7, 0.5 s | 11, 0.5 s |
+| Art, Watercolor | 0 | 7, 0.4 s |
+| Color guard, Watercolor | 0 | 13, 0.7 s |
+
+  Five have more than they had, nearly all of 0.04 to 0.06 seconds, which is one picture that comes late, and none longer than 0.11. Names and letters
+  that are painted or modelled didn't exist in 0.0.8.
+- **What the stops came from,** for whoever builds more of this:
+  - A picture written out as text in the style of forty things is read forty times. Whoever gets up in the stands is a small picture of its own now.
+  - What changes its color is painted anew by the graphics card each time. A cloud of dust is painted once in each color.
+  - A thing that is needed again and again (a flag that is swung) must not go to the end of the queue once its first moment is past (`ahead.ts`, `until`).
+  - One step of the work must be short, however large the picture: light and glints on a large thing of clay took a third of a second in one go.
+  - A canvas that is read back is told so when it is made (`willReadFrequently`).
+  - What a photo wears (tape, a torn edge) is made for the first photo that wears it. All of it was made for the very first photo: with five favorites in
+    one story that was a stop of two seconds, five seconds in.
+  - `:has()` in a style sheet is dear. One rule asked whether the strip under a print has no name on it, and the browser went through the whole page for it
+    whenever a print came or went. In the flight to the next part of a long story that was half of all the time. The strip has a class for it now.
+  - For every picture the browser asks what lies under the mouse. With a thousand pieces on the page that was a seventh of all the time in a last view;
+    a clear sheet over the show answers at once.
+  - What the first seven seconds need is made before the story begins, while "One moment…" stands there: 0.9 seconds of it at most.
+- **A whole evening** was played for real, at half the processor's speed: 600 photos, five favorites in all four materials, 47.4 minutes. It opens in 16
+  seconds instead of 19.5. On the way 75 to 90 pictures a second, and nearly every minute without one stop. What stops is the flight from one part to the
+  next, for some seconds four times in the story, and the last view of everything, both about as much as in 0.0.8. Its memory stays level from beginning
+  to end (150 to 185 MB).
+- **It opens as fast as 0.0.8, or much faster.** Seven favorites in all four materials, three times each: Color guard in Clay 3.3 seconds instead of 6.6 and in
+  Watercolor 2.3 instead of 5.7, the marching band in Clay 2.4 instead of 5.5. Only Art, Guitar and the pencil in Paper, and Guitar in Real, take 0.1 seconds
+  more, 0.4 to 0.7 in all.
+- **As a TV video** both ways to make one were compared in all 53, in all four materials and in every look, 218 in all. The largest difference is 21 (Lacrosse
+  in Paper, 18 in 0.0.8), and 25 is the limit. That found two faults, which are mended: fans who got up sat in the faster way, and a worn place in the
+  grass could be twice as worn (`docs/measurements/tv-video.md`).
 
 ## What holds in every stage
 

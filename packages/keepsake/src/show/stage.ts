@@ -55,6 +55,8 @@ export interface SceneFrame {
   resting: number;
   /** That photo, with its strip: its middle, its size and its turn in the world. */
   held: { x: number; y: number; w: number; h: number; deg: number } | undefined;
+  /** What holds the photos that are on the page, by the names of the rules (`made/dress.ts`). */
+  wears: ReadonlySet<string>;
 }
 
 /** One moment, with what the scene has already worked out for everybody. */
@@ -83,6 +85,8 @@ export interface Placed {
   h?: number;
   deg?: number;
   land?: number;
+  /** What holds it, by the names of the rules it is shown with (`made/dress.ts`). */
+  wears?: string | undefined;
 }
 
 /** A piece of the world. */

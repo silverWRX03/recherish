@@ -351,6 +351,77 @@ test('what stands round the ground is there before it can be seen, and gone clos
   // All of them in the last view.
   await seek(page, duration - 0.5);
   expect((await stands()).every((s) => s.there)).toBe(true);
+  // Whoever got up is a small picture. With all of the stands written out in the style of every block, the browser
+  // read fifteen megabytes at once, and the show stood still.
+  const blocks = await page.locator('.show-block').evaluateAll((all) =>
+    all.map((e) => ({
+      words: e.getAttribute('style')?.length ?? 0,
+      dots: e instanceof HTMLCanvasElement ? e.width * e.height : 0,
+    })),
+  );
+  expect(blocks.length).toBeGreaterThan(5);
+  for (const { words, dots } of blocks) {
+    expect(words).toBeLessThan(400);
+    expect(dots).toBeGreaterThan(5000);
+  }
+});
+
+// The TV video is drawn into a canvas, and in there Edge forgets where a canvas of the show was laid with `left` and `top`,
+// but not where it was moved. A dusk stood beside its field that way, and fans who got up were not to be seen.
+for (const [made, asked, look] of [
+  ['paper', 'loves=soccer', undefined],
+  ['clay', 'loves=horses', undefined],
+  ['watercolor', 'loves=basketball,art', undefined],
+  ['real', 'loves=guitar', undefined],
+  ['paper', '', 'Golden Hour'],
+  ['paper', '', 'Postcards'],
+] as const) {
+  test(`every canvas is moved to its place, and none is laid there: ${look ?? `${asked} in ${made}`}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const of = made === 'paper' ? '' : `&made=${made}`;
+    const duration = await play(page, `standins=24&name=Jackson&${asked}${of}`, look);
+    const laid = new Set<string>();
+    let most = 0;
+    for (const t of [0.5, 3, 8, 16, duration / 2, duration - 14, duration - 5, duration - 0.5]) {
+      await seek(page, t);
+      await page.waitForTimeout(300);
+      const [all, wrong] = await page.evaluate(() => {
+        const all = [...document.querySelectorAll<HTMLCanvasElement>('.show-world canvas')];
+        const wrong = all.filter((e) => e.offsetLeft || e.offsetTop);
+        return [
+          all.length,
+          wrong.map((e) => `${e.className} in ${e.parentElement?.className}`),
+        ] as const;
+      });
+      most = Math.max(most, all);
+      for (const one of wrong) laid.add(one);
+    }
+    expect(most, 'there are some').toBeGreaterThan(0);
+    expect([...laid]).toEqual([]);
+  });
+}
+
+// From close by a worn place is one picture and from far away another: never both, or it would be twice as worn once the
+// camera had been far away.
+test('a place that was used is worn once, however one got there', async ({ page }) => {
+  test.setTimeout(180_000);
+  const duration = await play(page, 'standins=24&loves=soccer');
+  const worn = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.show-worn')]
+        .filter((e) => getComputedStyle(e).visibility === 'visible')
+        .map((e) => ({ far: e.closest('.show-ground') !== null, much: Number(e.style.opacity) })),
+    );
+  await seek(page, 2);
+  const first = await worn();
+  expect(first.some((w) => !w.far)).toBe(true);
+  expect(first.some((w) => w.far)).toBe(false);
+  await seek(page, duration - 0.5);
+  expect((await worn()).filter((w) => w.far && w.much > 0.9).length).toBeGreaterThan(1);
+  await seek(page, 2);
+  expect(await worn()).toEqual(first);
 });
 
 test('a photo has its wide shadow ready before it comes up', async ({ page }) => {

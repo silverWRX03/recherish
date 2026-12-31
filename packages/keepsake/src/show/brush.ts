@@ -28,7 +28,14 @@ export function halved(from: HTMLCanvasElement): HTMLCanvasElement {
   });
 }
 
-/** Lays a picture on the world, `unit` of the world's to each of its pixels, in a layer of its own. */
+/**
+ * Where a picture lies on the world, `unit` of the world's to each of its pixels. It is moved there and never laid there
+ * with `left` and `top`: for the TV video all is drawn into a canvas, and in there Edge forgets where one was laid.
+ */
+export const lying = (x: number, y: number, unit: number) =>
+  `translate(${x}px,${y}px) scale(${unit})`;
+
+/** Lays a picture on the world, in a layer of its own. */
 export function laid<T extends HTMLElement>(
   e: T,
   parent: Element,
@@ -37,9 +44,7 @@ export function laid<T extends HTMLElement>(
   unit: number,
 ): T {
   e.classList.add('show-big');
-  e.style.left = `${x}px`;
-  e.style.top = `${y}px`;
-  e.style.transform = `scale(${unit})`;
+  e.style.transform = lying(x, y, unit);
   parent.appendChild(e);
   return e;
 }
