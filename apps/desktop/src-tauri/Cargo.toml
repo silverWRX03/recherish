@@ -16,6 +16,7 @@ recherish-boxes = { path = "../../../crates/boxes" }
 recherish-beats = { path = "../../../crates/beats" }
 recherish-ffmpeg = { path = "../../../crates/ffmpeg" }
 recherish-indexer = { path = "../../../crates/indexer" }
+base64 = "0.23"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2", features = [] }

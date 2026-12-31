@@ -48,6 +48,7 @@ import {
 } from '@recherish/table';
 import {
   favoritesOf,
+  hasSmallSounds,
   lasts,
   lookFor,
   notShown,
@@ -828,6 +829,13 @@ export function TableScreen({ project }: { project: Project }) {
     [commit],
   );
 
+  const toggleSmall = useCallback(() => {
+    commit('Small sounds', (draft) => {
+      const { smallSounds, ...theme } = draft.theme;
+      draft.theme = smallSounds === false ? theme : { ...theme, smallSounds: false };
+    });
+  }, [commit]);
+
   const chooseLength = useCallback(
     (minutes: number) => {
       if (projectNow.current.camera.minutes === minutes) return;
@@ -1135,6 +1143,11 @@ export function TableScreen({ project }: { project: Project }) {
               }
         }
         songs={hasSongs(project)}
+        small={
+          !empty && hasSmallSounds(project)
+            ? { on: project.theme.smallSounds !== false, toggle: toggleSmall }
+            : undefined
+        }
         loves={
           empty ? undefined : { chosen: lovedIn(project), dressed: dressedIn(project).length > 0 }
         }

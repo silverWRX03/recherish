@@ -25,5 +25,6 @@
     "chapterTurn": "none",
     "ending": "settle",
     "moviePart": 12
-  }
+  },
+  "smallSounds": false
 }

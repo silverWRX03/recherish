@@ -4,18 +4,26 @@
  * what was ready.
  */
 
+/** Between two steps of one there may be a picture of the show. Before a `long` one there always is. */
+export type Work<T = () => void> = Generator<void | 'long', T>;
+
 interface Job {
   /** When it is needed, in seconds of the show. */
   at: number;
-  work: Generator<void, () => void>;
+  work: Work;
   done: boolean;
 }
 
 /** Once it is needed this soon it gets a little time even when there is none to spare: seconds, and ms at a time. */
-const SOON = 6;
+const SOON = 24;
 /** And what is needed only later than this isn't made yet: a story can be 45 minutes long. */
 const FAR = 90;
 const TURN_MS = 4;
+/**
+ * And after so many ms its next turn comes: a slow PC never has time to spare, and a chapter's name in paint is half a
+ * second of its work.
+ */
+const TURNS_MS = 22;
 
 export class Ahead {
   private jobs: Job[] = [];
@@ -28,7 +36,7 @@ export class Ahead {
    * `work` makes it bit by bit, and gives back what puts it in its place. Whoever needs it now calls what comes back:
    * then all of it is made, or as much as is `enough`.
    */
-  add(at: number, work: Generator<void, () => void>): (enough?: () => boolean) => void {
+  add(at: number, work: Work): (enough?: () => boolean) => void {
     const job: Job = { at, work, done: false };
     this.jobs.push(job);
     this.ask();
@@ -51,11 +59,13 @@ export class Ahead {
     this.jobs.length = 0;
   }
 
-  private step(job: Job): void {
+  /** True when what comes next is a long one, and is better begun afresh. */
+  private step(job: Job): boolean {
     const step = job.work.next();
-    if (!step.done) return;
+    if (!step.done) return step.value === 'long';
     job.done = true;
     step.value();
+    return true;
   }
 
   private next(): Job | undefined {
@@ -78,12 +88,12 @@ export class Ahead {
           job &&
           (left.timeRemaining() > 2 || (job.at - this.t < SOON && performance.now() < until))
         ) {
-          this.step(job);
+          if (this.step(job)) break;
           job = this.next();
         }
         this.ask();
       },
-      { timeout: 60 },
+      { timeout: TURNS_MS },
     );
   }
 }

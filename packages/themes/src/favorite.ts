@@ -556,6 +556,16 @@ export const FavoriteFile = z
     curtain: z.strictObject({ colors: z.tuple([Color, Color]), trim: Color }).optional(),
     /** What it is in Real, for one that can be made of it. */
     real: Real.optional(),
+    /**
+     * What is heard of it under the music, very quietly: what its ball is like as it comes down, or what draws its
+     * line. The sounds themselves are made in the player.
+     */
+    heard: z
+      .strictObject({
+        lands: z.enum(['hollow', 'full', 'felt', 'hard']).optional(),
+        draws: z.enum(['pencil', 'brush']).optional(),
+      })
+      .optional(),
     /** The colors of confetti, and of anything thrown up at the finish. */
     colors: z.array(Color).min(2).max(8),
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */

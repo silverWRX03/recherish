@@ -141,6 +141,11 @@ export const ThemeFile = z.strictObject({
     years: z.boolean(),
   }),
   motion: Motion,
+  /**
+   * Whether the small sounds may be heard in it: a ball that comes down, a pencil on paper, a page. Added after the
+   * first themes, so it can be left out.
+   */
+  smallSounds: z.boolean().default(true),
 });
 
 export type Theme = z.infer<typeof ThemeFile>;

@@ -18,6 +18,7 @@ export { Player, type PlayerProps, type Talk } from './Player.tsx';
 export { type RealSheet, realFrom, realInside, realNames } from './real.ts';
 export { realReady } from './realReady.ts';
 export { realUnderWay } from './show/made/real.ts';
+export { smallOf } from './small/list.ts';
 export type { SoundFor } from './sounds.ts';
 export type { StayAwake } from './useAwake.ts';
 export type { KeepPlaying } from './useKeepPlaying.ts';

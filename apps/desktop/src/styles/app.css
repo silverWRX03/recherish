@@ -495,6 +495,20 @@ textarea:focus-visible {
   background: radial-gradient(circle, var(--sage) 0 3.5px, transparent 4px);
 }
 
+/* A moment of the show in that look, at the end of its row. The row is as high as the others. */
+.menu-item--look {
+  padding-block: 2px;
+  min-height: 39px;
+}
+.menu-look {
+  flex: none;
+  width: 56px;
+  height: 34px;
+  margin-left: auto;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(35, 31, 27, 0.14);
+}
+
 /* How long the story is to be: a few numbers in a row, one of them chosen. */
 .menu-lengths {
   display: flex;

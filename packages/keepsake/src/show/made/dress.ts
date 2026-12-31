@@ -9,6 +9,7 @@ import type { Favorite, MadeOf } from '@recherish/themes';
 import { groundColors } from '../colors.ts';
 import { box, show, style, svg } from '../draw.ts';
 import { type Drawn, nearBy, nearly, type Placed, type Stage } from '../stage.ts';
+import type { Work } from './ahead.ts';
 import { BRIGHT, brightness, LAMP, LIGHTEST, lightsOf } from './clay.ts';
 import { rgbOf } from './coats.ts';
 import { INKED, type Rgb, washed } from './paint.ts';
@@ -22,7 +23,7 @@ function* dots(
   key: string,
   [w, h]: readonly [number, number],
   one: (x: number, y: number, out: Uint8ClampedArray, at: number) => void,
-): Generator<void, string> {
+): Work<string> {
   const had = known.get(key);
   if (had) return had;
   const c = document.createElement('canvas');
@@ -34,7 +35,9 @@ function* dots(
     for (let x = 0; x < w; x++) one(x, y, image.data, (y * w + x) * 4);
   }
   g.putImageData(image, 0, 0);
+  yield 'long';
   const url = c.toDataURL('image/png');
+  yield 'long';
   known.set(key, url);
   return url;
 }
@@ -50,7 +53,7 @@ const SHEETS = 3;
 const CREAM: Rgb = [240, 229, 201];
 
 /** Cream paper tape, torn off by hand, with the paint of this picture on it. */
-function strip(colors: readonly string[], n: number): Generator<void, string> {
+function strip(colors: readonly string[], n: number): Work<string> {
   const { high, box, fine } = TAPE;
   const [w, h] = [box[0] * fine, box[1] * fine];
   const r = rng(0x7a9e, `tape:${n}`);
@@ -117,7 +120,7 @@ function strip(colors: readonly string[], n: number): Generator<void, string> {
 }
 
 /** In clay it is a strip of that instead, rolled flat and pressed over the top of the photo with a finger's width. */
-function pressedStrip(color: string, _end: string, n: number): Generator<void, string> {
+function pressedStrip(color: string, _end: string, n: number): Work<string> {
   const { box, fine } = TAPE;
   const [w, h] = [box[0] * fine, box[1] * fine];
   const r = rng(0xc1a9, `strip:${n}`);
@@ -155,7 +158,7 @@ function pressedStrip(color: string, _end: string, n: number): Generator<void, s
 }
 
 /** On paper it is paper tape with a sheen: cut with zigzag scissors or torn off, and nobody's two pieces are as long. */
-function paperTape(color: string, end: string, n: number): Generator<void, string> {
+function paperTape(color: string, end: string, n: number): Work<string> {
   const { box, fine } = TAPE;
   const [w, h] = [box[0] * fine, box[1] * fine];
   const r = rng(0x9a9e, `paper-tape:${n}`);
@@ -210,7 +213,7 @@ function paperTape(color: string, end: string, n: number): Generator<void, strin
 }
 
 /** The real one is of cloth: a fine weave under a skin that shines, wrinkled, and at its ends the threads hang out. */
-function clothTape(color: string, end: string, n: number): Generator<void, string> {
+function clothTape(color: string, end: string, n: number): Work<string> {
   const { box, fine } = TAPE;
   const [w, h] = [box[0] * fine, box[1] * fine];
   const r = rng(0xc707, `cloth-tape:${n}`);
@@ -292,7 +295,7 @@ function clothTape(color: string, end: string, n: number): Generator<void, strin
 const TORN = { corner: 14, side: 210, reach: 5, fine: 2 };
 
 /** For a `border-image`: the paper's color, ragged, and paler where its inside shows. */
-function torn(paper: string, n: number): Generator<void, string> {
+function torn(paper: string, n: number): Work<string> {
   const { corner, side, reach, fine } = TORN;
   const all = side + corner * 2;
   const c = rgbOf(paper);
@@ -380,11 +383,7 @@ export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
     }),
   );
   const ready = new Map<string, () => void>();
-  const put = (
-    name: string,
-    work: () => Generator<void, string>,
-    rule: (url: string) => string,
-  ) => {
+  const put = (name: string, work: () => Work<string>, rule: (url: string) => string) => {
     if (ready.has(name)) return;
     const all = work();
     ready.set(
@@ -441,7 +440,7 @@ const SPREADS = 1.5;
 const SIDE = 300;
 
 /** Water with a little color in it, spread as far as it would go: pale in the middle, and dark where it dried last. */
-function puddle(color: string, lifts: boolean, n: number): Generator<void, string> {
+function puddle(color: string, lifts: boolean, n: number): Work<string> {
   const c = rgbOf(color);
   const [rag, slow, grain] = [weave('rag', 24, 4), weave('laid', 8, 3), weave('grain', 128, 2)];
   // On a deep ground the water takes some of the paint away, and more of the paper is seen; on a pale one it adds some.

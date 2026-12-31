@@ -365,6 +365,12 @@ export function rolling(
         const py = (y0 + ny * R * e) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
+        // Four fall on every dot, so that none is left out. Two of them say what it is like.
+        const fell = cell[n + 4] as number;
+        if (fell > 0 && n1 - fell <= corner && (cell[n + 3] as number) > 1) {
+          cell[n + 4] = n1;
+          continue;
+        }
         const { bare, brushed, clods, tone = 0 } = ball?.skin ?? {};
         const [gx0, gy0] = [px + on.x * q, py + on.y * q];
         const edge = (1 - Math.abs(e)) * R + 0.5;

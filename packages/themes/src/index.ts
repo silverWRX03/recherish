@@ -290,6 +290,19 @@ export function favoritesOf(
   return (chapter) => byId(chapter.favoriteId) ?? story ?? look;
 }
 
+/** The small sounds under the music: none on a quiet day, whatever the look is, and none in a look that is quiet. */
+export const smallSoundsFit = (project: Project, theme: Theme): boolean =>
+  theme.smallSounds && project.meta.occasion !== 'memorial';
+
+/** Something in this story would be heard: a ball, a pencil, a brush, or a photo turned over for its words. */
+export function hasSmallSounds(project: Project): boolean {
+  if (!smallSoundsFit(project, themeFor(project.theme.themeId))) return false;
+  if (project.nodes.some((n) => n.kind !== 'note' && n.back?.inStory && n.back.note?.trim()))
+    return true;
+  const favorite = favoritesOf(project);
+  return Boolean(favorite && project.chapters.some((c) => favorite(c)?.heard));
+}
+
 /** What the keepsake opens with, and what else there is to pick; nothing where no line draws it. */
 export interface Opening {
   /** The favorite's own words. */

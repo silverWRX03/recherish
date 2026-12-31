@@ -50,6 +50,7 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
         0,
         1.08,
       );
+      const smooth = smoothstep(0.55, 1, hard) * 0.5;
       // It is taken up little by little at the end.
       const left = (mark ? o.to - s : ends - s) / o.girth;
       const wide = (0.66 + 0.34 * hard) * (0.45 + 0.55 * smoothstep(0, 1.6, left));
@@ -61,6 +62,13 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
         const px = (x0 + (nx * R * (j - m)) / m) | 0;
         const py = (y0 + (ny * R * (j - m)) / m) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        const n = (py * W + px) * EACH;
+        // Four fall on every dot, so that none is left out. Two of them say what it is like.
+        const was = cell[n + 4] as number;
+        if (was > 0 && now - was <= corner && (cell[n + 3] as number) > 1) {
+          cell[n + 4] = now;
+          continue;
+        }
         const e = ((j - m) / m) * ROOM;
         const [gx, gy] = [(px + on.x * q) / dots, (py + on.y * q) / dots];
         const out = Math.abs(e) / wide + strays[e < 0 ? 0 : 1] * 0.05;
@@ -70,15 +78,15 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
         // The lead is round: it lies on the paper in its middle, and hardly at its edges.
         const lies = hard * (1 - 0.5 * out ** 3) - 0.75 * smoothstep(0.72, 1.05, out);
         const cover = clamp(0.34 + lies * 0.95 + hair * 0.3 + grain * (1.05 - hard * 0.62), 0, 1);
-        const n = (py * W + px) * EACH;
         if (!takes(cell, n, now, cover, corner)) continue;
         const much = clamp(lies * 0.95 + hair * 0.2 + grain * 0.12, 0, 1);
         // Smooth graphite is a mirror, though a poor one: a soft light along the middle, in streaks.
         const glint =
-          Math.exp(-(((e + 0.14) / 0.3) ** 2)) *
-          smoothstep(0.55, 1, hard) *
-          clamp(0.5 + hair * 0.9 + grain * 0.35, 0, 1) *
-          0.5;
+          smooth > 0
+            ? Math.exp(-(((e + 0.14) / 0.3) ** 2)) *
+              smooth *
+              clamp(0.5 + hair * 0.9 + grain * 0.35, 0, 1)
+            : 0;
         for (let i = 0; i < 3; i++) {
           const c = lerp(thin[i] as number, deep[i] as number, much);
           cell[n + i] = (cell[n + i] as number) + lerp(c, shine[i] as number, glint);

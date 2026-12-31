@@ -55,10 +55,11 @@ function wavy(paper: string): string {
   return image;
 }
 
-/** What its paper needs to know, for a print on paper of this color. */
-export function agedStyle(aged: Aged, paper = '#f9f4ea'): Record<string, string> {
+/** What its paper needs to know, for a print on paper of this color: from `afar` only what it has turned to. */
+export function agedStyle(aged: Aged, paper = '#f9f4ea', afar = false): Record<string, string> {
   const [to, k] = TURNED[aged.paper];
   const old = mixed(paper, to, aged.paper === 'plain' ? k * Math.min(1, aged.curl * 2) : k);
+  if (afar) return { '--old': old };
   return {
     '--old': old,
     '--curl': String(aged.curl),

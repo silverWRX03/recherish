@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
@@ -159,6 +160,15 @@ describe("what is new in a look's line", () => {
   ])('turns %j away in plain words', (change, says) => {
     expect(problem(sheet(change))).toMatch(/^This favorite can't be used: /);
     expect(problem(sheet(change))).toContain(says);
+  });
+});
+
+describe('every look', () => {
+  it('has its tiny picture for the menu', () => {
+    for (const { id } of THEMES)
+      expect(existsSync(new URL(`../../../themes/${id}/look.webp`, import.meta.url)), id).toBe(
+        true,
+      );
   });
 });
 

@@ -43,7 +43,8 @@ export function loudnessOf(heard: Heard, at: number): number {
   return at < heard.start || at >= heard.end ? 0 : clamp(levelAt(heard.loud, at), 0, 1);
 }
 
-function levelAt(loud: readonly LoudPoint[], at: number): number {
+/** What the points say at that moment: along the straight line between the two it lies between. */
+export function levelAt(loud: readonly LoudPoint[], at: number): number {
   if (!loud.length) return 0;
   const next = loud.findIndex(([when]) => when > at);
   if (next === 0) return (loud[0] as LoudPoint)[1];
@@ -333,4 +334,64 @@ export function allHeard(
   return [...voices, ...withRoom(songs, voices, ways)].sort(
     (a, b) => a.start - b.start || (a.id < b.id ? -1 : 1),
   );
+}
+
+/**
+ * A small sound under the story: a ball that comes down, a pencil on paper, a page. Nobody recorded it, so it has no
+ * file: whoever plays the story makes it by its name.
+ */
+export interface Small {
+  source: string;
+  /** When, on the story's clock, in seconds. */
+  start: number;
+  end: number;
+  /** In order of time, as for every sound. */
+  loud: readonly LoudPoint[];
+  /** It goes round and round for as long as it lasts, such as a pencil's line. Else it is heard once. */
+  round?: true;
+}
+
+/** A small sound is over so long before anybody is heard, and begins again no sooner than so long after, in seconds. */
+const OUT_OF_THE_WAY = { before: 0.1, after: 0.35 };
+/** One that lasts comes and goes in so long, where a voice cuts it short. */
+const HUSH_SEC = 0.35;
+/** What is left of one that is shorter than this isn't worth hearing. */
+const LEAST_SEC = 0.5;
+
+/**
+ * The small sounds with room made for everybody who is heard: a voice, a message, a home movie. Music dips under them;
+ * these are not there at all. One that goes round and round stops, and goes on after.
+ */
+export function outOfTheWay(
+  small: readonly Small[],
+  voices: readonly Pick<Heard, 'start' | 'end'>[],
+): Small[] {
+  const taken = voices
+    .map((v) => [v.start - OUT_OF_THE_WAY.before, v.end + OUT_OF_THE_WAY.after] as const)
+    .sort((a, b) => a[0] - b[0]);
+  return small.flatMap((one): Small[] => {
+    const meets = taken.filter(([from, to]) => one.start < to && one.end > from);
+    if (!meets.length) return [one];
+    if (!one.round) return [];
+    const free: [number, number][] = [];
+    let from = one.start;
+    for (const [begins, ends] of meets) {
+      if (begins > from) free.push([from, begins]);
+      from = Math.max(from, ends);
+    }
+    if (from < one.end) free.push([from, one.end]);
+    return free
+      .filter(([a, b]) => b - a >= LEAST_SEC)
+      .map(([start, end]) => {
+        const hush = Math.min(HUSH_SEC, (end - start) / 3);
+        const level = (at: number) =>
+          levelAt(one.loud, at) *
+          (start > one.start ? clamp((at - start) / hush, 0, 1) : 1) *
+          (end < one.end ? clamp((end - at) / hush, 0, 1) : 1);
+        const times = [start, start + hush, end - hush, end];
+        for (const [at] of one.loud) if (at > start && at < end) times.push(at);
+        const loud = [...new Set(times)].sort((a, b) => a - b);
+        return { ...one, start, end, loud: loud.map((at): LoudPoint => [at, level(at)]) };
+      });
+  });
 }

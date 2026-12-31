@@ -28,39 +28,36 @@
   border-radius: 0;
 }
 
-/* It has bent a little over the years: its lower corners stand off what it lies on, and their shadows show it. */
-.print--aged .print-card::before,
-.print--aged .print-card::after {
-  content: "";
-  position: absolute;
-  bottom: calc(5px - var(--foot, 0px));
-  width: 46%;
-  height: 26px;
-  opacity: calc(var(--curl) * 0.9);
-  box-shadow: 0 9px 7px rgba(24, 14, 4, 0.62);
+/*
+ * It has bent a little over the years: its lower corners stand off what it lies on, and their shadows show it. The card
+ * is made that much longer below, for the shadows alone: they are no pieces of their own, there may be hundreds of them.
+ */
+.print--bent .print-card {
+  --dark: rgba(24, 14, 4, calc(var(--curl) * 0.52));
+  bottom: calc(-16px - var(--foot, 0px));
+  border-bottom: calc(16px + var(--foot, 0px)) solid transparent;
+  background:
+    radial-gradient(44% 15px at 13% calc(100% - 15px), var(--dark) 20%, transparent),
+    radial-gradient(44% 15px at 87% calc(100% - 15px), var(--dark) 20%, transparent);
+  background-origin: border-box;
+  background-clip: border-box;
+  transform-origin: 50% calc(50% - 8px);
+}
+/* Whoever clicks on a shadow clicks on what it lies on. */
+.table--edit .print--bent .print-card {
   pointer-events: none;
 }
-.print--aged .print-card::before {
-  left: 5px;
-  transform: rotate(-3.2deg);
-  transform-origin: 100% 100%;
+.table--edit .print--bent .print-face {
+  pointer-events: auto;
 }
-.print--aged .print-card::after {
-  right: 5px;
-  z-index: -1;
-  transform: rotate(3.2deg);
-  transform-origin: 0 100%;
+.print.print--aged-afar .print-card .print-face {
+  background-image: none;
 }
 /* Held at its corners, on a pile or in a crowd, it lies flat. */
-.print--album .print-card::before,
-.print--album .print-card::after,
-:is(.table--corners-black, .table--corners-white, .table--corners-gold, .table--many)
-  .print-card::before,
-:is(.table--corners-black, .table--corners-white, .table--corners-gold, .table--many)
-  .print-card::after,
-.show-print--piled .print-card::before,
-.show-print--piled .print-card::after {
-  display: none;
+.print--album .print-card,
+:is(.table--corners-black, .table--corners-white, .table--corners-gold, .table--many) .print-card,
+.show-print--piled .print-card {
+  background: none;
 }
 
 /* The date, on the white beside the photo, read from the right. */

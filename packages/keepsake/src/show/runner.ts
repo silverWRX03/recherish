@@ -14,6 +14,7 @@ import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { isSown, shadeOf } from '../real.ts';
 import type { Dip } from './dips.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
+import { ballLands } from './landings.ts';
 import { FLEETING, layPicture, needNow } from './made/figure.ts';
 import { pressed } from './made/grass.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
@@ -668,20 +669,17 @@ export class Runner {
     const { fav, person } = this;
     if (way <= 0) return [];
     if (person) return person.landsOn(leg, way, last);
-    const { height, fade, length } = fav.move.hop;
-    if (fav.line.sounds?.bowed) return rubs(way, length);
-    if ((fav.runner.shape.kind !== 'ball' && !fav.line.keys) || height <= 0) return [];
-    return landingsIn(fav.move, way, false)
-      .filter((s) => way - s > length * 0.3)
-      .map((s, n) => ({
-        s,
-        leaves: s,
-        at: s,
-        to: s,
-        side: 0,
-        hands: false,
-        hard: (1 - fade) ** n,
-      }));
+    if (fav.line.sounds?.bowed) return rubs(way, fav.move.hop.length);
+    if (fav.runner.shape.kind !== 'ball' && !fav.line.keys) return [];
+    return ballLands(fav.move, way).map(({ s, hard }) => ({
+      s,
+      leaves: s,
+      at: s,
+      to: s,
+      side: 0,
+      hands: false,
+      hard,
+    }));
   }
 
   /** It is nowhere near the picture. */

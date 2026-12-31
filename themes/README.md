@@ -7,6 +7,8 @@ themes get no special treatment, so themes people add are first-class.
 themes/<theme-id>/
   theme.json     the look: world, layout, prints, titles, opening, motion, license
   line.json      optional: the line it draws the keepsake with when no favorite is chosen
+  look.webp      the tiny picture beside its name in the app, 168 x 102 dots. It is a moment of a real story in this look:
+                 `scripts/look-pictures.ts` takes them all again; run it when a look has changed
 ```
 
 Later formats add `preview.jpg`, `textures/`, `fonts/` (SIL Open Font License only), `overlays/` and
@@ -47,6 +49,8 @@ These came after the first looks. A theme can leave them out, and then looks exa
 - **`motion.moviePart`**: how many seconds of a home movie play when nobody has picked the part
   (3 to 30; 8 is the default). The part starts a second in, and a shorter movie plays whole. The camera
   holds on a movie for its part, never less than it would on a photo. Remembrance uses 12.
+- **`smallSounds`**: whether the small sounds may be heard under the music: a ball that comes down, a pencil on paper, a
+  photo that is turned over. `true` is the default; Remembrance has none, and neither has any memorial.
 
 `line.json` is a sheet in the favorites' format (`favorites/README.md`), so a look with one plays as a line
 that writes their name (Decided #24). Its `theme.json` layout is still used when the photos themselves spell

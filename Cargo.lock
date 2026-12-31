@@ -2921,6 +2921,7 @@ dependencies = [
 name = "recherish"
 version = "0.0.10"
 dependencies = [
+ "base64 0.23.1",
  "recherish-beats",
  "recherish-boxes",
  "recherish-ffmpeg",

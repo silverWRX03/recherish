@@ -120,6 +120,8 @@ export const ThemeRef = z.strictObject({
   music: Id.optional(),
   /** The family's own songs, as audio assets, and once somebody picked them ours as well. The last one ends the story. */
   songs: z.array(SongId).min(1).max(12).optional(),
+  /** `false`: without the small sounds, a ball that comes down or a pencil on paper. Else they are heard. */
+  smallSounds: z.boolean().optional(),
 });
 
 export const Reveal = z.strictObject({

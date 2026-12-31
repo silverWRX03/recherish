@@ -284,6 +284,26 @@ while it was heard:
 - In a round with the four hold-ups Firefox was once held up by the PC itself, for 9.3 s. The story waited, the song
   played on, and was put right within 2 s.
 
+## 6. Small sounds under the story
+
+Measured on 2026-12-31, for stage 8 of [`phase-little-details.md`](../phases/phase-little-details.md). A ball that comes down is another matter than a
+song: a tenth of a second late is worse than none. In Edge without a window, with an ear of our own on the page's sound, in a
+story of Tennis:
+
+| | The sound, after the story's moment |
+|---|---|
+| Watch | 0.040 s, give or take 0.002 |
+| Watch, at a quarter of the processor's speed | from 0.062 before to 0.035 after |
+| The picture of the same bounce, for comparison | 0.016 to 0.033 s |
+
+- **Web Audio is right for these, though it was no way for songs:** that was about files beside the page. These have no files. The page makes them
+  itself, so they are heard from the disk as well (`folder-sounds.spec.ts`).
+- **Handed over 0.45 s ahead,** each with the moment it is meant for on the sound's own clock. A page that is busy for a moment doesn't
+  delay them.
+- **When the story waits or is moved** they fall silent within 0.05 s, and are handed over anew.
+- **Making them takes no time that is missed:** a ball 5 to 12 ms, a pencil 40, in steps of less than 10 at half speed, before they are needed.
+- **In the video** they are in their places to the very number: `video.spec.ts` lays what should be heard beside what is.
+
 ## What this means for Phase 3
 
 1. **One `<audio>` element for each song and voice**, files beside the page, `volume` with every picture, in the app
