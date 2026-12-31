@@ -372,31 +372,41 @@ export function dressOf(
   };
 }
 
-/** The tape and the torn paper themselves, there before the first photo is. */
+/** When each of them is first seen on a photo. */
+function firstWorn(stage: Stage, placed: readonly Placed[]): Map<string, number> {
+  const first = new Map<string, number>();
+  for (const q of placed) {
+    if (!q.wears) continue;
+    const reach = { x: q.x - q.r, y: q.y - q.r, w: q.r * 2, h: q.r * 2 };
+    const seen = nearly(reach, stage.views).find(([, to]) => to > (q.land ?? 0));
+    const at = Math.max(q.land ?? 0, seen?.[0] ?? Number.POSITIVE_INFINITY);
+    for (const name of q.wears.split(' '))
+      first.set(name, Math.min(at, first.get(name) ?? Number.POSITIVE_INFINITY));
+  }
+  return first;
+}
+
+/**
+ * The tape and the torn paper themselves, each there before the first photo that wears it is. All of them for the very
+ * first photo stopped a long story with many things in it for two seconds, right at its beginning.
+ */
 export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
   const { plan, ahead } = stage;
   const rules = new Rules();
-  const first = Math.min(
-    ...placed.map((q) => {
-      const reach = { x: q.x - q.r, y: q.y - q.r, w: q.r * 2, h: q.r * 2 };
-      const seen = nearly(reach, stage.views).find(([, to]) => to > (q.land ?? 0));
-      return Math.max(q.land ?? 0, seen?.[0] ?? Number.POSITIVE_INFINITY);
-    }),
-  );
-  const ready = new Map<string, () => void>();
+  const worn = firstWorn(stage, placed);
+  const ready = new Map<string, { at: number; now: () => void }>();
   const put = (name: string, work: () => Work<string>, rule: (url: string) => string) => {
-    if (ready.has(name)) return;
+    const at = worn.get(name);
+    if (at === undefined || ready.has(name)) return;
     const all = work();
-    ready.set(
-      name,
-      ahead.add(
-        first,
-        (function* () {
-          const url = yield* all;
-          return () => rules.add(rule(`url(${url})`));
-        })(),
-      ),
+    const now = ahead.add(
+      at,
+      (function* () {
+        const url = yield* all;
+        return () => rules.add(rule(`url(${url})`));
+      })(),
     );
+    ready.set(name, { at, now });
   };
   const { corner, fine, reach } = TORN;
   const cut = `${corner * fine} fill / ${corner}px / ${reach}px stretch`;
@@ -426,9 +436,11 @@ export function dresses(stage: Stage, placed: readonly Placed[]): Drawn {
   }
   return {
     draw({ t }) {
-      if (t < first || !ready.size) return;
-      for (const now of ready.values()) now();
-      ready.clear();
+      for (const [name, { at, now }] of ready)
+        if (t >= at) {
+          now();
+          ready.delete(name);
+        }
     },
     dispose: () => rules.dispose(),
   };

@@ -280,7 +280,7 @@ function PrintImpl(props: PrintProps) {
             )}
             {aged?.stamp && props.stamped !== false ? <Stamp stamp={aged.stamp} /> : null}
             {props.foot ? (
-              <div className="print-foot">
+              <div className={`print-foot${props.foot.name ? '' : ' print-foot--nameless'}`}>
                 <span className="print-name">{props.foot.name}</span>
                 <span className="print-when">{props.foot.when}</span>
               </div>

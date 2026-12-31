@@ -83,6 +83,8 @@ export interface Placed {
   h?: number;
   deg?: number;
   land?: number;
+  /** What holds it, by the names of the rules it is shown with (`made/dress.ts`). */
+  wears?: string | undefined;
 }
 
 /** A piece of the world. */

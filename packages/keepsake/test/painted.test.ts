@@ -126,6 +126,37 @@ describe('what is made ahead of time', () => {
       expect(did.filter((d) => d.endsWith('there'))).toEqual(['soon there', 'late there']);
     });
 
+    it('makes what the first seconds need before the story begins, and leaves the rest for later', () => {
+      const did: string[] = [];
+      const ahead = new Ahead();
+      ahead.now(0);
+      ahead.add(40, work(1, did, 'later'));
+      ahead.add(6, work(1, did, 'soon'));
+      ahead.add(2, work(1, did, 'sooner'));
+      ahead.begin();
+      expect(did.filter((d) => d.endsWith('there'))).toEqual(['sooner there', 'soon there']);
+    });
+
+    it('never holds the beginning up for long', () => {
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      let steps = 0;
+      const ahead = new Ahead();
+      ahead.add(
+        3,
+        (function* () {
+          for (;;) {
+            now += 50;
+            steps++;
+            yield;
+          }
+        })(),
+      );
+      ahead.begin();
+      vi.restoreAllMocks();
+      expect(steps).toBeLessThan(25);
+    });
+
     it('goes on with what may be asked for all the time, and leaves what is over', () => {
       const did: string[] = [];
       const ahead = new Ahead();

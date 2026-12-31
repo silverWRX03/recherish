@@ -85,3 +85,36 @@ for (const [made, love] of [
     }
   });
 }
+
+// Each strip of tape and each torn sheet is made for the first photo that wears it, so every photo is asked.
+for (const made of ['watercolor', 'clay']) {
+  test(`what holds a photo is there as soon as the photo is, in ${made}`, async ({
+    still: page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.goto(`/?standins=60&loves=soccer,piano&made=${made}`);
+    await expect(page.locator('html')).toHaveAttribute('data-stand-ins', 'there');
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    await expect(page.locator('.show-world')).toBeAttached();
+    const duration = await watchDuration(page);
+    const worn = new Set<string>();
+    for (let t = 0; t < duration; t += 0.7) {
+      await seek(page, t);
+      const all = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.show-print--taped, .show-print--strip')]
+          .filter((p) => Number(p.style.opacity) > 0 && p.style.visibility !== 'hidden')
+          .map((p) => ({ p, front: p.querySelector('.print--framed .print-front') }))
+          .flatMap(({ p, front }) =>
+            front
+              ? [{ cls: p.className, tape: getComputedStyle(front, '::before').backgroundImage }]
+              : [],
+          ),
+      );
+      for (const { cls, tape } of all) {
+        worn.add(cls);
+        expect(tape, `${cls} at ${t.toFixed(1)} s`).not.toBe('none');
+      }
+    }
+    expect(worn.size).toBeGreaterThan(3);
+  });
+}

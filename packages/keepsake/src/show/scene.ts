@@ -55,6 +55,7 @@ export class Scene {
   private readonly passes: Passes;
   private readonly lights: { e: HTMLElement; act: number }[] = [];
   private readonly air: Air;
+  private begun = false;
 
   constructor(
     layers: Layers & { air: SVGSVGElement },
@@ -230,6 +231,8 @@ export class Scene {
         return { x: 960 + p.x, y: 540 + p.y, scale: p.scale };
       },
     });
+    if (!this.begun && t < 1) stage.ahead.begin();
+    this.begun = true;
   }
 }
 

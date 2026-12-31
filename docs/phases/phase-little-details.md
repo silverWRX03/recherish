@@ -402,6 +402,17 @@ schema), so nothing new has to be asked.
   - A thing that is needed again and again (a flag that is swung) must not go to the end of the queue once its first moment is past (`ahead.ts`, `until`).
   - One step of the work must be short, however large the picture: light and glints on a large thing of clay took a third of a second in one go.
   - A canvas that is read back is told so when it is made (`willReadFrequently`).
+  - What a photo wears (tape, a torn edge) is made for the first photo that wears it. All of it was made for the very first photo: with five favorites in
+    one story that was a stop of two seconds, five seconds in.
+  - `:has()` in a style sheet is dear. One rule asked whether the strip under a print has no name on it, and the browser went through the whole page for it
+    whenever a print came or went. In the flight to the next part of a long story that was half of all the time. The strip has a class for it now.
+  - What the first seven seconds need is made before the story begins, while "One moment…" stands there: 0.9 seconds of it at most.
+- **It opens as fast as 0.0.8, or much faster.** Seven favorites in all four materials, three times each: Color guard in Clay 3.3 seconds instead of 6.6 and in
+  Watercolor 2.3 instead of 5.7, the marching band in Clay 2.4 instead of 5.5. Only Art, Guitar and the pencil in Paper, and Guitar in Real, take 0.1 seconds
+  more, 0.4 to 0.7 in all.
+- **As a TV video** both ways to make one were compared in all 53, in all four materials and in every look, 218 in all. The largest difference is 21 (Lacrosse
+  in Paper, 18 in 0.0.8), and 25 is the limit. That found two faults, which are mended: fans who got up sat in the faster way, and a worn place in the
+  grass could be twice as worn (`docs/measurements/tv-video.md`).
 
 ## What holds in every stage
 

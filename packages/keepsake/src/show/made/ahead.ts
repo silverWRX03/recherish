@@ -29,6 +29,11 @@ const TURN_MS = 4;
 const TURNS_MS = 22;
 /** Needed within so many seconds it takes more at a time, and more often: all of it at once would hold up the show. */
 const HURRY = { within: 12, turn: 8, turns: 14 } as const;
+/**
+ * Before a story begins "One moment…" stands there anyway: so many ms more it may, for what is needed in the first
+ * seconds. Most need far less, and a slow PC with five things they love is still open sooner than it once was.
+ */
+const FIRST = { within: 7, ms: 900 } as const;
 
 export class Ahead {
   private jobs: Job[] = [];
@@ -56,6 +61,15 @@ export class Ahead {
     this.looked = t;
     this.jobs = this.jobs.filter((j) => !j.done);
     this.ask();
+  }
+
+  /** Makes what is needed right after the beginning, before the first picture is seen. */
+  begin(): void {
+    const until = performance.now() + FIRST.ms;
+    for (let job = this.next(); job && performance.now() < until; job = this.next()) {
+      if (this.wait(job) > FIRST.within) return;
+      this.step(job);
+    }
   }
 
   dispose(): void {

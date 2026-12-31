@@ -194,6 +194,7 @@ export function LineShow({
         h: (q.place.base.height + (q.foot?.height ?? 0)) * q.place.scale,
         deg: q.place.rotationDeg,
         land: q.land,
+        wears: q.dress?.cls,
       })),
       { across, down },
     );
