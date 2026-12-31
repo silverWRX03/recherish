@@ -172,7 +172,25 @@ on the PC. Here memory is all that the page's and the graphics program take for 
 - **A print went bare in one of two runs before, and in none of three since.** That is few; the proof is in
   `last-view.spec.ts` ("on a 4K screen"), where each photo takes a second to come: the old way fails it.
 
-## 7. Not settled
+## 7. Many small things far apart (2026-12-31)
+
+What lies scattered in one drawing is not one picture to the browser: it puts two pieces together only if hardly any empty room comes
+between them. In Watercolor each photo lies in a wash of its own, and in the last view all of the washes are seen. A story of 300 photos,
+the most tiles it wanted at 1920x1080, where there is room for 512 MB:
+
+| | As the camera pulls back | In the last view |
+|---|---|---|
+| Washes by themselves (0.0.11) | 407 MB | 284 MB |
+| On one sheet (0.0.12) | 216 MB | 101 MB |
+
+With 1,200 photos the room was used up, and stands and photos were missing. The sheet is a rectangle under all of them with a thousandth
+of white: nobody sees it, and with it nothing between them is empty any more. `layers.spec.ts` counts the washes' pictures (33 without
+the sheet in a story of 80 photos, 1 with it), and the counting of tiles goes through a story of 300 photos too.
+
+- **What was noted twice:** the story with gymnastics, piano and basketball was said to want 322 MB at one moment. Without a break in the
+  counting it was 174 to 183 (0.0.8: 154). The test now asks again when it hears of more than 300.
+
+## 8. Not settled
 
 - Long frames outside the pull-back that the memory doesn't explain (933 ms at 72.8 s in Celebration, 571 ms at 64.8 s in
   Golden Hour, 767 ms at 38.1 s in Party). In a second run none over 200 ms came at the same second again, so it is

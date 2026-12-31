@@ -18,7 +18,7 @@ The question behind every one of them: **how would somebody make this by hand, a
 | 6 | **Places** (PR #129 and #130) | 27 to 31 | The largest: many of the 53 data sheets | 0.0.10 |
 | 7 | **Notes, photos and Remembrance** (PR #131) | 32 to 34 | Medium | |
 | 8 | **The table, and quiet sounds** (PR #132) | 35 to 37 | Medium | |
-| 9 | **Everything together** | all 53 in all four materials | Looking, measuring, mending | 0.0.11 |
+| 9 | **Everything together** (PR #133 and #134) | all 53 in all four materials | Looking, measuring, mending | 0.0.11, mended in 0.0.12 |
 
 One pull request for each stage; stage 6 may be two or three. Each stage ends with a short film for the owner, in
 their try-out folder. The work goes on meanwhile, and whatever they say about a film is mended in the next stage.
@@ -419,6 +419,12 @@ schema), so nothing new has to be asked.
 - **As a TV video** both ways to make one were compared in all 53, in all four materials and in every look, 218 in all. The largest difference is 21 (Lacrosse
   in Paper, 18 in 0.0.8), and 25 is the limit. That found two faults, which are mended: fans who got up sat in the faster way, and a worn place in the
   grass could be twice as worn (`docs/measurements/tv-video.md`).
+- **A fault that only a very long story showed,** found after 0.0.11 and mended in 0.0.12: in Watercolor every photo lies in a wash, and in the last view
+  they are meant to be one picture. The browser puts together only what lies close to each other, and with 1,200 photos it made 97 pictures of them. The
+  graphics card had no room left, so stands and photos could be missing in the last view, and the TV video, whose two ways then differed, went over to the
+  slower one: five and a half hours. A sheet too thin to be seen lies under the washes now, and they are one picture (`docs/measurements/looks-on-the-card.md`).
+  With it the whole video of 1,200 photos and four favorites, 46 minutes and 47 seconds long, was made in 70 minutes (1.5 GB). On 2026-12-28 one of 44.6
+  minutes had taken 1 hour 48. It was looked at from beginning to end, and everything is there.
 
 ## What holds in every stage
 
