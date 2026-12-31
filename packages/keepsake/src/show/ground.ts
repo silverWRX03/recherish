@@ -13,6 +13,7 @@ import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
 import { GROUNDS } from './looks.ts';
+import { along as measured } from './made/along.ts';
 import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
@@ -348,7 +349,7 @@ function buildMarks(
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
       const all = laid.map((coat) => svg('path', { d: path }, coat));
-      const broken = around(all[0] as SVGPathElement, words, (p) => ({
+      const broken = around(path, words, (p) => ({
         x: x + p.x * sx,
         y: y + p.y * sy,
       }));
@@ -463,7 +464,7 @@ function brushMark(
   const paint = `${color.slice(0, 7)}${hex(Math.min(0.92, opacity * 1.75))}`;
   const pencil = svg('g', { stroke: `${GRAPHITE}8c`, 'stroke-width': 3.4 }, g);
   const brush = svg('g', { fill: paint, stroke: 'none' }, g);
-  runsOf(d, g, every / at.grown).forEach((run, n) => {
+  runsOf(d, every / at.grown).forEach((run, n) => {
     const all = run.map(at.spot);
     svg('path', { d: penciled(all, 6, stage.seed, `${at.name}:${n}`) }, pencil);
     // The pieces of it that no word lies on.
@@ -512,7 +513,7 @@ function rollMark(
   const every = clamp(wide * 1.4, 12, 40);
   const strays = weave('strays', 9, 2);
   const [rolls, joints]: [string[], string[]] = [[], []];
-  runsOf(d, g, every / at.grown).forEach((run, n) => {
+  runsOf(d, every / at.grown).forEach((run, n) => {
     const r = rng(stage.seed, `your-name:${at.name}:${n}`);
     const own = r.next() * 256;
     const dots = run.map(at.spot);
@@ -582,18 +583,19 @@ const hex = (k: number) =>
 
 /** The dashes that leave out whatever part of a painted line lies under words; null for none. */
 function around(
-  e: SVGPathElement,
+  d: string,
   words: readonly WordBox[],
   place: (p: { x: number; y: number }) => { x: number; y: number },
 ): string | null {
-  const length = e.getTotalLength();
+  const line = measured(d);
+  const { length } = line;
   const n = Math.min(2400, Math.ceil(length / 12));
   const out: number[] = [];
   let from = 0;
   let clearOfWords = true;
   for (let i = 0; i <= n; i++) {
     const at = (length * i) / n;
-    const p = place(e.getPointAtLength(at));
+    const p = place(line.at(at));
     const free = !under(words, p);
     if (free === clearOfWords) continue;
     out.push(at - from);

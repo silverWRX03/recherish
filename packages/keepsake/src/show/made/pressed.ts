@@ -68,18 +68,35 @@ export const clayLetter: Made = function* (l, color, out) {
   yield;
   const colors = lightsOf(rgbOf(color));
   const steep = every * 0.8;
+  // Between which squares each dot of a row lies: the same for all of them, and asked four times over.
+  const between = new Float32Array(w);
+  const square = new Int32Array(w);
+  for (let x = 0; x < w; x++) {
+    const fx = clamp((x + 0.5) / every - 0.5, 0, cols - 1.001);
+    square[x] = fx | 0;
+    between[x] = fx - (fx | 0);
+  }
   for (let y = 0; y < h; y++) {
     if (y % 40 === 39) yield;
-    const fy = (y + 0.5) / every - 0.5;
+    const fy = clamp((y + 0.5) / every - 0.5, 0, rows - 1.001);
+    const line = (fy | 0) * cols;
+    const b = fy - (fy | 0);
     for (let x = 0; x < w; x++) {
-      const fx = (x + 0.5) / every - 0.5;
-      const dark = AMBIENT * at(shadow, fx, fy);
-      const cover = clamp((at(covers, fx, fy) - 0.5) * steep * 2 + 0.5, 0, 1);
+      const o = line + (square[x] as number);
+      const a = between[x] as number;
+      const [p0, p1, p2, p3] = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
+      const at = ({ v }: Field) =>
+        (v[o] as number) * p0 +
+        (v[o + 1] as number) * p1 +
+        (v[o + cols] as number) * p2 +
+        (v[o + cols + 1] as number) * p3;
+      const dark = AMBIENT * at(shadow);
+      const cover = clamp((at(covers) - 0.5) * steep * 2 + 0.5, 0, 1);
       if (cover < 0.004 && dark < 0.006) continue;
       const n = (y * w + x) * 4;
       let [red, green, blue] = [22, 11, 8];
       if (cover > 0.004) {
-        const [gx, gy] = [at(leansX, fx, fy), at(leansY, fx, fy)];
+        const [gx, gy] = [at(leansX), at(leansY)];
         const nz = 1 / Math.sqrt(gx * gx + gy * gy + 1);
         const toward = -(gx * LAMP.x + gy * LAMP.y) * nz;
         const k = brightness(toward, nz, 1, 1);

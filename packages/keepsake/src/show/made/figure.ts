@@ -41,6 +41,8 @@ export interface Fineness {
 }
 /** The camera goes along at 0.63, and comes closer than 1 only for a photo. */
 export const FINE: Fineness = { sharp: 1.1, largest: 2600 };
+/** What is only seen as it all begins, from where it is, and has to be painted before anything is shown. */
+export const AT_FIRST: Fineness = { sharp: 0.78, largest: 2600 };
 /** One of very many, such as every moment of a thrown flag: each is gone at once, and all of them have to be painted. */
 export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
 

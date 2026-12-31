@@ -101,23 +101,34 @@ export function besideFirst(
       keep({ ...middle, ...shape });
       continue;
     }
-    let best: { b: Box; good: number } | undefined;
-    for (let sx = -900; sx <= 900; sx += 50)
-      for (let sy = -500; sy <= 500; sy += 40) {
-        const b = { ...fromPicture(pose, pose.zoom, lens, sx, sy), ...shape };
-        const on = seen(b);
-        if (on < SEEN) continue;
-        const others = [...taken, ...boxes].map((o) => apart(o, b));
-        const room = Math.min(ROOM, ...others);
-        if (room < 40 || !free(b, 60)) continue;
-        // Where there is room round it, all of it to be seen, and by what lies there already; rather near than far.
-        const beside = boxes.length
-          ? Math.min(...boxes.map((o) => Math.hypot(o.x - b.x, o.y - b.y))) * 0.35
-          : 0;
-        const good = room + on * 1200 - beside + sy * 0.12;
-        if (!best || good > best.good) best = { b, good };
-      }
-    if (best) keep(best.b);
+    let best = undefined as { b: Box; good: number } | undefined;
+    const others = [...taken, ...boxes];
+    const look = (sx: number, sy: number) => {
+      const b = { ...fromPicture(pose, pose.zoom, lens, sx, sy), ...shape };
+      const room = others.reduce((least, o) => Math.min(least, apart(o, b)), ROOM);
+      if (room < 40) return;
+      // Where there is room round it, all of it to be seen, and by what lies there already; rather near than far.
+      const near = boxes.length
+        ? Math.min(...boxes.map((o) => Math.hypot(o.x - b.x, o.y - b.y))) * 0.35
+        : 0;
+      const most = room + 1200 - near + sy * 0.12;
+      if (best && most <= best.good) return;
+      const on = seen(b);
+      const good = most + (on - 1) * 1200;
+      if (on >= SEEN && (!best || good > best.good) && free(b, 60)) best = { b, good };
+    };
+    const all = (across: number, down: number) => {
+      for (let sx = -900; sx <= 900; sx += across)
+        for (let sy = -480; sy <= 480; sy += down) look(sx, sy);
+    };
+    // First here and there, and then all round the best of them; and only where that finds nothing, everywhere.
+    all(100, 80);
+    if (best) {
+      const { x, y } = toPicture(pose, pose.zoom, lens, best.b.x, best.b.y);
+      for (const dx of [-50, 0, 50]) for (const dy of [-40, 0, 40]) look(x + dx, y + dy);
+    } else all(50, 40);
+    if (!best) continue;
+    keep(best.b);
   }
   return { things, boxes };
 }

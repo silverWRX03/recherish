@@ -195,7 +195,9 @@ interface Words {
 export function buildTitles(stage: Stage): Drawn {
   const all = stage.plan.titles.map((t) => buildTitle(stage, t));
   const pulled = pullingBack(stage);
-  for (const [i, q] of all.entries()) makeWords(stage, q, stage.plan.titles[i] as TitlePlan);
+  // The browser lays them out only once if all are measured before anything is laid into one of them.
+  const making = all.map((q, i) => makeWords(stage, q, stage.plan.titles[i] as TitlePlan));
+  for (const lay of making) lay?.();
   return {
     draw({ t, reveal, resting, camera, lens, size, down }) {
       // `size` is at the foot of the window, and the ground there is nearer than where a title lies.
@@ -373,13 +375,16 @@ const FINER = 1.5;
 /** No title is made of more dots than this. */
 const MOST_DOTS = 2.6e6;
 
-/** Has the words made of what the story is made of there: after all are laid out, as the browser says where each is. */
-function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
+/**
+ * Has the words made of what the story is made of there: after all are laid out, as the browser says where each is.
+ * Gives back what lays them into the title.
+ */
+function makeWords(stage: Stage, q: Title, title: TitlePlan): (() => void) | undefined {
   const fav = stage.fav(stage.plan.acts[title.act] as ActPlan);
   const { face, shadow } = fav.titles;
   const made = stage.madeOf(fav);
-  if ((made !== 'watercolor' && made !== 'clay') || q.enters !== 'letters') return;
-  if (face !== 'block' && face !== 'serif' && face !== 'hand') return;
+  if ((made !== 'watercolor' && made !== 'clay') || q.enters !== 'letters') return undefined;
+  if (face !== 'block' && face !== 'serif' && face !== 'hand') return undefined;
   const { zoom } = seekTo(stage.timeline, Math.max(0, Math.min(q.at + 1, q.goes))).camera;
   const [wide, high] = [q.e.offsetWidth, q.e.offsetHeight];
   const sharp = Math.min(
@@ -408,7 +413,6 @@ function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
     q: sharp,
     made: pressed ? clayLetter : brushedLetter(shadow),
   });
-  q.built.append(words.e);
   const sub = under.length
     ? new Lettered(under, {
         ...making,
@@ -417,7 +421,6 @@ function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
         overlap: 1.3,
       })
     : undefined;
-  if (sub) q.built.append(sub.e);
   const takes = clamp(0.5 + q.letters.length * 0.07, 0.9, 2);
   const work = function* (all: Lettered) {
     yield* all.make();
@@ -430,8 +433,12 @@ function makeWords(stage: Stage, q: Title, title: TitlePlan): void {
     ready: stage.ahead.add(q.at, work(words)),
     ...(sub ? { sub, subReady: stage.ahead.add(q.at + takes * 0.75, work(sub)) } : {}),
   };
-  q.made = all;
-  q.e.classList.add('show-title--made');
+  return () => {
+    q.built.append(words.e);
+    if (sub) q.built.append(sub.e);
+    q.made = all;
+    q.e.classList.add('show-title--made');
+  };
 }
 
 const titlesAccent = (q: Title) => q.e.style.getPropertyValue('--accent');

@@ -229,10 +229,14 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 function smooth(v: Float32Array): Weave {
   return {
     at(x, y) {
-      const [i, j] = [Math.floor(x), Math.floor(y)];
-      const [a, b] = [x - i, y - j];
-      const [i0, i1] = [i & 255, (i + 1) & 255];
-      const [j0, j1] = [(j & 255) * SIDE, ((j + 1) & 255) * SIDE];
+      const i = Math.floor(x);
+      const j = Math.floor(y);
+      const a = x - i;
+      const b = y - j;
+      const i0 = i & 255;
+      const i1 = (i + 1) & 255;
+      const j0 = (j & 255) * SIDE;
+      const j1 = ((j + 1) & 255) * SIDE;
       const top = (v[j0 + i0] as number) * (1 - a) + (v[j0 + i1] as number) * a;
       const low = (v[j1 + i0] as number) * (1 - a) + (v[j1 + i1] as number) * a;
       return top * (1 - b) + low * b;

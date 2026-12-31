@@ -27,11 +27,17 @@ function dotted(
   const g = c.getContext('2d') as CanvasRenderingContext2D;
   const image = g.createImageData(side, side);
   const out = new Float64Array(4);
+  const { data } = image;
+  let n = 0;
   for (let y = 0; y < side; y++) {
     for (let x = 0; x < side; x++) {
       out[3] = 255;
       one(x, y, out);
-      image.data.set(out, (y * side + x) * 4);
+      // One by one: handing over four at once takes longer than working them out.
+      data[n++] = out[0] as number;
+      data[n++] = out[1] as number;
+      data[n++] = out[2] as number;
+      data[n++] = out[3] as number;
     }
   }
   g.putImageData(image, 0, 0);

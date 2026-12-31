@@ -8,7 +8,7 @@ import { box, clipped, corners, put, type Sized, show, sized, style, svg } from 
 import { paintOf } from './made/brushed.ts';
 import { coats, hexOf, TOWARD } from './made/coats.ts';
 import { CutOut, cutColors, cutLines } from './made/cutOut.ts';
-import { layPicture } from './made/figure.ts';
+import { AT_FIRST, layPicture } from './made/figure.ts';
 import { LaidOn } from './made/laidOn.ts';
 import { bladesOf, groundWide } from './made/real.ts';
 import { type Brushstroke, brushstroke, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
@@ -89,8 +89,10 @@ export function buildBeside(stage: Stage): void {
     if (!picture) continue;
     const place = (much: number) =>
       `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rotationDeg.toFixed(2)}deg) scale(${much})`;
-    if (made) layPicture(stage.under, picture, made, scale).style.transform = place(scale);
-    else drawPicture(stage.ink('', 1, place(scale)), picture, `beside-${i}`);
+    if (made) {
+      const e = layPicture(stage.under, picture, made, scale, AT_FIRST);
+      e.style.transform = place(scale);
+    } else drawPicture(stage.ink('', 1, place(scale)), picture, `beside-${i}`);
   }
 }
 
@@ -312,7 +314,7 @@ function brushDrawing(
     nearly(reach, stage.views)[0]?.[0] ?? stage.arrival(d.stop),
     (function* () {
       for (const [n, s] of drawing.strokes.entries()) {
-        const runs = runsOf(s, g, clamp(weight * 0.4, 3, 8));
+        const runs = runsOf(s, clamp(weight * 0.4, 3, 8));
         yield;
         const all = runs.reduce((sum, run) => sum + run.length, 0);
         let gone = 0;

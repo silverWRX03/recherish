@@ -391,6 +391,7 @@ export class Stage {
 /** What is seen of the world at a moment. */
 export interface View extends Bounds {
   t: number;
+  zoom: number;
 }
 
 const around = (all: readonly Bounds[]): Bounds => ({
@@ -415,7 +416,7 @@ function viewsOf(timeline: Timeline, plan: LinePlan, { across, down }: Sight): V
         return { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
       }),
     );
-    return { t, ...around(corners) };
+    return { t, zoom: camera.zoom, ...around(corners) };
   };
   // While it rests the camera only drifts; on its way it may be highest at any moment.
   return timeline.segments.flatMap(({ kind, start, dur }) => {

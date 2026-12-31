@@ -3,13 +3,19 @@ import type { Things } from '../things.ts';
 export default {
   place: 'day',
   of: {
-    // The sack and its cords.
-    role2: 'cloth deep=.12 size=5 most=.05',
-    role3: 'cloth follows deep=.12 size=5 most=.05',
     '#e9edf3': 'wound size=9 deep=.5 #e6e8ea',
     '#cfd6df': 'steel slab 7',
   },
   pictures: {
+    // Thin cloth, dull, that falls in folds from where its cords draw it together.
+    sack: {
+      apart: [4],
+      of: {
+        role2: 'cloth coat=0 rough=1 deep=.16 size=5 most=.1 #b9b9b9',
+        role3: 'cloth follows coat=0 rough=1 deep=.16 size=5 most=.1 #cfcfcf',
+        '#22305c': 'cloth sinks follows coat=0 rough=1 much=-1.6 wider=5 role=2 #b9b9b9',
+      },
+    },
     boots: {
       apart: [2, 3],
       of: {

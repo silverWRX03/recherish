@@ -230,6 +230,9 @@ export function placesOn(
   return all;
 }
 
+/** From how close the large ones are seen, and from where on nothing else is. */
+const NEAR = [0.2, 0.34] as const;
+
 /** Builds it on the ground that was just laid (`ground` is its picture from far away). */
 export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): Drawn | null {
   const { act, colors, whole, k } = spec;
@@ -251,25 +254,29 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
     return had;
   };
   const places = placesOn(stage, spec, kinds, shapeOf);
-  // From far away: small pictures, laid into the ground's own.
+  const { follow } = stage.plan;
+  const closeness = (zoom: number) => zoom * (follow / 3060);
+  // From far away: small pictures, laid on the ground's own. They are painted before the camera is as far away as that.
+  const back = stage.views.find((v) => closeness(v.zoom) < NEAR[1])?.t;
   const small = new Map<string, HTMLCanvasElement>();
   const far = places.map((p) => {
     const worn = shapeOf(p);
-    const key = `${p.kind}:${p.n}`;
-    const one = small.get(key) ?? atOnce(painted(worn, made, on, Math.min(DOTS, p.u / k)));
-    small.set(key, one);
-    // Turned as it is from close by, or both would be seen as one fades into the other.
-    const a = (p.deg * Math.PI) / 180;
-    const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
-    const [turned, g] = canvasOf(one.width * c + one.height * s, one.width * s + one.height * c);
-    g.translate(turned.width / 2, turned.height / 2);
-    g.rotate(a);
-    g.drawImage(one, -one.width / 2, -one.height / 2);
-    const more = (worn.w * p.u) / k / one.width;
-    const [w, h] = [turned.width * more, turned.height * more];
-    return `url(${turned.toDataURL('image/png')}) ${((p.x - whole.x) / k - w / 2).toFixed(1)}px ${((p.y - whole.y) / k - h / 2).toFixed(1)}px/${w.toFixed(1)}px ${h.toFixed(1)}px no-repeat`;
+    const e = document.createElement('canvas');
+    ground.append(e);
+    const work = function* (): Generator<void, () => void> {
+      const key = `${p.kind}:${p.n}`;
+      const one = small.get(key) ?? (yield* painted(worn, made, on, Math.min(DOTS, p.u / k)));
+      small.set(key, one);
+      return () => {
+        [e.width, e.height] = [one.width, one.height];
+        (e.getContext('2d') as Paint).drawImage(one, 0, 0);
+        e.className = 'show-worn';
+        // Turned as it is from close by, or both would be seen as one fades into the other.
+        e.style.transform = `translate(${((p.x - whole.x) / k).toFixed(1)}px,${((p.y - whole.y) / k).toFixed(1)}px) rotate(${p.deg.toFixed(2)}deg) scale(${(worn.w * p.u) / k / one.width}) translate(${-one.width / 2}px,${-one.height / 2}px)`;
+      };
+    };
+    return stage.ahead.add(back ?? Number.POSITIVE_INFINITY, work());
   });
-  ground.style.background = [...far, ground.style.background].join(',');
   // From close by: a picture for each place, once the camera comes there.
   const large = new Map<string, HTMLCanvasElement>();
   const near = places.flatMap((p) => {
@@ -280,8 +287,8 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
     if (!first) return [];
     const e = document.createElement('canvas');
     e.className = 'show-worn';
-    const back = `translate(${-worn.w * DOTS * 0.5}px,${-worn.h * DOTS * 0.5}px)`;
-    e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${p.deg.toFixed(2)}deg) scale(${p.u / DOTS}) ${back} ${OWN_SIZE}`;
+    const middle = `translate(${-worn.w * DOTS * 0.5}px,${-worn.h * DOTS * 0.5}px)`;
+    e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${p.deg.toFixed(2)}deg) scale(${p.u / DOTS}) ${middle} ${OWN_SIZE}`;
     e.style.visibility = 'hidden';
     stage.under.append(e);
     const work = function* (): Generator<void, () => void> {
@@ -295,10 +302,14 @@ export function buildWorn(stage: Stage, spec: GroundSpec, ground: HTMLElement): 
     };
     return [{ e, here: nearBy(at, stage.views), ready: stage.ahead.add(first[0], work()) }];
   });
-  const { follow } = stage.plan;
+  let there = false;
   return {
     draw({ t, camera }) {
-      const seen = smoothstep(0.2, 0.34, camera.zoom * (follow / 3060));
+      const seen = smoothstep(...NEAR, closeness(camera.zoom));
+      if (seen < 1 && !there) {
+        for (const ready of far) ready();
+        there = true;
+      }
       for (const { e, here, ready } of near) {
         const on = seen > 0.001 && here(t);
         show(e, on);
