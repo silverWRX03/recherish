@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 3 are built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 6 are built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -267,6 +267,14 @@ can say now that it is `apart`. In Watercolor the brush went dry halfway along t
 - **The lights of a stage come on one after another** in the last view.
 - **It opens no later for all this.** At first Soccer took 0.6 seconds longer to open in Clay and Watercolor. Now what isn't seen at once is painted later,
   in idle moments, and the squares a ground is made of are worked out faster.
+- **Watercolor and Clay had become slower than 0.0.8, in the middle and most of all where a title is written.** Four things did it, and none of them is
+  seen: a style rule for the voice slip asked with `:has` and an attribute, and for that the browser looked through all of the show at every picture;
+  the line's shadow was softened as a whole each time, and now only round its end (`changed` in `foilLine.ts`); a title that is being written was one
+  large picture, and now each letter is a small one; the shadow under a photo that comes down goes in 24 steps. **So: no `:has` with an attribute or a
+  state in it anywhere while a story plays.**
+- **Measured** against 0.0.8 at half speed on a 1920 x 1080 screen, in pictures a second at 9 %, 45 % and the end: Swimming in Watercolor 62, 111, 65
+  and now 73, 96, 63; Soccer in Watercolor 103, 116, 66 and 87, 110, 60; the Piano 101, 111, 49 and 93, 103, 49; Farming in Real 90, 142, 61 and 90,
+  139, 67. All of them are above what a screen shows. Each opens as fast as in 0.0.8 or faster, but for the pencil: 0.7 seconds instead of 0.5.
 - **What else came of it:** a pale strip of bare paper in the corner of several openings with an instrument is gone. It was in 0.0.8 too.
 
 ## Stage 7: Notes, photos and Remembrance

@@ -111,6 +111,8 @@ interface Piece {
   z: number;
   /** As it is, and with a round end of its own where the name begins. */
   looks: (Levels | null)[];
+  /** How far each of them will reach, once somebody asked. */
+  reach: (Painted | undefined)[];
 }
 
 /** The same picture at its full size and at a half, a quarter and an eighth, for when it is far away. */
@@ -325,7 +327,14 @@ export class FoilLine {
         const next = (bits[bits.length - 1] as number) + girth * BIT;
         bits.push(this.straightest(next - girth * 0.4, next + girth * 0.4, next));
       }
-      this.pieces.push({ from, to, bits, z: this.pieces.length * 2 + 2, looks: [null, null] });
+      this.pieces.push({
+        from,
+        to,
+        bits,
+        z: this.pieces.length * 2 + 2,
+        looks: [null, null],
+        reach: [],
+      });
       from = to;
     }
   }
@@ -911,7 +920,10 @@ export class FoilLine {
       const own = this.own(piece);
       const known = piece.looks[own];
       if (known && !seen(known.whole.on)) continue;
-      if (!known && !seen(extent(this.stretch(piece.from, piece.to, own === 1)))) continue;
+      if (!known) {
+        piece.reach[own] ??= extent(this.stretch(piece.from, piece.to, own === 1));
+        if (!seen(piece.reach[own])) continue;
+      }
       shown.add(this.sized(piece, own, level));
     }
     for (const piece of this.pieces)
