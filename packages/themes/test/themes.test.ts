@@ -1,5 +1,6 @@
 import { buildStory, leaveOut, putIn } from '@recherish/autobuilder';
 import {
+  baseSize,
   compile,
   placementBounds,
   placements,
@@ -347,6 +348,46 @@ describe('the Remembrance album', () => {
     const memorial = layoutKeepsake(withOccasion(both, 'memorial'), remembrance);
     expect(memorial.words.find((w) => w.role === 'years')?.text).toBe('2008 – 2026');
     expect(k.words.filter((w) => w.role === 'title')).toHaveLength(box.chapters.length);
+  });
+
+  it('has pressed flowers where nothing else lies, and never further out than the photos', () => {
+    for (const count of [12, 40, 160, 600]) {
+      const p = boxWith(count);
+      const quiet = layoutKeepsake(p, remembrance);
+      const flowers = quiet.flowers ?? [];
+      expect(flowers.filter((f) => f.kind === 'bunch').length, `${count}`).toBeLessThanOrEqual(1);
+      expect(flowers.length, `${count}`).toBeGreaterThan(0);
+      const others = [
+        ...printsOf(quiet).map((n) =>
+          placementBounds({
+            id: n.id,
+            ...n.transform,
+            base: baseSize(
+              n,
+              p.assets.find((x) => n.kind !== 'note' && x.id === n.assetId),
+            ),
+          }),
+        ),
+        ...quiet.words.map(wordBounds),
+      ];
+      for (const f of flowers) {
+        // Its middle, half as wide as it is high: what a stem is at most.
+        const [w, h] = [f.height * 0.24, f.height * 0.46];
+        const lies = { minX: f.x - w, maxX: f.x + w, minY: f.y - h, maxY: f.y + h };
+        for (const o of others)
+          expect(
+            lies.maxX < o.minX || lies.minX > o.maxX || lies.maxY < o.minY || lies.minY > o.maxY,
+          ).toBe(true);
+        const all = quiet.bounds as NonNullable<Keepsake['bounds']>;
+        expect(lies.minX).toBeGreaterThanOrEqual(all.minX);
+        expect(lies.maxX).toBeLessThanOrEqual(all.maxX);
+      }
+      expect(layoutKeepsake(p, remembrance).flowers).toEqual(quiet.flowers);
+    }
+    // No other look asks for them, and none changes how the photos lie.
+    expect(layoutKeepsake(box, celebration).flowers).toBeUndefined();
+    const plain = { ...remembrance, world: { ...remembrance.world, flowers: false } };
+    expect(layoutKeepsake(box, plain).project).toEqual(k.project);
   });
 
   it('lays the prints down with care: barely turned', () => {

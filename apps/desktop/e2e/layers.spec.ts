@@ -231,6 +231,8 @@ const putTogether = (page: Page) =>
       return c.backgroundImage !== 'none' || !/, 0\)$|^transparent$/.test(c.backgroundColor);
     };
     const all: { what: string; windows: number }[] = [];
+    // So many things of the show were looked at that are fainter or changed, by themselves or not.
+    let looked = 0;
     for (const e of watch.querySelectorAll('*')) {
       const c = getComputedStyle(e);
       if ((e as SVGElement).ownerSVGElement || c.visibility === 'hidden') continue;
@@ -241,6 +243,7 @@ const putTogether = (page: Page) =>
       const changed =
         c.filter !== 'none' || c.mixBlendMode !== 'normal' || !['', 'none'].includes(c.maskImage);
       if (!faded && !changed) continue;
+      if (!e.closest('.player-chrome')) looked++;
       const parts = [e, ...e.querySelectorAll('*')].filter(
         (q) => !(q as SVGElement).ownerSVGElement && draws(q),
       );
@@ -255,7 +258,7 @@ const putTogether = (page: Page) =>
       const windows = ((right - left) * (bottom - top)) / (innerWidth * innerHeight);
       all.push({ what: e.getAttribute('class') ?? e.tagName, windows });
     }
-    return all;
+    return { all, looked };
   });
 
 for (const [asked, look] of [
@@ -277,8 +280,9 @@ for (const [asked, look] of [
     // The camera pulls back quickly at last, and what fades then is soon there.
     for (let t = 0.2; t < duration; t += t > duration - 14 ? 0.2 : 0.8) {
       await seek(page, t);
-      for (const it of await putTogether(page)) {
-        found++;
+      const { all, looked } = await putTogether(page);
+      found += looked;
+      for (const it of all) {
         if (it.windows > most.windows) most = { ...it, t };
       }
     }

@@ -117,6 +117,7 @@ instead of landing in the newest chapter.
 | zustand, immer | app state, undo/redo as patches | MIT |
 | exifr | photo dates from EXIF, in the browser | MIT |
 | @fontsource-variable: fraunces, newsreader, plus-jakarta-sans | bundled fonts (no CDN) | MIT package, OFL fonts |
+| @fontsource: architects-daughter, cedarville-cursive, indie-flower, kalam, nothing-you-could-do, patrick-hand, shadows-into-light-two; @fontsource-variable/caveat | the handwritings of notes (`phase-little-details.md`, stage 7) | MIT package, OFL fonts |
 | vitest, @playwright/test, @biomejs/biome | tests and checks | MIT, Apache-2.0, MIT/Apache-2.0 |
 
 Motion (O4) is not needed in Phase 1: lift and flip are CSS transitions driven by state. Settles O4 for

@@ -1,4 +1,7 @@
 import {
+  type Aged,
+  agedOf,
+  type Hands,
   type Lens,
   type Moved,
   type NodeState,
@@ -34,6 +37,12 @@ export interface PrintsProps {
   placements: ReadonlyMap<string, Placement>;
   assets: ReadonlyMap<string, Asset>;
   chapters: ReadonlyMap<string, Chapter>;
+  /** Whose handwriting is whose. */
+  hands: Hands;
+  /** Which of them look their age, where a keepsake says so. The table goes by the dates in the box. */
+  aged?: ReadonlyMap<string, Aged> | undefined;
+  /** Who wrote last. */
+  signer?: string | undefined;
   from: SeenFrom;
   dpr: number;
   editing: boolean;
@@ -78,6 +87,17 @@ export interface PrintsProps {
  * whole prints, each with a back, a card and a shadow that can rise, are more than any PC moves smoothly.
  */
 export const SMALL_FROM = 700;
+
+/** The same for the same photo, or its print would be drawn again each time. */
+const ages = new WeakMap<Asset, { aged: Aged | undefined }>();
+function agedBy(asset: Asset): Aged | undefined {
+  let known = ages.get(asset);
+  if (!known) {
+    known = { aged: agedOf(asset) };
+    ages.set(asset, known);
+  }
+  return known.aged;
+}
 
 /** Where a print on the move is at this moment. */
 function movedBy(p: Placement, m: Moved): Placement {
@@ -165,6 +185,9 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         arrival={arrival}
         movie={props.movies.get(n.id)}
         naming={props.namingId === n.id}
+        hands={props.hands}
+        aged={asset ? (props.aged ? props.aged.get(asset.id) : agedBy(asset)) : undefined}
+        signer={inHand ? props.signer : undefined}
         onBackChange={props.onBackChange}
         message={inHand && !faceUp ? props.message?.(n) : undefined}
         when={asset?.when?.words}

@@ -96,6 +96,7 @@ export {
 } from './doll.ts';
 export * from './dress.ts';
 export * from './favorite.ts';
+export type { Flower } from './flowers.ts';
 export * from './format.ts';
 export * from './growing.ts';
 export * from './hair.ts';

@@ -1,6 +1,8 @@
 import {
+  type Aged,
   fromPicture,
   growingOn,
+  type Hands,
   lensFor,
   type Placement,
   placements as placeAll,
@@ -411,6 +413,8 @@ export function LineShow({
               <ShownPrint
                 key={node.id}
                 q={q}
+                hands={keepsake.hands}
+                aged={node.kind === 'note' ? undefined : keepsake.aged?.get(node.assetId)}
                 paper={fav.prints}
                 transform={`translate(${(spot.x + landing.x).toFixed(4)}px,${(spot.y + landing.y).toFixed(4)}px) rotate(${(place.rotationDeg + landing.turn).toFixed(3)}deg) translateY(${(-LIFTED.up * up * large).toFixed(4)}px) scale(${(large * smaller * (1 + LIFTED.grow * up)).toFixed(6)}) translateZ(0)`}
                 opacity={landing.opacity * lit}
@@ -452,6 +456,8 @@ export function LineShow({
 /** One print on the world. While nothing about it changes, it isn't built again. */
 const ShownPrint = memo(function ShownPrint({
   q,
+  hands,
+  aged,
   paper,
   transform,
   opacity,
@@ -465,6 +471,8 @@ const ShownPrint = memo(function ShownPrint({
   movie,
 }: {
   q: Shown;
+  hands: Hands | undefined;
+  aged: Aged | undefined;
   paper: Favorite['prints'];
   transform: string;
   opacity: number;
@@ -510,6 +518,10 @@ const ShownPrint = memo(function ShownPrint({
           arrival={undefined}
           movie={movie}
           foot={q.foot}
+          hands={hands}
+          aged={aged}
+          paper={paper.paper}
+          postcard={paper.back === 'postcard'}
           {...q.card}
         />
       </div>

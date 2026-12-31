@@ -53,15 +53,16 @@ test('Remembrance ends quietly, the light going down', async ({ page }) => {
   await seek(page, (chapters[1] as number) - 0.3);
   await expect(page.locator('.burst')).toHaveCount(0);
 
-  const duration = await watchDuration(page);
-  const lastHold = await page.evaluate(() => window.__recherishWatch?.holds.at(-1)?.t ?? 0);
-  await seek(page, lastHold);
+  // The same last view, with the light as it is and as if it hadn't gone down.
+  await seek(page, await watchDuration(page));
   await settle(page);
-  const before = await brightness(page, await page.screenshot());
-  await seek(page, duration);
+  const evening = await brightness(page, await page.screenshot());
+  await page.addStyleTag({
+    content: '.table-horizon, .table-candle--evening { visibility: hidden !important; }',
+  });
   await settle(page);
-  const after = await brightness(page, await page.screenshot());
-  expect(after).toBeLessThan(before * 0.8);
+  const day = await brightness(page, await page.screenshot());
+  expect(evening).toBeLessThan(day * 0.85);
 });
 
 /** How bright a screenshot is on average, 0..255. */
