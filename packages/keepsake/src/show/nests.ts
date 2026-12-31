@@ -13,6 +13,7 @@ import { warmthAt } from './ground.ts';
 import { GROUNDS } from './looks.ts';
 import { clayGround, tooth } from './made/tiles.ts';
 import { deeper } from './party.ts';
+import { pic } from './pictures.ts';
 import { onRelief } from './plaster.ts';
 import { type BallShape, drawnOn, lightOn, lookingUp, Runner } from './runner.ts';
 import type { Area, Drawn, Frame, GroundSpec, Stage } from './stage.ts';
@@ -182,7 +183,7 @@ function covered(stage: Stage, spec: GroundSpec, fav: Favorite, color: string): 
           ? [skin(color, ((fav.runner.shape as BallShape).inside as OnIt).grain), 520]
           : [paper(...colors), 900];
   big(into, 'show-ground', whole, k, {
-    background: `url(${mottle('#ffffff', deeper(color, 0.5), 0.35)}) 0 0/${2600 / k}px ${2600 / k}px, ${made ? `url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px, ` : ''}${color}`,
+    background: `${pic(mottle('#ffffff', deeper(color, 0.5), 0.35))} 0 0/${2600 / k}px ${2600 / k}px, ${made ? `${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px, ` : ''}${color}`,
   });
   return detail(stage, spec, image, { w: side, h: side, k: 1.2 });
 }

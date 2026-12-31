@@ -109,6 +109,7 @@ export * from './name.ts';
 export * from './numerals.ts';
 export { type FirstWords, inLines, ownWords } from './opening.ts';
 export * from './script.ts';
+export { asWatched } from './shown.ts';
 export * from './songs.ts';
 export * from './spelled.ts';
 export * from './trip.ts';
@@ -383,7 +384,7 @@ export function toLookThrough(project: Project): string[] {
   const story = storyOnly(project);
   const over = talkedAt(story);
   const at = new Map(story.nodes.map((n) => [n.id, n]));
-  const { stops } = inTime(story, themeFor(project.theme.themeId).motion).camera;
+  const { stops } = inTime(story, themeFor(project.theme.themeId)).camera;
   const own = stops.flatMap((s) => {
     const n = s.target.kind === 'node' ? at.get(s.target.nodeId) : undefined;
     return n && n.kind !== 'note' && !asked(n) && !over.has(n.id) ? [n] : [];

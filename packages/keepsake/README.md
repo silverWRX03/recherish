@@ -7,6 +7,8 @@ Share, Phase 4), so what you watch is what you save.
   "Back to the table"; a keepsake folder has nowhere to go back to. Home movies follow its clock, and
   the clock waits at a movie that isn't ready yet, then carries on from the same moment
   (`usePlayback`, Decided #22).
+- `changes` (only the app passes it): what can be done with the print the story is paused at, such as "Leave out". The
+  story is told anew under whoever watches, and `staysAt` in the engine says where they are in it.
 - `Buttons.tsx` and `useGoing.ts`: "Back" and "Next", a photo at a time, or many while one is held down. The engine
   says where they go (`placesIn`). `softly.ts` shows the new moment: the old picture stands still until all of the new
   one is made, and then one goes over into the other.

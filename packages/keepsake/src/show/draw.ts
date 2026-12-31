@@ -1,4 +1,6 @@
 /** Small helpers for building the show's world out of SVG and boxes. */
+import { withPictures } from './pictures.ts';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export type Attrs = Record<string, string | number | undefined>;
@@ -125,7 +127,7 @@ export function big(
   k: number,
   css: Record<string, string> = {},
 ): HTMLDivElement {
-  return box(`show-big ${cls}`, parent, {
+  const e = box(`show-big ${cls}`, parent, {
     left: `${at.x}px`,
     top: `${at.y}px`,
     width: `${at.w / k}px`,
@@ -133,6 +135,8 @@ export function big(
     transform: `scale(${k}) ${OWN_SIZE}`,
     ...css,
   });
+  if (css.background?.includes('#pic')) withPictures(e);
+  return e;
 }
 
 const shown = new WeakMap<Element, Record<string, string>>();

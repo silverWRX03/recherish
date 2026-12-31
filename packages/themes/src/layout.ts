@@ -43,7 +43,7 @@ import {
 } from './name.ts';
 import { layNest, type Nest, nestsFor, PAGE } from './nests.ts';
 import { type Part, partsOf } from './parts.ts';
-import { inTime, shownIn } from './shown.ts';
+import { inTime, type Look, shownIn } from './shown.ts';
 import { onOwnGround } from './spelled.ts';
 
 export { yearsOf } from './parts.ts';
@@ -127,17 +127,17 @@ interface Plan {
 }
 
 /** What of a box is in its keepsake, and what of that has a moment of its own in this look. */
-function inKeepsake(project: Project, { motion }: Pick<Theme, 'motion'>): Project {
+function inKeepsake(project: Project, look: Look): Project {
   const story = storyOnly(project);
   const atLeast = project.reveal.kind === 'name' ? lettersNeed(project) : 0;
   // Where nobody chose a length, the same prints are there in every look.
   return project.camera.minutes === undefined
-    ? inTime(shownIn(story, atLeast), motion)
-    : shownIn(inTime(story, motion), atLeast);
+    ? inTime(shownIn(story, look.id, atLeast), look)
+    : shownIn(inTime(story, look), look.id, atLeast);
 }
 
 /** The photos and movies that belong to the story and aren't in its keepsake in this look. */
-export function leftOver(project: Project, theme: Pick<Theme, 'motion'>): ReadonlySet<string> {
+export function leftOver(project: Project, theme: Look): ReadonlySet<string> {
   const there = new Set(inKeepsake(project, theme).nodes);
   return new Set(storyOnly(project).nodes.flatMap((n) => (there.has(n) ? [] : [n.id])));
 }

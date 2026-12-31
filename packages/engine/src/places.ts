@@ -42,3 +42,43 @@ export function placeAt(places: readonly StoryPlace[], t: number): number {
   for (const [i, p] of places.entries()) if (p.t <= t + 1e-3) at = i;
   return at;
 }
+
+/** The print the story shows at a moment: on its way, the one it is nearer to. None on a card, or before and after. */
+export function printAt({ segments }: Timeline, t: number): string | undefined {
+  const at = segments.findIndex((s) => t < s.start + s.dur - 1e-3);
+  const s = segments[at];
+  if (!s) return undefined;
+  if (s.kind === 'hold') return s.nodeId;
+  const over = (t - s.start) / s.dur;
+  const near = segments[at + (over < 0.5 ? -1 : 1)];
+  return near?.kind === 'hold' ? near.nodeId : undefined;
+}
+
+/**
+ * Where somebody is who was at `t`, once the story is told anew: at the same print, as far into it as before. Where
+ * that one isn't told any more, at what comes now after the one before it. Or at the print they ask for.
+ */
+export function staysAt(was: Timeline, now: Timeline, t: number, asked?: string): number {
+  const [before, after] = [placesIn(was), placesIn(now)];
+  const wanted = asked === undefined ? undefined : after.find((p) => p.nodeId === asked);
+  if (wanted) return wanted.t;
+  if (t >= was.duration - 1e-3) return now.duration;
+  const at = placeAt(before, t);
+  const here = before[at] as StoryPlace;
+  // The opening, or the ending: as long as they last.
+  if (at === 0) return Math.min(t, after[1]?.t ?? now.duration);
+  if (at === before.length - 1 && here.still !== here.t)
+    return Math.max(now.duration - (was.duration - t), 0);
+  const find = (p: StoryPlace | undefined) =>
+    p?.nodeId === undefined ? -1 : after.findIndex((q) => q.nodeId === p.nodeId);
+  const same = find(here);
+  if (same >= 0) {
+    const { t: from } = after[same] as StoryPlace;
+    const until = after[same + 1]?.t ?? now.duration;
+    return Math.min(from + t - here.t, Math.max(from, until - 0.05));
+  }
+  let last = 0;
+  for (let i = at - 1; i > 0 && last === 0; i--) last = Math.max(find(before[i]), 0);
+  const next = after[Math.min(last + 1, after.length - 1)] as StoryPlace;
+  return next.t;
+}

@@ -54,11 +54,11 @@ const inPart = (p: Project, g: string) => p.nodes.filter((n) => n.groupId === g)
 describe('how much is shown', () => {
   it('all of it, up to 240', () => {
     const p = story([100, 100, 40]);
-    expect(shownIn(p)).toBe(p);
+    expect(shownIn(p, 'party')).toBe(p);
   });
 
   it('about 240 of two thousand, some of every part, the sharp ones first', () => {
-    const p = shownIn(story([1800, 100, 100]));
+    const p = shownIn(story([1800, 100, 100]), 'party');
     expect(p.nodes.length).toBe(SHOWN);
     expect(inPart(p, 'g1')).toBeGreaterThan(35);
     expect(inPart(p, 'g2')).toBeGreaterThan(35);
@@ -67,22 +67,28 @@ describe('how much is shown', () => {
   });
 
   it('what is written on, picked or stopped at is always in, on top of the 240', () => {
-    const plain = shownIn(story([600])).nodes.map((n) => n.id);
-    const some = shownIn(story([600], (i) => (i % 2 ? { picked: true } : {})));
+    const plain = shownIn(story([600]), 'party').nodes.map((n) => n.id);
+    const some = shownIn(
+      story([600], (i) => (i % 2 ? { picked: true } : {})),
+      'party',
+    );
     const odd = Array.from({ length: 300 }, (_, i) => `n${2 * i + 1}`);
     expect(new Set(some.nodes.map((n) => n.id))).toEqual(new Set([...plain, ...odd]));
     const q = withStops(story([600]), ['n1', 'n599']);
-    const ids = shownIn(q).nodes.map((n) => n.id);
+    const ids = shownIn(q, 'party').nodes.map((n) => n.id);
     expect(ids).toEqual(expect.arrayContaining(['n1', 'n599']));
   });
 
   it('movies come before photos', () => {
-    const p = shownIn(story([1000], (i) => (i % 20 ? {} : { kind: 'video' })));
+    const p = shownIn(
+      story([1000], (i) => (i % 20 ? {} : { kind: 'video' })),
+      'party',
+    );
     expect(p.nodes.filter((n) => n.kind === 'video').length).toBe(50);
   });
 
   it('a long name in photos has the photos it takes', () => {
-    expect(shownIn(story([1000]), 300).nodes.length).toBe(300);
+    expect(shownIn(story([1000]), 'party', 300).nodes.length).toBe(300);
   });
 });
 

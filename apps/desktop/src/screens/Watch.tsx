@@ -9,6 +9,7 @@ import { stayAwakeOnPC } from '../app/onPC.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { storyOf } from '../app/story.ts';
 import { fillScreen } from '../app/wholeScreen.ts';
+import { useChanges } from './useChanges.ts';
 import { useSmooth } from './useSmooth.ts';
 import { useVoiceOver } from './useVoiceOver.tsx';
 
@@ -93,6 +94,7 @@ export function Watch({
   const theme = themeFor(project.theme.themeId);
   const played = useMemo(() => storyOf(project), [project]);
   const { timeline } = played;
+  const changes = useChanges(project, played);
   const [mediaVersion, setMediaVersion] = useState(media.version);
   const { talk, onPlayback: tellVoices, end } = useVoiceOver(project.projectId, timeline);
   // What is being said goes into the box first.
@@ -201,6 +203,7 @@ export function Watch({
       keepPlaying={keepPlaying}
       stayAwake={stayAwake}
       talk={talk}
+      changes={changes}
       onPlayback={onPlayback}
     />
   );

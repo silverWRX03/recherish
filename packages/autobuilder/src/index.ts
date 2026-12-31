@@ -17,6 +17,7 @@ export {
   leaveOut,
   moveAbout,
   moveTo,
+  otherOf,
   printsIn,
   putAllIn,
   putBack,

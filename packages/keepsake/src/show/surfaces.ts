@@ -7,6 +7,7 @@ import { rgbOf } from './made/coats.ts';
 import { groundHigh, isGrown, realGround } from './made/real.ts';
 import { clayGround, paintedGround, pooling, tooth, WIDER } from './made/tiles.ts';
 import { patchOf, type Tile } from './patch.ts';
+import { pic } from './pictures.ts';
 import type { Drawn, GroundBuild, GroundSpec, Stage } from './stage.ts';
 import { boards, clay, floorTile, grass, mottle, paper, squares, water } from './textures.ts';
 
@@ -30,7 +31,7 @@ const onSlab: GroundBuild = (stage, spec) => {
   // A patch in the shade has more of the ground's own color, not gray.
   const patches = mottle('#ffffff', colors[1], 0.3);
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${patches}) 0 0/${3100 / k}px ${3100 / k}px, url(${far}) ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px`,
+    background: `${pic(patches)} 0 0/${3100 / k}px ${3100 / k}px, ${pic(far)} ${-whole.x / k}px ${-whole.y / k}px/${side / k}px ${side / k}px`,
   });
   return detail(stage, spec, image, { w: side, h: side, k: 1.25 * u });
 };
@@ -53,7 +54,7 @@ const onSheet: GroundBuild = (stage, spec) => {
       ? pooling(colors[1], 0.42, [r * 1.45 + 26, g * 1.45 + 24, Math.min(235, b * 1.35 + 24)])
       : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5);
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${pools}) ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+    background: `${pic(pools)} ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
   return detail(stage, spec, tooth(), { w: 900 * u, h: 900 * u, k: 1.25 * u });
 };
@@ -73,7 +74,7 @@ const onReal: GroundBuild = (stage, spec) => {
       ? mottle('#d8f08a', '#00200c', 0.34)
       : mottle('#ffffff', fav.ground.light === 'day' ? (colors[1] as string) : '#000000', 0.26);
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${patches}) 0 0/${slow / k}px ${slow / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+    background: `${pic(patches)} 0 0/${slow / k}px ${slow / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
   return detail(stage, spec, image, { w, h, k: (grown ? 1.25 : 1.6) * u });
 };
@@ -92,7 +93,7 @@ export const onGrass: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
   const [light, dark] = colors;
   const { bands } = stage.fav(act).ground;
-  const layers = [`url(${mottle('#c8ec6e', '#002814', 0.42)}) 0 0/${2900 / k}px ${2900 / k}px`];
+  const layers = [`${pic(mottle('#c8ec6e', '#002814', 0.42))} 0 0/${2900 / k}px ${2900 / k}px`];
   if (bands > 0) {
     const b = (bands * u) / 2 / k;
     // Mown the same way across a seam: the bands are measured from one place.
@@ -115,7 +116,7 @@ export const onBoards: GroundBuild = (stage, spec) => {
   const [w, h] = floor ? [floorOf(floor).side * u, floorOf(floor).side * u] : [2400 * u, 1800 * u];
   const deep = ground.light === 'day' ? dark : '#000000';
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${mottle('#ffffff', deep, 0.28)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
+    background: `${pic(mottle('#ffffff', deep, 0.28))} 0 0/${3100 / k}px ${3100 / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
   return detail(stage, spec, image, { w, h, k: 1.5 * u });
 };
@@ -126,7 +127,7 @@ export const onSquares: GroundBuild = (stage, spec) => {
   const image = squares(light, dark);
   const w = SQUARE * 4 * u;
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${mottle('#ffffff', '#000000', 0.3)}) 0 0/${3100 / k}px ${3100 / k}px, url(${image}) ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${w / k}px`,
+    background: `${pic(mottle('#ffffff', '#000000', 0.3))} 0 0/${3100 / k}px ${3100 / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${w / k}px`,
   });
   return detail(stage, spec, image, { w, h: w, k: 1.5 * u });
 };
@@ -135,14 +136,14 @@ export const onClay: GroundBuild = (stage, spec) => {
   const { whole, k, u, colors } = spec;
   const [light, dark] = colors;
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${mottle('#ffe2bd', dark, 0.55)}) 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
+    background: `${pic(mottle('#ffe2bd', dark, 0.55))} 0 0/${3300 / k}px ${3300 / k}px, ${light}`,
   });
   return detail(stage, spec, clay(light, dark), { w: 1000 * u, h: 1000 * u, k: 1.3 * u });
 };
 
 export const onWater: GroundBuild = (_stage, { into, whole, k, colors: [light, dark] }) => {
   big(into, 'show-ground', whole, k, {
-    background: `url(${water()}) 0 0/${1500 / k}px ${1500 / k}px, url(${mottle('#ffffff', dark, 0.75)}) 0 0/${2900 / k}px ${2900 / k}px, linear-gradient(${light}, ${dark})`,
+    background: `${pic(water())} 0 0/${1500 / k}px ${1500 / k}px, ${pic(mottle('#ffffff', dark, 0.75))} 0 0/${2900 / k}px ${2900 / k}px, linear-gradient(${light}, ${dark})`,
   });
   return { draw: () => undefined };
 };
@@ -151,7 +152,7 @@ export const onPaper: GroundBuild = (stage, spec) => {
   const { whole, k, u, colors } = spec;
   const [light, dark] = colors;
   big(spec.into, 'show-ground', whole, k, {
-    background: `url(${mottle('#ffffff', dark, 0.4)}) 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
+    background: `${pic(mottle('#ffffff', dark, 0.4))} 0 0/${3600 / k}px ${3600 / k}px, ${light}`,
   });
   return detail(stage, spec, paper(light, dark), { w: 900 * u, h: 900 * u, k: 1.18 * u });
 };
@@ -176,7 +177,7 @@ export function detail(
   });
   if (act.left === null && act.right === null) clip.style.overflow = 'visible';
   const e = big(clip, 'show-near', { x: 0, y: 0, w: 0, h: 0 }, tile.k, {
-    background: `url(${image})`,
+    background: pic(image),
   });
   const patch = patchOf(tile, stage.plan, stage.sight, from, to);
   return {

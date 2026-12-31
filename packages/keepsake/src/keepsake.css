@@ -111,10 +111,20 @@
 }
 
 /* Over a story one watches: what is about all of it along the top, and where one is in it at the bottom. */
+/* Each group of them comes and goes by itself: all together they would be one layer as large as the picture. */
 .player-chrome--watch {
   top: 0;
   bottom: 0;
   display: block;
+  opacity: 1;
+}
+.player-chrome--watch > * {
+  opacity: 0;
+  transition: opacity 0.4s;
+  will-change: opacity;
+}
+.player-chrome--watch.player-chrome--on > * {
+  opacity: 1;
 }
 .player .player-chrome--watch {
   padding: 0;
@@ -147,6 +157,17 @@
   bottom: 24px;
   display: flex;
   gap: 8px;
+}
+/* What can be done with this photo: on the other side, away from what only moves about in the story. */
+.player-changes {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(50% - 90px);
 }
 .player-row .player-button {
   display: flex;

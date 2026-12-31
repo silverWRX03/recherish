@@ -1228,6 +1228,37 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60
+        },
+        "told": {
+          "type": "object",
+          "properties": {
+            "look": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "moments": {
+              "maxItems": 5000,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "beside": {
+              "maxItems": 5000,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            }
+          },
+          "required": [
+            "look",
+            "moments",
+            "beside"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

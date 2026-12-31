@@ -1,4 +1,4 @@
-import { REST, roundAt, roundLength, STAGE } from '@recherish/engine';
+import { printAt, REST, roundAt, roundLength, STAGE, staysAt } from '@recherish/engine';
 import type { Light, MovieFile } from '@recherish/table';
 import {
   type ReactNode,
@@ -34,6 +34,19 @@ export interface Talk {
   hushed: boolean;
 }
 
+/** Something that can be done with the photo the story is paused at. */
+export interface Change {
+  label: string;
+  /** The key that does the same. */
+  key?: 'Delete' | 'Ctrl+Z';
+  /** Does it. What comes back is the print to go on at; without one, the story stays where it was. */
+  make: () => string | undefined;
+  /** The print that is gone by it. */
+  gone?: string;
+  /** Not now. Its place stays free, so that nothing else is under a finger that presses there again. */
+  off?: boolean;
+}
+
 export interface PlayerProps {
   played: Played;
   light: Light;
@@ -63,6 +76,11 @@ export interface PlayerProps {
   /** The app's own way to keep the PC awake. Without it the browser is asked. */
   stayAwake?: StayAwake;
   talk?: Talk;
+  /**
+   * What can be changed about the print the story is paused at, or is none at. Only the app has it: a keepsake
+   * somebody got is a present, and nothing in it can be left out.
+   */
+  changes?: (nodeId: string | undefined) => readonly Change[];
   /** Extra class names for the player's root. */
   className?: string;
   /** Hands the clock out, for the app's own browser tests. */
@@ -98,6 +116,7 @@ export function Player({
   keepPlaying,
   stayAwake,
   talk,
+  changes,
   className,
   onPlayback,
 }: PlayerProps) {
@@ -122,6 +141,15 @@ export function Player({
   const playback = usePlayback(timeline.duration, autoplay, holdAt, keeping);
   const { t, asOf, playing, waiting, ended, play, pause, toggle, seek, playFrom, goTo, restart } =
     playback;
+  // Told anew while somebody watches, they stay where they were.
+  const told = useRef(timeline);
+  const wanted = useRef<string>(undefined);
+  if (told.current !== timeline) {
+    const to = staysAt(told.current, timeline, t, wanted.current);
+    told.current = timeline;
+    wanted.current = undefined;
+    if (!keeping) goTo(to);
+  }
   const { round, at, dark } = keeping
     ? roundAt(timeline.duration, t)
     : { round: 0, at: t, dark: 0 };
@@ -194,7 +222,24 @@ export function Player({
 
   /** A keepsake just opened from its folder asks one thing only: Play. */
   const waits = !autoplay && !playing && t === 0;
-  const { press, hold, letGo } = going;
+  const { press, hold, letGo, anew } = going;
+  const can =
+    changes && !keeping && !playing && !hushed && going.passing === null
+      ? changes(printAt(timeline, t))
+      : [];
+  const make = useCallback(
+    (change: Change, asked: number) =>
+      anew(
+        () => {
+          wanted.current = change.make();
+        },
+        asked,
+        change.gone,
+      ),
+    [anew],
+  );
+  const now = useRef(can);
+  now.current = can;
   const byKey = useRef<Way>(undefined);
   useEffect(() => {
     if (keeping || asked) return;
@@ -204,6 +249,13 @@ export function Player({
         e.preventDefault();
         if (ended) restart();
         else toggle();
+        showChrome();
+      }
+      const key = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' ? 'Ctrl+Z' : e.key;
+      const change = now.current.find((c) => c.key === key && !c.off);
+      if (change && !e.repeat) {
+        e.preventDefault();
+        make(change, e.timeStamp);
         showChrome();
       }
       const way = WAYS[e.key];
@@ -227,7 +279,20 @@ export function Player({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [keeping, asked, onClose, showChrome, toggle, restart, ended, waits, press, hold, letGo]);
+  }, [
+    keeping,
+    asked,
+    onClose,
+    showChrome,
+    toggle,
+    restart,
+    ended,
+    waits,
+    press,
+    hold,
+    letGo,
+    make,
+  ]);
 
   const keepOn = () => {
     keepPlaying?.takeScreen();
@@ -312,6 +377,8 @@ export function Player({
           partTimes={timeline.chapterTimes}
           onPlay={toggle}
           onAgain={restart}
+          changes={can}
+          onChange={make}
           close={close}
           srcFor={srcFor}
         >

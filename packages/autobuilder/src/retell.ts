@@ -108,6 +108,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
   });
 
   const prints = told.flatMap((c) => piles.get(c.groupId) ?? []);
+  const seen = afresh ? undefined : stillSeen(project.camera, chosen.values());
   return {
     ...withBirthdays(project, prints, { afresh }),
     chapters,
@@ -116,12 +117,36 @@ export function retell(project: Project, { afresh = false } = {}): Project {
       ending: project.meta.occasion === 'memorial' ? 'gentle_settle' : 'open_horizon',
       endingSec: project.camera.endingSec || 12,
       ...(minutes === undefined ? {} : { minutes }),
+      ...(seen ? { told: seen } : {}),
     },
     ...(project.voiceOvers
-      ? { voiceOvers: goneAlong(project.voiceOvers, project.camera.stops, stops) }
+      ? {
+          voiceOvers: goneAlong(
+            project.voiceOvers,
+            project.camera.stops,
+            // What somebody said doesn't bring a photo along that they never saw.
+            seen ? stops.filter(within(new Set(seen.moments))) : stops,
+          ),
+        }
       : {}),
   };
 }
+
+/**
+ * What somebody saw as they watched, now that these have a moment, part by part. Nobody comes to take the place of one
+ * they left out, unless a part had nobody else.
+ */
+function stillSeen({ told }: Project['camera'], parts: Iterable<readonly Node[]>) {
+  if (!told) return undefined;
+  const saw = new Set(told.moments);
+  const moments = [...parts].flatMap((prints) => {
+    const still = prints.filter((n) => saw.has(n.id));
+    return (still.length || prints.some(asked) ? still : prints).map((n) => n.id);
+  });
+  return { ...told, moments };
+}
+const within = (seen: ReadonlySet<string>) => (s: Stop) =>
+  s.target.kind !== 'node' || s.asked === true || seen.has(s.target.nodeId);
 
 /** The same print, had nobody written on it, picked it or chosen its scene. */
 function unasked(n: Node): Node {
