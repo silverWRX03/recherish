@@ -1,3 +1,4 @@
+export * from './aged.ts';
 export * from './backs.ts';
 export * from './beat.ts';
 export * from './body.ts';
@@ -5,6 +6,7 @@ export * from './camera.ts';
 export * from './closeUps.ts';
 export * from './cuts.ts';
 export * from './easing.ts';
+export * from './hands.ts';
 export * from './horse.ts';
 export * from './line.ts';
 export * from './loose.ts';

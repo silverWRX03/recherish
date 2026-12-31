@@ -79,7 +79,15 @@ function TableShow({
         world={world}
         corners={theme.prints.corners}
         words={keepsake.words}
+        hands={keepsake.hands}
+        aged={keepsake.aged}
         {...(keepsake.pages ? { pages: keepsake.pages } : {})}
+        flowers={keepsake.flowers}
+        day={
+          theme.world.daylight && keepsake.bounds
+            ? { gone: t / timeline.duration, t, lasts: timeline.duration, wall: keepsake.bounds }
+            : undefined
+        }
         stage={STAGE}
         frameNodes={frame.nodes}
         builtFor={(id) =>

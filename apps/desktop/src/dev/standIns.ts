@@ -4,7 +4,8 @@
  * `&movies=3` for a few stand-in home movies too (`standInMovies.ts`). `&loves=soccer` chooses what
  * the keepsake is built around, `&loves=soccer,soccer,guitar` one for each part of the life, and
  * `&name=Jackson` another made-up name, `&words=Class of 2026` other words in the middle. `&life=work`
- * is a working life, `&life=baby` a first year, and so on (`standInLives.ts`). `&undated=40` makes that many old scans nobody dated instead of six, and
+ * is a working life, `&life=baby` a first year, and so on (`standInLives.ts`). `&years=-43` is the same life so
+ * many years earlier, and `&wrote=7` has notes from more people. `&undated=40` makes that many old scans nobody dated instead of six, and
  * `&bundles=12,8` says which of them came together: the first twelve, and the next eight.
  *
  * They follow a made-up child, Emma, from before she was born to 18 (`scenes.ts`): she grows taller
@@ -22,6 +23,9 @@ import { momentsOf, standInLife } from './standInLives.ts';
 
 export const STAND_IN_BIRTHDAY = '2008-05-12';
 const FLAG = 'recherish.standins.done';
+
+/** The same life in another time: so many years later, or earlier. */
+const movedYears = (): number => Number(new URLSearchParams(location.search).get('years')) || 0;
 
 export function standInCount(): number {
   if (!import.meta.env.DEV) return 0;
@@ -46,7 +50,7 @@ export function useStandInBox() {
     void newBox({
       subjects: name.split('&').map((q) => q.trim()),
       occasion: 'graduation',
-      birthday: STAND_IN_BIRTHDAY,
+      birthday: inItsYear(STAND_IN_BIRTHDAY),
       ...(words ? { words } : {}),
     });
   }, [screen, newBox]);
@@ -83,7 +87,17 @@ export function useStandIns(
   }, [project.assets.length, addFiles, busy]);
 }
 
-const NOTES: { match: string; note: string; author: string }[] = [
+/** `2008-05-12`, or `IMG_20080512`, in the year it is moved to. */
+const inItsYear = (day: string): string =>
+  day.replace(/\d{4}/, (y) => String(Number(y) + movedYears()));
+
+interface SampleNote {
+  match: string;
+  note: string;
+  author?: string;
+}
+
+const NOTES: SampleNote[] = [
   { match: 'IMG_20080210', note: 'The week we found out about you.', author: 'Dad' },
   {
     match: 'IMG_20090512',
@@ -102,17 +116,54 @@ const NOTES: { match: string; note: string; author: string }[] = [
   },
 ];
 
+/** With `&wrote=7`: so many of them as well, each by somebody else, and the first by nobody who said so. */
+const MORE_NOTES: SampleNote[] = [
+  { match: 'IMG_20100512', note: 'Two candles, and three tries.' },
+  {
+    match: 'IMG_20110512',
+    note: 'I baked that cake at five in the morning and drove two hours with it on my lap.',
+    author: 'Grandma',
+  },
+  {
+    match: 'IMG_20120512',
+    note: 'You asked me if I was ever four. I said yes, but only for a year.',
+    author: 'Grandpa',
+  },
+  {
+    match: 'IMG_20140512',
+    note: 'Six already! You taught me the card game, and then you beat me at it.',
+    author: 'Aunt Rosa',
+  },
+  {
+    match: 'IMG_20160512',
+    note: 'You wanted a real toolbox. I still have the birdhouse you made with it.',
+    author: 'Uncle Ben',
+  },
+  { match: 'IMG_20180512', note: 'I let you win. (I did not.)', author: 'Sam' },
+  {
+    match: 'IMG_20200512',
+    note: 'We sang through the window that year, and you sang back.',
+    author: 'Nana Jo',
+  },
+];
+
 function writeSampleNotes() {
   const { project, commit } = useApp.getState();
   if (!project) return;
   const byName = new Map(project.assets.map((a) => [a.originalName ?? '', a.id]));
   commit('Write on the back', (draft) => {
-    for (const s of NOTES) {
-      const name = [...byName.keys()].find((k) => k.startsWith(s.match));
+    const more = Number(new URLSearchParams(location.search).get('wrote')) || 0;
+    for (const s of [...NOTES, ...MORE_NOTES.slice(0, more)]) {
+      const name = [...byName.keys()].find((k) => k.startsWith(inItsYear(s.match)));
       const assetId = name ? byName.get(name) : undefined;
       const node = draft.nodes.find((x) => x.kind !== 'note' && x.assetId === assetId);
       if (node && node.kind !== 'note') {
-        node.back = { note: s.note, author: s.author, writtenAt: '2026-12-20', inStory: true };
+        node.back = {
+          note: s.note,
+          ...(s.author ? { author: s.author } : {}),
+          writtenAt: '2026-12-20',
+          inStory: true,
+        };
       }
     }
   });
@@ -245,7 +296,11 @@ export async function makeStandIns(n: number): Promise<File[]> {
   for (let i = 0; i < shots.length; i++) {
     const s = shots[i] as Shot;
     const portrait = rng(i, 'shape').next() < 0.34;
-    const when = { age: s.age, year: s.date.getFullYear(), before: s.kind === 'before' };
+    const when = {
+      age: s.age,
+      year: s.date.getFullYear() + movedYears(),
+      before: s.kind === 'before',
+    };
     const blob = await drawPhoto(choose(s), when, i, portrait);
     files.push(new File([blob], `${stamp(s.date)}.jpg`, { type: 'image/jpeg', lastModified: 0 }));
   }
@@ -267,7 +322,7 @@ export async function makeStandIns(n: number): Promise<File[]> {
 
 function stamp(d: Date): string {
   const p = (v: number) => String(v).padStart(2, '0');
-  return `IMG_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}00`;
+  return `IMG_${d.getFullYear() + movedYears()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}00`;
 }
 
 /** The made-up child: Emma has a ponytail, and any other name short hair. */

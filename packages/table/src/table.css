@@ -430,12 +430,10 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  font-family: "Newsreader Variable", Georgia, serif;
-  font-style: italic;
 }
 
 /* "When was this?": a faint line in the corner of the back, where people write the date. */
-.back-when {
+:is(.back-when, .back-sign) {
   flex: none;
   align-self: flex-start;
   width: 62%;
@@ -446,39 +444,133 @@
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 18px;
+  font-size: calc(18px * var(--set, 1));
   line-height: 1.3;
-  color: rgba(43, 36, 29, 0.82);
+  color: inherit;
 }
-.back-face--editing .back-when {
+.back-face--editing :is(.back-when, .back-sign) {
   border-bottom-color: rgba(43, 36, 29, 0.13);
   cursor: text;
   user-select: text;
 }
-.back-face--editing .back-when:hover {
+.back-face--editing :is(.back-when, .back-sign):hover {
   border-bottom-color: rgba(43, 36, 29, 0.26);
 }
-.back-face--editing .back-when:focus-visible {
+.back-face--editing :is(.back-when, .back-sign):focus-visible {
   border-bottom-color: rgba(169, 82, 47, 0.6);
   outline: none;
 }
-.back-when::placeholder {
-  color: rgba(43, 36, 29, 0.42);
+:is(.back-when, .back-sign)::placeholder {
+  color: rgba(43, 36, 29, 0.46);
+}
+/* Whoever wrote signs under the words, on the right, as under a letter. */
+.back-sign {
+  align-self: flex-end;
+  text-align: right;
+}
+/* In a very small window the words come first. */
+@media (max-height: 600px), (max-width: 800px) {
+  .back-face--editing .back-sign {
+    display: none;
+  }
+}
+
+/* Lines to write on: one under each line of letters, whatever hand and size they are. */
+.back-words::before,
+.back-input {
+  --rule: calc(var(--stand, 1em) + 0.12em);
+  background:
+    linear-gradient(
+      transparent var(--rule),
+      rgba(64, 110, 158, 0.3) var(--rule),
+      rgba(64, 110, 158, 0.3) calc(var(--rule) + max(0.5px, 0.03em)),
+      transparent calc(var(--rule) + max(0.5px, 0.03em))
+    )
+    0 0 / 100% 1lh local;
+}
+.back-words {
+  position: relative;
+  line-height: 1.4;
+}
+.back-words::before {
+  content: "";
+  position: absolute;
+  inset: -30lh -200px;
+  z-index: -1;
+}
+
+/*
+ * In a keepsake the words are on a sheet of note paper of their own, that was folded once and is clipped to the back
+ * of the photo. Nobody lays such a sheet on quite straight.
+ */
+.back-sheet {
+  position: absolute;
+  inset: -12px -14px;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 14px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: linear-gradient(140deg, #fffef8, #fdf9ec 55%, #f6efdc);
+  box-shadow:
+    0 0 0 0.4px rgba(70, 50, 24, 0.28),
+    0.6px 1.2px 1.6px rgba(50, 32, 12, 0.3),
+    2px 4px 8px rgba(50, 32, 12, 0.2);
+  transform: rotate(-0.7deg);
+}
+/* No word is left on a line of its own. */
+.back-sheet .back-note {
+  text-wrap: balance;
+}
+/* Where it was folded: the light falls on one side of the crease, and not on the other. */
+.back-sheet::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 13px) 0 auto;
+  height: 26px;
+  z-index: -1;
+  background: linear-gradient(
+    rgba(110, 82, 40, 0),
+    rgba(110, 82, 40, 0.14) 49%,
+    rgba(255, 255, 255, 0.75) 51.5%,
+    rgba(255, 255, 255, 0)
+  );
+}
+.back-sheet--across::after {
+  inset: 0 auto 0 calc(50% - 13px);
+  width: 26px;
+  height: auto;
+  background: linear-gradient(
+    90deg,
+    rgba(110, 82, 40, 0),
+    rgba(110, 82, 40, 0.14) 49%,
+    rgba(255, 255, 255, 0.75) 51.5%,
+    rgba(255, 255, 255, 0)
+  );
+}
+/* A paper clip over the top edge of both. Its other half is behind the photo. */
+.back-clip {
+  position: absolute;
+  top: -31px;
+  right: 20px;
+  width: 17px;
+  height: 46px;
+  background:
+    0 0 / 100% 100% no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 46' fill='none' stroke-linecap='round'%3E%3Cpath d='M12.2 19V37a3.4 3.4 0 0 1-6.8 0V9' stroke='%23000' stroke-opacity='.26' stroke-width='2.2'/%3E%3Cg stroke='%23737a81' stroke-width='2'%3E%3Cpath d='M14 9V6.6a5 5 0 0 0-10 0V36a3.4 3.4 0 0 0 6.8 0V17.4'/%3E%3C/g%3E%3Cg stroke='%23e3e7ea' stroke-width='.9'%3E%3Cpath d='M13.8 9V6.6a4.8 4.8 0 0 0-9.8 0V36a3.4 3.4 0 0 0 6.5 0V17.4'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 .back-note {
   margin: 0;
-  font-size: 21px;
-  line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .back-author {
-  margin: 12px 0 0;
-  font-size: 17px;
+  margin: 0;
   text-align: right;
-  opacity: 0.75;
 }
 .back-author::before {
   content: "— ";
@@ -494,26 +586,31 @@
 .back-face--narrow {
   inset: 18px 14px;
 }
-.back-face--narrow .back-when {
+.back-face--narrow :is(.back-when, .back-sign) {
   width: 100%;
-  font-size: 16px;
+  font-size: calc(16px * var(--set, 1));
 }
 /* Much wider than it is high: the date and the words on the left, the message beside them. */
 .back-face--wide {
   inset: 10px 18px;
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 20px;
 }
-.back-face--wide .back-when {
-  font-size: calc(var(--pen) * 0.86);
+.back-face--wide :is(.back-when, .back-sign) {
+  grid-column: 1;
+  font-size: calc(var(--pen) * 0.86 * var(--set, 1));
+}
+.back-face--wide .back-sign {
+  justify-self: end;
 }
 .back-face--wide .back-input {
-  font-size: var(--pen);
+  grid-column: 1;
+  font-size: calc(var(--pen) * var(--set, 1));
   margin-top: 4px;
 }
 .back-face--wide .back-actions {
-  grid-area: 1 / 2 / 3 / 3;
+  grid-area: 1 / 2 / 4 / 3;
   align-self: center;
 }
 
@@ -524,9 +621,8 @@
   resize: none;
   border: none;
   outline: none;
-  background: transparent;
   font: inherit;
-  font-size: 21px;
+  font-size: calc(21px * var(--set, 1));
   line-height: 1.4;
   color: inherit;
   cursor: text;
@@ -1381,6 +1477,46 @@
 }
 .table--light-soft .lettering--subtitle {
   color: #8f6b5a;
+}
+
+/* The light of a window on the wall. It is a picture that is enlarged, and never drawn again. */
+.table-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  max-width: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.table-flower {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+}
+/* A candle beside the picture, below it on the right: its flame isn't seen, only what it lights. */
+.table-candle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 58% 78% at 84% 108%,
+    rgba(255, 186, 96, 0.5) 0%,
+    rgba(255, 176, 88, 0.27) 32%,
+    rgba(255, 168, 80, 0.09) 62%,
+    rgba(255, 168, 80, 0) 88%
+  );
+}
+.table-candle--evening {
+  background: radial-gradient(
+    ellipse 74% 96% at 80% 112%,
+    rgba(255, 190, 104, 0.4) 0%,
+    rgba(255, 172, 84, 0.21) 30%,
+    rgba(255, 158, 72, 0.07) 62%,
+    rgba(255, 158, 72, 0) 90%
+  );
 }
 
 /* The ending in soft light: the light goes down, as in the evening, around one last warm glow. */

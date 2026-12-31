@@ -1,4 +1,6 @@
 import {
+  type Aged,
+  type Hands,
   lettersIn,
   type MoviePart,
   type MovieState,
@@ -7,6 +9,8 @@ import {
 } from '@recherish/engine';
 import { LONGEST_NAME, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { agedStyle, Stamp } from './Aged.tsx';
+import { LINE, type Writing, writingFor } from './writing.ts';
 
 /**
  * The face turned away from the camera. It is made see-through rather than hidden, so the back can
@@ -88,7 +92,11 @@ export interface PrintFoot {
 }
 
 /** What someone changed on a back; the rest of it stays as it is in the box by then. */
-export type BackChange = { note?: string | undefined; inStory?: boolean };
+export type BackChange = {
+  note?: string | undefined;
+  author?: string | undefined;
+  inStory?: boolean;
+};
 
 export interface PrintProps {
   node: Node;
@@ -124,13 +132,21 @@ export interface PrintProps {
   movie?: PrintMovie | undefined;
   /** In a keepsake built around a favorite: the strip under the picture, such as a player card's. */
   foot?: PrintFoot | undefined;
+  /** An older print: what its paper looks like by now. The photo on it stays as it is. */
+  aged?: Aged | undefined;
+  /** The color of its paper when it was new, where the look has one of its own. */
+  paper?: string | undefined;
   /** A part's card, with its name being written. */
   naming?: boolean;
   onBackChange?: (nodeId: string, change: BackChange) => void;
   /** Under the words, while the back is written on: leaving a message, and hearing it (`Message`). */
   message?: React.ReactNode;
-  /** More classes for the back, for a look with a paper of its own. */
-  backClass?: string | undefined;
+  /** Whose handwriting is whose (`handsOf`): the back is in that of whoever wrote it. */
+  hands?: Hands | undefined;
+  /** Who wrote last, while the back is written on: a new note begins with that name under it. */
+  signer?: string | undefined;
+  /** The back is a postcard's: the words have only a part of it. */
+  postcard?: boolean | undefined;
   /** What was written about when it was. */
   when?: string | undefined;
   /** When it was, as far as anyone knows: seen faintly on the line until something is written there. */
@@ -144,6 +160,8 @@ export interface PrintProps {
   onName?: ((nodeId: string, words: string | undefined) => void) | undefined;
 }
 
+const NOBODY: Hands = new Map();
+
 /** In the hand, and in Watch when the story comes to it, a print is a little nearer (`.print-lift`). */
 export const LIFTED = { grow: 0.035, up: 6 };
 const BORDER = 11;
@@ -151,7 +169,7 @@ const BORDER = 11;
 function PrintImpl(props: PrintProps) {
   const { node, placement: p, lift, flip, animate, editable, dragging, arrival } = props;
   const { width: bw, height: bh } = p.base;
-  const { shown = 1 } = props;
+  const { shown = 1, aged } = props;
   const [arrived, setArrived] = useState(arrival === undefined);
 
   useEffect(() => {
@@ -190,6 +208,7 @@ function PrintImpl(props: PrintProps) {
             : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
     ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
+    ...(aged ? agedStyle(aged, props.paper) : {}),
   };
 
   const cls = [
@@ -205,6 +224,7 @@ function PrintImpl(props: PrintProps) {
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
+    aged ? `print--aged print--aged-${aged.paper}` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -252,6 +272,7 @@ function PrintImpl(props: PrintProps) {
                 ) : null}
               </PhotoFace>
             )}
+            {aged?.stamp ? <Stamp stamp={aged.stamp} /> : null}
             {props.foot ? (
               <div className="print-foot">
                 <span className="print-name">{props.foot.name}</span>
@@ -261,7 +282,7 @@ function PrintImpl(props: PrintProps) {
           </div>
           {node.kind !== 'note' && (
             <div
-              className={`print-face print-back${props.backClass ? ` ${props.backClass}` : ''}`}
+              className="print-face print-back"
               aria-hidden={flip < 0.5}
               style={flip < 0.5 ? HIDDEN_BACK : undefined}
             >
@@ -270,6 +291,10 @@ function PrintImpl(props: PrintProps) {
                 paper={p.base}
                 scale={p.scale}
                 editable={editable && flip > 0.5}
+                onSheet={!animate}
+                postcard={props.postcard ?? false}
+                hands={props.hands ?? NOBODY}
+                signer={props.signer}
                 when={props.when}
                 known={props.known}
                 onWhen={props.onWhen}
@@ -675,15 +700,21 @@ function NameLine({ was, onDone }: { was: string; onDone: (words: string | undef
  */
 export const SAVE_NOW = 'table:save-now';
 
-/** "When was this?": one line, kept when it is left, and never lost when the app closes. */
-function WhenLine({
+/** One line on the back, for the date or the name: kept when it is left, and never lost when the app closes. */
+function BackLine({
+  className,
+  label,
+  hint = label,
   was,
-  known,
   onWrite,
   onDone,
 }: {
+  className: string;
+  /** What it asks. */
+  label: string;
+  /** Seen faintly until something is written there: the question, or what is known already. */
+  hint?: string | undefined;
   was: string;
-  known: string | undefined;
   onWrite: (words: string) => void;
   onDone: (key: 'Enter' | 'Escape') => void;
 }) {
@@ -709,9 +740,9 @@ function WhenLine({
   return (
     <input
       ref={ref}
-      className="back-when"
-      aria-label="When was this?"
-      placeholder={known ?? 'When was this?'}
+      className={className}
+      aria-label={label}
+      placeholder={hint}
       value={words}
       maxLength={80}
       autoComplete="off"
@@ -733,6 +764,10 @@ function BackFace({
   paper,
   scale,
   editable,
+  onSheet,
+  postcard,
+  hands,
+  signer,
   when,
   known,
   onWhen,
@@ -746,6 +781,11 @@ function BackFace({
   /** How large the print lies on the table: every photo has its own. */
   scale: number;
   editable: boolean;
+  /** In a keepsake the words are on a sheet of their own, clipped to the photo. On the table they are on its back. */
+  onSheet: boolean;
+  postcard: boolean;
+  hands: Hands;
+  signer: string | undefined;
   when: string | undefined;
   known: string | undefined;
   onWhen: PrintProps['onWhen'];
@@ -770,10 +810,17 @@ function BackFace({
     (date ?? ref.current)?.focus({ preventScroll: true });
   }, [editable, dateFirst]);
 
+  // A new note begins with the name of whoever wrote last. One that is there already is never signed for anyone.
+  const author = back?.note ? back.author : signer;
   /** Only what is different is handed over: a message may have been laid here since this was drawn. */
   const save = (change: BackChange = {}) => {
     const note = draft.trim() ? draft : undefined;
-    const different = note === back?.note ? change : { note, ...change };
+    const signed = note === undefined ? undefined : author;
+    const different: BackChange = {
+      ...(note === back?.note ? {} : { note }),
+      ...(note === back?.note || signed === back?.author ? {} : { author: signed }),
+      ...change,
+    };
     if (Object.keys(different).length) onChange?.(node.id, different);
   };
 
@@ -804,19 +851,38 @@ function BackFace({
   }, []);
 
   useStayOn(all, editable);
-  useSmallerHand(ref, draft, editable, paper.width / paper.height > WIDE ? 14 : 17);
+  const writing = writingFor(
+    editable ? { note: draft, ...(author ? { author } : {}) } : back,
+    hands,
+  );
+  const least = paper.width / paper.height > WIDE ? 14 : 17;
+  useSmallerHand(ref, draft, editable, least * writing.size);
 
   if (!editable) {
-    const taken = (when && onWhen ? DATE_HEIGHT : 0) + (back?.author ? NAME_HEIGHT : 0);
+    const taken = when && onWhen ? DATE_HEIGHT : 0;
+    const signed = back?.author ? `\n— ${back.author}` : '';
+    const words = back?.note ? (
+      <div
+        className="back-words"
+        style={{ fontSize: noteSize(back.note + signed, paper, { taken, writing, postcard }) }}
+      >
+        <p className="back-note">{back.note}</p>
+        {back.author ? <p className="back-author">{back.author}</p> : null}
+      </div>
+    ) : null;
     return (
-      <div className="back-face">
+      <div className="back-face" style={writing.style}>
         {when && onWhen ? <p className="back-when">{when}</p> : null}
-        {back?.note ? (
-          <p className="back-note" style={{ fontSize: noteSize(back.note, paper, taken) }}>
-            {back.note}
-          </p>
-        ) : null}
-        {back?.note && back.author ? <p className="back-author">{back.author}</p> : null}
+        {words && onSheet ? (
+          <>
+            <div className={`back-sheet${paper.width > paper.height ? ' back-sheet--across' : ''}`}>
+              {words}
+            </div>
+            <i className="back-clip" />
+          </>
+        ) : (
+          words
+        )}
       </div>
     );
   }
@@ -828,12 +894,14 @@ function BackFace({
       role="group"
       aria-label={node.kind === 'video' ? 'The back of this movie' : 'The back of this photo'}
       className={`back-face back-face--editing${shapeOf(paper)}`}
-      style={roomOn(paper, scale)}
+      style={{ ...writing.style, ...roomOn(paper, scale) }}
     >
       {onWhen ? (
-        <WhenLine
+        <BackLine
+          className="back-when"
+          label="When was this?"
+          hint={known}
           was={when ?? ''}
-          known={known}
           onWrite={(words) => onWhen(node.id, words)}
           onDone={(key) => (key === 'Enter' && onDated ? onDated : onTurn)?.(node.id)}
         />
@@ -860,6 +928,16 @@ function BackFace({
           }
         }}
       />
+      {/* Whose words they are. With none, there is nobody to ask about. */}
+      {draft.trim() ? (
+        <BackLine
+          className="back-sign"
+          label="Who wrote this?"
+          was={author ?? ''}
+          onWrite={(name) => save({ author: name.trim() || undefined })}
+          onDone={() => onTurn?.(node.id)}
+        />
+      ) : null}
       <div className="back-actions" onPointerDown={(e) => e.stopPropagation()}>
         {message}
         {/* Only words or a voice can be told: with neither, there is nothing to choose. */}
@@ -985,35 +1063,47 @@ function roomOn({ width, height }: Size, scale: number): React.CSSProperties {
 
 /** What the paper leaves free: the margins of the back (`.back-face`). */
 const BACK_MARGIN = { x: 26 * 2, y: 22 * 2 };
-/** How much of it the date over the words takes (`.back-when`), and the name under them (`.back-author`). */
+/** How much of it the date over the words takes (`.back-when`). */
 const DATE_HEIGHT = 27;
-const NAME_HEIGHT = 34;
-/** A letter of the handwriting, on the wide side, as a share of its size: small ones are drawn wider. */
-const letterWidth = (size: number) => (size < 12 ? 0.54 : 0.46);
-/** A line of it. */
-const LINE = 1.4;
+/** No writing is quite even: so much wider than most of its letters one line of it may be. */
+const UNEVEN = 1.05;
 /** A word of this many letters is never broken, nor a shorter one, even with many wide letters in it. */
 const LONG_WORD = 12;
-const WIDE_LETTER = 0.52;
+/** The part of a postcard that is for the words, by its shape (`postcards.css`). */
+const onPostcard = ({ width, height }: Size): Size =>
+  width > height
+    ? { width: width * 0.59 - 22, height: height - 40 }
+    : { width: width - 44, height: height * 0.64 - 20 };
 
 /**
  * Short notes are written larger, as people do; long ones smaller, until all of it is on the paper, however
- * long it is and whatever shape the photo has. `taken` is the height of the date and the name beside it.
+ * long it is and whatever shape the photo has. `taken` is the height of the date over it.
  */
-export function noteSize(note: string, paper: Size, taken = 0): number {
-  const width = paper.width - BACK_MARGIN.x;
-  const height = Math.max(paper.height - BACK_MARGIN.y - taken, 24);
+export function noteSize(
+  note: string,
+  paper: Size,
+  {
+    taken = 0,
+    writing = writingFor(undefined, NOBODY),
+    postcard = false,
+  }: { taken?: number; writing?: Writing; postcard?: boolean } = {},
+): number {
+  const room = postcard
+    ? onPostcard(paper)
+    : { width: paper.width - BACK_MARGIN.x, height: paper.height - BACK_MARGIN.y };
+  const width = room.width;
+  const height = Math.max(room.height - taken, 24);
   const paragraphs = note.split('\n').map((p) => Math.max(lettersIn(p), 1));
   const fits = (size: number) => {
     // The end of every line stays open, by half a word.
-    const inLine = Math.max(width / (size * letterWidth(size)) - 3, 1);
+    const inLine = Math.max(width / (size * writing.wide * UNEVEN) - 3, 1);
     const lines = paragraphs.reduce((n, p) => n + Math.ceil(p / inLine), 0);
     return lines * size * LINE <= height;
   };
   // Nor is a word broken in two, but for one that is longer than any line.
   const longest = Math.min(Math.max(...note.split(/\s+/).map((w) => w.length)), LONG_WORD);
-  const whole = (size: number) => longest * size * WIDE_LETTER <= width;
-  let size = Math.round(Math.min(Math.max(40 - note.length / 7, 17), 36));
+  const whole = (size: number) => longest * size * writing.widest * UNEVEN <= width;
+  let size = Math.round(Math.min(Math.max(40 - note.length / 7, 17), 36) * writing.size * 2) / 2;
   while (size > 2 && !(fits(size) && whole(size))) size -= 0.5;
   return size;
 }

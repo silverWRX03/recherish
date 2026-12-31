@@ -6,11 +6,15 @@
  */
 import { arrange } from '@recherish/autobuilder';
 import {
+  type Aged,
+  agedOf,
   type Bounds,
   baseSize,
   CARD_SIZE,
   fitPose,
   type GrowingPlan,
+  type Hands,
+  handsOf,
   moviePart,
   PRINT_LONG_EDGE,
   placementBounds,
@@ -24,6 +28,7 @@ import {
 import type { Chapter, Group, Node, Project, Stop, Transform } from '@recherish/schema';
 import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
+import { type Flower, flowersFor } from './flowers.ts';
 import type { Theme } from './format.ts';
 import { GROWING, GROWN, type Growing, growingBounds, growingUpIn } from './growing.ts';
 import { footOf, type LinePlan, leanOf, lineLayout } from './lineLayout.ts';
@@ -76,6 +81,8 @@ export interface Keepsake {
   words: Word[];
   /** In a look without a line: pages with little photos on them. */
   pages?: Page[];
+  /** Pressed flowers on the page, where the look has them. */
+  flowers?: Flower[];
   /** Everything in the keepsake, words included. */
   bounds: Bounds | null;
   /** The chapter of each view the layout framed itself (its target is a pose, which can't say). */
@@ -86,6 +93,10 @@ export interface Keepsake {
   growing?: GrowingPlan;
   /** Drawn as one line by what they love (Decided #23). */
   line?: LinePlan;
+  /** The photos whose prints look their age, by asset. */
+  aged?: ReadonlyMap<string, Aged>;
+  /** Whose handwriting is whose, by everybody who wrote in the box, whether or not it is in the story. */
+  hands?: Hands;
   /** The songs it is told to, in order. Without any there is no music. */
   songs?: readonly SongSheet[];
 }
@@ -110,6 +121,7 @@ interface Plan {
   grownAt?: { x: number; y: number };
   /** The name, when photos spell it. */
   name?: NamePlan;
+  flowers?: Flower[];
   /** Pages with little photos on them. */
   pages?: Page[];
 }
@@ -135,6 +147,18 @@ export function layoutKeepsake(
   theme: Theme,
   options: KeepsakeOptions = {},
 ): Keepsake {
+  const laid = laidOut(project, theme, options);
+  const hands = handsOf(project.nodes);
+  const aged = new Map(
+    laid.project.assets.flatMap((a): [string, Aged][] => {
+      const now = agedOf(a);
+      return now ? [[a.id, now]] : [];
+    }),
+  );
+  return { ...laid, aged, ...(hands.size ? { hands } : {}) };
+}
+
+function laidOut(project: Project, theme: Theme, options: KeepsakeOptions): Keepsake {
   const story = inKeepsake(project, theme);
   if (story.chapters.length === 0) {
     return {
@@ -167,6 +191,12 @@ export function layoutKeepsake(
   // Words somebody chose are lettered in every look, also where a name alone isn't.
   const lettered = !spelled && (theme.opening.name || Boolean(story.reveal.word?.trim()));
   if (lettered) plan.words.push(...titleWords(story, theme, plan));
+  if (lettered && theme.world.flowers) {
+    const things = printsOf(plan, story);
+    const letters = plan.words.map((w) => ({ id: w.id, role: w.role, bounds: wordBounds(w) }));
+    const page = unionBounds([...things, ...letters.map((w) => w.bounds)]);
+    if (page) plan.flowers = flowersFor(letters, things, page, story.seed);
+  }
 
   // The keepsake's world: one group per chapter, every print placed in world units.
   const groups: Group[] = [
@@ -256,6 +286,7 @@ export function layoutKeepsake(
     project: laid,
     words: plan.words,
     ...(plan.pages ? { pages: plan.pages } : {}),
+    ...(plan.flowers?.length ? { flowers: plan.flowers } : {}),
     bounds,
     stopChapters,
     spelled,
@@ -656,19 +687,25 @@ function nameLayout(parts: Part[], story: Project, theme: Theme, letters: Letter
 }
 
 /** The name lettered large over the keepsake, and the years beneath it, centered over it all. */
+/** Where each print of a plan lies. */
+function printsOf(plan: Plan, story: Project): Bounds[] {
+  const nodes = new Map(story.nodes.map((n) => [n.id, n]));
+  return [...plan.places].map(([id, t]) => {
+    const node = nodes.get(id);
+    return placementBounds({
+      id,
+      x: t.x,
+      y: t.y,
+      base: node ? sizeOf(node, story) : { width: 360, height: 270 },
+      scale: t.scale,
+      rotationDeg: t.rotationDeg,
+    });
+  });
+}
+
 function titleWords(story: Project, theme: Theme, plan: Plan): Word[] {
   const b = unionBounds([
-    ...[...plan.places].map(([id, t]) => {
-      const node = story.nodes.find((n) => n.id === id);
-      return placementBounds({
-        id,
-        x: t.x,
-        y: t.y,
-        base: node ? sizeOf(node, story) : { width: 360, height: 270 },
-        scale: t.scale,
-        rotationDeg: t.rotationDeg,
-      });
-    }),
+    ...printsOf(plan, story),
     // The chapter titles lettered beside their spreads count too.
     ...plan.words.map(wordBounds),
   ]);

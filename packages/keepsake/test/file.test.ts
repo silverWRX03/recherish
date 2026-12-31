@@ -130,6 +130,39 @@ describe('the keepsake as a file', () => {
     expect(openFile(saved).ok).toBe(false);
   });
 
+  it('carries whose handwriting it is, how old each print looks, and the pressed flowers', () => {
+    const b = box();
+    const sixties = b.assets.map((a) => ({
+      ...a,
+      ...(a.capturedAt
+        ? { capturedAt: a.capturedAt.replace(/^20(\d)/, '19$1').replace(/^191/, '196') }
+        : {}),
+    }));
+    const signed: Project = {
+      ...b,
+      assets: sixties,
+      nodes: b.nodes.map((n) => {
+        const { back } = n;
+        if (!back?.note) return n;
+        return { ...n, back: { ...back, author: back.inStory ? 'Grandma' : 'Secret Friend' } };
+      }),
+    };
+    const drawn = layoutKeepsake(signed, themeFor('remembrance'));
+    expect(drawn.hands?.has('grandma')).toBe(true);
+    expect(drawn.aged?.size).toBeGreaterThan(0);
+    expect(drawn.flowers?.length).toBeGreaterThan(0);
+    const text = JSON.stringify(toFile(drawn, (a) => `media/${a.id}.jpg`));
+    // Who wrote what stays in the box is nobody's business.
+    expect(text.toLowerCase()).not.toContain('secret friend');
+    const opened = openFile(JSON.parse(text));
+    if (!opened.ok) throw new Error(opened.problem);
+    const { keepsake: read } = opened.played;
+    expect(read.hands?.get('grandma')).toBe(drawn.hands?.get('grandma'));
+    expect(read.flowers).toEqual(drawn.flowers);
+    const shown = drawn.project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.assetId]));
+    for (const id of shown) expect(read.aged?.get(id)).toEqual(drawn.aged?.get(id));
+  });
+
   it('carries only what the story shows', () => {
     const text = JSON.stringify(file);
     expect(text).toContain('Said out loud.');

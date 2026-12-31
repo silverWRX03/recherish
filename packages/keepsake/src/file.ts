@@ -6,10 +6,12 @@
  * nothing that names the app (Decided #18).
  */
 import {
+  type Aged,
   type Bounds,
   type GrowingPlan,
   type MoviePart,
   moviePart,
+  personOf,
   type SongSheet,
 } from '@recherish/engine';
 import {
@@ -22,6 +24,7 @@ import {
 import type { MovieFile } from '@recherish/table';
 import {
   type Favorite,
+  type Flower,
   type Keepsake,
   type LinePlan,
   loadFavorite,
@@ -42,6 +45,8 @@ export interface KeepsakeFile {
     words: Word[];
     /** Pages with little photos on them. */
     pages?: Page[];
+    /** Pressed flowers on the page. */
+    flowers?: Flower[];
     bounds: Bounds | null;
     stopChapters: [string, string][];
     spelled: boolean;
@@ -49,6 +54,10 @@ export interface KeepsakeFile {
     growing?: GrowingPlan;
     /** Drawn as one line by what they love: the whole plan of it, its sheets included. */
     line?: LinePlan;
+    /** The prints that look their age: what is seen of when each was taken, and no more. */
+    aged?: [string, Aged][];
+    /** Whose handwriting is whose, of those whose notes are here. */
+    hands?: [string, number][];
     songs?: SongSheet[];
   };
   /**
@@ -214,6 +223,14 @@ export function toFile(
     const still = a.type === 'video' ? stillFor?.(a) : undefined;
     return still ? [[a.id, still]] : [];
   });
+  // A name nobody sees in the keepsake isn't told either: neither who is in no photo of it, nor who wrote in private.
+  const wrote = new Set(
+    project.nodes.flatMap((n) =>
+      n.back?.inStory && n.back.author ? [personOf(n.back.author)] : [],
+    ),
+  );
+  const hands = [...(keepsake.hands ?? [])].filter(([person]) => wrote.has(person));
+  const aged = [...(keepsake.aged ?? [])].filter(([id]) => shown.has(id));
   const sung = new Set(sounds.flatMap((s) => (s.kind === 'song' ? [s.source] : [])));
   const songs = [...sung].flatMap((id): [string, string][] => {
     const song = songFor?.(id);
@@ -226,11 +243,14 @@ export function toFile(
       project: toldOnly(project, kept, mediaFor, new Set(messages.map((m) => m.nodeId))),
       words: keepsake.words,
       ...(keepsake.pages ? { pages: keepsake.pages } : {}),
+      ...(keepsake.flowers ? { flowers: keepsake.flowers } : {}),
       bounds: keepsake.bounds,
       stopChapters: [...keepsake.stopChapters],
       spelled: keepsake.spelled,
       ...(keepsake.growing ? { growing: keepsake.growing } : {}),
       ...(keepsake.line ? { line: keepsake.line } : {}),
+      ...(aged.length ? { aged } : {}),
+      ...(hands.length ? { hands } : {}),
       ...(keepsake.songs?.length ? { songs: keepsake.songs.map(toldSong) } : {}),
     },
     ...(stills.length ? { stills } : {}),
@@ -296,11 +316,14 @@ export function openFile(data: unknown): Opened {
     project: project.project,
     words: k.words ?? [],
     ...(Array.isArray(k.pages) ? { pages: k.pages } : {}),
+    ...(Array.isArray(k.flowers) ? { flowers: k.flowers } : {}),
     bounds: k.bounds ?? null,
     stopChapters: new Map(k.stopChapters ?? []),
     spelled: Boolean(k.spelled),
     ...(k.growing ? { growing: k.growing } : {}),
     ...(k.line ? { line: { ...k.line, favorites } } : {}),
+    aged: new Map(Array.isArray(k.aged) ? k.aged : []),
+    ...(Array.isArray(k.hands) ? { hands: new Map(k.hands) } : {}),
     ...(Array.isArray(k.songs) ? { songs: k.songs } : {}),
   };
   const assets = new Map(keepsake.project.assets.map((a) => [a.id, a]));

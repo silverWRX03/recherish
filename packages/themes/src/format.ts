@@ -36,6 +36,10 @@ export const ThemeWorld = z.strictObject({
    * moves as the story goes; `bright` is hard light from high up.
    */
   light: z.enum(['clear', 'soft', 'window', 'bright']).default('clear'),
+  /** The light of a window crosses it while the story is told, from morning to evening, and then a candle is lit. */
+  daylight: z.boolean().default(false),
+  /** Pressed flowers beside the name and the titles that are lettered on it. */
+  flowers: z.boolean().default(false),
 });
 
 /** Chapters as piles on a table, each with its card on the left. */

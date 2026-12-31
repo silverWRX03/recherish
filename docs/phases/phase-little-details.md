@@ -1,6 +1,6 @@
 # The little details: everything looks made by hand
 
-**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 6 are built (2026-12-30).
+**Status:** the owner asked for all 37 details on 2026-12-30 (Decided #58). Stages 1 to 7 are built (2026-12-30).
 **Asked for by the owner, 2026-12-29:** "on water color where is the brush strokes, its the little details, go over everything and
 details make a list i will approve". And on 2026-12-30: "Create a multi step plan to do them all in stages".
 
@@ -296,6 +296,25 @@ schema), so nothing new has to be asked.
 - **Remembrance stays quiet.** The light takes minutes to cross the wall, the flame hardly moves, and nothing asks to be looked at.
 
 **Done when:** notes by three people can be told apart without reading the names; a box from 1965 and one from 2005 look their age.
+
+**How it was built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `packages/engine/src/hands.ts` | Whose handwriting a note is in. The name decides; if two names ask for the same one, whoever wrote first keeps it, and somebody new never changes the hand of those before |
+| `packages/table/src/writing.ts` | Seven handwritings, each with its own ink, and a usual one for notes nobody signed. With more than seven people they come again in another ink |
+| `packages/engine/src/aged.ts`, `packages/table/src/Aged.tsx` | How old a print looks: a wavy edge until 1965, round corners until 1979, the month printed on the edge, or glowing figures from 1987 on. From 2004 on it is as good as new |
+| `packages/table/src/DayLight.tsx` | In Remembrance: the light of a window on the wall, pale in the morning, gold in the evening, and a candle that begins to be seen as it goes |
+| `packages/themes/src/flowers.ts`, `packages/table/src/pressed.ts` | Pressed flowers: a bunch with a ribbon beside the name, a single one by each part's title. They lie only where there is room |
+
+- **The app asks one new thing after all:** who wrote it. A box had a place for the name, but nothing ever asked for it. As soon as a back has words on
+  it, there is a quiet line "Who wrote this?" under them. The next note already has the name of whoever wrote the last one; it can stay empty.
+- **A note keeps its letters together.** A handwriting that lacks a letter of a note (the `ż` in a Polish one) writes none of it: that note is in the
+  usual hand, in its writer's ink. Other scripts, Greek or Chinese, come in the plain letters of the PC.
+- **The date is only where it is known,** and the month only where the month is. A home movie never has a stamp.
+- **Neither the window's light nor the candle's lies on a photo that is being looked at.** Both are on the wall behind them. Only in the last evening, when
+  all of it gets darker, is the glow over everything.
+- **Who wrote in private stays private.** The saved keepsake names only the hands of notes it shows (`file.test.ts`).
 
 ## Stage 8: The table, and quiet sounds
 

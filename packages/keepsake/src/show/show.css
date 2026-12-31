@@ -638,10 +638,6 @@
       rgba(255, 255, 255, 0) 1.5px 4.5px
     );
 }
-/* No word is left on a line of its own. */
-.show .back-note {
-  text-wrap: balance;
-}
 .show .print--framed .print-photo {
   inset: 11px 11px calc(11px + var(--foot)) !important;
 }

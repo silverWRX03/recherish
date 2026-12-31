@@ -1,6 +1,9 @@
 import {
+  type Aged,
   type Bounds,
   fromPicture,
+  type Hands,
+  handsOf,
   type Lens,
   lensFor,
   type Moved,
@@ -16,9 +19,11 @@ import {
 import type { Node, Pose, Project } from '@recherish/schema';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confetti } from './Confetti.tsx';
+import { CandleLight, candleAt, type Day, WindowLight } from './DayLight.tsx';
 import { knownDate } from './days.ts';
 import { lettersBuilt } from './farAway.ts';
 import { grainTexture } from './grain.ts';
+import { type PressedFlower, PressedFlowers } from './PressedFlowers.tsx';
 import type { Arrival, BackChange, Cell, MovieFile, OnMovieElement, PrintMovie } from './Print.tsx';
 import { Prints, SMALL_FROM } from './Prints.tsx';
 import { type Slip, SlipOfPaper } from './Slip.tsx';
@@ -83,6 +88,10 @@ export interface TableProps {
    * all that time it needn't be drawn anew next to a movie.
    */
   builtFor?: (nodeId: string) => number | undefined;
+  /** Pressed flowers lying on the page. */
+  flowers?: readonly PressedFlower[] | undefined;
+  /** Watch, in a look with the light of a day: how much of it has gone. */
+  day?: Day | undefined;
   /** Watch: per-print lift and turn from seekTo. */
   frameNodes?: Readonly<Record<string, NodeState>>;
   /** Watch: the light of the ending, 0..1 (the open horizon, or evening in soft light). */
@@ -150,6 +159,12 @@ export interface TableProps {
   onDragNode?: (nodeId: string, dx: number, dy: number, done: boolean, hand?: Hand) => void;
   onToggleTurn?: (nodeId: string) => void;
   onBackChange?: (nodeId: string, change: BackChange) => void;
+  /** Whose handwriting is whose. A keepsake says it, for not everybody's notes are in it. */
+  hands?: Hands | undefined;
+  /** Which photos look their age. A keepsake says it: it doesn't tell when each was taken. */
+  aged?: ReadonlyMap<string, Aged> | undefined;
+  /** Who wrote last: a new note begins with that name under it. */
+  signer?: string | undefined;
   /** What lies under the words on the back in the hand: a message, and leaving one. */
   message?: (node: Node) => React.ReactNode;
   /** "When was this?", answered on the back of a photo. */
@@ -160,6 +175,18 @@ export interface TableProps {
   namingId?: string | null;
   onName?: (nodeId: string, words: string | undefined) => void;
   onViewport?: (size: Size) => void;
+}
+
+/** The same names in the same hands stay the same ones, or every note would be drawn again with each print that moves. */
+function useHands(project: Project, told: Hands | undefined): Hands {
+  const last = useRef<Hands>(new Map());
+  return useMemo(() => {
+    const now = told ?? handsOf(project.nodes);
+    const was = last.current;
+    const same = now.size === was.size && [...now].every(([name, n]) => was.get(name) === n);
+    if (!same) last.current = now;
+    return last.current;
+  }, [project.nodes, told]);
 }
 
 /** Screen pixels per world unit, after fitting the stage into the window. */
@@ -366,6 +393,7 @@ export function Table(props: TableProps) {
   );
   const assetInfo = useMemo(() => new Map(project.assets.map((a) => [a.id, a])), [project.assets]);
 
+  const hands = useHands(project, props.hands);
   const onPages = useMemo(() => new Set(props.pages?.flatMap((q) => q.photos)), [props.pages]);
 
   /** A home movie's print, while its movie is shown: in Watch by the clock, on the table by hand. */
@@ -869,6 +897,8 @@ export function Table(props: TableProps) {
   const detail = woodDetail(wood, tileW * dpr);
   const depth = world.maxTiltDeg > 0 ? tilt / world.maxTiltDeg : 0;
 
+  const candle = props.day ? candleAt(props.day.gone) : 0;
+
   return (
     <div
       ref={viewportRef}
@@ -921,7 +951,9 @@ export function Table(props: TableProps) {
             }}
           />
         ) : null}
+        {props.day ? <WindowLight day={props.day} camera={camera} zoom={zoom} /> : null}
       </div>
+      {props.day && candle > 0 ? <CandleLight t={props.day.t} lit={candle} /> : null}
       <div className="table-plane" style={{ transform: planeTransform }}>
         <div
           className={slid ? 'table-prints table-prints--slid' : 'table-prints'}
@@ -960,6 +992,7 @@ export function Table(props: TableProps) {
                 </div>
               );
             })}
+            {props.flowers ? <PressedFlowers flowers={props.flowers} alone={alone} /> : null}
             {props.pages?.map((page) => {
               const place = `translate(${page.x - page.width / 2}px, ${page.y - page.height / 2}px) rotate(${page.rotationDeg}deg)`;
               return (
@@ -1025,6 +1058,9 @@ export function Table(props: TableProps) {
               marked={props.marked}
               namingId={props.namingId}
               onToggleTurn={onToggleTurn}
+              hands={hands}
+              aged={props.aged}
+              signer={props.signer}
               onBackChange={props.onBackChange}
               message={props.turned?.size ? props.message : undefined}
               onWhen={props.onWhen}
@@ -1068,6 +1104,9 @@ export function Table(props: TableProps) {
       ) : null}
       {mode === 'watch' ? (
         <div className="table-horizon" style={{ opacity: props.horizon ?? 0 }} />
+      ) : null}
+      {props.day && props.horizon ? (
+        <CandleLight t={props.day.t} lit={props.horizon} evening />
       ) : null}
       <span hidden data-media-version={props.mediaVersion} />
     </div>

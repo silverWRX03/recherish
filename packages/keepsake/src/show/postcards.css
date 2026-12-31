@@ -134,20 +134,22 @@
   background-repeat: no-repeat;
 }
 .show-print--postcard .back-face {
+  /* As `onPostcard` in `Print.tsx` has it: the words are made as large as fits there. */
   inset: 20px 41% 20px 22px;
-  font-family: "Caveat Variable", "Newsreader Variable", cursive;
-  font-style: normal;
-  font-weight: 600;
-  color: #28486e;
 }
-/* The words were measured for the whole of the paper; here they have the left of it. */
-.show-print--postcard :is(.back-note, .back-author, .back-when) {
-  zoom: 0.84;
-  line-height: 1.16;
+/* People write on the card itself: no sheet, no lines and no clip. */
+.show-print--postcard .back-sheet {
+  position: static;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  transform: none;
 }
-.show-print--postcard .back-author {
-  font-size: 22px;
-  opacity: 1;
+.show-print--postcard .back-words::before,
+.show-print--postcard .back-sheet::after,
+.show-print--postcard .back-clip {
+  display: none;
 }
 /* On a tall one the line lies across, and the words are above it. */
 @container (max-aspect-ratio: 1 / 1) {

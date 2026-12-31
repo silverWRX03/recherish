@@ -583,8 +583,12 @@ export function TableScreen({ project }: { project: Project }) {
     [turnPicture, fanOut, project],
   );
 
+  /** Who signed last, for the next note. Only for as long as the box is open: next time it may be somebody else. */
+  const [signer, setSigner] = useState<string>();
   const onBackChange = useCallback(
     (nodeId: string, change: BackChange) => {
+      // With no words left there is nothing to sign, which says nothing about who is writing.
+      if ('author' in change && (change.note || !('note' in change))) setSigner(change.author);
       // As the box is now, not as it was last drawn: the date may have been kept a moment ago.
       const p = useApp.getState().project;
       if (p) commit('Write on the back', () => writeBack(p, nodeId, change), `back:${nodeId}`);
@@ -1073,6 +1077,7 @@ export function TableScreen({ project }: { project: Project }) {
           onDragNode={onDragNode}
           onToggleTurn={onToggleTurn}
           onBackChange={onBackChange}
+          signer={signer}
           message={messages.on}
           onWhen={onWhen}
           onDated={sorting.sorting === 'one' ? onDated : undefined}
