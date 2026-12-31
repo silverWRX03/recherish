@@ -543,6 +543,11 @@
   width: 100%;
   height: 100%;
 }
+/* One letter while it comes, as large as its dots, and moved to its place. */
+.show-lettered .show-letter {
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+}
 
 /* ---- Photos ----------------------------------------------------------------------------------------- */
 

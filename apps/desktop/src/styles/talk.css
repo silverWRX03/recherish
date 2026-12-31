@@ -21,8 +21,9 @@
   font-size: 18px;
   font-style: italic;
 }
-/* While they talk there is nothing under it, and the show has the room. */
-.talk-slip:has([data-now="talking"]) {
+/* While they talk there is nothing under it, and the show has the room. Not asked with `:has` and an attribute: the
+   browser then looks for one through all of the show, at every picture of it. */
+.talk-slip--talking {
   bottom: 28px;
 }
 .talk-slip .message-presses {

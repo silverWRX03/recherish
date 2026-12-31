@@ -254,6 +254,21 @@ can say now that it is `apart`. In Watercolor the brush went dry halfway along t
   it is only seen from far away, they are laid into two larger ones.
 - **What else came of it:** the dot on an i was missing where the name is made of strings. It is a little round one of strings now.
 
+**How the floors, the wear and the things at the beginning were built (2026-12-30).**
+
+| File | What it does |
+|---|---|
+| `floors.ts` | How a floor of wood is laid: herringbone under the strings, parquet under flute, oboe and horn, black platforms under a band, narrow strips in a gym, planks for the rest. It only says where each board lies; every material draws them in its own way |
+| `wear.ts`, `worn.ts` | What use has done to a ground: skate marks, rubber soles, chalk, tire tracks, grass worn thin before a goal. A sheet names it (`ground.worn`). Never under a title |
+| `packages/themes/src/beside.ts` | Where the things round the beginning go. The first view is asked where it is still empty, so nothing lies under the words, on the line or in front of anybody |
+| `made/along.ts` | How long a drawn line is, and where one is along it. The browser knows too, but took a tenth of a second for the lines of one field |
+
+- **Looked up first:** what a starting block looks like and how its wall is tiled, how a barre stands before a mirror, how a stable door is braced.
+- **The lights of a stage come on one after another** in the last view.
+- **It opens no later for all this.** At first Soccer took 0.6 seconds longer to open in Clay and Watercolor. Now what isn't seen at once is painted later,
+  in idle moments, and the squares a ground is made of are worked out faster.
+- **What else came of it:** a pale strip of bare paper in the corner of several openings with an instrument is gone. It was in 0.0.8 too.
+
 ## Stage 7: Notes, photos and Remembrance
 
 | # | Detail | Today |

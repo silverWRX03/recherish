@@ -87,6 +87,10 @@ const WIDEST = 2048;
 const APART = 4.2;
 /** Dots to half its width: enough to look sharp as the camera goes along with it. */
 const SHARP = 78;
+/** How finely the end that is on its way is painted, where it isn't foil: so much of the rest. */
+const TIP = 0.8;
+/** So far before an end that is cut straight its shadow stops: round, it would show past it. */
+const CUT = 0.75;
 /** How narrow it is where it is tied, and how much of it that takes. */
 const TIED = { to: 0.34, over: 0.42 };
 
@@ -122,7 +126,17 @@ interface Shade {
   /** Which stretches of the line can be seen in it. */
   spans: [number, number][];
   key: string;
+  /** Where the end was when it was painted last, and where the name began then. */
+  was?: { tip: number; gone: number };
   piece?: Piece;
+}
+
+/** A part of a picture, in whole dots. */
+interface Part {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
 export class FoilLine {
@@ -175,7 +189,8 @@ export class FoilLine {
     this.cut();
     this.layShades();
     for (const [i, m] of plan.marks.entries()) this.layMark(m, i);
-    const side = Math.ceil(sharp * 9);
+    // All of it is sent to the graphics card each time, so it is no larger than the longest end there can be.
+    const side = Math.ceil(stuff ? sharp * TIP * 5 : sharp * 9);
     const [canvas, g] = canvasOf(side, side);
     this.tip = {
       canvas: this.place(canvas, this.pieces.length * 2 + 2),
@@ -381,7 +396,7 @@ export class FoilLine {
     }
   }
 
-  /** The balloon's outline over some stretches of it, up to its end, as one path. */
+  /** The balloon's outline over some stretches of it, up to its end, as one path; false where there is none of it. */
   private outline(
     g: CanvasRenderingContext2D,
     on: Painted,
@@ -389,17 +404,20 @@ export class FoilLine {
     by: { x: number; y: number },
     tip: number,
     ending: number,
-  ): void {
+    /** Only what can reach this part of it. */
+    part?: Part,
+  ): boolean {
     const { girth, course } = this.plan;
     const step = girth * 0.2;
     const own = this.gone > 0;
     // Round as they are, these would show past an end that is cut straight.
     const { blunt, lanes } = this.plan.stuff ?? {};
-    const [after, before] = [blunt?.start, blunt?.end].map((cut) => (cut ? girth * 0.75 : 0)) as [
+    const [after, before] = [blunt?.start, blunt?.end].map((cut) => (cut ? girth * CUT : 0)) as [
       number,
       number,
     ];
     g.beginPath();
+    let any = false;
     for (const [from, to] of spans) {
       const [first, last] = [Math.max(from, this.gone, after), Math.min(to, tip - before)];
       for (let s = first; s <= last; s += step) {
@@ -411,11 +429,15 @@ export class FoilLine {
           const r = half * wide;
           const x = (p.x + by.x * girth - on.x) * on.q - (h?.y ?? 0) * off * wide;
           const y = (p.y + by.y * girth - on.y) * on.q + (h?.x ?? 0) * off * wide;
+          if (part && (x + r < part.x0 || x - r > part.x1 || y + r < part.y0 || y - r > part.y1))
+            continue;
           g.moveTo(x + r, y);
           g.arc(x, y, r, 0, Math.PI * 2);
+          any = true;
         }
       }
     }
+    return any;
   }
 
   /** How full it is at a place, with its end at `tip`. `ending` is how far the end has filled up at last. */
@@ -427,13 +449,18 @@ export class FoilLine {
     return ending > 0 ? lerp(filled(back), roundEnd(back / 0.757), ending) : filled(back);
   }
 
+  /** So far behind its end a shadow stays as it is. */
+  private get settled(): number {
+    return this.plan.girth * Math.max(this.full, this.plan.stuff?.blunt.end ? CUT : 0);
+  }
+
   /** One shadow as it is at this moment; false where there is none of it. */
   private paintShade(q: Shade, end: number, ending: number): boolean {
     // Soft as it is, larger steps are enough.
     const tip = Math.min(rounded(end, 10), this.length);
     const last = q.spans[q.spans.length - 1] as [number, number];
     const first = q.spans[0] as [number, number];
-    const full = this.plan.girth * this.full;
+    const full = this.settled;
     const piece = q.piece;
     const upTo = piece ? piece.to : last[1];
     const from = piece ? piece.from : first[0];
@@ -446,37 +473,80 @@ export class FoilLine {
     q.key = key;
     const { g, on: at } = q;
     const by = piece ? this.falls.itself : this.falls.paper;
-    g.globalCompositeOperation = 'source-over';
+    const had = q.was?.gone === this.gone ? q.was.tip : null;
+    q.was = { tip, gone: this.gone };
+    const part = this.changed(at, by, had, tip);
+    if (!part) return true;
+    // To soften it is slow work: only where it is another than it was.
+    const soft = by.soft * by.dots;
+    const near = {
+      x0: part.x0 - soft * 4 - 2,
+      y0: part.y0 - soft * 4 - 2,
+      x1: part.x1 + soft * 4 + 2,
+      y1: part.y1 + soft * 4 + 2,
+    };
+    g.save();
+    g.beginPath();
+    g.rect(part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0);
+    g.clip();
     g.clearRect(0, 0, at.w, at.h);
-    g.filter = `blur(${(by.soft * by.dots).toFixed(1)}px)`;
+    g.filter = `blur(${soft.toFixed(1)}px)`;
     g.fillStyle = by.color;
-    this.outline(g, at, piece ? [[piece.from, piece.to]] : q.spans, by, tip, ending);
+    this.outline(g, at, piece ? [[piece.from, piece.to]] : q.spans, by, tip, ending, near);
     g.fill();
     g.filter = 'none';
-    if (!piece) return true;
-    g.globalCompositeOperation = 'destination-in';
-    g.fillStyle = '#000';
-    const still = { x: 0, y: 0 };
-    this.outline(g, at, q.spans, still, tip, ending);
-    g.fill();
-    // Not on the stretch right before it, which may lie over the same place.
-    g.globalCompositeOperation = 'destination-out';
-    this.outline(
-      g,
-      at,
-      [[piece.from - APART * 1.5 * this.plan.girth, piece.from]],
-      still,
-      tip,
-      ending,
-    );
-    g.fill();
+    if (piece) {
+      g.globalCompositeOperation = 'destination-in';
+      g.fillStyle = '#000';
+      const still = { x: 0, y: 0 };
+      // Kept where the line lies under it. With nothing to fill the browser would leave all of it there.
+      if (this.outline(g, at, q.spans, still, tip, ending, part)) g.fill();
+      else g.clearRect(0, 0, at.w, at.h);
+      // Not on the stretch right before it, which may lie over the same place.
+      g.globalCompositeOperation = 'destination-out';
+      const before = piece.from - APART * 1.5 * this.plan.girth;
+      this.outline(g, at, [[before, piece.from]], still, tip, ending, part);
+      g.fill();
+    }
+    g.restore();
     return true;
+  }
+
+  /**
+   * Where a shadow is another now than when the end was at `had`, in whole dots: round the way the end went since, and
+   * as far back as it is still filling. Null where that is nowhere on it.
+   */
+  private changed(at: Painted, by: Falls, had: number | null, tip: number): Part | null {
+    const { girth, course } = this.plan;
+    const all = { x0: 0, y0: 0, x1: at.w, y1: at.h };
+    if (had === null) return all;
+    const back = this.settled + girth * 0.8;
+    const [from, to] = [Math.max(0, Math.min(had, tip) - back), Math.max(had, tip)];
+    if (to - from > girth * 12) return all;
+    let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
+    const step = girth * 0.4;
+    for (let s = from; s < to + step; s += step) {
+      const p = course.at(Math.min(s, this.length));
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    // As wide as it gets with its lanes, and as far as it is softened.
+    const reach = girth * (1.7 + by.soft * 4 + Math.max(Math.abs(by.x), Math.abs(by.y)));
+    const part = {
+      x0: Math.max(0, Math.floor((x0 - reach - at.x) * at.q)),
+      y0: Math.max(0, Math.floor((y0 - reach - at.y) * at.q)),
+      x1: Math.min(at.w, Math.ceil((x1 + reach - at.x) * at.q)),
+      y1: Math.min(at.h, Math.ceil((y1 + reach - at.y) * at.q)),
+    };
+    return part.x1 > part.x0 && part.y1 > part.y0 ? part : null;
   }
 
   /** The end, or where it left this square for a while: as long as it is elsewhere nothing changes here. */
   private nearest(q: Shade, tip: number): number {
     if (q.piece) return tip;
-    const full = this.plan.girth * this.full;
+    const full = this.settled;
     let last = 0;
     for (const [from, to] of q.spans) {
       if (tip < from) break;
@@ -916,8 +986,11 @@ export class FoilLine {
     if (this.tip.key === key) return;
     this.tip.key = key;
     const own = this.gone > 0;
+    const whole = this.stretch(start, tip, own);
     const o: Stretch = {
-      ...this.stretch(start, tip, own),
+      ...whole,
+      // It is painted anew for every picture, and is always on its way: a little coarser, nobody sees it.
+      q: this.plan.stuff ? whole.q * TIP : whole.q,
       to: tip,
       at: (s) => this.section(s, this.width(s, own) * this.filling(s, tip, ending)),
     };
