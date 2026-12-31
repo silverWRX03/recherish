@@ -8,6 +8,9 @@ import type { storyOf } from '../app/story.ts';
 /** The movies are looked at this often, and whether any are being copied. */
 const LOOK_MS = 500;
 const ASK_MS = 5000;
+/** Somebody went to another photo: the story moved further than its clock did, and the new picture is let come. */
+const LEAP_SEC = 0.5;
+const SETTLES_MS = 600;
 
 /**
  * Counts how smoothly the story plays, and tells the app when Watch closes. `Save report` has it then. In a browser
@@ -26,6 +29,7 @@ export function useSmooth(
     if (!keptOnPC) return;
     const smooth = new Smooth(timeline, about.current.inside);
     let [raf, last, looked] = [0, 0, 0];
+    let [was, settled] = [0, 0];
     const tick = (at: number) => {
       raf = requestAnimationFrame(tick);
       const p = now.current;
@@ -34,6 +38,10 @@ export function useSmooth(
       // A window out of sight gets no pictures, and a PC that slept has stood for hours.
       const counts = p?.playing && document.visibilityState === 'visible' && gap < 5000;
       if (!counts) return;
+      const moved = p.t - was;
+      was = p.t;
+      if (moved < 0 || moved > gap / 1000 + LEAP_SEC) settled = at + SETTLES_MS;
+      if (at < settled) return;
       const t = p.t % timeline.duration;
       if (p.waiting) smooth.waits(t, gap);
       else smooth.picture(t, gap);

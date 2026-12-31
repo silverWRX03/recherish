@@ -15,6 +15,8 @@ export interface Playback {
   seek: (t: number) => void;
   /** Plays on from an exact moment. */
   playFrom: (t: number) => void;
+  /** Goes to an exact moment, and goes on there as it did here: playing, or paused. */
+  goTo: (t: number) => void;
   restart: () => void;
   /** For the browser tests alone, which can't wait a whole evening: a clock this many times as fast. */
   hurry: (times: number) => void;
@@ -161,6 +163,14 @@ export function usePlayback(
     },
     [setT],
   );
+  const goTo = useCallback(
+    (time: number) => {
+      clock.current = { startedAt: performance.now(), from: time };
+      tNow.current = time;
+      setT(time);
+    },
+    [setT],
+  );
   const restart = useCallback(() => {
     setT(0);
     tNow.current = 0;
@@ -184,6 +194,7 @@ export function usePlayback(
     toggle,
     seek,
     playFrom,
+    goTo,
     restart,
     hurry,
   };

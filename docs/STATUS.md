@@ -117,10 +117,9 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
-- **After the little details:** back, pause and next while watching, leaving a photo or video out right there, and a video cut to its one moment (`docs/phases/phase-look-over.md`). The owner asked
-  for it on 2026-12-30. The plan is a draft and waits for a yes.
-- **After them, too:** every instrument, ball, racket and tool looks like the real thing (`docs/phases/phase-authentic.md`). Asked for on 2026-12-30;
-  a draft that waits for a yes.
+- **Being built now: "Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): back, pause and next while watching, leaving a
+  photo or video out right there, and a video cut to its one moment.
+- **After it: "Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day): every instrument, ball, racket and tool looks like the real thing.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are

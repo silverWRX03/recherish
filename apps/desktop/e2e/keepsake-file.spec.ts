@@ -332,6 +332,38 @@ test('Party plays from the PC itself, foil and all', async ({ still: page }, inf
   expect(errors).toEqual([]);
 });
 
+test('whoever got the keepsake can go back and on in it, and change nothing', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { index } = saveFolder(info.outputPath('folder'), 'family-table');
+  await page.goto(pathToFileURL(index).href);
+  // An arrow bumped before anybody pressed Play is nothing.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button')).toHaveText(['Play']);
+  const at = async () => Number(await page.locator('.player').getAttribute('data-t'));
+  expect(await at()).toBe(0);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(at).toBeGreaterThan(0.2);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect.poll(at).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const first = await at();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('PageDown');
+  await expect.poll(at).toBeGreaterThan(first + 0.5);
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect.poll(at).toBeLessThanOrEqual(first);
+  // Only what is about watching it: no other button is there, whatever it is paused on.
+  const names = await page
+    .locator('.player-button:not(.player-part)')
+    .evaluateAll((all) => all.map((e) => e.textContent));
+  expect(names).toEqual(['Keep playing', 'Back', 'Play', 'Next']);
+  expect(errors).toEqual([]);
+});
+
 test('a keepsake folder keeps playing too, for a party without the app', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

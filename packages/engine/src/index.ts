@@ -14,6 +14,7 @@ export * from './math.ts';
 export * from './moves/horse.ts';
 export * from './moves/index.ts';
 export * from './movies.ts';
+export * from './places.ts';
 export * from './rounds.ts';
 export * from './series.ts';
 export * from './songs.ts';

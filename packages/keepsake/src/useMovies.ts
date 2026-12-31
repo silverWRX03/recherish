@@ -17,6 +17,9 @@ const PATIENCE_AGAIN_SEC = 1;
 /** A home movie's file, null when it can't be had, or undefined while it is on its way. */
 type MovieFor = (assetId: string, nodeId?: string) => MovieFile | null | undefined;
 
+/** How long a movie takes to fall silent before the story goes somewhere else, in ms. */
+const HUSH_MS = 140;
+
 /**
  * The home movies being shown, for the clock that waits for them (V3), and what an evening of rounds
  * asks more: that one which never gets ready is passed over, that none is heard to click as it ends, and
@@ -61,7 +64,26 @@ export function useMovies(timeline: Timeline, keeping: boolean, movieFor: MovieF
       late.current.get(nodeId) === round ? null : movieFor(assetId, nodeId);
   };
 
-  return { shown, onMovieElement, holdAt, movieIn };
+  /** As loud as this against how loud they are meant to be, just now. */
+  const share = useRef(1);
+  /** Has the movie that is heard fall silent, as its picture is about to go: torn off, it clicks. */
+  const hush = useCallback(async () => {
+    const heard = [...shown.current.values()].filter(({ el }) => !el.paused && el.volume > 0);
+    if (!heard.length) return;
+    const began = performance.now();
+    while (share.current > 0) {
+      const was = share.current;
+      share.current = Math.max(0, 1 - (performance.now() - began) / HUSH_MS);
+      for (const { el } of heard) el.volume *= share.current / was;
+      await new Promise((r) => setTimeout(r, 15));
+    }
+  }, []);
+  /** The next ones are heard as they are meant to be. */
+  const unhush = useCallback(() => {
+    share.current = 1;
+  }, []);
+
+  return { shown, onMovieElement, holdAt, movieIn, share, hush, unhush };
 }
 
 /** Sets how loud each movie is at this moment of the story. One that isn't in the list has no sound. */
@@ -71,11 +93,13 @@ export function useLoudness(
   at: number,
   /** Nothing is to be heard. */
   hushed: boolean,
+  /** How much of that is left, as one falls silent. */
+  share: React.RefObject<number>,
 ) {
   useEffect(() => {
     for (const [nodeId, { el }] of shown.current) {
       const own = timeline.sounds.filter((s) => s.kind === 'movie' && s.nodeId === nodeId);
-      const loud = hushed ? 0 : Math.max(0, ...own.map((s) => loudnessOf(s, at)));
+      const loud = hushed ? 0 : share.current * Math.max(0, ...own.map((s) => loudnessOf(s, at)));
       if (el.volume !== loud) el.volume = loud;
     }
   });
