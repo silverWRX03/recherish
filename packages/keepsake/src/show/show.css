@@ -49,6 +49,8 @@
 
 .show-big {
   position: absolute;
+  left: 0;
+  top: 0;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -165,8 +167,11 @@
 }
 
 /* People who get up: they lie exactly over those who sit. */
+/* A canvas is always moved to its place: for the TV video it is drawn into another one, and there Edge forgets where it was laid. */
 .show-block {
   position: absolute;
+  left: 0;
+  top: 0;
   visibility: hidden;
   will-change: opacity;
 }
@@ -244,8 +249,8 @@
 /* A puff of dust, or of snow. */
 .show-puff {
   position: absolute;
-  left: -50px;
-  top: -50px;
+  left: 0;
+  top: 0;
   width: 100px;
   height: 100px;
   will-change: transform, opacity;

@@ -408,6 +408,17 @@ painted, or modelled in clay, are canvases since the little details, and each la
 - **To remember:** a canvas in the show is always moved into its place, never laid there with `left`, `top` or `inset`.
 - **What it means for a family:** nothing came out wrong. Such a box would have been made the slower way.
 
+## The same once more, in the stands and on the grass (2026-12-31)
+
+The numbers of the video test had gone up from 10 to 24 for Soccer in Paper, just under the limit of 25. So the pictures of both ways were looked at.
+
+- **Fans who got up sat in the faster way.** Each block of them is a canvas since stage 9 of the little details, and was laid with `left` and `top`, as
+  the dusk over a field was too, and clouds of dust. All are moved now. A test goes through six stories and finds any canvas that is laid
+  (`layers.spec.ts`).
+- **A worn place in the grass was twice as worn,** in either way, once the camera had been far away: its picture for far away stayed under the one for
+  close by. The faster way showed it only because it is looked at last. Now one goes as the other comes, and a test holds that too.
+- **To remember:** a number under 25 is no proof. When it goes up after a change, somebody has to look at the pictures.
+
 ## Not known yet
 
 - **An hour on a real TV**, and on a stick that is slow to write.

@@ -5,7 +5,7 @@
  */
 import { clamp, type LineCourse, lerp, STAGE, smoothstep } from '@recherish/engine';
 import { asideAt } from '@recherish/themes';
-import { blend, halved, laid, type Paint, painted, penOf } from './brush.ts';
+import { blend, halved, laid, lying, type Paint, painted, penOf } from './brush.ts';
 import { box, show, style } from './draw.ts';
 import { type LineSpec, type Material, markDrawn } from './stage.ts';
 
@@ -253,9 +253,7 @@ export class Strands {
       this.painted.set(c, key);
       c.width = Math.round(p.box.w * q);
       c.height = Math.round(p.box.h * q);
-      c.style.left = `${p.box.x}px`;
-      c.style.top = `${p.box.y}px`;
-      c.style.transform = `scale(${1 / q})`;
+      c.style.transform = lying(p.box.x, p.box.y, 1 / q);
       c.style.zIndex = `${p.nth}`;
       this.paint(penOf(c), p, i, q);
     }
@@ -724,7 +722,7 @@ export class Knot {
       style(
         e,
         'transform',
-        `translate(${(at / q - at).toFixed(2)}px,${(at / q - at).toFixed(2)}px) scale(${(grown / q).toFixed(5)})`,
+        `translate(${(this.x - at).toFixed(2)}px,${(this.y - at).toFixed(2)}px) scale(${(grown / q).toFixed(5)})`,
       );
     });
     show(this.under, grown > 0.35);

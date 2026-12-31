@@ -480,7 +480,8 @@ export function buildStands(
       const one = (doing: 'up' | 'wave') => {
         const block = document.createElement(real ? 'div' : 'canvas');
         block.className = 'show-block';
-        block.style.cssText = `left:${x}px;top:${y}px;width:${wide}px;height:${high}px`;
+        // Moved there and not laid there: see `.show-block`.
+        block.style.cssText = `transform:translate(${x}px,${y}px);width:${wide}px;height:${high}px`;
         risen[doing].push({ e: block, x, y, w: wide, h: high });
         e.append(block);
         return block;

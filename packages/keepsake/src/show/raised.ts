@@ -112,7 +112,7 @@ export function buildPuffs(parent: HTMLElement, plan: RaisedPlan, next: () => nu
             style(
               e,
               'transform',
-              `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) scale(${((r * 2) / WIDE).toFixed(3)})`,
+              `translate(${(px - WIDE / 2).toFixed(1)}px,${(py - WIDE / 2).toFixed(1)}px) scale(${((r * 2) / WIDE).toFixed(3)})`,
             );
             style(e, 'opacity', clear.toFixed(3));
           }
