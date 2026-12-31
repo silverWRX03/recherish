@@ -113,6 +113,8 @@ for (const [box, look] of [
   // One after the other, as most children love more than one thing: where three grounds meet all of them are seen.
   ['standins=60&loves=soccer,basketball,hockey'],
   ['standins=60&loves=mens-gymnastics,piano,basketball'],
+  // Many photos, each with something of its own under it.
+  ['standins=300&loves=art,horses&made=watercolor'],
   // The longer the names, the further the camera pulls back at last.
   ['standins=24&name=Bartholomew %26 Persephone', 'Party'],
   ['standins=40&life=couple', 'Party'],
@@ -134,9 +136,11 @@ for (const [box, look] of [
       // Every four seconds, and more often while the camera pulls back at last.
       if (n % (t > duration - 14 ? 2 : 10)) continue;
       asked++;
-      const wanted = await wantedAt(t);
+      let wanted = await wantedAt(t);
       if (wanted === null) continue;
       told++;
+      // Just when it begins to note things down, the browser may have every tile twice.
+      if (wanted > 300) wanted = Math.min(wanted, (await wantedAt(t)) ?? wanted);
       if (wanted > most) [most, at] = [wanted, t];
     }
     console.log(`${most.toFixed(0)} MB at ${at.toFixed(1)} s, ${told} of ${asked} moments`);
@@ -364,6 +368,44 @@ test('what stands round the ground is there before it can be seen, and gone clos
     expect(words).toBeLessThan(400);
     expect(dots).toBeGreaterThan(5000);
   }
+});
+
+// In Watercolor every photo lies in a wash. The browser puts together only what lies close to each other: in a story of
+// 1,200 photos it once made a hundred pictures of them, and left the stands and half of the photos out of the last view.
+test('the washes under the photos are one picture at the end, however far apart they lie', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const duration = await play(page, 'standins=80&loves=art,horses&made=watercolor');
+  const client = await page.context().newCDPSession(page);
+  let layers: { backendNodeId?: number; drawsContent: boolean }[] = [];
+  client.on('LayerTree.layerTreeDidChange', (e) => {
+    if (e.layers) layers = e.layers;
+  });
+  await client.send('DOM.enable');
+  await seek(page, duration - 0.5);
+  await client.send('LayerTree.enable');
+  const washes = async () => {
+    // Only a picture that changes tells of its layers.
+    await seek(page, duration - 0.5 + Math.random() * 0.01);
+    let [of, all] = [0, 0];
+    for (const { backendNodeId, drawsContent } of layers) {
+      if (!backendNodeId || !drawsContent) continue;
+      const found = await client.send('DOM.resolveNode', { backendNodeId }).catch(() => null);
+      if (!found?.object.objectId) continue;
+      const { result } = await client.send('Runtime.callFunctionOn', {
+        objectId: found.object.objectId,
+        functionDeclaration: 'function () { return !!this.closest?.(".show-washes") }',
+        returnByValue: true,
+      });
+      all++;
+      if (result.value) of++;
+    }
+    return all ? of : null;
+  };
+  await expect.poll(washes, { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(await page.locator('.show-washes image').count()).toBeGreaterThan(20);
+  expect(await washes()).toBe(1);
 });
 
 // The TV video is drawn into a canvas, and in there Edge forgets where a canvas of the show was laid with `left` and `top`,
