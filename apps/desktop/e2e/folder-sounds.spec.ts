@@ -11,6 +11,7 @@ import { type BrowserType, expect, type Page, test } from '@playwright/test';
 import { buildStory } from '@recherish/autobuilder';
 import { REST, roundLength, type SongSheet, type Timeline } from '@recherish/engine';
 import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
+import { toVideo } from '@recherish/keepsake/video';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
@@ -35,8 +36,8 @@ const DOT = Buffer.from(
   'base64',
 );
 
-/** Eight photos, a message on one and one that is kept on another, and two songs. */
-function saveFolder(dir: string): { index: string; timeline: Timeline } {
+/** Eight photos, a message on one, one that is kept on another, words on a third, and two songs. */
+function saveFolder(dir: string): { index: string; timeline: Timeline; small: number[] } {
   const photos = Array.from(
     { length: 8 },
     (_, i): Asset => ({
@@ -68,12 +69,13 @@ function saveFolder(dir: string): { index: string; timeline: Timeline } {
     }),
     assets: [...photos, voice('said', 3.5), voice('kept', KEPT_SEC)],
   });
-  const [said, kept] = built.nodes.filter((n) => n.kind === 'photo' && n.chapterId);
+  const [said, kept, wrote] = built.nodes.filter((n) => n.kind === 'photo' && n.chapterId);
   const project = {
     ...built,
     nodes: built.nodes.map((n) => {
       if (n.id === said?.id) return { ...n, back: { voiceAssetId: 'said', inStory: true } };
       if (n.id === kept?.id) return { ...n, back: { voiceAssetId: 'kept', inStory: false } };
+      if (n.id === wrote?.id) return { ...n, back: { note: 'It rained all day.', inStory: true } };
       return n;
     }),
   };
@@ -83,8 +85,9 @@ function saveFolder(dir: string): { index: string; timeline: Timeline } {
     { ...song, id: 'warm/one', suits: ['light', 'full'] },
     { ...song, id: 'warm/two', suits: ['quiet'] },
   ];
+  const keepsake = { ...layoutKeepsake(project, themeFor('family-table')), songs };
   const file = toFile(
-    { ...layoutKeepsake(project, themeFor('family-table')), songs },
+    keepsake,
     (a) => `media/${a.id}.${a.type === 'audio' ? 'wav' : 'png'}`,
     undefined,
     (id) => `media/${id.replace('/', '-')}.wav`,
@@ -102,14 +105,16 @@ function saveFolder(dir: string): { index: string; timeline: Timeline } {
   writeFileSync(index, page);
   const opened = openFile(JSON.parse(JSON.stringify(file)));
   if (!opened.ok) throw new Error(opened.problem);
-  return { index, timeline: opened.played.timeline };
+  // The page works them out by itself. The TV video is told of the same ones.
+  const small = toVideo(keepsake).small.heard.map((s) => s.start);
+  return { index, timeline: opened.played.timeline, small };
 }
 
 /** If it fails, all that was heard is written down beside the folder. */
 async function hearIt(page: Page, dir: string, slow = false) {
-  const { index, timeline } = saveFolder(dir);
+  const { index, timeline, small } = saveFolder(dir);
   try {
-    await toldTwice(page, index, timeline, slow);
+    await toldTwice(page, index, timeline, small, slow);
   } catch (err) {
     const ears = await heardSoFar(page).catch(String);
     writeFileSync(`${dir}-heard.json`, JSON.stringify({ sounds: timeline.sounds, ears }));
@@ -118,13 +123,29 @@ async function hearIt(page: Page, dir: string, slow = false) {
 }
 
 /** Told once to the last note, and then round and round until the message is heard again. */
-async function toldTwice(page: Page, index: string, timeline: Timeline, slow: boolean) {
+async function toldTwice(
+  page: Page,
+  index: string,
+  timeline: Timeline,
+  small: number[],
+  slow: boolean,
+) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const { duration, sounds } = timeline;
   expect(sounds.map((s) => s.kind)).toContain('song');
   const said = sounds.find((s) => s.kind === 'message');
   if (!said) throw new Error('there is a message in the story');
+  await page.addInitScript(() => {
+    const all: number[] = [];
+    Object.assign(window, { __small: all });
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (when = 0, ...more) {
+      const t = Number(document.querySelector<HTMLElement>('.player')?.dataset.t);
+      all.push(t + when - this.context.currentTime);
+      return start.call(this, when, ...more);
+    };
+  });
   await page.goto(pathToFileURL(index).href);
   const now = async () => Number(await page.locator('.player').getAttribute('data-t'));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -133,6 +154,12 @@ async function toldTwice(page: Page, index: string, timeline: Timeline, slow: bo
 
   await button('Play').click();
   await expect.poll(now, { timeout: 120_000 }).toBeCloseTo(duration, 2);
+  // The photo with words was turned over and back, and that is heard: up, down, up, down. A slow PC may be late.
+  expect(small).toHaveLength(4);
+  const sheets = await page.evaluate(() => (window as never as { __small: number[] }).__small);
+  expect(sheets.length).toBeGreaterThanOrEqual(slow ? 0 : 4);
+  for (const at of slow ? [] : small)
+    expect(Math.min(...sheets.map((s) => Math.abs(s - at)))).toBeLessThan(0.25);
   // The last note rings out over the last picture, and nothing is left of it.
   await expect(page.locator('audio')).toHaveCount(0, { timeout: 8000 });
   const last = sounds.findLast((s) => s.kind === 'song');

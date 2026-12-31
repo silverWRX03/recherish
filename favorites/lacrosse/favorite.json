@@ -13,6 +13,7 @@
     },
     "figure": "female"
   },
+  "heard": null,
   "colors": ["#0f7a5a", "#ffffff", "#ffcf3a", "#ff6a1a"],
   "ground": {
     "colors": ["#5aa348", "#4c943d"],

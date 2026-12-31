@@ -1,5 +1,5 @@
-import type { GrowingUp, Heard, MovieWindow } from '@recherish/engine';
-import { type KeepPlaying, type Playback, Player } from '@recherish/keepsake';
+import type { GrowingUp, Heard, MovieWindow, Small } from '@recherish/engine';
+import { type KeepPlaying, type Playback, Player, smallOf } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import type { Light } from '@recherish/table';
 import { makingsOf, themeFor } from '@recherish/themes';
@@ -39,6 +39,8 @@ declare global {
       nests: { name: string; from: number; holds: number[]; to: number }[];
       /** All that is heard, when and how loud. */
       sounds: Heard[];
+      /** The small sounds under it. */
+      small: Small[];
       /** Plays on from wherever it is held. */
       play: () => void;
       /** Runs the clock this many times as fast: an evening of rounds in a minute. */
@@ -171,6 +173,7 @@ export function Watch({
       movies: [...timeline.movies],
       nests: nestsOf(played),
       sounds: [...timeline.sounds],
+      small: smallOf(played.keepsake, timeline),
       growing: timeline.growing?.when ?? null,
       seek: (t) => seek.current(t),
       play: () => playOn.current(),

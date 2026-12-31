@@ -8,6 +8,7 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "heard": { "draws": "brush" },
   "colors": ["#e2574c", "#f08a3c", "#f5c342", "#5fae5b", "#3f9fb8", "#5a62b5"],
   "ground": {
     "worn": ["smudges"],

@@ -43,7 +43,7 @@ use crate::choosing::{Pick, pick};
 use crate::diary::{self, Fact};
 use crate::film_room;
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
-use crate::mixing::{Mix, Sound};
+use crate::mixing::{Mix, Small, Sound};
 use crate::pace::Pace;
 use crate::pieces::{Asked, Plays, Work};
 use crate::pressing::{self, EACH_SECOND, OnFilm, SIZE};
@@ -88,6 +88,9 @@ pub struct Video {
     movies: Vec<OnFilm>,
     /// Everything that is heard: the movies, the messages and the songs.
     sounds: Vec<Sound>,
+    /// And the small sounds under all that.
+    #[serde(default)]
+    small: Small,
 }
 
 impl Video {
@@ -581,6 +584,7 @@ impl Making<'_> {
             let track = self.work.fresh("loud.pcm")?;
             mix.add(&ffmpeg, sound, &from, &track, &|| self.stop.asked())?;
         }
+        mix.add_small(&self.video.small, &|| self.stop.asked())?;
         Ok(())
     }
 

@@ -10,7 +10,7 @@ import {
 } from '@recherish/engine';
 import type { ActPlan } from '@recherish/themes';
 import { dipsOf } from './dips.ts';
-import { THROWN } from './line.ts';
+import { THROWN } from './landings.ts';
 import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { type Drawn, nearly, type Stage } from './stage.ts';

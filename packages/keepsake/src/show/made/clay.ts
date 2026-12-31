@@ -10,7 +10,7 @@
 import type { FavoritePicture } from '@recherish/themes';
 import { blank, type Canvas, inLight, type Rgb, uneven } from './paint.ts';
 import { eyes, type Outline, piecesOf, sameClay } from './pieces.ts';
-import { type Field, field, soften, weave } from './pixels.ts';
+import { type Field, field, softened, weave } from './pixels.ts';
 
 type Ink = FavoritePicture['shapes'][number];
 /** One shape of a drawing, filled or drawn along its edge: some are both. */
@@ -344,8 +344,11 @@ export function* modelling(
     const width = thick + more * 2;
     // Pushed about a little, as hands do: no edge is straight, and none is sharp.
     const pushed = uneven(at, Math.min(L * 0.003, width * 0.06), per);
-    const covers = soften(pushed, Math.min(L * 0.0024, width * 0.12));
+    yield;
+    const covers = yield* softened(pushed, Math.min(L * 0.0024, width * 0.12));
+    yield;
     const own = blownUp(covers);
+    yield;
     const most = HIGHEST * L;
     // Laid over what is there, and pressed on: it follows what is under it, but not into every dent.
     const under = field(at.covers.w, at.covers.h);
@@ -355,7 +358,8 @@ export function* modelling(
       const o = (y + at.y) * W + x + at.x;
       under.v[i] = (goesOn(o) ? rests.v[o] : height.v[o]) as number;
     });
-    const lies = soften(under, Math.max(1, width * 0.3));
+    const lies = yield* softened(under, Math.max(1, width * 0.3));
+    yield;
     const high = field(at.covers.w, at.covers.h);
     each(high, (i, x, y) => {
       const up = own.v[i] as number;
@@ -384,7 +388,7 @@ export function* modelling(
     const body = bodies[next];
     if (color && body && body.marks === marks) {
       next++;
-      lay(on, body, light, q, per);
+      yield* lay(on, body, light, q, per);
       yield;
     } else if (!color && !isShadow(marks[0] as Mark))
       rub(on, marks[0] as Mark, g, dots, room - bx * dots, room - by * dots, paints);
@@ -429,7 +433,7 @@ interface Light {
 /** Follows the lamp over all that stands there, and over the ground beside it if anybody sees that. */
 function* lampOver(height: Field, L: number, ground: boolean): Generator<void, Light> {
   const { w, h } = height;
-  const smooth = soften(height, Math.max(0.8, L * 0.0016)).v;
+  const smooth = (yield* softened(height, Math.max(0.8, L * 0.0016))).v;
   const lamp = field(w, h);
   const flat = Math.hypot(LAMP.x, LAMP.y);
   const rise = LAMP.z / flat;
@@ -469,7 +473,9 @@ function* lampOver(height: Field, L: number, ground: boolean): Generator<void, L
     }
   }
   const open = field(w, h);
-  const [near, far] = [soften(height, L * 0.008), soften(height, L * 0.03)];
+  const near = yield* softened(height, L * 0.008);
+  const far = yield* softened(height, L * 0.03);
+  yield;
   each(open, (i) => {
     const here = height.v[i] as number;
     const k =
@@ -477,7 +483,7 @@ function* lampOver(height: Field, L: number, ground: boolean): Generator<void, L
       Math.max(0, (far.v[i] as number) - here) / (L * 0.03);
     open.v[i] = 1 / (1 + k * 1.1);
   });
-  return { lamp: soften(lamp, Math.max(0.6, L * 0.0012)), open };
+  return { lamp: yield* softened(lamp, Math.max(0.6, L * 0.0012)), open };
 }
 
 /** What a field says between its squares. */
@@ -495,7 +501,7 @@ function between(f: Field, x: number, y: number): number {
 }
 
 /** Lays one piece, dot by dot, in the light that falls on it. */
-function lay(on: Canvas, b: Body, light: Light, q: number, per: number): void {
+function* lay(on: Canvas, b: Body, light: Light, q: number, per: number): Generator<void> {
   const { covers, high, color, shines } = b;
   const [w, h] = [covers.w, covers.h];
   // How it leans, across and down, with the lumps and dents that hands leave.
@@ -508,7 +514,9 @@ function lay(on: Canvas, b: Body, light: Light, q: number, per: number): void {
       (high.v[i] as number) +
       (lumps.at(px * 1.1, py * 1.1) * 0.75 - Math.max(0, dents.at(px, py) - 0.2) * 2.2) / per;
   });
-  const soft = soften(skin, 1.1);
+  yield;
+  const soft = yield* softened(skin, 1.1);
+  yield;
   const [leansX, leansY] = [field(w, h), field(w, h)];
   each(soft, (i, x, y) => {
     if (!covers.v[i]) return;
@@ -523,6 +531,7 @@ function lay(on: Canvas, b: Body, light: Light, q: number, per: number): void {
   const colors = lightsOf(color as Rgb);
   const { a, rgb } = on;
   for (let y = y0; y < y1; y++) {
+    if ((y - y0) % 24 === 0) yield;
     const fy = (y + 0.5) / q - 0.5 - b.y;
     for (let x = x0; x < x1; x++) {
       const fx = (x + 0.5) / q - 0.5 - b.x;

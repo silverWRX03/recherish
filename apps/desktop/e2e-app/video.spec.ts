@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { type Browser, chromium, expect, type Page } from '@playwright/test';
-import { gainOf, loudnessOf, type SongSheet } from '@recherish/engine';
+import { gainOf, levelAt, loudnessOf, type SongSheet } from '@recherish/engine';
 import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keepsake/video';
 import { type Asset, type Loud, parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
@@ -370,6 +370,55 @@ function toneFile(to: string, tone: keyof typeof TONES, sec: number, how: string
   const what = `aevalsrc=${loud}*sin(2*PI*${hertz}*t)${speaks}:s=48000:d=${sec}`;
   ffmpeg('-f', 'lavfi', '-i', what.replaceAll(',', '\\,'), ...how.split(' '), to);
 }
+
+test('a ball is heard as it comes down, and not while the movie plays', async ({ pc }) => {
+  const { app, place } = await boxWithMovie(pc, 3);
+  const asked = videoOf(pc, 'celebration', 'tennis');
+  const { video } = asked;
+  const { heard, made } = video.small;
+  const [movie] = video.sounds;
+  if (!movie) throw new Error('the movie is in the story');
+  // Around the movie: the ball comes to it, and goes on from there.
+  const over = movie.start + movie.lasts;
+  if (process.env.CI) {
+    video.first = Math.max(0, Math.floor(movie.start * 30) - 150);
+    video.pictures = Math.min(video.pictures, Math.ceil(over * 30) + 150);
+  }
+  const [from, to] = [video.first / 30, video.pictures / 30];
+  const during = heard.filter((h) => h.start >= from && h.end <= to);
+  expect(during.length).toBeGreaterThan(5);
+  expect(during.filter((h) => h.start < over && h.end > movie.start)).toEqual([]);
+
+  /** All of them together, as they are to be. */
+  const should = new Float32Array(Math.round((to - from) * 48000));
+  for (const { source, start, end, loud } of heard) {
+    const bytes = Buffer.from(made[source] ?? '', 'base64');
+    const first = Math.round(start * 48000);
+    const many = Math.min(bytes.length / 2, Math.round((end - start) * 48000));
+    for (let n = 0; n < many; n++) {
+      const at = first + n - Math.round(from * 48000);
+      if (at < 0 || at >= should.length) continue;
+      const level = levelAt(loud, start + n / 48000);
+      should[at] = (should[at] ?? 0) + (bytes.readInt16LE(n * 2) / 32767) * level;
+    }
+  }
+  expect(await makeVideo(app, asked)).toBe(true);
+  for (const ear of heardIn(join(place, 'Emma.mp4'))) {
+    for (const { start, end } of during) {
+      const [a, b] = [start, end].map((at) => Math.round((at - from) * 48000)) as [number, number];
+      let [is, both, own] = [0, 0, 0];
+      for (let i = a; i < b; i++) {
+        const [x, y] = [ear[i] ?? 0, should[i] ?? 0];
+        is += x * x;
+        own += y * y;
+        both += x * y;
+      }
+      // The very same up and down at the very same moment: a thousandth of a second later it wouldn't be.
+      expect(both / Math.sqrt(is * own), `the one at ${start}`).toBeGreaterThan(0.9);
+      expect(Math.abs(10 * Math.log10(is / own))).toBeLessThan(1);
+    }
+  }
+});
 
 test('movies, messages, voices over the show and music are heard when and as loud as the list says', async ({
   pc,

@@ -29,6 +29,7 @@ import { Prints, SMALL_FROM } from './Prints.tsx';
 import { type Slip, SlipOfPaper } from './Slip.tsx';
 import { type Drawing, LEAST_LEAN, steppedDrawing } from './stepped.ts';
 import { type Light, useSurface, woodDetail, woodLevels } from './surface.ts';
+import { Things } from './Things.tsx';
 import { DETAIL_TILE } from './wood.ts';
 import {
   type AlbumPage,
@@ -992,6 +993,14 @@ export function Table(props: TableProps) {
                 </div>
               );
             })}
+            {editing ? (
+              <Things
+                placements={placements}
+                seed={project.seed}
+                movingId={props.draggingId}
+                carried={props.carried}
+              />
+            ) : null}
             {props.flowers ? <PressedFlowers flowers={props.flowers} alone={alone} /> : null}
             {props.pages?.map((page) => {
               const place = `translate(${page.x - page.width / 2}px, ${page.y - page.height / 2}px) rotate(${page.rotationDeg}deg)`;

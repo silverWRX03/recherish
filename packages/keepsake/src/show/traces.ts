@@ -6,7 +6,7 @@
 import { clamp, type Leg, rng, whenAt } from '@recherish/engine';
 import type { ActPlan, Favorite, FavoriteLeaves } from '@recherish/themes';
 import { put, show, style, svg } from './draw.ts';
-import { THROWN } from './line.ts';
+import { THROWN } from './landings.ts';
 import type { Lands, Runner } from './runner.ts';
 import { type Area, type Drawn, nearBy, type Stage } from './stage.ts';
 

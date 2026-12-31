@@ -78,9 +78,13 @@ export interface Stuff {
 /** Everything below is measured in half its width, so a big story's balloon is the same one, only bigger. */
 const LONGEST = 14;
 const BIT = 1.3;
-/** So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time. */
-const NEAR = 3;
+/**
+ * So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time, and again after so
+ * many. A name is written at five pieces a second, faster than a slow PC paints them, so it has to begin long before.
+ */
+const NEAR = 26;
 const TURN_MS = 5;
+const TURNS_MS = 24;
 /** From far away it is one picture, or a few when it is wider than this: dots. */
 const WIDEST = 2048;
 /** Two places further apart than this along it can lie over each other. */
@@ -705,7 +709,7 @@ export class FoilLine {
     if (this.asked || typeof requestIdleCallback === 'undefined') return;
     // A fast screen, or a slow PC, leaves hardly any time over. What the line comes to next gets a little of it
     // all the same: painted all at once when it is there, it would hold up the picture for half a second.
-    const soon = { timeout: 50 };
+    const soon = { timeout: TURNS_MS };
     this.asked = requestIdleCallback((left) => {
       this.asked = 0;
       const until = performance.now() + TURN_MS;

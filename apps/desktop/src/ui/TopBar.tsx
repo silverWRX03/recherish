@@ -7,6 +7,7 @@ import { useApp } from '../app/store.ts';
 import { Gear, GearEnd, type ToRead } from './Gear.tsx';
 import { HowLong, type Length } from './HowLong.tsx';
 import { Sign } from './Loves.tsx';
+import { lookPicture } from './lookPicture.ts';
 import { Popover, twice } from './Popover.tsx';
 import { type InIt, ShareCards } from './ShareCards.tsx';
 
@@ -37,6 +38,8 @@ interface TopBarProps {
   onLook?: (() => void) | undefined;
   /** There are songs to pick from. */
   songs: boolean;
+  /** The small sounds under the music. Offered where the story has something to hear. */
+  small?: { on: boolean; toggle: () => void } | undefined;
   /** What they love: the keepsake is drawn by it. Offered once there are photos. */
   loves?: Loves | undefined;
   /** Puts a sheet of paper on the table: to read, or to pick what they love or songs from. */
@@ -206,6 +209,7 @@ export function TopBar(props: TopBarProps) {
         length={props.length}
         onLook={props.onLook}
         songs={props.songs}
+        small={props.small}
         loves={props.loves}
         onRead={props.onRead}
       />
@@ -222,11 +226,21 @@ function LookAndSongs({
   length,
   onLook,
   songs,
+  small,
   loves,
   onRead,
 }: Pick<
   TopBarProps,
-  'spell' | 'onWords' | 'onOpening' | 'look' | 'length' | 'onLook' | 'songs' | 'loves' | 'onRead'
+  | 'spell'
+  | 'onWords'
+  | 'onOpening'
+  | 'look'
+  | 'length'
+  | 'onLook'
+  | 'songs'
+  | 'small'
+  | 'loves'
+  | 'onRead'
 >) {
   const { light, setLight } = useApp();
   return (
@@ -303,13 +317,17 @@ function LookAndSongs({
                   type="button"
                   role="menuitemradio"
                   aria-checked={o.id === look.current}
-                  className="menu-item menu-item--radio"
+                  className="menu-item menu-item--radio menu-item--look"
+                  data-look={o.id}
                   onClick={() => {
                     close();
                     look.choose(o.id);
                   }}
                 >
                   {o.name}
+                  {lookPicture(o.id) ? (
+                    <img className="menu-look" src={lookPicture(o.id)} alt="" />
+                  ) : null}
                 </button>
               ))}
             </fieldset>
@@ -330,19 +348,32 @@ function LookAndSongs({
               </button>
             </fieldset>
           ) : null}
-          {songs ? (
+          {songs || small ? (
             <fieldset className="menu-group">
               <legend className="menu-heading">Music</legend>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  close();
-                  onRead('songs');
-                }}
-              >
-                Choose songs
-              </button>
+              {songs ? (
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    onRead('songs');
+                  }}
+                >
+                  Choose songs
+                </button>
+              ) : null}
+              {small ? (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={small.on}
+                  className="menu-item menu-item--check"
+                  onClick={small.toggle}
+                >
+                  Small sounds
+                </button>
+              ) : null}
             </fieldset>
           ) : null}
           <GearEnd close={close} onRead={onRead} />

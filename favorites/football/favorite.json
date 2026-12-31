@@ -11,6 +11,7 @@
   "wears": {
     "team": [["#7a1f2b", "#a8505b", "#4c0f18"], ["#f0b23c"]]
   },
+  "heard": { "lands": "full" },
   "colors": ["#7a1f2b", "#f0b23c", "#ffffff", "#c98a4b"],
   "ground": {
     "worn": ["trampled"],

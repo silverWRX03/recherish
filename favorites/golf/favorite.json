@@ -11,6 +11,7 @@
   "wears": {
     "team": [["#d8302f", "#a01f20"], ["#1f4f8f"]]
   },
+  "heard": { "lands": "hard" },
   "colors": ["#d8302f", "#1f4f8f", "#ffffff", "#ffd76a"],
   "ground": {
     "worn": ["divots"],

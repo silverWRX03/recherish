@@ -47,6 +47,18 @@ export function flipAt(s: number, dur: number): number {
   return smoothstep(TURNING, OVER, s / hand) - smoothstep(BACK, FRONT, left);
 }
 
+/** When a hand turns it over during that hold, and when it turns it back: each from when to when, seconds in. */
+export function turnsIn(
+  dur: number,
+): readonly [readonly [number, number], readonly [number, number]] {
+  const hand = Math.min(Math.max(dur, 0), TURNS_AS_IN_SEC);
+  const end = (share: number) => dur - (1 - share) * hand;
+  return [
+    [TURNING * hand, OVER * hand],
+    [end(BACK), end(FRONT)],
+  ];
+}
+
 /** The quiet before a voice, after it, and between a movie and what is on its back, in seconds. */
 const BREATH_SEC = 0.9;
 

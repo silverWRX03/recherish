@@ -334,6 +334,32 @@ schema), so nothing new has to be asked.
 
 **Done when:** a story sounds right with the sounds and without them, in all three ways to play it, with a voice over it as well.
 
+**How it was built (2026-12-31).**
+
+| File | What it does |
+|---|---|
+| `packages/table/src/things.ts`, `Things.tsx` | What lies on the table: a clip or a rubber band at the edge of some piles, a pencil, the ring of a mug. Where, comes from the box's own number and the place that is free |
+| `scripts/look-pictures.ts`, `themes/*/look.webp` | The tiny picture of each look, 2 to 5 KB each: a moment of a real story, cut out where it says most about the look |
+| `packages/keepsake/src/small/make.ts` | The sounds, made out of numbers: four kinds of ball, a sheet that is taken up and laid down, a pencil and a brush, each in four ways |
+| `packages/keepsake/src/small/list.ts` | Which of them a story has, and when; worked out from the story alone, so all three ways to play it have the same list |
+| `packages/keepsake/src/small/player.ts` | Plays them in Watch and in the saved folder. In the TV video `add_small` in `mixing.rs` lays the same numbers into the sound |
+
+- **A bounce is on time.** It is heard 0.04 seconds after the story's moment, and the picture of it is seen 0.02 to 0.03 after. A slow computer adds hardly
+  anything, since each sound is handed over half a second ahead, with the moment it is meant for (`docs/measurements/keepsake-sound.md`, part 6).
+- **Nothing was too late, so nothing was left out for that.** Eleven favorites are heard: soccer, basketball, volleyball, baseball, softball, football,
+  flag football, tennis, golf, the pencil and Art. In every other story only the sheet is, as a photo is turned over for its words. An instrument with a note of its own
+  would be in the way of the song.
+- **They are not there at all while somebody is heard:** a voice, a message, a home movie. Music only gets quieter then; these stop.
+- **No memorial has them,** in whichever look, and Remembrance never has.
+- **The table is as smooth as it was,** and with 200 old photos on it smoother than after stage 7: from far away a curled corner can't be seen, so
+  it isn't drawn.
+- **Hitches.** While measuring, the beginnings of stories were found to stop for a twentieth of a second, again and again, in 0.0.8 too: the name was
+  written faster than its next pieces were painted. They are begun much earlier now, in smaller bites. Stops of 0.04 seconds and more at half speed, in the first 24
+  seconds of a story played for real, in 0.0.8 and now: Soccer in Clay 43 (2.7 seconds in all) and 10 (0.5), Basketball in Real 23 (1.6) and 1, the pencil in Paper 4 and 0.
+  **Guitar in Watercolor had none in 0.0.8 and has 5 to 7 now,** nearly all of them 0.04 seconds: its painted titles didn't exist then. Stage 9 looks at it again.
+- **Nobody has listened to the sounds yet.** Their moments and loudness are measured in all three ways to play a story. Whether they sound like a ball and a pencil
+  is for the owner to say.
+
 ## Stage 9: Everything together
 
 - All 53 in all four materials, from the opening to the last view, seen side by side and judged honestly: does it look professional, or only busy? **What is too much is taken out again.**

@@ -940,6 +940,33 @@
   visibility: visible;
 }
 
+/*
+ * A pencil, a ring, a rubber band, a paper clip: only to be looked at (`Things.tsx`). They make way for what is carried,
+ * and nobody ever presses one.
+ */
+.table-thing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  animation: thing-comes 700ms ease backwards;
+  transition: opacity 260ms ease;
+}
+.table-thing--away {
+  opacity: 0;
+  animation: none;
+}
+.table-thing--pencil {
+  filter: drop-shadow(3px 6px 3px rgba(28, 13, 4, 0.42));
+}
+@keyframes thing-comes {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---- Cards ------------------------------------------------------------------------------------- */
 
 .print--chapter_card .print-face {

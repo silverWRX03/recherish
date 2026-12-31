@@ -76,6 +76,14 @@ export function wider(area: Area, w: number, far: number): Area {
 
 /** Each dot becomes the middle of those around it, three times over: as soft as a lens would make it. */
 export function soften(f: Field, radius: number): Field {
+  const work = softened(f, radius);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+/** The same, for somebody who may stop between two steps of it. */
+export function* softened(f: Field, radius: number): Generator<void, Field> {
   const out: Field = { w: f.w, h: f.h, v: f.v.slice(), area: areaOf(f) };
   if (radius < 0.35) return out;
   // Three boxes that together are as wide as one bell curve.
@@ -90,7 +98,9 @@ export function soften(f: Field, radius: number): Field {
   );
   const spare = new Float32Array(f.v.length);
   for (const r of wide) {
+    yield;
     across(out.v, spare, f.w, f.h, r, area);
+    yield;
     down(spare, out.v, f.w, f.h, r, area);
   }
   out.area = area;

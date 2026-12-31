@@ -9,6 +9,7 @@
     "name": "CC0-1.0",
     "credits": []
   },
+  "heard": null,
   "colors": ["#ffe433", "#e5472c", "#fffdf5", "#5fb3a1"],
   "ground": {
     "worn": ["wiped"],

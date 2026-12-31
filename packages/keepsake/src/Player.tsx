@@ -3,7 +3,8 @@ import type { Light, MovieFile } from '@recherish/table';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
-import type { SoundFor } from './sounds.ts';
+import { useSmall } from './small/useSmall.ts';
+import type { Moment, SoundFor } from './sounds.ts';
 import { type StayAwake, useAwake } from './useAwake.ts';
 import { HOLD_ESC_SEC, type KeepPlaying, useHidden, useKeepPlaying } from './useKeepPlaying.ts';
 import { useLaidOut } from './useLaidOut.ts';
@@ -116,14 +117,16 @@ export function Player({
 
   useLoudness(movies.shown, timeline, at, hushed);
   const over = ended && !keeping;
-  useSoundClock(sounds, soundFor, onSoundFail, {
+  const moment: Moment = {
     round,
     // Told once, or from one opening to the next: the last note rings on after the last picture.
     at: keeping ? t - round * roundLength(timeline.duration) : at,
     clock: hidden || hushed ? 'stands' : waiting ? 'waits' : playing || over ? 'goes' : 'stands',
     over,
     asOf,
-  });
+  };
+  useSoundClock(sounds, soundFor, onSoundFail, moment);
+  useSmall(played, begun, moment);
   // Nothing of it is heard while somebody talks, and what is heard may be another show afterwards.
   const { leave: silence } = sounds;
   // biome-ignore lint/correctness/useExhaustiveDependencies: these two are what it is for.

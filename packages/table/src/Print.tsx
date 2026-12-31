@@ -134,6 +134,10 @@ export interface PrintProps {
   foot?: PrintFoot | undefined;
   /** An older print: what its paper looks like by now. The photo on it stays as it is. */
   aged?: Aged | undefined;
+  /** It is so far away that only the color of old paper can be seen. */
+  afar?: boolean | undefined;
+  /** Whether what is printed on its edge is large enough to be read. */
+  stamped?: boolean | undefined;
   /** The color of its paper when it was new, where the look has one of its own. */
   paper?: string | undefined;
   /** A part's card, with its name being written. */
@@ -208,7 +212,7 @@ function PrintImpl(props: PrintProps) {
             : undefined,
     ['--lift' as string]: String(Math.max(lift, dragging ? 1 : 0)),
     ...(props.foot ? { ['--foot' as string]: `${props.foot.height}px` } : {}),
-    ...(aged ? agedStyle(aged, props.paper) : {}),
+    ...(aged ? agedStyle(aged, props.paper, props.afar) : {}),
   };
 
   const cls = [
@@ -224,7 +228,9 @@ function PrintImpl(props: PrintProps) {
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
-    aged ? `print--aged print--aged-${aged.paper}` : '',
+    aged
+      ? `print--aged ${props.afar ? 'print--aged-afar' : `print--aged-${aged.paper} print--bent`}`
+      : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -272,7 +278,7 @@ function PrintImpl(props: PrintProps) {
                 ) : null}
               </PhotoFace>
             )}
-            {aged?.stamp ? <Stamp stamp={aged.stamp} /> : null}
+            {aged?.stamp && props.stamped !== false ? <Stamp stamp={aged.stamp} /> : null}
             {props.foot ? (
               <div className="print-foot">
                 <span className="print-name">{props.foot.name}</span>

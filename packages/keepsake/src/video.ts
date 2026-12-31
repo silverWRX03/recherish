@@ -3,11 +3,20 @@
  * picture of each home movie belongs to which picture of the video, and all that is heard. The app makes it
  * (`apps/desktop/src-tauri/src/filming.rs`).
  */
-import { type Heard, type LoudPoint, type MovieWindow, REST_SEC, roundAt } from '@recherish/engine';
+import {
+  type Heard,
+  type LoudPoint,
+  type MovieWindow,
+  REST_SEC,
+  roundAt,
+  type Small,
+} from '@recherish/engine';
 import type { Keepsake } from '@recherish/themes';
 import type { KeepsakeFile } from './file.ts';
 import { type Beside, layOut } from './folder.ts';
 import { play } from './keepsake.ts';
+import { smallOf } from './small/list.ts';
+import { makeSmall } from './small/make.ts';
 
 export const PICTURES_A_SECOND = 30;
 
@@ -52,11 +61,16 @@ export interface Video {
   stands: number;
   movies: OnFilm[];
   sounds: Sounding[];
+  /** The small sounds under it, and what each of them is: its numbers, 48,000 a second, as the page makes them. */
+  small: { heard: Small[]; made: Record<string, string> };
 }
 
 export function toVideo(keepsake: Keepsake): Video {
   const { file, beside, short } = layOut(keepsake);
-  const { duration, movies, sounds } = play(short).timeline;
+  const played = play(short);
+  const { duration, movies, sounds } = played.timeline;
+  const heard = smallOf(played.keepsake, played.timeline);
+  const made = [...new Set(heard.map((s) => s.source))].sort();
   const pictures = Math.ceil(duration * PICTURES_A_SECOND);
   const over = Math.ceil(Math.max(0, ...sounds.map((s) => s.end)) * PICTURES_A_SECOND) - pictures;
   const songs = new Map(file.songs);
@@ -69,7 +83,16 @@ export function toVideo(keepsake: Keepsake): Video {
     stands: over > 0 ? Math.max(over, FEWEST_PICTURES) : 0,
     movies: movies.map(onFilm),
     sounds: sounds.map((s) => sounding(s, songs)),
+    small: { heard, made: Object.fromEntries(made.map((name) => [name, inLetters(name)])) },
   };
+}
+
+/** A small sound as letters, for whoever makes the video: 16 bits a number, the lower eight first. */
+function inLetters(name: string): string {
+  const numbers = Int16Array.from(makeSmall(name), (v) => Math.round(v * 32767));
+  let all = '';
+  for (const byte of new Uint8Array(numbers.buffer)) all += String.fromCharCode(byte);
+  return btoa(all);
 }
 
 function sounding({ kind, source, from, start, end, loud }: Heard, songs: Map<string, string>) {

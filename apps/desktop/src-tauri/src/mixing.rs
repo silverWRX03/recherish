@@ -5,12 +5,15 @@
 //! What comes of it is one file of plain numbers, as long as the pictures to the very last number: a round begins
 //! exactly with its first picture, however often the story is told.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::Path;
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use boxes::patiently;
 use recherish_ffmpeg::{Failed, Ffmpeg, file, in_both_ears, words};
 use serde::Deserialize;
@@ -46,21 +49,25 @@ pub struct Sound {
     pub loud: Vec<(f64, f64)>,
 }
 
+/// The same as `loudnessOf` in the engine.
+fn loud_at(loud: &[(f64, f64)], at: f64) -> f64 {
+    let next = loud.partition_point(|(when, _)| *when <= at);
+    let before = next.checked_sub(1).and_then(|n| loud.get(n));
+    let level = match (before, loud.get(next)) {
+        (Some((a, from)), Some((b, to))) => from + (to - from) * (at - a) / (b - a),
+        (Some((_, only)), None) | (None, Some((_, only))) => *only,
+        (None, None) => 0.0,
+    };
+    level.clamp(0.0, 1.0)
+}
+
 impl Sound {
     pub fn ends(&self) -> f64 {
         self.start + self.lasts
     }
 
-    /// The same as `loudnessOf` in the engine.
     fn loud_at(&self, at: f64) -> f64 {
-        let next = self.loud.partition_point(|(when, _)| *when <= at);
-        let before = next.checked_sub(1).and_then(|n| self.loud.get(n));
-        let level = match (before, self.loud.get(next)) {
-            (Some((a, from)), Some((b, to))) => from + (to - from) * (at - a) / (b - a),
-            (Some((_, only)), None) | (None, Some((_, only))) => *only,
-            (None, None) => 0.0,
-        };
-        level.clamp(0.0, 1.0)
+        loud_at(&self.loud, at)
     }
 
     /// How loud it is all along, as a sound of its own that the other is multiplied by. For both ears: with one
@@ -79,6 +86,27 @@ impl Sound {
         }
         all
     }
+}
+
+/// The small sounds under the story, as `Video.small` lists them: a ball that comes down, a pencil on paper. Nobody
+/// recorded them, so there are no files: the page makes them, and gives their numbers along.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Small {
+    heard: Vec<One>,
+    /// Each by its name: one number for both ears, 16 bits, written as letters (base64).
+    made: HashMap<String, String>,
+}
+
+/// When one of them is heard, in seconds, and how loud.
+#[derive(Clone, Debug, Default, Deserialize)]
+struct One {
+    source: String,
+    start: f64,
+    end: f64,
+    loud: Vec<(f64, f64)>,
+    /// It goes round and round for as long as it lasts.
+    #[serde(default)]
+    round: bool,
 }
 
 /// The file they are added up in. It begins as silence.
@@ -147,6 +175,49 @@ impl Mix {
         went.map_err(Failed::NotStarted)?;
         // The next one waits until it is gone, and the last one goes with the rest.
         let _ = patiently(|| std::fs::remove_file(track));
+        Ok(())
+    }
+
+    /// Adds all the small sounds. There may be thousands, each a fraction of a second long, so FFmpeg isn't asked.
+    pub fn add_small(&mut self, small: &Small, stopped: &dyn Fn() -> bool) -> io::Result<()> {
+        let mut made = HashMap::new();
+        for (name, letters) in &small.made {
+            let bytes = STANDARD.decode(letters).map_err(io::Error::other)?;
+            let numbers = bytes.as_chunks::<2>().0.iter();
+            let numbers: Vec<_> = numbers
+                .map(|b| f32::from(i16::from_le_bytes(*b)) / 32767.0)
+                .collect();
+            made.insert(name.as_str(), numbers);
+        }
+        let begins = u64::from(self.pictures.start) * A_PICTURE;
+        for one in &small.heard {
+            if stopped() {
+                break;
+            }
+            let Some(sound) = made.get(one.source.as_str()).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let first = numbers(one.start);
+            let many = usize::try_from(numbers(one.end).saturating_sub(first)).unwrap_or(0);
+            let many = if one.round {
+                many
+            } else {
+                many.min(sound.len())
+            };
+            let mut both = Vec::with_capacity(many * BOTH);
+            for (n, number) in sound.iter().cycle().take(many).enumerate() {
+                #[allow(clippy::cast_precision_loss)] // Seconds of it.
+                let at = one.start + n as f64 / f64::from(A_SECOND);
+                #[allow(clippy::cast_possible_truncation)] // Nobody hears the difference.
+                let number = (number * loud_at(&one.loud, at) as f32).to_le_bytes();
+                both.extend(number.iter().chain(&number));
+            }
+            // Only a part of the story may be wanted, and it may have begun before that.
+            let at = first * BOTH as u64;
+            let before = usize::try_from(begins.saturating_sub(at)).unwrap_or(usize::MAX);
+            let before = before.min(both.len());
+            self.put((at + before as u64).saturating_sub(begins), &both[before..])?;
+        }
         Ok(())
     }
 
@@ -329,6 +400,69 @@ mod tests {
             assert!((seconds(there[there.len() - 1]) - start - lasts).abs() < 0.001);
             assert!(seconds(there.len()) > lasts - 0.001);
         }
+    }
+
+    #[test]
+    fn a_small_sound_is_where_and_as_loud_as_the_page_says() {
+        let temp = tempfile::tempdir().unwrap();
+        // One that is half as loud as can be, for ten numbers, and one that goes 1, 2, 3, 4 thousandths.
+        let letters = |numbers: &[i16]| {
+            let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
+            STANDARD.encode(bytes)
+        };
+        let small = Small {
+            made: HashMap::from([
+                ("tap".into(), letters(&[16384; 10])),
+                ("line".into(), letters(&[33, 66, 98, 131])),
+            ]),
+            heard: vec![
+                One {
+                    source: "tap".into(),
+                    start: 1.0,
+                    end: 1.35,
+                    loud: vec![(1.0, 0.5)],
+                    round: false,
+                },
+                One {
+                    source: "line".into(),
+                    start: 1.5,
+                    end: 2.5,
+                    loud: vec![(1.5, 0.0), (2.0, 1.0), (2.5, 0.0)],
+                    round: true,
+                },
+                One {
+                    source: "never made".into(),
+                    end: 3.0,
+                    ..One::default()
+                },
+            ],
+        };
+        let mixed = |pictures: Range<u32>| {
+            let to = temp.path().join("small.pcm");
+            let mut mix = Mix::new(&to, pictures).unwrap();
+            mix.add_small(&small, &never).unwrap();
+            drop(mix);
+            let all = std::fs::read(&to).unwrap();
+            std::fs::remove_file(to).unwrap();
+            let all = all.as_chunks::<4>().0.iter();
+            all.map(|b| f32::from_le_bytes(*b)).collect::<Vec<_>>()
+        };
+        let all = mixed(0..90);
+        assert_eq!(all.len(), 3 * 48_000 * 2);
+        let near = |is: f32, should: f32| assert!((is - should).abs() < 1e-4, "{is}, not {should}");
+        // Once, both ears alike, and not before or after.
+        near(all[96_000 - 1], 0.0);
+        for n in 0..20 {
+            near(all[96_000 + n], 0.25);
+        }
+        near(all[96_000 + 20], 0.0);
+        // Round and round: loudest in the middle, and it has gone round 6,000 times by then.
+        near(all[2 * 96_000 + 2], 0.002);
+        near(all[2 * 96_000 + 7], 0.004);
+        near(all[7 * 24_000 + 6], 0.002);
+        near(all[5 * 48_000], 0.0);
+        // Only a part of the story, begun in the middle of it: the very same numbers.
+        assert!(mixed(60..75) == all[2 * 96_000..5 * 48_000]);
     }
 
     #[test]

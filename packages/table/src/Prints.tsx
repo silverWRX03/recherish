@@ -88,6 +88,14 @@ export interface PrintsProps {
  */
 export const SMALL_FROM = 700;
 
+/**
+ * On the table a print seen smaller than this, in pixels of the page, shows its age by its color alone: its wavy edge,
+ * its bent corners and the month on it can't be seen by then, and hundreds of them make a slow PC slower.
+ */
+const AGED_FROM = 130;
+/** And smaller than this nobody can read the month. */
+const STAMPED_FROM = 220;
+
 /** The same for the same photo, or its print would be drawn again each time. */
 const ages = new WeakMap<Asset, { aged: Aged | undefined }>();
 function agedBy(asset: Asset): Aged | undefined {
@@ -187,6 +195,8 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         naming={props.namingId === n.id}
         hands={props.hands}
         aged={asset ? (props.aged ? props.aged.get(asset.id) : agedBy(asset)) : undefined}
+        afar={editing && !inHand && onScreen < AGED_FROM * dpr}
+        stamped={!editing || inHand || onScreen > STAMPED_FROM * dpr}
         signer={inHand ? props.signer : undefined}
         onBackChange={props.onBackChange}
         message={inHand && !faceUp ? props.message?.(n) : undefined}

@@ -14,6 +14,7 @@ import {
 } from '@recherish/engine';
 import type { ActPlan, Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
+import { THROWN } from './landings.ts';
 import { MATERIALS } from './looks.ts';
 import { brushedLine } from './made/brushed.ts';
 import { asBox, layPicture } from './made/figure.ts';
@@ -32,9 +33,6 @@ import {
   type Stage,
 } from './stage.ts';
 import { farStrokes, markWay, paintsOf } from './strokes.ts';
-
-/** The last stretch, flown over by a runner that is thrown at the finish. */
-export const THROWN = 1500;
 
 interface Bead {
   put: (transform: string, clear?: number) => void;
