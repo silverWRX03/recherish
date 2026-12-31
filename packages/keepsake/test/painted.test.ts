@@ -1,6 +1,7 @@
 import { FAVORITES } from '@recherish/themes';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ahead } from '../src/show/made/ahead.ts';
+import { brushedOf } from '../src/show/made/brushed.ts';
 import { dressOf } from '../src/show/made/dress.ts';
 import { weave, wovenLater } from '../src/show/made/pixels.ts';
 import { named } from '../src/show/made/rules.ts';
@@ -95,6 +96,64 @@ describe('what is made ahead of time', () => {
     const now = new Ahead().add(5, work(9, did, 'a'));
     now(() => did.length >= 4);
     expect(did).toHaveLength(4);
+  });
+
+  describe('in the moments between two pictures', () => {
+    const turns: IdleRequestCallback[] = [];
+    beforeEach(() => {
+      turns.splice(0);
+      vi.stubGlobal('requestIdleCallback', (turn: IdleRequestCallback) => turns.push(turn));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    /** Gives it one turn after the other with all the time there is, until nothing is left to do. */
+    const turn = (n = 99) => {
+      for (let i = 0; i < n && turns.length; i++)
+        turns.shift()?.({ didTimeout: false, timeRemaining: () => 50 });
+    };
+
+    it('makes first what is needed next', () => {
+      const did: string[] = [];
+      const ahead = new Ahead();
+      for (const [at, name] of [
+        [30, 'late'],
+        [4, 'soon'],
+        [200, 'much later'],
+      ] as const)
+        ahead.add(at, work(1, did, name));
+      turn();
+      expect(did.filter((d) => d.endsWith('there'))).toEqual(['soon there', 'late there']);
+    });
+
+    it('goes on with what may be asked for all the time, and leaves what is over', () => {
+      const did: string[] = [];
+      const ahead = new Ahead();
+      ahead.now(20);
+      ahead.add(0, work(1, did, 'over'));
+      ahead.add(40, work(1, did, 'later'));
+      // A flag that is swung as long as its part lasts: each of its pictures comes round again.
+      ahead.add(0, work(1, did, 'the flag'), 60);
+      ahead.add(20.5, work(1, did, 'at once'));
+      turn();
+      expect(did.filter((d) => d.endsWith('there'))).toEqual([
+        'at once there',
+        'the flag there',
+        'later there',
+        'over there',
+      ]);
+    });
+  });
+});
+
+describe('the line as a brush paints it', () => {
+  it('keeps a line of chalk under it, and leaves out what is only its shadow', () => {
+    const band = FAVORITES.find((f) => f.id === 'marching-band') as (typeof FAVORITES)[number];
+    const [chalk, shade] = band.line.strokes;
+    expect(chalk?.texture).toBe('chalk');
+    const widths = brushedOf(band.line.strokes).bands.map((b) => b.half * 2);
+    expect(widths).toContain(chalk?.width);
+    expect(widths).not.toContain(shade?.width);
   });
 });
 

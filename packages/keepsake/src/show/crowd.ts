@@ -7,6 +7,7 @@ import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, MadeOf } from '@recherish/themes';
 import { buildBanner } from './banner.ts';
 import { big, show, style } from './draw.ts';
+import type { Work } from './made/ahead.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { inLight, PAPER, washed } from './made/paint.ts';
 import { field, soften, weave } from './made/pixels.ts';
@@ -317,25 +318,31 @@ function* ofWashes(g: Paint, side: Side, doing: Doing, team: readonly string[]):
   g.putImageData(image, 0, 0);
 }
 
-const made = new Map<string, string>();
+const tiles = new Map<string, HTMLCanvasElement>();
+const urls = new Map<HTMLCanvasElement, string>();
 
 /** A tile of the stands on one side of a field: it repeats without a seam. Made bit by bit (`ahead.ts`). */
-export function* crowdTile(
+function* crowdTile(
   of: Exclude<MadeOf, 'real'> | undefined,
   side: Side,
   doing: Doing,
   team: readonly string[],
-): Generator<void, string> {
+): Generator<void, HTMLCanvasElement> {
   const key = [of, side, doing, ...team].join('|');
-  const had = made.get(key);
+  const had = tiles.get(key);
   if (had) return had;
   const w = TILE * DOTS;
   const [canvas, g] = canvasOf(w, w);
   g.lineCap = g.lineJoin = 'round';
   yield* (of === 'clay' ? ofClay : of === 'watercolor' ? ofWashes : ofPaper)(g, side, doing, team);
-  yield;
-  const url = canvas.toDataURL('image/png');
-  made.set(key, url);
+  tiles.set(key, canvas);
+  return canvas;
+}
+
+/** Written out, for whoever lays it over all of the stands. */
+function urlOf(canvas: HTMLCanvasElement): string {
+  const url = urls.get(canvas) ?? canvas.toDataURL('image/png');
+  urls.set(canvas, url);
   return url;
 }
 
@@ -369,6 +376,32 @@ interface Standing {
   own: number;
 }
 
+/** One of a block's two pictures, and where on the stand it lies. */
+interface Block {
+  e: HTMLElement;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const STOP = /rgba\([^)]*\)/g;
+
+/** Lays that part of the stand on the block's own canvas, where the tile begins at `x0`, `y0` and is `every` wide. */
+function cutFrom(
+  tile: HTMLCanvasElement,
+  { e, x, y, w, h }: Block,
+  { every, x0, y0 }: { every: number; x0: number; y0: number },
+): Paint | null {
+  if (!(e instanceof HTMLCanvasElement)) return null;
+  [e.width, e.height] = [Math.round(w), Math.round(h)];
+  const g = dotsHigh(e);
+  g.imageSmoothingQuality = 'high';
+  const first = (at: number) => at - Math.ceil(at / every) * every;
+  for (let left = first(x0 - x); left < w; left += every)
+    for (let top = first(y0 - y); top < h; top += every) g.drawImage(tile, left, top, every, every);
+  return g;
+}
+
 export function buildStands(
   stage: Stage,
   whole: Area,
@@ -382,14 +415,14 @@ export function buildStands(
   const real = made === 'real' ? fav.real?.ground.crowd : undefined;
   /** Whatever has to be painted before it is seen, and when that is. */
   const later: { at: number; ready: () => void }[] = [];
-  const painted = (at: number, side: Side, doing: Doing, use: (url: string) => void) => {
-    if (real) {
-      use(realCrowd(real, team, side, doing));
-      return;
-    }
-    const work = function* (): Generator<void, () => void> {
-      const url = yield* crowdTile(made === 'real' ? undefined : made, side, doing, team);
-      return () => use(url);
+  const painted = (
+    at: number,
+    side: Side,
+    doing: Doing,
+    use: (tile: HTMLCanvasElement) => Work,
+  ) => {
+    const work = function* (): Work {
+      return yield* use(yield* crowdTile(made === 'real' ? undefined : made, side, doing, team));
     };
     later.push({ at, ready: stage.ahead.add(at, work()) });
   };
@@ -420,19 +453,24 @@ export function buildStands(
     // Whatever is never in the picture is never painted.
     const seen = nearly(at, stage.views)[0];
     if (!seen) return;
-    painted(seen[0], side, 'sit', (url) => {
+    const seated = (url: string) => {
       e.style.background = dressed(url, 0, 0);
-    });
+    };
+    if (real) seated(realCrowd(real, team, side, 'sit'));
+    else
+      painted(seen[0], side, 'sit', function* (tile) {
+        yield 'long';
+        const url = urlOf(tile);
+        yield 'long';
+        return () => seated(url);
+      });
     round.push({ e, at });
     if (!flat || !last) return;
     // Those who are in the last picture get up in blocks, and between them some stay where they are.
     const [from, to] = [last.minX, last.maxX].map((x) =>
       Math.round(clamp((x - at.x) / k, 0, w) / seat),
     );
-    const risen: Record<'up' | 'wave', { e: HTMLElement; x: number; y: number }[]> = {
-      up: [],
-      wave: [],
-    };
+    const risen: Record<'up' | 'wave', Block[]> = { up: [], wave: [] };
     let column = (from as number) + r.int(2, 12);
     for (;;) {
       const [seats, rows] = [r.int(...BLOCK.seats), r.int(...BLOCK.rows)];
@@ -440,20 +478,39 @@ export function buildStands(
       const [x, wide, high] = [column * seat, seats * seat, rows * row];
       const y = side === 'top' ? deep - high : 0;
       const one = (doing: 'up' | 'wave') => {
-        const block = document.createElement('div');
+        const block = document.createElement(real ? 'div' : 'canvas');
         block.className = 'show-block';
         block.style.cssText = `left:${x}px;top:${y}px;width:${wide}px;height:${high}px`;
-        risen[doing].push({ e: block, x, y });
+        risen[doing].push({ e: block, x, y, w: wide, h: high });
         e.append(block);
         return block;
       };
       all.push({ up: one('up'), wave: one('wave'), from: x * k + at.x, own: r.next() });
       column += seats + r.int(...BLOCK.apart);
     }
-    for (const doing of ['up', 'wave'] as const)
-      painted(firstUp(stage) - 1, side, doing, (url) => {
+    for (const doing of ['up', 'wave'] as const) {
+      if (real) {
+        const url = realCrowd(real, team, side, doing);
         for (const { e, x, y } of risen[doing]) e.style.background = dressed(url, x, y);
+        continue;
+      }
+      // Each block has a picture of its own. With the whole tile written out in every one of them the browser read
+      // fifteen megabytes at the moment the first of them got up.
+      painted(firstUp(stage) - 1, side, doing, function* (tile) {
+        for (const block of risen[doing]) {
+          yield;
+          const [g, fades] = [cutFrom(tile, block, { every, x0, y0 }), shade.match(STOP)];
+          if (!g || made === 'watercolor' || !fades) continue;
+          // The dark over all of them, from the back row to the front one.
+          const [a, z] = side === 'top' ? [0, h] : [h, 0];
+          const dark = g.createLinearGradient(0, a - block.y, 0, z - block.y);
+          for (const [i, color] of fades.entries()) dark.addColorStop(i / 2, color);
+          g.fillStyle = dark;
+          g.fillRect(0, 0, block.w, block.h);
+        }
+        return () => undefined;
       });
+    }
   };
   const { x, y, w, h } = whole;
   const [x1, y1] = [x + w, y + h];

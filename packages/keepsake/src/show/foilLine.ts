@@ -82,9 +82,12 @@ const BIT = 1.3;
  * So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time, and again after so
  * many. A name is written at five pieces a second, faster than a slow PC paints them, so it has to begin long before.
  */
-const NEAR = 26;
+const NEAR = 60;
 const TURN_MS = 5;
 const TURNS_MS = 24;
+/** Where fewer than so many are ready it would soon catch up with them: then it takes more time, and more often. */
+const FEW = 20;
+const HURRY = { turn: 9, turns: 14 } as const;
 /** From far away it is one picture, or a few when it is wider than this: dots. */
 const WIDEST = 2048;
 /** Two places further apart than this along it can lie over each other. */
@@ -709,19 +712,19 @@ export class FoilLine {
     if (this.asked || typeof requestIdleCallback === 'undefined') return;
     // A fast screen, or a slow PC, leaves hardly any time over. What the line comes to next gets a little of it
     // all the same: painted all at once when it is there, it would hold up the picture for half a second.
-    const soon = { timeout: TURNS_MS };
+    const soon = { timeout: this.isNear(FEW) ? HURRY.turns : TURNS_MS };
     this.asked = requestIdleCallback((left) => {
       this.asked = 0;
-      const until = performance.now() + TURN_MS;
+      const until = performance.now() + (this.isNear(FEW) ? HURRY.turn : TURN_MS);
       const time = () => left.timeRemaining() > 2 || (this.isNear() && performance.now() < until);
       if (this.ahead(time)) this.ask();
     }, soon);
   }
 
-  /** Whether the line will soon be where it is painted next. */
-  private isNear(): boolean {
+  /** Whether the line will soon be where it is painted next: within so many of its longest pieces. */
+  private isNear(many = NEAR): boolean {
     const piece = this.work?.piece ?? this.next()?.piece;
-    return !!piece && piece.from - this.at < NEAR * LONGEST * this.plan.girth;
+    return !!piece && piece.from - this.at < many * LONGEST * this.plan.girth;
   }
 
   /** Paints on as long as there is time; false once everything is painted. */

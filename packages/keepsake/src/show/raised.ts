@@ -7,7 +7,8 @@
 import { clamp } from '@recherish/engine';
 import type { FavoriteLeaves, MadeOf } from '@recherish/themes';
 import type { AirView } from './air.ts';
-import { box, put, show, style, svg } from './draw.ts';
+import { put, show, style, svg } from './draw.ts';
+import { canvasOf } from './foil.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { inLight } from './made/paint.ts';
 import type { Drawn } from './stage.ts';
@@ -58,13 +59,32 @@ export function buildPuffs(parent: HTMLElement, plan: RaisedPlan, next: () => nu
   const all = plan.acts.flatMap((a) => (a ? a.flies.map((one) => isSoft(one.kind, a.made)) : []));
   if (!all.includes(true)) return { draw: () => undefined };
   const chance = chancesOf(next);
-  const pool = Array.from({ length: SOFT }, () => box('show-puff', parent));
+  // Each color has its own, painted once: forty of them come at once, and one that changed its color would be drawn anew.
+  const colors = new Map<string, number>();
+  for (const a of plan.acts)
+    for (const one of a?.flies ?? [])
+      if (isSoft(one.kind, a?.made))
+        for (const c of one.colors)
+          colors.set(c, Math.max(colors.get(c) ?? 0, Math.ceil(SOFT / one.colors.length)));
+  const pools = new Map(
+    [...colors].map(([color, many]) => {
+      const one = puffOf(color);
+      const all = Array.from({ length: many }, () => {
+        const [e, g] = canvasOf(WIDE, WIDE);
+        g.drawImage(one, 0, 0);
+        e.className = 'show-puff';
+        parent.append(e);
+        return e;
+      });
+      return [color, { all, used: 0 }];
+    }),
+  );
   return {
     draw({ t, camera, resting }) {
       const seen = 1 - resting;
       const a = (-camera.rotationDeg * Math.PI) / 180;
       const [ux, uy] = [Math.sin(a), -Math.cos(a)];
-      let puffs = 0;
+      for (const pool of pools.values()) pool.used = 0;
       for (const { landing, act, n } of seen > 0.01 ? plan.now(t, LONGEST) : []) {
         const own = plan.acts[act];
         const age = t - landing.at;
@@ -77,9 +97,10 @@ export function buildPuffs(parent: HTMLElement, plan: RaisedPlan, next: () => nu
           const much = one.much * landing.hard;
           const out = 1 - (1 - u) ** 2.4;
           for (let i = 0; i < manyOf(one, much); i++) {
-            const e = pool[puffs];
-            if (!e) break;
-            puffs++;
+            const pool = pools.get(one.colors[i % one.colors.length] as string);
+            const e = pool?.all[pool.used];
+            if (!pool || !e) continue;
+            pool.used++;
             const c = (k: number) => chance(n, f, i, k);
             const back = -(8 + 74 * c(0)) * out * (one.kind === 'snow' ? 1.7 : 1);
             const up = (6 + 74 * c(1)) * out;
@@ -88,7 +109,6 @@ export function buildPuffs(parent: HTMLElement, plan: RaisedPlan, next: () => nu
             const px = x + (hx * back - hy * beside + ux * up) * plan.size;
             const py = y + (hy * back + hx * beside + uy * up) * plan.size;
             const clear = (1 - u) ** 1.15 * clamp(u * 12, 0, 1) * Math.min(1, 0.95 * much) * seen;
-            style(e, 'color', one.colors[i % one.colors.length] as string);
             style(
               e,
               'transform',
@@ -98,9 +118,27 @@ export function buildPuffs(parent: HTMLElement, plan: RaisedPlan, next: () => nu
           }
         }
       }
-      for (const [i, e] of pool.entries()) show(e, i < puffs);
+      for (const { all, used } of pools.values())
+        for (const [i, e] of all.entries()) show(e, i < used);
     },
   };
+}
+
+/** A soft puff of one color: thick in the middle, and nothing at its edge. */
+function puffOf(color: string): HTMLCanvasElement {
+  const [e, g] = canvasOf(WIDE, WIDE);
+  const [r, green, b] = rgbOf(color);
+  const half = WIDE / 2;
+  const fades = g.createRadialGradient(half, half, 0, half, half, half);
+  for (const [at, clear] of [
+    [0.12, 1],
+    [0.48, 0.62],
+    [1, 0],
+  ] as const)
+    fades.addColorStop(at, `rgba(${r},${green},${b},${clear})`);
+  g.fillStyle = fades;
+  g.fillRect(0, 0, WIDE, WIDE);
+  return e;
 }
 
 /** The crumbs and the drops. */

@@ -49,6 +49,8 @@ export interface Brushed {
 
 const seenThrough = (color: string) =>
   color.length > 7 ? Number.parseInt(color.slice(7, 9), 16) / 255 : 1;
+/** From here on a color covers what is under it. */
+const SOLID = 0.7;
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   lerp(a[0], b[0], k),
   lerp(a[1], b[1], k),
@@ -82,9 +84,10 @@ const dries = (bands: readonly Band[], gaps: boolean, keys: boolean): number => 
 /** What a sheet's strokes are with a brush, from the lowest to the topmost. */
 export function brushedOf(strokes: readonly Stroke[], keys = false): Brushed {
   // What can be seen through and lies under everything is a shade: that is one soft wash round the line.
-  const solid = strokes.findIndex((s) => seenThrough(s.color) >= 0.7);
+  const solid = strokes.findIndex((s) => seenThrough(s.color) >= SOLID);
   const from = Math.max(0, solid);
-  const all = strokes.slice(from);
+  // Chalk isn't one: what is drawn with it is there, however faint, such as the line a band marches along.
+  const all = strokes.filter((s, n) => n >= from || s.texture === 'chalk');
   const bands = all.map((s, n): Band => {
     const under = all
       .slice(0, n)
@@ -106,7 +109,7 @@ export function brushedOf(strokes: readonly Stroke[], keys = false): Brushed {
         : {}),
     };
   });
-  const firsts = bands.filter((b) => b.first);
+  const firsts = bands.filter((b) => b.first && b.solid >= SOLID);
   let [left, right, gaps] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, false];
   for (const b of [...firsts].sort((a, c) => a.offset - a.half - c.offset + c.half)) {
     gaps ||= right > left && b.offset - b.half > right + 1;
@@ -346,6 +349,13 @@ function brushing(
         const px = (x0 + (nx * R * (j - m)) / m) | 0;
         const py = (y0 + (ny * R * (j - m)) / m) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        // More than two fall on every dot, so that none is left out. One it holds all of says what it is like.
+        const n = (py * W + px) * EACH;
+        const fell = cell[n + 4] as number;
+        if (fell > 0 && now - fell <= corner && (cell[n + 5] as number) >= 0.98) {
+          cell[n + 4] = now;
+          continue;
+        }
         const e = ((j - m) / m) * ROOM;
         const [gx, gy] = [(px + on.x * q) / dots, (py + on.y * q) / dots];
         // No edge of a brush is straight, and one color runs a little into the next.
@@ -368,7 +378,7 @@ function brushing(
         const gone = worn * 1.1 - 0.95 + hair * 0.62 + grain * 0.3 + Math.abs(e) ** 4 * 0.3 * worn;
         const holds = clamp(0.5 - gone * (far ? 1.6 : 2.6), far ? 0.45 : 0, 1);
         const cover = Math.min(clamp(edge * R + 0.4, 0, 1), solid * holds);
-        if (!takes(cell, (py * W + px) * EACH, now, cover, corner)) continue;
+        if (!takes(cell, n, now, cover, corner)) continue;
         const wet = begins < 0 ? 0 : 1 - dry;
         // Color dries last at the edge of what was wet, and leaves a line there.
         const own = (row.own[at] as number) / half;
@@ -385,7 +395,6 @@ function brushing(
           grain * 0.1 -
           0.2 * dry -
           0.12;
-        const n = (py * W + px) * EACH;
         const c = at * 9;
         const [k, to] = much < 0 ? [Math.min(1, -much), 3] : [Math.min(1, much), 6];
         for (let i = 0; i < 3; i++) {

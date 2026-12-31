@@ -351,6 +351,19 @@ test('what stands round the ground is there before it can be seen, and gone clos
   // All of them in the last view.
   await seek(page, duration - 0.5);
   expect((await stands()).every((s) => s.there)).toBe(true);
+  // Whoever got up is a small picture. With all of the stands written out in the style of every block, the browser
+  // read fifteen megabytes at once, and the show stood still.
+  const blocks = await page.locator('.show-block').evaluateAll((all) =>
+    all.map((e) => ({
+      words: e.getAttribute('style')?.length ?? 0,
+      dots: e instanceof HTMLCanvasElement ? e.width * e.height : 0,
+    })),
+  );
+  expect(blocks.length).toBeGreaterThan(5);
+  for (const { words, dots } of blocks) {
+    expect(words).toBeLessThan(400);
+    expect(dots).toBeGreaterThan(5000);
+  }
 });
 
 test('a photo has its wide shadow ready before it comes up', async ({ page }) => {

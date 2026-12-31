@@ -42,6 +42,7 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
           `runner${i}`,
           stage.madeOf(stage.fav(act)),
         ),
+      Math.max(...(near[i] as [number, number][]).map(([, to]) => to)),
     ),
   );
   const inClay = plan.acts.map((act) => stage.madeOf(stage.fav(act)) === 'clay');

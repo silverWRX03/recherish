@@ -28,7 +28,8 @@ function* dots(
   if (had) return had;
   const c = document.createElement('canvas');
   [c.width, c.height] = [w, h];
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  // It is read again at once: from the graphics card that would hold up the show.
+  const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
   const image = g.createImageData(w, h);
   for (let y = 0; y < h; y++) {
     if (y % 12 === 11) yield;

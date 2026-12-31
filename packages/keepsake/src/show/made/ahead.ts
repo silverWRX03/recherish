@@ -8,8 +8,9 @@
 export type Work<T = () => void> = Generator<void | 'long', T>;
 
 interface Job {
-  /** When it is needed, in seconds of the show. */
+  /** When it is needed, in seconds of the show, and until when it may still be. */
   at: number;
+  until: number;
   work: Work;
   done: boolean;
 }
@@ -18,12 +19,16 @@ interface Job {
 const SOON = 24;
 /** And what is needed only later than this isn't made yet: a story can be 45 minutes long. */
 const FAR = 90;
+/** What may be asked for at any moment now waits only for what is needed sooner than this. */
+const ANY_TIME = 1.5;
 const TURN_MS = 4;
 /**
  * And after so many ms its next turn comes: a slow PC never has time to spare, and a chapter's name in paint is half a
  * second of its work.
  */
 const TURNS_MS = 22;
+/** Needed within so many seconds it takes more at a time, and more often: all of it at once would hold up the show. */
+const HURRY = { within: 12, turn: 8, turns: 14 } as const;
 
 export class Ahead {
   private jobs: Job[] = [];
@@ -34,10 +39,10 @@ export class Ahead {
 
   /**
    * `work` makes it bit by bit, and gives back what puts it in its place. Whoever needs it now calls what comes back:
-   * then all of it is made, or as much as is `enough`.
+   * then all of it is made, or as much as is `enough`. What stays there `until` later may be asked for all that time.
    */
-  add(at: number, work: Work): (enough?: () => boolean) => void {
-    const job: Job = { at, work, done: false };
+  add(at: number, work: Work, until = at): (enough?: () => boolean) => void {
+    const job: Job = { at, until, work, done: false };
     this.jobs.push(job);
     this.ask();
     return (enough) => {
@@ -68,21 +73,27 @@ export class Ahead {
     return true;
   }
 
+  /** What is needed next goes first, and what the show has gone past last. */
+  private wait(j: Job): number {
+    if (j.at >= this.t - 1) return Math.abs(j.at - this.t);
+    return this.t < j.until ? ANY_TIME : 1e6 + this.t - j.at;
+  }
+
   private next(): Job | undefined {
     let best: Job | undefined;
-    // What is needed next goes first, and what the show has gone past last.
-    const wait = (j: Job) => (j.at < this.t - 1 ? 1e6 : 0) + Math.abs(j.at - this.t);
     for (const j of this.jobs)
-      if (!j.done && j.at < this.t + FAR && (!best || wait(j) < wait(best))) best = j;
+      if (!j.done && j.at < this.t + FAR && (!best || this.wait(j) < this.wait(best))) best = j;
     return best;
   }
 
   private ask(): void {
-    if (this.asked || typeof requestIdleCallback === 'undefined' || !this.next()) return;
+    const first = this.asked || typeof requestIdleCallback === 'undefined' ? null : this.next();
+    if (!first) return;
+    const hurry = this.wait(first) < HURRY.within;
     this.asked = requestIdleCallback(
       (left) => {
         this.asked = 0;
-        const until = performance.now() + TURN_MS;
+        const until = performance.now() + (hurry ? HURRY.turn : TURN_MS);
         let job = this.next();
         while (
           job &&
@@ -93,7 +104,7 @@ export class Ahead {
         }
         this.ask();
       },
-      { timeout: TURNS_MS },
+      { timeout: hurry ? HURRY.turns : TURNS_MS },
     );
   }
 }

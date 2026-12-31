@@ -38,20 +38,26 @@ export interface Fineness {
   largest: number;
   /** It is only a part of something this long, and lies on it. */
   whole?: number;
+  /** How finely the light on clay is worked out: squares along it. */
+  squares?: number;
 }
 /** The camera goes along at 0.63, and comes closer than 1 only for a photo. */
 export const FINE: Fineness = { sharp: 1.1, largest: 2600 };
 /** What is only seen as it all begins, from where it is, and has to be painted before anything is shown. */
 export const AT_FIRST: Fineness = { sharp: 0.78, largest: 2600 };
 /** One of very many, such as every moment of a thrown flag: each is gone at once, and all of them have to be painted. */
-export const FLEETING: Fineness = { sharp: 0.7, largest: 1000 };
+export const FLEETING: Fineness = { sharp: 0.7, largest: 1000, squares: 240 };
 
 /** How many dots for each of its units, and the name of a painting of it with so many. */
 function dotsFor(picture: FavoritePicture, scale: number, { sharp, largest }: Fineness): number {
   return Math.min(scale * sharp, largest / Math.max(picture.box[2], picture.box[3]));
 }
-const nameOf = (picture: FavoritePicture, made: MadeOf, dots: number, whole = 0) =>
-  `${numberOf(picture)}|${made}|${dots.toFixed(3)}|${whole}`;
+const nameOf = (
+  picture: FavoritePicture,
+  made: MadeOf,
+  dots: number,
+  { whole = 0, squares }: Fineness,
+) => `${numberOf(picture)}|${made}|${dots.toFixed(3)}|${whole}|${squares ?? ''}`;
 
 /** It is painted once, however often it is shown. `scale` is how large the world shows one of its units. */
 function* paintingAt(
@@ -61,9 +67,9 @@ function* paintingAt(
   fine: Fineness,
 ): Generator<void, PaintedPicture> {
   const dots = dotsFor(picture, scale, fine);
-  const key = nameOf(picture, made, dots, fine.whole);
+  const key = nameOf(picture, made, dots, fine);
   const was = kept.get(key);
-  const one = was ?? (yield* painting(picture, made, dots, scale, fine.whole));
+  const one = was ?? (yield* painting(picture, made, dots, scale, fine.whole, fine.squares));
   // Asked for last, so let go of last.
   kept.delete(key);
   kept.set(key, one);
@@ -72,14 +78,17 @@ function* paintingAt(
 }
 
 /** Whoever builds something that is seen only later: what is laid meanwhile is painted when its turn comes. */
-let later: { ahead: Ahead; at: number } | null = null;
+let later: { ahead: Ahead; at: number; until: number } | null = null;
 /** What isn't painted yet, and has it painted at once. */
 const waiting = new WeakMap<Element, () => void>();
 
-/** Builds something that is needed `at` this second. Whoever shows a picture of it says so first (`needNow`). */
-export function laidLater<T>(ahead: Ahead, at: number, build: () => T): T {
+/**
+ * Builds something that is needed `at` this second, and `until` that one. Whoever shows a picture of it says so first
+ * (`needNow`).
+ */
+export function laidLater<T>(ahead: Ahead, at: number, build: () => T, until = at): T {
   const was = later;
-  later = { ahead, at };
+  later = { ahead, at, until };
   try {
     return build();
   } finally {
@@ -108,7 +117,7 @@ export function layPicture(
     return e;
   }
   const e = box('show-made', parent);
-  if (later && !kept.has(nameOf(picture, made, dotsFor(picture, scale, fine), fine.whole))) {
+  if (later && !kept.has(nameOf(picture, made, dotsFor(picture, scale, fine), fine))) {
     const work = function* () {
       const one = yield* paintingAt(picture, made, scale, fine);
       return () => {
@@ -116,7 +125,7 @@ export function layPicture(
         fill(e, one);
       };
     };
-    waiting.set(e, later.ahead.add(later.at, work()));
+    waiting.set(e, later.ahead.add(later.at, work(), later.until));
     return e;
   }
   const work = paintingAt(picture, made, scale, fine);

@@ -248,12 +248,6 @@
   top: -50px;
   width: 100px;
   height: 100px;
-  background: radial-gradient(
-    closest-side,
-    currentColor 12%,
-    color-mix(in srgb, currentColor 62%, transparent) 48%,
-    transparent
-  );
   will-change: transform, opacity;
 }
 /* A ring on the water, moved and enlarged but never drawn anew. */
