@@ -933,7 +933,9 @@ test('a place where nothing may be written is told of at once, and they choose a
     await button(app, 'Stop').click();
     await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
 
-    pc.picks(shut);
+    // A keepsake's folder can't go to a stick that is pulled out by now. (A lock would not do here: whoever looks
+    // after a PC, as on GitHub, may make a folder in a locked place all the same.)
+    pc.picks(join(place('a stick'), 'pulled out'));
     await presses(app, /^Keepsake folder/);
     await expect(slip(app, words)).toBeVisible();
     pc.picks(other);
