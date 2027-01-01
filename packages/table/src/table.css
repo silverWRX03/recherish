@@ -532,12 +532,6 @@
   align-self: flex-end;
   text-align: right;
 }
-/* The end of a line of Hebrew or Arabic is on the left. */
-.back-face--editing:has(.back-input:dir(rtl)) .back-sign {
-  align-self: flex-start;
-  justify-self: start;
-  text-align: left;
-}
 /* In a very small window the words come first. */
 @media (max-height: 600px), (max-width: 800px) {
   .back-face--editing .back-sign {
@@ -698,6 +692,12 @@
 }
 .back-face--wide .back-sign {
   justify-self: end;
+}
+/* The end of a line of Hebrew or Arabic is on the left. */
+.back-face--editing:has(.back-input:dir(rtl)) .back-sign {
+  align-self: flex-start;
+  justify-self: start;
+  text-align: left;
 }
 .back-face--wide .back-input {
   grid-column: 1;
