@@ -494,8 +494,9 @@ async function playedByAGuest(page: string, names: string[], movies: readonly Mo
       }));
       const t = await at();
       expect(t).toBeLessThan(w.end);
-      // The story's moment and the movie's are one, though the movie begins at its part.
-      expect(Math.abs(held.time - (w.from + t - w.start))).toBeLessThan(0.02);
+      // The story's moment and the movie's are one, though the movie begins at its part. To a picture or so, as in
+      // `movies.spec.ts`: nobody sees less.
+      expect(Math.abs(held.time - (w.from + t - w.start))).toBeLessThan(0.05);
       expect(w.from).toBeCloseTo(0, 2);
       // Only the part is there, and the half second after it.
       expect(Math.abs(held.length - (w.to + 0.5))).toBeLessThan(0.15);

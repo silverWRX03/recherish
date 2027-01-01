@@ -1,6 +1,6 @@
 import { createProject, type Project, type Stop } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { compile, placeAt, placesIn } from '../src/index.ts';
+import { compile, placeAt, placesIn, printAt, staysAt } from '../src/index.ts';
 
 const BASE = createProject({
   projectId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
@@ -11,7 +11,7 @@ const BASE = createProject({
 });
 
 /** Two parts: three photos in the first and two in the second, each part opening with its card. */
-function told(): Project {
+function told(without: readonly string[] = []): Project {
   const parts = [0, 0, 0, 1, 1];
   const chapters = ['The early years', 'School days'].map((title, i) => ({
     id: `c${i}`,
@@ -65,7 +65,7 @@ function told(): Project {
         ...[0, 1, 2].map((i) => stop(`s${i}`, { kind: 'node', nodeId: `n${i}` })),
         stop('c1', { kind: 'group', groupId: 'g1' }),
         ...[3, 4].map((i) => stop(`s${i}`, { kind: 'node', nodeId: `n${i}` })),
-      ],
+      ].filter((s) => s.target.kind !== 'node' || !without.includes(s.target.nodeId)),
       endingSec: 4,
     },
   };
@@ -124,5 +124,47 @@ describe('where "Back" and "Next" go', () => {
 
   it('has only the opening while nothing is in the story', () => {
     expect(placesIn(compile(BASE)).length).toBe(1);
+  });
+});
+
+describe('told anew while somebody watches', () => {
+  const was = compile(told());
+  const at = (t: typeof was, id: string) =>
+    placesIn(t).find((p) => p.nodeId === id)?.t ?? Number.NaN;
+
+  it('says which print is shown, and on the way the nearer one', () => {
+    expect(printAt(was, at(was, 'n1') + 1)).toBe('n1');
+    const move = was.segments.find((s) => s.kind === 'move' && s.start > at(was, 'n1'));
+    if (!move) throw new Error('there is a way from the second photo to the third');
+    expect(printAt(was, move.start + move.dur * 0.2)).toBe('n1');
+    expect(printAt(was, move.start + move.dur * 0.8)).toBe('n2');
+    expect(printAt(was, 0.5)).toBeUndefined();
+    expect(printAt(was, was.duration)).toBeUndefined();
+  });
+
+  it('stays at the same print, as far into it', () => {
+    const now = compile(told(['n0']));
+    expect(at(now, 'n3')).not.toBeCloseTo(at(was, 'n3'), 1);
+    expect(staysAt(was, now, at(was, 'n3') + 1.2)).toBeCloseTo(at(now, 'n3') + 1.2, 6);
+    expect(staysAt(was, now, was.duration)).toBe(now.duration);
+  });
+
+  it('goes to the one after it, when the one it was at is gone', () => {
+    const now = compile(told(['n1']));
+    expect(staysAt(was, now, at(was, 'n1') + 2)).toBeCloseTo(at(now, 'n2'), 6);
+    // Also from the last of a part to the first of the next one.
+    const other = compile(told(['n2']));
+    expect(staysAt(was, other, at(was, 'n2'))).toBeCloseTo(at(other, 'n3'), 6);
+    // After the very last there is only the ending.
+    const last = compile(told(['n4']));
+    expect(staysAt(was, last, at(was, 'n4'))).toBeCloseTo(placesIn(last).at(-1)?.t ?? 0, 6);
+    // And the first one gone, the second is there.
+    const first = compile(told(['n0']));
+    expect(staysAt(was, first, at(was, 'n0'))).toBeCloseTo(at(first, 'n1'), 6);
+  });
+
+  it('goes to the one that is asked for, as when it is brought back', () => {
+    const now = compile(told(['n1']));
+    expect(staysAt(now, was, at(now, 'n4'), 'n1')).toBe(at(was, 'n1'));
   });
 });

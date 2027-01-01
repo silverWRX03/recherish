@@ -72,7 +72,8 @@ interface AppState {
   leaveIt(): void;
   /** That box won't be reached any more: it goes off the shelf. Nothing in it is touched. */
   takeOff(): Promise<void>;
-  newBox(lid: Lid): Promise<Project>;
+  /** `begun`: when, if not now (the made-up boxes of the tests are all from one day). */
+  newBox(lid: Lid, begun?: string): Promise<Project>;
   openBox(id: string): Promise<void>;
   /** Copies box folders dropped on the shelf, or chosen, onto it, and opens one that came alone (S8). */
   bringIn(held: number, chosen?: boolean): Promise<void>;
@@ -170,7 +171,7 @@ export const useApp = create<AppState>((set, get) => ({
     await get().refreshBoxes().catch(cantList);
   },
 
-  async newBox(lid) {
+  async newBox(lid, begun = new Date().toISOString()) {
     const project = createProject({
       projectId: crypto.randomUUID(),
       seed: crypto.getRandomValues(new Uint32Array(1))[0] as number,
@@ -179,7 +180,7 @@ export const useApp = create<AppState>((set, get) => ({
         const look = lookFor(lid.occasion);
         return { themeId: look.id, themeVersion: look.version };
       })(),
-      now: new Date().toISOString(),
+      now: begun,
     });
     await makeBox(project).catch((err) => {
       const why = troubleOf(err);

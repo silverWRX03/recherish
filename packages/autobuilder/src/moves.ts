@@ -23,7 +23,7 @@ import {
   titleFor,
 } from '@recherish/schema';
 import { buildStory, partsByDate } from './build.ts';
-import { anotherFor } from './choose.ts';
+import { anotherFor, asked } from './choose.ts';
 import { belongs } from './parts.ts';
 import {
   ASIDE_GAP,
@@ -100,7 +100,12 @@ export function takeOut(project: Project, nodeId: string, groupId: string, at: T
     easing: 'gentle',
   };
   // How long, and between which others, is for `retell` to say.
-  const camera = { ...rest.camera, stops: [...rest.camera.stops, stop] };
+  const { told } = rest.camera;
+  const camera = {
+    ...rest.camera,
+    stops: [...rest.camera.stops, stop],
+    ...(told ? { told: { ...told, moments: [...told.moments, nodeId] } } : {}),
+  };
   const left = next ? staying({ ...rest, camera }, next) : { ...rest, camera };
   return moveTo(left, nodeId, groupId, at);
 }
@@ -127,8 +132,15 @@ const insteadOf = (project: Project, was: string, now: string): Project => ({
         ? { ...s, target: { ...s.target, nodeId: now } }
         : s,
     ),
+    ...(project.camera.told
+      ? {
+          told: { ...project.camera.told, moments: changed(project.camera.told.moments, was, now) },
+        }
+      : {}),
   },
 });
+const changed = (ids: readonly string[], was: string, now: string): string[] =>
+  ids.flatMap((id) => (id === now ? [] : id === was ? [now] : [id]));
 
 /** As long as somebody wants it, about. Which photos have a moment of their own is chosen again for it. */
 export function setLength(project: Project, minutes: number): Project {
@@ -257,6 +269,22 @@ export function keepShown(project: Project, nodeId: string): Project {
   return looked(project, new Map([[nodeId, 'kept']]));
 }
 
+/** The other one of its time there would be. None for a print somebody wrote on or picked: that one always stays. */
+export function otherOf(project: Project, nodeId: string): Node | undefined {
+  const node = printOf(project, nodeId);
+  if (!node || asked(node)) return undefined;
+  const now = new Set(
+    project.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+  );
+  const pile = project.nodes.filter((n) => n.groupId === node.groupId && under(n) === undefined);
+  return anotherFor(nodeId, pile, {
+    seed: project.seed,
+    birthday: project.meta.birthday,
+    assets: new Map(project.assets.map((a) => [a.id, a])),
+    now,
+  });
+}
+
 /**
  * They looked at it, and wanted another one of that time. The other one has its moment instead, for as long, and this
  * one stays where it lies. Nothing at all where there is no other.
@@ -265,18 +293,7 @@ export function showAnother(
   project: Project,
   nodeId: string,
 ): { project: Project; nodeId: string } | undefined {
-  const node = printOf(project, nodeId);
-  if (!node) return undefined;
-  const now = new Set(
-    project.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
-  );
-  const pile = project.nodes.filter((n) => n.groupId === node.groupId && under(n) === undefined);
-  const other = anotherFor(nodeId, pile, {
-    seed: project.seed,
-    birthday: project.meta.birthday,
-    assets: new Map(project.assets.map((a) => [a.id, a])),
-    now,
-  });
+  const other = otherOf(project, nodeId);
   if (!other) return undefined;
   const next = looked(insteadOf(project, nodeId, other.id), new Map([[nodeId, 'passed']]));
   return { project: retell(next), nodeId: other.id };

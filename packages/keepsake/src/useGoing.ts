@@ -10,6 +10,10 @@ const EACH_MS = { first: 260, least: 75, faster: 0.93 } as const;
 const QUICK_MS = 300;
 /** The photo it goes to is brought first, while the old picture is still going. But not for long. */
 const BRING_MS = 450;
+/** A photo that is left out is gone after so long. */
+const FADE_MS = 240;
+/** Whoever presses so soon after a new picture came still meant the old one. */
+const SETTLE_MS = 250;
 
 /** Which way: to the one before, or to the next. */
 export type Way = -1 | 1;
@@ -27,6 +31,12 @@ export interface Going {
   letGo: () => boolean;
   /** To any moment, as softly. */
   to: (t: number) => void;
+  /**
+   * The story is told anew: `change` does it, and the picture goes over into that of the new story. The print that is
+   * `gone` from it fades away at once: a very long story takes a slow PC seconds to lay out. `asked` is when somebody
+   * pressed: a second press on what isn't there any more does nothing.
+   */
+  anew: (change: () => void, asked: number, gone?: string) => void;
 }
 
 interface Around {
@@ -74,8 +84,9 @@ export function useGoing(around: Around): Going {
     setPassing(null);
   }, [timeline]);
 
-  const travel = useCallback(
-    async (t: number, nodeId?: string) => {
+  /** Shows what `change` makes of the story, once it is there. */
+  const over = useCallback(
+    async (change: () => void, nodeId?: string) => {
       const mine = ++journey.current;
       const { bring, hush } = now.current;
       await Promise.all([
@@ -83,17 +94,21 @@ export function useGoing(around: Around): Going {
         nodeId === undefined ? undefined : within(BRING_MS, bring(nodeId)),
       ]);
       if (mine !== journey.current) return;
-      const change = () => {
+      const all = () => {
         coming.current = true;
-        now.current.show(t);
+        change();
         setPassing(null);
         aim.current = null;
       };
-      await softly(change, () => pictureOf(now.current.root.current, nodeId));
+      const there = () => {
+        const { places: every, t, root } = now.current;
+        return pictureOf(root.current, every[placeAt(every, t)]?.nodeId);
+      };
+      await softly(all, there);
       if (mine !== journey.current) return;
       coming.current = false;
       // And those beside it, so that the next press finds them here.
-      const at = placeAt(now.current.places, t);
+      const at = placeAt(now.current.places, now.current.t);
       for (const i of [at + 1, at - 1]) {
         const next = now.current.places[i]?.nodeId;
         if (next !== undefined) await within(BRING_MS * 4, now.current.bring(next));
@@ -101,6 +116,33 @@ export function useGoing(around: Around): Going {
       }
     },
     [coming],
+  );
+  const travel = useCallback(
+    (t: number, nodeId?: string) => over(() => now.current.show(t), nodeId),
+    [over],
+  );
+  const changing = useRef(false);
+  const changed = useRef(Number.NEGATIVE_INFINITY);
+  const anew = useCallback(
+    async (change: () => void, asked: number, gone?: string) => {
+      if (changing.current || asked < changed.current + SETTLE_MS) return;
+      changing.current = true;
+      clearTimeout(timer.current);
+      const fading = fadeAway(now.current.root.current, gone);
+      try {
+        await within(FADE_MS * 2, fading?.finished ?? Promise.resolve());
+        await over(() => {
+          change();
+          // Of another one's time, it may still lie among the small ones.
+          fading?.cancel();
+        });
+      } finally {
+        fading?.cancel();
+        changing.current = false;
+        changed.current = performance.now();
+      }
+    },
+    [over],
   );
 
   const land = useCallback(() => {
@@ -168,7 +210,17 @@ export function useGoing(around: Around): Going {
   );
 
   const at = passing ?? placeAt(places, around.t);
-  return { places, at, passing, press, hold, letGo, to };
+  return { places, at, passing, press, hold, letGo, to, anew };
+}
+
+function fadeAway(root: HTMLElement | null, nodeId: string | undefined): Animation | undefined {
+  if (nodeId === undefined) return undefined;
+  const print = root?.querySelector(`.print[data-node-id="${CSS.escape(nodeId)}"]`);
+  return print?.animate([{ opacity: 0 }], {
+    duration: FADE_MS,
+    easing: 'ease-out',
+    fill: 'forwards',
+  });
 }
 
 /** Resolves once the photo on that print is there to be seen, sharp enough or not. */

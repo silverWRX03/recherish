@@ -19,7 +19,7 @@ const life = (all: number) => {
   ]);
 };
 const prints = (p: Project) => p.nodes.filter((n) => n.kind !== 'note').map((n) => n.id);
-const shown = (p: Project) => prints(shownIn(storyOnly(p)));
+const shown = (p: Project) => prints(shownIn(storyOnly(p), 'party'));
 const missing = (p: Project) => {
   const there = new Set(shown(p));
   return storyOnly(p).nodes.filter((n) => n.kind !== 'note' && !there.has(n.id));

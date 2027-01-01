@@ -103,7 +103,7 @@ export function toSort(p: Placement, vp: Size): Pose {
 }
 
 /** What a strip takes at the bottom of the window, with the words under it. */
-const STRIP = 236;
+const STRIP = 262;
 
 /** A home movie held up while its scene is chosen, over its strip. */
 export function overStrip(p: Placement, vp: Size): Pose {

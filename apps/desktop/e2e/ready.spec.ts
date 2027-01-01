@@ -11,6 +11,7 @@ import { draw, type Recipe } from '../src/dev/madeUp.ts';
 import {
   BANNED,
   openStandInBox,
+  SAYS,
   seek,
   settle,
   surfaceText,
@@ -94,7 +95,7 @@ test('a photo left out is in no part of Watch, stays out when more are added, an
   const home = before.nodes.find((n) => n.id === id)?.chapterId;
   expect(home).toBeTruthy();
 
-  await press(page, 'Leave out');
+  await press(page, SAYS.leaveOut);
   await expect(page.locator('.print-tools')).toBeHidden();
   await expect(page.getByText('Left out', { exact: true })).toBeVisible();
   await expect.poll(async () => (await nodeOf(page, id)).groupId).toBe('g-out');
@@ -222,7 +223,7 @@ test('a photo is dragged onto the pile of photos left out, and back by its card'
 }) => {
   await openStandInBox(page, 40);
   await pickUp(page, 4);
-  await press(page, 'Leave out');
+  await press(page, SAYS.leaveOut);
   await expect(page.getByText('Left out', { exact: true })).toBeVisible();
   await settle(page);
 
@@ -368,15 +369,15 @@ test('a movie can be turned and left out too', async ({ page }) => {
   await expect(page.locator('.print-tools button')).toHaveText([
     'Turn over',
     'Rotate',
-    'Choose scene',
+    SAYS.shorten,
     'Show longer',
     'Move',
-    'Leave out',
+    SAYS.leaveOut,
     'Mark several',
   ]);
   await press(page, 'Rotate');
   await expect.poll(async () => (await nodeOf(page, at.id)).quarterTurns).toBe(1);
-  await press(page, 'Leave out');
+  await press(page, SAYS.leaveOut);
   await expect.poll(async () => (await nodeOf(page, at.id)).groupId).toBe('g-out');
   await expect(page.locator('video')).toHaveCount(0);
 });

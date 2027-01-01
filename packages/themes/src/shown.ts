@@ -21,22 +21,25 @@ const FULL = 1.2;
 type Print = Exclude<Node, { kind: 'note' }>;
 
 /** The story with no more prints than a keepsake shows. `atLeast` is what its name needs, spelled in photos. */
-export function shownIn(story: Project, atLeast = 0): Project {
+export function shownIn(story: Project, look: string, atLeast = 0): Project {
   // A long story has a moment for more than that: then nearly all that is there has one.
   const told = story.camera.stops.filter((s) => s.target.kind === 'node').length;
   const long = story.camera.minutes === undefined ? 0 : Math.round(told * FULL);
   const most = Math.max(SHOWN, atLeast, long);
   const prints = story.nodes.filter((n): n is Print => n.kind !== 'note');
   if (prints.length <= most) return story;
+  const seen = asSeen(story, look);
 
   const stops = new Map(
     story.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [[s.target.nodeId, s]] : [])),
   );
   // First as if nobody had asked for anything.
   const own = (n: Print) => stops.has(n.id) && !stops.get(n.id)?.asked;
-  const keep = new Set(prints.filter(own).map((n) => n.id));
+  const keep = new Set(
+    prints.filter((n) => own(n) || seen?.beside.includes(n.id)).map((n) => n.id),
+  );
   // Movies before photos: there are few of them, and each took someone the trouble to film.
-  for (const kind of ['video', 'photo'] as const) {
+  for (const kind of seen ? [] : (['video', 'photo'] as const)) {
     const rest = prints.filter((n) => n.kind === kind && !keep.has(n.id) && n.seen !== 'passed');
     const room = most - keep.size;
     if (room <= 0) break;
@@ -85,6 +88,50 @@ export function paced(story: Project, slowness: number): Project {
   };
 }
 
+// ---- As somebody saw it -----------------------------------------------------------------------------
+
+/** What somebody saw in this look who then changed something in it. */
+const asSeen = ({ camera }: Project, look: string) =>
+  camera.told?.look === look ? camera.told : undefined;
+
+/** The story with only these moments, and whatever was asked for. */
+function withMoments(story: Project, moments: readonly string[]): Project {
+  const seen = new Set(moments);
+  const over = talkedAt(story);
+  const at = new Map(story.nodes.map((n) => [n.id, n]));
+  const stays = (stop: Stop): boolean => {
+    const n = stop.target.kind === 'node' ? at.get(stop.target.nodeId) : undefined;
+    return !n || n.kind === 'note' || stop.asked || seen.has(n.id) || asked(n) || over.has(n.id);
+  };
+  return { ...story, camera: { ...story.camera, stops: story.camera.stops.filter(stays) } };
+}
+
+/**
+ * The box as somebody watches it now: what has a moment in this keepsake keeps it from here on, in this look, and what
+ * only lies there stays there. Without this, one photo less would have the others chosen afresh.
+ */
+export function asWatched(
+  project: Project,
+  { theme, project: shown }: { theme: Pick<Theme, 'id'>; project: Project },
+): Project {
+  const told = new Set(
+    shown.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+  );
+  const box = new Set(project.nodes.flatMap((n) => (n.kind === 'note' ? [] : [n.id])));
+  const prints = shown.nodes.filter((n) => box.has(n.id)).map((n) => n.id);
+  return {
+    ...project,
+    camera: {
+      ...project.camera,
+      told: {
+        look: theme.id,
+        moments: prints.filter((id) => told.has(id)),
+        beside: prints.filter((id) => !told.has(id)),
+      },
+    },
+  };
+}
+
 // ---- As long as somebody chose ---------------------------------------------------------------------
 
 /** What waiting for a beat adds to a photo and to a movie, about; the ending; and the way along the line to a part. */
@@ -95,6 +142,8 @@ const PART_SEC = 1.5;
 const GROWS_SEC = 15;
 
 type Motion = Theme['motion'];
+/** What of a theme says how much of a box there is time for. */
+export type Look = Pick<Theme, 'id' | 'motion'>;
 
 /**
  * What it takes to go into things with photos inside and out again, in a story of so many stops. The short steps from
@@ -130,8 +179,8 @@ function times(story: Project, motion: Motion) {
 }
 
 /** About how many minutes the story takes in this look. */
-export function minutesOf(story: Project, theme: Pick<Theme, 'motion'>): number {
-  const told = inTime(story, theme.motion);
+export function minutesOf(story: Project, theme: Look): number {
+  const told = inTime(story, theme);
   const { of, rest } = times(told, theme.motion);
   const prints = told.camera.stops.filter((s) => s.target.kind === 'node').length;
   return (
@@ -140,8 +189,10 @@ export function minutesOf(story: Project, theme: Pick<Theme, 'motion'>): number 
 }
 
 /** The story with as many stops as its look has time for: in the minutes somebody chose, or by itself. */
-export function inTime(story: Project, motion: Motion): Project {
+export function inTime(story: Project, { id, motion }: Look): Project {
   const { minutes } = story.camera;
+  const seen = asSeen(story, id);
+  if (seen) return withMoments(story, seen.moments);
   return minutes === undefined ? paced(story, motion.hold) : fitted(story, motion, minutes);
 }
 

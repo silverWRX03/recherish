@@ -1,36 +1,26 @@
 /**
- * "Choose scene": the strip of the home movie in the hand, and what its print shows meanwhile. The scene
- * under the hand is a still; let go, it plays once, with its sound. All that changes is `videoPart` and
- * `silent` on the print, and "Another scene" lays a second print of the movie beside it.
+ * "Shorten" on the table: the strip of the home movie in the hand (`SceneStrip.tsx`). All that changes is `videoPart`
+ * and `silent` on the print, and "Another scene" lays a second print of the movie beside it.
  */
 import {
   anotherScene,
   chooseScene,
   hasAnother,
   isLeftOut,
-  LONGEST_SCENE_SEC,
-  SHORTEST_SCENE_SEC,
   soundOff,
   UNSURE,
 } from '@recherish/autobuilder';
-import { type MoviePart, moviePart, type Placement, type Size } from '@recherish/engine';
-import type { Asset, Node, Pose, Project } from '@recherish/schema';
-import { type HandTool, Strip, type TableProps } from '@recherish/table';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { MoviePart, Placement, Size } from '@recherish/engine';
+import type { Node, Pose, Project } from '@recherish/schema';
+import type { HandTool, TableProps } from '@recherish/table';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MediaCache } from '../app/media.ts';
-import { MovieStills } from '../app/stills.ts';
 import { useApp } from '../app/store.ts';
+import { type MovieNode, SceneStrip } from './SceneStrip.tsx';
 import { overStrip } from './views.ts';
 
-/** So long a finger rests before the print gets the sharp picture of that moment. */
-const RESTS_MS = 110;
-/** While the keys are used, one small step after another, the copy waits until they are done. */
-const STEPS_MS = 900;
 /** In a shorter movie there is nothing to choose. */
 const LEAST_MOVIE_SEC = 2;
-const LIMITS = { least: SHORTEST_SCENE_SEC, most: LONGEST_SCENE_SEC };
-
-type MovieNode = Extract<Node, { kind: 'video' }>;
 
 interface Around {
   project: Project;
@@ -47,7 +37,7 @@ interface Around {
 }
 
 export interface Scenes {
-  /** Under the print in the hand: "Choose scene", for a home movie in a part of the story. */
+  /** Under the print in the hand: "Shorten", for a home movie in a part of the story. */
   tools: (node: Node) => HandTool[];
   /** The strip is there, and has its own words under it. */
   open: boolean;
@@ -59,7 +49,7 @@ export interface Scenes {
 }
 
 /** Whether a scene of it can be chosen: it is told in the story, and long enough. */
-function canChoose(project: Project, node: Node | undefined): node is MovieNode {
+export function canChoose(project: Project, node: Node | undefined): node is MovieNode {
   if (node?.kind !== 'video' || node.groupId === UNSURE || isLeftOut(node)) return false;
   const asset = project.assets.find((a) => a.id === node.assetId);
   return (asset?.durationSec ?? 0) >= LEAST_MOVIE_SEC;
@@ -102,7 +92,7 @@ export function useScenes(around: Around): Scenes {
 
   const tools = useCallback(
     (n: Node): HandTool[] =>
-      canChoose(project, n) ? [{ label: 'Choose scene', onPress: () => setAsked(n.id) }] : [],
+      canChoose(project, n) ? [{ label: 'Shorten', onPress: () => setAsked(n.id) }] : [],
     [project],
   );
   const key = useCallback(
@@ -129,12 +119,11 @@ export function useScenes(around: Around): Scenes {
     key,
     strip:
       node && asset ? (
-        <SceneStrip
+        <OnTable
           key={node.id}
           project={project}
           media={media}
           node={node}
-          asset={asset}
           partSec={partSec}
           onShown={setShown}
           onAnother={setNext}
@@ -144,11 +133,10 @@ export function useScenes(around: Around): Scenes {
   };
 }
 
-function SceneStrip({
+function OnTable({
   project,
   media,
   node,
-  asset,
   partSec,
   onShown,
   onAnother,
@@ -157,66 +145,13 @@ function SceneStrip({
   project: Project;
   media: MediaCache;
   node: MovieNode;
-  asset: Asset;
   partSec: number;
   onShown: (scene: TableProps['scene']) => void;
   onAnother: (nodeId: string) => void;
   onDone: () => void;
 }) {
   const commit = useApp((s) => s.commit);
-  const long = asset.durationSec as number;
   const nodeId = node.id;
-  const { startSec, endSec } = moviePart(node, asset, partSec);
-  const scene = useMemo<MoviePart>(() => ({ startSec, endSec }), [startSec, endSec]);
-
-  // Made in an effect, as React makes everything else twice in development and keeps one.
-  const [stills, setStills] = useState<MovieStills | null>(null);
-  useEffect(() => {
-    const name = asset.path.split('/').at(-1) as string;
-    const mine = new MovieStills(project.projectId, name, long);
-    setStills(mine);
-    return () => mine.leave();
-  }, [project.projectId, asset.path, long]);
-  const version = useSyncExternalStore(
-    stills?.subscribe ?? never,
-    useCallback(() => stills?.version ?? 0, [stills]),
-  );
-
-  /** The moment under the hand; null when nothing is held. */
-  const [held, setHeld] = useState<number | null>(null);
-  const moment = held ?? startSec;
-  useEffect(() => {
-    if (!stills) return;
-    const timer = setTimeout(() => stills.sharpen(moment), held === null ? 0 : RESTS_MS);
-    return () => clearTimeout(timer);
-  }, [stills, moment, held]);
-
-  // Every scene that is chosen plays once, and so does the one that Undo brings back.
-  const [turn, setTurn] = useState(0);
-  const seen = useRef(scene);
-  useEffect(() => {
-    if (held !== null || seen.current === scene) return;
-    seen.current = scene;
-    setTurn((n) => n + 1);
-  }, [scene, held]);
-  // Its copy is made while it lies there still, unless more small steps follow.
-  const made = useRef(scene);
-  useEffect(() => {
-    if (made.current === scene) return;
-    const timer = setTimeout(() => {
-      made.current = scene;
-      media.readyMovies([nodeId]);
-    }, STEPS_MS);
-    return () => clearTimeout(timer);
-  }, [scene, media, nodeId]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` says that there is another still.
-  const still = useMemo(() => stills?.at(moment), [stills, moment, version]);
-  useEffect(() => {
-    const once = held === null && turn > 0 ? { part: scene, turn } : undefined;
-    onShown({ nodeId, still, once });
-  }, [nodeId, still, held, turn, scene, onShown]);
-
   const change = useCallback(
     (label: string, how: (p: Project) => Project, mergeKey?: string) => {
       const p = useApp.getState().project;
@@ -225,15 +160,10 @@ function SceneStrip({
     [commit],
   );
   const onScene = useCallback(
-    (part: MoviePart, byKey: boolean) =>
-      change(
-        'Choose a scene',
-        (p) => chooseScene(p, nodeId, part),
-        byKey ? `scene:${nodeId}` : undefined,
-      ),
+    (part: MoviePart | undefined, byKey: boolean) =>
+      change('Shorten', (p) => chooseScene(p, nodeId, part), byKey ? `scene:${nodeId}` : undefined),
     [change, nodeId],
   );
-  const onAgain = useCallback(() => setTurn((n) => n + 1), []);
   const another = () => {
     const p = useApp.getState().project;
     const there = p && anotherScene(p, nodeId, partSec);
@@ -241,35 +171,20 @@ function SceneStrip({
     commit('Another scene', () => there.project);
     onAnother(there.nodeId);
   };
-
-  const tools: HandTool[] = [
-    {
-      label: 'Sound off',
-      on: node.silent === true,
-      onPress: () => change('Sound off', (p) => soundOff(p, nodeId)),
-    },
-    ...(hasAnother(project, nodeId, partSec) ? [{ label: 'Another scene', onPress: another }] : []),
-    { label: 'Done', onPress: onDone },
-  ];
-  const sideways = node.quarterTurns % 2 === 1;
-  const shape = asset.width && asset.height ? asset.width / asset.height : 4 / 3;
-  if (!stills) return null;
   return (
-    <Strip
-      long={long}
-      scene={scene}
-      chosen={node.videoPart !== undefined}
-      limits={LIMITS}
-      shape={sideways ? 1 / shape : shape}
-      quarterTurns={node.quarterTurns}
-      stillAt={stills.near}
-      onWant={stills.want}
-      onShow={setHeld}
+    <SceneStrip
+      project={project}
+      media={media}
+      node={node}
+      plays={nodeId}
+      partSec={partSec}
+      onShown={onShown}
       onScene={onScene}
-      onAgain={onAgain}
-      tools={tools}
+      onSound={() => change('Sound off', (p) => soundOff(p, nodeId))}
+      more={
+        hasAnother(project, nodeId, partSec) ? [{ label: 'Another scene', onPress: another }] : []
+      }
+      onDone={onDone}
     />
   );
 }
-
-const never = () => () => undefined;

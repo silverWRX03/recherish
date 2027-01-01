@@ -359,6 +359,13 @@ export const Camera = z.strictObject({
   endingSec: z.number().nonnegative().max(120),
   /** How long the story is to be, in minutes, once somebody chose it. Without it, up to eight. */
   minutes: z.number().int().min(1).max(60).optional(),
+  /**
+   * What somebody saw who changed something while they watched, in this look: the prints that had a moment of their
+   * own, and those that only lay there. The same ones stay, so that leaving one out never takes or brings another.
+   */
+  told: z
+    .strictObject({ look: Id, moments: z.array(Id).max(5000), beside: z.array(Id).max(5000) })
+    .optional(),
 });
 
 const ProjectShape = z.strictObject({

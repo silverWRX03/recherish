@@ -1,6 +1,6 @@
 /** Some people press everything twice. A double-click does what one press does, and nothing else. */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, settle, visiblePoint } from './helpers.ts';
+import { gear, openStandInBox, SAYS, settle, visiblePoint } from './helpers.ts';
 
 /**
  * As a hand does it: two presses at one spot, about a fifth of a second apart. Like a real mouse, it says
@@ -127,8 +127,8 @@ test('menus stay open, and one photo comes to the hand and stays there', async (
   await settle(page);
 
   // Left out, it is gone from the hand; the one that lay under it stays where it is.
-  await twice(page, await middle(tools.getByRole('button', { name: 'Leave out' })));
-  await expect(button('Undo')).toHaveAttribute('title', 'Leave out');
+  await twice(page, await middle(tools.getByRole('button', { name: SAYS.leaveOut })));
+  await expect(button('Undo')).toHaveAttribute('title', SAYS.leaveOut);
   await page.waitForTimeout(900);
   await expect(tools).toBeHidden();
 

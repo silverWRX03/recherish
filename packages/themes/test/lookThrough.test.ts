@@ -13,7 +13,7 @@ const inLook = (p: Project, themeId: string): Project => ({ ...p, theme: { ...p.
 /** The photos and movies with a moment in this look. */
 function shown(p: Project): string[] {
   const theme = THEMES.find((t) => t.id === p.theme.themeId) ?? THEMES[0];
-  const { stops } = inTime(storyOnly(p), (theme as (typeof THEMES)[number]).motion).camera;
+  const { stops } = inTime(storyOnly(p), theme as (typeof THEMES)[number]).camera;
   return stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : []));
 }
 const stopsOf = (p: Project) =>

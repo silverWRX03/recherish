@@ -25,6 +25,7 @@ import { dresses, washes } from './made/dress.ts';
 import { flecks, theDrops } from './made/drops.ts';
 import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
+import { letPicturesGo } from './pictures.ts';
 import { buildPlays } from './plays.ts';
 import { buildPuffs, type RaisedPlan } from './raised.ts';
 import { buildRunners, inSteps } from './runners.ts';
@@ -186,6 +187,7 @@ export class Scene {
     for (const d of this.drawn) d.dispose?.();
     this.stage.under.textContent = '';
     this.stage.over.textContent = '';
+    letPicturesGo();
   }
 
   draw(now: SceneFrame): void {

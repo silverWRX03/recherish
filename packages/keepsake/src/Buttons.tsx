@@ -2,6 +2,7 @@ import { placements } from '@recherish/engine';
 import { Print } from '@recherish/table';
 import type { Keepsake } from '@recherish/themes';
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import type { Change } from './Player.tsx';
 import type { Going, Way } from './useGoing.ts';
 import type { SrcFor } from './useLastView.ts';
 
@@ -21,6 +22,9 @@ interface ButtonsProps {
   onPlay: () => void;
   onAgain: () => void;
   close: { label: string; onClose: () => void } | undefined;
+  /** What can be done with the photo it is paused at. */
+  changes: readonly Change[];
+  onChange: (change: Change, asked: number) => void;
   /** What else can be done with the whole show. */
   children?: ReactNode;
   srcFor: SrcFor;
@@ -79,6 +83,21 @@ export function Buttons(props: ButtonsProps) {
           )}
           {waits ? null : <Step way={1} going={going} />}
         </div>
+        {props.changes.length ? (
+          <div className="player-changes">
+            {props.changes.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                className="player-button"
+                aria-disabled={c.off}
+                onClick={(e) => c.off || props.onChange(c, e.timeStamp)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </>
   );

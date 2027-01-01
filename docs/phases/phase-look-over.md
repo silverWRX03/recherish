@@ -78,3 +78,53 @@ Measured on a production build at half speed, 1920 by 1080, from the press until
 
 Playing without any press there are no more stops than in 0.0.12: in 35 seconds of Guitar in Paper at half speed 8 and 10 of 40 ms and more
 in 0.0.12, and 2 and none now.
+
+### Step 2: "Leave out", "Another" and "Undo" (2026-12-31)
+
+- **At the bottom on the right, and only while the story is paused at a photo or home movie.** So nobody takes away the wrong one because it has
+  just moved on. On the way from one to the next they are about the one that is nearer. The opening, the ending and a part's card have none.
+- **"Leave out" is always in the same place,** whatever else stands beside it, so that somebody can go through many with it. A second press in a
+  hurry, before the new picture is there, does nothing: nobody loses two photos by being impatient. The keys Delete and Ctrl+Z do the same.
+- **The photo fades away at once,** and the next one comes as soon as the story is laid out anew. It stays paused there. Nothing is deleted: on the
+  table it lies with the others in "Left out".
+- **"Another"** puts a different photo of the same time in its place. It isn't there where there is no other, nor for a photo somebody wrote or
+  spoke on or picked: that one always has its moment, and can only be left out. The other one comes where its own date says, so in a part with
+  many photos it may be one place earlier or later.
+- **"Undo"** is for what was changed in this Watch, one step after the other, and goes back to that photo. Something else done since, such as a
+  voice, is not undone by it.
+- **All the others stay.** A look has time for only so many photos and picks them evenly over the whole box, so one photo less had it pick many others
+  too. Now the box remembers what somebody saw who changed something (`camera.told`: in which look, which had a moment and which only
+  lay there). Nobody comes in place of the one left out either, unless its part has nobody else. Another length, or more photos, and it is chosen afresh.
+  Tested in every look, with 40 and 700 photos.
+- **A saved keepsake can't do any of it.** Only the app hands these buttons to the player.
+
+How long it takes from the press until the next photo begins to be seen, on a production build at half speed, 1920 by 1080:
+
+| Story | "Leave out" | "Undo" | "Another" |
+|---|---|---|---|
+| Soccer in Paper, 3 and a half minutes | 0.6 s | 0.6 s | 0.7 s |
+| Guitar in Real, 7 minutes | 1.3 s | 1.3 s | 1.4 s |
+| Soccer in Paper, 47 minutes | 1.9 s | 2.1 s | |
+| Soccer and Guitar in Watercolor, 47 minutes | 3.6 s | 3.5 s | |
+
+The first try took 5 and 11 seconds in the two long ones. Every piece of ground was handed its pictures anew, a hundred times the same few, 190
+megabytes of text. Now each kind is handed over once (`show/pictures.ts`), and that makes a long story open sooner as well: the one in Paper,
+from pressing "Watch", in 2.7 to 4.2 seconds instead of 5.8 to 8.1 in 0.0.12.
+
+### Step 3: "Shorten" (2026-12-31)
+
+- **In both places, under one name.** On the table it is under a home movie in the hand, where "Choose scene" was, a name nobody looked for. While
+  watching, paused at a home movie, it stands beside "Another" and "Leave out"; a photo has none.
+- **While watching, the movie lies there large,** with its pictures in a strip under it, and the story waits dark behind it. It plays at once, and a
+  thin line on the strip says where it is.
+- **One bright frame lies on what will be told,** and above it stands how long that is. Dragged by its middle it goes to another moment and stays as long; an end
+  of it makes it longer or shorter; a press anywhere else brings it there. Let go, it plays. The first time, a line of a few words says so.
+- **"Whole video"** has all of it told, up to ten minutes, and pressed again the piece from before is back. A longer one, such as a tape of two hours,
+  hasn't got that button: it lies there small first, one presses near the moment, and the strip opens up around it. "Other moment" goes back.
+- **"Done" puts it in the box,** and so does Escape. Before that nothing changes in the story. All of it is one step for "Undo", and the story goes on
+  from the beginning of that movie, every other photo as it was. Looked at and left as it is, nothing happens at all.
+- **The file is never touched.** What is kept is where the piece begins and ends (`videoPart`) and whether it is heard, as before.
+- "Another", where there is no other, is pale now instead of gone: there was a hole in the row.
+
+Tried with a video of three minutes, an upright one, and a tape of two hours, in a large and a small window, and in the real program with an old `.avi` the
+window can't play by itself.

@@ -22,6 +22,15 @@ import { type Child, SCENES, type Scene, type SceneName } from './scenes.ts';
 import { momentsOf, standInLife } from './standInLives.ts';
 
 export const STAND_IN_BIRTHDAY = '2008-05-12';
+/**
+ * When a made-up box was begun: today, but never after this day. A graduation's box says "Class of 2027" from January
+ * on and nothing in the fall before, so with the day of today the same made-up life told another story every year.
+ */
+const LATEST = '2026-12-01T18:00:00.000Z';
+const begun = (): string => {
+  const now = new Date().toISOString();
+  return now < LATEST ? now : LATEST;
+};
 const FLAG = 'recherish.standins.done';
 
 /** The same life in another time: so many years later, or earlier. */
@@ -44,15 +53,18 @@ export function useStandInBox() {
     const words = asked.get('words');
     const life = standInLife();
     if (life) {
-      void newBox({ ...life.lid, ...(words ? { words } : {}) });
+      void newBox({ ...life.lid, ...(words ? { words } : {}) }, begun());
       return;
     }
-    void newBox({
-      subjects: name.split('&').map((q) => q.trim()),
-      occasion: 'graduation',
-      birthday: inItsYear(STAND_IN_BIRTHDAY),
-      ...(words ? { words } : {}),
-    });
+    void newBox(
+      {
+        subjects: name.split('&').map((q) => q.trim()),
+        occasion: 'graduation',
+        birthday: inItsYear(STAND_IN_BIRTHDAY),
+        ...(words ? { words } : {}),
+      },
+      begun(),
+    );
   }, [screen, newBox]);
 }
 

@@ -1,4 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+
+/**
+ * What these buttons are called, said once for all tests: another name for one of them is changed here, and no
+ * test fails because of it.
+ */
+export const SAYS = {
+  shorten: 'Shorten',
+  otherMoment: 'Other moment',
+  wholeVideo: 'Whole video',
+  soundOff: 'Sound off',
+  leaveOut: 'Leave out',
+  another: 'Another',
+} as const;
 
 /**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
@@ -46,6 +61,22 @@ export async function openStandInBox(
       { timeout: 20_000 },
     )
     .toBe(true);
+}
+
+/**
+ * Puts one of the movies in `files` on the table: named as a camera names it, so that it lies in a part of the story.
+ * They are made of nothing but light (`ffmpeg -f lavfi`), and get lighter from beginning to end.
+ */
+export async function bringMovie(
+  page: Page,
+  file: 'tape.mp4' | 'three-minutes.mp4',
+): Promise<void> {
+  const buffer = readFileSync(fileURLToPath(new URL(`./files/${file}`, import.meta.url)));
+  await page
+    .locator('input[type="file"]:not([webkitdirectory])')
+    .setInputFiles([{ name: 'VID_20120714_101500.mp4', mimeType: 'video/mp4', buffer }]);
+  await expect(page.locator('.print--video')).toHaveCount(1);
+  await settle(page);
 }
 
 /** The same box every time: its name for itself and its seed are drawn by lot otherwise. Call it before the page opens. */

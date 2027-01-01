@@ -122,7 +122,7 @@ export interface TableProps {
   /** On the table: how long a picked-up movie plays before starting its part again (the look's). */
   moviePartSec?: number;
   /** On the table: the home movie in the hand whose scene is being chosen, and what its print shows. */
-  scene?: ({ nodeId: string } & Pick<PrintMovie, 'still' | 'once'>) | undefined;
+  scene?: ({ nodeId: string } & Pick<PrintMovie, 'still' | 'once' | 'onElement'>) | undefined;
   /** Prints picked up by hand: turned over to their back, or face up, where a movie plays. */
   turned?: ReadonlySet<string>;
   /** The picked-up print shows its picture, not its back. */

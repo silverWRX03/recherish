@@ -5,7 +5,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
 import { toLookThrough } from '@recherish/themes';
-import { BANNED, gear, openStandInBox, settle, surfaceText, whenSaved } from './helpers.ts';
+import { BANNED, gear, openStandInBox, SAYS, settle, surfaceText, whenSaved } from './helpers.ts';
 
 const saved = (page: Page) =>
   whenSaved(page, () =>
@@ -77,7 +77,7 @@ test('one after another is kept, or gives way to another one of its time', async
   await picture('3-the-next');
 
   // Another one of that time takes its place in the story.
-  await press(page, 'Another');
+  await press(page, SAYS.another);
   const other = (await inHand(page)) as string;
   expect(before).not.toContain(other);
   expect(await stops(page)).toEqual(before.map((id) => (id === row[1] ? other : id)));
@@ -116,7 +116,7 @@ test('where there is no other one, it says so, and after the last one the table 
   await lookThrough(page);
   // One after the other is passed over, until there are no more of that time. The last one stays.
   const none = page.getByText('There is no other one from then.');
-  for (let i = 0; i < 12 && !(await none.isVisible()); i++) await press(page, 'Another');
+  for (let i = 0; i < 12 && !(await none.isVisible()); i++) await press(page, SAYS.another);
   await expect(none).toBeVisible();
   row[0] = (await inHand(page)) as string;
   for (let i = 0; i < row.length; i++) await press(page, 'Keep');
