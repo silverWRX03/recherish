@@ -119,6 +119,7 @@ still to come, and can happen in the app.
 | Look it over, step 3: "Shorten", a home movie down to its one moment by dragging a frame, while watching and on the table; the file itself is never changed (Decided #59) | `main`, PR #137 (merge `7082098`) | Merged 2026-12-31; CI passed; in try-out 0.0.13 |
 | Like the real thing, the first 25 favorites: strings, guitars, piano, brass, drums and voice, balls and nets; goals, hoops, yard numbers (Decided #59) | `main`, PR #138 (merge `83580c0`) | Merged 2026-12-31; CI passed; facts with their sources in `docs/real-thing/`; `line.test.ts`, `yards.test.ts`, `wear.test.ts`, `real.test.ts` |
 | Like the real thing, the other 28: woodwinds, bats and sticks, running, water, gymnastics, cheer and dance, horses, stage, art, e-sports, robotics, debate, chess, farm and just their name; ball fields of earth and grass, nobody as thin as paper when they turn (Decided #59) | `main`, PR #139 (merge `491c848`) | Merged 2026-12-31; CI passed; facts with their sources in `docs/real-thing/`; `body.test.ts`, `real.test.ts`, `hair.test.ts`, `madeOf.test.ts` |
+| On a laptop with two graphics cards the story is drawn by the stronger one; try-out 0.0.14 | branch `try-out-14` | 2027-01-01; the owner saw a story jump from photo to photo on a laptop; `docs/measurements/two-cards.md` says what is known and what isn't proved yet |
 
 ## Approved but not built yet
 
