@@ -158,6 +158,7 @@
     "guitar": null,
     "pick": null,
     "note": null,
+    "pins": null,
     "pad": {
       "box": [-127, 965, 1128, 1572],
       "blends": {
@@ -1512,6 +1513,7 @@
     "plain": ["All these years,", "well played"],
     "playful": ["{Years} years:", "level unlocked"],
     "picture": "pad",
+    "cover": null,
     "heading": -38,
     "ready": 1050,
     "waitsAt": 1,
