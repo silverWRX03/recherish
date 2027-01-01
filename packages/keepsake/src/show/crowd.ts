@@ -541,11 +541,14 @@ export function buildStands(
   // Only whole: where the picture ends right above the field there is no room for one.
   const fits = last && last.minY < T - off - high * 1.2;
   if (!fits || middle < x || middle > x + w) return stands;
+  // Where another's ground begins close by, they hold it a little further along: in the middle there would be no room.
+  const [begins, ends] = [Math.max(x, last.minX), Math.min(x1, last.maxX)];
+  const most = Math.min((last.maxX - last.minX) * 0.3, (ends - begins) * 0.9);
   const banner = buildBanner(stage, fav, {
-    x: middle,
+    x: clamp(middle, begins + most * 0.55, ends - most * 0.55),
     y: T - off,
     high,
-    most: Math.min((last.maxX - last.minX) * 0.3, (middle - x) * 1.8, (x + w - middle) * 1.8),
+    most,
     at: firstUp(stage) + 0.6,
   });
   return {

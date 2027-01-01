@@ -1,31 +1,37 @@
 /** What the line ends in: a goal, a hoop, the last bars, or a picture of the sheet's own. */
 import { clamp, smoothstep } from '@recherish/engine';
-import type { Favorite, FavoritePicture } from '@recherish/themes';
+import type { ActPlan, Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { layer, put, style, svg } from './draw.ts';
 import { coats, TOWARD } from './made/coats.ts';
 import { asBox, laidLater, layPicture, needNow } from './made/figure.ts';
 import { runsOf } from './made/stroke.ts';
 import { corded, goalNet, Net } from './net.ts';
 import { drawPicture } from './runner.ts';
-import { type Drawn, nearly, type Stage } from './stage.ts';
+import { type Drawn, middleOf, nearly, type Stage } from './stage.ts';
 
 /** A post or a bar, in as many coats as what it is made of has. */
 function bar(
-  stage: Stage,
+  made: MadeOf | undefined,
   into: Element,
-  { transform, ...attrs }: { d?: string; r?: number; transform: string; class?: string },
+  {
+    transform,
+    class: shadow,
+    ...attrs
+  }: { d?: string; r?: number; transform: string; class?: string },
   color: string,
   width: number,
 ): { e: SVGElement; wide: number }[] {
   const own = [{ color, width, offset: 0, start: 0, ends: 'cut', texture: 'smooth' }] as const;
   const drawn: { e: SVGElement; wide: number }[] = [];
-  for (const c of coats(own, stage.madeOf(stage.lastFav))) {
+  for (const c of coats(own, made)) {
     if (c.texture === 'lumps') continue;
     const [x, y] = [TOWARD.x, TOWARD.y].map((k) => ((c.lean ?? 0) * k).toFixed(2));
     const e = svg(
       attrs.r ? 'circle' : 'path',
       {
         ...attrs,
+        // The lowest coat throws the shadow: on those over it, it would lie on the bar itself.
+        ...(shadow && !drawn.length ? { class: shadow } : {}),
         ...(attrs.r ? { fill: 'none' } : {}),
         stroke: c.color,
         'stroke-width': c.width,
@@ -37,6 +43,34 @@ function bar(
   }
   return drawn;
 }
+
+/** A sheet's own net: each straight piece of its picture is a cord, tied at both ends. */
+function netOf(
+  fav: Favorite,
+  net: NonNullable<Favorite['finish']['net']>,
+  into: Element,
+  at: string,
+  made: MadeOf | undefined,
+): Net | null {
+  const drawn = fav.pictures[net.picture]?.shapes.find((s) => s.stroke);
+  if (!drawn) return null;
+  const wide = drawn.width ?? 6;
+  const cords = runsOf(drawn.d, 26).map((at) => ({ at, tied: [true, true] as const }));
+  const hit = { at: net.at, by: net.by, far: net.far };
+  return new Net(corded(into, at, drawn.stroke as string, wide, made), { cords, hit }, wide);
+}
+
+/** A hoop seen from above: a ring of 18 inches, and its board, three of it wide and six inches behind it. */
+function boardOf(into: Element, at: string, color: string, made: MadeOf | undefined): void {
+  bar(made, into, { d: 'M250,-420 L250,420', transform: at }, '#fdfaf2', 30);
+  svg('path', { d: 'M231,-44 L231,44', stroke: color, 'stroke-width': 9, transform: at }, into);
+}
+const ringOf = (into: Element, at: string, color: string, made: MadeOf | undefined) => {
+  const rim = bar(made, into, { r: 140, transform: at }, color, 20);
+  bar(made, into, { d: 'M138,-26 L228,-26 M138,26 L228,26', transform: at }, color, 16);
+  return rim;
+};
+const cordsOf = (made: MadeOf | undefined) => (made === 'clay' ? '#f4efe6' : '#fbf8f0');
 
 /** `fore` is what lies over the runner: the lip of a cup, the near post of a gate, a net it went into. */
 export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } {
@@ -58,16 +92,13 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
     const net = new Net(corded(top, at, color, 5, made), goalNet(), 5);
     // A roll of clay has its own shadow with it.
     const post = made === 'clay' ? 'show-post--clay' : 'show-post';
-    bar(stage, top, { class: post, d: 'M-140,-300 L-140,300', transform: at }, color, 28);
+    bar(made, top, { class: post, d: 'M-140,-300 L-140,300', transform: at }, color, 28);
     draw = (t) => net.draw(t - arrives);
   } else if (kind === 'hoop') {
-    // A ring of 18 inches, to a ball of nine and a half. The board is three of it wide, and six inches behind it.
-    bar(stage, g, { d: 'M250,-420 L250,420', transform: at }, '#fdfaf2', 30);
-    svg('path', { d: 'M231,-44 L231,44', stroke: color, 'stroke-width': 9, transform: at }, g);
-    const nets = corded(g, at, made === 'clay' ? '#f4efe6' : '#fbf8f0', 7, made);
-    const top = layer(stage.over);
-    const rim = bar(stage, top, { r: 140, transform: at }, color, 20);
-    bar(stage, top, { d: 'M138,-26 L228,-26 M138,26 L228,26', transform: at }, color, 16);
+    // The ball is nine and a half inches, to a ring of eighteen.
+    boardOf(g, at, color, made);
+    const nets = corded(g, at, cordsOf(made), 7, made);
+    const rim = ringOf(layer(stage.over), at, color, made);
     draw = (t) => {
       const d = t - arrives;
       const swish = d > 0 ? Math.exp(-d * 2.4) * Math.cos(d * 11) : 0;
@@ -118,21 +149,11 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
         },
       };
     };
-    /** The sheet's own net: each straight piece of its picture is a cord, tied at both ends. */
+    /** The sheet's own net, over the runner where it goes in. */
     const buildNet = (net: NonNullable<Favorite['finish']['net']>): Net | null => {
-      const drawn = fav.pictures[net.picture]?.shapes.find((s) => s.stroke);
-      if (!drawn) return null;
       const into = net.over ? layer(stage.over) : g;
       if (net.over) fore.push(into.ownerSVGElement as Element);
-      const runs = runsOf(drawn.d, 26);
-      return new Net(
-        corded(into, at, drawn.stroke as string, drawn.width ?? 6, made),
-        {
-          cords: runs.map((run) => ({ at: run, tied: [true, true] as const })),
-          hit: { at: net.at, by: net.by, far: net.far },
-        },
-        drawn.width ?? 6,
-      );
+      return netOf(fav, net, into, at, made);
     };
     const parts = picture ? [place(picture, 'finish')] : [];
     if (post) {
@@ -173,10 +194,71 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
     };
   } else if (kind === 'bars') {
     const bars = svg('g', {}, g);
-    bar(stage, bars, { d: 'M-34,-92 L-34,92 M22,-92 L22,92', transform: at }, color, 17);
+    bar(made, bars, { d: 'M-34,-92 L-34,92 M22,-92 L22,92', transform: at }, color, 17);
     draw = (t) => put(bars, 'opacity', smoothstep(arrives - 0.1, arrives + 0.35, t).toFixed(3));
   }
   return { fore, draw: ({ t }) => draw(t) };
+}
+
+/** What the finish takes up, in its own measures: from the left and the top, and how wide and high. */
+function roomOf({ finish, pictures }: Favorite): readonly [number, number, number, number] {
+  if (finish.kind === 'hoop') return [-160, -440, 440, 880];
+  return pictures[finish.picture ?? '']?.box ?? [-170, -320, 400, 640];
+}
+
+/**
+ * The goal at the other end, where the field begins: the same one, and it faces this way. Nobody scores there, so it only
+ * stands. Where the name itself begins on that very spot there is none.
+ */
+export function buildOtherGoal(stage: Stage, act: ActPlan): Drawn | null {
+  const { plan, track } = stage;
+  const fav = stage.fav(act);
+  const { kind, color, both, picture, over, net } = fav.finish;
+  const end = fav.ground.marks?.end;
+  if (!both || end === undefined || act.left !== null) return null;
+  const made = stage.madeOf(fav);
+  const w = stage.weight;
+  const [x, y] = [plan.field.minX + end * w, middleOf(plan, act)];
+  const [left, top, wide, high] = roomOf(fav);
+  const area = { x: x - (left + wide) * w, y: y + top * w, w: wide * w, h: high * w };
+  const { points } = track.course;
+  const room = 90;
+  for (let i = 0; i < points.length; i += 2) {
+    const [px, py] = [(points[i] as number) - area.x, (points[i + 1] as number) - area.y];
+    if (px > -room && py > -room && px < area.w + room && py < area.h + room) return null;
+  }
+  const at = `translate(${x} ${y}) scale(${-w} ${w})`;
+  const near = nearly(area, stage.views);
+  const laid: Element[] = [];
+  const place = (name: string, id: string) => {
+    const drawing = fav.pictures[name] as FavoritePicture;
+    if (!made) return drawPicture(svg('g', { transform: at }, stage.ink()), drawing, id);
+    const e = laidLater(stage.ahead, near[0]?.[0] ?? stage.endAt, () =>
+      layPicture(stage.under, drawing, made, w),
+    );
+    style(e, 'transform', asBox(at));
+    laid.push(e);
+  };
+  if (kind === 'goal') {
+    const g = stage.ink();
+    new Net(corded(g, at, color, 5, made), goalNet(), 5).draw(-1);
+    bar(made, g, { d: 'M-140,-300 L-140,300', transform: at }, color, 28);
+  } else if (kind === 'hoop') {
+    const g = stage.ink();
+    boardOf(g, at, color, made);
+    for (const { e, shade } of corded(g, at, cordsOf(made), 7, made))
+      put(e, 'd', hoopNet(0.62, shade ? 16 : 0));
+    ringOf(g, at, color, made);
+  } else if (picture) {
+    place(picture, 'other-finish');
+    if (net) netOf(fav, net, stage.ink(), at, made)?.draw(-1);
+    if (over) place(over, 'other-over');
+  }
+  return {
+    draw({ t }) {
+      if (near.some(([from, to]) => t >= from && t <= to)) for (const e of laid) needNow(e);
+    },
+  };
 }
 
 /** A hoop's net from above: twelve loops, from the rim to a smaller ring below it. */

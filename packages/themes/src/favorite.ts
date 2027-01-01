@@ -280,6 +280,13 @@ const InHand = z.strictObject({
   under: z.boolean().optional(),
 });
 
+/**
+ * Hands that hold something in a way of their own, drawn instead of those that everybody has: closed from above round one
+ * drumstick, and from below round the other. The far one may be seen from other sides as its forearm turns (`looks`).
+ */
+const OwnHand = InHand.omit({ under: true });
+const Hands = z.strictObject({ near: OwnHand.optional(), far: OwnHand.optional() });
+
 /** Something loose that goes with them, such as a puck: drawn about its middle, at its (0, 0). */
 const Beside = z.strictObject({
   picture: Name,
@@ -309,9 +316,12 @@ const Person = z.strictObject({
   wears: Clothes.optional(),
   coat: HorseCoat.optional(),
   hold: InHand.optional(),
+  hands: Hands.optional(),
   with: Beside.optional(),
   /** What they do over and over while they wait. */
   waits: Name.optional(),
+  /** With `every`: what their very first hop is, in place of the first thing they do. Out of the blocks, say. */
+  starts: Name.optional(),
   /** They go lying along the line, as a swimmer does. */
   along: z.boolean().optional(),
   /** Each phrase of what they do takes one of the hops its `move` tells of, so that it fits what stands there. */
@@ -346,6 +356,7 @@ const Other = z.strictObject({
   stands: Name,
   waits: Name.optional(),
   hold: InHand.optional(),
+  hands: Hands.optional(),
   with: Beside.optional(),
 });
 
@@ -601,6 +612,19 @@ export const FavoriteFile = z
           color: Color,
           width: z.number().positive().max(120),
           opacity: z.number().min(0).max(1),
+          /**
+           * How far past the end of the line the field ends, in the finish's own measures: a goal stands on its line
+           * then, however large the name is written.
+           */
+          end: z.number().min(-1000).max(3000).optional(),
+          /**
+           * How long the real field is, from end to end. Ours is as long as the name: whatever lies on it `every` so often
+           * moves closer together or further apart, so that both its ends are right. Where a part has only one end of
+           * the field, all of it is where it belongs from there, and the seam cuts off the rest.
+           */
+          whole: z.number().min(2000).max(40000).optional(),
+          /** How deep the end zones in that are: none of what comes `every` so often lies there. */
+          zone: z.number().min(0).max(4000).default(0),
           shapes: z
             .array(
               z.strictObject({
@@ -609,7 +633,11 @@ export const FavoriteFile = z
                  * is mirrored), the middle of it all, or every corner (mirrored to match). `edge`
                  * and `half` are the line around it and the line across its middle; `lines` are
                  * lines right across it, one every so often, and `lanes` are lines along it. `yards` are
-                 * the numbers of a football field along both its sides, one `every` ten yards.
+                 * the numbers of a football field along both its sides, one `every` ten yards, each with its
+                 * arrow to the nearer goal. `sides` are only the two long lines of the `edge`. `fence` is a strip
+                 * along the fence, from one foul line round to the other, and `poles` stand where those meet it.
+                 * `finish` is right where the line ends: a finish line goes across all the `lanes` there, and what comes
+                 * `every` so often is drawn there first, and again from there back to the beginning of the ground.
                  */
                 at: z.enum([
                   'left',
@@ -621,6 +649,10 @@ export const FavoriteFile = z
                   'lines',
                   'lanes',
                   'yards',
+                  'sides',
+                  'fence',
+                  'poles',
+                  'finish',
                 ]),
                 d: Path.optional(),
                 /** Painted in, instead of only outlined. */
@@ -632,6 +664,14 @@ export const FavoriteFile = z
                 /** How high `yards` are, and how far from the side their feet stand; how far before a wall `lanes` end. */
                 tall: z.number().min(60).max(1200).optional(),
                 off: z.number().min(0).max(3000).default(0),
+                /** Exactly so many `lanes`, as wide as there is room for, instead of one `every` so often. */
+                many: z.number().int().min(2).max(12).optional(),
+                /** How wide the strip along the `fence` is. */
+                deep: z.number().min(60).max(1200).optional(),
+                /** Its straight pieces go on to the fence, as foul lines do. */
+                toFence: z.boolean().default(false),
+                /** Where the field is shorter than the real one it lies nearer to its own end, as much as that is. */
+                gives: z.boolean().default(false),
                 /** Painted only when this is the figure chosen, where each plays on a field of its own. */
                 figure: Figure.optional(),
                 /** For one shape that is painted differently from the others. */
@@ -671,6 +711,22 @@ export const FavoriteFile = z
        * camera pulls back. Without it the line is the same from anywhere.
        */
       afar: z.array(Stroke).min(1).max(8).optional(),
+      /**
+       * Where it is of other colors near both its ends, as a lane rope is red before the wall: so far `from` each end, `to`
+       * so far, in the strokes' own measures, and the color of each of the strokes there (and of those seen from `afar`).
+       */
+      ends: z
+        .array(
+          z.strictObject({
+            from: z.number().min(0).max(8000),
+            to: z.number().min(50).max(9000),
+            colors: z.array(Color).min(1).max(12),
+            afar: z.array(Color).min(1).max(8).optional(),
+          }),
+        )
+        .min(1)
+        .max(4)
+        .optional(),
       /** How the newest of the line shines behind the runner, as a lamp just switched on does, or the way of a spark. */
       fresh: Color.optional(),
       /** How far the strokes shiver behind the runner, as plucked strings do. */
@@ -927,6 +983,23 @@ export const FavoriteFile = z
       waits: z.enum(['still', 'strums', 'hops', 'steps']).default('still'),
       /** Its strings are held at these two places, so far along the line, and swing between them: the bridge and the nut. */
       strings: Point.optional(),
+      /**
+       * How they lie there, for on an instrument they don't run side by side: from the first to the last it is so far at
+       * the `bridge` and at the `nut` (and at the very beginning, the `tail`). Beyond the nut each of them, from the left,
+       * goes to its own of the `pegs`, so far to the side and so far along, and ends there. They can be thinner on it than
+       * they are as the line (`thick`). The line itself sets off `from` under the head, or where the head ends. All of it
+       * in the picture's own measures.
+       */
+      strung: z
+        .strictObject({
+          bridge: z.number().min(20).max(400),
+          nut: z.number().min(20).max(400),
+          tail: z.number().min(20).max(400).optional(),
+          pegs: z.array(Point).min(2).max(12),
+          thick: z.number().min(0.2).max(1).default(1),
+          from: z.number().min(0).max(5200),
+        })
+        .optional(),
     }),
     finish: z.strictObject({
       kind: z.enum(['goal', 'hoop', 'bars', 'picture', 'none']),
@@ -961,6 +1034,8 @@ export const FavoriteFile = z
       takes: z.number().min(1.5).max(8).optional(),
       /** The whole finish lies on the ground, clear of its edge, as a landing mat does. */
       inside: z.boolean().default(false),
+      /** A field has two goals: the same one stands at its other end too, unless the name begins just there. */
+      both: z.boolean().default(false),
       /** How far before the finish the line itself stops, as a diving board does. */
       gap: z.number().min(0).max(1400).default(0),
       /** What fills the air as the name is shown; `mirror` is the light of a mirror ball. */
@@ -989,6 +1064,9 @@ export const FavoriteFile = z
       const all = one as Partial<z.infer<typeof Person>>;
       for (const name of [all.hold?.picture, ...(all.hold?.looks ?? [])])
         need(name, f.pictures, [who, 'hold']);
+      for (const own of [all.hands?.near, all.hands?.far])
+        for (const name of own ? [own.picture, ...(own.looks ?? [])] : [])
+          need(name, f.pictures, [who, 'hands']);
       need(all.with?.picture, f.pictures, [who, 'with']);
       const [stances, moves] = all.coat ? [HORSE_STANCES, HORSE_MOVES] : [STANCES, MOVEMENTS];
       if (!all.coat === !all.wears)
@@ -1003,6 +1081,7 @@ export const FavoriteFile = z
         ctx.addIssue({ code: 'custom', message: '"sets" and "halts" go together', path: [who] });
       const {
         waits,
+        starts,
         short,
         arrives,
         does = [],
@@ -1011,7 +1090,7 @@ export const FavoriteFile = z
         sets = [],
         halts = [],
       } = all;
-      for (const name of [waits, short, arrives]) need(name, moves, [who, 'waits']);
+      for (const name of [waits, starts, short, arrives]) need(name, moves, [who, 'waits']);
       for (const name of [...does.flat(), ...passes, ...lands, ...sets, ...halts])
         need(name, moves, [who, 'does']);
     }
@@ -1061,6 +1140,18 @@ export const FavoriteFile = z
       !(f.opening.picture && f.opening.ready)
     ) {
       wrong('needs a "picture" with some of the line "ready" on it', 'opening');
+    }
+    if (f.opening.strung && f.line.hum && !(f.opening.strings && f.opening.view)) {
+      wrong('needs a "view", and where its "strings" are held', 'opening', 'strung');
+    }
+    if (
+      f.line.ends?.some(
+        (e) =>
+          e.colors.length !== f.line.strokes.length ||
+          (f.line.afar && e.afar?.length !== f.line.afar.length),
+      )
+    ) {
+      wrong('say one color for each of the strokes, and of those seen from afar', 'line', 'ends');
     }
     if (f.opening.dips && !f.opening.picture)
       wrong('needs a "picture" with paint on it', 'opening');

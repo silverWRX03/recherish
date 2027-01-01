@@ -5,7 +5,9 @@ Pictures were only looked at, never copied: the shapes are ours, and no maker's,
 
 "Units" are the numbers in the sheets. Lines on the ground (`ground.marks`) are measured in them too, so each sheet has a
 scale of its own. A ground is as large as the name needs, so a field has its true measures where its lines are drawn from
-an end or from the middle, and only its length differs. Tennis and volleyball show whole courts side by side instead,
+an end or from the middle, and only its length differs. Its end is measured from what the name ends in (`end`), so a goal
+stands on its line under two letters as under twelve. Football is the one whose lines are counted: there the 100 yards are
+drawn together or apart a little, so that both end zones are right. Tennis and volleyball show whole courts side by side instead,
 which are right however long the name is.
 
 ## Soccer
@@ -29,6 +31,7 @@ which are right however long the name is.
 - There is a spot in the middle of the center circle, and an arc in each corner.
 - The small boot is low cut and has five studs in two groups.
 - The goal is as wide as the field asks (600 units are 7.32 m), and stands on the goal line, in the middle of its area.
+- There are two goals: the field had none where the name begins.
 - In Real the studs are molded plastic, each with its light, the sole has its grooves, and the bag is round and as blue as it was drawn.
 
 **Left as it is:**
@@ -57,6 +60,7 @@ which are right however long the name is.
 - The ball has the eight panels of a real one. It is smaller, and no longer nearly as wide as the ring.
 - The court has one scale, 81 units to the foot, with the three-point line, the lane, its half circle and its marks. The small circle inside the center circle is gone.
 - The hoop stands 5 ft 3 in inside the end line. Its board is as wide as it is beside the ring and stands 6 in behind it, and the net hangs on 12 loops.
+- It is exactly where the court has it, under short names too, and there is a second one at the other end.
 - The small drawings: a true backboard with square, ring and net; a jersey without sleeves and with a 12; a coach's board with a real court on it.
 - The shoes are today's shoes, without the toe cap of a known maker's.
 - In Real the bag is a round barrel of cloth, with its zip and its pocket.
@@ -64,6 +68,7 @@ which are right however long the name is.
 **Left as it is:**
 
 - The hoop is seen from above, as the whole court is, so its net looks like a small ring inside the large one.
+- Beside the lane the hoop and its board are a little more than twice as large as they are, or nobody would see them in the last view. Ball, ring and board fit each other.
 
 ## Volleyball
 
@@ -81,6 +86,7 @@ which are right however long the name is.
 **Mended:**
 
 - Whole courts lie side by side, 166 units to the meter, each with its attack lines. The net that writes the name runs along their middle lines, as a net does.
+- The ball that ends the story comes down in a court. Under most names it had landed beside the last one, where a referee calls it out.
 - The red panels reach their seams (there were white slivers), and the seams are thinner.
 - The net has square meshes, seven from band to band, a wide band on top and a narrower one below.
 - The small ball shows the true seams where three groups meet; before, some ended in the middle of a panel. The small net has its antennas.
@@ -103,7 +109,9 @@ which are right however long the name is.
 | Yard lines | Every 5 yards, across the field | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf), [field guide](https://coversports.com/resources/field-guides/high-school-football-field-dimensions-guide) |
 | Hash marks | In two rows, 53 ft 4 in from each sideline: a school's field is cut in thirds. Short marks for each yard stand in the same rows | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
 | Numbers | 6 ft high, 4 ft wide, their tops 9 yards from the sideline | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
-| Goalposts | Crossbar 10 ft up and 23 ft 4 in long, uprights at least 10 ft more, a pad round the post | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
+| Arrows | Beside every number but the 50, on the side of the nearer goal; none at the goal line. A triangle, 18 in wide where it begins and with sides of 36 in. Schools have them in their diagram, colleges recommend them, and nobody has to paint them. The professionals begin it 15 in below the top of the number and 6 in beside it | [a school's field](https://www.iahsaa.org/wp-content/uploads/2025/07/2025-NFHS-Football-Field-Diagrams-FINAL.pdf), [college, rule 1](<https://www.sdcfoa.org/ncaa/rule-1-the-game-field-players-and-equipment-1>), [professionals](https://operations.nfl.com/media/24emxacq/2024-nfl-rulebook.pdf) |
+| End zones | 10 yards deep at both ends, without yard lines; the goal stands over the end line, not over the goal line | [a school's field](https://www.iahsaa.org/wp-content/uploads/2025/07/2025-NFHS-Football-Field-Diagrams-FINAL.pdf) |
+| Goalposts | Crossbar 10 ft up and 23 ft 4 in long, uprights at least 10 ft more, and for schools they are sold with 20 or 30; one bent post that stands 5 ft behind the bar, with a pad round it | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf), [a pair to buy](https://www.bsnsports.com/p/hs-football-goalposts-with-20-upright-yellow) |
 | Streamers | One on each upright, 4 by 42 in | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
 | Helmet | A shell with an ear hole, a cage of bars, and a chin strap held in at least four places, so two straps on each side | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf), [parts of a helmet](https://www.hibbett.com/blog-expert-advice/what-makes-a-football-helmet.html) |
 
@@ -114,12 +122,16 @@ which are right however long the name is.
 - The field has one scale, 106 units to the yard: a line every five yards, a school's hash marks with the yards between them, and the numbers (`"at": "yards"`): 50 in the middle, then 40, 30, 20 and 10 to both goals, along both sides, each facing its own side.
 - The chin strap has its second strap and its snaps, and the helmet's stripe goes on down the back.
 - In Real the helmet is a glossy dome, with its slots, a raised edge round the ear hole and round bars.
+- The numbers have their arrows, on the side of the nearer goal. Whoever reads the far row upside down sees them point to the same goal.
+- There are 100 yards between the goal lines and ten behind each, whatever the name. The lines were counted from the middle and stopped wherever the grass did, so a short name had the 30 at its end, and a long one had lines in the end zone.
+- The goalposts stand over the end line. They stood past it, against the seats, with a slanted crossbar; it runs along the line now, 23 ft 4 in long, with two long uprights that lean outward as tall things do when one looks down on a field, and the bent post with its pad behind. The ball comes down between the uprights. There is a goal at the other end too.
 - The small helmet has a cage, the small posts stand as high as they are, and the small ball has laces that can be counted.
 
 **Left as it is:**
 
-- The shoulder pads and the large posts.
-- The numbers have no small arrows that point to the nearer goal.
+- The shoulder pads.
+- The uprights are as long as twenty feet are beside the bar, though one looks down on them: shorter ones were no longer taken for goalposts.
+- The short line before each goal, from which the extra point is tried, and the pylons at the corners: too small to be seen from up there.
 
 ## Flag football
 
@@ -130,7 +142,7 @@ which are right however long the name is.
 | Size of a flag | At least 2 by 14 in | [flags](https://recsports.msu.edu/node/304) |
 | Shorts | One plain color that the belt stands out from, without pockets | [summary of the rules](https://ciacsync.fpsports.org/resources/Tournament%20Info/Flag%20Football%20Girls/NFHS%20Girls%20Flag%20Football%20-%20Training%20Summary.pdf) |
 | Jersey | Tucked in, with a number from 0 to 99 | [summary of the rules](https://ciacsync.fpsports.org/resources/Tournament%20Info/Flag%20Football%20Girls/NFHS%20Girls%20Flag%20Football%20-%20Training%20Summary.pdf) |
-| Field | 80 by 40 yards with end zones of 10 | [summary of the rules](https://ciacsync.fpsports.org/resources/Tournament%20Info/Flag%20Football%20Girls/NFHS%20Girls%20Flag%20Football%20-%20Training%20Summary.pdf), [sizes a school may use](https://www.athleticbusiness.com/operations/governing-bodies/article/15817738/nfhs-revises-rules-to-high-school-flag-football) |
+| Field | 80 by 40 yards with end zones of 10, and a line from side to side every 20 yards | [summary of the rules](https://ciacsync.fpsports.org/resources/Tournament%20Info/Flag%20Football%20Girls/NFHS%20Girls%20Flag%20Football%20-%20Training%20Summary.pdf), [sizes a school may use](https://www.athleticbusiness.com/operations/governing-bodies/article/15817738/nfhs-revises-rules-to-high-school-flag-football) |
 | Ball | The same shape, laces and stripes as in football | [ball sizes](https://balls.com/?p=61) |
 
 **Mended:**
@@ -138,13 +150,15 @@ which are right however long the name is.
 - The belt has its third flag and clip: one on each hip, and the one in the back where the name begins.
 - The shorts are light, so the belt stands out from them, as the rules ask. They were as dark as the belt.
 - The ball has its true shape, more laces, and stripes that end before its edge.
-- The field has football's lines, without numbers: the middle of this field is the 40.
+- The field has the lines of its own game: one from side to side every 20 yards, which are the lines to gain, and football's short marks between them. It had football's line every five yards.
+- The end zone is ten yards deep and lies between the goal line and the end line, with its pylons at the sidelines. It was a small rug in the middle of the grass with a pylon at each of its own corners.
 - In Real the belt is flat woven webbing with a plastic buckle and clips.
 - The small drawings: laces that can be counted, a pylon with its two bands, and a route that begins at a whole circle.
 
 **Left as it is:**
 
 - No mouthguard: a face has no mouth in our drawings.
+- No numbers on the field, and so no arrows: nothing that could be read says that it has them.
 - In Real the belt has no stitching down its middle: it is joined to the webbing there.
 - The size of a girls' ball for schools was not found, so the ball kept the size it had.
 
@@ -183,6 +197,7 @@ which are right however long the name is.
 | A driver from above | Shaped like a pear or a drop: the face on one side, the shaft at the heel, a round toe and back | [a patent's drawing](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/9272194), [pear-shaped heads](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7682263) |
 | Its size | The head is longer from heel to toe than from front to back, and nearly three balls wide | [clubs](https://www.randa.org/roe/the-rules-of-equipment/part-2-conformance-of-clubs) |
 | An iron | A blade with a sole, a top line and a toe, and a neck for the shaft at the heel | [words for clubs](https://www.golfdigest.com/story/mind-your-language-equipment-terms-hot-list), [golf clubs](https://entertainment.howstuffworks.com/sports/golf/basics/golf-club3.htm) |
+| Bunkers | They lie close round a part of the green, and beside the fairway where a drive comes down | [course rating manual](https://issuu.com/golf-iceland/docs/course-rating-manual/s/13382904) |
 | A tee | At most 4 in long | [tees](https://www.usga.org/equipment-standards/equipment-rules-2019/equipment-rules/part-6-rule-2.html) |
 
 **Mended:**
@@ -190,6 +205,7 @@ which are right however long the name is.
 - The driver is a driver: a pear-shaped head with its face square behind the ball, a mark to aim by, the shaft at the heel and a grip that grows wider. Before, the head was too small and the ball lay on it.
 - The ball has 170 dimples close together, not 84 far apart.
 - The hole is two and a half balls wide, and the stick stands in its middle, not at its edge.
+- There were four bunkers of one shape, one in each corner of the ground. Now two that differ lie close to the green and a long one beside the fairway, and there is none where nobody would put one.
 - The small drawings: irons with grooves and grips, a bag with a driver and two irons in it, a slim tee, a glove with its tab, a ball full of dimples.
 
 **Left as it is:**

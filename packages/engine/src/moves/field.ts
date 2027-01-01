@@ -166,7 +166,6 @@ export const over = [
   'warmUp',
   'sprint',
   'overHurdle',
-  'onYourMarks',
   'flagballRun',
   'flagballPass',
   'flagballToss',
@@ -324,27 +323,6 @@ export const overHurdle: Movement = {
     { go: 152, rise: 12 },
   ],
 };
-
-/** Down on one knee behind the line, a look along the lane, and quiet again. */
-export const onYourMarks: Movement = (() => {
-  const down = pose([62, 14, 14], [127, 126, 112], [63, 100, 104], [76, 3], [82, 3]);
-  return {
-    takes: 5,
-    poses: [
-      [0, down],
-      [0.22, { ...down, turn: 63, bend: 11, head: -14 }],
-      [0.42, { ...down, turn: 64, bend: 10, head: -20 }],
-      [0.6, { ...down, turn: 61, bend: 17, head: 18 }],
-      [0.8, { ...down, turn: 63, bend: 13, head: 12 }],
-      [1, down],
-    ],
-    holds: [
-      ['H', 0, 1],
-      ['N', 0, 1],
-      ['F', 0, 1],
-    ],
-  };
-})();
 
 /** The flags stream behind, and beat twice in every stride. */
 const streams = (n: number) => (p: number) =>
@@ -899,10 +877,6 @@ export const stances = {
   /** Over the line with both arms up. */
   raceWon: {
     ...pose([-3, -9, -10], [8, 3, 86], [-7, 3, 97], [142, 14], [212, 26]),
-  },
-  /** In the blocks at "set": the hips up, the arms straight, the weight on the hands. */
-  inTheBlocks: {
-    ...pose([82, 26, 0], [118, 80, 88], [70, 46, 98], [105, 2], [111, 2]),
   },
   /** The ball under the near arm, one foot ahead, the flags hanging. */
   flagballReady: flagged(

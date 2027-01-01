@@ -141,3 +141,39 @@ export function stringsOf(stage: Stage, act: number, hum: number, gap: number): 
     },
   };
 }
+
+/** Points behind the runner where the strings still shiver. */
+export const HUM = 78;
+
+/** How the strings shiver behind whoever goes along them: how far to the side string `n` is, at each point of the line. */
+export function shivering(
+  stage: Stage,
+  act: number,
+  strings: Strings,
+  hum: number,
+  frame: Frame,
+  head: number,
+  from = head - HUM,
+): (n: number, i: number) => number {
+  const { t, runner } = frame;
+  const rests =
+    runner?.act === act && runner.moving ? 1 : Math.exp(-Math.min(runner?.sinceRest ?? 9, 9) * 1.5);
+  // The last chord rings on.
+  const ended = stage.lastArrival();
+  const ring = t > ended ? Math.exp(-(t - ended) * 0.5) * 1.6 : 0;
+  return (n, i) => {
+    const q = clamp((i - from) / Math.max(1, head - from), 0, 1);
+    const swell = Math.sin(Math.PI * q);
+    if (swell < 1e-6) return 0;
+    const k = n * 0.9;
+    return (
+      Math.sin(i * 0.33 + k) *
+        Math.sin(t * 46 + k * 1.7) *
+        hum *
+        rests *
+        strings.loud(n, frame) *
+        swell +
+      Math.sin(i * 0.05) * Math.sin(t * 38 + k) * hum * 0.64 * ring * swell
+    );
+  };
+}

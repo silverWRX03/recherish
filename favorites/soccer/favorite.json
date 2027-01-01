@@ -24,6 +24,8 @@
       "color": "#fffff8",
       "width": 24,
       "opacity": 0.45,
+      "end": -140,
+      "whole": 8610,
       "shapes": [
         { "at": "edge" },
         { "at": "half" },
@@ -719,6 +721,7 @@
     "kind": "goal",
     "color": "#ffffff",
     "air": "flashes",
+    "both": true,
     "confetti": true
   }
 }

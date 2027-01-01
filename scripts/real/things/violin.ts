@@ -24,8 +24,8 @@ export interface Strings {
   head?: Look;
 }
 
-/** What each of the four pegs is drawn with, eight shapes to each: its shaft, the string wound on it, its head, a pin. */
-const PEGS = [0, 8, 16, 24].flatMap((n) => [n, n + 3, n + 4, n + 7]);
+/** What each of the four pegs is drawn with over the strings, six shapes to each: the string wound on it, its head, a pin. */
+const PEGS = [0, 6, 12, 18].flatMap((n) => [n + 1, n + 2, n + 5]);
 /** The ends of the strings, of the violin, the viola, the cello and the double bass: a little darker than in the light. */
 const ENDS = [
   ...['#bfb4a3', '#d0c7b7', '#e2dacb', '#f6f1e6'],
@@ -34,7 +34,7 @@ const ENDS = [
   ...['#ae9c88', '#c4b5a2', '#dacebd', '#f2eadd'],
 ];
 /** The two hollows that run down the back of the scroll. */
-const HOLLOWS = [49, 52];
+const HOLLOWS = [41, 44];
 
 const all = (keys: readonly (string | number)[], of: string): Of =>
   Object.fromEntries(keys.map((k) => [k, of]));

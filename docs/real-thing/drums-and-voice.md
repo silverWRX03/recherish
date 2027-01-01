@@ -43,6 +43,10 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 | The sizes of tenors | 10, 12, 13 and 14 inches, in an arc | [Tama quads](https://www.guitarcenter.com/Tama-Marching/Fieldstar-Marching-Tenor-Drums-Quad-with-Power-Cut-Satin-Black-10-12-13-14-in-1500000435707.gc), [Marching percussion](https://en.wikipedia.org/wiki/Marching_percussion) |
 | How they lie | From the player's left: the lowest, the second highest, the highest, the second lowest | [Percussion Clinic](https://www.percussionclinic.com/infomar.htm) |
 | Where the sticks of a tenor player rest | Over drums one and two, right before the player | [Percussive Arts Society](https://pas.org/wp-content/uploads/2024/04/ECV0122-28.pdf) |
+| Who holds the sticks how | On the snare the right one from above, the left one from below (traditional grip), for a marching snare once hung aslant from a sling. Tenors and bass drums are played with both hands from above | [Grip](https://en.wikipedia.org/wiki/Grip_(percussion)) |
+| The left hand | The stick lies in the web of the thumb and on the ring finger, under the first two fingers, the thumb on top of it | [Hawkeye Drumline, snare](https://hawkeyemarchingband.uiowa.edu/sites/hawkeyemarchingband.uiowa.edu/files/2020-03/hawkeye_drumline_snare_2019_1_0.pdf), [Marshall University, snare](https://www.marshall.edu/band/files/Marshall-University-Snare-Technique-Packet-2021.pdf) |
+| How it strikes | The forearm turns, as on a key in a door; it doesn't go up and down. The right hand bends at the wrist | [Hawkeye Drumline, snare](https://hawkeyemarchingband.uiowa.edu/sites/hawkeyemarchingband.uiowa.edu/files/2020-03/hawkeye_drumline_snare_2019_1_0.pdf) |
+| How high | 3 inches for a soft stroke, 12 to 15 for a loud one; both beads come down close together in the middle of the head | [Marshall University, snare](https://www.marshall.edu/band/files/Marshall-University-Snare-Technique-Packet-2021.pdf), [Hawkeye Drumline, snare](https://hawkeyemarchingband.uiowa.edu/sites/hawkeyemarchingband.uiowa.edu/files/2020-03/hawkeye_drumline_snare_2019_1_0.pdf) |
 | A plume | An upright one is 10, 12 or 14 inches tall | [Band Shoppe](https://www.bandshoppe.com/product/french-upright-feather-shako-plume/) |
 
 **Mended:**
@@ -51,13 +55,15 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 - The sticks in the hands are 17 inches beside somebody of five and a half feet; they were shorter. They strike where they struck.
 - The plume is a bundle of thin strands that stands up, uneven at its top and dark at its foot, not a leaf with veins.
 - The big sticks are about 20 inches long beside the drum somebody carries. They were more than twice that. The drum at the end is about as wide as the sticks on it are long.
+- The snare drummer holds the left stick from below and the right one from above. Both lay in their hands alike, and the left forearm swung 31 degrees up and down; it turns now, and hardly moves. Seen in a mirror left stays left. The right hand is a closed one, and bends at the wrist.
+- The left stick comes down on the drumhead. It went behind the drum.
 - New among the small drawings: the tenors, four drums as they lie before the player, with two mallets.
 - Real: the blue hoops stay blue on the side the light comes from; the drum they carry has its rods, which were missing.
 
 **Left as it is:**
 
 - The big sticks are still a fifth too long, for the same reason as at the drum kit.
-- Both sticks are held the same way (matched grip). Traditional grip would need another hand for the far arm.
+- Only the drummer who carries the snare has this grip. The sticks that play along the line have no hands.
 
 ## Marching band
 
@@ -78,6 +84,8 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 - The plumes, on the big shako, on the one who marches and on the small drawing: thin strands that stand up side by side, uneven at the top, with a fringe, lighter to the left and dark at the foot. They were a leaf with veins and teeth.
 - The band stands two steps apart, four on every five yards. It was a step and a tenth, so that each horn was in the next one's back.
 - The yard lines have their numbers: 50 in the middle, ten less for every ten yards to both goals, each facing its own side.
+- The numbers have their arrows, on the side of the nearer goal (NFHS field diagram, NCAA rule 1-2-1). The field has no line at its two ends any more: they
+  are not the ends of a real field.
 - Hash marks are two feet long, and there are two rows of them, a third of the field apart. There were four rows, half as long.
 - In the star at the end nobody stands in anybody's shoulders any more.
 - The trumpet in the hand has three valves that are three, and a mouthpiece as wide as one is.
@@ -115,6 +123,7 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 | What | How it is | Where from |
 | --- | --- | --- |
 | How far from the mouth | One or two inches, three to six when it gets loud | [School of Rock](https://www.schoolofrock.com/resources/vocals/10-ways-to-improve-singing-with-a-microphone) |
+| On a long note | It stays there until the note is over, and only the cut-off takes it away | [On mic techniques](https://judyrodman.com/mic-techniques-for-singing-live/) |
 | How it is held | By its handle, tilted about 45 degrees | [My New Microphone](https://mynewmicrophone.com/hold-microphone-singing-live/), [StarNow](https://www.starnow.com/magazine/article/how-to-sing-with-a-microphone-80267/) |
 | How large it is | Two inches across its head, 6.5 to 7 long, with a cable | [Thomann, one of 51 by 165 mm](https://www.thomann.de/be/sony_f_780.htm), [Electro-Voice ND76](https://products.electrovoice.com/la/en/nd76) |
 | The treble clef | It curls round the second line from below, which is G | [Open Music Theory](https://viva.pressbooks.pub/openmusictheory/chapter/clefs/), [Dummies](https://www.dummies.com/article/academics-the-arts/music/music-theory/music-theory-staff-clefs-and-notes-264997) |
@@ -126,6 +135,7 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 **Mended:**
 
 - The microphone: its head was 3.3 inches wide, nearly touched the face and sat a little under the lips. It is 2.3 inches now, before the mouth, an inch and a half away.
+- The big note: the free hand goes up once, as the note begins, and stays up until it is over. It sank again after a second and a half, and came back. It is beside the song now, not across it. The mouth stays where the song comes out of it, where it went back by more than half a head, and the microphone goes from an inch and a half to three inches from it for the loud part.
 - The open folder shows music, staves with notes, where it had wavy lines.
 - No photo hides in the sound hole of a guitar any more, which came along from that sheet.
 - What comes out of the mouth and the staff it turns into are one band.

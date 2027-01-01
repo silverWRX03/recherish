@@ -14,6 +14,7 @@ import {
 } from '@recherish/engine';
 import type { ActPlan, Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
+import { inZones } from './ends.ts';
 import { THROWN } from './landings.ts';
 import { MATERIALS } from './looks.ts';
 import { brushedLine } from './made/brushed.ts';
@@ -142,7 +143,12 @@ export function buildLine(stage: Stage, placed: readonly Placed[]): Drawn {
       return [{ act: own, index, course, from, to, ...inColor(own) }];
     });
     if (typeof material === 'function') lines.push(...runs.map((run) => material(stage, run)));
-    else lines.push(material.whole(stage, { runs, marks: marks.filter((m) => m.act.act === i) }));
+    else {
+      const pieces = runs.flatMap((run) => inZones(stage, run));
+      lines.push(
+        material.whole(stage, { runs: pieces, marks: marks.filter((m) => m.act.act === i) }),
+      );
+    }
     const { at } = fav.line.beads ?? {};
     if (at === 'leaps' || at === 'landings') buildHops(stage, fav, i, placed, beads);
     else if (at) {

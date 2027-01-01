@@ -23,9 +23,11 @@
       "color": "#ffffff",
       "width": 32,
       "opacity": 0.42,
+      "end": 1420,
+      "whole": 11220,
       "shapes": [
         { "at": "edge" },
-        { "at": "corners", "figure": "female", "d": "M4590,0 L4590,3700" },
+        { "at": "corners", "gives": true, "figure": "female", "d": "M4590,0 L4590,3700" },
         { "at": "half", "figure": "male" },
         {
           "at": "left",
@@ -396,6 +398,7 @@
     "net": { "picture": "cords", "at": [35, 0], "by": [50, 0], "far": 80, "over": true },
     "color": "#ff6a1a",
     "air": "flashes",
+    "both": false,
     "confetti": true,
     "inside": true
   },

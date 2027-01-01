@@ -43,31 +43,45 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Hurdle, height | 42, 39, 36, 33 or 30 in | [hurdling](https://en.wikipedia.org/wiki/Hurdling) |
 | Starting blocks | Two sloping foot plates on a rigid frame, set forward or back by themselves and clamped; slots or a soft face for the spikes | [technical rules, 15](https://sports.rainbowschools.ca/pages/watrackrules21.pdf) |
 | Where they stand | The front plate about two foot lengths behind the line, the back one three | [starting blocks](https://en.wikipedia.org/wiki/Starting_blocks) |
+| "On your marks" | Both hands and one knee on the ground, both feet on the plates; neither hands nor feet touch the line | [rule 16, as told to officials](https://www.scottishathletics.org.uk/wp-content/uploads/2023/01/Rule-of-the-Month-Sept-2022.pdf) |
+| "Set" | Hands and feet stay, the hips come up a little over the shoulders; the front knee at 90 to 110 degrees, the rear one at 120 to 135 | [rule 16](https://www.scottishathletics.org.uk/wp-content/uploads/2023/01/Rule-of-the-Month-Sept-2022.pdf), [block settings](https://brianmac.co.uk/sprints/blockset.htm), [a study of them](https://cronfa.swan.ac.uk/Record/cronfa62037/Download/62037__25977__e828e7bf4cc041cc806796282a403a69.pdf) |
+| How long "set" is held | From the word to the shot 1.8 to 2.3 seconds, never under 1.5, and everybody quite still; the rules give no number | [for starters](https://www.sdhsaa.com/Officials/TF-StarterInfo.pdf), [rule 16](https://www.scottishathletics.org.uk/wp-content/uploads/2023/01/Rule-of-the-Month-Sept-2022.pdf) |
+| The first steps | The rear foot leaves first. The first step is about .8 to 1.1 m, the next one longer, and the body comes up only bit by bit | [block start](https://coachathletics.com.au/coaching-education/block-start-athletics-biomechanics) |
 | Spiked shoes | A hard plate under the front of the foot only, with the spikes in it; the toe bends up | [track spikes](https://en.wikipedia.org/wiki/Track_spikes) |
 | Baton | A smooth hollow tube, 28 to 30 cm long and 4 cm thick, in a color that is easily seen | [technical rules, 24](https://sports.rainbowschools.ca/pages/watrackrules21.pdf) |
 | Lanes | 1.22 m wide, eight of them | [dimensions](https://cits.wa.gov.au/sport-and-recreation/sports-dimensions-guide/athletics-track-events) |
+| Finish line | A white line across the full width of the track | [marking plan](https://www.yleisurheilu.fi/wp-content/uploads/2026/02/Track-and-Field-Facilities-Manual-Marking-Plan-S.pdf) |
 
 **Mended:**
 
 - The hurdle had dark stripes outside, a bar far too high and feet not half as long as they are. Beside a width of 1.19 m it has feet of 70 cm now, with weights and rubber caps, and the light stripes are outside.
 - In Real the hurdle is made of square steel tubes under a varnished bar that throws its shadow on the track.
 - The starting blocks have a rail with holes, clamps, and slots in the pads.
+- The start fits together: the hands are right behind the line, the front foot 52 cm behind it and the rear one 88, each flat against its pad. The line was 7 cm too far ahead.
+- From "on your marks" to "set" hands and feet stay where they are. The front foot used to slide 7 cm, and the knee that should be on the ground hung over it.
+- "Set" is a held breath: half a second up, then still for 1.6, without the little swaying of somebody who waits. It was over as it began. The start comes no later.
+- Out of the blocks there are two real steps: the rear foot leaves first, both legs push, the body is at 45 degrees and comes up step by step. Before, the runner was upright at once and slid into a stride.
 - The runner wears spikes: a dark plate under the front of the foot, four spikes, laces.
 - The small drawings: a hurdle with two dark stripes and its lower bar; a baton 7 times as long as it is thick, and hollow; laces that lie on the shoe; the stopwatch and the medal.
+- There are eight lanes now, however long the name is, and they run on past a finish line that goes across all of them. Before, there were as many as
+  fitted, with a line round it all.
 
 **Left as it is:**
 
 - The hurdle's bar is 9 cm high where a real one has 7, so that its stripes can be seen from far away.
 - No oval round the name: a ground is as large as the name needs, so what is seen is the straight, with lanes all over it. They are wider than 1.22 m beside the runner, for with true ones there would be twice as many lines under the photos.
-- The gap between the blocks and the line is a little long: the blocks stand where the runner's feet are, and the crouch is in the engine.
+- The first hurdle comes after two steps, where there are seven or eight: every hop of the line has one under it.
 - The checkered strip at the finish, and the tape: a real finish line is a plain white one, 5 cm wide, which nobody would see from far away.
 
 ## Swimming
 
 | What | How it is | Where from |
 | --- | --- | --- |
-| Lane ropes | Floats threaded from end to end, 10 to 15 cm across; the last 5 m red | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf) |
+| Lane ropes | Floats threaded from end to end, 10 to 15 cm across; the last 5 m red, in all of them | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf) |
+| Lane ropes in yards | One color, often red, for the last 15 feet, which are 5 yards | [a guide to lane ropes](https://www.swimoutlet.com/blogs/guides/how-to-choose-lane-lines), [markings of a pool](https://www.usms.org/fitness-and-training/articles-and-videos/articles/what-are-the-markings-on-the-bottom-of-the-pool-for) |
+| The mark at 15 m | Floats of another color 15 m from each wall, where a swimmer has to be up again | [a guide to lane ropes](https://www.swimoutlet.com/blogs/guides/how-to-choose-lane-lines), [markings of a pool](https://www.usms.org/fitness-and-training/articles-and-videos/articles/what-are-the-markings-on-the-bottom-of-the-pool-for) |
 | Lane | 2.5 m wide | [dimensions](https://cits.wa.gov.au/sport-and-recreation/sports-dimensions-guide/swimming) |
+| Flags for backstroke | A line of pointed flags in two or more colors by turns, across the whole pool, 5 m from either wall (15 feet in yards) | [how to use them](https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-use-backstroke-flags-in-swimming), [pools for competitions](https://www.poolweb.com/pages/competitive-swim) |
 | Lines on the bottom | Dark, 20 to 30 cm wide; they end 2 m before the wall with a cross line of 1 m: a T | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf) |
 | Starting block | At least 50 by 50 cm, not slippery, sloping at most 10 degrees, 50 to 75 cm over the water, its number on all four sides | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf) |
 | On the block | A plate at the back for one foot, and grips at the front and for backstroke | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf), [a maker's block](https://www.srsmith.com/en-us/products/starting-blocks/velocity-advantage-starting-block/) |
@@ -81,14 +95,18 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - The starting block was half as large again as a real one beside the swimmer. It is half a meter wide now.
 - At the finish there was a card with a 1 lying on the tiles, and in Real it was white on white. The same block stands there now, over the touch panel, and the 1 is on the deck behind it.
 - The dark lines on the bottom ran on into the wall. They end before it in a T.
+- The rope had one pattern all along. Its first and its last 5 m are red, and four yellow floats mark 15 m from either wall,
+  measured by the swimmer beside it. They stay so in a team's colors too.
+- There are flags for backstroke at both ends, where the red of the rope ends, as in a real pool.
+- The light on the floats ran out of step with them, and fell into the gaps. It lies on each of them now.
 - A boy's suit ended in the middle of the thigh. It reaches to just above the knee.
 - No skin shows at the waist of a girl's suit any more.
 - The stopwatch and the medal, as in running.
 
 **Left as it is:**
 
-- The rope has one pattern all along: its last 5 m cannot be given another color.
-- No flags over the water: the ground can only draw what lies flat on it.
+- No mark at 25 m: only a pool of 50 m has one, and the name can be of any length.
+- The flags lie on the water, they do not hang over it: the ground can only draw what lies flat on it. They go under the line and the photos.
 
 ## Diving
 
@@ -127,6 +145,11 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Headgear | A hard cup over each ear; straps over the top, round the back of the head and under the chin | [a study of headgear](https://digital.wpi.edu/downloads/6h440x586?locale=en) |
 | Shoes | Light, without a heel, up over the ankle, the laces tied away | [uniform rule](https://sites.google.com/view/lightridgewrestling/equipment/nfhs-uniform-rule) |
 | Winning | The referee raises the winner's hand | [wrestling](https://en.wikipedia.org/wiki/Scholastic_wrestling) |
+| An ankle | With the heel down the shin leans 8 to 52 degrees forward, from one healthy person to the next; any further, and the heel comes up | [a study of ankles](https://pubmed.ncbi.nlm.nih.gov/30321953/) |
+| A neck | It bends back by about 70 degrees | [the neck](https://boneandspine.com/range-motion-cervical-spine/) |
+| Duck-under | The knees bend, not the waist: the back stays straight and the hips low, a hand lifts the other's arm, the head stays up and the eyes ahead | [a guide for beginners](https://www.keepkidswrestling.com/post/the-duck-under-takedown-a-guide-for-beginners-and-parents) |
+| Sprawl | The hips straight down to the mat as fast as they can, the legs straight back and not up into the air | [a coach's sprawl](https://fanaticwrestling.com/blogs/news/fixing-the-sprawl-with-ben-askren) |
+| Stand-up | One foot steps up first while the hands fight for the other's hands; then up, cut away and turn to face | [five wrestlers' stand-ups](https://flowrestling.org/articles/5029261-high-move-of-the-week-the-stand-up) |
 
 **Mended:**
 
@@ -134,6 +157,10 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - The inner circle was too small beside the outer one. It is 10 to 28 now.
 - The headgear looked like a pair of music headphones. It has cups with holes to hear through, and all its straps.
 - The small drawings: headgear from the front with both cups, the straps and the chin cup; a wrestling shoe without a heel; the medal.
+- The foot behind lay flat on the mat under a shin that was almost flat, too: an ankle bent by up to 83 degrees. At 37 the heel comes up now, and the wrestler stands on the ball of that foot, as everybody does who kneels or crouches in a show without skates.
+- In the duck-under the body folded at the waist and the head looked at the mat, which is the first mistake beginners are warned of. The knees take it down now, the back stays as in the stance, and the eyes look ahead.
+- In the sprawl and the stand-up the head lay up to 78 degrees back, further than a neck goes. It is 54 at most now: on hands and knees the eyes are on the mat an arm's length or two ahead. In the stand-up the hands leave the mat as the foot is planted, and the back comes up at once.
+- The mat inside the large circle has a tone of its own now.
 
 **Left as it is:**
 
@@ -207,6 +234,7 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - In Real the poms were like fur. They are flat shining strips that lie over one another, and the megaphone is a round, varnished cone. It is half as wide as it is long now, and its handle is of metal.
 - The small pom has no stick any more, and the jump is a true toe touch with straight legs.
 - The shoes have laces.
+- There are nine strips under every name. Their number used to change with its length.
 
 **Left as it is:**
 
@@ -225,6 +253,8 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Pancake tutu | Flat and stiff, straight out from the hips, held by a hoop | [tutu](https://en.wikipedia.org/wiki/Tutu_(clothing)), [kinds of tutu](https://kcballet.org/blog/guest-blog-no-skirting-the-issue/) |
 | Barres | At the height of the waist, and often a second one lower: 3 ft 4 in and 2 ft 7 in high, of beech, 1.5 in thick | [barre](https://en.wikipedia.org/wiki/Barre_(ballet)), [a maker's sheet](https://www.arcat.com/datasheets/amharleq/Ballet_Barres_Data_Sheet_2_26.pdf) |
 | Studio | Mirrors, barres, and a smooth floor that is not slippery, or one of hardwood | [dance studio](https://en.wikipedia.org/wiki/Dance_studio) |
+| Turning | A pirouette stays where it is. What turns and travels is a step, or a leap such as the saut de basque: round in the air with one foot drawn up to the other knee | [words of ballet](https://en.wikipedia.org/wiki/Glossary_of_ballet), [saut de basque](https://www.merriam-webster.com/dictionary/saut%20de%20basque) |
+| Travelling in arabesque | A hop (temps leve): off one foot, its knee straight and its toes pointed, and down on the same one, the other leg held out behind | [temps leve](https://balletmanilaarchives.com/home/2017/12/15/ballet-dictionary-temps-lev-in-first-arabesque) |
 
 **Mended:**
 
@@ -233,8 +263,33 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - The dancer's ribbons cross over the instep and go round the ankle. There was a pink sock.
 - The barres were only as high as her thigh, and too thick. The upper one is at her waist now, and the mirror behind reaches over her head.
 - The small slippers are pointe shoes too, with the flat tip, the U and the ribbons.
+- She slid along the line on one toe, 6 m in a pirouette and 3 m in an arabesque. She leaps now: once round in the air with a foot at the knee, and a hop in arabesque. No foot that carries her slides.
+- In a chasse and a grand jete the pointed foot behind went through the floor, by up to 10 cm.
 
 **Left as it is:**
 
 - The bow at the end of the ribbon: it is the ribbon's, not the shoe's.
 - The flat tutu: right for a dancer on pointe. Her foot is turned out where she stands on one leg.
+
+## On skates, and with something in both hands
+
+How the hockey player moves; rink, stick and clothes are in [sticks and bats](sticks-and-bats.md).
+
+| What | How it is | Where from |
+| --- | --- | --- |
+| An ankle in the boot | The shin comes forward by 11.8 degrees at the most, as they push, and 1.9 after it; the boot itself leans, too | [foot and ankle in skating](https://ojs.ub.uni-konstanz.de/cpa/article/view/3780/3500) |
+| The leg that comes back | Almost straight back in under the hip. A heel kicked up behind is a waste | [the forward stride](https://howtohockey.com/improve-your-forward-stride-learn-to-skate-episode-5) |
+| An ankle without one | It bends by 8 to 52 degrees under somebody's weight | [how far ankles bend](https://pubmed.ncbi.nlm.nih.gov/30321953/) |
+
+**Mended:**
+
+- The leg behind lay on the ice from the knee down, with the skate flat under it: an ankle bent by up to 80 degrees. Now a skate glides under the body, the other pushes out behind with its heel up till the leg is straight, and comes back low over the ice. No ankle is bent by more than 37 degrees, and that only for a moment.
+- Waiting, the player stands on both skates side by side, knees over the toes. Before, the far leg knelt behind.
+- A shot begins and ends as a stride does. The feet used to change places on the way into it.
+- The lower hand slides up the stick when the blade is far away. It was up to 11 cm beside it. And whoever holds something in both hands now bends the wrist, so that the palm lies on it: trumpet, flag, lacrosse stick, field hockey stick.
+- Softball's pitch and lacrosse's throw: the heel of the foot behind comes up as it pushes, where the ankle was bent by 50 degrees, and no foot dips into the ground any more.
+
+**Left as it is:**
+
+- From the side a skater pushes to the back. A real one pushes out to the side, which a picture from the side can't show.
+- In front crawl the elbow looks folded as the arm comes over the water: it is lifted out to the side there.

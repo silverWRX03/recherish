@@ -469,18 +469,26 @@ export const chasse: Movement = {
   flies: [{ go: 200, rise: 58 }],
 };
 
-/** Up on the toes of one foot, the other leg rising behind until it is higher than the hips, and held there. */
-export const arabesque: Movement = {
+/**
+ * A hop in arabesque (temps leve): down in front on one leg, up off it with its knee straight and its toes pointed, the
+ * other one held out behind, and softly down on the same foot again. Nobody stands on one foot and slides.
+ */
+export const tempsLeve: Movement = {
   poses: [
     [0, LUNGE],
-    [0.12, pose([5, -8, -6], [18, 16, 70], [-58, 8], [-42, 4, 12], [92, 10])],
-    [0.27, pose([14, -18, -10], [14, 0, 5], [-80, 4], [-68, 2, 6], [100, 4])],
-    [0.45, pose([22, -28, -12], [22, 0, 4], [-88, 2], [-80, 0, 5], [102, 2])],
-    [0.68, pose([23, -29, -13], [23, 0, 4], [-90, 2], [-82, 0, 5], [104, 2])],
-    [0.84, pose([12, -14, -8], [18, 12, 62], [-72, 6], [-54, 4, 8], [94, 8])],
+    [0.11, pose([10, -6, -6], [34, 44, 114], [-52, 8], [-44, 4, 14], [84, 12])],
+    [0.21, pose([16, -16, -9], [-6, 4, 28], [-70, 5], [-66, 2, 6], [94, 8])],
+    [0.34, pose([20, -26, -11], [6, 0, 4], [-84, 2], [-78, 0, 5], [102, 2])],
+    [0.52, pose([21, -28, -12], [20, 2, 8], [-88, 2], [-80, 0, 5], [104, 2])],
+    [0.66, pose([19, -24, -11], [38, 10, 58], [-80, 4], [-74, 0, 6], [100, 4])],
+    [0.8, pose([13, -14, -8], [44, 42, 104], [-66, 6], [-54, 2, 12], [92, 8])],
     [1, LUNGE],
   ],
-  holds: [['N', 0, 1, 900]],
+  holds: [
+    ['N', 0, 0.22],
+    ['N', 0.65, 1],
+  ],
+  flies: [{ go: 440, rise: 84 }],
 };
 
 /** A grand jete: brushed up off one foot into a split in the air, the back arched, and softly down on the other. */
@@ -505,19 +513,29 @@ export const grandJete: Movement = {
   flies: [{ go: 860, rise: 185 }],
 };
 
-/** Twice round on one toe, the other foot at the knee; the arms close, and rise overhead as they turn. */
-export const pirouette: Movement = {
+/**
+ * Once round in the air with a foot at the knee (saut de basque), for a turn on one toe stays where it is: off the near
+ * foot as the far leg is thrown up in front, down on the far one, and on over the near one.
+ */
+export const sautDeBasque: Movement = {
   poses: [
     [0, { ...LUNGE, spin: 0 }],
-    [0.1, { ...pose([4, 0, -4], [50, 60, 104], [-58, 14], [-30, 18, 44], [72, 30]), spin: 0 }],
-    [0.2, { ...pose([1, -2, -4], [2, 2, 8], [50, 52], [42, 92, 12], [60, 52]), spin: 0.18 }],
-    [0.3, { ...pose([0, -2, -4], [0, 0, 4], [64, 58], [58, 112, 10], [70, 54]), spin: 0.55 }],
-    [0.52, { ...pose([0, -3, -4], [0, 0, 4], [130, 52], [58, 112, 10], [122, 58]), spin: 1.2 }],
-    [0.72, { ...pose([0, -3, -4], [0, 0, 4], [152, 42], [58, 112, 10], [143, 52]), spin: 1.78 }],
-    [0.86, { ...pose([1, -3, -4], [6, 6, 34], [60, 40], [8, 60, 12], [110, 34]), spin: 1.98 }],
-    [1, { ...LUNGE, spin: 2 }],
+    [0.1, { ...pose([7, -2, -4], [20, 42, 116], [-20, 16], [22, 54, 16], [46, 22]), spin: 0 }],
+    [0.19, { ...pose([3, -4, -5], [-20, 2, 30], [40, 40], [62, 8, 8], [60, 40]), spin: 0.06 }],
+    [0.32, { ...pose([0, -3, -4], [34, 74, 10], [116, 52], [30, 2, 6], [108, 58]), spin: 0.3 }],
+    [0.48, { ...pose([0, -3, -4], [58, 112, 10], [152, 42], [4, 0, 4], [143, 52]), spin: 0.62 }],
+    [0.62, { ...pose([0, -3, -4], [58, 112, 10], [140, 46], [6, 0, 6], [132, 54]), spin: 0.88 }],
+    [0.73, { ...pose([1, -3, -4], [54, 104, 12], [104, 50], [16, 8, 56], [110, 46]), spin: 0.98 }],
+    [0.83, { ...pose([4, -4, -4], [44, 70, 20], [44, 40], [18, 38, 112], [98, 26]), spin: 1 }],
+    [0.94, { ...pose([4, -4, -4], [46, 34, 66], [-30, 16], [-16, 14, 60], [84, 16]), spin: 1 }],
+    [1, { ...LUNGE, spin: 1 }],
   ],
-  holds: [['N', 0, 1, 1700]],
+  holds: [
+    ['N', 0, 0.2],
+    ['F', 0.72, 0.95],
+    ['N', 0.94, 1],
+  ],
+  flies: [{ go: 760, rise: 165 }],
 };
 
 /** In place: the arms come down in front and open, the body with them, and are gathered again to where they were. */

@@ -31,12 +31,15 @@ The shapes are ours, and no maker's marks are on them.
 - The small drawing has four pegs, two on each side and not side by side, a bow with its frog and hair, and no longer runs out
   of its picture.
 - The head of the note was cut off flat at its foot. It is whole.
+- The strings ran side by side from the tailpiece to the scroll. They lie twice as far apart at the bridge as at the nut now, as
+  they do on a real one, over a board and a neck that get narrower with them, and each goes on to its own peg. They are
+  less than half as thick there as where they write the name. The line begins under the scroll.
+- At the nut the fingerboard was almost twice as wide as it should be. It has its 24 mm there now, and 43 at its end.
 
 **Left as it is:**
 
-- Near by the strings are about ten times too thick. They are the line that writes the name, and thinner ones could not be read
-  in the last view.
-- They run side by side, where real ones are wider apart at the bridge than at the nut: the line is equally wide all along.
+- On the instrument the strings are still about four times too thick, and where they write the name about ten times: thinner ones
+  could not be read in the last view.
 
 ## Viola
 
@@ -44,7 +47,7 @@ The shapes are ours, and no maker's marks are on them.
 | --- | --- | --- |
 | Body | About 400 mm, larger than a violin's | [how a violin is built](https://en.wikipedia.org/wiki/Violin_construction_and_mechanics) |
 | Fingerboard | 285 to 305 mm long, 24 to 25 wide at the nut, 47 at its end | [lengths](https://v-richelieu-violins-violas.squarespace.com/tips-for-fingerboard-fittings), [widths](https://mail.bormanviolins.com/setupdimensions.html) |
-| Strings apart | 17 mm at the nut, a little more than a violin's | [a maker's measures](https://mail.bormanviolins.com/setupdimensions.html) |
+| Strings apart | 17 mm at the nut, a little more than a violin's, and 36 at the bridge | [a maker's measures](https://mail.bormanviolins.com/setupdimensions.html), [another's](https://www.hansjohannsson.com/resources/mesviola.html) |
 | Feet of the bridge | 46 mm from outside to outside | [a bridge to buy](https://www.thomannmusic.com/aubert_no.7_viola_bridge_46mm_nh.htm) |
 | Strings and pegs | C, G, D, A from left to right: C lower left, G upper left, D upper right, A lower right | [pegs](https://www.bormanviolins.com/vwpegs.html) |
 | Bow | 72 to 73 cm, a little shorter than a violin's and a little heavier | [bows](https://reverb.com/news/an-explanation-of-violin-viola-and-cello-bow-weights) |
@@ -57,8 +60,9 @@ The shapes are ours, and no maker's marks are on them.
 - All that was wrong with the violin: the bridge, the strings' thickness, the pegs, the bow, the head of the note.
 - Its bow has the round heel that tells it from a violin's, and is a little shorter and stronger.
 - Its strings are a little thicker and farther apart than the violin's.
+- They lie twice as far apart at the bridge as at the nut, over a narrower board, each on to its own peg.
 
-**Left as it is:** the thickness of the strings near by, and that they run side by side, as with the violin.
+**Left as it is:** the thickness of the strings near by, as with the violin.
 
 ## Cello
 
@@ -66,7 +70,7 @@ The shapes are ours, and no maker's marks are on them.
 | --- | --- | --- |
 | Size | The body 74 to 76 cm, 69.5 cm of string from nut to bridge, about 130 cm with its endpin | [a cello to buy](https://www.thomann.de/be/gewa_maestro_6_cello_4_4.htm) |
 | Fingerboard | At least 579 mm long, 32 wide at the nut, 62 to 63 at its end | [a maker's measures](https://mail.bormanviolins.com/setupdimensions.html) |
-| Strings apart | 22 mm at the nut | [a maker's measures](https://mail.bormanviolins.com/setupdimensions.html) |
+| Strings apart | 22 to 23 mm at the nut, 47 at the bridge | [a maker's measures](https://mail.bormanviolins.com/setupdimensions.html), [another's](https://www.hansjohannsson.com/resources/mescello.html) |
 | Feet of the bridge | 90 to 94 mm, and it stands on long legs | [a bridge to buy](https://www.thomannmusic.com/aubert_no.18_cello_bridge_4_4_92mm.htm) |
 | Strings | C, G, D, A from left to right, 4.1, 2.75, 1.8 and 1.2 mm thick in gut | [a string maker](https://www.gamutmusic.com/cello-equal-tensioned) |
 | Pegs | The C peg is the one by the player's left ear | [for beginners](https://www.sweetwater.com/sweetcare/articles/cello-quickstart-guide/) |
@@ -82,9 +86,9 @@ The shapes are ours, and no maker's marks are on them.
 - The C string is more than twice as thick as the A. It was only half as thick again.
 - The bow is shorter and stronger than the violin's and has a large frog with a round heel.
 - In Real the wood is finer in its grain and a warm red-brown, and the collar the endpin slides in is solid.
+- The strings lie twice as far apart at the bridge as at the nut, over a narrower board, each on to its own peg.
 
-**Left as it is:** the thickness of the strings near by, and that they run side by side, as with the violin. It has no chin rest:
-that was right.
+**Left as it is:** the thickness of the strings near by, as with the violin. It has no chin rest: that was right.
 
 ## Double bass
 
@@ -94,7 +98,7 @@ that was right.
 | Widths | 48.7 above, 37 at the waist, 64.5 below | [the first of them](https://www.thomannmusic.com/gewa_ideale_double_bass_3_4.htm) |
 | Shoulders | They slope down from the neck, as a viol's do, and not round as a violin's | [the double bass](https://en.wikipedia.org/wiki/Double_bass) |
 | Fingerboard | 42 to 45 mm wide at the nut, 95 to 110 at its end | [a maker's measures](https://www.hansjohannsson.com/resources/mesbass.html) |
-| Strings apart | 10 mm from one to the next at the nut, 28 at the bridge | [a player's answer](https://www.notreble.com/?p=46315) |
+| Strings apart | 10 to 12 mm from one to the next at the nut, 28 at the bridge; 37 and 85 from the first to the last | [a player's answer](https://www.notreble.com/?p=46315), [a maker's measures](https://www.hansjohannsson.com/resources/mesbass.html) |
 | Feet of the bridge | 150 mm from outside to outside | [a bridge to buy](https://www.thomannmusic.com/despiau_no.12_bass_bridge_3_4.htm) |
 | What holds the strings | Screws of metal: a worm turns a wheel, as on a guitar | [the double bass](https://en.wikipedia.org/wiki/Double_bass) |
 | Strings | E, A, D, G from left to right | [the double bass](https://en.wikipedia.org/wiki/Double_bass) |
@@ -109,8 +113,9 @@ that was right.
 - The scroll has both its ears and two hollows, as wide as they should be.
 - The bow is shorter and stronger than the others'.
 - In the small drawing the bass has sloping shoulders and its screws, and whoever stands beside it is whole.
+- The strings lie more than twice as far apart at the bridge as at the nut, over a narrower board, each on to its own shaft.
 
-**Left as it is:** the thickness of the strings near by, and that they run side by side, as with the violin.
+**Left as it is:** the thickness of the strings near by, as with the violin.
 
 ## Guitar
 
@@ -122,6 +127,7 @@ that was right.
 | Frets | Each one is 1/17.817 of what is left nearer to the saddle, so they get closer and closer, and the twelfth lies at half | [how to work them out](https://www.liutaiomottola.com/formulae/fret.htm), [the same](https://www.omnicalculator.com/other/fret) |
 | Dots | At frets 3, 5, 7, 9, 15 and 17 one, at 12 two | [inlays](https://en.wikipedia.org/wiki/Inlay_(guitar)), [why they are there](https://guitargearfinder.com/faq/fretboard-dots-inlays/) |
 | Sound hole | 3 7/8 in wide | [a maker's page](https://guildguitars.com/g/westerly-d-140-nat/) |
+| Strings at the nut | 1 7/16 in from the first to the last | [a nut to buy](https://www.guitarcenter.com/Open-Box/Graph-Tech/TUSQ-Tacoma-Slotted-Acoustic-Guitar-Nut.gc) |
 | Bridge | The strings lie 2 1/8 in apart there, from the first to the last | [a bridge to buy](https://www.stewmac.com/parts-and-hardware/bridges-and-tailpieces/bridges-for-acoustic-guitar/acoustic-guitar-bridge) |
 | Pins | Six in a row, 10 to 12 mm behind the saddle | [makers among themselves](https://www.luthiersforum.com/forum/viewtopic.php?p=562115) |
 | Head | Three to turn on either side | [heads](https://en.wikipedia.org/wiki/Headstock) |
@@ -142,8 +148,11 @@ that was right.
 - The note's flag swings out from the top of its stem. Before, it was a sail that grew together with the head.
 - Two small drawings: the guitar with its head, six to turn, hole and bridge in the right places; and the one with the hole.
 
-**Left as it is:** the strings near by are too thick, because they write the name, and the line of them ends at the top of the
-head, where real ones are wound up a little lower.
+- The strings ran side by side over the head and off its end. They spread from the nut to the bridge now, half as far apart
+  again, each with its pin behind the saddle, and each is wound round its own post. The line sets off from under the end of the head,
+  which is straight there.
+
+**Left as it is:** the strings near by are too thick, because they write the name.
 
 ## Electric guitar
 
@@ -153,6 +162,8 @@ head, where real ones are wound up a little lower.
 | Frets | Each one 1/17.817 of what is left nearer to the bridge | [how to work them out](https://www.liutaiomottola.com/formulae/fret.htm) |
 | Dots | At frets 3, 5, 7, 9, 15, 17, 19 and 21 one, at 12 two | [inlays](https://en.wikipedia.org/wiki/Inlay_(guitar)) |
 | Pickups | One by the neck and one by the bridge; their screws are 49 to 53 mm apart, from the first to the last, as the strings are there | [the parts](https://en.wikipedia.org/wiki/Electric_guitar), [how wide](https://www.seymourduncan.com/?p=5922) |
+| Strings at the nut | 35 mm from the first to the last | [a nut to buy](https://ae.thomann.de/graphtech_black_tusq_xl_pt_5042_00.htm) |
+| Strings at the bridge | 2 1/16 in from the first to the last | [how far apart strings are](https://www.sweetwater.com/insync/string-spacing/) |
 | Screws under a cover | One row of six: by the neck on the neck's side, by the bridge on the bridge's side | [players among themselves](https://forum.chordie.com/viewtopic.php?id=27145) |
 | Bridge | A plate with six small saddles, one for each string, each with two screws that set how high it stands | [bridges with an arm](https://en.wikipedia.org/wiki/Vibrato_systems_for_guitar) |
 | Arm | Screwed into the bridge, and swings freely | [the same](https://en.wikipedia.org/wiki/Vibrato_systems_for_guitar) |
@@ -172,6 +183,11 @@ head, where real ones are wound up a little lower.
   The pick shines too: it was made of cloth.
 - On the amplifier in Clay a pebble lay on the cloth, which should have been the light on the loudspeaker.
 - The small drawing has its six to turn.
+- The strings ran side by side over the head and off its end. They spread from the nut to the bridge now, half as far apart
+  again, and the neck, the saddles and the screws under them with them; each is wound round its own post.
+- At the nut the neck was a fifth too wide, and it hardly got wider. It is as narrow there now as a nut of 42 mm.
+- In Clay the six saddles were one bar. Each is a piece of its own.
+- In Clay and in Real the dots were missing on the board. They are at their frets again.
 
 **Left as it is:** the strings near by are too thick, because they write the name.
 
@@ -182,7 +198,7 @@ head, where real ones are wound up a little lower.
 | Strings | Four: E, A, D, G from left to right, 34 in from nut to bridge, a third longer than a guitar's | [the bass guitar](https://en.wikipedia.org/wiki/Bass_guitar) |
 | How thick they are | .105 in the thickest, .045 the thinnest | [a bass to buy](https://www.thomann.ie/fender_sq_aff._jazz_bass_3_sb.htm) |
 | Neck | 20 frets, or 21, 38 mm wide at the nut | [the same](https://www.thomann.ie/fender_sq_aff._jazz_bass_3_sb.htm), [one with 21](https://www.thomann.de/ie/sterling_by_music_man_stingray_ray34_tbs.htm) |
-| Strings apart | 19 mm from one to the next at the bridge | [a bridge with its measure](https://www.zzounds.com/item--IBATMB30) |
+| Strings apart | 19 mm from one to the next at the bridge, 29 from the first to the last at the nut | [a bridge with its measure](https://www.zzounds.com/item--IBATMB30), [a nut to buy](https://www.thomann.co.uk/graph_tech_tusq_xl_pt_3834_00_bass_nut_4.htm) |
 | Frets | Each one 1/17.817 of what is left nearer to the bridge | [how to work them out](https://www.liutaiomottola.com/formulae/fret.htm) |
 | Dots | At frets 3, 5, 7 and 9 one, at 12 two, and so on | [inlays](https://en.wikipedia.org/wiki/Inlay_(guitar)) |
 | Pickups | Long smooth blocks of black plastic, 89 by 38 mm, with a screw at either end, 83 mm apart | [one to buy](https://www.thomann.co.uk/emg_35hz.htm) |
@@ -198,6 +214,9 @@ head, where real ones are wound up a little lower.
 - In Real the body and the head were one flat color, like paper cut out. They are lacquer now, with the light of the lamps on them.
 - In Clay the whole bass lay in a ring of black. Its edge is blue now.
 - The two dots of the clef in the small drawing are as large as they are written, and lie on either side of the F line.
+- The strings ran side by side over the head and off its end. They lie twice as far apart at the bridge as at the nut now, over a
+  neck that was half as wide again at the nut as it should be, and each is wound round its own post.
+- In Clay the four saddles were one bar. Each is a piece of its own.
 
 **Left as it is:** the strings near by are too thick, because they write the name. Its 21 frets stood in the right places already.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BONES,
-  type Body,
   type Bone,
+  type BoneName,
   bodyOf,
   JOINTS,
   MOVEMENTS,
@@ -23,7 +23,7 @@ const moving = all.map((name) => [name, movementOf(name)] as const);
 const goes = moving.filter(([, m]) => m.go > 40);
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y);
-const limbs: [keyof Body, keyof Body, number][] = [
+const limbs: [BoneName, BoneName, number][] = [
   ['thighN', 'shinN', BONES.thigh],
   ['shinN', 'footN', BONES.shin],
   ['thighF', 'shinF', BONES.thigh],
@@ -184,5 +184,74 @@ describe('a stretch of them', () => {
     const g = run.go + p * run.go;
     const at = touch(r.at(g, hill).body, h.by);
     expect(Math.abs(at.y - hill(at.x).y)).toBeLessThan(6);
+  });
+});
+
+describe('two hands on one thing', () => {
+  it('keeps the second palm on it, as far as the arm goes', () => {
+    for (const name of Object.keys(MOVEMENTS)) {
+      const m = movementOf(name);
+      for (let i = 0; i <= 80; i++) {
+        const pose = m.poseAt(i / 80);
+        if (pose.grip < 0.98) continue;
+        const { tool, handF } = bodyOf(pose, m.hipsAt(i / 80));
+        const along = (b: { x: number; y: number; deg: number }, by: number) => ({
+          x: b.x + Math.sin((b.deg * Math.PI) / 180) * by,
+          y: b.y - Math.cos((b.deg * Math.PI) / 180) * by,
+        });
+        const off = far(along(tool, pose.gripAt), along(handF, BONES.hand / 2));
+        expect(off, `${name} at ${i}`).toBeLessThan(20);
+      }
+    }
+  });
+});
+
+describe('ankles and floors', () => {
+  const norm = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+  const all = Object.keys(MOVEMENTS);
+  const shod = all.filter((n) => !/^(skate|slap|wrist)/.test(n));
+
+  it('never folds an ankle further than one goes: the heel comes up', () => {
+    for (const name of all) {
+      const m = movementOf(name);
+      if (m.afloat) continue;
+      for (let i = 0; i <= 80; i++) {
+        const b = bodyOf(m.poseAt(i / 80));
+        for (const by of ['N', 'F'] as const)
+          expect(
+            norm(b[`shin${by}`].deg - b[`foot${by}`].deg),
+            `${name}: ${by} at ${i}`,
+          ).toBeLessThan(131);
+      }
+    }
+  });
+
+  it('bends no neck further back than one goes', () => {
+    for (const name of all) {
+      const m = movementOf(name);
+      for (let i = 0; i <= 80; i++)
+        expect(m.poseAt(i / 80).head, `${name} at ${i}`).toBeGreaterThan(-70);
+    }
+  });
+
+  it('lets nobody stand on a foot and slide, but on blades', () => {
+    // A pitcher drags the foot that pushed off, for less than a step.
+    for (const name of shod)
+      for (const h of movementOf(name).holds)
+        if (h.by !== 'H') expect(h.glides, `${name}: ${h.by}`).toBeLessThan(200);
+  });
+
+  it('never swings a foot through the floor somebody stands on', () => {
+    for (const name of shod) {
+      const m = movementOf(name);
+      if (m.afloat) continue;
+      for (let i = 0; i <= 80; i++) {
+        const b = bodyOf(m.poseAt(i / 80), m.hipsAt(i / 80));
+        // Under a bar, or on the way into the water, there is no floor.
+        if (b.hips.y > -100) continue;
+        for (const by of ['N', 'F'] as const)
+          expect(touch(b, by).y, `${name}: ${by} at ${i}`).toBeLessThan(10);
+      }
+    }
   });
 });

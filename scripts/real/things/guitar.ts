@@ -31,7 +31,8 @@ export default {
         '#1a0806': 'none',
         '#38201a': 'wood slab 30 lifted=.021 way=90 size=13 #24110a edge=.3 rough=.2',
         '#160806': 'none',
-        '#321610': 'wood slab 40 lifted=.012 way=90 size=15 #34150c edge=.25',
+        // The head ends where its drawn edge does: there the strings come out from under it.
+        '#321610': 'wood slab 40 lifted=.012 way=90 size=15 #34150c edge=.25 wider=4.5',
         '#8d6b3a': 'none',
         '#f0d9a4': 'nickel round much=.8',
         '#f8ecd2': 'bone flat #efe4cc',

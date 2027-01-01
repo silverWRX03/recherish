@@ -29,9 +29,24 @@
       "color": "#ffffff",
       "width": 30,
       "opacity": 0.5,
+      "whole": 12600,
       "shapes": [
-        { "at": "lines", "every": 1400, "color": "#16306f", "width": 24, "opacity": 0.55 },
-        { "at": "lines", "every": 1400, "color": "#8fb0f0", "width": 5, "opacity": 0.45 },
+        {
+          "at": "lines",
+          "every": 1400,
+          "off": 700,
+          "color": "#16306f",
+          "width": 24,
+          "opacity": 0.55
+        },
+        {
+          "at": "lines",
+          "every": 1400,
+          "off": 700,
+          "color": "#8fb0f0",
+          "width": 5,
+          "opacity": 0.45
+        },
         {
           "at": "edge"
         }

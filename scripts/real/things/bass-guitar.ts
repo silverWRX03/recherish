@@ -22,7 +22,9 @@ export default {
         '13': 'lacquer flat role=2 rough=.07 coat=4 #989898',
         // Lacquer on both wings, and between them the neck, which goes through all of it.
         '#143480': 'lacquer much=.5 most=.036 lifted=.01 rough=.07 coat=4 role=2 #707070',
-        '#1a44a2': 'lacquer much=.5 most=.024 lifted=.009 rough=.07 coat=4 role=2 #707070',
+        // The head, as far as its drawn edge: there the strings come out from under it.
+        '#1a44a2':
+          'lacquer much=.5 most=.024 lifted=.009 rough=.07 coat=4 role=2 wider=8.5 #707070',
         role3: 'lacquer flat',
         '#58331c': 'lacquer slab 8 skin=1 way=90 size=16 tone=.5 deep=.02 #4c2b1a',
         '#7a4a28': 'lacquer slab 36 lifted=.043 way=90 size=14 skin=1 tone=.5 edge=.3 #5b351d',
@@ -60,9 +62,6 @@ export default {
     },
     over: {
       of: {
-        '#e8edf5': 'nickel',
-        '#fbf6e9': 'bone flat #e9e2d2 rough=.08',
-        '#f2e8d2': 'bone slab 18 edge=.4 #efe6d2',
         '#b4bfcd': 'chrome slab 24 edge=.6',
         '#6c7789': 'none',
         '#1c212b': 'hole',

@@ -6,6 +6,7 @@
  * Where the line lies, and over itself, is the Party balloon's work (`../foilLine.ts`).
  */
 import { clamp, lerp, rng, smoothstep, stride } from '@recherish/engine';
+import { afarOf } from '../ends.ts';
 import { EACH, type Lay, takes } from '../foil.ts';
 import { FoilLine, type Stuff } from '../foilLine.ts';
 import type { LineSpec, Stage, WholeLineBuild } from '../stage.ts';
@@ -455,7 +456,7 @@ export const brushedLine: WholeLineBuild = (stage, { runs, marks }) => {
     });
   };
   const near = build((r) => r.strokes, false);
-  const distant = afar ? build(() => afar, true) : null;
+  const distant = afar ? build((r) => afarOf(stage, r) ?? afar, true) : null;
   return {
     draw(frame, i) {
       const { t, size, camera } = frame;
