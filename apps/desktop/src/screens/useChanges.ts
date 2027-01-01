@@ -9,7 +9,8 @@ import type { Change, Played } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import { asWatched } from '@recherish/themes';
 import { useCallback, useRef, useState } from 'react';
-import { useApp } from '../app/store.ts';
+import { type Step, useApp } from '../app/store.ts';
+import { undoSays } from '../app/undoSays.ts';
 import type { MovieNode } from './SceneStrip.tsx';
 import type { Shortened } from './Shorten.tsx';
 import { canChoose } from './useScenes.tsx';
@@ -36,7 +37,7 @@ export function useChanges(
   /** The last thing that was done before they began to watch: that and all before it is for the table's Undo. */
   const [before] = useState(() => past.at(-1));
   /** The changes made here, as the box has them, and the print each was about. */
-  const made = useRef(new WeakMap<object, string>());
+  const made = useRef(new WeakMap<Step, string>());
   const [shortening, setShortening] = useState<Shortening | null>(null);
 
   const changes = useCallback(
@@ -53,11 +54,11 @@ export function useChanges(
       const other = print === undefined ? undefined : otherOf(project, print);
       const last = past.at(-1);
       const all: Change[] = [];
-      if (last && last !== before) {
-        const about = made.current.get(last);
+      const about = last && made.current.get(last);
+      const says = undoSays(last, before, about !== undefined);
+      if (says) {
         all.push({
-          // All that isn't done here is what somebody says over the show. Nobody is to lose that by mistake.
-          label: about === undefined ? 'Undo voice' : 'Undo',
+          label: says,
           key: 'Ctrl+Z',
           make: () => {
             undo();

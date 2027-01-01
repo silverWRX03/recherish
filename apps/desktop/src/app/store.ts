@@ -39,7 +39,7 @@ declare global {
   }
 }
 
-interface Step {
+export interface Step {
   label: string;
   /** Steps with the same key in a row become one (typing a note is one step, not one per pause). */
   mergeKey?: string;
