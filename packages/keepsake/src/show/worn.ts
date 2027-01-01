@@ -8,7 +8,7 @@ import { OWN_SIZE, show, style } from './draw.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { PAPER, type Rgb, washed } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
-import { type Drawn, type GroundSpec, nearBy, nearly, type Stage } from './stage.ts';
+import { type Drawn, type GroundSpec, middleOf, nearBy, nearly, type Stage } from './stage.ts';
 import { type On, type Wearing, wearing } from './wear.ts';
 
 /** Dots to one of the world's units, from close by. */
@@ -193,15 +193,19 @@ export function placesOn(
   kinds: readonly FavoriteWear[],
   shapeOf: (p: Pick<Place, 'kind' | 'n'>) => Wearing,
 ): Place[] {
-  const { field, scale, titles } = stage.plan;
+  const { field, titles } = stage.plan;
   const r = rng(stage.seed, `your-name:worn:${index}`);
   const all: Place[] = [];
   const [L, R] = [act.left ?? field.minX, act.right ?? field.maxX];
   const [T, D] = [field.minY, field.maxY];
   if (kinds.includes('goal')) {
-    const y = clamp(-330 * scale, T + 1700, D - 1700);
+    const y = middleOf(stage.plan, act);
     if (act.left === null) all.push({ kind: 'goal', n: 0, x: L + 380 * u, y, deg: 0, u });
-    if (act.right === null) all.push({ kind: 'goal', n: 1, x: R - 380 * u, y, deg: 0, u });
+    if (act.right === null) {
+      // Before the goal the line ends in, however far inside the ground that stands.
+      const x = Math.min(R - 380 * u, stage.plan.finish.x - 480 * u);
+      all.push({ kind: 'goal', n: 1, x, y, deg: 0, u });
+    }
   }
   const some = kinds.filter((k) => k !== 'goal');
   if (!some.length) return all;

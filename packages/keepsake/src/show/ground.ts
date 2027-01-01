@@ -21,10 +21,19 @@ import { weave } from './made/pixels.ts';
 import { bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
-import { type Area, type Drawn, extentOf, nearly, paintedOf, type Stage } from './stage.ts';
+import {
+  type Area,
+  type Drawn,
+  extentOf,
+  middleOf,
+  nearly,
+  paintedOf,
+  type Stage,
+} from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
 import { buildWorn } from './worn.ts';
+import { yardNumber, yardsAt } from './yards.ts';
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -255,13 +264,22 @@ function ragged(
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
 
+/** A path where it belongs: every point `k` by `down` times as far from the middle, and then moved. Null for an arc. */
+const putAt = (d: string, x: number, y: number, k: number, down = k): string | null =>
+  /[^MLCQZ\d\s.,-]/.test(d)
+    ? null
+    : d.replace(
+        /(-?[\d.]+)[\s,]+(-?[\d.]+)/g,
+        (_, px, py) => `${(x + Number(px) * k).toFixed(1)},${(y + Number(py) * down).toFixed(1)}`,
+      );
+
 /** Where people run about on painted lines, in shoes. Under water nobody does, and a mat's are of tape. */
 const trodden = ({ real, ground }: Favorite) =>
   ground.surface !== 'water' && /(gym|court|track|clay|grass)$/.test(real?.ground.tile ?? '');
 
 /** A painted line's coat. On a real floor it has no thickness, and is seen better. */
 const marked = (made: MadeOf | undefined, color: string, width: number, opacity: number) => [
-  { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity, moved: '' },
+  { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity },
 ];
 
 function buildMarks(
@@ -269,14 +287,16 @@ function buildMarks(
   act: ActPlan,
   marks: NonNullable<Favorite['ground']['marks']>,
 ): void {
-  const { field, scale } = stage.plan;
+  const { field } = stage.plan;
   const fav = stage.fav(act);
   const made = stage.madeOf(fav);
   const L = act.left ?? field.minX;
   const R = act.right ?? field.maxX;
   const T = field.minY;
   const D = field.maxY;
-  const midY = clamp(-330 * scale, T + 1700, D - 1700);
+  const u = stage.weight;
+  const lanes = marks.shapes.find((s) => s.at === 'lanes');
+  const midY = middleOf(stage.plan, act, lanes ? (lanes.every ?? 900) * u : 0);
   const words = wordBoxes(stage);
   let drawn = 0;
   let shape = marks.shapes[0] as (typeof marks.shapes)[number];
@@ -302,7 +322,9 @@ function buildMarks(
       const name = `mark:${drawn++}`;
       if (clay) {
         const width = shape.width ?? marks.width;
-        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx) }, clay, width);
+        // A digit is small and full of corners: in long steps it would lose the pieces between two of them.
+        const fine = shape.at === 'yards' ? ((shape.tall ?? 600) * Math.abs(sx)) / 24 : undefined;
+        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx), fine }, clay, width);
         return;
       }
       brushMark(
@@ -323,9 +345,9 @@ function buildMarks(
     const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g, 1, true) : null;
     const coats = sown
       ? [
-          { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
-          { color: `${color.slice(0, 7)}40`, width: width * 0.9, opacity: 0.7, moved: '' },
-          { color: sown.thick, width, opacity: 0.86, moved: '' },
+          { color: sown.thin, width: width * 1.5, opacity: 0.7 },
+          { color: `${color.slice(0, 7)}40`, width: width * 0.9, opacity: 0.7 },
+          { color: sown.thick, width, opacity: 0.86 },
         ]
       : marked(
           made,
@@ -333,15 +355,17 @@ function buildMarks(
           width,
           opacity,
         );
-    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
+    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: its place is in the
+    // path where it can be, and it is the stroke that one sees through.
+    const put = putAt(d, x, y, sx, sy);
+    if (!put) g.setAttribute('transform', transform);
     const laid = coats.map((c) =>
       svg(
         'g',
         {
-          transform: `${c.moved}${transform}`,
           stroke: c.color,
-          'stroke-width': c.width,
-          opacity: c.opacity,
+          'stroke-width': c.width * (put ? Math.abs(sx) : 1),
+          'stroke-opacity': Math.min(1, c.opacity),
         },
         g,
       ),
@@ -349,10 +373,7 @@ function buildMarks(
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
       const all = laid.map((coat) => svg('path', { d: path }, coat));
-      const broken = around(path, words, (p) => ({
-        x: x + p.x * sx,
-        y: y + p.y * sy,
-      }));
+      const broken = around(path, words, (p) => (put ? p : { x: x + p.x * sx, y: y + p.y * sy }));
       if (!broken) return false;
       for (const e of all) {
         e.setAttribute('stroke-dasharray', broken);
@@ -360,14 +381,18 @@ function buildMarks(
       }
       return all;
     };
-    const cut = paint(d);
-    const pieces = d.split(/(?=M)/);
+    const cut = paint(put ?? d);
+    const pieces = (put ?? d).split(/(?=M)/);
     if (!cut || pieces.length === 1) return;
-    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves.
+    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves. Where two
+    // of them cross they are still one coat.
     for (const e of cut) e.remove();
+    for (const coat of laid) {
+      coat.setAttribute('opacity', coat.getAttribute('stroke-opacity') ?? '1');
+      coat.removeAttribute('stroke-opacity');
+    }
     for (const piece of pieces) paint(piece);
   };
-  const u = stage.weight;
   /** Places along the ground, from its middle outwards, clear of its ends. */
   const along = (every: number | undefined): number[] => {
     const middle = (L + R) / 2;
@@ -384,6 +409,15 @@ function buildMarks(
       const gap = (s.every ?? 900) * u;
       const n = Math.floor((D - T) / 2 / gap - 0.3);
       for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+    } else if (s.at === 'yards') {
+      const lines = along(s.every);
+      for (const [i, tens] of yardsAt(lines.length).entries()) {
+        if (!tens) continue;
+        const d = yardNumber(tens, s.tall ?? 200);
+        // Whoever sits on a side reads the ones in front of them.
+        add(d, lines[i], D - s.off * u, u);
+        add(d, lines[i], T + s.off * u, -u);
+      }
     } else if (s.at === 'edge') {
       add(`M${L},${T} L${R},${T}`);
       add(`M${L},${D} L${R},${D}`);
@@ -505,12 +539,18 @@ function rollMark(
   stage: Stage,
   g: SVGGElement,
   d: string,
-  at: { spot: (p: Dot) => Dot; free: (p: Dot) => boolean; name: string; grown: number },
+  at: {
+    spot: (p: Dot) => Dot;
+    free: (p: Dot) => boolean;
+    name: string;
+    grown: number;
+    fine?: number;
+  },
   color: Rgb,
   width: number,
 ): void {
   const wide = Math.max(width * at.grown, 15) * 1.12;
-  const every = clamp(wide * 1.4, 12, 40);
+  const every = Math.min(clamp(wide * 1.4, 12, 40), at.fine ?? 40);
   const strays = weave('strays', 9, 2);
   const [rolls, joints]: [string[], string[]] = [[], []];
   runsOf(d, every / at.grown).forEach((run, n) => {

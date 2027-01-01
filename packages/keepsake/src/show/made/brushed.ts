@@ -433,7 +433,11 @@ export const brushedLine: WholeLineBuild = (stage, { runs, marks }) => {
     const hand = handOf(stage, girth, (lines[0] as (typeof lines)[number]).from, last);
     const stuff: Stuff = {
       lay: brushing(lines, w, hand, far),
-      blunt: { start: first.act.from > 1 || known.gaps, end: known.gaps },
+      // Out of a drawing that has a cover for the place, it comes as it goes on.
+      blunt: {
+        start: first.act.from > 1 || known.gaps || !!stage.fav(first.act).opening.cover,
+        end: known.gaps,
+      },
       sharp: far ? 17 : 56,
       paper: known.under ? { x: 0, y: 0, soft: 0.22, dots: 11, color: known.under } : NONE,
       itself: { x: 0, y: 0, soft: 0.16, dots: 20, color: 'rgba(38,34,58,.15)' },

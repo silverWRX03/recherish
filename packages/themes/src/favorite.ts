@@ -608,7 +608,8 @@ export const FavoriteFile = z
                  * Where the path is measured from: the middle of the left or right edge (the right
                  * is mirrored), the middle of it all, or every corner (mirrored to match). `edge`
                  * and `half` are the line around it and the line across its middle; `lines` are
-                 * lines right across it, one every so often, and `lanes` are lines along it.
+                 * lines right across it, one every so often, and `lanes` are lines along it. `yards` are
+                 * the numbers of a football field along both its sides, one `every` ten yards.
                  */
                 at: z.enum([
                   'left',
@@ -619,12 +620,16 @@ export const FavoriteFile = z
                   'half',
                   'lines',
                   'lanes',
+                  'yards',
                 ]),
                 d: Path.optional(),
                 /** Painted in, instead of only outlined. */
                 fill: z.boolean().default(false),
-                /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`. */
+                /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`, `yards`. */
                 every: z.number().min(200).max(6000).optional(),
+                /** How high `yards` are, and how far from the side their feet stand. */
+                tall: z.number().min(60).max(1200).optional(),
+                off: z.number().min(0).max(3000).default(0),
                 /** Painted only when this is the figure chosen, where each plays on a field of its own. */
                 figure: Figure.optional(),
                 /** For one shape that is painted differently from the others. */

@@ -27,18 +27,20 @@ export default {
     // The folds of the gown.
     'singer-skirt': { apart: [2, 3] },
     'singer-chest': { apart: [2, 3] },
+    // A handle of black paint and a head of steel mesh with a bright band round it.
     microphone: {
+      dots: 3,
       of: {
-        '#1d1a22': 'lacquer own rough=.34 #131218',
+        '#1d1a22': 'plastic own rough=.4 #18171c',
         '#6d7383': 'none',
-        '#c99a3c': 'gold',
-        '#b3bac8': 'steel #aab0ba',
+        '#b3bac8': 'steel rough=.46 much=1 most=.2 #b9c0cc',
+        '#8d95a5': 'chrome',
       },
     },
     // What comes out of the mouth is a ribbon of paper with five lines on it.
     voice: {
-      bright: 0.44,
-      of: { '#fff1da': 'paper slab 3 #ece0ca', '#3b1426': 'ink #2c0e1b' },
+      bright: 0.6,
+      of: { '#fff1da': 'paper slab 3 #ffedcf', '#3b1426': 'ink #2c0e1b' },
     },
   },
 } satisfies Things;

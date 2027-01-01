@@ -32,12 +32,25 @@ export default {
     '#5c5c6b': 'none',
   },
   pictures: {
+    kit: {
+      // The bells of the cymbals.
+      apart: [22, 33, 65],
+      // A cymbal seen from its side is a thin plate.
+      of: {
+        '#d9a036': 'bronze much=.3 most=.008',
+        '12': 'bronze most=.02',
+        '18': 'bronze most=.02',
+        '37': 'bronze most=.02',
+      },
+    },
+    // The bright ring that holds the head of the bass drum, inside its wooden hoop.
+    front: { apart: [73] },
     crash: {
       // The bell in the middle of it, and the felt under the nut.
       apart: [27, 29],
       of: {
         '*': 'bronze much=.5 most=.05',
-        '#d3972e': 'bronze much=.08 most=.02',
+        '#d3972e': 'bronze much=.16 most=.035',
         '#7a4b0e': 'none',
         '#08080b': 'none',
         '#1b1b22': 'felt slab 10 #121214',

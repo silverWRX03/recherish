@@ -9,7 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { play } from '../src/keepsake.ts';
-import { extentOf, type Layers, Stage, sightOf } from '../src/show/stage.ts';
+import { extentOf, type Layers, middleOf, Stage, sightOf, stretchesOf } from '../src/show/stage.ts';
 import { type On, wearing } from '../src/show/wear.ts';
 import { placesOn } from '../src/show/worn.ts';
 
@@ -85,4 +85,44 @@ describe('what use has done to a ground', () => {
       expect(found).toBeGreaterThan(2);
     },
   );
+
+  it.each(FAVORITES.filter((f) => f.ground.worn.includes('goal')).map((f) => f.id))(
+    'lies before the goal the line ends in, level with it: %s',
+    (id) => {
+      const stage = stageOf(id);
+      const { finish } = stage.plan;
+      const acts = stretchesOf(stage.plan);
+      const act = acts.at(-1) as (typeof acts)[number];
+      const ends = placesOn(
+        stage,
+        { act, index: acts.length - 1, u: stage.weight },
+        ['goal'],
+        (p) => wearing(p.kind, p.n, DAY),
+      );
+      const last = ends.at(-1);
+      expect(last?.x).toBeLessThan(finish.x);
+      expect(last?.y).toBeCloseTo(finish.y);
+    },
+  );
+});
+
+describe('the middle of a field', () => {
+  it.each(['soccer', 'basketball', 'field-hockey', 'lacrosse', 'hockey', 'football'])(
+    'is level with where the line ends: %s',
+    (id) => {
+      const { plan } = stageOf(id);
+      expect(middleOf(plan, { right: null })).toBeCloseTo(plan.finish.y);
+    },
+  );
+
+  it('lets the line end between two lanes, and stays inside the ground', () => {
+    const { plan } = stageOf('track');
+    expect(middleOf(plan, { right: null }, 400)).toBeCloseTo(plan.finish.y + 200);
+    const { minY, maxY } = plan.field;
+    for (const y of [minY - 9000, maxY + 9000]) {
+      const middle = middleOf({ ...plan, finish: { ...plan.finish, y } }, { right: null });
+      expect(middle).toBeGreaterThan(minY);
+      expect(middle).toBeLessThan(maxY);
+    }
+  });
 });

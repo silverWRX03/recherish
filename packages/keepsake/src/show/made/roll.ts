@@ -462,7 +462,8 @@ const lying = (
   high = 1,
 ): Stuff => ({
   lay,
-  // Where another part's line went before, it goes on from that one. Two bars side by side don't end in one.
+  // Where another part's line went before, it goes on from that one; so it does out of a drawing that has a cover for
+  // the place. Two bars side by side don't end in one.
   blunt: { start: start || !!lanes, end: !!lanes },
   ...(lanes ? { lanes } : {}),
   sharp: 58,
@@ -540,7 +541,7 @@ export const rolledLine: WholeLineBuild = (stage, { runs, marks }) => {
     seed: stage.seed,
     stuff: lying(
       rolling(rolls, w, made ? ofWhat(made.of) : undefined, made?.flat),
-      first.act.from > 1,
+      first.act.from > 1 || !!stage.fav(first.act).opening.cover,
       made ? '8,5,4' : '26,13,6',
       known.gaps ? lanes : undefined,
       made?.flat === 1 ? 0 : 1 - (made?.flat ?? 0) * 0.8,

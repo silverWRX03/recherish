@@ -3,31 +3,52 @@ import type { Things } from '../things.ts';
 export default {
   place: 'stage',
   of: {
-    '#e7c484': 'gold',
-    '#dbb16e': 'gold',
-    '#ffe9b0': 'gold',
-    '#edcd8f': 'gold',
+    // The tuners are gilded: what turns them, what turns in the head, and the ring round that.
+    '#e3bd72': 'gold much=.35 lifted=.009',
+    '#b98a3e': 'gold much=.9 lifted=.012',
+    '#c99b4c': 'gold slab 10 lifted=.022 edge=.5',
+    '#f0d08a': 'gold slab 18 lifted=.022 edge=.5',
+    '#fff3cf': 'gold slab 44 lifted=.022 edge=.3',
+    '#fff8e2': 'none',
+    '#3c260c': 'none',
+    '#6a4a1c': 'none',
   },
   pictures: {
     guitar: {
+      rays: 300,
       of: {
-        // Spruce, a year of growth to every fine line of it, and rosewood round it.
-        '#db7e30': 'lacquer slab 60 edge=.3 skin=4 way=90 size=8 deep=.6 rough=.16 #cb966c',
-        '2': 'ebony slab 58 #30130b edge=.3',
-        '#f6dfae': 'bone flat #d8c6a8',
-        '4': 'ebony flat #30130b wider=5',
-        '5': 'hole',
-        '6': 'lacquer slab 5 #1c0a06',
-        '#2a120e': 'ebony slab 26',
-        '9': 'bone round',
-        '10': 'wood slab 34 lifted=.019 way=90 size=12 #24110a edge=.25',
-        '37': 'wood slab 40 lifted=.012 way=90 size=14 #34150c edge=.2',
-        '#e6c88d': 'nickel',
-        '#f8ecd2': 'bone flat',
-        '#e7c484': 'gold lifted=.012',
-        '#dbb16e': 'gold lifted=.012',
-        '#ffe9b0': 'gold lifted=.012',
-        '#edcd8f': 'gold lifted=.012',
+        // Spruce, a year of growth to every fine line of it, with rosewood let in round its edge.
+        '*': 'wood slab 64 edge=.3 way=90 size=17 deep=.003 tone=.34 rough=.12 #c07c50',
+        '#1d0907': 'ebony slab 62 #30130b edge=.3',
+        '#f6dfae': 'bone flat #e0cda8',
+        '#f0d6a0': 'bone flat cut #e6d2a8',
+        '#3a1610': 'ink #2a120b',
+        '#2c0f0b': 'ink #1c0a06',
+        '#120707': 'hole',
+        '#2a0f10': 'lacquer slab 4 #1f0a07 edge=.9',
+        // Bridge, board and head of rosewood.
+        '#34160f': 'wood slab 30 way=0 size=13 #35180d edge=.4 rough=.2',
+        '#1a0806': 'none',
+        '#38201a': 'wood slab 30 lifted=.021 way=90 size=13 #24110a edge=.3 rough=.2',
+        '#160806': 'none',
+        '#321610': 'wood slab 40 lifted=.012 way=90 size=15 #34150c edge=.25',
+        '#8d6b3a': 'none',
+        '#f0d9a4': 'nickel round much=.8',
+        '#f8ecd2': 'bone flat #efe4cc',
+        // The nut and the saddle, which carry the strings.
+        '#f5e8cb': 'bone slab 22 lifted=.018 edge=.5 #efe4cc',
+        '#f6e9cc': 'bone slab 16 lifted=.022 edge=.6 #efe4cc',
+        '#7a4632': 'none',
+        '#8a5238': 'none',
+        '#8f7a55': 'none',
+        '#e9dcc0': 'bone',
+      },
+    },
+    pins: {
+      of: {
+        '#f4e6c8': 'bone slab 9 edge=.9 lifted=.3',
+        '#4a2c1a': 'none',
+        '#2a1210': 'ink #14100e',
       },
     },
     pick: {

@@ -1,7 +1,10 @@
 import type { Things } from '../things.ts';
 
 const wool = 'cloth deep=.14';
-const feather = 'hair size=13 deep=1 rough=.5 coat=.3';
+// A plume: thin strands that stand side by side, dull as feathers are.
+const feather = 'hair size=12 deep=2 rough=.75 coat=.1';
+const strand = 'hair follows sinks much=-.7 size=6 deep=1 rough=.8 coat=.05';
+const foot = 'hair follows sinks much=-.5 rough=.8 coat=.05 role=3 #a8740f';
 export default {
   // In the evening, under the lamps.
   place: 'stage',
@@ -29,18 +32,29 @@ export default {
       of: {
         '#f5f6fa': 'leather size=9 deep=.12 rough=.3 #f4f4f3',
         '#c3cadb': 'leather size=9 deep=.12 rough=.3 #dfe1e5',
-        role2: 'satin slab 6 edge=.6',
+        role2: 'cloth slab 6 edge=.6 deep=.08',
         role3: 'gold',
-        '30': `${feather} way=100 much=.5`,
-        '31': `${feather} way=100 much=.5`,
-        '32': `${feather} way=70`,
-        '33': `${feather} way=70`,
+        '30': `${feather} way=95`,
+        '31': `${feather} way=95`,
+        '32': `${feather} way=95`,
+        // Its strands, and the dark ones at its foot.
+        '33': `${strand} way=95`,
+        '34': `${foot} way=95`,
         '#f7f8fc': 'lacquer #f7f7f5',
-        '22': 'lacquer',
+        '22': 'cloth deep=.08',
         '#14161d': 'lacquer own #0a0b0e',
         '#cfd6e4': 'silver',
       },
     },
+    'body-head': {
+      of: {
+        '2': `${feather} way=17`,
+        '3': `${feather} way=17`,
+        '4': `${strand} way=17`,
+        '5': `${foot} way=17`,
+      },
+    },
+    trumpet: { dots: 3 },
     above: {
       of: {
         role3: 'hair size=12 deep=1',

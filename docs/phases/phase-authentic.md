@@ -1,7 +1,7 @@
 # Like the real thing: every instrument, ball, racket and tool
 
 **Status:** asked for by the owner on 2026-12-30, to come right after the nine stages of the [little details](phase-little-details.md), beside
-[looking it over](phase-look-over.md). Approved 2026-12-31 (Decided #59); it begins once that is built.
+[looking it over](phase-look-over.md). Approved 2026-12-31 (Decided #59), and being built: see "Where it stands".
 
 The owner's words: "I also want an authenticity pass on all instruments, sports equipment etc., they should all look like the real thing, that can be
 added onto next step notes".
@@ -30,6 +30,22 @@ Whoever plays the instrument or the sport looks at it for ten seconds and finds 
 4. **Somebody who knows** looks at it. If the owner knows a player, a coach or a music teacher, ten minutes of theirs are worth more than a day of reading.
 
 **Done when:** each of the 53 has its facts, each fact is right in the drawing, and nothing has a mark of a maker, a team or a league.
+
+## Where it stands
+
+Facts and their sources, and what was mended and what stays as it is for each favorite, are in `docs/real-thing/`, one page for each group.
+
+| Group | Favorites | Facts |
+|---|---|---|
+| Strings, guitars, piano | violin, viola, cello, double bass, guitar, electric guitar, bass guitar, piano | `strings-and-piano.md` |
+| Brass | trumpet, French horn, trombone, baritone, tuba | `brass.md` |
+| Drums and voice | drums, marching drums, marching band, color guard, singing | `drums-and-voice.md` |
+| Balls and nets | soccer, basketball, volleyball, football, flag football, tennis, golf | `balls-and-nets.md` |
+
+These 25 are mended. Woodwinds, bats and sticks, running and water and gymnastics, and the rest are being worked on.
+
+Shared by several, and mended for all of them: a goal is eight yards wide, a hoop hangs as far before its board as it should, and the field lies
+level with the place where the line ends; a football field has its numbers; a line that comes out of a drawing begins without a round end.
 
 ## What has to be thought through
 

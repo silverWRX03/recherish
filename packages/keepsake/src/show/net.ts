@@ -170,8 +170,8 @@ export function straight([x0, y0]: Dot, [x1, y1]: Dot, every = 26): Dot[] {
 
 /** A goal from above: from the bar, where it is as high as that, back and down to the ground. */
 export function goalNet(): Netting {
-  const [front, back, half] = [-250, 82, 410];
-  const [rows, columns] = [17, 7];
+  const [front, back, half] = [-140, 104, 288];
+  const [rows, columns] = [12, 5];
   const y = (i: number) => -half + (i * half * 2) / rows;
   const x = (k: number) => front + (k * (back - front)) / columns;
   return {
@@ -185,7 +185,7 @@ export function goalNet(): Netting {
         tied: [false, false] as const,
       })),
     ],
-    hit: { at: [70, 0], by: [150, 0], far: 185 },
+    hit: { at: [70, 0], by: [110, 0], far: 150 },
     high: (at) => 1 - 0.82 * clamp((at - front) / (back - front), 0, 1) ** 1.6,
   };
 }
