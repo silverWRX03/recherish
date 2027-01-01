@@ -126,6 +126,8 @@ still to come, and can happen in the app.
 | The line costs half as much while it is written, in Clay, Watercolor and Real | `main`, PR #144 (merge `cb4d124`) | Merged 2027-01-01; CI passed; at half this PC's speed 45 to 79 pictures a second (baseball, Real); `goingOn.test.ts` |
 | Hurdles where they belong, jumps on the board and somersaults only into the water, and the left-overs of the instruments | `main`, PR #145 (merge `6d01bac`) | Merged 2027-01-01; CI passed; facts in `docs/real-thing/`; `hops.test.ts`, `body.test.ts`, `people.test.ts` |
 | Nothing is painted any more that nobody can see | `main`, PR #146 (merge `c25081d`) | Merged 2027-01-01; CI passed; `docs/measurements/weak-cards.md`, with a proposal that waits for the owner: a show that leaves out its blur by itself on a slow PC |
+| Nine weak spots in adding, on the shelf and in saving: a locked place is told of before a video is made, photos without their end mark come in, a second folder waits its turn, a box of only home movies shows what is in it | `main`, PR #147 | Merged 2027-01-01; CI passed; each has a test that fails without it |
+| A story opens sooner (Clay 2.6 to 1.8 seconds after a while at the table) and a change in a 45-minute one is there in 0.9 seconds: told and painted ahead while nobody touches the table; try-out 0.0.15 | `main`, PR #148 | Merged 2027-01-01; CI passed; 850 made-up boxes give the same story as before; `boxes.test.ts`, `story.test.ts`, `paintedAhead.test.ts` |
 
 ## Approved but not built yet
 
