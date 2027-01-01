@@ -31,6 +31,7 @@ import {
   nearly,
   paintedOf,
   type Stage,
+  type View,
 } from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
@@ -54,6 +55,30 @@ function away(stage: Stage, round: readonly Round[]): Drawn {
   };
 }
 
+/** So close the ground is seen in its close-up picture alone (`detail`), from a little before. */
+const CLOSE_UP = 0.36;
+/** Floors whose close-up picture lets nothing through, on paper. Of clay or for real every ground's is like that. */
+const SOLID: ReadonlySet<string> = new Set(['boards', 'squares']);
+
+/**
+ * From close by, the close-up picture of a floor lies over all of it, and nobody sees the same floor from afar under it.
+ * It was painted all the same, as large as the window, for every picture. So it is put away, and is back a second before
+ * the camera is so far up, or so near to where the next ground begins, that it is seen: this tells when it is there.
+ */
+export function thereFromAfar({ plan, views }: Stage, { x, w }: Area): (t: number) => boolean {
+  const seen = (v: View) =>
+    v.zoom * (plan.follow / 3060) < CLOSE_UP || v.minX < x || v.maxX > x + w;
+  const all: [number, number][] = [];
+  views.forEach((view, i) => {
+    const next = views[i + 1] ?? view;
+    if (!seen(view) && !seen(next)) return;
+    const last = all[all.length - 1];
+    if (last && view.t - 1 <= last[1]) last[1] = next.t + 0.3;
+    else all.push([view.t - 1, next.t + 0.3]);
+  });
+  return (t) => all.some(([from, to]) => t >= from && t <= to);
+}
+
 export function buildGrounds(stage: Stage): Drawn {
   const { plan, stretches } = stage;
   const all: Drawn[] = [];
@@ -71,6 +96,12 @@ export function buildGrounds(stage: Stage): Drawn {
       const laid = [...stage.under.querySelectorAll<HTMLElement>('.show-ground')].pop();
       const worn = laid && buildWorn(stage, spec, laid);
       if (worn) all.push(worn);
+      const made = stage.madeOf(fav);
+      const solid = made ? made !== 'watercolor' : SOLID.has(ground.surface);
+      if (laid && solid) {
+        const there = thereFromAfar(stage, whole);
+        all.push({ draw: ({ t }) => show(laid, there(t)) });
+      }
     });
     const { whole, usual, k, margin } = extentOf(stage, act);
     const paper = stage.madeOf(fav) === 'watercolor';

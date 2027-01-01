@@ -252,16 +252,80 @@
 }
 
 /* A deeper, softer shadow, further from the print, as it lifts off the table. */
-.print-face::after {
+.print-face::after,
+.print-wide > i::before {
   content: "";
   position: absolute;
-  inset: 0;
   border-radius: 2px;
-  pointer-events: none;
-  opacity: var(--lift);
   box-shadow:
     14px 30px 40px rgba(20, 10, 2, 0.32),
     30px 60px 90px rgba(20, 10, 2, 0.22);
+}
+.print-face::after {
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--lift);
+}
+/*
+ * The same shadow in four strips, each a sheet of its own: above the card, below it, and to its left and right. They
+ * meet 12 inside its upper and lower edge, where nothing is painted, and beside it along one line of this frame: two
+ * lines would be rounded each in its own way, and a hair of light stay open between them. How far they reach out is how
+ * far the shadow does.
+ */
+.print-wide {
+  position: absolute;
+  inset: 12px 0;
+  pointer-events: none;
+}
+.print-wide > i {
+  position: absolute;
+  overflow: clip;
+  opacity: var(--lift);
+  will-change: opacity;
+}
+.print-wide > i::before {
+  left: 106px;
+  top: -12px;
+  width: var(--w);
+  height: var(--h);
+}
+.print-wide > :nth-child(1) {
+  left: -106px;
+  right: -166px;
+  bottom: 100%;
+  height: 88px;
+}
+.print-wide > :nth-child(1)::before {
+  top: 76px;
+}
+.print-wide > :nth-child(2) {
+  left: -106px;
+  right: -166px;
+  top: 100%;
+  height: 208px;
+}
+.print-wide > :nth-child(2)::before {
+  top: auto;
+  bottom: 196px;
+}
+.print-wide > :nth-child(3) {
+  left: -106px;
+  top: 0;
+  bottom: 0;
+  width: 118px;
+}
+.print-wide > :nth-child(4) {
+  right: -166px;
+  top: 0;
+  bottom: 0;
+  width: 178px;
+}
+.print-wide > :nth-child(4)::before {
+  left: auto;
+  right: 166px;
+}
+.print--comes-up .print-front::after {
+  display: none;
 }
 
 .print--editable:hover {
@@ -1315,7 +1379,8 @@
     0.4px 1px 1.2px rgba(70, 46, 22, 0.2),
     1.5px 5px 10px rgba(70, 46, 22, 0.1);
 }
-.table--world-page .print--chapter_card .print-face::after {
+.table--world-page .print--chapter_card .print-face::after,
+.table--world-page .print--chapter_card .print-wide {
   display: none;
 }
 .table--world-page .card-title {

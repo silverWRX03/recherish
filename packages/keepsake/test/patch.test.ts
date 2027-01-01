@@ -4,8 +4,9 @@ import { themeFor } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { lineBox } from '../../themes/test/lineBox.ts';
 import { prepare } from '../src/keepsake.ts';
+import { thereFromAfar } from '../src/show/ground.ts';
 import { patchOf } from '../src/show/patch.ts';
-import { nearly, Stage, sightOf } from '../src/show/stage.ts';
+import { extentOf, nearly, Stage, sightOf } from '../src/show/stage.ts';
 
 // As surfaces.ts lays them.
 const TILES: Record<string, { w: number; h: number; k: number }> = {
@@ -41,9 +42,27 @@ describe.each(STORIES)('%s', (name, parts) => {
   if (!plan) throw new Error('not laid out as a line');
   const u = plan.follow / 3060;
 
-  it.each(Object.entries(WINDOWS))('in %s', (_, [width, height]) => {
+  /** What a window sees, worked out here on its own. */
+  const viewAt = (t: number, width: number, height: number) => {
     const fit = Math.min(width / STAGE.width, height / STAGE.height);
-    const shape = { width: width / fit, height: height / fit };
+    const { camera } = seekTo(timeline, t);
+    const lens = lensFor(camera.zoom, STAGE.height, plan.lean);
+    const at = [-0.5, 0.5].flatMap((x) =>
+      [-0.5, 0.5].map((y) =>
+        fromPicture(camera, camera.zoom, lens, (width / fit) * x, (height / fit) * y),
+      ),
+    );
+    const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+    return {
+      seen: smoothstep(0.2, 0.34, camera.zoom * u),
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    };
+  };
+
+  it.each(Object.entries(WINDOWS))('in %s', (_, [width, height]) => {
     const grounds = plan.acts.flatMap((act) => {
       const { surface } = plan.favorites[act.favorite]?.ground ?? {};
       const t = TILES[surface ?? ''];
@@ -53,27 +72,9 @@ describe.each(STORIES)('%s', (name, parts) => {
       const to = act.right ?? plan.field.maxX + 9000;
       return [{ tile, from, to, patch: patchOf(tile, plan, sightOf(width, height), from, to) }];
     });
-    /** What the window sees, worked out here on its own. */
-    const viewAt = (t: number) => {
-      const { camera } = seekTo(timeline, t);
-      const lens = lensFor(camera.zoom, STAGE.height, plan.lean);
-      const at = [-0.5, 0.5].flatMap((x) =>
-        [-0.5, 0.5].map((y) =>
-          fromPicture(camera, camera.zoom, lens, shape.width * x, shape.height * y),
-        ),
-      );
-      const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
-      return {
-        seen: smoothstep(0.2, 0.34, camera.zoom * u),
-        minX: Math.min(...xs),
-        maxX: Math.max(...xs),
-        minY: Math.min(...ys),
-        maxY: Math.max(...ys),
-      };
-    };
     let most = 0;
     for (let t = 0; t < timeline.duration; t += 0.25) {
-      const { seen, ...view } = viewAt(t);
+      const { seen, ...view } = viewAt(t, width, height);
       if (seen <= 0.001) continue;
       let sum = 0;
       for (const { tile, from, to, patch } of grounds) {
@@ -99,7 +100,7 @@ describe.each(STORIES)('%s', (name, parts) => {
     const when = nearly(above, views);
     let away = 0;
     for (let t = 0; t < timeline.duration; t += 0.1) {
-      const { minX, maxX, minY, maxY } = viewAt(t);
+      const { minX, maxX, minY, maxY } = viewAt(t, width, height);
       const there = (s: number) => when.some(([from, to]) => s >= from && s <= to);
       if (!there(t)) away++;
       const { x, y, w, h } = above;
@@ -107,5 +108,22 @@ describe.each(STORIES)('%s', (name, parts) => {
       expect(there(t) && there(t - 0.7), `above, at ${t.toFixed(1)} s`).toBe(true);
     }
     expect(away).toBeGreaterThan(timeline.duration * 4);
+  });
+
+  // A floor lets nothing through up close. From afar it is there a good while before anybody looks past that.
+  it.each(Object.entries(WINDOWS))('no floor is missing under it, in %s', (_, [width, height]) => {
+    const stage = new Stage({} as never, keepsake, timeline, sightOf(width, height));
+    for (const act of plan.acts) {
+      const { whole } = extentOf(stage, act);
+      const there = thereFromAfar(stage, whole);
+      let away = 0;
+      for (let t = 0; t < timeline.duration; t += 0.1) {
+        if (!there(t)) away++;
+        const { seen, minX, maxX } = viewAt(t, width, height);
+        if (seen === 1 && minX >= whole.x && maxX <= whole.x + whole.w) continue;
+        expect(there(t) && there(t - 0.7), `from afar, at ${t.toFixed(1)} s`).toBe(true);
+      }
+      if (plan.acts.length === 1) expect(away).toBeGreaterThan(timeline.duration * 5);
+    }
   });
 });

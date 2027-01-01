@@ -128,6 +128,8 @@ export interface PrintProps {
   /** One of several that are marked, to go together. */
   marked?: boolean;
   arrival: Arrival | undefined;
+  /** Watch: the camera comes up to it, and its wide shadow lies round it in strips (`WideShadow`). */
+  comesUp?: boolean;
   /** A home movie's print, while its movie is shown. */
   movie?: PrintMovie | undefined;
   /** In a keepsake built around a favorite: the strip under the picture, such as a player card's. */
@@ -227,6 +229,7 @@ function PrintImpl(props: PrintProps) {
     props.marked ? 'print--marked' : '',
     flip > 0.5 ? 'print--turned' : '',
     props.movie ? 'print--playing' : '',
+    props.comesUp ? 'print--comes-up' : '',
     props.foot ? `print--framed print--${props.foot.frame}` : '',
     aged
       ? `print--aged ${props.afar ? 'print--aged-afar' : `print--aged-${aged.paper} print--bent`}`
@@ -285,6 +288,9 @@ function PrintImpl(props: PrintProps) {
                 <span className="print-when">{props.foot.when}</span>
               </div>
             ) : null}
+            {props.comesUp ? (
+              <WideShadow width={bw} height={bh + (props.foot?.height ?? 0)} />
+            ) : null}
           </div>
           {node.kind !== 'note' && (
             <div
@@ -316,6 +322,23 @@ function PrintImpl(props: PrintProps) {
     </div>
   );
 }
+
+/**
+ * The wide shadow of a print that is up (`.print-face::after`), in strips round its card. Up close it is as large as the
+ * window, and as one sheet more than half of it lay over the photo with nothing on it, painted again for every picture.
+ * The strips stay as they are while it comes up and goes down: only how dark they are changes.
+ */
+const WideShadow = memo(function WideShadow({ width, height }: { width: number; height: number }) {
+  const card = { ['--w' as string]: `${width}px`, ['--h' as string]: `${height}px` };
+  return (
+    <div className="print-wide" style={card} aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+});
 
 /**
  * A picture given a quarter turn is seen to turn. The print is already lying the new way round, so

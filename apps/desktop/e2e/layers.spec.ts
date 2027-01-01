@@ -9,7 +9,7 @@
  * docs/measurements/looks-on-the-card.md. The other tests here always run.
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { sameBox, seek, watchDuration } from './helpers.ts';
+import { pixelDiff, sameBox, seek, watchDuration } from './helpers.ts';
 
 // As on a TV: the larger the picture, the more there is to keep.
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -496,6 +496,92 @@ test('a photo has its wide shadow ready before it comes up', async ({ page }) =>
   }
   expect(came).toBeGreaterThan(5);
 });
+
+/**
+ * How far the picture is from what it would be with this in the page too. After a jump the table is painted finer a little
+ * later, by itself: it only counts once the picture is the same before and after.
+ */
+async function apartWith(page: Page, content: string) {
+  await page.evaluate(async () => {
+    const all = [...document.querySelectorAll<HTMLImageElement>('.watch img')];
+    await Promise.all(all.map((i) => i.decode().catch(() => undefined)));
+  });
+  await page.waitForTimeout(500);
+  for (let tries = 0; tries < 6; tries++) {
+    const before = await page.screenshot();
+    const more = await page.addStyleTag({ content });
+    await page.waitForTimeout(400);
+    const other = await page.screenshot();
+    await more.evaluate((e) => (e as Element).remove());
+    await page.waitForTimeout(400);
+    const after = await page.screenshot();
+    if ((await pixelDiff(page, before, after)).apart === 0) return pixelDiff(page, before, other);
+  }
+  throw new Error('the picture never came to rest');
+}
+
+// It is painted in strips round the photo, as most of it lay over the photo with nothing on it.
+for (const box of ['loves=soccer', 'loves=horses&made=watercolor', 'life=couple']) {
+  test(`the wide shadow round a photo looks as if it were one: ${box}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const duration = await play(
+      page,
+      `standins=24&${box}`,
+      box.startsWith('life') ? 'Remembrance' : undefined,
+    );
+    await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important; }' });
+    // All the way up and in the window, some wait beside it. And not its back, that has a shadow of its own.
+    const up = () =>
+      page.locator('.print--comes-up').evaluateAll((all) =>
+        all.some((e) => {
+          const front = e.querySelector<HTMLElement>('.print-front');
+          const lift = (e as HTMLElement).style.getPropertyValue('--lift');
+          const { left = 0, right = 0 } = front?.getBoundingClientRect() ?? {};
+          const inside = left < innerWidth && right > 0;
+          return Number(lift) === 1 && inside && front?.style.opacity !== '0';
+        }),
+      );
+    let looked = 0;
+    for (let t = duration * 0.1; t < duration && looked < 3; t += duration * 0.04) {
+      await seek(page, t);
+      if (!(await up())) continue;
+      looked++;
+      const none = '.print--comes-up .print-wide { display: none !important; }';
+      const one = `${none} .print--comes-up .print-front::after { display: block !important; }`;
+      const apart = await apartWith(page, one);
+      // A side of it that is missing, or a line where two strips meet, would be far more.
+      expect(apart.apart, `at ${t.toFixed(1)} s`).toBeLessThan(300);
+      expect((await apartWith(page, none)).apart).toBeGreaterThan(5000);
+    }
+    expect(looked).toBe(3);
+  });
+}
+
+// Up close a floor is seen in its close-up picture alone, and the same floor from afar is put away under it.
+for (const box of [
+  'loves=basketball',
+  'loves=football&made=clay',
+  'loves=soccer,piano&made=real',
+]) {
+  test(`nobody misses the floor that is put away up close: ${box}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const duration = await play(page, `standins=24&${box}`);
+    await page.addStyleTag({ content: '.player-chrome { visibility: hidden !important; }' });
+    let away = 0;
+    for (let i = 0; i < 6; i++) {
+      await seek(page, duration * (0.05 + i * 0.13));
+      const grounds = page.locator('.show-ground');
+      const hidden = await grounds.evaluateAll(
+        (all) => all.filter((e) => !e.checkVisibility({ visibilityProperty: true })).length,
+      );
+      if (!hidden) continue;
+      away++;
+      const { apart } = await apartWith(page, '.show-ground { visibility: visible !important; }');
+      expect(apart).toBeLessThan(300);
+    }
+    expect(away).toBeGreaterThan(3);
+  });
+}
 
 // Football has many lines on its ground, each stopping short of words; the notes beside the piano have filled heads.
 for (const loves of ['football', 'piano']) {
