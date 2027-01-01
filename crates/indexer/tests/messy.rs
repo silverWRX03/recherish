@@ -431,6 +431,41 @@ fn it_comes_out_the_same_however_the_work_is_shared() {
     assert_eq!(results[0], results[2]);
 }
 
+/// Old cameras, and cards that were rescued, leave out the mark at the end. Every other program shows such a
+/// photo whole, so nobody would know why it isn't on the table. One whose lower part is missing is no whole photo.
+#[test]
+fn a_photo_without_its_end_mark_is_there_when_all_of_it_can_be_seen() {
+    let temp = temp();
+    let root = temp.path().join("in");
+    // As in a real photo, no two spots are quite alike, down to the last corner.
+    let mut photo = picture(3, 640, 480);
+    for (x, y, dot) in photo.enumerate_pixels_mut() {
+        let by = ((x * 37 + y * 91) % 23) as u8;
+        dot.0 = dot.0.map(|c| c.saturating_sub(by));
+    }
+    let whole = jpeg(&photo, Some(record(None, Some("2014:09:02 08:15:00"))));
+    put(&root, "1 no end.jpg", &whole[..whole.len() - 2]);
+    put(&root, "2 half an end.jpg", &whole[..whole.len() - 1]);
+    for (i, part) in [50, 80, 95].into_iter().enumerate() {
+        let name = format!("{} cut at {part}.jpg", i + 3);
+        put(&root, name, &whole[..whole.len() * part / 100]);
+    }
+    let before = snapshot(&root);
+    let places = places(&temp);
+    let result = add_all(std::slice::from_ref(&root), &places);
+    let there: Vec<_> = result.assets.iter().map(|a| &*a.original_name).collect();
+    assert_eq!(there, ["1 no end.jpg", "2 half an end.jpg"]);
+    for asset in &result.assets {
+        assert_eq!((asset.width, asset.height), (640, 480));
+        let taken = asset.taken.captured_at.as_deref().unwrap();
+        assert!(taken.starts_with("2014-09-02T08:15:00"), "{taken}");
+    }
+    let away = ["3 cut at 50", "4 cut at 80", "5 cut at 95"].map(|n| (n, Why::Damaged));
+    assert_eq!(common::named(&result.not_opened), away);
+    assert_whole(&places, &result.assets, 0);
+    assert_unchanged(&root, &before);
+}
+
 #[test]
 fn what_the_box_has_is_not_added_again() {
     let temp = temp();

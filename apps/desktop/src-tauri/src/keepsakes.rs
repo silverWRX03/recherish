@@ -147,7 +147,7 @@ pub async fn save_keepsake(
         let library = app.state::<Boxes>().library();
         let id = BoxId::parse(&id)?;
         let name = safe_name(&name);
-        let saving = make_free(&place, &format!("{name} (saving)"))?;
+        let saving = make_free(&place, &format!("{name} (saving)")).map_err(Why::shut)?;
         let filling = Filling {
             app: &app,
             library: &library,

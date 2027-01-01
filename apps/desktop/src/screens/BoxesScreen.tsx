@@ -2,7 +2,7 @@ import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fault } from '../app/faults.ts';
-import { choose, letGo, onDrag } from '../app/fromPC.ts';
+import { choose, counted, letGo, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
 import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
@@ -81,6 +81,10 @@ function fitShelf(keys: string[], viewport: { width: number; height: number }) {
   }
   return best as { shelf: Shelf; scale: number };
 }
+
+/** On a lid: how many photos, or how many movies if those are all there is. Nothing on an empty box. */
+const whatIsIn = ({ photoCount, movieCount }: BoxSummary) =>
+  counted(photoCount, photoCount ? 0 : movieCount) || undefined;
 
 /** The first photo in each box, to show caught under its lid. */
 function useCovers(boxes: BoxSummary[]): ReadonlyMap<string, string> {
@@ -274,18 +278,10 @@ export function BoxesScreen() {
                 id={b.id}
                 name={b.title}
                 away={b.away !== undefined}
-                note={
-                  b.away
-                    ? 'Can’t be reached'
-                    : b.photoCount === 0
-                      ? undefined
-                      : b.photoCount === 1
-                        ? '1 photo'
-                        : `${b.photoCount} photos`
-                }
+                note={b.away ? 'Can’t be reached' : whatIsIn(b)}
                 peek={covers.get(b.id)}
                 peekTurns={b.coverTurns}
-                full={b.photoCount > 0}
+                full={whatIsIn(b) !== undefined}
                 opening={opening === b.id}
                 colors={colorFor(b.id)}
                 x={spot.x}

@@ -5,6 +5,7 @@
  */
 import { defaultPart } from '@recherish/engine';
 import type { Asset } from '@recherish/schema';
+import { drawWhenThere } from './stillsFromVideo.ts';
 import { original, putSmallCopy } from './storage.ts';
 
 export const THUMB_SIZES = [160, 480, 1280] as const;
@@ -97,6 +98,7 @@ export async function stillOf(url: string, recorded: number | undefined): Promis
     const durationSec = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : recorded;
     if (!durationSec) return null;
     const at = defaultPart(durationSec).startSec;
+    const until = performance.now() + MOVIE_PATIENCE_MS;
     const shown = await within(
       new Promise<boolean>((resolve) => {
         v.addEventListener('seeked', () => resolve(true), { once: true });
@@ -107,8 +109,7 @@ export async function stillOf(url: string, recorded: number | undefined): Promis
     if (!shown || v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
     const canvas = new OffscreenCanvas(v.videoWidth, v.videoHeight);
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight);
+    if (!ctx || !(await drawWhenThere(v, ctx, until))) return null;
     return { picture: canvas, width: v.videoWidth, height: v.videoHeight, durationSec };
   } finally {
     v.removeAttribute('src');

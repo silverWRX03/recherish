@@ -409,6 +409,14 @@ fn remove(what: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether a video called `name` can be put there, tried as `Work::give` does it. Asked before the first picture is
+/// drawn: a place where nothing may be written is found out at once, and not when the night is over.
+pub fn can_go_to(place: &Path, name: &str) -> io::Result<()> {
+    let half = half_of(&free_name(place, name)?);
+    drop(File::create_new(&half)?);
+    patiently(|| fs::remove_file(&half))
+}
+
 /// "Emma.mp4", or "Emma 2.mp4" when there is one already, or half of one: that may still lie on a stick that was
 /// pulled out while it was written to, and nobody knows any more whose it is.
 fn free_name(place: &Path, name: &str) -> io::Result<PathBuf> {
@@ -422,10 +430,14 @@ fn free_name(place: &Path, name: &str) -> io::Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
     use std::thread::JoinHandle;
     use std::time::Instant;
 
     use super::*;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     struct Pc {
         temp: tempfile::TempDir,
@@ -452,6 +464,30 @@ mod tests {
             .collect();
         all.sort();
         all
+    }
+
+    #[test]
+    fn a_place_where_nothing_may_be_written_is_found_out_beforehand() {
+        let pc = pc();
+        can_go_to(&pc.place, "Emma").unwrap();
+        fs::write(pc.place.join("Emma.mp4"), "the one before").unwrap();
+        can_go_to(&pc.place, "Emma").unwrap();
+        assert_eq!(names(&pc.place), ["Emma.mp4"], "it leaves nothing there");
+        assert!(can_go_to(&pc.place.join("gone"), "Emma").is_err());
+
+        // Everybody may look into it, and nobody may put anything there.
+        let may = |what: &[&str]| {
+            let done = Command::new("icacls")
+                .arg(&pc.place)
+                .args(what)
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            assert!(done.unwrap().status.success());
+        };
+        may(&["/deny", "*S-1-1-0:(WD,AD)"]);
+        let shut = can_go_to(&pc.place, "Emma");
+        may(&["/reset"]);
+        assert_eq!(shut.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
     }
 
     #[test]

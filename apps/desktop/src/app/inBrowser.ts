@@ -43,16 +43,21 @@ export async function read(id: string): Promise<string> {
 }
 
 function summary(p: Project): BoxSummary {
-  const cover =
-    p.nodes.find((n) => n.kind === 'photo' && !isLeftOut(n)) ??
-    p.nodes.find((n) => n.kind === 'photo');
+  // A photo rather than a movie, and either rather than one they left out.
+  const prints = p.nodes.filter((n) => n.kind !== 'note');
+  const there = prints.filter((n) => !isLeftOut(n));
+  const cover = [there, prints]
+    .flatMap((some) => [some.find((n) => n.kind === 'photo'), some[0]])
+    .find(Boolean);
+  const count = (type: 'image' | 'video') => p.assets.filter((a) => a.type === type).length;
   return {
     id: p.projectId,
     title: p.meta.title,
     subjects: p.meta.subjects,
     updatedAt: p.meta.updatedAt,
-    photoCount: p.assets.filter((a) => a.type === 'image').length,
-    coverAssetId: cover && cover.kind === 'photo' ? cover.assetId : undefined,
+    photoCount: count('image'),
+    movieCount: count('video'),
+    coverAssetId: cover?.assetId,
     coverTurns: cover?.quarterTurns ?? 0,
   };
 }

@@ -5,6 +5,8 @@
 
 /** How long it may take to open a movie, or to find a moment in it. */
 const PATIENCE_MS = 10_000;
+/** When a movie has found its moment but has no picture to give yet, it is asked again so soon. */
+const AGAIN_MS = 20;
 
 /** A movie is opened once for the small pictures of its strip, and once more for the sharp ones. */
 const films = new Map<string, Film>();
@@ -30,6 +32,28 @@ const comes = (v: HTMLVideoElement, what: 'loadeddata' | 'seeked', ask: () => vo
     v.addEventListener('error', no);
     ask();
   });
+
+/**
+ * Draws the picture a movie is at, as large as the sheet, once there is one: false when none has come by then. Now and
+ * then, and more often on a busy PC, a movie says that it has found its moment a little before its picture is there.
+ * Drawn then, it leaves the sheet empty, and an empty sheet is a black still, kept for good. Whether there is anything is
+ * what counts, not its color: a home movie may begin in the dark.
+ */
+export async function drawWhenThere(
+  v: HTMLVideoElement,
+  ctx: OffscreenCanvasRenderingContext2D,
+  until: number,
+  stop?: AbortSignal,
+): Promise<boolean> {
+  const { width, height } = ctx.canvas;
+  for (;;) {
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(v, 0, 0, width, height);
+    if (ctx.getImageData(width >> 1, height >> 1, 1, 1).data[3]) return true;
+    if (stop?.aborted || performance.now() >= until) return false;
+    await new Promise((again) => setTimeout(again, AGAIN_MS));
+  }
+}
 
 async function open(url: string): Promise<HTMLVideoElement | null> {
   const v = document.createElement('video');
@@ -82,11 +106,11 @@ async function draw(
   const ctx = canvas.getContext('2d');
   for (const sec of moments) {
     if (stop.aborted || !ctx) return;
+    const until = performance.now() + PATIENCE_MS;
     const there = await comes(v, 'seeked', () => {
       v.currentTime = sec;
     });
-    if (!there || stop.aborted) continue;
-    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    if (!there || stop.aborted || !(await drawWhenThere(v, ctx, until, stop))) continue;
     const picture = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
     if (!stop.aborted) tell(sec, URL.createObjectURL(picture));
   }

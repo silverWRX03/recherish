@@ -131,5 +131,10 @@ export const together = (names: string[]): string =>
 export function titleFor(names: string[]): string {
   if (names.length === 0) return 'Untitled';
   const all = `For ${together(names)}`;
-  return all.length <= 120 ? all : `${all.slice(0, 119).trimEnd()}…`;
+  if (all.length <= 120) return all;
+  // Never through the middle of an emoji: half a one can't be written to the disk, and the box with it.
+  return `${all
+    .slice(0, 119)
+    .replace(/[\ud800-\udbff]$/, '')
+    .trimEnd()}…`;
 }

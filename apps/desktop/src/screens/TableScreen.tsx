@@ -1114,6 +1114,13 @@ export function TableScreen({ project }: { project: Project }) {
         onChooseFolder={() => (keptOnPC ? adding.chooseOnPC(true) : folderInput.current?.click())}
         onWatch={watch}
         canWatch={storyReady && !busy}
+        whyNot={
+          empty || busy || storyReady
+            ? undefined
+            : project.nodes.some((n) => n.groupId === UNSURE)
+              ? 'Write a date on a photo first.'
+              : 'Put a photo back first.'
+        }
         onSave={keptOnPC ? share : undefined}
         saving={saving}
         inIt={inIt}

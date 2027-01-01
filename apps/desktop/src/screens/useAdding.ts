@@ -9,12 +9,18 @@ import { fault } from '../app/faults.ts';
 import { addFromPC, choose, letGo, onDrag } from '../app/fromPC.ts';
 import { type Importing, type ImportResult, importFiles, type Question } from '../app/importer.ts';
 import type { MediaCache } from '../app/media.ts';
-import type { NotOpened } from '../app/notOpened.ts';
 import { keptOnPC, troubleOf } from '../app/storage.ts';
 import { useApp, whileAdding } from '../app/store.ts';
-import { whatToSay } from '../app/whatToSay.ts';
+import { asOne, whatToSay } from '../app/whatToSay.ts';
 
 type Run = (box: Project, known: ReadonlySet<string>, how: Importing) => Promise<ImportResult>;
+
+/** What was dropped or chosen at one time. */
+interface Lot {
+  run: Run;
+  /** Its turn won't come any more. */
+  letGo?: () => void;
+}
 
 export interface Adding {
   busy: boolean;
@@ -35,6 +41,9 @@ export interface Adding {
 /** How many prints the pile shows. */
 const PILE = 37;
 
+/** Said of a lot that is dropped while another one is still coming in. */
+const NEXT = 'These come next.';
+
 export function useAdding(
   media: MediaCache,
   /** The table can't take anything just now: Watch is playing, or the lid is in their hands. */
@@ -52,19 +61,18 @@ export function useAdding(
   const [dropping, setDropping] = useState(false);
   const going = useRef<AbortController | null>(null);
 
+  /** Those that wait until the ones before them are in. */
+  const line = useRef<Lot[]>([]);
+  const underWay = useRef<Promise<void>>(Promise.resolve());
+
   const add = useCallback(
-    async (run: Run) => {
-      const box = useApp.getState().project;
-      if (!box) return;
+    async (first: Lot) => {
       const stop = new AbortController();
       going.current = stop;
       // What was said of the ones before.
       if (useApp.getState().notOpened.length) setProblem(null);
       setBusy(true);
       setPile([]);
-      const known = new Set(
-        box.assets.map((a) => a.contentHash).filter((h): h is string => Boolean(h)),
-      );
       const ask = (q: Question) =>
         new Promise<boolean>((resolve) => {
           const answer = (yes: boolean) => {
@@ -76,60 +84,84 @@ export function useAdding(
           stop.signal.addEventListener('abort', no);
           setQuestion({ ...q, answer });
         });
-      let said: string | null = null;
-      let which: NotOpened[] = [];
-      try {
-        const result = await run(box, known, {
-          onPhoto: (url) => setPile((prev) => [...prev.slice(1 - PILE), url]),
-          onCount: (done, total) => setCount({ done, total }),
-          ask,
-          stop: stop.signal,
-        });
-        if (result.came.length) onArrived(result.came);
-        said = whatToSay(result);
-        // Of a full PC it would name the wrong ones.
-        if (result.ended === 'finished') which = result.notOpened;
-      } catch (err) {
-        fault('add', err);
-        said =
-          troubleOf(err) === 'away'
-            ? 'This box can’t be reached just now.'
-            : 'Those photos couldn’t be added. Try again?';
-      } finally {
-        going.current = null;
-        setBusy(false);
+      const how = {
+        onPhoto: (url: string) => setPile((prev) => [...prev.slice(1 - PILE), url]),
+        onCount: (done: number, total: number) => setCount({ done, total }),
+        ask,
+        stop: stop.signal,
+      };
+      const lots: ImportResult[] = [];
+      let broke: string | null = null;
+      for (let lot: Lot | undefined = first; lot; lot = line.current.shift()) {
+        // As the box is now: those of the lot before are in it.
+        const box = useApp.getState().project;
+        if (!box || stop.signal.aborted) {
+          lot.letGo?.();
+          continue;
+        }
         setCount(null);
-        setTimeout(() => setPile([]), 900);
+        const known = new Set(
+          box.assets.map((a) => a.contentHash).filter((h): h is string => Boolean(h)),
+        );
+        try {
+          const result = await lot.run(box, known, how);
+          lots.push(result);
+          if (result.came.length) onArrived(result.came);
+        } catch (err) {
+          fault('add', err);
+          broke =
+            troubleOf(err) === 'away'
+              ? 'This box can’t be reached just now.'
+              : 'Those photos couldn’t be added. Try again?';
+        }
       }
+      going.current = null;
+      setBusy(false);
+      setCount(null);
+      setTimeout(() => setPile([]), 900);
       // Ready first, then said: they may have the next ones in their hand while they read it.
-      if (said) setProblem(said, which);
+      const all = asOne(lots);
+      const said = broke ?? whatToSay(all);
+      // Of a full PC it would name the wrong ones.
+      if (said) setProblem(said, !broke && all.ended === 'finished' ? all.notOpened : []);
+      else if (useApp.getState().problem === NEXT) setProblem(null);
     },
     [onArrived, setProblem],
   );
 
-  /** Whoever closes the box, or the window, waits until what has landed is on the table. */
+  /**
+   * One lot after the other: whoever drops a second folder meanwhile has done their part, and it comes in by
+   * itself. Whoever closes the box, or the window, waits until what has landed is on the table.
+   */
   const start = useCallback(
-    async (run: Run) => {
+    (run: Run, letGo?: () => void): Promise<void> => {
+      const lot: Lot = letGo ? { run, letGo } : { run };
       if (going.current) {
-        setProblem('Still adding the last ones.');
-        return;
+        line.current.push(lot);
+        setProblem(NEXT);
+        return underWay.current;
       }
-      const done = add(run);
+      if (!useApp.getState().project) {
+        letGo?.();
+        return Promise.resolve();
+      }
+      const done = add(lot);
+      underWay.current = done;
       whileAdding(() => {
         going.current?.abort();
         return done;
       });
-      await done;
+      return done;
     },
     [add, setProblem],
   );
 
   const addHeld = useCallback(
-    (held: number) => {
-      // Turned away: nothing will ask for these again.
-      if (going.current) void letGo(held);
-      return start((box, known, how) => addFromPC(box.projectId, held, known, how));
-    },
+    (held: number) =>
+      start(
+        (box, known, how) => addFromPC(box.projectId, held, known, how),
+        () => void letGo(held),
+      ),
     [start],
   );
 

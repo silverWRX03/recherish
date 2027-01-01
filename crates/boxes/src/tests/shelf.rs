@@ -23,6 +23,7 @@ fn a_summary_is_what_the_boxes_screen_asks_for() {
             "subjects": ["Emma"],
             "updatedAt": "2026-12-20T21:00:00.000Z",
             "photoCount": 1,
+            "movieCount": 0,
             "coverAssetId": "a1",
             "coverTurns": 0,
             "folder": "Emma",
@@ -54,6 +55,22 @@ fn the_cover_is_the_first_photo_that_is_not_left_out() {
     );
     let empty: serde_json::Value = serde_json::from_str(&samples().good[0].text()).unwrap();
     assert_eq!(cover(&empty), (None, 0));
+}
+
+/// A box of nothing but home movies stood there as if it were empty, and an empty box is soon thrown away.
+#[test]
+fn a_box_of_home_movies_does_not_look_empty() {
+    let mut project: serde_json::Value = serde_json::from_str(&a_box("Emma")).unwrap();
+    for asset in project["assets"].as_array_mut().unwrap() {
+        asset["type"] = "video".into();
+        asset["durationSec"] = 9.into();
+    }
+    project["nodes"][0]["kind"] = "video".into();
+    let room = Room::new();
+    room.library.create(&project.to_string(), NOW).unwrap();
+    let summary = room.library.list().boxes.remove(0);
+    assert_eq!((summary.photo_count, summary.movie_count), (0, 1));
+    assert_eq!(summary.cover_asset_id.as_deref(), Some("a1"));
 }
 
 #[test]

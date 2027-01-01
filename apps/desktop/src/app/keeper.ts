@@ -56,8 +56,9 @@ export interface BoxSummary {
   subjects: string[];
   updatedAt: string;
   photoCount: number;
+  movieCount: number;
   coverAssetId?: string | undefined;
-  /** Quarter turns the person gave that photo. */
+  /** Quarter turns the person gave it. */
   coverTurns: number;
   /** It can't be reached just now, and this is where it is. Only its name is known then. */
   away?: { drive?: string; computer?: string };
@@ -139,6 +140,8 @@ export type Trouble =
   | 'no room'
   /** On this PC itself, where a video is made before it goes to the place that was chosen. */
   | 'pc full'
+  /** Nothing can be put in the place that was chosen for a keepsake. */
+  | 'shut'
   | 'newer'
   | 'not recycled'
   | 'already here'

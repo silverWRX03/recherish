@@ -123,6 +123,9 @@ still to come, and can happen in the app.
 | No stop any more as the camera comes to the first photo | `main`, PR #141 (merge `0b815d3`) | Merged 2027-01-01; CI passed; `docs/measurements/first-time-stops.md` |
 | Like the real thing, a second look: fields with their true measures and lines, strings that fan out from the nut to the bridge, a lane rope red at its ends, and people who hold things and move as somebody does who plays | `main`, PR #142 (merge `7d0ba2c`) | Merged 2027-01-01; CI passed; facts with their sources in `docs/real-thing/`; `fields.test.ts`, `strung.test.ts`, `handed.test.ts`, `held.test.ts`, `start.test.ts`, `music-moves.test.ts` |
 | A story goes on when a picture of it can't be made, every press of "Next" counts, a photo that is put back has its moment again, and a voice stays with the photo it was said to | `main`, PR #143 (merge `04d1a4b`) | Merged 2027-01-01; CI passed; `it-goes-on.spec.ts`, `outAndBack.test.ts`, `lookedThrough.test.ts`; any error on the page now makes a browser test fail |
+| The line costs half as much while it is written, in Clay, Watercolor and Real | `main`, PR #144 (merge `cb4d124`) | Merged 2027-01-01; CI passed; at half this PC's speed 45 to 79 pictures a second (baseball, Real); `goingOn.test.ts` |
+| Hurdles where they belong, jumps on the board and somersaults only into the water, and the left-overs of the instruments | `main`, PR #145 (merge `6d01bac`) | Merged 2027-01-01; CI passed; facts in `docs/real-thing/`; `hops.test.ts`, `body.test.ts`, `people.test.ts` |
+| Nothing is painted any more that nobody can see | `main`, PR #146 (merge `c25081d`) | Merged 2027-01-01; CI passed; `docs/measurements/weak-cards.md`, with a proposal that waits for the owner: a show that leaves out its blur by itself on a slow PC |
 
 ## Approved but not built yet
 
