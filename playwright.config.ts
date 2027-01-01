@@ -10,6 +10,7 @@ const PORT = Number(process.env.RECHERISH_PORT ?? 5173);
  */
 export default defineConfig({
   testDir: 'apps/desktop/e2e',
+  globalSetup: './scripts/explorer-has-room.ts',
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

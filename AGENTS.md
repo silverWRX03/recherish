@@ -138,6 +138,13 @@ Back/Boxes · Add Photos · Undo/Redo · **Watch** (terracotta pill) · Save & S
 - [ ] Warm Family Table look (the shoebox on the table), 1–2 word labels
 - [ ] App screens stay calm, warm and plain; keepsake themes fit their moment and never look generic
 
+## Testing on the owner's PC
+
+Somebody sits at it. Start browser tests only with `npm run test:browser -- <files>` and `npm run test:app -- <files>`:
+they run on a desktop of their own (`scripts/aside.ts`). Started any other way, each Edge, headless too, leaves something
+behind in Explorer for good, and after some 1,600 of them the wallpaper, the icons and every folder are gone (2027-01-01).
+Your own scripts that open a browser go through `scripts/aside.ps1` as well. No window may ever flash.
+
 ## Repo map
 
 ```
