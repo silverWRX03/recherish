@@ -22,25 +22,15 @@ export function layingDown(
   flat: number,
 ): Lay {
   const half = side / 2;
-  return function* (o, on, cell, pause) {
+  return (o, on, cell) => {
     const { w: W, h: H, q } = on;
-    const step = 1 / (q * 1.45);
     const corner = 3.8 * o.girth;
-    const ahead = o.girth * 0.03;
-    let ds = step;
-    let rest = 0;
-    for (let s = o.from; s <= o.to; s += ds) {
-      if (++rest % 8 === 0 && pause) yield;
-      const p = o.at(s);
-      const next = o.at(s + ahead);
-      const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
-      ds = step / (1 + Math.abs(bend));
-      const R = p.r * q;
-      if (R < 1) continue;
-      const [nx, ny] = [-p.dy, p.dx];
+    return ({ s, p, R, bend, now }, seen) => {
+      if (!seen) return;
+      const { dx, dy } = p;
+      const [nx, ny] = [-dy, dx];
       const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
       const m = Math.ceil(R * 1.45);
-      const now = s - o.from + 1;
       // A ribbon never lies quite flat: it leans to one side and to the other, and rises and falls along its way.
       const g = s / o.girth + (o.seed ?? 0);
       const leans = flat * (Math.sin(g * 0.62 + 1.9 * Math.sin(g * 0.17)) * 0.42 - bend * 0.16);
@@ -58,20 +48,22 @@ export function layingDown(
           let t = rises;
           // The hem: woven thicker, and turned down at the very edge.
           if (flat && e > 0.84) a += way * flat * (e < 0.89 ? -0.34 : e > 0.96 ? 0.5 : 0.2);
-          const long = Math.hypot(a, t);
-          if (long > EDGE) {
-            a *= EDGE / long;
-            t *= EDGE / long;
+          const long = a * a + t * t;
+          if (long > EDGE * EDGE) {
+            const k = EDGE / Math.sqrt(long);
+            a *= k;
+            t *= k;
           }
-          const col = clamp(((a * nx + t * p.dx + 1) * half) | 0, 0, side - 1);
-          const row = clamp(((a * ny + t * p.dy + 1) * half) | 0, 0, side - 1);
+          const col = clamp(((a * nx + t * dx + 1) * half) | 0, 0, side - 1);
+          const row = clamp(((a * ny + t * dy + 1) * half) | 0, 0, side - 1);
           const c = (row * side + col) * 4;
-          for (let k = 0; k < 3; k++)
-            cell[n + k] = (cell[n + k] as number) + (dots[c + k] as number);
+          cell[n] = (cell[n] as number) + (dots[c] as number);
+          cell[n + 1] = (cell[n + 1] as number) + (dots[c + 1] as number);
+          cell[n + 2] = (cell[n + 2] as number) + (dots[c + 2] as number);
           cell[n + 3] = (cell[n + 3] as number) + 1;
         }
       }
-    }
+    };
   };
 }
 

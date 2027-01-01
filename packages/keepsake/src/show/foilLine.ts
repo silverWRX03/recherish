@@ -14,11 +14,12 @@ import {
   extent,
   FILLING,
   filled,
+  foil,
   foilInBits,
   foilPicture,
+  GoingOn,
   type Lay,
   type Painted,
-  paintFoil,
   type Ramp,
   Room,
   rampOf,
@@ -26,6 +27,7 @@ import {
   type Section,
   type Stretch,
 } from './foil.ts';
+import { Moments, type Turn } from './made/ahead.ts';
 
 /** A stretch of the line in one color. */
 export interface FoilRun {
@@ -79,15 +81,14 @@ export interface Stuff {
 const LONGEST = 14;
 const BIT = 1.3;
 /**
- * So many of the longest pieces ahead of the line are painted in any case, for so many ms at a time, and again after so
+ * So many of the longest pieces ahead of the line are painted in any case, and get at least so many ms in every so
  * many. A name is written at five pieces a second, faster than a slow PC paints them, so it has to begin long before.
  */
 const NEAR = 60;
-const TURN_MS = 5;
-const TURNS_MS = 24;
+const USUAL: Turn = { turn: 5, turns: 24 };
 /** Where fewer than so many are ready it would soon catch up with them: then it takes more time, and more often. */
 const FEW = 20;
-const HURRY = { turn: 9, turns: 14 } as const;
+const HURRY: Turn = { turn: 9, turns: 14 };
 /** From far away it is one picture, or a few when it is wider than this: dots. */
 const WIDEST = 2048;
 /** Two places further apart than this along it can lie over each other. */
@@ -96,6 +97,8 @@ const APART = 4.2;
 const SHARP = 78;
 /** How finely the end that is on its way is painted, where it isn't foil: so much of the rest. */
 const TIP = 0.8;
+/** So many times as far as it is softened nothing is left of a shadow. */
+const SOFT = 3;
 /** So far before an end that is cut straight its shadow stops: round, it would show past it. */
 const CUT = 0.75;
 /** How narrow it is where it is tied, and how much of it that takes. */
@@ -107,6 +110,8 @@ const ITSELF: Falls = { x: 0.15, y: 0.21, soft: 0.13, dots: 24, color: 'rgba(24,
 
 /** Without gaps it is all there. */
 const WHOLE = [{ off: 0, half: 1 }] as const;
+/** So far from its middle its edge can be: a little too full as it fills, or the outermost of several lanes. */
+const EDGE = { whole: 1.1, lanes: 1.7 };
 
 type Look = { canvas: HTMLCanvasElement; on: Painted };
 
@@ -153,7 +158,7 @@ export class FoilLine {
   private readonly home: HTMLElement;
   private readonly length: number;
   private readonly q: number;
-  private readonly lay: Lay | undefined;
+  private readonly lay: Lay;
   /** Its shadows, and so far behind its tip it is as full as it gets. */
   private readonly falls: { paper: Falls; itself: Falls };
   private readonly full: number;
@@ -171,12 +176,21 @@ export class FoilLine {
   }[] = [];
   private readonly tied: number[] = [];
   private readonly tip: Shade & { dots: ImageData };
-  private readonly live: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string };
+  private readonly goingOn = new GoingOn();
+  private readonly live: {
+    canvas: HTMLCanvasElement;
+    g: CanvasRenderingContext2D;
+    /** Which piece it is, and how far along it was shown last. */
+    key: string;
+    to: number;
+  };
   private readonly room = new Room();
   private work: { piece: Piece; own: number; bits: ReturnType<typeof foilInBits> } | null = null;
   /** All of it as one picture, once it is finished: made ahead, for when it is only seen from far away. */
   private one: { level: number; parts: HTMLElement[]; work: Generator<void, void> | null } | null =
     null;
+  /** Its bits are small ones. */
+  private readonly moments = new Moments(1);
   private asked = 0;
   private gone = 0;
 
@@ -187,7 +201,7 @@ export class FoilLine {
     const { stuff } = plan;
     const sharp = stuff?.sharp ?? SHARP;
     this.q = sharp / plan.girth;
-    this.lay = stuff?.lay;
+    this.lay = stuff?.lay ?? foil;
     this.falls = stuff ?? { paper: PAPER, itself: ITSELF };
     // A blunt end still needs a hair to be painted in.
     this.full = stuff ? (stuff.blunt.end ? 0.4 : 1) : FILLING;
@@ -199,7 +213,7 @@ export class FoilLine {
     this.layShades();
     for (const [i, m] of plan.marks.entries()) this.layMark(m, i);
     // All of it is sent to the graphics card each time, so it is no larger than the longest end there can be.
-    const side = Math.ceil(stuff ? sharp * TIP * 5 : sharp * 9);
+    const side = Math.ceil(stuff ? sharp * TIP * 5.3 : sharp * 9);
     const [canvas, g] = canvasOf(side, side);
     this.tip = {
       canvas: this.place(canvas, this.pieces.length * 2 + 2),
@@ -210,7 +224,7 @@ export class FoilLine {
       dots: g.createImageData(side, side),
     };
     const [part, pg] = canvasOf(1, 1);
-    this.live = { canvas: this.place(part, 1), g: pg, key: '' };
+    this.live = { canvas: this.place(part, 1), g: pg, key: '', to: 0 };
     this.ask();
   }
 
@@ -432,14 +446,26 @@ export class FoilLine {
       number,
       number,
     ];
+    const edge = girth * on.q * (lanes ? EDGE.lanes : EDGE.whole);
     g.beginPath();
     let any = false;
     for (const [from, to] of spans) {
       const [first, last] = [Math.max(from, this.gone, after), Math.min(to, tip - before)];
+      let skip = 0;
       for (let s = first; s <= last; s += step) {
+        if (skip-- > 0) continue;
+        const p = course.at(s);
+        if (part) {
+          const [x, y] = [(p.x + by.x * girth - on.x) * on.q, (p.y + by.y * girth - on.y) * on.q];
+          const away = Math.max(part.x0 - x, x - part.x1, part.y0 - y, y - part.y1) - edge;
+          if (away > 0) {
+            // It can't come near it again in fewer steps than that.
+            skip = Math.floor(away / (step * on.q));
+            continue;
+          }
+        }
         const wide = this.width(s, own) * this.filling(s, tip, ending) * on.q;
         if (wide < 0.4) continue;
-        const p = course.at(s);
         const h = lanes && course.heading(s);
         for (const { off, half } of lanes?.(s) ?? WHOLE) {
           const r = half * wide;
@@ -495,12 +521,8 @@ export class FoilLine {
     if (!part) return true;
     // To soften it is slow work: only where it is another than it was.
     const soft = by.soft * by.dots;
-    const near = {
-      x0: part.x0 - soft * 4 - 2,
-      y0: part.y0 - soft * 4 - 2,
-      x1: part.x1 + soft * 4 + 2,
-      y1: part.y1 + soft * 4 + 2,
-    };
+    const far = soft * SOFT + 2;
+    const near = { x0: part.x0 - far, y0: part.y0 - far, x1: part.x1 + far, y1: part.y1 + far };
     g.save();
     g.beginPath();
     g.rect(part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0);
@@ -536,7 +558,7 @@ export class FoilLine {
     const { girth, course } = this.plan;
     const all = { x0: 0, y0: 0, x1: at.w, y1: at.h };
     if (had === null) return all;
-    const back = this.settled + girth * 0.8;
+    const back = this.settled + girth * 0.3;
     const [from, to] = [Math.max(0, Math.min(had, tip) - back), Math.max(had, tip)];
     if (to - from > girth * 12) return all;
     let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
@@ -548,8 +570,10 @@ export class FoilLine {
       x1 = Math.max(x1, p.x);
       y1 = Math.max(y1, p.y);
     }
-    // As wide as it gets with its lanes, and as far as it is softened.
-    const reach = girth * (1.7 + by.soft * 4 + Math.max(Math.abs(by.x), Math.abs(by.y)));
+    // As wide as it gets, and as far as it is softened.
+    const wide = this.plan.stuff?.lanes ? EDGE.lanes : EDGE.whole;
+    const reach =
+      girth * (wide + by.soft * SOFT + Math.max(Math.abs(by.x), Math.abs(by.y))) + 2 / at.q;
     const part = {
       x0: Math.max(0, Math.floor((x0 - reach - at.x) * at.q)),
       y0: Math.max(0, Math.floor((y0 - reach - at.y) * at.q)),
@@ -712,13 +736,19 @@ export class FoilLine {
     if (this.asked || typeof requestIdleCallback === 'undefined') return;
     // A fast screen, or a slow PC, leaves hardly any time over. What the line comes to next gets a little of it
     // all the same: painted all at once when it is there, it would hold up the picture for half a second.
-    const soon = { timeout: this.isNear(FEW) ? HURRY.turns : TURNS_MS };
-    this.asked = requestIdleCallback((left) => {
-      this.asked = 0;
-      const until = performance.now() + (this.isNear(FEW) ? HURRY.turn : TURN_MS);
-      const time = () => left.timeRemaining() > 2 || (this.isNear() && performance.now() < until);
-      if (this.ahead(time)) this.ask();
-    }, soon);
+    const need = () => (this.isNear(FEW) ? HURRY : USUAL);
+    this.asked = requestIdleCallback(
+      (left) => {
+        this.asked = 0;
+        let more = true;
+        this.moments.use(left, this.isNear() ? need() : null, () => {
+          more = this.ahead();
+          return more;
+        });
+        if (more) this.ask();
+      },
+      { timeout: need().turns },
+    );
   }
 
   /** Whether the line will soon be where it is painted next: within so many of its longest pieces. */
@@ -727,21 +757,20 @@ export class FoilLine {
     return !!piece && piece.from - this.at < many * LONGEST * this.plan.girth;
   }
 
-  /** Paints on as long as there is time; false once everything is painted. */
-  private ahead(time: () => boolean): boolean {
-    while (time()) {
-      if (!this.work) {
-        const next = this.next();
-        if (!next) {
-          if (!this.one?.work) return false;
-          if (this.one.work.next().done) this.one.work = null;
-          continue;
-        }
-        const stretch = this.stretch(next.piece.from, next.piece.to, next.own === 1);
-        this.work = { ...next, bits: foilInBits(stretch, this.room, this.lay) };
+  /** Paints a bit of what comes next; false once everything is painted. */
+  private ahead(): boolean {
+    if (!this.work) {
+      const next = this.next();
+      if (!next) {
+        if (!this.one?.work) return false;
+        if (this.one.work.next().done) this.one.work = null;
+        return true;
       }
-      const step = this.work.bits.next();
-      if (!step.done) continue;
+      const stretch = this.stretch(next.piece.from, next.piece.to, next.own === 1);
+      this.work = { ...next, bits: foilInBits(stretch, this.room, this.lay) };
+    }
+    const step = this.work.bits.next();
+    if (step.done) {
       this.keep(this.work.piece, this.work.own, step.value);
       this.work = null;
     }
@@ -957,33 +986,68 @@ export class FoilLine {
     }
   }
 
+  /** As much of a piece as is full, cut straight across. */
   private drawLive(live: { piece: Piece; to: number } | null): void {
-    const { canvas, g } = this.live;
+    const { canvas } = this.live;
     show(canvas, live !== null);
     if (!live) return;
     const { piece, to } = live;
     const own = this.own(piece);
-    const key = `${piece.from}/${to}/${own}`;
-    if (this.live.key === key) return;
-    this.live.key = key;
+    const key = `${piece.from}/${own}`;
+    const anew = this.live.key !== key || this.live.to > to;
+    if (!anew && this.live.to === to) return;
     const { whole } = this.look(piece, own);
-    canvas.width = whole.on.w;
-    canvas.height = whole.on.h;
-    canvas.style.zIndex = String(piece.z);
-    this.move(canvas, whole.on, whole.on.q);
-    // As much of the piece as is full, cut straight across.
-    const { q, x, y } = whole.on;
+    if (anew) {
+      canvas.width = whole.on.w;
+      canvas.height = whole.on.h;
+      canvas.style.zIndex = String(piece.z);
+      this.move(canvas, whole.on, whole.on.q);
+    }
+    // It is a large picture and the line goes on fast, so only what is new is painted: from each place where it can be
+    // cut to the next, also when it went past several of them, or it would look a hair different.
+    let had = anew ? piece.from : this.live.to;
+    for (const cut of piece.bits)
+      if (cut > had && cut <= to) {
+        this.drawOn(piece, whole, had, cut);
+        had = cut;
+      }
+    this.live.key = key;
+    this.live.to = to;
+  }
+
+  /** As much of a piece as there is up to `to`, painted only where that is more than up to `had`. */
+  private drawOn(piece: Piece, whole: Look, had: number, to: number): void {
+    const { g } = this.live;
+    const { q, x, y, w, h } = whole.on;
+    // Quarter by quarter, or a tight bend would cut a hole in it.
+    const step = this.plan.girth / 4;
     const side = (s: number, k: number) => {
       const p = this.section(s, this.plan.girth * 1.35 * k);
       return [(p.x - p.dy * p.r - x) * q, (p.y + p.dx * p.r - y) * q] as const;
     };
-    g.save();
-    g.beginPath();
-    // Quarter by quarter, or a tight bend would cut a hole in it.
-    const step = this.plan.girth / 4;
+    const quarters: (readonly [number, number])[][] = [];
+    const part = { x0: w, y0: h, x1: 0, y1: 0 };
     for (let s = piece.from - step; s < to; s += step) {
       const end = Math.min(s + step * 1.1, to);
       const corners = [side(s, 1), side(end, 1), side(end, -1), side(s, -1)];
+      quarters.push(corners);
+      // The last one before it was cut shorter.
+      if (had > piece.from && s < had - step * 1.1) continue;
+      for (const [cx, cy] of corners) {
+        part.x0 = Math.min(part.x0, Math.max(0, Math.floor(cx) - 1));
+        part.y0 = Math.min(part.y0, Math.max(0, Math.floor(cy) - 1));
+        part.x1 = Math.max(part.x1, Math.min(w, Math.ceil(cx) + 1));
+        part.y1 = Math.max(part.y1, Math.min(h, Math.ceil(cy) + 1));
+      }
+    }
+    if (part.x1 <= part.x0 || part.y1 <= part.y0) return;
+    g.save();
+    g.beginPath();
+    g.rect(part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0);
+    g.clip();
+    g.clearRect(0, 0, w, h);
+    g.beginPath();
+    for (const corners of quarters) {
       corners.forEach(([cx, cy], i) => {
         if (i) g.lineTo(cx, cy);
         else g.moveTo(cx, cy);
@@ -997,30 +1061,50 @@ export class FoilLine {
 
   private drawTip(from: number, tip: number, ending: number): void {
     const { canvas, g, dots } = this.tip;
-    const on = from >= 0 && tip > Math.max(from, this.gone);
-    show(canvas, on);
-    if (!on) return;
+    const seen = from >= 0 && tip > Math.max(from, this.gone);
+    show(canvas, seen);
+    if (!seen) return;
     const start = Math.max(from, this.gone);
     const key = `${start.toFixed(2)}/${tip.toFixed(2)}/${ending.toFixed(3)}/${this.gone}`;
     if (this.tip.key === key) return;
     this.tip.key = key;
     const own = this.gone > 0;
+    const { girth, stuff } = this.plan;
     const whole = this.stretch(start, tip, own);
-    const o: Stretch = {
-      ...whole,
-      // It is painted anew for every picture, and is always on its way: a little coarser, nobody sees it.
-      q: this.plan.stuff ? whole.q * TIP : whole.q,
-      to: tip,
-      at: (s) => this.section(s, this.width(s, own) * this.filling(s, tip, ending)),
-    };
-    const at = extent(o);
-    at.w = Math.min(at.w, dots.width);
-    at.h = Math.min(at.h, dots.height);
-    this.tip.on = { ...at, w: dots.width, h: dots.height };
-    dots.data.fill(0);
-    paintFoil(o, at, dots.data, dots.width, this.lay);
-    g.putImageData(dots, 0, 0);
-    this.move(canvas, at, at.q);
+    // It is painted anew for every picture, and is always on its way: a little coarser, nobody sees it.
+    const q = stuff ? whole.q * TIP : whole.q;
+    const { part, on, anew } = this.goingOn.paint(
+      {
+        ...whole,
+        q,
+        to: tip,
+        at: (s) => this.section(s, this.width(s, own) * this.filling(s, tip, ending)),
+      },
+      {
+        key: `${start.toFixed(2)}/${this.gone}`,
+        // So far behind its end it is as full as it gets, and where that is cut straight it is so all along.
+        done: stuff?.blunt.end ? tip : tip - this.full * girth - 0.01,
+        reach: () => {
+          const to = Math.min(this.nextCut(start) + this.full * girth, this.length);
+          // While it fills it is a little too full at first.
+          const at = (s: number) => this.section(s, this.width(s, own) * (stuff ? 1 : 1.07));
+          const all = extent({ ...whole, q, to, at });
+          return { ...all, w: Math.min(all.w, dots.width), h: Math.min(all.h, dots.height) };
+        },
+      },
+      this.lay,
+      dots,
+    );
+    g.putImageData(dots, 0, 0, part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0);
+    if (!anew) return;
+    this.tip.on = { ...on, w: dots.width, h: dots.height };
+    this.move(canvas, on, on.q);
+  }
+
+  /** Where it can be cut next, after a place. */
+  private nextCut(s: number): number {
+    const piece = this.pieces.find((p) => p.to > s);
+    return piece?.bits.find((b) => b > s) ?? piece?.to ?? this.length;
   }
 }
 

@@ -10,7 +10,7 @@ import { FoilLine, type Stuff } from '../foilLine.ts';
 import type { WholeLineBuild } from '../stage.ts';
 import { rgbOf } from './coats.ts';
 import { inLight, type Rgb } from './paint.ts';
-import { weave } from './pixels.ts';
+import { between, fallsOf, weave } from './pixels.ts';
 
 /** How hard the hand presses where the line goes this way, 0 to 1: down is 1 on the screen. */
 export const pressing = (down: number): number => 0.3 + 0.7 * smoothstep(-0.55, 0.75, down);
@@ -25,23 +25,16 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
   const rag = weave('rag', 24, 4);
   const sways = weave('laid', 8, 3);
   const [thin, deep, shine] = [inLight(color, 1.5), inLight(color, 0.62), inLight(color, 2.7)];
-  return function* (o, on, cell, pause) {
+  return (o, on, cell) => {
     const { w: W, h: H, q } = on;
-    const step = 1 / (q * 1.45);
     const corner = 3.8 * o.girth;
-    const ahead = o.girth * 0.03;
     const dots = o.girth * q;
     const mark = o.place !== undefined;
-    let ds = step;
-    let rest = 0;
-    for (let s = o.from; s <= o.to; s += ds) {
-      if (++rest % 8 === 0 && pause) yield;
-      const p = o.at(s);
-      const next = o.at(s + ahead);
-      const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
-      ds = step / (1 + Math.abs(bend));
-      const R = p.r * q;
-      if (R < 1) continue;
+    // Where each column and each row of the picture falls in the paper's tooth.
+    const toothX = fallsOf(W, (x) => ((x + on.x * q) / dots) * 26);
+    const toothY = fallsOf(H, (y) => ((y + on.y * q) / dots) * 26);
+    return ({ s, p, R, now }, seen) => {
+      if (!seen) return;
       const m = Math.ceil(R * 1.45);
       const g = s / o.girth + (o.seed ?? 0) * 7.3;
       // No hand is ever quite even.
@@ -54,13 +47,14 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
       // It is taken up little by little at the end.
       const left = (mark ? o.to - s : ends - s) / o.girth;
       const wide = (0.66 + 0.34 * hard) * (0.45 + 0.55 * smoothstep(0, 1.6, left));
-      const [nx, ny] = [-p.dy, p.dx];
+      const [wx, wy] = [-p.dy * R, p.dx * R];
       const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
-      const now = s - o.from + 1;
-      const strays = [rag.at(g * 5.5, 20), rag.at(g * 5.5, 90)] as const;
+      const [onLeft, onRight] = [rag.at(g * 5.5, 20) * 0.05, rag.at(g * 5.5, 90) * 0.05];
+      const hairX = Math.floor(g * 0.9);
+      const [hairDot, hairShare] = [hairX & 255, g * 0.9 - hairX];
       for (let j = 0; j <= m * 2; j++) {
-        const px = (x0 + (nx * R * (j - m)) / m) | 0;
-        const py = (y0 + (ny * R * (j - m)) / m) | 0;
+        const px = (x0 + (wx * (j - m)) / m) | 0;
+        const py = (y0 + (wy * (j - m)) / m) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
         // Four fall on every dot, so that none is left out. Two of them say what it is like.
@@ -70,13 +64,22 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
           continue;
         }
         const e = ((j - m) / m) * ROOM;
-        const [gx, gy] = [(px + on.x * q) / dots, (py + on.y * q) / dots];
-        const out = Math.abs(e) / wide + strays[e < 0 ? 0 : 1] * 0.05;
+        const out = Math.abs(e) / wide + (e < 0 ? onLeft : onRight);
         if (out > 1.05) continue;
-        const grain = tooth.at(gx * 26, gy * 26);
-        const hair = hairs.at(g * 0.9, e * 40 + 128);
+        const grain = between(
+          tooth.v,
+          toothX.dot[px] as number,
+          toothX.share[px] as number,
+          toothY.dot[py] as number,
+          toothY.share[py] as number,
+        );
+        const hairY = e * 40 + 128;
+        const hairRow = Math.floor(hairY);
+        const hair = between(hairs.v, hairDot, hairShare, hairRow & 255, hairY - hairRow);
         // The lead is round: it lies on the paper in its middle, and hardly at its edges.
-        const lies = hard * (1 - 0.5 * out ** 3) - 0.75 * smoothstep(0.72, 1.05, out);
+        const lies =
+          hard * (1 - 0.5 * out * out * out) -
+          (out > 0.72 ? 0.75 * smoothstep(0.72, 1.05, out) : 0);
         const cover = clamp(0.34 + lies * 0.95 + hair * 0.3 + grain * (1.05 - hard * 0.62), 0, 1);
         if (!takes(cell, n, now, cover, corner)) continue;
         const much = clamp(lies * 0.95 + hair * 0.2 + grain * 0.12, 0, 1);
@@ -93,7 +96,7 @@ function drawing(color: Rgb, press: (s: number) => number, ends: number): Lay {
         }
         cell[n + 3] = (cell[n + 3] as number) + 1;
       }
-    }
+    };
   };
 }
 

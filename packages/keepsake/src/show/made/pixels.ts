@@ -174,12 +174,16 @@ function down(
 export interface Weave {
   at(x: number, y: number): number;
 }
+/** The same with its numbers laid open, row after row: whoever asks for every dot of a picture reads them himself. */
+export interface Woven extends Weave {
+  v: Float32Array;
+}
 
 const SIDE = 256;
-const woven = new Map<string, Weave>();
+const woven = new Map<string, Woven>();
 
 /** So many hills across, and each time half as high and twice as many, `finer` times. */
-export function weave(name: string, hills: number, finer: number): Weave {
+export function weave(name: string, hills: number, finer: number): Woven {
   const key = `${name}|${hills}|${finer}`;
   const known = woven.get(key);
   if (known) return known;
@@ -235,9 +239,40 @@ export function wovenLater(name: string, hills: number, finer: number): Weave {
 
 const ease = (k: number) => k * k * (3 - 2 * k);
 
+/**
+ * Where a whole row of places falls in a weave: after which of its dots, and how far from that one to the next. For a
+ * picture that is asked for once for its columns and once for its rows, and not again for every dot.
+ */
+export interface Falls {
+  dot: Uint8Array;
+  share: Float64Array;
+}
+export function fallsOf(many: number, where: (i: number) => number): Falls {
+  const [dot, share] = [new Uint8Array(many), new Float64Array(many)];
+  for (let i = 0; i < many; i++) {
+    const at = where(i);
+    const first = Math.floor(at);
+    dot[i] = first & 255;
+    share[i] = at - first;
+  }
+  return { dot, share };
+}
+
+/** What a weave is between four of its dots: from column `i` so far to the next one, and from row `j` so far down. */
+export function between(v: Float32Array, i: number, a: number, j: number, b: number): number {
+  const next = (i + 1) & 255;
+  const top = j << 8;
+  const low = ((j + 1) & 255) << 8;
+  return (
+    ((v[top + i] as number) * (1 - a) + (v[top + next] as number) * a) * (1 - b) +
+    ((v[low + i] as number) * (1 - a) + (v[low + next] as number) * a) * b
+  );
+}
+
 /** Read between its dots, and round and round. */
-function smooth(v: Float32Array): Weave {
+function smooth(v: Float32Array): Woven {
   return {
+    v,
     at(x, y) {
       const i = Math.floor(x);
       const j = Math.floor(y);
