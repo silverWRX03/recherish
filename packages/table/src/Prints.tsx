@@ -168,11 +168,13 @@ export const Prints = memo(function Prints(props: PrintsProps) {
     const chapter = n.kind === 'note' && n.chapterId ? props.chapters.get(n.chapterId) : undefined;
     const faceUp = props.faceUp ?? false;
     const onPage = props.onPages?.has(n.id) ?? false;
+    const watched = props.watchedFrom !== undefined && !together;
+    const looked = props.builtFor?.(n.id);
     const print = (
       <Print
         key={n.id}
         node={n}
-        placement={props.watchedFrom && !together ? still(moved ? laid : p) : p}
+        placement={watched ? still(moved ? laid : p) : p}
         src={src}
         cell={cell ?? undefined}
         title={chapter?.title}
@@ -191,6 +193,7 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         taking={props.takerId === n.id}
         marked={marked}
         arrival={arrival}
+        comesUp={watched && looked !== undefined}
         movie={props.movies.get(n.id)}
         naming={props.namingId === n.id}
         hands={props.hands}
@@ -214,7 +217,6 @@ export const Prints = memo(function Prints(props: PrintsProps) {
     // How many times smaller it is built, and then enlarged again: what leans is held as it was drawn.
     const lift = state?.lift ?? 0;
     const seen = now.zoom * toPicture(now.camera, now.zoom, now.lens, p.x, p.y).scale;
-    const looked = props.builtFor?.(n.id);
     const k =
       n.kind === 'note'
         ? lettersBuilt(p.scale * seen)

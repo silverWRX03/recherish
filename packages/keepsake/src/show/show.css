@@ -62,6 +62,11 @@
   transform-origin: 0 0;
   will-change: transform;
 }
+/* A canvas is cut off at its own edge by the browser, though nothing of it ever lies past that. On ground that leans
+   each one then took a picture of its own first: up to 86 of them in the last view, all drawn twice. */
+.show canvas {
+  overflow: visible;
+}
 /* The ground again inside a thing with photos in it: it has no edge, it only comes to an end. */
 .show-nest {
   position: absolute;

@@ -19,6 +19,7 @@ import { LAND_SEC } from '../inTime.ts';
 import type { KeepsakeViewProps } from '../KeepsakeView.tsx';
 import { madeNow } from '../real.ts';
 import { groundColors } from './colors.ts';
+import { laidAs, seenRound, WHOLE } from './dim.ts';
 import { useOwnDots } from './dots.ts';
 import { overshoot } from './draw.ts';
 import { brassPin, deckled } from './edges.ts';
@@ -66,6 +67,8 @@ interface Shown {
 const SOFT = 5;
 /** Grounds that go on for ever: a tall window sees past their end, and no edge may show there. */
 const ENDLESS: ReadonlySet<string> = new Set(['paper', 'plaster', 'map']);
+/** The shade behind a held photo reaches so many times as far as the window, to each side, and is built this large. */
+const DIM = { reach: 2.4, size: 200 };
 
 /**
  * A keepsake drawn as one line by what they love (Decided #23): the scene draws the world and React
@@ -274,6 +277,18 @@ export function LineShow({
   );
   const held = shown.find((q) => q.node.id === heldId);
   const shade = colorAt(held?.place.x ?? camera.x);
+  const dimHalf = DIM.reach * Math.max(hw, hh);
+  const dimmed = (): typeof WHOLE => {
+    const state = held && frame.nodes[held.node.id];
+    // All of it, unless a card that lies there whole, and isn't being turned over, covers the rest.
+    if (!held || !state || state.moved || held.inside || plan.nameOnly) return WHOLE;
+    if (state.flip % 1 !== 0 || t < held.land + LAND_SEC[held.how]) return WHOLE;
+    const { place, foot } = held;
+    // An old print is worn at its edges.
+    const rough = held.node.kind !== 'note' && keepsake.aged?.has(held.node.assetId) === true;
+    const card = { ...place, ...place.base, foot: foot?.height ?? 0, lift: state.lift, rough };
+    return seenRound(card, camera, zoom, middle, edge, dimHalf, SOFT * fit);
+  };
 
   // Behind an endless ground lies its own color, by day and at dusk.
   const day = ground && ENDLESS.has(ground.surface) ? colorAt(camera.x) : undefined;
@@ -353,17 +368,20 @@ export function LineShow({
       >
         <div ref={under} />
         <div className="show-prints" style={pin}>
-          {resting > 0.01 && (
-            <div
-              className="show-dim"
-              style={{
-                opacity: resting,
-                background: shade && shadeOver(shade, ground?.surface),
-                ['--soft' as string]: `${((SOFT * fit) / ((2.4 * Math.max(hw, hh)) / 100)).toFixed(4)}px`,
-                transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((2.4 * Math.max(hw, hh)) / 100 / zoom).toFixed(3)})`,
-              }}
-            />
-          )}
+          {resting > 0.01 &&
+            dimmed().map((piece) => (
+              <div
+                key={piece.at}
+                className="show-dim"
+                style={{
+                  ...laidAs(piece, DIM.size),
+                  opacity: resting,
+                  backgroundImage: shade && shadeOver(shade, ground?.surface),
+                  ['--soft' as string]: `${((SOFT * fit * DIM.size) / 2 / dimHalf).toFixed(4)}px`,
+                  transform: `translate(${middle.x.toFixed(1)}px,${middle.y.toFixed(1)}px) rotate(${camera.rotationDeg.toFixed(2)}deg) scale(${((dimHalf * 2) / DIM.size / zoom).toFixed(3)})`,
+                }}
+              />
+            ))}
           {shown.map((q, i) => {
             const { place, node } = q;
             const inView =
@@ -426,6 +444,7 @@ export function LineShow({
                 raised={lift > 0.01 || piled}
                 piled={onPile}
                 flat={lies && lift <= 0 && node.id !== coming}
+                looked={lookedAt.has(node.id)}
                 smaller={smaller}
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
                 lift={Math.ceil(up * SHADES) / SHADES}
@@ -469,6 +488,7 @@ const ShownPrint = memo(function ShownPrint({
   raised,
   piled,
   flat,
+  looked,
   smaller,
   src,
   lift,
@@ -486,6 +506,8 @@ const ShownPrint = memo(function ShownPrint({
   piled: boolean;
   /** It lies still, and isn't about to come up: it needs no lifted shadow. */
   flat: boolean;
+  /** The camera comes up to it, some time. */
+  looked: boolean;
   smaller: number;
   src: string | undefined;
   lift: number;
@@ -521,6 +543,7 @@ const ShownPrint = memo(function ShownPrint({
           editable={false}
           dragging={false}
           arrival={undefined}
+          comesUp={looked && !flat && q.foot?.frame !== 'pinned'}
           movie={movie}
           foot={q.foot}
           hands={hands}
