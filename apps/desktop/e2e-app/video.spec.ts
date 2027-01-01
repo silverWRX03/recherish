@@ -890,6 +890,61 @@ test('stopped it goes on where it was, and a story that has changed begins anew'
   expect(files(place)).toEqual([]);
 });
 
+test('a place where nothing may be written is told of at once, and they choose another', async ({
+  pc,
+}) => {
+  const app = await pc.open();
+  await emptyBox(app, 'Emma');
+  await pc.drops(app, pc.puts('Pictures', madeUpPhotos(1)));
+  await expect(prints(app)).toHaveCount(1);
+  await added(app);
+  const { id } = videoOf(pc);
+  const place = (name: string) => {
+    const folder = join(pc.home, '..', name);
+    mkdirSync(folder, { recursive: true });
+    return folder;
+  };
+  const [shut, good, other] = [place('not theirs'), place('videos'), place('a stick')];
+  /** Everybody may look into it, and nobody may put anything there. */
+  const locks = (folder: string) => icacls(folder, '/deny', '*S-1-1-0:(WD,AD)');
+  const icacls = (folder: string, ...how: string[]) =>
+    void execFileSync('icacls', [folder, ...how], { windowsHide: true, stdio: 'ignore' });
+  const words = 'Nothing can be saved there. Choose another.';
+
+  locks(shut);
+  try {
+    // Not after an hour of drawing: nothing of it has been begun.
+    pc.picks(shut);
+    await presses(app);
+    await expect(slip(app, words)).toBeVisible();
+    expect(existsSync(unfinished(pc, id).folder)).toBe(false);
+    pc.picks(good);
+    await button(app, 'Try again').click();
+    await expect(line(app)).toContainText('Making the video…');
+    await button(app, 'Stop').click();
+    await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
+
+    // It was to go to a place that has been locked since: they are asked for another one.
+    locks(good);
+    pc.picks(other);
+    await opensAgain(app);
+    await button(app, 'Finish').click();
+    await expect(line(app)).toContainText('Making the video…');
+    await button(app, 'Stop').click();
+    await expect(line(app)).toHaveCount(0, { timeout: 30_000 });
+
+    pc.picks(shut);
+    await presses(app, /^Keepsake folder/);
+    await expect(slip(app, words)).toBeVisible();
+    pc.picks(other);
+    await button(app, 'Try again').click();
+    await expect(line(app)).toContainText('The keepsake is saved.', { timeout: 60_000 });
+    expect(files(other)).toEqual(['For Emma']);
+  } finally {
+    for (const folder of [shut, good]) icacls(folder, '/reset');
+  }
+});
+
 test('shutting down waits for a video that isn’t finished, and costs nothing', async ({ pc }) => {
   pieceOf(process.env.CI ? 20 : 120);
   const { app, place } = await boxWithMovie(pc, 1);

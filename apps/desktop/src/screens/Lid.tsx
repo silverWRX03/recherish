@@ -9,6 +9,7 @@ import { type Opening, onTheLine } from '@recherish/themes';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
 import { fault } from '../app/faults.ts';
+import { joinNames, splitNames } from '../app/names.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useOnlyHere } from '../ui/useOnlyHere.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
@@ -403,19 +404,4 @@ function DayLine(line: {
       </span>
     </div>
   );
-}
-
-/** "Mom and Dad", "Ana, Ben & Cy" → separate names. */
-export function splitNames(text: string): string[] {
-  return text
-    .split(/\s*(?:,|&|\band\b)\s*/i)
-    .map((s) => s.trim().slice(0, 80))
-    .filter(Boolean)
-    .slice(0, 8);
-}
-
-/** The names as a person writes them; `splitNames` reads them back the same. */
-export function joinNames(names: readonly string[]): string {
-  if (names.length < 2) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }

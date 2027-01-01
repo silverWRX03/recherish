@@ -240,8 +240,8 @@ export function tryAgain(): void {
     const open = useApp.getState().project;
     if (open?.projectId === project.projectId) project = open;
   }
-  // Where there wasn't room, they choose another place.
-  saveKeepsake(project, as, { plays, again: why !== 'no room' });
+  // Where there wasn't room, or nothing may be put, they choose another place.
+  saveKeepsake(project, as, { plays, again: why !== 'no room' && why !== 'shut' });
 }
 
 /** "Not now". What there is of a video stays, and is asked about when its box is opened again. */
@@ -325,6 +325,7 @@ if (keptOnPC) {
 /** Why it broke off, and what they can do about it. */
 export function whyItBroke({ as, why, kept }: BrokeOff): string {
   if (why === 'no room') return 'That place is too full. Choose another.';
+  if (why === 'shut') return 'Nothing can be saved there. Choose another.';
   if (why === 'pc full') return 'This PC is too full. Make some room.';
   if (why === 'gone') return 'A photo in the story couldn’t be found.';
   if (as === 'folder') return 'The keepsake couldn’t be saved.';

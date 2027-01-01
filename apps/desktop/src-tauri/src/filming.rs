@@ -45,7 +45,7 @@ use crate::film_room;
 use crate::keepsakes::{Beside, Filling, Saving, lock, plain};
 use crate::mixing::{Mix, Small, Sound};
 use crate::pace::Pace;
-use crate::pieces::{Asked, Plays, Work};
+use crate::pieces::{Asked, Plays, Work, can_go_to};
 use crate::pressing::{self, EACH_SECOND, OnFilm, SIZE};
 use crate::resting::{Awake, Patience, Sleeps, awake_time, locked};
 use crate::shutting_down::NotYet;
@@ -207,11 +207,14 @@ pub async fn make_video(
         };
         let id = BoxId::parse(&id)?;
         let work = work_of(&app, id)?;
+        let name = safe_name(&name);
         let last = work.asked().filter(|_| again).map(|asked| asked.place);
-        let place = last.filter(|place| place.is_dir());
-        let Some(place) = place.or_else(|| pick(&app, &window, Pick::Folder).pop()) else {
+        // Where nothing can be put any more, they choose anew.
+        let last = last.filter(|place| can_go_to(place, &name).is_ok());
+        let Some(place) = last.or_else(|| pick(&app, &window, Pick::Folder).pop()) else {
             return Ok(false);
         };
+        can_go_to(&place, &name).map_err(Why::shut)?;
         let filming = app.state::<Filming>();
         let Some(ffmpeg) = &filming.ffmpeg else {
             return Err(Why::asked_wrong("nothing here can make a video"));
@@ -238,7 +241,7 @@ pub async fn make_video(
             pieces: asked.pieces(),
         };
         work.begin(&asked)?;
-        let made = making.make().and_then(|()| making.give(&safe_name(&name)));
+        let made = making.make().and_then(|()| making.give(&name));
         // Whatever went wrong, what there is of it stays: trying again goes on from there.
         match made {
             Ok(Some(video)) => {

@@ -11,6 +11,23 @@ export function whatToSay(r: ImportResult): string | null {
   return said.filter(Boolean).slice(0, 2).join(' ') || null;
 }
 
+/**
+ * Lots that came in one after the other, as if they had been one: what is said at the end is of all of them.
+ * One they stopped, or didn't want after all, says nothing.
+ */
+export function asOne(lots: readonly ImportResult[]): ImportResult {
+  const sum = (of: 'duplicates' | 'songs') => lots.reduce((n, lot) => n + lot[of], 0);
+  const finished = lots.filter((lot) => lot.ended === 'finished');
+  const trouble = lots.find((lot) => lot.ended !== 'finished' && lot.ended !== 'stopped');
+  return {
+    came: lots.flatMap((lot) => lot.came),
+    notOpened: finished.flatMap((lot) => lot.notOpened),
+    duplicates: sum('duplicates'),
+    songs: sum('songs'),
+    ended: trouble?.ended ?? (finished.length ? 'finished' : 'stopped'),
+  };
+}
+
 function whatWentWrong(r: ImportResult): string | null {
   if (r.ended === 'a box') return 'That’s a box. Go to Boxes and drop it there.';
   if (r.ended === 'no room') return 'Not enough room on this PC for these.';

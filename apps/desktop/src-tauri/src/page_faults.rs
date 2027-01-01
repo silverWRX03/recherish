@@ -60,6 +60,7 @@ const TROUBLES: &[&str] = &[
     "no room",
     "not recycled",
     "pc full",
+    "shut",
 ];
 
 /// So many places in our scripts, from where it broke outwards.

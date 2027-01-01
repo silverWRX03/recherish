@@ -18,6 +18,8 @@ interface TopBarProps {
   /** `keep`: the story goes round and round, for a party. */
   onWatch: (keep?: boolean) => void;
   canWatch: boolean;
+  /** There are photos, but none to tell of: what to do about it, for whoever presses Watch all the same. */
+  whyNot?: string | undefined;
   /** Makes the TV video, or saves the keepsake folder. In a browser there is nowhere to put either. */
   onSave?: ((as: SavedAs, plays?: Plays) => void) | undefined;
   /** One is being saved now. */
@@ -65,7 +67,7 @@ interface Look {
  * five (AGENTS.md): there will never be another. The arrow is a part of Watch: the other way to watch.
  */
 export function TopBar(props: TopBarProps) {
-  const { past, future, undo, redo } = useApp();
+  const { past, future, undo, redo, setProblem } = useApp();
   const [addOpen, setAddOpen] = useState(false);
   const [waysOpen, setWaysOpen] = useState(false);
   const closeWays = useCallback(() => setWaysOpen(false), []);
@@ -75,7 +77,14 @@ export function TopBar(props: TopBarProps) {
   };
   const [shareOpen, setShareOpen] = useState(false);
   const closeShare = useCallback(() => setShareOpen(false), []);
-  const { onSave } = props;
+  const { onSave, canWatch } = props;
+  /** As quiet as if it couldn't be pressed, but pressed all the same it says why. */
+  const asleep = (can: boolean) =>
+    props.whyNot ? { 'aria-disabled': !can } : ({ disabled: !can } as const);
+  const orWhyNot = (then: () => void) => () => {
+    if (canWatch) then();
+    else if (props.whyNot) setProblem(props.whyNot);
+  };
   const saveAs = (as: SavedAs, plays?: Plays) => {
     setShareOpen(false);
     onSave?.(as, plays);
@@ -146,8 +155,8 @@ export function TopBar(props: TopBarProps) {
           <button
             type="button"
             className="bar-watch"
-            disabled={!props.canWatch}
-            onClick={() => watch(false)}
+            {...asleep(canWatch)}
+            onClick={orWhyNot(() => watch(false))}
           >
             <Icon d="M7 5v10l8-5z" fill /> Watch
           </button>
@@ -160,7 +169,7 @@ export function TopBar(props: TopBarProps) {
                 type="button"
                 className="bar-watch bar-ways"
                 aria-label="More"
-                disabled={!props.canWatch}
+                disabled={!canWatch}
                 aria-expanded={waysOpen}
                 onClick={(e) => setWaysOpen((v) => !v || twice(e))}
               >
@@ -185,7 +194,7 @@ export function TopBar(props: TopBarProps) {
               <button
                 type="button"
                 className="bar-button"
-                disabled={!props.canWatch || props.saving}
+                disabled={!canWatch || props.saving}
                 aria-expanded={shareOpen}
                 onClick={(e) => setShareOpen((v) => !v || twice(e))}
               >

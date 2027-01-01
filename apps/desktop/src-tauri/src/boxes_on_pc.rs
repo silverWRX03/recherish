@@ -125,6 +125,19 @@ impl Why {
             more: more.to_owned(),
         }
     }
+
+    /// Nothing could be put in the place they chose for a keepsake: it isn't theirs, it is locked, or it is gone.
+    /// Only another place helps, so it isn't said to have merely failed. A full one is still said to be full.
+    pub fn shut(e: io::Error) -> Self {
+        let why = Self::from(e);
+        match why.kind {
+            "failed" => Self {
+                kind: "shut",
+                ..why
+            },
+            _ => why,
+        }
+    }
 }
 
 pub type Answer<T> = Result<T, Why>;

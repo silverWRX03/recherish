@@ -99,9 +99,10 @@ pub struct BoxSummary {
     pub subjects: Vec<String>,
     pub updated_at: String,
     pub photo_count: usize,
+    pub movie_count: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_asset_id: Option<String>,
-    /// Quarter turns the person gave that photo.
+    /// Quarter turns the person gave it.
     pub cover_turns: u8,
     /// "Emma (copy)": tells two boxes with the same lid apart.
     pub folder: String,
@@ -1002,18 +1003,21 @@ impl Place {
 
 fn summary(home: &Home, reading: &Reading) -> BoxSummary {
     let peek = &reading.checked.peek;
-    let mut photos = peek.nodes.iter().filter(|n| n.kind == "photo");
-    let cover = photos
-        .clone()
-        .find(|n| n.group_id != LEFT_OUT)
-        .or_else(|| photos.next());
+    // A photo rather than a movie, and either rather than one they left out.
+    let cover = peek
+        .nodes
+        .iter()
+        .filter(|n| n.kind == "photo" || n.kind == "video")
+        .min_by_key(|n| (n.group_id == LEFT_OUT, n.kind != "photo"));
+    let count = |kind| peek.assets.iter().filter(|a| a.kind == kind).count();
     let folder = home.folder.file_name().unwrap_or_default();
     BoxSummary {
         id: peek.project_id.clone(),
         title: peek.meta.title.clone(),
         subjects: peek.meta.subjects.clone(),
         updated_at: peek.meta.updated_at.clone(),
-        photo_count: peek.assets.iter().filter(|a| a.kind == "image").count(),
+        photo_count: count("image"),
+        movie_count: count("video"),
         cover_asset_id: cover.and_then(|n| n.asset_id.clone()),
         cover_turns: cover.map_or(0, |n| n.quarter_turns),
         folder: folder.to_string_lossy().into_owned(),
@@ -1034,6 +1038,7 @@ fn out_of_reach(known: Known) -> BoxSummary {
         subjects: Vec::new(),
         updated_at: String::new(),
         photo_count: 0,
+        movie_count: 0,
         cover_asset_id: None,
         cover_turns: 0,
     }

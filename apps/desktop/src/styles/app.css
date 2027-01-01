@@ -208,12 +208,13 @@ textarea:focus-visible {
   border-color: transparent;
 }
 /* Nothing to watch yet: as quiet as the other words on the bar, never a washed-out red. */
-.bar-watch:disabled {
+.bar-watch:disabled,
+.bar-watch[aria-disabled="true"] {
   background: transparent;
   color: rgba(35, 31, 27, 0.35);
   cursor: default;
 }
-.bar-watch:hover:not(:disabled) {
+.bar-watch:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--terracotta-deep);
 }
 

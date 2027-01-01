@@ -1,7 +1,7 @@
 /**
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { gear, openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
@@ -482,4 +482,37 @@ test('choosing another look changes the keepsake, never the table', async ({ pag
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await savedBox(page))?.theme.themeId).toBe('celebration');
+});
+
+test('with nothing left to tell, Watch says what to do about it', async ({ page }) => {
+  await openStandInBox(page, 1, { undated: 1 });
+  const watch = page.getByRole('button', { name: 'Watch', exact: true });
+  const said = page.locator('.gentle');
+  const leaveOut = async (print: Locator) => {
+    const at = await visiblePoint(page, print);
+    await page.mouse.click(at.x, at.y);
+    await page.getByRole('button', { name: 'Leave out', exact: true }).click();
+    await settle(page);
+  };
+  const box = await savedBox(page);
+  const print = (wanted: (groupId: string) => boolean) => {
+    const node = box?.nodes.find((n) => n.kind === 'photo' && wanted(n.groupId ?? ''));
+    return page.locator(`[data-node-id="${node?.id}"]`);
+  };
+  // All that is left is one that nobody has dated.
+  await leaveOut(print((id) => id !== 'g-unsure'));
+  await expect(watch).toBeDisabled();
+  await watch.click({ force: true });
+  await expect(said).toHaveText('Write a date on a photo first.');
+  await expect(page.locator('.watch')).toHaveCount(0);
+  // And then there is none at all.
+  await leaveOut(print((id) => id === 'g-unsure'));
+  await watch.click({ force: true });
+  await expect(said).toHaveText('Put a photo back first.');
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(watch).toBeEnabled();
+  await watch.click();
+  await expect(page.locator('.watch')).toBeVisible();
 });

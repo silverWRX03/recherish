@@ -106,6 +106,7 @@ export async function onMadeUpPC(
               subjects: [title],
               updatedAt: '2026-12-22T21:00:00.000Z',
               photoCount: 0,
+              movieCount: 0,
               coverTurns: 0,
               ...(away[id] ? { away: away[id] } : {}),
             })),

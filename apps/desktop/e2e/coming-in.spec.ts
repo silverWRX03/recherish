@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { madeUpPhotos } from '../e2e-app/photos.ts';
-import { BANNED, openStandInBox, surfaceText } from './helpers.ts';
+import { BANNED, bringMovie, openStandInBox, surfaceText } from './helpers.ts';
 import { askedFor, onMadeUpPC, putAway } from './pc.ts';
 
 const line = (page: Page) => page.locator('.gentle');
@@ -81,6 +81,32 @@ test('which ones they were is put away with one press, and goes when more photos
   await expect(page.locator('.print--photo')).toHaveCount(14);
 });
 
+test('what is added while others are still coming in comes in too, and all that failed is told', async ({
+  page,
+}) => {
+  await openStandInBox(page, 12);
+  const prints = page.locator('.print--photo');
+  const files = page.locator('input[type="file"]:not([webkitdirectory])');
+  const torn = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('torn') });
+  const all = madeUpPhotos(44);
+  // A folder, and while it comes in a second and a third one: nobody waits beside it to drop the next.
+  await files.setInputFiles([torn('Graduation.png'), ...all.slice(0, 36)]);
+  await files.setInputFiles([torn('Prom.png'), ...all.slice(36, 41)]);
+  await files.setInputFiles(all.slice(41));
+  await expect(prints).toHaveCount(12 + 44, { timeout: 60_000 });
+  await expect(line(page)).toContainText('“Graduation” and 1 more couldn’t be opened.');
+  await expect(button(page, 'Watch')).toBeEnabled();
+
+  // Said only for as long as it is true.
+  await page.keyboard.press('Escape');
+  const more = madeUpPhotos(60).slice(44);
+  await files.setInputFiles(more.slice(0, 12));
+  await files.setInputFiles(more.slice(12));
+  await expect(line(page)).toBeVisible();
+  await expect(prints).toHaveCount(12 + 60, { timeout: 60_000 });
+  await expect(line(page)).toHaveCount(0);
+});
+
 test('photos come in while a movie takes its time, and one that never opens is given up', async ({
   page,
 }) => {
@@ -118,6 +144,20 @@ test('photos come in while a movie takes its time, and one that never opens is g
 const EMMA = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a41';
 const emma = (page: Page) => page.getByRole('button', { name: /Emma/ });
 const slip = (page: Page) => page.locator('.cant-reach');
+
+test('a box of nothing but home movies does not stand on the shelf as if it were empty', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /new box/i }).click();
+  await page.getByLabel('Who is it for?').fill('Emma');
+  await button(page, 'Open box').click();
+  await bringMovie(page, 'tape.mp4');
+  await button(page, 'Boxes').click();
+  const box = page.getByRole('button', { name: /For Emma/ });
+  await expect(box).toBeVisible();
+  await expect(page.getByText('1 movie', { exact: true })).toBeVisible();
+});
 
 test('a box that can’t be reached says so, and opens once it can', async ({ page }) => {
   await onMadeUpPC(page, { away: { [EMMA]: { drive: 'E' } } });

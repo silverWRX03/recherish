@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ImportResult } from './importer.ts';
 import type { NotOpened } from './notOpened.ts';
-import { whatToSay } from './whatToSay.ts';
+import { asOne, whatToSay } from './whatToSay.ts';
 
 const print = (screenshot = false) =>
   ({ asset: { look: { screenshot } } }) as unknown as ImportResult['came'][number];
@@ -53,5 +53,38 @@ describe('what is said once photos have been added', () => {
       '“IMG_7” couldn’t be opened. Screenshots are in Left out.',
     );
     expect(said({ ended: 'stopped', songs: 1 })).toBeNull();
+  });
+});
+
+describe('what is said of several lots that came in one after the other', () => {
+  const lot = (r: Partial<ImportResult>): ImportResult => ({
+    came: [print()],
+    notOpened: [],
+    duplicates: 0,
+    songs: 0,
+    ended: 'finished',
+    ...r,
+  });
+  const told = (...lots: ImportResult[]) => whatToSay(asOne(lots));
+
+  it('tells what failed in any of them, not only in the last', () => {
+    expect(told(lot({ notOpened: [torn] }), lot({}))).toBe('“IMG_7” couldn’t be opened.');
+    expect(told(lot({ notOpened: [torn] }), lot({ notOpened: [cut] }))).toBe(
+      '“Photos-002” and 1 more couldn’t be opened.',
+    );
+    expect(told(lot({ ended: 'diskFull' }), lot({}))).toBe(
+      'This PC is full. Some of them didn’t fit.',
+    );
+  });
+
+  it('calls nothing a trouble that is none', () => {
+    expect(told(lot({}), lot({ came: [], duplicates: 4 }))).toBeNull();
+    expect(told(lot({ came: [], duplicates: 2 }), lot({ came: [], duplicates: 4 }))).toBe(
+      'These are already in the box.',
+    );
+    // The second one they stopped, or didn't want after all.
+    const no = lot({ came: [], ended: 'stopped', notOpened: [cut] });
+    expect(told(no)).toBeNull();
+    expect(told(lot({ notOpened: [torn] }), no)).toBe('“IMG_7” couldn’t be opened.');
   });
 });

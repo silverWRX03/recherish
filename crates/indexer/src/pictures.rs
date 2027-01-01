@@ -122,11 +122,18 @@ pub(crate) fn open<'g>(path: &Path, gate: &'g Gate, helper: &dyn Helper) -> Resu
             if std::fs::metadata(path).map_or(0, |m| m.len()) > MAX_JPEG_FILE {
                 return Err(Why::TooLarge);
             }
-            let bytes = std::fs::read(path).map_err(|_| Why::Unreadable)?;
-            if !is_whole_jpeg(&bytes) {
-                return Err(Why::Damaged);
+            let mut bytes = std::fs::read(path).map_err(|_| Why::Unreadable)?;
+            let ends = is_whole_jpeg(&bytes);
+            // Half of the mark at its end is no more than none of it, but the decoder stumbles over it.
+            while !ends && bytes.last() == Some(&0xff) {
+                bytes.pop();
             }
-            decode(jpeg::JpegDecoder::new(Cursor::new(bytes)), gate)
+            let open = decode(jpeg::JpegDecoder::new(Cursor::new(bytes)), gate)?;
+            if ends || reaches_its_corner(&open.image) {
+                Ok(open)
+            } else {
+                Err(Why::Damaged)
+            }
         }
         Some(ImageFormat::Png) => decode(png::PngDecoder::new(read()?), gate),
         Some(ImageFormat::Gif) => decode(gif::GifDecoder::new(read()?), gate),
@@ -411,8 +418,23 @@ fn to_srgb(image: &DynamicImage, gray: bool, profile: &[u8]) -> Option<DynamicIm
     Some(DynamicImage::ImageRgb8(out))
 }
 
+/// The side of the piece that is looked at: a JPEG is made of such squares, from the top left on.
+const CORNER: u32 = 8;
+
+/// Whether there is a picture down to the last corner. Where a JPEG broke off, the rest is one even tone.
+/// Old cameras and rescued cards leave out no more than the mark at its end: every other program shows
+/// such a photo whole, and it belongs on the table.
+fn reaches_its_corner(image: &DynamicImage) -> bool {
+    let (w, h) = (image.width().min(CORNER), image.height().min(CORNER));
+    let corner = image.crop_imm(image.width() - w, image.height() - h, w, h);
+    let size = usize::from(corner.color().bytes_per_pixel());
+    let mut dots = corner.as_bytes().chunks_exact(size);
+    let first = dots.next();
+    dots.any(|dot| Some(dot) != first)
+}
+
 /// Whether a JPEG goes on to its end. One cut off by a pulled stick or a half download still opens,
-/// with its lower part gray; the browser turns those away, and so does this.
+/// with its lower part gray: that one is turned away (`reaches_its_corner`).
 fn is_whole_jpeg(b: &[u8]) -> bool {
     const END: u8 = 0xd9;
     if b.ends_with(&[0xff, END]) {

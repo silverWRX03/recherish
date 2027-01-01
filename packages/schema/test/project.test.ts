@@ -23,6 +23,12 @@ describe('createProject', () => {
   it('names more than one person', () => {
     expect(titleFor(['Mom', 'Dad'])).toBe('For Mom and Dad');
     expect(titleFor(['Ana', 'Ben', 'Cy'])).toBe('For Ana, Ben and Cy');
+    // However long the names are, and wherever they stop, the title holds no half emoji.
+    for (let n = 30; n < 44; n++) {
+      const title = titleFor(['x'.repeat(70), `${'y'.repeat(n)}🎂🎂🎂🎂`]);
+      expect(title.length).toBeLessThanOrEqual(120);
+      expect(() => encodeURIComponent(title)).not.toThrow();
+    }
     expect(together(['Emma'])).toBe('Emma');
     expect(together(['Mom', 'Dad'])).toBe('Mom and Dad');
   });
