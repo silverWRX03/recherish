@@ -6,7 +6,7 @@ const vec3 WOOD=vec3(.036,.020,.012);
 #define COOLER 0.
 #endif
 vec3 cooler(vec3 c){ return mix(c,vec3(.94,1.,1.08)*dot(c,vec3(.3,.6,.1)),COOLER); }
-vec3 floorOf(vec3 p){ return WOOD; }
+vec3 floorOf(vec3 p){ return cooler(WOOD); }
 vec3 env(vec3 d,bool mirror){
   // Below the horizon it mirrors the floor, with the light on it.
   if(d.y<0.) return cooler(WOOD*(1.2+1.4*smoothstep(0.,-1.,d.y))+vec3(.010,.006,.004));

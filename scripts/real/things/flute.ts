@@ -1,6 +1,7 @@
 import type { Things } from '../things.ts';
 
-const look = 'rough=.14 #c6d7ff';
+// Nothing but the dark of the hall lies over a tube that is this straight: a soft polish brings the lamps down onto it.
+const look = 'rough=.24 #f0f2f6';
 /** A straight tube, and what lies round it. */
 const tube = `silver much=.62 ${look}`;
 /** Keys stand on their axles, clear of the round tube: none of them leans with it. */
@@ -8,6 +9,8 @@ const key = `silver much=.5 lifted=.016 ${look}`;
 const cup = `silver much=.3 lifted=.02 ${look}`;
 export default {
   place: 'stage',
+  cool: 0.85,
+  bright: 1.1,
   rays: 420,
   of: {
     '*': `silver much=.5 ${look}`,

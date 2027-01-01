@@ -188,8 +188,16 @@ The shapes are ours, and no maker's marks are on them.
 - At the nut the neck was a fifth too wide, and it hardly got wider. It is as narrow there now as a nut of 42 mm.
 - In Clay the six saddles were one bar. Each is a piece of its own.
 - In Clay and in Real the dots were missing on the board. They are at their frets again.
+- In Clay the slots of its small screws were black crumbs on the cream plate, and the marks round its knobs the teeth of a gear.
+  The screws are small heads now and the knobs are round. The pick is smooth, pressed once and not a dozen times.
+- In Real the edge of maple beside the board was ragged, and wider here than there. It is even now. The screws of the pickups can be
+  seen, the switch stands in its slot, and the arm has its tip.
 
-**Left as it is:** the strings near by are too thick, because they write the name.
+**Left as it is:**
+
+- The strings near by are too thick, because they write the name.
+- In Clay the covers of its pickups are plain, as some are made: clay isn't rolled as thin as their screws are, and six of them
+  run into one.
 
 ## Bass guitar
 
@@ -217,6 +225,7 @@ The shapes are ours, and no maker's marks are on them.
 - The strings ran side by side over the head and off its end. They lie twice as far apart at the bridge as at the nut now, over a
   neck that was half as wide again at the nut as it should be, and each is wound round its own post.
 - In Clay the four saddles were one bar. Each is a piece of its own.
+- In Clay the marks round its three knobs were the teeth of a gear. The knobs are round now.
 
 **Left as it is:** the strings near by are too thick, because they write the name. Its 21 frets stood in the right places already.
 

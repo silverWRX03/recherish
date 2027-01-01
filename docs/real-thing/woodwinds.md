@@ -31,12 +31,12 @@ Places along an instrument are shares of its length, counted from the end one bl
 - Nine of its keys go down with the notes, where it was eight, each where it lies.
 - In Real the flute was golden brown. At the start it is silver now, with one long light along the tube.
 - Nothing is left open any more where the line begins: a ring lies over the joint.
+- In Real the tube was as dark as steel, for nothing but the dark of the hall lay over it, and the line had brown edges. Both mirror
+  a gray hall now, and the lamps lie along the tube: [it is plated with silver](https://www.yamaha.com/en/musical_instrument_guide/flute/mechanism/mechanism004.html), or made of it.
 
 **Left as it is:**
 
 - It is thicker than a real one, or it couldn't be seen from across a room.
-- The line, once it runs off in Real, is still warmer than the flute itself: the silver that all lines share was made in a hall
-  of brown boards.
 
 ## Oboe
 
@@ -158,10 +158,11 @@ Places along an instrument are shares of its length, counted from the end one bl
   the trumpet's is.
 - The note's head is no longer cut off flat.
 - The small drawing had its bell as high as its neck. It is lower now.
+- In Real a ring lay where the bell goes on from the tube, where a real one has none, and the bell was of a darker, greener brass
+  than all the rest. The ring is gone, and it is one brass.
 
 **Left as it is:**
 
 - The body is a redder brass than the keys in Paper, Clay and Watercolor, so that one can tell them apart. Some are made so; in
   Real both are the same brass.
-- In Real a thin ring lies where the bell goes on from the tube, as on our other bells. A real one has its ring further down.
 - The thumb hook is at the back and can't be seen.

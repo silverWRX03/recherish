@@ -13,7 +13,7 @@ export default {
       // The family's color is laid on gray under much light, so that the lamps mirrored in the lacquer stand out from it.
       // All that is not theirs is darker here than it looks.
       bright: 2.1,
-      apart: [24],
+      apart: [24, 51, 59],
       rays: 300,
       of: {
         // The long light of a lamp along its upper edge.
@@ -30,8 +30,9 @@ export default {
         '#b2bccb': 'chrome much=.6 #cccdcd',
         // A neck of maple that stands over the body, a board of rosewood, frets of nickel, dots of pearl.
         '#d79a4e': 'lacquer slab 26 lifted=.054 way=90 size=12 skin=1 tone=.4 edge=.3 #7a542e',
-        // So little of the neck is seen beside the board that it goes by the color of its edge.
-        '#5e3a16': 'lacquer slab 26 lifted=.054 way=90 size=12 skin=1 tone=.4 edge=.3 #7a542e',
+        // So little of the neck is seen beside the board that it goes by the color of its edge: an even one all along.
+        '#5e3a16':
+          'lacquer slab 26 lifted=.054 way=90 size=12 skin=1 tone=.4 edge=.3 wider=3 #7a542e',
         '#331a0e': 'wood slab 12 lifted=.064 way=90 size=12 #190a05 edge=.4 rough=.25 coat=.3',
         '#9aa4b2': 'nickel #c7c6c1',
         '#f3f6fa': 'none',
@@ -44,7 +45,8 @@ export default {
         '#15161c': 'plastic slab 16 #080809 edge=.4 coat=.4',
         '#07070a': 'none',
         '#bec8d4': 'chrome much=.3 most=.008 lifted=.054 #cccdcd',
-        '#c4ccd7': 'silver much=.5 #d0cfcd',
+        // Darker than the cover they come up through, or nobody would see them under the strings.
+        '#c4ccd7': 'steel much=1 rough=.2 lifted=.058 #6a6c72',
         '#b9c2cf': 'chrome much=.3 most=.007 lifted=.052 #cccdcd',
         '#566072': 'hole wider=1',
         '#eef2f7': 'none',
@@ -54,8 +56,7 @@ export default {
         '#2a2d38': 'none',
         '#767d92': 'none',
         '#f7f3e6': 'ink #efe8d6',
-        '#23252e': 'hole',
-        '#0b0b10': 'none',
+        '#0b0b10': 'hole',
         '#dfe6ee': 'chrome round lifted=.066 #cccdcd',
         '#fffaf0': 'bone lifted=.072',
         '#dde2e9': 'chrome slab 8 #cccdcd',
@@ -68,7 +69,9 @@ export default {
     over: {
       of: {
         '#7c725c': 'none',
-        '#fffaf0': 'plastic #d9cbb0',
+        // The arm, and the tip one holds it by.
+        '#a3aebf': 'chrome much=.6 wider=2',
+        '19': 'plastic #d9cbb0',
         '#b4bfcd': 'chrome slab 16 edge=.6',
         '#6c7789': 'none',
         '#1c212b': 'hole',

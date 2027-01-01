@@ -23,6 +23,8 @@ export interface Look {
   bright?: number;
   /** The color of the floor they lie on, where it isn't the one of that place: clay, ice, a court. */
   floor?: string;
+  /** How far the warmth of the hall is taken out of the light on them, from 0 to 1: in brown light silver is brass. */
+  cool?: number;
 }
 export interface Things extends Look {
   /** Where they are, which is what is mirrored in them. */

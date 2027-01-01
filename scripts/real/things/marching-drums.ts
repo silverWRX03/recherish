@@ -4,6 +4,13 @@ import type { Things } from '../things.ts';
 const feather = 'hair size=12 deep=2 rough=.75 coat=.1 way=15';
 const strand = 'hair follows sinks much=-.7 size=6 deep=1 rough=.8 coat=.05 way=15';
 const foot = 'hair follows sinks much=-.5 rough=.8 coat=.05 way=15 role=3 #a8740f';
+// The drum as it runs out into the line, whose cases have a dark edge and whose rods are plain.
+const rolled = {
+  role2: 'lacquer rough=.24 coat=.5 #cfcfcf',
+  '#dfe5ef': 'satin own #c4c8cf',
+  '#a9b3c4': 'satin own #6d747f',
+};
+const edge = 'plastic flat #1d212c';
 const hickory = 'lacquer rough=.26 coat=.6 #c99d6e';
 const sticks = {
   '#cf8f4c': 'lacquer rough=.26 coat=.6 wider=3 #a8713a',
@@ -89,9 +96,13 @@ export default {
     'drummer-right': holding,
     drumstick: { of: { '#5b3413': 'none', '#ffffff': 'cloth deep=.1 #eeeeea' } },
     // The shell of that drum, as it runs out into the line.
-    shell: { of: { role2: 'lacquer rough=.24 coat=.5', '#dfe5ef': 'chrome much=.3' } },
+    shell: { apart: [17, 19], of: { ...rolled, '6': edge, '8': edge } },
     // The end of it, over where the line begins.
-    sleeve: { of: { role2: 'lacquer rough=.24 coat=.5', '#dfe5ef': 'chrome much=.3' } },
+    sleeve: {
+      box: [-90, 805, 180, 192],
+      apart: [11, 13],
+      of: { ...rolled, '5': edge, '7': edge },
+    },
     above: {
       of: {
         '2': 'lacquer rough=.24 coat=.5',

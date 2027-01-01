@@ -85,7 +85,7 @@ const shown = (color: string) =>
     number,
     number,
   ];
-const solidScene = (place: Things['place'], floor?: string): string =>
+const solidScene = (place: Things['place'], floor?: string, cool = 0): string =>
   [
     shape('core.glsl'),
     // As the light on it is worked out: not as a screen counts it.
@@ -95,6 +95,7 @@ const solidScene = (place: Things['place'], floor?: string): string =>
           .join(',')})`
       : '',
     `#define PLACE ${PLACES[place]}`,
+    `#define COOLER ${cool.toFixed(2)}`,
     shape(`${place}.glsl`),
     place === 'day' ? 'vec3 floorOf(vec3 p){ return GRASS; }' : '',
     shape('solid.glsl'),
@@ -222,7 +223,7 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
           : [x - room, y - room, w + room * 2, h + room * 2];
     const of = turns === 'points' ? (say.views ?? 16) : turns === 'faces' ? 2 : 1;
     const ask = (picture: typeof p, only?: number, { of: made, apart = [] }: Look = say): Ask => ({
-      source: solidScene(things.place, say.floor),
+      source: solidScene(things.place, say.floor, say.cool),
       p: {
         name: `${id}/all/${name}`,
         scene: 'solid',

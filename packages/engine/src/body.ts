@@ -19,6 +19,8 @@ export type PoseOf<K extends Kind> = Record<K['joint'] | Shared, number>;
 /** One part of the body: where it begins, and which way it goes, in degrees round from straight up. */
 export interface Bone extends Point {
   deg: number;
+  /** How much of its length is seen, 0..1: less than all where it points toward whoever looks, or away from them. */
+  seen?: number;
 }
 export type BodyOf<K extends Kind> = Record<K['bone'], Bone> & {
   /** Which of its pictures what they hold shows, 0..1. */
@@ -53,7 +55,8 @@ const WRIST = 60;
  * overhead at 180. A leg is straight down at 0 and out in front at 90. Elbows and knees bend one way only. An ankle is at
  * 90 on a flat foot, and near 0 with the toes pointed. `N` is the near side, `F` the far one. `spin` turns it round about
  * itself, in whole turns: 0.5 looks back where it came from. A wrist bends on the way its elbow does above 0, and back
- * below it.
+ * below it. `asideN` and `asideF` are how far an arm is swung out to the side, toward us or away: from the side it is seen
+ * shorter then, and at 90 not at all.
  *
  * What is in the near hand is the `tool`: it points like an arm does, down at 0, out in front at 90, up at 180. Thrown,
  * it is `toolX` and `toolY` away from the hand. With `grip` at 1 the far hand holds it too, `gripAt` along it. What bends,
@@ -70,9 +73,11 @@ export const JOINTS = [
   'armN',
   'elbowN',
   'wristN',
+  'asideN',
   'armF',
   'elbowF',
   'wristF',
+  'asideF',
   'hipN',
   'kneeN',
   'ankleN',
@@ -115,9 +120,11 @@ export const UPRIGHT: Pose3 = {
   armN: 8,
   elbowN: 8,
   wristN: 0,
+  asideN: 0,
   armF: -4,
   elbowF: 8,
   wristF: 0,
+  asideF: 0,
   hipN: 0,
   kneeN: 0,
   ankleN: 90,
@@ -234,12 +241,19 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
       { ...along(middle, l2, lower), deg: lower + end },
     ] as const;
   };
-  const arm = (a: number, e: number, w: number) =>
-    limb(shoulder, back + 180 - a, -e, BONES.arm, BONES.forearm, -w);
+  const arm = (a: number, e: number, w: number, aside: number) => {
+    const seen = aside ? Math.cos(aside * RAD) : 1;
+    const all = limb(shoulder, back + 180 - a, -e, BONES.arm * seen, BONES.forearm * seen, -w);
+    if (!aside) return all;
+    const [upper, lower, hand] = all;
+    // A hand is rounder than it is long, and never gone.
+    const ends = { ...hand, seen: Math.max(seen, 0.55) };
+    return [{ ...upper, seen }, { ...lower, seen }, ends] as const;
+  };
   const leg = (h: number, k: number, a: number) =>
     limb(at, p.turn + 180 - h, k, BONES.thigh, BONES.shin, -a);
-  const [armN, forearmN, handN] = arm(p.armN, p.elbowN, p.wristN);
-  const [armF, forearmF, handF] = arm(p.armF, p.elbowF, p.wristF);
+  const [armN, forearmN, handN] = arm(p.armN, p.elbowN, p.wristN, p.asideN);
+  const [armF, forearmF, handF] = arm(p.armF, p.elbowF, p.wristF, p.asideF);
   const [thighN, shinN, footN] = leg(p.hipN, p.kneeN, p.ankleN);
   const [thighF, shinF, footF] = leg(p.hipF, p.kneeF, p.ankleF);
   const tool = {

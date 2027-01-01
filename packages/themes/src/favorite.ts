@@ -320,8 +320,12 @@ const Person = z.strictObject({
   with: Beside.optional(),
   /** What they do over and over while they wait. */
   waits: Name.optional(),
-  /** With `every`: what their very first hop is, in place of the first thing they do. Out of the blocks, say. */
+  /** With `every`: what they do on every stretch before the first hop. Out of the blocks, say. */
   starts: Name.optional(),
+  /** And what they do after that, still before the first hop: as much of it as there is room for. */
+  nears: z.array(Name).min(1).max(4).optional(),
+  /** And where nothing can stand to be leaped over: two steps of running on. */
+  runs: Name.optional(),
   /** They go lying along the line, as a swimmer does. */
   along: z.boolean().optional(),
   /** Each phrase of what they do takes one of the hops its `move` tells of, so that it fits what stands there. */
@@ -1082,6 +1086,7 @@ export const FavoriteFile = z
       const {
         waits,
         starts,
+        runs,
         short,
         arrives,
         does = [],
@@ -1089,9 +1094,10 @@ export const FavoriteFile = z
         lands = [],
         sets = [],
         halts = [],
+        nears = [],
       } = all;
-      for (const name of [waits, starts, short, arrives]) need(name, moves, [who, 'waits']);
-      for (const name of [...does.flat(), ...passes, ...lands, ...sets, ...halts])
+      for (const name of [waits, starts, runs, short, arrives]) need(name, moves, [who, 'waits']);
+      for (const name of [...does.flat(), ...passes, ...lands, ...sets, ...halts, ...nears])
         need(name, moves, [who, 'does']);
     }
     if (f.runner.shape.kind === 'thing') {

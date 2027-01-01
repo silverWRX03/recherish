@@ -48,6 +48,7 @@ import {
 } from '@recherish/themes';
 import { Doll } from './doll.ts';
 import { box, show, style } from './draw.ts';
+import type { Way } from './hops.ts';
 import { Loose, type Posed } from './loose.ts';
 import type { Lands, RunnerLook, RunnerPlace } from './runner.ts';
 
@@ -126,7 +127,8 @@ export class Person<K extends Kind> {
   private readonly passes: readonly Moving<K>[];
   private readonly lands: readonly Moving<K>[];
   private readonly waits: Moving<K> | null;
-  private readonly starts: Moving<K> | null;
+  /** How each leg is run where there is something to be leaped over. */
+  private readonly ways: ReadonlyMap<number, Way> | undefined;
   private readonly arrives: Moving<K> | null;
   /** For one that needs a few strides to set off and to stop; and what it does where there is no room for them. */
   private readonly strides: Strides<K> | null;
@@ -154,6 +156,7 @@ export class Person<K extends Kind> {
     paintedFor: number,
     /** How large the world is drawn: a hop is that much longer. */
     world: number,
+    ways: ReadonlyMap<number, Way> | undefined,
     cast: Cast<K>,
   ) {
     const all = (names: readonly string[] = []) => names.map(cast.does);
@@ -175,7 +178,7 @@ export class Person<K extends Kind> {
     this.hangs = cast.build.astride ? [] : looseOn(fav.pictures, 'body', fav.wears.hair?.worn);
     this.phrases = sheet.does.map(all);
     this.waits = sheet.waits ? cast.does(sheet.waits) : null;
-    this.starts = sheet.starts ? cast.does(sheet.starts) : null;
+    this.ways = ways;
     this.arrives = sheet.arrives ? cast.does(sheet.arrives) : null;
     const { sets, halts, short } = sheet;
     this.strides =
@@ -243,18 +246,23 @@ export class Person<K extends Kind> {
       const fits = [...before.map(() => each), ...lands.map(() => 1)];
       return routine([...before, ...lands], way, rest, fits, after);
     }
+    const own = this.ways?.get(leg);
+    if (own) {
+      const does = own.pieces.map((p) => this.cast.does(p.does));
+      const long = own.pieces.map((p, i) => p.long / Math.max((does[i] as Moving<K>).go, 1));
+      return routine(does, way, rest, long, after);
+    }
     // One phrase for every hop, however long it is: what stands under the hops is at its middle.
     const hops = Math.max(1, Math.round((way * this.k) / (this.hop * this.world)));
     const each = way / hops;
     const list: Moving<K>[] = [];
     const fits: number[] = [];
     for (let i = 0; i < hops; i++) {
-      const does = this.phrases[(leg + i) % this.phrases.length] as readonly Moving<K>[];
-      const phrase = this.starts && leg + i === 0 ? [this.starts, ...does.slice(1)] : does;
-      const own = phrase.reduce((sum, m) => sum + m.go, 0);
+      const phrase = this.phrases[(leg + i) % this.phrases.length] as readonly Moving<K>[];
+      const all = phrase.reduce((sum, m) => sum + m.go, 0);
       for (const m of phrase) {
         list.push(m);
-        fits.push(each / own);
+        fits.push(each / all);
       }
     }
     return routine(list, way, rest, fits, after);
@@ -353,7 +361,7 @@ export class Person<K extends Kind> {
       const { stands, ends = stands } = this.sheet;
       const at = cast.stands(ended ? ends : stands);
       // Whoever waits for the shot holds their breath.
-      const pose = this.starts && !ended ? at : cast.alive(at, look.t);
+      const pose = this.sheet.starts && !ended ? at : cast.alive(at, look.t);
       // What they do as they have arrived is done once, and then they wait there as anywhere.
       const { arrives } = this;
       const since = place.state?.sinceRest ?? Number.POSITIVE_INFINITY;

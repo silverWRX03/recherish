@@ -768,7 +768,10 @@ export const backstroke: Movement = {
   afloat: 800,
 };
 
-/** Both arms at once: in ahead, round under the body and out past the hips, and straight over the water. */
+/**
+ * Both arms at once: in ahead, round under the body and out past the hips, and straight over the water. There they are
+ * swung out low to both sides, and never up into the air: from the side they are only seen short.
+ */
 const FLY: Stroke = [
   [0, 168, 172],
   [0.1, 178, 174],
@@ -776,11 +779,21 @@ const FLY: Stroke = [
   [0.3, 124, 88],
   [0.4, 70, 66],
   [0.48, 24, 28],
-  [0.55, -10, 2],
-  [0.64, -58, -40],
-  [0.74, -106, -92],
-  [0.86, -156, -148],
+  [0.55, -10, -6],
+  [0.64, -52, -50],
+  [0.74, -106, -106],
+  [0.86, -160, -160],
   [1, -192, -188],
+];
+const FLY_ASIDE: readonly (readonly [share: number, aside: number])[] = [
+  [0, 0],
+  [0.5, 0],
+  [0.57, 40],
+  [0.65, 70],
+  [0.73, 82],
+  [0.81, 70],
+  [0.9, 42],
+  [1, 0],
 ];
 /** Butterfly: a wave goes through the whole body, and the legs beat down together twice, as the arms go in and out. */
 export const butterfly: Movement = {
@@ -798,6 +811,7 @@ export const butterfly: Movement = {
       'F',
       FLY.map(([p, a, b]) => [p, a - 5, b - 5] as const),
     ),
+    ...FLY_ASIDE.map(([p, aside]) => [p, { asideN: aside, asideF: aside }] as const),
     ...kicks(2, 24, 17, [0.06, 0.03]),
     ...splash(0, 0.16),
   ],

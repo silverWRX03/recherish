@@ -168,9 +168,6 @@ export const layoutBy: Movement = {
 
 /** How they stand in the board as it goes down: knees bent, the arms swung back. */
 const PRESSED = pose([16, 10, -10], [54, 72, 110], [-26, 10], [50, 70, 110], [-20, 10]);
-/** The same, once round. */
-const pressedAgain: Partial<Pose3> = { ...PRESSED, turn: 376 };
-
 /** Two long steps, the hurdle with one knee high and both arms up, and down on both feet at the end of the board. */
 export const hurdle: Movement = {
   poses: [
@@ -198,17 +195,17 @@ export const hurdle: Movement = {
   ],
 };
 
-/** What the board does for every dive: up through straight legs, the arms thrown up with them. */
+/** What the board does for every jump: up through straight legs, the arms thrown up with them. */
 const THROWN: Movement['poses'] = [
   [0, PRESSED],
   [0.07, pose([10, 2, -10], [26, 34, 96], [70, 12])],
   [0.13, pose([5, -4, -8], [2, 3, 40], [150, 6])],
 ];
-/** And feet first on it again, in balance, the arms coming down as it gives. */
+/** And down on it again with both feet, in balance, the arms coming down as it gives. */
 const CAUGHT: Movement['poses'] = [
-  [0.82, pose([360, 4, -6], [16, 14, 78], [120, 8], [13, 13, 78])],
-  [0.9, pose([368, 8, -8], [38, 50, 104], [40, 10], [35, 49, 104])],
-  [1, pressedAgain],
+  [0.82, pose([2, 3, -4], [14, 14, 78], [120, 8], [11, 13, 78])],
+  [0.9, pose([8, 8, -8], [38, 50, 104], [40, 10], [35, 49, 104])],
+  [1, PRESSED],
 ];
 const ON_THE_BOARD: Movement['holds'] = [
   ['N', 0, 0.16],
@@ -217,49 +214,71 @@ const ON_THE_BOARD: Movement['holds'] = [
   ['F', 0.82, 1],
 ];
 
-/** Once over forwards, as small as they can be, and out of it in time. */
-export const tuckDive: Movement = {
+// Nobody turns over and comes down on a board: that is done into the water, or onto a mat. What divers do on its end, one
+// after the other, are jumps: straight, tucked and piked.
+
+/** Up as straight as they can be: the legs together, the toes pointed, and the arms above the head. */
+export const straightJump: Movement = {
   poses: [
     ...THROWN,
-    [0.2, pose([26, 14, 10], [16, 18, 16], [138, 14])],
-    [0.3, pose([96, 44, 32], [122, 130, 24], [24, 80])],
-    [0.46, pose([204, 47, 34], [127, 134, 24], [16, 82])],
-    [0.58, pose([284, 34, 20], [96, 86, 18], [44, 44])],
-    [0.68, pose([326, 12, -4], [40, 16, 12], [78, 8])],
+    [0.24, pose([2, -6, -6], [-4, 0, 6], [168, 4], [-3, 0, 6], [174, 4])],
+    [0.5, pose([0, -7, -8], [-5, 0, 6], [176, 0], [-4, 0, 6], [181, 0])],
+    [0.7, pose([0, -3, -4], [4, 2, 14], [158, 6], [5, 2, 14], [164, 6])],
+    ...CAUGHT,
+  ],
+  holds: ON_THE_BOARD,
+  flies: [{ go: 780, rise: 360 }],
+};
+
+/** The same with the knees drawn up to the chest for a moment, and the hands on the shins. */
+export const tuckJump: Movement = {
+  poses: [
+    ...THROWN,
+    [0.24, pose([6, 2, 0], [16, 22, 14], [134, 14])],
+    [0.38, pose([12, 32, 10], [112, 124, 24], [44, 62])],
+    [0.5, pose([13, 36, 12], [120, 132, 24], [32, 72])],
+    [0.6, pose([10, 26, 4], [92, 88, 20], [56, 36])],
+    [0.71, pose([4, 6, -4], [32, 22, 30], [98, 10])],
     ...CAUGHT,
   ],
   holds: ON_THE_BOARD,
   flies: [{ go: 780, rise: 330 }],
 };
 
-/** Once over folded in two: straight knees, pointed toes, and the hands by the feet. */
-export const pikeDive: Movement = {
+/** And with straight legs up in front, the toes pointed, and the hands reaching for them. */
+export const pikeJump: Movement = {
   poses: [
     ...THROWN,
-    [0.2, pose([24, 12, 6], [22, 2, 10], [134, 6])],
-    [0.31, pose([84, 44, 26], [104, 0, 8], [108, 12])],
-    [0.47, pose([198, 49, 30], [112, 0, 8], [112, 18])],
-    [0.58, pose([284, 30, 14], [82, 0, 8], [96, 8])],
-    [0.68, pose([330, 8, -6], [32, 0, 10], [96, 6])],
+    [0.24, pose([4, 2, -2], [20, 2, 10], [138, 6])],
+    [0.38, pose([6, 34, 10], [86, 0, 8], [104, 4])],
+    [0.5, pose([8, 42, 14], [98, 0, 8], [88, 4])],
+    [0.61, pose([7, 28, 4], [72, 0, 8], [96, 4])],
+    [0.72, pose([4, 6, -4], [26, 6, 26], [112, 6])],
     ...CAUGHT,
   ],
   holds: ON_THE_BOARD,
-  flies: [{ go: 780, rise: 340 }],
+  flies: [{ go: 780, rise: 345 }],
 };
 
-/** Once over in one long line, arched, with the arms out wide. */
-export const layoutDive: Movement = {
+/** Once and a half over, as small as they can be, and out of it in time to go in with the hands first. */
+export const oneAndAHalf: Movement = {
   poses: [
-    ...THROWN,
-    [0.22, pose([26, -14, -14], [-8, 2, 8], [118, 6], [-6, 2, 8], [150, 6])],
-    [0.34, pose([92, -22, -18], [-16, 2, 6], [-64, 8], [-14, 2, 6], [112, 6])],
-    [0.5, pose([190, -22, -14], [-16, 2, 6], [-58, 8], [-14, 2, 6], [104, 6])],
-    [0.62, pose([272, -14, -6], [-6, 2, 8], [30, 14], [-4, 2, 8], [84, 14])],
-    [0.72, pose([328, 4, -2], [18, 4, 12], [84, 10], [20, 4, 12], [100, 10])],
-    ...CAUGHT,
+    [0, PRESSED],
+    [0.07, pose([12, 2, -10], [26, 34, 96], [70, 12])],
+    [0.13, pose([14, 0, -4], [6, 4, 38], [150, 6])],
+    [0.19, pose([44, 28, 18], [40, 36, 16], [122, 24])],
+    [0.27, pose([122, 46, 34], [124, 132, 24], [20, 80])],
+    [0.42, pose([290, 48, 34], [128, 135, 24], [16, 82])],
+    [0.54, pose([408, 44, 28], [120, 124, 22], [26, 72])],
+    [0.63, pose([468, 20, 4], [66, 40, 12], [104, 30], [68, 40, 12], [114, 30])],
+    [0.73, pose([506, 2, 2], [14, 2, 8], [168, 4], [15, 2, 8], [170, 4])],
+    [1, pose([536, 0, 4], [0, 0, 8], [180, 0], [1, 0, 8], [180, 0])],
   ],
-  holds: ON_THE_BOARD,
-  flies: [{ go: 820, rise: 360 }],
+  holds: [
+    ['N', 0, 0.16],
+    ['F', 0, 0.16],
+  ],
+  flies: [{ go: 720, rise: 410 }],
 };
 
 /** A swan dive: up and out, wide as a bird at the top, the arms together, and straight down into the water, hands first. */

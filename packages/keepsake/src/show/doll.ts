@@ -185,7 +185,8 @@ export class Doll {
     if (this.handed) this.sides(wide < 0);
     style(this.root, 'transform', `scale(${(scale * wide).toFixed(4)},${scale.toFixed(4)})`);
     for (const { name, looks } of this.pieces) {
-      const { x, y, deg, aside }: Hanging = loose[name] ?? bones[name] ?? (bones.hips as Bone);
+      const bone = bones[name] ?? (bones.hips as Bone);
+      const { x, y, deg, aside }: Hanging = loose[name] ?? bone;
       const look = name === 'handF' ? (body as Body).handLook : body.look;
       const seen = Math.round(clamp(look ?? 0, 0, 1) * (looks.length - 1));
       if (looks.length > 1) for (const [i, l] of looks.entries()) show(l.e, i === seen);
@@ -195,13 +196,16 @@ export class Doll {
       // Something loose doesn't turn round with them, so it isn't seen from its edge.
       const whole = name === 'ball' ? ` scale(${(1 / Math.abs(wide)).toFixed(3)},1)` : '';
       // Cloth keeps to where it is held, and is the further aside the lower down it is.
-      const hangs = aside
+      const sways = aside
         ? ` translate(0,${aside.from}px) skewX(${(-aside.deg).toFixed(2)}deg) translate(0,${-aside.from}px)`
         : '';
+      // An arm that points toward us is as thick as ever, and only seems shorter.
+      const { seen: part = 1 } = bone;
+      const hangs = part < 1 ? `${sways} scale(1,${part.toFixed(3)})` : sways;
       if (lit) {
         const round = turned.toFixed(2);
-        const sways = hangs && ` rotate(${round}deg)${hangs} rotate(${-round}deg)`;
-        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole}${sways}`);
+        const pulled = hangs && ` rotate(${round}deg)${hangs} rotate(${-round}deg)`;
+        style(e, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${whole}${pulled}`);
         const k = turned / 360;
         // The light comes from up on the left, also for somebody who is seen in a mirror.
         turnReal(lit, k, wide < 0 ? k - MIRRORED : k);

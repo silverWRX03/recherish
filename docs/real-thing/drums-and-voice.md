@@ -13,6 +13,7 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 | Lugs on the toms | Six on 12, 13 and 14 inches, eight on 15 and 16 | [Yamaha 8000 series](https://usa.yamaha.com/products/musical_instruments/percussion/tom_toms/ct-8000/specs.html) |
 | Lugs on the floor tom | Eight on 14 and 16 inches | [Pearl catalog](https://online.flippingbook.com/view/13601443/112-113) |
 | Lugs on a snare of 14 inches | Ten | [Yamaha KSD-255](https://usa.yamaha.com/products/musical_instruments/percussion/snare_drums/ksd-255/specs.html), [Yamaha Tour Custom](https://usa.yamaha.com/products/musical_instruments/drums/ac_drums/snare_drums/tour-custom/specs.html) |
+| What switches the wires of a snare on and off | The strainer: a small box on the side of the shell with a lever that drops. The wires run from there across the lower head to the other side | [snare strainers](https://www.thomann.co.uk/onlineexpert_page_snare_drums_snare_strainers.html), [parts of a snare drum](https://gibraltarhardware.com/blogs/drum-parts-guide/parts-of-a-snare-drum) |
 | The hoop of the bass drum | Wood, held by cast claws that hook over it | [DW Design Series](https://www.guitarcenter.com/DW/Design-Series-Bass-Drum.gc) |
 | A stick | 16 inches long, a little over half an inch thick (5A) | [Gear4music](https://gear4music.com/Drums-and-Percussion/Vic-Firth-American-Classic-5A-Hickory-Drumsticks-Barrel-Tip/16S5) |
 
@@ -23,13 +24,13 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 - The hoop of the bass drum is half as thick, with a bright ring between it and the head, and smaller claws.
 - The sticks are about 19 inches long beside the kit. They were 29.
 - The cymbal at the end is half as large, to go with the sticks on it: about 18 inches beside the line. Its bell is larger for its size.
+- The snare in the small drawing has its strainer, on its right side, with the lever up.
 - Real: the cymbals of the kit are thin plates with bells, not lenses; the bass drum has its bright ring.
 
 **Left as it is:**
 
 - The sticks are still a fifth too long, and a little thick: they carry the whole show, and have to be seen on the line.
 - Eight claws on the bass drum: no maker's page was found that says how many a 22 inch one has.
-- No strainer on the snare in the small drawing.
 - Real: the shells are red lacquer, without the sparkle that the other three have.
 
 ## Marching drums
@@ -58,6 +59,9 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 - The snare drummer holds the left stick from below and the right one from above. Both lay in their hands alike, and the left forearm swung 31 degrees up and down; it turns now, and hardly moves. Seen in a mirror left stays left. The right hand is a closed one, and bends at the wrist.
 - The left stick comes down on the drumhead. It went behind the drum.
 - New among the small drawings: the tenors, four drums as they lie before the player, with two mallets.
+- In Clay the piece of the shell where the line begins was full of large dents, beside a smooth line. It is as smooth as the line now.
+- Real: on the piece of the shell where the line begins the cases were as white as the shell. They are gray with a dark edge, as
+  along the line.
 - Real: the blue hoops stay blue on the side the light comes from; the drum they carry has its rods, which were missing.
 
 **Left as it is:**
@@ -144,4 +148,5 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 **Left as it is:**
 
 - Right already: the clef and its line, the heads and the stems, the fermata, the pitch pipe, robe and stole.
-- In Watercolor the staff begins with a round end of its own, which shows where the band from the mouth meets it.
+- In Watercolor the staff begins with a round end of its own, which shows where the band from the mouth meets it. In Clay the five
+  lines from the mouth are thicker than those of the staff: no roll of clay is made as thin as they are drawn.

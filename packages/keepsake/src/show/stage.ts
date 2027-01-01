@@ -34,6 +34,7 @@ import {
 } from '@recherish/themes';
 import { madeNow } from '../real.ts';
 import { type Sized, sized, svg } from './draw.ts';
+import type { Way } from './hops.ts';
 import { Ahead } from './made/ahead.ts';
 
 export interface SceneFrame {
@@ -247,6 +248,8 @@ export class Stage {
   readonly close: HTMLElement;
   /** In the world, right above the grounds and below everything that lies on them. */
   grounds: HTMLElement;
+  /** How each leg is run where something stands to be leaped over: whoever puts it there says so (`hops.ts`). */
+  readonly ways = new Map<number, Way>();
   /** Everyone's stretch of line and ground: a part's own when parts have colors, else an act's. */
   readonly stretches: readonly Stretch[];
   /** The last stop but one; when the pull-back begins; when all is seen. */

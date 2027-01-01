@@ -49,12 +49,12 @@ export default {
     },
     tape: {
       of: {
-        '#ffffff': 'satin slab 5 edge=.6 rough=.4 #f8f8f5',
-        '#20242c': 'paint rough=.4 #16181d',
-        3: 'brass own round rough=.16 #c98f2a',
-        '#8a5d10': 'none',
-        '#fff6df': 'satin slab 5 edge=.9 #fbf5e6',
-        '#e8502f': 'paint rough=.3 #e04a28',
+        // The line on the ground, two stands of steel, and the tape between them, torn: satin with a pale stripe.
+        '#ffffff': 'paint slab 2 edge=.3 coat=0 rough=.9 cut #fbfaf6',
+        '#4b5563': 'metal slab 14 edge=.4 rough=.45 #4a515b',
+        '#dfe5ec': 'metal slab 90 edge=.3 rough=.3 #c3c9d0',
+        role2: 'satin slab 6 edge=.7 cut',
+        '#fff6df': 'paint rough=.4 cut #fbf5e6',
       },
     },
   },
