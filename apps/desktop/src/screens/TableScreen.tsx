@@ -59,6 +59,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { writeBack } from '../app/backs.ts';
 import { bundled, type Came } from '../app/bundles.ts';
+import { fault } from '../app/faults.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, nameOf, revealWord } from '../app/letters.ts';
 import { useLoudness } from '../app/loudness.ts';
@@ -75,6 +76,7 @@ import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { dressedIn, Loves, lovedIn } from '../ui/Loves.tsx';
 import { Songs } from '../ui/Songs.tsx';
 import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
+import { Unbroken } from '../ui/Unbroken.tsx';
 import { Zoom } from '../ui/Zoom.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
 import { isSound, printAt } from './dropped.ts';
@@ -911,6 +913,14 @@ export function TableScreen({ project }: { project: Project }) {
     giveScreenBack();
     setWatching(null);
   }, []);
+  const watchBroke = useCallback(
+    (err: unknown) => {
+      fault('watch', err);
+      endWatch();
+      useApp.getState().setProblem('The story couldn’t be shown. Nothing is lost. Try again?');
+    },
+    [endWatch],
+  );
 
   // ---- Keys -------------------------------------------------------------------------------------
   useEffect(() => {
@@ -1276,13 +1286,15 @@ export function TableScreen({ project }: { project: Project }) {
       />
 
       {watching ? (
-        <Watch
-          project={project}
-          media={media}
-          light={light}
-          keep={watching === 'keep'}
-          onClose={endWatch}
-        />
+        <Unbroken onBreak={watchBroke}>
+          <Watch
+            project={project}
+            media={media}
+            light={light}
+            keep={watching === 'keep'}
+            onClose={endWatch}
+          />
+        </Unbroken>
       ) : null}
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}

@@ -7,6 +7,7 @@ import { takenAt } from '@recherish/schema';
 import { withBirthdays } from './birthdays.ts';
 import { asked, choose, tells } from './choose.ts';
 import { livedAt, type Meta, whenOf } from './dates.ts';
+import { outAndBack } from './outAndBack.ts';
 import { agesIn, belongs, daysLived, span } from './parts.ts';
 import { under } from './stacks.ts';
 import { goneAlong, talkedAt } from './voices.ts';
@@ -24,9 +25,10 @@ const PICKED_EXTRA_HOLD = 2.5;
 
 /**
  * `afresh` chooses every stop again, as when photos were added. Otherwise the ones there are stay, and one
- * change by hand never shuffles the rest of the story.
+ * change by hand never shuffles the rest of the story. What is put back has the stop again that it had.
  */
-export function retell(project: Project, { afresh = false } = {}): Project {
+export function retell(laid: Project, { afresh = false } = {}): Project {
+  const { project, back, seen: seenAgain } = outAndBack(laid);
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   // A print belongs to the pile it lies in, wherever its date would have put it.
   const piles = new Map<string, Node[]>();
@@ -67,7 +69,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
   const { minutes } = project.camera;
   const plainly = { seed: project.seed, birthday: project.meta.birthday, assets, minutes };
   const over = talkedAt(project);
-  const how = { ...plainly, talkedAt: over };
+  const how = { ...plainly, talkedAt: new Set([...over, ...back]) };
   const wanted = (n: Node) => asked(n) || over.has(n.id);
   // The stops there would be if nobody had asked for anything. One that was only asked for goes with the asking.
   const had = new Set<string>();
@@ -79,6 +81,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
   } else {
     for (const s of project.camera.stops)
       if (s.target.kind === 'node' && !s.asked) had.add(s.target.nodeId);
+    for (const id of back) had.add(id);
   }
   const chosen = choose(stories, afresh ? how : { ...how, now: had });
   // The camera: each chapter, then some of its prints.
@@ -108,7 +111,7 @@ export function retell(project: Project, { afresh = false } = {}): Project {
   });
 
   const prints = told.flatMap((c) => piles.get(c.groupId) ?? []);
-  const seen = afresh ? undefined : stillSeen(project.camera, chosen.values());
+  const seen = afresh ? undefined : stillSeen(project.camera, chosen.values(), seenAgain);
   return {
     ...withBirthdays(project, prints, { afresh }),
     chapters,
@@ -134,11 +137,15 @@ export function retell(project: Project, { afresh = false } = {}): Project {
 
 /**
  * What somebody saw as they watched, now that these have a moment, part by part. Nobody comes to take the place of one
- * they left out, unless a part had nobody else.
+ * they left out, unless a part had nobody else. One that is put back is among them `again`.
  */
-function stillSeen({ told }: Project['camera'], parts: Iterable<readonly Node[]>) {
+function stillSeen(
+  { told }: Project['camera'],
+  parts: Iterable<readonly Node[]>,
+  again: ReadonlySet<string>,
+) {
   if (!told) return undefined;
-  const saw = new Set(told.moments);
+  const saw = new Set([...told.moments, ...again]);
   const moments = [...parts].flatMap((prints) => {
     const still = prints.filter((n) => saw.has(n.id));
     return (still.length || prints.some(asked) ? still : prints).map((n) => n.id);

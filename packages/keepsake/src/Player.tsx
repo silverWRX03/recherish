@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { Buttons } from './Buttons.tsx';
+import { handOn } from './handOn.ts';
 import { KeepsakeView } from './KeepsakeView.tsx';
 import type { Played } from './keepsake.ts';
 import { useSmall } from './small/useSmall.ts';
@@ -253,6 +254,16 @@ export function Player({
   const now = useRef(can);
   now.current = can;
   const byKey = useRef<Way>(undefined);
+  useEffect(() => handOn(() => root.current), []);
+  // Another window comes to the front, and the end of the press goes there: it ends here too.
+  useEffect(() => {
+    const gone = () => {
+      byKey.current = undefined;
+      letGo();
+    };
+    window.addEventListener('blur', gone);
+    return () => window.removeEventListener('blur', gone);
+  }, [letGo]);
   useEffect(() => {
     if (keeping || asked) return;
     const onKey = (e: KeyboardEvent) => {

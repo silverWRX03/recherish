@@ -33,6 +33,13 @@ interface Spot {
 /** So much of the show is seen before a voice that is heard again, in seconds. */
 const BEFORE_SEC = 2.5;
 
+/** When the show comes to this place. Undefined when its photo has no moment in it, or none any more. */
+function timeOf({ segments }: Timeline, { nodeId, afterSec }: Place): number | undefined {
+  if (nodeId === undefined) return afterSec;
+  const there = segments.find((s) => s.kind === 'hold' && s.nodeId === nodeId);
+  return there && there.start + afterSec;
+}
+
 /** The voice that is heard at a moment of the show. */
 const voiceAt = ({ voices }: Timeline, t: number) =>
   voices.find((v) => t >= v.start && t < v.end + 0.5)?.id;
@@ -98,12 +105,13 @@ export function useVoiceOver(boxId: string, timeline: Timeline): VoiceOver {
 
   const going = useRef<Promise<void> | null>(null);
   const finish = useCallback((): Promise<void> => {
-    const { spot } = now.current;
+    const begun = now.current.spot;
     going.current ??= (async () => {
       show.current?.pause();
       setKeeping(true);
       try {
         const said = await done();
+        const spot = now.current.spot ?? begun;
         const p = useApp.getState().project;
         if (!said || !spot || p?.projectId !== boxId) return setCame('nothing');
         const had = new Set(p.voiceOvers?.map((v) => v.id));
@@ -173,11 +181,31 @@ export function useVoiceOver(boxId: string, timeline: Timeline): VoiceOver {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, finish, close]);
 
-  const spotOf = (id: string): Spot | null => {
-    const voice = timeline.voices.find((v) => v.id === id);
-    const kept = useApp.getState().project?.voiceOvers?.find((v) => v.id === id);
-    return voice && kept ? { t: voice.start, place: kept, id } : null;
-  };
+  const spotOf = useCallback(
+    (id: string): Spot | null => {
+      const voice = timeline.voices.find((v) => v.id === id);
+      const kept = useApp.getState().project?.voiceOvers?.find((v) => v.id === id);
+      return voice && kept ? { t: voice.start, place: kept, id } : null;
+    },
+    [timeline],
+  );
+
+  // Told anew with the slip open: a photo was left out beside it, or came back. What is said belongs to the photo it is
+  // said to. Without that one the slip is put away, and whoever talks already goes on at the one they see now.
+  useEffect(() => {
+    const { spot, state } = now.current;
+    if (!spot) return;
+    const t = timeOf(timeline, spot.place);
+    if (state === 'recording' || going.current) {
+      const at = show.current?.t;
+      if (t === undefined && at !== undefined)
+        setSpot({ ...spot, t: at, place: placeOf(timeline, at) });
+      return;
+    }
+    const to = t === undefined ? null : spot.id === undefined ? { ...spot, t } : spotOf(spot.id);
+    if (!to) close();
+    else if (to.t !== spot.t || to.place.nodeId !== spot.place.nodeId) setSpot(to);
+  }, [timeline, spotOf, close]);
 
   const slip = (() => {
     if (!spot) return null;

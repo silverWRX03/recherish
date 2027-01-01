@@ -94,6 +94,64 @@ test('the arrows do the same, and a held one lets the photos go by', async ({ pa
   expect(all.some((p) => Math.abs(p.t - landed) < 0.002)).toBe(true);
 });
 
+test('every press counts, also while one picture goes over into the other', async ({ page }) => {
+  const all = await watchBox(page);
+  for (const gap of [90, 250, 400]) {
+    await pausedAt(page, all[0]?.t as number);
+    const next = await button(page, 'Next').boundingBox();
+    if (!next) throw new Error('no "Next" to press');
+    await page.mouse.move(next.x + next.width / 2, next.y + next.height / 2);
+    for (let n = 0; n < 5; n++) {
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.waitForTimeout(gap);
+    }
+    const fifth = all[5] as { t: number };
+    await expect(watch(page), `a press every ${gap} ms`).toHaveAttribute(
+      'data-t',
+      fifth.t.toFixed(3),
+    );
+  }
+});
+
+test('an arrow held as another window comes to the front is let go of there', async ({ page }) => {
+  const all = await watchBox(page);
+  await pausedAt(page, all[0]?.t as number);
+  for (let n = 0; n < 12; n++) {
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(60);
+  }
+  await expect(page.locator('.player-passing')).toBeVisible();
+  // The key's end goes to that other window: this one only hears that it isn't in front any more.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.locator('.player-passing')).toHaveCount(0);
+  await expect.poll(() => clock(page)).toBeGreaterThan(all[0]?.t as number);
+  const there = await clock(page);
+  expect(all.map((p) => p.t.toFixed(3))).toContain(there.toFixed(3));
+  await page.waitForTimeout(700);
+  expect(await clock(page)).toBe(there);
+});
+
+test('Tab goes round the buttons of the story, and never to the table under it', async ({
+  page,
+}) => {
+  await watchBox(page);
+  await button(page, 'Pause').click();
+  const reached = new Set<string>();
+  for (let n = 0; n < 25; n++) {
+    await page.keyboard.press('Tab');
+    reached.add(
+      await page.evaluate(() => {
+        const at = document.activeElement;
+        if (!at || at === document.body) return 'nothing';
+        return at.closest('.watch') ? 'the story' : `"${at.textContent}"`;
+      }),
+    );
+  }
+  reached.delete('nothing');
+  expect([...reached]).toEqual(['the story']);
+});
+
 test('held down with the mouse it runs through the story, and lands on one photo', async ({
   page,
 }) => {

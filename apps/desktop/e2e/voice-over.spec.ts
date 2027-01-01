@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { type Heard, ROOM } from '@recherish/engine';
 import { sheetsOf } from '../../../packages/themes/test/songSets.ts';
 import { heardSoFar, listen, tone } from './heard.ts';
-import { BANNED, openStandInBox, seek, surfaceText, whenSaved } from './helpers.ts';
+import { BANNED, openStandInBox, SAYS, seek, surfaceText, whenSaved } from './helpers.ts';
 
 test.use({
   launchOptions: {
@@ -212,6 +212,50 @@ test('a voice is said again, removed, and Undo on the table brings it back', asy
   await expect(watch(page)).toBeHidden();
   await button(page, 'Undo').click();
   await expect.poll(async () => (await kept(page)).overs).toEqual(second.overs);
+});
+
+test('the photo they spoke to is left out beside the open slip: it is put away, and the voice stays', async ({
+  page,
+}) => {
+  const at = await heldInWatch(page);
+  await talk(page);
+  await button(page, 'Done').click();
+  await expect.poll(async () => (await kept(page)).overs).toHaveLength(1);
+  const first = await kept(page);
+  const photo = first.overs[0]?.nodeId as string;
+  const stops = async () => (await story(page)).holds.map((h) => h.nodeId);
+
+  // The slip lies open at the voice, and the buttons for the photo are there beside it.
+  await seek(page, at + 1);
+  await page.mouse.move(700, 450);
+  await page.mouse.move(720, 460);
+  await button(page, 'Change voice').click();
+  await expect(buttons(page)).toHaveText(['Listen', 'Again', 'Remove']);
+  await button(page, SAYS.leaveOut).click();
+  await expect.poll(stops).not.toContain(photo);
+  await expect(slip(page)).toHaveCount(0);
+  // What was said is heard at a photo that is there.
+  await expect.poll(async () => (await kept(page)).overs[0]?.nodeId).not.toBe(photo);
+  const { sounds, overs } = await kept(page);
+  expect(sounds).toEqual(first.sounds);
+  expect(overs).toHaveLength(1);
+  expect(await stops()).toContain(overs[0]?.nodeId);
+
+  // The same once more, and "Again" in the moment before the photo is gone: nobody talks to a photo that isn't there.
+  await page.waitForTimeout(700);
+  await watch(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(stops).toContain(photo);
+  await expect.poll(async () => (await kept(page)).overs).toEqual(first.overs);
+  await page.waitForTimeout(700);
+  await seek(page, at + 1);
+  await button(page, 'Change voice').click();
+  await expect(button(page, 'Again')).toBeVisible();
+  await button(page, SAYS.leaveOut).click();
+  await button(page, 'Again').dispatchEvent('click');
+  await expect.poll(stops).not.toContain(photo);
+  await expect(slip(page)).toHaveCount(0);
+  await expect.poll(() => micOn(page)).toBe(false);
+  expect((await kept(page)).sounds).toEqual(first.sounds);
 });
 
 test('they talk on after the last picture, and the show waits for the last word', async ({

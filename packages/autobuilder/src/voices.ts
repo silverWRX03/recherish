@@ -1,7 +1,8 @@
 /**
  * Voices over the show, as the story changes under them (Phase 3g). Each begins at a print, and that one always has
- * its moment in the story. When it is left out, the voice goes to the one before it: a photo comes and goes, and what
- * somebody said stays.
+ * its moment in the story. When it is left out, the voice goes to the one before it, and from the very first one to the
+ * one that is first now: a photo comes and goes, and what somebody said stays. Never to the opening, which was nothing
+ * they spoke about.
  */
 import type { Project, Stop, VoiceOver } from '@recherish/schema';
 
@@ -22,13 +23,16 @@ export function goneAlong(
   const printsOf = (stops: readonly Stop[]) =>
     stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : []));
   const before = printsOf(was);
-  const told = new Set(printsOf(now));
+  const after = printsOf(now);
+  const told = new Set(after);
   return voices.map((v): VoiceOver => {
     const at = v.nodeId === undefined || told.has(v.nodeId) ? -1 : before.indexOf(v.nodeId);
     if (at < 0) return v;
     const { nodeId: _gone, ...rest } = v;
-    const next = before.slice(0, at).findLast((id) => told.has(id));
-    return next ? { ...rest, nodeId: next, afterSec: LATE_SEC } : { ...rest, afterSec: 0 };
+    const last = before.slice(0, at).findLast((id) => told.has(id));
+    if (last !== undefined) return { ...rest, nodeId: last, afterSec: LATE_SEC };
+    const [first] = after;
+    return { ...rest, ...(first === undefined ? {} : { nodeId: first }), afterSec: 0 };
   });
 }
 

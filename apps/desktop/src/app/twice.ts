@@ -46,6 +46,8 @@ export function pressOnce(): void {
     (e) => {
       nothing = false;
       if (e.button !== 0) return;
+      // While one picture goes over into the other nothing is under the hand, and the press is handed on (`handOn.ts`).
+      if (e.target === document.documentElement) return;
       const thing = thingAt(e.target as Element);
       const press = { thing, at: e.timeStamp, x: e.clientX, y: e.clientY };
       nothing = sameAsBefore(last, press, thing?.hasAttribute('data-node-id') ?? false);

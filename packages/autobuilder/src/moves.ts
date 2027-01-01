@@ -125,6 +125,7 @@ function staying(project: Project, next: string): Project {
 
 const insteadOf = (project: Project, was: string, now: string): Project => ({
   ...changedOver(project, was, now),
+  nodes: handedOver(project.nodes, was, now),
   camera: {
     ...project.camera,
     stops: project.camera.stops.map((s) =>
@@ -139,6 +140,15 @@ const insteadOf = (project: Project, was: string, now: string): Project => ({
       : {}),
   },
 });
+/** Left out as well, what it had in the story goes over to the other one too. */
+function handedOver(nodes: Node[], was: string, now: string): Node[] {
+  const one = nodes.find((n) => n.id === was);
+  if (!one || one.kind === 'note' || one.hadStop === undefined) return nodes;
+  const { hadStop, ...rest } = one;
+  return nodes.map((n) =>
+    n.id === was ? rest : n.id === now && n.kind !== 'note' ? { ...n, hadStop } : n,
+  );
+}
 const changed = (ids: readonly string[], was: string, now: string): string[] =>
   ids.flatMap((id) => (id === now ? [] : id === was ? [now] : [id]));
 

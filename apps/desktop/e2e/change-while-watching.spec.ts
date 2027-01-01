@@ -3,7 +3,7 @@
  * photo they paused at, without losing their place, and with everything else as it was.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, SAYS, seek } from './helpers.ts';
+import { openStandInBox, SAYS, seek, settle, visiblePoint } from './helpers.ts';
 
 const watch = (page: Page) => page.locator('.watch');
 const clock = async (page: Page) => Number(await watch(page).getAttribute('data-t'));
@@ -106,6 +106,35 @@ test('pressed twice in a hurry, one photo is left out, and the button stays wher
   expect(await ids(page)).toEqual(all.map((p) => p.id).filter((id) => id !== all[4]?.id));
   const now = await change(page, SAYS.leaveOut).boundingBox();
   expect(Math.abs((now?.x ?? 0) - (box?.x ?? 0))).toBeLessThan(1);
+});
+
+test('left out while watching and put back on the table another day, it has its moment again', async ({
+  page,
+}) => {
+  const all = await watchBox(page, { loves: 'guitar' }, 40);
+  const gone = all[5] as (typeof all)[0];
+  await seek(page, gone.t);
+  await change(page, SAYS.leaveOut).click();
+  await expect.poll(() => ids(page)).not.toContain(gone.id);
+  await expect(change(page, 'Undo')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Escape');
+  await expect(watch(page)).toHaveCount(0);
+
+  // The box is closed and opened again: there is no Undo any more, only "Put back".
+  await page.getByRole('button', { name: 'Boxes', exact: true }).click();
+  await page.getByRole('button', { name: /^For Emma/ }).click();
+  await expect(page.locator('.table')).toBeVisible();
+  await settle(page);
+  const { x, y } = await visiblePoint(page, page.locator(`[data-node-id="${gone.id}"]`));
+  await page.mouse.click(x, y);
+  await page.getByRole('button', { name: 'Put back', exact: true }).click();
+  await expect(page.getByText('Left out', { exact: true })).toHaveCount(0);
+  await settle(page);
+
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(watch(page)).toBeVisible();
+  await expect.poll(() => ids(page)).toEqual(all.map((p) => p.id));
 });
 
 test('the keys do the same, and on the table it lies with the others left out', async ({

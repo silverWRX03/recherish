@@ -1,12 +1,13 @@
 /**
  * "Shorten" while somebody watches (docs/phases/phase-look-over.md, step 3): the home movie the story is paused at lies
  * there large, with its strip under it. Nothing in the box changes before "Done": a story is laid out anew for every
- * change, and here somebody drags a frame back and forth until it is right.
+ * change, and here somebody drags a frame back and forth until it is right. Only when the window closes the box has it
+ * without that.
  */
 import { LONGEST_SCENE_SEC, sceneIn } from '@recherish/autobuilder';
 import { baseSize, type MoviePart, moviePart } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
-import { Print, type TableProps } from '@recherish/table';
+import { Print, SAVE_NOW, type TableProps } from '@recherish/table';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type MediaCache, TRIED } from '../app/media.ts';
 import { type MovieNode, SceneStrip } from './SceneStrip.tsx';
@@ -33,7 +34,8 @@ export function Shorten({
   media: MediaCache;
   node: MovieNode;
   partSec: number;
-  onDone: (how: Shortened) => void;
+  /** `leaving`: there may be no time for anything after this, and the sheet stays as it is. */
+  onDone: (how: Shortened, leaving?: boolean) => void;
 }) {
   const [node, setNode] = useState(first);
   const asset = project.assets.find((a) => a.id === node.assetId);
@@ -57,8 +59,18 @@ export function Shorten({
     () => setNode(({ silent, ...rest }) => (silent ? rest : { ...rest, silent: true })),
     [],
   );
-  const done = useRef(() => undefined as void);
-  done.current = () => onDone({ videoPart: node.videoPart, silent: node.silent === true });
+  const done = useRef<(leaving?: boolean) => void>(() => undefined);
+  done.current = (leaving) =>
+    onDone({ videoPart: node.videoPart, silent: node.silent === true }, leaving);
+  // The window closes, or the show does, with the sheet still open.
+  useEffect(() => {
+    const now = () => done.current(true);
+    window.addEventListener(SAVE_NOW, now);
+    return () => {
+      window.removeEventListener(SAVE_NOW, now);
+      now();
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;

@@ -20,10 +20,13 @@ interface Made {
   nodeId: string;
 }
 
-/** A home movie that is being shortened, and what to do once somebody knows how. */
+/**
+ * A home movie that is being shortened, and what to do once somebody knows how. `leaving`: the window is about to close
+ * or is out of sight. The box has it at once then, nobody waits for the show to be told anew, and the sheet stays.
+ */
 export interface Shortening {
   node: MovieNode;
-  onDone: (how: Shortened) => void;
+  onDone: (how: Shortened, leaving?: boolean) => void;
 }
 
 export function useChanges(
@@ -42,8 +45,9 @@ export function useChanges(
   const changes = useCallback(
     (nodeId: string | undefined): readonly Change[] => {
       const does = (label: string, id: string, how: (p: Project) => Project) => {
+        const box = useApp.getState().project ?? project;
         // Whatever else they have just seen stays as it is.
-        commit(label, () => how(asWatched(project, played.keepsake)));
+        commit(label, () => how(asWatched(box, played.keepsake)));
         made.current.push({ step: useApp.getState().past.at(-1), nodeId: id });
       };
       const node = project.nodes.find((n) => n.id === nodeId);
@@ -66,26 +70,33 @@ export function useChanges(
       if (node?.kind === 'video' && canChoose(project, node)) {
         const { id } = node;
         const shorten = ({ videoPart, silent }: Shortened) => {
-          does('Shorten', id, (p) =>
-            chooseScene(silent === (node.silent === true) ? p : soundOff(p, id), id, videoPart),
-          );
+          does('Shorten', id, (p) => {
+            const was = p.nodes.find((n) => n.id === id);
+            const same = was?.kind !== 'video' || silent === (was.silent === true);
+            return chooseScene(same ? p : soundOff(p, id), id, videoPart);
+          });
           return id;
         };
         all.push({
           label: 'Shorten',
           make: () => undefined,
-          ask: (go) =>
+          ask: (go) => {
+            let has: Shortened = { videoPart: node.videoPart, silent: node.silent === true };
             setShortening({
               node,
-              onDone: (how) => {
-                setShortening(null);
+              onDone: (how, leaving = false) => {
+                if (!leaving) setShortening(null);
                 const same =
-                  how.silent === (node.silent === true) &&
-                  how.videoPart?.startSec === node.videoPart?.startSec &&
-                  how.videoPart?.endSec === node.videoPart?.endSec;
-                if (!same) go(() => shorten(how));
+                  how.silent === has.silent &&
+                  how.videoPart?.startSec === has.videoPart?.startSec &&
+                  how.videoPart?.endSec === has.videoPart?.endSec;
+                if (same) return;
+                has = how;
+                if (leaving) shorten(how);
+                else go(() => shorten(how));
               },
-            }),
+            });
+          },
         });
       }
       if (print) {

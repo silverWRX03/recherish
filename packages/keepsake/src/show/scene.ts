@@ -16,6 +16,7 @@ import { box, style } from './draw.ts';
 import { buildBeside, buildDrawings, buildOpeningPerson, buildOpeningPicture } from './drawings.ts';
 import { finale, litAtTheEnd } from './finale.ts';
 import { buildFinish } from './finish.ts';
+import { drawAll, spared } from './goesOn.ts';
 import { buildGrounds } from './ground.ts';
 import { buildKeys } from './keys.ts';
 import { buildLine } from './line.ts';
@@ -53,7 +54,7 @@ import {
 
 export class Scene {
   private readonly stage: Stage;
-  private readonly drawn: Drawn[];
+  private drawn: readonly Drawn[];
   private readonly passes: Passes;
   private readonly lights: { e: HTMLElement; act: number }[] = [];
   private readonly air: Air;
@@ -74,17 +75,18 @@ export class Scene {
     const grounds = buildGrounds(stage);
     const madeOf = new Set(plan.acts.map((a) => stage.madeOf(stage.fav(a))));
     const painted = madeOf.has('watercolor');
-    const wet = [
-      dresses(stage, placed),
-      ...(painted ? [washes(stage, placed), flecks(stage, placed)] : []),
-      leftOver(stage, placed),
-    ];
+    const wet = all(
+      () => dresses(stage, placed),
+      () => painted && washes(stage, placed),
+      () => painted && flecks(stage, placed),
+      () => leftOver(stage, placed),
+    );
     const nests = buildNests(stage);
     // Where the photos write the name there is no line, and nobody to draw one.
     const written = plan.curves.length > 0;
     if (written) {
-      buildBeside(stage);
-      buildOpeningPicture(stage, 'picture');
+      spared(() => buildBeside(stage));
+      spared(() => buildOpeningPicture(stage, 'picture'));
     }
     const opens = written ? buildOpeningPerson(stage) : null;
     const below = new Set(stage.under.children);
@@ -96,13 +98,19 @@ export class Scene {
     const name = [...stage.under.children].filter((e) => !below.has(e)) as SVGElement[];
     const plays: Drawn[] = [];
     if (written) {
-      const under = buildPlays(stage, true);
-      const water = buildDips(stage);
-      buildOpeningPicture(stage, 'cover');
-      const over = buildPlays(stage, false);
-      plays.push(...[under, water, over].filter((one) => one !== null));
+      plays.push(
+        ...all(
+          () => buildPlays(stage, true),
+          () => buildDips(stage),
+          () => {
+            buildOpeningPicture(stage, 'cover');
+            return null;
+          },
+          () => buildPlays(stage, false),
+        ),
+      );
     }
-    const birds = written ? buildBirds(stage) : null;
+    const birds = all(() => written && buildBirds(stage));
     const finish = buildFinish(stage);
     const drawings = buildDrawings(stage);
     const titles = buildTitles(stage);
@@ -110,25 +118,27 @@ export class Scene {
     const landings = runners[0] && landingsOf(stage, runners[0].all);
     const raised = landings && !plan.quiet ? raisedPlan(stage, landings) : undefined;
     const chance = rng(stage.seed, 'your-name:puffs');
-    const keys = landings && buildKeys(stage, landings, prints);
+    const keys = all(() => landings && buildKeys(stage, landings, prints));
     const traces = landings
       ? [
           ...tracks,
-          ...(keys ? [keys] : []),
-          buildTraces(stage, landings, { on: prints, under: cuts }),
-          ...(raised ? [buildPuffs(prints, raised, () => chance.next())] : []),
+          ...keys,
+          ...all(
+            () => buildTraces(stage, landings, { on: prints, under: cuts }),
+            () => raised && buildPuffs(prints, raised, () => chance.next()),
+          ),
         ]
       : [];
     for (const e of finish.fore) stage.over.append(e);
-    this.drawn = [
+    const drawn = [
       ...(opens ? [opens] : []),
-      ...(birds ? [birds] : []),
+      ...birds,
       ...plays,
       grounds,
       ...wet,
       nests,
       ...line,
-      readied(stage),
+      ...all(() => readied(stage)),
       ...traces,
       ...runners,
       finish,
@@ -143,7 +153,7 @@ export class Scene {
     this.passes = new Passes(stage.close, plan, timeline, stage.ahead);
     // A curtain that closes is over the photos, but the name and whoever wrote it stand before it.
     const before = [...stage.over.children] as HTMLElement[];
-    this.drawn.push(curtain(stage), {
+    drawn.push(curtain(stage), {
       draw: () => {
         for (const e of name) style(e, 'z-index', stage.behind ? '5' : 'auto');
         for (const e of before) style(e, 'z-index', stage.behind ? '6' : 'auto');
@@ -151,16 +161,16 @@ export class Scene {
     });
 
     // What the look adds, whoever draws the line.
-    const add = (one: Drawn | undefined) => one && this.drawn.push(one);
-    add(LIGHTS[world.light]?.(stage));
+    const add = (make: () => Drawn | undefined) => drawn.push(...all(make));
+    add(() => LIGHTS[world.light]?.(stage));
     timeline.chapterTimes.forEach((at, chapter) => {
-      if (Number.isFinite(at)) add(TURNS[motion.chapterTurn]?.(stage, { at, chapter }));
+      if (Number.isFinite(at)) add(() => TURNS[motion.chapterTurn]?.(stage, { at, chapter }));
     });
     const { opening } = stage.fav(plan.acts[0] as ActPlan);
     const first = keepsake.project.camera.stops[0]?.id;
-    add(OPENINGS[opening.kind]?.(stage, { until: first ? stage.leaving(first) : 0 }));
-    add(ENDINGS[motion.ending]?.(stage));
-    if (litAtTheEnd(motion.ending)) add(finale(stage));
+    add(() => OPENINGS[opening.kind]?.(stage, { until: first ? stage.leaving(first) : 0 }));
+    add(() => ENDINGS[motion.ending]?.(stage));
+    if (litAtTheEnd(motion.ending)) add(() => finale(stage));
 
     // With the lights going down, the look says what falls and what fills the air.
     const down = motion.ending === 'lights-down';
@@ -176,8 +186,9 @@ export class Scene {
         : last === 'clay' && (falls === 'paper' || petals)
           ? theBits(placed, petals)
           : undefined;
-    if (wanted) add((own ?? FALLS[falls])?.(stage));
-    if (!plan.quiet) add(AIRS[fills]?.(stage));
+    if (wanted) add(() => (own ?? FALLS[falls])?.(stage));
+    if (!plan.quiet) add(() => AIRS[fills]?.(stage));
+    this.drawn = drawn;
     this.air = new Air(
       layers.air,
       airPlan(stage, { paper: wanted && !own && !FALLS[falls], fills, raised }),
@@ -217,7 +228,7 @@ export class Scene {
     stage.ahead.now(t);
     stage.sharpen(frame.size);
     this.passes.draw(t);
-    for (const d of this.drawn) d.draw(frame);
+    this.drawn = drawAll(this.drawn, frame);
     const onStage = plan.acts.reduce(
       (sum, a, i) => sum + (stage.fav(a).ground.light === 'stage' ? (weights[i] as number) : 0),
       0,
@@ -239,6 +250,10 @@ export class Scene {
     this.begun = true;
   }
 }
+
+/** All there is of these. What only adorns the show and can't be made is left out. */
+const all = (...makes: (() => Drawn | false | null | undefined)[]): Drawn[] =>
+  makes.flatMap((make) => spared(make) || []);
 
 /** What flies up under whoever draws the line, if anything does. */
 /** Seconds from one little cloud of rosin to the next, while a bow is drawn in place. */

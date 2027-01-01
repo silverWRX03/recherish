@@ -1279,6 +1279,9 @@ textarea:focus-visible {
 
 /* ---- Watch ------------------------------------------------------------------------------------ */
 
+.watch-only {
+  display: contents;
+}
 .watch {
   z-index: 50;
 }
