@@ -15,6 +15,24 @@ export const SAYS = {
   another: 'Another',
 } as const;
 
+/** What a test breaks itself says so. */
+export const ON_PURPOSE = 'broken by the test';
+
+const heard = new WeakSet<Page>();
+/**
+ * What nobody has caught fails the test, also where the screen looks right: a show goes on without what broke in it, and
+ * nobody would hear of it.
+ */
+function failOnFaults(page: Page): void {
+  if (heard.has(page)) return;
+  heard.add(page);
+  page.on('pageerror', (err) => {
+    // Edge puts off telling of a size until its next picture, and calls that an error.
+    if (err.message.includes('ResizeObserver') || err.message.includes(ON_PURPOSE)) return;
+    throw err;
+  });
+}
+
 /**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
  * `movies`, a few stand-in home movies too, recorded in the page (as long as they last). `undated` is
@@ -25,6 +43,7 @@ export async function openStandInBox(
   count: number,
   { movies = 0, undated = 0, bundles = '', loves = '' } = {},
 ): Promise<void> {
+  failOnFaults(page);
   const asked = [
     `standins=${count}`,
     movies ? `movies=${movies}` : '',

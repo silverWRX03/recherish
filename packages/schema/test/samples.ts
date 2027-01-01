@@ -174,6 +174,22 @@ export function withAsked(p: Project): Project {
   return { ...q, camera: { ...q.camera, stops } };
 }
 
+/** The box with a photo left out that had a moment in the story, and has it again once it is put back. */
+export function withOut(p: Project): Project {
+  const q = withPrint(p);
+  const spare = { x: 0, y: 0, scale: 1, rotationDeg: 0 };
+  return {
+    ...q,
+    groups: [...q.groups, { id: 'g-out', parentId: 'root', transform: spare }],
+    nodes: q.nodes.map((n) => {
+      if (n.kind === 'note') return n;
+      const { chapterId: _, ...rest } = n;
+      return { ...rest, groupId: 'g-out', hadStop: true };
+    }),
+    camera: { ...q.camera, stops: q.camera.stops.filter((s) => s.target.kind !== 'node') },
+  };
+}
+
 /** The box with a voice over the show, from a photo on, and one from its very beginning. */
 export function withVoiceOver(p: Project): Project {
   const q = withSound(p);
@@ -275,6 +291,7 @@ export const broken: [string, (p: Project) => unknown][] = [
   ['a movie part before the beginning', (p) => withMovie(p, { startSec: -1, endSec: 4 })],
   ['a movie print showing a photo', (p) => movieShowing(withMovie(p), 'a1')],
   ['a print under a missing print', (p) => setNode(p, { under: 'nope' })],
+  ['a moment it had that is no yes or no', (p) => setNode(p, { hadStop: 'yes' })],
   ['a print under itself', (p) => setNode(p, { under: 'n1' })],
   ['a mark that is too short', (p) => setAsset(p, { look: { sharp: 1, mark: 'ff' } })],
   ['a when that ends before it starts', (p) => setWhen(p, '1994-08-31', '1994-06-01')],
@@ -311,6 +328,7 @@ export function samples() {
       { what: 'a message, songs and a movie with its sound off', box: withSound(box()) },
       { what: 'songs somebody picked, ours and theirs', box: withPicked(box()) },
       { what: 'a photo somebody asked for', box: withAsked(box()) },
+      { what: 'a photo left out that had a moment', box: withOut(box()) },
       { what: 'a voice over the show', box: withVoiceOver(box()) },
       {
         what: 'words of their own at the start',

@@ -704,6 +704,9 @@
                   "passed"
                 ]
               },
+              "hadStop": {
+                "type": "boolean"
+              },
               "kind": {
                 "type": "string",
                 "const": "photo"
@@ -868,6 +871,9 @@
                   "kept",
                   "passed"
                 ]
+              },
+              "hadStop": {
+                "type": "boolean"
               },
               "kind": {
                 "type": "string",

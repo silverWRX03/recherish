@@ -63,7 +63,7 @@ export interface Choosing {
   minutes?: number | undefined;
   /** Prints that have a stop now. They keep it: one change by hand never shuffles the rest. */
   now?: ReadonlySet<string> | undefined;
-  /** Prints somebody begins to talk at, over the show: they are asked for as well. */
+  /** Prints that have a stop whatever the others have: somebody begins to talk at them, or has put them back. */
   talkedAt?: ReadonlySet<string> | undefined;
 }
 

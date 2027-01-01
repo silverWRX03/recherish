@@ -413,6 +413,8 @@ function keepHandWork(
     ...(old?.back ? { back: old.back } : {}),
     ...(old && old.kind !== 'note' && old.picked ? { picked: true } : {}),
     ...(old && old.kind !== 'note' && old.under !== undefined ? { under: old.under } : {}),
+    ...(old && old.kind !== 'note' && old.seen ? { seen: old.seen } : {}),
+    ...(old && old.kind !== 'note' && old.hadStop !== undefined ? { hadStop: old.hadStop } : {}),
     ...(pinned ? { pinned: true } : {}),
     ...(old?.seriesId ? { seriesId: old.seriesId } : {}),
     ...(old?.pairId ? { pairId: old.pairId } : {}),

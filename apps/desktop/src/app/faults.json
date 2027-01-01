@@ -36,5 +36,6 @@
   "throwAway": "a box couldn't be thrown away",
   "uncaught": "something in the page broke",
   "unfinished": "it isn't known whether a video is unfinished",
-  "video": "a TV video couldn't be made"
+  "video": "a TV video couldn't be made",
+  "watch": "the story couldn't be shown"
 }

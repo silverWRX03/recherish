@@ -286,6 +286,11 @@ const PrintBase = {
    * `passed` over for another. One that was passed over is never chosen again by itself.
    */
   seen: z.enum(['kept', 'passed']).optional(),
+  /**
+   * Only while it is out of the story: the camera stopped at it until it was left out, and does again once it is put
+   * back. `false` when it did in the story, but not in what somebody had seen of it (`camera.told`).
+   */
+  hadStop: z.boolean().optional(),
 };
 
 const Focal = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });

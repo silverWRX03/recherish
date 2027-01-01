@@ -9,6 +9,7 @@ import { stayAwakeOnPC } from '../app/onPC.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { storyOf } from '../app/story.ts';
 import { fillScreen } from '../app/wholeScreen.ts';
+import { useOnlyHere } from '../ui/useOnlyHere.ts';
 import { Shorten } from './Shorten.tsx';
 import { useChanges } from './useChanges.ts';
 import { useSmooth } from './useSmooth.ts';
@@ -92,6 +93,8 @@ export function Watch({
   keep: boolean;
   onClose: () => void;
 }) {
+  // The table lies under it, buttons and all: nobody is to press them unseen.
+  const only = useOnlyHere<HTMLDivElement>();
   const theme = themeFor(project.theme.themeId);
   const played = useMemo(() => storyOf(project), [project]);
   const { timeline } = played;
@@ -189,34 +192,36 @@ export function Watch({
   }, [played, timeline, theme.id]);
 
   return (
-    <Player
-      className="watch"
-      played={played}
-      light={light}
-      srcFor={media.srcFor}
-      fetchFor={media.fetchFor}
-      movieFor={media.movieFor}
-      onMovieFail={media.movieFailed}
-      soundFor={media.soundFor}
-      onSoundFail={media.soundFailed}
-      mediaVersion={mediaVersion}
-      close={{ label: 'Back to the table', onClose }}
-      keepPlaying={keepPlaying}
-      stayAwake={stayAwake}
-      talk={talk}
-      changes={changes}
-      sheet={
-        shortening ? (
-          <Shorten
-            project={project}
-            media={media}
-            node={shortening.node}
-            partSec={theme.motion.moviePart}
-            onDone={shortening.onDone}
-          />
-        ) : null
-      }
-      onPlayback={onPlayback}
-    />
+    <div ref={only} className="watch-only">
+      <Player
+        className="watch"
+        played={played}
+        light={light}
+        srcFor={media.srcFor}
+        fetchFor={media.fetchFor}
+        movieFor={media.movieFor}
+        onMovieFail={media.movieFailed}
+        soundFor={media.soundFor}
+        onSoundFail={media.soundFailed}
+        mediaVersion={mediaVersion}
+        close={{ label: 'Back to the table', onClose }}
+        keepPlaying={keepPlaying}
+        stayAwake={stayAwake}
+        talk={talk}
+        changes={changes}
+        sheet={
+          shortening ? (
+            <Shorten
+              project={project}
+              media={media}
+              node={shortening.node}
+              partSec={theme.motion.moviePart}
+              onDone={shortening.onDone}
+            />
+          ) : null
+        }
+        onPlayback={onPlayback}
+      />
+    </div>
   );
 }

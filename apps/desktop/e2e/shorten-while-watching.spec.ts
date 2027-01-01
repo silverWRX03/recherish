@@ -162,6 +162,59 @@ test('"Whole video" and "Sound off" are kept with "Done", and with Escape too', 
   await expect.poll(() => saved(page)).toEqual({});
 });
 
+for (const [when, held] of [
+  ['while it plays', false],
+  ['before its picture is there', true],
+] as const)
+  test(`the window closes over the sheet ${when}, and what they chose is in the box`, async ({
+    page,
+  }) => {
+    const first = await pausedAtMovie(page, 'soccer');
+    const isHeld = (on: boolean) =>
+      page.evaluate((stop) => window.__recherishMedia?.holdMovies(stop), on);
+    if (held) await isHeld(true);
+    const closes = () => page.evaluate(() => void window.dispatchEvent(new Event('pagehide')));
+    await change(page, SAYS.shorten).click();
+    await expect(sheet(page)).toBeVisible();
+    // Nothing chosen yet, so nothing is different.
+    await closes();
+    await page.waitForTimeout(400);
+    expect(await saved(page)).toEqual({});
+
+    await tool(page, SAYS.wholeVideo).click();
+    await tool(page, SAYS.soundOff).click();
+    await expect.poll(() => values(page)).toEqual([0, 180]);
+    await closes();
+    const whole = { silent: true, videoPart: { startSec: 0, endSec: 180 } };
+    await expect.poll(() => saved(page)).toEqual(whole);
+
+    // It was only out of sight, and they go on where they were. All of it is there, and one step takes it back.
+    await expect(sheet(page)).toBeVisible();
+    await closes();
+    await tool(page, 'Done').click();
+    await expect(sheet(page)).toHaveCount(0);
+    await isHeld(false);
+    await expect.poll(async () => Math.round((await told(page)).to)).toBe(180);
+    await change(page, 'Undo').click();
+    await expect.poll(async () => (await told(page)).to).toBe(first.to);
+    await expect.poll(() => saved(page)).toEqual({});
+    await expect(change(page, 'Undo')).toHaveCount(0);
+  });
+
+test('the whole screen is given back with the sheet open: back at the table, what they chose is kept', async ({
+  page,
+}) => {
+  await pausedAtMovie(page, 'soccer');
+  await change(page, SAYS.shorten).click();
+  await tool(page, SAYS.wholeVideo).click();
+  await expect.poll(() => values(page)).toEqual([0, 180]);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(watch(page)).toHaveCount(0);
+  await expect.poll(() => saved(page)).toEqual({ videoPart: { startSec: 0, endSec: 180 } });
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(() => saved(page)).toEqual({});
+});
+
 test('looked at and left as it is, nothing has changed; and a photo has no "Shorten"', async ({
   page,
 }) => {
