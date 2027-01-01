@@ -1,7 +1,7 @@
 import type { Favorite } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
-import { EACH, extent, type Painted, type Stretch } from '../src/show/foil.ts';
-import { blownUp } from '../src/show/made/clay.ts';
+import { EACH, extent, type Painted, type Stretch, Way } from '../src/show/foil.ts';
+import { blownUp, thicker } from '../src/show/made/clay.ts';
 import { hexOf, rgbOf } from '../src/show/made/coats.ts';
 import type { Rgb } from '../src/show/made/paint.ts';
 import { type Outline, piecesOf } from '../src/show/made/pieces.ts';
@@ -181,7 +181,9 @@ describe('the roll laid down', () => {
   });
   const paint = (roll: Roll, o: Stretch, on: Painted = extent(o)) => {
     const cell = new Float32Array(on.w * on.h * EACH);
-    for (const _ of rolling([{ from: 0, to: 1000, roll }], 1)(o, on, cell, false));
+    const across = rolling([{ from: 0, to: 1000, roll }], 1)(o, on, cell);
+    const way = new Way(o, on.q);
+    for (let at = way.next(); at; at = way.next()) across(at, true);
     return { cell, on };
   };
   const one = (color: string) => made(stroke(color, GIRTH * 2));
@@ -240,5 +242,22 @@ describe('the roll laid down', () => {
     const { cell, on } = paint(bars, straight(0, 300));
     const n = (Math.round((0 - on.y) * Q) * on.w + Math.round(150 * Q)) * EACH;
     expect(cell[n + 3]).toBe(0);
+  });
+});
+
+describe('a thin piece of clay', () => {
+  const blends = {
+    breath: { kind: 'down' as const, stops: [[0, '#3b1426'] as const, [1, '#3b142666'] as const] },
+    brass: { kind: 'down' as const, stops: [[0, '#8a5a12'] as const, [1, '#f4d27aff'] as const] },
+  } as unknown as Parameters<typeof thicker>[0];
+
+  it('is rolled thicker where it would break', () => {
+    expect(thicker(blends, '#3b1426', 9, 1500)).toBeGreaterThan(5);
+    expect(thicker(blends, 'brass', 9, 1500)).toBeGreaterThan(5);
+    expect(thicker(blends, '#3b1426', 40, 1500)).toBe(0);
+  });
+
+  it('keeps its width where it fades away: lines on a ribbon stay apart', () => {
+    expect(thicker(blends, 'breath', 9, 1500)).toBe(0);
   });
 });

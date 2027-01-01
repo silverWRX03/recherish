@@ -171,16 +171,88 @@ export interface Stretch {
  */
 export class Room {
   cells = new Float32Array(0);
-  clear(dots: number): Float32Array {
-    if (this.cells.length < dots * EACH) this.cells = new Float32Array(dots * EACH);
-    this.cells.fill(0, 0, dots * EACH);
+  /** Empties as much of it as so many dots need, a little at a time: for a long piece that is ten million bytes. */
+  *clear(dots: number): Generator<void, Float32Array> {
+    const all = dots * EACH;
+    if (this.cells.length < all) this.cells = new Float32Array(all);
+    else
+      for (let n = 0; n < all; n += SWEEP) {
+        if (n) yield;
+        this.cells.fill(0, n, Math.min(n + SWEEP, all));
+      }
     return this.cells;
   }
 }
+const SWEEP = 2 ** 18;
 export const EACH = 6;
 
-/** Lays a stretch down in `cell`: foil, or whatever else a line can be made of. */
-export type Lay = (o: Stretch, on: Painted, cell: Float32Array, pause: boolean) => Generator<void>;
+/** One place along a stretch, where it is laid from one side to the other. */
+export interface Place {
+  /** How far along it is, and what it is like there and at the place before. */
+  s: number;
+  p: Section;
+  before: Section;
+  /** Half its width there, in dots. */
+  R: number;
+  /** How much it bends: at 1 its inner edge stands still. */
+  bend: number;
+  /** How far it is from the place before. */
+  gone: number;
+  /** When it is laid, for `takes`: from the start of the stretch on, and never 0, which is a dot nothing has fallen on. */
+  now: number;
+}
+
+/**
+ * Lays one place of a stretch down. Where it isn't `seen` it lies there already: then it only has to be known for the
+ * place after it.
+ */
+export type Across = (at: Place, seen: boolean) => void;
+
+/** What a line can be made of: foil, or whatever else. It gets ready for one picture, and then lays place after place. */
+export type Lay = (o: Stretch, on: Painted, cell: Float32Array) => Across;
+
+/** Goes along a stretch in steps so small that no dot is left out. It gives the same `Place` every time, anew. */
+export class Way {
+  private readonly o: Stretch;
+  private readonly q: number;
+  private readonly step: number;
+  private readonly at: Place;
+  private s: number;
+  private ds: number;
+
+  /** From the beginning, or from a place it once gave. */
+  constructor(o: Stretch, q: number, from = o.from) {
+    this.o = o;
+    this.q = q;
+    this.step = 1 / (q * 1.45);
+    this.s = from;
+    this.ds = this.step;
+    const p = o.at(from);
+    this.at = { s: from, p, before: p, R: 0, bend: 0, gone: 0, now: 1 };
+  }
+
+  next(): Place | null {
+    const { o, q, at, step } = this;
+    const ahead = o.girth * 0.03;
+    while (this.s <= o.to) {
+      const { s } = this;
+      const p = o.at(s);
+      const next = o.at(s + ahead);
+      at.s = s;
+      at.before = at.p;
+      at.p = p;
+      at.R = p.r * q;
+      at.bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
+      at.gone = this.ds;
+      at.now = s - o.from + 1;
+      // Round a bend the outside has further to go: shorter steps there, so that no gap shows.
+      this.ds = step / (1 + Math.abs(at.bend));
+      this.s = s + this.ds;
+      if (at.R >= 1) return at;
+    }
+    return null;
+  }
+}
 
 /**
  * Whether a dot takes what falls on it now, `cover` in from the edge. Two sides of one corner meet in a clean fold,
@@ -202,12 +274,18 @@ export function takes(
       if (cover < high - 1.5) return false;
       anew = cover > high + 1.5;
     } else if (cover < 0.7) return false;
-    if (anew) cell.fill(0, n, n + 4);
+    if (anew) {
+      cell[n] = 0;
+      cell[n + 1] = 0;
+      cell[n + 2] = 0;
+      cell[n + 3] = 0;
+    }
   }
   cell[n + 4] = now;
   if (cover > high) cell[n + 5] = cover;
   return true;
 }
+/** For what is painted at once. */
 const shared = new Room();
 
 /** Where a stretch lies, on dots that are the same for every stretch: two that meet show no seam. */
@@ -235,37 +313,20 @@ export function extent(o: Stretch): Painted {
   };
 }
 
-/**
- * Lays a stretch of the balloon down in `cell`, bit by bit when it may `pause`: a long one takes longer than
- * there is between two pictures. What comes out is the same either way.
- */
-function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Generator<void> {
+/** The balloon itself. */
+export const foil: Lay = (o, on, cell) => {
   const { w: W, h: H, q } = on;
   const levels = mirrored();
-  const step = 1 / (q * 1.45);
   const puff = o.puff ?? 1;
   const unit = o.girth / FOLDS;
   const corner = CORNER * o.girth;
-  const ahead = o.girth * 0.03;
   const half = (MAP - 1) / 2;
   const lies = new Float64Array(3);
   const later = new Float64Array(3);
-  let p = o.at(o.from);
-  let ds = step;
-  let rest = 0;
-  for (let s = o.from; s <= o.to; s += ds) {
-    // Now and then it asks whether there is time for more.
-    if (++rest % 8 === 0 && pause) yield;
-    const last = p;
-    p = o.at(s);
-    // Round a bend the outside has further to go: shorter steps there, so that no gap shows.
-    const next = o.at(s + ahead);
-    const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
-    ds = step / (1 + Math.abs(bend));
-    const R = p.r * q;
-    if (R < 1) continue;
-    const d = Math.hypot(p.x - last.x, p.y - last.y) || 1;
-    const slope = clamp((last.r - p.r) / d, -0.9, 0.9);
+  return ({ s, p, before, R, bend, now }, seen) => {
+    if (!seen) return;
+    const d = Math.hypot(p.x - before.x, p.y - before.y) || 1;
+    const slope = clamp((before.r - p.r) / d, -0.9, 0.9);
     const g = s / unit + (o.seed ?? 0);
     folds(g, lies);
     if (o.loop && s > o.to - o.loop * 4) {
@@ -275,13 +336,12 @@ function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Gene
     }
     const soft = (lies[1] as number) * (1 + (1 - puff) * 1.6);
     const swell = lies[2] as number;
-    const [nx, ny] = [-p.dy, p.dx];
+    const { dx, dy } = p;
+    const [nx, ny] = [-dy, dx];
     const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
     const m = Math.ceil(R * 1.45);
     const [A, B, k] = o.color(s);
     const own = 1 - k;
-    // Counted from the start of the stretch, and never 0: that is a dot nothing has fallen on.
-    const now = s - o.from + 1;
     for (let side = -1; side <= 1; side += 2) {
       // Foil gathers at its seams, and deeper on the inside of a bend.
       const inner = clamp(bend * side, 0, 1);
@@ -294,16 +354,15 @@ function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Gene
         const py = (y0 + oy * e) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
-        const cover = (1 - e) * R + 0.5;
-        if (!takes(cell, n, now, cover, corner)) continue;
+        if (!takes(cell, n, now, (1 - e) * R + 0.5, corner)) continue;
         let t = soft * (1 - e * 0.6) + slope * (1 - e * 0.5);
         if (e > from) {
           const u = (e - from) / (1 - from);
           t += gather * u * u * (3 - 2 * u);
         }
         const a = side * e * (0.985 + swell * (1 - e * e)) * puff;
-        let col = ((a * nx + t * p.dx) * half + half + 0.5) | 0;
-        let row = ((a * ny + t * p.dy) * half + half + 0.5) | 0;
+        let col = ((a * nx + t * dx) * half + half + 0.5) | 0;
+        let row = ((a * ny + t * dy) * half + half + 0.5) | 0;
         if (col < 0) col = 0;
         else if (col > MAP - 1) col = MAP - 1;
         if (row < 0) row = 0;
@@ -323,16 +382,29 @@ function* lay(o: Stretch, on: Painted, cell: Float32Array, pause: boolean): Gene
         cell[n + 3] = (cell[n + 3] as number) + 1;
       }
     }
-  }
+  };
+};
+
+/** A part of a picture, in whole dots. */
+export interface Part {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
-/** What was laid down, as dots of red, green, blue and see-through, `wide` dots to a row. */
-function develop(on: Painted, cell: Float32Array, dots: Uint8ClampedArray, wide: number): void {
-  const { w: W, h: H } = on;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const n = (y * W + x) * EACH;
-      const to = (y * wide + x) * 4;
+/** What was laid down in a part of a picture, as dots of red, green, blue and see-through, `wide` dots to a row. */
+export function develop(
+  on: Painted,
+  cell: Float32Array,
+  dots: Uint8ClampedArray,
+  wide: number,
+  { x0, y0, x1, y1 }: Part,
+): void {
+  for (let y = y0; y < y1; y++) {
+    let n = (y * on.w + x0) * EACH;
+    let to = (y * wide + x0) * 4;
+    for (let x = x0; x < x1; x++, n += EACH, to += 4) {
       const count = cell[n + 3] as number;
       if (!count) {
         dots[to + 3] = 0;
@@ -346,17 +418,94 @@ function develop(on: Painted, cell: Float32Array, dots: Uint8ClampedArray, wide:
   }
 }
 
-/** Paints a stretch of the balloon at once. */
-export function paintFoil(
-  o: Stretch,
-  on: Painted,
-  dots: Uint8ClampedArray,
-  wide = on.w,
-  how: Lay = lay,
-): void {
-  const cell = shared.clear(on.w * on.h);
-  for (const _ of how(o, on, cell, false));
-  develop(on, cell, dots, wide);
+const nowhere = (): Part => ({ x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
+const isSomewhere = (p: Part) => p.x1 > p.x0 && p.y1 > p.y0;
+
+/** A part made so much larger that a place lies in it, too, with a dot to spare. */
+function grow(part: Part, { p, R }: Place, on: Painted): void {
+  const [x, y] = [(p.x - on.x) * on.q, (p.y - on.y) * on.q];
+  const [wide, high] = [Math.abs(p.dy) * R + 1, Math.abs(p.dx) * R + 1];
+  part.x0 = Math.min(part.x0, Math.max(0, Math.floor(x - wide)));
+  part.y0 = Math.min(part.y0, Math.max(0, Math.floor(y - high)));
+  part.x1 = Math.max(part.x1, Math.min(on.w, Math.ceil(x + wide)));
+  part.y1 = Math.max(part.y1, Math.min(on.h, Math.ceil(y + high)));
+}
+
+/**
+ * The end of a line as it goes on, which is another in every picture. What lies far enough behind it is done: that much
+ * is kept, and only what is new since the picture before is laid on it, and the end itself on top. It is laid place by
+ * place from the same beginning, whichever moment came before, so it looks the same however one got there.
+ */
+export class GoingOn {
+  /** Room for two pictures: as it is now, and after it as it is without the end. */
+  private cells = new Float32Array(0);
+  private on: Painted = { x: 0, y: 0, w: 0, h: 0, q: 1 };
+  private across: Across = () => undefined;
+  private key = '';
+  /** The last place that is done. */
+  private done: number | null = null;
+  /** Where the end was that wasn't. */
+  private end = nowhere();
+
+  /**
+   * Paints a stretch into `image`, and gives back where that is another now: all of it where it begins anew. That it does
+   * with another `key`, and whenever one goes back. The stretch is done as far as `done`, and `reach` is all the room it
+   * will need until there is another key. From one picture to the next only `at` and `to` may change in it.
+   */
+  paint(
+    o: Stretch,
+    { key, done, reach }: { key: string; done: number; reach: () => Painted },
+    how: Lay,
+    image: ImageData,
+  ): { part: Part; on: Painted; anew: boolean } {
+    const anew = key !== this.key || (this.done !== null && this.done > done);
+    if (anew) this.begin(key, reach());
+    const { on, cells } = this;
+    // From the beginning it knows of no place before.
+    if (this.done === null) this.across = how(o, on, cells);
+    const { across } = this;
+    const row = on.w * EACH;
+    const behind = row * on.h;
+    const before = this.end;
+    if (isSomewhere(before))
+      cells.copyWithin(before.y0 * row, behind + before.y0 * row, behind + before.y1 * row);
+    const way = new Way(o, on.q, this.done ?? o.from);
+    if (this.done !== null) across(way.next() as Place, false);
+    const fresh = nowhere();
+    let at = way.next();
+    for (; at && at.s <= done; at = way.next()) {
+      across(at, true);
+      grow(fresh, at, on);
+      this.done = at.s;
+    }
+    if (isSomewhere(fresh))
+      cells.copyWithin(behind + fresh.y0 * row, fresh.y0 * row, fresh.y1 * row);
+    const end = nowhere();
+    for (; at; at = way.next()) {
+      across(at, true);
+      grow(end, at, on);
+    }
+    this.end = end;
+    const part = {
+      x0: Math.min(before.x0, fresh.x0, end.x0),
+      y0: Math.min(before.y0, fresh.y0, end.y0),
+      x1: Math.max(before.x1, fresh.x1, end.x1),
+      y1: Math.max(before.y1, fresh.y1, end.y1),
+    };
+    if (anew) image.data.fill(0);
+    develop(on, cells, image.data, image.width, part);
+    return { part: anew ? { x0: 0, y0: 0, x1: image.width, y1: image.height } : part, on, anew };
+  }
+
+  private begin(key: string, on: Painted): void {
+    this.key = key;
+    this.on = on;
+    this.done = null;
+    this.end = nowhere();
+    const all = on.w * on.h * EACH * 2;
+    if (this.cells.length < all) this.cells = new Float32Array(all);
+    else this.cells.fill(0, 0, all);
+  }
 }
 
 /** A canvas that keeps its dots in memory: the graphics card may forget its own when the PC sleeps. */
@@ -370,26 +519,50 @@ export function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRender
   ];
 }
 
-/** A stretch on a canvas of its own, painted a little at a time by whoever asks for the next bit. */
+/** So many rows of a picture are developed at a time. */
+const ROWS = 48;
+
+/**
+ * A stretch on a canvas of its own, painted a little at a time by whoever asks for the next bit: a long one takes longer
+ * than there is between two pictures. What comes out is the same either way.
+ */
 export function* foilInBits(
   o: Stretch,
   room: Room | null,
-  how: Lay = lay,
+  how: Lay = foil,
 ): Generator<void, { canvas: HTMLCanvasElement; on: Painted }> {
   const on = extent(o);
-  const cell = (room ?? shared).clear(on.w * on.h);
-  yield* how(o, on, cell, room !== null);
+  const pause = room !== null;
+  const empty = (room ?? shared).clear(on.w * on.h);
+  let swept = empty.next();
+  while (!swept.done) {
+    if (pause) yield;
+    swept = empty.next();
+  }
+  const cell = swept.value;
+  const across = how(o, on, cell);
+  const way = new Way(o, on.q);
+  let rest = 0;
+  for (let at = way.next(); at; at = way.next()) {
+    // Now and then it asks whether there is time for more.
+    if (++rest % 8 === 0 && pause) yield;
+    across(at, true);
+  }
   const [canvas, g] = canvasOf(on.w, on.h);
-  const image = g.createImageData(on.w, on.h);
-  develop(on, cell, image.data, on.w);
-  g.putImageData(image, 0, 0);
+  const image = g.createImageData(on.w, Math.min(ROWS, on.h));
+  for (let y = 0; y < on.h; y += ROWS) {
+    if (pause) yield;
+    const part = { x0: 0, y0: 0, x1: on.w, y1: Math.min(ROWS, on.h - y) };
+    develop(on, cell.subarray(y * on.w * EACH), image.data, on.w, part);
+    g.putImageData(image, 0, y, 0, 0, on.w, part.y1);
+  }
   return { canvas, on };
 }
 
 /** The same, at once. */
 export function foilPicture(
   o: Stretch,
-  how: Lay = lay,
+  how: Lay = foil,
 ): { canvas: HTMLCanvasElement; on: Painted } {
   const work = foilInBits(o, null, how);
   let step = work.next();

@@ -14,7 +14,7 @@ import { coats, hexOf, rgbOf } from './coats.ts';
 import { FAR_WIDE, fromAfar } from './laid.ts';
 import type { Rgb } from './paint.ts';
 import { eyes, sameStuff } from './pieces.ts';
-import { weave } from './pixels.ts';
+import { type Falls, fallsOf, weave } from './pixels.ts';
 import { type Shine, shineOf } from './real.ts';
 
 type Strokes = Favorite['line']['strokes'];
@@ -193,9 +193,15 @@ interface Row {
   m: number;
   high: Float32Array;
   clay: Float32Array;
+  /** How it leans across there, and how much of the light from everywhere gets to it. */
+  leans: Float64Array;
+  open: Float64Array;
   lights: (Float32Array | undefined)[];
   /** The same in Real: the ball it is looked up on. */
   balls: (Ball | undefined)[];
+  /** Whose it is, and how wide each of its strips is there: along a dash one row is as the next. */
+  of: Roll | null;
+  wide: number[];
 }
 
 /** A strip of something real: how it shines, and what its skin is like. */
@@ -214,6 +220,8 @@ interface Skin {
   clods?: number;
   bare?: number;
 }
+/** Clay keeps the lumps that hands leave. */
+const CLAY: Skin = { deep: 0.8, fine: 1, tone: 0 };
 const SMOOTH: Skin = { deep: 0.05, fine: 1, tone: 0 };
 const SKINS: Record<string, Skin> = {
   'materials/leather': { deep: 0.5, fine: 2.6, tone: 0.05 },
@@ -229,8 +237,12 @@ const row = (): Row => ({
   m: 0,
   high: new Float32Array(0),
   clay: new Float32Array(0),
+  leans: new Float64Array(0),
+  open: new Float64Array(0),
   lights: [],
   balls: [],
+  of: null,
+  wide: [],
 });
 
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
@@ -239,53 +251,69 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[2] + (b[2] - a[2]) * k,
 ];
 
-/** From one side to the other in `m * 2 + 1` places, `d` along the line. */
+/** What a row is worked out with, kept from one to the next: the color of each place, and how high a round mark is. */
+const colors: (Rgb | undefined)[] = [];
+let domes = new Float64Array(0);
+
+/** From one side to the other in `m * 2 + 1` places, where its strips are so `wide`. */
 function rowAt(
-  { strips, half, middle }: Roll,
-  d: number,
+  roll: Roll,
+  wide: readonly number[],
   m: number,
   row: Row,
   of: OfWhat | undefined,
   flat: number,
 ): void {
+  const { strips, half, middle } = roll;
+  const many = m * 2 + 1;
   row.m = m;
-  if (row.high.length < m * 2 + 1) {
-    row.high = new Float32Array(m * 2 + 1);
-    row.clay = new Float32Array(m * 2 + 1);
+  row.of = roll;
+  if (row.high.length < many) {
+    row.high = new Float32Array(many);
+    row.clay = new Float32Array(many);
+    row.leans = new Float64Array(many);
+    row.open = new Float64Array(many);
+    row.lights = new Array(many).fill(undefined);
+    row.balls = new Array(many).fill(undefined);
   }
+  while (colors.length < many) colors.push(undefined);
   const { high, clay, lights, balls } = row;
   high.fill(0);
   clay.fill(0);
-  balls.length = 0;
-  const each = half / m;
-  const colors: (Rgb | undefined)[] = [];
+  balls.fill(undefined, 0, many);
+  colors.fill(undefined, 0, many);
+  if (domes.length < many) domes = new Float64Array(many);
   // A round mark on a round mark, as a key with its rim and its shine: they are one dome, as high as the highest.
-  const domes: number[] = [];
-  for (const s of strips) {
-    const wide = halfAt(s, d);
-    if (wide <= 0) continue;
+  domes.fill(0);
+  const each = half / m;
+  /** A roll that is pressed flat still stands up a little at its sides. */
+  const sides = Math.min(flat, (1 - flat) * 4);
+  for (let i = 0; i < strips.length; i++) {
+    const s = strips[i] as Strip;
+    const w = wide[i] as number;
+    row.wide[i] = w;
+    if (w <= 0) continue;
     const at = s.offset - middle;
     const round = s.dash?.round;
     const up = (round ? Math.min(s.half * 0.55, 24) : Math.min(s.half * 0.45, 5)) * (1 - flat);
     // Along a round one it is lower where it is narrower: a dome, and not a roof.
-    const top = round ? wide / s.half : 1;
+    const top = round ? w / s.half : 1;
     const ball = of?.(s.color);
-    const from = Math.max(0, Math.floor((at - wide) / each) + m);
-    const to = Math.min(m * 2, Math.ceil((at + wide) / each) + m);
+    const from = Math.max(0, Math.floor((at - w) / each) + m);
+    const to = Math.min(m * 2, Math.ceil((at + w) / each) + m);
     for (let j = from; j <= to; j++) {
       const off = Math.abs((j - m) * each - at);
-      const cover = Math.min(1, Math.max(0, (wide - off) / each + 0.5));
+      const cover = Math.min(1, Math.max(0, (w - off) / each + 0.5));
       if (!cover) continue;
-      const t = Math.min(1, off / wide);
+      const t = Math.min(1, off / w);
       if (cover > (clay[j] as number)) clay[j] = cover;
       if (s.roll) {
-        const h =
-          Math.sqrt(1 - t * t) * wide * (1 - flat) +
-          (1 - t ** 8) * Math.min(wide * 0.2, 12) * Math.min(flat, (1 - flat) * 4);
+        let h = Math.sqrt(1 - t * t) * w * (1 - flat);
+        if (sides) h += (1 - t ** 8) * Math.min(w * 0.2, 12) * sides;
         if (h > (high[j] as number)) high[j] = h;
       } else {
         const h = (round ? Math.sqrt(1 - t * t) * top : 1 - t ** 6) * up * cover;
-        const was = round ? (domes[j] ?? 0) : 0;
+        const was = round ? (domes[j] as number) : 0;
         if (h > was) high[j] = (high[j] as number) + h - was;
         if (round) domes[j] = Math.max(h, was);
       }
@@ -297,10 +325,32 @@ function rowAt(
       colors[j] = was && cover < 1 ? mix(was, s.color, Math.round(cover * 8) / 8) : s.color;
     }
   }
-  for (let j = 0; j <= m * 2; j++) {
-    const color = colors[j];
-    lights[j] = color && lightsOf(color);
+  const { leans, open } = row;
+  const across = m / half / 2;
+  for (let j = 0; j < many; j++) {
+    const left = j ? (high[j - 1] as number) : 0;
+    const right = j < m * 2 ? (high[j + 1] as number) : 0;
+    leans[j] = Math.max(-4, Math.min(4, (right - left) * across));
+    // Less light gets to where it lies on the ground.
+    const up = (high[j] as number) / half;
+    open[j] = of ? 0.7 + 0.3 * Math.min(1, flat + up) : 0.62 + 0.38 * Math.min(1, up);
   }
+  if (of) return;
+  let color: Rgb | undefined;
+  let light: Float32Array | undefined;
+  for (let j = 0; j < many; j++) {
+    if (colors[j] !== color) {
+      color = colors[j];
+      light = color && lightsOf(color);
+    }
+    lights[j] = light;
+  }
+}
+
+/** How its skin is over a whole picture: the lumps in it, as fine as they are there. */
+interface Grain {
+  x: Falls;
+  y: Falls;
 }
 
 /** Lays it down, each part of the life in its own colors. `weight` is how much larger the world draws it. */
@@ -312,104 +362,133 @@ export function rolling(
 ): Lay {
   const lumps = weave('lumps', 7, 2);
   const tooth = weave('tooth', 52, 3);
-  return function* (o, on, cell, pause) {
+  return (o, on, cell) => {
     const { w: W, h: H, q } = on;
-    const step = 1 / (q * 1.45);
     const corner = 3.8 * o.girth;
-    const ahead = o.girth * 0.03;
-    let ds = step;
-    let rest = 0;
+    const [left, top] = [on.x * q, on.y * q];
+    // Where each column and each row of the picture falls in the lumps is asked once for all the dots in it.
+    const grains = new Map<number, Grain>();
+    const grainOf = (fine: number): Grain => {
+      let grain = grains.get(fine);
+      if (!grain) {
+        grain = {
+          x: fallsOf(W, (x) => (x + left) * 0.55 * fine),
+          y: fallsOf(H, (y) => (y + top) * 0.55 * fine),
+        };
+        grains.set(fine, grain);
+      }
+      return grain;
+    };
     let [now, was] = [row(), row()];
-    let known = '';
+    const wide: number[] = [];
     /** How much of its full size it had at the place before; less than nothing at the very first. */
     let had = -1;
-    for (let s = o.from; s <= o.to; s += ds) {
-      if (++rest % 8 === 0 && pause) yield;
-      const p = o.at(s);
-      const next = o.at(s + ahead);
-      const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
-      const gone = ds;
-      ds = step / (1 + Math.abs(bend));
-      const R = p.r * q;
-      if (R < 1) continue;
+    return ({ s, p, R, gone, now: when }, seen) => {
       const m = Math.ceil(R * 1.45);
       const place = o.place?.(s) ?? s;
       const run = runs.findLast((r) => place >= r.from) ?? runs[0];
       if (!run) return;
       const { roll } = run;
-      const size = p.r / o.girth;
-      const key = `${run.from}/${m}`;
-      if (key !== known || roll.strips.some((one) => one.dash)) {
-        known = key;
+      const { strips, half } = roll;
+      const d = (s - (o.place ? o.from : run.from)) / weight;
+      let same = now.of === roll && now.m === m;
+      for (let i = 0; i < strips.length; i++) {
+        wide[i] = halfAt(strips[i] as Strip, d);
+        same &&= wide[i] === now.wide[i];
+      }
+      // Mostly it is the very same across, and only its size may be another.
+      if (!same) {
         [now, was] = [was, now];
-        rowAt(roll, (s - (o.place ? o.from : run.from)) / weight, m, now, of, flat);
-        // Or it is the very same across, and only its size may be another.
-      } else was.m = 0;
-      const { high, clay, lights, balls } = now;
-      const before = was.m ? was : now;
-      const across = m / roll.half / 2;
-      const along = had < 0 ? 0 : weight / gone;
+        rowAt(roll, wide, m, now, of, flat);
+      }
       const last = had;
-      const thinner = (size - last) * roll.half * along;
+      const size = p.r / o.girth;
       had = size;
-      const [nx, ny] = [-p.dy, p.dx];
+      if (!seen) return;
+      const before = same || !was.m ? now : was;
+      const { high, clay, leans, open, lights, balls } = now;
+      const old = before.high;
+      const along = last < 0 ? 0 : weight / gone;
+      const thinner = (size - last) * half * along;
+      // As high and as large as at the place before it neither rises nor falls.
+      const level = !along || (same && size === last);
+      const { dx, dy } = p;
+      const [nx, ny] = [-dy, dx];
+      const [wx, wy] = [nx * R, ny * R];
       const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
-      const n1 = s - o.from + 1;
+      const { v } = lumps;
+      /** What the place beside was of: a strip is many places wide. */
+      let ball: Ball | undefined;
+      let { deep, tone, brushed, clods, bare, fine } = CLAY;
+      let { x: gridX, y: gridY } = grainOf(fine);
       for (let j = 0; j <= m * 2; j++) {
         const solid = clay[j] as number;
-        const light = lights[j];
-        const ball = balls[j];
-        if (solid <= 0 || !(light || ball)) continue;
+        if (solid <= 0) continue;
         const e = (j - m) / m;
-        const px = (x0 + nx * R * e) | 0;
-        const py = (y0 + ny * R * e) | 0;
+        const px = (x0 + wx * e) | 0;
+        const py = (y0 + wy * e) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         const n = (py * W + px) * EACH;
         // Four fall on every dot, so that none is left out. Two of them say what it is like.
         const fell = cell[n + 4] as number;
-        if (fell > 0 && n1 - fell <= corner && (cell[n + 3] as number) > 1) {
-          cell[n + 4] = n1;
+        if (fell > 0 && when - fell <= corner && (cell[n + 3] as number) > 1) {
+          cell[n + 4] = when;
           continue;
         }
-        const { bare, brushed, clods, tone = 0 } = ball?.skin ?? {};
-        const [gx0, gy0] = [px + on.x * q, py + on.y * q];
-        const edge = (1 - Math.abs(e)) * R + 0.5;
+        if (of && balls[j] !== ball) {
+          ball = balls[j] as Ball;
+          ({ deep, tone, brushed, clods, bare, fine } = ball.skin);
+          ({ x: gridX, y: gridY } = grainOf(fine));
+        }
+        let cover = Math.min((1 - Math.abs(e)) * R + 0.5, solid);
         // Wax stays on what stands out of the paper, and thins out toward its sides.
-        const waxed = bare
-          ? Math.min(
-              1,
-              Math.max(
-                0.06,
-                (bare -
-                  tooth.at(gx0, gy0) * 0.75 -
-                  lumps.at(s * 0.05, e * 30) * 0.3 -
-                  e ** 4 * 0.35) *
-                  2.2 +
-                  0.5,
-              ),
-            )
-          : 1;
-        if (!takes(cell, n, n1, Math.min(edge, solid * waxed), corner)) continue;
-        const here = high[j] as number;
-        const left = (high[j ? j - 1 : j] as number) * (j ? 1 : 0);
-        const right = j < m * 2 ? (high[j + 1] as number) : 0;
-        // How it leans across the line and along it, and the lumps that hands leave.
-        const fine = ball ? ball.skin.fine : 1;
-        const deep = ball ? ball.skin.deep : 0.8;
-        const [u, v] = [(px + on.x * q) * 0.55 * fine, (py + on.y * q) * 0.55 * fine];
-        const lump = lumps.at(u, v);
-        const hairs = (at: number) => lumps.at(s * 0.03, at * 26 + 60) * (brushed ?? 0);
-        const a =
-          Math.max(-4, Math.min(4, (right - left) * across)) +
-          (brushed ? hairs(e + 0.03) - hairs(e) : 0);
-        const old = before.high[Math.round((e + 1) * before.m)] as number;
-        const rises = (here * size - old * last) * along - a * e * thinner;
-        const b = along ? Math.max(-1.6, Math.min(1.6, rises)) : 0;
-        let gx = a * nx + b * p.dx + (lumps.at(u + 1, v) - lump) * deep;
-        let gy = a * ny + b * p.dy + (lumps.at(u, v + 1) - lump) * deep;
+        if (bare) {
+          const waxed =
+            (bare -
+              tooth.at(px + left, py + top) * 0.75 -
+              lumps.at(s * 0.05, e * 30) * 0.3 -
+              e ** 4 * 0.35) *
+              2.2 +
+            0.5;
+          cover = Math.min(cover, solid * Math.min(1, Math.max(0.06, waxed)));
+        }
+        if (!takes(cell, n, when, cover, corner)) continue;
+        // How it leans across the line and along it.
+        let a = leans[j] as number;
+        if (brushed)
+          a +=
+            (lumps.at(s * 0.03, (e + 0.03) * 26 + 60) - lumps.at(s * 0.03, e * 26 + 60)) * brushed;
+        let b = 0;
+        if (!level) {
+          const at = before.m === m ? j : Math.round((e + 1) * before.m);
+          b = ((high[j] as number) * size - (old[at] as number) * last) * along - a * e * thinner;
+          b = Math.max(-1.6, Math.min(1.6, b));
+        }
+        // The lumps that hands leave: how high they are here, a dot further on and a dot further down.
+        const i0 = gridX.dot[px] as number;
+        const fx = gridX.share[px] as number;
+        const r0 = gridY.dot[py] as number;
+        const fy = gridY.share[py] as number;
+        const i1 = (i0 + 1) & 255;
+        const i2 = (i0 + 2) & 255;
+        const o0 = r0 << 8;
+        const o1 = ((r0 + 1) & 255) << 8;
+        const o2 = ((r0 + 2) & 255) << 8;
+        const ex = 1 - fx;
+        const ey = 1 - fy;
+        const upper = (v[o0 + i0] as number) * ex + (v[o0 + i1] as number) * fx;
+        const lower = (v[o1 + i0] as number) * ex + (v[o1 + i1] as number) * fx;
+        const lump = upper * ey + lower * fy;
+        const further =
+          ((v[o0 + i1] as number) * ex + (v[o0 + i2] as number) * fx) * ey +
+          ((v[o1 + i1] as number) * ex + (v[o1 + i2] as number) * fx) * fy;
+        const below = lower * ey + ((v[o2 + i0] as number) * ex + (v[o2 + i1] as number) * fx) * fy;
+        let gx = a * nx + b * dx + (further - lump) * deep;
+        let gy = a * ny + b * dy + (below - lump) * deep;
         let shade = 1;
         if (clods) {
-          const [cx, cy] = [gx0 * 0.34, gy0 * 0.34];
+          const cx = (px + left) * 0.34;
+          const cy = (py + top) * 0.34;
           const clod = lumps.at(cx, cy);
           gx += (lumps.at(cx + 1, cy) - clod) * clods;
           gy += (lumps.at(cx, cy + 1) - clod) * clods;
@@ -418,34 +497,35 @@ export function rolling(
         }
         const nz = 1 / Math.sqrt(gx * gx + gy * gy + 1);
         if (ball) {
-          const half = ball.side / 2;
-          const col = Math.min(ball.side - 1, ((1 - gx * nz * SEEN) * half) | 0);
-          const line = Math.min(ball.side - 1, ((1 - gy * nz * SEEN) * half) | 0);
-          const o = (line * ball.side + col) * 4;
-          // Where it lies on the ground less light gets to it. Wood has its grain along the line.
-          const k =
-            shade *
-            (0.7 + 0.3 * Math.min(1, flat + here / roll.half)) *
-            (tone ? 1 + tone * lumps.at(s * 0.06, e * 9 + 40) : 1);
-          for (let c = 0; c < 3; c++)
-            cell[n + c] = (cell[n + c] as number) + (ball.dots[o + c] as number) * k;
+          const { side, dots } = ball;
+          const col = Math.min(side - 1, ((1 - gx * nz * SEEN) * side * 0.5) | 0);
+          const line = Math.min(side - 1, ((1 - gy * nz * SEEN) * side * 0.5) | 0);
+          const c = (line * side + col) * 4;
+          // Wood has its grain along the line.
+          let k = shade * (open[j] as number);
+          if (tone) k *= 1 + tone * lumps.at(s * 0.06, e * 9 + 40);
+          cell[n] = (cell[n] as number) + (dots[c] as number) * k;
+          cell[n + 1] = (cell[n + 1] as number) + (dots[c + 1] as number) * k;
+          cell[n + 2] = (cell[n + 2] as number) + (dots[c + 2] as number) * k;
           cell[n + 3] = (cell[n + 3] as number) + 1;
           continue;
         }
-        if (!light) continue;
+        const light = lights[j] as Float32Array;
         const toward = -(gx * LAMP.x + gy * LAMP.y) * nz;
-        // Less light gets to where it lies on the ground.
-        const k = brightness(toward, nz, 1, 0.62 + 0.38 * Math.min(1, here / roll.half));
+        const k = brightness(toward, nz, 1, open[j] as number);
         const t2 = Math.max(0, toward * 0.62 + nz * 0.86) ** 2;
-        const shine = (t2 * t2 * t2 * t2) ** 3 * 0.13;
-        const at = Math.round(Math.min(1, k / LIGHTEST) * BRIGHT) * 3;
-        for (let c = 0; c < 3; c++) {
-          const one = light[at + c] as number;
-          cell[n + c] = (cell[n + c] as number) + one + (252 - one) * shine;
-        }
+        const t8 = t2 * t2 * t2 * t2;
+        const shine = t8 * t8 * t8 * 0.13;
+        const at = ((Math.min(1, k / LIGHTEST) * BRIGHT + 0.5) | 0) * 3;
+        const red = light[at] as number;
+        const green = light[at + 1] as number;
+        const blue = light[at + 2] as number;
+        cell[n] = (cell[n] as number) + red + (252 - red) * shine;
+        cell[n + 1] = (cell[n + 1] as number) + green + (252 - green) * shine;
+        cell[n + 2] = (cell[n + 2] as number) + blue + (252 - blue) * shine;
         cell[n + 3] = (cell[n + 3] as number) + 1;
       }
-    }
+    };
   };
 }
 
@@ -486,17 +566,23 @@ const lying = (
 /** Each strip's ball, in its own color where the ball was made white. */
 function ofWhat(of: Record<string, string>): OfWhat {
   const known = new Map<string, Ball>();
+  // It is asked at every place of the line, and a strip's color is the same one all along it.
+  const asked = new WeakMap<Rgb, Ball>();
   return (rgb) => {
+    const before = asked.get(rgb);
+    if (before) return before;
     const color = hexOf(rgb);
-    const had = known.get(color);
-    if (had) return had;
-    const name = of[color] ?? (of['*'] as string);
-    const one = {
-      ...shineOf(name, METALS.has(name) ? undefined : color),
-      skin: SKINS[name] ?? SMOOTH,
-    };
-    known.set(color, one);
-    return one;
+    let ball = known.get(color);
+    if (!ball) {
+      const name = of[color] ?? (of['*'] as string);
+      ball = {
+        ...shineOf(name, METALS.has(name) ? undefined : color),
+        skin: SKINS[name] ?? SMOOTH,
+      };
+      known.set(color, ball);
+    }
+    asked.set(rgb, ball);
+    return ball;
   };
 }
 /** These have a color of their own; the others are made white. */

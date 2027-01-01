@@ -172,6 +172,20 @@ export const THROWN = 0.17;
 /** Squares along the longer side of the grid on which heights and light are worked out. */
 const SQUARES = 560;
 
+/**
+ * How much wider a piece `thick` is rolled, for a thing `L` long. What fades away is no roll but drawn on another piece,
+ * as the staff on a singer's breath is: it keeps its width, or its lines would run into each other.
+ */
+export function thicker(
+  blends: FavoritePicture['blends'],
+  color: string,
+  thick: number,
+  L: number,
+): number {
+  const fades = blends[color]?.stops.some(([, c]) => c.length === 9 && !/ff$/i.test(c));
+  return fades ? 0 : Math.max(0, Math.min(THINNEST * L - thick, thick * 1.2));
+}
+
 /** How high the inside of an outline stands when it is blown up: `sqrt(2 p)`, where p sags by one everywhere. */
 export function blownUp(covers: Field): Field {
   const { w, h } = covers;
@@ -338,7 +352,7 @@ export function* modelling(
     const plain = raster(0);
     const thick = wide(plain);
     if (!thick) continue;
-    const more = Math.max(0, Math.min(THINNEST * L - thick, thick * 1.2)) / 2;
+    const more = thicker(picture.blends, (marks[0] as Mark).color, thick, L) / 2;
     const at = {
       covers: more > 0.05 ? raster((more * q) / dots) : plain,
       x: x0,

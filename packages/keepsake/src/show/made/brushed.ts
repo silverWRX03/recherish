@@ -14,7 +14,7 @@ import { farOff, freshOf } from '../strokes.ts';
 import { rgbOf, type Stroke } from './coats.ts';
 import { type Made, reader } from './lettered.ts';
 import { type Rgb, washed } from './paint.ts';
-import { weave } from './pixels.ts';
+import { between, fallsOf, weave } from './pixels.ts';
 import { halfAt } from './roll.ts';
 
 // ---- What is painted ----------------------------------------------------------------------------------
@@ -283,8 +283,10 @@ function rowAt(line: Brushed, d: number, m: number, row: Row): void {
 const LIFTS = 5;
 /** Room at both sides for hairs that stray. */
 const ROOM = 1.07;
+/** So many times as far as it is soft there is nothing left of a soft edge, to the last digit that is kept. */
+const NOTHING = 5;
 
-function brushing(
+export function brushing(
   runs: readonly { from: number; to: number; line: Brushed }[],
   weight: number,
   hand: Hand,
@@ -295,11 +297,9 @@ function brushing(
   const hairs = weave('hairs', 64, 2);
   const tooth = weave('tooth', 52, 3);
   const rag = weave('rag', 24, 4);
-  return function* (o, on, cell, pause) {
+  return (o, on, cell) => {
     const { w: W, h: H, q } = on;
-    const step = 1 / (q * 1.45);
     const corner = 3.8 * o.girth;
-    const ahead = o.girth * 0.03;
     const row: Row = {
       m: 0,
       paint: new Float32Array(0),
@@ -309,19 +309,16 @@ function brushing(
       of: null,
       wide: [],
     };
-    let ds = step;
-    let rest = 0;
     const mark = o.place !== undefined;
     const dots = o.girth * q;
     const long = o.to - o.from;
-    for (let s = o.from; s <= o.to; s += ds) {
-      if (++rest % 8 === 0 && pause) yield;
-      const p = o.at(s);
-      const next = o.at(s + ahead);
-      const bend = (p.r * (p.dx * next.dy - p.dy * next.dx)) / ahead;
-      ds = step / (1 + Math.abs(bend));
-      const R = p.r * q;
-      if (R < 1) continue;
+    // Where each column and each row of the picture falls in the paper's grain, and in the pools on it.
+    const over = (many: number, from: number, fine: number) =>
+      fallsOf(many, (i) => ((i + from * q) / dots) * fine);
+    const [grainX, grainY] = [over(W, on.x, 30), over(H, on.y, 30)];
+    const [poolX, poolY] = [over(W, on.x, 8), over(H, on.y, 8)];
+    return ({ s, p, R, now }, seen) => {
+      if (!seen) return;
       const m = Math.ceil(R * 1.45);
       const place = o.place?.(s) ?? s;
       const run = runs.findLast((r) => place >= r.from) ?? runs[0];
@@ -339,16 +336,22 @@ function brushing(
           ? smoothstep(0.35, 1, (s - o.from) / long) * 0.62
           : Math.max(hand.dry(s), lifts * 0.95));
       const since = mark ? 9 : (s - hand.dipped(s)) / o.girth;
-      const [nx, ny] = [-p.dy, p.dx];
+      const [wx, wy] = [-p.dy * R, p.dx * R];
       const [x0, y0] = [(p.x - on.x) * q, (p.y - on.y) * q];
-      const now = s - o.from + 1;
       const { half } = line;
       const lifted = 1 - 0.8 * lifts ** 1.7;
-      const strays = [rag.at(g * 5.5, 20), rag.at(g * 5.5, 90)] as const;
+      const [onLeft, onRight] = [rag.at(g * 5.5, 20) * 0.028, rag.at(g * 5.5, 90) * 0.028];
       const press = 0.6 + 0.55 * pools.at(g * 9, 40);
+      // Along the line every hair is at the same place of its own streak, and so is the ragged edge.
+      const [ragAt, hairAt] = [g * 7, g * (far ? 1.1 : 2.4)];
+      const [ragDot, hairDot] = [Math.floor(ragAt), Math.floor(hairAt)];
+      const [ragShare, hairShare] = [ragAt - ragDot, hairAt - hairDot];
+      const many = far ? 21 : 44;
+      const wet = 1 - dry;
+      const { paint } = row;
       for (let j = 0; j <= m * 2; j++) {
-        const px = (x0 + (nx * R * (j - m)) / m) | 0;
-        const py = (y0 + (ny * R * (j - m)) / m) | 0;
+        const px = (x0 + (wx * (j - m)) / m) | 0;
+        const py = (y0 + (wy * (j - m)) / m) | 0;
         if (px < 0 || py < 0 || px >= W || py >= H) continue;
         // More than two fall on every dot, so that none is left out. One it holds all of says what it is like.
         const n = (py * W + px) * EACH;
@@ -358,36 +361,57 @@ function brushing(
           continue;
         }
         const e = ((j - m) / m) * ROOM;
-        const [gx, gy] = [(px + on.x * q) / dots, (py + on.y * q) / dots];
         // No edge of a brush is straight, and one color runs a little into the next.
+        const ragY = e * 22 + 130;
+        const ragRow = Math.floor(ragY);
         const wander =
-          (rag.at(g * 7, e * 22 + 130) * 0.05 + strays[e < 0 ? 0 : 1] * 0.028) / lifted;
+          (between(rag.v, ragDot & 255, ragShare, ragRow & 255, ragY - ragRow) * 0.05 +
+            (e < 0 ? onLeft : onRight)) /
+          lifted;
         const at = Math.round((e / lifted + wander) * m) + m;
         if (at < 0 || at > m * 2) continue;
         const solid = row.solid[at] as number;
         if (solid <= 0) continue;
         const edge = Math.max(0, row.edge[at] as number) / half;
         // One streak for each hair, long and thin; and the paper's own grain, which holds the color back.
-        const hair = hairs.at(g * (far ? 1.1 : 2.4), e * (far ? 21 : 44) + 128);
-        const grain = tooth.at(gx * 30, gy * 30);
+        const hairY = e * many + 128;
+        const hairRow = Math.floor(hairY);
+        const hair = between(hairs.v, hairDot & 255, hairShare, hairRow & 255, hairY - hairRow);
+        const grain = between(
+          tooth.v,
+          grainX.dot[px] as number,
+          grainX.share[px] as number,
+          grainY.dot[py] as number,
+          grainY.share[py] as number,
+        );
         // A stroke that was begun anew lies over the end of the one before, with a round end of its own.
         const begins =
           since < 1.6
             ? since + 0.3 - (1 - Math.sqrt(Math.max(0, 1 - e * e * 0.98))) * 1.15 + hair * 0.16
             : 1;
         const worn = begins < 0 ? 0.8 : dry;
-        const gone = worn * 1.1 - 0.95 + hair * 0.62 + grain * 0.3 + Math.abs(e) ** 4 * 0.3 * worn;
+        const gone = worn * 1.1 - 0.95 + hair * 0.62 + grain * 0.3 + e * e * e * e * 0.3 * worn;
         const holds = clamp(0.5 - gone * (far ? 1.6 : 2.6), far ? 0.45 : 0, 1);
         const cover = Math.min(clamp(edge * R + 0.4, 0, 1), solid * holds);
         if (!takes(cell, n, now, cover, corner)) continue;
-        const wet = begins < 0 ? 0 : 1 - dry;
         // Color dries last at the edge of what was wet, and leaves a line there.
         const own = (row.own[at] as number) / half;
-        const rim =
-          Math.exp(-((edge / 0.075) ** 2)) * 0.85 * press * (0.45 + 0.55 * wet) +
-          Math.exp(-((own / 0.05) ** 2)) * 0.34 +
-          (begins >= 0 && begins < 0.3 ? Math.exp(-((begins / 0.09) ** 2)) * 0.7 : 0);
-        const blot = pools.at(gx * 8, gy * 8);
+        let rim = 0;
+        if (edge < 0.075 * NOTHING)
+          rim +=
+            Math.exp(-((edge / 0.075) ** 2)) *
+            0.85 *
+            press *
+            (0.45 + 0.55 * (begins < 0 ? 0 : wet));
+        if (own < 0.05 * NOTHING) rim += Math.exp(-((own / 0.05) ** 2)) * 0.34;
+        if (begins >= 0 && begins < 0.3) rim += Math.exp(-((begins / 0.09) ** 2)) * 0.7;
+        const blot = between(
+          pools.v,
+          poolX.dot[px] as number,
+          poolX.share[px] as number,
+          poolY.dot[py] as number,
+          poolY.share[py] as number,
+        );
         const much =
           rim +
           slow * (0.42 + 0.5 * blot) +
@@ -396,16 +420,18 @@ function brushing(
           grain * 0.1 -
           0.2 * dry -
           0.12;
+        const k = Math.min(1, Math.abs(much));
         const c = at * 9;
-        const [k, to] = much < 0 ? [Math.min(1, -much), 3] : [Math.min(1, much), 6];
-        for (let i = 0; i < 3; i++) {
-          const plain = row.paint[c + i] as number;
-          cell[n + i] =
-            (cell[n + i] as number) + plain + ((row.paint[c + to + i] as number) - plain) * k;
-        }
+        const to = c + (much < 0 ? 3 : 6);
+        const red = paint[c] as number;
+        const green = paint[c + 1] as number;
+        const blue = paint[c + 2] as number;
+        cell[n] = (cell[n] as number) + red + ((paint[to] as number) - red) * k;
+        cell[n + 1] = (cell[n + 1] as number) + green + ((paint[to + 1] as number) - green) * k;
+        cell[n + 2] = (cell[n + 2] as number) + blue + ((paint[to + 2] as number) - blue) * k;
         cell[n + 3] = (cell[n + 3] as number) + 1;
       }
-    }
+    };
   };
 }
 

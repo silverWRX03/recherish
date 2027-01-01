@@ -7,6 +7,40 @@
 /** Between two steps of one there may be a picture of the show. Before a `long` one there always is. */
 export type Work<T = () => void> = Generator<void | 'long', T>;
 
+/** At least so many ms of work in every so many. */
+export interface Turn {
+  turn: number;
+  turns: number;
+}
+
+/**
+ * The moments between two pictures. What is left of them is used, and no more, or the next picture would come late: a
+ * fast screen leaves two or three ms. Only where that is too little for what is needed soon it takes some all the same.
+ */
+export class Moments {
+  /** So many ms before the next picture of the show it stops: one bit more must not hold that up. */
+  readonly stops: number;
+  private since = Number.NEGATIVE_INFINITY;
+  private spent = 0;
+
+  constructor(stops = 2) {
+    this.stops = stops;
+  }
+
+  /** Calls `step` as long as there is time and it says there is more to do. `need` is what it must get in any case. */
+  use(left: IdleDeadline, need: Turn | null, step: () => boolean): void {
+    const began = performance.now();
+    const due = need !== null && began - this.since >= need.turns;
+    const until = due ? began + need.turn - this.spent : 0;
+    while ((left.timeRemaining() > this.stops || performance.now() < until) && step());
+    const now = performance.now();
+    this.spent += now - began;
+    if (need && !due) return;
+    this.since = now;
+    this.spent = 0;
+  }
+}
+
 interface Job {
   /** When it is needed, in seconds of the show, and until when it may still be. */
   at: number;
@@ -15,18 +49,14 @@ interface Job {
   done: boolean;
 }
 
-/** Once it is needed this soon it gets a little time even when there is none to spare: seconds, and ms at a time. */
+/** Once it is needed this soon, in seconds, it gets a little time even when there is none to spare. */
 const SOON = 24;
 /** And what is needed only later than this isn't made yet: a story can be 45 minutes long. */
 const FAR = 90;
 /** What may be asked for at any moment now waits only for what is needed sooner than this. */
 const ANY_TIME = 1.5;
-const TURN_MS = 4;
-/**
- * And after so many ms its next turn comes: a slow PC never has time to spare, and a chapter's name in paint is half a
- * second of its work.
- */
-const TURNS_MS = 22;
+/** That is so much in so many ms: a slow PC never has time to spare, and a chapter's name in paint is half a second of it. */
+const USUAL: Turn = { turn: 4, turns: 22 };
 /** Needed within so many seconds it takes more at a time, and more often: all of it at once would hold up the show. */
 const HURRY = { within: 12, turn: 8, turns: 14 } as const;
 /**
@@ -37,6 +67,7 @@ const FIRST = { within: 7, ms: 900 } as const;
 
 export class Ahead {
   private jobs: Job[] = [];
+  private readonly moments = new Moments();
   private asked = 0;
   private t = 0;
   /** When it last looked whether there is anything to do. */
@@ -103,22 +134,25 @@ export class Ahead {
   private ask(): void {
     const first = this.asked || typeof requestIdleCallback === 'undefined' ? null : this.next();
     if (!first) return;
-    const hurry = this.wait(first) < HURRY.within;
+    const soon = this.wait(first) < HURRY.within ? HURRY : USUAL;
     this.asked = requestIdleCallback(
       (left) => {
         this.asked = 0;
-        const until = performance.now() + (hurry ? HURRY.turn : TURN_MS);
-        let job = this.next();
-        while (
-          job &&
-          (left.timeRemaining() > 2 || (job.at - this.t < SOON && performance.now() < until))
-        ) {
-          if (this.step(job)) break;
-          job = this.next();
-        }
+        const job = this.next();
+        const need = job && job.at - this.t < SOON ? soon : null;
+        this.moments.use(left, need, () => {
+          const next = this.next();
+          // What isn't needed for a while never takes time that isn't there.
+          if (
+            !next ||
+            (need && next.at - this.t >= SOON && left.timeRemaining() <= this.moments.stops)
+          )
+            return false;
+          return !this.step(next);
+        });
         this.ask();
       },
-      { timeout: hurry ? HURRY.turns : TURNS_MS },
+      { timeout: soon.turns },
     );
   }
 }
