@@ -109,6 +109,15 @@ describe('the scene of a movie', () => {
     expect(chooseScene(p, 'n-a000', { startSec: 0, endSec: 9 })).toBe(p);
   });
 
+  it('is none again when somebody takes it back, as if nobody had ever chosen', () => {
+    const p = chooseScene(start, FIRST, { startSec: 3600, endSec: 3790 });
+    const back = chooseScene(p, FIRST, undefined);
+    assertProject(back);
+    expect(movie(back, FIRST)).not.toHaveProperty('videoPart');
+    expect(compile(back).movies).toEqual(compile(start).movies);
+    expect(chooseScene(back, FIRST, undefined)).toBe(back);
+  });
+
   it('is in the story from then on, also among many other movies', () => {
     const others = photos('m', 300, [2008, 2015]).map(
       (a): Asset => ({ ...a, type: 'video', durationSec: 40 }),

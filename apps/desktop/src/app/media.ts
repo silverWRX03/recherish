@@ -59,6 +59,8 @@ interface Scene {
 }
 
 /** One scene of one movie: two prints with the same one share what is fetched for it. */
+/** The name of a scene that is being tried out, where a print's would stand. */
+export const TRIED = 'tried-out';
 const keyOf = ({ assetId, part }: Scene) => `${assetId}:${part.startSec}-${part.endSec}`;
 const stillKeyOf = ({ assetId, part }: Scene) => `${assetId}@${part.startSec}`;
 const isWhole = (file: MovieCopy) => !Number.isFinite(file.endSec);
@@ -124,6 +126,8 @@ export class MediaCache {
   /** What each home movie's print plays. */
   private scenes = new Map<string, Scene>();
   private scenesOf: { nodes: Project['nodes']; partSec: number } | undefined;
+  /** A scene somebody is trying out. Nothing of it is in the box yet. */
+  private tried: Scene | undefined;
   /** The box as it was last told. */
   private project: Project | undefined;
   /** Scenes and small copies that can't be had (the file is gone, or torn): their prints show what they have. */
@@ -176,6 +180,7 @@ export class MediaCache {
       const part = moviePart(n, this.assets.get(n.assetId), partSec);
       this.scenes.set(n.id, { assetId: n.assetId, part, chosen: n.videoPart !== undefined });
     }
+    if (this.tried) this.scenes.set(TRIED, this.tried);
     // A copy of a scene that no print shows any more is soon thrown away on the PC.
     const all = [...this.scenes.values()];
     for (const [assetId, files] of this.movies) {
@@ -183,6 +188,13 @@ export class MediaCache {
       const kept = files.filter((f) => isWhole(f) || parts.some((p) => holds(f, p)));
       if (kept.length < files.length) this.movies.set(assetId, kept);
     }
+  }
+
+  /** A scene to play before anything in the box is changed: it goes by the name of `TRIED`. Null, and nobody tries any more. */
+  tryOut(assetId: string, part: MoviePart | null) {
+    this.tried = part ? { assetId, part, chosen: true } : undefined;
+    if (this.tried) this.scenes.set(TRIED, this.tried);
+    else this.scenes.delete(TRIED);
   }
 
   /** What this print plays, or for a movie asked for by itself, what its first print does. */

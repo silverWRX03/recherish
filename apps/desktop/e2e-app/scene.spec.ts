@@ -1,5 +1,5 @@
 /**
- * "Choose scene" (3c) with a movie the window can't play: FFmpeg makes the pictures of its strip, the still
+ * "Shorten" on the table with a movie the window can't play: FFmpeg makes the pictures of its strip, the still
  * on its print and the copy of the scene. The movie gets lighter from beginning to end, so that every
  * picture tells which moment it is from.
  */
@@ -48,7 +48,7 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   const video = page.locator('.print--video');
   const { id, x, y } = await visiblePoint(page, video);
   await page.mouse.click(x, y);
-  await button(page, 'Choose scene').click();
+  await button(page, 'Shorten').click();
 
   // All of it lies there, from its beginning to its end. First they are made, and then they are seen.
   const box = join(pc.home, 'Recherish', 'Emma');
@@ -77,7 +77,9 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   if (!part) throw new Error('no scene');
   const now = () =>
     page.evaluate(() => {
-      const v = document.querySelector('video');
+      const v =
+        document.querySelector<HTMLVideoElement>('.shorten video') ??
+        document.querySelector('video');
       const seen = v && getComputedStyle(v).opacity !== '0' && v.readyState >= 2;
       return seen ? v.currentTime + Number(v.dataset.start) : 0;
     });
@@ -109,4 +111,24 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
     timeout: 30_000,
   });
   expect(partIn()).toEqual(part);
+
+  // And while watching: paused at it, it is shortened right there, and plays another scene before that is in the box.
+  await button(page, 'Watch').click();
+  await page.mouse.move(600, 400);
+  await page.mouse.move(640, 420);
+  await button(page, 'Next').click();
+  await button(page, 'Pause').click();
+  const shorten = page.locator('.player-changes').getByRole('button', { name: 'Shorten' });
+  await shorten.click();
+  await expect.poll(now, { timeout: 90_000 }).toBeGreaterThan(part.startSec);
+  const film = await page.locator('.shorten .strip-film').boundingBox();
+  if (!film) throw new Error('no strip');
+  await page.mouse.click(film.x + film.width * 0.9, film.y + film.height / 2);
+  await expect.poll(now, { timeout: 90_000 }).toBeGreaterThan(part.endSec + 5);
+  expect(partIn()).toEqual(part);
+  await page.locator('.shorten').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('.shorten')).toHaveCount(0);
+  await expect.poll(() => partIn()?.startSec ?? 0).toBeGreaterThan(part.endSec + 5);
+  await expect(shorten).toBeVisible();
+  expect(readFileSync(join(box, asset?.path ?? '')).equals(made.buffer)).toBe(true);
 });

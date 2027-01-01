@@ -110,3 +110,21 @@ How long it takes from the press until the next photo begins to be seen, on a pr
 The first try took 5 and 11 seconds in the two long ones. Every piece of ground was handed its pictures anew, a hundred times the same few, 190
 megabytes of text. Now each kind is handed over once (`show/pictures.ts`), and that makes a long story open sooner as well: the one in Paper,
 from pressing "Watch", in 2.7 to 4.2 seconds instead of 5.8 to 8.1 in 0.0.12.
+
+### Step 3: "Shorten" (2026-12-31)
+
+- **In both places, under one name.** On the table it is under a home movie in the hand, where "Choose scene" was, a name nobody looked for. While
+  watching, paused at a home movie, it stands beside "Another" and "Leave out"; a photo has none.
+- **While watching, the movie lies there large,** with its pictures in a strip under it, and the story waits dark behind it. It plays at once, and a
+  thin line on the strip says where it is.
+- **One bright frame lies on what will be told,** and above it stands how long that is. Dragged by its middle it goes to another moment and stays as long; an end
+  of it makes it longer or shorter; a press anywhere else brings it there. Let go, it plays. The first time, a line of a few words says so.
+- **"Whole video"** has all of it told, up to ten minutes, and pressed again the piece from before is back. A longer one, such as a tape of two hours,
+  hasn't got that button: it lies there small first, one presses near the moment, and the strip opens up around it. "Other moment" goes back.
+- **"Done" puts it in the box,** and so does Escape. Before that nothing changes in the story. All of it is one step for "Undo", and the story goes on
+  from the beginning of that movie, every other photo as it was. Looked at and left as it is, nothing happens at all.
+- **The file is never touched.** What is kept is where the piece begins and ends (`videoPart`) and whether it is heard, as before.
+- "Another", where there is no other, is pale now instead of gone: there was a hole in the row.
+
+Tried with a video of three minutes, an upright one, and a tape of two hours, in a large and a small window, and in the real program with an old `.avi` the
+window can't play by itself.

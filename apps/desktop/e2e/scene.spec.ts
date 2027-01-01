@@ -1,14 +1,19 @@
 /**
- * "Choose scene" (3c): the strip of a home movie lies under it on the table, and what is chosen there is
+ * "Shorten" on the table: the strip of a home movie lies under it on the table, and what is chosen there is
  * what plays. The two-hour tape is made of nothing but light (files/tape.mp4, `ffmpeg -f lavfi`): it gets
  * lighter from beginning to end, so that every picture of it tells which moment it is from.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, openStandInBox, settle, surfaceText, visiblePoint, whenSaved } from './helpers.ts';
+import {
+  BANNED,
+  bringMovie,
+  openStandInBox,
+  settle,
+  surfaceText,
+  visiblePoint,
+  whenSaved,
+} from './helpers.ts';
 
-const TAPE = readFileSync(fileURLToPath(new URL('./files/tape.mp4', import.meta.url)));
 const TAPE_SEC = 7200;
 
 interface MovieOnTable {
@@ -45,7 +50,7 @@ const pictures = (page: Page) => page.locator('.strip-tile img');
 async function chooseScene(page: Page): Promise<string> {
   const { id, x, y } = await visiblePoint(page, page.locator('.print--video').first());
   await page.mouse.click(x, y);
-  await button(page, 'Choose scene').click();
+  await button(page, 'Shorten').click();
   await expect(strip(page)).toBeVisible();
   // Every picture of it is there.
   await expect
@@ -54,15 +59,10 @@ async function chooseScene(page: Page): Promise<string> {
   return id as string;
 }
 
-/** Puts the tape on the table: named as a camera names it, so that it lies in a part of the story. */
-async function withTape(page: Page) {
+const withTape = async (page: Page) => {
   await openStandInBox(page, 12);
-  await page
-    .locator('input[type="file"]:not([webkitdirectory])')
-    .setInputFiles([{ name: 'VID_20120714_101500.mp4', mimeType: 'video/mp4', buffer: TAPE }]);
-  await expect(page.locator('.print--video')).toHaveCount(1);
-  await settle(page);
-}
+  await bringMovie(page, 'tape.mp4');
+};
 
 /** Where on the screen a place in the strip lies, from 0 to 1. */
 async function at(page: Page, place: number) {
@@ -219,7 +219,7 @@ test('the arrows move the end that has the focus, and all of it is one step', as
   await expect(strip(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(strip(page)).toHaveCount(0);
-  await expect(button(page, 'Choose scene')).toBeVisible();
+  await expect(button(page, 'Shorten')).toBeVisible();
 });
 
 test('"Sound off", and another scene of the same movie beside the first', async ({ page }) => {
@@ -267,6 +267,30 @@ test('"Sound off", and another scene of the same movie beside the first', async 
   ]);
 });
 
+test('"Whole video" has all of it told, and pressed again the scene is back', async ({ page }) => {
+  await openStandInBox(page, 12);
+  await bringMovie(page, 'three-minutes.mp4');
+  const id = await chooseScene(page);
+  const first = await partOf(page, id);
+  await button(page, 'Whole video').click();
+  await expect.poll(async () => Math.round((await partOf(page, id))?.endSec ?? 0)).toBe(180);
+  await expect(button(page, 'Whole video')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('3 minutes', { exact: true })).toBeVisible();
+  await button(page, 'Whole video').click();
+  await expect.poll(() => partOf(page, id)).toEqual(first);
+
+  // The frame is brought to a moment: as long as it was, and somewhere else.
+  const place = await at(page, 0.5);
+  await page.mouse.click(place.x, place.y);
+  await expect.poll(async () => (await partOf(page, id))?.startSec ?? 0).toBeGreaterThan(70);
+  const chosen = await partOf(page, id);
+  expect((chosen?.endSec ?? 0) - (chosen?.startSec ?? 0)).toBeCloseTo(8, 1);
+  await button(page, 'Whole video').click();
+  await expect.poll(async () => Math.round((await partOf(page, id))?.endSec ?? 0)).toBe(180);
+  await button(page, 'Whole video').click();
+  await expect.poll(() => partOf(page, id)).toEqual(chosen);
+});
+
 test('a two-hour tape opens up around the place that is pressed', async ({ page }) => {
   await withTape(page);
   const id = await chooseScene(page);
@@ -309,7 +333,7 @@ test('a two-hour tape opens up around the place that is pressed', async ({ page 
     .toBe(600);
 
   // And one press goes back to all of it.
-  await button(page, 'Whole movie').click();
+  await button(page, 'Other moment').click();
   await expect(end(page, 'Start')).toHaveCount(0);
   await expect(page.getByText('Press near the moment you want.')).toBeVisible();
   // Taken up another time, it is opened up around its scene at once.

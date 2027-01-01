@@ -65,7 +65,7 @@ test('another one of that time comes in its place', async ({ page }) => {
     await seek(page, p.t + 1);
     await expect(change(page, 'Leave out')).toBeVisible();
     was = p;
-    if (await change(page, 'Another').isVisible()) break;
+    if ((await change(page, 'Another').getAttribute('aria-disabled')) !== 'true') break;
   }
   await change(page, 'Another').click();
   await expect.poll(() => ids(page)).not.toContain(was?.id);

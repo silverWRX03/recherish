@@ -90,8 +90,8 @@ export function Buttons(props: ButtonsProps) {
                 key={c.label}
                 type="button"
                 className="player-button"
-                style={c.off ? { visibility: 'hidden' } : undefined}
-                onClick={(e) => props.onChange(c, e.timeStamp)}
+                aria-disabled={c.off}
+                onClick={(e) => c.off || props.onChange(c, e.timeStamp)}
               >
                 {c.label}
               </button>

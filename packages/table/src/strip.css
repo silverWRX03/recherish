@@ -33,6 +33,22 @@
     0 1px 2px rgba(35, 20, 8, 0.3),
     0 9px 24px rgba(28, 15, 4, 0.36);
 }
+/* How long the scene is, on the paper above its frame. */
+.strip-long {
+  position: relative;
+  height: 23px;
+  margin: -3px 0 6px;
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: #6b3a22;
+}
+.strip-long span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 .strip-film {
   position: relative;
   touch-action: none;
@@ -163,6 +179,20 @@
   pointer-events: none;
 }
 
+/* Where it plays just now. */
+.strip-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px rgba(35, 20, 8, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* All of a long movie, small, with the piece that is opened up below it. */
 .strip-whole {
   position: relative;
@@ -218,6 +248,7 @@
 .strip-hint {
   position: absolute;
   top: -8px;
+  pointer-events: none;
   margin: 0;
   padding: 5px 14px;
   border-radius: 999px;
@@ -226,6 +257,11 @@
   font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   font-size: 15px;
   transition: opacity 200ms ease;
+}
+.strip-hint--above {
+  top: auto;
+  bottom: 100%;
+  margin-bottom: 8px;
 }
 .strip-hint--away {
   opacity: 0;

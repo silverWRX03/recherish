@@ -1,14 +1,18 @@
 /**
- * What can be changed while somebody watches (docs/phases/phase-look-over.md, step 2): the photo the story is paused at
- * is left out, or another one of its time comes in its place, and Undo takes that back. Nothing is deleted: it lies with
- * the others in "Left out", on the table.
+ * What can be changed while somebody watches (docs/phases/phase-look-over.md, steps 2 and 3): the photo the story is
+ * paused at is left out, or another one of its time comes in its place, a home movie is shortened, and Undo takes that
+ * back. Nothing is deleted: what is left out lies with the others in "Left out", on the table, and a video's file stays
+ * as long as it is.
  */
-import { leaveOut, otherOf, showAnother } from '@recherish/autobuilder';
+import { chooseScene, leaveOut, otherOf, showAnother, soundOff } from '@recherish/autobuilder';
 import type { Change, Played } from '@recherish/keepsake';
 import type { Project } from '@recherish/schema';
 import { asWatched } from '@recherish/themes';
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useApp } from '../app/store.ts';
+import type { MovieNode } from './SceneStrip.tsx';
+import type { Shortened } from './Shorten.tsx';
+import { canChoose } from './useScenes.tsx';
 
 /** A change made here, as the box has it, and the print it was about. */
 interface Made {
@@ -16,17 +20,27 @@ interface Made {
   nodeId: string;
 }
 
+/** A home movie that is being shortened, and what to do once somebody knows how. */
+export interface Shortening {
+  node: MovieNode;
+  onDone: (how: Shortened) => void;
+}
+
 export function useChanges(
   project: Project,
   played: Played,
-): (nodeId: string | undefined) => readonly Change[] {
+): {
+  changes: (nodeId: string | undefined) => readonly Change[];
+  shortening: Shortening | null;
+} {
   const commit = useApp((s) => s.commit);
   const undo = useApp((s) => s.undo);
   const past = useApp((s) => s.past);
   const made = useRef<Made[]>([]);
+  const [shortening, setShortening] = useState<Shortening | null>(null);
 
-  return useCallback(
-    (nodeId) => {
+  const changes = useCallback(
+    (nodeId: string | undefined): readonly Change[] => {
       const does = (label: string, id: string, how: (p: Project) => Project) => {
         // Whatever else they have just seen stays as it is.
         commit(label, () => how(asWatched(project, played.keepsake)));
@@ -49,6 +63,31 @@ export function useChanges(
             return last.nodeId;
           },
         });
+      if (node?.kind === 'video' && canChoose(project, node)) {
+        const { id } = node;
+        const shorten = ({ videoPart, silent }: Shortened) => {
+          does('Shorten', id, (p) =>
+            chooseScene(silent === (node.silent === true) ? p : soundOff(p, id), id, videoPart),
+          );
+          return id;
+        };
+        all.push({
+          label: 'Shorten',
+          make: () => undefined,
+          ask: (go) =>
+            setShortening({
+              node,
+              onDone: (how) => {
+                setShortening(null);
+                const same =
+                  how.silent === (node.silent === true) &&
+                  how.videoPart?.startSec === node.videoPart?.startSec &&
+                  how.videoPart?.endSec === node.videoPart?.endSec;
+                if (!same) go(() => shorten(how));
+              },
+            }),
+        });
+      }
       if (print) {
         // "Leave out" is always in the same place, so that somebody can go through many with it.
         all.push({
@@ -76,4 +115,5 @@ export function useChanges(
     },
     [project, played, past, commit, undo],
   );
+  return { changes, shortening };
 }

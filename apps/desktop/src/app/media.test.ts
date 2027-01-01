@@ -138,6 +138,27 @@ it('asks for another copy when another scene is chosen, and again after Undo', a
   expect(asked).toEqual(['tape.avi 60-70', 'tape.avi 60-90', 'tape.avi 60-70']);
 });
 
+it('plays a scene somebody only tries out, and lets go of it again', async () => {
+  const { TRIED } = await import('./media.ts');
+  const media = await cacheOf(box(FIRST));
+  media.tryOut('tape', { startSec: 900, endSec: 910 });
+  expect(media.movieFor('tape', TRIED)).toBeUndefined();
+  await settled();
+  expect(media.movieFor('tape', TRIED)).toMatchObject({ startSec: 900 });
+  media.readyMovies([TRIED]);
+  expect(soon).toEqual(['tape.avi 900-910', 'tape.avi 60-70']);
+  // The box is another one meanwhile, such as after a sound was measured: it is still being tried.
+  media.setProject(box(FIRST, LATER), 8);
+  expect(media.movieFor('tape', TRIED)).toMatchObject({ startSec: 900 });
+  // The print plays what it played.
+  media.movieFor('tape', 'n-tape');
+  await settled();
+  expect(media.movieFor('tape', 'n-tape')).toMatchObject({ startSec: 60 });
+  media.tryOut('tape', null);
+  media.readyMovies();
+  expect(soon).toEqual(['tape.avi 60-70', 'tape.avi 3600-3700']);
+});
+
 it('says which copies are wanted: every scene on the table, the ones needed first in front', async () => {
   const media = await cacheOf(box(FIRST, LATER, print('n-tape-3', { startSec: 60, endSec: 70 })));
   media.readyMovies();

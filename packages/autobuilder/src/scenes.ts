@@ -26,11 +26,22 @@ export function sceneIn(durationSec: number, { startSec, endSec }: MoviePart): M
   return { startSec: thousandths(start), endSec: thousandths(end) };
 }
 
-/** The scene somebody chose for this print. From then on it always has its moment in the story. */
-export function chooseScene(project: Project, nodeId: string, part: MoviePart): Project {
+/**
+ * The scene somebody chose for this print. From then on it always has its moment in the story. Without one, it plays
+ * what the look would have it play, as if nobody had chosen.
+ */
+export function chooseScene(
+  project: Project,
+  nodeId: string,
+  part: MoviePart | undefined,
+): Project {
   const found = movieOn(project, nodeId);
   if (!found?.asset.durationSec) return project;
   const { node, asset } = found;
+  if (!part) {
+    const { videoPart: chosen, ...rest } = node;
+    return chosen ? retell(inTheirOrder(withPrint(project, rest), asset)) : project;
+  }
   const videoPart = sceneIn(asset.durationSec as number, part);
   const was = node.videoPart;
   if (was?.startSec === videoPart.startSec && was.endSec === videoPart.endSec) return project;

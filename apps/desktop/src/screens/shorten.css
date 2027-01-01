@@ -1,0 +1,27 @@
+/* A home movie that is shortened while somebody watches: the story waits behind it, dark and still. */
+.shorten {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: rgba(20, 13, 8, 0.86);
+  outline: none;
+  animation: shorten-in 260ms ease-out backwards;
+}
+@keyframes shorten-in {
+  from {
+    opacity: 0;
+  }
+}
+/* A print lies about its own middle. */
+.shorten-print {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shorten {
+    animation: none;
+  }
+}

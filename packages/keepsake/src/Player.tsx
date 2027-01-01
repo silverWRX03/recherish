@@ -34,16 +34,20 @@ export interface Talk {
   hushed: boolean;
 }
 
+type Make = () => string | undefined;
+
 /** Something that can be done with the photo the story is paused at. */
 export interface Change {
   label: string;
   /** The key that does the same. */
   key?: 'Delete' | 'Ctrl+Z';
   /** Does it. What comes back is the print to go on at; without one, the story stays where it was. */
-  make: () => string | undefined;
+  make: Make;
+  /** It has to be said first how (`sheet`): nothing happens until `go` is called with what does it. */
+  ask?: (go: (make: Make) => void) => void;
   /** The print that is gone by it. */
   gone?: string;
-  /** Not now. Its place stays free, so that nothing else is under a finger that presses there again. */
+  /** Not now. It stays in its place, pale, so that nothing else is under a finger that presses there again. */
   off?: boolean;
 }
 
@@ -81,6 +85,8 @@ export interface PlayerProps {
    * somebody got is a present, and nothing in it can be left out.
    */
   changes?: (nodeId: string | undefined) => readonly Change[];
+  /** What lies over all of it while somebody says how a change is to be. Nothing under it can be pressed. */
+  sheet?: ReactNode;
   /** Extra class names for the player's root. */
   className?: string;
   /** Hands the clock out, for the app's own browser tests. */
@@ -117,12 +123,14 @@ export function Player({
   stayAwake,
   talk,
   changes,
+  sheet,
   className,
   onPlayback,
 }: PlayerProps) {
   const { timeline } = played;
   const hushed = talk?.hushed ?? false;
-  const asked = Boolean(talk?.slip);
+  const covered = Boolean(sheet);
+  const asked = covered || Boolean(talk?.slip);
   const [keeping, setKeeping] = useState(keepPlaying?.fromStart ?? false);
   const movies = useMovies(timeline, keeping, movieFor);
   const sounds = useSounds(timeline, keeping, movies.shown);
@@ -228,14 +236,18 @@ export function Player({
       ? changes(printAt(timeline, t))
       : [];
   const make = useCallback(
-    (change: Change, asked: number) =>
-      anew(
-        () => {
-          wanted.current = change.make();
-        },
-        asked,
-        change.gone,
-      ),
+    (change: Change, asked: number) => {
+      const go = (how: Make, when: number) =>
+        anew(
+          () => {
+            wanted.current = how();
+          },
+          when,
+          change.gone,
+        );
+      if (change.ask) change.ask((how) => go(how, performance.now()));
+      else go(change.make, asked);
+    },
     [anew],
   );
   const now = useRef(can);
@@ -370,7 +382,7 @@ export function Player({
           keepsake={played.keepsake}
           going={going}
           on={chromeOn}
-          asleep={hushed}
+          asleep={hushed || covered}
           playing={playing}
           ended={ended}
           waits={waits}
@@ -395,6 +407,7 @@ export function Player({
         </Buttons>
       )}
       {keeping ? null : talk?.slip}
+      {keeping ? null : sheet}
     </div>
   );
 }

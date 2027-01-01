@@ -61,6 +61,8 @@ export interface StripProps {
   onScene: (scene: MoviePart, byKey: boolean) => void;
   /** The scene was pressed, to see it again. */
   onAgain: () => void;
+  /** Where in the movie it is, while the scene plays. */
+  playingAt?: () => number | null;
   /** What else can be done with it. */
   tools: readonly HandTool[];
 }
@@ -325,13 +327,38 @@ export function Strip(props: StripProps) {
     e.stopPropagation();
   };
 
+  // ---- Where it plays ----------------------------------------------------------------------------
+  const head = useRef<HTMLSpanElement>(null);
+  const { playingAt } = props;
+  useEffect(() => {
+    if (!playingAt) return;
+    let raf = 0;
+    const step = () => {
+      const at = playingAt();
+      const e = head.current;
+      if (e) {
+        e.style.opacity = at === null || hold.current ? '0' : '1';
+        if (at !== null) e.style.left = `${placeOf(at, now.current.view) * 100}%`;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(raf);
+  }, [playingAt]);
+
   // ---- What lies there ---------------------------------------------------------------------------
+  /** They have set it, here or another time: then nobody has to be told how. */
+  const [known, setKnown] = useState(props.chosen);
+  useEffect(() => setKnown((was) => was || props.chosen || draft !== null), [props.chosen, draft]);
+  const hint = opened
+    ? 'Drag the frame to the moment you want.'
+    : 'Press near the moment you want.';
   const left = placeOf(scene.startSec, view);
   const right = placeOf(scene.endSec, view);
   const percent = (n: number) => `${n * 100}%`;
   const back = () => setOpened(null);
   const tools: readonly HandTool[] =
-    isLong && opened ? [{ label: 'Whole movie', onPress: back }, ...props.tools] : props.tools;
+    isLong && opened ? [{ label: 'Other moment', onPress: back }, ...props.tools] : props.tools;
   const end = (which: 'start' | 'end', sec: number) => (
     <div
       className={`strip-end strip-end--${which}`}
@@ -371,6 +398,13 @@ export function Strip(props: StripProps) {
         </button>
       ) : null}
       <div className="strip-paper">
+        {opened ? (
+          <p className="strip-long">
+            <span style={{ left: percent(Math.min(Math.max((left + right) / 2, 0.05), 0.95)) }}>
+              {spoken(Math.max(lasts(scene), 1))}
+            </span>
+          </p>
+        ) : null}
         <div
           ref={film}
           className={`strip-film${opened ? '' : ' strip-film--whole'}${draft ? ' strip-film--held' : ''}`}
@@ -413,6 +447,7 @@ export function Strip(props: StripProps) {
             className="strip-scene"
             style={{ left: percent(left), width: percent(right - left) }}
           />
+          {opened && playingAt ? <span ref={head} className="strip-head" /> : null}
           {mark === null ? null : <span className="strip-mark" style={{ left: percent(mark) }} />}
           {opened ? (
             <>
@@ -435,8 +470,11 @@ export function Strip(props: StripProps) {
           </button>
         ))}
       </div>
-      <p className={`strip-hint${opened ? ' strip-hint--away' : ''}`} aria-hidden={opened !== null}>
-        Press near the moment you want.
+      <p
+        className={`strip-hint${isLong ? '' : ' strip-hint--above'}${opened && (isLong || known) ? ' strip-hint--away' : ''}`}
+        aria-hidden={opened !== null && (isLong || known)}
+      >
+        {hint}
       </p>
     </div>
   );
