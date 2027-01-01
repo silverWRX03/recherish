@@ -1,7 +1,14 @@
 import type { Things } from '../things.ts';
 
-const feather = 'foam size=30 deep=1.5 rough=.9 coat=.05';
+// A plume: thin strands that stand side by side, dull as feathers are, and dark at their foot.
+const feather = 'hair size=12 deep=2 rough=.75 coat=.1 way=15';
+const strand = 'hair follows sinks much=-.7 size=6 deep=1 rough=.8 coat=.05 way=15';
+const foot = 'hair follows sinks much=-.5 rough=.8 coat=.05 way=15 role=3 #a8740f';
 const hickory = 'lacquer rough=.26 coat=.6 #c99d6e';
+const sticks = {
+  '#cf8f4c': 'lacquer rough=.26 coat=.6 wider=3 #a8713a',
+  '#f4f6fb': 'cloth deep=.1 wider=3 #eeeeea',
+};
 
 export default {
   // A parade, down the middle of a street in the sun.
@@ -24,6 +31,9 @@ export default {
     '#f4f6fb': 'cloth deep=.1 #eeeeea',
   },
   pictures: {
+    // The pair that plays along the line: seen from afar against white, so a little thicker, and darker.
+    'hit*': { of: sticks },
+    ready: { of: sticks },
     'drummer-*': {
       of: {
         // A jacket and trousers of wool, white shoes and gauntlets, a hat with a plume and a shining peak.
@@ -44,10 +54,12 @@ export default {
         // What it hangs on: painted aluminum over the shoulder.
         '5': 'lacquer rough=.3 #e6e7e8',
         // Its three hoops.
-        '12': 'lacquer rough=.06',
-        '14': 'lacquer rough=.06',
-        '16': 'lacquer rough=.06',
+        '12': 'lacquer rough=.24 coat=.5',
+        '14': 'lacquer rough=.24 coat=.5',
+        '16': 'lacquer rough=.24 coat=.5',
         '#f7f8fc': 'lacquer rough=.12 #f1f1ef',
+        // Its rods, and the cases they run in.
+        '9': 'chrome much=.5 wider=.4',
         '#fbfcff': 'plastic #f1f1ef',
       },
     },
@@ -55,6 +67,8 @@ export default {
       of: {
         '2': feather,
         '3': feather,
+        '4': strand,
+        '5': foot,
         '#f7f8fc': 'cloth deep=.1 #f1f1ef',
         '#c8881a': 'none',
         '#16181f': 'lacquer own #0d0e12',
@@ -64,12 +78,12 @@ export default {
     'drummer-hand-f': { of: { '#5b3413': 'none' } },
     drumstick: { of: { '#5b3413': 'none', '#ffffff': 'cloth deep=.1 #eeeeea' } },
     // The shell of that drum, as it runs out into the line.
-    shell: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
+    shell: { of: { role2: 'lacquer rough=.24 coat=.5', '#dfe5ef': 'chrome much=.3' } },
     // The end of it, over where the line begins.
-    sleeve: { of: { role2: 'lacquer rough=.06', '#dfe5ef': 'chrome much=.3' } },
+    sleeve: { of: { role2: 'lacquer rough=.24 coat=.5', '#dfe5ef': 'chrome much=.3' } },
     above: {
       of: {
-        '2': 'lacquer rough=.06',
+        '2': 'lacquer rough=.24 coat=.5',
         '#f7f8fc': 'plastic slab 6 edge=.5 rough=.3 #f1f1ef',
         // A star painted on the head, and a ring round it.
         role2: 'paint',
