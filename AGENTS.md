@@ -11,10 +11,11 @@ from, and the styles Clay and Watercolor on all 53. All eight steps are built. T
 `scripts/real/README.md`. With more than one favorite, each can be made of something else (`docs/phases/phase-mixed.md`, Decided #48).
 `docs/phases/phase-long-and-deep.md` (approved 2026-12-28, Decided #53) is built too: a length they choose, up to 45 minutes, and photos to
 find inside the drawings. So is `docs/phases/phase-little-details.md` (approved 2026-12-30, Decided #58): 37 little details, each thing
-showing how it was made by hand. **Being built now, both approved 2026-12-31 (Decided #59):** first `docs/phases/phase-look-over.md`
-(back, pause and next while watching, leaving a photo out right there, a video down to its one moment), then
-`docs/phases/phase-authentic.md` (every instrument, ball, racket and tool looks like the real thing). What is left of the first
-release waits for the owner.
+showing how it was made by hand. Both parts approved on 2026-12-31 (Decided #59) are built too: `docs/phases/phase-look-over.md`
+(back, pause and next while watching, leaving a photo out right there, a video down to its one moment) and
+`docs/phases/phase-authentic.md` (every instrument, ball, racket and tool looks like the real thing; the facts are in `docs/real-thing/`).
+Of the first only step 4, a frame that starts on a likely good moment, is open: it waits for home movies from the owner. What is left
+of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41, #42 and #49), is built: photos come on the
 beat of any song, which the app finds by itself. Nobody has listened to our 14 songs yet (`docs/music.md`). The three looks

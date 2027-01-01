@@ -1,7 +1,7 @@
 # Like the real thing: every instrument, ball, racket and tool
 
 **Status:** asked for by the owner on 2026-12-30, to come right after the nine stages of the [little details](phase-little-details.md), beside
-[looking it over](phase-look-over.md). Approved 2026-12-31 (Decided #59), and being built: see "Where it stands".
+[looking it over](phase-look-over.md). Approved 2026-12-31 (Decided #59), and built that day on all 53: see "Where it stands".
 
 The owner's words: "I also want an authenticity pass on all instruments, sports equipment etc., they should all look like the real thing, that can be
 added onto next step notes".
