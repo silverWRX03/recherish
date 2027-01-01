@@ -114,6 +114,176 @@ test('every press counts, also while one picture goes over into the other', asyn
   }
 });
 
+/**
+ * Presses `name` so often before the picture of the first press is there, and so often right after it, however fast or
+ * slow the PC is: the page is told to do it just then.
+ */
+async function pressRoundThePicture(page: Page, name: string, before: number, after: number) {
+  await page.evaluate(
+    ({ name, before, after }) => {
+      const button = [...document.querySelectorAll<HTMLElement>('.watch button')].find(
+        (b) => b.textContent === name,
+      );
+      const press = (times: number) => {
+        for (let n = 0; n < times; n++) button?.click();
+      };
+      const real = document.startViewTransition.bind(document);
+      document.startViewTransition = (change) => {
+        document.startViewTransition = real;
+        return real(async () => {
+          press(before - 1);
+          const made = (change as () => Promise<void>)();
+          press(after);
+          await made;
+        });
+      };
+      press(1);
+    },
+    { name, before, after },
+  );
+}
+
+/** Presses them one after another as a mouse does, all before the page has time for anything else. */
+async function pressAtOnce(page: Page, names: string[]) {
+  await page.evaluate((names) => {
+    // Only a real finger can be held on to.
+    Element.prototype.setPointerCapture = () => undefined;
+    for (const name of names) {
+      const button = [...document.querySelectorAll<HTMLElement>('.watch button')].find(
+        (b) => b.textContent === name,
+      );
+      if (!button) throw new Error(`no "${name}" to press`);
+      for (const type of ['pointerdown', 'pointerup'])
+        button.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1 }));
+      button.click();
+    }
+  }, names);
+}
+
+for (const [before, after] of [
+  [2, 1],
+  [3, 0],
+  [1, 2],
+] as const) {
+  test(`three presses are three photos: ${before} before the picture changes, ${after} after`, async ({
+    page,
+  }) => {
+    const all = await watchBox(page);
+    const at = (i: number) => (all[i] as { t: number }).t.toFixed(3);
+    for (const [name, from, to] of [
+      ['Next', 1, 4],
+      ['Back', 6, 3],
+    ] as const) {
+      await pausedAt(page, all[from]?.t as number);
+      await pressRoundThePicture(page, name, before, after);
+      await expect(watch(page), name).toHaveAttribute('data-t', at(to));
+      await expect(page.locator('.player-passing')).toHaveCount(0);
+    }
+    // While it plays, it gets on by itself too: what counts is where it was sent last.
+    await pausedAt(page, all[1]?.t as number);
+    await button(page, 'Play').click();
+    await page.evaluate(() => {
+      const story = document.querySelector<HTMLElement>('.watch') as HTMLElement;
+      let was = Number(story.dataset.t);
+      new MutationObserver(() => {
+        const now = Number(story.dataset.t);
+        if (Math.abs(now - was) > 1.5) story.dataset.sent = now.toFixed(3);
+        was = now;
+      }).observe(story, { attributeFilter: ['data-t'] });
+    });
+    await pressRoundThePicture(page, 'Next', before, after);
+    await expect(watch(page), 'while it plays').toHaveAttribute('data-sent', at(4));
+    await expect(button(page, 'Pause')).toBeVisible();
+  });
+}
+
+test('pressed more often than there are photos, it stops at the ending, and at the opening', async ({
+  page,
+}) => {
+  const all = await watchBox(page);
+  await pausedAt(page, all.at(-3)?.t as number);
+  await pressAtOnce(page, Array(6).fill('Next'));
+  await expect(watch(page)).toHaveAttribute('data-t', (await watchDuration(page)).toFixed(3));
+  await expect(page.locator('.player-passing')).toHaveCount(0);
+  await pausedAt(page, all[2]?.t as number);
+  await pressAtOnce(page, Array(6).fill('Back'));
+  await expect(watch(page)).toHaveAttribute('data-t', '0.000');
+  await expect(page.locator('.player-passing')).toHaveCount(0);
+});
+
+test('a part of the story, and "Next" right after it: the first photo of that part', async ({
+  page,
+}) => {
+  const all = await watchBox(page);
+  await pausedAt(page, all[0]?.t as number);
+  const parts = page.getByRole('navigation', { name: 'Parts of the story' }).getByRole('button');
+  const third = (await page.evaluate(() => window.__recherishWatch?.chapterTimes[2])) as number;
+  await pressAtOnce(page, [(await parts.nth(2).textContent()) as string, 'Next']);
+  const first = all.find((p) => p.t > third) as { t: number };
+  await expect(watch(page)).toHaveAttribute('data-t', first.t.toFixed(3));
+});
+
+test('a held arrow never falls back, however late the picture of its first press comes', async ({
+  page,
+}) => {
+  const all = await watchBox(page, { count: 60 });
+  await pausedAt(page, all[0]?.t as number);
+  // The page itself has the picture come, and lets go of the arrow: a slow PC does it at the same photos as a fast one.
+  await page.evaluate((second) => {
+    const passed: string[] = [];
+    let come = () => {};
+    let cameAfter: number | undefined;
+    new MutationObserver(() => {
+      const id = document.querySelector<HTMLElement>('.player-passing .print')?.dataset.nodeId;
+      if (!id || id === passed.at(-1)) return;
+      passed.push(id);
+      document.body.dataset.passed = passed.join(' ');
+      if (passed.length === 4) come();
+      if (document.querySelector<HTMLElement>('.watch')?.dataset.t !== second) return;
+      cameAfter ??= passed.length;
+      if (passed.length === cameAfter + 2)
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }));
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['data-node-id'],
+    });
+    const real = document.startViewTransition.bind(document);
+    document.startViewTransition = (change) => {
+      document.startViewTransition = real;
+      const late = new Promise<void>((now) => {
+        come = now;
+      }).then(() => real(change));
+      const of = (what: 'ready' | 'finished') => late.then((v) => v[what]);
+      return { ready: of('ready'), finished: of('finished') } as ViewTransition;
+    };
+  }, all[1]?.t.toFixed(3));
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowRight');
+  await expect(page.locator('.player-passing .print')).toHaveCount(1);
+  await expect(page.locator('.player-passing')).toHaveCount(0);
+  const ids = (await page.locator('body').getAttribute('data-passed'))?.split(' ') ?? [];
+  expect(ids.length).toBeGreaterThan(5);
+  expect(ids).toEqual(all.slice(2, 2 + ids.length).map((p) => p.nodeId));
+  await expect(watch(page)).toHaveAttribute('data-t', all[1 + ids.length]?.t.toFixed(3) as string);
+});
+
+test('"Leave out", and "Next" before that is done: it goes on from the photo that came in its place', async ({
+  page,
+}) => {
+  const all = await watchBox(page);
+  await pausedAt(page, all[4]?.t as number);
+  await pressAtOnce(page, ['Leave out', 'Next', 'Next']);
+  await expect.poll(async () => (await photos(page)).length).toBe(all.length - 1);
+  await expect
+    .poll(async () => {
+      const t = await clock(page);
+      return (await photos(page)).find((p) => Math.abs(p.t - t) < 0.002)?.nodeId;
+    })
+    .toBe(all[6]?.nodeId);
+  await expect(page.locator('.player-passing')).toHaveCount(0);
+});
+
 test('an arrow held as another window comes to the front is let go of there', async ({ page }) => {
   const all = await watchBox(page);
   await pausedAt(page, all[0]?.t as number);
