@@ -51,21 +51,23 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
   const at = `translate(${finish.x} ${finish.y}) scale(${w})`;
   const arrives = stage.lastArrival() - 0.16;
   if (kind === 'goal') {
-    // The goal from above, over the ball that is in it: its bar, and the net that hangs down behind that.
+    // The goal from above, over the ball that is in it: its bar, eight yards wide where the area before it is twenty,
+    // and the net that hangs down behind that.
     const top = layer(stage.over);
     fore.push(top.ownerSVGElement as Element);
     const net = new Net(corded(top, at, color, 5, made), goalNet(), 5);
     // A roll of clay has its own shadow with it.
     const post = made === 'clay' ? 'show-post--clay' : 'show-post';
-    bar(stage, top, { class: post, d: 'M-250,-430 L-250,430', transform: at }, color, 40);
+    bar(stage, top, { class: post, d: 'M-140,-300 L-140,300', transform: at }, color, 28);
     draw = (t) => net.draw(t - arrives);
   } else if (kind === 'hoop') {
-    bar(stage, g, { d: 'M150,-250 L150,250', transform: at }, '#fdfaf2', 34);
-    svg('path', { d: 'M133,-86 L133,86', stroke: color, 'stroke-width': 9, transform: at }, g);
+    // A ring of 18 inches, to a ball of nine and a half. The board is three of it wide, and six inches behind it.
+    bar(stage, g, { d: 'M250,-420 L250,420', transform: at }, '#fdfaf2', 30);
+    svg('path', { d: 'M231,-44 L231,44', stroke: color, 'stroke-width': 9, transform: at }, g);
     const nets = corded(g, at, made === 'clay' ? '#f4efe6' : '#fbf8f0', 7, made);
     const top = layer(stage.over);
-    const rim = bar(stage, top, { r: 132, transform: at }, color, 22);
-    bar(stage, top, { d: 'M132,-30 L150,-30 M132,30 L150,30', transform: at }, color, 20);
+    const rim = bar(stage, top, { r: 140, transform: at }, color, 20);
+    bar(stage, top, { d: 'M138,-26 L228,-26 M138,26 L228,26', transform: at }, color, 16);
     draw = (t) => {
       const d = t - arrives;
       const swish = d > 0 ? Math.exp(-d * 2.4) * Math.cos(d * 11) : 0;
@@ -73,7 +75,7 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
       for (const { e, shade } of nets)
         put(e, 'd', shade ? hoopNet(0.62 + swish * 0.24, 16) : cords);
       for (const { e, wide } of rim)
-        put(e, 'stroke-width', ((22 + Math.max(0, swish) * 7) * wide).toFixed(1));
+        put(e, 'stroke-width', ((20 + Math.max(0, swish) * 7) * wide).toFixed(1));
     };
   } else if (kind === 'picture') {
     const { picture, over, post, net } = fav.finish;
@@ -177,17 +179,17 @@ export function buildFinish(stage: Stage): Drawn & { fore: readonly Element[] } 
   return { fore, draw: ({ t }) => draw(t) };
 }
 
-/** A hoop's net from above: cords from the rim to a smaller ring below it. */
+/** A hoop's net from above: twelve loops, from the rim to a smaller ring below it. */
 function hoopNet(inner: number, off = 0): string {
-  const n = 14;
+  const n = 12;
   let d = '';
   const at = (r: number, a: number) =>
     `${(Math.cos(a) * r + off).toFixed(1)},${(Math.sin(a) * r + off * 1.25).toFixed(1)}`;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     const step = Math.PI / n;
-    d += `M${at(126, a)}L${at(126 * (inner + 0.2), a + step)}L${at(126 * inner, a)}`;
-    d += `M${at(126, a)}L${at(126 * (inner + 0.2), a - step)}L${at(126 * inner, a)}`;
+    d += `M${at(134, a)}L${at(134 * (inner + 0.2), a + step)}L${at(134 * inner, a)}`;
+    d += `M${at(134, a)}L${at(134 * (inner + 0.2), a - step)}L${at(134 * inner, a)}`;
   }
   return d;
 }

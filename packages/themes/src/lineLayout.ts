@@ -2320,12 +2320,16 @@ function finish(
   // How far a finish that lies on the ground reaches past the end of the line.
   const lies = lastFav.finish.inside ? lastFav.pictures[lastFav.finish.picture ?? ''] : undefined;
   const past = lies ? (lies.box[0] + lies.box[2]) * p.scale ** 0.6 : 0;
+  // A goal stands on the line at the end of its field, and a hoop hangs five feet and a quarter inside that.
+  const { kind: ends } = lastFav.finish;
+  const behind =
+    ends === 'goal' || ends === 'hoop' ? (ends === 'goal' ? -140 : 400) * p.scale ** 0.6 : null;
   // Someone who runs on through it has ground to stop on.
   const { shape } = lastFav.runner;
   const on = shape.kind === 'thing' && shape.turns === 'faces' ? tallest * 0.55 : 0;
   const field: Bounds = {
     minX: Math.min(content.minX - 420, p.leaves.x - 620),
-    maxX: endX + (past > 0 ? past + 180 : on - 250),
+    maxX: endX + (behind ?? (past > 0 ? past + 180 : on - 250)),
     minY: content.minY - 420,
     maxY: content.maxY + 320,
   };
@@ -2572,8 +2576,8 @@ function finishBoxes(fav: Favorite, x: number, y: number, size: number, tall: nu
   const out: Box[] = [];
   const drawn = kind === 'picture' && picture ? fav.pictures[picture] : undefined;
   if (drawn) out.push(around(...drawn.box));
-  else if (kind === 'goal') out.push(around(-280, -450, 640, 900));
-  else if (kind === 'hoop') out.push(around(-160, -270, 340, 540));
+  else if (kind === 'goal') out.push(around(-170, -320, 400, 640));
+  else if (kind === 'hoop') out.push(around(-160, -440, 440, 880));
   if (tall > 0) out.push({ x, y: y - tall / 2, w: tall * 0.8, h: tall, deg: 0 });
   return out;
 }

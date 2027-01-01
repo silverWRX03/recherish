@@ -579,6 +579,25 @@ describe('what lies or stands there at the start', () => {
   });
 });
 
+describe('the field a line ends on', () => {
+  const ended = (favoriteId: string) => {
+    const box = lineBox(['Emma'], 12, {});
+    box.theme = { ...box.theme, themeId: 'line-of-their-life', favoriteId };
+    return lay(box).line;
+  };
+
+  it('ends right at a goal, and a little way behind a hoop', () => {
+    const [goal, hoop] = ['soccer', 'basketball'].map((id) => {
+      const { field, finish, scale } = ended(id);
+      return (field.maxX - finish.x) / scale ** 0.6;
+    }) as [number, number];
+    // The ball lies in the goal, past the end line. The hoop, and the board behind it, hang over the court.
+    expect(goal).toBeLessThan(0);
+    expect(hoop).toBeGreaterThan(250);
+    expect(hoop).toBeLessThan(600);
+  });
+});
+
 describe('writing a name in one line', () => {
   it('writes every letter and the accents names are written with', () => {
     const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

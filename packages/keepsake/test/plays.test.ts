@@ -40,23 +40,36 @@ describe('valves and keys go down with the notes', () => {
 });
 
 describe('the strings of a line', () => {
-  const guitar = stringsIn(sheet('guitar').line.strokes.map((s) => s.offset));
-  // The first stroke is the board under them, and one is so thin that it is none.
-  const cello = stringsIn(
-    sheet('violin')
-      .line.strokes.slice(1)
-      .filter((s) => s.width >= 1)
-      .map((s) => s.offset),
-  );
+  /** Only what is a string: the board under them is far wider, and one stroke is so thin that it is none. */
+  const strokesOf = (id: string) => {
+    const strokes = sheet(id).line.strokes.filter((s) => s.width >= 1);
+    const many = strokes.filter((s) => s.width < 60);
+    return { many, row: stringsIn(many.map((s) => s.offset)) };
+  };
 
-  it('knows a string from its edge and its shine', () => {
-    expect([-52.5, -31.5, -10.5, 10.5, 31.5, 52.5].map(guitar.of)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(guitar.gap).toBeCloseTo(21);
-    // Each has a shadow, a wire and a glint beside it.
-    expect([-39, -43.1, -13, -16.7, 13, 9.8, 39, 36.3].map(cello.of)).toEqual([
-      0, 0, 1, 1, 2, 2, 3, 3,
-    ]);
+  it('knows six strings on a guitar, one beside the other', () => {
+    const { many, row } = strokesOf('guitar');
+    const places = [...new Set(many.map((s) => s.offset))].sort((a, b) => a - b);
+    expect(places.map(row.of)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(row.gap).toBeCloseTo((places[1] as number) - (places[0] as number));
   });
+
+  it.each(['violin', 'viola', 'cello', 'double-bass'])(
+    'knows a string of a %s from its edge and its shine',
+    (id) => {
+      const { many, row } = strokesOf(id);
+      // Each of the four has a shadow and a wire in the same place, and a glint close beside them.
+      const wires = [...new Set(many.map((s) => s.offset))].filter(
+        (o) => many.filter((s) => s.offset === o).length > 1,
+      );
+      wires.sort((a, b) => a - b);
+      expect(wires.map(row.of)).toEqual([0, 1, 2, 3]);
+      for (const { offset } of many) {
+        const near = wires.map((w) => Math.abs(w - offset));
+        expect(row.of(offset), `${offset}`).toBe(near.indexOf(Math.min(...near)));
+      }
+    },
+  );
 
   it('swings where it is plucked, stays where it is held, and dies away', () => {
     for (const q of [0, 1]) expect(plucked(0.2, q, 0.3)).toBe(0);

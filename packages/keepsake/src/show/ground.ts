@@ -21,7 +21,15 @@ import { weave } from './made/pixels.ts';
 import { bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
-import { type Area, type Drawn, extentOf, nearly, paintedOf, type Stage } from './stage.ts';
+import {
+  type Area,
+  type Drawn,
+  extentOf,
+  middleOf,
+  nearly,
+  paintedOf,
+  type Stage,
+} from './stage.ts';
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
 import { buildWorn } from './worn.ts';
@@ -269,14 +277,16 @@ function buildMarks(
   act: ActPlan,
   marks: NonNullable<Favorite['ground']['marks']>,
 ): void {
-  const { field, scale } = stage.plan;
+  const { field } = stage.plan;
   const fav = stage.fav(act);
   const made = stage.madeOf(fav);
   const L = act.left ?? field.minX;
   const R = act.right ?? field.maxX;
   const T = field.minY;
   const D = field.maxY;
-  const midY = clamp(-330 * scale, T + 1700, D - 1700);
+  const u = stage.weight;
+  const lanes = marks.shapes.find((s) => s.at === 'lanes');
+  const midY = middleOf(stage.plan, act, lanes ? (lanes.every ?? 900) * u : 0);
   const words = wordBoxes(stage);
   let drawn = 0;
   let shape = marks.shapes[0] as (typeof marks.shapes)[number];
@@ -367,7 +377,6 @@ function buildMarks(
     for (const e of cut) e.remove();
     for (const piece of pieces) paint(piece);
   };
-  const u = stage.weight;
   /** Places along the ground, from its middle outwards, clear of its ends. */
   const along = (every: number | undefined): number[] => {
     const middle = (L + R) / 2;

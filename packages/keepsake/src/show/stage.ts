@@ -121,6 +121,19 @@ export function sightOf(width: number, height: number): Sight {
   };
 }
 
+/**
+ * How far down the middle of a field is. Where the line ends, it is level with that, so that a goal stands in the middle
+ * of its area. With `lanes` so far apart, the line ends between two of them.
+ */
+export function middleOf(
+  { field, finish, scale }: Stage['plan'],
+  act: Pick<ActPlan, 'right'>,
+  lanes = 0,
+): number {
+  const y = act.right === null ? finish.y + lanes / 2 : -330 * scale;
+  return clamp(y, field.minY + 1700, field.maxY - 1700);
+}
+
 /** One part's ground: `whole` is all of it, best built `k` times smaller (see `big`). */
 export interface GroundSpec {
   /** Where it goes: the world, or what comes up over it at dusk. */
