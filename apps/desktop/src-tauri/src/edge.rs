@@ -38,15 +38,22 @@ const SENDS_NOTHING: &str = "--disable-background-networking \
      --no-proxy-server \
      --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE localhost , EXCLUDE 127.0.0.1\"";
 
+/// A laptop often has two graphics cards: a weak one in its processor and a strong one beside it. Left to itself Edge
+/// draws with the one Windows names first, which can be the weak one, and then a story may stand still on its way from
+/// photo to photo. This is Edge's own word for the stronger of the two. With a single card it changes nothing
+/// (`docs/measurements/two-cards.md`).
+const STRONGER_CARD: &str = "--force_high_performance_gpu";
+
 /// The folder in which Edge writes down, for a test, all that each of our windows wants of the internet.
 const NOTES: &str = "RECHERISH_TEST_NET";
 /// Set by a test that wants to see what Edge does if nobody tells it any of this.
 const LET_THROUGH: &str = "RECHERISH_TEST_LET_THROUGH";
 
-/// All that the Edge of the window called `label` is told: the `ways` it is to draw in, and to keep to itself.
+/// All that the Edge of the window called `label` is told: the `ways` it is to draw in, with which card, and to keep to
+/// itself.
 fn told(ways: &str, label: &str) -> String {
     static WINDOWS: AtomicU32 = AtomicU32::new(0);
-    let mut told = ways.to_owned();
+    let mut told = format!("{ways} {STRONGER_CARD}");
     if !let_through() {
         told += " ";
         told += SENDS_NOTHING;
