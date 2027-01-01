@@ -1,37 +1,42 @@
 import type { Things } from '../things.ts';
 
+/** Keys stand on posts, clear of the round tube: none of them leans with it, and their arms lie over the lids. */
+const key = 'brass much=.5 lifted=.036';
+const lid = 'brass much=.28 lifted=.024';
 export default {
   place: 'stage',
+  rays: 420,
   of: {
-    '*': 'brass much=.7',
-    '#17171d': 'lacquer #08080a',
-    '#a9abb8': 'none',
-    // What was drawn as a shine.
+    '*': 'brass much=.5 rough=.08',
+    // What was drawn as an edge or a shine.
+    '#3f1c0a': 'none',
     '#fffdf0': 'none',
     '#ffe4b4': 'none',
+    '#ffffff': 'none',
     // Mother-of-pearl, where the fingers lie.
     '#fbf3e6': 'bone much=.4 coat=1 rough=.12',
   },
   pictures: {
-    saxophone: {
+    keys: {
+      dots: 1,
+      room: 50,
       of: {
+        '#46260a': key,
+        '#a2691f': key,
+        '#dfa943': key,
+        '#fbdc86': key,
+        '#dda741': lid,
+        '#a0671d': lid,
         // Cork on the neck, a mouthpiece of hard rubber, and a reed of cane.
-        '5': 'foam #7d5634',
-        '6': 'none',
-        '10': 'bare #b8955c way=0 size=12',
-        '11': 'none',
+        '#c79a5f': 'foam #7d5634',
+        '#08080a': 'none',
+        '#1a1a20': 'lacquer #0c0c0f much=.8 rough=.14',
+        '#5b5b66': 'none',
+        '#e3c07f': 'bare #c39a55 way=60 size=12 much=.4',
+        '#17171d': 'lacquer #08080a lifted=.042',
       },
     },
-    keys: { of: { '18': 'brass much=.35', '34': 'brass much=.35' } },
-    // The keys that go down with the notes.
-    'cup*': { of: { '*': 'brass much=.35' } },
-    bell: {
-      of: {
-        // One looks into it.
-        '11': 'brass sinks much=-1 most=1',
-        '4': 'none',
-      },
-    },
-    note: { of: { '1': 'none' } },
+    'cup*': { of: { '*': 'brass much=.3' } },
+    'pearl*': { of: { '*': 'brass much=.4' } },
   },
 } satisfies Things;

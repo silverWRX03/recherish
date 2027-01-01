@@ -41,18 +41,26 @@ Facts and their sources, and what was mended and what stays as it is for each fa
 | Brass | trumpet, French horn, trombone, baritone, tuba | `brass.md` |
 | Drums and voice | drums, marching drums, marching band, color guard, singing | `drums-and-voice.md` |
 | Balls and nets | soccer, basketball, volleyball, football, flag football, tennis, golf | `balls-and-nets.md` |
+| Woodwinds | flute, oboe, clarinet, bassoon, saxophone | `woodwinds.md` |
+| Bats and sticks | baseball, softball, hockey, lacrosse, field hockey | `sticks-and-bats.md` |
+| Running, water, gymnastics, dance | running, track, swimming, diving, wrestling, women's gymnastics, men's gymnastics, cheer, dance | `people-who-move.md` |
+| The rest | horses, theatre, art, e-sports, robotics, debate, chess, farm, just their name | `the-rest.md` |
 
-These 25 are mended. Woodwinds, bats and sticks, running and water and gymnastics, and the rest are being worked on.
+All 53 are mended. Nobody who plays has looked at them yet; the owner has the before-and-after pictures.
 
 Shared by several, and mended for all of them: a goal is eight yards wide, a hoop hangs as far before its board as it should, and the field lies
 level with the place where the line ends; a football field has its numbers; a line that comes out of a drawing begins without a round end.
+A ball field is bare earth inside and grass outside, in Real too. Somebody who turns round is never as thin as paper. Silver is cooler than
+brass. A pool's lines end in a T before the wall. In Real, he wears his hair on his own head, not on hers.
+
+**For the owner to decide:** the cheerleader tumbles with poms in the hands, which the school rules forbid.
 
 ## What has to be thought through
 
 - **Real, and still ours.** No maker's shape that is protected, no logo, no name. A guitar of our own can be right in every part without being somebody's model.
 - **Seen from afar it has to stay clear.** A detail that turns to noise in the last view is only drawn for close by.
 - **Paper, Clay and Watercolor may leave things out,** as a hand would. They may not get anything wrong.
-- **Size.** The Real pictures are 22 MB now and may be 60 MB at most.
+- **Size.** The Real pictures are 25 MB now (22 before the pass) and may be 60 MB at most.
 
 ## Noticed already, while the instruments learned to move (stage 5)
 

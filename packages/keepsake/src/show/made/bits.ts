@@ -7,6 +7,7 @@ import { clamp, lerp, rng } from '@recherish/engine';
 import type { ActPlan, Favorite } from '@recherish/themes';
 import { groundColors } from '../colors.ts';
 import { poly, put, show, svg } from '../draw.ts';
+import { bareIn } from '../ground.ts';
 import { inSteps } from '../runners.ts';
 import { type Drawn, nearBy, type Placed, type SceneBuild, type Stage } from '../stage.ts';
 import { hexOf, rgbOf, TOWARD } from './coats.ts';
@@ -239,6 +240,7 @@ export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
               ? growing(fav, r)
               : null;
     if (!lies(0)) continue;
+    const bare = made === 'real' ? bareIn(stage, act as ActPlan) : () => false;
     const half = (Math.max(...fav.line.strokes.map((s) => s.width)) / 2) * weight;
     for (let s = act.from + r.range(0, 400); s < act.to; s += r.range(560, 1250)) {
       const [p, h] = [course.at(s), course.heading(s)];
@@ -250,7 +252,8 @@ export function leftOver(stage: Stage, placed: readonly Placed[]): Drawn {
       const [lay, c] = lies(part) as [Lay, Rgb];
       const size = r.range(0.8, 1.25) * weight;
       const far = 90 * size;
-      if (!clear(stage, placed, x, y, far) || onLine(stage, x, y, far + half)) continue;
+      if (!clear(stage, placed, x, y, far) || onLine(stage, x, y, far + half) || bare(x, y))
+        continue;
       const own = new Heap();
       lay([own, together], r, x, y, size, c);
       const g = stage.ink('show-bits', 1);

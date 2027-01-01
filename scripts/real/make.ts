@@ -32,6 +32,9 @@ import type { Of } from './stuffs.ts';
 import { type Look, lookOf, type Things } from './things.ts';
 import type { Ask, Sheet } from './trace.ts';
 
+/** The ways somebody's hair can be worn. */
+const WORN = ['short', 'medium', 'long', 'up'] as const;
+
 /** What `trace.ts` is called in the page. */
 declare const real: typeof import('./trace.ts');
 
@@ -270,10 +273,14 @@ async function thingsOf(id: string, one?: string): Promise<{ name: string; ask: 
         ),
       });
     if (!p.head) continue;
-    for (const worn of ['short', 'medium', 'long', 'up'] as const) {
-      const own = { ...fav, pictures, real: undefined };
-      const { pictures: combed } = dressed(own, { figure: fav.wears.figure, hair: { worn } });
-      out.push({ name: `${name}-hair-${worn}`, ask: ask(combed[name] as typeof p, 4) });
+    const own = { ...fav, pictures, real: undefined };
+    const combed = (figure: 'female' | 'male' | undefined, worn: (typeof WORN)[number]) =>
+      dressed(own, { figure, hair: { worn } }).pictures[name] as typeof p;
+    for (const worn of WORN) {
+      const first = both ? 'female' : fav.wears.figure;
+      out.push({ name: `${name}-hair-${worn}`, ask: ask(combed(first, worn), 4) });
+      // What he has on his head hides other hair than what she has on hers.
+      if (both) out.push({ name: `${name}-hair-${worn}-male`, ask: ask(combed('male', worn), 4) });
     }
   }
   return out;

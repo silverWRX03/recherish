@@ -94,8 +94,8 @@ describe('the finished pictures of the real thing', () => {
             missing.add(p.real.picture);
             continue;
           }
-          if (p.real.hair) expect(views(p.real.hair)).toBe(own);
-          if (p.real.shade) expect(views(`${p.real.picture}-shade`)).toBe(own);
+          for (const also of [p.real.hair, p.real.shade && `${p.real.picture}-shade`])
+            if (also && views(also) !== own) missing.add(also);
         }
     expect([...missing]).toEqual([]);
   });

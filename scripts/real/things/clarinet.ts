@@ -1,36 +1,45 @@
 import type { Things } from '../things.ts';
 
+/** Keys stand on posts, clear of the round wood: none of them leans with it. */
+const key = 'silver much=.5 rough=.16 lifted=.02 #dfe8f7';
+const lid = 'silver much=.28 lifted=.022 rough=.16 #dfe8f7';
+const wood = 'ebony #0e0c0d much=.8 coat=.8 rough=.22 deep=.01';
 export default {
   place: 'stage',
   rays: 420,
   of: {
-    '*': 'silver much=.8',
-    '#1e1e26': 'ebony #0f0f14 way=90 coat=1 rough=.08 deep=.01',
-    '#3c4452': 'silver much=.8',
+    '*': 'silver much=.5 rough=.16 #dfe8f7',
+    // Black wood.
+    '#201e23': wood,
+    '#08080a': wood,
+    '#3b383f': wood,
+    '#050506': 'hole',
+    // Bands go round the wood.
+    '#aab5c4': 'silver slab 5 follows edge=1 rough=.14 #dfe8f7',
+    // The long light on polished wood.
+    '#8f8c93': 'paint #2a282d rough=.4',
     // What was drawn as a shine.
-    '#8d8f9c': 'none',
     '#ffffff': 'none',
   },
   pictures: {
+    bell: { of: { '#1b191d': 'hole', '#77747d': 'paint #3a373e rough=.4' } },
+    keys: {
+      dots: 1,
+      room: 60,
+      of: {
+        '*': key,
+        '#3c4452': key,
+        // The lids of the keys are nearly flat.
+        '#a7b2c0': lid,
+        '#201e23': `${wood} way=90`,
+        '#08080a': `${wood} way=90`,
+        '#3b383f': `${wood} way=90`,
+        // A mouthpiece of hard rubber, and its slope, which is duller.
+        '#19191d': 'lacquer #0c0c0d rough=.12',
+        '#45454c': 'rubber #232326 slab 5 edge=1',
+      },
+    },
     // Enamel, in the color it is drawn in: silver would be lost on pale boards.
     note: { of: { '*': 'lacquer #521a0f much=.7' } },
-    keys: {
-      of: {
-        // The mouthpiece is hard rubber, the reed is cane, and there is cork where it goes in.
-        '0': 'lacquer #0c0c0d rough=.12',
-        '1': 'none',
-        '3': 'bare #b8955c way=90 size=12',
-        '4': 'none',
-        '17': 'foam #7d5634',
-      },
-    },
-    // The keys that go down with the notes.
-    'pad*': { of: { '*': 'silver much=.35' } },
-    bell: {
-      of: {
-        '1': 'ebony #0f0f14 coat=1 rough=.08 deep=.01',
-        '5': 'ebony sinks much=-.8 most=1 rough=.3 coat=.4',
-      },
-    },
   },
 } satisfies Things;

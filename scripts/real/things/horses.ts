@@ -40,9 +40,9 @@ export default {
     },
     bale: {
       of: {
-        '#dcb85e': 'hair size=8 deep=1.4 way=0 rough=.6 coat=.1 #ad8743',
+        '#dcb85e': 'hair size=8 deep=1.4 way=0 rough=.6 coat=.1 #9c7434',
         '#d9b45a': 'bare most=.02 #b8934c',
-        '#b48d38': 'bare most=.015 #96742f',
+        '#b48d38': 'bare most=.008 #96742f',
         '#c9483a': 'wound size=8 deep=.5 #b83a2c',
       },
     },
@@ -57,14 +57,18 @@ export default {
         '#e0452c': 'paint coat=1 rough=.06 #b9281a',
         '#fcf6eb': 'lacquer slab 40 edge=.18 #f7f1e4',
         '#8f7a50': 'none',
+        '#8f2412': 'none',
+        '#aab2bd': 'metal slab 34 edge=.5 rough=.35 #aeb5bd',
+        '#2b2f36': 'none',
         '#f4c23d': 'lacquer most=.02 #e09c14',
       },
     },
     daisy: {
+      dots: 2,
       of: {
-        '#fffdf4': 'satin much=.6 rough=.5 coat=.3 #fdfbf1',
-        '#d8d2b8': 'ink flat #d3cfbd',
-        '#f2b632': 'felt size=5 deep=1 #eaa51d',
+        '#fffdf4': 'satin much=.7 rough=.55 coat=.15 #cfcbbd',
+        '#d8d2b8': 'ink flat #8f8b78',
+        '#f2b632': 'felt size=5 deep=1 #d98f10',
       },
     },
   },

@@ -61,7 +61,9 @@ export function realNames(favorites: readonly Favorite[]): string[] {
     const { ground, line, ball } = real;
     const lines = 'on' in line ? [line.on] : 'of' in line ? Object.values(line.of) : [line.shines];
     const white = isSown(fav) ? WHITE_GRASS : undefined;
-    for (const n of [ground.tile, white, ground.crowd, ...lines, ball]) if (n) names.add(n);
+    const bare = fav.ground.marks?.shapes.map((s) => s.tile) ?? [];
+    for (const n of [ground.tile, white, ground.crowd, ...lines, ball, ...bare])
+      if (n) names.add(n);
     if (ground.crowd) for (const d of ['up', 'wave'] as const) names.add(risenOf(ground.crowd, d));
     for (const { real: look } of Object.values(pictures)) {
       if (!look || look === 'nothing' || look === 'light') continue;

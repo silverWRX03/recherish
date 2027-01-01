@@ -120,6 +120,19 @@ describe('every movement', () => {
   });
 });
 
+describe('somebody who turns round', () => {
+  it('is never seen as thin as paper, and looks the other way halfway round', () => {
+    for (let i = 0; i <= 96; i++) {
+      const wide = wideOf(i / 48);
+      expect(Math.abs(wide), `${i} of 48`).toBeGreaterThan(0.3);
+      expect(Math.abs(wide), `${i} of 48`).toBeLessThanOrEqual(1);
+    }
+    expect(wideOf(0)).toBeCloseTo(1);
+    expect(wideOf(0.5)).toBeCloseTo(-1);
+    expect(wideOf(3)).toBeCloseTo(1);
+  });
+});
+
 describe('a stretch of them', () => {
   const rest = STANCES.salute ?? UPRIGHT;
   const run = movementOf('run');

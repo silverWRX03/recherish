@@ -18,7 +18,7 @@ import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
-import { bladesOn, paintOn } from './made/real.ts';
+import { bareOn, bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import {
@@ -313,7 +313,9 @@ function buildMarks(
         svg('path', { d, transform: at(9), fill: '#1a0d06', stroke: 'none', opacity: 0.3 }, g);
         svg('path', { d, transform, fill: hexOf(inLight(clay, 1.16)), stroke: 'none' }, g);
         svg('path', { d, transform: at(3), fill: hexOf(clay), stroke: 'none' }, g);
-      } else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      } else if (made === 'real' && shape.tile)
+        svg('path', { d, transform, fill: bareOn(stage, g, shape.tile, color), stroke: 'none' }, g);
+      else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
       return;
     }
     if (made === 'watercolor' || clay) {
@@ -408,7 +410,19 @@ function buildMarks(
     } else if (s.at === 'lanes') {
       const gap = (s.every ?? 900) * u;
       const n = Math.floor((D - T) / 2 / gap - 0.3);
-      for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+      // On a pool's floor they end before the wall, and a shorter line across says so to whoever swims there.
+      const ends = [
+        [L, act.left === null ? s.off * u : 0],
+        [R, act.right === null ? -s.off * u : 0],
+      ] as const;
+      const [from, to] = ends.map(([x, off]) => x + off);
+      for (let i = -n; i <= n; i++) {
+        const y = midY + i * gap;
+        const across = ends.flatMap(([x, off]) =>
+          off ? [`M${x + off},${y - gap * 0.2} L${x + off},${y + gap * 0.2}`] : [],
+        );
+        add([`M${from},${y} L${to},${y}`, ...across].join(' '));
+      }
     } else if (s.at === 'yards') {
       const lines = along(s.every);
       for (const [i, tens] of yardsAt(lines.length).entries()) {
@@ -442,6 +456,25 @@ function buildMarks(
       }
     }
   }
+}
+
+/** Where the ground of a part is bare although grass grows round it: nothing of what grows may stand there. */
+export function bareIn(stage: Stage, act: ActPlan): (x: number, y: number) => boolean {
+  const shapes = stage.fav(act).ground.marks?.shapes.filter((s) => s.tile && s.d) ?? [];
+  const g = shapes.length ? document.createElement('canvas').getContext('2d') : null;
+  if (!g) return () => false;
+  const { field } = stage.plan;
+  const [L, R] = [act.left ?? field.minX, act.right ?? field.maxX];
+  const midY = middleOf(stage.plan, act, 0);
+  const all = shapes.flatMap((s) => {
+    const path = new Path2D(s.d);
+    if (s.at === 'left' && act.left === null) return [{ path, x: L, way: 1 }];
+    if (s.at === 'right' && act.right === null) return [{ path, x: R, way: -1 }];
+    return [];
+  });
+  const u = stage.weight;
+  return (x, y) =>
+    all.some((one) => g.isPointInPath(one.path, ((x - one.x) * one.way) / u, (y - midY) / u));
 }
 
 /** Words on the ground: their middle, which way they are turned, and half their size. */

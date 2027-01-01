@@ -7,7 +7,7 @@ const DIMPLE = 'lacquer follows sinks much=-.45 rough=.2 #e2e2dc';
 export default {
   place: 'day',
   floor: '#2b6fae',
-  of: { '#6f7c9d': 'none', '#b9c2d6': DIMPLE, '#e6eaf3': 'none' },
+  of: { '#c3cbdd': 'none', '#b9c2d6': DIMPLE, '#e6eaf3': 'none' },
   pictures: {
     'body-*': {
       of: {
@@ -24,25 +24,30 @@ export default {
     'body-skirt': { apart: [1] },
     'hockey-stick': {
       of: {
-        role2: 'lacquer',
+        role2: 'lacquer rough=.12 coat=.6 #bcbcbc',
         '#fbfaf6': 'lacquer',
         role3: 'leather size=5 deep=.2 rough=.45',
         '#141a36': 'rubber own',
       },
     },
     'hockey-ball': {
-      of: { '#fdfdfb': BALL, '#aab4cc': DIMPLE, '#7f8cab': 'none', '#c2cade': 'none' },
+      apart: [2],
+      of: { '#fdfdfb': BALL, '#aab4cc': DIMPLE, '#c3cbdd': 'none', '#c2cade': 'none' },
     },
     // A stick of carbon and glass, varnished, with a grip of soft tape.
     hook: {
-      apart: [13, 14],
+      apart: [5, 13, 14],
       of: {
-        role2: 'lacquer',
-        '#fbfaf6': 'lacquer',
+        // As dark as the line it goes on into.
+        role2: 'lacquer rough=.12 coat=.6 #bcbcbc',
+        '#fbfaf6': 'lacquer rough=.12 coat=.6 #e6e5e0',
+        '#c9d1e2': 'paint follows rough=.12 coat=.6 #b9b7b1',
         '#ffdb3d': 'paint',
         role3: 'paint',
         '#1f2648': 'paint own',
+        '#f8f8fc': BALL,
         '#f7f8fb': BALL,
+        '#ffffff': 'none',
       },
     },
     grip: {
@@ -50,21 +55,15 @@ export default {
       of: { role3: 'leather size=5 deep=.2 rough=.45', '#141a36': 'rubber own' },
     },
     // Posts of white steel, boards of painted wood, a net of cord.
-    goal: {
-      box: [200, -690, 400, 1170],
-      apart: [2, 3],
-      of: {
-        '*': 'lacquer rough=.16',
-        '#9fadc9': 'lacquer rough=.12 #f0f0ec',
-        '#ffffff': 'thread size=4 #ecebe4',
-      },
-    },
     front: {
-      apart: [0, 1, 4],
+      apart: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       of: {
         '*': 'lacquer rough=.16',
+        0: 'thread size=4 #ecebe4',
+        '#eef2f7': 'thread size=4 #ecebe4',
+        '#141a36': 'none',
         '#9fadc9': 'lacquer rough=.12 #f0f0ec',
-        '#ffffff': 'thread size=4 #ecebe4',
+        '#ffffff': 'lacquer rough=.12 #f0f0ec',
       },
     },
     // The ball itself is the one that was hit.

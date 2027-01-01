@@ -337,7 +337,7 @@ const HEAD: readonly Pt[] = [
   [14, -30],
   [-6, -19],
 ];
-/** A pad under a saddle lies over the place where its back bends. */
+/** A pad to ride on without a saddle lies over the place where its back bends, and a girth behind the elbow holds it. */
 const PAD: readonly Pt[] = [
   [-47, -56],
   [-18, -57],
@@ -351,6 +351,8 @@ const PAD: readonly Pt[] = [
   [-50, -10],
   [-52, -34],
 ];
+
+const GIRTH = 'M13,-2 L28,-4 L27,57.6 L14,57 Z';
 
 /** The middle of a ball in a joint, for one that is turned from wood. */
 const BALLS: Readonly<Record<string, number>> = {
@@ -430,6 +432,7 @@ export function piecesOfHorse(
     chest: () => ({
       shapes: [
         fill(soft(CHEST), 'coat'),
+        fill(GIRTH, c.tack),
         { ...fill(soft(PAD), c.cloth), stroke: c.tack, width: 7 } as Shape,
       ],
       blends: { coat: DOWN(c.color, c.legs, c.under) },

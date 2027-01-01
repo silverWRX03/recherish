@@ -287,12 +287,13 @@ function inReal(fav: Favorite, own: Favorite, real: FavoriteReal, dress: Dress |
       : realLook(own, real.all, name);
     if (!known) return p;
     const { male, hair: worn, ...look } = known;
+    const his = figure === 'male' && male;
     return {
       ...p,
       real: {
         ...look,
-        picture: figure === 'male' && male ? male : look.picture,
-        ...(worn && hair ? { hair: `${worn}-${hair.worn}` } : {}),
+        picture: his || look.picture,
+        ...(worn && hair ? { hair: `${worn}-${hair.worn}${his ? '-male' : ''}` } : {}),
         ...(team || skin || hair || figure ? { tint } : {}),
       },
     };

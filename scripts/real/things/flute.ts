@@ -1,41 +1,44 @@
 import type { Things } from '../things.ts';
 
+const look = 'rough=.14 #c6d7ff';
+/** A straight tube, and what lies round it. */
+const tube = `silver much=.62 ${look}`;
+/** Keys stand on their axles, clear of the round tube: none of them leans with it. */
+const key = `silver much=.5 lifted=.016 ${look}`;
+const cup = `silver much=.3 lifted=.02 ${look}`;
 export default {
   place: 'stage',
+  rays: 420,
   of: {
-    '*': 'silver much=.8',
+    '*': `silver much=.5 ${look}`,
+    '#a6b4ca': tube,
+    '#c6d1e2': tube,
+    '#a4b2c9': `silver much=.35 ${look}`,
+    '#a8b6cb': `silver slab 4 follows edge=1 ${look}`,
+    '#141a2b': 'hole',
+    '#3d4a68': 'none',
     // What was drawn as an edge or a shine.
     '#28314a': 'none',
-    '#5d6b88': 'none',
-    '#141a2b': 'hole',
+    '#8d9bb4': 'none',
+    '#ffffff': 'none',
   },
   pictures: {
-    flute: { of: { '3': 'none', '4': 'none' } },
     keys: {
+      dots: 1,
+      room: 50,
       of: {
-        // Flat cups with a rim, on their arms.
-        '20': 'silver much=.35',
-        '39': 'silver much=.35',
-        '43': 'silver much=.35',
-        '47': 'silver much=.35',
-        '22': 'none',
-        '41': 'none',
-        '45': 'none',
-        '49': 'none',
-        '9': 'none',
+        '*': key,
+        '#a4b2c9': cup,
+        // The head joint and the body, and the lip plate that stands over them.
+        '1': tube,
+        // The ribs its posts stand on.
+        '#a5b3c9': `silver much=.2 follows ${look}`,
+        '#e1e8f3': `silver much=.2 follows ${look}`,
+        '#65738e': `silver much=.2 follows ${look}`,
+        '#c6d1e2': `silver much=.24 lifted=.018 ${look}`,
+        '#66748f': `silver slab 4 follows edge=1 ${look}`,
       },
     },
-    // Those that go down with the notes: five of them are open in the middle.
-    cup: { of: { '*': 'silver much=.35', '4': 'none', '5': 'silver' } },
-    ring: { of: { '#e2e9f4': 'silver much=.35' } },
-    foot: {
-      of: {
-        '#8d9bb4': 'silver much=.4',
-        '8': 'none',
-        '13': 'silver much=.35',
-        '17': 'silver much=.35',
-        '21': 'silver much=.35',
-      },
-    },
+    foot: { of: { '*': key, '#a4b2c9': cup } },
   },
 } satisfies Things;

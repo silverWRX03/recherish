@@ -13,30 +13,45 @@ export default {
     '#ffffff': 'leather size=5 #f6f7f8',
   },
   pictures: {
+    // A spiked shoe: the hard plate under the front of the foot, the spikes of steel, the laces.
+    'body-foot-*': {
+      of: {
+        '#2f3a4c': 'plastic own slab 3 edge=.4 rough=.2 coat=.8 #27303f',
+        '#8a94a2': 'steel #aab2bd',
+      },
+    },
     blocks: {
-      apart: [1],
+      apart: [1, 9],
       of: {
         // The line on the ground where one starts.
         '1': 'paint slab 2 edge=.3 coat=0 rough=.9 cut #fbfaf6',
-        '#8e99a6': 'steel slab 16 edge=.2 cut',
-        '#dfe5ec': 'chrome flat cut',
-        '#59636f': 'steel #4a5159',
-        '#ffffff': 'metal slab 18 edge=.25 cut #d9dde2',
-        role2: 'rubber slab 12 edge=.3 rough=.7 cut',
+        '#aab4bf': 'metal slab 18 edge=.25 cut rough=.34 #a9b0b8',
+        '#eef1f5': 'none',
+        '#4b5563': 'hole cut',
+        '#59636f': 'steel #6b737d',
+        '#20242c': 'plastic own slab 20 edge=.3 rough=.4 coat=.3 #1b1f26',
+        '#dfe5ec': 'metal slab 22 edge=.25 cut rough=.3 #c3c9d0',
+        role2: 'rubber slab 8 edge=.3 rough=.6 cut',
+        '#16336f': 'rubber sinks follows much=-.9 role=2 #6f6f6f',
       },
     },
     hurdle: {
       of: {
-        '#d7dde4': 'steel slab 10 edge=.4 cut',
-        '#aab4bf': 'chrome cut',
-        '#ffffff': 'lacquer slab 20 edge=.2 cut #f7f7f4',
-        role2: 'paint rough=.06 coat=1 cut',
+        // Square tubes of steel, weights that slide on them, caps of rubber, and a bar of varnished wood.
+        '#b4bdc7': 'metal slab 11 edge=.3 cut rough=.32 #a9b0b8',
+        '#eef1f5': 'none',
+        '#20242c': 'plastic own slab 14 edge=.4 rough=.5 coat=.2 #1a1d22',
+        '#4b5563': 'metal slab 20 edge=.25 cut rough=.45 #4a515b',
+        '#8e99a6': 'metal round rough=.3 #a0a8b1',
+        '#ffffff': 'lacquer slab 22 edge=.25 cut lifted=.2 rough=.14 #e9e8e4',
+        role2: 'paint rough=.14 coat=1 cut',
       },
     },
     tape: {
       of: {
         '#ffffff': 'satin slab 5 edge=.6 rough=.4 #f8f8f5',
         '#20242c': 'paint rough=.4 #16181d',
+        3: 'brass own round rough=.16 #c98f2a',
         '#8a5d10': 'none',
         '#fff6df': 'satin slab 5 edge=.9 #fbf5e6',
         '#e8502f': 'paint rough=.3 #e04a28',
