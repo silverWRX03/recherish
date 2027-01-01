@@ -4,8 +4,10 @@
  */
 import { type Rng, rng } from '@recherish/engine';
 import { floorOf, type Laying, RIM } from './floors.ts';
+import { Lately } from './lately.ts';
 
-const made = new Map<string, string>();
+/** A ground is some 3 MB, written out: those of the last eight or so. */
+const made = new Lately<string>(24e6, (url) => url.length);
 
 function tile(
   key: string,

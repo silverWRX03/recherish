@@ -7,6 +7,7 @@ import { clamp, lerp, rng, smoothstep } from '@recherish/engine';
 import type { ActPlan, MadeOf } from '@recherish/themes';
 import { buildBanner } from './banner.ts';
 import { big, show, style } from './draw.ts';
+import { Lately } from './lately.ts';
 import type { Work } from './made/ahead.ts';
 import { hexOf, rgbOf } from './made/coats.ts';
 import { inLight, PAPER, washed } from './made/paint.ts';
@@ -318,8 +319,9 @@ function* ofWashes(g: Paint, side: Side, doing: Doing, team: readonly string[]):
   g.putImageData(image, 0, 0);
 }
 
-const tiles = new Map<string, HTMLCanvasElement>();
-const urls = new Map<HTMLCanvasElement, string>();
+/** A keepsake with stands has up to eight, and one with five things they love has five times as many: room for those. */
+const tiles = new Lately<HTMLCanvasElement>(16e6, ({ width, height }) => width * height);
+const urls = new WeakMap<HTMLCanvasElement, string>();
 
 /** A tile of the stands on one side of a field: it repeats without a seam. Made bit by bit (`ahead.ts`). */
 function* crowdTile(
