@@ -121,3 +121,17 @@ only be chosen before a story begins.
 
 - **How a real weak card fares.** The numbers of section 2 come from a stand-in. "Save report" from one such laptop would say more than all of this.
 - The time of the strong card in this PC could not be measured: the browser took one to two milliseconds a picture for its own work, and hid it.
+
+## 6. All of the night together, 0.0.15 (2027-01-01)
+
+Whole stories as they really play, 24 prints, 1920 x 1080, the processor at half speed, before the night (0.0.14) and after it by turns, on the owner's PC.
+A stop is a gap of 40 ms and more between two pictures.
+
+| Story | Stops, 0.0.14 | Stops, 0.0.15 | Together, ms | Pictures a second |
+|---|---|---|---|---|
+| Baseball, Real | 25 | 4 | 1,756 → 251 | 127 → 133 |
+| Football, Clay | 78 | 29 | 4,144 → 1,420 | 103 → 114 |
+| Track, Paper | 8 | 1 | 426 → 49 | 138 → 140 |
+| Trumpet, Clay | 19 | 9 | 1,116 → 495 | 126 → 132 |
+
+Football in Clay is still the hardest of the four: 11 of its 29 stops are in the first eight seconds, as the name is written, and 6 at the very end.

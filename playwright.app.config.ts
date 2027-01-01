@@ -7,6 +7,7 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: 'apps/desktop/e2e-app',
+  globalSetup: './scripts/explorer-has-room.ts',
   // Every run empties its folder first, and one of the browser tests may be going on beside this one.
   outputDir: 'test-results-app',
   timeout: 90_000,
