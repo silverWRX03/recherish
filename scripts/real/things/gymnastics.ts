@@ -11,23 +11,24 @@ export default {
     '#fbf7ef': 'foam flat size=3 deep=.5 rough=1 coat=0 #f3efe6',
   },
   pictures: {
+    // A landing mat: one color, seams between the panels, and a side with handles and holes for the air.
     mat: {
-      apart: [4],
       of: {
-        role3: 'leather slab 60 size=12 deep=.25 rough=.42',
-        '#f6c547': 'leather slab 60 size=12 deep=.25 rough=.42 role=3',
-        '#b57f14': 'none',
-        '#fff3c4': 'thread flat cut #fff3c4',
-        '#c8901d': 'leather flat cut #b9821a',
-        '#fff6d8': 'paint rough=.4 #fff6dc',
+        1: 'leather most=.05 size=11 deep=.22 rough=.42 coat=.5 role=3 #b4b4b4',
+        2: 'leather sinks follows much=-.8 role=3 #3c3c3c',
+        3: 'cloth own #efe6c8',
+        4: 'hole own',
       },
     },
+    // A vault board: layers of wood, a carpet glued on, and a stripe to hit.
     springboard: {
       of: {
-        '#f2d2ab': 'bone slab 30 edge=.25 rough=.4 coat=.5 #b98c5c',
-        '#a87547': 'none',
-        role2: 'felt slab 7 size=8 deep=.5',
-        role3: 'felt slab 7 size=8 deep=.5',
+        '#c9935c': 'bone own slab 26 edge=.3 rough=.34 coat=.6 #96724c',
+        '#8a5a30': 'bone own sinks follows much=-.6 #5f3a1c',
+        '#a3acba': 'felt own slab 7 edge=.3 size=5 deep=.5 #6f7785',
+        '#bcc4cf': 'felt own slab 7 edge=.3 size=5 deep=.5 #6f7785',
+        '#e3e7ee': 'thread own flat #c9ced6',
+        role3: 'felt slab 1.5 size=5 deep=.4 edge=.2',
       },
     },
   },

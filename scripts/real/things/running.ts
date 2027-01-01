@@ -18,15 +18,38 @@ export default {
     '#dfe6ee': 'lacquer #dfe6ee',
   },
   pictures: {
+    // Running shoes: knitted, on a thick sole of foam.
+    'body-foot-n': {
+      of: {
+        '#ffffff': 'foam own slab 5 edge=.5 size=5 deep=.15 #e9e9e4',
+        3: 'cloth own slab 1.5 #e9e9e4',
+      },
+    },
+    'body-foot-f': {
+      of: {
+        '#ffffff': 'foam own slab 5 edge=.5 size=5 deep=.15 #c9c9c4',
+        3: 'cloth own slab 1.5 #c9c9c4',
+      },
+    },
     start: {
-      of: { '#e9e2d2': 'lacquer #e9e2d2', role2: 'cloth slab 4 edge=.9 size=5' },
+      apart: [2],
+      // The line is chalk on the grass. The flags hang on canes.
+      of: {
+        '#fffdf2': 'foam slab 2 edge=.3 size=6 deep=.8 rough=.95 #e9e8dc',
+        '#e9e2d2': 'lacquer #e9e2d2',
+        role2: 'cloth slab 4 edge=.9 size=5',
+      },
     },
     arch: {
-      of: { role3: 'satin rough=.4 coat=.4 most=.03', role2: 'satin rough=.4 coat=.4 flat cut' },
+      of: {
+        role3: 'plastic round rough=.22 coat=.9',
+        role2: 'plastic rough=.22 coat=.9 lifted=.04',
+      },
     },
     banner: {
       of: {
-        role3: 'satin rough=.4 coat=.4 most=.03',
+        role3: 'plastic round rough=.22 coat=.9',
+        1: 'plastic rough=.22 coat=.9 lifted=.04',
         role2: 'cloth slab 10 size=7 edge=.6',
         '#ffffff': 'cloth flat size=7 #f9f9f5',
         '#20242c': 'ink #16181d',

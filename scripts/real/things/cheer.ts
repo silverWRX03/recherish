@@ -1,5 +1,8 @@
 import type { Things } from '../things.ts';
 
+const strip = 'plastic slab 5 edge=.35 rough=.14 coat=1';
+const STRIPS = { role2: strip, role3: strip, '#ffffff': `${strip} own #ecedf0` };
+
 export default {
   place: 'stage',
   of: {
@@ -13,29 +16,22 @@ export default {
     '#23242f': 'cloth own #20212a',
   },
   pictures: {
-    pom: {
-      of: {
-        role2: 'satin slab 4 edge=.5 rough=.12 coat=1',
-        role3: 'satin slab 4 edge=.5 rough=.12 coat=1',
-        '#ffffff': 'satin slab 4 edge=.5 rough=.12 coat=1',
-      },
-    },
-    'body-hand*': {
-      of: {
-        role2: 'satin slab 4 edge=.5 rough=.12 coat=1',
-        role3: 'satin slab 4 edge=.5 rough=.12 coat=1',
-        '#ffffff': 'satin slab 4 edge=.5 rough=.12 coat=1',
-      },
-    },
+    // Strips of thin plastic that shine, lying over one another.
+    pom: { dots: 1.6, of: STRIPS },
+    'body-hand*': { of: STRIPS },
+    // A cone of plastic, varnished: round all the way, with the light along one side.
     megaphone: {
       of: {
-        role2: 'lacquer',
-        role3: 'lacquer flat',
-        '#f4f6fb': 'lacquer flat #f7f8fb',
-        '#ffffff': 'lacquer #f7f8fb',
+        role2: 'lacquer round most=.6 rough=.14 coat=1 #b4b4b4',
+        role3: 'paint follows rough=.14 coat=1 #bcbcbc',
+        '#f4f6fb': 'paint own follows rough=.14 coat=1 #c6c9ce',
+        '#ffffff': 'lacquer own slab 16 edge=.5 rough=.2 #e9ebee',
         '#2b1a22': 'hole own',
         '#170e15': 'hole own',
-        '#23242f': 'rubber own #1b1c23',
+        // What one speaks into, and the handle, are of metal.
+        '#c3cbd5': 'metal own rough=.3 #aab2bb',
+        '#7d8896': 'metal own rough=.3 #8a929c',
+        '#8e99a5': 'steel own #8e99a5',
       },
     },
   },

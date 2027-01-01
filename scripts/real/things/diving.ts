@@ -10,14 +10,22 @@ export default {
   pictures: {
     // Drops of water: the wood shows through them, and only their light is seen.
     'body-*': { of: { '#a9dcec': 'lacquer round much=1.1 rough=.02 role=1', '#ffffff': 'none' } },
+    // A board of aluminum under rough paint, with slots at its tip and rubber round its corners.
     board: {
-      apart: [3, 4],
+      apart: [3, 5],
       of: {
-        '#e9f6f7': 'lacquer slab 34 edge=.3 #eef5f5',
-        '#0f6a80': 'foam flat #1b6474',
-        '#1f8fa3': 'foam flat cut #1a6070',
-        '#ffffff': 'lacquer flat cut #f8fbfb',
-        '#48c0d0': 'foam slab 5 size=7 deep=.3 #2a8fa0',
+        1: 'foam slab 30 edge=.2 size=9 deep=.7 #43828c',
+        2: 'none',
+        3: 'none',
+        4: 'hole cut',
+        5: 'rubber slab 7 edge=.4 #181c1f',
+      },
+    },
+    tip: {
+      of: {
+        1: 'foam slab 16 edge=.2 size=6 deep=.7 #43828c',
+        2: 'hole cut',
+        3: 'rubber slab 4 edge=.4 #181c1f',
       },
     },
   },
