@@ -15,6 +15,8 @@ const LIES = 0.5;
 const GROWING = '200 20000';
 /** So much smaller a copy is built than it is seen. */
 const BUILT = 2;
+/** What the line is drawn with. The patches of a ball with photos in it are pieces too, but of leather: no strokes. */
+const STROKES = 'svg.show-piece, svg.show-mark';
 /** More kinds than these no line has. */
 const MOST = 8;
 
@@ -56,7 +58,7 @@ function copyOf(e: SVGSVGElement): SVGSVGElement {
 function laidOut(stage: Stage): SVGSVGElement[] {
   const { camera } = seekTo(stage.timeline, 0);
   const kinds = new Map<string, SVGSVGElement>();
-  for (const e of stage.under.querySelectorAll<SVGSVGElement>('.show-piece, .show-mark')) {
+  for (const e of stage.under.querySelectorAll<SVGSVGElement>(STROKES)) {
     const kind = kindOf(e);
     if (!kinds.has(kind) && kinds.size < MOST) kinds.set(kind, e);
   }
