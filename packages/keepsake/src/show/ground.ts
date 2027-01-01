@@ -313,7 +313,9 @@ function buildMarks(
       const name = `mark:${drawn++}`;
       if (clay) {
         const width = shape.width ?? marks.width;
-        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx) }, clay, width);
+        // A digit is small and full of corners: in long steps it would lose the pieces between two of them.
+        const fine = shape.at === 'yards' ? ((shape.tall ?? 600) * Math.abs(sx)) / 24 : undefined;
+        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx), fine }, clay, width);
         return;
       }
       brushMark(
@@ -524,12 +526,18 @@ function rollMark(
   stage: Stage,
   g: SVGGElement,
   d: string,
-  at: { spot: (p: Dot) => Dot; free: (p: Dot) => boolean; name: string; grown: number },
+  at: {
+    spot: (p: Dot) => Dot;
+    free: (p: Dot) => boolean;
+    name: string;
+    grown: number;
+    fine?: number;
+  },
   color: Rgb,
   width: number,
 ): void {
   const wide = Math.max(width * at.grown, 15) * 1.12;
-  const every = clamp(wide * 1.4, 12, 40);
+  const every = Math.min(clamp(wide * 1.4, 12, 40), at.fine ?? 40);
   const strays = weave('strays', 9, 2);
   const [rolls, joints]: [string[], string[]] = [[], []];
   runsOf(d, every / at.grown).forEach((run, n) => {
