@@ -12,7 +12,7 @@ export default {
     // A cross of cloth tape on the boards: here is where one stands.
     mark: {
       of: {
-        '#18a9b0': 'cloth slab 3 edge=.4 size=3.5 deep=.12 #0f8e96',
+        '#18a9b0': 'cloth slab 3 edge=.4 size=3.5 deep=.3 #0a6a72',
         '#0c6f78': 'none',
         '#66dbd8': 'none',
       },
@@ -20,19 +20,21 @@ export default {
     rose: {
       apart: [2, 5, 6, 7, 8, 11, 14, 17, 18, 19, 20, 21, 22, 23, 26, 27, 28],
       of: {
-        '#0f3a1b': 'none',
+        '2': `${leaf} #1d4a1f`,
+        // Veins lie in the leaves as grooves, and each petal is a cup that lies over the one before.
+        '#0f3a1b': `${leaf} sinks follows much=-.8 #0f2a12`,
         '#2c7a37': `${leaf} #1d4a1f`,
         '#6bb85a': 'none',
-        '#7d0a1e': `${petal} own much=.6 #56050f`,
-        '#b8112c': `${petal} own much=.6 #860a1a`,
-        '#dd2e47': `${petal} own much=.6 #a00f26`,
-        '#f7697a': 'none',
+        '#7d0a1e': `${petal} own slab 20 edge=1 #43040c`,
+        '#b8112c': `${petal} own slab 20 edge=1 #760816`,
+        '#dd2e47': `${petal} own slab 20 edge=1 #8e0c20`,
+        '#f7697a': `${petal} own sinks follows much=-.9 #4a050f`,
         '#3f0410': 'none',
       },
     },
     // The one lamp that burns on an empty stage, and what lies about it.
     ghost: {
-      apart: [10, 11, 14, 15],
+      apart: [10, 11, 14, 15, 52, 54, 56],
       of: {
         role3: 'none',
         '#000000': 'rubber #0e0d10',
@@ -57,12 +59,12 @@ export default {
         '#d9a45c': 'brass',
         '#2a1a0d': 'none',
         // The bucket, and what is in it.
-        '#a9b0b8': 'steel',
-        '#6a7079': 'steel',
-        '#e6eaee': 'chrome',
+        '#a9b0b8': 'satin rough=.4 coat=.3 #7f868e',
+        '#6a7079': 'metal rough=.35 #6a7079',
+        '#e6eaee': 'satin rough=.4 coat=.3 #949aa1',
         '#22252b': 'none',
-        '#f3ead6': 'paper flat',
-        '#cdbf9f': 'paper flat',
+        '#f3ead6': 'paper flat #b3a684',
+        '#cdbf9f': 'paper flat #958a6c',
         '#1f8f9c': 'lacquer #1b8894',
         '#0f5b69': 'lacquer #0f5b69',
         '#62cdd2': 'none',
