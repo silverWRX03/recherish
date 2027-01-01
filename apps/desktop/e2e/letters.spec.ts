@@ -2,7 +2,7 @@
  * A letter on the back of a photo. Some write three words there and some write to their child for the
  * first time in years: all of it is on the paper, and stays in sight for as long as it takes to read.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openStandInBox, seek, settle, visiblePoint } from './helpers.ts';
 
 const LINE =
@@ -61,4 +61,76 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance'])
       });
       expect(room.needs, `${note.length} letters at ${room.size}`).toBeLessThanOrEqual(room.has);
     }
+  });
+
+/** Where the first and the last letter of each line stand that somebody wrote, and how far the line could reach. */
+const lines = (words: Locator) =>
+  words.evaluate((e) => {
+    const all = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const paper = e.getBoundingClientRect();
+    const out: { first: number; last: number; before: number; from: number; to: number }[] = [];
+    for (let node = all.nextNode(); node; node = all.nextNode()) {
+      const text = node.textContent ?? '';
+      const at = (i: number) => {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const box = range.getBoundingClientRect();
+        return (box.left + box.right) / 2;
+      };
+      for (const { index, 0: line } of text.matchAll(/[^\n]+/g)) {
+        const end = index + line.length - 1;
+        out.push({
+          first: at(index),
+          last: at(end),
+          before: at(end - 1),
+          from: paper.left,
+          to: paper.right,
+        });
+      }
+    }
+    return out;
+  });
+
+for (const [language, note, name] of [
+  ['Hebrew', 'נסענו כל הלילה.', 'אמא'],
+  ['Arabic', 'سافرنا طوال الليل.', 'أمي'],
+] as const)
+  test(`${language} begins on the right, and its full stop stands on the left`, async ({
+    page,
+  }) => {
+    await openStandInBox(page, 24);
+    const print = page.locator('.print--photo:not(:has(.back-note))').first();
+    const id = (await print.getAttribute('data-node-id')) as string;
+    const { x, y } = await visiblePoint(page, page.locator(`[data-node-id="${id}"]`));
+    await page.mouse.click(x, y);
+    // A line of English among it begins on the left, as it always does.
+    const words = page.locator('.back-input');
+    await words.fill(`${note}\nWe drove all night.`);
+    await page.getByLabel('Who wrote this?').fill(name);
+    // So it is while it is written, too.
+    expect(await words.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
+    const sign = page.getByLabel('Who wrote this?');
+    expect(await sign.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(words).toHaveCount(0);
+    await settle(page);
+
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    const holds = await page.evaluate(() => window.__recherishWatch?.holds ?? []);
+    await seek(page, holds.find((h) => h.nodeId === id)?.t ?? 0);
+    await settle(page);
+    const [theirs, english] = await lines(page.locator(`.watch [data-node-id="${id}"] .back-note`));
+    const [signed] = await lines(page.locator(`.watch [data-node-id="${id}"] .back-author`));
+    if (!theirs || !english || !signed) throw new Error('All of it is on the paper.');
+    const middle = (theirs.from + theirs.to) / 2;
+    // The full stop is the last thing on the line, to the left of every letter.
+    expect(theirs.last).toBeLessThan(theirs.before);
+    expect(theirs.last).toBeLessThan(theirs.first);
+    expect(theirs.to - theirs.first).toBeLessThan((theirs.to - theirs.from) * 0.2);
+    expect(english.last).toBeGreaterThan(english.before);
+    expect(english.first - english.from).toBeLessThan((english.to - english.from) * 0.2);
+    // A name stands under the end of the lines.
+    expect(signed.first).toBeLessThan(middle);
   });

@@ -532,6 +532,12 @@
   align-self: flex-end;
   text-align: right;
 }
+/* The end of a line of Hebrew or Arabic is on the left. */
+.back-face--editing:has(.back-input:dir(rtl)) .back-sign {
+  align-self: flex-start;
+  justify-self: start;
+  text-align: left;
+}
 /* In a very small window the words come first. */
 @media (max-height: 600px), (max-width: 800px) {
   .back-face--editing .back-sign {
@@ -631,10 +637,14 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Every line begins on the side its own language does: Hebrew and Arabic on the right. */
+:is(.back-note, .back-input) {
+  unicode-bidi: plaintext;
+}
 
 .back-author {
   margin: 0;
-  text-align: right;
+  text-align: end;
 }
 .back-author::before {
   content: "— ";

@@ -770,6 +770,7 @@ function BackLine({
     <input
       ref={ref}
       className={className}
+      dir="auto"
       aria-label={label}
       placeholder={hint}
       value={words}
@@ -893,10 +894,15 @@ function BackFace({
     const words = back?.note ? (
       <div
         className="back-words"
+        dir="auto"
         style={{ fontSize: noteSize(back.note + signed, paper, { taken, writing, postcard }) }}
       >
         <p className="back-note">{back.note}</p>
-        {back.author ? <p className="back-author">{back.author}</p> : null}
+        {back.author ? (
+          <p className="back-author">
+            <bdi>{back.author}</bdi>
+          </p>
+        ) : null}
       </div>
     ) : null;
     return (
@@ -938,6 +944,7 @@ function BackFace({
       <textarea
         ref={ref}
         className="back-input"
+        dir="auto"
         value={draft}
         placeholder="What do you remember?"
         maxLength={4000}
