@@ -57,6 +57,7 @@ const watch = (page: Page) => page.locator('.watch');
 const slip = (page: Page) => page.locator('.talk-slip');
 const words = (page: Page) => page.locator('.message-words');
 const buttons = (page: Page) => page.locator('.message-press');
+const changes = (page: Page) => page.locator('.player-changes').getByRole('button');
 const clock = async (page: Page) => Number(await watch(page).getAttribute('data-t'));
 const micOn = (page: Page) => page.evaluate(() => window.__open?.some((s) => s.active) ?? false);
 
@@ -257,6 +258,48 @@ test('the photo they spoke to is left out beside the open slip: it is put away, 
   await expect.poll(() => micOn(page)).toBe(false);
   expect((await kept(page)).sounds).toEqual(first.sounds);
 });
+
+for (const [how, undo] of [
+  ['the button', (page: Page) => changes(page).filter({ hasText: 'Undo' }).click()],
+  ['the keys', (page: Page) => page.keyboard.press('Control+z')],
+] as const)
+  test(`a photo is left out and then somebody talks: ${how} takes back first the one, then the other`, async ({
+    page,
+  }) => {
+    await heldInWatch(page);
+    const inStory = async () => (await story(page)).holds.flatMap((h) => h.nodeId ?? []);
+    const all = await inStory();
+    await button(page, SAYS.leaveOut).click();
+    await expect.poll(inStory).toHaveLength(all.length - 1);
+    const without = await inStory();
+    await talk(page, 'Add voice', 1500);
+    await button(page, 'Done').click();
+    await expect.poll(async () => (await kept(page)).overs).toHaveLength(1);
+    await expect.poll(async () => (await voiceIn(page)).length).toBe(1);
+
+    // Paused at a photo, there is Undo. It says that it is for what they said, so that nobody loses that by mistake.
+    const { holds } = await story(page);
+    await seek(page, holds.filter((h) => h.nodeId)[1]?.t as number);
+    await expect(changes(page).filter({ hasText: 'Undo' })).toContainText('voice');
+    await undo(page);
+    await expect.poll(async () => (await voiceIn(page)).length).toBe(0);
+    expect(await inStory()).toEqual(without);
+    await expect(changes(page).filter({ hasText: 'Undo' })).toHaveText('Undo');
+    // Pressed a second time in a hurry, it is passed over.
+    await page.waitForTimeout(1200);
+    await undo(page);
+    await expect.poll(inStory).toEqual(all);
+    await expect(changes(page).filter({ hasText: 'Undo' })).toHaveCount(0);
+    await expect.poll(async () => (await kept(page)).overs).toHaveLength(0);
+
+    // What was changed on the table before is not for this Undo, and there both can be had back.
+    await page.keyboard.press('Control+z');
+    expect(await inStory()).toEqual(all);
+    await button(page, 'Back to the table').click();
+    await button(page, 'Redo').click();
+    await button(page, 'Redo').click();
+    await expect.poll(async () => (await kept(page)).overs).toHaveLength(1);
+  });
 
 test('they talk on after the last picture, and the show waits for the last word', async ({
   page,

@@ -14,12 +14,6 @@ import type { MovieNode } from './SceneStrip.tsx';
 import type { Shortened } from './Shorten.tsx';
 import { canChoose } from './useScenes.tsx';
 
-/** A change made here, as the box has it, and the print it was about. */
-interface Made {
-  step: unknown;
-  nodeId: string;
-}
-
 /**
  * A home movie that is being shortened, and what to do once somebody knows how. `leaving`: the window is about to close
  * or is out of sight. The box has it at once then, nobody waits for the show to be told anew, and the sheet stays.
@@ -39,7 +33,10 @@ export function useChanges(
   const commit = useApp((s) => s.commit);
   const undo = useApp((s) => s.undo);
   const past = useApp((s) => s.past);
-  const made = useRef<Made[]>([]);
+  /** The last thing that was done before they began to watch: that and all before it is for the table's Undo. */
+  const [before] = useState(() => past.at(-1));
+  /** The changes made here, as the box has them, and the print each was about. */
+  const made = useRef(new WeakMap<object, string>());
   const [shortening, setShortening] = useState<Shortening | null>(null);
 
   const changes = useCallback(
@@ -48,25 +45,26 @@ export function useChanges(
         const box = useApp.getState().project ?? project;
         // Whatever else they have just seen stays as it is.
         commit(label, () => how(asWatched(box, played.keepsake)));
-        made.current.push({ step: useApp.getState().past.at(-1), nodeId: id });
+        const step = useApp.getState().past.at(-1);
+        if (step) made.current.set(step, id);
       };
       const node = project.nodes.find((n) => n.id === nodeId);
       const print = node && node.kind !== 'note' ? node.id : undefined;
       const other = print === undefined ? undefined : otherOf(project, print);
-      // Something changed elsewhere since, such as a voice, is not for this Undo.
-      const last = made.current.at(-1);
-      const mine = last !== undefined && last.step === past.at(-1);
+      const last = past.at(-1);
       const all: Change[] = [];
-      if (mine)
+      if (last && last !== before) {
+        const about = made.current.get(last);
         all.push({
-          label: 'Undo',
+          // All that isn't done here is what somebody says over the show. Nobody is to lose that by mistake.
+          label: about === undefined ? 'Undo voice' : 'Undo',
           key: 'Ctrl+Z',
           make: () => {
-            made.current.pop();
             undo();
-            return last.nodeId;
+            return about;
           },
         });
+      }
       if (node?.kind === 'video' && canChoose(project, node)) {
         const { id } = node;
         const shorten = ({ videoPart, silent }: Shortened) => {
@@ -124,7 +122,7 @@ export function useChanges(
       }
       return all;
     },
-    [project, played, past, commit, undo],
+    [project, played, past, before, commit, undo],
   );
   return { changes, shortening };
 }
