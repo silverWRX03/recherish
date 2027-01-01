@@ -62,3 +62,29 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
     }
   });
 }
+
+// The graphics card gets ready at the opening for what it paints later on (`readied.ts`): a little of each lies there.
+test('what is readied at the opening is seen by nobody, and gone at once', async ({
+  still: page,
+}) => {
+  await page.goto('/?standins=12&loves=gymnastics&name=Ada');
+  await page.getByText('Adding photos…').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(page.locator('.watch')).toBeVisible();
+  const lying = () =>
+    page
+      .locator('.show-readied, .show-first-soft')
+      .evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility !== 'hidden').length);
+
+  await seek(page, 0.2);
+  await settle(page);
+  expect(await lying()).toBeGreaterThan(2);
+  const withIt = await page.screenshot();
+  await page.addStyleTag({ content: '.show-readied, .show-first-soft { display: none }' });
+  await settle(page);
+  const diff = await pixelDiff(page, withIt, await page.screenshot());
+  expect(diff.apart, `seen, by up to ${diff.largest} of 255`).toBe(0);
+
+  await seek(page, 1);
+  expect(await lying()).toBe(0);
+});
