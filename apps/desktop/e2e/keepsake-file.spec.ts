@@ -361,6 +361,10 @@ test('whoever got the keepsake can go back and on in it, and change nothing', as
     .locator('.player-button:not(.player-part)')
     .evaluateAll((all) => all.map((e) => e.textContent));
   expect(names).toEqual(['Keep playing', 'Back', 'Play', 'Next']);
+  // In a hurry, and more often than there are photos before it: it gets to the opening.
+  await page.getByRole('button', { name: 'Back' }).click({ clickCount: 8 });
+  await expect.poll(at).toBe(0);
+  await expect(page.locator('.player-passing')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

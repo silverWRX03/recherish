@@ -61,6 +61,10 @@ to be a simple way for people to edit video length to focus on say one moment. p
   from there; paused, it stays there. The arrow keys do the same, and so do the little clickers people hold when they show slides.
 - **Held down, the photos go by** as small prints over the picture that stands still, slowly first and then faster, and where it is let go of the
   story goes to that one. Several quick presses in a row do the same. So any photo of a 45-minute story is a few presses away.
+- **Every press counts** (mended 2027-01-01). Pressed on while the picture of the first press was just coming, the story forgot the presses
+  in between and stopped a photo or more short; pressed once more than there are photos, it never got to the ending or the opening, and the
+  small print stayed on the screen. Now it only forgets where somebody wanted to go once it is there. The same holds for a held arrow, for a
+  press on a part of the story with "Next" right after it, and for "Leave out" with "Next" right after it.
 - **Paused, the parts of the story stand along the top** by their names, and one of them can be pressed. No timeline (UI rule 7).
 - **One picture goes over into the other.** The old one stands still until all of the new one is made and its photo is there, however long a slow PC
   takes; then it goes over in 0.4 seconds. The browser does that itself (View Transitions). The sound of a home movie goes down just before

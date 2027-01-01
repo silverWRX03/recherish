@@ -65,6 +65,8 @@ export function useGoing(around: Around): Going {
   now.current = { ...around, places };
   /** Where the presses have got to, as long as the story isn't there. */
   const aim = useRef<number | null>(null);
+  /** Where the newest journey goes, until it is there. */
+  const bound = useRef<number | null>(null);
   /** Counts the journeys: only the newest arrives. */
   const journey = useRef(0);
   const last = useRef(Number.NEGATIVE_INFINITY);
@@ -84,10 +86,11 @@ export function useGoing(around: Around): Going {
     setPassing(null);
   }, [timeline]);
 
-  /** Shows what `change` makes of the story, once it is there. */
+  /** Shows what `change` makes of the story, once it is there. `place` is the one it goes to. */
   const over = useCallback(
-    async (change: () => void, nodeId?: string) => {
+    async (change: () => void, nodeId?: string, place: number | null = null) => {
       const mine = ++journey.current;
+      bound.current = place;
       const { bring, hush } = now.current;
       await Promise.all([
         hush(),
@@ -97,6 +100,9 @@ export function useGoing(around: Around): Going {
       const all = () => {
         coming.current = true;
         change();
+        if (mine === journey.current) bound.current = null;
+        // Whoever has pressed on since is further already: that is where they still go.
+        if (place !== null && place !== aim.current) return;
         setPassing(null);
         aim.current = null;
       };
@@ -118,7 +124,7 @@ export function useGoing(around: Around): Going {
     [coming],
   );
   const travel = useCallback(
-    (t: number, nodeId?: string) => over(() => now.current.show(t), nodeId),
+    (t: number, place: number, nodeId?: string) => over(() => now.current.show(t), nodeId, place),
     [over],
   );
   const changing = useRef(false);
@@ -132,6 +138,9 @@ export function useGoing(around: Around): Going {
       try {
         await within(FADE_MS * 2, fading?.finished ?? Promise.resolve());
         await over(() => {
+          // Pressed on meanwhile: the new story goes on from there.
+          const ahead = now.current.places[aim.current ?? -1];
+          if (ahead) now.current.show(ahead.still);
           change();
           // Of another one's time, it may still lie among the small ones.
           fading?.cancel();
@@ -147,9 +156,10 @@ export function useGoing(around: Around): Going {
 
   const land = useCallback(() => {
     clearTimeout(timer.current);
-    const place = aim.current === null ? undefined : now.current.places[aim.current];
-    if (!place) return setPassing(null);
-    void travel(now.current.goes ? place.t : place.still, place.nodeId);
+    const to = aim.current;
+    const place = to === null ? undefined : now.current.places[to];
+    if (to === null || !place) return setPassing(null);
+    void travel(now.current.goes ? place.t : place.still, to, place.nodeId);
   }, [travel]);
 
   /** One further that way. False at either end. */
@@ -192,7 +202,11 @@ export function useGoing(around: Around): Going {
   );
   const letGo = useCallback((): boolean => {
     clearTimeout(timer.current);
-    if (!running.current) return false;
+    if (!running.current) {
+      // Not held for long enough, and nothing went by. But the presses before it still count, also at either end.
+      if (aim.current !== bound.current) timer.current = setTimeout(land, QUICK_MS);
+      return false;
+    }
     running.current = false;
     land();
     return true;
@@ -201,10 +215,12 @@ export function useGoing(around: Around): Going {
   const to = useCallback(
     (t: number) => {
       clearTimeout(timer.current);
-      aim.current = null;
       const { places: all } = now.current;
-      const place = all[placeAt(all, t)];
-      void travel(t, place && Math.abs(place.t - t) < 1e-3 ? place.nodeId : undefined);
+      const at = placeAt(all, t);
+      const place = all[at];
+      // A press before it is there counts from there.
+      aim.current = at;
+      void travel(t, at, place && Math.abs(place.t - t) < 1e-3 ? place.nodeId : undefined);
     },
     [travel],
   );
