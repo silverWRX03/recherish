@@ -24,6 +24,7 @@ import { AIRS, ENDINGS, FALLS, LIGHTS, OPENINGS, TURNS } from './looks.ts';
 import { leftOver, theBits } from './made/bits.ts';
 import { dresses, washes } from './made/dress.ts';
 import { flecks, theDrops } from './made/drops.ts';
+import { forAStory } from './made/tiles.ts';
 import { buildNests } from './nests.ts';
 import { Passes } from './passes.ts';
 import { letPicturesGo } from './pictures.ts';
@@ -72,6 +73,7 @@ export class Scene {
     const { plan } = stage;
     const { motion, world } = keepsake.theme;
 
+    forAStory();
     const grounds = buildGrounds(stage);
     const madeOf = new Set(plan.acts.map((a) => stage.madeOf(stage.fav(a))));
     const painted = madeOf.has('watercolor');

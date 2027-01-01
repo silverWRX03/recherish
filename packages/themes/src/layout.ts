@@ -8,6 +8,7 @@ import { arrange } from '@recherish/autobuilder';
 import {
   type Aged,
   agedOf,
+  atOnce,
   type Bounds,
   baseSize,
   CARD_SIZE,
@@ -15,6 +16,7 @@ import {
   type GrowingPlan,
   type Hands,
   handsOf,
+  type InTurns,
   moviePart,
   PRINT_LONG_EDGE,
   placementBounds,
@@ -142,12 +144,19 @@ export function leftOver(project: Project, theme: Look): ReadonlySet<string> {
   return new Set(storyOnly(project).nodes.flatMap((n) => (there.has(n) ? [] : [n.id])));
 }
 
-export function layoutKeepsake(
+export const layoutKeepsake = (
   project: Project,
   theme: Theme,
   options: KeepsakeOptions = {},
-): Keepsake {
-  const laid = laidOut(project, theme, options);
+): Keepsake => atOnce(layingOut(project, theme, options));
+
+/** The same a little at a time. */
+export function* layingOut(
+  project: Project,
+  theme: Theme,
+  options: KeepsakeOptions = {},
+): InTurns<Keepsake> {
+  const laid = yield* laidOut(project, theme, options);
   const hands = handsOf(project.nodes);
   const aged = new Map(
     laid.project.assets.flatMap((a): [string, Aged][] => {
@@ -158,8 +167,9 @@ export function layoutKeepsake(
   return { ...laid, aged, ...(hands.size ? { hands } : {}) };
 }
 
-function laidOut(project: Project, theme: Theme, options: KeepsakeOptions): Keepsake {
+function* laidOut(project: Project, theme: Theme, options: KeepsakeOptions): InTurns<Keepsake> {
   const story = inKeepsake(project, theme);
+  yield;
   if (story.chapters.length === 0) {
     return {
       theme,
@@ -173,7 +183,7 @@ function laidOut(project: Project, theme: Theme, options: KeepsakeOptions): Keep
 
   const parts = partsOf(story);
   if (options.favoriteFor) {
-    const line = lineLayout(story, theme, parts, options.favoriteFor, project);
+    const line = yield* lineLayout(story, theme, parts, options.favoriteFor, project);
     if (line) return line;
   }
   const spelled = story.reveal.kind === 'name' && options.letters !== undefined && canSpell(story);

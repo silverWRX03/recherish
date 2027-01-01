@@ -1,5 +1,7 @@
 import {
-  compile,
+  atOnce,
+  compiling,
+  type InTurns,
   type LineTrack,
   layLine,
   type SongSheet,
@@ -14,7 +16,7 @@ import {
   type Keepsake,
   type Letters,
   type LinePlan,
-  layoutKeepsake,
+  layingOut,
   type Theme,
 } from '@recherish/themes';
 import { inTime } from './inTime.ts';
@@ -28,30 +30,42 @@ export interface Played {
  * The box laid out in its theme's world, and the timeline that plays it, to these songs. Pure: same in, same
  * out.
  */
-export function prepare(
+export const prepare = (
   project: Project,
   theme: Theme,
   letters?: Letters,
   songs?: readonly SongSheet[],
-): Played {
+): Played => atOnce(preparing(project, theme, letters, songs));
+
+/** The same a little at a time, for whoever has time before somebody presses "Watch". */
+export function* preparing(
+  project: Project,
+  theme: Theme,
+  letters?: Letters,
+  songs?: readonly SongSheet[],
+): InTurns<Played> {
   const favoriteFor = favoritesOf(project);
-  const keepsake = layoutKeepsake(project, theme, {
+  const keepsake = yield* layingOut(project, theme, {
     ...(letters ? { letters } : {}),
     ...(favoriteFor ? { favoriteFor } : {}),
     ground: groundOf(theme),
   });
-  return play(songs?.length ? { ...keepsake, songs } : keepsake);
+  yield;
+  return yield* playing(songs?.length ? { ...keepsake, songs } : keepsake);
 }
 
 /** The timeline of a keepsake already laid out: in the app, or read back from a keepsake folder. */
-export function play(keepsake: Keepsake): Played {
+export const play = (keepsake: Keepsake): Played => atOnce(playing(keepsake));
+
+function* playing(keepsake: Keepsake): InTurns<Played> {
   if (keepsake.line) {
-    const timeline = compileLine(keepsake, keepsake.line);
+    const timeline = yield* compileLine(keepsake, keepsake.line);
     if (keepsake.theme.motion.ending !== 'dusk') return { keepsake, timeline };
+    yield;
     const lands = inTime(keepsake, keepsake.line, timeline);
     return { keepsake: { ...keepsake, line: { ...keepsake.line, lands } }, timeline };
   }
-  const timeline = compile(keepsake.project, STAGE, {
+  const timeline = yield* compiling(keepsake.project, STAGE, {
     maxTiltDeg: keepsake.theme.world.lean,
     ...(keepsake.bounds ? { bounds: keepsake.bounds } : {}),
     stopChapters: keepsake.stopChapters,
@@ -73,7 +87,7 @@ function lastTakes({ favorites, acts }: LinePlan): Pick<LineTrack, 'lastTakes'> 
 }
 
 /** The timeline of a keepsake drawn as one line: the camera goes with whatever draws it. */
-function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
+function compileLine(keepsake: Keepsake, plan: LinePlan): InTurns<Timeline> {
   const { flight, between, beat, ending } = keepsake.theme.motion;
   const track: LineTrack = {
     course: layLine(plan.start, plan.curves, 12, 1260 * plan.scale),
@@ -105,7 +119,7 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): Timeline {
   const photos = keepsake.project.camera.stops.filter(
     (s) => s.target.kind === 'node' && !ways.has(s.id),
   );
-  return compile(keepsake.project, STAGE, {
+  return compiling(keepsake.project, STAGE, {
     maxTiltDeg: plan.lean,
     stopChapters: keepsake.stopChapters,
     framing: new Map(plan.framing),

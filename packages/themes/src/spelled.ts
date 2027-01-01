@@ -14,11 +14,11 @@ import {
   unionBounds,
 } from '@recherish/engine';
 import type { Node, Pose, Project, Stop } from '@recherish/schema';
+import { boxesTouch } from './boxes.ts';
 import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Keepsake } from './layout.ts';
 import {
-  boxesTouch,
   feetOf,
   footOf,
   type LinePlan,

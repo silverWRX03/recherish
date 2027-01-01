@@ -18,14 +18,55 @@ const SQUARE = 560;
 const layingOf = ({ surface, laid }: Favorite['ground']) =>
   surface === 'boards' && laid !== 'planks' ? laid : undefined;
 
+/** The ground's pictures in clay: from close by, and from afar. */
+const slabOf = (ground: Favorite['ground'], colors: readonly [string, string]) => {
+  const { surface, bands } = ground;
+  const floor = layingOf(ground);
+  return {
+    image: clayGround(surface, colors, bands > 0, false, floor),
+    far: clayGround(surface, colors, bands > 0, true, floor),
+  };
+};
+
+/** And in watercolor: its strokes, and the pools the water left over all of it. */
+const sheetOf = (ground: Favorite['ground'], colors: readonly [string, string]) => {
+  const { surface, bands } = ground;
+  // In the dark bare paper would look like a cloud: there the thin places are a paler shade of the paint.
+  const [r, g, b] = rgbOf(colors[0]);
+  return {
+    image: paintedGround(surface, colors, bands > 0, layingOf(ground)),
+    pools:
+      0.299 * r + 0.587 * g + 0.114 * b < (surface === 'boards' ? 150 : 105)
+        ? pooling(colors[1], 0.42, [r * 1.45 + 26, g * 1.45 + 24, Math.min(235, b * 1.35 + 24)])
+        : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5),
+  };
+};
+
+/** Asks for the pictures of a ground that isn't of paper, in all the colors it has (`madeAhead`). */
+export function askForGround(ground: Favorite['ground'], made: 'clay' | 'watercolor'): void {
+  if (!MADE_HERE.has(ground.surface)) return;
+  for (const colors of ground.parts ?? [ground.colors]) {
+    if (made === 'clay') slabOf(ground, colors);
+    else sheetOf(ground, colors);
+  }
+  if (made === 'watercolor') tooth();
+}
+/** Whatever else a story is drawn on is paper in clay and in watercolor too. */
+const MADE_HERE: ReadonlySet<Favorite['ground']['surface']> = new Set([
+  'grass',
+  'boards',
+  'squares',
+  'clay',
+  'water',
+]);
+
 /** A slab of clay. Its bands are part of its picture: no edge of them is quite straight. */
 const onSlab: GroundBuild = (stage, spec) => {
   const { act, whole, k, u, colors } = spec;
   const { ground } = stage.fav(act);
   const { surface, bands } = ground;
   const floor = layingOf(ground);
-  const image = clayGround(surface, colors, bands > 0, false, floor);
-  const far = clayGround(surface, colors, bands > 0, true, floor);
+  const { image, far } = slabOf(ground, colors);
   const own = floor ? floorOf(floor).side : bands || 1700;
   const side = (surface === 'squares' ? SQUARE * 2 : own) * u;
   // A patch in the shade has more of the ground's own color, not gray.
@@ -42,17 +83,11 @@ const onSheet: GroundBuild = (stage, spec) => {
   const { ground } = stage.fav(act);
   const { surface, bands } = ground;
   const floor = layingOf(ground);
-  const image = paintedGround(surface, colors, bands > 0, floor);
+  const { image, pools } = sheetOf(ground, colors);
   const own = floor ? floorOf(floor).side : surface === 'boards' ? 1700 : bands || 1500;
   const h = (surface === 'squares' ? SQUARE * 2 : own) * u;
   const w = surface === 'boards' && !floor ? h * WIDER : h;
   const water = 8200 * u;
-  // In the dark bare paper would look like a cloud: there the thin places are a paler shade of the paint.
-  const [r, g, b] = rgbOf(colors[0]);
-  const pools =
-    0.299 * r + 0.587 * g + 0.114 * b < (surface === 'boards' ? 150 : 105)
-      ? pooling(colors[1], 0.42, [r * 1.45 + 26, g * 1.45 + 24, Math.min(235, b * 1.35 + 24)])
-      : pooling(colors[1], surface === 'grass' ? 0.42 : 0.5);
   big(spec.into, 'show-ground', whole, k, {
     background: `${pic(pools)} ${-whole.x / k}px ${-whole.y / k}px/${water / k}px ${water / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });

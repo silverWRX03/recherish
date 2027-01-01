@@ -11,6 +11,7 @@ import {
   clamp,
   fitPoints,
   fitPose,
+  type InTurns,
   type Lean,
   type LineCourse,
   layLine,
@@ -27,6 +28,7 @@ import {
 import type { Chapter, Group, Node, Pose, Project, Stop, Transform } from '@recherish/schema';
 import { ageUnder } from './ages.ts';
 import { type BesidePlan, besideFirst } from './beside.ts';
+import { type Box, boundsOf, boxesTouch, corners, GAP, Ground, Solid, turned } from './boxes.ts';
 import { yearsUnder } from './classYear.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
@@ -216,8 +218,6 @@ const ON_MAP = 230;
 /** A line wider than that needs more. */
 const clearOf = (favs: readonly Favorite[]) =>
   Math.max(CLEAR, ...favs.flatMap((f) => f.line.strokes.map((s) => s.width * 0.56)));
-/** How far apart photos lie. */
-const GAP = 64;
 /** How close to anything a title comes that is larger in the last view, and how far out past all of it. */
 const CLOSE = 34;
 const OUT = 120;
@@ -310,23 +310,15 @@ function lettered(
   return best;
 }
 
-/** A box turned about its middle. */
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  deg: number;
-}
-
-export function lineLayout(
+/** The keepsake drawn as one line, a little at a time. Null when nothing that they love was chosen. */
+export function* lineLayout(
   story: Project,
   theme: Theme,
   parts: readonly Part[],
   favoriteFor: (chapter: Chapter) => Favorite | undefined,
   /** The box as it is, with the birthdays that the story may show no other time. */
   box: Project = story,
-): Keepsake | null {
+): InTurns<Keepsake | null> {
   const told = parts.filter((p) => p.prints.length > 0);
   if (!told.length) return null;
   const chosen = told.map((p) => favoriteFor(p.chapter));
@@ -366,10 +358,12 @@ export function lineLayout(
   // On a map there is country round everything: once the name is half as wide as the view, the photos
   // had better be larger beside it.
   const onMap = favs.every((f) => f.ground.surface === 'map');
-  const worth = (q: Placed) =>
+  const worth = (q: Pick<Placed, 'share' | 'scale' | 'tight'>) =>
     (onMap ? Math.min(q.share, 0.5) / q.scale ** 0.35 : q.share / q.scale ** 0.5) *
     (1 - q.tight * 0.6);
+  yield;
   let best: Placed | null = null;
+  let asBest: (() => void)[] = [];
   // With photos all round a name that shines, it may be written smaller, so that they can be seen there.
   const smaller = onMap
     ? [0.6, 0.7, 0.8, 0.9]
@@ -377,13 +371,35 @@ export function lineLayout(
       ? [0.5, 0.62, 0.8]
       : [];
   for (const scale of [...smaller, 1, 1.15, 1.32, 1.52, 1.75, 2, 2.3, 2.65]) {
-    const placed = place(story, theme, sets, favs, scale);
-    if (!placed) return null;
-    if (!best || worth(placed) > worth(best)) best = placed;
+    const so: number | null = best && worth(best);
+    const placed: Placed | null = yield* place(story, theme, sets, favs, scale, {
+      goesOn: (share, tight) => so === null || worth({ share, scale, tight }) > so,
+    });
+    yield;
+    if (!placed) continue;
+    best = placed;
+    asBest = sets.map(asLaid);
   }
-  // Lay the sets out again as the chosen size had them.
-  if (best) best = place(story, theme, sets, favs, best.scale);
-  return finish(story, theme, told, sets, best as Placed, closing, visited, groupStop, sizes, box);
+  // The sets again as the chosen size has them: how wide the last one tried had laid them says who gets which
+  // letters, and mostly those are the same.
+  const last = yield* place(story, theme, sets, favs, (best as Placed).scale, {
+    was: best as Placed,
+  });
+  if (last === best) for (const again of asBest) again();
+  else best = last;
+  yield;
+  return yield* finish(
+    story,
+    theme,
+    told,
+    sets,
+    best as Placed,
+    closing,
+    visited,
+    groupStop,
+    sizes,
+    box,
+  );
 }
 
 // ---- One part of the life, laid out by itself ------------------------------------------------------
@@ -625,6 +641,19 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
   set.front = unionBounds([moved(title, -cx, -cy), ...boxes(front)]) as Bounds;
 }
 
+/** Keeps how a set is laid out now. What comes back lays it out so again. */
+function asLaid(set: PhotoSet): () => void {
+  const { all, front, up, turn } = set;
+  const title = { ...set.title };
+  const items = [...set.heroes, ...set.company, ...set.others].map(
+    (i) => [i, i.x, i.y, i.deg] as const,
+  );
+  return () => {
+    Object.assign(set, { all, front, up, turn, title });
+    for (const [i, x, y, deg] of items) Object.assign(i, { x, y, deg });
+  };
+}
+
 /** Between a title and the photos it stands beside. */
 const ASIDE = 130;
 
@@ -750,39 +779,7 @@ function heldBox(b: Box, item: Item, fav: Favorite): Box {
   };
 }
 
-// ---- Boxes that may not touch ------------------------------------------------------------------------
-
-function corners(b: Box, grow = 0): [number, number][] {
-  const a = (b.deg * Math.PI) / 180;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const hw = b.w / 2 + grow;
-  const hh = b.h / 2 + grow;
-  return [
-    [-hw, -hh],
-    [hw, -hh],
-    [hw, hh],
-    [-hw, hh],
-  ].map(([x, y]) => [
-    b.x + (x as number) * c - (y as number) * s,
-    b.y + (x as number) * s + (y as number) * c,
-  ]);
-}
-
-export function boundsOf(b: Box): Bounds {
-  // Asked many thousand times for a long story, so without its corners. To the last digit it is what they say.
-  const a = (b.deg * Math.PI) / 180;
-  const c = Math.abs(Math.cos(a));
-  const s = Math.abs(Math.sin(a));
-  const hw = b.w / 2;
-  const hh = b.h / 2;
-  return {
-    minX: b.x - hw * c - hh * s,
-    maxX: b.x + hw * c + hh * s,
-    minY: b.y - hw * s - hh * c,
-    maxY: b.y + hw * s + hh * c,
-  };
-}
+// ---- What lies about it ------------------------------------------------------------------------------
 
 const moved = (b: Bounds, dx: number, dy: number): Bounds => ({
   minX: b.minX + dx,
@@ -791,106 +788,6 @@ const moved = (b: Bounds, dx: number, dy: number): Bounds => ({
   maxY: b.maxY + dy,
 });
 
-/** Whether two turned boxes come within `gap` of each other. */
-export function boxesTouch(a: Box, b: Box, gap = 0): boolean {
-  const reach = Math.hypot(a.w, a.h) / 2 + Math.hypot(b.w, b.h) / 2 + gap;
-  if (Math.hypot(a.x - b.x, a.y - b.y) > reach) return false;
-  const pa = corners(a, gap / 2);
-  const pb = corners(b, gap / 2);
-  for (const deg of [a.deg, a.deg + 90, b.deg, b.deg + 90]) {
-    const t = (deg * Math.PI) / 180;
-    const ux = Math.cos(t);
-    const uy = Math.sin(t);
-    const along = (pts: [number, number][]) => pts.map(([x, y]) => x * ux + y * uy);
-    const qa = along(pa);
-    const qb = along(pb);
-    if (Math.max(...qa) <= Math.min(...qb) || Math.max(...qb) <= Math.min(...qa)) return false;
-  }
-  return true;
-}
-
-function boxNearPoint(b: Box, x: number, y: number, gap: number): boolean {
-  const a = (-b.deg * Math.PI) / 180;
-  const dx = x - b.x;
-  const dy = y - b.y;
-  const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) - b.w / 2;
-  const v = Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) - b.h / 2;
-  return Math.hypot(Math.max(u, 0), Math.max(v, 0)) < gap;
-}
-
-/** Everything already set down: the line as points, and boxes. */
-class Ground {
-  readonly points: [number, number][] = [];
-  readonly boxes: Box[] = [];
-  readonly clear: number;
-  /** The same, by the square of ground it lies on, so that only what is near is ever looked at. */
-  private readonly pointsIn = new Map<number, [number, number][]>();
-  private readonly boxesIn = new Map<number, Box[]>();
-  private sorted = { points: 0, boxes: 0 };
-  constructor(clear: number) {
-    this.clear = clear;
-  }
-  free(boxes: readonly Box[], gap = GAP * 0.7): boolean {
-    this.sort();
-    const c = this.clear;
-    for (const b of boxes) {
-      const around = boundsOf(b);
-      for (const square of squares(around, c)) {
-        for (const [x, y] of this.pointsIn.get(square) ?? [])
-          if (boxNearPoint(b, x, y, c)) return false;
-      }
-      // Both boxes grow by half the gap, and a turned one's corners reach further out than its sides.
-      for (const square of squares(around, gap * 1.5)) {
-        for (const o of this.boxesIn.get(square) ?? []) if (boxesTouch(b, o, gap)) return false;
-      }
-    }
-    return true;
-  }
-  /** Puts what was set down since the last look into its squares. */
-  private sort() {
-    for (; this.sorted.points < this.points.length; this.sorted.points++) {
-      const p = this.points[this.sorted.points] as [number, number];
-      const here = { minX: p[0], maxX: p[0], minY: p[1], maxY: p[1] };
-      for (const square of squares(here, 0)) add(this.pointsIn, square, p);
-    }
-    for (; this.sorted.boxes < this.boxes.length; this.sorted.boxes++) {
-      const b = this.boxes[this.sorted.boxes] as Box;
-      for (const square of squares(boundsOf(b), 0)) add(this.boxesIn, square, b);
-    }
-  }
-}
-
-/** One square of ground: a little more than a big photo. */
-const SQUARE = 900;
-
-/** The squares that a piece of ground lies on, each as one number. */
-function squares(b: Bounds, grow: number): number[] {
-  const out: number[] = [];
-  const right = Math.floor((b.maxX + grow) / SQUARE);
-  const bottom = Math.floor((b.maxY + grow) / SQUARE);
-  for (let x = Math.floor((b.minX - grow) / SQUARE); x <= right; x++)
-    for (let y = Math.floor((b.minY - grow) / SQUARE); y <= bottom; y++) out.push(x * 65536 + y);
-  return out;
-}
-
-function add<T>(to: Map<number, T[]>, square: number, item: T) {
-  const there = to.get(square);
-  if (there) there.push(item);
-  else to.set(square, [item]);
-}
-
-/** A box given about a set's middle, put where the set lies. */
-function turned(b: Box, x: number, y: number, deg: number): Box {
-  const a = (deg * Math.PI) / 180;
-  return {
-    x: x + b.x * Math.cos(a) - b.y * Math.sin(a),
-    y: y + b.x * Math.sin(a) + b.y * Math.cos(a),
-    w: b.w,
-    h: b.h,
-    deg: b.deg + deg,
-  };
-}
-
 // ---- The line, and the sets beside it ----------------------------------------------------------------
 
 interface Placed {
@@ -898,6 +795,8 @@ interface Placed {
   share: number;
   /** How far the tightest ground falls short of the room its photos need, 0..1. */
   tight: number;
+  /** How many letters each run of parts with the same favorite has. */
+  shares: readonly number[];
   scale: number;
   word: PenWord;
   /** Whether the line wrote the name whole; if not, it is lettered under it. */
@@ -954,13 +853,23 @@ const endsFree = (fav: Favorite) => fav.line.free || fav.line.material === 'stra
 /** How far past the last letter such a line ends, and how much it climbs, at scale 1. */
 const FREE_END = { x: 700, y: -300 };
 
-function place(
+/** What is known already of a size that is tried. */
+interface Known {
+  /** Whether it can still be chosen, when the name fills this much of the last view and the ground is so tight. */
+  goesOn?: (share: number, tight: number) => boolean;
+  /** How it was laid at this size before. It is that again if the letters are shared out as they were. */
+  was?: Placed;
+}
+
+/** Lays it all out at this size. Null when `known` says that it won't be chosen anyway. */
+function* place(
   story: Project,
   theme: Theme,
   sets: PhotoSet[],
   favs: readonly Favorite[],
   scale: number,
-): Placed | null {
+  known: Known = {},
+): InTurns<Placed | null> {
   const name = penName(story);
   const own = name && writeWord(name.text, X_HEIGHT * scale);
   // A name we can't write in one stroke: the line runs on in waves, and the name is lettered under it.
@@ -1039,6 +948,8 @@ function place(
     word.width + 1500,
   );
 
+  if (known.was?.shares.every((n, i) => n === shares[i])) return known.was;
+
   const upTo = [...before, ...word.curves];
   const rough = layLine(start, upTo, 12, 1260 * scale);
   const endOf = (curve: number) => rough.ends[before.length + curve] as number;
@@ -1110,6 +1021,7 @@ function place(
     );
   }
 
+  yield;
   // Words between threads are gone when the photos come, and lie outside the last view.
   const opened = way
     ? { ...way, boxes: [], number: undefined }
@@ -1142,17 +1054,36 @@ function place(
   if (alone && shines) ground.boxes.push(alone.letters);
   const photosFrom = ground.boxes.length;
 
+  // The last view takes in all there is: with each part it can only get wider, and the name smaller in it.
+  let everything = unionBounds([
+    { minX: leaves.x, maxX: right + 2600, minY: -2350 * scale, maxY: 400 },
+    ...ground.boxes.slice(1).map(boundsOf),
+  ]) as Bounds;
+  const share = () =>
+    right /
+    Math.max(
+      everything.maxX - everything.minX,
+      ((everything.maxY - everything.minY + 700) * STAGE.width) / STAGE.height,
+    );
+  const goesOn = () => known.goesOn?.(share(), tight) ?? true;
+
+  yield;
   // Sets in order from left to right, above and below by turns.
   const spots: { x: number; y: number }[] = [];
-  runs.forEach((run, k) => {
+  for (const [k, run] of runs.entries()) {
     const act = stretches[k] as Stretch;
     const lo = act.left ?? leaves.x + (picture ? 260 : 420);
     const hi = act.right ?? right + 1500;
     // Parts lie above and below by turns, so each has the room of its own side.
     const sideOf = (i: number) => run.sets.filter((q) => q % 2 === i % 2).length;
-    run.sets.forEach((i, j) => {
+    for (const [j, i] of run.sets.entries()) {
       const set = sets[i] as PhotoSet;
       const room = Math.min(Math.max((hi - lo) / sideOf(i) - 160, 1300), 6000);
+      // Not this size then. How wide its parts are is asked by the next one all the same.
+      if (!goesOn()) {
+        relay(set, run.favorite, i, room);
+        continue;
+      }
       const lay = (up: boolean) => {
         set.up = up;
         relay(set, run.favorite, i, room);
@@ -1180,36 +1111,43 @@ function place(
         found = wide(other.boxes) < wide(found.boxes) * 0.96 ? other : lay(usual);
       }
       ground.boxes.push(...found.boxes);
+      everything = unionBounds([everything, ...found.boxes.map(boundsOf)]) as Bounds;
       spots.push({ x: found.x, y: found.y });
-    });
-  });
+      yield;
+    }
+  }
+  if (!goesOn()) return null;
 
   // The runner waits for each part at the end of a stroke close by.
   const rests: number[] = [];
-  const photos = ground.boxes.slice(photosFrom);
   runs.forEach((run, k) => {
     const act = stretches[k] as Stretch;
     const from = Math.max(act.from, k === 0 ? (rough.ends[before.length - 1] as number) * 0.55 : 0);
     const to = Math.min(act.to, rough.length);
     const last = to - (act.right === null ? 0 : 900);
     const strokes = rough.ends.filter((e) => e > from + 700 && e < last);
+    const waits = standing(run.favorite, scale);
     run.sets.forEach((i, j) => {
       const set = sets[i] as PhotoSet;
       const spot = spots[i] as { x: number; y: number };
+      const figure = new Solid(waits, set.turn - 1.5);
       const floor = rests[rests.length - 1] ?? from;
       const share =
         from + ((j + 1) / (run.sets.length + (act.right === null ? 0 : 0.35))) * (to - from);
       let choice = share;
       let score = Number.POSITIVE_INFINITY;
+      let next = 0;
       for (let e = floor + 1300; e < last; e += 90) {
         // As near the photos as the line comes, at the end of a stroke if there is one.
-        const end = strokes.find((q) => Math.abs(q - e) <= 45);
+        while ((strokes[next] as number) - e < -45) next++;
+        const end = (strokes[next] as number) - e <= 45 ? strokes[next] : undefined;
         const p = rough.at(end ?? e);
         const near = Math.hypot(p.x - (spot.x + 420), (p.y - spot.y) * 0.8);
         const plain = near + Math.abs(e - share) * 0.13 + (end === undefined ? 170 : 0);
         if (plain >= score) continue;
         // But never in front of a face or a word, when there is any other place to stand.
-        const hides = covered(standingAt(run.favorite, scale, p, set.turn), photos);
+        figure.put(p.x, p.y);
+        const hides = covered(figure, ground.under(figure, photosFrom));
         const cost = plain + (hides > 0 ? 600 + hides * 3000 : 0);
         if (cost < score) {
           score = cost;
@@ -1220,18 +1158,10 @@ function place(
     });
   });
 
-  const everything = unionBounds([
-    { minX: leaves.x, maxX: right + 2600, minY: -2350 * scale, maxY: 400 },
-    ...ground.boxes.slice(1).map(boundsOf),
-  ]) as Bounds;
-  const view = Math.max(
-    everything.maxX - everything.minX,
-    ((everything.maxY - everything.minY + 700) * STAGE.width) / STAGE.height,
-  );
-
   return {
-    share: right / view,
+    share: share(),
     tight,
+    shares,
     scale,
     word,
     written: own !== null && name?.whole === true,
@@ -1454,6 +1384,7 @@ function settle(
     { x: t.x, y: t.y, w: t.w, h: t.h, deg: 0 },
     ...[...set.heroes, ...set.company, ...set.others].map((i) => photoBox(i, fav)),
   ];
+  const solids = boxes.map((b) => new Solid(b, set.turn));
   const half = widthOf(set) / 2;
   let best = { x: ideal, y: set.up ? -9000 : 9000 };
   let score = Number.POSITIVE_INFINITY;
@@ -1471,7 +1402,7 @@ function settle(
       const y = from + (set.up ? -1 : 1) * k * 45;
       const cost = k * 45 + Math.abs(dx) * 0.55 + over * 3;
       if (cost >= score) break;
-      if (!ground.free(boxes.map((b) => turned(b, x, y, set.turn)))) continue;
+      if (!ground.hasRoom(solids, x, y)) continue;
       best = { x, y };
       score = cost;
       break;
@@ -1585,7 +1516,11 @@ function runUpOf(fav: Favorite, scale: number): number {
  * The room the runner takes as it waits at a place on the line. Whoever stands does so upright on the
  * picture, and a part is looked at with the camera turned as the part is.
  */
-function standingAt(fav: Favorite, scale: number, at: { x: number; y: number }, turn: number): Box {
+const standingAt = (fav: Favorite, scale: number, at: { x: number; y: number }, turn: number) =>
+  turned(standing(fav, scale), at.x, at.y, turn - 1.5);
+
+/** The same about that place, and not turned yet. */
+function standing(fav: Favorite, scale: number): Box {
   const { shape, size } = fav.runner;
   const big = shape.kind === 'none' ? 0 : size * scale ** 0.6;
   let b: Bounds = { minX: -big / 2, maxX: big / 2, minY: -big / 2, maxY: big / 2 };
@@ -1616,34 +1551,23 @@ function standingAt(fav: Favorite, scale: number, at: { x: number; y: number }, 
       maxY: Math.max(...ys),
     };
   }
-  return turned(
-    {
-      x: (b.minX + b.maxX) / 2,
-      y: (b.minY + b.maxY) / 2,
-      w: b.maxX - b.minX,
-      h: b.maxY - b.minY,
-      deg: 0,
-    },
-    at.x,
-    at.y,
-    turn - 1.5,
-  );
+  return {
+    x: (b.minX + b.maxX) / 2,
+    y: (b.minY + b.maxY) / 2,
+    w: b.maxX - b.minX,
+    h: b.maxY - b.minY,
+    deg: 0,
+  };
 }
 
-/** How much of a figure lies over any of these boxes, 0..1: it is thinner than the box around it. */
-function covered(figure: Box, boxes: readonly Box[]): number {
-  const near = boxes.filter((b) => boxesTouch(figure, b, 0));
+/** How much of a figure lies over the boxes it touches, 0..1: it is thinner than the box around it. */
+function covered({ x, y, w, h, deg }: Solid, near: readonly Solid[]): number {
   if (!near.length) return 0;
   let over = 0;
   for (const across of [-0.32, 0, 0.32]) {
     for (let up = -0.47; up < 0.48; up += 0.094) {
-      const q = turned(
-        { x: across * figure.w, y: up * figure.h, w: 0, h: 0, deg: 0 },
-        figure.x,
-        figure.y,
-        figure.deg,
-      );
-      if (near.some((b) => boxNearPoint(b, q.x, q.y, 12))) over++;
+      const q = turned({ x: across * w, y: up * h, w: 0, h: 0, deg: 0 }, x, y, deg);
+      if (near.some((b) => b.near(q.x, q.y, 12))) over++;
     }
   }
   return over / 33;
@@ -1833,7 +1757,7 @@ function numbersView(
 
 // ---- Putting it all together ----------------------------------------------------------------------------
 
-function finish(
+function* finish(
   story: Project,
   theme: Theme,
   told: readonly Part[],
@@ -1844,7 +1768,7 @@ function finish(
   groupStop: ReadonlyMap<string, Stop>,
   sizes: (n: Node) => Size,
   box: Project,
-): Keepsake {
+): InTurns<Keepsake> {
   const assets = new Map(story.assets.map((a) => [a.id, a]));
   const quiet = theme.world.light === 'soft';
   const favorites = p.drawnBy;
@@ -2122,6 +2046,7 @@ function finish(
   });
 
   if (sets.length === 1) growUp(0);
+  yield;
 
   // The last photo, then the finish.
   const r = rng(story.seed, 'line');
@@ -2226,7 +2151,8 @@ function finish(
   });
   p.ground.boxes.push(...kept);
   const drawings: DrawingPlan[] = [];
-  sets.forEach((set, i) => {
+  for (const [i, set] of sets.entries()) {
+    yield;
     const fav = favs[i] as Favorite;
     drawings.push(
       ...drawingsFor(
@@ -2239,7 +2165,8 @@ function finish(
         r,
       ),
     );
-  });
+  }
+  yield;
   // In the last view the parts' titles are larger, and a drawing in the way of that stands a little aside.
   const larger =
     theme.motion.ending === 'lights-down' ? null : growAtLast(titles, drawings, p, atLast);
@@ -2254,8 +2181,10 @@ function finish(
         view: views.get(`k-${set.part.chapter.id}`) as Pose,
       },
     ]);
-    standAside(drawings, larger, new Map(near), p.ground, rng(story.seed, 'aside'));
+    yield;
+    yield* standAside(drawings, larger, new Map(near), p.ground, rng(story.seed, 'aside'));
   }
+  yield;
   drawings.push(...nestDrawings);
   // How far the page reaches past the finish has a rule of its own, below.
   for (const b of kept) p.ground.boxes.splice(p.ground.boxes.indexOf(b), 1);
@@ -2551,12 +2480,15 @@ function roomFor(
   }
   const taken = box(best.x, best.y, best.rotationDeg);
   p.ground.boxes.push(taken);
+  const lies = new Solid(taken, 0);
+  const figure = new Solid(standing(fav, p.scale), best.rotationDeg - 1.5);
   // Between where the runner waited for the part before and where it waits for the next.
   let rest = Math.min(from + 300, (from + to) / 2);
   let score = Number.POSITIVE_INFINITY;
   for (let s = rest; s <= to - 300; s += 90) {
     const at = p.course.at(s);
-    const hides = covered(standingAt(fav, p.scale, at, best.rotationDeg), [taken]);
+    figure.put(at.x, at.y);
+    const hides = covered(figure, figure.touches(lies, 0) ? [lies] : []);
     const cost = Math.hypot(at.x - best.x, at.y - best.y) + (hides > 0 ? 600 + hides * 6000 : 0);
     if (cost < score) [rest, score] = [s, cost];
   }
@@ -2711,13 +2643,13 @@ interface Near {
  * still in the picture there, if need be a little smaller; one that finds none is left out. All the others
  * stay where they are.
  */
-function standAside(
+function* standAside(
   drawings: DrawingPlan[],
   larger: readonly Box[],
   parts: ReadonlyMap<string, Near>,
   ground: Ground,
   r: Rng,
-): void {
+): InTurns<void> {
   const moving = drawings.filter((d) =>
     larger.some((room) => boxesTouch(drawingBox(d), room, CLOSE)),
   );
@@ -2756,6 +2688,7 @@ function standAside(
       drawings.splice(drawings.indexOf(d), 1);
       ground.boxes.splice(at, 1);
     }
+    yield;
   }
 }
 
