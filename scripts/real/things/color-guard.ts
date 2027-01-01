@@ -31,8 +31,8 @@ export default {
   },
   pictures: {
     'body-*': { of: dressed },
-    'teammate*': { dots: 0.84, of: dressed },
+    'teammate*': { dots: 0.78, of: dressed },
     'flag*': { dots: 0.76 },
-    'moon*': { dots: 0.8, apart: [2, 3, 4], of: moon },
+    'moon*': { dots: 0.56, apart: [2, 3, 4], of: moon },
   },
 } satisfies Things;
