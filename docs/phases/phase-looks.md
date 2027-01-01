@@ -17,7 +17,7 @@ stand-ins, the names and words on their backs are made up, and there is no sound
 | What writes the name | A foil balloon that blows itself up: red, blue and gold, the color of each part | Two gold threads, one each. They meet and go on as one | A red marker line, drawn by a small car with a canoe on its roof |
 | It opens with | Their age in gold foil numbers, then the words, on the beat | "Forty summers", as the light comes in | The folded map. It opens |
 | A part begins | The title lands a line at a time and the photos pop in | The words come up slowly and the photos are pinned to the wall | The part's name is lettered on the map, and a stamp with the date comes down |
-| From photo to photo | Cuts on the beat | Slow glides | Glides across the map |
+| From photo to photo | Zooms out and in again, on the beat (until 2027-01-01 it cut; Decided #60) | Slow glides | Glides across the map |
 | Between parts | The balloon races on to the next color | The sun comes straight into the lens | The car drives on, writing |
 | It ends with | The lights go down on the name, standing by itself: a mirror ball, the class year, and balloons falling, never in front of a face. The last one fills the picture and the next round begins out of its color | The sun goes, the wall turns plum, and the names glow. Then the two years | The whole map, the route spelling the place, and one big stamp |
 

@@ -8,6 +8,7 @@ import {
   type Lean,
   MAX_TILT_DEG,
   printPose,
+  riseTo,
   STAGE,
 } from './camera.ts';
 import { type CloseUp, closeUp, moviePose, upClose } from './closeUps.ts';
@@ -67,6 +68,7 @@ import {
   type Size,
   unionBounds,
 } from './world.ts';
+import { ZOOM_SEC, ZOOMS_OUT } from './zooms.ts';
 
 /** How one print looks at a moment: lifted off the table, turned over to its back. Both 0..1. */
 export interface NodeState {
@@ -201,6 +203,11 @@ export interface CompileOptions {
   songs?: readonly SongSheet[];
   /** Stops that are cut to, not flown to. One that the line has to be drawn to is still flown to. */
   cuts?: ReadonlySet<string>;
+  /**
+   * Stops the camera zooms to: out from the photo before, across, and in again, so that it is seen to go from one to
+   * the other. Where the line has to be drawn it goes along with that instead.
+   */
+  zooms?: ReadonlySet<string>;
   /** How high the camera rises on its way to a stop, where that is not as whoever draws the line has it. */
   rises?: ReadonlyMap<string, number>;
   /**
@@ -386,13 +393,19 @@ export function* compiling(
     i < views.length &&
     options.cuts?.has((views[i] as View).stop.id) === true &&
     (rest[i] as number) <= (rest[i - 1] as number) + 1;
+  /** Whether the camera zooms out and in again on its way to a view: there, too, only where the line stands still. */
+  const isZoom = (i: number) =>
+    options.zooms?.has((views[i] as View).stop.id) === true &&
+    (rest[i] as number) <= (rest[i - 1] as number) + 1;
   const flights: FlyPath[] = [];
   for (let i = 1; i < views.length; i++) {
     const to = views[i] as View;
-    const rho =
+    const from = (views[i - 1] as View).pose;
+    const own =
       options.rises?.get(to.stop.id) ??
       (track ? (track.acts[actAt(track.acts, rest[i] as number)] as LineAct).feel.rise : undefined);
-    flights.push(flyPath((views[i - 1] as View).pose, to.pose, stage, rho));
+    const rho = isZoom(i) ? Math.max(riseTo(from, to.pose, stage, ZOOMS_OUT), own ?? 0) : own;
+    flights.push(flyPath(from, to.pose, stage, rho));
   }
   const legs: Leg[] = [];
   const last = views[views.length - 1] as View;
@@ -454,6 +467,7 @@ export function* compiling(
     // A journey along the line takes as long as the runner needs; any other, what the stop asks.
     const least = Math.max(
       run ? run.dur : v.stop.transitionSec,
+      isZoom(i) ? ZOOM_SEC : 0,
       (path.length * middle) / MAX_PATH_SPEED,
       0.1,
     );

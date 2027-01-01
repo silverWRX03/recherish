@@ -74,11 +74,11 @@ const Motion = z
     /** Flights between views, times this. The sideways speed cap (T7) still holds. */
     flight: z.number().min(0.6).max(2),
     /**
-     * From photo to photo inside a part: the camera glides, or `cut`s, one change on a beat. From
-     * part to part it always flies.
+     * From photo to photo inside a part: the camera glides across, `zoom`s out and in again, or
+     * `cut`s, one change on a beat. From part to part it always flies.
      */
-    between: z.enum(['glide', 'cut']).default('glide'),
-    /** Seconds from beat to beat where no song gives one, for the cuts to fall on. */
+    between: z.enum(['glide', 'zoom', 'cut']).default('glide'),
+    /** Seconds from beat to beat where no song gives one, for the photos to come on. */
     beat: z.number().min(0.3).max(2).optional(),
     /**
      * What happens as each chapter begins: nothing, a throw of confetti, the sun straight into the

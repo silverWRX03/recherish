@@ -4,7 +4,7 @@
  * top of those. It never takes the place of another, and nobody else comes or goes with it.
  */
 import { moviesFor, talkedAt } from '@recherish/autobuilder';
-import { moviePart } from '@recherish/engine';
+import { moviePart, ZOOM_SEC } from '@recherish/engine';
 import { type Node, type Project, type Stop, takenAt } from '@recherish/schema';
 import type { Theme } from './format.ts';
 import { insideOf } from './nests.ts';
@@ -164,7 +164,8 @@ function times(story: Project, motion: Motion) {
   const of = (stop: Stop): number => {
     const n = stop.target.kind === 'node' ? at.get(stop.target.nodeId) : undefined;
     if (!n || n.kind === 'note') return 0;
-    const way = between === 'cut' ? 0 : stop.transitionSec * flight;
+    const flown = stop.transitionSec * flight;
+    const way = between === 'cut' ? 0 : between === 'zoom' ? Math.max(flown, ZOOM_SEC) : flown;
     if (n.kind === 'photo') return stop.holdSec * hold + way + WAITS_SEC;
     const { startSec, endSec } = moviePart(n, assets.get(n.assetId), motion.moviePart);
     return Math.max(stop.holdSec * hold, endSec - startSec) + way + WAITS_SEC;

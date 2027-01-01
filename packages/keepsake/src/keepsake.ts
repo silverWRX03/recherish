@@ -8,7 +8,7 @@ import {
   STAGE,
   type Timeline,
 } from '@recherish/engine';
-import type { Project } from '@recherish/schema';
+import type { Project, Stop } from '@recherish/schema';
 import type { WorldSpec } from '@recherish/table';
 import {
   favoritesOf,
@@ -116,9 +116,12 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): InTurns<Timeline> {
   // From photo to photo inside a part; where the line has to be drawn the camera still flies.
   // Into a thing with photos inside the camera always goes itself: nobody would know where they are.
   const ways = new Set(plan.nests?.map((n) => `k-${n.photos[0]}`));
-  const photos = keepsake.project.camera.stops.filter(
-    (s) => s.target.kind === 'node' && !ways.has(s.id),
-  );
+  const { stops } = keepsake.project.camera;
+  const photos = stops.filter((s) => s.target.kind === 'node' && !ways.has(s.id));
+  // Inside a thing it stays there and only goes across, or its edge would be in the picture each time.
+  const inside = new Set(plan.nests?.flatMap((n) => n.photos.map((id) => `k-${id}`)));
+  const beside = (s: Stop | undefined) => s?.target.kind === 'node' && !inside.has(s.id);
+  const zooms = stops.filter((s, i) => beside(s) && beside(stops[i - 1]));
   return compiling(keepsake.project, STAGE, {
     maxTiltDeg: plan.lean,
     stopChapters: keepsake.stopChapters,
@@ -132,6 +135,9 @@ function compileLine(keepsake: Keepsake, plan: LinePlan): InTurns<Timeline> {
       : {}),
     ...toSongs(keepsake),
     ...(between === 'cut' && beat ? { cuts: new Set(photos.map((s) => s.id)), beat } : {}),
+    ...(between === 'zoom'
+      ? { zooms: new Set(zooms.map((s) => s.id)), ...(beat ? { beat } : {}) }
+      : {}),
   });
 }
 
