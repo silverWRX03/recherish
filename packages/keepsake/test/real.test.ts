@@ -84,15 +84,20 @@ describe('the finished pictures of the real thing', () => {
       const own = thingOn(name);
       return own ? sheet?.names?.[own]?.[1] : sheet?.views.length;
     };
+    const missing = new Set<string>();
     for (const f of real)
       for (const d of dresses)
         for (const p of Object.values(dressed(f, d).pictures)) {
           if (typeof p.real !== 'object') continue;
           const own = views(p.real.picture);
-          expect(own, p.real.picture).toBeGreaterThan(0);
+          if (!own) {
+            missing.add(p.real.picture);
+            continue;
+          }
           if (p.real.hair) expect(views(p.real.hair)).toBe(own);
           if (p.real.shade) expect(views(`${p.real.picture}-shade`)).toBe(own);
         }
+    expect([...missing]).toEqual([]);
   });
 
   it('are small enough: the download grows by less than 60 MB', () => {

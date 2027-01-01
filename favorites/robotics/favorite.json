@@ -169,6 +169,7 @@
     "guitar": null,
     "pick": null,
     "note": null,
+    "pins": null,
     "plan": {
       "box": [-412, -574, 948, 2116],
       "shapes": [

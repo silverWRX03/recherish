@@ -182,6 +182,7 @@
   "pictures": {
     "guitar": null,
     "pick": null,
+    "pins": null,
     "note": {
       "box": [-70, -179, 139, 243],
       "shapes": [
