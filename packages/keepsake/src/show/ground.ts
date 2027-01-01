@@ -270,7 +270,7 @@ const trodden = ({ real, ground }: Favorite) =>
 
 /** A painted line's coat. On a real floor it has no thickness, and is seen better. */
 const marked = (made: MadeOf | undefined, color: string, width: number, opacity: number) => [
-  { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity, moved: '' },
+  { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity },
 ];
 
 function buildMarks(
@@ -336,9 +336,9 @@ function buildMarks(
     const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g, 1, true) : null;
     const coats = sown
       ? [
-          { color: sown.thin, width: width * 1.5, opacity: 0.7, moved: '' },
-          { color: `${color.slice(0, 7)}40`, width: width * 0.9, opacity: 0.7, moved: '' },
-          { color: sown.thick, width, opacity: 0.86, moved: '' },
+          { color: sown.thin, width: width * 1.5, opacity: 0.7 },
+          { color: `${color.slice(0, 7)}40`, width: width * 0.9, opacity: 0.7 },
+          { color: sown.thick, width, opacity: 0.86 },
         ]
       : marked(
           made,
@@ -346,16 +346,13 @@ function buildMarks(
           width,
           opacity,
         );
-    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: pieces share theirs.
+    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: the coats share
+    // their place, and it is the stroke that one sees through.
+    if (x || y || sx !== 1 || sy !== 1) g.setAttribute('transform', transform);
     const laid = coats.map((c) =>
       svg(
         'g',
-        {
-          transform: `${c.moved}${transform}`,
-          stroke: c.color,
-          'stroke-width': c.width,
-          opacity: c.opacity,
-        },
+        { stroke: c.color, 'stroke-width': c.width, 'stroke-opacity': Math.min(1, c.opacity) },
         g,
       ),
     );
@@ -376,8 +373,13 @@ function buildMarks(
     const cut = paint(d);
     const pieces = d.split(/(?=M)/);
     if (!cut || pieces.length === 1) return;
-    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves.
+    // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves. Where two
+    // of them cross they are still one coat.
     for (const e of cut) e.remove();
+    for (const coat of laid) {
+      coat.setAttribute('opacity', coat.getAttribute('stroke-opacity') ?? '1');
+      coat.removeAttribute('stroke-opacity');
+    }
     for (const piece of pieces) paint(piece);
   };
   /** Places along the ground, from its middle outwards, clear of its ends. */

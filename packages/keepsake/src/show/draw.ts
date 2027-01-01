@@ -56,7 +56,7 @@ export interface Sized {
 
 export function sized(parent: Element, cls = ''): Sized {
   const e = svg('svg', { class: `show-ink ${cls}`, width: 1, height: 1 }, parent);
-  const speck = svg('rect', { width: 1, height: 1, fill: '#808080', opacity: 0.01 }, e);
+  const speck = svg('rect', { width: 1, height: 1, fill: '#808080', 'fill-opacity': 0.01 }, e);
   const g = svg('g', {}, e);
   let area: DOMRect | null = null;
   const whole = () => {
