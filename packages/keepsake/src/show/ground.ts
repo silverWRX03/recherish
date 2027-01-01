@@ -33,6 +33,7 @@ import {
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
 import { buildWorn } from './worn.ts';
+import { yardNumber, yardsAt } from './yards.ts';
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -393,6 +394,15 @@ function buildMarks(
       const gap = (s.every ?? 900) * u;
       const n = Math.floor((D - T) / 2 / gap - 0.3);
       for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+    } else if (s.at === 'yards') {
+      const lines = along(s.every);
+      for (const [i, tens] of yardsAt(lines.length).entries()) {
+        if (!tens) continue;
+        const d = yardNumber(tens, s.tall ?? 200);
+        // Whoever sits on a side reads the ones in front of them.
+        add(d, lines[i], D - s.off * u, u);
+        add(d, lines[i], T + s.off * u, -u);
+      }
     } else if (s.at === 'edge') {
       add(`M${L},${T} L${R},${T}`);
       add(`M${L},${D} L${R},${D}`);

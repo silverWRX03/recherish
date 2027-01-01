@@ -77,6 +77,7 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 
 - The plumes, on the big shako, on the one who marches and on the small drawing: thin strands that stand up side by side, uneven at the top, with a fringe, lighter to the left and dark at the foot. They were a leaf with veins and teeth.
 - The band stands two steps apart, four on every five yards. It was a step and a tenth, so that each horn was in the next one's back.
+- The yard lines have their numbers: 50 in the middle, ten less for every ten yards to both goals, each facing its own side.
 - Hash marks are two feet long, and there are two rows of them, a third of the field apart. There were four rows, half as long.
 - In the star at the end nobody stands in anybody's shoulders any more.
 - The trumpet in the hand has three valves that are three, and a mouthpiece as wide as one is.
@@ -84,7 +85,6 @@ by it, and what was left. No picture was copied; the numbers are from makers, sc
 
 **Left as it is:**
 
-- No numbers on the yard lines. A sheet can only repeat one and the same mark along the field, so every line would have the same number.
 - The field is as high as the name needs, so the hash marks are a third of that apart, and not 53 feet beside the people.
 
 ## Color guard
