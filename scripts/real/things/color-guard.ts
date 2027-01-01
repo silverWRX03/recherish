@@ -13,11 +13,11 @@ const dressed = {
   '#cdb497': 'leather size=5 #c9ae8e',
   '#a58c70': 'rubber flat #94795c',
 };
-// The moon is a prop: a board, painted.
+// The moon is a prop: a board, painted, with two rings and a lighter face.
 const moon = {
-  '#b683c6': 'paint slab 14 edge=.3 coat=.15 rough=.6 #80529a',
-  '#a46db6': 'paint slab 14 edge=.3 coat=.15 rough=.6 #80529a',
-  '#e6bfe0': 'paint flat rough=.5 #b98cc4',
+  '#a46db6': 'paint slab 14 edge=.3 coat=.15 rough=.6 #66488a',
+  '#b683c6': 'paint follows rough=.6 #7b5aa0',
+  '#e6bfe0': 'paint follows rough=.5 #c4a6cf',
 };
 export default {
   place: 'stage',
@@ -33,6 +33,6 @@ export default {
     'body-*': { of: dressed },
     'teammate*': { dots: 0.84, of: dressed },
     'flag*': { dots: 0.76 },
-    'moon*': { dots: 0.8, of: moon },
+    'moon*': { dots: 0.8, apart: [2, 3, 4], of: moon },
   },
 } satisfies Things;
