@@ -20,6 +20,8 @@ export default {
         '14': 'lacquer flat role=2 rough=.07 coat=4 #929292',
         // A slab of wood under coats of lacquer, polished like a car, with cream binding along its edge.
         role2: 'lacquer much=.5 most=.045 lifted=.012 rough=.07 coat=4 #707070',
+        // The head, as far as its drawn edge: there the strings come out from under it.
+        '23': 'lacquer much=.5 most=.045 lifted=.012 rough=.07 coat=4 role=2 wider=8 #707070',
         '#f3e6c8': 'bone flat #8f8168',
         '#7a6a48': 'none',
         // The guard under the player's fingers, and the screws that hold it.
@@ -28,7 +30,8 @@ export default {
         '#b2bccb': 'chrome much=.6 #cccdcd',
         // A neck of maple that stands over the body, a board of rosewood, frets of nickel, dots of pearl.
         '#d79a4e': 'lacquer slab 26 lifted=.054 way=90 size=12 skin=1 tone=.4 edge=.3 #7a542e',
-        '#f2c47c': 'none',
+        // So little of the neck is seen beside the board that it goes by the color of its edge.
+        '#5e3a16': 'lacquer slab 26 lifted=.054 way=90 size=12 skin=1 tone=.4 edge=.3 #7a542e',
         '#331a0e': 'wood slab 12 lifted=.064 way=90 size=12 #190a05 edge=.4 rough=.25 coat=.3',
         '#9aa4b2': 'nickel #c7c6c1',
         '#f3f6fa': 'none',
@@ -64,9 +67,6 @@ export default {
     },
     over: {
       of: {
-        '#e8edf5': 'nickel',
-        '#fbf6e9': 'bone flat #c4bdae rough=.08',
-        '#f5ecd6': 'bone slab 14 edge=.4 #efe6d2',
         '#7c725c': 'none',
         '#fffaf0': 'plastic #d9cbb0',
         '#b4bfcd': 'chrome slab 16 edge=.6',
@@ -75,7 +75,6 @@ export default {
         '#98a3b4': 'chrome slab 14 edge=.6',
         '#cfd7e2': 'chrome slab 26 edge=.4',
         '#262b35': 'hole',
-        '#d3dae4': 'silver much=.5',
       },
     },
     pick: {

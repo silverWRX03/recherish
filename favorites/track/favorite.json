@@ -31,10 +31,13 @@
       "shapes": [
         {
           "at": "lanes",
-          "every": 760
+          "many": 8,
+          "toFence": true
         },
         {
-          "at": "edge"
+          "at": "finish",
+          "d": "M-216,-9000 L-216,9000",
+          "opacity": 0.6
         }
       ]
     }
@@ -153,6 +156,7 @@
         "stands": "in-the-blocks",
         "ends": "race-won",
         "waits": "on-your-marks",
+        "starts": "out-of-the-blocks",
         "every": "hop",
         "does": [["over-hurdle"]],
         "passes": ["sprint", "sprint", "sprint"]
@@ -196,7 +200,7 @@
           "opacity": 0.36,
           "blur": 12
         },
-        { "d": "M-140,-206 L128,-206", "stroke": "#ffffff", "width": 17, "opacity": 0.92 },
+        { "d": "M-140,-181 L128,-181", "stroke": "#ffffff", "width": 17, "opacity": 0.92 },
         { "d": "M12,210 L12,-60", "stroke": "#aab4bf", "width": 24 },
         { "d": "M4,208 L4,-58", "stroke": "#eef1f5", "width": 5 },
         { "d": "M16,202 L16,-54", "stroke": "#4b5563", "width": 7, "dash": [7, 13] },

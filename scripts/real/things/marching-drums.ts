@@ -10,6 +10,16 @@ const sticks = {
   '#f4f6fb': 'cloth deep=.1 wider=3 #eeeeea',
 };
 
+// Hands that hold a stick in a way of their own: the same wood as the rest of somebody, and the stick in them.
+const holding = {
+  of: {
+    role1: 'bare rough=.38 coat=.55 size=17 deep=.03 way=90 tone=.42',
+    '#1c0f0a': 'bare follows sinks much=-.6 role=1 tone=.42',
+    '#5b3413': 'none',
+    '#ffffff': 'cloth deep=.1 #eeeeea',
+  },
+};
+
 export default {
   // A parade, down the middle of a street in the sun.
   place: 'day',
@@ -75,7 +85,8 @@ export default {
         '#ffffff': 'none',
       },
     },
-    'drummer-hand-f': { of: { '#5b3413': 'none' } },
+    'drummer-left*': holding,
+    'drummer-right': holding,
     drumstick: { of: { '#5b3413': 'none', '#ffffff': 'cloth deep=.1 #eeeeea' } },
     // The shell of that drum, as it runs out into the line.
     shell: { of: { role2: 'lacquer rough=.24 coat=.5', '#dfe5ef': 'chrome much=.3' } },

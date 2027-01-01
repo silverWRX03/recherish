@@ -12,6 +12,10 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 | Mound | 18 feet across; the pitcher's plate is 24 by 6 inches, 60 feet 6 inches from home | [field](https://en.wikipedia.org/wiki/Baseball_field), [field dimensions](https://www.mlb.com/glossary/rules/field-dimensions) |
 | Bases | 90 feet apart; first and third lie inside the square, second lies with its middle on the corner | [field dimensions](https://www.mlb.com/glossary/rules/field-dimensions) |
 | Lines | Only from home past first and past third; none between first, second and third | [field](https://en.wikipedia.org/wiki/Baseball_field) |
+| Foul lines | From home past first and third to the fence, white; at schools at least 300 feet of them | [rule 2.01](https://baseballrulesacademy.com/?p=5209), [at schools](https://baseballrulesacademy.com/official-rule/nfhs/section-2-the-field/) |
+| Foul poles | One at each place where a foul line meets the fence; mostly yellow | [foul pole](https://en.wikipedia.org/wiki/Foul_pole), [field](https://en.wikipedia.org/wiki/Baseball_field) |
+| Warning track | A bare strip before the fence, about 10 to 16 feet wide, so that somebody who looks up at the ball feels the fence coming | [warning track](https://en.wikipedia.org/wiki/Warning_track) |
+| Beside the lines | A lane for the runner, 3 feet wide, along the second half of the way to first; a box for the coach beside first and beside third, 15 feet from the line and 20 long, open behind, its far end level with the base | [rule 2.01](https://baseballrulesacademy.com/?p=5209), [coach's box](https://en.wikipedia.org/wiki/Coach%27s_box) |
 | Bare ground round home | A circle of 26 feet | [layout](https://content.ces.ncsu.edu/baseball-field-layout-and-construction) |
 | Ball | 9 to 9¼ inches round, two pieces of white leather, 108 double stitches of red thread | [ball](https://en.wikipedia.org/wiki/Baseball_(ball)), [history](https://blogs.loc.gov/loc/2018/03/baseballs-the-heart-of-the-matter/) |
 | Seam | One line that goes round the ball in a curve like a horseshoe, and meets itself | [the curve](https://mathworld.wolfram.com/BaseballSeamCurve.html), [in space](https://tangotiger.net/files/Mollweide_MATHEMATICAL_EQUATIONS_FOR_THE_SEAMS_OF_A_BASEBALL_IN_3D_SPACE.pdf) |
@@ -21,6 +25,8 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 **Mended:**
 
 - Home plate had its point toward the field. It points at the catcher now, and the foul lines start at it.
+- The foul lines run to the fence. They ended a good way out on the grass. Where they meet it stand the yellow poles, and from pole to pole a bare strip of 12 feet lies along the fence.
+- The runner has his lane, and the coaches have their boxes.
 - The whole field has one scale, 27 units to the foot: boxes, mound, pitcher's plate, bases, the bare infield round the grass.
 - The ball has one true seam with 108 double stitches, each a small V, instead of two bows.
 - The line is the leather of a ball with its two seams, stitched in Vs; from afar the seams are bolder, so that they are still red.
@@ -30,8 +36,8 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 
 **Left as it is:**
 
-- The foul lines end a good way out and not at the fence: a mark on the ground can't know where the fence stands.
-- Between two other favorites it is mown grass alone, for the diamond belongs to the ends of the ground.
+- How far away the fence is depends on the name, so the poles can stand closer than any rule allows.
+- Between two other favorites it is mown grass alone, with the strip along its fence, for the diamond belongs to the ends of the ground.
 
 ## Softball
 
@@ -40,6 +46,9 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 | Infield | All of it bare, without grass | [layout](https://content.ces.ncsu.edu/baseball-field-layout-and-construction), [diagram](https://assets.nfhs.org/umbraco/media/881555/softball_field_diagram_24.pdf) |
 | Bases and pitcher | 60 feet from base to base, 43 feet to the pitcher's plate | [diagram](https://assets.nfhs.org/umbraco/media/881555/softball_field_diagram_24.pdf), [compared](https://en.wikipedia.org/wiki/Comparison_of_baseball_and_softball) |
 | Pitcher's circle | Chalk, 8 feet from the plate all round, and flat: no mound | [diagram](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_FieldDiagram.pdf), [compared](https://en.wikipedia.org/wiki/Comparison_of_baseball_and_softball) |
+| Foul lines and poles | The lines run to the fence, 185 to 235 feet away. A pole stands there, at least 10 feet high, white or a bright orange | [diagram](https://assets.nfhs.org/umbraco/media/881555/softball_field_diagram_24.pdf), [college](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_FieldDiagram.pdf) |
+| Warning track | 10 to 15 feet wide, along the fence in fair ground, from pole to pole; recommended | [college](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_FieldDiagram.pdf) |
+| Beside the lines | The runner's lane, 30 feet long and 3 wide; coaches' boxes of two lines only, one of 15 feet, 8 feet from the foul line, and a short one at its end nearest to home; a box for the catcher, 7 feet deep | [college](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_FieldDiagram.pdf) |
 | Batter's boxes | 3 by 7 feet | [diagram](https://assets.nfhs.org/umbraco/media/881555/softball_field_diagram_24.pdf) |
 | Ball | 12 inches round, a third more than a baseball, bright yellow with red thread | [compared](https://en.wikipedia.org/wiki/Comparison_of_baseball_and_softball), [balls](https://www.dickssportinggoods.com/protips/sports-and-activities/softball/complete-guide-softballs) |
 | Seams | Raised on the balls for fast pitch; one maker writes of ninety-six double stitches | [how they are made](https://www.hibbett.com/sports/how-are-baseballs-and-softballs-made.html), [patent](https://patents.google.com/patent/US11857846) |
@@ -50,6 +59,7 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 **Mended:**
 
 - The infield is bare all over, with grass behind it, at one scale (40 units to the foot). It was a baseball field made smaller.
+- The foul lines run to the fence, with white poles there and a bare strip of 10 feet from one to the other. The runner has her lane, the catcher her box and the coaches theirs.
 - There is a flat chalk circle round the pitcher's plate instead of a mound, and the boxes are as long as softball's.
 - The ball is a third larger than the baseball, and its stitches are small Vs along one true seam.
 - The glove in the drawing and the one on her hand are the same: black, with a brown pocket.
@@ -91,7 +101,7 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 **Left as it is:**
 
 - The goal is a fifth larger than the rink asks, so that the puck in it can be seen.
-- With names of two or three letters everything round the goal is drawn larger, and the goal stands a foot or two off its line.
+- With names of two or three letters everything round the goal is drawn larger. The goal stands on its line all the same, and the blue lines come closer to it, as the whole rink is shorter.
 
 ## Lacrosse
 
@@ -121,6 +131,7 @@ Girls and boys play on different fields with different gear, and ours changes wi
   true box.
 - The sides of the arc start at the goal circle, on the goal line.
 - The goal was far too large for its crease, which it nearly filled. It is as wide as the crease asks.
+- The goal stands on its line whatever the name; under short names it stood a foot or more beside it.
 - The heads of the sticks are open, with a frame that is round at the top, a throat and a stop for the ball. They had corners, and
   something grey behind the strings.
 - His pocket is a mesh, hers has strips of leather with laces across.
@@ -131,6 +142,7 @@ Girls and boys play on different fields with different gear, and ours changes wi
 
 **Left as it is:**
 
+- There is no goal where the name begins: the player with the first ball stands on that very spot.
 - The goal and its crease are a third larger than the rest of the field, and the ball is much larger, so that they can be seen.
 - No mouthguard: nobody has a face here.
 
@@ -155,6 +167,7 @@ Girls and boys play on different fields with different gear, and ours changes wi
   is as wide as the goal.
 - The lines at 22.9 meters are where they belong; there were two others, a quarter of the way along the field.
 - The broken line has short pieces with long gaps, and the small lines outside the field are there.
+- There is a goal at both ends, each with its front on the line.
 - The goal fits its circle and is as deep as the rules ask. Its boards can be seen in Clay and Watercolor too; they were missing there.
 - The head of the stick is a tight J, 12 cm long and 10 high, on the field as in her hands. It was as wide as an umbrella's handle.
 - The ball has round dimples in rings; in Paper they were thin slits.

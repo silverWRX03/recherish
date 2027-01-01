@@ -28,11 +28,20 @@
       "color": "#e0828d",
       "width": 16,
       "opacity": 1,
+      "end": 725,
+      "whole": 10000,
       "shapes": [
         { "at": "corners", "d": "M575,269 L575,4050", "color": "#e0828d", "width": 16 },
-        { "at": "corners", "d": "M3750,0 L3750,4050", "color": "#86aedb", "width": 50 },
         {
           "at": "corners",
+          "gives": true,
+          "d": "M3750,0 L3750,4050",
+          "color": "#86aedb",
+          "width": 50
+        },
+        {
+          "at": "corners",
+          "gives": true,
           "d": "M3950,1400 a50,50 0 1 1 100,0 a50,50 0 1 1 -100,0 Z",
           "fill": true,
           "color": "#e0828d"

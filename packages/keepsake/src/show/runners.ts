@@ -8,13 +8,25 @@ import {
   smoothstep,
   TALL,
 } from '@recherish/engine';
-import type { ActPlan } from '@recherish/themes';
+import type { ActPlan, Favorite } from '@recherish/themes';
 import { dipsOf } from './dips.ts';
 import { THROWN } from './landings.ts';
 import { laidLater } from './made/figure.ts';
 import { Runner, type RunnerPlace } from './runner.ts';
 import { type Drawn, nearly, type Stage } from './stage.ts';
 import { PLAYS } from './strings.ts';
+
+/**
+ * So many seconds somebody in the blocks is quite still at "set" before they are off. No rule says how many: a starter
+ * lets about two go by from the word to the shot, and half a second of it is the rising.
+ */
+export const HELD = 1.6;
+/** How much somebody does what they do while they wait, 0..1: `since` they came to rest, with `left` until they go on. */
+export function waitsNow({ runner: { shape } }: Favorite, since: number, left: number): number {
+  const starter = shape.kind === 'thing' && shape.person?.starts !== undefined;
+  const still = starter ? HELD : 0;
+  return smoothstep(0, 0.5, since) * smoothstep(still, still + 0.5, left);
+}
 
 export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
   const { plan, legs, weight } = stage;
@@ -97,7 +109,7 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
     return {
       s,
       aside,
-      settled: smoothstep(0, 0.5, since) * smoothstep(0, 0.5, next ? next.start - t : 1),
+      settled: waitsNow(fav, since, next ? next.start - t : Number.POSITIVE_INFINITY),
       state: mine ? (runner as RunnerState) : null,
       gone: mine && leg ? s - leg.from : 0,
       left: mine && leg ? Math.max(0, Math.min(leg.to, course.length - throws) - s) : 0,

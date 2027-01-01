@@ -7,6 +7,7 @@ import type { Favorite } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import { besides, foldsOf, piecesOf } from './beside.ts';
 import { clipped, corners, layer, poly, put, show, style, svg } from './draw.ts';
+import { zonesOf } from './ends.ts';
 import { coats, type Coat as Stroked, TOWARD } from './made/coats.ts';
 import { weave } from './made/pixels.ts';
 import { bladesOf, groundWide } from './made/real.ts';
@@ -19,13 +20,12 @@ import {
   nearBy,
   type Stage,
 } from './stage.ts';
-import { type Strings, stringsIn, stringsOf } from './strings.ts';
+import { HUM, type Strings, shivering, stringsIn, stringsOf } from './strings.ts';
+import { afterStrung, strungLine, strungOf, type Trim } from './strung.ts';
 import { chalk } from './textures.ts';
 
 /** Points in one piece of the line: each piece is a layer of its own. */
 const PIECE = 72;
-/** Points behind the runner where the strings still shiver. */
-const HUM = 78;
 /**
  * When the line takes on its look from afar, as parts of the pull-back at the end. The camera goes most
  * of the way at once; earlier the line is still big, and it would be seen to change its colors.
@@ -56,6 +56,8 @@ interface Cap {
   r: number;
   /** The stroke it lies right over, or none when it lies under them all. */
   over: number | null;
+  /** Which of the strokes it is the end of: it has the color that one has there. */
+  n: number;
 }
 
 /** One look of the line on a piece of it, in a layer of its own. */
@@ -142,21 +144,68 @@ export const strokes: LineBuild = (stage, spec) => {
   const grown = isSown(fav);
   const made = stage.madeOf(fav);
   const near = coats(spec.strokes, made, grown);
-  return build(stage, spec, near, afar && coats(afar, made, grown));
+  const zones = zonesOf(stage, spec).map((z) => ({
+    ...z,
+    near: coats(z.strokes, made, grown),
+    afar: z.afar && coats(z.afar, made, grown),
+  }));
+  const line = (on: LineSpec, trim?: Trim) =>
+    build(stage, on, near, afar && coats(afar, made, grown), zones, trim);
+  const lying = strungOf(stage, spec);
+  if (!lying) return line(spec);
+  // On the instrument they lie as its strings do, and where it ends they are the line.
+  const after = afterStrung(stage, spec, lying);
+  const both = [strungLine(stage, spec, lying), line(after.spec, after.trim)];
+  return {
+    draw(frame, i) {
+      for (const one of both) one.draw(frame, i);
+    },
+  };
 };
 
 /** Only how a line looks from far away, over one that is something else from close by. */
-export const farStrokes = (stage: Stage, spec: LineSpec, afar: Look): LineDrawn =>
-  build(stage, spec, [], afar);
+export const farStrokes = (stage: Stage, spec: LineSpec, afar: Look): LineDrawn => {
+  const lying = strungOf(stage, spec);
+  const fav = stage.fav(spec.act);
+  const made = stage.madeOf(fav);
+  // A line with a look of its own from afar in Real has the same one all along.
+  const own = made === 'real' && fav.real && 'afar' in fav.real.line && fav.real.line.afar;
+  const zones = (own ? [] : zonesOf(stage, spec)).map((z) => ({
+    ...z,
+    near: [],
+    afar: z.afar && afar !== fav.line.afar ? coats(z.afar, made) : z.afar,
+  }));
+  const after = lying && afterStrung(stage, spec, lying);
+  return build(stage, after?.spec ?? spec, [], afar, zones, after?.trim);
+};
 
-const build = (stage: Stage, spec: LineSpec, near: Look, afar: Look | undefined): LineDrawn =>
-  (spec.mark ? strokesMark : strokesLine)(stage, spec, near, afar);
+/** Where the line is of other colors, in both its looks. */
+interface ZoneLooks {
+  a: number;
+  b: number;
+  near: Look;
+  afar?: Look;
+}
+
+const build = (
+  stage: Stage,
+  spec: LineSpec,
+  near: Look,
+  afar: Look | undefined,
+  zones: readonly ZoneLooks[] = [],
+  trim?: Trim,
+): LineDrawn =>
+  spec.mark
+    ? strokesMark(stage, spec, near, afar)
+    : strokesLine(stage, spec, near, afar, zones, trim);
 
 function strokesLine(
   stage: Stage,
   { act, course, from, to, strokes: own }: LineSpec,
   look: Look,
   afar: Look | undefined,
+  zones: readonly ZoneLooks[],
+  trim?: Trim,
 ) {
   const w = stage.weight;
   const fav = stage.fav(act);
@@ -173,11 +222,12 @@ function strokesLine(
           .map((s) => s.width),
       );
   const folds = foldsOf(course, from, to, wide * w);
-  const lines = new Map<Look[number], readonly [number, number][]>();
+  const lines = new Map<string, readonly [number, number][]>();
   const aside = (i: number, s: Look[number]): [number, number] => {
-    let all = lines.get(s);
+    const { offset, lean, strays } = s;
+    const key = `${offset}|${lean}|${strays}`;
+    let all = lines.get(key);
     if (!all) {
-      const { offset, lean, strays } = s;
       all = besides(
         course,
         from,
@@ -194,7 +244,7 @@ function strokesLine(
         // Strings are too thin to hide one another: there the two sides are joined.
         hum ? [] : folds,
       );
-      lines.set(s, all);
+      lines.set(key, all);
     }
     return all[i - from] as [number, number];
   };
@@ -207,7 +257,9 @@ function strokesLine(
       // A dot at the end of a piece would be half covered by the next one, so both draw it.
       const more = round ? Math.ceil((s.width * w) / 2 / course.step) + 1 : 0;
       const [a, b] = [Math.max(from, first - more), Math.min(to, last + more)];
-      const pts = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s));
+      const way = Array.from({ length: b - a + 1 }, (_, i) => aside(a + i, s));
+      const cut = a === from ? trim?.(way) : undefined;
+      const pts = cut?.length ? cut : way;
       const lens = [0];
       for (let i = 1; i < pts.length; i++) {
         const p = pts[i] as [number, number];
@@ -270,13 +322,19 @@ function strokesLine(
   // Under the line itself: it lights the ground, and the line stays as clear as it is.
   const shine = fav.line.fresh && look.length ? freshOf(stage, act, course, own) : null;
   const pieces: Piece[] = [];
-  const cuts = piecesOf(from, to, PIECE, folds);
+  const ends = zones.flatMap((z) => [z.a, z.b]).filter((i) => i > from && i < to);
+  const cuts = [...new Set([...piecesOf(from, to, PIECE, folds), ...ends])].sort((p, q) => p - q);
   /** Half a stroke lies beside its middle, and its rounded end past it. */
   const room = Math.max(...[...look, ...(afar ?? [])].map((s) => s.width)) * w + 20;
   for (const [n, b] of cuts.entries()) {
     const a = cuts[n - 1] ?? from;
     const all: [number, number][] = [];
-    const both = { near: coat(look, a, b, all), afar: afar ? coat(afar, a, b, all) : null };
+    const zone = zones.find((z) => a >= z.a && b <= z.b);
+    const off = afar && (zone?.afar ?? afar);
+    const both = {
+      near: coat(zone?.near ?? look, a, b, all),
+      afar: off ? coat(off, a, b, all) : null,
+    };
     pieces.push({ a, b, ...both, seen: nearBy(withRoom(areaOf(all), room), stage.views) });
   }
   const capsOf = (strokes: Look): Cap[] =>
@@ -290,6 +348,7 @@ function strokesLine(
             // Of paper they all lie under the strokes. Coats are many, and each has its end right over it: that way
             // no edge of a dark one is seen across the end.
             over: made ? n : null,
+            n,
           }
         : [],
     );
@@ -318,7 +377,9 @@ function strokesLine(
       const [first, last] = [act.from / course.step, act.to / course.step];
       const head = Math.min(i, last);
       const span: [number, number] | null =
-        hum && i > first ? [waiting ? first : Math.max(first, head - HUM), head] : null;
+        hum && i > first && !(waiting && first > 0)
+          ? [waiting ? first : Math.max(first, head - HUM), head]
+          : null;
       for (const p of pieces) {
         const on = i > p.a && p.seen(frame.t);
         const looks = looksSeen(p.near, p.afar, on, far);
@@ -343,7 +404,14 @@ function strokesLine(
           p.e,
           'd',
           span && hum && swing
-            ? humPath(stage, { act: act.act, course, hum, strings: swing }, p, span, frame, waiting)
+            ? humPath(
+                stage,
+                { act: act.act, course, hum, strings: swing, trim },
+                p,
+                span,
+                frame,
+                waiting,
+              )
             : '',
         );
       }
@@ -551,6 +619,8 @@ function drawCaps(
       const y = p.y + h.x * off - h.y * 5;
       const side = (k: number) =>
         `${(x - h.y * c.r * k).toFixed(1)},${(y + h.x * c.r * k).toFixed(1)}`;
+      const now = coat?.strokes[c.n]?.e.getAttribute('stroke');
+      if (now) put(c.e, 'fill', now);
       put(c.e, 'd', `M${side(-1)}A${c.r},${c.r} 0 0 1 ${side(1)}Z`);
     });
   };
@@ -561,33 +631,27 @@ function drawCaps(
 /** A string on its instrument, or behind the runner and still shivering, between two points of the line. */
 function humPath(
   stage: Stage,
-  { act, course, hum, strings }: { act: number; course: LineCourse; hum: number; strings: Strings },
+  {
+    act,
+    course,
+    hum,
+    strings,
+    trim = (points) => points,
+  }: { act: number; course: LineCourse; hum: number; strings: Strings; trim?: Trim | undefined },
   { k: offset, lean, string }: { k: number; lean: number; string: number },
   [from, to]: [number, number],
   frame: Frame,
   waiting: boolean,
 ): string {
-  const { t, runner } = frame;
   const w = stage.weight;
-  const mine = runner?.act === act;
-  const rests = mine && runner?.moving ? 1 : Math.exp(-Math.min(runner?.sinceRest ?? 9, 9) * 1.5);
-  // The last chord rings on.
-  const ended = stage.lastArrival();
-  const ring = t > ended ? Math.exp(-(t - ended) * 0.5) * 1.6 : 0;
-  const k = string * 0.9;
-  const loud = waiting ? 0 : rests * strings.loud(string, frame);
+  const aside = shivering(stage, act, strings, hum, frame, to, from);
   const a = Math.floor(from);
   const b = Math.floor(to);
   const every = waiting ? 3 : 1;
   const pts: [number, number][] = [];
   const add = (i: number) => {
-    const q = clamp((i - from) / Math.max(1, to - from), 0, 1);
-    const swell = Math.sin(Math.PI * q);
     const s = i * course.step;
-    const shiver = waiting
-      ? strings.waiting(string, offset, s, t)
-      : Math.sin(i * 0.33 + k) * Math.sin(t * 46 + k * 1.7) * hum * loud * swell +
-        Math.sin(i * 0.05) * Math.sin(t * 38 + k) * hum * 0.64 * ring * swell;
+    const shiver = waiting ? strings.waiting(string, offset, s, frame.t) : aside(string, i);
     const p = course.at(s);
     const h = course.heading(s);
     const off = (offset + lean * (h.x * TOWARD.y - h.y * TOWARD.x) + shiver) * w;
@@ -595,7 +659,8 @@ function humPath(
   };
   for (let i = a; i < b; i += every) add(i);
   add(to);
-  return pts.length > 1 ? poly(pts) : '';
+  const seen = trim(pts);
+  return seen.length > 1 ? poly(seen) : '';
 }
 
 /** How far a stroke's edge is from the middle of the line. */

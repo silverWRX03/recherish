@@ -24,10 +24,12 @@
       "color": "#ffffff",
       "width": 26,
       "opacity": 0.6,
+      "end": 230,
+      "whole": 8683,
       "shapes": [
         { "at": "edge" },
         { "at": "half" },
-        { "at": "corners", "d": "M2175.5,0 L2175.5,3700" },
+        { "at": "corners", "gives": true, "d": "M2175.5,0 L2175.5,3700" },
         { "at": "corners", "d": "M1389.9,-36 L1389.9,-8" },
         {
           "at": "left",

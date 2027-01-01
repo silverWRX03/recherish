@@ -3,6 +3,8 @@
  * comes back again. Where hands and feet have to be was worked out first, and the joints from that.
  */
 import { BONES, bodyOf, type Movement, moving, type Pose3 } from '../body.ts';
+import { smoothstep } from '../math.ts';
+import { tidy } from './tidy.ts';
 
 export const over: string[] = ['pitch', 'overhand', 'cadence', 'bigNote'];
 
@@ -28,12 +30,15 @@ function carrying(m: Movement, by: 'handN' | 'tool', along: number): Movement {
   };
 }
 
+/** Their feet looked over: the heel comes up as they push off, and no foot goes into the ground. */
+const tidied = (m: Movement): Movement => tidy(m, true);
+
 /** How they stand as it begins. */
 const first = (m: Movement): Partial<Pose3> =>
   Object.assign({}, ...m.poses.filter(([at]) => at === 0).map(([, pose]) => pose));
 
 /** The windmill of softball: hands together, a long push off the rubber, the arm all the way round, and the ball leaves at the hip. */
-const PITCH: Movement = {
+const PITCH: Movement = tidied({
   takes: 8,
   poses: [
     [
@@ -479,10 +484,10 @@ const PITCH: Movement = {
     ['N', 0.7575, 1],
     ['F', 0.82, 1],
   ],
-};
+});
 
 /** The overhand throw of lacrosse: cradling, a step, the hips, the shoulders and the stick last of all, and on round after the ball. */
-const OVERHAND: Movement = {
+const OVERHAND: Movement = tidied({
   takes: 7.7,
   poses: [
     [
@@ -710,7 +715,7 @@ const OVERHAND: Movement = {
         ankleF: 60.7,
         tool: 228,
         grip: 1,
-        gripAt: -150,
+        gripAt: -134,
       },
     ],
     [
@@ -729,7 +734,7 @@ const OVERHAND: Movement = {
         ankleF: 67.5,
         tool: 208,
         grip: 1,
-        gripAt: -150,
+        gripAt: -134,
       },
     ],
     [
@@ -767,7 +772,7 @@ const OVERHAND: Movement = {
         ankleF: 94.4,
         tool: 118,
         grip: 1,
-        gripAt: -150,
+        gripAt: -126,
       },
     ],
     [
@@ -1009,14 +1014,52 @@ const OVERHAND: Movement = {
     ['N', 0.8052, 1],
     ['F', 0.8701, 1],
   ],
+});
+
+/** Two bones from the shoulder to a wrist that is so far on from it and so far down. */
+const armTo = (on: number, down: number): { arm: number; elbow: number } => {
+  const [a, b] = [BONES.arm, BONES.forearm];
+  const d = Math.min(Math.hypot(on, down), (a + b) * 0.999);
+  const [atShoulder, atElbow] = [
+    (a * a + d * d - b * b) / (2 * a * d),
+    (a * a + b * b - d * d) / (2 * a * b),
+  ].map((c) => (Math.acos(c) * 180) / Math.PI) as [number, number];
+  return { arm: (Math.atan2(on, down) * 180) / Math.PI - atShoulder, elbow: 180 - atElbow };
 };
+
+/**
+ * The left hand of a snare drummer, the far one as we see them: the stick lies in it from below, so the forearm turns, as
+ * on a key in a door, and hardly rises. A stroke comes every eighth, one of them loud.
+ */
+const LEFT: Movement['poses'] = (() => {
+  const held = (up: number): Partial<Pose3> => {
+    const { arm, elbow } = armTo(53.5 - up * 2, 113 - up * 8);
+    return { armF: arm, elbowF: elbow, handLook: up };
+  };
+  const [soft, loud] = [0.3, 1];
+  const strokes = Array.from({ length: 9 }, (_, i) => {
+    const [at, high] = [i / 8 - 0.0625, i === 1 ? loud : soft];
+    return [
+      [at, 0],
+      [at + 0.031, high * 0.62],
+      [at + 0.083, high],
+      [at + 0.108, high * 0.72],
+    ] as const;
+  }).flat();
+  // Where the round begins is in the middle of a stroke.
+  const whole = strokes.filter(([at]) => at > 0 && at < 1);
+  const turn = (soft * (0.62 + 1)) / 2;
+  return [[0, turn] as const, ...whole, [1, turn] as const].map(
+    ([at, up]) => [at, held(up)] as const,
+  );
+})();
 
 /** A cadence on the snare: sixteen strokes, hand after hand, some of them loud, while the feet mark time. */
 export const cadence: Movement = {
   takes: 2.16,
   poses: [
-    [0, { armN: -20, elbowN: 88, tool: 72 }],
-    [0, { armF: -12.8, elbowF: 93.9 }],
+    ...LEFT,
+    [0, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0,
       {
@@ -1031,9 +1074,7 @@ export const cadence: Movement = {
         ankleF: 98.6,
       },
     ],
-    [0.0205, { armF: -13.1, elbowF: 96.1 }],
-    [0.031, { armN: -21.3, elbowN: 94.2, tool: 87.1 }],
-    [0.0455, { armF: -12.5, elbowF: 91.9 }],
+    [0.031, { armN: -21.3, elbowN: 94.2, wristN: 7.8, tool: 87.1 }],
     [
       0.06,
       {
@@ -1048,11 +1089,9 @@ export const cadence: Movement = {
         ankleF: 99.7,
       },
     ],
-    [0.0625, { armF: -11, elbowF: 81 }],
-    [0.083, { armN: -22.1, elbowN: 98.1, tool: 96.4 }],
-    [0.0935, { armF: -14.1, elbowF: 103.3 }],
-    [0.108, { armN: -21.5, elbowN: 95.3, tool: 89.5 }],
-    [0.125, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.083, { armN: -22.1, elbowN: 98.1, wristN: 12.6, tool: 96.4 }],
+    [0.108, { armN: -21.5, elbowN: 95.3, wristN: 9.1, tool: 89.5 }],
+    [0.125, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.14,
       {
@@ -1067,10 +1106,7 @@ export const cadence: Movement = {
         ankleF: 94.8,
       },
     ],
-    [0.1455, { armF: -16, elbowF: 117 }],
-    [0.156, { armN: -21.3, elbowN: 94.2, tool: 87.1 }],
-    [0.1705, { armF: -14.6, elbowF: 106.9 }],
-    [0.1875, { armF: -11, elbowF: 81 }],
+    [0.156, { armN: -21.3, elbowN: 94.2, wristN: 7.8, tool: 87.1 }],
     [
       0.2,
       {
@@ -1085,10 +1121,9 @@ export const cadence: Movement = {
         ankleF: 94.8,
       },
     ],
-    [0.208, { armN: -22.1, elbowN: 98.1, tool: 96.4 }],
-    [0.2185, { armF: -12.3, elbowF: 90.4 }],
-    [0.233, { armN: -21.5, elbowN: 95.3, tool: 89.5 }],
-    [0.25, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.208, { armN: -22.1, elbowN: 98.1, wristN: 12.6, tool: 96.4 }],
+    [0.233, { armN: -21.5, elbowN: 95.3, wristN: 9.1, tool: 89.5 }],
+    [0.25, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.25,
       {
@@ -1103,9 +1138,7 @@ export const cadence: Movement = {
         ankleF: 98,
       },
     ],
-    [0.2705, { armF: -13.1, elbowF: 96.1 }],
-    [0.281, { armN: -23.1, elbowN: 102.9, tool: 108 }],
-    [0.2955, { armF: -12.5, elbowF: 91.9 }],
+    [0.281, { armN: -23.1, elbowN: 102.9, wristN: 18.6, tool: 108 }],
     [
       0.31,
       {
@@ -1120,11 +1153,9 @@ export const cadence: Movement = {
         ankleF: 104.6,
       },
     ],
-    [0.3125, { armF: -11, elbowF: 81 }],
-    [0.333, { armN: -25, elbowN: 112, tool: 130 }],
-    [0.3435, { armF: -12.3, elbowF: 90.4 }],
-    [0.358, { armN: -23.6, elbowN: 105.3, tool: 113.8 }],
-    [0.375, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.333, { armN: -25, elbowN: 112, wristN: 30, tool: 130 }],
+    [0.358, { armN: -23.6, elbowN: 105.3, wristN: 21.6, tool: 113.8 }],
+    [0.375, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.39,
       {
@@ -1139,10 +1170,7 @@ export const cadence: Movement = {
         ankleF: 100.4,
       },
     ],
-    [0.3955, { armF: -13.1, elbowF: 96.1 }],
-    [0.406, { armN: -21.3, elbowN: 94.2, tool: 87.1 }],
-    [0.4205, { armF: -12.5, elbowF: 91.9 }],
-    [0.4375, { armF: -11, elbowF: 81 }],
+    [0.406, { armN: -21.3, elbowN: 94.2, wristN: 7.8, tool: 87.1 }],
     [
       0.45,
       {
@@ -1157,10 +1185,9 @@ export const cadence: Movement = {
         ankleF: 102.8,
       },
     ],
-    [0.458, { armN: -22.1, elbowN: 98.1, tool: 96.4 }],
-    [0.4685, { armF: -12.3, elbowF: 90.4 }],
-    [0.483, { armN: -21.5, elbowN: 95.3, tool: 89.5 }],
-    [0.5, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.458, { armN: -22.1, elbowN: 98.1, wristN: 12.6, tool: 96.4 }],
+    [0.483, { armN: -21.5, elbowN: 95.3, wristN: 9.1, tool: 89.5 }],
+    [0.5, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.5,
       {
@@ -1175,9 +1202,7 @@ export const cadence: Movement = {
         ankleF: 98.6,
       },
     ],
-    [0.5205, { armF: -13.1, elbowF: 96.1 }],
-    [0.531, { armN: -23.1, elbowN: 102.9, tool: 108 }],
-    [0.5455, { armF: -12.5, elbowF: 91.9 }],
+    [0.531, { armN: -23.1, elbowN: 102.9, wristN: 18.6, tool: 108 }],
     [
       0.56,
       {
@@ -1192,11 +1217,9 @@ export const cadence: Movement = {
         ankleF: 99.7,
       },
     ],
-    [0.5625, { armF: -11, elbowF: 81 }],
-    [0.583, { armN: -25, elbowN: 112, tool: 130 }],
-    [0.5935, { armF: -12.3, elbowF: 90.4 }],
-    [0.608, { armN: -23.6, elbowN: 105.3, tool: 113.8 }],
-    [0.625, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.583, { armN: -25, elbowN: 112, wristN: 30, tool: 130 }],
+    [0.608, { armN: -23.6, elbowN: 105.3, wristN: 21.6, tool: 113.8 }],
+    [0.625, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.64,
       {
@@ -1211,10 +1234,7 @@ export const cadence: Movement = {
         ankleF: 94.8,
       },
     ],
-    [0.6455, { armF: -13.1, elbowF: 96.1 }],
-    [0.656, { armN: -23.1, elbowN: 102.9, tool: 108 }],
-    [0.6705, { armF: -12.5, elbowF: 91.9 }],
-    [0.6875, { armF: -11, elbowF: 81 }],
+    [0.656, { armN: -23.1, elbowN: 102.9, wristN: 18.6, tool: 108 }],
     [
       0.7,
       {
@@ -1229,10 +1249,9 @@ export const cadence: Movement = {
         ankleF: 94.8,
       },
     ],
-    [0.708, { armN: -25, elbowN: 112, tool: 130 }],
-    [0.7185, { armF: -12.3, elbowF: 90.4 }],
-    [0.733, { armN: -23.6, elbowN: 105.3, tool: 113.8 }],
-    [0.75, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.708, { armN: -25, elbowN: 112, wristN: 30, tool: 130 }],
+    [0.733, { armN: -23.6, elbowN: 105.3, wristN: 21.6, tool: 113.8 }],
+    [0.75, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.75,
       {
@@ -1247,9 +1266,7 @@ export const cadence: Movement = {
         ankleF: 98,
       },
     ],
-    [0.7705, { armF: -13.1, elbowF: 96.1 }],
-    [0.781, { armN: -21.3, elbowN: 94.2, tool: 87.1 }],
-    [0.7955, { armF: -12.5, elbowF: 91.9 }],
+    [0.781, { armN: -21.3, elbowN: 94.2, wristN: 7.8, tool: 87.1 }],
     [
       0.81,
       {
@@ -1264,11 +1281,9 @@ export const cadence: Movement = {
         ankleF: 104.6,
       },
     ],
-    [0.8125, { armF: -11, elbowF: 81 }],
-    [0.833, { armN: -22.1, elbowN: 98.1, tool: 96.4 }],
-    [0.8435, { armF: -12.3, elbowF: 90.4 }],
-    [0.858, { armN: -21.5, elbowN: 95.3, tool: 89.5 }],
-    [0.875, { armN: -20, elbowN: 88, tool: 72 }],
+    [0.833, { armN: -22.1, elbowN: 98.1, wristN: 12.6, tool: 96.4 }],
+    [0.858, { armN: -21.5, elbowN: 95.3, wristN: 9.1, tool: 89.5 }],
+    [0.875, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       0.89,
       {
@@ -1283,10 +1298,7 @@ export const cadence: Movement = {
         ankleF: 100.4,
       },
     ],
-    [0.8955, { armF: -13.1, elbowF: 96.1 }],
-    [0.906, { armN: -23.1, elbowN: 102.9, tool: 108 }],
-    [0.9205, { armF: -12.5, elbowF: 91.9 }],
-    [0.9375, { armF: -11, elbowF: 81 }],
+    [0.906, { armN: -23.1, elbowN: 102.9, wristN: 18.6, tool: 108 }],
     [
       0.95,
       {
@@ -1301,11 +1313,9 @@ export const cadence: Movement = {
         ankleF: 102.8,
       },
     ],
-    [0.958, { armN: -25, elbowN: 112, tool: 130 }],
-    [0.9685, { armF: -12.3, elbowF: 90.4 }],
-    [0.983, { armN: -23.6, elbowN: 105.3, tool: 113.8 }],
-    [1, { armN: -20, elbowN: 88, tool: 72 }],
-    [1, { armF: -12.8, elbowF: 93.9 }],
+    [0.958, { armN: -25, elbowN: 112, wristN: 30, tool: 130 }],
+    [0.983, { armN: -23.6, elbowN: 105.3, wristN: 21.6, tool: 113.8 }],
+    [1, { armN: -20, elbowN: 88, wristN: 0, tool: 72 }],
     [
       1,
       {
@@ -1330,244 +1340,123 @@ export const cadence: Movement = {
   ],
 };
 
-/** Singing: swaying through a verse, a deep breath, and the big note, on which the free arm goes up. */
-export const bigNote: Movement = {
-  takes: 7.2,
-  poses: [
-    [
-      0,
-      {
-        turn: -6,
-        bend: 2,
-        head: 2,
-        hipN: 0.7,
-        kneeN: 20.9,
-        ankleN: 104.2,
-        armN: 31.2,
-        elbowN: 119.4,
-        hipF: 8.7,
-        kneeF: 19.6,
-        ankleF: 94.9,
-        armF: 16,
-        elbowF: 22,
-        tool: 219.6,
-      },
+/** Where a singer's lips are, from the top of their neck: ahead of it, and up. */
+const LIPS = { on: 37, up: 45 };
+/** How high their hips are, both feet flat on the ground and a little apart. */
+const STOOD = -221.5;
+/** How far up the microphone its head is from the hand round it. */
+const MIC = 50;
+
+/**
+ * Somebody sings into a microphone: whatever their body does, their hand keeps it `off` their lips, and their lips stay
+ * where the song leaves them. Where the hips have to be for that, and the arm, is worked out moment by moment.
+ */
+function sung(m: Movement, off: (p: number) => { on: number; down: number; tips: number }) {
+  const own = moving(m, true);
+  const steps = 96;
+  const RAD = Math.PI / 180;
+  const at = (i: number) => {
+    const p = i / steps;
+    const pose = own.poseAt(p);
+    const { head, armN: shoulder } = bodyOf(pose);
+    const [c, s] = [Math.cos(head.deg * RAD), Math.sin(head.deg * RAD)];
+    const lips = { x: head.x + LIPS.on * c + LIPS.up * s, y: head.y + LIPS.on * s - LIPS.up * c };
+    return { p, pose, lips, shoulder, ...off(p) };
+  };
+  const all = Array.from({ length: steps + 1 }, (_, i) => at(i));
+  const lips = (all[0] as (typeof all)[0]).lips;
+  return {
+    ...m,
+    poses: [
+      ...m.poses,
+      ...all.map(({ p, pose, lips, shoulder, on, down, tips }) => {
+        // It points at their mouth, up and back from the hand.
+        const [x, y] = [
+          lips.x + on + MIC * Math.sin(tips * RAD) - shoulder.x,
+          lips.y + down + MIC * Math.cos(tips * RAD) - shoulder.y,
+        ];
+        const back = pose.turn + pose.bend;
+        // The wrist is half a hand short of what lies in the palm.
+        let way = 90;
+        let to = { arm: 0, elbow: 0 };
+        for (let k = 0; k < 12; k++) {
+          const half = BONES.hand / 2;
+          to = armTo(x - Math.sin(way * RAD) * half, y + Math.cos(way * RAD) * half);
+          way = 180 - to.arm - to.elbow;
+        }
+        const flat = (hip: number, knee: number) => pose.turn + 90 - hip + knee;
+        return [
+          p,
+          {
+            armN: to.arm + back,
+            elbowN: to.elbow,
+            tool: back + 180 + tips,
+            ankleN: flat(pose.hipN, pose.kneeN),
+            ankleF: flat(pose.hipF, pose.kneeF),
+          },
+        ] as const;
+      }),
     ],
-    [
-      0.0764,
-      {
-        turn: -4,
-        bend: 1,
-        head: -1,
-        hipN: 4,
-        kneeN: 28.7,
-        ankleN: 105.6,
-        armN: 34.4,
-        elbowN: 118.9,
-        hipF: 10.5,
-        kneeF: 24.1,
-        ankleF: 99.6,
-        armF: 26,
-        elbowF: 34,
-        tool: 222.6,
-      },
+    // They come up a little on the big note, and give as they breathe.
+    path: all.map(({ pose, lips: now }) => ({
+      x: lips.x - now.x,
+      y: STOOD + pose.bend * 0.6,
+    })),
+  } satisfies Movement;
+}
+
+/** When the big note is over, in shares of the song. */
+const CUT = 0.7;
+
+/**
+ * Singing the big note: the free hand goes up with it, and stays up until it is over. Then it is cut off with a small
+ * turn of that hand, the microphone goes down with a breath, and the next one begins.
+ */
+export const bigNote: Movement = sung(
+  {
+    takes: 7.2,
+    poses: [
+      [0, { turn: -5, bend: 1, head: 1, hipN: 0.7, kneeN: 20.9, hipF: 8.7, kneeF: 19.6 }],
+      [0.19, { turn: -6, bend: -3, head: -4 }],
+      [0.32, { turn: -6, bend: -3.5, head: -6 }],
+      [0.5, { turn: -5.5, bend: -2.5, head: -5 }],
+      [CUT - 0.02, { turn: -6, bend: -3.5, head: -7 }],
+      [0.77, { turn: -5, bend: 0, head: 0 }],
+      [0.87, { turn: -4, bend: 3, head: 3 }],
+      [0.94, { turn: -5, bend: 0, head: 0 }],
+      [1, { turn: -5, bend: 1, head: 1, hipN: 0.7, kneeN: 20.9, hipF: 8.7, kneeF: 19.6 }],
+      // The free hand: palm up before them, then all the way up, past the song and not across it.
+      [0, { armF: 30, elbowF: 62, wristF: 6 }],
+      [0.07, { armF: 52, elbowF: 74, wristF: 10 }],
+      [0.14, { armF: 112, elbowF: 50, wristF: 0 }],
+      [0.2, { armF: 146, elbowF: 22, wristF: -10 }],
+      [0.32, { armF: 155, elbowF: 9, wristF: -16 }],
+      [0.5, { armF: 158, elbowF: 7, wristF: -14 }],
+      [CUT - 0.04, { armF: 161, elbowF: 6, wristF: -18 }],
+      // The end of it.
+      [CUT, { armF: 156, elbowF: 30, wristF: 10 }],
+      [0.73, { armF: 134, elbowF: 60, wristF: 24 }],
+      [0.78, { armF: 88, elbowF: 62, wristF: 10 }],
+      [0.85, { armF: 34, elbowF: 44, wristF: 0 }],
+      [0.92, { armF: 20, elbowF: 46, wristF: 2 }],
+      [1, { armF: 30, elbowF: 62, wristF: 6 }],
     ],
-    [
-      0.1458,
-      {
-        turn: -7,
-        bend: 3,
-        head: 3,
-        hipN: 2.1,
-        kneeN: 24.1,
-        ankleN: 105,
-        armN: 30.1,
-        elbowN: 119.6,
-        hipF: 11.8,
-        kneeF: 26.1,
-        ankleF: 94.3,
-        armF: 30,
-        elbowF: 44,
-        tool: 218.6,
-      },
+    holds: [
+      ['N', 0, 1],
+      ['F', 0, 1],
     ],
-    [
-      0.2014,
-      {
-        turn: -7,
-        bend: 6,
-        head: 5,
-        hipN: 4,
-        kneeN: 30.3,
-        ankleN: 109.3,
-        armN: 27.9,
-        elbowN: 112.1,
-        hipF: 12.5,
-        kneeF: 29.7,
-        ankleF: 100.2,
-        armF: 24,
-        elbowF: 52,
-        tool: 217.3,
-      },
-    ],
-    [
-      0.25,
-      {
-        turn: -8,
-        bend: -3,
-        head: -3,
-        hipN: -1,
-        kneeN: 23.8,
-        ankleN: 102.7,
-        armN: 36.4,
-        elbowN: 116.3,
-        hipF: 4.5,
-        kneeF: 17.4,
-        ankleF: 94.9,
-        armF: 48,
-        elbowF: 48,
-        tool: 224.8,
-      },
-    ],
-    [
-      0.3194,
-      {
-        turn: -10,
-        bend: -7,
-        head: -9,
-        hipN: -1,
-        kneeN: 32.2,
-        ankleN: 101.1,
-        armN: 42.9,
-        elbowN: 117.6,
-        hipF: 1.1,
-        kneeF: 18.8,
-        ankleF: 97.7,
-        armF: 104,
-        elbowF: 26,
-        tool: 230.6,
-      },
-    ],
-    [
-      0.4028,
-      {
-        turn: -11,
-        bend: -9,
-        head: -12,
-        hipN: -2,
-        kneeN: 33.1,
-        ankleN: 99.1,
-        armN: 46,
-        elbowN: 117.1,
-        hipF: -2.1,
-        kneeF: 15.4,
-        ankleF: 96.5,
-        armF: 136,
-        elbowF: 14,
-        tool: 233.6,
-      },
-    ],
-    [
-      0.5278,
-      {
-        turn: -11,
-        bend: -8,
-        head: -11,
-        hipN: -1.8,
-        kneeN: 32.5,
-        ankleN: 99.2,
-        armN: 45,
-        elbowN: 117.3,
-        hipF: -1.7,
-        kneeF: 15.2,
-        ankleF: 95.9,
-        armF: 140,
-        elbowF: 12,
-        tool: 232.6,
-      },
-    ],
-    [
-      0.625,
-      {
-        turn: -10,
-        bend: -7,
-        head: -9,
-        hipN: -1.5,
-        kneeN: 31,
-        ankleN: 101.6,
-        armN: 42.9,
-        elbowN: 117.6,
-        hipF: 1.1,
-        kneeF: 18.8,
-        ankleF: 97.7,
-        armF: 132,
-        elbowF: 16,
-        tool: 230.6,
-      },
-    ],
-    [
-      0.7361,
-      {
-        turn: -7,
-        bend: 0,
-        head: -2,
-        hipN: 1.9,
-        kneeN: 28.3,
-        ankleN: 105.3,
-        armN: 35.5,
-        elbowN: 118.7,
-        hipF: 8.3,
-        kneeF: 23.6,
-        ankleF: 98.2,
-        armF: 84,
-        elbowF: 30,
-        tool: 223.6,
-      },
-    ],
-    [
-      0.875,
-      {
-        turn: -6,
-        bend: 3,
-        head: 3,
-        hipN: 2.7,
-        kneeN: 24,
-        ankleN: 105.2,
-        armN: 30.1,
-        elbowN: 119.6,
-        hipF: 10.4,
-        kneeF: 22,
-        ankleF: 95.6,
-        armF: 36,
-        elbowF: 34,
-        tool: 218.6,
-      },
-    ],
-    [
-      1,
-      {
-        turn: -6,
-        bend: 2,
-        head: 2,
-        hipN: 0.7,
-        kneeN: 20.9,
-        ankleN: 104.2,
-        armN: 31.2,
-        elbowN: 119.4,
-        hipF: 8.7,
-        kneeF: 19.6,
-        ankleF: 94.9,
-        armF: 16,
-        elbowF: 22,
-        tool: 219.6,
-      },
-    ],
-  ],
-  holds: [
-    ['N', 0, 1],
-    ['F', 0, 1],
-  ],
-};
+  },
+  (p) => {
+    // Two fingers from the lips, a hand's width while it is loud, and away from them only as it ends.
+    const loud = smoothstep(0, 0.2, p) * (1 - smoothstep(CUT, 0.94, p));
+    const away = smoothstep(CUT - 0.01, 0.78, p) * (1 - smoothstep(0.86, 0.97, p));
+    return {
+      on: 17 + loud * 12 + away * 20,
+      down: 13 + loud * 4 + away * 34,
+      tips: 42 - away * 12,
+    };
+  },
+);
 
 export const pitch = carrying(PITCH, 'handN', BONES.hand * 0.85);
 export const overhand = carrying(OVERHAND, 'tool', 160);

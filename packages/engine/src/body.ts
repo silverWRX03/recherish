@@ -40,19 +40,25 @@ export const BONES = {
   foot: 46,
 } as const;
 /** From the middle of a foot's bone to the ground under it, and of a hand's. */
-const SOLE = 11;
+export const SOLE = 11;
+/** Two places so near to each other are one. */
+const SAME = 4;
 const PALM = 7;
+/** How far a wrist bends to lay its hand on something, in degrees. */
+const WRIST = 60;
 
 /**
  * How it is bent, in degrees. `turn` tips all of it forwards, and goes on counting when it turns over; `bend` rounds the
  * back (less than nothing arches it) and `head` tucks the chin in. An arm hangs at 0, is straight out in front at 90 and
  * overhead at 180. A leg is straight down at 0 and out in front at 90. Elbows and knees bend one way only. An ankle is at
  * 90 on a flat foot, and near 0 with the toes pointed. `N` is the near side, `F` the far one. `spin` turns it round about
- * itself, in whole turns: 0.5 looks back where it came from.
+ * itself, in whole turns: 0.5 looks back where it came from. A wrist bends on the way its elbow does above 0, and back
+ * below it.
  *
  * What is in the near hand is the `tool`: it points like an arm does, down at 0, out in front at 90, up at 180. Thrown,
  * it is `toolX` and `toolY` away from the hand. With `grip` at 1 the far hand holds it too, `gripAt` along it. What bends,
- * as a flag does, has several pictures, and `toolLook` says which: 0 the first, 1 the last.
+ * as a flag does, has several pictures, and `toolLook` says which: 0 the first, 1 the last. `handLook` says it of a far
+ * hand that is seen from another side as its forearm turns, as on a key in a door.
  *
  * Something loose, such as a puck, goes its own way: `ballX` on from the hips, whichever way they look, and `ballY` up
  * from the ground, which may go up and down there. With `ballHeld` at 1 it goes with the body, as in a hand or on a stick.
@@ -63,8 +69,10 @@ export const JOINTS = [
   'head',
   'armN',
   'elbowN',
+  'wristN',
   'armF',
   'elbowF',
+  'wristF',
   'hipN',
   'kneeN',
   'ankleN',
@@ -78,6 +86,7 @@ export const JOINTS = [
   'grip',
   'gripAt',
   'toolLook',
+  'handLook',
   'ballX',
   'ballY',
   'ballTurn',
@@ -105,8 +114,10 @@ export const UPRIGHT: Pose3 = {
   head: 0,
   armN: 8,
   elbowN: 8,
+  wristN: 0,
   armF: -4,
   elbowF: 8,
+  wristF: 0,
   hipN: 0,
   kneeN: 0,
   ankleN: 90,
@@ -120,6 +131,7 @@ export const UPRIGHT: Pose3 = {
   grip: 0,
   gripAt: 0,
   toolLook: 0,
+  handLook: 0,
   ballX: 0,
   ballY: 0,
   ballTurn: 0,
@@ -163,7 +175,10 @@ export type BoneName =
   | 'tool'
   | 'ball'
   | `${'arm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'foot'}${'N' | 'F'}`;
-export type Body = BodyOf<People>;
+export type Body = BodyOf<People> & {
+  /** Which of its pictures the far hand shows, where it has any of its own. */
+  handLook?: number;
+};
 
 /** How a kind of body hangs together: all that whatever moves one has to know of it. */
 export interface Build<K extends Kind> {
@@ -219,12 +234,12 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
       { ...along(middle, l2, lower), deg: lower + end },
     ] as const;
   };
-  const arm = (a: number, e: number) =>
-    limb(shoulder, back + 180 - a, -e, BONES.arm, BONES.forearm, 0);
+  const arm = (a: number, e: number, w: number) =>
+    limb(shoulder, back + 180 - a, -e, BONES.arm, BONES.forearm, -w);
   const leg = (h: number, k: number, a: number) =>
     limb(at, p.turn + 180 - h, k, BONES.thigh, BONES.shin, -a);
-  const [armN, forearmN, handN] = arm(p.armN, p.elbowN);
-  const [armF, forearmF, handF] = arm(p.armF, p.elbowF);
+  const [armN, forearmN, handN] = arm(p.armN, p.elbowN, p.wristN);
+  const [armF, forearmF, handF] = arm(p.armF, p.elbowF, p.wristF);
   const [thighN, shinN, footN] = leg(p.hipN, p.kneeN, p.ankleN);
   const [thighF, shinF, footF] = leg(p.hipF, p.kneeF, p.ankleF);
   const tool = {
@@ -252,6 +267,7 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
     shinF,
     footF,
     look: p.toolLook,
+    handLook: p.handLook,
   };
   if (p.grip > 0) {
     // The palm goes there, so the wrist stops a little short of it.
@@ -268,7 +284,9 @@ export function bodyOf(p: Pose3, at: Point = { x: 0, y: 0 }): Body {
       BONES.forearm,
       1,
     );
-    e.deg = b.forearmF.deg;
+    // The wrist bends so that the hand lies on it, and points nowhere beside it.
+    const aside = ((((degOf(e, on) - b.forearmF.deg + 180) % 360) + 360) % 360) - 180;
+    e.deg = b.forearmF.deg + clamp(aside, -WRIST, WRIST) * p.grip;
   }
   return b;
 }
@@ -802,7 +820,9 @@ export function routine<K extends Kind>(
           ) *
           (1 - stands) *
           own;
-        const on = heldAt(h, p) * k + (astride ? asItStood(part.m, h, k) : 0) - (truly - part.from);
+        // Two feet that set off from where they stand leave from just there, too, however long the stretch is.
+        const stood = astride || part.m.sets ? asItStood(part.m, h, k) : 0;
+        const on = heldAt(h, p) * k + stood - (truly - part.from);
         const to = ground(on);
         plant(
           body,
@@ -953,15 +973,21 @@ export function inPlace<K extends Kind = People>(
   const body = bodyOf(pose, { x: under.x / wide, y: under.y + y });
   m.build.loose?.(body, pose, hips.x * much, ground);
   const standsThere = bodyOf(stands);
+  const stood = standing(stands);
   for (const h of m.holds)
     if (p >= h.from && p <= h.to) {
-      const x = astride ? lerp(touch(standsThere, h.by).x, heldAt(h, p), much) : heldAt(h, p);
+      const there = touch(standsThere, h.by);
+      const held = heldAt(h, p);
+      // A foot or a hand that is in the same place as they stand doesn't leave it on the way from one to the other.
+      const stays =
+        astride || (Math.abs(there.x - held) < SAME && Math.abs(there.y + stood) < SAME);
+      const x = stays ? lerp(there.x, held, much) : held;
       const to = astride ? ground(x) : { x, y: 0 };
       plant(
         body,
         h.by,
         { x: to.x / wide, y: to.y },
-        (astride ? 1 : much) * Math.min(1, Math.abs(wide) * 2),
+        (stays ? 1 : much) * Math.min(1, Math.abs(wide) * 2),
         astride ? slopeOf(ground, x, wide) : 0,
       );
     }

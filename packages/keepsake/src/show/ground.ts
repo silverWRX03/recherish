@@ -12,10 +12,12 @@ import { buildStands, type Round } from './crowd.ts';
 import { big, box, poly, put, show, style, svg } from './draw.ts';
 import { evening, NIGHT, nightOver } from './evening.ts';
 import { Fading } from './fading.ts';
+import { edgesOf, foulLines, trackOf } from './fences.ts';
+import { buildOtherGoal } from './finish.ts';
 import { GROUNDS } from './looks.ts';
 import { along as measured } from './made/along.ts';
 import { THIN_ROLL } from './made/bits.ts';
-import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
+import { coats, hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
 import { bareOn, bladesOn, paintOn } from './made/real.ts';
@@ -33,7 +35,7 @@ import {
 import { inMaterial } from './surfaces.ts';
 import { WIDE } from './titles.ts';
 import { buildWorn } from './worn.ts';
-import { yardNumber, yardsAt } from './yards.ts';
+import { type FieldEnds, fieldOf, laneLines, yardArrow, yardNumber, yardsAt } from './yards.ts';
 
 /**
  * Most of a story nothing round the ground is in the picture, but the browser keeps every layer whole, seen or
@@ -72,9 +74,10 @@ export function buildGrounds(stage: Stage): Drawn {
     });
     const { whole, usual, k, margin } = extentOf(stage, act);
     const paper = stage.madeOf(fav) === 'watercolor';
+    if (ground.marks && !plan.quiet) buildTrack(stage, act, ground.marks);
     if (paper) buildSheet(stage, whole, act, round);
     if (ground.around === 'stands' && !plan.quiet) {
-      const edges = edgesOf(stage, act);
+      const edges = edgesOf(stage.plan, act);
       all.push(buildStands(stage, whole, act, edges, round));
       if (!paper) buildRails(stage, act, edges);
     }
@@ -106,6 +109,8 @@ export function buildGrounds(stage: Stage): Drawn {
         fade({ x: x + w - reach - right, y, w: reach + right, h }, 'left', right, reach + right);
     }
     if (ground.marks) buildMarks(stage, act, ground.marks);
+    const goal = buildOtherGoal(stage, act);
+    if (goal) all.push(goal);
     if (stage.ofPaper(fav)) {
       const bare = ground.around !== 'stands' || plan.quiet;
       all.push(folds(stage, act, `${i}`, bare ? whole : null));
@@ -157,16 +162,6 @@ function buildDusk(stage: Stage): Drawn {
 }
 
 // ---- Round it, and on it ---------------------------------------------------------------------------
-
-/** Where a field with people round it ends: the front row is right behind that. */
-function edgesOf({ plan: { field } }: Stage, act: ActPlan) {
-  return {
-    L: act.left ?? field.minX - 260,
-    R: act.right ?? field.maxX + 460,
-    T: field.minY - 260,
-    D: field.maxY + 260,
-  };
-}
 
 /** The boards round the edge, with a line of the favorite's own color. */
 function buildRails(stage: Stage, act: ActPlan, { L, R, T, D }: ReturnType<typeof edgesOf>): void {
@@ -282,69 +277,109 @@ const marked = (made: MadeOf | undefined, color: string, width: number, opacity:
   { color, width, opacity: made === 'real' ? Math.min(1, opacity * 1.7) : opacity },
 ];
 
-function buildMarks(
-  stage: Stage,
-  act: ActPlan,
-  marks: NonNullable<Favorite['ground']['marks']>,
-): void {
-  const { field } = stage.plan;
+type Marks = NonNullable<Favorite['ground']['marks']>;
+type Mark = Marks['shapes'][number];
+
+/** The corners of a piece of a path, or only where it begins if it has bows in it. */
+const cornersOf = (piece: string): Dot[] => {
+  const all = [...piece.matchAll(/(-?[\d.]+)[\s,]+(-?[\d.]+)/g)].map(
+    (m): Dot => [Number(m[1]), Number(m[2])],
+  );
+  return /[ACQSTacqst]/.test(piece) ? all.slice(0, 1) : all;
+};
+
+/** Lays what is painted on a part's ground, one path after another: each where it belongs, and as large as it is there. */
+function marker(stage: Stage, act: ActPlan, marks: Marks, { L, R }: FieldEnds) {
   const fav = stage.fav(act);
   const made = stage.madeOf(fav);
-  const L = act.left ?? field.minX;
-  const R = act.right ?? field.maxX;
-  const T = field.minY;
-  const D = field.maxY;
-  const u = stage.weight;
-  const lanes = marks.shapes.find((s) => s.at === 'lanes');
-  const midY = middleOf(stage.plan, act, lanes ? (lanes.every ?? 900) * u : 0);
   const words = wordBoxes(stage);
+  // Past a seam lies another's ground. The one that follows is laid over this one; the one before is there already.
+  const cutOff = (x: number) =>
+    (act.left !== null && x < L - 1) || (act.right !== null && x > R + 1);
   let drawn = 0;
-  let shape = marks.shapes[0] as (typeof marks.shapes)[number];
-  const add = (d: string, x = 0, y = 0, sx = 1, sy = sx) => {
-    const g = stage.ink('show-marks', 2, '', 1, stage.under, MARK_DOTS);
+  let clips = 0;
+  return (
+    shape: Mark,
+    whole: string,
+    [x, y, sx, sy]: readonly [x: number, y: number, sx: number, sy: number] = [0, 0, 1, 1],
+    /** What of it is left out besides. */
+    out: (p: { x: number; y: number }) => boolean = () => false,
+    /** What is painted beside something else shares its layer. */
+    beside: SVGGElement | null = null,
+  ): SVGGElement | null => {
+    // How much larger it is than in its sheet. Further apart is not larger.
+    const grown = Math.abs(sy);
+    const gone = (p: { x: number; y: number }) => cutOff(p.x) || out(p) || under(words, p);
     const color = shape.color ?? marks.color;
     const opacity = shape.opacity ?? marks.opacity;
+    // Small pieces that are painted in, such as flags, are left out one by one where there are words.
+    const there = (piece: string) =>
+      cornersOf(piece).every(([px, py]) => {
+        const p = { x: x + px * sx, y: y + py * sy };
+        return !out(p) && !under(words, p);
+      });
+    const d = shape.fill && !shape.tile ? whole.split(/(?=M)/).filter(there).join('') : whole;
+    if (!d) return null;
+    const g = beside ?? stage.ink('show-marks', 2, '', 1, stage.under, MARK_DOTS);
     const transform = `translate(${x} ${y}) scale(${sx} ${sy})`;
     const clay = made === 'clay' ? solidOf(fav, color, opacity) : null;
     if (shape.fill) {
+      if (act.left !== null) {
+        const id = `show-cut-${act.favorite}-${Math.round(L)}-${clips++}`;
+        const { minY, maxY } = stage.plan.field;
+        const own = { x: L, y: minY - 4000, width: R - L + 4000, height: maxY - minY + 8000 };
+        svg('rect', own, svg('clipPath', { id }, g));
+        g.setAttribute('clip-path', `url(#${id})`);
+      }
+      // With its place in the path itself the browser has less to sort, as below.
+      const at = (n: number) => {
+        const put = putAt(d, x + n, y + n * 1.25, sx, sy);
+        return put ? { d: put } : { d, transform: `translate(${n} ${n * 1.25}) ${transform}` };
+      };
+      const fill = (color: string, n = 0, clear = 1) =>
+        svg('path', { ...at(n), fill: color, stroke: 'none', 'fill-opacity': clear }, g);
       if (clay) {
         // A flat piece, pressed on: its edge is lit on one side and dark on the other.
-        const at = (n: number) => `translate(${n} ${n * 1.25}) ${transform}`;
-        svg('path', { d, transform: at(9), fill: '#1a0d06', stroke: 'none', opacity: 0.3 }, g);
-        svg('path', { d, transform, fill: hexOf(inLight(clay, 1.16)), stroke: 'none' }, g);
-        svg('path', { d, transform: at(3), fill: hexOf(clay), stroke: 'none' }, g);
-      } else if (made === 'real' && shape.tile)
-        svg('path', { d, transform, fill: bareOn(stage, g, shape.tile, color), stroke: 'none' }, g);
-      else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
-      return;
+        fill('#1a0d06', 9, 0.3);
+        fill(hexOf(inLight(clay, 1.16)));
+        fill(hexOf(clay), 3);
+      } else if (made === 'real' && shape.tile) fill(bareOn(stage, g, shape.tile, color));
+      else if (made === 'real' && shape.at === 'yards' && isSown(fav)) {
+        const { thin, thick } = bladesOn(stage, fav, g, 1, true);
+        fill(thin, 0, 0.7);
+        fill(thick, 0, 0.86);
+      } else fill(color, 0, opacity);
+      return g;
     }
     if (made === 'watercolor' || clay) {
       const spot = (p: Dot): Dot => [x + p[0] * sx, y + p[1] * sy];
-      const free = ([px, py]: Dot) => !under(words, { x: px, y: py });
+      const free = ([px, py]: Dot) => !gone({ x: px, y: py });
       const name = `mark:${drawn++}`;
       if (clay) {
         const width = shape.width ?? marks.width;
         // A digit is small and full of corners: in long steps it would lose the pieces between two of them.
-        const fine = shape.at === 'yards' ? ((shape.tall ?? 600) * Math.abs(sx)) / 24 : undefined;
-        rollMark(stage, g, d, { spot, free, name, grown: Math.abs(sx), fine }, clay, width);
-        return;
+        const fine = shape.at === 'yards' ? ((shape.tall ?? 600) * grown) / 24 : undefined;
+        rollMark(stage, g, d, { spot, free, name, grown, fine }, clay, width);
+        return g;
       }
       brushMark(
         stage,
         g,
         d,
-        { spot, free, name, grown: Math.abs(sx) },
+        { spot, free, name, grown },
         {
           color,
           opacity,
           width: shape.width ?? marks.width,
         },
       );
-      return;
+      return g;
     }
-    // Out on real grass it was put on the blades, and ends as raggedly as they grow.
+    // Out on real grass it was put on the blades, and ends as raggedly as they grow. That is white paint: what has a
+    // color of its own there is something else, such as the lip of a bunker.
     const width = shape.width ?? marks.width;
-    const sown = made === 'real' && isSown(fav) ? bladesOn(stage, fav, g, 1, true) : null;
+    const sown =
+      made === 'real' && isSown(fav) && !shape.color ? bladesOn(stage, fav, g, 1, true) : null;
     const coats = sown
       ? [
           { color: sown.thin, width: width * 1.5, opacity: 0.7 },
@@ -366,7 +401,7 @@ function buildMarks(
         'g',
         {
           stroke: c.color,
-          'stroke-width': c.width * (put ? Math.abs(sx) : 1),
+          'stroke-width': c.width * (put ? grown : 1),
           'stroke-opacity': Math.min(1, c.opacity),
         },
         g,
@@ -375,7 +410,7 @@ function buildMarks(
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
       const all = laid.map((coat) => svg('path', { d: path }, coat));
-      const broken = around(path, words, (p) => (put ? p : { x: x + p.x * sx, y: y + p.y * sy }));
+      const broken = around(path, gone, (p) => (put ? p : { x: x + p.x * sx, y: y + p.y * sy }));
       if (!broken) return false;
       for (const e of all) {
         e.setAttribute('stroke-dasharray', broken);
@@ -385,7 +420,7 @@ function buildMarks(
     };
     const cut = paint(put ?? d);
     const pieces = (put ?? d).split(/(?=M)/);
-    if (!cut || pieces.length === 1) return;
+    if (!cut || pieces.length === 1) return g;
     // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves. Where two
     // of them cross they are still one coat.
     for (const e of cut) e.remove();
@@ -394,77 +429,167 @@ function buildMarks(
       coat.removeAttribute('stroke-opacity');
     }
     for (const piece of pieces) paint(piece);
+    return g;
   };
-  /** Places along the ground, from its middle outwards, clear of its ends. */
-  const along = (every: number | undefined): number[] => {
-    const middle = (L + R) / 2;
-    if (!every) return [middle];
-    const gap = every * u;
-    const n = Math.min(24, Math.floor(((R - L) / 2 - gap * 0.4) / gap));
-    return Array.from({ length: n * 2 + 1 }, (_, i) => middle + (i - n) * gap);
-  };
+}
+
+function buildTrack(stage: Stage, act: ActPlan, marks: Marks): void {
+  const track = trackOf(stage.plan, act, marks);
+  if (track) marker(stage, act, marks, fieldOf(stage.plan, act, marks))(track.shape, track.d);
+}
+
+/** The poles at the fence where the foul lines end. They stand up, and so do they in the picture. */
+function buildPoles(stage: Stage, act: ActPlan, marks: Marks, shape: Mark): void {
+  const fav = stage.fav(act);
+  const made = stage.madeOf(fav);
+  const u = stage.weight;
+  // Never as high as to stand before what lies on the field.
+  const tall = Math.min((shape.tall ?? 540) * u, 560);
+  const color = shape.color ?? marks.color;
+  const wide = (shape.width ?? marks.width) * u;
+  for (const { to } of foulLines(stage.plan, act, marks)) {
+    const g = stage.ink('show-marks', 2, '', 1, stage.under, MARK_DOTS);
+    const [x, y] = to;
+    const line = (dx: number, dy: number, lean = 0) => {
+      const [ax, ay] = [x + TOWARD.x * lean, y + TOWARD.y * lean];
+      return `M${ax.toFixed(1)},${ay.toFixed(1)} L${(ax + dx).toFixed(1)},${(ay + dy).toFixed(1)}`;
+    };
+    const shade = { stroke: '#04120a52', 'stroke-width': wide * 1.1 };
+    svg('path', { d: line(tall * 0.34, tall * 0.1), ...shade }, g);
+    const own = [
+      { color, width: wide, offset: 0, start: 0, ends: 'cut', texture: 'smooth' },
+    ] as const;
+    for (const c of coats(own, made))
+      if (c.texture !== 'lumps')
+        svg('path', { d: line(0, -tall, c.lean), stroke: c.color, 'stroke-width': c.width }, g);
+  }
+}
+
+function buildMarks(stage: Stage, act: ActPlan, marks: Marks): void {
+  const ends = fieldOf(stage.plan, act, marks);
+  const { L, R, middle, spread, gives } = ends;
+  const { minY: T, maxY: D } = stage.plan.field;
+  const u = stage.weight;
+  const lanes = marks.shapes.find((s) => s.at === 'lanes');
+  const midY = middleOf(stage.plan, act, lanes && !lanes.many ? (lanes.every ?? 900) * u : 0);
+  /** From the first to the last of the lines beside its lanes, or all of the ground. */
+  const beside = lanes?.many ? laneLines(lanes.many, T, D, midY) : [T, D];
+  const lay = marker(stage, act, marks, ends);
+  const words = wordBoxes(stage);
+  // Bare paper shows along the edge of a painted field: a line was never drawn on that.
+  const short = stage.madeOf(stage.fav(act)) === 'watercolor' ? 110 : 0;
+  const own = { left: act.left === null, right: act.right === null };
   for (const s of marks.shapes) {
-    shape = s;
+    const add = (d: string, x = 0, y = 0, sx = 1, sy = Math.abs(sx)) => lay(s, d, [x, y, sx, sy]);
+    /** How much nearer to its own end it lies. */
+    const nearer = s.gives ? Number(s.d?.match(/-?[\d.]+/)?.[0] ?? 0) * u * (1 - gives) : 0;
     if (s.at === 'lines') {
-      for (const x of along(s.every)) add(`M${x},${T} L${x},${D}`);
+      // Seams lie half a strip from the middle, and none on the edge.
+      const off = s.off * u * spread;
+      for (const { x } of ends.every(s.every ?? 1000))
+        if (!off || (x + off > L + off / 2 && x + off < R - off / 2))
+          add(`M${x + off},${T} L${x + off},${D}`, 0, 0);
+    } else if (s.at === 'lanes' && s.many) {
+      // A track goes on behind its start and its finish.
+      const fence = s.toFence ? edgesOf(stage.plan, act) : { L, R };
+      const from = own.left ? fence.L + short : L;
+      const to = own.right ? fence.R - short : R;
+      for (const y of beside) add(`M${from},${y} L${to},${y}`);
     } else if (s.at === 'lanes') {
       const gap = (s.every ?? 900) * u;
       const n = Math.floor((D - T) / 2 / gap - 0.3);
       // On a pool's floor they end before the wall, and a shorter line across says so to whoever swims there.
-      const ends = [
-        [L, act.left === null ? s.off * u : 0],
-        [R, act.right === null ? -s.off * u : 0],
+      const walls = [
+        [L, own.left ? s.off * u : 0],
+        [R, own.right ? -s.off * u : 0],
       ] as const;
-      const [from, to] = ends.map(([x, off]) => x + off);
+      const [from, to] = walls.map(([x, off]) => x + off);
       for (let i = -n; i <= n; i++) {
         const y = midY + i * gap;
-        const across = ends.flatMap(([x, off]) =>
+        const across = walls.flatMap(([x, off]) =>
           off ? [`M${x + off},${y - gap * 0.2} L${x + off},${y + gap * 0.2}`] : [],
         );
         add([`M${from},${y} L${to},${y}`, ...across].join(' '));
       }
     } else if (s.at === 'yards') {
-      const lines = along(s.every);
-      for (const [i, tens] of yardsAt(lines.length).entries()) {
+      const every = s.every ?? 1000;
+      const tall = s.tall ?? 200;
+      const half = marks.whole && Math.round((marks.whole / 2 - marks.zone) / every);
+      for (const { x, n } of ends.every(every)) {
+        const tens = yardsAt(n, half);
         if (!tens) continue;
-        const d = yardNumber(tens, s.tall ?? 200);
-        // Whoever sits on a side reads the ones in front of them.
-        add(d, lines[i], D - s.off * u, u);
-        add(d, lines[i], T + s.off * u, -u);
+        const d = yardNumber(tens, tall);
+        // Whoever sits on a side reads the ones in front of them. Where there is little field for a hundred yards
+        // they are smaller too, or they would run into one another.
+        for (const [y, k] of [
+          [D - s.off * u, u * gives],
+          [T + s.off * u, -u * gives],
+        ] as const) {
+          // Half a number says nothing: where words lie on some of it, all of it is left out.
+          if (cornersOf(d).some(([px, py]) => under(words, { x: x + px * k, y: y + py * k })))
+            continue;
+          const g = lay(s, d, [x, y, k, k]);
+          if (!n) continue;
+          const arrow = yardArrow(n * k > 0 ? 1 : -1, tall, s.width ?? marks.width);
+          lay({ ...s, fill: true }, arrow, [x, y, k, k], undefined, g);
+        }
       }
-    } else if (s.at === 'edge') {
+    } else if (s.at === 'edge' || s.at === 'sides') {
       add(`M${L},${T} L${R},${T}`);
       add(`M${L},${D} L${R},${D}`);
-      if (act.left === null) add(`M${L},${T} L${L},${D}`);
-      if (act.right === null) add(`M${R},${T} L${R},${D}`);
+      if (own.left && s.at === 'edge') add(`M${L},${T} L${L},${D}`);
+      if (own.right && s.at === 'edge') add(`M${R},${T} L${R},${D}`);
     } else if (s.at === 'half') {
-      add(`M${(L + R) / 2},${T} L${(L + R) / 2},${D}`);
+      if (middle !== null) add(`M${middle},${T} L${middle},${D}`);
     } else if (s.at === 'middle' && s.d) {
-      for (const x of along(s.every)) add(s.d, x, midY, u);
-    } else if (s.at === 'left' && s.d && act.left === null) {
-      add(s.d, L, midY, u);
-    } else if (s.at === 'right' && s.d && act.right === null) {
-      add(s.d, R, midY, -u, u);
+      if (s.every)
+        for (const { x } of ends.every(s.every))
+          lay(s, s.d, [x, midY, u * spread, u], (p) => ends.inZone(p.x));
+      else if (middle !== null) add(s.d, middle, midY, u);
+    } else if (s.at === 'left' && s.d && own.left) {
+      if (s.toFence)
+        for (const { from, to } of foulLines(stage.plan, act, marks)) {
+          const k = 1 - short / Math.abs(to[1] - from[1]);
+          const [x, y] = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+          add(`M${from} L${x},${y}`);
+        }
+      else add(s.d, L - nearer, midY, u);
+    } else if (s.at === 'right' && s.d && own.right) {
+      add(s.d, R + nearer, midY, -u, u);
     } else if (s.at === 'corners' && s.d) {
-      for (const [x, sx, own] of [
-        [L, 1, act.left === null],
-        [R, -1, act.right === null],
+      // What comes from above ends in the middle, where what comes from below begins.
+      const half = (T + D) / 2;
+      for (const [x, sx, there] of [
+        [L - nearer, u, own.left],
+        [R + nearer, -u, own.right],
       ] as const) {
-        if (!own) continue;
-        add(s.d, x, T, sx, 1);
-        add(s.d, x, D, sx, -1);
+        if (!there) continue;
+        lay(s, s.d, [x, T, sx, u], (p) => p.y > half + 6);
+        lay(s, s.d, [x, D, sx, -u], (p) => p.y < half - 6);
       }
-    }
+    } else if (s.at === 'finish' && s.d && own.right) {
+      const { x, y } = stage.plan.finish;
+      const [first, last] = [Math.min(...beside), Math.max(...beside)];
+      const gap = (s.every ?? 0) * u;
+      for (let to = x; to > L + gap * 0.4 || to === x; to -= gap) {
+        lay(s, s.d, [to, y, u, u], (p) => p.y < first || p.y > last);
+        if (!gap) break;
+      }
+    } else if (s.at === 'finish' && s.d && s.every) {
+      for (const { x } of ends.every(s.every)) add(s.d, x, midY, u);
+    } else if (s.at === 'poles' && !stage.plan.quiet) buildPoles(stage, act, marks, s);
   }
 }
 
 /** Where the ground of a part is bare although grass grows round it: nothing of what grows may stand there. */
 export function bareIn(stage: Stage, act: ActPlan): (x: number, y: number) => boolean {
-  const shapes = stage.fav(act).ground.marks?.shapes.filter((s) => s.tile && s.d) ?? [];
+  const { marks } = stage.fav(act).ground;
+  const shapes = marks?.shapes.filter((s) => s.tile && s.d) ?? [];
   const g = shapes.length ? document.createElement('canvas').getContext('2d') : null;
-  if (!g) return () => false;
-  const { field } = stage.plan;
-  const [L, R] = [act.left ?? field.minX, act.right ?? field.maxX];
+  if (!marks || !g) return () => false;
+  const { L, R } = fieldOf(stage.plan, act, marks);
+  const strip = stage.plan.quiet ? null : trackOf(stage.plan, act, marks);
+  const track = strip && new Path2D(strip.d);
   const midY = middleOf(stage.plan, act, 0);
   const all = shapes.flatMap((s) => {
     const path = new Path2D(s.d);
@@ -474,6 +599,7 @@ export function bareIn(stage: Stage, act: ActPlan): (x: number, y: number) => bo
   });
   const u = stage.weight;
   return (x, y) =>
+    (track !== null && g.isPointInPath(track, x, y)) ||
     all.some((one) => g.isPointInPath(one.path, ((x - one.x) * one.way) / u, (y - midY) / u));
 }
 
@@ -654,10 +780,10 @@ const hex = (k: number) =>
     .toString(16)
     .padStart(2, '0');
 
-/** The dashes that leave out whatever part of a painted line lies under words; null for none. */
+/** The dashes that leave out whatever part of a painted line is `gone`, as under words; null for none. */
 function around(
   d: string,
-  words: readonly WordBox[],
+  gone: (p: { x: number; y: number }) => boolean,
   place: (p: { x: number; y: number }) => { x: number; y: number },
 ): string | null {
   const line = measured(d);
@@ -665,19 +791,19 @@ function around(
   const n = Math.min(2400, Math.ceil(length / 12));
   const out: number[] = [];
   let from = 0;
-  let clearOfWords = true;
+  let drawn = true;
   for (let i = 0; i <= n; i++) {
     const at = (length * i) / n;
     const p = place(line.at(at));
-    const free = !under(words, p);
-    if (free === clearOfWords) continue;
+    const there = !gone(p);
+    if (there === drawn) continue;
     out.push(at - from);
     from = at;
-    clearOfWords = free;
+    drawn = there;
   }
   if (!out.length) return null;
   // Drawn, left out, and so on; the last one runs to the end.
-  return `${[...out, length - from + 10].map((d) => d.toFixed(0)).join(' ')} ${clearOfWords ? length.toFixed(0) : 0}`;
+  return `${[...out, length - from + 10].map((d) => d.toFixed(0)).join(' ')} ${drawn ? length.toFixed(0) : 0}`;
 }
 
 /** Pools of warm light that come up over each part as the camera reaches it: where, how wide, and from when. */

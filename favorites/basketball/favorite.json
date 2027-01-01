@@ -26,6 +26,8 @@
       "color": "#ffffff",
       "width": 22,
       "opacity": 0.7,
+      "end": 425,
+      "whole": 6804,
       "shapes": [
         {
           "at": "edge"
@@ -629,6 +631,7 @@
     "thrown": true,
     "color": "#e2521f",
     "air": "flashes",
+    "both": true,
     "confetti": true
   },
   "real": {

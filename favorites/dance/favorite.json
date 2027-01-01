@@ -292,10 +292,10 @@
         "stands": "retire",
         "ends": "reverence",
         "does": [
-          ["chasse", "grand-jete", "chasse", "pirouette"],
-          ["chasse", "arabesque", "chasse", "grand-jete"],
-          ["pirouette", "chasse", "grand-jete", "arabesque"],
-          ["chasse", "grand-jete", "grand-jete", "pirouette"]
+          ["chasse", "grand-jete", "chasse", "saut-de-basque"],
+          ["chasse", "temps-leve", "chasse", "grand-jete"],
+          ["saut-de-basque", "chasse", "grand-jete", "temps-leve"],
+          ["chasse", "grand-jete", "grand-jete", "saut-de-basque"]
         ],
         "lands": ["grand-jete", "chasse"],
         "passes": ["grand-jete"]

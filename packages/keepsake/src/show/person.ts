@@ -126,6 +126,7 @@ export class Person<K extends Kind> {
   private readonly passes: readonly Moving<K>[];
   private readonly lands: readonly Moving<K>[];
   private readonly waits: Moving<K> | null;
+  private readonly starts: Moving<K> | null;
   private readonly arrives: Moving<K> | null;
   /** For one that needs a few strides to set off and to stop; and what it does where there is no room for them. */
   private readonly strides: Strides<K> | null;
@@ -174,6 +175,7 @@ export class Person<K extends Kind> {
     this.hangs = cast.build.astride ? [] : looseOn(fav.pictures, 'body', fav.wears.hair?.worn);
     this.phrases = sheet.does.map(all);
     this.waits = sheet.waits ? cast.does(sheet.waits) : null;
+    this.starts = sheet.starts ? cast.does(sheet.starts) : null;
     this.arrives = sheet.arrives ? cast.does(sheet.arrives) : null;
     const { sets, halts, short } = sheet;
     this.strides =
@@ -247,7 +249,8 @@ export class Person<K extends Kind> {
     const list: Moving<K>[] = [];
     const fits: number[] = [];
     for (let i = 0; i < hops; i++) {
-      const phrase = this.phrases[(leg + i) % this.phrases.length] as readonly Moving<K>[];
+      const does = this.phrases[(leg + i) % this.phrases.length] as readonly Moving<K>[];
+      const phrase = this.starts && leg + i === 0 ? [this.starts, ...does.slice(1)] : does;
       const own = phrase.reduce((sum, m) => sum + m.go, 0);
       for (const m of phrase) {
         list.push(m);
@@ -349,7 +352,8 @@ export class Person<K extends Kind> {
       const ended = place.s > course.length - 1;
       const { stands, ends = stands } = this.sheet;
       const at = cast.stands(ended ? ends : stands);
-      const pose = cast.alive(at, look.t);
+      // Whoever waits for the shot holds their breath.
+      const pose = this.starts && !ended ? at : cast.alive(at, look.t);
       // What they do as they have arrived is done once, and then they wait there as anywhere.
       const { arrives } = this;
       const since = place.state?.sinceRest ?? Number.POSITIVE_INFINITY;
@@ -414,7 +418,7 @@ export class Stays {
     parent: Element,
     fav: Favorite,
     who: string,
-    sheet: Pick<PersonSheet, 'stands' | 'waits' | 'hold' | 'with'>,
+    sheet: Pick<PersonSheet, 'stands' | 'waits' | 'hold' | 'hands' | 'with'>,
     /** How large the world shows one of their units. */
     k: number,
     made: MadeOf | undefined,

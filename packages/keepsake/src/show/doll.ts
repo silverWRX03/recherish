@@ -12,6 +12,7 @@ import {
   inOrder,
   type MadeOf,
   PEOPLE_CUT,
+  type PersonSheet,
 } from '@recherish/themes';
 import { box, layer, show, style, svg } from './draw.ts';
 import type { Hanging } from './loose.ts';
@@ -27,6 +28,26 @@ const MANY = 6;
 
 /** How large a pin is as a rule. */
 const PIN = 6.8;
+
+/** What somebody has in their hands, and hands of their own for it. */
+export type Holds = Has & Pick<PersonSheet, 'hands'>;
+
+/** The pieces of their right arm, which is before them as they go right, and of their left one. */
+const RIGHT = /^(tool|(arm|forearm|hand)N)$/;
+const LEFT = /^(arm|forearm|hand)F$/;
+/** Where both hands work, before whatever they wear or carry there. */
+const WORKS = /^(tool|hand[NF])$/;
+
+/**
+ * How near to us a piece of somebody is whose two hands hold things in ways of their own. Seen in a mirror it is the other
+ * arm that is before them: the left one stays the left one.
+ */
+export function nearness(piece: string, mirrored: boolean): number {
+  const [before, behind] = mirrored ? [LEFT, RIGHT] : [RIGHT, LEFT];
+  if (before.test(piece)) return 2;
+  if (WORKS.test(piece)) return 1;
+  return behind.test(piece) ? -1 : 0;
+}
 
 let cards = 0;
 
@@ -80,6 +101,9 @@ export class Doll {
   /** Each of its pieces, and its pictures: one, but for what bends in their hand. */
   private readonly pieces: { name: string; looks: Look[] }[] = [];
   private readonly cut: Cut;
+  /** Their two arms do different things, so it has to be seen which one is before them. */
+  private readonly handed: boolean;
+  private mirrored?: boolean;
 
   /** `scale` is how large the world shows one of the body's units. */
   constructor(
@@ -87,20 +111,28 @@ export class Doll {
     pictures: Readonly<Record<string, FavoritePicture | null>>,
     scale: number,
     made?: MadeOf,
-    has: Has = {},
+    has: Holds = {},
     /** Whose pieces: the runner's own, or somebody's of the sheet's other people. */
     who = 'body',
     cut: Cut = PEOPLE_CUT,
   ) {
     this.cut = cut;
+    const hands: Readonly<Record<string, NonNullable<Holds['hands']>['far']>> = {
+      handN: has.hands?.near,
+      handF: has.hands?.far,
+    };
+    this.handed = has.hands !== undefined;
     this.root = box(`show-doll show-doll--${made ?? 'paper'}`, parent);
     for (const name of inOrder(has, cut)) {
       const own = name !== 'tool' && name !== 'ball';
-      const names = own
-        ? [cut.nameOf(name, who)]
-        : name === 'ball'
-          ? [has.with?.picture ?? '']
-          : [has.hold?.picture ?? '', ...(has.hold?.looks ?? [])];
+      const hand = hands[name];
+      const names = hand
+        ? [hand.picture, ...(hand.looks ?? [])]
+        : own
+          ? [cut.nameOf(name, who)]
+          : name === 'ball'
+            ? [has.with?.picture ?? '']
+            : [has.hold?.picture ?? '', ...(has.hold?.looks ?? [])];
       const looks: Look[] = [];
       for (const one of names) {
         const picture = pictures[one];
@@ -133,6 +165,14 @@ export class Doll {
     for (const { e } of ball?.looks ?? []) show(e, !gone);
   }
 
+  /** Which of their arms is before them. */
+  private sides(mirrored: boolean): void {
+    if (mirrored === this.mirrored) return;
+    this.mirrored = mirrored;
+    for (const { name, looks } of this.pieces)
+      for (const { e } of looks) style(e, 'z-index', `${nearness(name, mirrored)}`);
+  }
+
   /** `spin` turns it round about itself: a flat thing is thinner seen from the side, but never gone. */
   draw(
     body: Body | HorseBody,
@@ -142,10 +182,12 @@ export class Doll {
   ): void {
     const bones = body as unknown as Record<string, Bone>;
     const wide = wideOf(spin);
+    if (this.handed) this.sides(wide < 0);
     style(this.root, 'transform', `scale(${(scale * wide).toFixed(4)},${scale.toFixed(4)})`);
     for (const { name, looks } of this.pieces) {
       const { x, y, deg, aside }: Hanging = loose[name] ?? bones[name] ?? (bones.hips as Bone);
-      const seen = Math.round(clamp(body.look ?? 0, 0, 1) * (looks.length - 1));
+      const look = name === 'handF' ? (body as Body).handLook : body.look;
+      const seen = Math.round(clamp(look ?? 0, 0, 1) * (looks.length - 1));
       if (looks.length > 1) for (const [i, l] of looks.entries()) show(l.e, i === seen);
       const { e, lit, painted } = looks[seen] as Look;
       if (painted) needNow(painted);
