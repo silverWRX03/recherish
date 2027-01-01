@@ -31,6 +31,9 @@ const float RIM=480.,HALF=59.,RISES=.25; float flare(float x){ return -183.6+849
 #elif KIND==4
 // A tuba.
 const float RIM=500.,HALF=77.,RISES=.27; float flare(float x){ return 21.6+35726./(max(RIM-x,0.)+118.); }
+#elif KIND==5
+// A saxophone: as wide as the tube that turns up, and then the rim.
+const float RIM=254.,HALF=67.,RISES=.27; float flare(float x){ return 49.8+2.066e9/pow(max(RIM-x,0.)+258.,3.); }
 #else
 // A trumpet.
 const float RIM=430.,HALF=53.,RISES=.27; float flare(float x){ return 4030./pow(max(RIM-x,0.)+50.7,.7); }

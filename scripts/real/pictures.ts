@@ -136,23 +136,25 @@ export const MADE_HERE: readonly Picture[] = [
     quality: 0.82,
     floor: STAGE,
   },
-  // The bells of the other brass, in the order of `shapes/bell.glsl`.
-  ...(['french-horn', 'trombone', 'baritone', 'tuba'] as const).map((id, n): Picture => {
-    const far = [540, 610, 610, 680][n] as number;
-    return {
-      name: `${id}/bell`,
-      scene: 'bell',
-      which: [n + 1],
-      box: [-far, -far, far * 2 + 120, far * 2 + 120],
-      dots: 0.8,
-      views: 24,
-      rays: 480,
-      calm: 0.2,
-      bright: 0.85,
-      quality: 0.82,
-      floor: STAGE,
-    };
-  }),
+  // The bells of the other brass and of the saxophone, in the order of `shapes/bell.glsl`.
+  ...(['french-horn', 'trombone', 'baritone', 'tuba', 'saxophone'] as const).map(
+    (id, n): Picture => {
+      const far = [540, 610, 610, 680, 400][n] as number;
+      return {
+        name: `${id}/bell`,
+        scene: 'bell',
+        which: [n + 1],
+        box: [-far, -far, far * 2 + 120, far * 2 + 120],
+        dots: 0.8,
+        views: 24,
+        rays: 480,
+        calm: 0.2,
+        bright: 0.85,
+        quality: 0.82,
+        floor: STAGE,
+      };
+    },
+  ),
   {
     name: 'materials/grass',
     scene: 'grass',
