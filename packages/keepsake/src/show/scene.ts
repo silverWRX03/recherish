@@ -28,6 +28,7 @@ import { Passes } from './passes.ts';
 import { letPicturesGo } from './pictures.ts';
 import { buildPlays } from './plays.ts';
 import { buildPuffs, type RaisedPlan } from './raised.ts';
+import { readied } from './readied.ts';
 import { buildRunners, inSteps } from './runners.ts';
 import {
   type Drawn,
@@ -127,6 +128,7 @@ export class Scene {
       ...wet,
       nests,
       ...line,
+      readied(stage),
       ...traces,
       ...runners,
       finish,

@@ -577,6 +577,33 @@
   /* And out of focus, as behind a face in a portrait. */
   backdrop-filter: blur(var(--soft));
 }
+/* The first few dots out of focus, at the very first: see readied.ts. As soft as what is behind a held photo, and as
+   what passes close by: that is softened as a whole, so it takes two layers in it. */
+.show-first-soft,
+.show-first-soft i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+}
+.show-first-soft--behind {
+  opacity: 0.01;
+  will-change: transform, opacity;
+  backdrop-filter: blur(5px);
+}
+.show-first-soft--passing {
+  filter: blur(1.6px);
+}
+.show-first-soft i {
+  opacity: 0.01;
+  background: #808080;
+  will-change: transform;
+}
+.show-first-soft i + i {
+  left: 3px;
+}
 /* A print is lifted from outside (`LIFTED`), so that it needn't be drawn anew while it comes up. */
 .show .print-lift {
   transform: none;
