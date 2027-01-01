@@ -43,8 +43,9 @@ export interface HomePC {
   /**
    * Opens Recherish, as from the Start menu; `inSight`, with its window where a person has it. `says`: a sound
    * file with what its pretend microphone hears, over and over. Without it, it hears a beep every second.
+   * `tooSoon`: the one before has not ended yet, and only does a moment later.
    */
-  open(how?: { inSight?: boolean; says?: string }): Promise<Page>;
+  open(how?: { inSight?: boolean; says?: string; tooSoon?: boolean }): Promise<Page>;
   /** Opens it a second time, and waits for that one to end by itself. */
   openAgain(): Promise<number | null>;
   /** Opens it on a PC where it can't, and says how it ended, and what it would have told them in a window. */
@@ -183,10 +184,12 @@ export const test = base.extend<{ pc: HomePC }>({
             done({ code, words });
           });
         }),
-      async open({ inSight = false, says: heard } = {}) {
+      async open({ inSight = false, says: heard, tooSoon = false } = {}) {
         // Nobody's screen is taken over by a test: only the machines at GitHub show the window.
         if (inSight && !process.env.CI) throw new Error('this would show a window');
-        await close();
+        const before = tooSoon ? app?.pid : undefined;
+        if (before === undefined) await close();
+        else setTimeout(() => end(before, '/T', '/F'), 2000);
         const port = await freePort();
         env = {
           ...process.env,

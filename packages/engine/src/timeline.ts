@@ -1,14 +1,6 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
 import { flipAt, type Telling, tell } from './backs.ts';
-import {
-  type Clock,
-  type Coming,
-  countAt,
-  keepTime,
-  type Measure,
-  measureOf,
-  stepFrom,
-} from './beat.ts';
+import { type Clock, type Coming, keepTime, type Measure, measureOf, stepFrom } from './beat.ts';
 import {
   type FlyPath,
   fitPose,
@@ -21,6 +13,7 @@ import {
 import { type CloseUp, closeUp, moviePose, upClose } from './closeUps.ts';
 import { closing, LEAST_HELD_SEC, onBeat } from './cuts.ts';
 import { type Easing, easingFor } from './easing.ts';
+import { atOnce, type InTurns } from './inTurns.ts';
 import {
   actAt,
   type Leg,
@@ -43,7 +36,7 @@ import {
   type Moved,
 } from './series.ts';
 import {
-  fitSongs,
+  fittingSongs,
   type PlacedSong,
   type SongSheet,
   type Span,
@@ -226,11 +219,18 @@ const STEP_SEC = 0.05;
  * Turns a project's camera stops into a timeline with absolute times. Pure and deterministic:
  * it reads only the project, the stage size and how the world is seen.
  */
-export function compile(
+export const compile = (
   project: Project,
   stage: Size = STAGE,
   options: CompileOptions = {},
-): Timeline {
+): Timeline => atOnce(compiling(project, stage, options));
+
+/** The same a little at a time. */
+export function* compiling(
+  project: Project,
+  stage: Size = STAGE,
+  options: CompileOptions = {},
+): InTurns<Timeline> {
   const tilt = options.maxTiltDeg ?? MAX_TILT_DEG;
   const place = placements(project);
   const chapterOrder = new Map(
@@ -507,7 +507,7 @@ export function compile(
     });
     return movieSounds(plays, project).map(({ start, end }) => ({ start, end }));
   };
-  const { seated, placed, measure, duration } = inTimeWith(project, options, {
+  const { seated, placed, measure, duration } = yield* inTimeWith(project, options, {
     told,
     chapterTimesOf,
     moviesOf,
@@ -519,6 +519,7 @@ export function compile(
       ...(v.grows && grows ? { grows: grows.prints.map(([id]) => id) } : {}),
     })),
   });
+  yield;
   const { windows, later } = seated;
   views.forEach((v, i) => {
     v.hold = seated.holds[i] as number;
@@ -763,7 +764,7 @@ interface InTime {
  * that on where the beats are, so it goes back and forth until both end together: the last note falls with the last
  * picture. What is left over then goes into the ending.
  */
-function inTimeWith(
+function* inTimeWith(
   project: Project,
   { songs = [], beat }: CompileOptions,
   story: {
@@ -774,19 +775,20 @@ function inTimeWith(
     ending: number;
     comings: readonly (Coming & { photo: boolean; grows?: readonly string[] })[];
   },
-): InTime {
+): InTurns<InTime> {
   const { told, chapterTimesOf, moviesOf, ending, comings } = story;
   const whole = (_: number, __: number, least: number) => onBeat(least, beat);
   const plain = told({ hold: whole, way: whole });
+  yield;
   const lay = (seated: Seated, duration: number) =>
-    fitSongs(
+    fittingSongs(
       stretchesOf(project, { duration, chapterTimes: chapterTimesOf(seated) }),
       songs,
       duration,
       moviesOf(seated),
     );
   const long = plain.ends + ending;
-  const first: InTime = { seated: plain, placed: lay(plain, long), duration: long };
+  const first: InTime = { seated: plain, placed: yield* lay(plain, long), duration: long };
   const lead = new Set(songs.flatMap((s) => (s.beats.length ? [s.id] : [])));
   if (!first.placed.some((p) => lead.has(p.song))) return first;
 
@@ -808,14 +810,16 @@ function inTimeWith(
   let now = plain;
   let duration = long;
   for (let round = 0; round < ROUNDS && !(best && spareIn(best) <= SPARE_SEC); round++) {
-    const placed = lay(now, duration);
+    const placed = round ? yield* lay(now, duration) : first.placed;
     const measure = measureOf(placed, songs, duration, beat);
+    yield;
     now = walk(measure);
     const tried: InTime = { seated: now, placed, measure, duration };
     const spare = spareIn(tried);
     if (spare >= 0 && (!best || spare < spareIn(best))) best = tried;
     // A little more than it needed: where the songs then lie it may need a little more, and more each time.
     duration += (SPARE_SEC / 2) * (1 + round / 4) - spare;
+    yield;
   }
   if (!best) return { ...first, placed: underMovies(first.placed, moviesOf(first.seated)) };
   const { measure } = best;
@@ -830,6 +834,7 @@ function inTimeWith(
   ) {
     const tried: InTime = { ...best, seated: walk(measure, more) };
     if (spareIn(tried) >= 0 && spareIn(tried) < spareIn(best)) best = tried;
+    yield;
   }
   return inPlace(best);
 }

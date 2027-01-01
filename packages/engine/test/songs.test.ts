@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AIM_LUFS,
   fitSongs,
+  fittingSongs,
   loudnessOf,
   measureOf,
   type PlacedSong,
@@ -316,6 +317,29 @@ describe('songs somebody picked', () => {
       const placed = fitSongs([{ start: 0, end: ending, mood: 'light' }], songs, ending);
       expect(faultsInMusic(placed, songs, ending), `story ${n}`).toEqual([]);
     }
+  });
+});
+
+describe('many songs in a long story', () => {
+  const ending = 45 * 60;
+  const long: Stretch[] = [
+    { start: 0, end: 700, mood: 'light', turns: [300, 520] },
+    { start: 700, end: 2100, mood: 'full', turns: [1000, 1500, 1900] },
+    { start: 2100, end: ending, mood: 'quiet' },
+  ];
+  const songs = Array.from({ length: 12 }, (_, i) =>
+    madeUpSheet(i, { ...(i % 2 ? CHOSEN : {}), picked: true }),
+  );
+  const films = [200, 940, 1700, 2400].map((start) => ({ start, end: start + 25 }));
+
+  it('are fitted a little at a time, so that the table can be used meanwhile, and come out the same', () => {
+    const work = fittingSongs(long, songs, ending, films);
+    let turns = 0;
+    let turn = work.next();
+    for (; !turn.done; turn = work.next()) turns++;
+    expect(turns).toBeGreaterThan(10);
+    expect(turn.value).toEqual(fitSongs(long, songs, ending, films));
+    expect(faultsInMusic(turn.value, songs, ending)).toEqual([]);
   });
 });
 

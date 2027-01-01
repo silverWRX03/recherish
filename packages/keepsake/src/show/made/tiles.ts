@@ -2,8 +2,10 @@
 
 import { rng } from '@recherish/engine';
 import { floorOf, type Laying, RIM } from '../floors.ts';
+import { Lately } from '../lately.ts';
+import type { Work } from './ahead.ts';
 import { rgbOf } from './coats.ts';
-import { longLight } from './longBall.ts';
+import { longLit } from './longBall.ts';
 import { INKED, inLight, lit, type MadeOf, PAPER, type Rgb, washed } from './paint.ts';
 import { weave, wovenLater } from './pixels.ts';
 
@@ -12,16 +14,164 @@ const [POOLS, BLOOMS] = [wovenLater('pools', 5, 3), wovenLater('blooms', 5, 3)];
 const [GRAIN, TONE] = [wovenLater('grain', 128, 2), wovenLater('tone', 4, 2)];
 const [MOWN, LAID] = [wovenLater('mown', 8, 3), wovenLater('laid', 8, 3)];
 
-const known = new Map<string, string>();
+/** One of these pictures: done, or begun ahead. Whoever needs it before it is done has the rest made there and then. */
+interface Picture {
+  url?: string;
+  work?: Work<string>;
+  /** Painted ahead, and written down only by whoever needs it. */
+  unwritten?: boolean;
+}
+/**
+ * What the story on the screen asked for, and the one before it, however much that is: it is asked for again whenever
+ * something in the story is changed, and nobody is to wait for it then. Of older ones there are those of the last few.
+ */
+let [now, before] = [new Map<string, Picture>(), new Map<string, Picture>()];
+const lately = new Lately<string>(24e6, (url) => url.length);
 
-/** Each dot of a square picture, from a sum: red, green, blue and how solid it is, 0..255. */
-function dotted(
+/** From here on another story asks, or the same one anew. */
+export function forAStory(): void {
+  for (const [key, { url }] of before) if (url) lately.set(key, url);
+  [before, now] = [now, new Map()];
+}
+
+/** So many rows of a picture are worked out in one go. */
+const A_GO = 8;
+/** While somebody only asks which pictures there will be: nothing is made then. */
+let asked: Picture[] | null = null;
+/** While somebody waits for a picture: it is finished there and then. */
+let atOnce = false;
+
+/** The picture of this name, which is made only once. */
+function kept(key: string, make: () => Work<HTMLCanvasElement>, solid = false): string {
+  const one = now.get(key) ?? before.get(key) ?? {};
+  now.set(key, one);
+  one.url ??= lately.get(key);
+  if (one.url) return one.url;
+  one.work ??= written(one, make(), solid);
+  if (asked) {
+    asked.push(one);
+    return '';
+  }
+  atOnce = true;
+  try {
+    let step = one.work.next();
+    while (!step.done) step = one.work.next();
+    return step.value;
+  } finally {
+    atOnce = false;
+  }
+}
+
+/**
+ * Written down in one go a picture takes a slow PC a quarter of a second, so ahead the browser does it bit by bit. Where
+ * something shines through, that comes out a hair different: such a picture is only painted ahead.
+ */
+function* written(one: Picture, picture: Work<HTMLCanvasElement>, solid: boolean): Work<string> {
+  try {
+    const canvas = yield* picture;
+    let url = '';
+    if (!atOnce && solid) url = yield* inBits(canvas);
+    else if (!atOnce) {
+      one.unwritten = true;
+      yield;
+    }
+    url ||= canvas.toDataURL('image/png');
+    one.url = url;
+    return url;
+  } finally {
+    // Should it have failed, the next one who asks has it made afresh.
+    delete one.work;
+    delete one.unwritten;
+  }
+}
+
+/** Nothing when the browser can't, or when somebody comes meanwhile who needs it now. */
+function* inBits(canvas: HTMLCanvasElement): Work<string> {
+  let url: string | undefined;
+  const reader = new FileReader();
+  reader.onload = () => {
+    url = String(reader.result);
+  };
+  reader.onerror = () => {
+    url = '';
+  };
+  canvas.toBlob((png) => {
+    if (png) reader.readAsDataURL(png);
+    else url = '';
+  });
+  while (url === undefined && !atOnce) yield 'long';
+  return url ?? '';
+}
+
+/** What the grounds are made with: each takes a few ms, and the first picture would need most of them at once. */
+const WEAVES = {
+  clay: [
+    ['lumps', 7, 2],
+    ['slow', 3, 2],
+    ['tone', 4, 2],
+    ['laid', 8, 3],
+    ['mown', 8, 3],
+  ],
+  watercolor: [
+    ['laid', 8, 3],
+    ['mown', 8, 3],
+    ['tone', 4, 2],
+    ['rag', 24, 4],
+    ['slow', 3, 2],
+    ['wood', 8, 4],
+    ['grain', 128, 2],
+    ['pools', 5, 3],
+    ['sheet', 2, 4],
+    ['blooms', 3, 3],
+    ['tooth', 48, 3],
+  ],
+} as const;
+export function* wovenAhead(made: keyof typeof WEAVES): Work<void> {
+  for (const [name, hills, finer] of WEAVES[made]) {
+    weave(name, hills, finer);
+    yield;
+  }
+}
+
+/**
+ * Makes ahead, bit by bit, whatever pictures `ask` asks for. What it is given back instead of them is nothing to be
+ * shown.
+ */
+export function* madeAhead(ask: () => void): Work<void> {
+  const all: Picture[] = [];
+  asked = all;
+  try {
+    ask();
+  } finally {
+    asked = null;
+  }
+  yield;
+  for (const one of all) {
+    while (one.work && !one.unwritten) {
+      const step = one.work.next();
+      if (!step.done) yield step.value;
+    }
+  }
+}
+
+/**
+ * Each dot of a square picture, from a sum: red, green, blue and how solid it is, 0..255. `first` works out what the
+ * sums need. `solid` when nothing shines through any of them.
+ */
+const dotted = (
   key: string,
   side: number,
   one: (x: number, y: number, out: Float64Array) => void,
-): string {
-  const had = known.get(key);
-  if (had) return had;
+  first?: () => Work<void>,
+  solid = false,
+): string => kept(key, () => dots(side, one, first), solid);
+
+function* dots(
+  side: number,
+  one: (x: number, y: number, out: Float64Array) => void,
+  first?: () => Work<void>,
+): Work<HTMLCanvasElement> {
+  if (first) yield* first();
   const c = document.createElement('canvas');
   c.width = c.height = side;
   const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -39,31 +189,32 @@ function dotted(
       data[n++] = out[2] as number;
       data[n++] = out[3] as number;
     }
+    if (y % A_GO === A_GO - 1) yield;
   }
   g.putImageData(image, 0, 0);
-  const url = c.toDataURL('image/png');
-  known.set(key, url);
-  return url;
+  return c;
 }
 
 /** How high the clay stands at a place in the weaves' own dots: slow lumps, as hands leave them. */
 const clayAt = (x: number, y: number): number => LUMP.at(x * 2, y * 2) * 2.1;
 
 /** How the clay leans at each dot of a square that repeats, as light: 1 where it lies flat. `step` weave dots each. */
-function clayLight(side: number, step: number): Float32Array {
+function* clayLight(side: number, step: number): Work<Float32Array> {
   const high = new Float32Array(side * side);
-  for (let y = 0; y < side; y++)
+  for (let y = 0; y < side; y++) {
     for (let x = 0; x < side; x++) high[y * side + x] = clayAt(x * step, y * step);
+    if (y % A_GO === A_GO - 1) yield;
+  }
   const k = 1 / (step * 6.4);
-  return leaning(high, side, (across, down) => lit(across * k, down * k));
+  return yield* leaning(high, side, (across, down) => lit(across * k, down * k));
 }
 
 /** What comes of how far it rises from the dot before to the dot after, round and round. */
-function leaning(
+function* leaning(
   high: Float32Array,
   side: number,
   one: (across: number, down: number, i: number) => number,
-): Float32Array {
+): Work<Float32Array> {
   const out = new Float32Array(side * side);
   for (let y = 0; y < side; y++) {
     const [row, up, low] = [y, (y + side - 1) % side, (y + 1) % side].map((n) => n * side) as [
@@ -79,17 +230,22 @@ function leaning(
         row + x,
       );
     }
+    if (y % (A_GO * 2) === 0) yield;
   }
   return out;
 }
 
 /** Light and shade only, to lay over a roll of clay of any color. */
 export const lumpy = () => {
-  let light: Float32Array | undefined;
-  return dotted('lumps', LUMPS, (x, y, out) => {
-    light ??= clayLight(LUMPS, 0.5);
-    shade(light[y * LUMPS + x] as number, out);
-  });
+  let light: Float32Array;
+  return dotted(
+    'lumps',
+    LUMPS,
+    (x, y, out) => shade(light[y * LUMPS + x] as number, out),
+    function* () {
+      light = yield* clayLight(LUMPS, 0.5);
+    },
+  );
 };
 const LUMPS = 512;
 
@@ -283,7 +439,7 @@ const brushedBy = new Map<number, Brushed>();
  * edge that was wet last it dried in a thin dark line. Each hair of the brush leaves a thread of its own as it goes
  * along, and where little paint was left on it the paper shows between them.
  */
-function strokes(rows: number): Brushed {
+function* strokes(rows: number): Work<Brushed> {
   const had = brushedBy.get(rows);
   if (had) return had;
   const all: Brushed = {
@@ -329,6 +485,7 @@ function strokes(rows: number): Brushed {
       all.more[n] = (full[row] as number) + over + rim + lines;
       all.bare[n] = clamp01((thread - 0.66 + dries(x, y) * 0.6) * 2.4);
     }
+    if (y % A_GO === A_GO - 1) yield;
   }
   brushedBy.set(rows, all);
   return all;
@@ -375,7 +532,7 @@ const whole: Laid = (x, y) => [
 ];
 
 /** A meadow: little tufts pinched out of the clay, a few blades each. How high they stand at each dot. */
-function tufts(): Float32Array {
+function* tufts(): Work<Float32Array> {
   const high = new Float32Array(SIDE * SIDE);
   const r = rng(0x3ade, 'tufts');
   const [across, down] = [8, 9];
@@ -409,6 +566,7 @@ function tufts(): Float32Array {
         }
       }
     }
+    if (n % 6 === 5) yield;
   }
   return high;
 }
@@ -417,7 +575,12 @@ function tufts(): Float32Array {
  * Clay: broad strips laid side by side, round where they meet, uneven and pressed by hand. Each dot in its light. Where
  * it is `scored`, it is one slab, and somebody drew the boards into it with a tool.
  */
-function modelled(laid: Laid, calm: boolean, on?: Float32Array, scored = false): Float32Array {
+function* modelled(
+  laid: Laid,
+  calm: boolean,
+  on?: Float32Array,
+  scored = false,
+): Work<Float32Array> {
   const [reach, deep] = scored ? [13, 8.5] : [46, 17];
   const high = new Float32Array(SIDE * SIDE);
   const lumps = weave('lumps', 7, 2);
@@ -433,8 +596,9 @@ function modelled(laid: Laid, calm: boolean, on?: Float32Array, scored = false):
         round * deep +
         (on ? (on[n] as number) : 0);
     }
+    if (y % A_GO === A_GO - 1) yield;
   }
-  return leaning(high, SIDE, (x, y) => lit(x * 0.36, y * 0.36));
+  return yield* leaning(high, SIDE, (x, y) => lit(x * 0.36, y * 0.36));
 }
 
 /**
@@ -453,10 +617,15 @@ export function clayGround(
   // A floor of clay is one slab: rolls laid side by side would be a raft of logs.
   const scored = surface === 'boards';
   const calm = far && (laid === whole || scored);
-  const meadow = surface === 'grass' && laid === whole ? tufts() : undefined;
-  let lights: Float32Array | undefined;
-  return dotted(`${surface}|${light}|${dark}|${mown}|${calm}|${floor}`, SIDE, (x, y, out) => {
-    lights ??= modelled(laid, calm, meadow, scored);
+  let meadow: Float32Array | undefined;
+  let lights: Float32Array;
+  const first = function* (): Work<void> {
+    if (surface === 'grass' && laid === whole) meadow = yield* tufts();
+    yield;
+    lights = yield* modelled(laid, calm, meadow, scored);
+  };
+  const key = `${surface}|${light}|${dark}|${mown}|${calm}|${floor}`;
+  const one = (x: number, y: number, out: Float64Array) => {
     const [edge, one] = laid(x, y);
     const own = scored ? whole(x, y)[1] + (one - 0.5) * 0.34 : one;
     const flat = calm ? 0.4 + (own - 0.4) * 0.25 : own;
@@ -465,7 +634,8 @@ export function clayGround(
     const gap = Math.exp(-((edge / 3.2) ** 2)) * 0.4;
     const of = floor === 'decks' && isRim(edge) ? METAL : mix(a, b, tone);
     out.set(inLight(of, (lights[y * SIDE + x] as number) * (1 - gap)));
-  });
+  };
+  return dotted(key, SIDE, one, first, true);
 }
 
 /** The metal round a platform. */
@@ -508,8 +678,10 @@ export function paintedGround(
   const settles = grainy();
   const pools = slowly((x, y) => slow.at(x / 2, y / 2));
   const strays = slowly((x, y) => slow.at(x / 2 + 60, y / 2));
-  return dotted(`painted|${surface}|${light}|${dark}|${mown}|${floor}`, SIDE, (x, y, out) => {
-    if (!brush && !wet) brush = strokes(upright ? 4 : 6);
+  const first = function* (): Work<void> {
+    if (!wet) brush = yield* strokes(upright ? 4 : 6);
+  };
+  const one = (x: number, y: number, out: Float64Array) => {
     const [edge, tone, along, across] = laid(x, y);
     const [px, py] = [x / 2, y / 2];
     const fine = grain.at(px * 4, py * 4) * 0.05;
@@ -569,7 +741,8 @@ export function paintedGround(
       Math.exp(-(((edge + rag.at(px * 2, py * 2) * 1.2 - 1) / 1.5) ** 2)) *
       clamp01(0.62 + slow.at(px * 2 + 33, py * 2) * 1.5);
     toward(out, INKED, pen * (night ? 0.55 : 0.5));
-  });
+  };
+  return dotted(`painted|${surface}|${light}|${dark}|${mown}|${floor}`, SIDE, one, first, true);
 }
 
 /**
@@ -582,30 +755,38 @@ export function pooling(deep: string, most: number, thin: Rgb = PAPER): string {
   const rag = weave('rag', 24, 4);
   const highAt = (px: number, py: number) =>
     slow.at(px, py) * 0.9 + bloom.at(px * 2, py * 2) * 0.34 + rag.at(px * 4, py * 4) * 0.035;
-  // How high the water stood, from the driest place to the wettest: so much of the ground is thin, and no more.
-  const all = Array.from({ length: 4096 }, (_, n) => highAt((n % 64) * 4, Math.floor(n / 64) * 4));
-  all.sort((a, b) => a - b);
-  const share = (k: number) => all[Math.floor(k * 4095)] as number;
-  const [first, second, pool] = [share(0.76), share(0.92), share(0.2)];
-  // What a place looks like hangs on how high the water stood there alone, so that is reckoned once for each height.
   const [least, steps] = [-1.6, 4096];
   const looks = new Float32Array((steps + 1) * 4);
-  for (let n = 0; n <= steps; n++) {
-    const high = least - (n / steps) * least * 2;
-    // Thin on one side of a shore, and full on the other, with a dark line along it.
-    const shore = (at: number) => 1 / (1 + Math.exp(-(high - at) * 46));
-    const line = (at: number) => Math.exp(-(((high - at + 0.022) / 0.017) ** 2));
-    const paper = (shore(first) * 0.55 + shore(second) * 0.45) * most;
-    const full = (1 - shore(pool)) * 0.2 + (line(first) + line(second)) * 0.24 + line(pool) * 0.12;
-    looks.set(mix(c, thin, paper / Math.max(paper + full, 0.001)), n * 4);
-    looks[n * 4 + 3] = Math.min(0.9, paper + full) * 255;
-  }
+  const first = function* (): Work<void> {
+    // How high the water stood, from the driest place to the wettest: so much of the ground is thin, and no more.
+    const all = Array.from({ length: 4096 }, (_, n) =>
+      highAt((n % 64) * 4, Math.floor(n / 64) * 4),
+    );
+    all.sort((a, b) => a - b);
+    yield;
+    const share = (k: number) => all[Math.floor(k * 4095)] as number;
+    const [first, second, pool] = [share(0.76), share(0.92), share(0.2)];
+    // What a place looks like hangs on how high the water stood there alone, so that is reckoned once for each height.
+    for (let n = 0; n <= steps; n++) {
+      const high = least - (n / steps) * least * 2;
+      // Thin on one side of a shore, and full on the other, with a dark line along it.
+      const shore = (at: number) => 1 / (1 + Math.exp(-(high - at) * 46));
+      const line = (at: number) => Math.exp(-(((high - at + 0.022) / 0.017) ** 2));
+      const paper = (shore(first) * 0.55 + shore(second) * 0.45) * most;
+      const full =
+        (1 - shore(pool)) * 0.2 + (line(first) + line(second)) * 0.24 + line(pool) * 0.12;
+      looks.set(mix(c, thin, paper / Math.max(paper + full, 0.001)), n * 4);
+      looks[n * 4 + 3] = Math.min(0.9, paper + full) * 255;
+    }
+    yield;
+  };
   const calm = slowly((x, y) => slow.at(x / 4, y / 4) * 0.9 + bloom.at(x / 2, y / 2) * 0.34);
-  return dotted(`pooling|${deep}|${most}|${thin}`, SIDE, (x, y, out) => {
+  const one = (x: number, y: number, out: Float64Array) => {
     const high = calm(x, y) + rag.at(x, y) * 0.035;
     const n = Math.round(clamp01((high / least - 1) / -2) * steps) * 4;
     for (let i = 0; i < 4; i++) out[i] = looks[n + i] as number;
-  });
+  };
+  return dotted(`pooling|${deep}|${most}|${thin}`, SIDE, one, first);
 }
 
 /** The tooth of the paper, to lay over whatever is on it: light and shade only. */
@@ -645,11 +826,13 @@ export function drape(
     const [from, to] = [n ? (ends[n - 1] as number) : 0, ends[n] as number];
     return [Math.min(at - from, to - at), (at - from) / (to - from)];
   };
-  let lights: Float32Array | undefined;
-  return dotted(`drape|${made}|${light}|${dark}`, SIDE, (x, y, out) => {
+  let lights: Float32Array;
+  const first = function* (): Work<void> {
+    if (made === 'clay') lights = yield* modelled((u, v) => [fold(u, v)[0] * 0.5, 0], true);
+  };
+  const one = (x: number, y: number, out: Float64Array) => {
     const [edge, k] = fold(x, y);
     if (made === 'clay') {
-      lights ??= modelled((u, v) => [fold(u, v)[0] * 0.5, 0], true);
       const c = mix(a, b, 0.1 + Math.exp(-edge / 34) * 0.75);
       out.set(inLight(c, lights[y * SIDE + x] as number));
       return;
@@ -659,7 +842,8 @@ export function drape(
     const much = 1.25 - lit * 0.62 + hairs + slow.at(x / 2, y / 4) * 0.16;
     const line = Math.exp(-(((edge - 2) / 2.6) ** 2)) * (0.45 + slow.at(x / 2, y / 2) * 0.6);
     out.set(mix(washed(mix(b, a, 0.35 + lit * 0.65), Math.max(0.3, much)), INKED, clamp01(line)));
-  });
+  };
+  return dotted(`drape|${made}|${light}|${dark}`, SIDE, one, first);
 }
 
 // ---- A ball ----------------------------------------------------------------------------------------
@@ -674,13 +858,10 @@ export function ballShade(made: MadeOf): string {
 
 /** The same on one that is longer than it is high: `longBall.ts` says which part of the picture is seen. */
 export function longBallShade(made: MadeOf, long: number): string {
-  const key = `ball|${made}|${long}`;
-  const had = known.get(key);
-  if (had) return had;
   const at = (k: number) => ((k + 1) / 2) * BALL;
-  const url = longLight((u, v, out) => ballLight(made, at(u), at(v), out), long).toDataURL();
-  known.set(key, url);
-  return url;
+  return kept(`ball|${made}|${long}`, () =>
+    longLit((u, v, out) => ballLight(made, at(u), at(v), out), long),
+  );
 }
 
 const BALL = 420;

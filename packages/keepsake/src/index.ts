@@ -13,10 +13,11 @@ export {
 } from './file.ts';
 export { type Beside, type KeepsakeFolder, toFolder } from './folder.ts';
 export { KeepsakeView, type KeepsakeViewProps } from './KeepsakeView.tsx';
-export { type Played, play, prepare, worldOf } from './keepsake.ts';
+export { type Played, play, prepare, preparing, worldOf } from './keepsake.ts';
 export { type Change, Player, type PlayerProps, type Talk } from './Player.tsx';
+export { paintedAhead } from './paintedAhead.ts';
 export { type RealSheet, realFrom, realInside, realNames } from './real.ts';
-export { realReady } from './realReady.ts';
+export { realFetched, realReady } from './realReady.ts';
 export { realUnderWay } from './show/made/real.ts';
 export { smallOf } from './small/list.ts';
 export type { SoundFor } from './sounds.ts';

@@ -4,6 +4,8 @@
  * picture for every few degrees it can point to, all of them on one.
  */
 
+import type { Work } from './ahead.ts';
+
 /** A long ball's sides draw in towards its two points: how high it is so far along, from -1 to 1. */
 export const taper = (x: number): number => Math.max(1 - x * x, 0) ** 0.24;
 
@@ -28,29 +30,45 @@ export function facesAt(x: number, y: number, long: number): [number, number] {
   return [-slope * k, Math.min(1, Math.max(-1, y / r)) * k];
 }
 
+/** All of it at once. */
 export function longLight(light: RoundLight, long: number): HTMLCanvasElement {
+  const work = longLit(light, long);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+/** The same, a few rows at a time. */
+export function* longLit(light: RoundLight, long: number): Work<HTMLCanvasElement> {
   const { w, h } = cellOf(long);
   const canvas = document.createElement('canvas');
   canvas.width = w * COLUMNS;
   canvas.height = h * Math.ceil(WAYS / COLUMNS);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   const image = g.createImageData(canvas.width, canvas.height);
+  const { data } = image;
   const out = new Float64Array(4);
-  for (let y = 0; y < h; y++)
+  const ways = Array.from({ length: WAYS }, (_, n) => {
+    const way = (n / WAYS) * Math.PI * 2;
+    const [left, top] = placeOf(n, long);
+    return { c: Math.cos(way), s: Math.sin(way), from: (top * canvas.width + left) * 4 };
+  });
+  for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const [across, up] = [((x + 0.5) / w) * 2 - 1, ((y + 0.5) / h) * 2 - 1];
       if (Math.abs(up) > taper(across) + 0.04) continue;
       const [a, b] = facesAt(across, up, long);
-      for (let n = 0; n < WAYS; n++) {
-        const way = (n / WAYS) * Math.PI * 2;
-        const [c, s] = [Math.cos(way), Math.sin(way)];
+      const here = (y * canvas.width + x) * 4;
+      for (const { c, s, from } of ways) {
         // Right at its edge a round ball's light fades out: there it is taken from just inside.
         out[3] = 255;
         light((a * c - b * s) * 0.97, (a * s + b * c) * 0.97, out);
-        const [left, top] = placeOf(n, long);
-        image.data.set(out, ((top + y) * canvas.width + left + x) * 4);
+        const at = from + here;
+        for (let i = 0; i < 4; i++) data[at + i] = out[i] as number;
       }
     }
+    yield;
+  }
   g.putImageData(image, 0, 0);
   return canvas;
 }

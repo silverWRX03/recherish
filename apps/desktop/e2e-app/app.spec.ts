@@ -51,6 +51,15 @@ test('a box is there again the next time, and plays', async ({ pc }) => {
   await expect(page.locator('.watch')).toBeHidden();
 });
 
+test('it opens though what showed it before has not ended yet, and was told something else', async ({
+  pc,
+}) => {
+  // Each time a test opens it, its Edge is told another port. Another version may tell it something else as well.
+  await pc.open();
+  const page = await pc.open({ tooSoon: true });
+  await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
+});
+
 test('the page can do nothing on the PC but what the app allows', async ({ pc }) => {
   const page = await pc.open();
   const answers = await page.evaluate(async () => {

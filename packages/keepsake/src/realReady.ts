@@ -20,9 +20,17 @@ async function lettersReady(plan: LinePlan): Promise<void> {
   ]);
 }
 
-/** Brings all that a keepsake in Real is drawn with, in the family's colors, and the letters of words that are made. */
-export async function realReady(plan: LinePlan | undefined): Promise<void> {
+/**
+ * Fetches what a keepsake is drawn with: the pictures of one in Real, and the letters of words that are made. It can be
+ * done long before anything is drawn.
+ */
+export async function realFetched(plan: LinePlan | undefined): Promise<void> {
   await Promise.all([fetchReal(plan), plan?.madeOf ? lettersReady(plan) : undefined]);
+}
+
+/** Brings all of that, and has what is in Real in the family's colors. */
+export async function realReady(plan: LinePlan | undefined): Promise<void> {
+  await realFetched(plan);
   const real = plan ? realNow(plan) : [];
   if (real.length) await mixReal(real);
 }

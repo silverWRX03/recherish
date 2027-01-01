@@ -6,6 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder, Wry};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -89,6 +91,34 @@ pub fn shown_by_edge<'a>(
             eprintln!("Edge can't be started our way: {err:?}");
             diary::note("Edge can't be started our way", []);
             window
+        }
+    }
+}
+
+/// How Windows says that an Edge with the same folder is there, and was told something else.
+const TOLD_OTHERWISE: &str = "0x8007139F";
+/// So long the one before may take to end.
+const ENDS_WITHIN: Duration = Duration::from_secs(20);
+
+/// Opens a window whose Edge keeps its things in `keeps`. Edge ends a moment after the app, on a busy PC much later. If
+/// it was told something else, as it is by another version, a new one can't start until it has gone: that is waited for.
+pub fn once_it_lets(
+    keeps: &Path,
+    open: impl Fn() -> tauri::Result<WebviewWindow>,
+) -> tauri::Result<WebviewWindow> {
+    let until = Instant::now() + ENDS_WITHIN;
+    // Edge has this for as long as it runs, and takes it away at its end.
+    let runs = keeps.join("EBWebView").join("lockfile");
+    loop {
+        match open() {
+            Err(err) if err.to_string().contains(TOLD_OTHERWISE) && Instant::now() < until => {
+                // Not by opening it again and again: each time a window would flash.
+                sleep(Duration::from_millis(200));
+                while runs.exists() && Instant::now() < until {
+                    sleep(Duration::from_millis(100));
+                }
+            }
+            opened => return opened,
         }
     }
 }

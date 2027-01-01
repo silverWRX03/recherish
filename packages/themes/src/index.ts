@@ -74,6 +74,7 @@ import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts'
 import { partsOf } from './parts.ts';
 import { asked, inTime, minutesOf } from './shown.ts';
 
+export { boxesTouch } from './boxes.ts';
 export * from './burst.ts';
 export * from './classYear.ts';
 export {
