@@ -48,6 +48,46 @@
           "tall": 212,
           "off": 742,
           "width": 36
+        },
+        {
+          "at": "left",
+          "gives": true,
+          "d": "M1378,-53 L1378,53"
+        },
+        {
+          "at": "right",
+          "gives": true,
+          "d": "M1378,-53 L1378,53"
+        },
+        {
+          "at": "corners",
+          "fill": true,
+          "color": "#ff5a14",
+          "opacity": 1,
+          "d": "M-22,-54 L22,-54 L22,54 L-22,54 Z"
+        },
+        {
+          "at": "corners",
+          "fill": true,
+          "color": "#ffffff",
+          "opacity": 1,
+          "d": "M-22,-26 L22,-26 L22,-10 L-22,-10 Z"
+        },
+        {
+          "at": "corners",
+          "fill": true,
+          "color": "#ff5a14",
+          "opacity": 1,
+          "gives": true,
+          "d": "M1038,-54 L1082,-54 L1082,54 L1038,54 Z"
+        },
+        {
+          "at": "corners",
+          "fill": true,
+          "color": "#ffffff",
+          "opacity": 1,
+          "gives": true,
+          "d": "M1038,-26 L1082,-26 L1082,-10 L1038,-10 Z"
         }
       ]
     }

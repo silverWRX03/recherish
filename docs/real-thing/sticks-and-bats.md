@@ -174,6 +174,7 @@ Girls and boys play on different fields with different gear, and ours changes wi
 - The shin guards show under the socks, and the drawing of them no longer looks like a goalkeeper's.
 - The small drawing of the circle has its true shape.
 - In Real the stick no longer changes color halfway along, the ball is varnished and dimpled, and the goal has round posts.
+- In the shot the far elbow leaped from one side to the other in a single moment, because the top of the stick passed through the shoulder. The stick swings round the body now, and both hands stay on it.
 
 **Left as it is:**
 

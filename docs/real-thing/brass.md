@@ -5,6 +5,10 @@ source, it was looked at and measured, never copied: the shapes are ours, and no
 
 "Units" are the numbers in the sheets.
 
+**Mended on all five:** in Clay some tubes of one instrument were a pale gold and others a dark one, as if it had been put together
+from two. All of it is one brass now. And the bell that runs ahead of the line has small dents and the thin rim of the instrument it
+comes off, where it had large ones that looked like letters.
+
 ## Trumpet
 
 | What | How it is | Where from |

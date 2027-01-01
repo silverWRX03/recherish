@@ -50,7 +50,9 @@ describe('a body with joints', () => {
         const { body } = r.at((r.way * i) / 60);
         for (const [a, b, long] of limbs) {
           const d = far(body[a] as Bone, body[b] as Bone);
-          expect(Math.abs(d - long), `${name}: ${a} at ${i}`).toBeLessThan(0.5);
+          // An arm that points out to the side is seen shorter, and its elbow sits where it ends.
+          const { seen = 1 } = body[a] as Bone;
+          expect(Math.abs(d - long * seen), `${name}: ${a} at ${i}`).toBeLessThan(0.5);
         }
       }
     }
@@ -112,6 +114,29 @@ describe('every movement', () => {
           ).toBeLessThan(9);
         }
       }
+    }
+  });
+
+  it('throws no hand and no elbow from one place to another', () => {
+    for (const [name, m] of moving) {
+      let was = bodyOf(m.poseAt(0));
+      for (let i = 1; i <= 240; i++) {
+        const b = bodyOf(m.poseAt(i / 240));
+        for (const k of ['forearmN', 'forearmF', 'handN', 'handF'] as const)
+          expect(far(b[k], was[k]), `${name}: ${k} at ${i}`).toBeLessThan(110);
+        was = b;
+      }
+    }
+  });
+
+  it('swings the arms of a butterfly low over the water, not up into the air', () => {
+    const m = movementOf('butterfly');
+    for (let i = 0; i <= 120; i++) {
+      const b = bodyOf(m.poseAt(i / 120));
+      for (const by of ['N', 'F'] as const)
+        expect(b[`arm${by}`].y - b[`hand${by}`].y, `${by} at ${i}`).toBeLessThan(
+          (BONES.arm + BONES.forearm) / 2,
+        );
     }
   });
 

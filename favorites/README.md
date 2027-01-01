@@ -79,7 +79,9 @@ says only the rest. Whoever draws the line is `runner.shape.person`; others stan
 - `does`: phrases of movements. On each stretch of the line they do one after the other, beginning with another one each time;
   with `every: "hop"` a phrase takes just one hop, so that a hurdle is cleared where it stands. `passes`: what they do as they
   go by close to the camera, the best of it in the middle. `lands`: what the very last stretch ends with, such as a dismount.
-  `starts`, with `every: "hop"`: what their very first hop is instead, such as the first steps out of the blocks.
+  `starts`, with `every: "hop"`: what they do on every stretch before its first hop, such as the first steps out of the
+  blocks, `nears` what comes after that, as much of it as there is room for, and `runs` two steps of running on. With all
+  three, hurdles stand only where there is room for them, and nobody leaps where there is none.
 - `hands`: pictures of their own for the hands, where each holds something in its own way, as a marching drummer does:
   `near` is their right hand and `far` their left, on whichever side they are seen. Each is a `picture`, held at its (0, 0),
   and the same as it turns (`looks`), which the movement asks for.

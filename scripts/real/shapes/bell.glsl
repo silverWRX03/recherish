@@ -13,9 +13,17 @@
 //+stage.glsl
 #undef env
 #undef floorOf
+// A saxophone's goes on from its bow without a ring, all one tube: it takes the light as softly as the tube does.
+#if KIND==5
+#define LIGHT .30
+#define ROUGH .10
+#else
+#define LIGHT 0.
+#define ROUGH .045
+#endif
 // A bell is so wide that it mirrors the floor and the edge of the hall too: here they lie in the spot's own warm light.
 vec3 floorOf(vec3 p){ return vec3(.14,.112,.08)*mix(.25,1.,smoothstep(1100.,150.,length(p.xz))); }
-vec3 env(vec3 d,bool mirror){ return hall(d,mirror)+vec3(1.,.84,.58)*.16*smoothstep(.7,0.,abs(d.y)); }
+vec3 env(vec3 d,bool mirror){ return hall(d,mirror)+vec3(1.,.84,.58)*(.16*smoothstep(.7,0.,abs(d.y))+LIGHT*smoothstep(.1,.9,d.y)); }
 // How far its rim is from where the line ends, half the width of that line, how far it is held up, and how wide it is on
 // each side so far along: slowly, and then all at once. It is straight, so that the light lies on it in long even
 // streaks, and it rises a little, so that one looks into it; the floor goes down under it, so that its rim is clear of it.
@@ -50,10 +58,12 @@ vec2 map(vec3 q){
     float wall=abs(l-R)/sqrt(1.+slope*slope)-1.8; wall=max(wall,max(-10.-k.x,k.x-RIM));
     wall=min(wall,length(vec2(k.x-RIM,l-wide(RIM)+3.))-6.);
     r=U(r,vec2(wall*.62,1.));
+#if KIND!=5
     // A thin ring where it goes on from the tube.
     r=U(r,vec2((length(vec2(max(abs(k.x+4.)-4.,0.),l-HALF))-3.)*.8,1.));
+#endif
   } else r=U(r,vec2(max(max(-70.-k.x,k.x-RIM-34.),l-most)*.8+16.,1.));
   return r;
 }
-Mat matter(int m,vec3 p,vec3 n){ return Mat(BRASS,1.,.045,0.,0.); }
+Mat matter(int m,vec3 p,vec3 n){ return Mat(BRASS,1.,ROUGH,0.,0.); }
 void lamp(vec3 p,out vec3 l,out vec3 c,out float far){ l=normalize(vec3(-.62,2.6,-.78)+ball()*.4); c=vec3(1.,.86,.66)*2.2; far=2500.; }

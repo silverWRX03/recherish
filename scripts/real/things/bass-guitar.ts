@@ -15,7 +15,7 @@ export default {
       // The family's color is laid on gray under much light, so that the lamps mirrored in the lacquer stand out from it.
       // All that is not theirs is darker here than it looks.
       bright: 1.9,
-      apart: [25],
+      apart: [25, 47, 53],
       rays: 300,
       of: {
         // The long light of a lamp along its upper edge.

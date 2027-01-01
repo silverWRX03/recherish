@@ -148,14 +148,14 @@
         },
         "stands": "on-the-board",
         "does": [
-          ["hurdle", "tuck-dive"],
-          ["hurdle", "layout-dive"],
-          ["hurdle", "pike-dive", "tuck-dive"],
-          ["hurdle", "layout-dive", "pike-dive"]
+          ["hurdle", "tuck-jump"],
+          ["hurdle", "straight-jump"],
+          ["hurdle", "pike-jump", "tuck-jump"],
+          ["hurdle", "straight-jump", "pike-jump"]
         ],
         "lands": ["hurdle", "swan-dive"],
         "dives": true,
-        "passes": ["swan-dive"]
+        "passes": ["one-and-a-half"]
       }
     },
     "leaves": {

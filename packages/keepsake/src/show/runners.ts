@@ -53,6 +53,8 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
           weight,
           `runner${i}`,
           stage.madeOf(stage.fav(act)),
+          weight,
+          stage.ways,
         ),
       Math.max(...(near[i] as [number, number][]).map(([, to]) => to)),
     ),

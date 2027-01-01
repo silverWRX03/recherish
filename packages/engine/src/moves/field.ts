@@ -657,13 +657,16 @@ export const stickShot = (() => {
   const inNet = (p: number) => ballAt(all.go + NET[0] - all.hipsAt(p).x, NET[1]);
   return played(m, false, [
     [0, onStick(263, 0, 42)],
-    [0.06, { ...handAt(118, 212, 20), ...ballAt(306) }],
-    [0.13, { ...handAt(56, 236, -50), ...ballAt(296) }],
-    [0.19, { ...handAt(18, 236, -104), ...ballAt(286) }],
-    [0.235, { ...handAt(26, 234, -92), ...ballAt(280) }],
-    [0.275, { ...handAt(92, 234, -12), ...ballAt(274) }],
-    [0.295, { ...handAt(124, 210, 25), ...ballAt(274) }],
-    [0.32, { ...handAt(150, 202, 66), ...ballAt(420) }],
+    // The upper hand goes by before the shoulder, and never through it: the elbow would have to leap round.
+    [0.03, { ...handAt(140, 196, 30), ...ballAt(308) }],
+    [0.07, { ...handAt(184, 232, 4), ...ballAt(304) }],
+    [0.13, { ...handAt(112, 240, -54), ...ballAt(296) }],
+    [0.19, { ...handAt(40, 236, -104), ...ballAt(286) }],
+    [0.235, { ...handAt(52, 234, -88), ...ballAt(280) }],
+    [0.275, { ...handAt(160, 240, -24), ...ballAt(274) }],
+    [0.295, { ...handAt(194, 232, 4), ...ballAt(274) }],
+    [0.31, { ...handAt(196, 208, 36), ...ballAt(350) }],
+    [0.325, { ...handAt(170, 200, 64), ...ballAt(450) }],
     [0.36, { ...handAt(164, 232, 112) }],
     [0.42, { ...handAt(150, 286, 146), ...ballAt(1010) }],
     [0.5, inNet(0.5)],

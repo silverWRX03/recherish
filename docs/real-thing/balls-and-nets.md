@@ -111,6 +111,8 @@ which are right however long the name is.
 | Numbers | 6 ft high, 4 ft wide, their tops 9 yards from the sideline | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
 | Arrows | Beside every number but the 50, on the side of the nearer goal; none at the goal line. A triangle, 18 in wide where it begins and with sides of 36 in. Schools have them in their diagram, colleges recommend them, and nobody has to paint them. The professionals begin it 15 in below the top of the number and 6 in beside it | [a school's field](https://www.iahsaa.org/wp-content/uploads/2025/07/2025-NFHS-Football-Field-Diagrams-FINAL.pdf), [college, rule 1](<https://www.sdcfoa.org/ncaa/rule-1-the-game-field-players-and-equipment-1>), [professionals](https://operations.nfl.com/media/24emxacq/2024-nfl-rulebook.pdf) |
 | End zones | 10 yards deep at both ends, without yard lines; the goal stands over the end line, not over the goal line | [a school's field](https://www.iahsaa.org/wp-content/uploads/2025/07/2025-NFHS-Football-Field-Diagrams-FINAL.pdf) |
+| Pylons | Orange, soft, at the four corners of each end zone | [the field](https://en.wikipedia.org/wiki/American_football_field) |
+| Short line | In the middle, 3 yards before each goal line; the professionals have it at 2 | [the field](https://en.wikipedia.org/wiki/American_football_field) |
 | Goalposts | Crossbar 10 ft up and 23 ft 4 in long, uprights at least 10 ft more, and for schools they are sold with 20 or 30; one bent post that stands 5 ft behind the bar, with a pad round it | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf), [a pair to buy](https://www.bsnsports.com/p/hs-football-goalposts-with-20-upright-yellow) |
 | Streamers | One on each upright, 4 by 42 in | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf) |
 | Helmet | A shell with an ear hole, a cage of bars, and a chin strap held in at least four places, so two straps on each side | [rules book](https://cdn4.sportngin.com/attachments/document/0150/6801/2010_-_NFHS_Football_Rules_Book.pdf), [parts of a helmet](https://www.hibbett.com/blog-expert-advice/what-makes-a-football-helmet.html) |
@@ -125,13 +127,14 @@ which are right however long the name is.
 - The numbers have their arrows, on the side of the nearer goal. Whoever reads the far row upside down sees them point to the same goal.
 - There are 100 yards between the goal lines and ten behind each, whatever the name. The lines were counted from the middle and stopped wherever the grass did, so a short name had the 30 at its end, and a long one had lines in the end zone.
 - The goalposts stand over the end line. They stood past it, against the seats, with a slanted crossbar; it runs along the line now, 23 ft 4 in long, with two long uprights that lean outward as tall things do when one looks down on a field, and the bent post with its pad behind. The ball comes down between the uprights. There is a goal at the other end too.
+- Eight orange pylons stand at the corners of the end zones, and the short line for the extra point lies 3 yards before each goal, whatever the name.
 - The small helmet has a cage, the small posts stand as high as they are, and the small ball has laces that can be counted.
 
 **Left as it is:**
 
 - The shoulder pads.
 - The uprights are as long as twenty feet are beside the bar, though one looks down on them: shorter ones were no longer taken for goalposts.
-- The short line before each goal, from which the extra point is tried, and the pylons at the corners: too small to be seen from up there.
+- The pylons are twice as long as the 18 inches they are sold with: smaller ones could not be seen from up there.
 
 ## Flag football
 

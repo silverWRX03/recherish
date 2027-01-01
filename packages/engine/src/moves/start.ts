@@ -1,5 +1,5 @@
 /**
- * The start of a race: down on their marks, up at "set", and the first two steps out of the blocks. Where the hips and
+ * The start of a race: down on their marks, up at "set", and the first six steps out of the blocks. Where the hips and
  * shoulders are is said here, and where each foot and hand is on the ground; the joints are worked out from that, so that
  * nothing slips as they come up. Where the line and both blocks are is in the drawing of the blocks, in `favorites/track`.
  */
@@ -14,7 +14,7 @@ import {
   UPRIGHT,
 } from '../body.ts';
 import { lerp, smoothstep } from '../math.ts';
-import { overHurdle } from './field.ts';
+import { sprint } from './field.ts';
 
 export const over: string[] = ['onYourMarks'];
 
@@ -133,15 +133,58 @@ const swung = (turn: number, forward: number, knee: number, ankle: number): Leg 
   ankle,
 });
 
+/** What the foot that is down goes back under the body at full speed, and for how much of a stride. */
+const UNDER = { far: 229, for: 0.22 };
+/**
+ * A stride on the way to full speed, the far foot first: as `sprint`, but each step only so long, and the body still leans
+ * forward, by as much as it says at the beginning and at the end.
+ */
+function building(step: number, from: number, to: number): Movement {
+  const full = moving(sprint, true);
+  // The foot is down for longer where the step is shorter.
+  const down = (UNDER.far / step) * 0.5;
+  const late = (q: number) =>
+    q <= UNDER.for
+      ? (q * down) / UNDER.for
+      : down + ((q - UNDER.for) * (0.5 - down)) / (0.5 - UNDER.for);
+  const half = [0, 0.045, 0.1, 0.16, UNDER.for, 0.36];
+  const keys = [...half, ...half.map((q) => q + 0.5), 1];
+  const rise = 18 * ((0.5 - down) / (0.5 - UNDER.for)) ** 2;
+  return {
+    poses: keys.map((q) => {
+      const p = q >= 0.5 ? 0.5 + late(q - 0.5) : late(q);
+      const { turn, bend, head, ...limbs } = full.poseAt((q + 0.5) % 1);
+      const lean = lerp(from, to, p);
+      const { hipN, hipF } = limbs;
+      // The legs go as they would without it.
+      const legs = { hipN: hipN + lean, hipF: hipF + lean };
+      return [p, { ...limbs, ...legs, turn: turn + lean, bend, head: head - lean * 0.45 }] as const;
+    }),
+    holds: [
+      ['F', 0, down],
+      ['N', 0.5, 0.5 + down],
+    ],
+    flies: [
+      { go: step - UNDER.far, rise },
+      { go: step - UNDER.far, rise },
+    ],
+  };
+}
+/** The third and the fourth step of a race: they come up, and the steps get longer. */
+export const firstStrides = building(360, 14, 6);
+/** The fifth and the sixth, and they are upright, as one has to be before the first hurdle. */
+export const nextStrides = building(405, 6, 0);
+/** Two steps more on the way to a hurdle, or past where there is none. */
+export const raceStrides = building(485, 0, 0);
+
 /**
  * Out of the blocks: both legs push, the rear foot leaves first and comes through low, the body rises only from step to
- * step. Two steps, and then over the hurdle as over any other.
+ * step. Two steps, and then on with the third as in `firstStrides`.
  */
 export const outOfTheBlocks: Movement = (() => {
-  const then = moving(overHurdle);
-  const { go } = then;
-  /** From here on it is as over every hurdle. */
-  const JOINS = 0.42;
+  const then = moving(firstStrides);
+  /** Here the third step comes down. */
+  const go = 755;
   /** Each foot on the ground: where, and where the hips are as it comes down and as it leaves. */
   const first = { x: 250, down: 250, off: 392 };
   const second = { x: 520, down: 508, off: 630 };
@@ -158,40 +201,35 @@ export const outOfTheBlocks: Movement = (() => {
     [42, -188, 61, 22, -4],
     [100, -184, 53, 13, -12],
     [front, -182, 48, 8, -15],
-    [205, -190, 45, 7, -16],
-    [first.down, -193, 42, 8, -16],
-    [320, -191, 38, 8, -15],
-    [first.off, -195, 34, 7, -14],
-    [450, -205, 30, 6, -13],
-    [second.down, -207, 26, 7, -13],
-    [570, -204, 22, 6, -13],
-    [second.off, -213, 18, 6, -14],
+    [205, -190, 46, 7, -17],
+    [first.down, -193, 43, 7, -17],
+    [320, -191, 40, 7, -17],
+    [first.off, -195, 37, 6, -16],
+    [450, -205, 34, 6, -16],
+    [second.down, -207, 31, 5, -15],
+    [570, -204, 28, 5, -15],
+    [second.off, -211, 25, 4, -14],
   ];
   const at = (x: number) => x / go;
   const poses: [number, Partial<Pose3>][] = lean.map(([x, , turn, bend, head]) => [
     at(x),
     { turn, bend, head },
   ]);
-  const as = (p: number) => then.poseAt(p);
+  const third = then.poseAt(0);
   const back = ({ turn, bend, head }: Pose3) => ({ turn, bend, head });
   const backs = moving({
-    poses: [...poses, ...[JOINS, JOINS + 0.03].map((p) => [p, back(as(p))] as const)],
+    poses: [...poses, [1, back(third)]],
     holds: [['N', 0, 1]],
   });
   const turnOf = (x: number) => backs.poseAt(at(x)).turn;
-  const joined = { hips: then.hipsAt(JOINS), next: then.hipsAt(JOINS + 0.02), at: JOINS * go };
   const heights = moving({
     poses: [
       ...lean.map(([x, y]) => [at(x), { toolY: y }] as const),
-      [JOINS, { toolY: joined.hips.y }],
-      [JOINS + 0.02, { toolY: joined.next.y }],
+      [1, { toolY: then.hipsAt(0).y }],
     ],
     holds: [['N', 0, 1]],
   });
-  const hipsAt = (x: number): Point => ({
-    x,
-    y: x >= joined.at ? then.hipsAt(at(x)).y : heights.poseAt(at(x)).toolY,
-  });
+  const hipsAt = (x: number): Point => ({ x, y: heights.poseAt(at(x)).toolY });
   /** How each foot lies while it is down: on its sole as it comes, on its toes as it leaves. */
   const rolls = (x: number, from: number, to: number, a: number, b: number) =>
     lerp(a, b, smoothstep(from, to, x));
@@ -235,6 +273,7 @@ export const outOfTheBlocks: Movement = (() => {
           [345, 42, 112, 78],
           [392, 74, 96, 84],
           [450, 70, 66, 86],
+          [692, -24, 58, 36],
         ],
         ...[front, second.down, second.off],
       ),
@@ -251,6 +290,7 @@ export const outOfTheBlocks: Movement = (() => {
           [550, 16, 122, 70],
           [590, 58, 112, 80],
           [630, 82, 78, 86],
+          [692, 68, 44, 88],
         ],
         ...[rear, first.down, first.off],
       ),
@@ -264,11 +304,8 @@ export const outOfTheBlocks: Movement = (() => {
       key(392, { armN: -48, elbowN: 72, armF: 96, elbowF: 94 }),
       key(508, { armN: -6, elbowN: 90, armF: 44, elbowF: 98 }),
       key(570, { armN: 36, elbowN: 84, armF: -2, elbowF: 88 }),
-      key(630, only(as(0.33), arms)),
-      // And from there as over every hurdle.
-      ...[JOINS, JOINS + 0.03, JOINS + 0.06].map(
-        (p) => [p, only(as(p), [...legs, ...arms])] as [number, Partial<Pose3>],
-      ),
+      key(640, { armN: 62, elbowN: 94, armF: -50, elbowF: 80 }),
+      key(go, only(third, [...legs, ...arms])),
     ].sort((a, b) => a[0] - b[0]),
     holds: [['N', 0, 1]],
   });
@@ -277,7 +314,6 @@ export const outOfTheBlocks: Movement = (() => {
     const p = i / steps;
     const x = p * go;
     const hips = hipsAt(x);
-    if (p >= JOINS) return { p, hips, pose: as(p) };
     const [n, f] = [nearFoot(x), farFoot(x)];
     const pose = {
       ...only(told.poseAt(p), [...legs, ...arms]),
@@ -297,7 +333,6 @@ export const outOfTheBlocks: Movement = (() => {
       ['F', 0, at(rear)],
       ['F', at(first.down), at(first.off)],
       ['N', at(second.down), at(second.off)],
-      ...overHurdle.holds.filter(([, from]) => from > JOINS),
     ],
   };
 })();

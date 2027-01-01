@@ -14,8 +14,9 @@ import type { Favorite, FavoritePicture, MadeOf } from '@recherish/themes';
 import { isSown, shadeOf } from '../real.ts';
 import type { Dip } from './dips.ts';
 import { box, layer, put, show, style, svg } from './draw.ts';
+import { unitOf, type Way } from './hops.ts';
 import { ballLands } from './landings.ts';
-import { FLEETING, layPicture, needNow } from './made/figure.ts';
+import { FINE, FLEETING, layPicture, needNow } from './made/figure.ts';
 import { pressed } from './made/grass.ts';
 import { allOf, cellOf, placeOf, taper, wayOf } from './made/longBall.ts';
 import { layReal, lookOf, type RealLook, realBall, realLongBall, turnReal } from './made/real.ts';
@@ -365,6 +366,8 @@ export class Runner {
     id: string,
     made?: MadeOf,
     paintedFor = scale,
+    /** How each leg is run where there is something to be leaped over. */
+    ways?: ReadonlyMap<number, Way>,
   ) {
     this.fav = fav;
     this.inSun = made === 'real';
@@ -421,10 +424,11 @@ export class Runner {
         fav,
         shape.person,
         course,
-        this.size / Math.max(...(fav.pictures[shape.picture] as FavoritePicture).box.slice(2)),
+        unitOf(fav, scale),
         made,
         this.paintedFor / this.scale,
         this.scale,
+        ways,
       );
       this.faces = facesOf(course);
       return;
@@ -626,7 +630,13 @@ export class Runner {
     }
     const home = box('show-made-body', this.body, { transform });
     const ways = [...(shape.steps?.pictures ?? []), ...(shape.steps?.thrown ?? [])];
-    const fine = new Set(ways).size > MANY ? FLEETING : undefined;
+    // A bell on its horn is a part of it, made by the same hands: no bigger dents, and no thicker rim.
+    const all = shape.turns === 'points' && !shape.steps && fav.pictures[fav.opening.picture ?? ''];
+    // And a pick is no bigger than a thumb: one press of it, not a dozen.
+    const pick =
+      shape.turns === 'leans' && size < 200 ? Math.max(first.box[2], first.box[3]) * 4 : 0;
+    const whole = all && fav.opening.cover ? Math.max(all.box[2], all.box[3]) : pick;
+    const fine = new Set(ways).size > MANY ? FLEETING : whole ? { ...FINE, whole } : undefined;
     const scale = (k * this.paintedFor) / this.scale;
     for (const name of new Set([shape.picture, ...ways, shape.ends ?? shape.picture])) {
       const picture = fav.pictures[name] as FavoritePicture;

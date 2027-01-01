@@ -41,6 +41,9 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Hurdle, stripes | Light and dark by turns; the light ones are outside and at least 22.5 cm wide | [technical rules, 22](https://sports.rainbowschools.ca/pages/watrackrules21.pdf) |
 | Hurdle, feet | At most 70 cm long, on the runner's side, with weights that can be moved; a crossbar lower down | [technical rules, 22](https://sports.rainbowschools.ca/pages/watrackrules21.pdf), [hurdling](https://en.wikipedia.org/wiki/Hurdling) |
 | Hurdle, height | 42, 39, 36, 33 or 30 in | [hurdling](https://en.wikipedia.org/wiki/Hurdling) |
+| Hurdles, how far apart | Men 13.72 m to the first and 9.14 m between, women 13 and 8.5; under 15 years over 75 m 11.5 and 7.5 | [110 m hurdles](https://en.wikipedia.org/wiki/110_metres_hurdles), [specifications](https://www.scottishathletics.org.uk/wp-content/uploads/2016/04/Track-Hurdle-Steeple-Specs.pdf) |
+| Steps between them | Seven or eight to the first, then three between two | [a study of the hurdle step](https://shura.shu.ac.uk/28521/10/Rowley-EffectHurdlingStep%28VoR%29.pdf) |
+| The run to the first | The body is upright after three or four steps | [sprint hurdle technique](https://trackandfieldnews.com/track-coach/sprint-hurdle-technique/) |
 | Starting blocks | Two sloping foot plates on a rigid frame, set forward or back by themselves and clamped; slots or a soft face for the spikes | [technical rules, 15](https://sports.rainbowschools.ca/pages/watrackrules21.pdf) |
 | Where they stand | The front plate about two foot lengths behind the line, the back one three | [starting blocks](https://en.wikipedia.org/wiki/Starting_blocks) |
 | "On your marks" | Both hands and one knee on the ground, both feet on the plates; neither hands nor feet touch the line | [rule 16, as told to officials](https://www.scottishathletics.org.uk/wp-content/uploads/2023/01/Rule-of-the-Month-Sept-2022.pdf) |
@@ -63,6 +66,8 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - Out of the blocks there are two real steps: the rear foot leaves first, both legs push, the body is at 45 degrees and comes up step by step. Before, the runner was upright at once and slid into a stride.
 - The runner wears spikes: a dark plate under the front of the foot, four spikes, laces.
 - The small drawings: a hurdle with two dark stripes and its lower bar; a baton 7 times as long as it is thick, and hollow; laces that lie on the shoe; the stopwatch and the medal.
+- The first hurdle came after two steps, and more than half of the leaps had none under them. Now there are eight steps to the first, 11 to 14 m, and three between two, 7 to 8 m apart, as for the young. Every leap has its hurdle. Where a stretch is too short, or a photo or the line itself is in the way, the runner only runs. The story is as long as before.
+- The finish is the white line across the track, with two stands of steel and the tape between them, just torn. A checkered slab with gold knobs lay there.
 - There are eight lanes now, however long the name is, and they run on past a finish line that goes across all of them. Before, there were as many as
   fitted, with a line round it all.
 
@@ -70,8 +75,8 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 
 - The hurdle's bar is 9 cm high where a real one has 7, so that its stripes can be seen from far away.
 - No oval round the name: a ground is as large as the name needs, so what is seen is the straight, with lanes all over it. They are wider than 1.22 m beside the runner, for with true ones there would be twice as many lines under the photos.
-- The first hurdle comes after two steps, where there are seven or eight: every hop of the line has one under it.
-- The checkered strip at the finish, and the tape: a real finish line is a plain white one, 5 cm wide, which nobody would see from far away.
+- In a short name there are only a few hurdles (two or three in "Al"), and where nothing else fits the first one comes after up to 17 m.
+- The finish line is wider than 5 cm, or nobody would see it from far away.
 
 ## Swimming
 
@@ -88,6 +93,7 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Touch panel | On the wall, with a dark line and a cross line on it | [swimming rules](https://uk.gomotionapp.com/banburyasc/UserFiles/File/Officials/world-aquatics-competition-regulations-5th-july-2023-final-revised-swimming-extract_000240.pdf) |
 | Suit, boys | One piece, from the waist to not below the top of the kneecap | [uniform rules](https://assets.nfhs.org/umbraco/media/1020367/2024-25-nfhs-swimming-and-diving-uniform-rules.pdf) |
 | Suit, girls | One piece; not beyond the shoulders, not over the neck, not below the top of the kneecap | [uniform rules](https://assets.nfhs.org/umbraco/media/1020367/2024-25-nfhs-swimming-and-diving-uniform-rules.pdf) |
+| Butterfly, over the water | Both arms swing forward low and out to the sides, the hands close to the water, the elbows straight | [how to swim it](https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-swim-butterfly-properly) |
 | Cap | Worn if one likes | [uniform rules](https://assets.nfhs.org/umbraco/media/1020367/2024-25-nfhs-swimming-and-diving-uniform-rules.pdf) |
 
 **Mended:**
@@ -101,6 +107,7 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - The light on the floats ran out of step with them, and fell into the gaps. It lies on each of them now.
 - A boy's suit ended in the middle of the thigh. It reaches to just above the knee.
 - No skin shows at the waist of a girl's suit any more.
+- In butterfly the arms went straight up into the air. They swing out low to both sides now: from the side they are seen short, and the hands stay near the water.
 - The stopwatch and the medal, as in running.
 
 **Left as it is:**
@@ -120,6 +127,7 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 | Platforms | Reached by stairs, not by a ladder; the rails begin 1 m before the front edge | [diving rules](https://swiss-aquatics.ch/wp-content/uploads/2024/02/7.4.1-DI-AQUA-Regeln_EN_V3.pdf) |
 | One over the other | The upper platform reaches at least 75 cm further out | [dimensions](https://cits.wa.gov.au/sport-and-recreation/sports-dimensions-guide/diving) |
 | Going in | Head first, the arms stretched, the hands together | [diving rules](https://swiss-aquatics.ch/wp-content/uploads/2024/02/7.4.1-DI-AQUA-Regeln_EN_V3.pdf) |
+| Practice | The approach and the hurdle are practiced with jumps, feet first: straight, tuck and pike. Somersaults are learned over a mat or over the water | [a coaches' manual](https://www.niscaonline.org/images/Documents/CoachesEd/Manual/Chapter_7.pdf) |
 | Suit | One piece, by the same rule as for swimming | [uniform rules](https://assets.nfhs.org/umbraco/media/1020367/2024-25-nfhs-swimming-and-diving-uniform-rules.pdf) |
 
 **Mended:**
@@ -129,9 +137,11 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 - The white line of a field lay in the water. It is gone.
 - The small board is level, on a stand with a double rail, steps and the wheel of its fulcrum. The small tower has stairs, its upper platform reaches further out, and there is water under it.
 
+- Between the photos there were somersaults that came down on the board again, which nobody does. They are jumps now: straight, tuck and pike. Whoever goes by turns one and a half times and goes into the water hands first, and the last dive of the story goes in as before.
+
 **Left as it is:**
 
-- Between the photos the dives end with the feet on the board, and only the last one goes into the water: that is how the story goes on.
+- Each jump comes down on the line and the next one sets off there, farther on than a board is long: that is how the story goes on.
 
 ## Wrestling
 
@@ -291,5 +301,6 @@ How the hockey player moves; rink, stick and clothes are in [sticks and bats](st
 
 **Left as it is:**
 
-- From the side a skater pushes to the back. A real one pushes out to the side, which a picture from the side can't show.
+- From the side a skater pushes to the back. A real one pushes out to the side. Drawn shorter, as the arms in butterfly are, the leg would lift the skate off the ice it pushes against.
 - In front crawl the elbow looks folded as the arm comes over the water: it is lifted out to the side there.
+- A flag's silk hangs below the feet in some moves. The ground is seen from above, so what hangs lower in the picture lies nearer to us.

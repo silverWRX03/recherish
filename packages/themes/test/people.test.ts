@@ -1,4 +1,4 @@
-import { bodyOf, HORSE_STANCES, STANCES, standing, UPRIGHT } from '@recherish/engine';
+import { bodyOf, HORSE_STANCES, movementOf, STANCES, standing, UPRIGHT } from '@recherish/engine';
 import { describe, expect, it } from 'vitest';
 import {
   cutOf,
@@ -136,6 +136,22 @@ describe('people with joints', () => {
     const pose = STANCES.salute ?? UPRIGHT;
     const { head } = bodyOf(pose, { x: 0, y: standing(pose) });
     expect(Math.abs((still?.head?.at[1] ?? 0) - head.y)).toBeLessThan(110);
+  });
+
+  it('turn over only where water is under them, if they dive', () => {
+    const divers = people.flatMap(({ runner: { shape } }) =>
+      shape.kind === 'thing' && shape.person?.dives ? [shape.person] : [],
+    );
+    expect(divers.length).toBeGreaterThan(0);
+    const turns = (name: string) =>
+      Math.max(
+        ...Array.from({ length: 41 }, (_, i) => Math.abs(movementOf(name).poseAt(i / 40).turn)),
+      );
+    for (const d of divers) {
+      // On the board they jump, as in practice; the dive that ends the story goes in head first.
+      for (const name of d.does.flat()) expect(turns(name), name).toBeLessThan(90);
+      expect(Math.max(...(d.lands ?? []).map(turns))).toBeGreaterThan(120);
+    }
   });
 
   it('are turned from wood for Real, with a ball at each joint', () => {

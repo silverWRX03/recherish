@@ -8,6 +8,7 @@ import {
   hopsIn,
   landingsIn,
   layLine,
+  movementOf,
   rng,
   smoothstep,
   whenAt,
@@ -15,6 +16,7 @@ import {
 import type { ActPlan, Favorite, FavoritePicture, Stretch } from '@recherish/themes';
 import { overshoot, put, show, style } from './draw.ts';
 import { inZones } from './ends.ts';
+import { evenly, runsOf, unitOf, wayOver } from './hops.ts';
 import { THROWN } from './landings.ts';
 import { MATERIALS } from './looks.ts';
 import { brushedLine } from './made/brushed.ts';
@@ -313,17 +315,39 @@ function buildHops(
   const whole =
     shape.kind === 'thing' &&
     (shape.turns === 'tumbles' || shape.turns === 'swings' || shape.steps?.every === 'hop');
-  for (const leg of stage.legs) {
+  /** Whether a photo lies there, and whether the line goes by there another time. */
+  const covered = (p: { x: number; y: number }) =>
+    placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5);
+  const crossed = (p: { x: number; y: number }, s: number) => {
+    for (let j = 0; j < count; j += 4) {
+      if (Math.abs(j * course.step - s) < size * 1.6) continue;
+      const dx = (course.points[j * 2] as number) - p.x;
+      const dy = (course.points[j * 2 + 1] as number) - p.y;
+      if (dx * dx + dy * dy < (size * 0.5 + 60 * stage.weight) ** 2) return true;
+    }
+    return false;
+  };
+  const runs = beads.at === 'leaps' ? runsOf(fav) : null;
+  for (const [n, leg] of stage.legs.entries()) {
     const way = Math.min(leg.to, course.length - last) - leg.from;
     if (leg.act !== act || way <= 0) continue;
     const hops = hopsIn(feel, way);
-    const places =
-      beads.at === 'landings'
-        ? landingsIn(feel, way, whole)
-        : Array.from({ length: hops }, (_, k) => ((k + 0.5) * way) / hops);
+    let places = beads.at === 'landings' ? landingsIn(feel, way, whole) : evenly(feel, way);
+    if (runs) {
+      const k = unitOf(fav, stage.weight);
+      const free = (at: number) => {
+        const p = course.at(leg.from + at * k);
+        return !covered(p) && !crossed(p, leg.from + at * k);
+      };
+      // A hop is as much longer as they are larger.
+      const hop = (feel.hop.length * stage.weight) / k;
+      const own = wayOver(way / k, hop, runs, (m) => movementOf(m).go, free);
+      stage.ways.set(n, own);
+      places = own.leaps.map((at) => at * k);
+    }
     // It is thrown at the finish from one, too.
     if (beads.at === 'landings' && last && leg.to > course.length - last) places.push(way);
-    for (const gone of places) {
+    for (const [k, gone] of places.entries()) {
       const s = leg.from + gone;
       const on = course.at(s);
       const h = course.heading(s);
@@ -331,19 +355,14 @@ function buildHops(
       const each = whole ? way / hops : feel.hop.length;
       const off = acrossAt(fav.runner.across ?? [], each, gone, way - gone) * stage.weight;
       const p = { x: on.x - h.y * off, y: on.y + h.x * off };
-      if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + size * 0.5)) continue;
-      let clash = false;
-      for (let j = 0; j < count && !clash; j += 4) {
-        if (Math.abs(j * course.step - s) < size * 1.6) continue;
-        const dx = (course.points[j * 2] as number) - p.x;
-        const dy = (course.points[j * 2 + 1] as number) - p.y;
-        clash = dx * dx + dy * dy < (size * 0.5 + 60 * stage.weight) ** 2;
-      }
-      if (clash && beads.goes === 'never') continue;
+      if (covered(p) || (beads.goes === 'never' && crossed(p, s))) continue;
       const turn = (Math.atan2(h.y, h.x) * 180) / Math.PI;
       out.push({
         put: beadOf(stage, fav, picture, size, out.length),
-        i: thereFrom(beads, s, stage.weight) / course.step,
+        // Whoever runs up to a hurdle sees it from the one before.
+        i:
+          (runs ? leg.from + (places[k - 1] ?? 0) : thereFrom(beads, s, stage.weight)) /
+          course.step,
         seen: standing(stage, p.x, p.y, size),
         base: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`,
         size: size / Math.max(picture.box[2], picture.box[3]),
