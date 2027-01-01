@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { flipAt, holdToRead, lettersIn, readingSec, tell } from '../src/index.ts';
+import {
+  flipAt,
+  holdToRead,
+  isTooLong,
+  lettersIn,
+  readingSec,
+  sheetAt,
+  sheetsOf,
+  tell,
+} from '../src/index.ts';
 
 const LETTER = `Dear Emma,\n\n${'We drove all night to get there, and you slept the whole way. '.repeat(30)}`;
 
@@ -29,6 +38,96 @@ describe('words on a back', () => {
   it('count a letter that stands for a syllable for more', () => {
     expect(lettersIn('夏天')).toBe(5);
     expect(lettersIn('été ')).toBe(3);
+  });
+});
+
+describe('a very long letter', () => {
+  /** As long as a back takes, in a few paragraphs. */
+  const LONGEST = `Dear Emma,\n\n${'We drove all night to get there, and you slept the whole way. '
+    .repeat(14)
+    .trim()}\n\n`
+    .repeat(5)
+    .slice(0, 3985)
+    .concat('\n\nLove,\nMom');
+  const ENDLESS = '那天晚上我们开了一整夜的车才到，你一路都睡着。'.repeat(180).slice(0, 4000);
+  const LIST = Array.from({ length: 70 }, (_, i) => `${i + 1}. your laugh`).join('\n');
+  const plain = (words: string) => words.replace(/\s+/g, ' ').trim();
+
+  it('is never held for much longer than three minutes', () => {
+    for (const note of [LONGEST, ENDLESS, 'a'.repeat(4000)])
+      expect(holdToRead(note)).toBeLessThan(200);
+  });
+
+  it('takes longer the longer it is', () => {
+    let before = 0;
+    for (let n = 20; n <= 4000; n += 20) {
+      const now = readingSec('We drove all night. '.repeat(200).slice(0, n));
+      expect(now).toBeGreaterThan(before);
+      before = now;
+    }
+  });
+
+  it('is on several sheets, with no word lost and none cut in two', () => {
+    for (const note of [LONGEST, LIST]) {
+      const { sheets, more } = sheetsOf(note);
+      expect(more).toBe(false);
+      expect(sheets.length).toBeGreaterThan(1);
+      expect(plain(sheets.join(' '))).toBe(plain(note));
+    }
+  });
+
+  it('has no sheet that is fuller than can be read from the sofa, nor one that is all but empty', () => {
+    for (const note of [LONGEST, LIST, ENDLESS]) {
+      const { sheets } = sheetsOf(note);
+      const lines = sheets.map((s) =>
+        s.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(lettersIn(line) / 46)), 0),
+      );
+      expect(Math.max(...lines)).toBeLessThanOrEqual(16);
+      expect(Math.min(...lines)).toBeGreaterThan(Math.max(...lines) / 2);
+    }
+  });
+
+  it('has each of its sheets lie there for as long as it takes to read', () => {
+    for (const [note, voice] of [
+      [LONGEST, 0],
+      [LONGEST, 30],
+      [LIST, 0],
+      [ENDLESS, 0],
+    ] as const) {
+      const { lasts, turns = 0, sheets = [] } = tell(0, voice, note);
+      const told = sheetsOf(note).sheets;
+      expect(sheets).toHaveLength(told.length - 1);
+      const seen = told.map(() => 0);
+      let before = 0;
+      for (let s = turns; s <= lasts; s += 0.02) {
+        const at = sheetAt(sheets, s - turns, lasts - turns);
+        // One after the other, and never back.
+        expect(at).toBeGreaterThanOrEqual(before);
+        before = at;
+        if (at % 1 === 0 && flipAt(s - turns, lasts - turns) > 0.999)
+          seen[at] = (seen[at] as number) + 0.02;
+      }
+      // Grown-ups read some 240 words a minute, and that is 24 letters a second.
+      for (const [i, words] of told.entries())
+        expect(seen[i], `sheet ${i + 1}`).toBeGreaterThan(lettersIn(words) / 24);
+    }
+  });
+
+  it('that no story has time for ends where a sentence does, and it is known that there is more', () => {
+    const { sheets, more } = sheetsOf(ENDLESS);
+    expect(more).toBe(true);
+    expect(isTooLong(ENDLESS)).toBe(true);
+    expect(ENDLESS.startsWith(sheets.join(''))).toBe(true);
+    expect(sheets.at(-1)?.endsWith('。')).toBe(true);
+    // As many as a back takes is never too long in our letters.
+    expect(isTooLong('a'.repeat(4000))).toBe(false);
+  });
+
+  it('changes nothing about a note that is on one sheet', () => {
+    for (const note of ['Our first morning home.', ' Two\n\nlines ', LETTER.slice(0, 600)]) {
+      expect(sheetsOf(note)).toEqual({ sheets: [note], more: false });
+      expect(tell(0, 0, note).sheets).toBeUndefined();
+    }
   });
 });
 

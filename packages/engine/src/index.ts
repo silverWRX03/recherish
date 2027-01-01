@@ -18,6 +18,7 @@ export * from './movies.ts';
 export * from './places.ts';
 export * from './rounds.ts';
 export * from './series.ts';
+export { isTooLong, lettersIn, type Sheets, sheetsOf } from './sheets.ts';
 export * from './songs.ts';
 export * from './sound.ts';
 export * from './spline.ts';

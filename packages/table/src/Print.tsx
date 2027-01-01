@@ -1,11 +1,13 @@
 import {
   type Aged,
   type Hands,
+  isTooLong,
   lettersIn,
   type MoviePart,
   type MovieState,
   type Placement,
   type Size,
+  sheetsOf,
 } from '@recherish/engine';
 import { LONGEST_NAME, type Node } from '@recherish/schema';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -111,6 +113,8 @@ export interface PrintProps {
   /** How much of it can be seen, 0..1. All of it, when nothing is said. */
   shown?: number | undefined;
   flip: number;
+  /** Which sheet of a long letter lies on top, and how far it is laid aside already: 1.3 (`sheetAt`). */
+  sheet?: number | undefined;
   /** Ease lift and flip with CSS (editing). Off in Watch, where every frame is computed. */
   animate: boolean;
   editable: boolean;
@@ -304,6 +308,7 @@ function PrintImpl(props: PrintProps) {
                 scale={p.scale}
                 editable={editable && flip > 0.5}
                 onSheet={!animate}
+                sheet={props.sheet ?? 0}
                 postcard={props.postcard ?? false}
                 hands={props.hands ?? NOBODY}
                 signer={props.signer}
@@ -789,12 +794,16 @@ function BackLine({
   );
 }
 
+/** Under a letter that is longer than the story has time for (`sheetsOf`): nobody's words end without a word. */
+const THERE_IS_MORE = 'There is more on the back.';
+
 function BackFace({
   node,
   paper,
   scale,
   editable,
   onSheet,
+  sheet,
   postcard,
   hands,
   signer,
@@ -813,6 +822,8 @@ function BackFace({
   editable: boolean;
   /** In a keepsake the words are on a sheet of their own, clipped to the photo. On the table they are on its back. */
   onSheet: boolean;
+  /** Of a letter that is on several, the one on top. */
+  sheet: number;
   postcard: boolean;
   hands: Hands;
   signer: string | undefined;
@@ -890,33 +901,61 @@ function BackFace({
 
   if (!editable) {
     const taken = when && onWhen ? DATE_HEIGHT : 0;
-    const signed = back?.author ? `\n— ${back.author}` : '';
-    const words = back?.note ? (
-      <div
-        className="back-words"
-        dir="auto"
-        style={{ fontSize: noteSize(back.note + signed, paper, { taken, writing, postcard }) }}
-      >
-        <p className="back-note">{back.note}</p>
-        {back.author ? (
+    const note = back?.note ?? '';
+    const { sheets, more } = onSheet ? sheetsOf(note) : { sheets: [note], more: false };
+    const last = sheets.length - 1;
+    // What stands under the words, at the end of them.
+    const under = [back?.author && `— ${back.author}`, more && THERE_IS_MORE].filter(Boolean);
+    // One hand writes one size, on the last sheet as on the first.
+    const fontSize = Math.min(
+      ...sheets.map((words, i) =>
+        noteSize([words, ...(i === last ? under : [])].join('\n'), paper, {
+          taken,
+          writing,
+          postcard,
+        }),
+      ),
+    );
+    const words = (i: number) => (
+      <div className="back-words" dir="auto" style={{ fontSize }}>
+        <p className="back-note">{sheets[i]}</p>
+        {i === last && back?.author ? (
           <p className="back-author">
             <bdi>{back.author}</bdi>
           </p>
         ) : null}
+        {i === last && more ? <p className="back-more">{THERE_IS_MORE}</p> : null}
       </div>
-    ) : null;
+    );
+    const top = Math.min(Math.floor(sheet), last);
+    const aside = top < last ? sheet - top : 0;
+    const across = paper.width > paper.height ? ' back-sheet--across' : '';
     return (
       <div className="back-face" style={writing.style}>
         {when && onWhen ? <p className="back-when">{when}</p> : null}
-        {words && onSheet ? (
+        {!note ? null : onSheet ? (
           <>
-            <div className={`back-sheet${paper.width > paper.height ? ' back-sheet--across' : ''}`}>
-              {words}
+            {/* The one under it is there before a hand lays this one aside. */}
+            {aside > 0 ? (
+              <div
+                key={top + 1}
+                className={`back-sheet back-sheet--next${across}`}
+                style={{ ['--aside' as string]: aside.toFixed(4) }}
+              >
+                {words(top + 1)}
+              </div>
+            ) : null}
+            <div
+              key={top}
+              className={`back-sheet${aside > 0 ? ' back-sheet--aside' : ''}${across}`}
+              style={aside > 0 ? { ['--aside' as string]: aside.toFixed(4) } : undefined}
+            >
+              {words(top)}
             </div>
             <i className="back-clip" />
           </>
         ) : (
-          words
+          words(0)
         )}
       </div>
     );
@@ -986,6 +1025,9 @@ function BackFace({
             />
             In the story
           </label>
+        ) : null}
+        {(back?.inStory ?? true) && isTooLong(draft) ? (
+          <p className="back-long">The story shows only the beginning.</p>
         ) : null}
       </div>
     </div>
