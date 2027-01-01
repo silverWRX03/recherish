@@ -3,6 +3,19 @@ import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 /**
+ * What these buttons are called, said once for all tests: another name for one of them is changed here, and no
+ * test fails because of it.
+ */
+export const SAYS = {
+  shorten: 'Shorten',
+  otherMoment: 'Other moment',
+  wholeVideo: 'Whole video',
+  soundOff: 'Sound off',
+  leaveOut: 'Leave out',
+  another: 'Another',
+} as const;
+
+/**
  * Opens a box of generated stand-in photos (never anyone's real photos) and waits for them. With
  * `movies`, a few stand-in home movies too, recorded in the page (as long as they last). `undated` is
  * how many old scans nobody dated, and `bundles` how many of them came together ('12,8').

@@ -1,6 +1,6 @@
 /** Things done in the wrong order, or half done: nothing is lost by it, and nothing jumps. */
 import { expect, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
+import { gear, openStandInBox, SAYS, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 interface Saved {
   nodes: { id: string; kind: string; groupId?: string; back?: { note?: string } }[];
@@ -108,7 +108,7 @@ test('a photo that was only turned over is nothing to undo', async ({ page }) =>
   const pile = async () => (await saved(page)).nodes.find((n) => n.id === left)?.groupId;
   const was = await pile();
   await pickUp(page, left as string);
-  await button(page, 'Leave out').click();
+  await button(page, SAYS.leaveOut).click();
   await expect.poll(pile).not.toBe(was);
   await settle(page);
   await pickUp(page, looked as string);

@@ -4,7 +4,15 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
-import { BANNED, openStandInBox, settle, surfaceText, visiblePoint, whenSaved } from './helpers.ts';
+import {
+  BANNED,
+  openStandInBox,
+  SAYS,
+  settle,
+  surfaceText,
+  visiblePoint,
+  whenSaved,
+} from './helpers.ts';
 
 const saved = (page: Page) =>
   whenSaved(page, () =>
@@ -175,7 +183,7 @@ test('there is no Move for a photo that is left out, nor where there is only one
   await openStandInBox(page, 24);
   const { id } = await school(page);
   await pickUp(page, id);
-  await tool(page, 'Leave out').click();
+  await tool(page, SAYS.leaveOut).click();
   await expect.poll(() => pileOf(page, id)).toBe('g-out');
   await settle(page);
   await pickUp(page, id);
@@ -203,6 +211,6 @@ test('there is no Move for a photo that is left out, nor where there is only one
     (n) => n.kind === 'photo' && n.groupId !== 'g-out' && n.groupId !== 'g-unsure',
   );
   await pickUp(page, left?.id as string);
-  await expect(tool(page, 'Leave out')).toBeVisible();
+  await expect(tool(page, SAYS.leaveOut)).toBeVisible();
   await expect(tool(page, 'Move')).toHaveCount(0);
 });

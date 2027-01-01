@@ -3,7 +3,15 @@
  * lies there large, a frame on its strip is dragged to the one moment, and the story goes on with that.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, bringMovie, openStandInBox, seek, surfaceText, whenSaved } from './helpers.ts';
+import {
+  BANNED,
+  bringMovie,
+  openStandInBox,
+  SAYS,
+  seek,
+  surfaceText,
+  whenSaved,
+} from './helpers.ts';
 
 const watch = (page: Page) => page.locator('.watch');
 const sheet = (page: Page) => page.locator('.shorten');
@@ -88,7 +96,7 @@ for (const [look, loves] of [
     page,
   }) => {
     const first = await pausedAtMovie(page, loves);
-    await change(page, 'Shorten').click();
+    await change(page, SAYS.shorten).click();
     await expect(sheet(page)).toBeVisible();
     expect(BANNED.exec(await surfaceText(page))?.[0]).toBeUndefined();
     // It plays at once, large, and the frame lies on what the story tells of it today.
@@ -139,10 +147,10 @@ test('"Whole video" and "Sound off" are kept with "Done", and with Escape too', 
   page,
 }) => {
   await pausedAtMovie(page, 'soccer');
-  await change(page, 'Shorten').click();
-  await tool(page, 'Sound off').click();
+  await change(page, SAYS.shorten).click();
+  await tool(page, SAYS.soundOff).click();
   await expect.poll(async () => (await playing(page)).muted).toBe(true);
-  await tool(page, 'Whole video').click();
+  await tool(page, SAYS.wholeVideo).click();
   await expect.poll(() => values(page)).toEqual([0, 180]);
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);
@@ -159,7 +167,7 @@ test('looked at and left as it is, nothing has changed; and a photo has no "Shor
 }) => {
   const first = await pausedAtMovie(page, 'soccer');
   const stood = await clock(page);
-  await change(page, 'Shorten').click();
+  await change(page, SAYS.shorten).click();
   await expect(sheet(page)).toBeVisible();
   await tool(page, 'Done').click();
   await expect(sheet(page)).toHaveCount(0);
@@ -167,13 +175,13 @@ test('looked at and left as it is, nothing has changed; and a photo has no "Shor
   expect(await clock(page)).toBe(stood);
   expect(await told(page)).toEqual(first);
   await expect(change(page, 'Undo')).toHaveCount(0);
-  await expect(change(page, 'Shorten')).toBeVisible();
+  await expect(change(page, SAYS.shorten)).toBeVisible();
 
   const photo = await page.evaluate(() => {
     const w = window.__recherishWatch;
     return w?.holds.find((h) => h.nodeId && h.nodeId !== w.movies[0]?.nodeId)?.t ?? 0;
   });
   await seek(page, photo);
-  await expect(change(page, 'Leave out')).toBeVisible();
-  await expect(change(page, 'Shorten')).toHaveCount(0);
+  await expect(change(page, SAYS.leaveOut)).toBeVisible();
+  await expect(change(page, SAYS.shorten)).toHaveCount(0);
 });

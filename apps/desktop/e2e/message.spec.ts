@@ -4,7 +4,15 @@
  */
 import { writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, openStandInBox, settle, surfaceText, visiblePoint, whenSaved } from './helpers.ts';
+import {
+  BANNED,
+  openStandInBox,
+  SAYS,
+  settle,
+  surfaceText,
+  visiblePoint,
+  whenSaved,
+} from './helpers.ts';
 
 test.use({
   launchOptions: {
@@ -613,7 +621,7 @@ test('it can all be done from the keyboard', async ({ page }) => {
     'Turn over',
     'Rotate',
     'Show longer',
-    'Leave out',
+    SAYS.leaveOut,
     'Mark several',
     'When was this?',
   ]);

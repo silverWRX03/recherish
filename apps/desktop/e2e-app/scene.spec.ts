@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { visiblePoint } from '../e2e/helpers.ts';
+import { SAYS, visiblePoint } from '../e2e/helpers.ts';
 import { added, emptyBox, files, openBox, prints, read, test } from './app.ts';
 import { film } from './films.ts';
 
@@ -48,7 +48,7 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   const video = page.locator('.print--video');
   const { id, x, y } = await visiblePoint(page, video);
   await page.mouse.click(x, y);
-  await button(page, 'Shorten').click();
+  await button(page, SAYS.shorten).click();
 
   // All of it lies there, from its beginning to its end. First they are made, and then they are seen.
   const box = join(pc.home, 'Recherish', 'Emma');
@@ -118,7 +118,7 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
   await page.mouse.move(640, 420);
   await button(page, 'Next').click();
   await button(page, 'Pause').click();
-  const shorten = page.locator('.player-changes').getByRole('button', { name: 'Shorten' });
+  const shorten = page.locator('.player-changes').getByRole('button', { name: SAYS.shorten });
   await shorten.click();
   await expect.poll(now, { timeout: 90_000 }).toBeGreaterThan(part.startSec);
   const film = await page.locator('.shorten .strip-film').boundingBox();

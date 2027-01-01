@@ -8,6 +8,7 @@ import {
   BANNED,
   bringMovie,
   openStandInBox,
+  SAYS,
   settle,
   surfaceText,
   visiblePoint,
@@ -50,7 +51,7 @@ const pictures = (page: Page) => page.locator('.strip-tile img');
 async function chooseScene(page: Page): Promise<string> {
   const { id, x, y } = await visiblePoint(page, page.locator('.print--video').first());
   await page.mouse.click(x, y);
-  await button(page, 'Shorten').click();
+  await button(page, SAYS.shorten).click();
   await expect(strip(page)).toBeVisible();
   // Every picture of it is there.
   await expect
@@ -219,15 +220,15 @@ test('the arrows move the end that has the focus, and all of it is one step', as
   await expect(strip(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(strip(page)).toHaveCount(0);
-  await expect(button(page, 'Shorten')).toBeVisible();
+  await expect(button(page, SAYS.shorten)).toBeVisible();
 });
 
 test('"Sound off", and another scene of the same movie beside the first', async ({ page }) => {
   await openStandInBox(page, 12, { movies: 1 });
   const id = await chooseScene(page);
   await drag(page, 'End', 0.4);
-  await button(page, 'Sound off').click();
-  await expect(button(page, 'Sound off')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, SAYS.soundOff).click();
+  await expect(button(page, SAYS.soundOff)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await playing(page, id))?.muted).toBe(true);
   await expect.poll(async () => (await saved(page))[0]?.silent).toBe(true);
   const first = await partOf(page, id);
@@ -239,8 +240,8 @@ test('"Sound off", and another scene of the same movie beside the first', async 
   const second = `${id}-2`;
   await expect.poll(async () => (await playing(page, second))?.muted).toBe(true);
   await expect(strip(page)).toBeVisible();
-  await expect(button(page, 'Sound off')).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Sound off').click();
+  await expect(button(page, SAYS.soundOff)).toHaveAttribute('aria-pressed', 'true');
+  await button(page, SAYS.soundOff).click();
   await expect.poll(async () => (await playing(page, second))?.muted).toBe(false);
   const its = await end(page, 'End').getAttribute('aria-valuenow');
   await drag(page, 'End', 0.95);
@@ -272,11 +273,11 @@ test('"Whole video" has all of it told, and pressed again the scene is back', as
   await bringMovie(page, 'three-minutes.mp4');
   const id = await chooseScene(page);
   const first = await partOf(page, id);
-  await button(page, 'Whole video').click();
+  await button(page, SAYS.wholeVideo).click();
   await expect.poll(async () => Math.round((await partOf(page, id))?.endSec ?? 0)).toBe(180);
-  await expect(button(page, 'Whole video')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, SAYS.wholeVideo)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('3 minutes', { exact: true })).toBeVisible();
-  await button(page, 'Whole video').click();
+  await button(page, SAYS.wholeVideo).click();
   await expect.poll(() => partOf(page, id)).toEqual(first);
 
   // The frame is brought to a moment: as long as it was, and somewhere else.
@@ -285,9 +286,9 @@ test('"Whole video" has all of it told, and pressed again the scene is back', as
   await expect.poll(async () => (await partOf(page, id))?.startSec ?? 0).toBeGreaterThan(70);
   const chosen = await partOf(page, id);
   expect((chosen?.endSec ?? 0) - (chosen?.startSec ?? 0)).toBeCloseTo(8, 1);
-  await button(page, 'Whole video').click();
+  await button(page, SAYS.wholeVideo).click();
   await expect.poll(async () => Math.round((await partOf(page, id))?.endSec ?? 0)).toBe(180);
-  await button(page, 'Whole video').click();
+  await button(page, SAYS.wholeVideo).click();
   await expect.poll(() => partOf(page, id)).toEqual(chosen);
 });
 
@@ -333,7 +334,7 @@ test('a two-hour tape opens up around the place that is pressed', async ({ page 
     .toBe(600);
 
   // And one press goes back to all of it.
-  await button(page, 'Other moment').click();
+  await button(page, SAYS.otherMoment).click();
   await expect(end(page, 'Start')).toHaveCount(0);
   await expect(page.getByText('Press near the moment you want.')).toBeVisible();
   // Taken up another time, it is opened up around its scene at once.

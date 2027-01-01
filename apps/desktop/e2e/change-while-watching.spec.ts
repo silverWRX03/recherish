@@ -3,7 +3,7 @@
  * photo they paused at, without losing their place, and with everything else as it was.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, seek } from './helpers.ts';
+import { openStandInBox, SAYS, seek } from './helpers.ts';
 
 const watch = (page: Page) => page.locator('.watch');
 const clock = async (page: Page) => Number(await watch(page).getAttribute('data-t'));
@@ -43,7 +43,7 @@ for (const [look, asked] of [
     const at = Math.floor(all.length / 2);
     const [gone, next] = [all[at], all[at + 1]] as [(typeof all)[0], (typeof all)[0]];
     await seek(page, gone.t + 1);
-    await change(page, 'Leave out').click();
+    await change(page, SAYS.leaveOut).click();
     await expect.poll(() => ids(page)).toEqual(all.map((p) => p.id).filter((id) => id !== gone.id));
     await expect.poll(() => here(page)).toBe(next.id);
     // It stays paused, right where the next one comes.
@@ -63,11 +63,11 @@ test('another one of that time comes in its place', async ({ page }) => {
   let was: (typeof all)[0] | undefined;
   for (const p of all.slice(3)) {
     await seek(page, p.t + 1);
-    await expect(change(page, 'Leave out')).toBeVisible();
+    await expect(change(page, SAYS.leaveOut)).toBeVisible();
     was = p;
-    if ((await change(page, 'Another').getAttribute('aria-disabled')) !== 'true') break;
+    if ((await change(page, SAYS.another).getAttribute('aria-disabled')) !== 'true') break;
   }
-  await change(page, 'Another').click();
+  await change(page, SAYS.another).click();
   await expect.poll(() => ids(page)).not.toContain(was?.id);
   const now = await ids(page);
   const other = now.find((id) => !all.some((p) => p.id === id));
@@ -83,7 +83,7 @@ test('the buttons are there only for a photo it is paused at', async ({ page }) 
   const all = await watchBox(page, { loves: 'soccer' });
   await expect(page.locator('.player-changes')).toHaveCount(0);
   await seek(page, all[2]?.t as number);
-  await expect(change(page, 'Leave out')).toBeVisible();
+  await expect(change(page, SAYS.leaveOut)).toBeVisible();
   // Nothing has been changed yet.
   await expect(change(page, 'Undo')).toHaveCount(0);
   await seek(page, 0.4);
@@ -98,13 +98,13 @@ test('pressed twice in a hurry, one photo is left out, and the button stays wher
 }) => {
   const all = await watchBox(page, { loves: 'soccer' });
   await seek(page, all[4]?.t as number);
-  const box = await change(page, 'Leave out').boundingBox();
-  await change(page, 'Leave out').dblclick();
+  const box = await change(page, SAYS.leaveOut).boundingBox();
+  await change(page, SAYS.leaveOut).dblclick();
   await expect.poll(() => ids(page)).toHaveLength(all.length - 1);
   await expect(change(page, 'Undo')).toBeVisible();
   await page.waitForTimeout(1200);
   expect(await ids(page)).toEqual(all.map((p) => p.id).filter((id) => id !== all[4]?.id));
-  const now = await change(page, 'Leave out').boundingBox();
+  const now = await change(page, SAYS.leaveOut).boundingBox();
   expect(Math.abs((now?.x ?? 0) - (box?.x ?? 0))).toBeLessThan(1);
 });
 
@@ -113,7 +113,7 @@ test('the keys do the same, and on the table it lies with the others left out', 
 }) => {
   const all = await watchBox(page);
   await seek(page, all[3]?.t as number);
-  await expect(change(page, 'Leave out')).toBeVisible();
+  await expect(change(page, SAYS.leaveOut)).toBeVisible();
   await page.keyboard.press('Delete');
   await expect.poll(() => ids(page)).toHaveLength(all.length - 1);
   await expect(change(page, 'Undo')).toBeVisible();
