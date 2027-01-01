@@ -96,7 +96,7 @@ export function newStacks(project: Project, assets: readonly Asset[]): Map<strin
     if (!loose.some((p) => !p.node) || loose.length < 2) continue;
     const taken = new Set(all.flatMap((p) => under(p.node) ?? []));
     const stay = loose.filter((p) => taken.has(p.id) || over.has(p.id) || touched(p.node));
-    const tops = stay.length ? stay : [best(loose, copies)];
+    const tops = stay.length ? stay : [best(notPassed(loose, copies), copies)];
     for (const p of loose) {
       if (tops.includes(p)) continue;
       // Under one with no date, a photo with one would be lost to the story.
@@ -110,13 +110,28 @@ export function newStacks(project: Project, assets: readonly Asset[]): Map<strin
   return found;
 }
 
-/** Written on, picked, or put somewhere by hand: it never goes under another by itself. */
+/** Written on, picked, kept, or put somewhere by hand: it never goes under another by itself. */
 function touched(node: Print | undefined): boolean {
   if (!node) return false;
-  const { back, picked, pinned } = node;
+  const { back, picked, pinned, seen } = node;
   return Boolean(
-    back?.note?.trim() || back?.voiceAssetId || picked || pinned || node.under === null,
+    back?.note?.trim() ||
+      back?.voiceAssetId ||
+      picked ||
+      pinned ||
+      seen === 'kept' ||
+      node.under === null,
   );
+}
+
+/**
+ * Those that nobody has passed over for another. The same picture once more is passed over as well, however large it
+ * is: with nothing else in the stack, the one they have seen stays on top.
+ */
+function notPassed(loose: readonly Photo[], copies: Together): readonly Photo[] {
+  const passed = (p: Photo) => p.node?.seen === 'passed';
+  const others = copies.groups(loose).filter((same) => !same.some(passed));
+  return others.length ? others.flat() : loose.filter(passed);
 }
 
 /** Of copies, the one that knows its date, then the largest. Of a burst, the sharpest. */

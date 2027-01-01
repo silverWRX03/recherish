@@ -126,7 +126,7 @@ export function asked(n: Node): boolean {
 /** Kept, as somebody looked through them: it stays among those with a moment, but is shown no longer than others. */
 const kept = (n: Node) => n.kind !== 'note' && n.seen === 'kept';
 /** Passed over for another. It has a moment only if somebody asks for that. */
-const passed = (n: Node) => n.kind !== 'note' && n.seen === 'passed' && !asked(n);
+export const passed = (n: Node) => n.kind !== 'note' && n.seen === 'passed' && !asked(n);
 
 /** Whether a photo's back is turned over for everyone during Watch. */
 export function tells(n: Node): boolean {

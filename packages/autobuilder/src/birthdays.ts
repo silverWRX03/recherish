@@ -4,7 +4,7 @@
  */
 import { BIRTHDAYS, THEN_AND_NOW } from '@recherish/engine';
 import { type Asset, type Node, type Project, takenAt } from '@recherish/schema';
-import { asked } from './choose.ts';
+import { asked, passed } from './choose.ts';
 import { birthdayNear, daysApart, toldFrom } from './dates.ts';
 
 /** With fewer it isn't growing up, only a few cakes. */
@@ -62,9 +62,12 @@ function birthdaysAmong(project: Project, told: readonly Node[], afresh: boolean
     years.set(year, [...(years.get(year) ?? []), { node: node as Photo, asset, off }]);
   }
   if (years.size < FEWEST_BIRTHDAYS) return [];
-  const all = [...years.keys()].sort((a, b) => a - b);
-  return spread(all, MOST_BIRTHDAYS).map((year) => {
-    const day = years.get(year) as { node: Photo; asset: Asset; off: number }[];
+  const inOrder = [...years.keys()].sort((a, b) => a - b);
+  return spread(inOrder, MOST_BIRTHDAYS).map((year) => {
+    const all = years.get(year) as { node: Photo; asset: Asset; off: number }[];
+    // One they passed over is there only where the year would be missing without it.
+    const others = all.filter((p) => !passed(p.node));
+    const day = others.length ? others : all;
     const sharpest = Math.max(1, ...day.map((p) => p.asset.look?.sharp ?? 0));
     const worth = ({ node, asset, off }: (typeof day)[number]) =>
       (node.picked ? 100 : 0) +
