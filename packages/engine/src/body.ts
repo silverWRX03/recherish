@@ -389,13 +389,17 @@ interface Held<K extends Kind> {
 const heldAt = (h: Pick<Held<Kind>, 'x' | 'glides' | 'from' | 'to'>, p: number): number =>
   h.x + (h.glides * (clamp(p, h.from, h.to) - h.from)) / Math.max(h.to - h.from, 1e-6);
 
+/** How deep a body is for its width. Who turns is never seen thinner than this. */
+const DEEP = 0.36;
+
 /**
  * How wide somebody is seen who has turned round so far: 1 as they are drawn, -1 looking back where they came from, and
- * never quite nothing.
+ * between the two as wide as something oval is from there.
  */
 export function wideOf(spin: number): number {
-  const c = Math.cos(spin * Math.PI * 2);
-  return (c < 0 ? -1 : 1) * Math.max(Math.abs(c), 0.1);
+  const a = spin * Math.PI * 2;
+  const c = Math.cos(a);
+  return (c < 0 ? -1 : 1) * Math.hypot(c, DEEP * Math.sin(a));
 }
 
 /** A movement worked out: where the hips are all through it, and where each foot and hand is put down. */
