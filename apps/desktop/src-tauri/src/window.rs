@@ -26,7 +26,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::diary;
-use crate::edge::{asks_nobody, shown_by_edge};
+use crate::edge::{asks_nobody, once_it_lets, shown_by_edge};
 use crate::filming::Filming;
 use crate::keepsakes::{Saving, lock};
 use crate::shutting_down;
@@ -107,8 +107,10 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     config.browser_accelerator_keys = cfg!(debug_assertions);
     if !out_of_sight() {
         let ways = driven(AS_ALWAYS, IN_SIGHT).unwrap_or_else(|| AS_ALWAYS.into());
-        let window = WebviewWindowBuilder::from_config(app, &config)?;
-        let window = shown_by_edge(window, MAIN, &ways, keeps).build()?;
+        let window = once_it_lets(&keeps, || {
+            let window = WebviewWindowBuilder::from_config(app, &config)?;
+            shown_by_edge(window, MAIN, &ways, keeps.clone()).build()
+        })?;
         asks_nobody(&window)?;
         answer_for_microphone(&window)?;
         let_pinch(&window)?;
@@ -122,10 +124,12 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     config.skip_taskbar = true;
     (config.width, config.height) = (1440.0, 900.0);
     let ways = driven(DRAW_ANYWAY, OUT_OF_SIGHT).unwrap_or_else(|| DRAW_ANYWAY.into());
-    let window = WebviewWindowBuilder::from_config(app, &config)?;
-    let window = shown_by_edge(window, MAIN, &ways, keeps)
-        .initialization_script(NO_WHOLE_SCREEN)
-        .build()?;
+    let window = once_it_lets(&keeps, || {
+        let window = WebviewWindowBuilder::from_config(app, &config)?;
+        shown_by_edge(window, MAIN, &ways, keeps.clone())
+            .initialization_script(NO_WHOLE_SCREEN)
+            .build()
+    })?;
     asks_nobody(&window)?;
     answer_for_microphone(&window)?;
     let_pinch(&window)?;
