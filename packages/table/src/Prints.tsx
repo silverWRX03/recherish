@@ -182,6 +182,7 @@ export const Prints = memo(function Prints(props: PrintsProps) {
         lift={state?.lift ?? (inHand || up ? 1 : 0)}
         shown={moved?.shown}
         flip={state?.flip ?? (inHand && !faceUp ? 1 : 0)}
+        sheet={state?.sheet}
         animate={editing}
         editable={editing}
         dragging={dragging}

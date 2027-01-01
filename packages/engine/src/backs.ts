@@ -3,26 +3,33 @@
  * the print is turned over for everyone, and stays so for as long as they take to read: a line, or a letter.
  */
 import { smoothstep } from './math.ts';
+import { lettersIn, MOST, SHEET, sheetsOf } from './sheets.ts';
 
 /** How fast a room full of people reads, all ages, from the sofa: letters a second. */
 const LETTERS_PER_SEC = 14;
-/** Until the eyes have found the first word. */
+/**
+ * And the longest letter there is. Whoever has read a sheet of one is in it, and reads on as in a book: 230 words a
+ * minute, which is what grown-ups do. So the longest hold is a little over three minutes, and nothing is left out.
+ */
+const IN_IT_PER_SEC = 22;
+/** Until the eyes have found the first word, on every sheet. */
 const FIND_SEC = 0.8;
 /** A hand turns a photo over in the same time however long it is then read. */
 const TURNS_AS_IN_SEC = 14;
 
-/** Letters that stand for a syllable or a whole word, as in Japanese, Chinese and Korean. */
-const WHOLE_SYLLABLES = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;
-
-/** How many letters long a note is, to the eye: one that stands for a syllable counts for more. */
-export function lettersIn(note: string): number {
-  return note.trim().length + (note.match(WHOLE_SYLLABLES)?.length ?? 0) * 1.5;
+/** How long it takes to read each sheet of a note, in seconds. */
+function readingEach(note: string): number[] {
+  const each = sheetsOf(note).sheets.map(lettersIn);
+  const letters = each.reduce((a, b) => a + b, 0);
+  if (letters <= 0) return [];
+  const long = Math.min(Math.max((letters - SHEET) / (MOST - SHEET), 0), 1);
+  const pace = LETTERS_PER_SEC + (IN_IT_PER_SEC - LETTERS_PER_SEC) * long;
+  return each.map((n) => FIND_SEC + n / pace);
 }
 
 /** How long it takes to read a note, in seconds. */
 export function readingSec(note: string): number {
-  const letters = lettersIn(note);
-  return letters > 0 ? FIND_SEC + letters / LETTERS_PER_SEC : 0;
+  return readingEach(note).reduce((a, b) => a + b, 0);
 }
 
 /** The shortest hold in which the back is in sight for as long as its note takes to read. */
@@ -59,6 +66,36 @@ export function turnsIn(
   ];
 }
 
+/** How long a hand takes to lay a sheet aside. */
+const ASIDE_SEC = 0.9;
+
+/**
+ * When the next sheet of a letter's turn comes, as shares of the time the back is in sight. None for a note on
+ * one sheet.
+ */
+function sheetsIn(note: string): number[] {
+  const each = readingEach(note);
+  const all = each.reduce((a, b) => a + b, 0);
+  let read = 0;
+  return each.slice(0, -1).map((sec) => {
+    read += sec;
+    return read / all;
+  });
+}
+
+/**
+ * Which sheet lies on top, `s` seconds into a turn-over of `dur`, for what `tell` gave as `sheets`. 1.3 is the second,
+ * with three tenths of the way behind it to being laid aside.
+ */
+export function sheetAt(sheets: readonly number[], s: number, dur: number): number {
+  const [[, from], [to]] = turnsIn(dur);
+  const half = ASIDE_SEC / 2;
+  return sheets.reduce((n, share) => {
+    const at = from + share * (to - from);
+    return n + smoothstep(at - half, at + half, s);
+  }, 0);
+}
+
 /** The quiet before a voice, after it, and between a movie and what is on its back, in seconds. */
 const BREATH_SEC = 0.9;
 
@@ -72,6 +109,8 @@ export interface Telling {
   message?: number;
   /** From here on `flipAt` turns it over for its words. */
   turns?: number;
+  /** A letter on several sheets: when each but the first is begun (`sheetAt`). */
+  sheets?: readonly number[];
 }
 
 /**
@@ -80,8 +119,10 @@ export interface Telling {
  */
 export function tell(movieSec: number, voiceSec: number, note: string): Telling {
   const reading = holdToRead(note);
+  const later = sheetsIn(note);
+  const sheets = later.length ? { sheets: later } : {};
   if (voiceSec <= 0 && (movieSec <= 0 || reading <= 0)) {
-    return { lasts: Math.max(movieSec, reading), ...(reading > 0 ? { turns: 0 } : {}) };
+    return { lasts: Math.max(movieSec, reading), ...(reading > 0 ? { turns: 0, ...sheets } : {}) };
   }
   const message = movieSec + BREATH_SEC;
   const said = voiceSec > 0 ? message + voiceSec + BREATH_SEC : message;
@@ -93,5 +134,5 @@ export function tell(movieSec: number, voiceSec: number, note: string): Telling 
   if (reading <= 0) return out;
   // Its face has been seen all this while, so the hand turns it at once.
   const turns = said - TURNING * Math.min(reading, TURNS_AS_IN_SEC);
-  return { ...out, lasts: turns + reading, turns };
+  return { ...out, lasts: turns + reading, turns, ...sheets };
 }

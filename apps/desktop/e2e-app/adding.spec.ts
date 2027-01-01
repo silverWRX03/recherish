@@ -191,6 +191,31 @@ test.describe('in sight', () => {
   });
 });
 
+test('photos dropped on a lid wait for it: the new box that gets its name, and the one on the table', async ({
+  pc,
+}) => {
+  const page = await pc.open();
+  const [first, ...more] = madeUpPhotos(3) as [MadeUpFile, ...MadeUpFile[]];
+  await page.getByRole('button', { name: 'New box' }).click();
+  await page.getByLabel('Who is it for?').fill('Emma');
+  await pc.drops(page, pc.puts('First', [first]));
+  await expect(words(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Open box' }).click();
+  await expect(prints(page)).toHaveCount(1, { timeout: 40_000 });
+  await added(page);
+
+  await page.locator('.box-name').click();
+  await expect(page.getByLabel('Who is it for?')).toBeVisible();
+  await pc.drops(page, pc.puts('More', more));
+  await expect(words(page)).toBeVisible();
+  await expect(prints(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(prints(page)).toHaveCount(3, { timeout: 40_000 });
+  await added(page);
+  await pc.close();
+  expect(wholeBox(join(pc.home, 'Recherish', 'Emma')).assets).toHaveLength(3);
+});
+
 test('photos already in the box are not added twice, and it says so', async ({ pc }) => {
   const page = await pc.open();
   await newBox(page, pc, 'Emma', 3);

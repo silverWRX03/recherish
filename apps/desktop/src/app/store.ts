@@ -39,7 +39,7 @@ declare global {
   }
 }
 
-interface Step {
+export interface Step {
   label: string;
   /** Steps with the same key in a row become one (typing a note is one step, not one per pause). */
   mergeKey?: string;
@@ -100,6 +100,9 @@ let listing = 0;
 let unreadableBefore = 0;
 let awayBefore = false;
 const HISTORY_LIMIT = 200;
+/** Boxes are copied one after the other: the one being copied now, and what is said of one that has to wait. */
+let copied = Promise.resolve();
+const NEXT_BOX = 'That one comes next.';
 const cantList = (err: unknown) => fault('shelf', err);
 
 export const useApp = create<AppState>((set, get) => ({
@@ -229,6 +232,13 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async bringIn(held, chosen = false) {
+    if (get().bringing) get().setProblem(NEXT_BOX);
+    while (get().bringing) await copied;
+    if (get().problem === NEXT_BOX) get().setProblem(null);
+    let done = () => {};
+    copied = new Promise((resolve) => {
+      done = resolve;
+    });
     set({ bringing: true });
     try {
       const ids = await bringIn(held);
@@ -262,6 +272,7 @@ export const useApp = create<AppState>((set, get) => ({
       void get().refreshBoxes();
     } finally {
       set({ bringing: false });
+      done();
     }
   },
 

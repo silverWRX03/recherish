@@ -449,6 +449,7 @@ export function LineShow({
                 src={node.kind === 'note' ? undefined : srcFor(node.assetId, wanted, node.id)}
                 lift={Math.ceil(up * SHADES) / SHADES}
                 flip={state?.flip ?? 0}
+                sheet={state?.sheet}
                 movie={movie}
               />
             );
@@ -493,6 +494,7 @@ const ShownPrint = memo(function ShownPrint({
   src,
   lift,
   flip,
+  sheet,
   movie,
 }: {
   q: Shown;
@@ -512,6 +514,7 @@ const ShownPrint = memo(function ShownPrint({
   src: string | undefined;
   lift: number;
   flip: number;
+  sheet: number | undefined;
   movie: PrintMovie | undefined;
 }) {
   return (
@@ -539,6 +542,7 @@ const ShownPrint = memo(function ShownPrint({
           src={src}
           lift={lift}
           flip={flip}
+          sheet={sheet}
           animate={false}
           editable={false}
           dragging={false}

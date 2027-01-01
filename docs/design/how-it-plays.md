@@ -75,6 +75,15 @@ Home movies are equals to photos, not an add-on.
   and new iPhone videos. Recherish quietly makes a smooth working copy of each, so nobody needs to know
   what format anything is (details: V2 in the decision log).
 
+## Words on a back
+
+The photo is turned over, and its words stay in sight for as long as a room full of people takes to read them: 14 letters a
+second. A long letter is on several sheets, one after the other, each with 16 lines at most, so that it can be read from the
+sofa. Whoever is in such a letter reads on as in a book: the longer it is, the nearer the pace comes to 22 letters a second,
+230 words a minute. So the longest a back holds, 4,000 letters, is there for a little over three minutes, and all of it is
+told (chosen 2027-01-01; before, it was on one sheet for 292 seconds, in letters ten dots high). Only in Chinese, Japanese or
+Korean can one be longer to read than that. Then the story shows the beginning, and says so, on the table as well.
+
 ## In the saved keepsakes
 
 - **TV video:** the chosen parts are re-made to the TV recipe and mixed with the music and voices.

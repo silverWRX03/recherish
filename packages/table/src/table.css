@@ -614,6 +614,17 @@
     rgba(255, 255, 255, 0)
   );
 }
+/* A letter on several sheets: the words that have been read go, and then their sheet does, from over the next. Never
+   are the words of two seen at once. */
+.back-sheet--aside {
+  opacity: calc(2 - 2 * var(--aside));
+  transform: translate(calc(var(--aside) * -5%), calc(var(--aside) * 3%))
+    rotate(calc(-0.7deg - var(--aside) * 2deg));
+}
+.back-sheet--aside .back-words > * {
+  opacity: calc(1 - 2 * var(--aside));
+}
+
 /* A paper clip over the top edge of both. Its other half is behind the photo. */
 .back-clip {
   position: absolute;
@@ -631,13 +642,27 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Every line begins on the side its own language does: Hebrew and Arabic on the right. */
+:is(.back-note, .back-input) {
+  unicode-bidi: plaintext;
+}
 
 .back-author {
   margin: 0;
-  text-align: right;
+  text-align: end;
 }
 .back-author::before {
   content: "— ";
+}
+/* It isn't in their hand: these aren't their words. */
+.back-more {
+  margin: 0;
+  font:
+    italic 0.8em / 1.75 "Newsreader Variable",
+    Georgia,
+    serif;
+  color: #6f6455;
+  text-align: center;
 }
 
 .back-face--editing {
@@ -667,6 +692,12 @@
 }
 .back-face--wide .back-sign {
   justify-self: end;
+}
+/* The end of a line of Hebrew or Arabic is on the left. */
+.back-face--editing:has(.back-input:dir(rtl)) .back-sign {
+  align-self: flex-start;
+  justify-self: start;
+  text-align: left;
 }
 .back-face--wide .back-input {
   grid-column: 1;
@@ -735,6 +766,12 @@
   font-size: calc(15 * var(--u));
   line-height: 1.3;
   color: #4a3e33;
+}
+
+/* Only under a letter that is longer than the story has time for. */
+.back-long {
+  width: 100%;
+  margin: 0;
 }
 
 /* A box to tick: the words and the voice are told during Watch, or stay here on the back. */

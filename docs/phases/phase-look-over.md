@@ -90,8 +90,8 @@ in 0.0.12, and 2 and none now.
 - **"Another"** puts a different photo of the same time in its place. It isn't there where there is no other, nor for a photo somebody wrote or
   spoke on or picked: that one always has its moment, and can only be left out. The other one comes where its own date says, so in a part with
   many photos it may be one place earlier or later.
-- **"Undo"** is for what was changed in this Watch, one step after the other, and goes back to that photo. Something else done since, such as a
-  voice, is not undone by it.
+- **"Undo"** is for all that was done in this Watch, the last first, and goes back to that photo. What somebody said over the show since comes
+  first then, and the button says so: "Undo voice" (2027-01-01; until then there was no "Undo" any more once somebody had talked).
 - **All the others stay.** A look has time for only so many photos and picks them evenly over the whole box, so one photo less had it pick many others
   too. Now the box remembers what somebody saw who changed something (`camera.told`: in which look, which had a moment and which only
   lay there). Nobody comes in place of the one left out either, unless its part has nobody else. Another length, or more photos, and it is chosen afresh.

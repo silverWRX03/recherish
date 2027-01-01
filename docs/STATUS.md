@@ -129,6 +129,7 @@ still to come, and can happen in the app.
 | Nine weak spots in adding, on the shelf and in saving: a locked place is told of before a video is made, photos without their end mark come in, a second folder waits its turn, a box of only home movies shows what is in it | `main`, PR #147 | Merged 2027-01-01; CI passed; each has a test that fails without it |
 | A story opens sooner (Clay 2.6 to 1.8 seconds after a while at the table) and a change in a 45-minute one is there in 0.9 seconds: told and painted ahead while nobody touches the table; try-out 0.0.15 | `main`, PR #148 | Merged 2027-01-01; CI passed; 850 made-up boxes give the same story as before; `boxes.test.ts`, `story.test.ts`, `paintedAhead.test.ts`. Recherish also opens now while the Edge before it is still ending and was told something else, as after an update (`once_it_lets` in `edge.rs`) |
 | Tests leave the PC they run on alone: on a desktop of their own, and never on one whose Explorer is nearly full | `main`, PR #149 | Merged 2027-01-01; CI passed. Each headless Edge left 6 of Explorer's 10,000 places to draw in behind, and a night of tests took the owner's wallpaper and icons away; now none (`scripts/aside.ts`, `scripts/explorer-has-room.ts`) |
+| Five small gaps: a photo that was passed over stays passed over, also when it comes in again as a copy; what is dropped on a sheet, the lid or the story comes in; Hebrew and Arabic begin on the right on a back; a letter of 4,000 letters is on several sheets that can be read, for a little over three minutes instead of nearly five; "Undo" is there after a voice while watching | `main`, PR #150 | Merged 2027-01-01; CI passed; each has a test that fails without it: `lookedThrough.test.ts`, `while-open.spec.ts`, `letters.spec.ts`, `backs.test.ts`, `voice-over.spec.ts` |
 
 ## Approved but not built yet
 
@@ -229,7 +230,7 @@ still to come, and can happen in the app.
   - Asking for a hundred photos more than the story has room for makes it 18 to 28 minutes long.
   - A zip inside a zip, a `.tgz` from Google and files without an ending aren't opened.
   - A movie that lost its pictures in its first second counts as a song.
-  - Letters of 250 words are small on a TV. A thin dotted line shows along Party's sheets in a very tall window. In Postcards
+  - A thin dotted line shows along Party's sheets in a very tall window. In Postcards
     a road can still run under a postmark.
   - Two USB disks that take turns at one letter, and a drive that vanishes in the very moment it is asked, can hold the
     app up for some seconds.

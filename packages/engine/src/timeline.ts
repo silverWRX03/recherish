@@ -1,5 +1,5 @@
 import type { Pose, Project, Stop } from '@recherish/schema';
-import { flipAt, type Telling, tell } from './backs.ts';
+import { flipAt, sheetAt, type Telling, tell } from './backs.ts';
 import { type Clock, type Coming, keepTime, type Measure, measureOf, stepFrom } from './beat.ts';
 import {
   type FlyPath,
@@ -72,6 +72,8 @@ import {
 export interface NodeState {
   lift: number;
   flip: number;
+  /** Which sheet of a long letter on its back is read (`sheetAt`). The first, when nothing is said. */
+  sheet?: number;
   /** It isn't where it is laid out: one of the birthdays, on its way or not in sight. */
   moved?: Moved;
 }
@@ -109,6 +111,7 @@ type HoldSeg = {
   /** It is turned over for the words on its back, from `turns` seconds into the hold. */
   flip: boolean;
   turns?: number;
+  sheets?: readonly number[];
   /** Whether a cut begins it or ends it, instead of a flight. */
   cut?: { in: boolean; out: boolean };
   chapter: number;
@@ -572,6 +575,7 @@ export function* compiling(
       ...(v.nodeId !== undefined ? { nodeId: v.nodeId } : {}),
       flip: v.telling?.turns !== undefined,
       ...(v.telling?.turns ? { turns: v.telling.turns + (later[i] as number) } : {}),
+      ...(v.telling?.sheets ? { sheets: v.telling.sheets } : {}),
       ...(isCut(i) || isCut(i + 1) ? { cut: { in: isCut(i), out: isCut(i + 1) } } : {}),
       chapter: chapters[i] as number,
     });
@@ -910,8 +914,10 @@ export function seekTo(timeline: Timeline, tIn: number): Frame {
   if (seg.kind === 'hold') {
     if (seg.nodeId !== undefined) {
       const turns = seg.turns ?? 0;
-      const flip = seg.flip ? flipAt(t - seg.start - turns, seg.dur - turns) : 0;
-      nodes[seg.nodeId] = { lift: 1, flip };
+      const [s, dur] = [t - seg.start - turns, seg.dur - turns];
+      const flip = seg.flip ? flipAt(s, dur) : 0;
+      const sheet = seg.sheets && flip > 0 ? sheetAt(seg.sheets, s, dur) : 0;
+      nodes[seg.nodeId] = { lift: 1, flip, ...(sheet > 0 ? { sheet } : {}) };
     }
     // Easing in along the flight that arrived, at rest for an instant at the middle, then leaning
     // away along the next.

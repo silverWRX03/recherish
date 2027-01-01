@@ -33,7 +33,7 @@ const MINUTES: Record<string, number> = {
   'far-words': 2.6,
   music: 2.4,
   recorder: 2.3,
-  letters: 0.8,
+  'while-open': 0.8,
   twice: 0.8,
   'small-screens': 0.7,
   audit: 0.6,

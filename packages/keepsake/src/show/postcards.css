@@ -146,6 +146,15 @@
   box-shadow: none;
   transform: none;
 }
+/* On the card itself the first words go before the next ones come. */
+.show-print--postcard .back-sheet--aside {
+  opacity: calc(1 - 2 * var(--aside));
+}
+.show-print--postcard .back-sheet--next {
+  position: absolute;
+  inset: 0;
+  opacity: calc(2 * var(--aside) - 1);
+}
 .show-print--postcard .back-words::before,
 .show-print--postcard .back-sheet::after,
 .show-print--postcard .back-clip {
