@@ -25,3 +25,4 @@ export * from './spline.ts';
 export * from './timeline.ts';
 export * from './voices.ts';
 export * from './world.ts';
+export * from './zooms.ts';

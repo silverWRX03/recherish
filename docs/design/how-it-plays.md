@@ -21,7 +21,8 @@ zooming style Prezi made familiar; the app never uses that name.
 - **Everything has a place and a size.** Photos, home movies and notes sit on one canvas, placed by the
   theme. The camera moves between them: closer to see a face, farther to see a chapter.
 - **Zooming is the main move.** Zooming in and out reads well on a TV; fast side-to-side pans judder at
-  30 fps (T7). Lively themes zoom quicker and cut harder; gentle themes drift.
+  30 fps (T7). Lively themes zoom further out between two photos; gentle themes drift. No look swaps one
+  photo for the next with a hard cut: that is a slideshow (Decided #60).
 - **Groups inside groups.** A chapter can sit inside a letter, and a whole keepsake can sit inside a dot.
   That's what makes reveals possible.
 

@@ -173,6 +173,19 @@ export interface FlyPath {
 
 const RHO = 1.4;
 
+/**
+ * How high the camera has to rise (`rho`) to see `out` times as much on its way as at whichever end it sees more.
+ * The nearer two views lie together, the higher: from a photo to the one beside it, it would only slide across.
+ */
+export function riseTo(from: Pose, to: Pose, stage: Size, out: number): number {
+  const [w0, w1] = [stage.width / from.zoom, stage.width / to.zoom];
+  const d = Math.hypot(to.x - from.x, to.y - from.y);
+  const most = Math.max(w0, w1) * out;
+  return Math.sqrt(
+    (Math.sqrt(most ** 2 - w0 ** 2) + Math.sqrt(most ** 2 - w1 ** 2)) / Math.max(d, 1e-6),
+  );
+}
+
 export function flyPath(from: Pose, to: Pose, stage: Size, rho = RHO): FlyPath {
   const w0 = stage.width / from.zoom;
   const w1 = stage.width / to.zoom;

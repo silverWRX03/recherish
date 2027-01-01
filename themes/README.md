@@ -37,8 +37,10 @@ These came after the first looks. A theme can leave them out, and then looks exa
   prints cast longer, softer shadows, the inks look quieter, and over the ending the light goes down, as
   it does in the evening. `window` is the evening sun through a window with leaves outside, lower and
   redder from part to part. `bright` is hard light from high up.
-- **`motion.between`**: `glide` (the default), or `cut` from photo to photo inside a part, one change on a
-  beat. A look that cuts says how many seconds a `beat` lasts. From part to part the camera always flies.
+- **`motion.between`**: how the camera goes from photo to photo inside a part. `glide` (the default) goes across,
+  `zoom` goes out of one until both are smaller and into the next, and `cut` changes at once, which no look of ours
+  does any more (Decided #60). With `beat`, the seconds from beat to beat where no song gives one, photos come on the
+  beat; `cut` needs it.
 - **`motion.chapterTurn`**: `none`, `confetti`, `sun` (the sun softly into the lens), `stamp` (a stamp with
   the date comes down) or `race` (the line races on to the next part).
 - **`motion.ending`**: `story` (the default) keeps the ending the box's occasion gives: the camera
