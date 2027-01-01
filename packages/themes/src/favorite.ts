@@ -629,7 +629,7 @@ export const FavoriteFile = z
                 tile: RealName.optional(),
                 /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`, `yards`. */
                 every: z.number().min(200).max(6000).optional(),
-                /** How high `yards` are, and how far from the side their feet stand. */
+                /** How high `yards` are, and how far from the side their feet stand; how far before a wall `lanes` end. */
                 tall: z.number().min(60).max(1200).optional(),
                 off: z.number().min(0).max(3000).default(0),
                 /** Painted only when this is the figure chosen, where each plays on a field of its own. */

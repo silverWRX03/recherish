@@ -24,12 +24,13 @@
     "light": "day",
     "marks": {
       "color": "#0d3f73",
-      "width": 74,
+      "width": 96,
       "opacity": 0.3,
       "shapes": [
         {
           "at": "lanes",
-          "every": 1150
+          "every": 1150,
+          "off": 1080
         }
       ]
     }

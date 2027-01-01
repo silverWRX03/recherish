@@ -410,7 +410,19 @@ function buildMarks(
     } else if (s.at === 'lanes') {
       const gap = (s.every ?? 900) * u;
       const n = Math.floor((D - T) / 2 / gap - 0.3);
-      for (let i = -n; i <= n; i++) add(`M${L},${midY + i * gap} L${R},${midY + i * gap}`);
+      // On a pool's floor they end before the wall, and a shorter line across says so to whoever swims there.
+      const ends = [
+        [L, act.left === null ? s.off * u : 0],
+        [R, act.right === null ? -s.off * u : 0],
+      ] as const;
+      const [from, to] = ends.map(([x, off]) => x + off);
+      for (let i = -n; i <= n; i++) {
+        const y = midY + i * gap;
+        const across = ends.flatMap(([x, off]) =>
+          off ? [`M${x + off},${y - gap * 0.2} L${x + off},${y + gap * 0.2}`] : [],
+        );
+        add([`M${from},${y} L${to},${y}`, ...across].join(' '));
+      }
     } else if (s.at === 'yards') {
       const lines = along(s.every);
       for (const [i, tens] of yardsAt(lines.length).entries()) {

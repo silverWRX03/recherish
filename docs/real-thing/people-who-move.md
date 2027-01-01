@@ -80,13 +80,13 @@ How people move is in `packages/engine/src/moves`, and is not part of this page.
 
 - The starting block was half as large again as a real one beside the swimmer. It is half a meter wide now.
 - At the finish there was a card with a 1 lying on the tiles, and in Real it was white on white. The same block stands there now, over the touch panel, and the 1 is on the deck behind it.
+- The dark lines on the bottom ran on into the wall. They end before it in a T.
 - A boy's suit ended in the middle of the thigh. It reaches to just above the knee.
 - No skin shows at the waist of a girl's suit any more.
 - The stopwatch and the medal, as in running.
 
 **Left as it is:**
 
-- The lines on the bottom run on to the wall, without their T: the ground can only draw a lane from end to end.
 - The rope has one pattern all along: its last 5 m cannot be given another color.
 - No flags over the water: the ground can only draw what lies flat on it.
 

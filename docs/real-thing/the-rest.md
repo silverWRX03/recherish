@@ -34,7 +34,7 @@ The shapes are ours, and no maker's, team's, league's or competition's marks are
 
 **Left as it is:**
 
-- The horse wears a halter and a cloth but no saddle and has no rider. Its body, tack and gaits belong to the engine, not to the sheet.
+- The horse runs free, so it has a halter and no saddle: a saddled horse without its rider means that somebody fell off. Its cloth is a bareback pad, held by a [girth](https://en.wikipedia.org/wiki/Girth_(tack)) behind the elbow.
 
 ## Theatre
 
