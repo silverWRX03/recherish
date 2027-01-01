@@ -79,7 +79,7 @@ import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { Unbroken } from '../ui/Unbroken.tsx';
 import { Zoom } from '../ui/Zoom.tsx';
 import { bundlesOf, type Drag, gathered, slipRoom } from './bundles.ts';
-import { isSound, printAt } from './dropped.ts';
+import { printAt } from './dropped.ts';
 import { Incoming } from './Incoming.tsx';
 import { Lid, type LidPlace } from './Lid.tsx';
 import { Pills, type View } from './Pills.tsx';
@@ -725,8 +725,8 @@ export function TableScreen({ project }: { project: Project }) {
    * hand to show it. On the table it is a song of their own.
    */
   const onSounds = useCallback(
-    async (from: (File | number)[], x: number, y: number) => {
-      const on = printAt(x, y);
+    async (from: (File | number)[], at?: { x: number; y: number }) => {
+      const on = at && printAt(at.x, at.y);
       const [first] = from;
       if (!on || first === undefined) return addSongs(from);
       if (!(await messages.lay(on, first))) return;
@@ -735,8 +735,9 @@ export function TableScreen({ project }: { project: Project }) {
     },
     [messages.lay, showBack],
   );
-  const away = watching !== null || lidOpen !== null || reading !== null;
-  const adding = useAdding(media, away, onArrived, onSounds);
+  const closeSheet = useCallback(() => setReading(null), []);
+  const over = watching ? 'story' : lidOpen ? 'lid' : reading ? 'sheet' : null;
+  const adding = useAdding(media, over, closeSheet, onArrived, onSounds);
   const { busy, addFiles } = adding;
 
   /**
@@ -853,7 +854,6 @@ export function TableScreen({ project }: { project: Project }) {
     letGo();
     setLidOpen(at);
   };
-  const closeSheet = useCallback(() => setReading(null), []);
   const writeLid = useCallback(
     async (lid: LidWords) => {
       setLidOpen(null);
@@ -1055,9 +1055,7 @@ export function TableScreen({ project }: { project: Project }) {
         e.preventDefault();
         adding.setDropping(false);
         const { clientX: x, clientY: y } = e;
-        void filesFromDrop(e.dataTransfer.items).then((files) => {
-          return files.every(isSound) ? onSounds(files, x, y) : addFiles(files);
-        });
+        void filesFromDrop(e.dataTransfer.items).then((files) => adding.drop(files, { x, y }));
       }}
     >
       {camera && watching ? null : camera ? (
@@ -1267,7 +1265,7 @@ export function TableScreen({ project }: { project: Project }) {
 
       <Incoming adding={adding} />
 
-      {adding.dropping ? <div className="drop-glow">Let go to add them</div> : null}
+      {adding.dropping ? <div className="drop-glow">{adding.dropping}</div> : null}
 
       <input
         ref={photosInput}

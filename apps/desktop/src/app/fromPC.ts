@@ -39,6 +39,18 @@ export function onDrag(hear: (drag: Drag) => void): () => void {
 export const choose = (what: 'photos' | 'folders' | 'song') =>
   ask<number | null>('choose', { what });
 export const letGo = (held: number) => ask<void>('let_go', { held });
+
+/** What was let go of over the window: the number it is held under, and how many sounds it is when it is only those. */
+export interface Held {
+  held: number;
+  sounds: number;
+}
+
+/** Let go of on the shelf while a box was about to open: it is for that one, and its table takes it. */
+const forTheNext: Held[] = [];
+export const keepForTheNext = (held: Held) => void forTheNext.push(held);
+export const keptForTheNext = () => forTheNext.splice(0);
+
 /** Copies the boxes among what was dropped onto the shelf. Empty when none of it was a box. */
 export const bringIn = (held: number) => ask<string[]>('bring_in', { held });
 

@@ -2,7 +2,7 @@ import { rng } from '@recherish/engine';
 import { grainTexture, TILE_WORLD, useWood, woodLevels } from '@recherish/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fault } from '../app/faults.ts';
-import { choose, counted, letGo, onDrag } from '../app/fromPC.ts';
+import { choose, counted, keepForTheNext, keptForTheNext, onDrag } from '../app/fromPC.ts';
 import { thumbName } from '../app/smallCopies.ts';
 import { type BoxSummary, keptOnPC, smallCopy } from '../app/storage.ts';
 import { useApp } from '../app/store.ts';
@@ -12,6 +12,7 @@ import { GettingPhotos } from '../ui/GettingPhotos.tsx';
 import { CantReach } from './CantReach.tsx';
 import { Lid } from './Lid.tsx';
 import { BOX, colorFor, NEW_BOX_COLOR, ShoeBox, seedOf } from './ShoeBox.tsx';
+import { WHEN_IT_OPENS } from './useAdding.ts';
 import '../styles/boxes.css';
 
 /**
@@ -164,15 +165,20 @@ export function BoxesScreen() {
   // A box folder from a stick or another PC, dropped on the shelf (S8).
   const [dropping, setDropping] = useState(false);
   const busy = lidOpen || opening !== null || reading !== null;
+  /** What is dropped now is for the box that is about to open. */
+  const aboutToOpen = lidOpen || opening !== null;
   useEffect(() => {
     if (!keptOnPC) return;
-    return onDrag(({ over, held }) => {
-      // Asked of the store itself: this page may not have been drawn again since the last one was copied.
-      const away = busy || useApp.getState().bringing;
-      setDropping(over && !away);
-      if (held !== undefined) void (away ? letGo(held) : bringIn(held));
+    // No box opened after all.
+    if (!aboutToOpen) for (const { held } of keptForTheNext()) void bringIn(held);
+    return onDrag(({ over, held, sounds = 0 }) => {
+      setDropping(over);
+      if (held === undefined) return;
+      if (!aboutToOpen) return void bringIn(held);
+      keepForTheNext({ held, sounds });
+      useApp.getState().setProblem(WHEN_IT_OPENS);
     });
-  }, [busy, bringIn]);
+  }, [aboutToOpen, bringIn]);
   /** The same with Windows' own chooser, for whoever has never dropped a folder anywhere. */
   const [choosing, setChoosing] = useState(false);
   const bring = async () => {
@@ -313,7 +319,9 @@ export function BoxesScreen() {
       {pressed?.away && !opening && !lidOpen ? (
         <CantReach key={pressed.id} box={{ ...pressed, away: pressed.away }} />
       ) : null}
-      {dropping ? <div className="drop-glow">Drop a box here</div> : null}
+      {dropping ? (
+        <div className="drop-glow">{aboutToOpen ? WHEN_IT_OPENS : 'Drop a box here'}</div>
+      ) : null}
       {bringing ? (
         <div className="incoming" role="status">
           <p className="incoming-line">Copying the box…</p>

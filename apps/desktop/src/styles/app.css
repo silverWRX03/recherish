@@ -1133,7 +1133,8 @@ textarea:focus-visible {
     rgba(20, 10, 3, 0.62) 100%
   );
   pointer-events: none;
-  z-index: 40;
+  /* Over a sheet of paper, the lid and the story, too. */
+  z-index: 55;
   animation: glow-in 220ms ease-out;
 }
 @keyframes glow-in {
