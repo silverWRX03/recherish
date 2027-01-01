@@ -31,7 +31,6 @@ mended, and what stays as it was. "Units" are the numbers in the sheets.
 **Left as it is:**
 
 - The foul lines end a good way out and not at the fence: a mark on the ground can't know where the fence stands.
-- The bare infield is one flat color in Real, because marks on the ground can't be of a material yet.
 - Between two other favorites it is mown grass alone, for the diamond belongs to the ends of the ground.
 
 ## Softball

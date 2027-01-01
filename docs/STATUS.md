@@ -117,13 +117,15 @@ still to come, and can happen in the app.
 | Look it over, step 1: "Back", "Pause" and "Next" while watching, held down many photos at once, and in a saved keepsake too (Decided #59) | `main`, PR #135 (merge `a9de1ea`) | Merged 2026-12-31; CI passed; `back-and-next.spec.ts`, and one more in `keepsake-file.spec.ts`; in try-out 0.0.13 |
 | Look it over, step 2: "Leave out", "Another" and "Undo" while watching, and nobody loses their place (Decided #59) | `main`, PR #136, merged with #137 | Merged 2026-12-31; `change-while-watching.spec.ts`, `watched.test.ts`; in try-out 0.0.13 |
 | Look it over, step 3: "Shorten", a home movie down to its one moment by dragging a frame, while watching and on the table; the file itself is never changed (Decided #59) | `main`, PR #137 (merge `7082098`) | Merged 2026-12-31; CI passed; in try-out 0.0.13 |
-| Like the real thing, the first 25 favorites: strings, guitars, piano, brass, drums and voice, balls and nets; goals, hoops, yard numbers (Decided #59) | branch `real-thing-a` | 2026-12-31; facts with their sources in `docs/real-thing/`; `line.test.ts`, `yards.test.ts`, `wear.test.ts`, `real.test.ts` |
+| Like the real thing, the first 25 favorites: strings, guitars, piano, brass, drums and voice, balls and nets; goals, hoops, yard numbers (Decided #59) | PR #138 | 2026-12-31; facts with their sources in `docs/real-thing/`; `line.test.ts`, `yards.test.ts`, `wear.test.ts`, `real.test.ts` |
+| Like the real thing, the other 28: woodwinds, bats and sticks, running, water, gymnastics, cheer and dance, horses, stage, art, e-sports, robotics, debate, chess, farm and just their name; ball fields of earth and grass, nobody as thin as paper when they turn (Decided #59) | branch `real-thing-b` | 2026-12-31; facts with their sources in `docs/real-thing/`; `body.test.ts`, `real.test.ts`, `hair.test.ts`, `madeOf.test.ts` |
 
 ## Approved but not built yet
 
 - **"Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): steps 1 to 3 are built. Step 4, a frame that starts on a likely
   good moment, waits for five to ten ordinary home movies from the owner. If it is no better than today it is left out.
 - **Being built now: "Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day): every instrument, ball, racket and tool looks like the real thing.
+  All 53 are mended. Left: whether the cheerleader keeps her poms while tumbling (the school rules forbid it), which the owner decides.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
