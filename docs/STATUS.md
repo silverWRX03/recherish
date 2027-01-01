@@ -114,14 +114,15 @@ still to come, and can happen in the app.
 | The little details, stage 7: a handwriting for each person who wrote, notes on folded paper with a clip, prints that look their age, and Remembrance with the light of a day, pressed flowers and a candle (Decided #58) | `main`, PR #131 (merge `e760b7a`) | Merged 2026-12-30; CI passed; looked at in all four and in every look; `hands.test.ts`, `aged.test.ts`, `writing.test.ts`, `dayLight.test.tsx`, `signed.spec.ts` |
 | The little details, stage 8: things on the table, a tiny picture beside each look, and small sounds under the music, with a row to switch them off; stories begin more smoothly (Decided #58) | `main`, PR #132 (merge `dec245e`) | Merged 2026-12-31; CI passed; `things.test.ts`, `small.test.ts`, `on-the-table.spec.ts`, `small-sounds.spec.ts`, and the sounds in a real TV video in `video.spec.ts`. Nobody has listened to the sounds yet |
 | The little details, stage 9: everything together: all 53 looked at in all four materials, far fewer stops while a story plays, a whole evening of 47 minutes, and both ways to make a TV video compared in all 218 (Decided #58) | `main`, PR #133 (merge `77b3fa5`); PR #134 mends the washes of a very long story in Watercolor (try-out 0.0.12) | Merged 2026-12-31; CI passed; all 90 tests of the real program passed on try-out 0.0.11; a TV video of 1,200 photos, 47 minutes long, made in 70 minutes; `painted.spec.ts` goes through a story with nothing made ahead, `layers.spec.ts` finds a canvas that is laid instead of moved. What was measured is in `phase-little-details.md` |
-| Look it over, step 1: "Back", "Pause" and "Next" while watching, held down many photos at once, and in a saved keepsake too (Decided #59) | `main`, PR #135 (merge `a9de1ea`) | Merged 2026-12-31; CI passed; `back-and-next.spec.ts`, and one more in `keepsake-file.spec.ts`; not yet in a try-out |
-| Look it over, step 2: "Leave out", "Another" and "Undo" while watching, and nobody loses their place (Decided #59) | `main`, PR #136 | Merged once its checks pass; `change-while-watching.spec.ts`, `watched.test.ts`; not yet in a try-out |
+| Look it over, step 1: "Back", "Pause" and "Next" while watching, held down many photos at once, and in a saved keepsake too (Decided #59) | `main`, PR #135 (merge `a9de1ea`) | Merged 2026-12-31; CI passed; `back-and-next.spec.ts`, and one more in `keepsake-file.spec.ts`; in try-out 0.0.13 |
+| Look it over, step 2: "Leave out", "Another" and "Undo" while watching, and nobody loses their place (Decided #59) | `main`, PR #136, merged with #137 | Merged 2026-12-31; `change-while-watching.spec.ts`, `watched.test.ts`; in try-out 0.0.13 |
+| Look it over, step 3: "Shorten", a home movie down to its one moment by dragging a frame, while watching and on the table; the file itself is never changed (Decided #59) | `main`, PR #137 (merge `7082098`) | Merged 2026-12-31; CI passed; in try-out 0.0.13 |
 
 ## Approved but not built yet
 
-- **Being built now: "Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): back, pause and next while watching, leaving a
-  photo or video out right there, and a video cut to its one moment.
-- **After it: "Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day): every instrument, ball, racket and tool looks like the real thing.
+- **"Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): steps 1 to 3 are built. Step 4, a frame that starts on a likely
+  good moment, waits for five to ten ordinary home movies from the owner. If it is no better than today it is left out.
+- **Being built now: "Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day): every instrument, ball, racket and tool looks like the real thing.
 - The first release (`docs/phases/phase-release.md`): step 5, iPhone photos, which is 2.4; of step 6 what needs somebody's own PC; step 7, a few
   families; and of step 8 the word "go". `node scripts/release-ready.ts` names what is missing.
 - Phase 4, sharing a keepsake (`docs/phases/phase-4.md`, approved 2026-12-22, Decided #32): 4a to 4c and 4e are
