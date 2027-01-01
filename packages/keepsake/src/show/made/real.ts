@@ -254,6 +254,8 @@ export async function mixReal(favorites: readonly Favorite[]): Promise<void> {
         mown: grown && fav.ground.bands > 0,
         dyed: ground.dyed,
       });
+    for (const { tile, color } of fav.ground.marks?.shapes ?? [])
+      if (tile && color) bareGround(tile, color);
     if (isSown(fav)) {
       for (const few of [true, false]) bladesOf(few);
       if (fav.ground.marks) bladesOf(false, true);
@@ -322,6 +324,19 @@ export function realGround(
     g.putImageData(image, 0, 0);
     return canvas;
   });
+}
+
+/** A piece of the ground that is of something else than the rest: earth, where nothing grows. */
+const bareGround = (name: string, color: string): string => dyedGround(name, color.slice(0, 7));
+
+/** That piece as a pattern in the units of the world. */
+export function bareOn(stage: Stage, into: Element, name: string, color: string): string {
+  const id = `show-bare-${++patterns}`;
+  const side = 1200 * stage.weight;
+  const at = { id, width: side, height: side, patternUnits: 'userSpaceOnUse' };
+  const p = svg('pattern', at, svg('defs', {}, into));
+  svg('image', { href: bareGround(name, color), width: side, height: side }, p);
+  return `url(#${id})`;
 }
 
 /** A floor or a mat that was made white, or grass, in the color it has here: light and dark are as they were. */

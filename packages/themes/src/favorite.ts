@@ -625,6 +625,8 @@ export const FavoriteFile = z
                 d: Path.optional(),
                 /** Painted in, instead of only outlined. */
                 fill: z.boolean().default(false),
+                /** What is painted in, in Real: bare earth in a field of grass. Nothing grows there. */
+                tile: RealName.optional(),
                 /** Drawn again this often, from the middle of the ground: `lines`, `lanes`, `middle`, `yards`. */
                 every: z.number().min(200).max(6000).optional(),
                 /** How high `yards` are, and how far from the side their feet stand. */

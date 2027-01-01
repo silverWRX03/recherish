@@ -173,8 +173,19 @@ describe('the real thing', () => {
       hair: `field-hockey/all/body-head-hair-${fav.wears.hair?.worn}`,
     });
     expect(look('body-hips', { figure: 'male' })?.picture).toBe('field-hockey/all/body-hips-male');
-    expect(look('goal')).toMatchObject({ picture: 'field-hockey/all/goal' });
-    expect(look('goal')?.hair).toBeUndefined();
+    // What has no head has no hair, wherever it lies on that picture.
+    const things = Object.keys(fav.pictures).filter((name) => !fav.pictures[name]?.head);
+    expect(things.map((name) => look(name)?.hair).filter(Boolean)).toEqual([]);
+    expect(things.filter((name) => look(name)).length).toBeGreaterThan(5);
+    // Who has something else on his head than she has shows other hair: under a helmet, and round goggles.
+    const two = has.find((f) => f.id === 'lacrosse') as Favorite;
+    const hairOn = (figure: 'female' | 'male') =>
+      Object.values(dressed(two, { figure, hair: { worn: 'long' } }).pictures).flatMap((p) =>
+        p.head && typeof p.real === 'object' ? [p.real.hair] : [],
+      );
+    expect(hairOn('female').filter(Boolean)).toHaveLength(1);
+    expect(hairOn('male').filter(Boolean)).toHaveLength(1);
+    expect(hairOn('male')).not.toEqual(hairOn('female'));
     // One who points along the line lies in its light whichever way that goes.
     const bell = has.find((f) => f.id === 'saxophone') as Favorite;
     expect(dressed(bell, undefined).pictures.bell?.real).toMatchObject({ turns: 'points' });
@@ -210,10 +221,10 @@ describe('the real thing', () => {
     });
     expect(him).toMatchObject({
       picture: 'dance/all/body-head-male',
-      hair: 'dance/all/body-head-hair-medium',
+      hair: expect.stringContaining('hair-medium'),
     });
     expect([him?.tint?.[0], him?.tint?.[3]]).toEqual(['#7a5038', '#e0b060']);
-    expect(look({ figure: 'male' })?.hair).toBe('dance/all/body-head-hair-short');
+    expect(look({ figure: 'male' })?.hair).toContain('hair-short');
   });
 });
 

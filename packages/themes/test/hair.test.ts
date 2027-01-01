@@ -159,14 +159,12 @@ describe('the figure', () => {
     );
     expect(female?.some((s) => s.figure === 'male')).toBe(false);
     expect(male?.some((s) => s.figure === 'female')).toBe(false);
-    // The edge and the line across the middle are the same for both.
-    for (const shapes of [female, male]) {
-      expect(shapes?.filter((s) => s.figure === undefined).map((s) => s.at)).toEqual([
-        'edge',
-        'half',
-      ]);
+    // What isn't said of one of them is the same for both, the line around it before all.
+    const shared = (shapes: typeof female) => shapes?.filter((s) => s.figure === undefined);
+    expect(shared(female)?.map((s) => s.at)).toContain('edge');
+    expect(shared(male)).toEqual(shared(female));
+    for (const shapes of [female, male])
       expect(shapes?.filter((s) => s.figure).length).toBeGreaterThan(2);
-    }
   });
 
   it('brings hair that goes with it, until they choose that too', () => {

@@ -56,7 +56,8 @@ export interface Sized {
 
 export function sized(parent: Element, cls = ''): Sized {
   const e = svg('svg', { class: `show-ink ${cls}`, width: 1, height: 1 }, parent);
-  const speck = svg('rect', { width: 1, height: 1, fill: '#808080', 'fill-opacity': 0.01 }, e);
+  // See-through as a whole, not in its color: only so does the browser leave it a layer's corner of its own.
+  const speck = svg('rect', { width: 1, height: 1, fill: '#808080', opacity: 0.01 }, e);
   const g = svg('g', {}, e);
   let area: DOMRect | null = null;
   const whole = () => {

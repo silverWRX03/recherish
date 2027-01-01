@@ -18,7 +18,7 @@ import { THIN_ROLL } from './made/bits.ts';
 import { hexOf, rgbOf, TOWARD } from './made/coats.ts';
 import { inLight, type Rgb } from './made/paint.ts';
 import { weave } from './made/pixels.ts';
-import { bladesOn, paintOn } from './made/real.ts';
+import { bareOn, bladesOn, paintOn } from './made/real.ts';
 import { folds } from './made/scraps.ts';
 import { brushfuls, brushstroke, type Dot, GRAPHITE, penciled, runsOf } from './made/stroke.ts';
 import {
@@ -264,6 +264,15 @@ function ragged(
 /** A pattern all over the ground, such as a honeycomb, is many large marks. Each is held in no more dots than this. */
 const MARK_DOTS = 2e6;
 
+/** A path where it belongs: every point `k` by `down` times as far from the middle, and then moved. Null for an arc. */
+const putAt = (d: string, x: number, y: number, k: number, down = k): string | null =>
+  /[^MLCQZ\d\s.,-]/.test(d)
+    ? null
+    : d.replace(
+        /(-?[\d.]+)[\s,]+(-?[\d.]+)/g,
+        (_, px, py) => `${(x + Number(px) * k).toFixed(1)},${(y + Number(py) * down).toFixed(1)}`,
+      );
+
 /** Where people run about on painted lines, in shoes. Under water nobody does, and a mat's are of tape. */
 const trodden = ({ real, ground }: Favorite) =>
   ground.surface !== 'water' && /(gym|court|track|clay|grass)$/.test(real?.ground.tile ?? '');
@@ -304,7 +313,9 @@ function buildMarks(
         svg('path', { d, transform: at(9), fill: '#1a0d06', stroke: 'none', opacity: 0.3 }, g);
         svg('path', { d, transform, fill: hexOf(inLight(clay, 1.16)), stroke: 'none' }, g);
         svg('path', { d, transform: at(3), fill: hexOf(clay), stroke: 'none' }, g);
-      } else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
+      } else if (made === 'real' && shape.tile)
+        svg('path', { d, transform, fill: bareOn(stage, g, shape.tile, color), stroke: 'none' }, g);
+      else svg('path', { d, transform, fill: color, stroke: 'none', opacity }, g);
       return;
     }
     if (made === 'watercolor' || clay) {
@@ -346,23 +357,25 @@ function buildMarks(
           width,
           opacity,
         );
-    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: the coats share
-    // their place, and it is the stroke that one sees through.
-    if (x || y || sx !== 1 || sy !== 1) g.setAttribute('transform', transform);
+    // Whatever has a place or a see-through of its own is sorted anew for every picture of the show: its place is in the
+    // path where it can be, and it is the stroke that one sees through.
+    const put = putAt(d, x, y, sx, sy);
+    if (!put) g.setAttribute('transform', transform);
     const laid = coats.map((c) =>
       svg(
         'g',
-        { stroke: c.color, 'stroke-width': c.width, 'stroke-opacity': Math.min(1, c.opacity) },
+        {
+          stroke: c.color,
+          'stroke-width': c.width * (put ? Math.abs(sx) : 1),
+          'stroke-opacity': Math.min(1, c.opacity),
+        },
         g,
       ),
     );
     /** One path in all its coats, stopping short of the words; false where nothing had to be left out. */
     const paint = (path: string): SVGElement[] | false => {
       const all = laid.map((coat) => svg('path', { d: path }, coat));
-      const broken = around(path, words, (p) => ({
-        x: x + p.x * sx,
-        y: y + p.y * sy,
-      }));
+      const broken = around(path, words, (p) => (put ? p : { x: x + p.x * sx, y: y + p.y * sy }));
       if (!broken) return false;
       for (const e of all) {
         e.setAttribute('stroke-dasharray', broken);
@@ -370,8 +383,8 @@ function buildMarks(
       }
       return all;
     };
-    const cut = paint(d);
-    const pieces = d.split(/(?=M)/);
+    const cut = paint(put ?? d);
+    const pieces = (put ?? d).split(/(?=M)/);
     if (!cut || pieces.length === 1) return;
     // Dashes begin anew with every piece of a path: marks that are several pieces are each cut by themselves. Where two
     // of them cross they are still one coat.
@@ -431,6 +444,25 @@ function buildMarks(
       }
     }
   }
+}
+
+/** Where the ground of a part is bare although grass grows round it: nothing of what grows may stand there. */
+export function bareIn(stage: Stage, act: ActPlan): (x: number, y: number) => boolean {
+  const shapes = stage.fav(act).ground.marks?.shapes.filter((s) => s.tile && s.d) ?? [];
+  const g = shapes.length ? document.createElement('canvas').getContext('2d') : null;
+  if (!g) return () => false;
+  const { field } = stage.plan;
+  const [L, R] = [act.left ?? field.minX, act.right ?? field.maxX];
+  const midY = middleOf(stage.plan, act, 0);
+  const all = shapes.flatMap((s) => {
+    const path = new Path2D(s.d);
+    if (s.at === 'left' && act.left === null) return [{ path, x: L, way: 1 }];
+    if (s.at === 'right' && act.right === null) return [{ path, x: R, way: -1 }];
+    return [];
+  });
+  const u = stage.weight;
+  return (x, y) =>
+    all.some((one) => g.isPointInPath(one.path, ((x - one.x) * one.way) / u, (y - midY) / u));
 }
 
 /** Words on the ground: their middle, which way they are turned, and half their size. */
