@@ -132,12 +132,15 @@ still to come, and can happen in the app.
 | Party zooms out of each photo and into the next, on the beat, where it used to cut: 266 of 315 changes in a story of 29 minutes were hard cuts (Decided #60); try-out 0.0.16 | `main`, PR #152 (merge `5409694`) | Merged 2027-01-01; CI passed; `zooms.test.ts` in the engine and the keepsake: no look of ours cuts, and each way is out and in again |
 | Tests leave the PC they run on alone: on a desktop of their own, and never on one whose Explorer is nearly full | `main`, PR #149 | Merged 2027-01-01; CI passed. Each headless Edge left 6 of Explorer's 10,000 places to draw in behind, and a night of tests took the owner's wallpaper and icons away; now none (`scripts/aside.ts`, `scripts/explorer-has-room.ts`) |
 | Five small gaps: a photo that was passed over stays passed over, also when it comes in again as a copy; what is dropped on a sheet, the lid or the story comes in; Hebrew and Arabic begin on the right on a back; a letter of 4,000 letters is on several sheets that can be read, for a little over three minutes instead of nearly five; "Undo" is there after a voice while watching | `main`, PR #150 | Merged 2027-01-01; CI passed; each has a test that fails without it: `lookedThrough.test.ts`, `while-open.spec.ts`, `letters.spec.ts`, `backs.test.ts`, `voice-over.spec.ts` |
+| One page with reason, theme and activities by stage of life: each stage has its activity with its colors, and one without follows the theme (Decided #61, steps 1 to 3) | branch `one-page` | Built 2027-01-02; `levels.spec.ts` walks through it with the mouse and with the keys alone; the camera comes to a later activity without the stop of 0.2 s it had (`docs/measurements/first-time-stops.md`) |
+| Photos stay where they are: a box copies only what its keepsake shows, and of a movie only what plays (Decided #62); try-out 0.0.17 | branch `one-page` | Built 2027-01-02; `staying.spec.ts` takes the family's folder away from the real program; 13,000 files take 377 MB instead of 15 GB until the story is copied in (`docs/measurements/photos-stay.md`) |
 
 ## Approved but not built yet
 
-- **Reason, theme, activities** (`docs/phases/phase-reason-theme-activities.md`, approved 2027-01-01, Decided #61): steps 1 to 3 are on the branch
-  `one-page`. Step 4, several activities in one stage, gets a sample to click through first.
-- **Photos stay where they are** (`docs/phases/phase-photos-stay.md`, approved the same day, Decided #62): being built on the same branch.
+- **Reason, theme, activities** (`docs/phases/phase-reason-theme-activities.md`, approved 2027-01-01, Decided #61): steps 1 to 3 are built. Step 4,
+  several activities in one stage, gets a sample to click through first.
+- **Photos stay where they are** (`docs/phases/phase-photos-stay.md`, approved the same day, Decided #62) is built. Left: clearing away copies the story
+  no longer shows, and a try with a real USB drive.
 - **"Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): steps 1 to 3 are built. Step 4, a frame that starts on a likely
   good moment, waits for five to ten ordinary home movies from the owner. If it is no better than today it is left out.
 - **"Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day) is built on all 53. Left: whether the cheerleader keeps her

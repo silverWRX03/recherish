@@ -1,6 +1,6 @@
 # Photos stay where they are: a box copies only what its keepsake shows
 
-**Status:** approved on 2027-01-01 (Decided #62); being built, after the page of `phase-reason-theme-activities.md`.
+**Status:** approved on 2027-01-01 (Decided #62). All four steps are built; what is still open stands at the end. Measured in `docs/measurements/photos-stay.md`.
 It changes Decided #10 (everything is copied into the box) and V6 (room on the disk).
 
 The owner's words: "Was it smart to copy all the photos over into the project? If somebody has 100 gigs of pictures, that's crazy to duplicate."
@@ -55,6 +55,25 @@ OK, they aren't going to throw away those photos, so they should still be on the
 - **In a downloaded zip** they stay in the zip, and are read from there.
 - **Boxes that are there already** keep everything they have, and play as before. New photos in them follow the new way.
 - **In "Settings → Advanced"** one line, "Copy every photo in", off. For whoever wants a box that holds everything.
+
+## How it was built
+
+- **Where a photo lies** is in the app's own data, one list for each box. `Library::original` (`crates/boxes/src/whole.rs`) is the only one that answers
+  where a photo is whole: in the box, in its folder, or in a zip.
+- **The story is copied in once a box has been left alone for a while, or is closed,** and the copying waits while a story plays (`keeping.rs`).
+- **A movie that plays goes in whole up to 150 MB;** of a larger one each scene, with 15 seconds before and after it.
+- **A movie that never plays is only its still.** In a very full box most movies lie beside the line. A saved keepsake leaves them out too.
+- **What is soon gone is copied in at once:** photos under Windows' temporary folders, as out of a zip that was only looked into, and in the Recycle Bin.
+  A USB drive is asked about like a stick.
+
+## Still open
+
+- **Copies the story no longer shows stay in the box.** Whoever tries many looks gathers some. Clearing them away is the one part that deletes
+  something, so it comes by itself and with its own tests.
+- **A real USB drive and a real camera card** have to be tried by somebody.
+- **Closed within seconds, and the folder deleted at once:** then only small copies are there.
+- **Photos that are only online** are asked about when they are added. If Windows puts them back online later, the story brings them down without asking again.
+- **Uninstalled from the Store, Recherish forgets where photos lie.** The boxes stay, and adding the folder again makes them whole.
 
 ## Before the first release, or after
 

@@ -3,6 +3,8 @@
 Step 2 of `docs/phases/phase-long-and-deep.md`, on 2026-12-28. A family's Google Photos holds about 13,000 photos and videos, and
 nobody had tried more than 2,000 in the app. This is what happened with that many, and after it was mended.
 
+*Since 2027-01-02 photos stay where they are, and adding goes faster still: `photos-stay.md`.*
+
 ## In short
 
 - **13,000 files are on the table after nine minutes, and it can be used at once.** Before it took twelve, and then the app stood

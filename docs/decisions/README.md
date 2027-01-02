@@ -385,6 +385,7 @@ Decided #22.)
 compare with the free room, keeping 2 GB spare; ask over 5 GB, stop before copying if they don't fit. The
 keepsake folder carries each movie cut to its part (milestone 2.6).
 *Changed 2027-01-01 (#62):* photos stay where they lie, so there is hardly anything left to ask about; only what the keepsake shows is copied.
+*Built 2027-01-02:* of a movie that only lies beside the line, just its still. What lies where Windows clears up is copied at once, and a USB drive is asked about like a stick. 13,000 files: 377 MB instead of 15 GB (`docs/measurements/photos-stay.md`).
 *Built in 2.6.* And photos in a keepsake folder leave behind what the camera wrote in them, above all where
 they were taken: a keepsake is handed to guests, and that is often the family's home. For now JPEG only.
 

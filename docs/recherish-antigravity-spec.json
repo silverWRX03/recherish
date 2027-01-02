@@ -5,7 +5,7 @@
   "revised_date": "2026-12-20",
   "target_consumer": "Google Antigravity (and compatible AI coding agents)",
   "source_hygiene": {
-    "canonical_scope": "Consolidated from all canonical Recherish product, architecture, UI/guardrails, dual-export/MCP, and roadmap specifications. Revised 2026-12-20: Windows desktop only (phone features and Google Takeout import parked); license changed to GNU GPL v3; photos are copied into the project folder.",
+    "canonical_scope": "Consolidated from all canonical Recherish product, architecture, UI/guardrails, dual-export/MCP, and roadmap specifications. Revised 2026-12-20: Windows desktop only (phone features and Google Takeout import parked); license changed to GNU GPL v3; photos are copied into the project folder (since 2027-01-01 only those its keepsake shows).",
     "excluded_outdated_drafts": [
       "Graduation 293032 — Product Planning Brief",
       "Memory Conductor (earlier planning draft)"
@@ -279,7 +279,7 @@
   "technical_architecture": {
     "platform_strategy": {
       "desktop_primary_v1": "Windows 10/11 (x64) via Rust + Tauri v2 (WebView2) + bundled static FFmpeg/FFprobe sidecar via externalBin.",
-      "media_sources_v1": "Recherish works from folders of photos, videos and music already on the PC. Phone-to-PC transfer is out of scope. Imported media is copied into the project folder so the project is self-contained.",
+      "media_sources_v1": "Recherish works from folders of photos, videos and music already on the PC. Phone-to-PC transfer is out of scope. Photos stay in their own folders, and the project folder gets a copy of those its keepsake shows (Decided #62).",
       "desktop_future": "macOS (portable Rust + React core; packaging/notarization deferred).",
       "rationale": "Windows-first eliminates Safari/WKWebView desktop quirks, requires a single Windows static FFmpeg sidecar, and defers macOS Gatekeeper / $99 Apple Developer notarization while keeping core logic portable."
     },
