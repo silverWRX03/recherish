@@ -9,7 +9,7 @@ move from one to another, then zoom out once you show them all, to not overwhelm
 
 ## What you'd see
 
-**1. You choose how long it is.** Under "Look & songs" there is one row more, "How long": *About 5*, *8*, *15*, *30* or *45 minutes*. It
+**1. You choose how long it is.** Under "Look & songs" ("Songs & more" since Decided #61) there is one row more, "How long": *About 5*, *8*, *15*, *30* or *45 minutes*. It
 starts at 8, as today. Everything else follows by itself. With too few photos for it, the menu says how long it will be: "For now, about 7 minutes."
 
 **2. Photos inside photos and things.** The camera goes up to the soccer ball that lies beside the line, and on, into one of its

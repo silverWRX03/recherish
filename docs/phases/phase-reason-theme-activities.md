@@ -1,6 +1,6 @@
 # Reason, theme, activities: one page instead of a hunt
 
-**Status:** approved on 2027-01-01 (Decided #61); being built.
+**Status:** approved on 2027-01-01 (Decided #61). Steps 1 to 3 are built; step 4 gets a sample of its own first.
 **Try it:** [`reason-theme-activities.html`](../design/concepts/reason-theme-activities.html), a sample to click through. Open it in a browser.
 
 The owner's words: "I am not really sure what the looks are. It is not clear as a user, and adding activities for your kid's graduation is a
@@ -51,7 +51,9 @@ the fourth row, doesn't: it has no line of its own, so soccer takes every empty 
 | 3 | Colors for each stage | Blue at school and maroon in high school, in one keepsake |
 | 4 | Up to three activities in one stage | Soccer and dance in the same years, each with its own photos |
 
-Steps 1 and 2 come as one try-out, steps 3 and 4 as the next.
+Steps 1 to 3 come as one try-out: a stage's own colors were a small piece more once the page was there. Step 4 comes after its sample.
+
+Not proven yet: "without help, in under a minute" (step 1) can only be seen with somebody who has never used it.
 
 ## What has to be thought through
 
