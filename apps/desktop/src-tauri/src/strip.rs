@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -33,6 +33,8 @@ const SMALL: u32 = 160;
 const SHARP: u32 = 720;
 /// As much of a box's cache as they may take. A strip is a tenth of a megabyte.
 const ROOM: u64 = 100 << 20;
+/// One that is half written is there for a moment. After so long nobody is writing it any more.
+const HALF: Duration = Duration::from_secs(10 * 60);
 /// More than any strip has.
 const MOST: usize = 100;
 /// A disc is gone through once from its beginning, and leaves a picture for every so many thousandths.
@@ -298,7 +300,10 @@ impl Pictures<'_> {
             return Err(Failed::Refused("no picture there".to_owned()));
         }
         let name = self.name(ms, tall);
-        let half = self.cache.join(format!("{name}.tmp"));
+        // A strip and a scene may want the same moment at the same time.
+        static HALVES: AtomicU32 = AtomicU32::new(0);
+        let half = HALVES.fetch_add(1, Relaxed);
+        let half = self.cache.join(format!("{name}.{half}.tmp"));
         patiently(|| fs::write(&half, &jpeg))
             .and_then(|()| patiently(|| fs::rename(&half, self.cache.join(&name))))
             .map_err(Failed::NotStarted)?;
@@ -479,10 +484,14 @@ fn make_room(cache: &Path, room: u64) -> io::Result<()> {
         if !name.contains("-strip-") {
             continue;
         }
-        if name.ends_with(".tmp") {
+        let Ok(about) = kept.metadata() else {
+            continue;
+        };
+        let written = about.modified()?;
+        if !name.ends_with(".tmp") {
+            all.push((written, about.len(), kept.path()));
+        } else if written.elapsed().is_ok_and(|ago| ago > HALF) {
             let _ = fs::remove_file(kept.path());
-        } else if let Ok(about) = kept.metadata() {
-            all.push((about.modified()?, about.len(), kept.path()));
         }
     }
     let mut takes: u64 = all.iter().map(|(_, size, _)| size).sum();
@@ -913,6 +922,41 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_gets_its_still_while_a_strip_of_it_is_made_and_cleared_up() {
+        let Some(tape) = Tape::of(12, "352x288", "a.avi", OLD) else {
+            return;
+        };
+        let movie = tape.ffmpeg.look(&tape.movie, &|| false).unwrap();
+        fs::create_dir_all(&tape.cache).unwrap();
+        let over = AtomicBool::new(false);
+        thread::scope(|s| {
+            s.spawn(|| {
+                while !over.load(Relaxed) {
+                    make_room(&tape.cache, ROOM).unwrap();
+                }
+            });
+            let made = [0, 1].map(|_| {
+                s.spawn(|| {
+                    let pictures = tape.pictures(&|| false);
+                    let all: Vec<_> = (1..11)
+                        .map(|n| {
+                            pictures
+                                .one(&movie, n * 1000, SHARP)
+                                .map_err(|e| format!("{e:?}"))
+                        })
+                        .collect();
+                    all
+                })
+            });
+            let made = made.map(|one| one.join().unwrap());
+            over.store(true, Relaxed);
+            for one in made.into_iter().flatten() {
+                one.unwrap();
+            }
+        });
+    }
+
+    #[test]
     fn a_movie_that_is_put_down_is_let_go_of_at_once() {
         for (name, kind) in [("a.mpg", DISC), ("a.avi", OLD)] {
             let Some(tape) = Tape::of(60, "720x576", name, kind) else {
@@ -977,7 +1021,9 @@ mod tests {
             ("a-strip-160-0.jpg", 30),
             ("b-strip-160-0.jpg", 20),
             ("c-strip-720-0.jpg", 10),
-            ("d-strip-160-0.jpg.tmp", 0),
+            ("d-strip-160-0.jpg.7.tmp", 3600),
+            // Somebody is writing this one just now.
+            ("e-strip-720-0.jpg.8.tmp", 0),
             ("a-1600.webp", 90),
             ("a-part-0-8000.mp4", 90),
         ] {
@@ -988,11 +1034,16 @@ mod tests {
             kept.set_times(FileTimes::new().set_modified(then)).unwrap();
         }
         make_room(temp.path(), 300).unwrap();
-        assert_eq!(there().len(), 5);
+        assert_eq!(there().len(), 6);
         make_room(temp.path(), 150).unwrap();
         assert_eq!(
             there(),
-            ["a-1600.webp", "a-part-0-8000.mp4", "c-strip-720-0.jpg"]
+            [
+                "a-1600.webp",
+                "a-part-0-8000.mp4",
+                "c-strip-720-0.jpg",
+                "e-strip-720-0.jpg.8.tmp"
+            ]
         );
     }
 }
