@@ -1,6 +1,7 @@
 /** The boxes on the table: opening them, and throwing one away. */
 import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { openLid } from './helpers.ts';
 import { onMadeUpPC } from './pc.ts';
 
 const EMMA = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a41';
@@ -19,7 +20,7 @@ async function throwAwayTwice(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /Emma/ }).click();
   await expect(page.locator('.table')).toBeVisible();
-  await page.getByRole('button', { name: /Emma/ }).click();
+  await openLid(page);
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('It goes to the Recycle Bin.')).toBeVisible();
   await wait(700);
